@@ -75,19 +75,22 @@ pub struct TranscodeSshHostInput {
 }
 
 pub fn not_found(id: &str) -> AppError {
-    AppError::not_found_reason(refusal::NOT_FOUND, format!("SSH transcode host {id}"))
+    AppError::not_found_reason(
+        refusal::SshHostReason::NotFound.code(),
+        format!("SSH transcode host {id}"),
+    )
 }
 
 pub fn name_taken(name: &str) -> AppError {
     AppError::validation_refused(
-        refusal::NAME_TAKEN,
+        refusal::SshHostReason::NameTaken.code(),
         format!("Another SSH transcode host is named {name:?}."),
     )
 }
 
 pub fn limit_reached() -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::LIMIT_REACHED,
+        refusal::SshHostReason::LimitReached.code(),
         format!("At most {MAX_SSH_HOSTS} SSH transcode hosts can be registered."),
         vec![RefusalFact::new(
             refusal::MAX_SSH_HOSTS_FACT,
@@ -101,13 +104,13 @@ fn checked_name(name: &str) -> AppResult<String> {
     let name = name.trim().to_string();
     if name.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::NAME_REQUIRED,
+            refusal::SshHostReason::NameRequired.code(),
             "An SSH transcode host needs a name.",
         ));
     }
     if name.chars().count() > MAX_NAME_CHARS {
         return Err(AppError::validation_refused_with_facts(
-            refusal::NAME_TOO_LONG,
+            refusal::SshHostReason::NameTooLong.code(),
             format!("An SSH transcode host's name is at most {MAX_NAME_CHARS} characters."),
             vec![RefusalFact::new(
                 refusal::MAX_NAME_CHARS_FACT,
@@ -135,7 +138,7 @@ pub fn checked_ffmpeg_path(path: Option<&str>) -> AppResult<String> {
     }
     let invalid = || {
         AppError::validation_refused_with_facts(
-            refusal::FFMPEG_PATH_INVALID,
+            refusal::SshHostReason::FfmpegPathInvalid.code(),
             "The ffmpeg path must be a program name or an absolute path.",
             vec![RefusalFact::new(
                 refusal::MAX_PATH_CHARS_FACT,
@@ -165,13 +168,13 @@ pub fn checked_worker_path(path: &str) -> AppResult<String> {
     let path = path.trim();
     if path.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::WORKER_PATH_REQUIRED,
+            refusal::SshHostReason::WorkerPathRequired.code(),
             "An SSH transcode host needs the path of its scryer-transcode-worker.",
         ));
     }
     let invalid = || {
         AppError::validation_refused_with_facts(
-            refusal::WORKER_PATH_INVALID,
+            refusal::SshHostReason::WorkerPathInvalid.code(),
             "The worker path must be an absolute path on the host.",
             vec![RefusalFact::new(
                 refusal::MAX_PATH_CHARS_FACT,
@@ -197,13 +200,13 @@ pub fn checked_scratch_dir(dir: &str) -> AppResult<String> {
     let dir = dir.trim();
     if dir.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::SCRATCH_DIR_REQUIRED,
+            refusal::SshHostReason::ScratchDirRequired.code(),
             "An SSH transcode host needs a scratch folder.",
         ));
     }
     let invalid = || {
         AppError::validation_refused_with_facts(
-            refusal::SCRATCH_DIR_INVALID,
+            refusal::SshHostReason::ScratchDirInvalid.code(),
             "The scratch folder must be an absolute path on the host.",
             vec![RefusalFact::new(
                 refusal::MAX_PATH_CHARS_FACT,
@@ -227,7 +230,7 @@ pub fn checked_scratch_dir(dir: &str) -> AppResult<String> {
 fn check_scratch_dir_characters(dir: &str) -> AppResult<()> {
     if dir.chars().any(|c| c == '%' || c.is_control()) {
         return Err(AppError::validation_refused(
-            refusal::SCRATCH_DIR_UNSAFE,
+            refusal::SshHostReason::ScratchDirUnsafe.code(),
             "The scratch folder must not contain % or control characters.",
         ));
     }
@@ -255,7 +258,7 @@ impl AppUseCase {
     async fn check_ssh_host_proxy(&self, proxy_config_id: &str, enabled: bool) -> AppResult<()> {
         if proxy_config_id.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::PROXY_REQUIRED,
+                refusal::SshHostReason::ProxyRequired.code(),
                 "An SSH transcode host needs an SSH tunnel proxy to be reached through.",
             ));
         }
@@ -267,19 +270,19 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::PROXY_NOT_FOUND,
+                    refusal::SshHostReason::ProxyNotFound.code(),
                     format!("No proxy configuration has the id {proxy_config_id}."),
                 )
             })?;
         if proxy.provider_type != scryer_domain::ProxyProviderType::SshTunnel {
             return Err(AppError::validation_refused(
-                refusal::PROXY_NOT_SSH_TUNNEL,
+                refusal::SshHostReason::ProxyNotSshTunnel.code(),
                 "An SSH transcode host is reached through an SSH tunnel proxy.",
             ));
         }
         if enabled && !proxy.is_enabled {
             return Err(AppError::validation_refused(
-                refusal::PROXY_DISABLED,
+                refusal::SshHostReason::ProxyDisabled.code(),
                 "An enabled SSH transcode host needs its SSH tunnel proxy turned on.",
             ));
         }

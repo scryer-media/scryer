@@ -45,13 +45,14 @@ use scryer_domain::{
 };
 use scryer_transcode_link::checkin::DriveState;
 
+use super::super::refusal::StoredTranscodeReason;
 use super::super::{
     DiscHold, DiscHoldCause, OpticalPlacement, OpticalRead, OpticalReadHeld, OpticalReadKept,
     OpticalReadStart,
 };
 use super::disc_checks::{DiscCheck, DiscCheckEnd};
 use super::*;
-use crate::optical::refusal::PassReason;
+use crate::optical::refusal::{OpticalReason, PassReason};
 use crate::optical::{folder, refusal as optical_refusal};
 
 /// Bytes received are written to the import at most this often while a
@@ -300,7 +301,7 @@ impl AppUseCase {
         self.load_transcode_queue(&mut state).await?;
         if state.jobs.len() >= MAX_OPEN_JOBS {
             return Err(AppError::validation_refused_with_facts(
-                refusal::QUEUE_FULL,
+                refusal::JobReason::QueueFull.code(),
                 format!("At most {MAX_OPEN_JOBS} transcode jobs can wait or run at once."),
                 vec![RefusalFact::new(
                     refusal::MAX_OPEN_JOBS_FACT,
@@ -316,7 +317,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::validation_refused(
-                refusal::ALREADY_QUEUED,
+                refusal::JobReason::AlreadyQueued.code(),
                 "The disc already has a read that has not ended.",
             ));
         }
@@ -446,7 +447,11 @@ impl AppUseCase {
                 "an optical read lost its worker more times than it may start again"
             );
             return self
-                .end_optical_read(state, job_id, optical_refusal::WORKER_DISCONNECTED)
+                .end_optical_read(
+                    state,
+                    job_id,
+                    optical_refusal::OpticalReason::WorkerDisconnected,
+                )
                 .await;
         }
         let view = views_by_id
@@ -466,7 +471,7 @@ impl AppUseCase {
         let drive = view.and(self.optical_drive_now(&read.worker_id, &read.drive_id));
         let (Some(view), Some((generation, drive))) = (view, drive) else {
             self.transcode_queue().drive_not_occupied(job_id);
-            self.note_transcode_waiting(state, job_id, refusal::WAITING_FOR_WORKER_RETURN)
+            self.note_transcode_waiting(state, job_id, refusal::JobReason::WaitingForWorkerReturn)
                 .await;
             return Ok(());
         };
@@ -499,7 +504,7 @@ impl AppUseCase {
                 .end_optical_read(
                     state,
                     job_id,
-                    optical_refusal::DriveRequestError::DriveBusy.code(),
+                    optical_refusal::DriveRequestError::DriveBusy.reason(),
                 )
                 .await;
         }
@@ -509,7 +514,7 @@ impl AppUseCase {
                 .transcode_queue()
                 .waits_for_disc_check(&read.worker_id, &read.drive_id)
         {
-            self.note_transcode_waiting(state, job_id, refusal::WAITING_FOR_FREE_WORKER)
+            self.note_transcode_waiting(state, job_id, refusal::JobReason::WaitingForFreeWorker)
                 .await;
             return Ok(());
         }
@@ -769,7 +774,11 @@ impl AppUseCase {
         let Some(start) = self.next_optical_run(&mut job, generation) else {
             self.store_transcode_job(state, job).await?;
             return self
-                .end_optical_read(state, &job_id, optical_refusal::READ_INCOMPLETE)
+                .end_optical_read(
+                    state,
+                    &job_id,
+                    optical_refusal::OpticalReason::ReadIncomplete,
+                )
                 .await;
         };
         let was_waiting = !state.runs.contains_key(&job_id);
@@ -854,8 +863,12 @@ impl AppUseCase {
             .as_ref()
             .is_some_and(|read| read.may_start(job.run + 1))
         {
-            self.end_optical_read(state, job_id, optical_refusal::WORKER_DISCONNECTED)
-                .await?;
+            self.end_optical_read(
+                state,
+                job_id,
+                optical_refusal::OpticalReason::WorkerDisconnected,
+            )
+            .await?;
             return Ok(drop());
         }
         let generation = job
@@ -1138,7 +1151,7 @@ impl AppUseCase {
         let drop = TranscodeRunAnswer::Drop {
             job_id: job_id.clone(),
         };
-        debug!(job_id = %job_id, worker_id, run = job.run, end = %end.code, reason = reason.map_or("", PassReason::code), "an optical read pass ended");
+        debug!(job_id = %job_id, worker_id, run = job.run, end = end.code.code(), reason = reason.map_or("", PassReason::code), "an optical read pass ended");
         if let Some(read) = after_failure {
             // Kept in memory until the one write that ends the run, so an
             // end told twice counts one attempt.
@@ -1147,7 +1160,7 @@ impl AppUseCase {
         }
         if reads_again {
             let failed = job.optical.as_ref().map_or(0, |read| read.failed_attempts);
-            info!(job_id = %job_id, worker_id, run = job.run, end = %end.code, reason = reason.map_or("", PassReason::code), failed_attempts = failed, detail = detail.as_deref().map(tracing::field::debug), "an optical read failed and is tried again");
+            info!(job_id = %job_id, worker_id, run = job.run, end = end.code.code(), reason = reason.map_or("", PassReason::code), failed_attempts = failed, detail = detail.as_deref().map(tracing::field::debug), "an optical read failed and is tried again");
             self.requeue_optical_read(state, &job_id, false).await?;
             return Ok(drop);
         }
@@ -1194,7 +1207,7 @@ impl AppUseCase {
                     state,
                     &job_id,
                     TranscodeJobState::Failed,
-                    Some(PassReason::DiscUnreadable.code()),
+                    Some(PassReason::DiscUnreadable.reason()),
                     detail,
                 )
                 .await?;
@@ -1236,7 +1249,7 @@ impl AppUseCase {
                     state,
                     &job_id,
                     TranscodeJobState::Failed,
-                    Some(reason.code()),
+                    Some(reason.reason()),
                     detail,
                 )
                 .await?;
@@ -1271,11 +1284,7 @@ impl AppUseCase {
                 refused, "an optical read's worker kept refusing it as busy"
             );
             return self
-                .end_optical_read(
-                    state,
-                    job_id,
-                    optical_refusal::ReadReason::WorkerBusy.code(),
-                )
+                .end_optical_read(state, job_id, optical_refusal::OpticalReason::WorkerBusy)
                 .await;
         }
         debug!(
@@ -1301,10 +1310,10 @@ impl AppUseCase {
             .as_ref()
             .is_some_and(|read| !read.may_wait_for_disc())
         {
-            info!(job_id = %job_id, run = job.run, reason = cause.code(), "an optical read lost its disc more times than it may start again");
-            return self.end_optical_read(state, &job_id, cause.code()).await;
+            info!(job_id = %job_id, run = job.run, reason = cause.reason().code(), "an optical read lost its disc more times than it may start again");
+            return self.end_optical_read(state, &job_id, cause.reason()).await;
         }
-        info!(job_id = %job_id, run = job.run, reason = cause.code(), "an optical read waits for its disc");
+        info!(job_id = %job_id, run = job.run, reason = cause.reason().code(), "an optical read waits for its disc");
         if let Some(read) = job.optical.as_mut() {
             read.disc_hold = Some(DiscHold { cause });
         }
@@ -1336,7 +1345,7 @@ impl AppUseCase {
             .optical_menu_fetches
             .stop_on(&read.worker_id, &read.drive_id)
             .await;
-        self.note_transcode_waiting(state, job_id, refusal::JobReason::WaitingForDisc.code())
+        self.note_transcode_waiting(state, job_id, refusal::JobReason::WaitingForDisc)
             .await;
         let generation = connected
             .then(|| self.optical_drive_now(&read.worker_id, &read.drive_id))
@@ -1506,7 +1515,7 @@ impl AppUseCase {
             job,
             OpticalImportState::Open,
             OpticalReadPhase::HeldForDisc,
-            Some(cause.code().to_string()),
+            Some(cause.reason().into()),
             self.optical_kept(job).bytes,
             None,
             false,
@@ -1637,7 +1646,7 @@ impl AppUseCase {
             return Ok(());
         };
         if let Err(reason) = moved {
-            warn!(job_id = %job_id, reason, "could not move an optical read's files into its import's folder");
+            warn!(job_id = %job_id, reason = reason.code(), "could not move an optical read's files into its import's folder");
             return self.end_optical_read(&mut state, &job_id, reason).await;
         }
         if let Some(read) = job
@@ -1690,20 +1699,20 @@ impl AppUseCase {
         &self,
         job: &TranscodeJob,
         resuming: bool,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), OpticalReason> {
         let (Some(read), Some(scratch), Some(import)) = (
             job.optical.as_ref(),
             self.transcode_scratch().map(Path::to_path_buf),
             job.subject.optical_import_id().map(str::to_owned),
         ) else {
-            return Err(optical_refusal::READ_INCOMPLETE);
+            return Err(optical_refusal::OpticalReason::ReadIncomplete);
         };
         if read.placement == Some(OpticalPlacement::Moved) {
             return Ok(());
         }
-        let work: Box<dyn FnOnce() -> Result<(), &'static str> + Send> = if read.reads_titles() {
-            let titles =
-                titles_of_run(job, &read.title_ends).ok_or(optical_refusal::READ_INCOMPLETE)?;
+        let work: Box<dyn FnOnce() -> Result<(), OpticalReason> + Send> = if read.reads_titles() {
+            let titles = titles_of_run(job, &read.title_ends)
+                .ok_or(optical_refusal::OpticalReason::ReadIncomplete)?;
             info!(job_id = %job.id, arrived = titles.arrived.len(), missing = titles.missing.len(), "a read of chosen titles ended");
             let import = import.clone();
             Box::new(move || {
@@ -1712,7 +1721,7 @@ impl AppUseCase {
                     .iter()
                     .any(|(from, _)| !inside_transcode_scratch(&scratch, from))
                 {
-                    return Err(optical_refusal::READ_INCOMPLETE);
+                    return Err(optical_refusal::OpticalReason::ReadIncomplete);
                 }
                 crate::optical::chosen_titles::keep_titles_blocking(
                     &scratch,
@@ -1729,7 +1738,7 @@ impl AppUseCase {
                 .held
                 .clone()
                 .filter(|_| read.held_whole())
-                .ok_or(optical_refusal::READ_INCOMPLETE)?;
+                .ok_or(optical_refusal::OpticalReason::ReadIncomplete)?;
             info!(job_id = %job.id, worker_id = %held.worker_id, files = held.files.len(), "a disc read stays on its worker");
             let import = import.clone();
             Box::new(move || crate::optical::held_copy::keep_blocking(&scratch, &import, &held))
@@ -1751,7 +1760,7 @@ impl AppUseCase {
             work()
         })
         .await
-        .unwrap_or(Err(optical_refusal::READ_INCOMPLETE))
+        .unwrap_or(Err(optical_refusal::OpticalReason::ReadIncomplete))
     }
 
     /// End a read failed with `reason`. The import stays open, so it can be
@@ -1760,7 +1769,7 @@ impl AppUseCase {
         &self,
         state: &mut QueueState,
         job_id: &str,
-        reason: &'static str,
+        reason: OpticalReason,
     ) -> AppResult<()> {
         self.finish_optical_read(state, job_id, TranscodeJobState::Failed, Some(reason), None)
             .await
@@ -1771,7 +1780,7 @@ impl AppUseCase {
         state: &mut QueueState,
         job_id: &str,
         end: TranscodeJobState,
-        reason: Option<&'static str>,
+        reason: Option<OpticalReason>,
         detail: Option<String>,
     ) -> AppResult<()> {
         let Some(job) = state.jobs.get(job_id).cloned() else {
@@ -1783,7 +1792,7 @@ impl AppUseCase {
             .map(|detail| RefusalFact::new(optical_refusal::WORKER_SAID_FACT, detail.clone()))
             .collect();
         let ending = self
-            .prepare_transcode_job_end(job, end, reason, said, detail)
+            .prepare_transcode_job_end(job, end, reason.map(Into::into), said, detail)
             .await;
         self.store_transcode_job(state, ending.job.clone()).await?;
         let message = match reason {
@@ -1831,7 +1840,7 @@ impl AppUseCase {
         let reason = failed.then(|| {
             job.reason
                 .clone()
-                .unwrap_or_else(|| optical_refusal::READ_INCOMPLETE.to_string())
+                .unwrap_or_else(|| optical_refusal::OpticalReason::ReadIncomplete.into())
         });
         self.change_optical_import_read(
             job,
@@ -1934,7 +1943,7 @@ impl AppUseCase {
         job: &TranscodeJob,
         state: OpticalImportState,
         phase: OpticalReadPhase,
-        reason: Option<String>,
+        reason: Option<StoredTranscodeReason>,
         received: u64,
         reader: Option<OpticalReaderProgress>,
         release_reservation: bool,
@@ -1975,7 +1984,7 @@ impl AppUseCase {
             job_id: job.id.clone(),
             state,
             read_phase: phase,
-            attention_code: reason,
+            attention_code: reason.map(|reason| reason.code().to_string()),
             attempt: job.run,
             received_bytes: received,
             reader_progress: reader,
@@ -2014,7 +2023,7 @@ fn warn_read_failed(
         job_id = %job.id,
         worker_id,
         run = job.run,
-        end = %end.code,
+        end = end.code.code(),
         reason = reason.code(),
         received_bytes = run_received(job),
         detail = detail.as_deref().map(tracing::field::debug),
@@ -2195,19 +2204,19 @@ fn promote_blocking(
     files: &[super::super::OpticalReadFile],
     pieces: &[TranscodePiece],
     resuming: bool,
-) -> Result<(), &'static str> {
-    let tree =
-        folder::tree_folder(scratch, optical_import_id).ok_or(optical_refusal::READ_INCOMPLETE)?;
+) -> Result<(), OpticalReason> {
+    let tree = folder::tree_folder(scratch, optical_import_id)
+        .ok_or(optical_refusal::OpticalReason::ReadIncomplete)?;
     let accepted = piece_of_each(files, pieces.iter(), |size, length| size == length)
-        .ok_or(optical_refusal::READ_INCOMPLETE)?;
+        .ok_or(optical_refusal::OpticalReason::ReadIncomplete)?;
     let mut moves: Vec<(PathBuf, PathBuf, u64)> = Vec::with_capacity(files.len());
     for (file, piece) in files.iter().zip(accepted) {
         if !folder::valid_disc_path(&file.path) {
-            return Err(optical_refusal::READ_INCOMPLETE);
+            return Err(optical_refusal::OpticalReason::ReadIncomplete);
         }
         let from = PathBuf::from(&piece.path);
         if !inside_transcode_scratch(scratch, &from) {
-            return Err(optical_refusal::READ_INCOMPLETE);
+            return Err(optical_refusal::OpticalReason::ReadIncomplete);
         }
         moves.push((from, tree.join(&file.path), file.length));
     }

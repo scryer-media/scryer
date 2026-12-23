@@ -105,7 +105,7 @@ fn a_choice_takes_windows_only_when_it_is_the_workers_own() {
             WorkerScheduleMode::OwnWindows,
             daily("25:00", "05:00")
         )),
-        Some(refusal::WINDOW_TIME_INVALID),
+        Some(refusal::ScheduleReason::WindowTimeInvalid.code()),
         "a window is refused as in the instance schedule"
     );
 }

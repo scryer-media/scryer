@@ -18,6 +18,7 @@ import { useBackoffPoller } from "@/lib/hooks/use-backoff-poller";
 import {
   opticalErrorMessage,
   opticalRefusalReason,
+  type OpticalRefusalReason,
 } from "@/lib/utils/optical-error-message";
 import {
   type DiscMenu,
@@ -187,7 +188,7 @@ export function useOpticalPreviewAvailability(
 export type OpticalPreviewRefusal = {
   /** The title asked for; null for a page background. */
   titleId: string | null;
-  reason: string | null;
+  reason: OpticalRefusalReason | null;
   message: string;
   /** The refusal holds for every preview of the import. */
   blocked: boolean;

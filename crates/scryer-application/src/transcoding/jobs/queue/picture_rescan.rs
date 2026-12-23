@@ -9,6 +9,7 @@
 use tracing::{info, warn};
 
 use super::super::{TranscodeJobState, TranscodeSubject, plan, refusal};
+use super::known_validation_reason;
 use crate::{AppResult, AppUseCase, MediaAnalysisOutcome, TitleMediaFile};
 
 impl AppUseCase {
@@ -75,7 +76,7 @@ impl AppUseCase {
         let settled = match &read {
             Some(file) => plan::settle_picture_scan(job.plan.clone(), &file.analysis_details),
             None => Err(crate::AppError::validation_refused(
-                refusal::SOURCE_SCAN_UNKNOWN,
+                refusal::JobReason::SourceScanUnknown.code(),
                 "The source's pictures could not be read again.",
             )),
         };
@@ -93,10 +94,10 @@ impl AppUseCase {
                 self.store_transcode_job(&mut state, current).await
             }
             Err(error) => {
-                let Some(reason) = error.validation_reason() else {
+                let Some(reason) = known_validation_reason(&error) else {
                     return Err(error);
                 };
-                info!(job_id = %job_id, reason, "a queued transcode job's source is not progressive or cannot be told; it is held for review");
+                info!(job_id = %job_id, reason = reason.code(), "a queued transcode job's source is not progressive or cannot be told; it is held for review");
                 self.end_transcode_job(
                     &mut state,
                     job_id,

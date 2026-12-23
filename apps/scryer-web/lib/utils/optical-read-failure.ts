@@ -27,11 +27,15 @@ export function opticalTitleNotDelivered(
   );
 }
 
+/** MakeMKV has no working registration on the worker that read. */
+const READER_UNREGISTERED: OpticalRefusalReason =
+  "OPTICAL_READER_REGISTRATION_REQUIRED";
+
 /** A choice in the reader picker: null reads in the default order. */
 export type OpticalReaderOption = {
   reader: OpticalReaderKind | null;
-  /** Why the reader cannot be chosen, as an `OPTICAL_*` code; null when it can. */
-  unavailable: string | null;
+  /** Why the reader cannot be chosen; null when it can. */
+  unavailable: OpticalRefusalReason | null;
 };
 
 type ReadRow = Pick<OpticalImport, "state" | "readPhase"> & {
@@ -136,17 +140,14 @@ export function opticalCanReadAgain(
 export function opticalReaderOptions(row: ReadRow): OpticalReaderOption[] {
   const makemkvUnregistered = row.readersTried.some(
     (tried) =>
-      tried.reader === "MAKE_MKV" &&
-      tried.endCode === "OPTICAL_READER_REGISTRATION_REQUIRED",
+      tried.reader === "MAKE_MKV" && tried.endCode === READER_UNREGISTERED,
   );
   return [
     { reader: null, unavailable: null },
     { reader: "FREE_MKV", unavailable: null },
     {
       reader: "MAKE_MKV",
-      unavailable: makemkvUnregistered
-        ? "OPTICAL_READER_REGISTRATION_REQUIRED"
-        : null,
+      unavailable: makemkvUnregistered ? READER_UNREGISTERED : null,
     },
   ];
 }

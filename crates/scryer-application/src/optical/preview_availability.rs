@@ -171,7 +171,7 @@ fn title_files_blocking(
     scratch: &Path,
     id: &str,
     ids: &[String],
-) -> Result<TitleFiles, &'static str> {
+) -> Result<TitleFiles, refusal::OpticalReason> {
     let (listing, disc) =
         super::titles::probe_stored_titles_blocking(scratch, id, ids.iter().map(String::as_str))?;
     let listed = super::titles::disc_files(&listing);
@@ -192,8 +192,12 @@ fn title_files_blocking(
 
 /// Without the disc reader no title is known.
 #[cfg(not(feature = "runtime-media-analysis"))]
-fn title_files_blocking(_: &Path, _: &str, _: &[String]) -> Result<TitleFiles, &'static str> {
-    Err(refusal::DISABLED)
+fn title_files_blocking(
+    _: &Path,
+    _: &str,
+    _: &[String],
+) -> Result<TitleFiles, refusal::OpticalReason> {
+    Err(refusal::OpticalReason::Disabled)
 }
 
 impl AppUseCase {
@@ -238,7 +242,7 @@ impl AppUseCase {
         let row = self.optical_import(actor, import_id).await?;
         if title_ids.len() > MAX_PREVIEW_AVAILABILITY_TITLES {
             return Err(AppError::validation_refused_with_facts(
-                refusal::PREVIEW_LIMIT,
+                refusal::OpticalReason::PreviewLimit.code(),
                 "Too many titles were asked about at once.",
                 vec![crate::RefusalFact::new(
                     "titles",
@@ -246,12 +250,13 @@ impl AppUseCase {
                 )],
             ));
         }
-        let unreadable =
-            |code| AppError::validation_refused(code, "The disc's titles could not be read.");
+        let unreadable = |reason: refusal::OpticalReason| {
+            AppError::validation_refused(reason.code(), "The disc's titles could not be read.")
+        };
         let scratch = self
             .transcode_scratch()
             .map(Path::to_path_buf)
-            .ok_or_else(|| unreadable(refusal::DISABLED))?;
+            .ok_or_else(|| unreadable(refusal::OpticalReason::Disabled))?;
         let arrived = self.optical_files_arrived(&row, &scratch).await?;
         let state = self.optical_previews_state();
         let id = row.id.clone();
@@ -275,7 +280,7 @@ impl AppUseCase {
                 })
             }
             .await
-            .map_err(|_| unreadable(refusal::READ_INCOMPLETE))?
+            .map_err(|_| unreadable(refusal::OpticalReason::ReadIncomplete))?
             .map_err(unreadable)?
             .unwrap_or_default(),
         };

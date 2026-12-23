@@ -69,7 +69,7 @@ fn accepted() -> Accepted {
 }
 
 impl Accepted {
-    fn promote(&self, resuming: bool) -> Result<(), &'static str> {
+    fn promote(&self, resuming: bool) -> Result<(), optical_refusal::OpticalReason> {
         promote_blocking(
             self.scratch.path(),
             IMPORT,
@@ -119,9 +119,15 @@ fn a_placement_cut_short_halfway_goes_on_when_resumed() {
 fn an_accepted_file_that_is_gone_fails_the_placement() {
     let read = accepted();
     read.move_first();
-    assert_eq!(read.promote(false), Err(optical_refusal::READ_INCOMPLETE));
+    assert_eq!(
+        read.promote(false),
+        Err(optical_refusal::OpticalReason::ReadIncomplete)
+    );
     std::fs::write(read.target(0), "another").unwrap();
-    assert_eq!(read.promote(true), Err(optical_refusal::READ_INCOMPLETE));
+    assert_eq!(
+        read.promote(true),
+        Err(optical_refusal::OpticalReason::ReadIncomplete)
+    );
     assert!(read.source(1).exists());
 }
 
@@ -131,7 +137,10 @@ fn an_accepted_file_that_is_gone_fails_the_placement() {
 fn a_placement_that_fails_leaves_the_accepted_files_where_they_were() {
     let read = accepted();
     std::fs::remove_file(read.source(1)).unwrap();
-    assert_eq!(read.promote(false), Err(optical_refusal::READ_INCOMPLETE));
+    assert_eq!(
+        read.promote(false),
+        Err(optical_refusal::OpticalReason::ReadIncomplete)
+    );
     assert_eq!(
         std::fs::read_to_string(read.source(0)).unwrap(),
         "synthetic clip 0"

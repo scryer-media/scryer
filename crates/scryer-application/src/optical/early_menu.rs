@@ -24,7 +24,7 @@ use tokio_util::sync::CancellationToken;
 use super::folder;
 use super::previews::OpticalPreviewRequest;
 use super::records::lock;
-use super::refusal::{DriveRequestError, PassReason};
+use super::refusal::{DriveRequestError, OpticalReason, PassReason};
 use crate::AppUseCase;
 use crate::transcoding::jobs::{SourceExtent, TranscodeSource};
 
@@ -477,7 +477,7 @@ mod fetching {
                 if let Err(reason) = drawn {
                     tracing::warn!(
                         optical_import_id = %import,
-                        reason,
+                        reason = reason.code(),
                         "a menu fetched ahead of its read was not drawn"
                     );
                     remove_clips_blocking(&scratch, &import);
@@ -501,14 +501,14 @@ mod fetching {
         id: &str,
         frame: &[u8],
         language: Option<&'static str>,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), OpticalReason> {
         use crate::optical::refusal;
         if menu::cached_menu_blocking(previews, scratch, id)?.is_some() {
             return Ok(());
         }
         // Every clip's digest is checked here, before a byte is used.
         let clips = scryer_transcode_link::menu_clips::decode(frame)
-            .map_err(|_| refusal::READ_INCOMPLETE)?;
+            .map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
         let listing = folder::read_listing_blocking(scratch, id)?;
         let listed: HashMap<&str, u64> = listing
             .streams()
@@ -517,21 +517,22 @@ mod fetching {
         if clips.iter().any(|(clip, _)| {
             clip.length > clip.listed || listed.get(clip.path.as_str()) != Some(&clip.listed)
         }) {
-            return Err(refusal::DISC_CHANGED);
+            return Err(refusal::OpticalReason::DiscChanged);
         }
         let deadline = std::time::Instant::now() + MENU_DRAW_DEADLINE;
         let streams = StreamsHere::Ahead(&clips);
         let menu =
             match reading::read_arriving_menu_blocking(scratch, id, streams, language, deadline)? {
                 ArrivingRead::Whole(menu) => menu,
-                ArrivingRead::Needs(_) => return Err(refusal::READ_INCOMPLETE),
-                ArrivingRead::Lapsed => return Err(refusal::MENU_TIMED_OUT),
+                ArrivingRead::Needs(_) => return Err(refusal::OpticalReason::ReadIncomplete),
+                ArrivingRead::Lapsed => return Err(refusal::OpticalReason::MenuTimedOut),
             };
         if menu.status != scryer_media_types::DiscMenuStatus::Available {
-            return Err(refusal::READ_INCOMPLETE);
+            return Err(refusal::OpticalReason::ReadIncomplete);
         }
         // Kept for the pages' backgrounds, before the menu that names them.
-        let folder = folder::import_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
+        let folder =
+            folder::import_folder(scratch, id).ok_or(refusal::OpticalReason::ImportNotFound)?;
         scryer_disk::Disk::process()
             .write_durable_blocking(
                 &folder.join(MENU_CLIPS_FILE),
@@ -539,7 +540,7 @@ mod fetching {
                 scryer_disk::Replace::Allowed,
                 scryer_disk::Access::OwnerOnly,
             )
-            .map_err(|_| refusal::READ_INCOMPLETE)?;
+            .map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
         let disc = reading::navigation_disc_blocking(scratch, id);
         let cached = reading::cache_menu_until_blocking(
             previews,

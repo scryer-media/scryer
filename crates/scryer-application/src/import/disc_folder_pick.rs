@@ -20,6 +20,7 @@ use scryer_media_types::{
     Codec, DiscClip, DiscMetadata, DiscStreamTable, DiscTitle, StreamDetail, StreamKind,
 };
 
+use crate::error_reasons::disc::DiscHoldReason;
 #[cfg(any(feature = "runtime-media-analysis", test))]
 use crate::media::disc_pieces::is_chapter_piece;
 use crate::optical::OpticalTitleSplit;
@@ -226,7 +227,7 @@ impl DiscFolderTitlePart {
 pub struct DiscFolderTitles {
     /// Why automatic import holds the disc, as an `import` reason code;
     /// `None` when the disc names its film on its own.
-    pub hold_reason: Option<&'static str>,
+    pub hold_reason: Option<DiscHoldReason>,
     /// The title automatic selection chooses; `None` when it holds.
     pub automatic_title_id: Option<String>,
     /// How many titles the disc has, listed or not; a run of a title's
@@ -498,7 +499,9 @@ pub(crate) fn folders_for_clips<'a>(
 #[cfg(feature = "runtime-media-analysis")]
 pub(crate) fn unreadable() -> DiscFolderTitles {
     DiscFolderTitles {
-        hold_reason: Some(crate::error_reasons::import::DISC_NAVIGATION_INCOMPLETE),
+        hold_reason: Some(
+            crate::error_reasons::disc::DiscImportReason::NavigationIncomplete.into(),
+        ),
         automatic_title_id: None,
         title_count: 0,
         titles: Vec::new(),

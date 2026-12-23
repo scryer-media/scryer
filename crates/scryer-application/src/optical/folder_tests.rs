@@ -54,7 +54,7 @@ fn a_listing_whose_paths_are_one_file_on_some_disks_is_refused() {
         ]);
         assert_eq!(
             store_navigation_blocking(scratch.path(), &id, &both),
-            Err(refusal::DISC_UNREADABLE),
+            Err(refusal::OpticalReason::DiscUnreadable),
             "{second}"
         );
         assert!(!scratch.path().join(OPTICAL_FOLDER).exists());
@@ -104,7 +104,7 @@ fn a_second_store_for_the_same_import_is_refused() {
     store_navigation_blocking(scratch.path(), &id, &disc()).unwrap();
     assert_eq!(
         store_navigation_blocking(scratch.path(), &id, &disc()),
-        Err(refusal::READ_INCOMPLETE)
+        Err(refusal::OpticalReason::ReadIncomplete)
     );
 }
 
@@ -193,7 +193,7 @@ fn a_redirected_optical_parent_is_refused() {
     std::os::unix::fs::symlink(other.path(), scratch.path().join("optical")).unwrap();
     assert_eq!(
         store_navigation_blocking(scratch.path(), &Uuid::new_v4().to_string(), &disc()),
-        Err(refusal::READ_INCOMPLETE)
+        Err(refusal::OpticalReason::ReadIncomplete)
     );
     assert_eq!(std::fs::read_dir(other.path()).unwrap().count(), 0);
 }
@@ -238,7 +238,7 @@ fn parents_are_made_only_under_a_folder_that_still_exists() {
     remove_import_folder_blocking(scratch.path(), &id).unwrap();
     assert_eq!(
         create_parents_blocking(&tree, ["BDMV/STREAM/00001.m2ts"]),
-        Err(refusal::READ_INCOMPLETE),
+        Err(refusal::OpticalReason::ReadIncomplete),
         "a removed import folder is not made again"
     );
     assert!(!folder.exists());

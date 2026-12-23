@@ -2,7 +2,7 @@
 //! in all, and is then paused for the operator.
 
 use super::*;
-use crate::optical::refusal::{self as optical_refusal, PassReason, ReadReason};
+use crate::optical::refusal::{self as optical_refusal, OpticalReason, PassReason};
 use crate::transcoding::jobs::OpticalRead;
 use resumed_reads::{KEPT, accept_kept, accept_kept_title, end, kept_read, kept_titles_read, row};
 use scryer_domain::{
@@ -167,7 +167,7 @@ async fn lost_runs_and_failed_attempts_are_counted_apart() {
     assert_eq!(ended.read_phase, OpticalReadPhase::Failed);
     assert_eq!(
         ended.attention_code.as_deref(),
-        Some(optical_refusal::WORKER_DISCONNECTED)
+        Some(optical_refusal::OpticalReason::WorkerDisconnected.code())
     );
 }
 
@@ -290,7 +290,7 @@ async fn titles_that_play_a_file_two_attempts_differ_on_are_held_for_it() {
     let facts = serde_json::json!({ "files": ["BDMV/STREAM/00001.m2ts"] });
     for (_, state, reason, said, _) in disc_title_holds(&read.imports, &import).await {
         assert_eq!(state, scryer_domain::DiscImportTitleState::Held);
-        assert_eq!(reason.as_deref(), Some(ReadReason::ReadsDisagree.code()));
+        assert_eq!(reason.as_deref(), Some(OpticalReason::ReadsDisagree.code()));
         assert_eq!(said.as_ref(), Some(&facts));
     }
     read.f

@@ -581,21 +581,30 @@ async fn no_placement_failure_touches_the_original_even_with_delete_chosen() {
     let mut placement = scenario("Synthetic Unsized Film", delete).await;
     placement.request.output_size = None;
     let failure = place(&placement).await.expect_err("kept out");
-    assert_eq!(failure.code, job_refusal::PLACEMENT_FAILED);
+    assert_eq!(
+        failure.code.code(),
+        job_refusal::JobReason::PlacementFailed.code()
+    );
     assert_nothing_placed(&placement).await;
 
     // Not smaller than its original.
     let mut placement = scenario("Synthetic Larger Film", delete).await;
     placement.request.output_size = Some(ORIGINAL_BYTES);
     let failure = place(&placement).await.expect_err("kept out");
-    assert_eq!(failure.code, job_refusal::NOT_WORTH_ENCODING);
+    assert_eq!(
+        failure.code.code(),
+        job_refusal::JobReason::NotWorthEncoding.code()
+    );
     assert_nothing_placed(&placement).await;
 
     // The original's row changed size after the job was queued.
     let mut placement = scenario("Synthetic Changed Film", delete).await;
     placement.request.source_size = ORIGINAL_BYTES - 1;
     let failure = place(&placement).await.expect_err("kept out");
-    assert_eq!(failure.code, job_refusal::SOURCE_CHANGED);
+    assert_eq!(
+        failure.code.code(),
+        job_refusal::JobReason::SourceChanged.code()
+    );
     assert_nothing_placed(&placement).await;
 
     // The original is no longer at the path the job read.
@@ -607,7 +616,10 @@ async fn no_placement_failure_touches_the_original_even_with_delete_chosen() {
         .to_string_lossy()
         .into_owned();
     let failure = place(&placement).await.expect_err("kept out");
-    assert_eq!(failure.code, job_refusal::SOURCE_MOVED);
+    assert_eq!(
+        failure.code.code(),
+        job_refusal::JobReason::SourceMoved.code()
+    );
     assert_nothing_placed(&placement).await;
 
     // The output cannot be analysed.
@@ -622,7 +634,10 @@ async fn no_placement_failure_touches_the_original_even_with_delete_chosen() {
         },
     );
     let failure = place(&placement).await.expect_err("kept out");
-    assert_eq!(failure.code, job_refusal::OUTPUT_REJECTED);
+    assert_eq!(
+        failure.code.code(),
+        job_refusal::JobReason::OutputRejected.code()
+    );
     assert_nothing_placed(&placement).await;
     drop(_probe);
 
@@ -632,7 +647,10 @@ async fn no_placement_failure_touches_the_original_even_with_delete_chosen() {
     acceptance.analysis.as_mut().expect("analysis").video_codec = None;
     let _probe = crate::post_download_gate::probe_override::install(acceptance);
     let failure = place(&placement).await.expect_err("kept out");
-    assert_eq!(failure.code, job_refusal::OUTPUT_REJECTED);
+    assert_eq!(
+        failure.code.code(),
+        job_refusal::JobReason::OutputRejected.code()
+    );
     assert_nothing_placed(&placement).await;
     drop(_probe);
 
@@ -642,7 +660,7 @@ async fn no_placement_failure_touches_the_original_even_with_delete_chosen() {
     std::fs::remove_file(placement.request.output_path.as_deref().expect("output"))
         .expect("remove joined output");
     let failure = place(&placement).await.expect_err("kept out");
-    assert_ne!(failure.code, "", "{failure:?}");
+    assert!(!failure.code.code().is_empty(), "{failure:?}");
     assert_nothing_placed(&placement).await;
 }
 
@@ -676,7 +694,10 @@ async fn only_a_transcode_that_reencodes_video_is_refused_for_its_size() {
     let mut placement = scenario("Synthetic Video Film", delete).await;
     placement.request.output_size = Some(ORIGINAL_BYTES + 1);
     let failure = place(&placement).await.expect_err("kept out");
-    assert_eq!(failure.code, job_refusal::NOT_WORTH_ENCODING);
+    assert_eq!(
+        failure.code.code(),
+        job_refusal::JobReason::NotWorthEncoding.code()
+    );
     assert_nothing_placed(&placement).await;
 }
 
@@ -690,7 +711,10 @@ async fn an_encode_that_lost_its_sources_dolby_vision_is_not_placed() {
     placement.request.dolby_vision_profile = Some(10);
     let _probe = probe_agrees_with_the_name(1920, 1080);
     let failure = place(&placement).await.expect_err("kept out");
-    assert_eq!(failure.code, job_refusal::DOLBY_VISION_LOST);
+    assert_eq!(
+        failure.code.code(),
+        job_refusal::JobReason::DolbyVisionLost.code()
+    );
     assert_eq!(
         failure.facts,
         vec![RefusalFact::new(
@@ -809,7 +833,10 @@ async fn an_episode_job_whose_file_lost_every_link_is_not_placed() {
 
     let failure = place(&placement).await.expect_err("kept out");
 
-    assert_eq!(failure.code, job_refusal::EPISODE_UNLINKED);
+    assert_eq!(
+        failure.code.code(),
+        job_refusal::JobReason::EpisodeUnlinked.code()
+    );
     assert_nothing_placed(&placement).await;
     assert!(
         episode_links_of(&placement, &placement.original_id)
@@ -879,7 +906,11 @@ async fn a_destination_another_file_holds_is_never_overwritten() {
 
         let failure = place(&placement).await.expect_err("kept out");
 
-        assert_eq!(failure.code, job_refusal::DESTINATION_TAKEN, "{name}");
+        assert_eq!(
+            failure.code.code(),
+            job_refusal::JobReason::DestinationTaken.code(),
+            "{name}"
+        );
         assert_eq!(std::fs::read(&dest).expect("still there"), b"another file");
         assert_original_kept(&placement).await;
         assert_eq!(primary_movie_files(&placement.fixture).await.len(), 1);
@@ -980,9 +1011,9 @@ async fn a_placement_cut_off_by_a_crash_after_the_file_landed_ends_placed() {
         assert_eq!(
             job_fact(&job, job_refusal::ORIGINAL_FACT),
             Some(if placed.original_removed {
-                job_refusal::ORIGINAL_REMOVED
+                job_refusal::OriginalOutcome::Removed.code()
             } else {
-                job_refusal::ORIGINAL_KEPT
+                job_refusal::OriginalOutcome::Kept.code()
             }),
             "{name}"
         );
@@ -1042,13 +1073,13 @@ async fn a_placement_cut_off_by_a_crash_before_the_file_landed_fails() {
             job.detail
         );
         assert_eq!(
-            job.reason.as_deref(),
-            Some(job_refusal::DIED_WITH_SCRYER),
+            job.reason.as_ref().map(|reason| reason.code()),
+            Some(job_refusal::JobReason::DiedWithScryer.code()),
             "{name}"
         );
         assert_eq!(
             job_fact(&job, job_refusal::PHASE_FACT),
-            Some(job_refusal::PHASE_PLACEMENT),
+            Some(job_refusal::InProcessPhase::Placement.code()),
             "{name}"
         );
         assert_original_kept(&placement).await;
@@ -1117,7 +1148,7 @@ async fn a_placement_whose_check_died_with_scryer_fails_without_checking_again()
         held.placement_settle = true;
         // The deaths a job is let pass under its placement are spent.
         held.ledger.scryer_deaths = vec![crate::transcoding::jobs::TranscodePhaseDeaths {
-            phase: job_refusal::PHASE_PLACEMENT.to_string(),
+            phase: job_refusal::InProcessPhase::Placement.into(),
             count: crate::transcoding::jobs::SCRYER_DEATHS_ALLOWED,
         }];
         jobs.update(&held, None).await.expect("check recorded");
@@ -1138,13 +1169,13 @@ async fn a_placement_whose_check_died_with_scryer_fails_without_checking_again()
             job.detail
         );
         assert_eq!(
-            job.reason.as_deref(),
-            Some(job_refusal::DIED_WITH_SCRYER),
+            job.reason.as_ref().map(|reason| reason.code()),
+            Some(job_refusal::JobReason::DiedWithScryer.code()),
             "{name}"
         );
         assert_eq!(
             job_fact(&job, job_refusal::PHASE_FACT),
-            Some(job_refusal::PHASE_PLACEMENT),
+            Some(job_refusal::InProcessPhase::Placement.code()),
             "{name}"
         );
         assert_eq!(job_fact(&job, job_refusal::PLACED_MEDIA_FILE_FACT), None);
@@ -1235,7 +1266,7 @@ async fn job_waiting_with(
     })
     .await;
     assert_eq!(
-        job.reason.as_deref(),
+        job.reason.as_ref().map(|reason| reason.code()),
         Some(reason),
         "{:?} {:?} {:?}",
         job.state,
@@ -1334,7 +1365,7 @@ async fn a_placement_that_may_pass_waits_with_its_file_and_is_placed_once_it_can
     let job = job_waiting_with(
         &app,
         &placement,
-        job_refusal::PLACEMENT_WAITING_FOR_SPACE,
+        job_refusal::JobReason::PlacementWaitingForSpace.code(),
         "1",
     )
     .await;
@@ -1355,7 +1386,10 @@ async fn a_placement_that_may_pass_waits_with_its_file_and_is_placed_once_it_can
         .expect("the run is active");
     assert_eq!(run.status, crate::JobRunStatus::Queued);
     let slot = run.activity.queue.expect("the run waits");
-    assert_eq!(slot.waiting_for, job_refusal::PLACEMENT_WAITING_FOR_SPACE);
+    assert_eq!(
+        slot.waiting_for,
+        job_refusal::JobReason::PlacementWaitingForSpace.code()
+    );
     assert_eq!(slot.reason_facts, job.reason_facts);
     assert!(output.exists(), "the joined file is kept");
     assert_nothing_placed(&placement).await;
@@ -1373,7 +1407,13 @@ async fn a_placement_that_may_pass_waits_with_its_file_and_is_placed_once_it_can
     queue.set_placement_retry_first(Duration::ZERO);
     queue.set_library_free(u64::MAX);
     recheck_round(&app).await;
-    let job = job_waiting_with(&app, &placement, job_refusal::PLACEMENT_WAITING, "2").await;
+    let job = job_waiting_with(
+        &app,
+        &placement,
+        job_refusal::JobReason::PlacementWaiting.code(),
+        "2",
+    )
+    .await;
     assert_eq!(job.state, TranscodeJobState::Assembling);
     assert!(output.exists(), "the joined file is kept");
     assert_nothing_placed(&placement).await;
@@ -1408,7 +1448,7 @@ async fn a_waiting_placement_can_be_cancelled() {
     job_waiting_with(
         &app,
         &placement,
-        job_refusal::PLACEMENT_WAITING_FOR_SPACE,
+        job_refusal::JobReason::PlacementWaitingForSpace.code(),
         "1",
     )
     .await;
@@ -1441,7 +1481,7 @@ async fn no_placement_starts_once_a_shutdown_has_begun() {
     let job = job_waiting_with(
         &app,
         &placement,
-        job_refusal::PLACEMENT_WAITING_FOR_SPACE,
+        job_refusal::JobReason::PlacementWaitingForSpace.code(),
         "1",
     )
     .await;
@@ -1461,8 +1501,8 @@ async fn no_placement_starts_once_a_shutdown_has_begun() {
     assert_eq!(after.state, TranscodeJobState::Assembling);
     assert_eq!(after.updated_at, job.updated_at, "nothing is written");
     assert_eq!(
-        after.reason.as_deref(),
-        Some(job_refusal::PLACEMENT_WAITING_FOR_SPACE)
+        after.reason.as_ref().map(|reason| reason.code()),
+        Some(job_refusal::JobReason::PlacementWaitingForSpace.code())
     );
     assert!(output.exists(), "the joined file is kept");
     assert_nothing_placed(&placement).await;
@@ -1500,7 +1540,11 @@ async fn a_transcode_whose_source_cannot_be_recorded_is_not_placed() {
 
         let failure = place(&placement).await.expect_err("not placed");
 
-        assert_eq!(failure.code, job_refusal::PLACEMENT_FAILED, "{choice:?}");
+        assert_eq!(
+            failure.code.code(),
+            job_refusal::JobReason::PlacementFailed.code(),
+            "{choice:?}"
+        );
         assert_nothing_placed(&placement).await;
     }
 }
@@ -1941,7 +1985,7 @@ async fn an_imported_file_the_profile_cannot_plan_for_shows_why() {
         panic!("one run: {runs:?}");
     };
     assert_eq!(run.status, crate::JobRunStatus::Failed);
-    assert_eq!(run.activity.outcome_reason.as_deref(), Some(*reason));
+    assert_eq!(run.activity.outcome_reason.as_deref(), Some(reason.code()));
     assert_eq!(
         run.activity.subject.media_file_id.as_deref(),
         Some(placement.original_id.as_str())
@@ -2078,7 +2122,10 @@ async fn a_kept_name_another_file_holds_is_not_passed_over() {
 
     let failure = place(&placement).await.expect_err("kept out");
 
-    assert_eq!(failure.code, job_refusal::DESTINATION_TAKEN);
+    assert_eq!(
+        failure.code.code(),
+        job_refusal::JobReason::DestinationTaken.code()
+    );
     assert!(
         !folder
             .join("synthetic.placement.original.1080p.2.enc.mkv")

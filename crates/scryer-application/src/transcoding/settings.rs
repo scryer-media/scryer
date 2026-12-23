@@ -125,7 +125,7 @@ impl AppUseCase {
 pub(super) fn schedule_refusal((problem, index): (ScheduleProblem, usize)) -> AppError {
     match problem {
         ScheduleProblem::TooManyWindows => AppError::validation_refused_with_facts(
-            refusal::TOO_MANY_WINDOWS,
+            refusal::ScheduleReason::TooManyWindows.code(),
             format!("A transcoding schedule holds at most {MAX_WINDOWS} windows."),
             vec![RefusalFact::new(
                 refusal::MAX_WINDOWS_FACT,
@@ -133,7 +133,7 @@ pub(super) fn schedule_refusal((problem, index): (ScheduleProblem, usize)) -> Ap
             )],
         ),
         ScheduleProblem::NoDays => AppError::validation_refused_with_facts(
-            refusal::WINDOW_WITHOUT_DAYS,
+            refusal::ScheduleReason::WindowWithoutDays.code(),
             format!("Transcoding window {} names no day.", index + 1),
             vec![RefusalFact::new(
                 refusal::WINDOW_INDEX_FACT,
@@ -141,7 +141,7 @@ pub(super) fn schedule_refusal((problem, index): (ScheduleProblem, usize)) -> Ap
             )],
         ),
         ScheduleProblem::TimeInvalid => AppError::validation_refused_with_facts(
-            refusal::WINDOW_TIME_INVALID,
+            refusal::ScheduleReason::WindowTimeInvalid.code(),
             format!(
                 "Transcoding window {} needs a start and end time between 00:00 and 23:59.",
                 index + 1

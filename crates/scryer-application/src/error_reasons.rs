@@ -6162,7 +6162,11 @@ pub mod archive_workspace_health {
     }
 }
 
+pub mod disc;
+
 pub mod import {
+    use super::disc::DiscImportReason;
+
     /// Cannot safely upgrade this file because no configured media root could be resolved.
     pub const MEDIA_ROOT_REQUIRED: &str = "IMPORT_MEDIA_ROOT_REQUIRED";
     /// Refusing to upgrade because the old file is outside the current media roots; keep the old root configured until existing files are moved, replaced, or deleted.
@@ -6652,41 +6656,41 @@ pub mod import {
     /// The import names a quality profile the title does not have, or no longer has, so it is held for manual import.
     pub const QUALITY_PROFILE_NOT_ON_TITLE: &str = "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE";
     /// The disc does not say which of its titles is the film: no title, too many, several of similar length, or a DVD title whose play order, and so whose length, is not known. Carries [`DISC_CANDIDATE_COUNT_FACT`] and [`DISC_TOP_DURATIONS_FACT`], and [`DISC_TITLE_FACT`] for such a DVD title.
-    pub const DISC_TITLE_UNCLEAR: &str = "IMPORT_DISC_TITLE_UNCLEAR";
+    pub const DISC_TITLE_UNCLEAR: &str = DiscImportReason::TitleUnclear.code();
     /// The chosen title's stream list is not the same for every clip it plays, names a stream that cannot be carried over, or (on a DVD) has subpictures without a palette or a video object file missing from the folder. Carries [`DISC_PLAY_ITEM_FACT`], [`DISC_STREAM_CATEGORY_FACT`] and [`DISC_STREAM_POSITION_FACT`].
-    pub const DISC_STREAMS_UNCLEAR: &str = "IMPORT_DISC_STREAMS_UNCLEAR";
+    pub const DISC_STREAMS_UNCLEAR: &str = DiscImportReason::StreamsUnclear.code();
     /// A title long enough to be the film is still scrambled. Carries [`DISC_TITLE_FACT`].
-    pub const DISC_SCRAMBLED: &str = "IMPORT_DISC_SCRAMBLED";
+    pub const DISC_SCRAMBLED: &str = DiscImportReason::Scrambled.code();
     /// The disc's index or one of its playlists is missing or cannot be read. Carries [`DISC_TITLE_FACT`] when a playlist is the cause.
-    pub const DISC_NAVIGATION_INCOMPLETE: &str = "IMPORT_DISC_NAVIGATION_INCOMPLETE";
+    pub const DISC_NAVIGATION_INCOMPLETE: &str = DiscImportReason::NavigationIncomplete.code();
     /// The title that would be the film has more than one camera angle. Carries [`DISC_ANGLE_COUNT_FACT`].
-    pub const DISC_MULTI_ANGLE: &str = "IMPORT_DISC_MULTI_ANGLE";
+    pub const DISC_MULTI_ANGLE: &str = DiscImportReason::MultiAngle.code();
     /// The disc starts its titles from Java programs and no disc lookup named the film's title.
-    pub const DISC_BDJ_UNRESOLVED: &str = "IMPORT_DISC_BDJ_UNRESOLVED";
+    pub const DISC_BDJ_UNRESOLVED: &str = DiscImportReason::BdjUnresolved.code();
     /// The only titles long enough to be the film hold on a still or wait for input. Carries [`DISC_TITLE_FACT`].
-    pub const DISC_STILL_OR_INTERACTIVE: &str = "IMPORT_DISC_STILL_OR_INTERACTIVE";
+    pub const DISC_STILL_OR_INTERACTIVE: &str = DiscImportReason::StillOrInteractive.code();
     /// The disc is not a Blu-ray or a DVD, so it cannot be turned into one movie file. Carries [`DISC_FORMAT_FACT`].
-    pub const DISC_FORMAT_UNSUPPORTED: &str = "IMPORT_DISC_FORMAT_UNSUPPORTED";
+    pub const DISC_FORMAT_UNSUPPORTED: &str = DiscImportReason::FormatUnsupported.code();
     /// The disc's film is clear and its quality profile names a transcode profile, so a transcode job turns it into one Matroska file; the import is processing until that job places it.
-    pub const DISC_REMUX_QUEUED: &str = "IMPORT_DISC_REMUX_QUEUED";
+    pub const DISC_REMUX_QUEUED: &str = DiscImportReason::RemuxQueued.code();
     /// The transcode job that copied the disc's film ended without placing it: it failed, was refused or was cancelled. The import is held as it was before the copy, for the operator to copy it again or pick a title in Manual Import; the result's `disc_copy_end` carries the job and its own reason.
-    pub const DISC_REMUX_ENDED: &str = "IMPORT_DISC_REMUX_ENDED";
+    pub const DISC_REMUX_ENDED: &str = DiscImportReason::RemuxEnded.code();
     /// The disc's film is clear, but the title's quality profile names no transcode profile, so nothing can turn the disc into one file and the import is held.
-    pub const DISC_NO_REMUX_POLICY: &str = "IMPORT_DISC_NO_REMUX_POLICY";
+    pub const DISC_NO_REMUX_POLICY: &str = DiscImportReason::NoRemuxPolicy.code();
     /// A play item of the chosen title starts or ends inside a program sequence of its clip other than the one it plays, or a DVD cell of it has no presentation times, so it cannot be copied as one byte range. Carries [`DISC_PLAY_ITEM_FACT`].
-    pub const DISC_SEAM_UNALIGNED: &str = "IMPORT_DISC_SEAM_UNALIGNED";
+    pub const DISC_SEAM_UNALIGNED: &str = DiscImportReason::SeamUnaligned.code();
     /// The chosen title needs more byte ranges than one source carries, or a range that does not fit in 64 bits.
-    pub const DISC_LAYOUT_TOO_LARGE: &str = "IMPORT_DISC_LAYOUT_TOO_LARGE";
+    pub const DISC_LAYOUT_TOO_LARGE: &str = DiscImportReason::LayoutTooLarge.code();
     /// The chosen title has a Dolby Vision enhancement layer that cannot be carried: it does not play exactly one layer path over the same clips as the title, or a clip does not hold exactly one layer stream on the same packet id. The title is held rather than copied without it. Carries [`DISC_DOLBY_VISION_CHECK_FACT`], and [`DISC_PLAY_ITEM_FACT`] when one play item is the cause.
-    pub const DISC_DOLBY_VISION_UNCLEAR: &str = "IMPORT_DISC_DOLBY_VISION_UNCLEAR";
+    pub const DISC_DOLBY_VISION_UNCLEAR: &str = DiscImportReason::DolbyVisionUnclear.code();
     /// The chosen title has Dolby Vision and the transcode profile would lose it: the profile copies the video and converts the audio, or it keeps Dolby Vision but encodes with settings that rule out every encoder that writes it (GPU only, a pinned encoder other than SVT-AV1, libaom or x265, or 8 bits). A profile that copies every track, or encodes to 10-bit AV1 with SVT-AV1 or libaom or to 10-bit HEVC with x265, keeps it, so the title is held rather than written without it.
-    pub const DISC_DOLBY_VISION_NEEDS_REMUX: &str = "IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX";
+    pub const DISC_DOLBY_VISION_NEEDS_REMUX: &str = DiscImportReason::DolbyVisionNeedsRemux.code();
     /// Another title of this download's disc, or the title of another of its discs, is already being copied into a movie file for this import, so this pick was not copied.
-    pub const DISC_OTHER_TITLE_QUEUED: &str = "IMPORT_DISC_OTHER_TITLE_QUEUED";
+    pub const DISC_OTHER_TITLE_QUEUED: &str = DiscImportReason::OtherTitleQueued.code();
     /// This download's disc import already placed a movie file copied from the disc, so no other pick of the download is queued or copied. The library file is kept.
-    pub const DISC_TITLE_ALREADY_PLACED: &str = "IMPORT_DISC_TITLE_ALREADY_PLACED";
+    pub const DISC_TITLE_ALREADY_PLACED: &str = DiscImportReason::TitleAlreadyPlaced.code();
     /// The download is a Blu-ray folder, but the host that runs Scryer turned transcoding off with `SCRYER_DISABLE_TRANSCODING`, so nothing can turn the disc into a movie file and the import is held for review. The download and its files are kept.
-    pub const DISC_TRANSCODING_DISABLED: &str = "IMPORT_DISC_TRANSCODING_DISABLED";
+    pub const DISC_TRANSCODING_DISABLED: &str = DiscImportReason::TranscodingDisabled.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         DISC_TITLE_UNCLEAR,
@@ -7188,7 +7192,7 @@ pub mod media {
         "MEDIA_REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED";
     /// The requested disc title does not exist.
     pub const REQUESTED_DISC_TITLE_DOES_NOT_EXIST: &str =
-        "MEDIA_REQUESTED_DISC_TITLE_DOES_NOT_EXIST";
+        super::disc::DiscImportReason::RequestedTitleMissing.code();
     /// Media source or selection changed during inspection; refresh and retry.
     pub const SOURCE_SELECTION_CHANGED_DURING_INSPECTION: &str =
         "MEDIA_SOURCE_SELECTION_CHANGED_DURING_INSPECTION";
@@ -7550,53 +7554,53 @@ mod tests {
             ("DOWNLOAD_ORIGIN_", download_origin::ALL),
             (
                 "TRANSCODE_PROFILE_",
-                crate::transcode_profiles::refusal::ALL,
+                crate::transcode_profiles::refusal::TranscodeProfileReason::CODES,
             ),
-            ("TRANSCODE_SCHEDULE_", crate::transcoding::refusal::ALL),
+            ("TRANSCODE_SCHEDULE_", crate::transcoding::refusal::ScheduleReason::CODES),
             (
                 "TRANSCODE_DISABLED_",
-                crate::transcoding::availability::refusal::ALL,
+                crate::transcoding::availability::refusal::AvailabilityReason::CODES,
             ),
             (
                 "TRANSCODE_WORKER_",
-                crate::transcoding::workers::refusal::ALL,
+                crate::transcoding::workers::refusal::WorkerReason::CODES,
             ),
             (
                 "TRANSCODE_WORKER_SCHEDULE_",
                 crate::transcoding::worker_schedule::WorkerScheduleRefusal::CODES,
             ),
-            ("TRANSCODE_JOB_", crate::transcoding::jobs::refusal::ALL),
+            ("TRANSCODE_JOB_", crate::transcoding::jobs::refusal::JobReason::CODES),
             (
                 "TRANSCODE_STORAGE_MAPPING_",
-                crate::transcoding::storage_mappings::refusal::ALL,
+                crate::transcoding::storage_mappings::refusal::StorageMappingReason::CODES,
             ),
             (
                 "TRANSCODE_MAPPED_SOURCE_",
-                crate::transcoding::storage_mappings::refusal::unavailable::ALL,
+                crate::transcoding::storage_mappings::refusal::unavailable::MappedSourceReason::CODES,
             ),
             (
                 "TRANSCODE_SSH_HOST_",
-                crate::transcoding::ssh_hosts::refusal::ALL,
+                crate::transcoding::ssh_hosts::refusal::SshHostReason::CODES,
             ),
             (
                 "TRANSCODE_STARTED_WORKER_",
-                crate::transcoding::started_workers::refusal::ALL,
+                crate::transcoding::started_workers::refusal::StartedWorkerReason::CODES,
             ),
             (
                 "TRANSCODE_SSH_WORKER_",
-                crate::transcoding::ssh_workers::refusal::ALL,
+                crate::transcoding::ssh_workers::refusal::SshWorkerReason::CODES,
             ),
             (
                 "TRANSCODE_LOCAL_FFMPEG_",
-                crate::transcoding::local_ffmpeg::refusal::ALL,
+                crate::transcoding::local_ffmpeg::refusal::LocalFfmpegReason::CODES,
             ),
             (
                 "TRANSCODE_MANAGED_WORKER_",
-                crate::transcoding::local_ffmpeg::refusal::worker::ALL,
+                crate::transcoding::local_ffmpeg::refusal::worker::ManagedWorkerReason::CODES,
             ),
             (
                 "TRANSCODE_LOCAL_WORKER_EXIT_",
-                crate::transcoding::local_worker::exit_reason::ALL,
+                crate::transcoding::local_worker::LocalWorkerExit::CODES,
             ),
             (
                 "TRANSCODE_LOCAL_WORKER_",
@@ -7604,7 +7608,7 @@ mod tests {
             ),
             (
                 "TRANSCODE_TEST_",
-                crate::transcode_profiles::arguments_test::refusal::ALL,
+                crate::transcode_profiles::arguments_test::refusal::ArgumentsTestReason::CODES,
             ),
             // The worker link's own health codes, passed through unchanged.
             ("WORKER_", scryer_transcode_link::checkin::codes::ALL),

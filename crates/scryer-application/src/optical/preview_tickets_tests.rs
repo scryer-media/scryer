@@ -106,14 +106,20 @@ async fn a_ticket_opens_its_file_until_it_lapses() {
         .optical_preview_file_by_ticket(&issued.ticket, IMPORT_ID, 0, 0)
         .await
         .unwrap_err();
-    assert_eq!(error.reason(), Some(refusal::PREVIEW_TICKET_EXPIRED));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::OpticalReason::PreviewTicketExpired.code())
+    );
     // A lapsed ticket is dropped: asked again, Scryer no longer holds it.
     let error = harness
         .app
         .optical_preview_file_by_ticket(&issued.ticket, IMPORT_ID, 0, 0)
         .await
         .unwrap_err();
-    assert_eq!(error.reason(), Some(refusal::PREVIEW_TICKET_INVALID));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::OpticalReason::PreviewTicketInvalid.code())
+    );
     assert!(harness.previews().tickets.is_empty());
 }
 
@@ -133,7 +139,7 @@ async fn a_ticket_opens_no_other_file_and_none_is_made_up() {
             .unwrap_err();
         assert_eq!(
             error.reason(),
-            Some(refusal::PREVIEW_TICKET_INVALID),
+            Some(refusal::OpticalReason::PreviewTicketInvalid.code()),
             "{import} {number} {index}"
         );
     }
@@ -142,7 +148,10 @@ async fn a_ticket_opens_no_other_file_and_none_is_made_up() {
         .optical_preview_file_by_ticket("not-a-ticket", IMPORT_ID, 0, 0)
         .await
         .unwrap_err();
-    assert_eq!(error.reason(), Some(refusal::PREVIEW_TICKET_INVALID));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::OpticalReason::PreviewTicketInvalid.code())
+    );
     // The right file still opens with it.
     harness
         .app
@@ -168,7 +177,10 @@ async fn a_ticket_is_refused_to_whoever_may_not_see_the_previews_and_for_a_missi
         .issue_optical_preview_ticket(&harness.admin, IMPORT_ID, 1, 0)
         .await
         .unwrap_err();
-    assert_eq!(error.reason(), Some(refusal::PREVIEW_NOT_FOUND));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::OpticalReason::PreviewNotFound.code())
+    );
     assert!(harness.previews().tickets.is_empty());
 }
 
@@ -230,7 +242,10 @@ async fn an_ended_import_refuses_its_tickets_and_drops_them() {
         .optical_preview_file_by_ticket(&issued.ticket, IMPORT_ID, 0, 0)
         .await
         .unwrap_err();
-    assert_eq!(error.reason(), Some(refusal::IMPORT_ENDED));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::OpticalReason::ImportEnded.code())
+    );
     assert!(harness.previews().tickets.is_empty());
 }
 
@@ -244,7 +259,7 @@ async fn tickets_go_with_the_import_previews() {
         .unwrap();
     harness
         .app
-        .end_optical_previews_of(IMPORT_ID, refusal::IMPORT_CANCELLED)
+        .end_optical_previews_of(IMPORT_ID, refusal::OpticalReason::ImportCancelled)
         .await;
     assert!(harness.previews().tickets.is_empty());
     let error = harness
@@ -252,5 +267,8 @@ async fn tickets_go_with_the_import_previews() {
         .optical_preview_file_by_ticket(&issued.ticket, IMPORT_ID, 0, 0)
         .await
         .unwrap_err();
-    assert_eq!(error.reason(), Some(refusal::PREVIEW_TICKET_INVALID));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::OpticalReason::PreviewTicketInvalid.code())
+    );
 }

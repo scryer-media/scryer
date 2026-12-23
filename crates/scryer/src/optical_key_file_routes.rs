@@ -261,14 +261,18 @@ mod tests {
             send(Some(admin_token.clone()), OPTICAL_KEY_FILES_PATH).await,
             (
                 StatusCode::BAD_REQUEST,
-                scryer_application::optical::refusal::KEY_FILE_NAME_INVALID.to_owned()
+                scryer_application::optical::refusal::OpticalReason::KeyFileNameInvalid
+                    .code()
+                    .to_owned()
             )
         );
         assert_eq!(
             send(Some(admin_token), "/api/optical/key-files?name=a%2Fb").await,
             (
                 StatusCode::BAD_REQUEST,
-                scryer_application::optical::refusal::KEY_FILE_NAME_INVALID.to_owned()
+                scryer_application::optical::refusal::OpticalReason::KeyFileNameInvalid
+                    .code()
+                    .to_owned()
             )
         );
     }

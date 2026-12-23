@@ -15,6 +15,8 @@ use async_trait::async_trait;
 
 use serde::{Deserialize, Serialize};
 
+use crate::reason_codes::StoredReason;
+
 use super::plan::{PassOpus, PassResume, PlannedSourceFormat, PlannedTrack, TranscodePass};
 
 /// How far before the earliest place a run needs it seeks the source: the
@@ -122,7 +124,7 @@ pub struct StartedOver {
     /// The run that started over.
     pub run: u32,
     /// A `TRANSCODE_JOB_RESUME_*` code.
-    pub reason: String,
+    pub reason: crate::reason_codes::StoredReason<super::refusal::JobReason>,
 }
 
 /// What a job holds for its runs to go on from.
@@ -164,8 +166,8 @@ pub struct SegmentTimes {
 /// Why a held piece could not be read for where it ends.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PieceReadFailure {
-    /// The join's reason code, when it gave one.
-    pub code: Option<String>,
+    /// The reason, when there is one.
+    pub code: Option<StoredReason<super::refusal::PieceReason>>,
     pub detail: String,
 }
 
@@ -414,7 +416,7 @@ pub async fn place_opus_tracks(
                 (
                     index,
                     PieceReadFailure {
-                        code: Some(super::refusal::RESUME_OPUS_PHASE_BREAK.to_string()),
+                        code: Some(super::refusal::JobReason::ResumeOpusPhaseBreak.into()),
                         detail: "no seek within reach starts the decoder on one phase".to_string(),
                     },
                 )

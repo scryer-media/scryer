@@ -107,9 +107,9 @@ impl PlacedTranscode {
             RefusalFact::new(
                 refusal::ORIGINAL_FACT,
                 if self.original_removed {
-                    refusal::ORIGINAL_REMOVED
+                    refusal::OriginalOutcome::Removed.code()
                 } else {
-                    refusal::ORIGINAL_KEPT
+                    refusal::OriginalOutcome::Kept.code()
                 },
             ),
         ]
@@ -119,7 +119,7 @@ impl PlacedTranscode {
 /// Why a transcode was not placed. The original is untouched.
 #[derive(Debug)]
 pub(crate) struct PlacementFailure {
-    pub code: &'static str,
+    pub code: refusal::JobReason,
     pub facts: Vec<RefusalFact>,
     pub detail: Option<String>,
     pub message: &'static str,
@@ -167,7 +167,7 @@ pub(crate) fn placement_error_may_pass(error: &AppError) -> bool {
 }
 
 impl PlacementFailure {
-    pub(crate) fn new(code: &'static str, message: &'static str) -> Self {
+    pub(crate) fn new(code: refusal::JobReason, message: &'static str) -> Self {
         Self {
             code,
             facts: Vec::new(),
@@ -192,7 +192,7 @@ impl PlacementFailure {
     /// may pass, a verdict otherwise.
     pub(crate) fn placement(error: AppError) -> Self {
         let failure = Self::new(
-            refusal::PLACEMENT_FAILED,
+            refusal::JobReason::PlacementFailed,
             "the verified transcode could not be placed; the original was left as it was",
         );
         let failure = if placement_error_may_pass(&error) {
@@ -249,7 +249,7 @@ pub(crate) fn kept_transcode_path(original_path: &Path, number: u32) -> PathBuf 
 /// names that is free or already holds this job's own output, passing over
 /// names held by another encode kept beside the same original. Any other
 /// file at a name refuses the placement there with
-/// [`refusal::DESTINATION_TAKEN`]; nothing is overwritten. The names are
+/// [`refusal::JobReason::DestinationTaken`]; nothing is overwritten. The names are
 /// tried in one order, so a run that stopped after placing its output finds
 /// it again by its size and BLAKE3 instead of writing another.
 ///
@@ -316,13 +316,13 @@ async fn quality_profile_original_choice(
         .await
         .map_err(|error| {
             if error.validation_reason()
-                == Some(crate::transcode_profiles::refusal::ORIGINAL_NOT_CHOSEN)
+                == Some(crate::transcode_profiles::refusal::TranscodeProfileReason::OriginalNotChosen.code())
             {
                 PlacementFailure::new(
-                    refusal::ORIGINAL_NOT_CHOSEN,
+                    refusal::JobReason::OriginalNotChosen,
                     "the quality profile has no keep or delete choice for the original; the original was left as it was",
                 )
-                .retried(Some(refusal::ORIGINAL_NOT_CHOSEN))
+                .retried(Some(refusal::JobReason::OriginalNotChosen.code()))
                 .with_detail(error)
             } else {
                 PlacementFailure::placement(error)
@@ -360,13 +360,13 @@ async fn unchanged_original(
         .filter(|file| file.file_path == job.source_path)
         .ok_or_else(|| {
             PlacementFailure::new(
-                refusal::SOURCE_MOVED,
+                refusal::JobReason::SourceMoved,
                 "the original was replaced, moved or deleted before its transcode was placed",
             )
         })?;
     if u64::try_from(original.size_bytes).ok() != Some(job.source_size) {
         let mut failure = PlacementFailure::new(
-            refusal::SOURCE_CHANGED,
+            refusal::JobReason::SourceChanged,
             "the original changed before its transcode was placed",
         );
         failure.facts = vec![
@@ -423,19 +423,19 @@ async fn placement_start(
         .map(PathBuf::from)
         .ok_or_else(|| {
             PlacementFailure::new(
-                refusal::PLACEMENT_FAILED,
+                refusal::JobReason::PlacementFailed,
                 "the transcode has no joined file to place",
             )
         })?;
     let output_size = job.output_size.ok_or_else(|| {
         PlacementFailure::new(
-            refusal::PLACEMENT_FAILED,
+            refusal::JobReason::PlacementFailed,
             "the transcode's joined file has no recorded size",
         )
     })?;
     if job.shrinks && output_size >= job.source_size {
         let mut failure = PlacementFailure::new(
-            refusal::NOT_WORTH_ENCODING,
+            refusal::JobReason::NotWorthEncoding,
             "the transcode is not smaller than its original, so it was kept out of the library",
         );
         failure.facts = vec![
@@ -488,7 +488,7 @@ async fn placement_choice(
         .map_err(PlacementFailure::placement)?
         .ok_or_else(|| {
             PlacementFailure::new(
-                refusal::SOURCE_MOVED,
+                refusal::JobReason::SourceMoved,
                 "the title the transcode belongs to no longer exists",
             )
         })?;
@@ -527,7 +527,7 @@ pub(crate) async fn destination_taken_before_encode(
         _ => match placement_choice(app, job, &original).await {
             Ok((_, _, remove)) => remove,
             Err(failure) => {
-                tracing::debug!(job_id = %job.job_id, reason = failure.code, "the transcode's destination is checked at placement");
+                tracing::debug!(job_id = %job.job_id, reason = failure.code.code(), "the transcode's destination is checked at placement");
                 return None;
             }
         },
@@ -567,7 +567,7 @@ pub(crate) async fn destination_taken_for(
     };
     match checked {
         Ok(()) => None,
-        Err(failure) if failure.code == refusal::DESTINATION_TAKEN => Some(failure),
+        Err(failure) if failure.code == refusal::JobReason::DestinationTaken => Some(failure),
         Err(failure) => {
             tracing::debug!(job_id = %job.job_id, detail = ?failure.detail, "the transcode's destination is checked at placement");
             None
@@ -577,7 +577,7 @@ pub(crate) async fn destination_taken_for(
 
 fn destination_taken(dest: &Path) -> PlacementFailure {
     let mut failure = PlacementFailure::new(
-        refusal::DESTINATION_TAKEN,
+        refusal::JobReason::DestinationTaken,
         "another file is where the transcode would be placed; nothing was overwritten and the original was left as it was",
     );
     failure.facts = vec![RefusalFact::new(
@@ -638,7 +638,7 @@ pub(crate) async fn place_transcode_output(
     .await
     .map_err(|rejection| {
         let mut failure = PlacementFailure::new(
-            refusal::OUTPUT_REJECTED,
+            refusal::JobReason::OutputRejected,
             "the transcode failed verification, so it was kept out of the library",
         )
         .with_detail(&rejection.message);
@@ -678,7 +678,7 @@ pub(crate) async fn place_transcode_output(
         .map_err(PlacementFailure::placement)?;
     if job.episode_id.is_some() && target_episode_ids.is_empty() {
         return Err(PlacementFailure::new(
-            refusal::EPISODE_UNLINKED,
+            refusal::JobReason::EpisodeUnlinked,
             "the file is no longer linked to any episode, so its transcode was not placed; the original was left as it was",
         ));
     }
@@ -762,7 +762,7 @@ pub(crate) async fn place_transcode_output(
             }
             crate::upgrade::UpgradeResult::Rejected(rejection) => {
                 let mut failure = PlacementFailure::new(
-                    refusal::OUTPUT_REJECTED,
+                    refusal::JobReason::OutputRejected,
                     "the transcode was refused as the original's replacement; the original was left as it was",
                 )
                 .with_detail(&rejection.message);
@@ -857,7 +857,7 @@ async fn destination_holds(
     let blake3 = job.output_blake3.clone();
     let unread = |cause: Option<&str>, error: &dyn std::fmt::Display| {
         PlacementFailure::new(
-            refusal::PLACEMENT_FAILED,
+            refusal::JobReason::PlacementFailed,
             "the place for the transcode could not be checked; the original was left as it was",
         )
         .retried(cause)
@@ -1029,7 +1029,7 @@ pub(crate) fn dolby_vision_kept(
         return Ok(());
     }
     let mut failure = PlacementFailure::new(
-        refusal::DOLBY_VISION_LOST,
+        refusal::JobReason::DolbyVisionLost,
         "the transcode lost the source's Dolby Vision, so it was kept out of the library",
     );
     failure.facts.push(RefusalFact::new(
@@ -1074,7 +1074,7 @@ pub(crate) fn expert_output_kept(
         return Ok(());
     }
     let mut failure = PlacementFailure::new(
-        refusal::EXPERT_OUTPUT_FORMAT,
+        refusal::JobReason::ExpertOutputFormat,
         "the Expert encode did not make AV1, HEVC or H.264 video in Matroska, so it was kept out of the library",
     );
     if let Some(container) = container {
@@ -1098,7 +1098,7 @@ fn verify_against_original(
 ) -> Result<(), PlacementFailure> {
     let rejected = |detail: String| {
         PlacementFailure::new(
-            refusal::OUTPUT_REJECTED,
+            refusal::JobReason::OutputRejected,
             "the transcode failed verification, so it was kept out of the library",
         )
         .with_detail(detail)
@@ -1129,13 +1129,13 @@ mod tests {
         assert!(dolby_vision_kept(None, Some(8)).is_ok());
         assert!(dolby_vision_kept(Some(10), Some(10)).is_ok());
         let lost = dolby_vision_kept(Some(10), None).unwrap_err();
-        assert_eq!(lost.code, refusal::DOLBY_VISION_LOST);
+        assert_eq!(lost.code, refusal::JobReason::DolbyVisionLost);
         assert_eq!(
             lost.facts,
             vec![RefusalFact::new(refusal::EXPECTED_DOVI_PROFILE_FACT, "10")]
         );
         let other = dolby_vision_kept(Some(10), Some(8)).unwrap_err();
-        assert_eq!(other.code, refusal::DOLBY_VISION_LOST);
+        assert_eq!(other.code, refusal::JobReason::DolbyVisionLost);
         assert_eq!(
             other.facts,
             vec![
@@ -1168,7 +1168,7 @@ mod tests {
         assert!(expert_output_kept(true, Some(&output("matroska", Codec::H264))).is_ok());
         let mpeg2 =
             expert_output_kept(true, Some(&output("matroska", Codec::Mpeg2Video))).unwrap_err();
-        assert_eq!(mpeg2.code, refusal::EXPERT_OUTPUT_FORMAT);
+        assert_eq!(mpeg2.code, refusal::JobReason::ExpertOutputFormat);
         assert_eq!(
             mpeg2.facts,
             vec![
@@ -1177,11 +1177,11 @@ mod tests {
             ]
         );
         let mp4 = expert_output_kept(true, Some(&output("mp4", Codec::Hevc))).unwrap_err();
-        assert_eq!(mp4.code, refusal::EXPERT_OUTPUT_FORMAT);
+        assert_eq!(mp4.code, refusal::JobReason::ExpertOutputFormat);
         let unread = expert_output_kept(true, None).unwrap_err();
         assert_eq!(
             (unread.code, unread.facts.len()),
-            (refusal::EXPERT_OUTPUT_FORMAT, 0)
+            (refusal::JobReason::ExpertOutputFormat, 0)
         );
     }
 

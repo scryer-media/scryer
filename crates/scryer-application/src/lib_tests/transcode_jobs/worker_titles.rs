@@ -145,7 +145,8 @@ impl HeldDisc {
 
     async fn reason(&self, job: &TranscodeJob) -> (TranscodeJobState, Option<String>) {
         let job = self.f.job(&job.id).await;
-        (job.state, job.reason)
+        let reason = job.reason.map(|reason| reason.code().to_string());
+        (job.state, reason)
     }
 }
 
@@ -316,12 +317,18 @@ async fn a_title_is_not_started_where_it_does_not_fit() {
 #[tokio::test]
 async fn a_title_that_does_not_join_is_held_as_scryers_own_would_be() {
     for (fault, reason) in [
-        (DiscAppendFault::SeamCheck, refusal::DISC_SEAM_CHECK_FAILED),
+        (
+            DiscAppendFault::SeamCheck,
+            refusal::JobReason::DiscSeamCheckFailed.code(),
+        ),
         (
             DiscAppendFault::DolbyVision,
-            refusal::DISC_DOLBY_VISION_NOT_CARRIED,
+            refusal::JobReason::DiscDolbyVisionNotCarried.code(),
         ),
-        (DiscAppendFault::Tracks, refusal::DISC_TRACK_MISMATCH),
+        (
+            DiscAppendFault::Tracks,
+            refusal::JobReason::DiscTrackMismatch.code(),
+        ),
     ] {
         let held = encoding_disc().await;
         let job = held.making().await;
@@ -356,7 +363,7 @@ async fn a_title_its_worker_could_not_read_is_held() {
             held.reason(&job).await,
             (
                 TranscodeJobState::Failed,
-                Some(refusal::SOURCE_NOT_ANALYZED.to_string())
+                Some(refusal::JobReason::SourceNotAnalyzed.code().to_string())
             )
         );
     }
@@ -493,7 +500,7 @@ async fn a_title_follows_the_schedule_of_its_worker_and_the_pause_switch() {
     let first = held.job_of(TITLES[0]).await;
     assert_eq!(
         held.f.waiting_for(&first).await.as_deref(),
-        Some(refusal::WAITING_FOR_SCHEDULE)
+        Some(refusal::JobReason::WaitingForSchedule.code())
     );
 
     app.transcode_queue().set_schedule_now(at(19));
@@ -514,7 +521,7 @@ async fn a_title_follows_the_schedule_of_its_worker_and_the_pause_switch() {
         held.reason(&job).await,
         (
             TranscodeJobState::Paused,
-            Some(refusal::PAUSED_BY_PAUSE_SWITCH.to_string())
+            Some(refusal::JobReason::PausedByPauseSwitch.code().to_string())
         )
     );
     app.update_transcode_settings(&held.f.admin, TranscodeSettings::default())

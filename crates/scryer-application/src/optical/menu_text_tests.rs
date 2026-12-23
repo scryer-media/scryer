@@ -123,7 +123,9 @@ pub(in crate::optical) async fn end_pass(
         title: None,
         phases: Vec::new(),
         outcome,
-        code: "PASS".into(),
+        code: crate::transcoding::jobs::refusal::PassEndCode::Pass(
+            scryer_transcode_link::messages::PassEnd::Unknown,
+        ),
         facts: vec![],
         guard: None,
         detail: String::new(),

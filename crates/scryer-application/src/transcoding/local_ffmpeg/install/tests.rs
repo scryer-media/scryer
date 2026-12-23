@@ -314,7 +314,10 @@ impl Bench {
     }
 
     async fn failure_code(&self) -> Option<&'static str> {
-        self.status().await.last_failure.map(|failure| failure.code)
+        self.status()
+            .await
+            .last_failure
+            .map(|failure| failure.code.code())
     }
 }
 
@@ -441,7 +444,10 @@ async fn an_install_verifies_the_release_and_keeps_only_its_binary() {
         .install_transcode_managed_ffmpeg(&bench.admin)
         .await
         .expect_err("already installed");
-    assert_eq!(again.validation_reason(), Some(refusal::ALREADY_INSTALLED));
+    assert_eq!(
+        again.validation_reason(),
+        Some(refusal::LocalFfmpegReason::AlreadyInstalled.code())
+    );
 }
 
 #[tokio::test]
@@ -458,7 +464,10 @@ async fn an_update_replaces_the_binary_and_keeps_the_neighbours() {
         .update_transcode_managed_ffmpeg(&bench.admin)
         .await
         .expect_err("nothing newer known");
-    assert_eq!(early.validation_reason(), Some(refusal::NO_UPDATE));
+    assert_eq!(
+        early.validation_reason(),
+        Some(refusal::LocalFfmpegReason::NoUpdate.code())
+    );
 
     Release::good("9.1-scryer.7").publish(&bench.server).await;
     answer_latest(&bench.server, "n9.1-scryer.7").await;
@@ -550,14 +559,21 @@ async fn a_failed_update_leaves_the_old_binary(broken: Release, code: &'static s
 #[tokio::test]
 async fn an_update_whose_binary_fails_its_check_keeps_the_old_one() {
     for (binary, reason) in [
-        (&b"#!/bin/sh\nexit 1\n"[..], refusal::PROBE_FAILED),
+        (
+            &b"#!/bin/sh\nexit 1\n"[..],
+            refusal::LocalFfmpegReason::ProbeFailed.code(),
+        ),
         (
             &b"#!/bin/sh\necho 'ffmpeg version 6.1 Copyright (c) 2000-2023'\nexit 0\n"[..],
-            refusal::FFMPEG_TOO_OLD,
+            refusal::LocalFfmpegReason::FfmpegTooOld.code(),
         ),
     ] {
         let broken = Release::with_binary("9.1-scryer.7", binary);
-        a_failed_update_leaves_the_old_binary(broken, refusal::NEW_BINARY_CHECK_FAILED).await;
+        a_failed_update_leaves_the_old_binary(
+            broken,
+            refusal::LocalFfmpegReason::NewBinaryCheckFailed.code(),
+        )
+        .await;
         // The failure's facts, read on a bench of their own.
         let bench = Bench::new().await;
         Release::good(release::FFMPEG_DEFAULT_VERSION)
@@ -579,10 +595,16 @@ async fn an_update_whose_binary_fails_its_check_keeps_the_old_one() {
             .expect("update started");
         bench.settle().await;
         let failure = bench.status().await.last_failure.expect("failure");
-        assert_eq!(failure.code, refusal::NEW_BINARY_CHECK_FAILED);
+        assert_eq!(
+            failure.code.code(),
+            refusal::LocalFfmpegReason::NewBinaryCheckFailed.code()
+        );
         assert_eq!(failure.version.as_deref(), Some("9.1-scryer.7"));
         assert_eq!(failure.kept_version.as_deref(), Some("9.1-scryer.6"));
-        assert_eq!(failure.check_reason.as_deref(), Some(reason));
+        assert_eq!(
+            failure.check_reason.map(|reason| reason.code()),
+            Some(reason)
+        );
     }
 }
 
@@ -601,9 +623,15 @@ async fn an_install_whose_binary_fails_its_check_leaves_nothing_active() {
     let status = bench.install().await;
 
     let failure = status.last_failure.expect("failure");
-    assert_eq!(failure.code, refusal::NEW_BINARY_CHECK_FAILED);
+    assert_eq!(
+        failure.code.code(),
+        refusal::LocalFfmpegReason::NewBinaryCheckFailed.code()
+    );
     assert_eq!(failure.kept_version, None);
-    assert_eq!(failure.check_reason.as_deref(), Some(refusal::PROBE_FAILED));
+    assert_eq!(
+        failure.check_reason.map(|reason| reason.code()),
+        Some(refusal::LocalFfmpegReason::ProbeFailed.code())
+    );
     assert_eq!(status.installed_version, None);
     assert_eq!(bench.active(), None);
     bench.neighbours_survive();
@@ -614,14 +642,22 @@ async fn an_install_whose_binary_fails_its_check_leaves_nothing_active() {
 async fn an_archive_that_does_not_match_its_digest_is_refused() {
     let mut broken = Release::good("9.1-scryer.7");
     broken.artifact()["blake3"] = serde_json::json!("0".repeat(64));
-    a_failed_update_leaves_the_old_binary(broken, refusal::ARCHIVE_MISMATCH).await;
+    a_failed_update_leaves_the_old_binary(
+        broken,
+        refusal::LocalFfmpegReason::ArchiveMismatch.code(),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn an_archive_whose_sha256_differs_is_refused() {
     let mut broken = Release::good("9.1-scryer.7");
     broken.artifact()["sha256"] = serde_json::json!("f".repeat(64));
-    a_failed_update_leaves_the_old_binary(broken, refusal::ARCHIVE_MISMATCH).await;
+    a_failed_update_leaves_the_old_binary(
+        broken,
+        refusal::LocalFfmpegReason::ArchiveMismatch.code(),
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -629,14 +665,22 @@ async fn an_archive_shorter_than_its_manifest_is_refused() {
     let mut broken = Release::good("9.1-scryer.7");
     let size = broken.archive.len() + 1;
     broken.artifact()["size"] = serde_json::json!(size);
-    a_failed_update_leaves_the_old_binary(broken, refusal::ARCHIVE_MISMATCH).await;
+    a_failed_update_leaves_the_old_binary(
+        broken,
+        refusal::LocalFfmpegReason::ArchiveMismatch.code(),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn a_binary_that_does_not_match_its_digest_is_refused() {
     let mut broken = Release::good("9.1-scryer.7");
     broken.artifact()["binary_blake3"] = serde_json::json!("0".repeat(64));
-    a_failed_update_leaves_the_old_binary(broken, refusal::BINARY_MISMATCH).await;
+    a_failed_update_leaves_the_old_binary(
+        broken,
+        refusal::LocalFfmpegReason::BinaryMismatch.code(),
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -648,7 +692,8 @@ async fn an_archive_with_a_link_is_refused() {
         Entry::Symlink(b"bin/ffprobe", b"/etc/passwd"),
     ]);
     let broken = Release::of(version, archive, &binary, "bin/ffmpeg");
-    a_failed_update_leaves_the_old_binary(broken, refusal::ARCHIVE_UNSAFE).await;
+    a_failed_update_leaves_the_old_binary(broken, refusal::LocalFfmpegReason::ArchiveUnsafe.code())
+        .await;
 }
 
 #[tokio::test]
@@ -660,7 +705,8 @@ async fn an_archive_that_climbs_out_is_refused() {
         Entry::File(b"bin/ffmpeg", &binary),
     ]);
     let broken = Release::of(version, archive, &binary, "bin/ffmpeg");
-    a_failed_update_leaves_the_old_binary(broken, refusal::ARCHIVE_UNSAFE).await;
+    a_failed_update_leaves_the_old_binary(broken, refusal::LocalFfmpegReason::ArchiveUnsafe.code())
+        .await;
 }
 
 #[tokio::test]
@@ -669,28 +715,41 @@ async fn an_archive_with_an_absolute_path_is_refused() {
     let binary = binary_of(&version);
     let archive = tar_zst(&[Entry::File(b"/bin/ffmpeg", &binary)]);
     let broken = Release::of(version, archive, &binary, "bin/ffmpeg");
-    a_failed_update_leaves_the_old_binary(broken, refusal::ARCHIVE_UNSAFE).await;
+    a_failed_update_leaves_the_old_binary(broken, refusal::LocalFfmpegReason::ArchiveUnsafe.code())
+        .await;
 }
 
 #[tokio::test]
 async fn a_manifest_for_another_release_is_refused() {
     let mut broken = Release::good("9.1-scryer.7");
     broken.manifest["version"] = serde_json::json!("9.1-scryer.8");
-    a_failed_update_leaves_the_old_binary(broken, refusal::RELEASE_MANIFEST_INVALID).await;
+    a_failed_update_leaves_the_old_binary(
+        broken,
+        refusal::LocalFfmpegReason::ReleaseManifestInvalid.code(),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn a_manifest_of_another_schema_is_refused() {
     let mut broken = Release::good("9.1-scryer.7");
     broken.manifest["schema"] = serde_json::json!("scryer.ffmpeg.release.v2");
-    a_failed_update_leaves_the_old_binary(broken, refusal::RELEASE_MANIFEST_INVALID).await;
+    a_failed_update_leaves_the_old_binary(
+        broken,
+        refusal::LocalFfmpegReason::ReleaseManifestInvalid.code(),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn a_release_without_this_platform_is_refused_cleanly() {
     let mut broken = Release::good("9.1-scryer.7");
     broken.artifact()["target"] = serde_json::json!("plan9-mips");
-    a_failed_update_leaves_the_old_binary(broken, refusal::PLATFORM_UNSUPPORTED).await;
+    a_failed_update_leaves_the_old_binary(
+        broken,
+        refusal::LocalFfmpegReason::PlatformUnsupported.code(),
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -724,7 +783,7 @@ async fn a_signature_by_anyone_else_is_refused() {
 
     assert_eq!(
         bench.failure_code().await,
-        Some(refusal::RELEASE_SIGNATURE_INVALID)
+        Some(refusal::LocalFfmpegReason::ReleaseSignatureInvalid.code())
     );
     assert_eq!(names(&bench.managed), before);
     bench.neighbours_survive();
@@ -750,7 +809,7 @@ async fn the_real_verifier_refuses_a_bundle_signed_for_another_repository() {
     .expect_err("another signer");
     assert_eq!(
         pipeline::signature_failure(&refusal::FFMPEG_INSTALL, refused).validation_reason(),
-        Some(refusal::RELEASE_SIGNATURE_INVALID)
+        Some(refusal::LocalFfmpegReason::ReleaseSignatureInvalid.code())
     );
 
     // And an install that runs the real verifier refuses the release and
@@ -768,8 +827,8 @@ async fn the_real_verifier_refuses_a_bundle_signed_for_another_repository() {
         .await;
     let status = bench.install().await;
     assert_eq!(
-        status.last_failure.map(|failure| failure.code),
-        Some(refusal::RELEASE_SIGNATURE_INVALID)
+        status.last_failure.map(|failure| failure.code.code()),
+        Some(refusal::LocalFfmpegReason::ReleaseSignatureInvalid.code())
     );
     assert_eq!(status.installed_version, None);
     assert_eq!(bench.active(), None);
@@ -791,21 +850,21 @@ async fn an_unreachable_release_is_reported_and_not_kept() {
         .expect_err("unreachable");
     assert_eq!(
         refused.validation_reason(),
-        Some(refusal::RELEASE_UNREACHABLE)
+        Some(refusal::LocalFfmpegReason::ReleaseUnreachable.code())
     );
     let status = bench.status().await;
     assert_eq!(status.latest_version, None);
     assert_eq!(status.last_checked_at, None);
     assert_eq!(
-        status.last_failure.map(|failure| failure.code),
-        Some(refusal::RELEASE_UNREACHABLE)
+        status.last_failure.map(|failure| failure.code.code()),
+        Some(refusal::LocalFfmpegReason::ReleaseUnreachable.code())
     );
 
     // An install whose release is missing fails the same way.
     let status = bench.install().await;
     assert_eq!(
-        status.last_failure.map(|failure| failure.code),
-        Some(refusal::RELEASE_UNREACHABLE)
+        status.last_failure.map(|failure| failure.code.code()),
+        Some(refusal::LocalFfmpegReason::ReleaseUnreachable.code())
     );
     assert_eq!(status.installed_version, None);
 }
@@ -824,7 +883,7 @@ async fn one_install_runs_at_a_time() {
         .expect_err("in progress");
     assert_eq!(
         refused.validation_reason(),
-        Some(refusal::INSTALL_IN_PROGRESS)
+        Some(refusal::LocalFfmpegReason::InstallInProgress.code())
     );
     drop(flight);
     let refused = bench
@@ -832,7 +891,10 @@ async fn one_install_runs_at_a_time() {
         .update_transcode_managed_ffmpeg(&bench.admin)
         .await
         .expect_err("not installed");
-    assert_eq!(refused.validation_reason(), Some(refusal::NOT_INSTALLED));
+    assert_eq!(
+        refused.validation_reason(),
+        Some(refusal::LocalFfmpegReason::NotInstalled.code())
+    );
 }
 
 #[tokio::test]
@@ -994,8 +1056,8 @@ async fn an_update_pass_that_waited_keeps_the_binary_installed_meanwhile() {
     // the binary the record names.
     let status = bench.status().await;
     assert_eq!(
-        status.last_failure.map(|failure| failure.code),
-        Some(refusal::RELEASE_UNREACHABLE)
+        status.last_failure.map(|failure| failure.code.code()),
+        Some(refusal::LocalFfmpegReason::ReleaseUnreachable.code())
     );
     assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.6"));
     assert!(!status.binary_missing);
@@ -1148,8 +1210,8 @@ async fn a_record_that_cannot_be_written_is_reported_as_such() {
         .await
         .expect("status");
     assert_eq!(
-        status.last_failure.map(|failure| failure.code),
-        Some(refusal::INSTALL_WRITE_FAILED)
+        status.last_failure.map(|failure| failure.code.code()),
+        Some(refusal::LocalFfmpegReason::InstallWriteFailed.code())
     );
     assert_eq!(status.installed_version, None);
     assert_eq!(bench.active(), None);
@@ -1213,7 +1275,7 @@ async fn a_failure_settles_once_a_later_check_shows_it_no_longer_holds() {
     }
     assert_eq!(
         bench.failure_code().await,
-        Some(refusal::RELEASE_UNREACHABLE)
+        Some(refusal::LocalFfmpegReason::ReleaseUnreachable.code())
     );
     {
         let _up = answer_latest_once(&bench.server, "n9.1-scryer.6").await;
@@ -1247,7 +1309,10 @@ async fn a_failure_settles_once_a_later_check_shows_it_no_longer_holds() {
         .await
         .expect("update started");
     bench.settle().await;
-    assert_eq!(bench.failure_code().await, Some(refusal::ARCHIVE_MISMATCH));
+    assert_eq!(
+        bench.failure_code().await,
+        Some(refusal::LocalFfmpegReason::ArchiveMismatch.code())
+    );
     {
         let _four = answer_latest_once(&bench.server, "n9.1-scryer.7").await;
         bench
@@ -1256,7 +1321,10 @@ async fn a_failure_settles_once_a_later_check_shows_it_no_longer_holds() {
             .await
             .expect("looked up");
     }
-    assert_eq!(bench.failure_code().await, Some(refusal::ARCHIVE_MISMATCH));
+    assert_eq!(
+        bench.failure_code().await,
+        Some(refusal::LocalFfmpegReason::ArchiveMismatch.code())
+    );
 
     // A newer release replaces it as the one to take, which settles it.
     {
@@ -1283,7 +1351,10 @@ async fn an_older_glibc_is_refused_before_the_archive_is_downloaded() {
     let status = bench.install().await;
 
     let failure = status.last_failure.expect("refused");
-    assert_eq!(failure.code, refusal::GLIBC_TOO_OLD);
+    assert_eq!(
+        failure.code.code(),
+        refusal::LocalFfmpegReason::GlibcTooOld.code()
+    );
     assert_eq!(failure.host_glibc.as_deref(), Some("2.17"));
     assert_eq!(failure.required_glibc.as_deref(), Some("2.28"));
     assert_eq!(status.installed_version, None);
@@ -1376,7 +1447,7 @@ async fn the_published_default_release_passes_the_real_signature_check() {
         );
         assert_eq!(
             pipeline::signature_failure(&refusal::FFMPEG_INSTALL, refused).validation_reason(),
-            Some(refusal::RELEASE_SIGNATURE_INVALID),
+            Some(refusal::LocalFfmpegReason::ReleaseSignatureInvalid.code()),
             "{case}"
         );
     }
@@ -1776,7 +1847,10 @@ impl WorkerBench {
     }
 
     async fn failure_code(&self) -> Option<&'static str> {
-        self.status().await.last_failure.map(|failure| failure.code)
+        self.status()
+            .await
+            .last_failure
+            .map(|failure| failure.code.code())
     }
 }
 
@@ -1871,7 +1945,7 @@ async fn a_worker_install_places_the_worker_and_its_helper_in_one_folder() {
         .expect_err("already installed");
     assert_eq!(
         again.validation_reason(),
-        Some(refusal::worker::ALREADY_INSTALLED)
+        Some(refusal::worker::ManagedWorkerReason::AlreadyInstalled.code())
     );
     // The ffmpeg's install is a separate thing.
     assert_eq!(
@@ -1900,7 +1974,10 @@ async fn a_failed_worker_update_leaves_the_old_worker(broken: WorkerRelease, cod
     broken.publish(&bench.server).await;
     let status = bench.update().await;
 
-    assert_eq!(status.last_failure.map(|failure| failure.code), Some(code));
+    assert_eq!(
+        status.last_failure.map(|failure| failure.code.code()),
+        Some(code)
+    );
     assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
     assert_eq!(status.progress, None);
     assert_eq!(bench.active().as_deref(), Some(old.as_path()));
@@ -1916,14 +1993,22 @@ async fn a_failed_worker_update_leaves_the_old_worker(broken: WorkerRelease, cod
 async fn a_worker_archive_with_a_bad_hash_is_refused() {
     let mut broken = WorkerRelease::good("0.2.5");
     broken.artifact()["sha256"] = serde_json::json!("0".repeat(64));
-    a_failed_worker_update_leaves_the_old_worker(broken, refusal::worker::ARCHIVE_MISMATCH).await;
+    a_failed_worker_update_leaves_the_old_worker(
+        broken,
+        refusal::worker::ManagedWorkerReason::ArchiveMismatch.code(),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn a_worker_helper_with_a_bad_hash_is_refused() {
     let mut broken = WorkerRelease::good("0.2.5");
     broken.artifact()["helper_blake3"] = serde_json::json!("0".repeat(64));
-    a_failed_worker_update_leaves_the_old_worker(broken, refusal::worker::BINARY_MISMATCH).await;
+    a_failed_worker_update_leaves_the_old_worker(
+        broken,
+        refusal::worker::ManagedWorkerReason::BinaryMismatch.code(),
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -1933,8 +2018,11 @@ async fn a_worker_release_without_its_helper_is_refused() {
     artifact.remove("helper");
     artifact.remove("helper_size");
     artifact.remove("helper_blake3");
-    a_failed_worker_update_leaves_the_old_worker(broken, refusal::worker::RELEASE_MANIFEST_INVALID)
-        .await;
+    a_failed_worker_update_leaves_the_old_worker(
+        broken,
+        refusal::worker::ManagedWorkerReason::ReleaseManifestInvalid.code(),
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -1944,8 +2032,11 @@ async fn a_worker_archive_under_another_name_is_refused() {
         "scryer-transcode-worker-0.2.5-{}.zip",
         worker_target()
     ));
-    a_failed_worker_update_leaves_the_old_worker(broken, refusal::worker::RELEASE_MANIFEST_INVALID)
-        .await;
+    a_failed_worker_update_leaves_the_old_worker(
+        broken,
+        refusal::worker::ManagedWorkerReason::ReleaseManifestInvalid.code(),
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -1965,8 +2056,8 @@ async fn a_worker_release_with_a_bad_signature_is_refused() {
     let status = bench.update().await;
 
     assert_eq!(
-        status.last_failure.map(|failure| failure.code),
-        Some(refusal::worker::RELEASE_SIGNATURE_INVALID)
+        status.last_failure.map(|failure| failure.code.code()),
+        Some(refusal::worker::ManagedWorkerReason::ReleaseSignatureInvalid.code())
     );
     assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
     assert_eq!(
@@ -1993,10 +2084,13 @@ async fn a_worker_update_that_reports_another_version_keeps_the_old_one() {
     let status = bench.update().await;
 
     let failure = status.last_failure.expect("failed");
-    assert_eq!(failure.code, refusal::worker::NEW_BINARY_CHECK_FAILED);
     assert_eq!(
-        failure.check_reason.as_deref(),
-        Some(refusal::worker::NEW_BINARY_WRONG_VERSION)
+        failure.code.code(),
+        refusal::worker::ManagedWorkerReason::NewBinaryCheckFailed.code()
+    );
+    assert_eq!(
+        failure.check_reason.map(|reason| reason.code()),
+        Some(refusal::worker::ManagedWorkerReason::NewBinaryWrongVersion.code())
     );
     assert_eq!(failure.kept_version.as_deref(), Some("0.2.4"));
     assert_eq!(
@@ -2110,15 +2204,15 @@ async fn an_unreachable_worker_release_leaves_a_clear_failure() {
 
     let status = bench.status().await;
     assert_eq!(
-        status.last_failure.map(|failure| failure.code),
-        Some(refusal::worker::RELEASE_UNREACHABLE)
+        status.last_failure.map(|failure| failure.code.code()),
+        Some(refusal::worker::ManagedWorkerReason::ReleaseUnreachable.code())
     );
     assert_eq!(status.installed_version, None);
     assert_eq!(bench.active(), None);
     assert_eq!(bench.app.local_worker_wanted().await.expect("wanted"), None);
     assert_eq!(
         bench.failure_code().await,
-        Some(refusal::worker::RELEASE_UNREACHABLE)
+        Some(refusal::worker::ManagedWorkerReason::ReleaseUnreachable.code())
     );
 }
 
@@ -2178,7 +2272,10 @@ async fn an_older_installed_worker_is_replaced_by_the_pinned_release_before_it_s
     assert_eq!(bench.active(), None, "the older worker is not started");
     let held = bench.status().await;
     assert_eq!(held.installed_version.as_deref(), Some("0.2.3"));
-    assert_eq!(held.held_reason, Some(refusal::worker::OUTDATED));
+    assert_eq!(
+        held.held_reason,
+        Some(refusal::worker::ManagedWorkerReason::Outdated)
+    );
 
     WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
         .publish(&bench.server)
@@ -2211,10 +2308,16 @@ async fn a_failed_pinned_install_does_not_start_the_older_worker() {
     bench.settle().await;
 
     let status = bench.status().await;
-    assert_eq!(status.held_reason, Some(refusal::worker::OUTDATED));
     assert_eq!(
-        status.last_failure.as_ref().map(|failure| failure.code),
-        Some(refusal::worker::RELEASE_UNREACHABLE)
+        status.held_reason,
+        Some(refusal::worker::ManagedWorkerReason::Outdated)
+    );
+    assert_eq!(
+        status
+            .last_failure
+            .as_ref()
+            .map(|failure| failure.code.code()),
+        Some(refusal::worker::ManagedWorkerReason::ReleaseUnreachable.code())
     );
     assert_eq!(status.installed_version.as_deref(), Some("0.2.3"));
     assert_eq!(bench.active(), None);
@@ -2252,9 +2355,15 @@ async fn a_pinned_release_that_fails_its_check_names_no_worker_in_use() {
     let status = bench.install().await;
 
     let failure = status.last_failure.expect("failed");
-    assert_eq!(failure.code, refusal::worker::NEW_BINARY_CHECK_FAILED);
+    assert_eq!(
+        failure.code.code(),
+        refusal::worker::ManagedWorkerReason::NewBinaryCheckFailed.code()
+    );
     assert_eq!(failure.kept_version, None);
-    assert_eq!(status.held_reason, Some(refusal::worker::OUTDATED));
+    assert_eq!(
+        status.held_reason,
+        Some(refusal::worker::ManagedWorkerReason::Outdated)
+    );
     assert_eq!(status.installed_version.as_deref(), Some("0.2.3"));
     assert_eq!(bench.active(), None);
 }
@@ -2348,7 +2457,10 @@ async fn a_worker_repair_that_fails_its_check_leaves_nothing_active() {
     let status = bench.install().await;
 
     let failure = status.last_failure.expect("failed");
-    assert_eq!(failure.code, refusal::worker::NEW_BINARY_CHECK_FAILED);
+    assert_eq!(
+        failure.code.code(),
+        refusal::worker::ManagedWorkerReason::NewBinaryCheckFailed.code()
+    );
     assert_eq!(failure.kept_version, None);
     assert_eq!(bench.active(), None);
     assert_eq!(bench.app.local_worker_wanted().await.expect("wanted"), None);
@@ -2392,7 +2504,10 @@ async fn an_ffmpeg_repair_that_fails_its_check_leaves_nothing_active() {
     let status = bench.install().await;
 
     let failure = status.last_failure.expect("failed");
-    assert_eq!(failure.code, refusal::NEW_BINARY_CHECK_FAILED);
+    assert_eq!(
+        failure.code.code(),
+        refusal::LocalFfmpegReason::NewBinaryCheckFailed.code()
+    );
     assert_eq!(failure.kept_version, None);
     assert_eq!(bench.active(), None);
     assert!(status.binary_missing);
@@ -2458,7 +2573,7 @@ async fn a_held_worker_is_retried_once_per_auto_update_tick() {
     bench.settle().await;
     assert_eq!(
         bench.status().await.held_reason,
-        Some(refusal::worker::OUTDATED)
+        Some(refusal::worker::ManagedWorkerReason::Outdated)
     );
     bench.server.reset().await;
 
@@ -2469,7 +2584,7 @@ async fn a_held_worker_is_retried_once_per_auto_update_tick() {
     assert_eq!(manifest_requests(&requests), 1);
     assert_eq!(
         bench.status().await.held_reason,
-        Some(refusal::worker::OUTDATED)
+        Some(refusal::worker::ManagedWorkerReason::Outdated)
     );
 
     // An install in flight: the tick starts nothing.
@@ -2711,7 +2826,7 @@ async fn the_startup_sweep_keeps_a_held_worker() {
     );
     assert_eq!(
         bench.status().await.held_reason,
-        Some(refusal::worker::OUTDATED)
+        Some(refusal::worker::ManagedWorkerReason::Outdated)
     );
 }
 

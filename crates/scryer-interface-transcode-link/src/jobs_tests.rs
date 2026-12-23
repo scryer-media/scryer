@@ -923,7 +923,7 @@ async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
         .unwrap();
     let ends = fixture.sink.ends.lock().unwrap().clone();
     assert_eq!(ends[0].outcome, TranscodePassOutcome::Failed);
-    assert_eq!(ends[0].code, "PASS_FFMPEG_FAILED");
+    assert_eq!(ends[0].code.code(), "PASS_FFMPEG_FAILED");
     match fixture.pushes.try_recv().unwrap() {
         Push::Pass {
             job,
@@ -1131,7 +1131,10 @@ fn a_named_ffmpeg_fault_becomes_the_jobs_reason() {
     let known = scryer_transcode_command::faults::DOLBY_VISION_NEEDS_MASTERING_DISPLAY;
     let end = with_fault(PassEnd::PassFfmpegFailed, known);
     assert_eq!(end.outcome, TranscodePassOutcome::Failed);
-    assert_eq!(end.code, refusal::DOLBY_VISION_NEEDS_MASTERING_DISPLAY);
+    assert_eq!(
+        end.code.code(),
+        refusal::JobReason::DolbyVisionNeedsMasteringDisplay.code()
+    );
     // A seek that failed, on any pass, or that landed late twice, on a
     // preview's stills run, each has its own reason.
     let seek_failed = with_fault(
@@ -1139,22 +1142,33 @@ fn a_named_ffmpeg_fault_becomes_the_jobs_reason() {
         scryer_transcode_command::faults::INPUT_SEEK_FAILED,
     );
     assert_eq!(seek_failed.outcome, TranscodePassOutcome::Failed);
-    assert_eq!(seek_failed.code, refusal::INPUT_SEEK_FAILED);
+    assert_eq!(
+        seek_failed.code.code(),
+        refusal::JobReason::InputSeekFailed.code()
+    );
     let landed_late = with_fault(
         PassEnd::PassFfmpegFailed,
         scryer_transcode_command::faults::INPUT_SEEK_LANDED_LATE,
     );
     assert_eq!(landed_late.outcome, TranscodePassOutcome::Failed);
-    assert_eq!(landed_late.code, refusal::INPUT_SEEK_LANDED_LATE);
+    assert_eq!(
+        landed_late.code.code(),
+        refusal::JobReason::InputSeekLandedLate.code()
+    );
     // Every fault the worker names has a reason here.
     for fault in scryer_transcode_command::faults::ALL {
         assert!(refusal::for_ffmpeg_fault(fault).is_some(), "{fault}");
     }
     assert_eq!(
-        with_fault(PassEnd::PassFfmpegFailed, "FFMPEG_NEWER_FAULT").code,
+        with_fault(PassEnd::PassFfmpegFailed, "FFMPEG_NEWER_FAULT")
+            .code
+            .code(),
         "PASS_FFMPEG_FAILED"
     );
-    assert_eq!(with_fault(PassEnd::PassStalled, known).code, "PASS_STALLED");
+    assert_eq!(
+        with_fault(PassEnd::PassStalled, known).code.code(),
+        "PASS_STALLED"
+    );
 }
 
 #[test]
@@ -1645,7 +1659,7 @@ fn a_run_after_one_that_could_not_go_on_is_given_with_its_job() {
 async fn a_later_runs_copied_tracks_are_checked_against_what_it_was_served() {
     use crate::assemble::MatroskaJoinAssembler;
     use scryer_application::transcoding::jobs::output_check::{
-        CHECK_CONTENT, CopiedTrack, OutputCheck, SourceTiming,
+        CopiedTrack, OutputCheck, SourceTiming, TrackCheck,
     };
     use scryer_application::transcoding::jobs::{
         AssemblyCheck, AssemblyRequest, AssemblySide, TranscodeAssembler,
@@ -1759,7 +1773,11 @@ async fn a_later_runs_copied_tracks_are_checked_against_what_it_was_served() {
         let found = joined
             .copy_mismatch
             .map(|mismatch| (mismatch.stream, mismatch.check));
-        assert_eq!(found, differs.then_some((Some(1), CHECK_CONTENT)), "{name}");
+        assert_eq!(
+            found,
+            differs.then_some((Some(1), TrackCheck::Content)),
+            "{name}"
+        );
     }
 }
 

@@ -20,6 +20,7 @@ use async_trait::async_trait;
 use scryer_transcode_command::{TrialEnd, TrialSpec};
 
 use super::TranscodeExpert;
+use crate::reason_codes::StoredReason;
 use crate::transcoding::trials::TrialStop;
 pub use crate::transcoding::trials::{TRIAL_DEADLINE, TrialUnavailable};
 use crate::{AppError, AppResult, AppUseCase, User};
@@ -77,10 +78,10 @@ pub struct ArgumentsTest {
     pub seconds: Option<f64>,
     /// The end of ffmpeg's log, for a test that did not pass.
     pub error_output: Option<String>,
-    /// Set when the test ended for a reason other than ffmpeg's exit: a
-    /// code of [`refusal`], or the code the machine refused the arguments
+    /// Set when the test ended for a reason other than ffmpeg's exit: one of
+    /// Scryer's, or as unknown, the code the machine refused the arguments
     /// with (a guard code, say).
-    pub reason: Option<String>,
+    pub reason: Option<StoredReason<refusal::ArgumentsTestReason>>,
     /// The argument the machine refused, when it named one.
     pub argument: Option<String>,
     /// The spelling the machine accepts instead, when it named one.
@@ -88,13 +89,13 @@ pub struct ArgumentsTest {
 }
 
 impl ArgumentsTest {
-    fn failed(reason: &str) -> Self {
+    fn failed(reason: Option<StoredReason<refusal::ArgumentsTestReason>>) -> Self {
         Self {
             passed: false,
             frames: None,
             seconds: None,
             error_output: None,
-            reason: Some(reason.to_string()),
+            reason,
             argument: None,
             accepted: None,
         }
@@ -128,7 +129,7 @@ impl AppUseCase {
 
     /// Stop the actor's test of Expert arguments that has not ended: its
     /// machine stops ffmpeg, and the test ends with
-    /// [`refusal::CANCELLED`]. A test that has not reached its machine yet
+    /// [`refusal::ArgumentsTestReason::Cancelled`]. A test that has not reached its machine yet
     /// ends the same way without running. Returns whether a stop was asked
     /// for; a worker too old to stop a test lets it run to its end.
     pub async fn cancel_transcode_arguments_test(&self, actor: &User) -> AppResult<bool> {
@@ -159,7 +160,7 @@ pub async fn test_arguments_on(
     };
     if spec.video_arguments.is_empty() && spec.audio_arguments.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::NOTHING_TO_TEST,
+            refusal::ArgumentsTestReason::NothingToTest.code(),
             "Neither the video nor the audio has arguments to test.",
         ));
     }
@@ -188,29 +189,32 @@ pub async fn test_arguments_on(
 /// A worker that did not run the test, as its refusal.
 pub fn unavailable_refusal(unavailable: TrialUnavailable) -> AppError {
     let (reason, message) = match unavailable {
-        TrialUnavailable::UnknownWorker => (refusal::MACHINE_NOT_FOUND, "No worker has that id."),
+        TrialUnavailable::UnknownWorker => (
+            refusal::ArgumentsTestReason::MachineNotFound.code(),
+            "No worker has that id.",
+        ),
         TrialUnavailable::NotConnected => (
-            refusal::MACHINE_NOT_CONNECTED,
+            refusal::ArgumentsTestReason::MachineNotConnected.code(),
             "The worker is not connected.",
         ),
         TrialUnavailable::TooOld => (
-            refusal::MACHINE_TOO_OLD,
+            refusal::ArgumentsTestReason::MachineTooOld.code(),
             "The worker's version does not run tests.",
         ),
         TrialUnavailable::BusyWithJob => (
-            refusal::MACHINE_BUSY,
+            refusal::ArgumentsTestReason::MachineBusy.code(),
             "The worker is running a transcode job.",
         ),
         TrialUnavailable::BusyWithTrial => (
-            refusal::MACHINE_TESTING,
+            refusal::ArgumentsTestReason::MachineTesting.code(),
             "The worker is running another test.",
         ),
         TrialUnavailable::LinkDropped => (
-            refusal::CONNECTION_LOST,
+            refusal::ArgumentsTestReason::ConnectionLost.code(),
             "The worker's connection ended before it answered.",
         ),
         TrialUnavailable::DeadlinePassed => (
-            refusal::NO_ANSWER,
+            refusal::ArgumentsTestReason::NoAnswer.code(),
             "The worker did not say how the test ended in time.",
         ),
     };
@@ -242,22 +246,21 @@ pub fn test_result(end: TrialEnd) -> AppResult<ArgumentsTest> {
         },
         TrialEnd::Failed { log_tail, .. } => ArgumentsTest {
             error_output: log(log_tail),
-            reason: None,
-            ..ArgumentsTest::failed("")
+            ..ArgumentsTest::failed(None)
         },
         TrialEnd::TimedOut { log_tail } => ArgumentsTest {
             error_output: log(log_tail),
-            ..ArgumentsTest::failed(refusal::TIMED_OUT)
+            ..ArgumentsTest::failed(Some(refusal::ArgumentsTestReason::TimedOut.into()))
         },
         // The worker took a job between the check and the push.
         TrialEnd::Refused { code, .. } if code == TRIAL_WORKER_BUSY => {
             return Err(unavailable_refusal(TrialUnavailable::BusyWithJob));
         }
         TrialEnd::Refused { code, .. } if code == TRIAL_WORKER_UNABLE => {
-            ArgumentsTest::failed(refusal::MACHINE_UNABLE)
+            ArgumentsTest::failed(Some(refusal::ArgumentsTestReason::MachineUnable.into()))
         }
         TrialEnd::Refused { code, .. } if code == TRIAL_CANCELLED => {
-            ArgumentsTest::failed(refusal::CANCELLED)
+            ArgumentsTest::failed(Some(refusal::ArgumentsTestReason::Cancelled.into()))
         }
         TrialEnd::Refused {
             code,
@@ -267,7 +270,7 @@ pub fn test_result(end: TrialEnd) -> AppResult<ArgumentsTest> {
         } => ArgumentsTest {
             argument,
             accepted,
-            ..ArgumentsTest::failed(&code)
+            ..ArgumentsTest::failed(Some(StoredReason::parse(&code)))
         },
         TrialEnd::Unknown => {
             return Err(unavailable_refusal(TrialUnavailable::DeadlinePassed));

@@ -106,7 +106,7 @@ pub struct TranscodeJobNoticePayload {
 impl From<scryer_application::transcoding::jobs::notice::PlanNotice> for TranscodeJobNoticePayload {
     fn from(notice: scryer_application::transcoding::jobs::notice::PlanNotice) -> Self {
         Self {
-            code: notice.code,
+            code: notice.code.code().to_owned(),
             facts: notice
                 .facts
                 .into_iter()
@@ -225,13 +225,16 @@ impl From<TranscodeJob> for TranscodeJobPayload {
             source_size: long(job.source_size),
             output_size: job.output_size.map(long),
             output_blake3: job.output_blake3,
-            reason: job.reason,
+            reason: job.reason.as_ref().map(|reason| reason.code().to_owned()),
             reason_facts: job.reason_facts.into_iter().map(Into::into).collect(),
             lost_runs: count(job.ledger.lost.as_ref().map_or(0, |lost| lost.count)),
             scryer_deaths: count(job.ledger.scryer_deaths()),
             notices: job.plan.notices.into_iter().map(Into::into).collect(),
             detail: job.detail,
-            failure_pass_end: job.failure.as_ref().map(|failure| failure.pass_end.clone()),
+            failure_pass_end: job
+                .failure
+                .as_ref()
+                .map(|failure| failure.pass_end.code().to_owned()),
             failure_exit_code: job.failure.and_then(|failure| failure.exit_code),
             job_run_id: job.job_run_id.map(ID),
             queued_at: job.queued_at,
@@ -298,9 +301,9 @@ impl From<WaitingTranscodeJob> for WaitingTranscodeJobPayload {
             title_id: ID(job.title_id),
             episode_id: job.episode_id.map(ID),
             state: job.state.into(),
-            reason: job.reason,
+            reason: job.reason.as_ref().map(|reason| reason.code().to_owned()),
             reason_facts: job.reason_facts.into_iter().map(Into::into).collect(),
-            waiting_for: job.waiting_for,
+            waiting_for: job.waiting_for.map(|reason| reason.code().to_owned()),
             queued_by: job.queued_by.map(ID),
             queued_at: job.queued_at,
             started_by: JobTriggerSourceValue::from_application(job.started_by),

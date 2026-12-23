@@ -120,7 +120,10 @@ async fn ssh_hosts_round_trip_and_names_are_unique_ignoring_case() {
         .create_ssh_host(host("host-2", "RENDER BOX", "proxy-a", true))
         .await
         .expect_err("taken");
-    assert_eq!(clash.validation_reason(), Some(refusal::NAME_TAKEN));
+    assert_eq!(
+        clash.validation_reason(),
+        Some(refusal::SshHostReason::NameTaken.code())
+    );
 
     store
         .create_ssh_host(host("host-2", "attic box", "proxy-b", false))
@@ -158,7 +161,10 @@ async fn ssh_hosts_round_trip_and_names_are_unique_ignoring_case() {
         .set_ssh_host_enabled("no-such-host", true, later)
         .await
         .expect_err("missing");
-    assert_eq!(missing.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(
+        missing.reason(),
+        Some(refusal::SshHostReason::NotFound.code())
+    );
 }
 
 #[tokio::test]
@@ -247,14 +253,17 @@ async fn mappings_are_replaced_in_order_and_removed_with_their_executor() {
         .replace_storage_mappings(&ssh, second)
         .await
         .expect_err("gone");
-    assert_eq!(missing.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(
+        missing.reason(),
+        Some(refusal::SshHostReason::NotFound.code())
+    );
     let missing_worker = store
         .replace_storage_mappings(&worker, Vec::new())
         .await
         .expect_err("gone");
     assert_eq!(
         missing_worker.reason(),
-        Some(scryer_application::transcoding::workers::refusal::NOT_FOUND)
+        Some(scryer_application::transcoding::workers::refusal::WorkerReason::NotFound.code())
     );
 }
 
@@ -311,7 +320,10 @@ async fn an_ssh_host_keeps_its_thread_setting_across_a_settings_update() {
         .set_ssh_host_cpu_threads("no-such-host", ExecutorThreads::Count(2))
         .await
         .expect_err("missing");
-    assert_eq!(missing.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(
+        missing.reason(),
+        Some(refusal::SshHostReason::NotFound.code())
+    );
 }
 
 #[tokio::test]

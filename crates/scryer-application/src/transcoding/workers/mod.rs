@@ -183,9 +183,9 @@ impl TranscodeWorkerView {
     /// The reason the dispatcher gives this worker no jobs, if it does:
     /// set aside after failed passes, or [`worker_accepts_dispatch`]'s
     /// refusal; `None` also when its parked jobs were not counted.
-    pub fn dispatch_refusal_reason(&self) -> Option<&'static str> {
+    pub fn dispatch_refusal_reason(&self) -> Option<refusal::WorkerReason> {
         if self.parked_for_failures {
-            return Some(refusal::PARKED_AFTER_FAILED_PASSES);
+            return Some(refusal::WorkerReason::ParkedAfterFailedPasses);
         }
         self.parked_jobs.and_then(dispatch_refusal_reason)
     }
@@ -626,26 +626,29 @@ impl TranscodeWorkerConnections for NoTranscodeWorkerConnections {
 pub struct LocalWorkerStatus {
     /// Its record; `None` before it first started.
     pub worker: Option<TranscodeWorkerView>,
-    /// How its last process ended ([`crate::transcoding::local_worker::exit_reason`]).
-    pub last_exit_reason: Option<&'static str>,
+    /// How its last process ended ([`LocalWorkerExit::code`] names it to clients).
+    pub last_exit: Option<LocalWorkerExit>,
     /// When it starts again, while it waits to.
     pub restarting_at: Option<DateTime<Utc>>,
 }
 
 pub fn not_found(id: &str) -> AppError {
-    AppError::not_found_reason(refusal::NOT_FOUND, format!("transcode worker {id}"))
+    AppError::not_found_reason(
+        refusal::WorkerReason::NotFound.code(),
+        format!("transcode worker {id}"),
+    )
 }
 
 pub fn name_taken(name: &str) -> AppError {
     AppError::validation_refused(
-        refusal::NAME_TAKEN,
+        refusal::WorkerReason::NameTaken.code(),
         format!("Another transcode worker is named {name:?}."),
     )
 }
 
 pub fn limit_reached() -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::LIMIT_REACHED,
+        refusal::WorkerReason::LimitReached.code(),
         format!("At most {MAX_WORKERS} transcode workers can be registered."),
         vec![RefusalFact::new(
             refusal::MAX_WORKERS_FACT,
@@ -660,13 +663,13 @@ fn checked_name(name: &str) -> AppResult<String> {
     let name = name.trim().to_string();
     if name.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::NAME_REQUIRED,
+            refusal::WorkerReason::NameRequired.code(),
             "A transcode worker needs a name.",
         ));
     }
     if name.chars().count() > MAX_NAME_CHARS {
         return Err(AppError::validation_refused(
-            refusal::NAME_TOO_LONG,
+            refusal::WorkerReason::NameTooLong.code(),
             format!("A transcode worker's name is at most {MAX_NAME_CHARS} characters."),
         ));
     }
@@ -674,7 +677,7 @@ fn checked_name(name: &str) -> AppResult<String> {
     // unique ignoring case, so none of those may be taken.
     if is_started_worker_id(&name.to_lowercase()) {
         return Err(AppError::validation_refused(
-            refusal::NAME_RESERVED,
+            refusal::WorkerReason::NameReserved.code(),
             "A transcode worker's name may not hold a colon or be \"local\".",
         ));
     }
@@ -685,7 +688,7 @@ fn checked_name(name: &str) -> AppResult<String> {
 fn refuse_started_worker(id: &str) -> AppResult<()> {
     if is_started_worker_id(id) {
         return Err(AppError::validation_refused(
-            refusal::STARTED_BY_SCRYER,
+            refusal::WorkerReason::StartedByScryer.code(),
             "Scryer starts this worker itself; change it through its SSH host or the local worker setting.",
         ));
     }
@@ -869,7 +872,7 @@ impl AppUseCase {
         };
         Ok(LocalWorkerStatus {
             worker,
-            last_exit_reason: state.last_exit.map(LocalWorkerExit::code),
+            last_exit: state.last_exit,
             restarting_at: state.restarting_at,
         })
     }
@@ -1120,7 +1123,7 @@ impl AppUseCase {
         let worker = self.transcode_worker(id).await?;
         if worker.revoked_at.is_some() {
             return Err(AppError::validation_refused(
-                refusal::ALREADY_REVOKED,
+                refusal::WorkerReason::AlreadyRevoked.code(),
                 format!("Transcode worker {id} is already revoked."),
             ));
         }

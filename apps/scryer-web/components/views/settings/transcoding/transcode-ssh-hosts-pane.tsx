@@ -90,8 +90,8 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import { nextScheduleChange } from "@/lib/utils/transcode-schedule-week";
 import { buildViewPath } from "@/lib/utils/routing";
 import {
-  TRANSCODE_REFUSAL_KEYS,
   transcodeErrorMessage,
+  transcodeRefusalReasonMessage,
 } from "@/lib/utils/transcode-error-message";
 import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
@@ -131,9 +131,9 @@ function sortHosts(hosts: TranscodeSshHost[]): TranscodeSshHost[] {
  */
 function workerExitMessage(host: TranscodeSshHost, t: Translate): string {
   const code = host.workerExitReason ?? "";
-  return Object.hasOwn(TRANSCODE_REFUSAL_KEYS, code)
-    ? t(TRANSCODE_REFUSAL_KEYS[code])
-    : (host.workerExitMessage ?? code);
+  return (
+    transcodeRefusalReasonMessage(code, t) ?? host.workerExitMessage ?? code
+  );
 }
 
 /** Whether a host has anything wrong to show in its detail. */

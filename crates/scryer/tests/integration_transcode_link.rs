@@ -762,7 +762,10 @@ async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is
     let other = Identity::generate();
     let (linked, served) = start_with(&ctx, &pin, &seat, &other).await;
     assert_eq!(linked, Err(ErrorKind::WorkerUnknown));
-    assert_eq!(served.as_deref(), Some(started_refusal::KEY_MISMATCH));
+    assert_eq!(
+        served.as_deref(),
+        Some(started_refusal::StartedWorkerReason::KeyMismatch.code())
+    );
     assert_eq!(
         start_with(&ctx, &pin, &seat, &me).await.0,
         Ok(()),
@@ -788,7 +791,7 @@ async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is
             .expect_err(name);
         assert_eq!(
             error.validation_reason(),
-            Some(worker_refusal::NAME_RESERVED),
+            Some(worker_refusal::WorkerReason::NameReserved.code()),
             "{name}"
         );
     }
@@ -1883,9 +1886,9 @@ async fn an_eight_bit_source_raised_to_ten_goes_only_to_a_worker_that_reads_the_
                 .and_then(|waiting| waiting.waiting_for);
             held.state == TranscodeJobState::Queued
                 && held.job_run_id.is_none()
-                && waiting.as_deref()
+                && waiting
                     == Some(
-                        scryer_application::transcoding::jobs::refusal::WAITING_FOR_NEWER_WORKER,
+                        scryer_application::transcoding::jobs::refusal::JobReason::WaitingForNewerWorker.into(),
                     )
         }
     })
@@ -2576,8 +2579,9 @@ async fn a_worker_with_a_new_key_waits_for_a_reset_and_then_links() {
         ctx.app
             .transcode_ssh_host_worker_state(&host)
             .last_exit_reason
-            .as_deref()
-            == Some(started_refusal::KEY_MISMATCH)
+            .as_ref()
+            .map(|reason| reason.code())
+            == Some(started_refusal::StartedWorkerReason::KeyMismatch.code())
     })
     .await;
     let starts = rig.starts();
@@ -2659,8 +2663,8 @@ async fn a_worker_the_host_cannot_run_ends_with_why() {
         .expect("the shell runs")
         .code();
     let expected = match shell_status {
-        Some(127) => ssh_worker_refusal::NOT_FOUND,
-        Some(126) => ssh_worker_refusal::NOT_EXECUTABLE,
+        Some(127) => ssh_worker_refusal::SshWorkerReason::NotFound.code(),
+        Some(126) => ssh_worker_refusal::SshWorkerReason::NotExecutable.code(),
         other => panic!("unexpected shell status {other:?}"),
     };
     let host = rig.host(&missing).await;
@@ -2668,7 +2672,8 @@ async fn a_worker_the_host_cannot_run_ends_with_why() {
         ctx.app
             .transcode_ssh_host_worker_state(&host)
             .last_exit_reason
-            .as_deref()
+            .as_ref()
+            .map(|reason| reason.code())
             == Some(expected)
     })
     .await;
@@ -2684,8 +2689,9 @@ async fn a_worker_the_host_cannot_run_ends_with_why() {
         ctx.app
             .transcode_ssh_host_worker_state(&host)
             .last_exit_reason
-            .as_deref()
-            == Some(ssh_worker_refusal::NOT_EXECUTABLE)
+            .as_ref()
+            .map(|reason| reason.code())
+            == Some(ssh_worker_refusal::SshWorkerReason::NotExecutable.code())
     })
     .await;
     rig.finish().await;
@@ -2784,7 +2790,7 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .transcode_local_worker(&admin)
         .await
         .expect("the local worker reads");
-    assert_eq!(status.last_exit_reason, None, "no process ended yet");
+    assert_eq!(status.last_exit, None, "no process ended yet");
     assert_eq!(status.restarting_at, None, "it is not waiting to start");
     let listed: Vec<String> = ctx
         .app
@@ -2864,7 +2870,7 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         audio_arguments: None,
     };
     let cancelled =
-        Some(scryer_application::transcode_profiles::arguments_test::refusal::CANCELLED);
+        Some(scryer_application::transcode_profiles::arguments_test::refusal::ArgumentsTestReason::Cancelled.code());
 
     // One cancel sent right behind the test stops it. The two run together,
     // the test first, as two requests do.
@@ -2883,7 +2889,10 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
     );
     let stopped = stopped.expect("a stopped test is a result");
     assert!(!stopped.passed);
-    assert_eq!(stopped.reason.as_deref(), cancelled);
+    assert_eq!(
+        stopped.reason.as_ref().map(|reason| reason.code()),
+        cancelled
+    );
     // Should the test have reached its worker first, its note goes, so the
     // next one is read from its own run.
     let _ = std::fs::remove_file(&encoding);
@@ -2918,7 +2927,10 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .expect("the test's task ends")
         .expect("a stopped test is a result");
     assert!(!stopped.passed);
-    assert_eq!(stopped.reason.as_deref(), cancelled);
+    assert_eq!(
+        stopped.reason.as_ref().map(|reason| reason.code()),
+        cancelled
+    );
     assert!(
         !ctx.app
             .cancel_transcode_arguments_test(&admin)
@@ -3007,7 +3019,7 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .transcode_local_worker(&admin)
         .await
         .expect("the local worker reads");
-    assert_eq!(status.last_exit_reason, None, "no worker ended on its own");
+    assert_eq!(status.last_exit, None, "no worker ended on its own");
     assert_eq!(status.restarting_at, None);
 
     // Scryer's shutdown stops it and waits for it to end.
@@ -3197,7 +3209,7 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
         .expect_err("refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(refusal::START_OUT_OF_RANGE)
+        Some(refusal::ArgumentsTestReason::StartOutOfRange.code())
     );
     assert_eq!(
         ctx.app

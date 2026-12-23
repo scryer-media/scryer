@@ -358,7 +358,7 @@ pub fn menu_folder(scratch: &Path, id: &str) -> Option<PathBuf> {
 
 /// Make `path`, a folder Scryer names in the import's folder, unless it is
 /// there already; the import's folder itself must exist.
-pub(super) fn ensure_folder_blocking(path: &Path) -> Result<(), &'static str> {
+pub(super) fn ensure_folder_blocking(path: &Path) -> Result<(), refusal::OpticalReason> {
     match scryer_disk::Disk::process().create_dir_as_blocking(
         path,
         scryer_disk::Parents::MustExist,
@@ -366,7 +366,7 @@ pub(super) fn ensure_folder_blocking(path: &Path) -> Result<(), &'static str> {
     ) {
         Ok(()) => Ok(()),
         Err(error) if error.reason() == scryer_disk::reason::DISK_DESTINATION_EXISTS => Ok(()),
-        Err(_) => Err(refusal::READ_INCOMPLETE),
+        Err(_) => Err(refusal::OpticalReason::ReadIncomplete),
     }
 }
 
@@ -376,17 +376,17 @@ pub fn cached_menu_blocking(
     previews: &OpticalPreviews,
     scratch: &Path,
     id: &str,
-) -> Result<Option<Arc<OpticalDiscMenu>>, &'static str> {
+) -> Result<Option<Arc<OpticalDiscMenu>>, refusal::OpticalReason> {
     let index = menu_folder(scratch, id)
-        .ok_or(refusal::IMPORT_NOT_FOUND)?
+        .ok_or(refusal::OpticalReason::ImportNotFound)?
         .join(MENU_INDEX_FILE);
     previews.menus.read_through(id, || {
         match scryer_disk::Disk::process().read_blocking(&index) {
             Ok(bytes) => scryer_codec::json::from_slice(&bytes)
                 .map(|menu| Some(Arc::new(menu)))
-                .map_err(|_| refusal::READ_INCOMPLETE),
+                .map_err(|_| refusal::OpticalReason::ReadIncomplete),
             Err(error) if error.reason() == scryer_disk::reason::DISK_PATH_MISSING => Ok(None),
-            Err(_) => Err(refusal::READ_INCOMPLETE),
+            Err(_) => Err(refusal::OpticalReason::ReadIncomplete),
         }
     })
 }
@@ -399,11 +399,12 @@ pub(super) fn write_index_blocking(
     scratch: &Path,
     id: &str,
     menu: OpticalDiscMenu,
-) -> Result<Arc<OpticalDiscMenu>, &'static str> {
+) -> Result<Arc<OpticalDiscMenu>, refusal::OpticalReason> {
     let index = menu_folder(scratch, id)
-        .ok_or(refusal::IMPORT_NOT_FOUND)?
+        .ok_or(refusal::OpticalReason::ImportNotFound)?
         .join(MENU_INDEX_FILE);
-    let encoded = scryer_codec::json::to_vec(&menu).map_err(|_| refusal::READ_INCOMPLETE)?;
+    let encoded =
+        scryer_codec::json::to_vec(&menu).map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
     let written = scryer_disk::Disk::process().write_durable_blocking(
         &index,
         &encoded,
@@ -412,7 +413,7 @@ pub(super) fn write_index_blocking(
     );
     if written.is_err() {
         previews.menus.forget(id);
-        return Err(refusal::READ_INCOMPLETE);
+        return Err(refusal::OpticalReason::ReadIncomplete);
     }
     let menu = Arc::new(menu);
     previews.menus.put(id, menu.clone());
@@ -427,17 +428,17 @@ pub fn menu_picture_blocking(
     page: u32,
     button: Option<u32>,
     state: OpticalMenuButtonState,
-) -> Result<Vec<u8>, &'static str> {
-    let menu =
-        cached_menu_blocking(previews, scratch, id)?.ok_or(refusal::MENU_PICTURE_NOT_FOUND)?;
+) -> Result<Vec<u8>, refusal::OpticalReason> {
+    let menu = cached_menu_blocking(previews, scratch, id)?
+        .ok_or(refusal::OpticalReason::MenuPictureNotFound)?;
     menu.picture(page, button, state)
-        .ok_or(refusal::MENU_PICTURE_NOT_FOUND)?;
+        .ok_or(refusal::OpticalReason::MenuPictureNotFound)?;
     let path = menu_folder(scratch, id)
-        .ok_or(refusal::IMPORT_NOT_FOUND)?
+        .ok_or(refusal::OpticalReason::ImportNotFound)?
         .join(picture_file_name(page, button, state));
     scryer_disk::Disk::process()
         .read_blocking(&path)
-        .map_err(|_| refusal::MENU_PICTURE_NOT_FOUND)
+        .map_err(|_| refusal::OpticalReason::MenuPictureNotFound)
 }
 
 /// Whether the tree's menu is kept, or what the navigation files alone say.
@@ -604,8 +605,9 @@ pub(super) mod reading {
         id: &str,
         language: Option<&str>,
         deadline: Option<std::time::Instant>,
-    ) -> Result<DiscMenu, &'static str> {
-        let tree = folder::tree_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
+    ) -> Result<DiscMenu, refusal::OpticalReason> {
+        let tree =
+            folder::tree_folder(scratch, id).ok_or(refusal::OpticalReason::ImportNotFound)?;
         let mut disc = crate::media::disc_folder::DiscFolderOnDisk::new(Disk::process(), tree);
         if let Some(deadline) = deadline {
             disc = disc.until(deadline);
@@ -615,7 +617,7 @@ pub(super) mod reading {
             None => mediaprobe::read_disc_menu(&mut disc),
         };
         if disc.lapsed() {
-            return Err(refusal::MENU_TIMED_OUT);
+            return Err(refusal::OpticalReason::MenuTimedOut);
         }
         Ok(menu)
     }
@@ -628,7 +630,7 @@ pub(super) mod reading {
         streams: titles::StreamsHere<'_>,
         language: Option<&str>,
         deadline: std::time::Instant,
-    ) -> Result<titles::ArrivingRead<DiscMenu>, &'static str> {
+    ) -> Result<titles::ArrivingRead<DiscMenu>, refusal::OpticalReason> {
         titles::with_arriving_disc_blocking(scratch, id, streams, deadline, |disc| match language {
             Some(language) => mediaprobe::read_disc_menu_in(disc, language),
             None => mediaprobe::read_disc_menu(disc),
@@ -658,7 +660,7 @@ pub(super) mod reading {
         menu: &DiscMenu,
         disc: &DiscMetadata,
         language: Option<&str>,
-    ) -> Result<Arc<OpticalDiscMenu>, &'static str> {
+    ) -> Result<Arc<OpticalDiscMenu>, refusal::OpticalReason> {
         let origin = OpticalMenuOrigin::FullRead;
         cache_menu_until_blocking(previews, scratch, id, menu, disc, language, origin, None)
             .map(|cached| cached.menu)
@@ -682,14 +684,15 @@ pub(super) mod reading {
         language: Option<&str>,
         origin: OpticalMenuOrigin,
         deadline: Option<std::time::Instant>,
-    ) -> Result<CachedMenu, &'static str> {
-        let folder = folder::import_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
-        let menus = menu_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
+    ) -> Result<CachedMenu, refusal::OpticalReason> {
+        let folder =
+            folder::import_folder(scratch, id).ok_or(refusal::OpticalReason::ImportNotFound)?;
+        let menus = menu_folder(scratch, id).ok_or(refusal::OpticalReason::ImportNotFound)?;
         let disk = Disk::process();
         ensure_folder_blocking(&folder.join(PREVIEWS_FOLDER))?;
         ensure_folder_blocking(&menus)?;
         let before = cached_menu_blocking(previews, scratch, id).ok().flatten();
-        let read_hash = read_hash(menu).ok_or(refusal::READ_INCOMPLETE)?;
+        let read_hash = read_hash(menu).ok_or(refusal::OpticalReason::ReadIncomplete)?;
         let same = before
             .as_ref()
             .filter(|before| {
@@ -759,7 +762,7 @@ pub(super) mod reading {
         disc: &DiscMetadata,
         written_names: &mut Vec<String>,
         deadline: Option<std::time::Instant>,
-    ) -> Result<Option<OpticalDiscMenu>, &'static str> {
+    ) -> Result<Option<OpticalDiscMenu>, refusal::OpticalReason> {
         let page_ids: Vec<u8> = pages.iter().map(|page| page.id).collect();
         let title_pages = title_pages(pages);
         // A playlist with only a pop-up menu is a title, and counts in a run.
@@ -776,7 +779,7 @@ pub(super) mod reading {
         for (number, page) in pages.iter().enumerate() {
             let number = number as u32;
             if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
-                return Err(refusal::MENU_TIMED_OUT);
+                return Err(refusal::OpticalReason::MenuTimedOut);
             }
             let Ok(rendered) = scryer_transcode_menu::render_page(page) else {
                 return Ok(None);
@@ -800,7 +803,7 @@ pub(super) mod reading {
                     Access::OwnerOnly,
                 )
                 .map(|_| true)
-                .map_err(|_| refusal::READ_INCOMPLETE)
+                .map_err(|_| refusal::OpticalReason::ReadIncomplete)
             };
             let mut page_composites = Vec::with_capacity(composites.len());
             for composite in &composites {
@@ -958,7 +961,10 @@ impl AppUseCase {
         let scratch = self.optical_menu_scratch()?;
         let previews = self.runtime.imports.optical_previews.clone();
         let failed = |_| {
-            AppError::validation_refused(refusal::READ_INCOMPLETE, "The menu could not be read.")
+            AppError::validation_refused(
+                refusal::OpticalReason::ReadIncomplete.code(),
+                "The menu could not be read.",
+            )
         };
         let language = self.optical_menu_language().await;
         let folder_lock = previews.folders.lock(&first.id).await;
@@ -1009,7 +1015,7 @@ impl AppUseCase {
         if let Err(reason) = self.draw_optical_menu(id, language).await {
             tracing::debug!(
                 optical_import_id = id,
-                reason,
+                reason = reason.code(),
                 "an optical import's menu was not drawn"
             );
             return;
@@ -1030,25 +1036,23 @@ impl AppUseCase {
         &self,
         id: &str,
         language: Option<&'static str>,
-    ) -> Result<Arc<OpticalDiscMenu>, &'static str> {
+    ) -> Result<Arc<OpticalDiscMenu>, refusal::OpticalReason> {
         let scratch = self
             .transcode_scratch()
             .map(Path::to_path_buf)
-            .ok_or(refusal::DISABLED)?;
+            .ok_or(refusal::OpticalReason::Disabled)?;
         let previews = self.runtime.imports.optical_previews.clone();
         let folder_lock = previews.folders.lock(id).await;
-        let row =
-            self.optical_import_under_lock(id)
-                .await
-                .map_err(|error| match error.reason() {
-                    Some(refusal::IMPORT_NOT_FOUND) => refusal::IMPORT_NOT_FOUND,
-                    _ => refusal::READ_INCOMPLETE,
-                })?;
+        let row = self.optical_import_under_lock(id).await.map_err(|error| {
+            refusal::OpticalReason::of(&error)
+                .filter(|reason| *reason == refusal::OpticalReason::ImportNotFound)
+                .unwrap_or(refusal::OpticalReason::ReadIncomplete)
+        })?;
         if is_ended(row.state) {
-            return Err(refusal::IMPORT_ENDED);
+            return Err(refusal::OpticalReason::ImportEnded);
         }
         if !row.disc_is_here() {
-            return Err(refusal::IMPORT_NOT_READY);
+            return Err(refusal::OpticalReason::ImportNotReady);
         }
         let drawing = previews.drawing.clone().lock_owned().await;
         let deadline = std::time::Instant::now() + MENU_DRAW_DEADLINE;
@@ -1061,7 +1065,7 @@ impl AppUseCase {
             drawn
         })
         .await
-        .unwrap_or(Err(refusal::READ_INCOMPLETE))?;
+        .unwrap_or(Err(refusal::OpticalReason::ReadIncomplete))?;
         if drawn.replaced {
             self.end_open_menu_backgrounds(id).await;
         }
@@ -1105,7 +1109,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    refusal::IMPORT_NOT_FOUND,
+                    refusal::OpticalReason::ImportNotFound.code(),
                     "No optical import has this id.".to_string(),
                 )
             })
@@ -1115,7 +1119,10 @@ impl AppUseCase {
         self.transcode_scratch()
             .map(Path::to_path_buf)
             .ok_or_else(|| {
-                AppError::validation_refused(refusal::DISABLED, "Optical imports are disabled.")
+                AppError::validation_refused(
+                    refusal::OpticalReason::Disabled.code(),
+                    "Optical imports are disabled.",
+                )
             })
     }
 }
@@ -1127,7 +1134,7 @@ pub(super) fn menu_before_read_blocking(
     previews: &OpticalPreviews,
     scratch: &Path,
     id: &str,
-) -> Result<OpticalDiscMenu, &'static str> {
+) -> Result<OpticalDiscMenu, refusal::OpticalReason> {
     if let Some(kept) = cached_menu_blocking(previews, scratch, id)? {
         return Ok(OpticalDiscMenu::clone(&kept));
     }
@@ -1145,7 +1152,7 @@ pub(super) fn menu_before_read_blocking(
     }
     #[cfg(not(feature = "runtime-media-analysis"))]
     {
-        Err(refusal::DISABLED)
+        Err(refusal::OpticalReason::Disabled)
     }
 }
 
@@ -1181,7 +1188,7 @@ fn draw_menu_blocking(
     id: &str,
     language: Option<&'static str>,
     deadline: std::time::Instant,
-) -> Result<CachedMenu, &'static str> {
+) -> Result<CachedMenu, refusal::OpticalReason> {
     let kept = cached_menu_blocking(previews, scratch, id)?;
     if let Some(kept) = &kept
         && kept.is_final(language)
@@ -1226,7 +1233,7 @@ fn draw_menu_blocking(
     #[cfg(not(feature = "runtime-media-analysis"))]
     {
         let _ = (kept, language, deadline);
-        Err(refusal::DISABLED)
+        Err(refusal::OpticalReason::Disabled)
     }
 }
 
@@ -1332,7 +1339,9 @@ impl AppUseCase {
                     super::titles::ArrivingRead::Needs(path) => {
                         return Ok((Some(MenuWait::File(path)), false));
                     }
-                    super::titles::ArrivingRead::Lapsed => return Err(refusal::MENU_TIMED_OUT),
+                    super::titles::ArrivingRead::Lapsed => {
+                        return Err(refusal::OpticalReason::MenuTimedOut);
+                    }
                     super::titles::ArrivingRead::Whole(menu) => menu,
                 };
                 // What is no menu now is told apart from the whole disc.
@@ -1356,14 +1365,14 @@ impl AppUseCase {
                 if !previews.reads_menu_clips(&import) {
                     super::early_menu::remove_clips_blocking(&scratch, &import);
                 }
-                Ok::<_, &'static str>((Some(MenuWait::ReadEnd), cached.replaced))
+                Ok::<_, refusal::OpticalReason>((Some(MenuWait::ReadEnd), cached.replaced))
             })();
             drop(drawing);
             drop(folder_lock);
             read
         })
         .await
-        .unwrap_or(Err(refusal::READ_INCOMPLETE));
+        .unwrap_or(Err(refusal::OpticalReason::ReadIncomplete));
         if matches!(read, Ok((_, true))) {
             self.end_open_menu_backgrounds(id).await;
         }
@@ -1376,7 +1385,7 @@ impl AppUseCase {
             Err(reason) => {
                 tracing::debug!(
                     optical_import_id = id,
-                    reason,
+                    reason = reason.code(),
                     "an arriving disc's menu was not drawn"
                 );
                 None
@@ -1426,7 +1435,7 @@ pub(crate) fn is_ended(state: scryer_domain::OpticalImportState) -> bool {
 pub(crate) fn ensure_not_ended(row: &scryer_domain::OpticalImport) -> AppResult<()> {
     if is_ended(row.state) {
         return Err(AppError::validation_refused(
-            refusal::IMPORT_ENDED,
+            refusal::OpticalReason::ImportEnded.code(),
             "The optical import has already ended.",
         ));
     }
@@ -1435,22 +1444,21 @@ pub(crate) fn ensure_not_ended(row: &scryer_domain::OpticalImport) -> AppResult<
 
 fn picture_not_found() -> AppError {
     AppError::not_found_reason(
-        refusal::MENU_PICTURE_NOT_FOUND,
+        refusal::OpticalReason::MenuPictureNotFound.code(),
         "The menu has no such picture.".to_string(),
     )
 }
 
-fn menu_refusal(code: &'static str) -> AppError {
-    match code {
-        refusal::MENU_PICTURE_NOT_FOUND => picture_not_found(),
-        refusal::IMPORT_NOT_FOUND => AppError::not_found_reason(
-            refusal::IMPORT_NOT_FOUND,
-            "No optical import has this id.".to_string(),
-        ),
-        refusal::DISABLED => {
-            AppError::validation_refused(refusal::DISABLED, "Optical imports are disabled.")
-        }
-        code => AppError::validation_refused(code, "The menu could not be read."),
+fn menu_refusal(reason: refusal::OpticalReason) -> AppError {
+    use refusal::OpticalReason;
+    if reason == OpticalReason::MenuPictureNotFound {
+        picture_not_found()
+    } else if reason == OpticalReason::ImportNotFound {
+        AppError::not_found_reason(reason.code(), "No optical import has this id.".to_string())
+    } else if reason == OpticalReason::Disabled {
+        AppError::validation_refused(reason.code(), "Optical imports are disabled.")
+    } else {
+        AppError::validation_refused(reason.code(), "The menu could not be read.")
     }
 }
 

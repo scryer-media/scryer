@@ -2220,7 +2220,7 @@ pub(crate) async fn manual_import_disc_folder_titles(
     }
     #[cfg(feature = "runtime-media-analysis")]
     {
-        use crate::error_reasons::import as reason;
+        use crate::error_reasons::disc::DiscImportReason;
         use crate::import::disc_folder_pick;
         use crate::media::disc_selection;
         let disc_folder_pick::DiscFolders {
@@ -2241,11 +2241,11 @@ pub(crate) async fn manual_import_disc_folder_titles(
             .map(|(at, _)| at)
             .collect();
         let download_hold = if more {
-            Some(reason::DISC_TITLE_UNCLEAR)
+            Some(DiscImportReason::TitleUnclear)
         } else if discs.iter().any(Option::is_none) {
-            Some(reason::DISC_NAVIGATION_INCOMPLETE)
+            Some(DiscImportReason::NavigationIncomplete)
         } else if films.len() > 1 {
-            Some(reason::DISC_TITLE_UNCLEAR)
+            Some(DiscImportReason::TitleUnclear)
         } else {
             None
         };
@@ -2269,7 +2269,7 @@ pub(crate) async fn manual_import_disc_folder_titles(
                 let mut listed = disc_folder_pick::list_titles(&disc, &evidence);
                 if let Some(hold) = download_hold {
                     listed.automatic_title_id = None;
-                    listed.hold_reason = Some(hold);
+                    listed.hold_reason = Some(hold.into());
                 }
                 (index, listed)
             })

@@ -1,20 +1,20 @@
 //! Failed passes that fail their job at once: another run of the same
 //! source would end the same way.
 
-use super::super::refusal;
+use super::super::refusal::{JobReason, PassEndCode};
 
-/// The job's reason and the sentence for people, for a failed pass's code
+/// The job's reason and the sentence for people, for a failed pass's end
 /// that fails its job at once.
-pub(super) fn ending(code: &str) -> Option<(&'static str, &'static str)> {
-    match code {
-        refusal::FFMPEG_CRASHED => Some((
-            refusal::FFMPEG_CRASHED,
-            "ffmpeg crashed during the transcode pass",
-        )),
-        refusal::DOLBY_VISION_NEEDS_MASTERING_DISPLAY => Some((
-            refusal::DOLBY_VISION_NEEDS_MASTERING_DISPLAY,
-            "x265 writes this Dolby Vision only with a mastering display, and the source has none",
-        )),
-        _ => None,
-    }
+pub(super) fn ending(end: PassEndCode) -> Option<(JobReason, &'static str)> {
+    let PassEndCode::Fault(reason) = end else {
+        return None;
+    };
+    let message = if reason == JobReason::FfmpegCrashed {
+        "ffmpeg crashed during the transcode pass"
+    } else if reason == JobReason::DolbyVisionNeedsMasteringDisplay {
+        "x265 writes this Dolby Vision only with a mastering display, and the source has none"
+    } else {
+        return None;
+    };
+    Some((reason, message))
 }

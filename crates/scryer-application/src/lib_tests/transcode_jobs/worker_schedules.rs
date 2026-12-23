@@ -97,7 +97,7 @@ async fn a_job_goes_only_to_a_worker_in_its_window() {
     assert_eq!(f.job(&second.id).await.state, TranscodeJobState::Queued);
     assert_eq!(
         f.waiting_for(&second).await,
-        Some(refusal::WAITING_FOR_FREE_WORKER.to_string()),
+        Some(refusal::JobReason::WaitingForFreeWorker.code().to_string()),
         "a worker in its window is busy"
     );
 
@@ -130,7 +130,7 @@ async fn jobs_wait_for_the_first_window_when_every_worker_is_outside() {
     assert_eq!(f.pass_until().await, Some(at(11)));
     assert_eq!(
         f.waiting_for(&job).await,
-        Some(refusal::WAITING_FOR_SCHEDULE.to_string())
+        Some(refusal::JobReason::WaitingForSchedule.code().to_string())
     );
     assert_eq!(f.pass_until().await, Some(at(11)), "an idle pass keeps it");
 
@@ -156,12 +156,15 @@ async fn a_worker_with_no_schedule_follows_the_instance() {
         f.pass().await;
         let held = f.job(&running.id).await;
         assert_eq!(held.state, TranscodeJobState::Paused);
-        assert_eq!(held.reason.as_deref(), Some(refusal::PAUSED_BY_SCHEDULE));
+        assert_eq!(
+            held.reason.as_ref().map(|reason| reason.code()),
+            Some(refusal::JobReason::PausedBySchedule.code())
+        );
     }
     assert!(f.link.was_stopped(&worker, &running.id));
     assert_eq!(
         f.waiting_for(&queued).await,
-        Some(refusal::WAITING_FOR_SCHEDULE.to_string())
+        Some(refusal::JobReason::WaitingForSchedule.code().to_string())
     );
 
     // Always allowed is a choice of its own, not the lack of a schedule.
@@ -199,11 +202,14 @@ async fn a_job_no_open_worker_can_run_stays_paused_until_its_window() {
         f.pass().await;
         let held = f.job(&job.id).await;
         assert_eq!(held.state, TranscodeJobState::Paused);
-        assert_eq!(held.reason.as_deref(), Some(refusal::PAUSED_BY_SCHEDULE));
+        assert_eq!(
+            held.reason.as_ref().map(|reason| reason.code()),
+            Some(refusal::JobReason::PausedBySchedule.code())
+        );
     }
     assert_eq!(
         f.waiting_for(&waiting).await,
-        Some(refusal::WAITING_FOR_SCHEDULE.to_string())
+        Some(refusal::JobReason::WaitingForSchedule.code().to_string())
     );
     assert_eq!(
         f.job(&other.id).await.worker_id.as_ref(),
@@ -228,7 +234,7 @@ async fn the_pause_switch_holds_a_worker_that_is_always_allowed() {
     assert_eq!(f.pass_until().await, None);
     assert_eq!(
         f.waiting_for(&job).await,
-        Some(refusal::WAITING_FOR_PAUSE_SWITCH.to_string())
+        Some(refusal::JobReason::WaitingForPauseSwitch.code().to_string())
     );
 }
 
@@ -302,14 +308,14 @@ async fn setting_a_schedule_takes_the_workers_own_permission() {
         .expect_err("no such worker");
     assert_eq!(
         gone.reason(),
-        Some(crate::transcoding::workers::refusal::NOT_FOUND)
+        Some(crate::transcoding::workers::refusal::WorkerReason::NotFound.code())
     );
     let gone = set(&system, "ssh:synthetic-missing", always())
         .await
         .expect_err("no such host");
     assert_eq!(
         gone.reason(),
-        Some(crate::transcoding::ssh_hosts::refusal::NOT_FOUND)
+        Some(crate::transcoding::ssh_hosts::refusal::SshHostReason::NotFound.code())
     );
 
     let refused = set(&catalog, &worker, mode(WorkerScheduleMode::OwnWindows))

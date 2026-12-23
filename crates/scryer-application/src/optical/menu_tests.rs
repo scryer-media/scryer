@@ -353,7 +353,7 @@ mod drawn {
                 .unwrap_err();
             assert_eq!(
                 error.reason(),
-                Some(refusal::MENU_PICTURE_NOT_FOUND),
+                Some(refusal::OpticalReason::MenuPictureNotFound.code()),
                 "page {page} button {button:?}"
             );
         }
@@ -789,7 +789,7 @@ mod drawn {
         assert!(!harness.import_folder_path().exists());
         assert_eq!(
             picture().await.unwrap_err().reason(),
-            Some(refusal::MENU_PICTURE_NOT_FOUND)
+            Some(refusal::OpticalReason::MenuPictureNotFound.code())
         );
     }
 
@@ -805,7 +805,10 @@ mod drawn {
             .optical_disc_menu(&harness.admin, IMPORT_ID)
             .await
             .unwrap_err();
-        assert_eq!(error.reason(), Some(refusal::IMPORT_ENDED));
+        assert_eq!(
+            error.reason(),
+            Some(refusal::OpticalReason::ImportEnded.code())
+        );
         harness.app.draw_optical_menu_after_read(IMPORT_ID).await;
         assert_eq!(menus_drawn(&harness), 0);
         assert!(!harness.import_folder_path().join(PREVIEWS_FOLDER).exists());
@@ -829,7 +832,7 @@ mod drawn {
             Some(lapsed),
         )
         .unwrap_err();
-        assert_eq!(error, refusal::MENU_TIMED_OUT);
+        assert_eq!(error, refusal::OpticalReason::MenuTimedOut);
         assert!(
             cached_menu_blocking(&harness.previews(), harness.scratch(), IMPORT_ID)
                 .unwrap()
@@ -866,7 +869,7 @@ mod drawn {
                 Some(lapsed)
             )
             .unwrap_err(),
-            refusal::MENU_TIMED_OUT
+            refusal::OpticalReason::MenuTimedOut
         );
         // With time left, the tree is read: it holds no menu.
         let later = std::time::Instant::now() + MENU_DRAW_DEADLINE;

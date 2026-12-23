@@ -4,7 +4,7 @@
 //! with [`DISABLE_TRANSCODING_ENV`], read once at startup. Nothing saved in
 //! Scryer overrides it: while it is off, no transcoding work runs, every entry
 //! point that would start, resume or set up transcoding is refused with
-//! [`refusal::DISABLED_BY_ENVIRONMENT`], and everything that only reads,
+//! [`refusal::AvailabilityReason::DisabledByEnvironment`], and everything that only reads,
 //! stops or removes still works. Nothing the user has is changed by it.
 
 use crate::{AppError, AppResult, AppUseCase};
@@ -14,12 +14,14 @@ pub const DISABLE_TRANSCODING_ENV: &str = "SCRYER_DISABLE_TRANSCODING";
 
 /// Stable names for the conditions this switch refuses on.
 pub mod refusal {
-    /// Transcoding is turned off for this instance by the environment of the
-    /// process that runs it.
-    pub const DISABLED_BY_ENVIRONMENT: &str = "TRANSCODE_DISABLED_BY_ENVIRONMENT";
-
-    /// Every reason owned by the switch.
-    pub const ALL: &[&str] = &[DISABLED_BY_ENVIRONMENT];
+    crate::reason_codes! {
+        /// What the switch that turns transcoding off refuses on.
+        pub enum AvailabilityReason {
+            /// Transcoding is turned off for this instance by the environment of the
+            /// process that runs it.
+            DisabledByEnvironment => "TRANSCODE_DISABLED_BY_ENVIRONMENT",
+        }
+    }
 }
 
 /// The sentence a refusal carries beside its code.
@@ -46,5 +48,8 @@ impl AppUseCase {
 /// The refusal for an entry point that cannot run while the host turned
 /// transcoding off.
 pub(crate) fn transcoding_disabled_refusal() -> AppError {
-    AppError::validation_refused(refusal::DISABLED_BY_ENVIRONMENT, DISABLED_MESSAGE)
+    AppError::validation_refused(
+        refusal::AvailabilityReason::DisabledByEnvironment.code(),
+        DISABLED_MESSAGE,
+    )
 }

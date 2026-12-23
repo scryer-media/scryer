@@ -505,18 +505,20 @@ fn started_link_error(error: scryer_transcode_link::LinkError) -> scryer_applica
     use scryer_transcode_link::ErrorKind;
     use started_workers::refusal;
     let reason = if error.protocol().is_some() {
-        refusal::PROTOCOL_MISMATCH
+        refusal::StartedWorkerReason::ProtocolMismatch
     } else {
         match error.kind() {
-            ErrorKind::WorkerUnknown => refusal::KEY_MISMATCH,
-            ErrorKind::WorkerRevoked => refusal::REVOKED,
-            ErrorKind::ProtocolTooOld | ErrorKind::ProtocolTooNew => refusal::PROTOCOL_MISMATCH,
-            ErrorKind::Timeout => refusal::LINK_TIMEOUT,
-            _ => refusal::HANDSHAKE_FAILED,
+            ErrorKind::WorkerUnknown => refusal::StartedWorkerReason::KeyMismatch,
+            ErrorKind::WorkerRevoked => refusal::StartedWorkerReason::Revoked,
+            ErrorKind::ProtocolTooOld | ErrorKind::ProtocolTooNew => {
+                refusal::StartedWorkerReason::ProtocolMismatch
+            }
+            ErrorKind::Timeout => refusal::StartedWorkerReason::LinkTimeout,
+            _ => refusal::StartedWorkerReason::HandshakeFailed,
         }
     };
     scryer_application::AppError::validation_refused(
-        reason,
+        reason.code(),
         format!("The started worker did not link: {error}"),
     )
 }
@@ -532,8 +534,14 @@ mod tests {
         use scryer_application::transcoding::started_workers::refusal;
         use scryer_transcode_link::{ErrorKind, LinkError};
         for (kind, reason) in [
-            (ErrorKind::Timeout, refusal::LINK_TIMEOUT),
-            (ErrorKind::Protocol, refusal::HANDSHAKE_FAILED),
+            (
+                ErrorKind::Timeout,
+                refusal::StartedWorkerReason::LinkTimeout.code(),
+            ),
+            (
+                ErrorKind::Protocol,
+                refusal::StartedWorkerReason::HandshakeFailed.code(),
+            ),
         ] {
             let error = super::started_link_error(LinkError::new(kind, "synthetic"));
             assert_eq!(error.validation_reason(), Some(reason));

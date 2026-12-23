@@ -333,7 +333,7 @@ async fn an_opus_track_with_no_one_phase_starts_over_and_the_rest_resume() {
     let mut pass = with_grid(copy_copy_opus());
     let mut cuts = opus_cuts();
     let failure = PieceReadFailure {
-        code: Some(super::super::refusal::RESUME_OPUS_NO_CUES.to_string()),
+        code: Some(super::super::refusal::JobReason::ResumeOpusNoCues.into()),
         detail: "no cues".to_string(),
     };
     let phases = Phases::new(vec![Err(PhaseMiss::StartOver(failure))]);
@@ -373,8 +373,8 @@ async fn a_seek_moved_back_past_its_reach_starts_the_track_over() {
     .await;
     assert_eq!(over.len(), 1);
     assert_eq!(
-        over[0].1.code.as_deref(),
-        Some(super::super::refusal::RESUME_OPUS_PHASE_BREAK)
+        over[0].1.code.as_ref().map(|reason| reason.code()),
+        Some(super::super::refusal::JobReason::ResumeOpusPhaseBreak.code())
     );
     assert!(!pass.opus.contains_key(&2));
     assert_eq!(point.resume.expect("resumes").seek_cs, 0);

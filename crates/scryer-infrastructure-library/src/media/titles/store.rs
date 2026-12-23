@@ -8953,7 +8953,11 @@ async fn end_disc_titles_of_title_chunk_tx(
 ) -> AppResult<()> {
     let placeholders = sql_placeholders(ids.len());
     let mut args = vec![
-        SqlArg::Text(scryer_application::optical::refusal::TITLE_DELETED.to_string()),
+        SqlArg::Text(
+            scryer_application::optical::refusal::OpticalReason::TitleDeleted
+                .code()
+                .to_string(),
+        ),
         SqlArg::Timestamp(at),
     ];
     args.extend(ids.iter().cloned().map(SqlArg::Text));

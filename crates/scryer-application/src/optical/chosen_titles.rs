@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{folder, refusal};
 use crate::disk::{Access, Disk, IfPresent, Replace};
+use crate::reason_codes::StoredReason;
 
 /// MakeMKV's titles of the disc, in the import's folder.
 pub const SCAN_FILE: &str = "title-scan.json";
@@ -71,31 +72,36 @@ pub(super) fn store_scan_blocking(
     scratch: &Path,
     id: &str,
     scan: &TitleScan,
-) -> Result<(), &'static str> {
-    let folder = folder::import_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
+) -> Result<(), refusal::OpticalReason> {
+    let folder =
+        folder::import_folder(scratch, id).ok_or(refusal::OpticalReason::ReadIncomplete)?;
     folder::create_parents_blocking(&folder, [SCAN_FILE])?;
     write_blocking(&folder.join(SCAN_FILE), scan)
 }
 
 /// The import's scan, read back.
-pub(super) fn read_scan_blocking(scratch: &Path, id: &str) -> Result<TitleScan, &'static str> {
+pub(super) fn read_scan_blocking(
+    scratch: &Path,
+    id: &str,
+) -> Result<TitleScan, refusal::OpticalReason> {
     let file = folder::import_folder(scratch, id)
-        .ok_or(refusal::READ_INCOMPLETE)?
+        .ok_or(refusal::OpticalReason::ReadIncomplete)?
         .join(SCAN_FILE);
     let bytes = Disk::process()
         .read_blocking(&file)
-        .map_err(|_| refusal::ReadReason::TitleScanRequired.code())?;
+        .map_err(|_| refusal::OpticalReason::TitleScanRequired)?;
     scryer_codec::json::from_slice::<TitleScan>(&bytes)
         .ok()
         .filter(|scan| scan.validate().is_ok())
-        .ok_or(refusal::ReadReason::TitleScanRequired.code())
+        .ok_or(refusal::OpticalReason::TitleScanRequired)
 }
 
-fn write_blocking<T: Serialize>(path: &Path, value: &T) -> Result<(), &'static str> {
-    let encoded = scryer_codec::json::to_vec(value).map_err(|_| refusal::READ_INCOMPLETE)?;
+fn write_blocking<T: Serialize>(path: &Path, value: &T) -> Result<(), refusal::OpticalReason> {
+    let encoded =
+        scryer_codec::json::to_vec(value).map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
     Disk::process()
         .write_durable_blocking(path, &encoded, Replace::Allowed, Access::OwnerOnly)
-        .map_err(|_| refusal::READ_INCOMPLETE)
+        .map_err(|_| refusal::OpticalReason::ReadIncomplete)
 }
 
 /// What the reads of an import's chosen titles left: the MKVs that arrived,
@@ -109,8 +115,7 @@ pub struct TitlesRead {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct MissingTitle {
     disc_title_id: String,
-    /// An [`OpticalTitleReason`]'s code.
-    reason: String,
+    reason: StoredReason<OpticalTitleReason>,
 }
 
 impl TitlesRead {
@@ -127,24 +132,26 @@ impl TitlesRead {
             .missing
             .iter()
             .find(|title| title.disc_title_id == disc_title_id)
-            .and_then(|title| OpticalTitleReason::parse(&title.reason))
+            .and_then(|title| title.reason.known())
             .unwrap_or(OpticalTitleReason::NotRead))
     }
 }
 
 /// What the import's reads of chosen titles left so far; nothing before the
 /// first.
-pub fn titles_read_blocking(scratch: &Path, id: &str) -> Result<TitlesRead, &'static str> {
+pub fn titles_read_blocking(
+    scratch: &Path,
+    id: &str,
+) -> Result<TitlesRead, refusal::OpticalReason> {
     let file = folder::import_folder(scratch, id)
-        .ok_or(refusal::READ_INCOMPLETE)?
+        .ok_or(refusal::OpticalReason::ReadIncomplete)?
         .join(TITLES_FOLDER)
         .join(ARRIVED_FILE);
     match Disk::process().read_blocking(&file).if_present() {
-        Ok(Some(bytes)) => {
-            scryer_codec::json::from_slice(&bytes).map_err(|_| refusal::READ_INCOMPLETE)
-        }
+        Ok(Some(bytes)) => scryer_codec::json::from_slice(&bytes)
+            .map_err(|_| refusal::OpticalReason::ReadIncomplete),
         Ok(None) => Ok(TitlesRead::default()),
-        Err(_) => Err(refusal::READ_INCOMPLETE),
+        Err(_) => Err(refusal::OpticalReason::ReadIncomplete),
     }
 }
 
@@ -161,14 +168,16 @@ pub(crate) fn keep_titles_blocking(
     titles: Vec<(PathBuf, ArrivedTitle)>,
     missing: Vec<(String, OpticalTitleReason)>,
     resuming: bool,
-) -> Result<(), &'static str> {
-    let folder = folder::import_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
+) -> Result<(), refusal::OpticalReason> {
+    let folder =
+        folder::import_folder(scratch, id).ok_or(refusal::OpticalReason::ReadIncomplete)?;
     let listed = format!("{TITLES_FOLDER}/{ARRIVED_FILE}");
     folder::create_parents_blocking(&folder, [listed.as_str()])?;
     let mut read = titles_read_blocking(scratch, id)?;
     let mut moves = Vec::with_capacity(titles.len());
     for (from, title) in titles {
-        let to = title_path(scratch, id, &title.disc_title_id).ok_or(refusal::READ_INCOMPLETE)?;
+        let to = title_path(scratch, id, &title.disc_title_id)
+            .ok_or(refusal::OpticalReason::ReadIncomplete)?;
         moves.push((from, to, title.size));
         read.arrived
             .retain(|kept| kept.disc_title_id != title.disc_title_id);
@@ -181,7 +190,7 @@ pub(crate) fn keep_titles_blocking(
             .retain(|kept| kept.disc_title_id != disc_title_id);
         read.missing.push(MissingTitle {
             disc_title_id,
-            reason: reason.as_str().to_owned(),
+            reason: reason.into(),
         });
     }
     folder::move_all_or_none_blocking(&moves, resuming, || {
@@ -348,14 +357,14 @@ mod scan {
             let row = self.optical_import(actor, id).await?;
             if !self.optical_enabled().await? {
                 return Err(AppError::validation_refused(
-                    refusal::DISABLED,
+                    refusal::OpticalReason::Disabled.code(),
                     "Optical imports are disabled.",
                 ));
             }
             self.ensure_transcoding_allowed()?;
             if row.state != OpticalImportState::Open {
                 return Err(AppError::validation_refused(
-                    refusal::IMPORT_ENDED,
+                    refusal::OpticalReason::ImportEnded.code(),
                     "The optical import has already ended.",
                 ));
             }
@@ -370,8 +379,8 @@ mod scan {
                 .and_then(|hex| blake3::Hash::from_hex(hex).ok())
                 .map(|hash| *hash.as_bytes())
                 .ok_or_else(not_ready)?;
-            let refused = |reason: &'static str| {
-                AppError::validation_refused(reason, "The drive cannot scan its disc now.")
+            let refused = |reason: refusal::OpticalReason| {
+                AppError::validation_refused(reason.code(), "The drive cannot scan its disc now.")
             };
             if let Some((generation, _)) = self.optical_drive_now(&row.worker_id, &row.drive_id) {
                 self.take_drive_from_menu_fetch(&row.worker_id, &row.drive_id, generation)
@@ -380,16 +389,18 @@ mod scan {
             let generation = match self.optical_drive_now(&row.worker_id, &row.drive_id) {
                 Some((generation, DriveState::Ready)) => generation,
                 Some((_, DriveState::Reading | DriveState::Loading)) => {
-                    return Err(refused(refusal::DRIVE_BUSY));
+                    return Err(refused(refusal::OpticalReason::DriveBusy));
                 }
                 Some((_, DriveState::PermissionDenied)) => {
-                    return Err(refused(refusal::DRIVE_PERMISSION_DENIED));
+                    return Err(refused(refusal::OpticalReason::DrivePermissionDenied));
                 }
-                Some((_, DriveState::Empty)) => return Err(refused(refusal::DISC_REMOVED)),
+                Some((_, DriveState::Empty)) => {
+                    return Err(refused(refusal::OpticalReason::DiscRemoved));
+                }
                 Some((_, DriveState::Unavailable | DriveState::Faulted | DriveState::Unknown)) => {
-                    return Err(refused(refusal::DISC_UNREADABLE));
+                    return Err(refused(refusal::OpticalReason::DiscUnreadable));
                 }
-                None => return Err(refused(refusal::WORKER_DISCONNECTED)),
+                None => return Err(refused(refusal::OpticalReason::WorkerDisconnected)),
             };
             // Counted as running before the row says so, so no
             // reconciliation takes this scan for one an earlier process left.
@@ -403,7 +414,9 @@ mod scan {
             {
                 OpticalTitleScanStart::Started => {}
                 OpticalTitleScanStart::NotReady => return Err(not_ready()),
-                OpticalTitleScanStart::DriveBusy => return Err(refused(refusal::DRIVE_BUSY)),
+                OpticalTitleScanStart::DriveBusy => {
+                    return Err(refused(refusal::OpticalReason::DriveBusy));
+                }
             }
             self.announce_optical_import(&row.id).await;
             let app = self.clone();
@@ -447,8 +460,8 @@ mod scan {
                         generation,
                         fingerprint,
                     )) => match scanned {
-                        Ok(scanned) => scanned.map_err(refusal::DriveRequestError::code),
-                        Err(_) => Err(refusal::ReadReason::TitleScanTimedOut.code()),
+                        Ok(scanned) => scanned.map_err(refusal::DriveRequestError::reason),
+                        Err(_) => Err(refusal::OpticalReason::TitleScanTimedOut),
                     },
             };
             let kept = match scanned {
@@ -460,7 +473,7 @@ mod scan {
                     info!(optical_import_id = %row.id, titles, "scanned a disc for MakeMKV's titles")
                 }
                 Err(reason) => {
-                    warn!(optical_import_id = %row.id, worker_id = %row.worker_id, reason, "could not scan a disc for MakeMKV's titles")
+                    warn!(optical_import_id = %row.id, worker_id = %row.worker_id, reason = reason.code(), "could not scan a disc for MakeMKV's titles")
                 }
             }
             if let Err(error) = self
@@ -479,16 +492,16 @@ mod scan {
             &self,
             row: &OpticalImport,
             scan: TitleScan,
-        ) -> Result<usize, &'static str> {
+        ) -> Result<usize, refusal::OpticalReason> {
             let scratch = self
                 .transcode_scratch()
-                .ok_or(refusal::READ_INCOMPLETE)?
+                .ok_or(refusal::OpticalReason::ReadIncomplete)?
                 .to_path_buf();
             let _folder = self.optical_previews_state().folders.lock(&row.id).await;
             let (id, titles) = (row.id.clone(), scan.titles.len());
             tokio::task::spawn_blocking(move || store_scan_blocking(&scratch, &id, &scan))
                 .await
-                .map_err(|_| refusal::READ_INCOMPLETE)??;
+                .map_err(|_| refusal::OpticalReason::ReadIncomplete)??;
             Ok(titles)
         }
 
@@ -551,8 +564,8 @@ mod scan {
             })
             .await
             .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
-            .map_err(|reason: &'static str| {
-                AppError::validation_refused(reason, "The disc's titles could not be read.")
+            .map_err(|reason: refusal::OpticalReason| {
+                AppError::validation_refused(reason.code(), "The disc's titles could not be read.")
             })
         }
     }
@@ -586,7 +599,7 @@ mod scan {
 
     fn not_ready() -> AppError {
         AppError::validation_refused(
-            refusal::IMPORT_NOT_READY,
+            refusal::OpticalReason::ImportNotReady.code(),
             "The disc is not inspected, or its read has already started.",
         )
     }
@@ -598,8 +611,11 @@ mod scan {
         /// or `OPTICAL_READER_REGISTRATION_REQUIRED`. Read from memory.
         pub fn optical_titles_mode(&self, row: &OpticalImport) -> AppResult<()> {
             use scryer_transcode_link::checkin::{ReaderKind, ReaderMissing, Registration};
-            let refused = |reason: &'static str, message: &str| {
-                Err(AppError::validation_refused(reason, message.to_owned()))
+            let refused = |reason: refusal::OpticalReason, message: &str| {
+                Err(AppError::validation_refused(
+                    reason.code(),
+                    message.to_owned(),
+                ))
             };
             if row.disc_type.is_none() {
                 return Err(not_ready());
@@ -614,13 +630,13 @@ mod scan {
                 .and_then(|worker| worker.optical);
             let Some(optical) = optical else {
                 return refused(
-                    refusal::WORKER_DISCONNECTED,
+                    refusal::OpticalReason::WorkerDisconnected,
                     "The drive's worker is not connected.",
                 );
             };
             if !optical.title_read() {
                 return refused(
-                    refusal::ReadReason::TitlesModeUnavailable.code(),
+                    refusal::OpticalReason::TitlesModeUnavailable,
                     "The drive's worker has no MakeMKV that reads chosen titles.",
                 );
             }
@@ -633,7 +649,7 @@ mod scan {
             });
             if unregistered {
                 return refused(
-                    refusal::READER_REGISTRATION_REQUIRED,
+                    refusal::OpticalReason::ReaderRegistrationRequired,
                     "The worker has no MakeMKV registration.",
                 );
             }
@@ -651,7 +667,7 @@ mod no_scan {
 
     fn no_discs<T>() -> AppResult<T> {
         Err(AppError::validation_refused(
-            refusal::DISABLED,
+            refusal::OpticalReason::Disabled.code(),
             "This build of Scryer does not read discs.",
         ))
     }

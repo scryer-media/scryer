@@ -32595,7 +32595,7 @@ async fn a_picked_title_of_a_held_disc_is_copied_by_a_job() {
     let folder = listed.get(&0).expect("the disc is listed");
     assert_eq!(
         folder.hold_reason,
-        Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+        Some(crate::error_reasons::disc::DiscImportReason::TitleUnclear.into())
     );
     assert_eq!(folder.automatic_title_id, None);
     assert_eq!(
@@ -33537,7 +33537,7 @@ async fn a_download_of_more_discs_than_the_import_reads_lists_only_those_it_read
             .expect("a folder the import reads is listed");
         assert_eq!(
             folder.hold_reason,
-            Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+            Some(crate::error_reasons::disc::DiscImportReason::TitleUnclear.into())
         );
         assert_eq!(folder.automatic_title_id, None);
         assert_eq!(folder.titles.len(), 1, "its titles can still be picked");
@@ -33587,7 +33587,7 @@ async fn a_pick_in_a_download_of_two_discs_copies_from_the_picked_files_disc() {
     for folder in listed.values() {
         assert_eq!(
             folder.hold_reason,
-            Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+            Some(crate::error_reasons::disc::DiscImportReason::TitleUnclear.into())
         );
         assert_eq!(folder.automatic_title_id, None);
         assert_eq!(folder.titles.len(), 1);
@@ -34057,7 +34057,10 @@ async fn a_queued_disc_copy_keeps_waiting_and_a_new_pick_is_refused_on_a_disable
         .expect_err("a disc pick is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT)
+        Some(
+            crate::transcoding::availability::refusal::AvailabilityReason::DisabledByEnvironment
+                .code()
+        )
     );
     assert_eq!(
         fixture.import_repo.records.lock().await.len(),
@@ -34215,9 +34218,9 @@ async fn seed_optical_import(
         optical_import_id: optical.into(),
         worker_id: "worker".into(),
         title_id: title.id.clone(),
-        facet: title.facet.as_str().into(),
+        facet: title.facet.clone(),
         quality_profile_id: "profile".into(),
-        disc_type: "blu_ray".into(),
+        disc_type: Some(scryer_domain::OpticalDiscType::BluRay),
     };
     let now = Utc::now();
     import_repo.records.lock().await.push(ImportRecord {
@@ -34849,7 +34852,7 @@ async fn cancelling_an_optical_import_stops_a_running_placement_and_places_nothi
     };
     assert_eq!(
         result.reason_code.as_deref(),
-        Some(crate::optical::refusal::IMPORT_CANCELLED)
+        Some(crate::optical::refusal::OpticalReason::ImportCancelled.code())
     );
     assert!(
         media_files.store.lock().await.is_empty(),

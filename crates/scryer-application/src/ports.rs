@@ -10944,7 +10944,7 @@ pub trait ImportRepository: Send + Sync {
         &self,
         _worker_id: Option<&str>,
         _running: &std::collections::HashSet<String>,
-        _code: &str,
+        _code: crate::optical::refusal::OpticalReason,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<Vec<scryer_domain::EndedOpticalNavigation>> {
         Err(AppError::Repository(
@@ -10971,7 +10971,7 @@ pub trait ImportRepository: Send + Sync {
     async fn finish_optical_title_scan(
         &self,
         _id: &str,
-        _failed: Option<&str>,
+        _failed: Option<crate::optical::refusal::OpticalReason>,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         Err(AppError::Repository(
@@ -11042,7 +11042,7 @@ pub trait ImportRepository: Send + Sync {
     async fn expire_optical_imports(
         &self,
         _now: chrono::DateTime<chrono::Utc>,
-        _code: &str,
+        _code: crate::optical::refusal::OpticalReason,
     ) -> AppResult<Vec<String>> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),
@@ -11061,7 +11061,7 @@ pub trait ImportRepository: Send + Sync {
     async fn fail_optical_reads_without_job(
         &self,
         _ids: &[String],
-        _code: &str,
+        _code: crate::optical::refusal::OpticalReason,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
@@ -11109,7 +11109,7 @@ pub trait ImportRepository: Send + Sync {
     /// process.
     async fn end_open_optical_previews(
         &self,
-        _code: &str,
+        _code: crate::optical::refusal::OpticalReason,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<Vec<crate::optical::previews::OpticalPreviewRecord>> {
         Err(AppError::Repository(
@@ -11289,7 +11289,7 @@ pub trait ImportRepository: Send + Sync {
     async fn return_optical_selection(
         &self,
         _optical_id: &str,
-        _code: &str,
+        _code: crate::optical::refusal::OpticalReason,
         _facts_json: Option<String>,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {

@@ -25,10 +25,10 @@ use crate::media::disc_pieces::add_named_pieces;
 pub fn probe_stored_navigation_blocking(
     scratch: &Path,
     id: &str,
-) -> Result<(Listing, DiscMetadata), &'static str> {
+) -> Result<(Listing, DiscMetadata), refusal::OpticalReason> {
     let listing = folder::read_listing_blocking(scratch, id)?;
     let nav = folder::import_folder(scratch, id)
-        .ok_or(refusal::READ_INCOMPLETE)?
+        .ok_or(refusal::OpticalReason::ReadIncomplete)?
         .join(folder::NAV_FOLDER);
     let mut stored = StoredNavigation {
         nav: &nav,
@@ -37,7 +37,7 @@ pub fn probe_stored_navigation_blocking(
     };
     let details =
         mediaprobe::probe_disc_folder(&mut stored, Default::default(), &ProbeOptions::new());
-    let disc = details.disc.ok_or(refusal::DISC_UNREADABLE)?;
+    let disc = details.disc.ok_or(refusal::OpticalReason::DiscUnreadable)?;
     Ok((listing, disc))
 }
 
@@ -48,10 +48,10 @@ pub(super) fn with_stored_navigation_blocking<T>(
     scratch: &Path,
     id: &str,
     read: impl FnOnce(&mut dyn DiscFolder) -> T,
-) -> Result<T, &'static str> {
+) -> Result<T, refusal::OpticalReason> {
     let listing = folder::read_listing_blocking(scratch, id)?;
     let nav = folder::import_folder(scratch, id)
-        .ok_or(refusal::READ_INCOMPLETE)?
+        .ok_or(refusal::OpticalReason::ReadIncomplete)?
         .join(folder::NAV_FOLDER);
     let mut stored = StoredNavigation {
         nav: &nav,
@@ -90,10 +90,10 @@ pub(super) fn with_arriving_disc_blocking<T>(
     streams: StreamsHere<'_>,
     deadline: std::time::Instant,
     read: impl FnOnce(&mut dyn DiscFolder) -> T,
-) -> Result<ArrivingRead<T>, &'static str> {
+) -> Result<ArrivingRead<T>, refusal::OpticalReason> {
     let listing = folder::read_listing_blocking(scratch, id)?;
     let nav = folder::import_folder(scratch, id)
-        .ok_or(refusal::READ_INCOMPLETE)?
+        .ok_or(refusal::OpticalReason::ReadIncomplete)?
         .join(folder::NAV_FOLDER);
     let mut disc = ArrivingDisc {
         stored: StoredNavigation {
@@ -122,18 +122,21 @@ pub(super) fn probe_stored_titles_blocking<'a>(
     scratch: &Path,
     id: &str,
     ids: impl IntoIterator<Item = &'a str>,
-) -> Result<(Listing, DiscMetadata), &'static str> {
+) -> Result<(Listing, DiscMetadata), refusal::OpticalReason> {
     let (listing, mut disc) = probe_stored_navigation_blocking(scratch, id)?;
     add_named_pieces(&mut disc, ids);
     Ok((listing, disc))
 }
 
 /// The disc as its assembled folder `tree/` describes it, stream files read.
-pub fn probe_tree_blocking(scratch: &Path, id: &str) -> Result<DiscMetadata, &'static str> {
-    let tree = folder::tree_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
+pub fn probe_tree_blocking(
+    scratch: &Path,
+    id: &str,
+) -> Result<DiscMetadata, refusal::OpticalReason> {
+    let tree = folder::tree_folder(scratch, id).ok_or(refusal::OpticalReason::ReadIncomplete)?;
     crate::media::disc_folder::probe_blocking(&tree, Default::default())
         .disc
-        .ok_or(refusal::READ_INCOMPLETE)
+        .ok_or(refusal::OpticalReason::ReadIncomplete)
 }
 
 /// The files of `listing`, for matching a title's segments to them.
@@ -462,14 +465,14 @@ impl TitleDoubts {
     /// read accepts all of the title's files, so a hold for damage also names
     /// those two attempts differ on. Only unvouched files can have been
     /// `accepted_ahead`.
-    pub fn hold(self, accepted_ahead: bool) -> Option<(&'static str, Vec<String>)> {
+    pub fn hold(self, accepted_ahead: bool) -> Option<(refusal::OpticalReason, Vec<String>)> {
         if !self.reported.is_empty() {
             let files = self.reported.into_iter().chain(self.differing).collect();
-            Some((refusal::DISC_UNREADABLE, files))
+            Some((refusal::OpticalReason::DiscUnreadable, files))
         } else if !self.differing.is_empty() {
-            Some((refusal::ReadReason::ReadsDisagree.code(), self.differing))
+            Some((refusal::OpticalReason::ReadsDisagree, self.differing))
         } else if !self.unvouched.is_empty() && !accepted_ahead {
-            Some((refusal::ReadReason::Unvouched.code(), self.unvouched))
+            Some((refusal::OpticalReason::ReadUnvouched, self.unvouched))
         } else {
             None
         }

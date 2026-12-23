@@ -7,6 +7,8 @@
  * plays). The server resolves every target to disc title ids.
  */
 
+import type { OpticalRefusalReason } from "./optical-error-message.ts";
+
 /** What Scryer knows of an import's menu. */
 export type DiscMenuStatus =
   "AVAILABLE" | "JAVA" | "NONE" | "UNREADABLE" | "NOT_READY";
@@ -65,13 +67,14 @@ export type MenuPage = {
 
 /** The menu's last read was refused: why, and what to say. */
 export type DiscMenuStop = {
-  /** The server's reason code; null when it named none. */
-  reason: string | null;
+  /** The server's reason; null when it named none this client knows. */
+  reason: OpticalRefusalReason | null;
   message: string;
 };
 
 /** The menu's draw stopped at its deadline; pages drawn before are kept. */
-export const MENU_TIMED_OUT = "OPTICAL_MENU_TIMED_OUT";
+export const MENU_TIMED_OUT =
+  "OPTICAL_MENU_TIMED_OUT" satisfies OpticalRefusalReason;
 
 /** What the menu shown was drawn from. */
 export type DiscMenuOrigin = "LIBRARY_FETCH" | "PARTIAL_READ" | "FULL_READ";

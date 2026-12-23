@@ -2500,7 +2500,7 @@ async fn import_movie_download(
             message.to_string(),
             None,
             started_at,
-            detail,
+            detail.map(crate::error_reasons::disc::DiscHoldReason::code),
         )
         .await;
     }
@@ -3642,7 +3642,7 @@ async fn import_series_movie_download(
             message.to_string(),
             None,
             started_at,
-            detail,
+            detail.map(crate::error_reasons::disc::DiscHoldReason::code),
         )
         .await;
     }

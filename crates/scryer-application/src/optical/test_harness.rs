@@ -160,7 +160,7 @@ impl crate::ImportRepository for OneImport {
     }
     async fn end_open_optical_previews(
         &self,
-        code: &str,
+        code: super::refusal::OpticalReason,
         _: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<Vec<OpticalPreviewRecord>> {
         let mut previews = self.previews.lock().unwrap();
@@ -172,7 +172,7 @@ impl crate::ImportRepository for OneImport {
             ) {
                 ended.push(preview.clone());
                 preview.state = OpticalPreviewState::Failed;
-                preview.reason = Some(code.to_owned());
+                preview.reason = Some(code.into());
             }
         }
         Ok(ended)
@@ -207,7 +207,7 @@ impl crate::ImportRepository for OneImport {
     async fn expire_optical_imports(
         &self,
         _: chrono::DateTime<chrono::Utc>,
-        _: &str,
+        _: super::refusal::OpticalReason,
     ) -> AppResult<Vec<String>> {
         if !self.lapsed.load(std::sync::atomic::Ordering::SeqCst) {
             return Ok(Vec::new());

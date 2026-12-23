@@ -8,13 +8,17 @@ use std::time::Duration as StdDuration;
 use chrono::{DateTime, Utc};
 use scryer_transcode_link::kept_title::TitleFacts;
 use scryer_transcode_link::kept_title::TitleUse;
+use serde::Deserialize as _;
 use tracing::{debug, info, warn};
 
 use super::super::disc::{DiscRemux, DiscStage};
 use super::super::plan::{self, EncoderDepths, PlannedEncoder, TranscodePass};
 use super::super::worker_title::{PassTitle, WorkerTitle};
 use super::super::{PHASE_APPENDING, PHASE_ENCODING, TranscodeJob, TranscodeJobState, refusal};
-use super::{QueueState, TranscodeRunAnswer, bounded_detail, drops_dolby_vision, encoded_progress};
+use super::{
+    QueueState, TranscodeRunAnswer, bounded_detail, drops_dolby_vision, encoded_progress,
+    known_validation_reason,
+};
 use crate::transcoding::workers::{TranscodeWorkerView, WorkerCheckIn};
 use crate::{AppError, AppResult, AppUseCase, JobProgressUnit, JobRunProgress, JobRunStatus};
 
@@ -222,14 +226,13 @@ impl AppUseCase {
         let plan = match planned {
             Ok(plan) => plan,
             Err(error) => {
-                let code = error
-                    .validation_reason()
-                    .unwrap_or(refusal::SOURCE_NOT_ANALYZED);
+                let reason = known_validation_reason(&error)
+                    .unwrap_or(refusal::JobReason::SourceNotAnalyzed.into());
                 self.end_transcode_job(
                     &mut state,
                     &job_id,
                     TranscodeJobState::Failed,
-                    Some(code),
+                    Some(reason),
                     error.refusal_facts().to_vec(),
                     bounded_detail(&error.to_string()),
                     "the disc's title cannot be transcoded with the profile",
@@ -287,12 +290,12 @@ impl AppUseCase {
     ) -> AppResult<plan::TranscodePlan> {
         if drops_dolby_vision(job, profile) {
             return Err(AppError::validation_refused(
-                refusal::DISC_DOLBY_VISION_NOT_CARRIED,
+                refusal::JobReason::DiscDolbyVisionNotCarried.code(),
                 "The profile converts a Dolby Vision disc title's audio and copies its video.",
             ));
         }
         let details =
-            serde_json::from_value::<scryer_media_types::AnalysisDetails>(facts.analysis.clone())
+            scryer_media_types::AnalysisDetails::deserialize(&facts.analysis)
                 .map_err(|error| {
                     warn!(job_id = %job.id, error = %error, "a worker's analysis of a title could not be read");
                 })
@@ -300,7 +303,7 @@ impl AppUseCase {
                 .filter(scryer_media_types::AnalysisDetails::is_playable_video)
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        refusal::SOURCE_NOT_ANALYZED,
+                        refusal::JobReason::SourceNotAnalyzed.code(),
                         "The worker's reading of the disc's title gives no video to plan from.",
                     )
                 })?;

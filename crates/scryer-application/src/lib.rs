@@ -164,6 +164,7 @@ pub mod overlays;
 pub mod persisted_records;
 pub mod plugin_failure;
 pub(crate) mod present_or_null;
+pub mod reason_codes;
 pub mod reference_bundle;
 pub use download_submit_refusal::DownloadSubmitRefusal;
 pub use indexer_search_failure::IndexerSearchFailureReason;

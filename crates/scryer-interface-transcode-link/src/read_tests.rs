@@ -350,7 +350,11 @@ async fn a_disc_file_that_fails_its_digest_is_refused_and_a_reader_end_keeps_its
     bounded(drives.end_pass(&worker, &start, PassEnd::PassReaderKeysMissing)).await;
     assert_eq!(
         *drives.sink.reads.lock().unwrap(),
-        [("read-b".to_string(), 1, Some(optical::READER_KEYS_MISSING))]
+        [(
+            "read-b".to_string(),
+            1,
+            Some(optical::OpticalReason::ReaderKeysMissing.code())
+        )]
     );
 }
 
@@ -398,7 +402,7 @@ fn a_read_report_names_its_readers_in_scryer_terms() {
         [
             OpticalReaderTried {
                 reader: OpticalReaderKind::FreeMkv,
-                end: Some(optical::READER_CANNOT_OPEN.into()),
+                end: Some(optical::OpticalReason::ReaderCannotOpen.code().into()),
                 cause: Some(OpticalReadCause {
                     file: Some("BDMV/STREAM/00801.m2ts".into()),
                     expected_bytes: Some(2048),
@@ -641,7 +645,7 @@ async fn five_drive_workers_read_at_once_and_one_failing_leaves_the_others() {
             (
                 format!("read-{index}"),
                 1,
-                (index == FAILING).then_some(optical::READER_FAILED),
+                (index == FAILING).then_some(optical::OpticalReason::ReaderFailed.code()),
             )
         })
         .collect();

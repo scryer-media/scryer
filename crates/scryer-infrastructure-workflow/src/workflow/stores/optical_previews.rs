@@ -4,6 +4,7 @@
 use scryer_application::optical::previews::{
     MAX_FAILED_PREVIEWS, MAX_RECORDED_PREVIEWS, OpticalPreviewChange, OpticalPreviewRecord,
 };
+use scryer_application::optical::refusal::StoredPreviewReason;
 use scryer_application::optical::{OpticalPreviewRequest, OpticalPreviewState};
 use scryer_application::{AppError, AppResult};
 
@@ -41,7 +42,9 @@ fn decode(row: &SqlRow) -> AppResult<OpticalPreviewRecord> {
         request,
         state: OpticalPreviewState::parse(&row.text("state")?).ok_or_else(|| invalid("state"))?,
         worker_id: row.opt_text("worker_id")?,
-        reason: row.opt_text("reason")?,
+        reason: row
+            .opt_text("reason")?
+            .map(|code| StoredPreviewReason::parse(&code)),
         expected: u32::try_from(row.i64("expected")?).map_err(|_| invalid("expected"))?,
         deadline_at: row.timestamp("deadline_at")?,
         created_at: row.timestamp("created_at")?,
@@ -66,7 +69,12 @@ pub(super) async fn insert(db: &StoreDatastore, preview: &OpticalPreviewRecord) 
             SqlArg::Text(request),
             SqlArg::Text(preview.state.as_str().into()),
             SqlArg::OptText(preview.worker_id.clone()),
-            SqlArg::OptText(preview.reason.clone()),
+            SqlArg::OptText(
+                preview
+                    .reason
+                    .as_ref()
+                    .map(|reason| reason.code().to_owned()),
+            ),
             SqlArg::I64(i64::from(preview.expected)),
             SqlArg::Timestamp(preview.deadline_at),
             SqlArg::Timestamp(preview.created_at),
@@ -96,7 +104,12 @@ pub(super) async fn change(
                 vec![
                     SqlArg::Text(change.state.as_str().into()),
                     SqlArg::OptText(change.worker_id.clone()),
-                    SqlArg::OptText(change.reason.clone()),
+                    SqlArg::OptText(
+                        change
+                            .reason
+                            .as_ref()
+                            .map(|reason| reason.code().to_owned()),
+                    ),
                     SqlArg::Timestamp(at),
                     SqlArg::Text(change.job_id.clone()),
                 ],
@@ -211,6 +224,7 @@ mod tests {
     use super::*;
     use crate::workflow::stores::ImportStore;
     use scryer_application::ImportRepository;
+    use scryer_application::optical::refusal::OpticalReason;
     use sqlx::sqlite::SqlitePoolOptions;
 
     const SQLITE: &str =
@@ -283,12 +297,12 @@ mod tests {
                 [first.clone(), second.clone(), beside.clone()]
             );
 
-            let change = |job: &str, state, worker: Option<&str>, reason: Option<&str>| {
+            let change = |job: &str, state, worker: Option<&str>, reason: Option<OpticalReason>| {
                 OpticalPreviewChange {
                     job_id: job.into(),
                     state,
                     worker_id: worker.map(str::to_owned),
-                    reason: reason.map(str::to_owned),
+                    reason: reason.map(Into::into),
                 }
             };
             let failed = |job: &str| {
@@ -296,7 +310,7 @@ mod tests {
                     job,
                     OpticalPreviewState::Failed,
                     None,
-                    Some("OPTICAL_PREVIEW_UNAVAILABLE"),
+                    Some(OpticalReason::PreviewUnavailable),
                 )
             };
             // One dispatch's changes are stored together.
@@ -332,7 +346,7 @@ mod tests {
 
             // At start-up the open ones end, and are returned as they were.
             let ended = store
-                .end_open_optical_previews("OPTICAL_WORKER_DISCONNECTED", now)
+                .end_open_optical_previews(OpticalReason::WorkerDisconnected, now)
                 .await
                 .unwrap();
             assert_eq!(
@@ -348,7 +362,7 @@ mod tests {
             assert_eq!(ended[0].worker_id.as_deref(), Some("w"));
             assert!(
                 store
-                    .end_open_optical_previews("OPTICAL_WORKER_DISCONNECTED", now)
+                    .end_open_optical_previews(OpticalReason::WorkerDisconnected, now)
                     .await
                     .unwrap()
                     .is_empty()
@@ -359,7 +373,7 @@ mod tests {
                     .all(|preview| preview.state == OpticalPreviewState::Failed)
             );
             assert_eq!(
-                all[1].reason.as_deref(),
+                all[1].reason.as_ref().map(StoredPreviewReason::code),
                 Some("OPTICAL_PREVIEW_UNAVAILABLE")
             );
 

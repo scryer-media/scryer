@@ -1,7 +1,19 @@
 use std::path::PathBuf;
 
 use crate::{AppError, AppResult, AppUseCase, MediaAnalysisOutcome, TitleMediaFile};
-use scryer_domain::User;
+use scryer_domain::{OpticalDiscType, User};
+use scryer_media_types::DiscMetadata;
+
+/// The disc's type, from the name the disc reader gives it; `None` for a
+/// disc that is neither a Blu-ray nor a DVD.
+pub(crate) fn disc_type(disc: &DiscMetadata) -> Option<OpticalDiscType> {
+    match disc.disc_type.as_str() {
+        "bluray" => Some(OpticalDiscType::BluRay),
+        "uhd_bluray" => Some(OpticalDiscType::Uhd),
+        "dvd" => Some(OpticalDiscType::Dvd),
+        _ => None,
+    }
+}
 
 #[derive(Clone, Debug)]
 pub(crate) struct MediaSourceVersion(crate::disk::Mark);

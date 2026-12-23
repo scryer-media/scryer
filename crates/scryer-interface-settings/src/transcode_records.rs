@@ -284,7 +284,11 @@ impl From<ContentClassification> for TranscodeRecordContentPayload {
     fn from(value: ContentClassification) -> Self {
         Self {
             content_type: value.content_type.into(),
-            evidence: value.evidence,
+            evidence: value
+                .evidence
+                .iter()
+                .map(|kind| kind.code().to_owned())
+                .collect(),
         }
     }
 }
@@ -328,7 +332,7 @@ impl From<TuningSkip> for TranscodeRecordTuningSkipPayload {
     fn from(value: TuningSkip) -> Self {
         Self {
             setting: value.setting,
-            reason: value.reason,
+            reason: value.reason.code().to_owned(),
         }
     }
 }
@@ -402,7 +406,10 @@ impl From<RecordChoices> for TranscodeRecordChoicesPayload {
             notices: value.notices.into_iter().map(Into::into).collect(),
             content: value.content.map(Into::into),
             tuning: value.tuning.into_iter().map(Into::into).collect(),
-            tuning_none: value.tuning_none,
+            tuning_none: value
+                .tuning_none
+                .as_ref()
+                .map(|reason| reason.code().to_owned()),
             tuning_skipped: value.tuning_skipped.into_iter().map(Into::into).collect(),
         }
     }

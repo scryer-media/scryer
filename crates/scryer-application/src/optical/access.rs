@@ -12,7 +12,8 @@ use scryer_domain::{
 use scryer_transcode_link::checkin::{Drive, OPTICAL_CONTRACT, Reader};
 use tracing::info;
 
-use super::{OpticalTitlePieces, refusal};
+use super::OpticalTitlePieces;
+use super::refusal::{self, OpticalFactKey};
 #[cfg(feature = "runtime-media-analysis")]
 use crate::media::disc_pieces::add_named_pieces;
 use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
@@ -103,7 +104,7 @@ pub struct OpticalWorkerView {
 pub struct OpticalDiscTitlePage {
     /// Why automatic selection holds the disc, as an `import` reason code;
     /// `None` when the disc names its film on its own.
-    pub hold_reason: Option<&'static str>,
+    pub hold_reason: Option<crate::error_reasons::disc::DiscHoldReason>,
     /// The title automatic selection chooses; `None` when it holds.
     pub automatic_title_id: Option<String>,
     /// How many titles the disc has, listed or not.
@@ -120,19 +121,6 @@ pub struct OpticalDiscTitlePage {
 pub fn optical_readers_tried(row: &OpticalImport) -> Vec<OpticalReaderTried> {
     scryer_codec::json::from_str(&row.readers_tried_json).unwrap_or_default()
 }
-
-/// The names a stored fact may have: those the optical codes carry.
-const FACT_KEYS: &[&str] = &[
-    "driveId",
-    "workerId",
-    "files",
-    "discType",
-    "bytes",
-    "reader",
-    "requiredBytes",
-    "availableBytes",
-    "titleIds",
-];
 
 /// A stored fact's value, by its shape.
 #[derive(serde::Deserialize)]
@@ -153,9 +141,10 @@ fn stored_facts(json: Option<&str>) -> Vec<RefusalFact> {
     }) else {
         return Vec::new();
     };
-    FACT_KEYS
+    OpticalFactKey::ALL
         .iter()
-        .filter_map(|key| match facts.remove(*key)? {
+        .map(|key| key.code())
+        .filter_map(|key| match facts.remove(key)? {
             StoredFact::Text(value) => Some(RefusalFact::new(key, value)),
             StoredFact::List(values) => Some(RefusalFact::list(key, values)),
             StoredFact::Other(_) => None,
@@ -164,7 +153,7 @@ fn stored_facts(json: Option<&str>) -> Vec<RefusalFact> {
 }
 
 /// The facts beside a chosen title's reason code, as stored with it: the
-/// files a title held with one of [`refusal::FILE_HOLD_CODES`] plays that
+/// files a title held with one of [`refusal::FILE_HOLD_REASONS`] plays that
 /// its read could not read whole or that two attempts differ on.
 pub fn disc_title_reason_facts(title: &scryer_domain::DiscImportTitle) -> Vec<RefusalFact> {
     if title.reason_code.is_none() {
@@ -176,28 +165,43 @@ pub fn disc_title_reason_facts(title: &scryer_domain::DiscImportTitle) -> Vec<Re
 /// The facts beside an import's attention code: those stored with it, and
 /// the worker or drive a code names, from the row itself.
 pub fn optical_attention_facts(row: &OpticalImport) -> Vec<RefusalFact> {
-    let Some(code) = row.attention_code.as_deref() else {
+    if row.attention_code.is_none() {
         return Vec::new();
-    };
-    let mut facts = stored_facts(row.attention_facts_json.as_deref());
-    let has = |facts: &[RefusalFact], key: &str| facts.iter().any(|fact| fact.key == key);
-    if code == refusal::WORKER_DISCONNECTED && !has(&facts, "workerId") {
-        facts.push(RefusalFact::new("workerId", row.worker_id.clone()));
     }
-    let names_drive = [
-        refusal::DRIVE_NOT_FOUND,
-        refusal::DRIVE_BUSY,
-        refusal::DRIVE_PERMISSION_DENIED,
-        refusal::DISC_CHANGED,
-        refusal::DISC_REMOVED,
-        refusal::DISC_UNREADABLE,
-        refusal::DRIVE_READ_ERROR,
-        refusal::READER_AUTH_REFUSED,
-        refusal::READER_DRIVE_UNRESOLVED,
-    ];
-    if names_drive.contains(&code) && !has(&facts, "driveId") {
+    let mut facts = stored_facts(row.attention_facts_json.as_deref());
+    let has = |facts: &[RefusalFact], key: OpticalFactKey| {
+        facts.iter().any(|fact| fact.key == key.code())
+    };
+    let Some(reason) = row
+        .attention_code
+        .as_deref()
+        .and_then(refusal::OpticalReason::parse)
+    else {
+        return facts;
+    };
+    if reason == refusal::OpticalReason::WorkerDisconnected
+        && !has(&facts, OpticalFactKey::WorkerId)
+    {
         facts.push(RefusalFact::new(
-            "driveId",
+            OpticalFactKey::WorkerId.code(),
+            row.worker_id.clone(),
+        ));
+    }
+    let names_drive = matches!(
+        reason,
+        refusal::OpticalReason::DriveNotFound
+            | refusal::OpticalReason::DriveBusy
+            | refusal::OpticalReason::DrivePermissionDenied
+            | refusal::OpticalReason::DiscChanged
+            | refusal::OpticalReason::DiscRemoved
+            | refusal::OpticalReason::DiscUnreadable
+            | refusal::OpticalReason::DriveReadError
+            | refusal::OpticalReason::ReaderAuthRefused
+            | refusal::OpticalReason::ReaderDriveUnresolved
+    );
+    if names_drive && !has(&facts, OpticalFactKey::DriveId) {
+        facts.push(RefusalFact::new(
+            OpticalFactKey::DriveId.code(),
             format!("{}:{}", row.worker_id, row.drive_id),
         ));
     }
@@ -205,7 +209,10 @@ pub fn optical_attention_facts(row: &OpticalImport) -> Vec<RefusalFact> {
 }
 
 fn not_found(id: &str) -> AppError {
-    AppError::not_found_reason(refusal::IMPORT_NOT_FOUND, format!("optical import {id}"))
+    AppError::not_found_reason(
+        refusal::OpticalReason::ImportNotFound.code(),
+        format!("optical import {id}"),
+    )
 }
 
 fn encode_cursor(row: &OpticalImport) -> String {
@@ -218,8 +225,12 @@ fn encode_cursor(row: &OpticalImport) -> String {
 }
 
 fn decode_cursor(cursor: &str) -> AppResult<(DateTime<Utc>, String)> {
-    let invalid =
-        || AppError::validation_refused(refusal::CURSOR_INVALID, "The page cursor is not valid.");
+    let invalid = || {
+        AppError::validation_refused(
+            refusal::OpticalReason::CursorInvalid.code(),
+            "The page cursor is not valid.",
+        )
+    };
     let (at, id) = cursor.split_once('|').ok_or_else(invalid)?;
     let at = DateTime::parse_from_rfc3339(at).map_err(|_| invalid())?;
     if id.is_empty() {
@@ -376,7 +387,7 @@ impl AppUseCase {
             || ids.is_some_and(|ids| ids.len() > MAX_OPTICAL_DISC_TITLES_PAGE)
         {
             return Err(AppError::validation_refused(
-                refusal::SELECTION_TOO_LARGE,
+                refusal::OpticalReason::SelectionTooLarge.code(),
                 "Too many disc titles are asked for at once.",
             ));
         }
@@ -397,7 +408,7 @@ impl AppUseCase {
                     .position(|title| title.id == after)
                     .ok_or_else(|| {
                         AppError::validation_refused(
-                            refusal::CURSOR_INVALID,
+                            refusal::OpticalReason::CursorInvalid.code(),
                             "The page cursor is not valid.",
                         )
                     })?
@@ -478,7 +489,7 @@ impl AppUseCase {
         }
         if !pieces.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::SELECTION_INVALID,
+                refusal::OpticalReason::SelectionInvalid.code(),
                 "Only a series disc's titles are split into episodes.",
             ));
         }
@@ -508,7 +519,7 @@ impl AppUseCase {
     ) -> AppResult<scryer_media_types::DiscMetadata> {
         let not_ready = || {
             AppError::validation_refused(
-                refusal::IMPORT_NOT_READY,
+                refusal::OpticalReason::ImportNotReady.code(),
                 "The disc is not inspected yet.",
             )
         };
@@ -533,7 +544,7 @@ impl AppUseCase {
         .await
         .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
         .map_err(|reason| {
-            AppError::validation_refused(reason, "The disc's titles could not be read.")
+            AppError::validation_refused(reason.code(), "The disc's titles could not be read.")
         })
     }
 
@@ -545,7 +556,7 @@ impl AppUseCase {
         _pieces: Vec<OpticalTitlePieces>,
     ) -> AppResult<crate::DiscFolderTitles> {
         Err(AppError::validation_refused(
-            refusal::DISABLED,
+            refusal::OpticalReason::Disabled.code(),
             "This build of Scryer does not read discs.",
         ))
     }
@@ -580,7 +591,7 @@ impl AppUseCase {
                 OpticalImportState::Open | OpticalImportState::Failed => {}
                 OpticalImportState::Completed | OpticalImportState::Expired => {
                     return Err(AppError::validation_refused(
-                        refusal::IMPORT_ENDED,
+                        refusal::OpticalReason::ImportEnded.code(),
                         "The optical import has already ended.",
                     ));
                 }
@@ -655,7 +666,7 @@ impl AppUseCase {
                 from: vec![DiscImportTitleState::Pending, DiscImportTitleState::Running],
                 state: DiscImportTitleState::Cancelled,
                 job_id: title.job_id,
-                reason_code: Some(refusal::IMPORT_CANCELLED.to_owned()),
+                reason_code: Some(refusal::OpticalReason::ImportCancelled.code().to_owned()),
                 reason_facts_json: None,
                 result_json: None,
                 at,
@@ -691,7 +702,7 @@ impl AppUseCase {
                 OpticalReadPhase::Navigating | OpticalReadPhase::Queued | OpticalReadPhase::Reading
             ) {
                 return Err(AppError::validation_refused_with_facts(
-                    refusal::DRIVE_BUSY,
+                    refusal::OpticalReason::DriveBusy.code(),
                     "The drive is busy.",
                     vec![RefusalFact::new("driveId", drive_id)],
                 ));
@@ -1018,7 +1029,7 @@ impl AppUseCase {
         self.require_any_library_permission(actor, LibraryPermission::ResolveImports)
             .await?;
         Err(AppError::validation_refused(
-            refusal::DISABLED,
+            refusal::OpticalReason::Disabled.code(),
             "This build of Scryer does not read discs.",
         ))
     }
@@ -1081,7 +1092,10 @@ mod tests {
         assert_eq!((at, id.as_str()), (row.created_at, row.id.as_str()));
         for bad in ["", "no-bar", "nonsense|id", "2026-01-01T00:00:00Z|"] {
             let error = decode_cursor(bad).unwrap_err();
-            assert_eq!(error.validation_reason(), Some(refusal::CURSOR_INVALID));
+            assert_eq!(
+                error.validation_reason(),
+                Some(refusal::OpticalReason::CursorInvalid.code())
+            );
         }
     }
 
@@ -1089,12 +1103,12 @@ mod tests {
     fn attention_facts_name_the_worker_or_drive_the_code_is_about() {
         let mut row = row();
         assert!(optical_attention_facts(&row).is_empty());
-        row.attention_code = Some(refusal::WORKER_DISCONNECTED.into());
+        row.attention_code = Some(refusal::OpticalReason::WorkerDisconnected.code().into());
         let facts = optical_attention_facts(&row);
         assert_eq!(facts.len(), 1);
         assert_eq!(facts[0].key, "workerId");
         assert_eq!(facts[0].value, RefusalFactValue::Text("worker".into()));
-        row.attention_code = Some(refusal::DISC_REMOVED.into());
+        row.attention_code = Some(refusal::OpticalReason::DiscRemoved.code().into());
         row.attention_facts_json =
             Some(r#"{"files":["BDMV/STREAM/00001.m2ts"],"other":"x"}"#.into());
         let facts = optical_attention_facts(&row);
@@ -1118,7 +1132,10 @@ mod tests {
             r#"[{"reader":"free_mkv","end":"OPTICAL_READER_FAILED"},{"reader":"make_mkv"}]"#.into();
         let tried = optical_readers_tried(&row);
         assert_eq!(tried.len(), 2);
-        assert_eq!(tried[0].end.as_deref(), Some(refusal::READER_FAILED));
+        assert_eq!(
+            tried[0].end.as_deref(),
+            Some(refusal::OpticalReason::ReaderFailed.code())
+        );
         assert_eq!(tried[1].end, None);
         // An entry stored before the byte counts, or without them, has none.
         assert_eq!((tried[0].read_bytes, tried[0].total_bytes), (None, None));

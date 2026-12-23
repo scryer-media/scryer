@@ -120,7 +120,11 @@ async fn states(pool: &sqlx::SqlitePool, import: &str) -> Vec<(String, String, O
 }
 
 fn ended() -> Vec<(String, String, Option<String>)> {
-    let code = Some(scryer_application::optical::refusal::TITLE_DELETED.to_string());
+    let code = Some(
+        scryer_application::optical::refusal::OpticalReason::TitleDeleted
+            .code()
+            .to_string(),
+    );
     vec![
         ("00800".into(), "cancelled".into(), code.clone()),
         ("00801".into(), "cancelled".into(), code),

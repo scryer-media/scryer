@@ -8,6 +8,7 @@
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use scryer_domain::OpticalDiscType;
 use scryer_media_types::{
     DiscIndex, DiscMetadata, DiscSegment, DiscStreamTable, DiscTableStream, DiscTitle,
     DvdNavigationWarning, ProbeStatus, warning,
@@ -17,6 +18,8 @@ use serde_json::{Value, json};
 use super::disc_files::{DiscFiles, dvd_title_set, plays_on, sectors_read_past};
 use super::disc_pieces::{SAME_START_SECONDS, is_chapter_piece};
 use super::disc_segments::{SAME_TIME_SECONDS, filler_endings, without_filler};
+use super::discs::disc_type;
+use crate::error_reasons::disc::{DiscHoldReason, DiscImportReason};
 use crate::error_reasons::import as reason;
 
 /// A title shorter than this is not a film.
@@ -41,12 +44,12 @@ const PRESENTATION_GRAPHICS: u8 = 0x90;
 
 /// Whether the disc reader read the disc as a DVD.
 pub(crate) fn is_dvd(disc: &DiscMetadata) -> bool {
-    disc.disc_type == "dvd"
+    disc_type(disc) == Some(OpticalDiscType::Dvd)
 }
 
 /// Whether the disc is one whose titles can be copied.
 fn copyable_format(disc: &DiscMetadata) -> bool {
-    matches!(disc.disc_type.as_str(), "bluray" | "uhd_bluray") || is_dvd(disc)
+    disc_type(disc).is_some()
 }
 
 /// What a disc lookup says the film is.
@@ -90,17 +93,17 @@ pub(crate) struct DiscChoice {
     pub(crate) subtitles: Vec<DiscTableStream>,
 }
 
-/// Why a disc waits for review: a reason from [`reason`] and its facts.
+/// Why a disc waits for review: a reason and its facts.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct DiscHold {
-    pub(crate) reason: &'static str,
+    pub(crate) reason: DiscHoldReason,
     pub(crate) facts: Vec<(&'static str, Value)>,
 }
 
 impl DiscHold {
-    pub(crate) fn new(reason: &'static str) -> Self {
+    pub(crate) fn new(reason: impl Into<DiscHoldReason>) -> Self {
         Self {
-            reason,
+            reason: reason.into(),
             facts: Vec::new(),
         }
     }
@@ -130,13 +133,13 @@ pub(crate) fn decide(
     evidence: &DiscEvidence<'_>,
 ) -> Result<DiscChoice, DiscHold> {
     if !copyable_format(disc) {
-        return Err(DiscHold::new(reason::DISC_FORMAT_UNSUPPORTED)
+        return Err(DiscHold::new(DiscImportReason::FormatUnsupported)
             .fact(reason::DISC_FORMAT_FACT, json!(disc.disc_type)));
     }
     // A DVD has no Blu-ray index; its titles are the video manager's.
     let index = disc.index.as_ref();
     if index.is_none() && !is_dvd(disc) {
-        return Err(DiscHold::new(reason::DISC_NAVIGATION_INCOMPLETE));
+        return Err(DiscHold::new(DiscImportReason::NavigationIncomplete));
     }
     // A playlist that could not be read has no length, so it cannot be ruled
     // out as the film.
@@ -145,7 +148,7 @@ pub(crate) fn decide(
         .iter()
         .find(|title| title.report.status == ProbeStatus::Malformed)
     {
-        return Err(DiscHold::new(reason::DISC_NAVIGATION_INCOMPLETE)
+        return Err(DiscHold::new(DiscImportReason::NavigationIncomplete)
             .fact(reason::DISC_TITLE_FACT, json!(title.id)));
     }
     let long = |title: &&DiscTitle| seconds(title) >= MIN_FILM_SECONDS;
@@ -155,9 +158,8 @@ pub(crate) fn decide(
         .filter(long)
         .find(|title| title.report.status == ProbeStatus::Encrypted)
     {
-        return Err(
-            DiscHold::new(reason::DISC_SCRAMBLED).fact(reason::DISC_TITLE_FACT, json!(title.id))
-        );
+        return Err(DiscHold::new(DiscImportReason::Scrambled)
+            .fact(reason::DISC_TITLE_FACT, json!(title.id)));
     }
 
     let candidates = film_candidates(disc);
@@ -165,7 +167,7 @@ pub(crate) fn decide(
     // only a lookup that names another title rules it out as the film.
     let unordered = disc.titles.iter().find(|title| play_order_unknown(title));
     let unclear = || {
-        let hold = DiscHold::new(reason::DISC_TITLE_UNCLEAR)
+        let hold = DiscHold::new(DiscImportReason::TitleUnclear)
             .fact(reason::DISC_CANDIDATE_COUNT_FACT, json!(candidates.len()))
             .fact(
                 reason::DISC_TOP_DURATIONS_FACT,
@@ -185,7 +187,7 @@ pub(crate) fn decide(
     if candidates.is_empty() {
         return Err(
             match disc.titles.iter().filter(long).find(|t| is_still(t)) {
-                Some(still) => DiscHold::new(reason::DISC_STILL_OR_INTERACTIVE)
+                Some(still) => DiscHold::new(DiscImportReason::StillOrInteractive)
                     .fact(reason::DISC_TITLE_FACT, json!(still.id)),
                 None => unclear(),
             },
@@ -241,7 +243,7 @@ pub(crate) fn decide(
                     .any(|entry| entry.java_object.is_some())
             });
             if java {
-                return Err(DiscHold::new(reason::DISC_BDJ_UNRESOLVED));
+                return Err(DiscHold::new(DiscImportReason::BdjUnresolved));
             }
             let film = films[0];
             // A Blu-ray starts the film through any of its offers. A DVD's
@@ -290,7 +292,7 @@ pub(crate) fn decide(
         }
     };
     if film.angle_count > 1 {
-        return Err(DiscHold::new(reason::DISC_MULTI_ANGLE)
+        return Err(DiscHold::new(DiscImportReason::MultiAngle)
             .fact(reason::DISC_ANGLE_COUNT_FACT, json!(film.angle_count)));
     }
 
@@ -307,7 +309,7 @@ pub(crate) fn decide(
 /// The film's title and streams: the title `picked` names, by its id or one
 /// of its aliases, or [`decide`]'s choice when nothing is picked. A picked
 /// title passes the same stream checks; one the disc does not have is held
-/// with [`media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST`](crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST).
+/// with [`media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST`](DiscImportReason::RequestedTitleMissing).
 pub(crate) fn film_title(
     disc: &DiscMetadata,
     evidence: &DiscEvidence<'_>,
@@ -317,29 +319,26 @@ pub(crate) fn film_title(
         return decide(disc, evidence);
     };
     if !copyable_format(disc) {
-        return Err(DiscHold::new(reason::DISC_FORMAT_UNSUPPORTED)
+        return Err(DiscHold::new(DiscImportReason::FormatUnsupported)
             .fact(reason::DISC_FORMAT_FACT, json!(disc.disc_type)));
     }
     let Some(film) = find_title(disc, picked) else {
-        return Err(DiscHold::new(
-            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
-        )
-        .fact(reason::DISC_TITLE_FACT, json!(picked)));
+        return Err(DiscHold::new(DiscImportReason::RequestedTitleMissing)
+            .fact(reason::DISC_TITLE_FACT, json!(picked)));
     };
     match film.report.status {
         ProbeStatus::Encrypted => {
-            return Err(
-                DiscHold::new(reason::DISC_SCRAMBLED).fact(reason::DISC_TITLE_FACT, json!(film.id))
-            );
+            return Err(DiscHold::new(DiscImportReason::Scrambled)
+                .fact(reason::DISC_TITLE_FACT, json!(film.id)));
         }
         ProbeStatus::Malformed => {
-            return Err(DiscHold::new(reason::DISC_NAVIGATION_INCOMPLETE)
+            return Err(DiscHold::new(DiscImportReason::NavigationIncomplete)
                 .fact(reason::DISC_TITLE_FACT, json!(film.id)));
         }
         _ => {}
     }
     if film.angle_count > 1 {
-        return Err(DiscHold::new(reason::DISC_MULTI_ANGLE)
+        return Err(DiscHold::new(DiscImportReason::MultiAngle)
             .fact(reason::DISC_ANGLE_COUNT_FACT, json!(film.angle_count)));
     }
     let table = title_streams(disc, film)?;
@@ -598,9 +597,9 @@ const MAX_REMUX_ITEMS: usize = 65_536;
 /// listed on disk, whose names may differ in case from the disc's own.
 ///
 /// Every item must have a byte range inside one program sequence of its clip
-/// ([`reason::DISC_SEAM_UNALIGNED`]) and a clip file in the listing
-/// ([`reason::DISC_STREAMS_UNCLEAR`]); a layout no source can carry is
-/// [`reason::DISC_LAYOUT_TOO_LARGE`]. A title with a Dolby Vision
+/// ([`DiscImportReason::SeamUnaligned`]) and a clip file in the listing
+/// ([`DiscImportReason::StreamsUnclear`]); a layout no source can carry is
+/// [`DiscImportReason::LayoutTooLarge`]. A title with a Dolby Vision
 /// enhancement layer copies it too, or is held ([`dolby_vision_layer`]).
 ///
 /// A DVD title is copied by [`dvd_remux`]; `stream_dir` and `clip_files`
@@ -616,20 +615,18 @@ pub(crate) fn remux(
         self, DiscChapter, DiscItem, DiscRemux, DiscStage, DiscTrack, DiscTrackKind, RemuxTrack,
     };
     let Some(film) = disc.titles.iter().find(|title| title.id == choice.title_id) else {
-        return Err(DiscHold::new(
-            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
-        )
-        .fact(reason::DISC_TITLE_FACT, json!(choice.title_id)));
+        return Err(DiscHold::new(DiscImportReason::RequestedTitleMissing)
+            .fact(reason::DISC_TITLE_FACT, json!(choice.title_id)));
     };
     if is_dvd(disc) {
         return dvd_remux(disc, film, root, stream_dir, clip_files);
     }
     let table = streams(disc, film)?;
     if film.segments.len() > MAX_REMUX_ITEMS || film.play_items.len() != film.segments.len() {
-        return Err(DiscHold::new(reason::DISC_LAYOUT_TOO_LARGE));
+        return Err(DiscHold::new(DiscImportReason::LayoutTooLarge));
     }
     let hold = |item: usize, category: &'static str, position: usize| {
-        DiscHold::new(reason::DISC_STREAMS_UNCLEAR)
+        DiscHold::new(DiscImportReason::StreamsUnclear)
             .fact(reason::DISC_PLAY_ITEM_FACT, json!(item))
             .fact(reason::DISC_STREAM_CATEGORY_FACT, json!(category))
             .fact(reason::DISC_STREAM_POSITION_FACT, json!(position))
@@ -664,7 +661,8 @@ pub(crate) fn remux(
         .collect();
     for (at, (segment, play)) in film.segments.iter().zip(&film.play_items).enumerate() {
         let unaligned = || {
-            DiscHold::new(reason::DISC_SEAM_UNALIGNED).fact(reason::DISC_PLAY_ITEM_FACT, json!(at))
+            DiscHold::new(DiscImportReason::SeamUnaligned)
+                .fact(reason::DISC_PLAY_ITEM_FACT, json!(at))
         };
         let (Some(offset), Some(length), Some(false)) =
             (play.byte_offset, play.byte_length, play.crosses_programs)
@@ -675,7 +673,7 @@ pub(crate) fn remux(
             return Err(unaligned());
         }
         if offset.checked_add(length).is_none() {
-            return Err(DiscHold::new(reason::DISC_LAYOUT_TOO_LARGE));
+            return Err(DiscHold::new(DiscImportReason::LayoutTooLarge));
         }
         let wanted = segment
             .path
@@ -775,10 +773,8 @@ pub(crate) fn delivered_title(
         self, DiscItem, DiscRemux, DiscStage, DiscTrack, DiscTrackKind, RemuxTrack,
     };
     let Some(film) = disc.titles.iter().find(|title| title.id == disc_title_id) else {
-        return Err(DiscHold::new(
-            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
-        )
-        .fact(reason::DISC_TITLE_FACT, json!(disc_title_id)));
+        return Err(DiscHold::new(DiscImportReason::RequestedTitleMissing)
+            .fact(reason::DISC_TITLE_FACT, json!(disc_title_id)));
     };
     let kinds = [
         DiscTrackKind::Video,
@@ -863,7 +859,7 @@ pub(crate) fn delivered_title(
 /// play items in the same order, and each item's clip must declare, in the
 /// item's program, exactly one HEVC stream besides the item's video, on the
 /// same packet id in every clip. Anything else is
-/// [`reason::DISC_DOLBY_VISION_UNCLEAR`]: the layer is never dropped.
+/// [`DiscImportReason::DolbyVisionUnclear`]: the layer is never dropped.
 fn dolby_vision_layer(disc: &DiscMetadata, film: &DiscTitle) -> Result<Option<u16>, DiscHold> {
     use crate::transcoding::jobs::disc::{CODING_HEVC, SUBPATH_DOLBY_VISION_LAYER};
     let mut paths = film
@@ -874,7 +870,7 @@ fn dolby_vision_layer(disc: &DiscMetadata, film: &DiscTitle) -> Result<Option<u1
         return Ok(None);
     };
     let unclear = |check: &'static str| {
-        DiscHold::new(reason::DISC_DOLBY_VISION_UNCLEAR)
+        DiscHold::new(DiscImportReason::DolbyVisionUnclear)
             .fact(reason::DISC_DOLBY_VISION_CHECK_FACT, json!(check))
     };
     if paths.next().is_some() {
@@ -1252,7 +1248,7 @@ pub(crate) fn dvd_streams(title: &DiscTitle) -> Result<DiscStreamTable, DiscHold
     use scryer_media_types::StreamKind;
     let mut table = DiscStreamTable::default();
     let hold = |category: &'static str, position: usize| {
-        DiscHold::new(reason::DISC_STREAMS_UNCLEAR)
+        DiscHold::new(DiscImportReason::StreamsUnclear)
             .fact(reason::DISC_PLAY_ITEM_FACT, json!(0))
             .fact(reason::DISC_STREAM_CATEGORY_FACT, json!(category))
             .fact(reason::DISC_STREAM_POSITION_FACT, json!(position))
@@ -1296,8 +1292,8 @@ pub(crate) fn dvd_streams(title: &DiscTitle) -> Result<DiscStreamTable, DiscHold
 /// only sound that belongs before the end is kept of it.
 ///
 /// A cell with no presentation times, or with an end before its start, is
-/// [`reason::DISC_SEAM_UNALIGNED`]; sectors past the files' end, or a file
-/// the listing lacks, [`reason::DISC_STREAMS_UNCLEAR`]; subpictures without
+/// [`DiscImportReason::SeamUnaligned`]; sectors past the files' end, or a file
+/// the listing lacks, [`DiscImportReason::StreamsUnclear`]; subpictures without
 /// the title's sixteen palette colours, too.
 fn dvd_remux(
     disc: &DiscMetadata,
@@ -1312,10 +1308,10 @@ fn dvd_remux(
     };
     let table = dvd_streams(film)?;
     if film.segments.len() > MAX_REMUX_ITEMS {
-        return Err(DiscHold::new(reason::DISC_LAYOUT_TOO_LARGE));
+        return Err(DiscHold::new(DiscImportReason::LayoutTooLarge));
     }
     let unclear = |item: usize, category: &'static str| {
-        DiscHold::new(reason::DISC_STREAMS_UNCLEAR)
+        DiscHold::new(DiscImportReason::StreamsUnclear)
             .fact(reason::DISC_PLAY_ITEM_FACT, json!(item))
             .fact(reason::DISC_STREAM_CATEGORY_FACT, json!(category))
             .fact(reason::DISC_STREAM_POSITION_FACT, json!(0))
@@ -1380,7 +1376,8 @@ fn dvd_remux(
     let (mut listed, mut laid) = (0.0f64, 0u64);
     for (at, segment) in film.segments.iter().enumerate() {
         let unaligned = || {
-            DiscHold::new(reason::DISC_SEAM_UNALIGNED).fact(reason::DISC_PLAY_ITEM_FACT, json!(at))
+            DiscHold::new(DiscImportReason::SeamUnaligned)
+                .fact(reason::DISC_PLAY_ITEM_FACT, json!(at))
         };
         let Some(cell) = segment.dvd_cell else {
             return Err(unaligned());
@@ -1422,7 +1419,7 @@ fn dvd_remux(
         }
         last = Some(cell);
     }
-    let set = set.ok_or_else(|| DiscHold::new(reason::DISC_SEAM_UNALIGNED))?;
+    let set = set.ok_or_else(|| DiscHold::new(DiscImportReason::SeamUnaligned))?;
     let files = DiscFiles::new(files.iter().map(|(name, length)| (name.as_str(), *length)));
     let past = sectors_read_past(disc, film);
     let last_run = runs.len().saturating_sub(1);
@@ -1498,7 +1495,7 @@ fn dvd_remux(
 /// every stream in it can be carried over.
 fn streams<'a>(disc: &DiscMetadata, title: &'a DiscTitle) -> Result<&'a DiscStreamTable, DiscHold> {
     let hold = |item: usize, category: &'static str, position: usize| {
-        DiscHold::new(reason::DISC_STREAMS_UNCLEAR)
+        DiscHold::new(DiscImportReason::StreamsUnclear)
             .fact(reason::DISC_PLAY_ITEM_FACT, json!(item))
             .fact(reason::DISC_STREAM_CATEGORY_FACT, json!(category))
             .fact(reason::DISC_STREAM_POSITION_FACT, json!(position))
@@ -1800,12 +1797,15 @@ mod tests {
         unknown.movie_objects.clear();
         assert_eq!(
             held(&unknown, &evidence()).reason,
-            reason::DISC_TITLE_UNCLEAR
+            DiscImportReason::TitleUnclear.into()
         );
         // The disc starts some other playlist.
         let mut other = disc(vec![film()]);
         other.movie_objects[1].playlists = vec![1];
-        assert_eq!(held(&other, &evidence()).reason, reason::DISC_TITLE_UNCLEAR);
+        assert_eq!(
+            held(&other, &evidence()).reason,
+            DiscImportReason::TitleUnclear.into()
+        );
         // The film is reached through a chain of objects and titles that
         // loops back on itself.
         let mut chained = disc(vec![film()]);
@@ -1832,7 +1832,7 @@ mod tests {
         };
         assert_eq!(
             held(&disc(vec![film()]), &long_movie).reason,
-            reason::DISC_TITLE_UNCLEAR
+            DiscImportReason::TitleUnclear.into()
         );
         // No known runtime: the check is skipped.
         let no_runtime = DiscEvidence {
@@ -1843,7 +1843,7 @@ mod tests {
         // Another long title is also near the movie's runtime.
         let close = disc(vec![film(), title("00801", 105.0, &["00020"])]);
         let hold = held(&close, &evidence());
-        assert_eq!(hold.reason, reason::DISC_TITLE_UNCLEAR);
+        assert_eq!(hold.reason, DiscImportReason::TitleUnclear.into());
         assert_eq!(fact(&hold, reason::DISC_CANDIDATE_COUNT_FACT), json!(2));
         assert_eq!(
             fact(&hold, reason::DISC_TOP_DURATIONS_FACT),
@@ -1856,7 +1856,7 @@ mod tests {
         // With no runtime to tell them apart, two long titles are held.
         assert_eq!(
             held(&feature, &no_runtime).reason,
-            reason::DISC_TITLE_UNCLEAR
+            DiscImportReason::TitleUnclear.into()
         );
         // A title of any length that plays the same clips is the same film.
         let same = disc(vec![film(), title("00801", 120.0, &["00010"])]);
@@ -1878,7 +1878,7 @@ mod tests {
         // A disc with nothing else has no film.
         assert_eq!(
             held(&disc(vec![looped.clone()]), &no_runtime).reason,
-            reason::DISC_TITLE_UNCLEAR
+            DiscImportReason::TitleUnclear.into()
         );
         assert!(!could_hold_film(&disc(vec![looped])));
     }
@@ -1903,7 +1903,10 @@ mod tests {
         let mut other = title("00802", 121.0, &["00010"]);
         other.stream_tables[0].audio = vec![stream(0x1105, 0x81, Some("fra"))];
         let split = disc(vec![film(), other]);
-        assert_eq!(held(&split, &evidence()).reason, reason::DISC_TITLE_UNCLEAR);
+        assert_eq!(
+            held(&split, &evidence()).reason,
+            DiscImportReason::TitleUnclear.into()
+        );
     }
 
     #[test]
@@ -1921,7 +1924,10 @@ mod tests {
             lookup: Some(&lookup),
             ..evidence()
         };
-        assert_eq!(held(&disc, &with_lookup).reason, reason::DISC_TITLE_UNCLEAR);
+        assert_eq!(
+            held(&disc, &with_lookup).reason,
+            DiscImportReason::TitleUnclear.into()
+        );
     }
 
     #[test]
@@ -1936,7 +1942,7 @@ mod tests {
             ));
         }
         let hold = held(&disc(titles), &evidence());
-        assert_eq!(hold.reason, reason::DISC_TITLE_UNCLEAR);
+        assert_eq!(hold.reason, DiscImportReason::TitleUnclear.into());
         assert_eq!(fact(&hold, reason::DISC_CANDIDATE_COUNT_FACT), json!(21));
     }
 
@@ -1951,7 +1957,10 @@ mod tests {
             java_object: Some("00000".into()),
             interactive: true,
         };
-        assert_eq!(held(&java, &evidence()).reason, reason::DISC_BDJ_UNRESOLVED);
+        assert_eq!(
+            held(&java, &evidence()).reason,
+            DiscImportReason::BdjUnresolved.into()
+        );
 
         let lookup = |title_id: &str, clip: u32, minutes: f64| LookedUpTitle {
             title_id: title_id.into(),
@@ -1980,7 +1989,10 @@ mod tests {
                 lookup: Some(&wrong),
                 ..Default::default()
             };
-            assert_eq!(held(&java, &evidence).reason, reason::DISC_BDJ_UNRESOLVED);
+            assert_eq!(
+                held(&java, &evidence).reason,
+                DiscImportReason::BdjUnresolved.into()
+            );
         }
     }
 
@@ -1989,7 +2001,7 @@ mod tests {
         let mut film = title("00800", 121.0, &["00010"]);
         film.angle_count = 3;
         let hold = held(&disc(vec![film]), &evidence());
-        assert_eq!(hold.reason, reason::DISC_MULTI_ANGLE);
+        assert_eq!(hold.reason, DiscImportReason::MultiAngle.into());
         assert_eq!(fact(&hold, reason::DISC_ANGLE_COUNT_FACT), json!(3));
     }
 
@@ -2000,14 +2012,14 @@ mod tests {
         let mut hd_dvd = disc(vec![film()]);
         hd_dvd.disc_type = "hd_dvd".into();
         let hold = held(&hd_dvd, &evidence());
-        assert_eq!(hold.reason, reason::DISC_FORMAT_UNSUPPORTED);
+        assert_eq!(hold.reason, DiscImportReason::FormatUnsupported.into());
         assert_eq!(fact(&hold, reason::DISC_FORMAT_FACT), json!("hd_dvd"));
 
         let mut no_index = disc(vec![film()]);
         no_index.index = None;
         assert_eq!(
             held(&no_index, &evidence()).reason,
-            reason::DISC_NAVIGATION_INCOMPLETE
+            DiscImportReason::NavigationIncomplete.into()
         );
 
         let mut unread = DiscTitle {
@@ -2016,13 +2028,13 @@ mod tests {
         };
         unread.report.status = ProbeStatus::Malformed;
         let hold = held(&disc(vec![film(), unread]), &evidence());
-        assert_eq!(hold.reason, reason::DISC_NAVIGATION_INCOMPLETE);
+        assert_eq!(hold.reason, DiscImportReason::NavigationIncomplete.into());
         assert_eq!(fact(&hold, reason::DISC_TITLE_FACT), json!("00900"));
 
         let mut scrambled = film();
         scrambled.report.status = ProbeStatus::Encrypted;
         let hold = held(&disc(vec![scrambled]), &evidence());
-        assert_eq!(hold.reason, reason::DISC_SCRAMBLED);
+        assert_eq!(hold.reason, DiscImportReason::Scrambled.into());
         assert_eq!(fact(&hold, reason::DISC_TITLE_FACT), json!("00800"));
 
         // A short scrambled title is not the film and holds nothing.
@@ -2037,10 +2049,10 @@ mod tests {
             ..Default::default()
         });
         let hold = held(&disc(vec![still]), &evidence());
-        assert_eq!(hold.reason, reason::DISC_STILL_OR_INTERACTIVE);
+        assert_eq!(hold.reason, DiscImportReason::StillOrInteractive.into());
 
         let hold = held(&disc(vec![title("00001", 12.0, &["00001"])]), &evidence());
-        assert_eq!(hold.reason, reason::DISC_TITLE_UNCLEAR);
+        assert_eq!(hold.reason, DiscImportReason::TitleUnclear.into());
         assert_eq!(fact(&hold, reason::DISC_CANDIDATE_COUNT_FACT), json!(0));
     }
 
@@ -2080,10 +2092,10 @@ mod tests {
             let id = other.id.clone();
             let near = disc(vec![film(), other.clone()]);
             let hold = held(&near, &evidence());
-            assert_eq!(hold.reason, reason::DISC_TITLE_UNCLEAR, "{id}");
+            assert_eq!(hold.reason, DiscImportReason::TitleUnclear.into(), "{id}");
             assert_eq!(
                 held(&near, &no_runtime).reason,
-                reason::DISC_TITLE_UNCLEAR,
+                DiscImportReason::TitleUnclear.into(),
                 "{id}"
             );
         }
@@ -2094,7 +2106,7 @@ mod tests {
             assert_eq!(decide(&far, &evidence()).unwrap().title_id, "00800", "{id}");
             assert_eq!(
                 held(&far, &no_runtime).reason,
-                reason::DISC_TITLE_UNCLEAR,
+                DiscImportReason::TitleUnclear.into(),
                 "{id}"
             );
         }
@@ -2131,7 +2143,7 @@ mod tests {
         ];
         for (change, category, position) in cases {
             let hold = held(&film(change), &evidence());
-            assert_eq!(hold.reason, reason::DISC_STREAMS_UNCLEAR);
+            assert_eq!(hold.reason, DiscImportReason::StreamsUnclear.into());
             assert_eq!(fact(&hold, reason::DISC_PLAY_ITEM_FACT), json!(2));
             assert_eq!(
                 fact(&hold, reason::DISC_STREAM_CATEGORY_FACT),
@@ -2180,7 +2192,7 @@ mod tests {
             let mut disc = disc(vec![film()]);
             change(&mut disc);
             let hold = held(&disc, &evidence());
-            assert_eq!(hold.reason, reason::DISC_STREAMS_UNCLEAR);
+            assert_eq!(hold.reason, DiscImportReason::StreamsUnclear.into());
             assert_eq!(fact(&hold, reason::DISC_PLAY_ITEM_FACT), json!(1));
             assert_eq!(
                 fact(&hold, reason::DISC_STREAM_CATEGORY_FACT),
@@ -2254,7 +2266,7 @@ mod tests {
         ];
         for (change, item, category, position) in cases {
             let hold = held(&film(change), &evidence());
-            assert_eq!(hold.reason, reason::DISC_STREAMS_UNCLEAR);
+            assert_eq!(hold.reason, DiscImportReason::StreamsUnclear.into());
             assert_eq!(fact(&hold, reason::DISC_PLAY_ITEM_FACT), json!(item));
             assert_eq!(
                 fact(&hold, reason::DISC_STREAM_CATEGORY_FACT),
@@ -2320,17 +2332,14 @@ mod tests {
             film_title(&disc, &evidence(), None)
                 .expect_err("unclear")
                 .reason,
-            reason::DISC_TITLE_UNCLEAR
+            DiscImportReason::TitleUnclear.into()
         );
         let choice = film_title(&disc, &evidence(), Some("00801")).expect("picked");
         assert_eq!(choice.title_id, "00801");
         assert_eq!(choice.by, ClearBy::Operator);
 
         let hold = film_title(&disc, &evidence(), Some("00999")).expect_err("not on the disc");
-        assert_eq!(
-            hold.reason,
-            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST
-        );
+        assert_eq!(hold.reason, DiscImportReason::RequestedTitleMissing.into());
 
         let mut changing = disc.clone();
         changing.titles[1].stream_tables[0].video[0].subpath = Some(1);
@@ -2338,7 +2347,7 @@ mod tests {
             film_title(&changing, &evidence(), Some("00801"))
                 .expect_err("its stream checks still apply")
                 .reason,
-            reason::DISC_STREAMS_UNCLEAR
+            DiscImportReason::StreamsUnclear.into()
         );
     }
 
@@ -2566,7 +2575,11 @@ mod tests {
             let mut disc = dolby_vision(&clips);
             change(&mut disc);
             let hold = copy_of(&disc, &clips).expect_err(check);
-            assert_eq!(hold.reason, reason::DISC_DOLBY_VISION_UNCLEAR, "{check}");
+            assert_eq!(
+                hold.reason,
+                DiscImportReason::DolbyVisionUnclear.into(),
+                "{check}"
+            );
             assert_eq!(
                 fact(&hold, reason::DISC_DOLBY_VISION_CHECK_FACT),
                 json!(check)
@@ -2606,7 +2619,7 @@ mod tests {
                 &listed(&["00010", "00011"]),
             )
             .expect_err("held");
-            assert_eq!(hold.reason, reason::DISC_SEAM_UNALIGNED);
+            assert_eq!(hold.reason, DiscImportReason::SeamUnaligned.into());
             assert_eq!(fact(&hold, reason::DISC_PLAY_ITEM_FACT), json!(1));
         }
     }
@@ -2624,7 +2637,7 @@ mod tests {
             &listed(&["00010"]),
         )
         .expect_err("held");
-        assert_eq!(hold.reason, reason::DISC_STREAMS_UNCLEAR);
+        assert_eq!(hold.reason, DiscImportReason::StreamsUnclear.into());
         assert_eq!(
             fact(&hold, reason::DISC_STREAM_CATEGORY_FACT),
             json!("clip")
@@ -2644,7 +2657,7 @@ mod tests {
             )
             .expect_err("held")
             .reason,
-            reason::DISC_LAYOUT_TOO_LARGE
+            DiscImportReason::LayoutTooLarge.into()
         );
     }
 
@@ -2802,7 +2815,11 @@ mod tests {
                             lookup: None,
                         },
                     );
-                    assert_eq!(hold.reason, reason::DISC_TITLE_UNCLEAR, "{found:?}");
+                    assert_eq!(
+                        hold.reason,
+                        DiscImportReason::TitleUnclear.into(),
+                        "{found:?}"
+                    );
                     assert_eq!(fact(&hold, reason::DISC_TITLE_FACT), json!("3"));
                 }
                 let picked = film_title(&disc, &DiscEvidence::default(), Some("1")).unwrap();
@@ -2957,14 +2974,14 @@ mod tests {
             let mut untimed = film();
             untimed.segments[1].dvd_cell.as_mut().unwrap().end_90k = None;
             let hold = copy(untimed, &listing()).unwrap_err();
-            assert_eq!(hold.reason, reason::DISC_SEAM_UNALIGNED);
+            assert_eq!(hold.reason, DiscImportReason::SeamUnaligned.into());
             assert_eq!(fact(&hold, reason::DISC_PLAY_ITEM_FACT), Some(json!(1)));
 
             // Subpictures with no palette to show them in.
             let mut unpainted = film();
             unpainted.subpicture_palette.clear();
             let hold = copy(unpainted, &listing()).unwrap_err();
-            assert_eq!(hold.reason, reason::DISC_STREAMS_UNCLEAR);
+            assert_eq!(hold.reason, DiscImportReason::StreamsUnclear.into());
             assert_eq!(
                 fact(&hold, reason::DISC_STREAM_CATEGORY_FACT),
                 Some(json!("palette"))
@@ -2974,7 +2991,7 @@ mod tests {
             let mut odd = film();
             odd.streams[1].metadata.id = Some("bdff".into());
             let hold = copy(odd, &listing()).unwrap_err();
-            assert_eq!(hold.reason, reason::DISC_STREAMS_UNCLEAR);
+            assert_eq!(hold.reason, DiscImportReason::StreamsUnclear.into());
             assert_eq!(
                 fact(&hold, reason::DISC_STREAM_CATEGORY_FACT),
                 Some(json!("audio"))
@@ -2986,7 +3003,7 @@ mod tests {
                 .filter(|(name, _)| !name.eq_ignore_ascii_case("VTS_01_2.VOB"))
                 .collect();
             let hold = copy(film(), &short).unwrap_err();
-            assert_eq!(hold.reason, reason::DISC_STREAMS_UNCLEAR);
+            assert_eq!(hold.reason, DiscImportReason::StreamsUnclear.into());
             assert_eq!(fact(&hold, reason::DISC_PLAY_ITEM_FACT), Some(json!(2)));
             assert_eq!(
                 fact(&hold, reason::DISC_STREAM_CATEGORY_FACT),
@@ -3000,7 +3017,7 @@ mod tests {
                 ..film()
             };
             let hold = decide(&dvd(vec![film(), twin]), &DiscEvidence::default()).unwrap_err();
-            assert_eq!(hold.reason, reason::DISC_TITLE_UNCLEAR);
+            assert_eq!(hold.reason, DiscImportReason::TitleUnclear.into());
         }
     }
 }

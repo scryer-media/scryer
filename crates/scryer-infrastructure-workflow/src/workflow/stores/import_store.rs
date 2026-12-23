@@ -155,10 +155,11 @@ impl ImportRepository for ImportStore {
         &self,
         worker_id: Option<&str>,
         running: &std::collections::HashSet<String>,
-        code: &str,
+        code: scryer_application::optical::refusal::OpticalReason,
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<Vec<scryer_domain::EndedOpticalNavigation>> {
-        optical_import::end_stale_navigation(&self.datastore, worker_id, running, code, at).await
+        optical_import::end_stale_navigation(&self.datastore, worker_id, running, code.code(), at)
+            .await
     }
 
     async fn start_optical_title_scan(
@@ -172,10 +173,16 @@ impl ImportRepository for ImportStore {
     async fn finish_optical_title_scan(
         &self,
         id: &str,
-        failed: Option<&str>,
+        failed: Option<scryer_application::optical::refusal::OpticalReason>,
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
-        optical_import::finish_title_scan(&self.datastore, id, failed, at).await
+        optical_import::finish_title_scan(
+            &self.datastore,
+            id,
+            failed.map(|reason| reason.code()),
+            at,
+        )
+        .await
     }
 
     async fn queue_optical_read(
@@ -214,9 +221,9 @@ impl ImportRepository for ImportStore {
     async fn expire_optical_imports(
         &self,
         now: chrono::DateTime<chrono::Utc>,
-        code: &str,
+        code: scryer_application::optical::refusal::OpticalReason,
     ) -> AppResult<Vec<String>> {
-        optical_import::expire(&self.datastore, now, code).await
+        optical_import::expire(&self.datastore, now, code.code()).await
     }
 
     async fn optical_reads_without_job(&self) -> AppResult<Vec<String>> {
@@ -226,10 +233,10 @@ impl ImportRepository for ImportStore {
     async fn fail_optical_reads_without_job(
         &self,
         ids: &[String],
-        code: &str,
+        code: scryer_application::optical::refusal::OpticalReason,
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<Vec<String>> {
-        optical_import::fail_reads_without_job(&self.datastore, ids, code, at).await
+        optical_import::fail_reads_without_job(&self.datastore, ids, code.code(), at).await
     }
 
     async fn insert_optical_preview(
@@ -257,10 +264,10 @@ impl ImportRepository for ImportStore {
 
     async fn end_open_optical_previews(
         &self,
-        code: &str,
+        code: scryer_application::optical::refusal::OpticalReason,
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<Vec<scryer_application::optical::previews::OpticalPreviewRecord>> {
-        optical_previews::end_open(&self.datastore, code, at).await
+        optical_previews::end_open(&self.datastore, code.code(), at).await
     }
 
     async fn optical_previews(
@@ -402,12 +409,18 @@ impl ImportRepository for ImportStore {
     async fn return_optical_selection(
         &self,
         optical_id: &str,
-        code: &str,
+        code: scryer_application::optical::refusal::OpticalReason,
         facts_json: Option<String>,
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
-        disc_import_titles::return_to_review(&self.datastore, optical_id, code, facts_json, at)
-            .await
+        disc_import_titles::return_to_review(
+            &self.datastore,
+            optical_id,
+            code.code(),
+            facts_json,
+            at,
+        )
+        .await
     }
 
     async fn change_disc_import_title(

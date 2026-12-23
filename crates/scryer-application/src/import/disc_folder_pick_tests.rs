@@ -389,7 +389,7 @@ fn a_held_disc_lists_its_candidates_with_the_hold_reason_and_no_choice() {
     let listed = assert_matches_decide(&disc, &no_evidence());
     assert_eq!(
         listed.hold_reason,
-        Some(crate::error_reasons::import::DISC_NAVIGATION_INCOMPLETE)
+        Some(crate::error_reasons::disc::DiscImportReason::NavigationIncomplete.into())
     );
     assert_eq!(ids(&listed), ["00001"]);
 
@@ -401,7 +401,7 @@ fn a_held_disc_lists_its_candidates_with_the_hold_reason_and_no_choice() {
     let listed = assert_matches_decide(&clear_disc(), &far);
     assert_eq!(
         listed.hold_reason,
-        Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+        Some(crate::error_reasons::disc::DiscImportReason::TitleUnclear.into())
     );
 }
 
@@ -412,7 +412,7 @@ fn two_cuts_are_both_listed_and_held_unless_the_evidence_names_one() {
     let listed = assert_matches_decide(&disc, &no_evidence());
     assert_eq!(
         listed.hold_reason,
-        Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+        Some(crate::error_reasons::disc::DiscImportReason::TitleUnclear.into())
     );
     assert_eq!(ids(&listed), ["00003", "00001"]);
     assert!(
@@ -430,7 +430,7 @@ fn two_cuts_are_both_listed_and_held_unless_the_evidence_names_one() {
     let listed = assert_matches_decide(&disc, &no_evidence());
     assert_eq!(
         listed.hold_reason,
-        Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+        Some(crate::error_reasons::disc::DiscImportReason::TitleUnclear.into())
     );
     let lookup = LookedUpTitle {
         title_id: "00001".into(),
@@ -473,7 +473,7 @@ fn titles_playing_the_same_clips_name_each_other_and_the_one_the_import_copies()
     let listed = assert_matches_decide(&disc, &no_evidence());
     assert_eq!(
         listed.hold_reason,
-        Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+        Some(crate::error_reasons::disc::DiscImportReason::TitleUnclear.into())
     );
     assert_eq!(listed.titles[0].same_clips_as.len(), 1);
     assert!(
@@ -524,7 +524,7 @@ fn a_disc_with_many_candidates_lists_the_longest_and_counts_them_all() {
     let listed = assert_matches_decide(&disc, &no_evidence());
     assert_eq!(
         listed.hold_reason,
-        Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+        Some(crate::error_reasons::disc::DiscImportReason::TitleUnclear.into())
     );
     assert_eq!(listed.title_count, 32);
     assert_eq!(listed.titles.len(), LISTED_TITLE_LIMIT);
@@ -724,7 +724,7 @@ async fn a_synthetic_blu_ray_folder_is_read_and_listed_by_the_import_rules() {
     // neither could be the film; both are counted.
     assert_eq!(
         listed.hold_reason,
-        Some(crate::error_reasons::import::DISC_NAVIGATION_INCOMPLETE)
+        Some(crate::error_reasons::disc::DiscImportReason::NavigationIncomplete.into())
     );
     assert_eq!(listed.automatic_title_id, None);
     assert_eq!(listed.title_count, 2);

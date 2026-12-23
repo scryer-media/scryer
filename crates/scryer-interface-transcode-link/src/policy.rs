@@ -177,7 +177,8 @@ impl StartedPolicy {
         let token = match wait(self.inner.app.rekey_started_worker(&self.seat.worker_id)) {
             Some(Ok(token)) => token,
             Some(Err(error))
-                if error.validation_reason() == Some(started_workers::refusal::REVOKED) =>
+                if started_workers::refusal::StartedWorkerReason::of(&error)
+                    == Some(started_workers::refusal::StartedWorkerReason::Revoked) =>
             {
                 return Err(ErrorKind::WorkerRevoked);
             }

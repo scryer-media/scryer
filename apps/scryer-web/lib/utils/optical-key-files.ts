@@ -1,3 +1,5 @@
+import type { OpticalRefusalReason } from "./optical-error-message.ts";
+
 /** The largest key file Scryer keeps: 256 MiB. */
 export const OPTICAL_KEY_FILE_MAX_BYTES = 256 * 1024 * 1024;
 /** How many key files Scryer keeps at most. */
@@ -30,7 +32,7 @@ export function opticalKeyFileNameValid(name: string): boolean {
 export function opticalKeyFileRefusal(
   file: { name: string; size: number },
   keptCount: number,
-): string | null {
+): OpticalRefusalReason | null {
   if (!opticalKeyFileNameValid(file.name)) {
     return "OPTICAL_KEY_FILE_NAME_INVALID";
   }

@@ -157,8 +157,8 @@ fn copy_lost_codes() -> String {
 /// The reasons a title is held with for the files it plays, as SQL text
 /// literals: a closed list, never input.
 pub(super) fn file_hold_codes() -> String {
-    scryer_application::optical::refusal::FILE_HOLD_CODES
-        .map(|code| format!("'{code}'"))
+    scryer_application::optical::refusal::FILE_HOLD_REASONS
+        .map(|reason| format!("'{}'", reason.code()))
         .join(", ")
 }
 
@@ -1306,7 +1306,7 @@ pub(super) async fn finish(db: &StoreDatastore, row: &OpticalImport) -> AppResul
     if let Some(selection) = &row.selection_json {
         if selection.len() > MAX_OPTICAL_SELECTION_BYTES {
             return Err(AppError::validation_refused(
-                scryer_application::optical::refusal::SELECTION_TOO_LARGE,
+                scryer_application::optical::refusal::OpticalReason::SelectionTooLarge.code(),
                 "Disc selection exceeds the 1 MiB limit.",
             ));
         }
@@ -1940,7 +1940,7 @@ mod tests {
             row.total_bytes = 85_000_000_000;
             row.selection_json = Some(format!("\"{}\"", "é".repeat(MAX_OPTICAL_SELECTION_BYTES / 2)));
             let error = store.finish_optical_navigation(&row).await.unwrap_err();
-            assert_eq!(error.validation_reason(), Some(scryer_application::optical::refusal::SELECTION_TOO_LARGE));
+            assert_eq!(error.validation_reason(), Some(scryer_application::optical::refusal::OpticalReason::SelectionTooLarge.code()));
             assert!(store.optical_drive_busy("worker", "drive").await.unwrap());
 
             row.selection_json = Some("{}".into());
@@ -2022,7 +2022,7 @@ mod tests {
                         .execute(&pool).await.unwrap();
                 }
             }
-            let code = scryer_application::optical::refusal::COPY_EXPIRED;
+            let code = scryer_application::optical::refusal::OpticalReason::CopyExpired;
             let later = now + chrono::Duration::days(scryer_domain::OPTICAL_COPY_LIFETIME_DAYS + 1);
             let mut expired = store.expire_optical_imports(later, code).await.unwrap();
             expired.sort();
@@ -2094,7 +2094,7 @@ mod tests {
                 orphaned,
                 ["held-ended", "queued-ended", "queued-no-row", "reading-lost"]
             );
-            let code = scryer_application::optical::refusal::READ_INCOMPLETE;
+            let code = scryer_application::optical::refusal::OpticalReason::ReadIncomplete;
             // An id that has its job again by now is left.
             let mut asked = orphaned.clone();
             asked.push("queued-open".into());
@@ -2106,7 +2106,7 @@ mod tests {
                 let row = store.optical_import(id).await.unwrap().unwrap();
                 assert_eq!(
                     (row.read_phase, row.attention_code.as_deref(), row.state),
-                    (OpticalReadPhase::Failed, Some(code), OpticalImportState::Open),
+                    (OpticalReadPhase::Failed, Some(code.code()), OpticalImportState::Open),
                     "{id}"
                 );
             }
@@ -2615,12 +2615,12 @@ mod tests {
             stands(None).await;
 
             queue("job-4").await;
-            let lost = "OPTICAL_READ_INCOMPLETE";
+            let lost = scryer_application::optical::refusal::OpticalReason::ReadIncomplete;
             assert_eq!(
                 store.fail_optical_reads_without_job(&["disc".into()], lost, now).await.unwrap(),
                 ["disc"]
             );
-            stands(Some(lost)).await;
+            stands(Some(lost.code())).await;
 
             // A read that delivered takes the earlier one's place: failing
             // after that, as when its files cannot be moved, fails the import.
@@ -3083,7 +3083,7 @@ mod tests {
                 }]
             );
 
-            let code = scryer_application::optical::refusal::COPY_EXPIRED;
+            let code = scryer_application::optical::refusal::OpticalReason::CopyExpired;
             assert!(
                 store
                     .expire_optical_imports(now, code)
@@ -3098,7 +3098,7 @@ mod tests {
             assert_eq!(expired, ["first", "third"]);
             let first = store.optical_import("first").await.unwrap().unwrap();
             assert_eq!(first.state, OpticalImportState::Expired);
-            assert_eq!(first.attention_code.as_deref(), Some(code));
+            assert_eq!(first.attention_code.as_deref(), Some(code.code()));
             assert_eq!(
                 store.optical_import("second").await.unwrap().unwrap().state,
                 OpticalImportState::Open
@@ -3378,7 +3378,7 @@ mod tests {
             assert!(store.finish_optical_navigation(&inspected).await.unwrap());
 
             let running: std::collections::HashSet<String> = ["b-running".to_owned()].into();
-            let code = scryer_application::optical::refusal::WORKER_DISCONNECTED;
+            let code = scryer_application::optical::refusal::OpticalReason::WorkerDisconnected;
             let later = now + chrono::Duration::minutes(5);
             let ended = store
                 .end_stale_optical_navigation(Some("worker"), &running, code, later)
@@ -3394,7 +3394,7 @@ mod tests {
             let stale = store.optical_import("a-stale").await.unwrap().unwrap();
             assert_eq!(stale.state, OpticalImportState::Failed);
             assert_eq!(stale.read_phase, OpticalReadPhase::NavigationFailed);
-            assert_eq!(stale.attention_code.as_deref(), Some(code));
+            assert_eq!(stale.attention_code.as_deref(), Some(code.code()));
             assert_eq!(stale.updated_at, later);
             assert!(!store.optical_drive_busy("worker", "one").await.unwrap());
             assert!(store.optical_drive_busy("worker", "two").await.unwrap());
@@ -3485,7 +3485,7 @@ mod tests {
             assert_eq!(row.title_scan, OpticalTitleScan::Scanning);
 
             // Failed: the import stays open and says why; it can scan again.
-            let code = scryer_application::optical::refusal::WORKER_DISCONNECTED;
+            let code = scryer_application::optical::refusal::OpticalReason::WorkerDisconnected;
             assert!(
                 store
                     .finish_optical_title_scan("first", Some(code), now)
@@ -3496,7 +3496,7 @@ mod tests {
             assert_eq!(row.state, OpticalImportState::Open);
             assert_eq!(row.read_phase, OpticalReadPhase::None);
             assert_eq!(row.title_scan, OpticalTitleScan::Failed);
-            assert_eq!(row.title_scan_code.as_deref(), Some(code));
+            assert_eq!(row.title_scan_code.as_deref(), Some(code.code()));
             assert_eq!(row.attention_code, None);
             assert!(!store.optical_drive_busy("worker", "one").await.unwrap());
             // Late: the scan is no longer the import's.
@@ -3527,7 +3527,7 @@ mod tests {
             assert_eq!(row.state, OpticalImportState::Open);
             assert_eq!(row.read_phase, OpticalReadPhase::None);
             assert_eq!(row.title_scan, OpticalTitleScan::Failed);
-            assert_eq!(row.title_scan_code.as_deref(), Some(code));
+            assert_eq!(row.title_scan_code.as_deref(), Some(code.code()));
 
             assert_eq!(
                 store.start_optical_title_scan("first", now).await.unwrap(),

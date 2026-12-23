@@ -1,6 +1,8 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_application::reason_codes::StoredReason;
 use scryer_application::transcode_profiles::TranscodeOriginal;
+use scryer_application::transcoding::jobs::refusal::StoredTranscodeReason;
 use scryer_application::transcoding::jobs::{
     TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure, TranscodeJobFilter,
     TranscodeJobRepository, TranscodeJobState, TranscodeJobSubjectIds, TranscodeLedger,
@@ -98,10 +100,14 @@ fn mutable_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
         SqlArg::OptText(job.output_path.clone()),
         opt_u64(job.output_size),
         SqlArg::OptText(job.output_blake3.clone()),
-        SqlArg::OptText(job.reason.clone()),
+        SqlArg::OptText(job.reason.as_ref().map(|reason| reason.code().to_string())),
         SqlArg::OptText(facts_to_stored(&job.reason_facts)),
         SqlArg::OptText(job.detail.clone()),
-        SqlArg::OptText(job.failure.as_ref().map(|failure| failure.pass_end.clone())),
+        SqlArg::OptText(
+            job.failure
+                .as_ref()
+                .map(|failure| failure.pass_end.code().to_string()),
+        ),
         SqlArg::OptI32(job.failure.as_ref().and_then(|failure| failure.exit_code)),
         SqlArg::OptText(job.job_run_id.clone()),
         SqlArg::OptText(job.queued_by.clone()),
@@ -778,7 +784,10 @@ fn row_to_waiting_job(row: &SqlRow) -> AppResult<WaitingTranscodeJob> {
         episode_id: row.opt_text("episode_id")?,
         state: TranscodeJobState::from_stored(&state)
             .ok_or_else(|| repo_err(format!("unknown stored transcode job state {state:?}")))?,
-        reason: row.opt_text("reason")?,
+        reason: row
+            .opt_text("reason")?
+            .as_deref()
+            .map(StoredTranscodeReason::parse),
         reason_facts: facts_from_stored(row.opt_text("reason_facts_json")?.as_deref()),
         queued_by: row.opt_text("queued_by")?,
         queued_at: row.timestamp("queued_at")?,
@@ -871,14 +880,17 @@ fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
             .opt_i64("output_size")?
             .and_then(|size| u64::try_from(size).ok()),
         output_blake3: row.opt_text("output_blake3")?,
-        reason: row.opt_text("reason")?,
+        reason: row
+            .opt_text("reason")?
+            .as_deref()
+            .map(StoredTranscodeReason::parse),
         reason_facts: facts_from_stored(row.opt_text("reason_facts_json")?.as_deref()),
         detail: row.opt_text("detail")?,
         failure: row
             .opt_text("failure_pass_end")?
             .map(|pass_end| -> AppResult<TranscodeJobFailure> {
                 Ok(TranscodeJobFailure {
-                    pass_end,
+                    pass_end: StoredReason::parse(&pass_end),
                     exit_code: row
                         .opt_i64("failure_exit_code")?
                         .and_then(|code| i32::try_from(code).ok()),

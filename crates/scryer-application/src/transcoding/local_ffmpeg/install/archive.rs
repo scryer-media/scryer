@@ -376,7 +376,7 @@ fn check_glibc(
         return Ok(());
     }
     Err(AppError::validation_refused_with_facts(
-        reasons.glibc_too_old,
+        reasons.glibc_too_old.code(),
         format!("this build needs glibc {required} or newer; this host has {host}"),
         vec![
             RefusalFact::new(refusal::HOST_GLIBC_FACT, host.to_string()),
@@ -746,7 +746,10 @@ mod tests {
     fn a_build_needing_a_newer_glibc_is_refused_with_both_versions() {
         let refused = check_glibc(&refusal::FFMPEG_INSTALL, Some("2.28"), Some(&glibc("2.17")))
             .expect_err("too old");
-        assert_eq!(refused.validation_reason(), Some(refusal::GLIBC_TOO_OLD));
+        assert_eq!(
+            refused.validation_reason(),
+            Some(refusal::LocalFfmpegReason::GlibcTooOld.code())
+        );
         match &refused {
             AppError::ValidationRefused { facts, .. } => assert_eq!(
                 facts,
@@ -774,7 +777,7 @@ mod tests {
         .expect_err("unreadable");
         assert_eq!(
             unreadable.validation_reason(),
-            Some(refusal::RELEASE_MANIFEST_INVALID)
+            Some(refusal::LocalFfmpegReason::ReleaseManifestInvalid.code())
         );
     }
 
@@ -834,14 +837,17 @@ mod tests {
         )
         .err()
         .expect("an older glibc is refused");
-        assert_eq!(too_old.validation_reason(), Some(refusal::GLIBC_TOO_OLD));
+        assert_eq!(
+            too_old.validation_reason(),
+            Some(refusal::LocalFfmpegReason::GlibcTooOld.code())
+        );
 
         let unsupported = checked_artifact(PUBLISHED_MANIFEST, &version, "windows-aarch64", None)
             .err()
             .expect("the release has no Windows build for Arm");
         assert_eq!(
             unsupported.validation_reason(),
-            Some(refusal::PLATFORM_UNSUPPORTED)
+            Some(refusal::LocalFfmpegReason::PlatformUnsupported.code())
         );
     }
 
@@ -899,7 +905,7 @@ mod tests {
             .expect("a zip archive is refused");
             assert_eq!(
                 refused.validation_reason(),
-                Some(refusal::worker::RELEASE_MANIFEST_INVALID),
+                Some(refusal::worker::ManagedWorkerReason::ReleaseManifestInvalid.code()),
                 "{target}"
             );
         }

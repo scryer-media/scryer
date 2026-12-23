@@ -257,7 +257,7 @@ async fn titles_become_available_as_the_read_delivers_their_files() {
             .await
             .unwrap_err()
             .validation_reason(),
-        Some(refusal::PREVIEW_LIMIT)
+        Some(refusal::OpticalReason::PreviewLimit.code())
     );
     assert!(
         harness

@@ -244,7 +244,10 @@ async fn another_users_import_is_not_found_and_nothing_is_asked() {
         ..Default::default()
     };
     let error = ask(&harness, &other).await.unwrap_err();
-    assert_eq!(error.reason(), Some(refusal::IMPORT_NOT_FOUND));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::OpticalReason::ImportNotFound.code())
+    );
     assert_eq!(stub.asks(), 0);
 }
 
@@ -309,7 +312,10 @@ mod reading {
             .unwrap()
             .disc_fingerprint = None;
         let error = ask(&harness, &harness.admin).await.unwrap_err();
-        assert_eq!(error.reason(), Some(refusal::IMPORT_NOT_READY));
+        assert_eq!(
+            error.reason(),
+            Some(refusal::OpticalReason::ImportNotReady.code())
+        );
         assert_eq!(stub.asks(), 0);
     }
 
@@ -412,7 +418,10 @@ mod reading {
         assert_eq!(second.suggestions, [placed("00002", "episode-1-2")]);
         assert!(!second.has_next_page);
         let error = page(Some("00009")).await.unwrap_err();
-        assert_eq!(error.reason(), Some(refusal::CURSOR_INVALID));
+        assert_eq!(
+            error.reason(),
+            Some(refusal::OpticalReason::CursorInvalid.code())
+        );
         // Every page and the default page size came from one ask.
         let all = ask(&harness, &harness.admin).await.unwrap();
         assert_eq!(all.suggestions.len(), 2);

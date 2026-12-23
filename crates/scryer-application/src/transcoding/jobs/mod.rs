@@ -276,10 +276,14 @@ pub struct TranscodeMappedChoice {
     pub worker_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<KeptMappedSource>,
-    /// A `TRANSCODE_MAPPED_SOURCE_*` code, or the worker's
-    /// `MAPPED_READ_FAILED` once a mapped read failed during a pass.
+    /// Why the worker is sent none, or the worker's own code once a mapped
+    /// read failed during a pass, kept as it was sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unavailable: Option<String>,
+    pub unavailable: Option<
+        crate::reason_codes::StoredReason<
+            crate::transcoding::storage_mappings::refusal::unavailable::MappedSourceReason,
+        >,
+    >,
 }
 
 /// How many runs' source reads a job keeps, newest last.
@@ -329,7 +333,7 @@ pub struct TranscodeLostRuns {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TranscodePhaseDeaths {
     /// The part, as the `phase` fact names it.
-    pub phase: String,
+    pub phase: crate::reason_codes::StoredReason<refusal::InProcessPhase>,
     pub count: u32,
 }
 
@@ -339,6 +343,13 @@ pub struct TranscodePhaseDeaths {
 pub struct TranscodeThreadsNotSent {
     pub run: u32,
     pub threads: u16,
+}
+
+impl TranscodeJob {
+    /// The job's reason, when this build knows it.
+    pub fn known_reason(&self) -> Option<refusal::TranscodeReason> {
+        self.reason.as_ref().and_then(|reason| reason.known())
+    }
 }
 
 impl TranscodeLedger {
@@ -580,13 +591,13 @@ pub enum DiscHoldCause {
 
 impl DiscHoldCause {
     /// The optical import's attention code while its read waits.
-    pub fn code(self) -> &'static str {
+    pub fn reason(self) -> crate::optical::refusal::OpticalReason {
         use crate::optical::refusal;
         match self {
-            Self::Removed => refusal::DISC_REMOVED,
-            Self::Changed => refusal::DISC_CHANGED,
-            Self::OtherDisc => refusal::ReadReason::AnotherDisc.code(),
-            Self::Unchecked => refusal::DISC_UNREADABLE,
+            Self::Removed => refusal::OpticalReason::DiscRemoved,
+            Self::Changed => refusal::OpticalReason::DiscChanged,
+            Self::OtherDisc => refusal::OpticalReason::AnotherDiscInDrive,
+            Self::Unchecked => refusal::OpticalReason::DiscUnreadable,
         }
     }
 }
@@ -961,7 +972,7 @@ pub struct TranscodeJob {
     /// waits. A queued job whose last run an SSH host could not start or
     /// lost carries that run's code from the SSH hosts' refusal list until
     /// its next run starts.
-    pub reason: Option<String>,
+    pub reason: Option<refusal::StoredTranscodeReason>,
     pub reason_facts: Vec<RefusalFact>,
     /// For people: a worker's or the join's own words. Never matched.
     pub detail: Option<String>,
@@ -996,7 +1007,7 @@ pub struct TranscodeJob {
 pub struct TranscodeJobFailure {
     /// The pass's end code, as the worker reported it
     /// (`PASS_FFMPEG_FAILED`, `PASS_STALLED` and the rest).
-    pub pass_end: String,
+    pub pass_end: crate::reason_codes::StoredReason<refusal::PassEndCode>,
     /// ffmpeg's exit status, when it exited with one.
     pub exit_code: Option<i32>,
 }
@@ -1089,7 +1100,7 @@ pub struct WaitingTranscodeJob {
     pub state: TranscodeJobState,
     /// Why a paused job is paused, or why a queued one waits when its last
     /// try left a code.
-    pub reason: Option<String>,
+    pub reason: Option<refusal::StoredTranscodeReason>,
     /// The facts behind the reason.
     pub reason_facts: Vec<RefusalFact>,
     pub queued_by: Option<String>,
@@ -1098,7 +1109,7 @@ pub struct WaitingTranscodeJob {
     /// A code from [`refusal`] for what a queued job waits for, as the last
     /// dispatch pass found it. Kept in memory, so `None` until a pass after
     /// a restart decided it. Never read from the store.
-    pub waiting_for: Option<String>,
+    pub waiting_for: Option<refusal::TranscodeReason>,
 }
 
 impl WaitingTranscodeJob {
@@ -1252,7 +1263,10 @@ pub const PHASE_ASSEMBLING: &str = "TRANSCODE_ASSEMBLING";
 pub const PHASE_PLACING: &str = "TRANSCODE_PLACING";
 
 pub fn not_found(id: &str) -> AppError {
-    AppError::not_found_reason(refusal::NOT_FOUND, format!("transcode job {id}"))
+    AppError::not_found_reason(
+        refusal::JobReason::NotFound.code(),
+        format!("transcode job {id}"),
+    )
 }
 
 /// A job's reason facts as stored: a JSON object of fact key to value.
@@ -1449,7 +1463,7 @@ pub struct AssembledFile {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssemblyFailure {
     /// The join's own reason code, when it gave one.
-    pub code: Option<String>,
+    pub code: Option<refusal::StoredJoinReason>,
     pub detail: String,
 }
 
@@ -1501,7 +1515,7 @@ pub enum DiscAppendFault {
 pub struct DiscAppendFailure {
     pub fault: DiscAppendFault,
     /// The join's own reason code, when it gave one.
-    pub code: Option<String>,
+    pub code: Option<refusal::StoredJoinReason>,
     /// The output track, from 1, the failure is about, when it is about
     /// one.
     pub track: Option<u32>,

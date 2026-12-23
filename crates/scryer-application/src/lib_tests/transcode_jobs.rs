@@ -702,7 +702,10 @@ impl Fixture {
             assert_eq!(slot.position, None, "a run keeps no place in line");
             return Some(slot.waiting_for);
         }
-        self.waiting(job).await.waiting_for
+        self.waiting(job)
+            .await
+            .waiting_for
+            .map(|reason| reason.code().to_owned())
     }
 
     /// The job on Activity's page of waiting jobs; fails when it is not
@@ -788,7 +791,10 @@ fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
         fields_found: None,
         menu_text: None,
         outcome,
-        code: code.to_string(),
+        // An end no build names reads as one a newer worker sent.
+        code: refusal::PassEndCode::parse(code).unwrap_or(refusal::PassEndCode::Pass(
+            scryer_transcode_link::messages::PassEnd::Unknown,
+        )),
         facts: Vec::new(),
         guard: None,
         detail: "synthetic worker detail".to_string(),
@@ -819,7 +825,7 @@ async fn a_queued_job_shows_in_activity_with_what_it_waits_for() {
     f.pass().await;
     assert_eq!(
         f.waiting_for(&job).await,
-        Some(refusal::WAITING_FOR_WORKER.to_string())
+        Some(refusal::JobReason::WaitingForWorker.code().to_string())
     );
 
     let error = f
@@ -827,7 +833,10 @@ async fn a_queued_job_shows_in_activity_with_what_it_waits_for() {
         .queue_transcode_job(&f.admin, &file, &profile)
         .await
         .expect_err("a file has one open job at most");
-    assert_eq!(error.validation_reason(), Some(refusal::ALREADY_QUEUED));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::JobReason::AlreadyQueued.code())
+    );
 
     let listed = f
         .app
@@ -898,11 +907,11 @@ async fn each_worker_runs_one_job_and_the_rest_wait_in_order() {
 
     assert_eq!(
         f.waiting_for(&jobs[2]).await,
-        Some(refusal::WAITING_FOR_FREE_WORKER.to_string())
+        Some(refusal::JobReason::WaitingForFreeWorker.code().to_string())
     );
     assert_eq!(
         f.waiting_for(&jobs[3]).await,
-        Some(refusal::WAITING_IN_QUEUE.to_string())
+        Some(refusal::JobReason::WaitingInQueue.code().to_string())
     );
 }
 
@@ -920,7 +929,7 @@ async fn a_dispatch_pass_with_nothing_new_writes_nothing() {
     assert_eq!(f.job(&jobs[0].id).await.state, TranscodeJobState::Running);
     assert_eq!(
         f.waiting_for(&jobs[2]).await,
-        Some(refusal::WAITING_IN_QUEUE.to_string())
+        Some(refusal::JobReason::WaitingInQueue.code().to_string())
     );
 
     let writes = f.jobs.writes();
@@ -941,7 +950,7 @@ async fn a_dispatch_pass_with_nothing_new_writes_nothing() {
     assert_eq!(f.job(&jobs[1].id).await.state, TranscodeJobState::Running);
     assert_eq!(
         f.waiting_for(&jobs[2]).await,
-        Some(refusal::WAITING_FOR_FREE_WORKER.to_string())
+        Some(refusal::JobReason::WaitingForFreeWorker.code().to_string())
     );
 }
 
@@ -1050,10 +1059,16 @@ async fn a_job_paused_and_resumed_while_queued_needs_no_run() {
         .await
         .expect("the owner pauses it");
     assert_eq!(paused.state, TranscodeJobState::Paused);
-    assert_eq!(paused.reason.as_deref(), Some(refusal::PAUSED_BY_OPERATOR));
+    assert_eq!(
+        paused.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::PausedByOperator.code())
+    );
     let waiting = f.waiting(&job).await;
     assert_eq!(waiting.state, TranscodeJobState::Paused);
-    assert_eq!(waiting.reason.as_deref(), Some(refusal::PAUSED_BY_OPERATOR));
+    assert_eq!(
+        waiting.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::PausedByOperator.code())
+    );
 
     f.worker("Only", software_worker()).await;
     f.pass().await;
@@ -1433,7 +1448,11 @@ async fn a_hardware_only_worker_never_gets_a_software_job() {
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
     assert_eq!(
         f.waiting_for(&job).await,
-        Some(refusal::WAITING_FOR_CAPABLE_WORKER.to_string())
+        Some(
+            refusal::JobReason::WaitingForCapableWorker
+                .code()
+                .to_string()
+        )
     );
 
     let cpu = f.worker("Cpu box", software_worker()).await;
@@ -1460,7 +1479,11 @@ async fn a_deep_source_waits_for_an_encoder_that_lists_ten_bits() {
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
     assert_eq!(
         f.waiting_for(&job).await,
-        Some(refusal::WAITING_FOR_TEN_BIT_ENCODER.to_string())
+        Some(
+            refusal::JobReason::WaitingForTenBitEncoder
+                .code()
+                .to_string()
+        )
     );
 
     let deep = f.worker("Ten bit box", software_worker()).await;
@@ -1497,7 +1520,7 @@ async fn an_eight_bit_source_raised_to_ten_waits_for_a_worker_that_reads_the_dep
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
     assert_eq!(
         f.waiting_for(&job).await,
-        Some(refusal::WAITING_FOR_NEWER_WORKER.to_string())
+        Some(refusal::JobReason::WaitingForNewerWorker.code().to_string())
     );
     assert!(f.started().is_empty());
 
@@ -1526,7 +1549,10 @@ async fn an_executor_thread_count_rides_the_pass_and_is_noted_when_not_read() {
         .set_transcode_executor_threads(&f.admin, &executor, set(false, Some(1025)))
         .await
         .expect_err("out of bounds");
-    assert_eq!(refused.validation_reason(), Some(refusal::OUT_OF_BOUNDS));
+    assert_eq!(
+        refused.validation_reason(),
+        Some(refusal::ThreadsReason::OutOfBounds.code())
+    );
     let unknown = f
         .app
         .set_transcode_executor_threads(
@@ -1624,8 +1650,8 @@ async fn the_pause_switch_pauses_running_jobs_and_holds_queued_ones() {
         "paused, never cancelled"
     );
     assert_eq!(
-        held.reason.as_deref(),
-        Some(refusal::PAUSED_BY_PAUSE_SWITCH)
+        held.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::PausedByPauseSwitch.code())
     );
     assert!(f.link.was_stopped(&worker, &first.id));
     assert_eq!(
@@ -1634,7 +1660,7 @@ async fn the_pause_switch_pauses_running_jobs_and_holds_queued_ones() {
     );
     assert_eq!(
         f.waiting_for(&second).await,
-        Some(refusal::WAITING_FOR_PAUSE_SWITCH.to_string())
+        Some(refusal::JobReason::WaitingForPauseSwitch.code().to_string())
     );
 
     f.app
@@ -1676,7 +1702,10 @@ async fn cancel_is_the_runs_common_cancel() {
         .cancel_transcode_job(&f.admin, &job.id)
         .await
         .expect_err("an ended job cannot be cancelled again");
-    assert_eq!(error.validation_reason(), Some(refusal::STATE_CONFLICT));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::JobReason::StateConflict.code())
+    );
 }
 
 #[tokio::test]
@@ -1694,7 +1723,10 @@ async fn pause_and_resume_go_through_the_runs_controls() {
         .expect("paused");
     let paused = f.job(&job.id).await;
     assert_eq!(paused.state, TranscodeJobState::Paused);
-    assert_eq!(paused.reason.as_deref(), Some(refusal::PAUSED_BY_OPERATOR));
+    assert_eq!(
+        paused.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::PausedByOperator.code())
+    );
     assert!(f.link.was_stopped(&worker, &job.id));
     f.pass().await;
     assert_eq!(
@@ -1730,7 +1762,10 @@ impl std::fmt::Display for NoExit {
 }
 
 impl crate::transcoding::started_workers::StartedWorkerExit for NoExit {
-    fn reason(&self) -> Option<&str> {
+    fn reason(
+        &self,
+    ) -> Option<crate::reason_codes::StoredReason<crate::transcoding::started_workers::ExitReason>>
+    {
         None
     }
 }
@@ -1923,7 +1958,10 @@ async fn runs_lost_again_and_again_wait_longer_and_then_fail_the_job() {
         .activity
         .queue
         .expect("the run waits");
-    assert_eq!(slot.waiting_for, refusal::WAITING_AFTER_LOST_RUN);
+    assert_eq!(
+        slot.waiting_for,
+        refusal::JobReason::WaitingAfterLostRun.code()
+    );
     assert_eq!(slot.reason_facts, waiting.reason_facts);
 
     queue.set_lost_run_backoff_first(Duration::ZERO);
@@ -1937,14 +1975,14 @@ async fn runs_lost_again_and_again_wait_longer_and_then_fail_the_job() {
     let failed = f.job(&job.id).await;
     assert_eq!(failed.state, TranscodeJobState::Failed);
     assert_eq!(
-        failed.reason.as_deref(),
-        Some(refusal::RUNS_KEPT_BEING_LOST)
+        failed.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::RunsKeptBeingLost.code())
     );
     let limit = LOST_RUN_LIMIT.to_string();
     assert_eq!(fact(&failed, refusal::LOST_RUNS_FACT), Some(limit.as_str()));
     assert_eq!(
         fact(&failed, refusal::PASS_END_FACT),
-        Some(refusal::WORKER_AWAY_TOO_LONG)
+        Some(refusal::JobReason::WorkerAwayTooLong.code())
     );
     let ended = f
         .transcode_runs()
@@ -1954,7 +1992,7 @@ async fn runs_lost_again_and_again_wait_longer_and_then_fail_the_job() {
         .expect("its run is stored");
     assert_eq!(
         ended.activity.outcome_reason.as_deref(),
-        Some(refusal::RUNS_KEPT_BEING_LOST)
+        Some(refusal::JobReason::RunsKeptBeingLost.code())
     );
     assert_eq!(ended.activity.outcome_facts, failed.reason_facts);
 }
@@ -2028,7 +2066,11 @@ async fn a_job_whose_worker_stays_away_goes_to_another_and_the_old_one_is_droppe
     assert_eq!(waiting.worker_id.as_deref(), Some(away.as_str()));
     assert_eq!(
         f.waiting_for(&job).await,
-        Some(refusal::WAITING_FOR_WORKER_RETURN.to_string())
+        Some(
+            refusal::JobReason::WaitingForWorkerReturn
+                .code()
+                .to_string()
+        )
     );
 
     // Past it, the job goes back to the queue and to the other worker.
@@ -2112,7 +2154,11 @@ async fn a_worker_that_drops_off_keeps_its_job_and_continues_it() {
     assert_eq!(waiting.worker_id.as_deref(), Some(worker.as_str()));
     assert_eq!(
         f.waiting_for(&job).await,
-        Some(refusal::WAITING_FOR_WORKER_RETURN.to_string())
+        Some(
+            refusal::JobReason::WaitingForWorkerReturn
+                .code()
+                .to_string()
+        )
     );
 
     f.link.connect(&worker);
@@ -2215,7 +2261,10 @@ async fn a_pass_that_keeps_failing_fails_the_job_after_its_runs() {
     );
     let failed = f.job(&job.id).await;
     assert_eq!(failed.state, TranscodeJobState::Failed);
-    assert_eq!(failed.reason.as_deref(), Some(refusal::PASS_FAILED));
+    assert_eq!(
+        failed.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::PassFailed.code())
+    );
     assert!(
         failed
             .reason_facts
@@ -2231,7 +2280,10 @@ async fn a_pass_that_keeps_failing_fails_the_job_after_its_runs() {
     assert_eq!(
         failed.failure,
         Some(TranscodeJobFailure {
-            pass_end: "PASS_FFMPEG_FAILED".to_string(),
+            pass_end: refusal::PassEndCode::Pass(
+                scryer_transcode_link::messages::PassEnd::PassFfmpegFailed
+            )
+            .into(),
             exit_code: Some(187),
         })
     );
@@ -2304,7 +2356,7 @@ async fn a_worker_failing_passes_on_different_jobs_is_set_aside_until_it_checks_
     );
     assert_eq!(
         reason(f.app.transcode_worker_views_for_dispatch().await.unwrap()),
-        Some(crate::transcoding::workers::refusal::PARKED_AFTER_FAILED_PASSES)
+        Some(crate::transcoding::workers::refusal::WorkerReason::ParkedAfterFailedPasses)
     );
 
     let job = f.queue(&f.media_file("file-a").await, &profile).await;
@@ -2376,8 +2428,8 @@ async fn a_worker_that_cannot_convert_a_subtitle_hands_the_job_on_and_the_last_o
     let ended = f.job(&job.id).await;
     assert_eq!(ended.state, TranscodeJobState::Failed);
     assert_eq!(
-        ended.reason.as_deref(),
-        Some(crate::transcoding::jobs::refusal::PASS_REFUSED)
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(crate::transcoding::jobs::refusal::JobReason::PassRefused.code())
     );
     assert!(
         ended
@@ -2600,7 +2652,7 @@ async fn a_source_with_no_mapping_reads_over_the_link_and_says_why_when_it_matte
         Some(JobRunSourceRead {
             mode: JobRunSourceMode::Link,
             fallback: Some(
-                crate::transcoding::storage_mappings::refusal::unavailable::SOURCE_UNREADABLE
+                crate::transcoding::storage_mappings::refusal::unavailable::MappedSourceReason::SourceUnreadable.code()
                     .to_string()
             ),
         })
@@ -2624,7 +2676,10 @@ async fn a_refused_pass_fails_the_job_with_the_workers_guard() {
         .await
         .expect("answered");
     let failed = f.job(&job.id).await;
-    assert_eq!(failed.reason.as_deref(), Some(refusal::PASS_REFUSED));
+    assert_eq!(
+        failed.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::PassRefused.code())
+    );
     assert!(
         failed
             .reason_facts
@@ -2656,7 +2711,10 @@ async fn a_source_of_another_size_fails_the_job_with_both_sizes() {
         .expect("recorded");
     let failed = f.job(&job.id).await;
     assert_eq!(failed.state, TranscodeJobState::Failed);
-    assert_eq!(failed.reason.as_deref(), Some(refusal::SOURCE_CHANGED));
+    assert_eq!(
+        failed.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::SourceChanged.code())
+    );
     assert_eq!(
         failed.reason_facts,
         [
@@ -2784,7 +2842,9 @@ async fn a_finished_run_waits_with_its_pieces_for_a_join() {
     );
     let waiting = wait_for("the job to wait for a join", || async {
         let job = f.job(&job.id).await;
-        (job.reason.as_deref() == Some(refusal::ASSEMBLY_UNAVAILABLE)).then_some(job)
+        (job.reason.as_ref().map(|reason| reason.code())
+            == Some(refusal::JobReason::AssemblyUnavailable.code()))
+        .then_some(job)
     })
     .await;
     assert_eq!(waiting.state, TranscodeJobState::Assembling);
@@ -2882,7 +2942,10 @@ impl SourceWatch {
     async fn assert_running_ended(&self) {
         let job = self.f.job(&self.running.id).await;
         assert_eq!(job.state, TranscodeJobState::Cancelled);
-        assert_eq!(job.reason.as_deref(), Some(refusal::SOURCE_MOVED));
+        assert_eq!(
+            job.reason.as_ref().map(|reason| reason.code()),
+            Some(refusal::JobReason::SourceMoved.code())
+        );
         assert_eq!(job.worker_id, None);
         assert!(
             self.f
@@ -2996,7 +3059,10 @@ async fn jobs_whose_sources_go_together_end_in_one_write() {
     for job in &queued {
         let ended = w.f.job(&job.id).await;
         assert_eq!(ended.state, TranscodeJobState::Cancelled);
-        assert_eq!(ended.reason.as_deref(), Some(refusal::SOURCE_MOVED));
+        assert_eq!(
+            ended.reason.as_ref().map(|reason| reason.code()),
+            Some(refusal::JobReason::SourceMoved.code())
+        );
     }
 }
 
@@ -3437,7 +3503,9 @@ async fn a_join_waits_for_scratch_space_instead_of_failing() {
 
     let waiting = wait_for("the join to wait for space", || async {
         let job = f.job(&job.id).await;
-        (job.reason.as_deref() == Some(refusal::WAITING_FOR_SCRATCH_SPACE)).then_some(job)
+        (job.reason.as_ref().map(|reason| reason.code())
+            == Some(refusal::JobReason::WaitingForScratchSpace.code()))
+        .then_some(job)
     })
     .await;
     assert_eq!(waiting.state, TranscodeJobState::Assembling);
@@ -3586,8 +3654,8 @@ async fn joins_waiting_for_scratch_share_one_recheck_that_writes_nothing() {
         let job = f.job(job_id).await;
         assert_eq!(job.state, TranscodeJobState::Assembling);
         assert_eq!(
-            job.reason.as_deref(),
-            Some(refusal::WAITING_FOR_SCRATCH_SPACE)
+            job.reason.as_ref().map(|reason| reason.code()),
+            Some(refusal::JobReason::WaitingForScratchSpace.code())
         );
     }
 }
@@ -3713,8 +3781,8 @@ async fn freed_room_for_one_join_lets_one_waiting_join_through() {
     let waiting = f.job(&second).await;
     assert_eq!(waiting.state, TranscodeJobState::Assembling);
     assert_eq!(
-        waiting.reason.as_deref(),
-        Some(refusal::WAITING_FOR_SCRATCH_SPACE)
+        waiting.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::WaitingForScratchSpace.code())
     );
     let joining = f.job(&first).await;
     assert_eq!(joining.state, TranscodeJobState::Assembling);
@@ -3820,7 +3888,10 @@ async fn a_cancel_does_not_interrupt_a_placement_that_has_begun() {
         .cancel_transcode_job(&f.admin, &job.id)
         .await
         .expect_err("a placing job is not cancelled");
-    assert_eq!(refused.validation_reason(), Some(refusal::STATE_CONFLICT));
+    assert_eq!(
+        refused.validation_reason(),
+        Some(refusal::JobReason::StateConflict.code())
+    );
     f.app
         .cancel_transcode_job_now(&job.id)
         .await
@@ -3856,8 +3927,8 @@ async fn a_running_job_notes_and_clears_a_wait_for_scratch_space() {
     let short = f.job(&job.id).await;
     assert_eq!(short.state, TranscodeJobState::Running);
     assert_eq!(
-        short.reason.as_deref(),
-        Some(refusal::WAITING_FOR_SCRATCH_SPACE)
+        short.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::WaitingForScratchSpace.code())
     );
     let writes = f.jobs.writes();
     assert!(!f.app.transcode_scratch_room(&job.id).await);
@@ -3900,8 +3971,8 @@ async fn a_job_without_room_in_scratch_waits_to_start_and_starts_once_room_retur
     let waiting = f.job(&job.id).await;
     assert_eq!(waiting.state, TranscodeJobState::Queued);
     assert_eq!(
-        waiting.reason.as_deref(),
-        Some(refusal::WAITING_FOR_SCRATCH_SPACE)
+        waiting.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::WaitingForScratchSpace.code())
     );
     assert_eq!(
         fact(&waiting, refusal::REQUIRED_BYTES_FACT),
@@ -4210,7 +4281,7 @@ async fn a_restart_fails_work_scryer_ran_itself_and_the_queue_goes_on() {
     died.state = TranscodeJobState::Assembling;
     died.worker_id = None;
     died.output_path = Some("/synthetic-scratch/joined.mkv".to_string());
-    deaths_spent(&mut died, refusal::PHASE_JOIN);
+    deaths_spent(&mut died, refusal::InProcessPhase::Join);
     f.jobs.inner.update(&died, None).await.expect("stored");
     let kept = f.job(&remote.id).await;
     assert_eq!(kept.state, TranscodeJobState::Running);
@@ -4221,10 +4292,13 @@ async fn a_restart_fails_work_scryer_ran_itself_and_the_queue_goes_on() {
 
     let failed = read_job(&app, &f, &local.id).await;
     assert_eq!(failed.state, TranscodeJobState::Failed);
-    assert_eq!(failed.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
+    assert_eq!(
+        failed.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiedWithScryer.code())
+    );
     assert_eq!(
         fact(&failed, refusal::PHASE_FACT),
-        Some(refusal::PHASE_JOIN)
+        Some(refusal::InProcessPhase::Join.code())
     );
     assert_eq!(
         f.link.started_on(&local.id).len(),
@@ -4289,8 +4363,8 @@ async fn a_restart_fails_work_scryer_ran_itself_and_the_queue_goes_on() {
     let failed_again = read_job(&again, &f, &local.id).await;
     assert_eq!(failed_again.state, TranscodeJobState::Failed);
     assert_eq!(
-        failed_again.reason.as_deref(),
-        Some(refusal::DIED_WITH_SCRYER)
+        failed_again.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiedWithScryer.code())
     );
     assert_eq!(failed_again.updated_at, failed.updated_at);
     assert_eq!(f.link.started_on(&local.id).len(), 1);
@@ -4322,7 +4396,7 @@ async fn a_restart_fails_a_placement_whose_check_died_and_the_queue_goes_on() {
     cut_off.output_size = Some(1024);
     cut_off.output_blake3 = Some(blake3::hash(b"synthetic joined").to_hex().to_string());
     cut_off.placement_settle = true;
-    deaths_spent(&mut cut_off, refusal::PHASE_PLACEMENT);
+    deaths_spent(&mut cut_off, refusal::InProcessPhase::Placement);
     f.jobs.inner.update(&cut_off, None).await.expect("stored");
 
     let app = restarted(&f);
@@ -4330,10 +4404,13 @@ async fn a_restart_fails_a_placement_whose_check_died_and_the_queue_goes_on() {
 
     let failed = f.job(&placing.id).await;
     assert_eq!(failed.state, TranscodeJobState::Failed);
-    assert_eq!(failed.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
+    assert_eq!(
+        failed.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiedWithScryer.code())
+    );
     assert_eq!(
         fact(&failed, refusal::PHASE_FACT),
-        Some(refusal::PHASE_PLACEMENT)
+        Some(refusal::InProcessPhase::Placement.code())
     );
     assert!(!failed.placement_settle);
 
@@ -4379,8 +4456,14 @@ async fn a_few_deaths_of_scryer_under_a_job_are_let_pass_and_counted() {
             assert_ne!(after.state, TranscodeJobState::Failed, "{:?}", after.reason);
         } else {
             assert_eq!(after.state, TranscodeJobState::Failed);
-            assert_eq!(after.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
-            assert_eq!(fact(&after, refusal::PHASE_FACT), Some(refusal::PHASE_JOIN));
+            assert_eq!(
+                after.reason.as_ref().map(|reason| reason.code()),
+                Some(refusal::JobReason::DiedWithScryer.code())
+            );
+            assert_eq!(
+                fact(&after, refusal::PHASE_FACT),
+                Some(refusal::InProcessPhase::Join.code())
+            );
             let deaths = death.to_string();
             assert_eq!(fact(&after, refusal::DEATHS_FACT), Some(deaths.as_str()));
         }
@@ -4485,14 +4568,14 @@ fn checking_placement(job: &mut TranscodeJob) {
     job.output_size = Some(1024);
     job.output_blake3 = Some(blake3::hash(b"synthetic joined").to_hex().to_string());
     job.placement_settle = true;
-    deaths_spent(job, refusal::PHASE_PLACEMENT);
+    deaths_spent(job, refusal::InProcessPhase::Placement);
 }
 
 /// Spend the job's allowance of Scryer deaths under `phase`: the next one
 /// fails it.
-fn deaths_spent(job: &mut TranscodeJob, phase: &str) {
+fn deaths_spent(job: &mut TranscodeJob, phase: refusal::InProcessPhase) {
     job.ledger.scryer_deaths = vec![crate::transcoding::jobs::TranscodePhaseDeaths {
-        phase: phase.to_string(),
+        phase: phase.into(),
         count: crate::transcoding::jobs::SCRYER_DEATHS_ALLOWED,
     }];
 }
@@ -4598,7 +4681,7 @@ async fn a_queued_job_plans_with_its_titles_content_type() {
     assert_eq!(content.content_type, ContentType::Anime);
     assert_eq!(
         content.evidence,
-        vec![evidence::ANIME_EXTERNAL_ID.to_string()]
+        vec![evidence::ContentEvidence::AnimeExternalId.into()]
     );
 
     // A file whose title is not in the catalog has no content type.
@@ -4838,7 +4921,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for CreateNewAssembler {
             .create_new(true)
             .open(&request.output)
             .map_err(|error| crate::transcoding::jobs::AssemblyFailure {
-                code: Some("TRANSCODE_JOIN_OUTPUT_UNWRITABLE".to_string()),
+                code: Some(refusal::JoinReason::OutputUnwritable.into()),
                 detail: error.to_string(),
             })?;
         file.write_all(b"synthetic joined").expect("joined");
@@ -4944,8 +5027,8 @@ async fn a_joined_file_cut_short_is_refused_before_placement() {
         })
         .await;
         assert_eq!(
-            ended.reason.as_deref(),
-            Some(refusal::OUTPUT_TRACK_MISMATCH)
+            ended.reason.as_ref().map(|reason| reason.code()),
+            Some(refusal::JobReason::OutputTrackMismatch.code())
         );
         assert_eq!(
             ended.reason_facts,
@@ -5204,7 +5287,7 @@ async fn a_rule_batch_refuses_only_the_files_of_a_facet_turned_off() {
         outcome.refused,
         vec![(
             "synthetic-anime".to_string(),
-            crate::error_reasons::settings::FACET_DISABLED
+            refusal::FacetReason::Disabled.into()
         )]
     );
     assert!(outcome.already_open.is_empty());
@@ -5242,7 +5325,7 @@ async fn a_remux_profile_queues_nothing_for_any_media_file() {
             .expect_err("nothing to change");
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::transcoding::jobs::refusal::NOTHING_TO_CHANGE)
+            Some(crate::transcoding::jobs::refusal::JobReason::NothingToChange.code())
         );
     }
     assert_eq!(f.jobs.writes(), writes, "nothing is written");
@@ -5303,7 +5386,7 @@ async fn a_facet_s_queued_jobs_end_in_one_write() {
         let ended = f.job(&job.id).await;
         assert_eq!(ended.state, TranscodeJobState::Cancelled);
         assert_eq!(
-            ended.reason.as_deref(),
+            ended.reason.as_ref().map(|reason| reason.code()),
             Some(crate::error_reasons::settings::FACET_DISABLED)
         );
         assert!(ended.finished_at.is_some());
@@ -5368,7 +5451,7 @@ async fn turning_a_facet_off_cancels_its_queued_jobs_at_the_next_pass() {
     let cancelled = f.job(&frozen.id).await;
     assert_eq!(cancelled.state, TranscodeJobState::Cancelled);
     assert_eq!(
-        cancelled.reason.as_deref(),
+        cancelled.reason.as_ref().map(|reason| reason.code()),
         Some(crate::error_reasons::settings::FACET_DISABLED)
     );
     assert!(f.run(&frozen).await.is_none(), "its run ended");
@@ -5452,7 +5535,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for DiscAssembler {
         if let Some((fault, track)) = *self.fail.lock().unwrap() {
             return Err(DiscAppendFailure {
                 fault,
-                code: Some("TRANSCODE_JOIN_SYNTHETIC".to_string()),
+                code: Some(refusal::StoredJoinReason::parse("TRANSCODE_JOIN_SYNTHETIC")),
                 track,
                 detail: "synthetic".to_string(),
             });
@@ -5983,7 +6066,10 @@ async fn a_dvd_item_without_video_ends_the_job_and_removes_only_its_pieces() {
     .await;
     let second = d.copy_item_carrying(&d.f.app, 1, Some(vec![0x80])).await;
     let job = d.ended().await;
-    assert_eq!(job.reason.as_deref(), Some(refusal::DISC_VIDEO_NOT_CARRIED));
+    assert_eq!(
+        job.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiscVideoNotCarried.code())
+    );
     assert!(
         job.reason_facts
             .contains(&RefusalFact::new(refusal::DISC_ITEM_FACT, "1"))
@@ -6016,7 +6102,10 @@ async fn a_dvd_title_whose_items_carry_none_of_its_audio_fails_before_it_is_writ
         }
     }
     let job = d.ended().await;
-    assert_eq!(job.reason.as_deref(), Some(refusal::DISC_AUDIO_NOT_CARRIED));
+    assert_eq!(
+        job.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiscAudioNotCarried.code())
+    );
     scratch_tidied(&d.f.app).await;
     assert!(pieces.iter().all(|piece| !piece.exists()));
     assert!(!d.scratch.path().join(&d.job.id).join("title.mkv").exists());
@@ -6038,8 +6127,8 @@ async fn a_dvd_title_waits_to_start_until_scratch_holds_its_pieces_and_its_file(
     let job = d.f.job(&d.job.id).await;
     assert_eq!(job.state, TranscodeJobState::Queued);
     assert_eq!(
-        job.reason.as_deref(),
-        Some(refusal::WAITING_FOR_SCRATCH_SPACE)
+        job.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::WaitingForScratchSpace.code())
     );
     assert_eq!(
         fact(&job, refusal::REQUIRED_BYTES_FACT),
@@ -6233,7 +6322,7 @@ async fn an_analysis_without_the_picture_scan_is_read_again_before_planning() {
             let error = result.expect_err("refused");
             assert_eq!(
                 error.validation_reason(),
-                Some(refusal::SOURCE_SCAN_UNKNOWN)
+                Some(refusal::JobReason::SourceScanUnknown.code())
             );
             assert_eq!(stored.streams[0].metadata.picture_scan, None);
         }
@@ -6317,7 +6406,10 @@ async fn a_rule_batch_reads_the_pictures_only_when_the_job_is_about_to_start() {
         if ends == TranscodeJobState::Running {
             assert_eq!(after.plan.scan_pending, None, "settled");
         } else {
-            assert_eq!(after.reason.as_deref(), Some(refusal::SOURCE_SCAN_UNKNOWN));
+            assert_eq!(
+                after.reason.as_ref().map(|reason| reason.code()),
+                Some(refusal::JobReason::SourceScanUnknown.code())
+            );
         }
     }
 }
@@ -6454,8 +6546,8 @@ async fn a_copy_only_disc_job_fails_when_its_import_is_gone_and_keeps_the_disc()
     let job = d.settled().await;
     assert_eq!(job.state, TranscodeJobState::Failed);
     assert_eq!(
-        job.reason.as_deref(),
-        Some(crate::transcoding::jobs::refusal::PLACEMENT_FAILED)
+        job.reason.as_ref().map(|reason| reason.code()),
+        Some(crate::transcoding::jobs::refusal::JobReason::PlacementFailed.code())
     );
     scratch_tidied(&d.f.app).await;
     assert!(
@@ -6485,7 +6577,7 @@ async fn a_copy_only_disc_job_ends_placed_when_its_import_already_placed_it() {
         job.reason_facts,
         vec![RefusalFact::new(
             crate::transcoding::jobs::refusal::ORIGINAL_FACT,
-            crate::transcoding::jobs::refusal::ORIGINAL_KEPT,
+            crate::transcoding::jobs::refusal::OriginalOutcome::Kept.code(),
         )]
     );
     // The import placed it before a stop; its download reads as imported.
@@ -6547,8 +6639,8 @@ async fn a_seam_failure_ends_the_job_and_leaves_the_disc_as_it_was() {
     d.copy_item(&d.f.app, 0).await;
     let ended = d.ended().await;
     assert_eq!(
-        ended.reason.as_deref(),
-        Some(refusal::DISC_SEAM_CHECK_FAILED)
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiscSeamCheckFailed.code())
     );
     assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("0"));
     assert_eq!(fact(&ended, refusal::DISC_TRACK_FACT), Some("1"));
@@ -6661,13 +6753,13 @@ async fn a_dolby_vision_title_queued_with_an_av1_profile_is_encoded_keeping_dolb
     assert_eq!(d.f.job(&d.job.id).await.state, TranscodeJobState::Queued);
     assert_eq!(
         d.f.waiting_for(&job).await.as_deref(),
-        Some(refusal::WAITING_FOR_DOLBY_VISION_ENCODER)
+        Some(refusal::JobReason::WaitingForDolbyVisionEncoder.code())
     );
     // A pass that finds nothing new leaves the reason as it is.
     d.f.pass().await;
     assert_eq!(
         d.f.waiting_for(&job).await.as_deref(),
-        Some(refusal::WAITING_FOR_DOLBY_VISION_ENCODER)
+        Some(refusal::JobReason::WaitingForDolbyVisionEncoder.code())
     );
     assert_eq!(folder_bytes(d.disc_dir.path()), before);
 }
@@ -6691,7 +6783,7 @@ async fn a_dolby_vision_encode_waits_for_a_worker_whose_ffmpeg_codes_it() {
     d.f.pass().await;
     assert_eq!(
         d.f.waiting_for(&job).await.as_deref(),
-        Some(refusal::WAITING_FOR_DOLBY_VISION_ENCODER)
+        Some(refusal::JobReason::WaitingForDolbyVisionEncoder.code())
     );
 
     let check_in = software_worker();
@@ -6725,8 +6817,8 @@ async fn a_dolby_vision_title_queued_with_a_profile_converting_only_audio_ends_w
     let job = d.settled().await;
     assert_eq!(job.state, TranscodeJobState::Failed);
     assert_eq!(
-        job.reason.as_deref(),
-        Some(refusal::DISC_DOLBY_VISION_NOT_CARRIED)
+        job.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiscDolbyVisionNotCarried.code())
     );
     scratch_tidied(&d.f.app).await;
     assert!(
@@ -6748,8 +6840,8 @@ async fn a_dolby_vision_layer_the_join_cannot_merge_ends_the_job() {
     d.copy_item(&d.f.app, 0).await;
     let ended = d.ended().await;
     assert_eq!(
-        ended.reason.as_deref(),
-        Some(refusal::DISC_DOLBY_VISION_NOT_CARRIED)
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiscDolbyVisionNotCarried.code())
     );
     assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("0"));
     assert_eq!(
@@ -6772,7 +6864,10 @@ async fn a_piece_with_other_tracks_ends_the_job_naming_the_track() {
         Some((crate::transcoding::jobs::DiscAppendFault::Tracks, Some(2)));
     d.copy_item(&d.f.app, 0).await;
     let ended = d.ended().await;
-    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_TRACK_MISMATCH));
+    assert_eq!(
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiscTrackMismatch.code())
+    );
     assert_eq!(fact(&ended, refusal::DISC_TRACK_FACT), Some("2"));
 }
 
@@ -6967,8 +7062,8 @@ async fn a_disc_job_that_ends_during_its_copy_gives_its_room_back() {
         Some((crate::transcoding::jobs::DiscAppendFault::Other, None));
     d.copy_item(&d.f.app, 1).await;
     assert_eq!(
-        d.ended().await.reason.as_deref(),
-        Some(refusal::DISC_APPEND_FAILED)
+        d.ended().await.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiscAppendFailed.code())
     );
     assert_eq!(queue.disc_scratch_held(&d.job.id), None);
 
@@ -7014,7 +7109,10 @@ async fn a_clip_rewritten_at_its_size_ends_the_job() {
     set_modified(&clip, 1_700_000_000);
     d.copy_item(&d.f.app, 1).await;
     let ended = d.ended().await;
-    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_SOURCE_CHANGED));
+    assert_eq!(
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiscSourceChanged.code())
+    );
     assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("1"));
     assert_eq!(
         d.assembler.requests.lock().unwrap().len(),
@@ -7067,7 +7165,10 @@ async fn a_linked_clip_is_held_to_the_file_its_link_reaches() {
     set_modified(&target, 1_700_000_000);
     d.copy_item(&d.f.app, 2).await;
     let ended = d.ended().await;
-    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_SOURCE_CHANGED));
+    assert_eq!(
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiscSourceChanged.code())
+    );
     assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("2"));
     assert_eq!(d.assembler.requests.lock().unwrap().len(), 2);
     // The link itself is left as it was: only what it reaches changed.
@@ -7088,7 +7189,10 @@ async fn an_unreadable_clip_is_not_a_changed_one() {
     d.copy_item(&d.f.app, 1).await;
     let ended = d.ended().await;
     std::fs::set_permissions(&stream, std::fs::Permissions::from_mode(0o755)).expect("unlocked");
-    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_APPEND_FAILED));
+    assert_eq!(
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiscAppendFailed.code())
+    );
     assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("1"));
     assert_eq!(d.assembler.requests.lock().unwrap().len(), 1);
 }
@@ -7110,7 +7214,10 @@ async fn a_clip_that_changed_size_ends_the_job() {
     .expect("changed");
     d.copy_item(&d.f.app, 1).await;
     let ended = d.ended().await;
-    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_SOURCE_CHANGED));
+    assert_eq!(
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiscSourceChanged.code())
+    );
     assert_eq!(fact(&ended, refusal::DISC_ITEM_FACT), Some("1"));
     assert_eq!(
         d.assembler.requests.lock().unwrap().len(),
@@ -7214,11 +7321,14 @@ async fn a_failed_disc_copy_settles_its_import_with_the_jobs_reason() {
     d.copy_item(&d.f.app, 0).await;
     let ended = d.ended().await;
     assert_eq!(
-        ended.reason.as_deref(),
-        Some(refusal::DISC_SEAM_CHECK_FAILED)
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiscSeamCheckFailed.code())
     );
-    d.assert_copy_ended("failed", Some(refusal::DISC_SEAM_CHECK_FAILED))
-        .await;
+    d.assert_copy_ended(
+        "failed",
+        Some(refusal::JobReason::DiscSeamCheckFailed.code()),
+    )
+    .await;
     assert_eq!(folder_bytes(d.disc_dir.path()), before);
 }
 
@@ -7245,8 +7355,11 @@ async fn a_refused_disc_copy_settles_its_import_with_the_refusal() {
         .await
         .expect("handled");
     assert_eq!(d.f.job(&d.job.id).await.state, TranscodeJobState::Refused);
-    d.assert_copy_ended("refused", Some(refusal::SOURCE_SIZE_OUT_OF_RANGE))
-        .await;
+    d.assert_copy_ended(
+        "refused",
+        Some(refusal::JobReason::SourceSizeOutOfRange.code()),
+    )
+    .await;
 }
 
 /// A disc copy Scryer stopped in the middle of placing is failed at the
@@ -7270,8 +7383,11 @@ async fn a_disc_copy_that_died_with_scryer_settles_its_import_at_the_restart() {
 
     let failed = read_job(&app, &d.f, &d.job.id).await;
     assert_eq!(failed.state, TranscodeJobState::Failed);
-    assert_eq!(failed.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
-    d.assert_copy_ended("failed", Some(refusal::DIED_WITH_SCRYER))
+    assert_eq!(
+        failed.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiedWithScryer.code())
+    );
+    d.assert_copy_ended("failed", Some(refusal::JobReason::DiedWithScryer.code()))
         .await;
 }
 
@@ -7312,11 +7428,14 @@ async fn an_import_settled_before_its_jobs_end_was_stored_follows_the_job_after_
     d.copy_item(&app, 0).await;
     let ended = d.ended().await;
     assert_eq!(
-        ended.reason.as_deref(),
-        Some(refusal::DISC_SEAM_CHECK_FAILED)
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiscSeamCheckFailed.code())
     );
-    d.assert_copy_ended("failed", Some(refusal::DISC_SEAM_CHECK_FAILED))
-        .await;
+    d.assert_copy_ended(
+        "failed",
+        Some(refusal::JobReason::DiscSeamCheckFailed.code()),
+    )
+    .await;
 }
 
 /// An import the copy did not leave waiting for it is not touched when the
@@ -7382,7 +7501,10 @@ async fn a_restart_clears_what_a_dead_jobs_runs_left_and_keeps_the_rest() {
     let app = restarted(&d.f);
     app.transcode_dispatch_pass().await.expect("dispatch pass");
     let failed = read_job(&app, &d.f, &d.job.id).await;
-    assert_eq!(failed.reason.as_deref(), Some(refusal::DIED_WITH_SCRYER));
+    assert_eq!(
+        failed.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DiedWithScryer.code())
+    );
     scratch_tidied(&app).await;
 
     let mut left: Vec<String> = std::fs::read_dir(&job_dir)
@@ -7470,7 +7592,10 @@ fn assert_disabled<T: std::fmt::Debug>(result: AppResult<T>, what: &str) {
     let error = result.expect_err(what);
     assert_eq!(
         error.validation_reason(),
-        Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT),
+        Some(
+            crate::transcoding::availability::refusal::AvailabilityReason::DisabledByEnvironment
+                .code()
+        ),
         "{what}: {error}"
     );
 }
@@ -7654,7 +7779,10 @@ async fn a_disabled_instance_refuses_what_starts_or_sets_up_transcoding() {
         .expect_err("refused");
     assert_ne!(
         error.validation_reason(),
-        Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT)
+        Some(
+            crate::transcoding::availability::refusal::AvailabilityReason::DisabledByEnvironment
+                .code()
+        )
     );
     let error = app
         .create_transcode_profile(&user, draft())
@@ -7662,7 +7790,10 @@ async fn a_disabled_instance_refuses_what_starts_or_sets_up_transcoding() {
         .expect_err("refused");
     assert_ne!(
         error.validation_reason(),
-        Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT)
+        Some(
+            crate::transcoding::availability::refusal::AvailabilityReason::DisabledByEnvironment
+                .code()
+        )
     );
     assert!(f.started().is_empty());
 }
@@ -7808,7 +7939,8 @@ async fn started_jobs_show_why_they_wait_on_a_disabled_instance_and_can_be_cance
         stored_runs,
         "nor any run"
     );
-    let off = crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT;
+    let off =
+        crate::transcoding::availability::refusal::AvailabilityReason::DisabledByEnvironment.code();
     let tracker = &app.runtime.jobs.job_run_tracker;
     let shown = tracker.active_run(&runs[0]).await.expect("shown");
     assert_eq!(shown.status, JobRunStatus::Queued);
@@ -7830,7 +7962,7 @@ async fn started_jobs_show_why_they_wait_on_a_disabled_instance_and_can_be_cance
             .find(|job| job.id == waiting.id)
             .expect("listed")
             .waiting_for
-            .as_deref(),
+            .map(|reason| reason.code()),
         Some(off)
     );
 
@@ -7877,7 +8009,10 @@ async fn an_ended_job_is_queued_again_with_its_own_choice() {
         .retry_transcode_job(&f.admin, &job.id)
         .await
         .expect_err("an open job is not queued again");
-    assert_eq!(open.validation_reason(), Some(refusal::STATE_CONFLICT));
+    assert_eq!(
+        open.validation_reason(),
+        Some(refusal::JobReason::StateConflict.code())
+    );
 
     f.app
         .cancel_transcode_job(&f.admin, &job.id)
@@ -7909,7 +8044,10 @@ async fn an_ended_job_is_queued_again_with_its_own_choice() {
         .retry_transcode_job(&f.admin, &again.id)
         .await
         .expect_err("a changed file is not queued again");
-    assert_eq!(changed.validation_reason(), Some(refusal::SOURCE_CHANGED));
+    assert_eq!(
+        changed.validation_reason(),
+        Some(refusal::JobReason::SourceChanged.code())
+    );
 
     f.files.store.lock().await.clear();
     let gone = f
@@ -7917,7 +8055,10 @@ async fn an_ended_job_is_queued_again_with_its_own_choice() {
         .retry_transcode_job(&f.admin, &again.id)
         .await
         .expect_err("a file that is gone is not queued again");
-    assert_eq!(gone.reason(), Some(refusal::MEDIA_FILE_NOT_FOUND));
+    assert_eq!(
+        gone.reason(),
+        Some(refusal::JobReason::MediaFileNotFound.code())
+    );
 }
 
 /// A transcode whose destination holds another file is refused when it is
@@ -7945,7 +8086,7 @@ async fn a_taken_destination_is_refused_before_anything_is_encoded() {
         .expect_err("refused at queue time");
     assert_eq!(
         refused.validation_reason(),
-        Some(refusal::DESTINATION_TAKEN)
+        Some(refusal::JobReason::DestinationTaken.code())
     );
 
     std::fs::remove_file(&dest).unwrap();
@@ -7960,7 +8101,10 @@ async fn a_taken_destination_is_refused_before_anything_is_encoded() {
     assert!(f.started().is_empty(), "nothing was given to the worker");
     let ended = f.job(&job.id).await;
     assert_eq!(ended.state, TranscodeJobState::Failed);
-    assert_eq!(ended.reason.as_deref(), Some(refusal::DESTINATION_TAKEN));
+    assert_eq!(
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::DestinationTaken.code())
+    );
     assert_eq!(std::fs::read(&dest).unwrap(), b"another file");
 }
 
@@ -8234,8 +8378,8 @@ async fn pieces_made_with_other_settings_are_dropped_and_the_run_starts_over() {
         resume
             .started_over
             .as_ref()
-            .map(|over| (over.run, over.reason.as_str())),
-        Some((2, refusal::RESUME_SETTINGS_CHANGED))
+            .map(|over| (over.run, over.reason.code())),
+        Some((2, refusal::JobReason::ResumeSettingsChanged.code()))
     );
     let started = f
         .link
@@ -8591,8 +8735,8 @@ async fn a_lost_disc_read_starts_again_at_most_twice() {
         ended.state
     );
     assert_eq!(
-        ended.reason.as_deref(),
-        Some(crate::optical::refusal::WORKER_DISCONNECTED)
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(crate::optical::refusal::OpticalReason::WorkerDisconnected.code())
     );
     assert_eq!(runs().len(), 3, "no fourth run");
 }
@@ -8724,8 +8868,14 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
     .await;
     let ended = f.job("read-job").await;
     assert_eq!(
-        (ended.state, ended.reason.as_deref()),
-        (TranscodeJobState::Failed, Some(refusal::READER_CANNOT_OPEN))
+        (
+            ended.state,
+            ended.reason.as_ref().map(|reason| reason.code())
+        ),
+        (
+            TranscodeJobState::Failed,
+            Some(refusal::OpticalReason::ReaderCannotOpen.code())
+        )
     );
     assert_eq!(ended.optical.expect("a read").failed_attempts, 0);
     f.pass().await;
@@ -8756,7 +8906,11 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                     },
                     scryer_domain::OpticalReaderTried {
                         reader: MakeMkv,
-                        end: Some(refusal::READER_REGISTRATION_REQUIRED.into()),
+                        end: Some(
+                            refusal::OpticalReason::ReaderRegistrationRequired
+                                .code()
+                                .into(),
+                        ),
                         cause: Some(scryer_domain::OpticalReadCause::new(
                             scryer_domain::OpticalReadCauseKind::ReaderNotStarted,
                         )),
@@ -8772,8 +8926,14 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
         .expect("answered");
     let ended = f.job("read-job").await;
     assert_eq!(
-        (ended.state, ended.reason.as_deref()),
-        (TranscodeJobState::Failed, Some(refusal::READER_CANNOT_OPEN))
+        (
+            ended.state,
+            ended.reason.as_ref().map(|reason| reason.code())
+        ),
+        (
+            TranscodeJobState::Failed,
+            Some(refusal::OpticalReason::ReaderCannotOpen.code())
+        )
     );
     f.pass().await;
     assert_eq!(started_readers(&f), std::slice::from_ref(&both));
@@ -8813,10 +8973,13 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
     .await;
     let ended = f.job("read-job").await;
     assert_eq!(
-        (ended.state, ended.reason.as_deref()),
+        (
+            ended.state,
+            ended.reason.as_ref().map(|reason| reason.code())
+        ),
         (
             TranscodeJobState::Failed,
-            Some(refusal::READER_AUTH_REFUSED)
+            Some(refusal::OpticalReason::ReaderAuthRefused.code())
         )
     );
 
@@ -8845,7 +9008,10 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
         end(&f, worker.clone(), 1, code, reason, FreeMkv).await;
         let ended = f.job("read-job").await;
         assert_eq!(
-            (ended.state, ended.reason.as_deref()),
+            (
+                ended.state,
+                ended.reason.as_ref().map(|reason| reason.code())
+            ),
             (TranscodeJobState::Failed, Some(reason.code())),
             "{code}"
         );
@@ -9118,7 +9284,10 @@ async fn a_last_drive_read_error_or_hash_mismatch_leaves_the_read_to_the_operato
         assert!(matches!(answer, TranscodeRunAnswer::Drop { .. }), "{code}");
         let ended = f.job("read-job").await;
         assert_eq!(
-            (ended.state, ended.reason.as_deref()),
+            (
+                ended.state,
+                ended.reason.as_ref().map(|reason| reason.code())
+            ),
             (TranscodeJobState::Failed, Some(reason.code())),
             "{code}"
         );
@@ -9251,15 +9420,15 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
     };
     assert_eq!(
         refused("dvd", Some(OpticalReaderKind::MakeMkv)).await,
-        Some(refusal::READER_REGISTRATION_REQUIRED)
+        Some(refusal::OpticalReason::ReaderRegistrationRequired.code())
     );
     assert_eq!(
         refused("bd", Some(OpticalReaderKind::MakeMkv)).await,
-        Some(refusal::READER_REGISTRATION_REQUIRED)
+        Some(refusal::OpticalReason::ReaderRegistrationRequired.code())
     );
     assert_eq!(
         refused("reading", Some(OpticalReaderKind::FreeMkv)).await,
-        Some(refusal::IMPORT_NOT_READY)
+        Some(refusal::OpticalReason::ImportNotReady.code())
     );
     let chosen = f
         .app
@@ -9312,7 +9481,10 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
     member.authorization.default_library =
         scryer_domain::LibraryPermissionMask::RESOLVE_IMPORTS.normalized_for_storage();
     let wrong = choose(member).await;
-    assert_eq!(wrong.reason(), Some(refusal::IMPORT_NOT_FOUND));
+    assert_eq!(
+        wrong.reason(),
+        Some(refusal::OpticalReason::ImportNotFound.code())
+    );
     let dvd = f.app.optical_import(&f.admin, "dvd").await.expect("read");
     assert_eq!(
         dvd.reader_choice,
@@ -9520,12 +9692,12 @@ async fn cancelling_an_optical_import_ends_its_titles_and_only_its_owner_or_an_a
             (
                 "00800",
                 DiscImportTitleState::Cancelled,
-                Some(crate::optical::refusal::IMPORT_CANCELLED)
+                Some(crate::optical::refusal::OpticalReason::ImportCancelled.code())
             ),
             (
                 "00801",
                 DiscImportTitleState::Cancelled,
-                Some(crate::optical::refusal::IMPORT_CANCELLED)
+                Some(crate::optical::refusal::OpticalReason::ImportCancelled.code())
             ),
             ("00802", DiscImportTitleState::Placed, None),
         ]
@@ -9544,9 +9716,9 @@ async fn one_title_of_a_read_disc_ending_announces_its_import_and_keeps_the_reco
         optical_import_id: "optical-synthetic".into(),
         worker_id: "worker".into(),
         title_id: "title".into(),
-        facet: "movie".into(),
+        facet: scryer_domain::MediaFacet::Movie,
         quality_profile_id: "profile".into(),
-        disc_type: "blu_ray".into(),
+        disc_type: Some(scryer_domain::OpticalDiscType::BluRay),
     };
     imports.records.lock().await.push(ImportRecord {
         import_type: ImportType::OpticalDisc,
@@ -9680,7 +9852,7 @@ async fn an_optical_import_with_no_library_is_read_and_listed_to_its_owner_or_an
     let refused = read(&member, "admins-own").await.unwrap_err();
     assert_eq!(
         refused.reason(),
-        Some(crate::optical::refusal::IMPORT_NOT_FOUND),
+        Some(crate::optical::refusal::OpticalReason::ImportNotFound.code()),
         "another user's unplaced import reads as no import at all"
     );
     assert!(read(&other, "members-own").await.is_err());
@@ -9783,7 +9955,7 @@ async fn a_file_analysed_before_containers_were_named_is_planned_by_its_stored_c
         .expect_err("no such worker");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::transcode_profiles::arguments_test::refusal::MACHINE_NOT_FOUND)
+        Some(crate::transcode_profiles::arguments_test::refusal::ArgumentsTestReason::MachineNotFound.code())
     );
 }
 
@@ -10013,7 +10185,7 @@ async fn a_file_whose_container_nothing_names_is_still_refused() {
         .expect_err("no container");
     assert_eq!(
         error.validation_reason(),
-        Some(refusal::SOURCE_FORMAT_UNSUPPORTED)
+        Some(refusal::JobReason::SourceFormatUnsupported.code())
     );
 }
 
@@ -10062,9 +10234,9 @@ async fn seed_read_disc_of(
         optical_import_id: id.into(),
         worker_id: "worker".into(),
         title_id: "title-synthetic".into(),
-        facet: "movie".into(),
+        facet: scryer_domain::MediaFacet::Movie,
         quality_profile_id: "profile".into(),
-        disc_type: "blu_ray".into(),
+        disc_type: Some(scryer_domain::OpticalDiscType::BluRay),
     };
     imports.records.lock().await.push(ImportRecord {
         id: import.clone(),
@@ -10190,7 +10362,7 @@ async fn a_title_playing_an_unreadable_file_is_held_with_the_file_named_until_it
         (
             id.to_string(),
             Held,
-            Some(refusal::DISC_UNREADABLE.to_string()),
+            Some(refusal::OpticalReason::DiscUnreadable.code().to_string()),
             Some(files.clone()),
             false,
         )
@@ -10240,7 +10412,7 @@ async fn a_title_playing_an_unreadable_file_is_held_with_the_file_named_until_it
         .expect_err("no such hold");
     assert_eq!(
         refused.validation_reason(),
-        Some(refusal::ReadReason::NotAcceptable.code())
+        Some(refusal::OpticalReason::ReadNotAcceptable.code())
     );
     // Trying the held title again does not get past its hold.
     imports.disc_titles.lock().await[1].state = scryer_domain::DiscImportTitleState::Pending;
@@ -10266,7 +10438,7 @@ async fn a_title_playing_an_unreadable_file_is_held_with_the_file_named_until_it
         [(
             "00001".to_string(),
             Held,
-            Some(refusal::ReadReason::Unvouched.code().to_string()),
+            Some(refusal::OpticalReason::ReadUnvouched.code().to_string()),
             Some(files.clone()),
             false,
         )]
@@ -10559,7 +10731,7 @@ async fn a_read_whose_disc_was_removed_waits_and_starts_again_only_for_its_own_d
         last_read_change(&imports).await,
         (
             OpticalReadPhase::HeldForDisc,
-            Some(refusal::DISC_REMOVED.into()),
+            Some(refusal::OpticalReason::DiscRemoved.code().into()),
             false
         )
     );
@@ -10582,7 +10754,7 @@ async fn a_read_whose_disc_was_removed_waits_and_starts_again_only_for_its_own_d
         last_read_change(&imports).await,
         (
             OpticalReadPhase::HeldForDisc,
-            Some(refusal::ReadReason::AnotherDisc.code().into()),
+            Some(refusal::OpticalReason::AnotherDiscInDrive.code().into()),
             false
         )
     );
@@ -10669,7 +10841,7 @@ async fn a_disc_swapped_during_a_read_places_nothing_and_another_disc_is_never_r
         last_read_change(&imports).await,
         (
             OpticalReadPhase::HeldForDisc,
-            Some(refusal::ReadReason::AnotherDisc.code().into()),
+            Some(refusal::OpticalReason::AnotherDiscInDrive.code().into()),
             false
         )
     );
@@ -11283,7 +11455,7 @@ async fn a_read_again_that_fails_leaves_the_earlier_read_acceptable() {
     assert_eq!(row.reader_kind, Some(OpticalReaderKind::MakeMkv));
     assert_eq!(
         row.attention_code.as_deref(),
-        Some(refusal::READ_INCOMPLETE)
+        Some(refusal::OpticalReason::ReadIncomplete.code())
     );
     assert!(row.earlier_read_kept);
     let import = format!("import-{RUNNING_READ}");
@@ -11325,7 +11497,7 @@ async fn an_unreadable_disc_that_delivered_no_file_fails_its_read_as_unreadable(
         last_read_change(&read.imports).await,
         (
             OpticalReadPhase::Paused,
-            Some(refusal::DISC_UNREADABLE.into()),
+            Some(refusal::OpticalReason::DiscUnreadable.code().into()),
             true
         )
     );
@@ -11379,7 +11551,11 @@ async fn an_unreadable_read_that_names_no_file_holds_every_title() {
     assert_eq!(titles.len(), 2);
     for (id, state, reason, facts, accepted) in titles {
         assert_eq!(state, DiscImportTitleState::Held, "{id}");
-        assert_eq!(reason.as_deref(), Some(refusal::DISC_UNREADABLE), "{id}");
+        assert_eq!(
+            reason.as_deref(),
+            Some(refusal::OpticalReason::DiscUnreadable.code()),
+            "{id}"
+        );
         assert_eq!(
             facts,
             Some(serde_json::json!({ "files": ["BDMV/STREAM/00001.m2ts"] })),
@@ -11739,7 +11915,10 @@ async fn a_read_that_keeps_losing_its_disc_ends_failed() {
     .await;
     let ended = f.job("read-job").await;
     assert_eq!(ended.state, TranscodeJobState::Failed);
-    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_REMOVED));
+    assert_eq!(
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::OpticalReason::DiscRemoved.code())
+    );
 }
 
 /// A read is given to its worker only once the worker reports the drive
@@ -11758,7 +11937,7 @@ async fn a_read_waits_for_its_worker_to_let_go_of_the_drive() {
     assert_eq!(waiting.state, TranscodeJobState::Queued);
     assert_eq!(
         f.waiting_for(&waiting).await.as_deref(),
-        Some(crate::transcoding::jobs::refusal::WAITING_FOR_FREE_WORKER)
+        Some(crate::transcoding::jobs::refusal::JobReason::WaitingForFreeWorker.code())
     );
 
     set_disc_drive(&f, &worker, 4, DriveState::Ready, None);
@@ -11786,8 +11965,8 @@ async fn a_read_whose_drive_never_comes_free_ends() {
     let ended = f.job("read-job").await;
     assert_eq!(ended.state, TranscodeJobState::Failed);
     assert_eq!(
-        ended.reason.as_deref(),
-        Some(crate::optical::refusal::DRIVE_BUSY)
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(crate::optical::refusal::OpticalReason::DriveBusy.code())
     );
     assert!(disc_read_runs(&f, &worker).is_empty());
     assert_eq!(queue.next_disc_check(tokio::time::Instant::now()), None);
@@ -11856,8 +12035,8 @@ async fn a_read_refused_as_busy_starts_again_without_using_a_run() {
     let ended = f.job("read-job").await;
     assert_eq!(ended.state, TranscodeJobState::Failed);
     assert_eq!(
-        ended.reason.as_deref(),
-        Some(crate::optical::refusal::ReadReason::WorkerBusy.code())
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(crate::optical::refusal::OpticalReason::WorkerBusy.code())
     );
 }
 
@@ -11948,7 +12127,7 @@ async fn an_accepted_title_is_copied_and_the_other_stays_held() {
             .collect::<Vec<_>>()
     };
     let unreadable = Some(
-        crate::optical::refusal::ReadReason::Unvouched
+        crate::optical::refusal::OpticalReason::ReadUnvouched
             .code()
             .to_string(),
     );
@@ -11991,14 +12170,14 @@ async fn accept_unvouched_ahead(f: &Fixture, imports: &TrackingImportRepo) {
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn an_answer_given_ahead_covers_what_nobody_vouches_for_and_never_damage() {
-    use crate::optical::refusal::{DISC_UNREADABLE, ReadReason};
+    use crate::optical::refusal::OpticalReason;
     use scryer_domain::{
         DiscImportTitleState::{Held, Running},
         OpticalFileDoubt, OpticalReaderKind, OpticalUnreadableFile,
     };
     const ID: &str = "a05c7e8d-2193-4fe0-872b-6e3d8b5f9ac7";
-    let unvouched = Some(ReadReason::Unvouched.code().to_string());
-    let damaged = Some(DISC_UNREADABLE.to_string());
+    let unvouched = Some(OpticalReason::ReadUnvouched.code().to_string());
+    let damaged = Some(OpticalReason::DiscUnreadable.code().to_string());
     for (reader, answered, reported, expected) in [
         // MakeMKV vouches for no file.
         (
@@ -12120,7 +12299,11 @@ async fn an_answer_given_ahead_does_not_cover_a_title_the_read_contradicts() {
             (Running, None),
             (
                 Held,
-                Some(crate::optical::refusal::SELECTION_STALE.to_string())
+                Some(
+                    crate::optical::refusal::OpticalReason::SelectionStale
+                        .code()
+                        .to_string()
+                )
             ),
         ]
     );
@@ -12167,7 +12350,7 @@ async fn a_read_that_contradicts_the_whole_mapping_asks_for_it_again() {
     );
     assert_eq!(
         row.attention_code.as_deref(),
-        Some(crate::optical::refusal::SELECTION_STALE)
+        Some(crate::optical::refusal::OpticalReason::SelectionStale.code())
     );
 }
 
@@ -12514,7 +12697,7 @@ impl RunningRead {
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn chosen_titles_are_offered_only_where_makemkv_reads_them() {
-    use crate::optical::refusal::{self, ReadReason};
+    use crate::optical::refusal::{self, OpticalReason};
     use scryer_domain::{OpticalCopyMode, OpticalDiscType};
     use scryer_transcode_link::checkin::{Reader, ReaderKind, ReaderMissing, Registration};
     let read = running_titles_read().await;
@@ -12546,19 +12729,19 @@ async fn chosen_titles_are_offered_only_where_makemkv_reads_them() {
     };
     let (none, missing) = (ReaderMissing::None, ReaderMissing::Registration);
     let blu_ray = OpticalDiscType::BluRay;
-    let unavailable = ReadReason::TitlesModeUnavailable.code();
+    let unavailable = OpticalReason::TitlesModeUnavailable.code();
     for (readers, disc, reason) in [
         (vec![], blu_ray, Some(unavailable)),
         (vec![makemkv(false, none, None)], blu_ray, Some(unavailable)),
         (
             vec![makemkv(true, missing, None)],
             blu_ray,
-            Some(refusal::READER_REGISTRATION_REQUIRED),
+            Some(refusal::OpticalReason::ReaderRegistrationRequired.code()),
         ),
         (
             vec![makemkv(true, none, Some(Registration::None))],
             blu_ray,
-            Some(refusal::READER_REGISTRATION_REQUIRED),
+            Some(refusal::OpticalReason::ReaderRegistrationRequired.code()),
         ),
         (
             vec![makemkv(true, none, Some(Registration::Worker))],
@@ -12592,7 +12775,7 @@ async fn chosen_titles_are_offered_only_where_makemkv_reads_them() {
     let wrong = app.optical_copy_choices(&member, id).await;
     assert_eq!(
         wrong.expect_err("refused").reason(),
-        Some(refusal::IMPORT_NOT_FOUND)
+        Some(refusal::OpticalReason::ImportNotFound.code())
     );
     read.f.link.optical.lock().unwrap().clear();
     let choices = app.optical_copy_choices(&read.f.admin, id).await.unwrap();
@@ -12605,7 +12788,7 @@ async fn chosen_titles_are_offered_only_where_makemkv_reads_them() {
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn a_read_of_chosen_titles_keeps_each_that_arrived_and_says_why_another_did_not() {
-    use crate::optical::{chosen_titles, refusal::PassReason, refusal::ReadReason};
+    use crate::optical::{chosen_titles, refusal::OpticalReason, refusal::PassReason};
     use scryer_domain::{DiscImportTitleState::Held, OpticalReadPhase, OpticalTitleReason};
     let read = running_titles_read().await;
     let neighbour = read.scratch.path().join("r1-another.mkv");
@@ -12643,7 +12826,7 @@ async fn a_read_of_chosen_titles_keeps_each_that_arrived_and_says_why_another_di
             (
                 "00001".into(),
                 Held,
-                Some(ReadReason::Unvouched.code().to_string())
+                Some(OpticalReason::ReadUnvouched.code().to_string())
             ),
             (
                 "00002".into(),
@@ -12677,7 +12860,7 @@ async fn a_read_of_chosen_titles_that_delivered_none_fails() {
         last_read_change(&read.imports).await,
         (
             OpticalReadPhase::Paused,
-            Some(refusal::DISC_UNREADABLE.into()),
+            Some(refusal::OpticalReason::DiscUnreadable.code().into()),
             true
         )
     );

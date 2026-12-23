@@ -64,7 +64,7 @@ impl AppUseCase {
             Ok(true) => (),
             Ok(false) => {
                 lock(&running).remove(&id);
-                return Err(drive_refusal(&drive, refusal::DRIVE_BUSY));
+                return Err(drive_refusal(&drive, refusal::OpticalReason::DriveBusy));
             }
             Err(error) => {
                 lock(&running).remove(&id);
@@ -104,9 +104,9 @@ impl AppUseCase {
         {
             Ok(result) => result,
             Err(_) if self.optical_worker_connected(&drive.worker_id) => {
-                Err(refusal::NAVIGATION_TIMED_OUT)
+                Err(refusal::OpticalReason::NavigationTimedOut)
             }
-            Err(_) => Err(refusal::WORKER_DISCONNECTED),
+            Err(_) => Err(refusal::OpticalReason::WorkerDisconnected),
         };
         let failed = finish(&mut row, result).is_err();
         if failed {
@@ -146,10 +146,10 @@ impl AppUseCase {
         &self,
         id: &str,
         drive: &OpticalDrive,
-    ) -> Result<DiscFacts, &'static str> {
+    ) -> Result<DiscFacts, refusal::OpticalReason> {
         let scratch = self
             .transcode_scratch()
-            .ok_or(refusal::READ_INCOMPLETE)?
+            .ok_or(refusal::OpticalReason::ReadIncomplete)?
             .to_owned();
         let connections = &self.services.config.transcode_worker_connections;
         let job = navigation_job_id();
@@ -161,23 +161,26 @@ impl AppUseCase {
                 drive.drive.generation,
             )
             .await
-            .map_err(refusal::DriveRequestError::code)?;
+            .map_err(refusal::DriveRequestError::reason)?;
         same_disc(drive, connections.optical_workers())?;
         let id = id.to_owned();
         tokio::task::spawn_blocking(move || {
-            let probe = probe_navigation_blocking(&frame, Default::default())
-                .map_err(|end| refusal::pass_reason(end).unwrap_or(refusal::DISC_UNREADABLE))?;
+            let probe = probe_navigation_blocking(&frame, Default::default()).map_err(|end| {
+                refusal::pass_reason(end).unwrap_or(refusal::OpticalReason::DiscUnreadable)
+            })?;
             if probe.details.report.budget_exhausted {
-                return Err(refusal::NAVIGATION_TOO_LARGE);
+                return Err(refusal::OpticalReason::NavigationTooLarge);
             }
             let disc = probe
                 .details
                 .disc
                 .as_ref()
-                .ok_or(refusal::DISC_UNREADABLE)?;
-            let disc_type = probe.disc_type.ok_or(refusal::DISC_FORMAT_UNSUPPORTED)?;
+                .ok_or(refusal::OpticalReason::DiscUnreadable)?;
+            let disc_type = probe
+                .disc_type
+                .ok_or(refusal::OpticalReason::DiscFormatUnsupported)?;
             if disc.titles.is_empty() {
-                return Err(refusal::DISC_UNREADABLE);
+                return Err(refusal::OpticalReason::DiscUnreadable);
             }
             folder::store_navigation_blocking(&scratch, &id, &frame)?;
             Ok(DiscFacts {
@@ -189,35 +192,40 @@ impl AppUseCase {
             })
         })
         .await
-        .map_err(|_| refusal::READ_INCOMPLETE)?
+        .map_err(|_| refusal::OpticalReason::ReadIncomplete)?
     }
 }
 
-fn same_disc(drive: &OpticalDrive, workers: Vec<OpticalWorker>) -> Result<(), &'static str> {
+fn same_disc(
+    drive: &OpticalDrive,
+    workers: Vec<OpticalWorker>,
+) -> Result<(), refusal::OpticalReason> {
     let optical = workers
         .into_iter()
         .find(|worker| worker.worker_id == drive.worker_id && !worker.off)
         .and_then(|worker| worker.optical)
         .filter(|optical| optical.contract == OPTICAL_CONTRACT)
-        .ok_or(refusal::WORKER_DISCONNECTED)?;
+        .ok_or(refusal::OpticalReason::WorkerDisconnected)?;
     let current = optical
         .drives
         .iter()
         .find(|other| other.id == drive.drive.id)
-        .ok_or(refusal::DRIVE_NOT_FOUND)?;
+        .ok_or(refusal::OpticalReason::DriveNotFound)?;
     match current.state {
-        DriveState::Empty => Err(refusal::DISC_REMOVED),
-        _ if current.generation != drive.drive.generation => Err(refusal::DISC_CHANGED),
+        DriveState::Empty => Err(refusal::OpticalReason::DiscRemoved),
+        _ if current.generation != drive.drive.generation => {
+            Err(refusal::OpticalReason::DiscChanged)
+        }
         DriveState::Ready | DriveState::Reading => Ok(()),
-        DriveState::PermissionDenied => Err(refusal::DRIVE_PERMISSION_DENIED),
-        _ => Err(refusal::DISC_UNREADABLE),
+        DriveState::PermissionDenied => Err(refusal::OpticalReason::DrivePermissionDenied),
+        _ => Err(refusal::OpticalReason::DiscUnreadable),
     }
 }
 
 fn finish(
     row: &mut OpticalImport,
-    result: Result<DiscFacts, &'static str>,
-) -> Result<(), &'static str> {
+    result: Result<DiscFacts, refusal::OpticalReason>,
+) -> Result<(), refusal::OpticalReason> {
     row.updated_at = Utc::now();
     match result {
         Ok(facts) => {
@@ -230,16 +238,16 @@ fn finish(
         Err(reason) => {
             row.state = OpticalImportState::Failed;
             row.read_phase = OpticalReadPhase::NavigationFailed;
-            row.attention_code = Some(reason.to_owned());
+            row.attention_code = Some(reason.code().to_owned());
             Err(reason)
         }
     }
 }
 
 /// The refusal for a drive, with the facts its code promises.
-fn drive_refusal(drive: &OpticalDrive, reason: &'static str) -> AppError {
+fn drive_refusal(drive: &OpticalDrive, reason: refusal::OpticalReason) -> AppError {
     AppError::validation_refused_with_facts(
-        reason,
+        reason.code(),
         "The worker could not inspect this disc.",
         vec![
             RefusalFact::new("driveId", drive.id.clone()),
@@ -294,15 +302,15 @@ mod tests {
         assert_eq!(checked("worker", 7, DriveState::Reading), Ok(()));
         assert_eq!(
             checked("worker", 8, DriveState::Ready),
-            Err(refusal::DISC_CHANGED)
+            Err(refusal::OpticalReason::DiscChanged)
         );
         assert_eq!(
             checked("worker", 8, DriveState::Empty),
-            Err(refusal::DISC_REMOVED)
+            Err(refusal::OpticalReason::DiscRemoved)
         );
         assert_eq!(
             checked("other", 7, DriveState::Ready),
-            Err(refusal::WORKER_DISCONNECTED)
+            Err(refusal::OpticalReason::WorkerDisconnected)
         );
     }
 
@@ -328,14 +336,14 @@ mod tests {
         assert_eq!(row.disc_fingerprint, Some("ab".repeat(32)));
         assert_eq!(row.import_id, None);
         assert_eq!(
-            finish(&mut failed, Err(refusal::DISC_CHANGED)),
-            Err(refusal::DISC_CHANGED)
+            finish(&mut failed, Err(refusal::OpticalReason::DiscChanged)),
+            Err(refusal::OpticalReason::DiscChanged)
         );
         assert_eq!(failed.state, OpticalImportState::Failed);
         assert_eq!(failed.read_phase, OpticalReadPhase::NavigationFailed);
         assert_eq!(
             failed.attention_code.as_deref(),
-            Some(refusal::DISC_CHANGED)
+            Some(refusal::OpticalReason::DiscChanged.code())
         );
         assert!(failed.disc_fingerprint.is_none());
     }

@@ -77,7 +77,7 @@ async fn an_empty_streamed_key_file_is_refused_and_leaves_nothing() {
         .unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(crate::optical::refusal::KEY_FILE_EMPTY)
+        Some(crate::optical::refusal::OpticalReason::KeyFileEmpty.code())
     );
     assert!(kept_names(&root).is_empty());
     assert!(imports.optical_key_files.lock().await.is_empty());
@@ -107,7 +107,7 @@ async fn a_seventeenth_key_file_is_refused_before_its_body_is_read() {
         .unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(crate::optical::refusal::KEY_FILE_LIMIT)
+        Some(crate::optical::refusal::OpticalReason::KeyFileLimit.code())
     );
     assert!(!read.load(std::sync::atomic::Ordering::SeqCst));
     assert_eq!(kept_names(&root), before);
@@ -276,7 +276,7 @@ async fn a_second_key_file_upload_is_told_to_wait_for_the_first() {
         .unwrap_err();
     assert_eq!(
         error.reason(),
-        Some(crate::optical::refusal::KEY_FILE_UPLOAD_BUSY)
+        Some(crate::optical::refusal::OpticalReason::KeyFileUploadBusy.code())
     );
     assert!(matches!(error, AppError::TemporaryUnavailable { .. }));
     assert!(!read.load(std::sync::atomic::Ordering::SeqCst));
@@ -414,6 +414,6 @@ async fn a_key_file_without_its_row_survives_start_up_until_it_is_removed() {
         .unwrap_err();
     assert_eq!(
         error.reason(),
-        Some(crate::optical::refusal::KEY_FILE_NOT_FOUND)
+        Some(crate::optical::refusal::OpticalReason::KeyFileNotFound.code())
     );
 }

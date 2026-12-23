@@ -41,7 +41,7 @@ pub fn is_local(executor_id: &str) -> bool {
 /// The refusal for storage mappings on the local ffmpeg.
 pub fn no_storage_mappings() -> AppError {
     AppError::validation_refused(
-        refusal::NO_STORAGE_MAPPINGS,
+        refusal::LocalFfmpegReason::NoStorageMappings.code(),
         "Scryer's own ffmpeg reads each source where Scryer stores it; it takes no storage mappings.",
     )
 }

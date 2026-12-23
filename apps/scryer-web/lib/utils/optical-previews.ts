@@ -11,6 +11,7 @@ import type {
   OpticalPreviewAvailability,
   OpticalReadPhase,
 } from "@/lib/graphql/optical";
+import type { OpticalRefusalReason } from "./optical-error-message.ts";
 
 /** Why an import, or one title of it, has no previews to ask for. */
 export type PreviewsUnavailable =
@@ -121,7 +122,7 @@ export function backgroundPreview<P extends OpticalPreviewView>(
 }
 
 /** The server ends a background this way when its menu is drawn again. */
-const MENU_REPLACED = "OPTICAL_IMPORT_NOT_READY";
+const MENU_REPLACED: OpticalRefusalReason = "OPTICAL_IMPORT_NOT_READY";
 
 /** Whether a page still wants its background asked for. */
 export function backgroundWanted(
@@ -172,11 +173,20 @@ export function clipStartMs(durationSeconds: number | null): number {
  * removed, or its copy expired or is gone. Any other failed preview can be
  * made again.
  */
-const PREVIEW_ENDS_FOR_GOOD = new Set([
-  "OPTICAL_IMPORT_ENDED",
-  "OPTICAL_COPY_EXPIRED",
-  "OPTICAL_PREVIEW_CANNOT_BE_REMADE",
-]);
+const PREVIEW_ENDS_FOR_GOOD: ReadonlySet<string> =
+  new Set<OpticalRefusalReason>([
+    "OPTICAL_IMPORT_ENDED",
+    "OPTICAL_COPY_EXPIRED",
+    "OPTICAL_PREVIEW_CANNOT_BE_REMADE",
+  ]);
+
+/** The host turned transcoding off, and previews with it. */
+const PREVIEWS_SWITCHED_OFF: OpticalRefusalReason =
+  "TRANSCODE_DISABLED_BY_ENVIRONMENT";
+
+/** A preview found files missing from the disc's copy. */
+export const PREVIEW_READ_INCOMPLETE: OpticalRefusalReason =
+  "OPTICAL_READ_INCOMPLETE";
 
 /**
  * Whether a refused request for a preview holds for every preview of the
@@ -187,8 +197,7 @@ const PREVIEW_ENDS_FOR_GOOD = new Set([
 export function previewRequestsBlocked(reason: string | null): boolean {
   return (
     reason !== null &&
-    (PREVIEW_ENDS_FOR_GOOD.has(reason) ||
-      reason === "TRANSCODE_DISABLED_BY_ENVIRONMENT")
+    (PREVIEW_ENDS_FOR_GOOD.has(reason) || reason === PREVIEWS_SWITCHED_OFF)
   );
 }
 
@@ -217,16 +226,21 @@ export class OpticalFileError extends Error {
   }
 }
 
+/** A refusal only the file routes send, beside the import's own reasons. */
+type OpticalFileRouteReason = "HTTP_OPTICAL_PREVIEW_NOT_FOUND";
+
+/** The refusals of a file route that mean its file is gone. */
+const FILE_GONE: ReadonlySet<string> = new Set<
+  OpticalRefusalReason | OpticalFileRouteReason
+>(["OPTICAL_PREVIEW_NOT_FOUND", "HTTP_OPTICAL_PREVIEW_NOT_FOUND"]);
+
 /**
  * Whether a file route's refusal means the preview is no longer kept: it
  * was dropped to make room for newer ones, or its file is gone. Making it
  * again brings it back.
  */
 export function opticalFileGone(reason: string | null): boolean {
-  return (
-    reason === "OPTICAL_PREVIEW_NOT_FOUND" ||
-    reason === "HTTP_OPTICAL_PREVIEW_NOT_FOUND"
-  );
+  return reason !== null && FILE_GONE.has(reason);
 }
 
 /** A route the server names from its root, under the base path Scryer is served from. */

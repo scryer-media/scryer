@@ -85,7 +85,7 @@ fn titles_that_cannot_all_be_placed_go_back_where_they_were() {
         Vec::new(),
         true,
     );
-    assert_eq!(kept, Err(refusal::READ_INCOMPLETE));
+    assert_eq!(kept, Err(refusal::OpticalReason::ReadIncomplete));
     assert_eq!(std::fs::read(&first).unwrap(), b"first");
     assert!(!title_path(scratch.path(), ID, "00001").unwrap().exists());
     assert_eq!(
@@ -276,7 +276,7 @@ mod requests {
         folder::create_import_folder_blocking(scratch.path(), ID).unwrap();
         assert_eq!(
             read_scan_blocking(scratch.path(), ID),
-            Err(refusal::ReadReason::TitleScanRequired.code())
+            Err(refusal::OpticalReason::TitleScanRequired)
         );
     }
 }

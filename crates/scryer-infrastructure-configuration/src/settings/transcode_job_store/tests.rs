@@ -300,14 +300,14 @@ async fn every_column_reads_back_as_written() {
     written.output_path = Some("/synthetic-scratch/job-a/r3-joined.mkv".to_string());
     written.output_size = Some(30);
     written.output_blake3 = Some("ab".repeat(32));
-    written.reason = Some(refusal::PASS_FAILED.to_string());
+    written.reason = Some(refusal::JobReason::PassFailed.into());
     written.reason_facts = vec![
         RefusalFact::new(refusal::PASS_END_FACT, "PASS_FFMPEG_FAILED"),
         RefusalFact::new(refusal::MAX_RUNS_FACT, "3"),
     ];
     written.detail = Some("synthetic detail".to_string());
     written.failure = Some(TranscodeJobFailure {
-        pass_end: "PASS_FFMPEG_FAILED".to_string(),
+        pass_end: scryer_application::reason_codes::StoredReason::parse("PASS_FFMPEG_FAILED"),
         exit_code: Some(-11),
     });
     written.started_at = Some(written.queued_at + Duration::minutes(1));
@@ -580,8 +580,8 @@ async fn the_waiting_jobs_read_pages_in_queue_order_and_skips_started_and_ended_
         row.state = state;
         row.queued_by = Some(by.to_string());
         row.job_run_id = started.then(|| format!("run-{index}"));
-        row.reason =
-            (state == TranscodeJobState::Paused).then(|| refusal::PAUSED_BY_OPERATOR.to_string());
+        row.reason = (state == TranscodeJobState::Paused)
+            .then(|| refusal::JobReason::PausedByOperator.into());
         row.started_by = JobTriggerSource::Manual;
         store.insert_if_none_open(&row).await.unwrap();
     }
@@ -617,7 +617,10 @@ async fn the_waiting_jobs_read_pages_in_queue_order_and_skips_started_and_ended_
         .find(|job| job.id == "job-1")
         .expect("paused job listed");
     assert_eq!(paused.state, TranscodeJobState::Paused);
-    assert_eq!(paused.reason.as_deref(), Some(refusal::PAUSED_BY_OPERATOR));
+    assert_eq!(
+        paused.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::PausedByOperator.code())
+    );
     assert_eq!(paused.started_by, JobTriggerSource::Manual);
     assert_eq!(paused.waiting_for, None);
 

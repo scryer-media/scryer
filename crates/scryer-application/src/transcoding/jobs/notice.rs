@@ -8,56 +8,47 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The source video carries HDR10+ dynamic metadata, which the encode does
-/// not carry; the output keeps HDR10's static metadata only.
-pub const LOSES_HDR10_PLUS: &str = "TRANSCODE_PLAN_LOSES_HDR10_PLUS";
-/// The source video carries closed captions inside its picture (CEA-608 or
-/// CEA-708), which the encode does not carry; `captionStandards` lists them.
-pub const LOSES_EMBEDDED_CAPTIONS: &str = "TRANSCODE_PLAN_LOSES_EMBEDDED_CAPTIONS";
+use crate::reason_codes::StoredReason;
 
-/// The source's cover pictures are not carried into the output, whatever
-/// their picture type: the run's executor is not on Scryer's ffmpeg build,
-/// one of the pictures is a type that build does not write as an
-/// attachment, or the pass has no side stream to carry them in. `stream`
-/// names the source stream when the analysis gives the cover as one.
-pub const COVER_NOT_CARRIED: &str = "TRANSCODE_PLAN_COVER_NOT_CARRIED";
-
-/// The analysis could not tell whether every picture of the source video
-/// is progressive, and the encode goes ahead; it would keep any combing.
-/// `stream` names the video. When the analysis read pictures, `pictures`,
-/// `progressivePictures` and `interlacedPictures` count them; the rest were
-/// left open by the bitstream.
-pub const SCAN_UNDECIDED: &str = "TRANSCODE_PLAN_SCAN_UNDECIDED";
-/// The source video is HDR but leaves part of its colour description out;
-/// the encode writes only what the source states. `missingColour` lists
-/// the parts.
-pub const HDR_COLOUR_INCOMPLETE: &str = "TRANSCODE_PLAN_HDR_COLOUR_INCOMPLETE";
-/// The source video is HDR and the run's encoder is given no mastering
-/// display or light-level metadata; `encoder` names it.
-pub const HDR_MASTERING_NOT_WRITTEN: &str = "TRANSCODE_PLAN_HDR_MASTERING_NOT_WRITTEN";
-
-/// The source video's chroma is not 4:2:0 (4:2:2 or 4:4:4, for
-/// example); the encode is 4:2:0, so it plays everywhere, and keeps less
-/// colour detail. `chromaSubsampling` gives the source's, as `4:2:2`.
-pub const CHROMA_SUBSAMPLED_TO_420: &str = "TRANSCODE_PLAN_CHROMA_SUBSAMPLED_TO_420";
-
-/// A lossy track with object-based audio (E-AC-3 with Dolby Atmos, for
-/// example) is copied, not converted to Opus with the other tracks: Opus
-/// would keep the channel bed and drop the objects. `stream` names the
-/// source stream and `objectAudio` the format, as `dolby_atmos`.
-pub const OBJECT_AUDIO_COPIED: &str = "TRANSCODE_PLAN_OBJECT_AUDIO_COPIED";
-
-/// Every notice a plan may carry.
-pub const ALL: &[&str] = &[
-    LOSES_HDR10_PLUS,
-    LOSES_EMBEDDED_CAPTIONS,
-    COVER_NOT_CARRIED,
-    SCAN_UNDECIDED,
-    HDR_COLOUR_INCOMPLETE,
-    HDR_MASTERING_NOT_WRITTEN,
-    CHROMA_SUBSAMPLED_TO_420,
-    OBJECT_AUDIO_COPIED,
-];
+crate::reason_codes! {
+    /// What a plan's output will not carry from the source.
+    pub enum PlanNoticeCode {
+        /// The source video carries HDR10+ dynamic metadata, which the encode does
+        /// not carry; the output keeps HDR10's static metadata only.
+        LosesHdr10Plus => "TRANSCODE_PLAN_LOSES_HDR10_PLUS",
+        /// The source video carries closed captions inside its picture (CEA-608 or
+        /// CEA-708), which the encode does not carry; `captionStandards` lists them.
+        LosesEmbeddedCaptions => "TRANSCODE_PLAN_LOSES_EMBEDDED_CAPTIONS",
+        /// The source's cover pictures are not carried into the output, whatever
+        /// their picture type: the run's executor is not on Scryer's ffmpeg build,
+        /// one of the pictures is a type that build does not write as an
+        /// attachment, or the pass has no side stream to carry them in. `stream`
+        /// names the source stream when the analysis gives the cover as one.
+        CoverNotCarried => "TRANSCODE_PLAN_COVER_NOT_CARRIED",
+        /// The analysis could not tell whether every picture of the source video
+        /// is progressive, and the encode goes ahead; it would keep any combing.
+        /// `stream` names the video. When the analysis read pictures, `pictures`,
+        /// `progressivePictures` and `interlacedPictures` count them; the rest were
+        /// left open by the bitstream.
+        ScanUndecided => "TRANSCODE_PLAN_SCAN_UNDECIDED",
+        /// The source video is HDR but leaves part of its colour description out;
+        /// the encode writes only what the source states. `missingColour` lists
+        /// the parts.
+        HdrColourIncomplete => "TRANSCODE_PLAN_HDR_COLOUR_INCOMPLETE",
+        /// The source video is HDR and the run's encoder is given no mastering
+        /// display or light-level metadata; `encoder` names it.
+        HdrMasteringNotWritten => "TRANSCODE_PLAN_HDR_MASTERING_NOT_WRITTEN",
+        /// The source video's chroma is not 4:2:0 (4:2:2 or 4:4:4, for
+        /// example); the encode is 4:2:0, so it plays everywhere, and keeps less
+        /// colour detail. `chromaSubsampling` gives the source's, as `4:2:2`.
+        ChromaSubsampledTo420 => "TRANSCODE_PLAN_CHROMA_SUBSAMPLED_TO_420",
+        /// A lossy track with object-based audio (E-AC-3 with Dolby Atmos, for
+        /// example) is copied, not converted to Opus with the other tracks: Opus
+        /// would keep the channel bed and drop the objects. `stream` names the
+        /// source stream and `objectAudio` the format, as `dolby_atmos`.
+        ObjectAudioCopied => "TRANSCODE_PLAN_OBJECT_AUDIO_COPIED",
+    }
+}
 
 /// The most values a list fact holds.
 pub const MAX_LISTED: usize = 8;
@@ -118,15 +109,15 @@ pub struct PlanNoticeFact {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanNotice {
     /// One of this module's codes.
-    pub code: String,
+    pub code: StoredReason<PlanNoticeCode>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub facts: Vec<PlanNoticeFact>,
 }
 
 impl PlanNotice {
-    pub fn new(code: &str) -> Self {
+    pub fn new(code: PlanNoticeCode) -> Self {
         Self {
-            code: code.to_string(),
+            code: code.into(),
             facts: Vec::new(),
         }
     }
@@ -158,7 +149,7 @@ mod tests {
     #[test]
     fn notices_are_distinct_prefixed_and_screaming_snake_case() {
         let mut unique = BTreeSet::new();
-        for code in ALL {
+        for code in PlanNoticeCode::CODES {
             assert!(code.starts_with("TRANSCODE_PLAN_"), "{code}");
             assert!(
                 code.bytes()

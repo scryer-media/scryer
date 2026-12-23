@@ -383,7 +383,8 @@ impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
             cpu_threads: worker.cpu_threads.into(),
             parked_job_count,
             accepts_dispatch: dispatch_refusal_reason.is_none(),
-            dispatch_refusal_reason: dispatch_refusal_reason.map(str::to_string),
+            dispatch_refusal_reason: dispatch_refusal_reason
+                .map(|reason| reason.code().to_string()),
             preloaded_capabilities: None,
         }
     }

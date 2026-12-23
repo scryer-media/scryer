@@ -1890,7 +1890,7 @@ impl From<scryer_application::DiscFolderTitles> for ManualImportDiscFolderPayloa
     fn from(value: scryer_application::DiscFolderTitles) -> Self {
         let count = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
         Self {
-            hold_reason_code: value.hold_reason.map(str::to_owned),
+            hold_reason_code: value.hold_reason.map(|reason| reason.code().to_owned()),
             automatic_title_id: value.automatic_title_id,
             title_count: count(value.title_count),
             titles: value.titles.into_iter().map(Into::into).collect(),

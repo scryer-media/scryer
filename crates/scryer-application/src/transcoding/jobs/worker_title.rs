@@ -110,7 +110,7 @@ impl WorkerTitle {
             .find(|entry| entry.stream == stream)
             .map(|entry| opus_grid(&entry.grid))
             .ok_or_else(|| PieceReadFailure {
-                code: Some(super::refusal::RESUME_OPUS_NO_GRID.to_string()),
+                code: Some(super::refusal::JobReason::ResumeOpusNoGrid.into()),
                 detail: "the title's worker found no grid in the stream".to_string(),
             })
     }
@@ -126,9 +126,9 @@ impl WorkerTitle {
             .rev()
             .filter(|kept| same_place(&kept.check, &asked))
             .find_map(|kept| kept.found);
-        let over = |code: &str, detail: &str| {
+        let over = |reason: super::refusal::JobReason, detail: &str| {
             Err(PhaseMiss::StartOver(PieceReadFailure {
-                code: Some(code.to_string()),
+                code: Some(reason.into()),
                 detail: detail.to_string(),
             }))
         };
@@ -137,11 +137,11 @@ impl WorkerTitle {
             Some(PhaseFound::At { key_offset }) => Ok(key_offset),
             Some(PhaseFound::SeekBefore { ms }) => Err(PhaseMiss::SeekBefore(ms)),
             Some(PhaseFound::NoCues) => over(
-                super::refusal::RESUME_OPUS_NO_CUES,
+                super::refusal::JobReason::ResumeOpusNoCues,
                 "the title's file names no place to seek to",
             ),
             Some(PhaseFound::Broken | PhaseFound::Unreadable | PhaseFound::Unknown) => over(
-                super::refusal::RESUME_OPUS_PHASE_BREAK,
+                super::refusal::JobReason::ResumeOpusPhaseBreak,
                 "the title's worker found no one phase near the seek",
             ),
         }
