@@ -119,6 +119,8 @@ pub(in crate::optical) async fn end_pass(
 ) {
     let job = started(harness).job_id;
     let end = TranscodePassEnd {
+        title: None,
+        phases: Vec::new(),
         outcome,
         code: "PASS".into(),
         facts: vec![],

@@ -144,6 +144,7 @@ fn disc_worker() -> CheckIn {
             }],
             resume_reads: true,
             hold_reads: false,
+            title_builds: None,
         }),
         ..check_in()
     }

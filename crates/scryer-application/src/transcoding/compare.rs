@@ -352,6 +352,10 @@ fn ending_of(end: &TranscodePassEnd, both_halves: bool) -> Ending {
         },
         TranscodePassOutcome::MappedReadFailed
         | TranscodePassOutcome::CopyLost(_)
+        | TranscodePassOutcome::TitleChanged
+        | TranscodePassOutcome::TitleNoRoom
+        | TranscodePassOutcome::TitleJoinFailed(_)
+        | TranscodePassOutcome::AudioPhase
         | TranscodePassOutcome::Failed => Ending::Failed {
             reason: end.code.clone(),
             error_output: detail(),

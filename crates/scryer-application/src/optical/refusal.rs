@@ -610,6 +610,10 @@ impl PassReason {
             | PassEnd::PassMenuTextTimedOut
             | PassEnd::PassKeptGone
             | PassEnd::PassKeptDamaged
+            | PassEnd::PassTitleChanged
+            | PassEnd::PassTitleNoRoom
+            | PassEnd::PassTitleJoinFailed
+            | PassEnd::PassAudioPhase
             | PassEnd::Unknown => Self::ReadIncomplete,
         })
     }
@@ -915,6 +919,10 @@ mod tests {
             (PassEnd::PassTitleTooLarge, Some(R::TitleTooLarge), false),
             (PassEnd::PassKeptGone, Some(R::ReadIncomplete), false),
             (PassEnd::PassKeptDamaged, Some(R::ReadIncomplete), false),
+            (PassEnd::PassTitleChanged, Some(R::ReadIncomplete), false),
+            (PassEnd::PassTitleNoRoom, Some(R::ReadIncomplete), false),
+            (PassEnd::PassTitleJoinFailed, Some(R::ReadIncomplete), false),
+            (PassEnd::PassAudioPhase, Some(R::ReadIncomplete), false),
             (PassEnd::Unknown, Some(R::ReadIncomplete), false),
         ];
         assert_eq!(expected.len(), PassEnd::ALL.len(), "every end is listed");

@@ -33,6 +33,7 @@ pub mod read_progress;
 pub mod refusal;
 pub mod resume;
 pub mod served_taps;
+pub mod worker_title;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
@@ -1305,6 +1306,9 @@ pub struct AssemblyCheck {
     pub check: output_check::OutputCheck,
     /// The catalog path of the source; read, never written.
     pub source: PathBuf,
+    /// The source's edges as its worker measured them, for a source only
+    /// the worker has: [`Self::source`] is then not read.
+    pub worker_edges: Option<output_check::SourceEdges>,
     /// The run whose served source bytes the copied tracks are checked
     /// against.
     pub run: u32,
@@ -1355,14 +1359,20 @@ impl AssemblySide {
     }
 }
 
-/// A source the join reads only the header of: a Matroska file whose pass
-/// wrote no side stream (FFmpeg cannot write one with no track).
+/// Where the joined file's chapters and attachments come from when no side
+/// stream carries them: FFmpeg cannot write one with no track.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AssemblyMetadata {
-    /// The catalog path of the source; read, never written.
-    pub source: PathBuf,
-    /// The source has attachments the joined file must carry.
-    pub attachments: bool,
+pub enum AssemblyMetadata {
+    /// A Matroska source, which the join reads only the header of.
+    File {
+        /// The catalog path of the source; read, never written.
+        source: PathBuf,
+        /// The source has attachments the joined file must carry.
+        attachments: bool,
+    },
+    /// The chapters of a disc's title whose file only its worker has. Such a
+    /// file has no attachments.
+    Chapters(Vec<disc::DiscChapter>),
 }
 
 /// The joined file.
@@ -1855,6 +1865,9 @@ pub struct KeptDiscSource {
     /// The copy, with the files the extents are of.
     pub copy: scryer_domain::OpticalHeldCopy,
     pub extents: Vec<KeptDiscExtent>,
+    /// The title the worker makes of the extents, which are then those of
+    /// every play item in order; `None` when a pass reads them as they are.
+    pub title: Option<Box<disc::DiscRemux>>,
 }
 
 /// `length` bytes from `offset` of one file of a [`KeptDiscSource`].

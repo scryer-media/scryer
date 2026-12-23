@@ -1088,6 +1088,10 @@ pub struct TranscodePass {
     /// its first frame ([`expert_length_us`]); `None` for a modelled video.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub length_us: Option<u64>,
+    /// What the pass is of a title only its worker has; `None` for a source
+    /// Scryer has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<super::worker_title::PassTitle>,
 }
 
 /// How long an Expert video's output may run: the source's duration and a
@@ -1156,6 +1160,10 @@ impl TranscodePass {
     /// field ignores it without saying so.
     pub fn fields_used(&self) -> Vec<&'static str> {
         use scryer_transcode_command::fields;
+        if self.builds_title() {
+            // The copy of each play item, which the worker runs itself.
+            return vec![fields::REMUX, fields::PROBE, fields::STREAM_ID];
+        }
         let mut used = Vec::new();
         if let Some(video) = &self.video {
             if video.bit_depth != PlannedBitDepth::Source {
@@ -1279,6 +1287,11 @@ impl TranscodePass {
             }
         }
         used
+    }
+
+    /// Whether the pass only makes a title's file on its worker.
+    pub fn builds_title(&self) -> bool {
+        self.title == Some(super::worker_title::PassTitle::Build)
     }
 
     /// Give the pass the executor's thread count, when the executor reads
@@ -3775,6 +3788,7 @@ fn resolve_with(
             .then_some(plan.duration_us)
             .flatten()
             .map(expert_length_us),
+        title: None,
     }
 }
 
@@ -3799,6 +3813,27 @@ pub fn remux_pass(plan: &TranscodePlan, item: &super::disc::DiscItem) -> Transco
         opus: Default::default(),
         audio_arguments: Vec::new(),
         length_us: None,
+        title: None,
+    }
+}
+
+/// The pass in which a title's worker makes its file: the title's play
+/// items and how they join travel with the job's source.
+pub fn title_build_pass(plan: &TranscodePlan) -> TranscodePass {
+    TranscodePass {
+        source_format: plan.source_format,
+        video: None,
+        tracks: Vec::new(),
+        attachments: false,
+        covers: false,
+        stream_ids: BTreeMap::new(),
+        threads: None,
+        remux: None,
+        resume: None,
+        opus: Default::default(),
+        audio_arguments: Vec::new(),
+        length_us: None,
+        title: Some(super::worker_title::PassTitle::Build),
     }
 }
 
@@ -4475,6 +4510,7 @@ mod tests {
             dvd: None,
             delivered: false,
             worker_copy: None,
+            worker_title: None,
         };
         let profile = profile(
             intermediate_video(),

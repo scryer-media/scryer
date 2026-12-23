@@ -2765,7 +2765,11 @@ impl AppUseCase {
             TranscodePassOutcome::Done => end.menu_text.clone(),
             TranscodePassOutcome::Refused
             | TranscodePassOutcome::Failed
-            | TranscodePassOutcome::CopyLost(_) => None,
+            | TranscodePassOutcome::CopyLost(_)
+            | TranscodePassOutcome::TitleChanged
+            | TranscodePassOutcome::TitleNoRoom
+            | TranscodePassOutcome::TitleJoinFailed(_)
+            | TranscodePassOutcome::AudioPhase => None,
             TranscodePassOutcome::NotHeld
             | TranscodePassOutcome::Cancelled
             | TranscodePassOutcome::MappedReadFailed => {

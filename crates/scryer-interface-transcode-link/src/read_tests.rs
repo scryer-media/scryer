@@ -22,6 +22,7 @@ pub(super) fn optical_inventory() -> Optical {
         menu_clips: false,
         resume_reads: false,
         hold_reads: false,
+        title_builds: None,
         contract: OPTICAL_CONTRACT,
         readers: vec![],
         drives: vec![Drive {
@@ -266,6 +267,7 @@ impl Drives {
                 keep_from: None,
                 mapped: None,
                 resume: None,
+                title: None,
             } => {
                 assert_eq!((job.as_str(), run), (start.job_id.as_str(), start.run));
                 assert_eq!(spec.kind, PassKind::DiscRead);
@@ -517,6 +519,7 @@ async fn a_dropped_link_resumes_a_disc_file_where_it_stopped() {
     drives.jobs.act(
         &worker,
         TranscodeRunAnswer::Continue {
+            title_build: false,
             job_id: "read-c".to_string(),
             run: 1,
         },

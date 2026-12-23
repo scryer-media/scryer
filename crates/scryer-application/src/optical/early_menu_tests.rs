@@ -99,6 +99,7 @@ mod with_the_reader {
                     menu_clips: self.menu_clips,
                     resume_reads: false,
                     hold_reads: false,
+                    title_builds: None,
                     contract: OPTICAL_CONTRACT,
                     readers: vec![],
                     drives: vec![Drive {

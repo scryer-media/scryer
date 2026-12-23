@@ -134,6 +134,7 @@ impl Keeping {
             Some(scryer_transcode_link::checkin::Optical {
                 resume_reads: true,
                 hold_reads: true,
+                title_builds: None,
                 ..optical_inventory()
             }),
         );
@@ -1282,6 +1283,7 @@ async fn go_on(core: &Keeping, worker: &str, start: &OpticalReadStart) {
     core.jobs.act(
         worker,
         TranscodeRunAnswer::Continue {
+            title_build: false,
             job_id: start.job_id.clone(),
             run: start.run,
         },
@@ -1357,6 +1359,7 @@ async fn a_run_whose_form_cannot_be_told_is_dropped_and_given_anew() {
     core.jobs.act(
         &worker(0),
         TranscodeRunAnswer::Continue {
+            title_build: false,
             job_id: "read-w".into(),
             run: 1,
         },
@@ -1967,6 +1970,7 @@ async fn a_job_of_a_workers_copy_names_its_files_and_is_served_no_bytes() {
     let copy = copy_of(&read, &[(0, &files[0]), (1, &files[1])]);
     let source = |copy: &OpticalHeldCopy| {
         TranscodeSource::Kept(KeptDiscSource {
+            title: None,
             copy: copy.clone(),
             extents: vec![
                 KeptDiscExtent {

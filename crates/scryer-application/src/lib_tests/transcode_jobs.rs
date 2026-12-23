@@ -10,6 +10,8 @@ mod resumed_reads;
 #[cfg(feature = "runtime-media-analysis")]
 mod worker_copies;
 mod worker_schedules;
+#[cfg(feature = "runtime-media-analysis")]
+mod worker_titles;
 
 use std::sync::Mutex as StdMutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
@@ -777,6 +779,8 @@ fn hardware_only_worker() -> WorkerCheckIn {
 
 fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
     TranscodePassEnd {
+        title: None,
+        phases: Vec::new(),
         ran: None,
         fields_found: None,
         menu_text: None,
@@ -2140,6 +2144,7 @@ async fn a_worker_that_drops_off_keeps_its_job_and_continues_it() {
                 job_id: "stale".to_owned()
             },
             TranscodeRunAnswer::Continue {
+                title_build: false,
                 job_id: job.id.clone(),
                 run: 1
             },
@@ -5520,6 +5525,7 @@ fn synthetic_disc(
         dvd: None,
         delivered: false,
         worker_copy: None,
+        worker_title: None,
     }
 }
 
@@ -8016,8 +8022,10 @@ impl crate::transcoding::jobs::TranscodeAssembler for ResumingAssembler {
     > {
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         let segment: i64 = name
-            .trim_start_matches("r1-v")
             .trim_end_matches(".mkv")
+            .rsplit_once("-v")
+            .expect("a run's segment")
+            .1
             .parse()
             .expect("a segment name");
         Ok(crate::transcoding::jobs::resume::SegmentTimes {
@@ -8469,6 +8477,7 @@ async fn queue_disc_read_as(
                 menu_clips: false,
                 resume_reads: false,
                 hold_reads: false,
+                title_builds: None,
                 contract: OPTICAL_CONTRACT,
                 readers: reports,
                 drives: vec![Drive {
@@ -9113,6 +9122,7 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
                 menu_clips: false,
                 resume_reads: false,
                 hold_reads: false,
+                title_builds: None,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![
                     Reader {

@@ -64,6 +64,7 @@ impl Lab {
                 drives: vec![],
                 resume_reads: true,
                 hold_reads: false,
+                title_builds: None,
             },
         ));
         Self {

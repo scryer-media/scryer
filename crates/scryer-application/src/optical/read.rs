@@ -805,9 +805,6 @@ impl AppUseCase {
         titles_chosen: bool,
         read: &OpticalRead,
     ) -> AppResult<OpticalPlace> {
-        if !profile.is_remux() {
-            return Ok(OpticalPlace::uploaded(OpticalUploadReason::ProfileEncodes));
-        }
         // A DVD's title is stretches of sectors only its own files place.
         if disc_type == OpticalDiscType::Dvd {
             return Ok(OpticalPlace::uploaded(OpticalUploadReason::DiscFormat));
@@ -826,16 +823,32 @@ impl AppUseCase {
         if !holds_reads {
             return Ok(OpticalPlace::uploaded(OpticalUploadReason::WorkerTooOld));
         }
-        let copies = self
+        let check_in = self
             .transcode_worker_view(&row.worker_id)
             .await?
             .worker
-            .check_in
-            .is_some_and(|check_in| crate::transcoding::jobs::copies_disc_titles(&check_in));
-        if !copies {
-            return Ok(OpticalPlace::uploaded(
-                OpticalUploadReason::WorkerCannotCopy,
-            ));
+            .check_in;
+        let able = |able: &dyn Fn(&crate::transcoding::workers::WorkerCheckIn) -> bool| {
+            check_in.as_ref().is_some_and(able)
+        };
+        if profile.is_remux() {
+            if !able(&crate::transcoding::jobs::copies_disc_titles) {
+                return Ok(OpticalPlace::uploaded(
+                    OpticalUploadReason::WorkerCannotCopy,
+                ));
+            }
+        } else {
+            use crate::transcoding::jobs::plan;
+            // Its titles are encoded where the disc is, by that worker.
+            let needs = plan::EncoderNeeds::least_of(profile)?;
+            let depths = self.transcode_queue().encoder_depths(&row.worker_id);
+            let encodes = self.worker_makes_titles(&row.worker_id)
+                && able(&|check_in| {
+                    plan::choose_encoder_for(needs.as_ref(), check_in, depths.as_deref()).is_some()
+                });
+            if !encodes {
+                return Ok(OpticalPlace::uploaded(OpticalUploadReason::ProfileEncodes));
+            }
         }
         // What Scryer has of the disc is not read and sent for nothing.
         if row.disc_is_here() {

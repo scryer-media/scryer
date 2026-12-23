@@ -13,6 +13,16 @@ use super::plan::{
 };
 use crate::transcoding::tuning::{SvtAv1TuneValue, TunedSetting, X265TuneValue};
 
+/// The copy of one of a disc title's play items, as the title's worker runs
+/// it when it makes the title itself.
+pub fn item_copy_spec(item: &super::disc::DiscItem) -> command::PassSpec {
+    let side = RemuxSide {
+        tracks: item.tracks.clone(),
+        ..RemuxSide::default()
+    };
+    remux_spec(PlannedSourceFormat::Mpegts, &side, None)
+}
+
 /// How often the encoded video is cut into a new segment, and so how much
 /// of it a stopped run can lose. The odd microsecond keeps the cuts off the
 /// round times frames often fall on.
@@ -43,6 +53,9 @@ pub(crate) fn field_treatment(fields: PlannedFields) -> Option<command::Fields> 
 /// source or from where the run resumes. A disc job's copy pass is
 /// a remux of one play item's streams.
 pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
+    if pass.builds_title() {
+        return command::PassSpec::title_build();
+    }
     if let Some(side) = &pass.remux {
         return remux_spec(pass.source_format, side, pass.threads);
     }
@@ -465,6 +478,7 @@ pub(crate) mod tests {
             resume: None,
             opus: Default::default(),
             remux: None,
+            title: None,
             source_format: PlannedSourceFormat::Mov,
             video: Some(PassVideo {
                 encoder,

@@ -349,6 +349,7 @@ impl LinkJobs {
                         fingerprint: wanted.fingerprint(),
                     }),
                     kept: None,
+                    title: None,
                 };
                 let pass = Push::Pass {
                     job: job.to_owned(),
@@ -357,6 +358,7 @@ impl LinkJobs {
                     keep_from: None,
                     mapped: None,
                     resume: None,
+                    title: None,
                 };
                 for (slot, push) in slots.zip([grant, pass]) {
                     slot.send(push);

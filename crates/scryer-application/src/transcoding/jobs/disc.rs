@@ -69,6 +69,10 @@ pub struct DiscRemux {
     /// run it. `None` when the disc folder is Scryer's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worker_copy: Option<scryer_domain::OpticalHeldCopy>,
+    /// The title's file that worker made in its own scratch, which it also
+    /// encodes. `None` until it has, and for a title whose file is Scryer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker_title: Option<super::worker_title::WorkerTitle>,
 }
 
 /// A DVD title's picture size and subpicture palette, which its VobSub
@@ -120,6 +124,11 @@ fn ycrcb_to_rgb(y: u8, cr: u8, cb: u8) -> [u8; 3] {
 }
 
 impl DiscRemux {
+    /// The title as bytes that name it: the same title gives the same bytes.
+    pub fn identity(&self) -> Vec<u8> {
+        serde_json::to_vec(self).unwrap_or_default()
+    }
+
     /// Record each clip the title plays, through any links, once per
     /// clip. `Err` is the first clip that has no record, with why: the disk
     /// service's [`crate::disk::Fit`]. Blocking; one probe per distinct
@@ -265,7 +274,46 @@ impl DiscRemux {
         Some(super::KeptDiscSource {
             copy: copy.clone(),
             extents,
+            title: None,
         })
+    }
+
+    /// Whether the title's file is, or is to be, its worker's: made there of
+    /// the copy it holds, and encoded there.
+    pub fn is_worker_title(&self) -> bool {
+        self.worker_copy.is_some()
+            && match self.stage {
+                DiscStage::Remux => false,
+                DiscStage::Title => true,
+                DiscStage::Encode => self.worker_title.is_some(),
+            }
+    }
+
+    /// The whole title as its worker makes it: the byte ranges of its copy
+    /// every play item reads, end to end, and how they become the title.
+    pub fn kept_title(&self) -> Option<super::KeptDiscSource> {
+        let extents = self
+            .items
+            .iter()
+            .map(|item| self.kept_extents(item).map(|kept| kept.extents))
+            .collect::<Option<Vec<_>>>()?;
+        Some(super::KeptDiscSource {
+            copy: self.worker_copy.clone()?,
+            extents: extents.into_iter().flatten().collect(),
+            title: Some(Box::new(Self {
+                // A handle of the source names what is read, not how far the
+                // job is with it.
+                stage: DiscStage::Title,
+                worker_title: None,
+                ..self.clone()
+            })),
+        })
+    }
+
+    /// The room the title's worker needs to make its file: the file, the
+    /// largest play item's piece beside it.
+    pub fn worker_title_need(&self) -> u64 {
+        self.total_bytes().saturating_add(self.largest_item_bytes())
     }
 
     /// Take the files the title plays from `copy`, which a worker holds, as
@@ -382,6 +430,9 @@ pub enum DiscStage {
     /// Each play item is copied and added to the title's file.
     #[default]
     Remux,
+    /// The worker that holds the title's disc makes the title's file, in its
+    /// own scratch, and says what it made.
+    Title,
     /// The title's file is encoded as the profile says.
     Encode,
 }

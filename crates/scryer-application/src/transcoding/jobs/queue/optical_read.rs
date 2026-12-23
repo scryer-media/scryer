@@ -920,11 +920,24 @@ impl AppUseCase {
         let Some(job) = state.jobs.get(job_id) else {
             return;
         };
-        if job.optical.is_none()
-            || job.state != TranscodeJobState::Running
+        if job.state != TranscodeJobState::Running
             || job.run != run
             || job.worker_id.as_deref() != Some(worker_id)
         {
+            return;
+        }
+        if job.optical.is_none() {
+            // The other pass that counts bytes makes a title's file.
+            if super::worker_title::builds_title(job)
+                && let Some(handle) = state.runs.get_mut(job_id)
+            {
+                handle
+                    .set_progress(super::worker_title::build_progress(
+                        progress.read_bytes,
+                        progress.total_bytes,
+                    ))
+                    .await;
+            }
             return;
         }
         let received = run_received(job);

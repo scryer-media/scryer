@@ -48,6 +48,7 @@ mod scratch_start;
 mod scratch_tidy;
 use scratch_tidy::Tidy;
 mod source_watch;
+mod worker_title;
 
 use super::disc::DiscStage;
 use super::plan::{self, PlannedEncoder, TranscodePass};
@@ -842,6 +843,9 @@ struct QueueState {
     /// subtitle their ffmpeg cannot convert), by job id: the job never goes
     /// back to them.
     cannot_on: HashMap<String, HashSet<String>>,
+    /// When a job whose worker had no room for its title's file tries again,
+    /// by job id. The room comes back with nothing told to Scryer.
+    title_room_at: HashMap<String, DateTime<Utc>>,
     /// Jobs whose joined file is being verified and placed. Placement is
     /// the point of no return: a cancel or pause does not end such a job,
     /// which ends placed or failed.
@@ -1037,6 +1041,7 @@ impl QueueState {
         self.marks.remove(id);
         self.failed_on.remove(id);
         self.cannot_on.remove(id);
+        self.title_room_at.remove(id);
         self.refusal_notices_due.remove(id);
         self.active.remove(id);
         self.version += 1;
@@ -1093,8 +1098,17 @@ impl QueueState {
 
 /// What a job's current pass reads: its source file, or for a disc job
 /// in its copy stage, the byte range of the play item it copies next, from
-/// Scryer's disc folder or from the copy its worker holds.
+/// Scryer's disc folder or from the copy its worker holds. A title its
+/// worker makes and encodes is every byte range of that copy it plays.
 pub(crate) fn transcode_source(job: &TranscodeJob) -> TranscodeSource {
+    if let Some(title) = job
+        .disc
+        .as_ref()
+        .filter(|disc| disc.is_worker_title())
+        .and_then(super::disc::DiscRemux::kept_title)
+    {
+        return TranscodeSource::Kept(title);
+    }
     if let Some(disc) = job
         .disc
         .as_ref()
@@ -1144,7 +1158,12 @@ pub enum TranscodeRunAnswer {
     /// Nothing.
     Nothing,
     /// The worker runs the job's current run: let it go on.
-    Continue { job_id: String, run: u32 },
+    Continue {
+        job_id: String,
+        run: u32,
+        /// Whether the run makes a title's file on its worker.
+        title_build: bool,
+    },
     /// Start this run of the job on the worker.
     Start {
         job_id: String,
@@ -1188,6 +1207,17 @@ pub enum TranscodePassOutcome {
     /// The worker cannot make the title from its copy of the disc, as the
     /// copy is gone or damaged; no other run or worker can.
     CopyLost(crate::optical::refusal::CopyLost),
+    /// The title's file, made again by its worker, is not the one the
+    /// pieces already here were encoded from.
+    TitleChanged,
+    /// The worker has no room for the title's file yet.
+    TitleNoRoom,
+    /// The worker could not make the title's file of its play items; no
+    /// other run would.
+    TitleJoinFailed(DiscAppendFault),
+    /// A decoder of a run that goes on from held pieces does not start where
+    /// it was taken to; [`TranscodePassEnd::phases`] say where each does.
+    AudioPhase,
     /// Anything else; a new run may get past it.
     Failed,
 }
@@ -1228,6 +1258,12 @@ pub struct TranscodePassEnd {
     /// With [`TranscodePassOutcome::Done`] of a menu text pass: what was
     /// read of each picture of its source, in order.
     pub menu_text: Option<Vec<scryer_transcode_command::menu_text::PictureText>>,
+    /// With [`TranscodePassOutcome::Done`] of the pass that made a title's
+    /// file on its worker: what the worker measured of it.
+    pub title: Option<Box<scryer_transcode_link::kept_title::TitleFacts>>,
+    /// With [`TranscodePassOutcome::AudioPhase`]: what the worker found of
+    /// each start the run asked it to check, in their order.
+    pub phases: Vec<scryer_transcode_link::kept_title::PhaseFound>,
 }
 
 /// Why a worker did not take a pushed job.
@@ -1494,6 +1530,16 @@ fn run_outcome_reason(reason: Option<&str>, facts: &[RefusalFact]) -> Option<Str
     specific.map(str::to_string).or(reason.map(str::to_string))
 }
 
+/// Why a job ends whose title's play items could not be joined.
+fn append_fault_reason(fault: DiscAppendFault) -> &'static str {
+    match fault {
+        DiscAppendFault::SeamCheck => refusal::DISC_SEAM_CHECK_FAILED,
+        DiscAppendFault::Tracks => refusal::DISC_TRACK_MISMATCH,
+        DiscAppendFault::DolbyVision => refusal::DISC_DOLBY_VISION_NOT_CARRIED,
+        DiscAppendFault::Other => refusal::DISC_APPEND_FAILED,
+    }
+}
+
 /// How a pass that fails its job ended, as the job keeps it.
 fn failure_of(end: &TranscodePassEnd) -> TranscodeJobFailure {
     TranscodeJobFailure {
@@ -1506,7 +1552,7 @@ fn failure_of(end: &TranscodePassEnd) -> TranscodeJobFailure {
 fn worker_pass(job: &TranscodeJob, encoder: Option<PlannedEncoder>) -> TranscodePass {
     match remux_item(job) {
         Some(item) => plan::remux_pass(&job.plan, item),
-        None => plan::resolve(&job.plan, encoder),
+        None => worker_title::title_pass(job, || plan::resolve(&job.plan, encoder)),
     }
 }
 
@@ -1519,7 +1565,7 @@ fn worker_pass_on(
 ) -> TranscodePass {
     match remux_item(job) {
         Some(item) => plan::remux_pass(&job.plan, item),
-        None => plan::resolve_on(&job.plan, encoder, check_in),
+        None => worker_title::title_pass(job, || plan::resolve_on(&job.plan, encoder, check_in)),
     }
 }
 
@@ -1639,14 +1685,29 @@ fn give_threads(
 }
 
 /// The worker a job runs on and no other: the one that holds the copy of
-/// the disc its copy passes read. A title copied whole is encoded from
-/// Scryer's own file, by any worker.
+/// the disc its passes read. A title Scryer has the whole file of is encoded
+/// from that file, by any worker.
 fn pinned_worker(job: &TranscodeJob) -> Option<&str> {
     job.disc
         .as_ref()
-        .filter(|disc| disc.stage == DiscStage::Remux)
+        .filter(|disc| disc.stage == DiscStage::Remux || disc.is_worker_title())
         .and_then(|disc| disc.worker_copy.as_ref())
         .map(|copy| copy.worker_id.as_str())
+}
+
+/// Whether `profile` would drop the enhancement layer of `job`'s title. The
+/// import holds a Dolby Vision title whose profile copies its video but
+/// converts its audio, and a profile changed since then must not get past
+/// that. An encode carries Dolby Vision itself, or its plan refuses the
+/// title.
+fn drops_dolby_vision(
+    job: &TranscodeJob,
+    profile: &crate::transcode_profiles::TranscodeProfile,
+) -> bool {
+    job.disc
+        .as_ref()
+        .is_some_and(|disc| disc.has_dolby_vision())
+        && super::disc::dolby_vision_needs_copy(profile)
 }
 
 /// Where a walk of the queue's order goes on after the job `ended`, which was
@@ -1739,7 +1800,7 @@ fn capable_workers(
                 lacks_only_fix_level = true;
                 return None;
             } else {
-                plan::choose_encoder(&job.plan, check_in, Some(depths))?
+                worker_title::job_encoder(job, check_in, Some(depths))?
             };
             if !fix_level::reached_by(plan::FixNeeds::of(&job.plan), encoder, check_in) {
                 lacks_only_fix_level = true;
@@ -1794,6 +1855,22 @@ fn capable_workers(
         lacks_only_depth,
         lacks_only_dolby_vision,
     }
+}
+
+/// [`capable_workers`] for a job only `worker_id` may run: what the others
+/// can or lack says nothing of it.
+fn pinned_capable(
+    job: &TranscodeJob,
+    worker_id: &str,
+    eligible: &[&TranscodeWorkerView],
+    depths_by_id: &HashMap<String, Arc<plan::EncoderDepths>>,
+) -> Capable {
+    let only: Vec<&TranscodeWorkerView> = eligible
+        .iter()
+        .copied()
+        .filter(|view| view.worker.id == worker_id)
+        .collect();
+    capable_workers(job, &only, depths_by_id)
 }
 
 /// Delete one file a job recorded, when it lies inside the scratch folder.
@@ -2397,6 +2474,10 @@ impl AppUseCase {
         let delivered = import.delivered;
         let copies = delivered.is_none();
         let mut disc = import.disc;
+        if copies && !profile.is_remux() && disc.worker_copy.is_some() && disc.dvd.is_none() {
+            // The worker that read the disc makes the title and encodes it.
+            disc.stage = DiscStage::Title;
+        }
         let recorded = tokio::task::spawn_blocking(move || {
             // A title made by the read plays from its own file, and one read
             // from its worker's copy has its clips there: no clip in the
@@ -4404,11 +4485,16 @@ impl AppUseCase {
                     if any_open && held_by_allowance(job.reason.as_deref()) =>
                 {
                     // Held until a worker that can run it is in its window.
-                    if capable_by_key
-                        .entry(plan::CapabilityKey::of(&job.plan))
-                        .or_insert_with(|| capable_workers(&job, &eligible, &depths_by_id))
-                        .all_closed(state.cannot_on.get(&job_id), pinned_worker(&job), is_open)
-                    {
+                    let pinned = pinned_worker(&job);
+                    let pinned_capable = pinned
+                        .map(|worker_id| pinned_capable(&job, worker_id, &eligible, &depths_by_id));
+                    let capable = match &pinned_capable {
+                        Some(capable) => capable,
+                        None => capable_by_key
+                            .entry(plan::CapabilityKey::of(&job.plan))
+                            .or_insert_with(|| capable_workers(&job, &eligible, &depths_by_id)),
+                    };
+                    if capable.all_closed(state.cannot_on.get(&job_id), pinned, is_open) {
                         continue;
                     }
                     let mut job = job;
@@ -4514,9 +4600,49 @@ impl AppUseCase {
                     }
                 }
             }
-            let capable = capable_by_key
-                .entry(plan::CapabilityKey::of(&job.plan))
-                .or_insert_with(|| capable_workers(job, &eligible, &depths_by_id));
+            if let Some(view) = pinned
+                .and_then(|worker_id| views_by_id.get(worker_id))
+                .filter(|_| {
+                    job.disc
+                        .as_ref()
+                        .is_some_and(super::disc::DiscRemux::is_worker_title)
+                })
+            {
+                match self.worker_title_start(&state, job, view) {
+                    worker_title::TitleStart::Ready => {}
+                    worker_title::TitleStart::CopyToScryer => {
+                        info!(job_id = %job_id, worker_id = %view.worker.id, "the worker that holds a title's disc cannot make the title itself; Scryer copies the title to encode it");
+                        let mut job = job.clone();
+                        if let Some(disc) = job.disc.as_mut() {
+                            disc.stage = DiscStage::Remux;
+                        }
+                        self.store_transcode_job(&mut state, job).await?;
+                        // The job is looked at again as the copy it now is.
+                        index -= 1;
+                        continue;
+                    }
+                    worker_title::TitleStart::Waits { reason, until } => {
+                        waits_for_time = true;
+                        match until {
+                            Some(at) => {
+                                changes_at = Some(changes_at.map_or(at, |next| next.min(at)));
+                            }
+                            None => self.recheck_dispatch_later(&job_id),
+                        }
+                        self.note_transcode_waiting(&mut state, &job_id, reason.code())
+                            .await;
+                        continue;
+                    }
+                }
+            }
+            let pinned_capable =
+                pinned.map(|worker_id| pinned_capable(job, worker_id, &eligible, &depths_by_id));
+            let capable = match &pinned_capable {
+                Some(capable) => capable,
+                None => capable_by_key
+                    .entry(plan::CapabilityKey::of(&job.plan))
+                    .or_insert_with(|| capable_workers(job, &eligible, &depths_by_id)),
+            };
             let failed_on = state.failed_on.get(&job_id);
             let cannot_on = state.cannot_on.get(&job_id);
             let resource = job_resource(job).to_owned();
@@ -4629,6 +4755,10 @@ impl AppUseCase {
             }
             let waiting_for = if eligible.is_empty() {
                 refusal::WAITING_FOR_WORKER
+            } else if pinned
+                .is_some_and(|worker_id| !eligible.iter().any(|view| view.worker.id == worker_id))
+            {
+                refusal::JobReason::WaitingForDiscCopyWorker.code()
             } else if capable.lacks_only_fix_level {
                 refusal::WAITING_FOR_FFMPEG_FIX
             } else if capable.lacks_only_fields {
@@ -4849,7 +4979,7 @@ impl AppUseCase {
             mapped,
         };
         let job_id = job.id.clone();
-        let started = encoded_progress(0, job.plan.duration_us);
+        let started = worker_title::started_progress(&job);
         let record = transcode_run_record(
             &job,
             RecordWorker {
@@ -4906,13 +5036,7 @@ impl AppUseCase {
                 };
                 activity.source_read = source_read.clone();
                 activity.queue = None;
-                activity.progress = JobRunProgress {
-                    done: Some(started.done),
-                    total: started.total,
-                    unit: Some(JobProgressUnit::Seconds),
-                    phase: Some(PHASE_ENCODING.to_string()),
-                    ..JobRunProgress::default()
-                };
+                activity.progress = started.clone();
             })
             .await;
         }
@@ -4986,7 +5110,7 @@ impl AppUseCase {
                 .transcode_queue()
                 .encoder_depths(worker_id)
                 .unwrap_or_default();
-            plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
+            worker_title::job_encoder(job, &check_in, Some(depths.as_ref()))
                 .map(|encoder| worker_pass_on(job, encoder, &check_in))
                 .filter(|pass| pass.read_by(&check_in))
                 .map(|pass| (pass, threads, check_in, named))
@@ -5195,6 +5319,7 @@ impl AppUseCase {
                 answers.push(TranscodeRunAnswer::Continue {
                     job_id: id.clone(),
                     run,
+                    title_build: worker_title::builds_title(job),
                 });
             } else {
                 let proof = needs_proof(&queue, job, worker_id).then(|| ProofWanted {
@@ -5658,7 +5783,92 @@ impl AppUseCase {
                 job_id: job_id.to_string(),
             });
         }
+        if end.outcome == TranscodePassOutcome::AudioPhase {
+            let mut told = job.clone();
+            let news = told
+                .disc
+                .as_mut()
+                .and_then(|disc| disc.worker_title.as_mut())
+                .is_some_and(|title| title.answer(&end.phases));
+            if news {
+                // Nothing was encoded, and the next run starts by what the
+                // worker found.
+                info!(
+                    job_id,
+                    worker_id,
+                    run,
+                    "a decoder starts elsewhere than taken; the run is planned again"
+                );
+                self.store_transcode_job(&mut state, told).await?;
+                drop(state);
+                return self.next_transcode_run_read(worker_id, job_id, run).await;
+            }
+        }
         match end.outcome {
+            TranscodePassOutcome::Done
+                if worker_title::builds_title(&job) && end.title.is_some() =>
+            {
+                queue.clear_failed_passes(worker_id);
+                drop(state);
+                self.worker_title_made(worker_id, job, end.title).await
+            }
+            TranscodePassOutcome::TitleChanged => {
+                self.note_transcode_failure(&mut state, job_id, &end);
+                self.end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Failed,
+                    Some(refusal::JobReason::DiscTitleChanged.code()),
+                    end.facts.clone(),
+                    detail,
+                    "the title's file made again is not the one its pieces were encoded from",
+                )
+                .await?;
+                Ok(TranscodeRunAnswer::Drop {
+                    job_id: job_id.to_string(),
+                })
+            }
+            TranscodePassOutcome::TitleJoinFailed(fault) => {
+                self.note_transcode_failure(&mut state, job_id, &end);
+                self.end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Failed,
+                    Some(append_fault_reason(fault)),
+                    end.facts.clone(),
+                    detail,
+                    "the worker could not make the title's file of its play items",
+                )
+                .await?;
+                Ok(TranscodeRunAnswer::Drop {
+                    job_id: job_id.to_string(),
+                })
+            }
+            // Nothing ran: the job waits, with what it has, for the room.
+            TranscodePassOutcome::TitleNoRoom => {
+                info!(
+                    job_id,
+                    worker_id, "a worker has no room for a title's file; the title waits for it"
+                );
+                self.requeue_transcode_job_for(
+                    &mut state,
+                    job_id,
+                    false,
+                    Some(RequeueReason {
+                        code: refusal::JobReason::WaitingForWorkerScratch
+                            .code()
+                            .to_string(),
+                        facts: end.facts.clone(),
+                        detail,
+                    }),
+                )
+                .await?;
+                let retry_at = queue.now() + worker_title::ROOM_RETRY;
+                state.title_room_at.insert(job_id.to_string(), retry_at);
+                Ok(TranscodeRunAnswer::Drop {
+                    job_id: job_id.to_string(),
+                })
+            }
             TranscodePassOutcome::CopyLost(lost) => {
                 self.note_transcode_failure(&mut state, job_id, &end);
                 self.end_transcode_job(
@@ -5777,7 +5987,9 @@ impl AppUseCase {
             // would fail the same way, so another run is tried, on another
             // worker when one is free. Passes that would (a refusal, lost
             // attachments) end the job above at once.
-            TranscodePassOutcome::Done | TranscodePassOutcome::Failed => {
+            TranscodePassOutcome::Done
+            | TranscodePassOutcome::AudioPhase
+            | TranscodePassOutcome::Failed => {
                 let mut job = job;
                 job.failed_runs += 1;
                 job.detail = detail.clone();
@@ -5929,7 +6141,7 @@ impl AppUseCase {
                     return false;
                 };
                 let depths = queue.encoder_depths(&view.worker.id).unwrap_or_default();
-                plan::choose_encoder(&job.plan, check_in, Some(depths.as_ref()))
+                worker_title::job_encoder(job, check_in, Some(depths.as_ref()))
                     .is_some_and(|encoder| worker_pass_on(job, encoder, check_in).read_by(check_in))
             }))
     }
@@ -5968,6 +6180,9 @@ impl AppUseCase {
     fn transcode_pieces_complete(&self, job: &TranscodeJob) -> bool {
         if in_remux_stage(job) {
             return job.ledger.side(job.run).is_some();
+        }
+        if worker_title::builds_title(job) {
+            return false;
         }
         let video = job.plan.video.is_none() || !job.ledger.video_segments(job.run).is_empty();
         let side = job.plan.tracks.is_empty() || job.ledger.side(job.run).is_some();
@@ -6554,9 +6769,12 @@ impl AppUseCase {
                 video_segments: segments,
                 video_turn: job.plan.video.as_ref().and_then(|video| video.turn),
                 metadata: (side.is_empty() && job.plan.join_reads_source_metadata()).then(|| {
-                    AssemblyMetadata {
-                        source: PathBuf::from(&job.source_path),
-                        attachments: job.plan.attachments > 0,
+                    match worker_title::encoded_title(&job) {
+                        Some(disc) => AssemblyMetadata::Chapters(disc.chapters.clone()),
+                        None => AssemblyMetadata::File {
+                            source: PathBuf::from(&job.source_path),
+                            attachments: job.plan.attachments > 0,
+                        },
                     }
                 }),
                 side,
@@ -6902,12 +7120,7 @@ impl AppUseCase {
                 self.disc_title_copied(job_id).await
             }
             Some(Err(failure)) => {
-                let code = match failure.fault {
-                    DiscAppendFault::SeamCheck => refusal::DISC_SEAM_CHECK_FAILED,
-                    DiscAppendFault::Tracks => refusal::DISC_TRACK_MISMATCH,
-                    DiscAppendFault::DolbyVision => refusal::DISC_DOLBY_VISION_NOT_CARRIED,
-                    DiscAppendFault::Other => refusal::DISC_APPEND_FAILED,
-                };
+                let code = append_fault_reason(failure.fault);
                 let mut facts = vec![item_fact];
                 if let Some(track) = failure.track {
                     facts.push(RefusalFact::new(
@@ -6959,16 +7172,7 @@ impl AppUseCase {
         if profile.kind == crate::transcode_profiles::TranscodeProfileKind::Remux {
             return self.place_transcode_job(job_id, PlacementMode::Place).await;
         }
-        // The import holds a Dolby Vision title whose profile copies its
-        // video but converts its audio; a profile changed since then must
-        // not drop the enhancement layer. An encode carries Dolby Vision
-        // itself, or its plan refuses the title.
-        if job
-            .disc
-            .as_ref()
-            .is_some_and(|disc| disc.has_dolby_vision())
-            && super::disc::dolby_vision_needs_copy(&profile)
-        {
+        if drops_dolby_vision(&job, &profile) {
             let mut state = queue.state.lock().await;
             return self
                 .end_transcode_job(
@@ -7062,6 +7266,17 @@ impl AppUseCase {
                 ));
             }
         };
+        self.plan_disc_title(job, profile, &analysis.details).await
+    }
+
+    /// The plan that transcodes a disc job's title with `profile`, its file
+    /// read as `details`.
+    async fn plan_disc_title(
+        &self,
+        job: &TranscodeJob,
+        profile: &crate::transcode_profiles::TranscodeProfile,
+        details: &scryer_media_types::AnalysisDetails,
+    ) -> AppResult<plan::TranscodePlan> {
         // The languages to keep were read when the job was queued.
         let keep_languages = &job.plan.keep_languages;
         let signals = self
@@ -7072,7 +7287,7 @@ impl AppUseCase {
             .await?
             .into_iter()
             .next();
-        let mut plan = plan::compose_from(profile, &analysis.details, None, keep_languages)?;
+        let mut plan = plan::compose_from(profile, details, None, keep_languages)?;
         plan.content = signals.as_ref().map(classify_title);
         plan.keep_languages = keep_languages.clone();
         Ok(plan)

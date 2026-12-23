@@ -572,6 +572,7 @@ impl LinkJobs {
                 menu_first: start.titles.is_empty() && !hold,
                 hold,
             }),
+            title: None,
         };
         self.registry.drive_job_given(worker_id, &start.drive_id);
         if self.registry.push(worker_id, job) && self.registry.push(worker_id, &pass) {

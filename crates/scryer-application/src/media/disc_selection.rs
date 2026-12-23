@@ -749,6 +749,7 @@ pub(crate) fn remux(
         dvd: None,
         delivered: false,
         worker_copy: None,
+        worker_title: None,
     })
 }
 
@@ -846,6 +847,7 @@ pub(crate) fn delivered_title(
         dvd: None,
         delivered: true,
         worker_copy: None,
+        worker_title: None,
     })
 }
 
@@ -1516,6 +1518,7 @@ fn dvd_remux(
         dvd: Some(dvd),
         delivered: false,
         worker_copy: None,
+        worker_title: None,
     })
 }
 

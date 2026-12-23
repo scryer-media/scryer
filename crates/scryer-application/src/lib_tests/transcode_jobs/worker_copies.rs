@@ -15,11 +15,17 @@ use scryer_domain::{
     OpticalUploadReason,
 };
 
-const ID: &str = "9f4b6d7c-1082-4edf-b61a-5d2c7a4e8fb6";
-const TITLES: [&str; 2] = ["00001", "00002"];
+pub(super) const ID: &str = "9f4b6d7c-1082-4edf-b61a-5d2c7a4e8fb6";
+pub(super) const TITLES: [&str; 2] = ["00001", "00002"];
 
 /// Whether `worker` says that it holds reads for Scryer.
 fn says_it_holds(f: &Fixture, worker: &str, hold_reads: bool) {
+    says_it_makes(f, worker, hold_reads, None);
+}
+
+/// [`says_it_holds`], and that it makes titles of what it holds, analysed by
+/// the revision `analysis`.
+pub(super) fn says_it_makes(f: &Fixture, worker: &str, hold_reads: bool, analysis: Option<u32>) {
     let mut workers = f.link.optical.lock().unwrap();
     workers.retain(|known| known.worker_id != worker);
     workers.push(crate::optical::inventory::OpticalWorker {
@@ -30,6 +36,8 @@ fn says_it_holds(f: &Fixture, worker: &str, hold_reads: bool) {
             menu_clips: false,
             resume_reads: true,
             hold_reads,
+            title_builds: analysis
+                .map(|analysis| scryer_transcode_link::checkin::TitleBuilds { analysis }),
             contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
             readers: vec![],
             drives: vec![],
@@ -59,14 +67,14 @@ fn copy_on(worker: &str, files: &[(&str, Vec<u8>)]) -> OpticalHeldCopy {
 
 /// An import whose disc its worker holds, with nothing of the disc in
 /// Scryer's folder but its navigation, and its titles queued.
-struct HeldDisc {
-    f: Fixture,
+pub(super) struct HeldDisc {
+    pub(super) f: Fixture,
     imports: Arc<TrackingImportRepo>,
-    scratch: tempfile::TempDir,
+    pub(super) scratch: tempfile::TempDir,
     /// The worker that holds the disc.
-    holder: String,
+    pub(super) holder: String,
     /// Another worker that could copy a title as well.
-    other: String,
+    pub(super) other: String,
 }
 
 async fn held_disc() -> HeldDisc {
@@ -79,6 +87,19 @@ async fn held_disc_with(edit: impl FnOnce(OpticalHeldCopy) -> OpticalHeldCopy) -
     let holder = f.worker("Holder", software_worker()).await;
     says_it_holds(&f, &other, true);
     says_it_holds(&f, &holder, true);
+    held_disc_on(f, imports, scratch, other, holder, edit).await
+}
+
+/// The titles of a disc that `holder` keeps, queued with the profile the
+/// fixture's quality profile names.
+pub(super) async fn held_disc_on(
+    f: Fixture,
+    imports: Arc<TrackingImportRepo>,
+    scratch: tempfile::TempDir,
+    other: String,
+    holder: String,
+    edit: impl FnOnce(OpticalHeldCopy) -> OpticalHeldCopy,
+) -> HeldDisc {
     let (files, _) = crate::optical::titles::tests::disc();
     seed_read_disc(
         &f,
@@ -107,14 +128,14 @@ async fn held_disc_with(edit: impl FnOnce(OpticalHeldCopy) -> OpticalHeldCopy) -
     }
 }
 
-fn tree(scratch: &tempfile::TempDir) -> std::path::PathBuf {
+pub(super) fn tree(scratch: &tempfile::TempDir) -> std::path::PathBuf {
     folder::import_folder(scratch.path(), ID)
         .unwrap()
         .join(folder::TREE_FOLDER)
 }
 
 impl HeldDisc {
-    async fn job_of(&self, title: &str) -> TranscodeJob {
+    pub(super) async fn job_of(&self, title: &str) -> TranscodeJob {
         let id = self
             .f
             .app
@@ -125,7 +146,7 @@ impl HeldDisc {
         self.f.job(&id).await
     }
 
-    async fn titles(&self) -> Vec<(DiscImportTitleState, Option<String>)> {
+    pub(super) async fn titles(&self) -> Vec<(DiscImportTitleState, Option<String>)> {
         disc_title_holds(&self.imports, &format!("import-{ID}"))
             .await
             .into_iter()
@@ -442,6 +463,15 @@ async fn a_disc_is_sent_only_when_its_worker_cannot_make_the_titles() {
     says_it_holds(&f, &able, true);
     says_it_holds(&f, &hardware, true);
     says_it_holds(&f, &old, false);
+    let maker = f.worker("Maker", software_worker()).await;
+    let quick = f.worker("Quick", hardware_only_worker()).await;
+    let unable = f.worker("Unable", without_encoders()).await;
+    let newer = f.worker("Newer", software_worker()).await;
+    let analysis = scryer_media_types::ANALYSIS_REVISION;
+    for worker in [&maker, &quick, &unable] {
+        says_it_makes(&f, worker, true, Some(analysis));
+    }
+    says_it_makes(&f, &newer, true, Some(analysis + 1));
     let remux = f
         .app
         .create_transcode_profile(
@@ -492,7 +522,38 @@ async fn a_disc_is_sent_only_when_its_worker_cannot_make_the_titles() {
         place(&able, BluRay, &remux, true, same).await,
         OpticalPlace::WORKER
     );
+    // A worker that takes only encodes on its hardware makes titles too.
+    for worker in [&maker, &quick] {
+        assert_eq!(
+            place(worker, BluRay, &encode, true, same).await,
+            OpticalPlace::WORKER
+        );
+    }
     for (worker, disc_type, profile, chosen, edit, reason) in [
+        (
+            &unable,
+            BluRay,
+            &encode,
+            true,
+            same,
+            OpticalUploadReason::ProfileEncodes,
+        ),
+        (
+            &newer,
+            BluRay,
+            &encode,
+            true,
+            same,
+            OpticalUploadReason::ProfileEncodes,
+        ),
+        (
+            &maker,
+            Dvd,
+            &encode,
+            true,
+            same,
+            OpticalUploadReason::DiscFormat,
+        ),
         (
             &able,
             BluRay,
@@ -555,4 +616,12 @@ async fn a_disc_is_sent_only_when_its_worker_cannot_make_the_titles() {
         place(&able, BluRay, &remux, true, same).await,
         OpticalPlace::uploaded(OpticalUploadReason::AlreadyStarted)
     );
+}
+
+/// A worker whose ffmpeg has no encoder.
+fn without_encoders() -> WorkerCheckIn {
+    WorkerCheckIn {
+        ffmpeg: ffmpeg_with(&[]),
+        ..software_worker()
+    }
 }

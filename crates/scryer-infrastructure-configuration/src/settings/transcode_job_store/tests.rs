@@ -898,6 +898,7 @@ async fn record_writes_for_a_superseded_run_change_nothing() {
     held.state = TranscodeJobState::Running;
     assert!(store.insert_if_none_open(&held).await.unwrap());
     let pass = TranscodePass {
+        title: None,
         remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,
@@ -1012,6 +1013,7 @@ async fn an_ended_jobs_unreported_record_reads_as_not_reported() {
     held.state = TranscodeJobState::Running;
     assert!(store.insert_if_none_open(&held).await.unwrap());
     let pass = TranscodePass {
+        title: None,
         remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,
@@ -1066,6 +1068,7 @@ async fn a_workers_report_is_kept_for_its_own_run_only() {
     held.state = TranscodeJobState::Running;
     assert!(store.insert_if_none_open(&held).await.unwrap());
     let pass = TranscodePass {
+        title: None,
         remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,
@@ -1213,6 +1216,7 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
         dvd: None,
         delivered: false,
         worker_copy: None,
+        worker_title: None,
     });
     disc
 }

@@ -277,6 +277,7 @@ mod tests {
                     optical: Some(Optical {
                         resume_reads: false,
                         hold_reads: false,
+                        title_builds: None,
                         menu_clips: false,
                         contract: OPTICAL_CONTRACT,
                         readers: vec![],

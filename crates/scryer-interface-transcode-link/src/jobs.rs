@@ -51,18 +51,19 @@ use scryer_application::optical::{
     OpticalUnreadableFile,
 };
 use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, CompareStart};
-use scryer_application::transcoding::jobs::plan::{FieldTreatment, FoundFields};
+use scryer_application::transcoding::jobs::plan::{FieldTreatment, FoundFields, TranscodePass};
 use scryer_application::transcoding::jobs::served_taps::ServedTaps;
+use scryer_application::transcoding::jobs::worker_title::PassTitle;
 use scryer_application::transcoding::jobs::{
-    KeptDiscSource, OpticalReadKept, OpticalReadStart, TranscodePassEnd, TranscodePassOutcome,
-    TranscodePiece, TranscodeRunAnswer, TranscodeSource, TranscodeSourceMode, TranscodeSourceUse,
-    TranscodeStart, TranscodeWorkerRefusal, decode_link_json, encode_link_json,
+    DiscAppendFault, KeptDiscSource, OpticalReadKept, OpticalReadStart, TranscodePassEnd,
+    TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeSource, TranscodeSourceMode,
+    TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal, decode_link_json, encode_link_json,
     inside_transcode_scratch, refusal,
 };
 use scryer_application::transcoding::record::{FieldsOutcome, ReportedFfmpeg, ReportedRun};
 use scryer_application::transcoding::storage_mappings::MappedSource;
 use scryer_application::transcoding::workers::FfmpegRelease;
-use scryer_application::{AppResult, AppUseCase};
+use scryer_application::{AppResult, AppUseCase, RefusalFact};
 use scryer_transcode_command::Fields;
 use scryer_transcode_command::field_scan::{FieldClass, FieldScan};
 use scryer_transcode_link::accept::{
@@ -71,6 +72,7 @@ use scryer_transcode_link::accept::{
 use scryer_transcode_link::api::{MAX_OUTPUT_BYTES, Target, UNIT};
 use scryer_transcode_link::chunks::parse_hash_header;
 use scryer_transcode_link::kept as link_kept;
+use scryer_transcode_link::kept_title as link_title;
 use scryer_transcode_link::mapped as link_mapped;
 use scryer_transcode_link::messages::{
     CrcAnswer, CrcQuery, DriveSource, JobRefusal, PassEnd, PassReport, Push, SourceMode,
@@ -927,6 +929,11 @@ fn kept_handle(job_id: &str, kept: &KeptDiscSource) -> String {
         hasher.update(&extent.offset.to_le_bytes());
         hasher.update(&extent.length.to_le_bytes());
     }
+    // The ranges of a title of one play item are those of the item's copy.
+    if let Some(title) = kept.title.as_deref() {
+        hasher.update(&[1]);
+        hasher.update(&title.identity());
+    }
     hasher.finalize().to_hex()[..32].to_string()
 }
 
@@ -960,6 +967,14 @@ fn kept_source(kept: &KeptDiscSource) -> Option<link_kept::KeptSource> {
             .collect::<Option<_>>()?,
     };
     source.size().is_some().then_some(source)
+}
+
+/// The title a pass encodes that only its worker has, as the link names it.
+fn title_use(pass: &TranscodePass) -> Option<link_title::TitleUse> {
+    match pass.title.as_ref()? {
+        PassTitle::Build => None,
+        PassTitle::Use(title) => Some(title.clone()),
+    }
 }
 
 /// One stretch of a read: `length` bytes of `path` from `offset`.
@@ -1173,6 +1188,13 @@ fn doubt_of(
 /// source read failed is told apart, so the job goes on over the link
 /// without the failure counting against it.
 pub fn pass_end(report: PassReport) -> TranscodePassEnd {
+    let title = report.title.filter(|title| match title.validate() {
+        Ok(()) => true,
+        Err(error) => {
+            warn!(error = %error, "a worker's facts of a title are not usable");
+            false
+        }
+    });
     let mapped_read_failed = report
         .source
         .as_ref()
@@ -1185,6 +1207,15 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         PassEnd::PassCancelled => TranscodePassOutcome::Cancelled,
         PassEnd::PassKeptGone => TranscodePassOutcome::CopyLost(CopyLost::Gone),
         PassEnd::PassKeptDamaged => TranscodePassOutcome::CopyLost(CopyLost::Damaged),
+        PassEnd::PassTitleChanged => TranscodePassOutcome::TitleChanged,
+        PassEnd::PassTitleNoRoom => TranscodePassOutcome::TitleNoRoom,
+        PassEnd::PassTitleJoinFailed => TranscodePassOutcome::TitleJoinFailed(
+            report
+                .fault
+                .as_deref()
+                .map_or(DiscAppendFault::Other, crate::assemble::append_fault),
+        ),
+        PassEnd::PassAudioPhase => TranscodePassOutcome::AudioPhase,
         PassEnd::PassSourceFailed if mapped_read_failed => TranscodePassOutcome::MappedReadFailed,
         PassEnd::PassSourceFailed
         | PassEnd::PassFfmpegFailed
@@ -1223,10 +1254,19 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         .and_then(refusal::for_ffmpeg_fault)
         .unwrap_or(report.end.code())
         .to_string();
+    let facts = report
+        .fault
+        .as_deref()
+        .filter(|_| report.end == PassEnd::PassTitleJoinFailed)
+        .map(|join| RefusalFact::new(refusal::JOIN_REASON_FACT, join))
+        .into_iter()
+        .collect();
     TranscodePassEnd {
         outcome,
         code,
-        facts: Vec::new(),
+        facts,
+        title: title.map(Box::new),
+        phases: report.phases,
         guard: report.guard,
         guard_filter: report.guard_filter,
         guard_stream: report.guard_stream,
@@ -1453,10 +1493,19 @@ impl LinkJobs {
     ) -> Push {
         let handle = source_handle_of(job_id, source);
         let size = source.size();
-        let kept = match source {
-            TranscodeSource::File { .. } | TranscodeSource::Extents(_) => None,
+        let (kept, title) = match source {
+            TranscodeSource::File { .. } | TranscodeSource::Extents(_) => (None, None),
             TranscodeSource::Kept(kept) => {
                 let source = kept_source(kept);
+                let title = crate::assemble::kept_title(kept);
+                if kept.title.is_some() && title.is_none() {
+                    // The worker refuses the pass that makes it, and the job
+                    // ends by that.
+                    warn!(
+                        job_id,
+                        worker_id, "a disc's title cannot be named to its worker"
+                    );
+                }
                 if source.is_none() {
                     // The worker asks here for bytes it is refused, and the
                     // run ends by that.
@@ -1465,7 +1514,8 @@ impl LinkJobs {
                         worker_id, "a worker's copy of a disc cannot be named to it"
                     );
                 }
-                source
+                let title = title.filter(|_| source.is_some()).map(Box::new);
+                (source, title)
             }
         };
         self.leases.grant(
@@ -1526,6 +1576,7 @@ impl LinkJobs {
             drive: None,
             resource: None,
             kept,
+            title,
         }
     }
 
@@ -1671,6 +1722,16 @@ impl LinkJobs {
         (!runs.is_empty()).then_some(runs)
     }
 
+    /// Let `run` of the job upload its pieces, or, when it makes a title's
+    /// file on the worker, nothing. Whether the job is leased for that.
+    fn allow(&self, worker_id: &str, job_id: &str, run: u32, title_build: bool) -> bool {
+        if title_build {
+            self.leases.allow_title_build(worker_id, job_id, run)
+        } else {
+            self.leases.allow_run(worker_id, job_id, run)
+        }
+    }
+
     /// Give a worker the job the queue chose for it: the job and its pass.
     /// Returns whether its control stream took them; the lease stands either
     /// way, and the job is given again when the worker next connects.
@@ -1679,7 +1740,12 @@ impl LinkJobs {
             return false;
         }
         let job = self.grant(worker_id, &start.job_id, &start.source);
-        self.leases.allow_run(worker_id, &start.job_id, start.run);
+        self.allow(
+            worker_id,
+            &start.job_id,
+            start.run,
+            start.pass.builds_title(),
+        );
         // What the run reads over the link is kept for the check of its
         // copied tracks.
         ServedTaps::process().begin(&start.job_id, start.run, &start.source);
@@ -1690,6 +1756,7 @@ impl LinkJobs {
             keep_from: Some(KEEP_FROM),
             mapped: start.mapped.as_ref().map(mapped_source),
             resume: None,
+            title: title_use(&start.pass),
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if given {
@@ -1719,6 +1786,7 @@ impl LinkJobs {
             keep_from: Some(KEEP_FROM),
             mapped: start.mapped.as_ref().map(mapped_source),
             resume: None,
+            title: None,
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if !given {
@@ -1749,6 +1817,7 @@ impl LinkJobs {
                     drive,
                     resource: _,
                     kept,
+                    title,
                 } => Push::Job {
                     job,
                     handle,
@@ -1758,6 +1827,7 @@ impl LinkJobs {
                     drive,
                     resource: Some(PREVIEW_RESOURCE.to_owned()),
                     kept,
+                    title,
                 },
                 other => other,
             };
@@ -1779,6 +1849,7 @@ impl LinkJobs {
             keep_from: Some(KEEP_FROM),
             mapped: None,
             resume: None,
+            title: None,
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if !given {
@@ -1858,6 +1929,7 @@ impl LinkJobs {
                 fingerprint: Some(start.fingerprint),
             }),
             kept: None,
+            title: None,
         }
     }
 
@@ -1888,6 +1960,7 @@ impl LinkJobs {
             keep_from: None,
             mapped: None,
             resume: None,
+            title: None,
         };
         self.registry.drive_job_given(worker_id, &start.drive_id);
         self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass)
@@ -1908,7 +1981,11 @@ impl LinkJobs {
     pub fn act(self: &Arc<Self>, worker_id: &str, answer: TranscodeRunAnswer) {
         match answer {
             TranscodeRunAnswer::Nothing => {}
-            TranscodeRunAnswer::Continue { job_id, run } => {
+            TranscodeRunAnswer::Continue {
+                job_id,
+                run,
+                title_build,
+            } => {
                 let drive = self
                     .lock()
                     .jobs
@@ -1918,7 +1995,7 @@ impl LinkJobs {
                     .filter(|start| start.run == run);
                 let allowed = match drive {
                     Some(start) => self.allow_read_again(worker_id, &start),
-                    None => self.leases.allow_run(worker_id, &job_id, run),
+                    None => self.allow(worker_id, &job_id, run, title_build),
                 };
                 if !allowed {
                     // Every upload of the run would be refused for good. It
@@ -1958,7 +2035,7 @@ impl LinkJobs {
                         return;
                     }
                 }
-                if !self.leases.allow_run(worker_id, &job_id, run) {
+                if !self.allow(worker_id, &job_id, run, pass.builds_title()) {
                     debug!(job_id = %job_id, worker_id, "no lease for a transcode run; it is given again later");
                     self.settle_later(worker_id, [(job_id, run)]);
                     return;
@@ -1966,6 +2043,7 @@ impl LinkJobs {
                 // As at the job's start: the copied tracks are checked
                 // against what this run is served.
                 ServedTaps::process().begin(&job_id, run, &source);
+                let title = title_use(&pass);
                 let pass = Push::Pass {
                     job: job_id.clone(),
                     run,
@@ -1973,6 +2051,7 @@ impl LinkJobs {
                     keep_from: Some(KEEP_FROM),
                     mapped: mapped.as_ref().map(mapped_source),
                     resume: None,
+                    title,
                 };
                 if !self.registry.push(worker_id, &pass) {
                     debug!(job_id = %job_id, worker_id, "no control stream took a transcode pass");

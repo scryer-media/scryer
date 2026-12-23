@@ -320,6 +320,13 @@ pub enum JobReason {
     /// Waiting: only the worker that holds the title's disc can copy the
     /// title, and it is not connected or does not offer the copy.
     WaitingForDiscCopyWorker,
+    /// Waiting: the worker that holds the title's disc has no room in its
+    /// scratch for the title's file, which it makes to encode the title.
+    /// `availableBytes` and `requiredBytes` give the sizes when known.
+    WaitingForWorkerScratch,
+    /// The title's file, made again by its worker, is not the one the
+    /// pieces Scryer already has were encoded from.
+    DiscTitleChanged,
     /// The worker that read the title's disc holds no copy of it any more.
     DiscCopyGone,
     /// The worker's copy of the title's disc is not as it was read.
@@ -327,10 +334,12 @@ pub enum JobReason {
 }
 
 impl JobReason {
-    pub const EACH: [Self; 5] = [
+    pub const EACH: [Self; 7] = [
         Self::WaitingForDisc,
         Self::WaitingToReadAgain,
         Self::WaitingForDiscCopyWorker,
+        Self::WaitingForWorkerScratch,
+        Self::DiscTitleChanged,
         Self::DiscCopyGone,
         Self::DiscCopyDamaged,
     ];
@@ -341,6 +350,8 @@ impl JobReason {
             Self::WaitingForDisc => "TRANSCODE_JOB_WAITING_FOR_DISC",
             Self::WaitingToReadAgain => "TRANSCODE_JOB_WAITING_TO_READ_AGAIN",
             Self::WaitingForDiscCopyWorker => "TRANSCODE_JOB_WAITING_FOR_DISC_COPY_WORKER",
+            Self::WaitingForWorkerScratch => "TRANSCODE_JOB_WAITING_FOR_WORKER_SCRATCH",
+            Self::DiscTitleChanged => "TRANSCODE_JOB_DISC_TITLE_CHANGED",
             Self::DiscCopyGone => "TRANSCODE_JOB_DISC_COPY_GONE",
             Self::DiscCopyDamaged => "TRANSCODE_JOB_DISC_COPY_DAMAGED",
         }
@@ -364,9 +375,11 @@ impl JobReason {
         match self {
             Self::DiscCopyGone => Some(crate::optical::refusal::CopyLost::Gone),
             Self::DiscCopyDamaged => Some(crate::optical::refusal::CopyLost::Damaged),
-            Self::WaitingForDisc | Self::WaitingToReadAgain | Self::WaitingForDiscCopyWorker => {
-                None
-            }
+            Self::WaitingForDisc
+            | Self::WaitingToReadAgain
+            | Self::WaitingForDiscCopyWorker
+            | Self::WaitingForWorkerScratch
+            | Self::DiscTitleChanged => None,
         }
     }
 }
@@ -415,6 +428,8 @@ pub const ALL: &[&str] = &[
     JobReason::WaitingForDisc.code(),
     JobReason::WaitingToReadAgain.code(),
     JobReason::WaitingForDiscCopyWorker.code(),
+    JobReason::WaitingForWorkerScratch.code(),
+    JobReason::DiscTitleChanged.code(),
     JobReason::DiscCopyGone.code(),
     JobReason::DiscCopyDamaged.code(),
     WAITING_AFTER_LOST_RUN,

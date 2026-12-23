@@ -1175,6 +1175,7 @@ mod tests {
                 menu_clips: false,
                 resume_reads: false,
                 hold_reads: false,
+                title_builds: None,
                 contract: 1,
                 readers: vec![],
                 drives: vec![],
@@ -1513,6 +1514,7 @@ mod tests {
                 menu_clips: false,
                 resume_reads: false,
                 hold_reads: false,
+                title_builds: None,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![],
@@ -1599,6 +1601,7 @@ mod tests {
                 menu_clips: false,
                 resume_reads: false,
                 hold_reads: false,
+                title_builds: None,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![],
@@ -1676,6 +1679,7 @@ mod tests {
                 drives: vec![],
                 resume_reads: false,
                 hold_reads: false,
+                title_builds: None,
             }),
         );
     }
