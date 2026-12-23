@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { useMutation, useQuery } from "urql";
+import { ConfigFieldNote } from "@/components/common/config-field-note";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -134,10 +135,19 @@ export function PluginSettingsPanel({ pluginId }: { pluginId: string }) {
               visibleWhenReset,
             );
             if (!shown) return null;
+            const id = `plugin-setting-${pluginId}-${definition.key}`;
+            if (definition.fieldType === "INFO")
+              return (
+                <ConfigFieldNote
+                  key={definition.key}
+                  id={id}
+                  label={definition.label}
+                  text={definition.helpText}
+                />
+              );
             const requiredNow =
               definition.required ||
               condition(definition.requiredWhen, required, requiredWhenReset);
-            const id = `plugin-setting-${pluginId}-${definition.key}`;
             const edited = Object.hasOwn(changes, definition.key);
             const current = edited
               ? (changes[definition.key] ?? "")

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { translateProviderConfigText } from "@/lib/i18n/provider-config-text";
 import { FolderOpen } from "lucide-react";
 import { FolderBrowserDialog } from "@/components/setup/folder-browser-dialog";
+import { ConfigFieldNote } from "@/components/common/config-field-note";
 import { InfoHelp } from "@/components/common/info-help";
 import { Button } from "@/components/ui/button";
 import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
@@ -78,20 +79,8 @@ export function DownloadClientConfigField({
     ) : null;
 
   if (field.fieldType === "INFO") {
-    // A note from the plugin, not a setting: it never takes or keeps a value.
     return (
-      <div
-        id={fieldId}
-        role="note"
-        className="space-y-1 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm md:col-span-3"
-      >
-        <p className="font-medium">{field.label}</p>
-        {field.helpText ? (
-          <p className="whitespace-pre-line text-muted-foreground">
-            {field.helpText}
-          </p>
-        ) : null}
-      </div>
+      <ConfigFieldNote id={fieldId} label={field.label} text={field.helpText} />
     );
   }
 

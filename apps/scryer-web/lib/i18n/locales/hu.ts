@@ -10350,6 +10350,27 @@ const hu: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Minőségjavítás elutasítva",
   "wanted.decision.pendingDelay": "Késleltetés függőben",
   "wanted.decision.alreadyActive": "Már aktív",
+  "wanted.decision.parseAmbiguous": "Nem egyértelmű kiadásnév",
+  "wanted.decision.parseUnparseable": "A kiadás neve nem ismerhető fel",
+  "wanted.decision.numberingPackUnresolved":
+    "A csomag epizódjai nem egyértelműek",
+  "wanted.decision.episodeNotMonitored": "Nem figyelt epizód",
+  "wanted.decision.acquisitionPaused": "Beszerzés szüneteltetve",
+  "wanted.decision.acquisitionStateUnavailable":
+    "A beszerzés állapota nem ellenőrizhető",
+  "wanted.decision.negativeScore": "Negatív pontszám",
+  "wanted.decision.cutoffReached": "Küszöb elérve",
+  "wanted.decision.properForOldFile":
+    "A meglévő fájl túl régi egy PROPER kiadáshoz",
+  "wanted.decision.queuedBetterOrEqual":
+    "Azonos vagy jobb kiadás letöltése folyamatban",
+  "wanted.decision.protocolDisabled":
+    "A protokollt a késleltetési profil letiltotta",
+  "wanted.decision.downloadSourceGone": "Már nem érhető el az indexelőn",
+  "wanted.decision.repackGroupMismatch": "Másik csoport REPACK kiadása",
+  "wanted.decision.movieAvailabilityBlocked": "Várakozás a film elérhetőségére",
+  "wanted.decision.subtitlesOnly": "Csak feliratok, videó nélkül",
+  "wanted.decision.animeNumberingAmbiguous": "Nem egyértelmű epizódszámozás",
   "wanted.decision.queuedItemBlocksUpgrade": "Várakozás a jelenlegi letöltésre",
   "wanted.decision.acceptInitial": "Elfogadva első letöltésként",
   "wanted.decision.acceptUpgrade": "Minőségjavítás elfogadva",
@@ -14708,6 +14729,8 @@ const hu: LocaleDictionary = {
   "uiText.line": "Sor",
   "uiText.streamLive": "Élő",
   "uiText.streamDisconnected": "Kapcsolat megszakadt",
+  "uiText.liveTailNotice":
+    "Az élő mód a pufferelt {{buffered}} bejegyzésből a legutóbbi {{shown}} sort mutatja. További előzményekhez szüneteltesse vagy szűrje a naplót.",
   "uiText.shown": "látható ·",
   "uiText.matching": "egyező",
   "uiText.noLogsAvailableYet": "Még nincsenek naplók.",

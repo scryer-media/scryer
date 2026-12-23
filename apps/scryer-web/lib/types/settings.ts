@@ -62,9 +62,11 @@ export const MOVIE_AVAILABILITY_VALUES = [
   "released",
 ] as const;
 
+export type MovieAvailabilityValue = (typeof MOVIE_AVAILABILITY_VALUES)[number];
+
 export function isMovieAvailabilityValue(
   value: string | null | undefined,
-): value is string {
+): value is MovieAvailabilityValue {
   return MOVIE_AVAILABILITY_VALUES.some((candidate) => candidate === value);
 }
 

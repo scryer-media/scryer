@@ -10519,6 +10519,28 @@ const ro: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Îmbunătățire respinsă",
   "wanted.decision.pendingDelay": "Întârziere în așteptare",
   "wanted.decision.alreadyActive": "Deja activ",
+  "wanted.decision.parseAmbiguous": "Nume de lansare ambiguu",
+  "wanted.decision.parseUnparseable": "Numele lansării nu a fost recunoscut",
+  "wanted.decision.numberingPackUnresolved":
+    "Episoadele din pachet sunt neclare",
+  "wanted.decision.episodeNotMonitored": "Episod nemonitorizat",
+  "wanted.decision.acquisitionPaused": "Obținere în pauză",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Starea obținerii nu a putut fi verificată",
+  "wanted.decision.negativeScore": "Punctaj negativ",
+  "wanted.decision.cutoffReached": "Prag atins",
+  "wanted.decision.properForOldFile":
+    "Fișierul existent este prea vechi pentru un PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Se descarcă o lansare egală sau mai bună",
+  "wanted.decision.protocolDisabled":
+    "Protocol dezactivat de profilul de întârziere",
+  "wanted.decision.downloadSourceGone": "Nu mai există pe indexator",
+  "wanted.decision.repackGroupMismatch": "REPACK de la alt grup",
+  "wanted.decision.movieAvailabilityBlocked":
+    "Se așteaptă disponibilitatea filmului",
+  "wanted.decision.subtitlesOnly": "Doar subtitrări, fără video",
+  "wanted.decision.animeNumberingAmbiguous": "Numerotare ambiguă a episoadelor",
   "wanted.decision.queuedItemBlocksUpgrade": "Se așteaptă descărcarea curentă",
   "wanted.decision.acceptInitial": "Acceptare inițială",
   "wanted.decision.acceptUpgrade": "Acceptare îmbunătățire",
@@ -14997,6 +15019,8 @@ const ro: LocaleDictionary = {
   "uiText.line": "Linie",
   "uiText.streamLive": "În direct",
   "uiText.streamDisconnected": "Deconectat",
+  "uiText.liveTailNotice":
+    "Modul în direct afișează ultimele {{shown}} linii din {{buffered}} intrări în buffer. Întrerupe sau filtrează pentru a vedea mai mult istoric.",
   "uiText.shown": "afișate ·",
   "uiText.matching": "potrivite",
   "uiText.noLogsAvailableYet": "Încă nu există jurnale disponibile.",

@@ -628,8 +628,11 @@ function LogViewer() {
       return null;
     }
 
-    return `Live mode is showing the latest ${snapshot.lines.length} lines from ${snapshot.bufferedCount} buffered entries. Pause or filter to inspect more history.`;
-  }, [snapshot.bufferedCount, snapshot.liveTailing, snapshot.lines.length]);
+    return t("uiText.liveTailNotice", {
+      shown: snapshot.lines.length,
+      buffered: snapshot.bufferedCount,
+    });
+  }, [snapshot.bufferedCount, snapshot.liveTailing, snapshot.lines.length, t]);
 
   const selectedJson = useMemo(
     () => prettyServiceLogLine(selectedLine?.structured ?? null),

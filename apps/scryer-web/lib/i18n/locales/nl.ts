@@ -10244,6 +10244,27 @@ const nl: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Upgrade afgewezen",
   "wanted.decision.pendingDelay": "Wacht op vertraging",
   "wanted.decision.alreadyActive": "Al actief",
+  "wanted.decision.parseAmbiguous": "Onduidelijke releasenaam",
+  "wanted.decision.parseUnparseable": "Releasenaam niet herkend",
+  "wanted.decision.numberingPackUnresolved": "Afleveringen in pack onduidelijk",
+  "wanted.decision.episodeNotMonitored": "Aflevering niet gemonitord",
+  "wanted.decision.acquisitionPaused": "Ophalen gepauzeerd",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Status van het ophalen kon niet worden gecontroleerd",
+  "wanted.decision.negativeScore": "Negatieve score",
+  "wanted.decision.cutoffReached": "Cutoff bereikt",
+  "wanted.decision.properForOldFile": "Bestaand bestand te oud voor een PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Gelijke of betere release wordt gedownload",
+  "wanted.decision.protocolDisabled":
+    "Protocol uitgeschakeld door vertragingsprofiel",
+  "wanted.decision.downloadSourceGone": "Niet meer op de indexer",
+  "wanted.decision.repackGroupMismatch": "REPACK van een andere groep",
+  "wanted.decision.movieAvailabilityBlocked":
+    "Wacht op beschikbaarheid van de film",
+  "wanted.decision.subtitlesOnly": "Alleen ondertitels, geen video",
+  "wanted.decision.animeNumberingAmbiguous":
+    "Onduidelijke afleveringsnummering",
   "wanted.decision.queuedItemBlocksUpgrade": "Wacht op de huidige download",
   "wanted.decision.acceptInitial": "Eerste acceptatie",
   "wanted.decision.acceptUpgrade": "Upgrade accepteren",
@@ -14326,6 +14347,8 @@ const nl: LocaleDictionary = {
   "uiText.line": "Regel",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Verbinding verbroken",
+  "uiText.liveTailNotice":
+    "De livemodus toont de laatste {{shown}} regels van {{buffered}} gebufferde vermeldingen. Pauzeer of filter om meer geschiedenis te bekijken.",
   "uiText.shown": "getoond ·",
   "uiText.matching": "overeenkomend",
   "uiText.noLogsAvailableYet": "Nog geen logs beschikbaar.",

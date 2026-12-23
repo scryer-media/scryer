@@ -10290,6 +10290,26 @@ const fi: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Parannus hylätty",
   "wanted.decision.pendingDelay": "Odottaa viivettä",
   "wanted.decision.alreadyActive": "Jo aktiivinen",
+  "wanted.decision.parseAmbiguous": "Epäselvä julkaisun nimi",
+  "wanted.decision.parseUnparseable": "Julkaisun nimeä ei tunnistettu",
+  "wanted.decision.numberingPackUnresolved": "Paketin jaksot epäselviä",
+  "wanted.decision.episodeNotMonitored": "Jaksoa ei valvota",
+  "wanted.decision.acquisitionPaused": "Hankinta keskeytetty",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Hankinnan tilaa ei voitu tarkistaa",
+  "wanted.decision.negativeScore": "Negatiivinen pistemäärä",
+  "wanted.decision.cutoffReached": "Raja-arvo saavutettu",
+  "wanted.decision.properForOldFile":
+    "Nykyinen tiedosto on liian vanha PROPER-julkaisulle",
+  "wanted.decision.queuedBetterOrEqual":
+    "Yhtä hyvä tai parempi julkaisu latautuu",
+  "wanted.decision.protocolDisabled":
+    "Viiveprofiili on poistanut protokollan käytöstä",
+  "wanted.decision.downloadSourceGone": "Ei enää hakupalvelussa",
+  "wanted.decision.repackGroupMismatch": "REPACK toiselta ryhmältä",
+  "wanted.decision.movieAvailabilityBlocked": "Odottaa elokuvan saatavuutta",
+  "wanted.decision.subtitlesOnly": "Vain tekstitykset, ei videota",
+  "wanted.decision.animeNumberingAmbiguous": "Epäselvä jaksonumerointi",
   "wanted.decision.queuedItemBlocksUpgrade": "Odotetaan nykyistä latausta",
   "wanted.decision.acceptInitial": "Hyväksy ensimmäinen",
   "wanted.decision.acceptUpgrade": "Hyväksy parannus",
@@ -14658,6 +14678,8 @@ const fi: LocaleDictionary = {
   "uiText.line": "Rivi",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Yhteys katkennut",
+  "uiText.liveTailNotice":
+    "Live-tila näyttää viimeisimmät {{shown}} riviä {{buffered}} puskuroidusta merkinnästä. Keskeytä tai suodata nähdäksesi enemmän historiaa.",
   "uiText.shown": "näytetty ·",
   "uiText.matching": "vastaavaa",
   "uiText.noLogsAvailableYet": "Lokeja ei ole vielä saatavilla.",

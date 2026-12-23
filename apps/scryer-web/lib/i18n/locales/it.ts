@@ -10313,6 +10313,29 @@ const it: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Aggiornamento rifiutato",
   "wanted.decision.pendingDelay": "Ritardo in attesa",
   "wanted.decision.alreadyActive": "Già attivo",
+  "wanted.decision.parseAmbiguous": "Nome della release ambiguo",
+  "wanted.decision.parseUnparseable": "Nome della release non riconosciuto",
+  "wanted.decision.numberingPackUnresolved":
+    "Episodi del pacchetto poco chiari",
+  "wanted.decision.episodeNotMonitored": "Episodio non monitorato",
+  "wanted.decision.acquisitionPaused": "Acquisizione in pausa",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Impossibile verificare lo stato dell'acquisizione",
+  "wanted.decision.negativeScore": "Punteggio negativo",
+  "wanted.decision.cutoffReached": "Soglia raggiunta",
+  "wanted.decision.properForOldFile":
+    "File esistente troppo vecchio per un PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Download di una release uguale o migliore in corso",
+  "wanted.decision.protocolDisabled":
+    "Protocollo disattivato dal profilo di ritardo",
+  "wanted.decision.downloadSourceGone": "Non più presente sull'indexer",
+  "wanted.decision.repackGroupMismatch": "REPACK di un altro gruppo",
+  "wanted.decision.movieAvailabilityBlocked":
+    "In attesa di disponibilità del film",
+  "wanted.decision.subtitlesOnly": "Solo sottotitoli, nessun video",
+  "wanted.decision.animeNumberingAmbiguous":
+    "Numerazione degli episodi ambigua",
   "wanted.decision.queuedItemBlocksUpgrade": "In attesa del download attuale",
   "wanted.decision.acceptInitial": "Accetta iniziale",
   "wanted.decision.acceptUpgrade": "Accetta aggiornamento",
@@ -14492,6 +14515,8 @@ const it: LocaleDictionary = {
   "uiText.line": "Riga",
   "uiText.streamLive": "In diretta",
   "uiText.streamDisconnected": "Disconnesso",
+  "uiText.liveTailNotice":
+    "La modalità in diretta mostra le ultime {{shown}} righe di {{buffered}} voci nel buffer. Metti in pausa o filtra per consultare altra cronologia.",
   "uiText.shown": "mostrate ·",
   "uiText.matching": "corrispondenti",
   "uiText.noLogsAvailableYet": "Ancora nessun log disponibile.",

@@ -8,6 +8,7 @@ import {
   type TranslateFn,
 } from "@/lib/utils/activity-utils";
 import { cn } from "@/lib/utils";
+import { importErrorCodeText } from "@/lib/utils/import-error-code";
 import {
   deriveSeedingProgress,
   isPrivateTorrentRow,
@@ -200,8 +201,8 @@ export function ActivityQueueDetailsPanel({
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                 {t("queue.errorCode")}
               </p>
-              <p className="mt-1 break-words text-sm font-[family-name:var(--font-code)] text-foreground">
-                {errorCode}
+              <p className="mt-1 break-words text-sm text-foreground">
+                {importErrorCodeText(errorCode, t)}
               </p>
             </>
           ) : null}

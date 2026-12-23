@@ -1,3 +1,4 @@
+import { requestedMinAvailability } from "@/lib/utils/queue-availability";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import { hasGraphQlErrorReason } from "@/lib/graphql/error-message";
 import { titleDeleteErrorMessage } from "@/lib/utils/title-delete-error-message";
@@ -3719,9 +3720,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
               tmdbId: candidate.tmdbId ?? undefined,
               imdbId: imdbId || undefined,
               ...(queueFacet === "MOVIE"
-                ? minAvailabilityForQueue === "default"
-                  ? {}
-                  : { minAvailability: minAvailabilityForQueue }
+                ? {
+                    minAvailability: requestedMinAvailability(
+                      minAvailabilityForQueue,
+                    ),
+                  }
                 : {}),
             },
           })

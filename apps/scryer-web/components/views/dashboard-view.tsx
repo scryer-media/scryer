@@ -109,6 +109,7 @@ import type {
   DashboardBreakpoint,
   DashboardTier,
 } from "@/lib/utils/dashboard-layout";
+import { downloadClientTypeLabel } from "@/lib/utils/download-clients";
 import { buildOverviewDetailPath, buildViewPath } from "@/lib/utils/routing";
 import { episodeTitleOrTba } from "@/lib/utils/episode-title";
 import { useFacets } from "@/lib/facets/use-facets";
@@ -1819,7 +1820,7 @@ export function DownloadClientsPanel({
                       />
                       <span
                         className="max-w-[150px] truncate text-[12px] text-[var(--scry-ink2)]"
-                        title={`${client.name} · ${client.clientType}`}
+                        title={`${client.name} · ${downloadClientTypeLabel(client.clientType)}`}
                       >
                         {client.name}
                       </span>
@@ -1831,7 +1832,7 @@ export function DownloadClientsPanel({
                       CLIENT_TYPE_COLUMN,
                     )}
                   >
-                    {client.clientType}
+                    {downloadClientTypeLabel(client.clientType)}
                   </TableCell>
                   <TableCell
                     className={cn(

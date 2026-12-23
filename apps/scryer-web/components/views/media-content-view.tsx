@@ -145,6 +145,7 @@ import { GeneralSettingsPanel } from "./media-content/general-settings-panel";
 import { QualitySettingsPanel } from "./media-content/quality-settings-panel";
 import { RenameSettingsPanel } from "./media-content/rename-settings-panel";
 import { FacetSettingsSection } from "./media-content/facet-settings-section";
+import type { QueueAvailability } from "@/lib/utils/queue-availability";
 import { AddTitleForm } from "./media-content/add-title-form";
 import { PosterGrid } from "./media-content/poster-grid";
 import {
@@ -2110,8 +2111,8 @@ export function MediaContentView({
     setMonitoredForQueue: (value: boolean) => void;
     seasonFoldersForQueue: boolean;
     setSeasonFoldersForQueue: (value: boolean) => void;
-    minAvailabilityForQueue: string;
-    setMinAvailabilityForQueue: (value: string) => void;
+    minAvailabilityForQueue: QueueAvailability;
+    setMinAvailabilityForQueue: (value: QueueAvailability) => void;
     tvdbCandidates: TvdbSearchItem[];
     onAddSubmit: (
       event: React.FormEvent<HTMLFormElement>,

@@ -19,7 +19,7 @@ test("every known decision code converts and names an existing key", () => {
   for (const code of WANTED_DECISION_CODES) {
     assert.equal(wantedDecisionCode(code), code);
     const text = wantedDecisionText(code, (key) => key);
-    assert.ok(text === code || translations[text], `${code} -> ${text}`);
+    assert.ok(translations[text], `${code} -> ${text}`);
   }
 });
 
@@ -33,6 +33,11 @@ test("tones and labels follow the code", () => {
   assert.equal(wantedDecisionTone("download_client_unavailable"), "warning");
   assert.equal(wantedDecisionTone("already_active"), "neutral");
   assert.equal(wantedDecisionText("title_mismatch", t), "Title mismatch");
+  assert.equal(wantedDecisionText("db_blocklisted", t), "Blocklisted");
+  assert.equal(
+    wantedDecisionText("episode_not_monitored", t),
+    "Episode not monitored",
+  );
 });
 
 test("an unknown code is neutral and shown as sent", () => {

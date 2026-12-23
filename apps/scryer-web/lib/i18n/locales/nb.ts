@@ -10334,6 +10334,28 @@ const nb: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Oppgradering avvist",
   "wanted.decision.pendingDelay": "Venter på forsinkelse",
   "wanted.decision.alreadyActive": "Allerede aktiv",
+  "wanted.decision.parseAmbiguous": "Tvetydig utgivelsesnavn",
+  "wanted.decision.parseUnparseable": "Utgivelsesnavnet ble ikke gjenkjent",
+  "wanted.decision.numberingPackUnresolved":
+    "Uklart hvilke episoder pakken inneholder",
+  "wanted.decision.episodeNotMonitored": "Episoden overvåkes ikke",
+  "wanted.decision.acquisitionPaused": "Anskaffelse satt på pause",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Anskaffelsesstatusen kunne ikke kontrolleres",
+  "wanted.decision.negativeScore": "Negativ poengsum",
+  "wanted.decision.cutoffReached": "Kvalitetsgrense nådd",
+  "wanted.decision.properForOldFile":
+    "Den eksisterende filen er for gammel for en PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "En like god eller bedre utgivelse lastes ned",
+  "wanted.decision.protocolDisabled":
+    "Protokollen er deaktivert av forsinkelsesprofilen",
+  "wanted.decision.downloadSourceGone": "Finnes ikke lenger hos indekseren",
+  "wanted.decision.repackGroupMismatch": "REPACK fra en annen gruppe",
+  "wanted.decision.movieAvailabilityBlocked":
+    "Venter på at filmen blir tilgjengelig",
+  "wanted.decision.subtitlesOnly": "Bare undertekster, ingen video",
+  "wanted.decision.animeNumberingAmbiguous": "Tvetydig episodenummerering",
   "wanted.decision.queuedItemBlocksUpgrade":
     "Venter på den gjeldende nedlastingen",
   "wanted.decision.acceptInitial": "Godta første",
@@ -14721,6 +14743,8 @@ const nb: LocaleDictionary = {
   "uiText.line": "Linje",
   "uiText.streamLive": "Direkte",
   "uiText.streamDisconnected": "Frakoblet",
+  "uiText.liveTailNotice":
+    "Direktemodus viser de siste {{shown}} linjene av {{buffered}} oppføringer i bufferen. Sett på pause eller filtrer for å se mer av historikken.",
   "uiText.shown": "vist ·",
   "uiText.matching": "samsvarende",
   "uiText.noLogsAvailableYet": "Ingen logger tilgjengelig ennå.",
