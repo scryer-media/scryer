@@ -1096,7 +1096,13 @@ impl ShowRepository for MockShowRepo {
             if let Some(c) = collections
                 .iter()
                 .filter(|c| c.title_id == *tid)
-                .filter(|c| c.collection_type == CollectionType::Movie || c.collection_index == "0")
+                .filter(|c| match c.collection_type {
+                    CollectionType::Movie => true,
+                    CollectionType::Season | CollectionType::Arc | CollectionType::Specials => {
+                        c.collection_index.trim() == "0"
+                    }
+                    CollectionType::Unknown => false,
+                })
                 .min_by(|left, right| {
                     let left_key = (
                         left.collection_type != CollectionType::Movie,
