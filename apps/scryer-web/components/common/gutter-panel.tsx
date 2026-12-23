@@ -4,6 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { SCROLL_FADE_CONTROL_CLASS } from "@/components/common/horizontal-scroll-fade";
 import { Button } from "@/components/ui/button";
 import { GutterPanelContext } from "@/lib/context/gutter-panel-context";
+import { useBackLayer } from "@/lib/hooks/use-back-layer";
 import type { GutterPanelFrame } from "@/lib/hooks/use-gutter-panel";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +41,7 @@ export function GutterPanel({
   const panelRef = React.useRef<HTMLElement>(null);
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const overlaying = open && !frame.docked;
+  useBackLayer(overlaying, close);
   const [hasMoreBelow, setHasMoreBelow] = React.useState(false);
 
   const measureOverflow = React.useCallback(() => {

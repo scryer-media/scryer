@@ -4,14 +4,19 @@ import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { cn } from "@/lib/utils";
+import { useDialogOnBack } from "@/lib/hooks/use-back-layer";
 import { Button } from "@/components/ui/button";
 import { DIALOG_MAX_HEIGHT_CLASS } from "@/lib/utils/panel-styles";
 import { ignoringToasts } from "@/lib/utils/modal-toast-clicks";
 
 function Dialog({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+  const state = useDialogOnBack({ open, defaultOpen, onOpenChange });
+  return <DialogPrimitive.Root data-slot="dialog" {...state} {...props} />;
 }
 
 function DialogTrigger({

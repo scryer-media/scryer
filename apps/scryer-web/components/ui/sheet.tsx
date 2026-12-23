@@ -4,10 +4,17 @@ import { XIcon } from "lucide-react";
 import { Dialog as SheetPrimitive } from "radix-ui";
 
 import { cn } from "@/lib/utils";
+import { useDialogOnBack } from "@/lib/hooks/use-back-layer";
 import { ignoringToasts } from "@/lib/utils/modal-toast-clicks";
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />;
+function Sheet({
+  open,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  const state = useDialogOnBack({ open, defaultOpen, onOpenChange });
+  return <SheetPrimitive.Root data-slot="sheet" {...state} {...props} />;
 }
 
 function SheetTrigger({

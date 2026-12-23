@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useBackLayer } from "@/lib/hooks/use-back-layer";
 import { useMeasuredElementWidth } from "@/lib/hooks/use-measured-element-width";
 import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import {
@@ -2942,6 +2943,9 @@ export function MediaContentView({
     selectedTitleListDrawerOpen &&
     selectedTitleCompactLayoutActive &&
     !selectedTitleListInlineActive;
+  useBackLayer(selectedTitleListDrawerModeActive, () =>
+    setSelectedTitleListDrawerOpen(false),
+  );
 
   React.useEffect(() => {
     setSelectedTitleListDrawerOpen(false);

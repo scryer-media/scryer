@@ -1,5 +1,6 @@
 import { useFacets } from "@/lib/facets/use-facets";
 import * as React from "react";
+import { useBackLayer } from "@/lib/hooks/use-back-layer";
 import { Eraser, Search, X } from "lucide-react";
 import type { OverviewTitleTarget, ViewId } from "@/components/root/types";
 import {
@@ -158,6 +159,8 @@ export function MobileSearchOverlay({
     const timer = setTimeout(() => inputRef.current?.focus(), 50);
     return () => clearTimeout(timer);
   }, []);
+
+  useBackLayer(true, onClose);
 
   // Prevent body scroll while overlay is open
   React.useEffect(() => {

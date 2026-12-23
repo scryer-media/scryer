@@ -2,6 +2,7 @@ import { useRef, type ComponentProps, type ReactNode } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useDialogOnBack } from "@/lib/hooks/use-back-layer";
 import { DIALOG_MAX_HEIGHT_CLASS } from "@/lib/utils/panel-styles";
 
 type ConfirmDialogProps = {
@@ -54,6 +55,8 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const contentRef = useRef<HTMLElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
+
+  useDialogOnBack({ open });
 
   if (!open) {
     return null;
