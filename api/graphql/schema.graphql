@@ -21820,6 +21820,11 @@ type MediaServerPlaybackLinkPayload {
 	Browser URL for the exact provider media item.
 	"""
 	href: String!
+	"""
+	Address that opens the item in the provider's own app on the device.
+	Null for a provider whose app takes no such address.
+	"""
+	appHref: String
 }
 
 """

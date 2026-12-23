@@ -9,6 +9,23 @@ import type { SetupMediaPathField } from "./setup-media-paths.ts";
 /** The Android app marks its web view; `TV` follows on a television. */
 const APP_MARK = /\bScryerAndroid\/\S+( TV)?(?:\s|$)/;
 
+/** Whether the page runs in the Scryer app on an Android device. */
+export function isAndroidApp(userAgent: string): boolean {
+  return APP_MARK.test(userAgent);
+}
+
+/**
+ * The address a "watch in" button opens. The Android app hands an address
+ * that is not Scryer's own to whichever app opens it, so there the media
+ * server's own app is preferred; a browser has no such app to hand it to.
+ */
+export function watchAddress(
+  link: { href: string; appHref?: string | null },
+  userAgent: string,
+): string {
+  return isAndroidApp(userAgent) && link.appHref ? link.appHref : link.href;
+}
+
 /** Whether the page runs in the Scryer app on a television. */
 export function isTvShell(userAgent: string): boolean {
   return APP_MARK.exec(userAgent)?.[1] === " TV";

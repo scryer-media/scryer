@@ -3,12 +3,14 @@ import test from "node:test";
 
 import {
   filmsThatFit,
+  isAndroidApp,
   isTvShell,
   nextFocusIndex,
   resumesTvSetup,
   parseTvSetupMemo,
   rootsWithLibraryFolder,
   storageForPath,
+  watchAddress,
   tvSetupResumePath,
   parentPath,
   pathTrail,
@@ -367,4 +369,23 @@ test("the full window is the tallest seen at this width", () => {
     ),
     { scale: 400 / 1080, x: (1280 - 1920 * (400 / 1080)) / 2, y: 0 },
   );
+});
+
+test("a watch button opens the media server's app only inside the Android app", () => {
+  const chrome = "Mozilla/5.0 (Linux; Android 14) Chrome/130.0";
+  const app = `${chrome} ScryerAndroid/0.24.1 TV`;
+  const link = {
+    href: "https://silo.example.test/item/series-tvdb-1",
+    appHref: "silo://item/series-tvdb-1",
+  };
+  assert.equal(isAndroidApp(app), true);
+  assert.equal(isAndroidApp(`${chrome} ScryerAndroid/0.24.1`), true);
+  assert.equal(isAndroidApp(chrome), false);
+  assert.equal(watchAddress(link, app), link.appHref);
+  assert.equal(watchAddress(link, chrome), link.href);
+  assert.equal(
+    watchAddress({ href: link.href, appHref: null }, app),
+    link.href,
+  );
+  assert.equal(watchAddress({ href: link.href }, app), link.href);
 });

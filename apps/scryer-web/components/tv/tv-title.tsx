@@ -24,6 +24,7 @@ import type { AuthUser } from "@/lib/hooks/use-auth";
 import { canManageOverviewTitle } from "@/lib/hooks/use-title-overview-access";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
+import { watchAddress } from "@/lib/utils/tv-setup";
 import {
   fileNameOf,
   tvBadges,
@@ -73,6 +74,7 @@ export type TvTitle = {
     connectionId: string;
     displayName: string;
     href: string;
+    appHref: string | null;
   }>;
   mediaFiles?: TvMediaFile[];
   collections?: TvSeason[];
@@ -342,7 +344,11 @@ export function TvTitleScreen({
                 key={link.connectionId}
                 icon={Play}
                 first={index === 0 && !backTo}
-                onClick={() => window.location.assign(link.href)}
+                onClick={() =>
+                  window.location.assign(
+                    watchAddress(link, navigator.userAgent),
+                  )
+                }
               >
                 {t("tvApp.watchIn", { server: link.displayName })}
               </TvButton>

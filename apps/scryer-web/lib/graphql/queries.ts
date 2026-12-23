@@ -7507,8 +7507,8 @@ export const tvTitleQuery = `query TvTitle($id: ID!, $withFiles: Boolean!, $with
     playbackLinks {
       connectionId
       displayName
-      provider
       href
+      appHref
     }
     mediaFiles @include(if: $withFiles) {
       id

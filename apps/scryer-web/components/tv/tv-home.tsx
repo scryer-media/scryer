@@ -22,6 +22,7 @@ import {
   tvLibrarySortInput,
   tvTitlePath,
 } from "@/lib/utils/tv-app";
+import { watchAddress } from "@/lib/utils/tv-setup";
 
 import {
   Backdrop,
@@ -221,7 +222,9 @@ function Hero({
             key={link.connectionId}
             icon={Play}
             first={index === 0}
-            onClick={() => window.location.assign(link.href)}
+            onClick={() =>
+              window.location.assign(watchAddress(link, navigator.userAgent))
+            }
           >
             {t("tvApp.watchIn", { server: link.displayName })}
           </TvButton>
