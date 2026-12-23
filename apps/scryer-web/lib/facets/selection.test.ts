@@ -4,6 +4,7 @@ import test from "node:test";
 import { FACET_IDS } from "./registry.ts";
 import {
   facetSelectOptions,
+  hasUnknownFacet,
   isFacetSelected,
   LOWERCASE_FACET_IDS,
   toggleFacetValue,
@@ -41,6 +42,13 @@ test("unknown values are dropped rather than rendered", () => {
     facetSelectOptions(["movie", "book"]).map((option) => option.value),
     ["movie"],
   );
+});
+
+test("a stored facet this build does not know is noticed", () => {
+  for (const known of [[], [""], ["movie", "series", "anime"], FACET_IDS]) {
+    assert.equal(hasUnknownFacet(known), false);
+  }
+  assert.equal(hasUnknownFacet(["movie", "book"]), true);
 });
 
 test("selection matching ignores the stored spelling", () => {
