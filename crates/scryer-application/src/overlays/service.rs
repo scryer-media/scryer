@@ -1475,7 +1475,7 @@ impl AppPosterOverlayServices {
             .map(str::trim)
             .filter(|facet| !facet.is_empty());
         if let Some(facet) = facet
-            && !matches!(facet, "series" | "anime")
+            && !crate::facet_definition_by_id(facet).is_some_and(|facet| facet.has_episodes)
         {
             return Err(AppError::validation_refused(
                 reasons::PREVIEW_FACET_UNKNOWN,
@@ -1988,7 +1988,7 @@ pub fn master_episode_for_proxy_source(source: &ImageProxySourceRecord) -> Optio
 /// Whether a library of this facet can switch episode overlays on: only
 /// facets with episodes can.
 pub fn episode_overlays_offered(facet: &MediaFacet) -> bool {
-    matches!(facet, MediaFacet::Series | MediaFacet::Anime)
+    crate::facet_definition(facet).has_episodes
 }
 
 /// The refusal for a template chosen where a template of `wanted` shape
@@ -2559,7 +2559,7 @@ impl AppUseCase {
             .map(str::trim)
             .filter(|facet| !facet.is_empty());
         if let Some(facet) = facet
-            && !matches!(facet, "movie" | "series" | "anime")
+            && crate::facet_definition_by_id(facet).is_none()
         {
             return Err(AppError::validation_refused(
                 reasons::PREVIEW_FACET_UNKNOWN,
