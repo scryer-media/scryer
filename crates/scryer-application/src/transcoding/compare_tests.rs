@@ -24,6 +24,8 @@ fn comparison(id: &str, worker_id: &str) -> Comparison {
 
 fn end(outcome: TranscodePassOutcome, code: &str, guard: Option<&str>) -> TranscodePassEnd {
     TranscodePassEnd {
+        title: None,
+        phases: Vec::new(),
         outcome,
         code: code.to_string(),
         facts: Vec::new(),

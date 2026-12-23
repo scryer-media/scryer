@@ -45,28 +45,34 @@ use bytes::Bytes;
 use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
 use scryer_application::optical::OpticalPreviewStart;
 use scryer_application::optical::previews::{PREVIEW_RESOURCE, PREVIEW_RUN, is_preview_job};
+use scryer_application::optical::refusal::CopyLost;
 use scryer_application::optical::{
     OpticalFileDoubt, OpticalReadReport, OpticalReaderKind, OpticalReaderTried, OpticalTitleRead,
     OpticalUnreadableFile,
 };
 use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, CompareStart};
-use scryer_application::transcoding::jobs::plan::{FieldTreatment, FoundFields};
+use scryer_application::transcoding::jobs::plan::{FieldTreatment, FoundFields, TranscodePass};
 use scryer_application::transcoding::jobs::served_taps::ServedTaps;
+use scryer_application::transcoding::jobs::worker_title::PassTitle;
 use scryer_application::transcoding::jobs::{
-    OpticalReadKept, OpticalReadStart, TranscodePassEnd, TranscodePassOutcome, TranscodePiece,
-    TranscodeRunAnswer, TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeStart,
-    TranscodeWorkerRefusal, decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
+    DiscAppendFault, KeptDiscSource, OpticalReadKept, OpticalReadStart, TranscodePassEnd,
+    TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeSource, TranscodeSourceMode,
+    TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal, decode_link_json, encode_link_json,
+    inside_transcode_scratch, refusal,
 };
 use scryer_application::transcoding::record::{FieldsOutcome, ReportedFfmpeg, ReportedRun};
 use scryer_application::transcoding::storage_mappings::MappedSource;
 use scryer_application::transcoding::workers::FfmpegRelease;
-use scryer_application::{AppResult, AppUseCase};
+use scryer_application::{AppResult, AppUseCase, RefusalFact};
 use scryer_transcode_command::Fields;
 use scryer_transcode_command::field_scan::{FieldClass, FieldScan};
 use scryer_transcode_link::accept::{
     Commit, JobGrant, Leases, PassLease, Sealed, SourceLease, UploadLease, UploadLimits,
 };
 use scryer_transcode_link::api::{MAX_OUTPUT_BYTES, Target, UNIT};
+use scryer_transcode_link::chunks::parse_hash_header;
+use scryer_transcode_link::kept as link_kept;
+use scryer_transcode_link::kept_title as link_title;
 use scryer_transcode_link::mapped as link_mapped;
 use scryer_transcode_link::messages::{
     CrcAnswer, CrcQuery, DriveSource, JobRefusal, PassEnd, PassReport, Push, SourceMode,
@@ -895,6 +901,7 @@ fn source_handle_of(job_id: &str, source: &TranscodeSource) -> String {
     let extents = match source {
         TranscodeSource::File { path, size } => return source_handle(job_id, path, *size),
         TranscodeSource::Extents(extents) => extents,
+        TranscodeSource::Kept(kept) => return kept_handle(job_id, kept),
     };
     let mut hasher = blake3::Hasher::new();
     hasher.update(job_id.as_bytes());
@@ -908,6 +915,68 @@ fn source_handle_of(job_id: &str, source: &TranscodeSource) -> String {
     hasher.finalize().to_hex()[..32].to_string()
 }
 
+/// [`source_handle_of`] for ranges of files a worker holds: named by their
+/// contents, so another copy of the disc is another source.
+fn kept_handle(job_id: &str, kept: &KeptDiscSource) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(job_id.as_bytes());
+    hasher.update(&[2]);
+    hasher.update(kept.copy.read.as_bytes());
+    for extent in &kept.extents {
+        let file = kept.copy.files.get(extent.file);
+        hasher.update(&[0]);
+        hasher.update(file.map_or("", |file| file.blake3.as_str()).as_bytes());
+        hasher.update(&extent.offset.to_le_bytes());
+        hasher.update(&extent.length.to_le_bytes());
+    }
+    // The ranges of a title of one play item are those of the item's copy.
+    if let Some(title) = kept.title.as_deref() {
+        hasher.update(&[1]);
+        hasher.update(&title.identity());
+    }
+    hasher.finalize().to_hex()[..32].to_string()
+}
+
+/// The ranges of a worker's own copy of a disc, as the link names them.
+/// `None` when they are not a source the link carries.
+fn kept_source(kept: &KeptDiscSource) -> Option<link_kept::KeptSource> {
+    let source = link_kept::KeptSource {
+        read: kept.copy.read.parse().ok()?,
+        files: kept
+            .copy
+            .files
+            .iter()
+            .map(|file| {
+                Some(link_kept::KeptSourceFile {
+                    index: file.index,
+                    size: file.size,
+                    blake3: parse_hash_header(file.blake3.as_bytes())?,
+                })
+            })
+            .collect::<Option<_>>()?,
+        extents: kept
+            .extents
+            .iter()
+            .map(|extent| {
+                Some(link_kept::KeptExtent {
+                    file: u32::try_from(extent.file).ok()?,
+                    offset: extent.offset,
+                    length: extent.length,
+                })
+            })
+            .collect::<Option<_>>()?,
+    };
+    source.size().is_some().then_some(source)
+}
+
+/// The title a pass encodes that only its worker has, as the link names it.
+fn title_use(pass: &TranscodePass) -> Option<link_title::TitleUse> {
+    match pass.title.as_ref()? {
+        PassTitle::Build => None,
+        PassTitle::Use(title) => Some(title.clone()),
+    }
+}
+
 /// One stretch of a read: `length` bytes of `path` from `offset`.
 struct Stretch {
     path: PathBuf,
@@ -916,7 +985,8 @@ struct Stretch {
 }
 
 /// The stretches of the source's files that bytes `offset..offset +
-/// length` of the source are; `None` when the range is not inside it.
+/// length` of the source are; `None` when the range is not inside it, or
+/// its worker holds the source.
 fn stretches(source: &TranscodeSource, offset: u64, length: u64) -> Option<Vec<Stretch>> {
     let end = offset.checked_add(length)?;
     if end > source.size() {
@@ -924,7 +994,7 @@ fn stretches(source: &TranscodeSource, offset: u64, length: u64) -> Option<Vec<S
     }
     let mut out = Vec::new();
     let mut start = 0u64;
-    for extent in source.extents().iter() {
+    for extent in source.extents()?.iter() {
         let stop = start.checked_add(extent.length)?;
         if stop > offset && start < end {
             let from = offset.max(start);
@@ -947,7 +1017,7 @@ fn stretches(source: &TranscodeSource, offset: u64, length: u64) -> Option<Vec<S
 /// single file, the end of its furthest extent for extents.
 fn file_needs(source: &TranscodeSource) -> HashMap<PathBuf, u64> {
     let mut needs: HashMap<PathBuf, u64> = HashMap::new();
-    for extent in source.extents().iter() {
+    for extent in source.extents().iter().flat_map(|extents| extents.iter()) {
         let end = extent.offset.saturating_add(extent.length);
         let need = needs.entry(extent.path.clone()).or_default();
         *need = (*need).max(end);
@@ -1061,6 +1131,8 @@ fn optical_read_report(
                 .unwrap_or_default()
         },
         hashes_unverified: report.hashes_unverified,
+        // Told apart by where the read's files are to stay.
+        held: None,
         // The queue bounds and adds it, with the pass's end.
         detail: None,
         cause: cause(&report.read_cause),
@@ -1116,6 +1188,13 @@ fn doubt_of(
 /// source read failed is told apart, so the job goes on over the link
 /// without the failure counting against it.
 pub fn pass_end(report: PassReport) -> TranscodePassEnd {
+    let title = report.title.filter(|title| match title.validate() {
+        Ok(()) => true,
+        Err(error) => {
+            warn!(error = %error, "a worker's facts of a title are not usable");
+            false
+        }
+    });
     let mapped_read_failed = report
         .source
         .as_ref()
@@ -1126,6 +1205,17 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         PassEnd::PassRefused => TranscodePassOutcome::Refused,
         PassEnd::PassNotHeld => TranscodePassOutcome::NotHeld,
         PassEnd::PassCancelled => TranscodePassOutcome::Cancelled,
+        PassEnd::PassKeptGone => TranscodePassOutcome::CopyLost(CopyLost::Gone),
+        PassEnd::PassKeptDamaged => TranscodePassOutcome::CopyLost(CopyLost::Damaged),
+        PassEnd::PassTitleChanged => TranscodePassOutcome::TitleChanged,
+        PassEnd::PassTitleNoRoom => TranscodePassOutcome::TitleNoRoom,
+        PassEnd::PassTitleJoinFailed => TranscodePassOutcome::TitleJoinFailed(
+            report
+                .fault
+                .as_deref()
+                .map_or(DiscAppendFault::Other, crate::assemble::append_fault),
+        ),
+        PassEnd::PassAudioPhase => TranscodePassOutcome::AudioPhase,
         PassEnd::PassSourceFailed if mapped_read_failed => TranscodePassOutcome::MappedReadFailed,
         PassEnd::PassSourceFailed
         | PassEnd::PassFfmpegFailed
@@ -1164,10 +1254,19 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         .and_then(refusal::for_ffmpeg_fault)
         .unwrap_or(report.end.code())
         .to_string();
+    let facts = report
+        .fault
+        .as_deref()
+        .filter(|_| report.end == PassEnd::PassTitleJoinFailed)
+        .map(|join| RefusalFact::new(refusal::JOIN_REASON_FACT, join))
+        .into_iter()
+        .collect();
     TranscodePassEnd {
         outcome,
         code,
-        facts: Vec::new(),
+        facts,
+        title: title.map(Box::new),
+        phases: report.phases,
         guard: report.guard,
         guard_filter: report.guard_filter,
         guard_stream: report.guard_stream,
@@ -1201,6 +1300,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
             mode: match source.mode {
                 SourceMode::Link => TranscodeSourceMode::Link,
                 SourceMode::Mapped => TranscodeSourceMode::Mapped,
+                SourceMode::Kept => TranscodeSourceMode::Kept,
                 SourceMode::Unknown => TranscodeSourceMode::Unknown,
             },
             fallback: source.fallback,
@@ -1393,6 +1493,31 @@ impl LinkJobs {
     ) -> Push {
         let handle = source_handle_of(job_id, source);
         let size = source.size();
+        let (kept, title) = match source {
+            TranscodeSource::File { .. } | TranscodeSource::Extents(_) => (None, None),
+            TranscodeSource::Kept(kept) => {
+                let source = kept_source(kept);
+                let title = crate::assemble::kept_title(kept);
+                if kept.title.is_some() && title.is_none() {
+                    // The worker refuses the pass that makes it, and the job
+                    // ends by that.
+                    warn!(
+                        job_id,
+                        worker_id, "a disc's title cannot be named to its worker"
+                    );
+                }
+                if source.is_none() {
+                    // The worker asks here for bytes it is refused, and the
+                    // run ends by that.
+                    warn!(
+                        job_id,
+                        worker_id, "a worker's copy of a disc cannot be named to it"
+                    );
+                }
+                let title = title.filter(|_| source.is_some()).map(Box::new);
+                (source, title)
+            }
+        };
         self.leases.grant(
             worker_id,
             JobGrant {
@@ -1450,6 +1575,8 @@ impl LinkJobs {
             slice_units: None,
             drive: None,
             resource: None,
+            kept,
+            title,
         }
     }
 
@@ -1595,6 +1722,16 @@ impl LinkJobs {
         (!runs.is_empty()).then_some(runs)
     }
 
+    /// Let `run` of the job upload its pieces, or, when it makes a title's
+    /// file on the worker, nothing. Whether the job is leased for that.
+    fn allow(&self, worker_id: &str, job_id: &str, run: u32, title_build: bool) -> bool {
+        if title_build {
+            self.leases.allow_title_build(worker_id, job_id, run)
+        } else {
+            self.leases.allow_run(worker_id, job_id, run)
+        }
+    }
+
     /// Give a worker the job the queue chose for it: the job and its pass.
     /// Returns whether its control stream took them; the lease stands either
     /// way, and the job is given again when the worker next connects.
@@ -1603,7 +1740,12 @@ impl LinkJobs {
             return false;
         }
         let job = self.grant(worker_id, &start.job_id, &start.source);
-        self.leases.allow_run(worker_id, &start.job_id, start.run);
+        self.allow(
+            worker_id,
+            &start.job_id,
+            start.run,
+            start.pass.builds_title(),
+        );
         // What the run reads over the link is kept for the check of its
         // copied tracks.
         ServedTaps::process().begin(&start.job_id, start.run, &start.source);
@@ -1614,6 +1756,7 @@ impl LinkJobs {
             keep_from: Some(KEEP_FROM),
             mapped: start.mapped.as_ref().map(mapped_source),
             resume: None,
+            title: title_use(&start.pass),
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if given {
@@ -1643,6 +1786,7 @@ impl LinkJobs {
             keep_from: Some(KEEP_FROM),
             mapped: start.mapped.as_ref().map(mapped_source),
             resume: None,
+            title: None,
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if !given {
@@ -1672,6 +1816,8 @@ impl LinkJobs {
                     slice_units,
                     drive,
                     resource: _,
+                    kept,
+                    title,
                 } => Push::Job {
                     job,
                     handle,
@@ -1680,6 +1826,8 @@ impl LinkJobs {
                     slice_units,
                     drive,
                     resource: Some(PREVIEW_RESOURCE.to_owned()),
+                    kept,
+                    title,
                 },
                 other => other,
             };
@@ -1701,6 +1849,7 @@ impl LinkJobs {
             keep_from: Some(KEEP_FROM),
             mapped: None,
             resume: None,
+            title: None,
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if !given {
@@ -1779,6 +1928,8 @@ impl LinkJobs {
                 generation: start.generation,
                 fingerprint: Some(start.fingerprint),
             }),
+            kept: None,
+            title: None,
         }
     }
 
@@ -1809,6 +1960,7 @@ impl LinkJobs {
             keep_from: None,
             mapped: None,
             resume: None,
+            title: None,
         };
         self.registry.drive_job_given(worker_id, &start.drive_id);
         self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass)
@@ -1829,7 +1981,11 @@ impl LinkJobs {
     pub fn act(self: &Arc<Self>, worker_id: &str, answer: TranscodeRunAnswer) {
         match answer {
             TranscodeRunAnswer::Nothing => {}
-            TranscodeRunAnswer::Continue { job_id, run } => {
+            TranscodeRunAnswer::Continue {
+                job_id,
+                run,
+                title_build,
+            } => {
                 let drive = self
                     .lock()
                     .jobs
@@ -1839,7 +1995,7 @@ impl LinkJobs {
                     .filter(|start| start.run == run);
                 let allowed = match drive {
                     Some(start) => self.allow_read_again(worker_id, &start),
-                    None => self.leases.allow_run(worker_id, &job_id, run),
+                    None => self.allow(worker_id, &job_id, run, title_build),
                 };
                 if !allowed {
                     // Every upload of the run would be refused for good. It
@@ -1879,7 +2035,7 @@ impl LinkJobs {
                         return;
                     }
                 }
-                if !self.leases.allow_run(worker_id, &job_id, run) {
+                if !self.allow(worker_id, &job_id, run, pass.builds_title()) {
                     debug!(job_id = %job_id, worker_id, "no lease for a transcode run; it is given again later");
                     self.settle_later(worker_id, [(job_id, run)]);
                     return;
@@ -1887,6 +2043,7 @@ impl LinkJobs {
                 // As at the job's start: the copied tracks are checked
                 // against what this run is served.
                 ServedTaps::process().begin(&job_id, run, &source);
+                let title = title_use(&pass);
                 let pass = Push::Pass {
                     job: job_id.clone(),
                     run,
@@ -1894,6 +2051,7 @@ impl LinkJobs {
                     keep_from: Some(KEEP_FROM),
                     mapped: mapped.as_ref().map(mapped_source),
                     resume: None,
+                    title,
                 };
                 if !self.registry.push(worker_id, &pass) {
                     debug!(job_id = %job_id, worker_id, "no control stream took a transcode pass");
@@ -1939,6 +2097,8 @@ impl LinkJobs {
                 false,
                 file_needs(served).get(path).copied().unwrap_or_default(),
             ),
+            // Its worker holds it: there is no file of it here.
+            TranscodeSource::Kept(_) => return Err(unknown()),
         };
         let open_path = path.to_path_buf();
         let opened = self
@@ -2570,7 +2730,7 @@ impl LinkJobs {
             // there; the worker frees the drive only after its answer.
             self.registry
                 .drive_job_ended(worker_id, &start.drive_id, pass.job());
-            held_reads::read_ended(sink, worker_id, pass.job(), pass.run(), &start.files, report).await
+            held_reads::read_ended(sink, worker_id, &start, report).await
         } else {
             sink.pass_ended(worker_id, pass.job(), pass.run(), pass_end(report))
                 .await

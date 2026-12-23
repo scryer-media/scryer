@@ -5,12 +5,13 @@
 use chrono::Utc;
 use scryer_domain::{
     DiscImportTitle, DiscImportTitleState, LibraryPermission, OpticalAnswersGiven, OpticalCopyMode,
-    OpticalDiscType, OpticalExistingFiles, OpticalImport, OpticalImportState, OpticalReadPhase,
-    OpticalReadQueued, OpticalReadReservation, OpticalReaderKind, OpticalSelectedTitle,
-    OpticalTitleReason, User,
+    OpticalDiscPlace, OpticalDiscType, OpticalExistingFiles, OpticalImport, OpticalImportState,
+    OpticalPlace, OpticalReadPhase, OpticalReadQueued, OpticalReadReservation, OpticalReaderKind,
+    OpticalSelectedTitle, OpticalTitleReason, OpticalUploadReason, User,
 };
 
 use super::{folder, refusal, settings};
+use crate::transcode_profiles::TranscodeProfile;
 use crate::transcoding::jobs::{
     OpticalRead, OpticalReadFile, TranscodeExecutorKind, TranscodeJob, TranscodeJobState,
     TranscodeLedger, TranscodeSubject, plan::TranscodePlan,
@@ -103,8 +104,18 @@ struct PlannedRead {
     read: OpticalRead,
     /// Bytes Scryer's scratch needs, and the worker's.
     required: u64,
+    /// The same when the disc stays on the worker that reads it.
+    required_on_worker: u64,
     /// The titles to confirm with the start; `None` leaves the selection.
     selection: Option<Vec<OpticalSelectedTitle>>,
+}
+
+impl PlannedRead {
+    /// Leave the disc on the worker that reads it.
+    fn stay_on_worker(&mut self) {
+        self.read.place = OpticalDiscPlace::Worker;
+        self.required = self.required_on_worker;
+    }
 }
 
 /// A start with every check made that needs no reservation.
@@ -121,6 +132,7 @@ pub(super) struct ReadyStart {
     quality_profile_id: String,
     scratch: std::path::PathBuf,
     mode: OpticalCopyMode,
+    place: OpticalPlace,
     planned: PlannedRead,
     answers: Option<OpticalAnswersGiven>,
     free: u64,
@@ -298,11 +310,27 @@ impl AppUseCase {
         if mode == OpticalCopyMode::WholeDisc {
             self.ensure_optical_reader_ready(&row, &planned.read.readers)?;
         }
+        let place = match mode {
+            OpticalCopyMode::WholeDisc => {
+                self.optical_disc_place(
+                    &row,
+                    disc_type,
+                    &transcode_profile,
+                    !titles.is_empty(),
+                    &planned.read,
+                )
+                .await?
+            }
+            OpticalCopyMode::SelectedTitles => OpticalPlace::default(),
+        };
+        if place.place == OpticalDiscPlace::Worker {
+            planned.stay_on_worker();
+        }
         let read = &mut planned.read;
         let total = read.total_bytes();
         if let Some(start) = read
             .start("", &row.id, 1, 0, Utc::now())
-            .filter(|start| start.keep.is_some())
+            .filter(|start| start.keep.is_some() && !read.stays_on_worker())
         {
             let held = self
                 .services
@@ -335,6 +363,7 @@ impl AppUseCase {
             quality_profile_id,
             scratch,
             mode,
+            place,
             planned,
             answers,
             free,
@@ -351,6 +380,7 @@ impl AppUseCase {
             quality_profile_id,
             scratch,
             mode,
+            place,
             planned,
             answers,
             free,
@@ -409,6 +439,7 @@ impl AppUseCase {
             held_bytes: held,
             free_bytes: free,
             copy_mode: mode,
+            disc_place: place,
             answers,
             at: now,
         };
@@ -640,9 +671,8 @@ impl AppUseCase {
         // title until a selection is confirmed), and the disc once more when
         // Scryer's own worker reads it into the same volume.
         let local = local_ffmpeg::is_local(&row.worker_id);
-        let required = disc_bytes
-            .saturating_add(titles_bytes)
-            .saturating_add(if local { disc_bytes } else { 0 });
+        let required_on_worker = titles_bytes.saturating_add(if local { disc_bytes } else { 0 });
+        let required = disc_bytes.saturating_add(required_on_worker);
         Ok(PlannedRead {
             read: OpticalRead::new(
                 row.worker_id.clone(),
@@ -652,6 +682,7 @@ impl AppUseCase {
                 files,
             ),
             required,
+            required_on_worker,
             selection,
         })
     }
@@ -730,6 +761,7 @@ impl AppUseCase {
         Ok(PlannedRead {
             read,
             required,
+            required_on_worker: required,
             selection,
         })
     }
@@ -760,6 +792,76 @@ impl AppUseCase {
             refusal::SELECTION_LOCKED,
             "A chosen title already runs or was placed; the selection stays as it is.",
         ))
+    }
+
+    /// Where a read of the whole disc leaves the disc: on the worker that
+    /// reads it whenever that worker can make the titles from it, else with
+    /// Scryer, and then why.
+    pub(crate) async fn optical_disc_place(
+        &self,
+        row: &OpticalImport,
+        disc_type: OpticalDiscType,
+        profile: &TranscodeProfile,
+        titles_chosen: bool,
+        read: &OpticalRead,
+    ) -> AppResult<OpticalPlace> {
+        // A DVD's title is stretches of sectors only its own files place.
+        if disc_type == OpticalDiscType::Dvd {
+            return Ok(OpticalPlace::uploaded(OpticalUploadReason::DiscFormat));
+        }
+        // Titles are chosen from a disc Scryer can show.
+        if !titles_chosen {
+            return Ok(OpticalPlace::uploaded(OpticalUploadReason::TitlesNotChosen));
+        }
+        let connections = &self.services.config.transcode_worker_connections;
+        let holds_reads = connections
+            .optical_workers()
+            .into_iter()
+            .filter(|worker| worker.worker_id == row.worker_id)
+            .filter_map(|worker| worker.optical)
+            .any(|optical| optical.hold_reads);
+        if !holds_reads {
+            return Ok(OpticalPlace::uploaded(OpticalUploadReason::WorkerTooOld));
+        }
+        let check_in = self
+            .transcode_worker_view(&row.worker_id)
+            .await?
+            .worker
+            .check_in;
+        let able = |able: &dyn Fn(&crate::transcoding::workers::WorkerCheckIn) -> bool| {
+            check_in.as_ref().is_some_and(able)
+        };
+        if profile.is_remux() {
+            if !able(&crate::transcoding::jobs::copies_disc_titles) {
+                return Ok(OpticalPlace::uploaded(
+                    OpticalUploadReason::WorkerCannotCopy,
+                ));
+            }
+        } else {
+            use crate::transcoding::jobs::plan;
+            // Its titles are encoded where the disc is, by that worker.
+            let needs = plan::EncoderNeeds::least_of(profile)?;
+            let depths = self.transcode_queue().encoder_depths(&row.worker_id);
+            let encodes = self.worker_makes_titles(&row.worker_id)
+                && able(&|check_in| {
+                    plan::choose_encoder_for(needs.as_ref(), check_in, depths.as_deref()).is_some()
+                });
+            if !encodes {
+                return Ok(OpticalPlace::uploaded(OpticalUploadReason::ProfileEncodes));
+            }
+        }
+        // What Scryer has of the disc is not read and sent for nothing.
+        if row.disc_is_here() {
+            return Ok(OpticalPlace::uploaded(OpticalUploadReason::AlreadyStarted));
+        }
+        if let Some(start) = read
+            .start("", &row.id, 1, 0, Utc::now())
+            .filter(|start| start.keep.is_some())
+            && connections.held_optical_read(&start).await.bytes > 0
+        {
+            return Ok(OpticalPlace::uploaded(OpticalUploadReason::AlreadyStarted));
+        }
+        Ok(OpticalPlace::WORKER)
     }
 
     /// Refuse a read the drive's worker has too little scratch for, when it
@@ -876,7 +978,9 @@ fn needs_the_disc(title: &DiscImportTitle) -> bool {
     match title.state {
         DiscImportTitleState::Pending => true,
         DiscImportTitleState::Held => title.reason_code.as_deref().is_some_and(|code| {
-            refusal::FILE_HOLD_CODES.contains(&code) || OpticalTitleReason::parse(code).is_some()
+            refusal::FILE_HOLD_CODES.contains(&code)
+                || OpticalTitleReason::parse(code).is_some()
+                || refusal::CopyLost::parse(code).is_some()
         }),
         DiscImportTitleState::Running
         | DiscImportTitleState::Placed

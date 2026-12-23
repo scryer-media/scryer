@@ -2763,7 +2763,13 @@ impl AppUseCase {
         let state = self.optical_previews_state();
         let texts = match end.outcome {
             TranscodePassOutcome::Done => end.menu_text.clone(),
-            TranscodePassOutcome::Refused | TranscodePassOutcome::Failed => None,
+            TranscodePassOutcome::Refused
+            | TranscodePassOutcome::Failed
+            | TranscodePassOutcome::CopyLost(_)
+            | TranscodePassOutcome::TitleChanged
+            | TranscodePassOutcome::TitleNoRoom
+            | TranscodePassOutcome::TitleJoinFailed(_)
+            | TranscodePassOutcome::AudioPhase => None,
             TranscodePassOutcome::NotHeld
             | TranscodePassOutcome::Cancelled
             | TranscodePassOutcome::MappedReadFailed => {

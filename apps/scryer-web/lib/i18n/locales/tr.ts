@@ -7586,6 +7586,10 @@ const tr: LocaleDictionary = {
     "Çalışanının yeniden bağlanması bekleniyor.",
   "transcoding.job.reason.waitingForDisc":
     "Diskinin sürücüye geri takılmasını bekliyor.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Diskinin kopyasını tutan çalışan bekleniyor.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Diskinin kopyasını tutan çalışanda boş alan bekleniyor.",
   "transcoding.job.reason.waitingToReadAgain":
     "Başarısız bir denemeden sonra diskini yeniden okumayı bekliyor.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7646,6 +7650,12 @@ const tr: LocaleDictionary = {
     "Diskteki filmin bir kısmı diğerleriyle aynı parçalara sahip değil, bu yüzden film dosyası oluşturulmadı. Disk olduğu gibi bırakıldı.",
   "transcoding.job.reason.discSourceChanged":
     "Diskin video dosyaları iş kuyruğa alındıktan sonra değişti, bu yüzden film dosyası oluşturulmadı. İçe aktarma inceleme için bekletiliyor.",
+  "transcoding.job.reason.discCopyGone":
+    "Çalışanda diskin kopyası artık yok, bu yüzden dosya oluşturulmadı. Diski tekrar okuyun.",
+  "transcoding.job.reason.discTitleChanged":
+    "Başlığın çalışandaki dosyası kodlama sırasında değişti, bu yüzden dosya oluşturulmadı. İçe aktarmayı yeniden deneyin.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Çalışandaki diskin kopyası hasarlı, bu yüzden dosya oluşturulmadı. Diski tekrar okuyun.",
   "transcoding.job.reason.discAppendFailed":
     "Diskteki filmin bir kısmı film dosyasına eklenemedi. Disk olduğu gibi bırakıldı.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17050,6 +17060,8 @@ const tr: LocaleDictionary = {
     "Disk okunamadı, bu yüzden önizleme yapılacak bir kopya yok.",
   "optical.preview.selectedTitlesOnly":
     "Önizlemeler diskin tamamının kopyasını gerektirir. Bu içe aktarma yalnızca seçtiğiniz başlıkları kopyalar.",
+  "optical.preview.discOnWorker":
+    "Önizlemeler diskin Scryer'da bir kopyasını gerektirir. Bu disk, onu okuyan çalışanda kalır.",
   "optical.preview.waiting": "Önizleme yapan bir worker bekleniyor…",
   "optical.preview.running": "Önizleme yapılıyor…",
   "optical.preview.failed": "Önizleme yapılamadı.",
@@ -17097,6 +17109,20 @@ const tr: LocaleDictionary = {
   "optical.copy.wholeDisc": "Diskin tamamı",
   "optical.copy.wholeDiscHelp":
     "Diskteki her şeyi kopyalar. Başlıkları disk okunurken ve daha sonra disk olmadan seçebilirsiniz.",
+  "optical.place.worker":
+    "Disk, onu okuyan çalışanda kalır. Çalışan başlıkları oluşturur ve Scryer'a yalnızca onları gönderir.",
+  "optical.place.profileEncodes":
+    "Diski okuyan çalışan başlıklarını kalite profiliyle kodlayamadığı için diskin tamamı Scryer'a gönderilir.",
+  "optical.place.discFormat":
+    "DVD olduğu için diskin tamamı Scryer'a gönderilir.",
+  "optical.place.titlesNotChosen":
+    "Okumadan önce başlık seçilmediği için diskin tamamı Scryer'a gönderilir.",
+  "optical.place.workerTooOld":
+    "Çalışanın sürümü kendi kopyasından başlık oluşturamadığı için diskin tamamı Scryer'a gönderilir.",
+  "optical.place.workerCannotCopy":
+    "Çalışan başlıklarını kopyalayamadığı için diskin tamamı Scryer'a gönderilir.",
+  "optical.place.alreadyStarted":
+    "Önceki bir okuma bir kısmını zaten gönderdiği için diskin tamamı Scryer'a gönderilir.",
   "optical.copy.selectedTitles": "Yalnızca seçtiğim başlıklar (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Blu-ray ve UHD içindir. Başlıkları okumadan önce seçersiniz. Disk menüsü, görüntüler ve klipler diskin tamamını gerektirir; sonradan başlık eklemek için disk yeniden gerekir.",
@@ -17271,6 +17297,10 @@ const tr: LocaleDictionary = {
     "MakeMKV bu başlıktan bir dosya oluşturamadı. Yeniden okuyun ya da diskin tamamını kopyalayın.",
   "optical.refusal.titleNotRead":
     "Bu başlık okunmadı. Diski yeniden takın ve tekrar okuyun.",
+  "optical.refusal.workerCopyGone":
+    "Çalışanda bu diskin kopyası artık yok. Diski yeniden takın ve tekrar okuyun.",
+  "optical.refusal.workerCopyDamaged":
+    "Çalışandaki bu diskin kopyası hasarlı. Diski yeniden takın ve tekrar okuyun.",
   "optical.read.stoppedTitle": "Okuma sona ermeden durdu",
   "optical.read.stoppedUnknown":
     "Okuma, Scryer'ın belirleyemediği bir nedenle durdu.",

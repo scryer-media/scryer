@@ -143,6 +143,8 @@ fn disc_worker() -> CheckIn {
                 label: Some("Synthetic drive".into()),
             }],
             resume_reads: true,
+            hold_reads: false,
+            title_builds: None,
         }),
         ..check_in()
     }

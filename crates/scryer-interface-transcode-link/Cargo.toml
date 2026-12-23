@@ -12,12 +12,12 @@ chrono = { workspace = true }
 h2 = "0.4"
 http = "1"
 scryer-application = { path = "../scryer-application" }
-scryer-matroska-join = { path = "../scryer-matroska-join" }
+scryer-matroska-join = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "eb077cc29a266c8280ce4cf07e3e8ec22fa1626a" }
 # The worker link and its command types, not yet released: pinned to a commit.
-scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "1bf54ae01ddc18b5e071c3d85ff3e7b9d1dc3c9c" }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "1bf54ae01ddc18b5e071c3d85ff3e7b9d1dc3c9c" }
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "eb077cc29a266c8280ce4cf07e3e8ec22fa1626a" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "eb077cc29a266c8280ce4cf07e3e8ec22fa1626a" }
 tokio = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
+scryer-matroska-join = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "eb077cc29a266c8280ce4cf07e3e8ec22fa1626a", features = ["test-support"] }

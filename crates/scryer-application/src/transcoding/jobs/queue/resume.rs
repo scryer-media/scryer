@@ -14,11 +14,14 @@ use super::super::resume::{
     ResumePoint, SegmentTimes, StartedOver, TrackMark, TranscodeResume, place_opus_tracks,
     starts_over,
 };
+use super::super::worker_title::{PassTitle, WorkerTitle, phase_check};
 use super::super::{
     AssemblySide, AssemblySideEnd, AssemblySideTrack, TranscodeAssembler, TranscodeJob,
     TranscodePiece, refusal,
 };
 use super::{TranscodeQueue, TranscodeRunAnswer, remove_scratch_file};
+use scryer_transcode_link::kept_title::PhaseCheck;
+
 use crate::disk::{Disk, Open};
 use crate::transcoding::workers::check_in::WorkerFfmpeg;
 use crate::{AppResult, AppUseCase};
@@ -47,6 +50,8 @@ pub(crate) fn resume_basis(
     let mut plain = pass.clone();
     plain.resume = None;
     plain.threads = None;
+    // The title's file is the source, hashed below.
+    plain.title = None;
     // Each Opus track's grid is the source's, and where it restarts is the
     // run's own.
     plain.opus.clear();
@@ -65,7 +70,15 @@ pub(crate) fn resume_basis(
     hasher.update(b"\0");
     hasher.update(job.source_path.as_bytes());
     hasher.update(&job.source_size.to_le_bytes());
+    if let Some(title) = worker_title(job) {
+        hasher.update(&title.file.blake3);
+    }
     hasher.finalize().to_hex().to_string()
+}
+
+/// The title `job` encodes that only its worker has.
+fn worker_title(job: &TranscodeJob) -> Option<&WorkerTitle> {
+    job.disc.as_ref()?.worker_title.as_ref()
 }
 
 /// The path of a run's side stream upload, as every executor names it.
@@ -187,6 +200,9 @@ pub(crate) struct ResumePlan {
     confirmed_segments: u32,
     pass_resume: Option<PassResume>,
     pass_opus: BTreeMap<usize, PassOpus>,
+    /// Where the run takes the decoders of a title only its worker has to
+    /// start, for the worker to check.
+    phases: Vec<PhaseCheck>,
     start: RunStart,
     remove: Vec<String>,
 }
@@ -212,6 +228,10 @@ fn resume_key(job: &TranscodeJob, pass: &TranscodePass, ffmpeg: Option<&WorkerFf
     hasher.update(b"\0");
     hasher.update(&serde_json::to_vec(&job.ledger.opus_grids).unwrap_or_default());
     hasher.update(b"\0");
+    if let Some(title) = worker_title(job) {
+        hasher.update(&serde_json::to_vec(&title.phases).unwrap_or_default());
+        hasher.update(b"\0");
+    }
     hasher.update(resume_basis(job, pass, ffmpeg).as_bytes());
     hasher.finalize().to_hex().to_string()
 }
@@ -430,6 +450,10 @@ async fn plan_with(
         confirmed_segments: job.confirmed_segments,
         pass_resume: pass.resume,
         pass_opus: pass.opus,
+        phases: match pass.title {
+            Some(PassTitle::Use(title)) => title.phases,
+            Some(PassTitle::Build) | None => Vec::new(),
+        },
         start,
         remove,
     }
@@ -451,6 +475,16 @@ async fn apply_plan(
     job.confirmed_segments = plan.confirmed_segments;
     pass.resume = plan.pass_resume;
     pass.opus = plan.pass_opus;
+    if let Some(title) = job
+        .disc
+        .as_mut()
+        .and_then(|disc| disc.worker_title.as_mut())
+    {
+        title.ask(&plan.phases);
+    }
+    if let Some(PassTitle::Use(title)) = &mut pass.title {
+        title.phases = plan.phases;
+    }
     plan.start
 }
 
@@ -469,7 +503,8 @@ fn drop_pieces(job: &mut TranscodeJob, remove: &mut Vec<String>) {
 /// up to where every copied track in it can be continued. Everything else
 /// the job held is deleted by its recorded path. All of it is dropped, and
 /// the run starts over, when it was made with another pass, ffmpeg or
-/// source than this run's. A disc job's copy pass keeps nothing.
+/// source than this run's. A disc job's copy pass keeps nothing, and so
+/// does the pass in which a title's worker makes its file.
 async fn decide(
     reader: &Reader<'_>,
     scratch: Option<&Path>,
@@ -488,6 +523,9 @@ async fn decide(
     };
     pass.resume = None;
     pass.opus.clear();
+    if let Some(PassTitle::Use(title)) = &mut pass.title {
+        title.phases.clear();
+    }
     let basis = resume_basis(job, pass, ffmpeg);
     if job
         .ledger
@@ -498,7 +536,8 @@ async fn decide(
         // Another source, perhaps: its streams are measured again.
         job.ledger.opus_grids = None;
     }
-    if pass.remux.is_none() {
+    let copies = pass.remux.is_some() || pass.builds_title();
+    if !copies {
         let grids = opus_grids(reader, job, pass).await;
         pass.opus = grids
             .into_iter()
@@ -514,7 +553,7 @@ async fn decide(
             })
             .collect();
     }
-    if pass.remux.is_some() {
+    if copies {
         // A DVD title keeps the pieces of the items it copied; the item this
         // run copies is copied from its start.
         let kept = job.disc.as_ref().map_or(0, |disc| disc.copied_items());
@@ -654,7 +693,11 @@ async fn decide(
             info!(job_id = %job.id, run, track = index, "an Opus track of a transcode run is made again from the source's start");
         }
     }
+    let phases = asked_phases(job, pass, &point);
     pass.opus = point.opus;
+    if let Some(PassTitle::Use(title)) = &mut pass.title {
+        title.phases = phases;
+    }
     let starts = point.starts;
     let held_any = point.resume.is_some();
     pass.resume = point.resume;
@@ -684,13 +727,53 @@ async fn place_opus(
     video: Option<HeldVideo>,
     cuts: &mut [CutSide],
 ) -> ResumePoint {
-    let (point, over) = place_opus_tracks(reader, &job.source_path, pass, video, cuts).await;
+    let placed = match worker_title(job) {
+        Some(title) => place_opus_tracks(&title, &job.source_path, pass, video, cuts).await,
+        None => place_opus_tracks(reader, &job.source_path, pass, video, cuts).await,
+    };
+    let (point, over) = placed;
     if !reader.asked() {
         for (index, failure) in over {
             info!(job_id = %job.id, run = job.run, track = index, reason = failure.code.as_deref().unwrap_or_default(), detail = %failure.detail, "an Opus track of a transcode run is made again from the source's start: its source packets near where the run goes on lie on no one phase");
         }
     }
     point
+}
+
+/// Where a run that starts at `point` takes the decoder of each Opus track
+/// it goes on with to start.
+fn asked_phases(job: &TranscodeJob, pass: &TranscodePass, point: &ResumePoint) -> Vec<PhaseCheck> {
+    let (Some(resume), Some(origin)) = (point.resume, point.origin_ms) else {
+        return Vec::new();
+    };
+    // From the source's first packet the decoder starts where the track's
+    // own grid was measured.
+    if resume.seek_cs == 0 {
+        return Vec::new();
+    }
+    point
+        .opus
+        .iter()
+        .filter(|(_, entry)| entry.trim_samples.is_some())
+        .filter_map(|(index, entry)| {
+            let PlannedTrack::Opus { stream, .. } = pass.tracks.get(*index)? else {
+                return None;
+            };
+            let ask = PhaseAsk {
+                seek_ms: origin + i64::from(resume.seek_cs) * 10,
+                seam_ms: point.starts.get(*index).copied().flatten()?.ts(),
+                grid: *job.ledger.opus_grids.as_ref()?.get(index)?,
+            };
+            Some(phase_check(*stream, ask, entry.grid.key_offset))
+        })
+        .collect()
+}
+
+#[async_trait]
+impl PhaseReader for &WorkerTitle {
+    async fn phase(&self, _: PathBuf, stream: u32, ask: PhaseAsk) -> Result<i64, PhaseMiss> {
+        WorkerTitle::phase(self, stream, ask)
+    }
 }
 
 #[async_trait]
@@ -794,7 +877,11 @@ async fn opus_grids(
         return grids;
     }
     for (index, stream) in opus {
-        match reader.grid(PathBuf::from(&job.source_path), stream).await {
+        let measured = match worker_title(job) {
+            Some(title) => title.grid(stream),
+            None => reader.grid(PathBuf::from(&job.source_path), stream).await,
+        };
+        match measured {
             Ok(grid) => {
                 grids.insert(index, grid);
             }
@@ -874,6 +961,7 @@ mod tests {
             pieces: Vec::new(),
             resume: None,
             opus_grids: None,
+            phases: Vec::new(),
             confirmed_segments: 3,
             pass_resume: None,
             pass_opus: BTreeMap::new(),

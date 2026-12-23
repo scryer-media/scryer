@@ -7692,6 +7692,10 @@ const fi: LocaleDictionary = {
     "Odotetaan työntekijän yhdistämistä uudelleen.",
   "transcoding.job.reason.waitingForDisc":
     "Odottaa, että sen levy asetetaan takaisin asemaan.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Odotetaan työntekijää, jolla on kopio sen levystä.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Odotetaan vapaata tilaa työntekijällä, jolla on kopio sen levystä.",
   "transcoding.job.reason.waitingToReadAgain":
     "Odottaa levynsä lukemista uudelleen epäonnistuneen yrityksen jälkeen.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7752,6 +7756,12 @@ const fi: LocaleDictionary = {
     "Yhdessä levyn elokuvan osassa ei ole samoja raitoja kuin muissa, joten elokuvatiedostoa ei tehty. Levy jätettiin ennalleen.",
   "transcoding.job.reason.discSourceChanged":
     "Levyn videotiedostot muuttuivat sen jälkeen, kun työ lisättiin jonoon, joten elokuvatiedostoa ei tehty. Tuonti odottaa tarkastusta.",
+  "transcoding.job.reason.discCopyGone":
+    "Työntekijällä ei ole enää kopiota levystä, joten tiedostoa ei tehty. Lue levy uudelleen.",
+  "transcoding.job.reason.discTitleChanged":
+    "Nimikkeen tiedosto työntekijällä muuttui koodauksen aikana, joten tiedostoa ei tehty. Yritä tuontia uudelleen.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Työntekijän kopio levystä on vioittunut, joten tiedostoa ei tehty. Lue levy uudelleen.",
   "transcoding.job.reason.discAppendFailed":
     "Levyn elokuvan osan lisääminen elokuvatiedostoon epäonnistui. Levy jätettiin ennalleen.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17279,6 +17289,8 @@ const fi: LocaleDictionary = {
     "Levyä ei voitu lukea, joten esikatselujen tekemiseen ei ole kopiota.",
   "optical.preview.selectedTitlesOnly":
     "Esikatselut vaativat kopion koko levystä. Tämä tuonti kopioi vain valitsemasi nimikkeet.",
+  "optical.preview.discOnWorker":
+    "Esikatselut vaativat levyn kopion Scryerissä. Tämä levy pysyy työntekijällä, joka luki sen.",
   "optical.preview.waiting": "Odotetaan workeria, joka tekee esikatseluja…",
   "optical.preview.running": "Esikatselua tehdään…",
   "optical.preview.failed": "Esikatselua ei voitu tehdä.",
@@ -17326,6 +17338,20 @@ const fi: LocaleDictionary = {
   "optical.copy.wholeDisc": "Koko levy",
   "optical.copy.wholeDiscHelp":
     "Kopioi kaiken levyllä olevan. Voit valita nimikkeet lukemisen aikana ja myöhemmin ilman levyä.",
+  "optical.place.worker":
+    "Levy pysyy työntekijällä, joka lukee sen. Työntekijä tekee nimikkeet ja lähettää vain ne Scryeriin.",
+  "optical.place.profileEncodes":
+    "Koko levy lähetetään Scryeriin, koska sen lukeva työntekijä ei voi koodata sen nimikkeitä laatuprofiililla.",
+  "optical.place.discFormat":
+    "Koko levy lähetetään Scryeriin, koska se on DVD.",
+  "optical.place.titlesNotChosen":
+    "Koko levy lähetetään Scryeriin, koska yhtään nimikettä ei valittu ennen lukua.",
+  "optical.place.workerTooOld":
+    "Koko levy lähetetään Scryeriin, koska työntekijän versio ei osaa tehdä nimikkeitä omasta kopiostaan.",
+  "optical.place.workerCannotCopy":
+    "Koko levy lähetetään Scryeriin, koska työntekijä ei voi kopioida sen nimikkeitä.",
+  "optical.place.alreadyStarted":
+    "Koko levy lähetetään Scryeriin, koska aiempi luku lähetti jo osan siitä.",
   "optical.copy.selectedTitles": "Vain valitsemani nimikkeet (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Blu-ray- ja UHD-levyille. Valitset nimikkeet ennen lukemista. Levyn valikko, kuvat ja näytteet vaativat koko levyn, ja nimikkeen lisääminen myöhemmin vaatii levyn uudelleen.",
@@ -17499,6 +17525,10 @@ const fi: LocaleDictionary = {
     "MakeMKV ei voinut luoda tiedostoa tästä nimikkeestä. Lue se uudelleen tai kopioi koko levy.",
   "optical.refusal.titleNotRead":
     "Tätä nimikettä ei luettu. Aseta levy takaisin ja lue se uudelleen.",
+  "optical.refusal.workerCopyGone":
+    "Työntekijällä ei ole enää kopiota tästä levystä. Aseta levy takaisin ja lue se uudelleen.",
+  "optical.refusal.workerCopyDamaged":
+    "Työntekijän kopio tästä levystä on vioittunut. Aseta levy takaisin ja lue se uudelleen.",
   "optical.read.stoppedTitle": "Luku pysähtyi ennen loppua",
   "optical.read.stoppedUnknown":
     "Luku pysähtyi syystä, jota Scryer ei pystynyt nimeämään.",

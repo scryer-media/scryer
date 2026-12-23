@@ -10571,6 +10571,15 @@ pub struct PendingImportCursor {
     pub import_id: String,
 }
 
+/// An open optical import whose read delivered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReadyOpticalImport {
+    pub id: String,
+    pub read_job_id: Option<String>,
+    pub copy_mode: scryer_domain::OpticalCopyMode,
+    pub disc_place: scryer_domain::OpticalDiscPlace,
+}
+
 #[async_trait]
 pub trait ImportRepository: Send + Sync {
     /// Claim this worker's drive for navigation, without starting an import.
@@ -11121,9 +11130,7 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
-    async fn ready_optical_imports(
-        &self,
-    ) -> AppResult<Vec<(String, Option<String>, scryer_domain::OpticalCopyMode)>> {
+    async fn ready_optical_imports(&self) -> AppResult<Vec<ReadyOpticalImport>> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),
         ))

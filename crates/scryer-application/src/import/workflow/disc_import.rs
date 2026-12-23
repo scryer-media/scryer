@@ -645,27 +645,36 @@ pub(crate) async fn settle_ended_disc_copies(
 }
 
 /// The titles whose copies ended without a file end with them: cancelled
-/// for a cancel, failed with the job's reason otherwise. A title another
-/// job runs now is left as it is.
+/// for a cancel, held for their disc to be read again when its worker lost
+/// its copy, failed with the job's reason otherwise. A title another job
+/// runs now is left as it is.
 async fn end_disc_titles(app: &AppUseCase, ended: &[EndedDiscCopy]) {
     let at = Utc::now();
     let changes: Vec<DiscImportTitleChange> = ended
         .iter()
         .map(|copy| {
             let cancelled = copy.end.state == "cancelled";
+            let lost = copy
+                .end
+                .reason_code
+                .as_deref()
+                .and_then(crate::transcoding::jobs::refusal::JobReason::parse)
+                .and_then(crate::transcoding::jobs::refusal::JobReason::lost_copy)
+                .filter(|_| !cancelled);
             // A failed title always says something of why.
             let reason_code = copy.end.reason_code.clone().or_else(|| {
                 (!cancelled).then(|| crate::optical::ImportReason::TitleFailed.code().to_string())
             });
+            let (state, reason_code) = match lost {
+                Some(lost) => (DiscImportTitleState::Held, Some(lost.code().to_string())),
+                None if cancelled => (DiscImportTitleState::Cancelled, reason_code),
+                None => (DiscImportTitleState::Failed, reason_code),
+            };
             DiscImportTitleChange {
                 import_id: copy.import_id.clone(),
                 disc_title_id: copy.disc_title_id.clone(),
                 from: vec![DiscImportTitleState::Pending, DiscImportTitleState::Running],
-                state: if cancelled {
-                    DiscImportTitleState::Cancelled
-                } else {
-                    DiscImportTitleState::Failed
-                },
+                state,
                 job_id: Some(copy.end.job_id.clone()),
                 reason_code,
                 reason_facts_json: None,

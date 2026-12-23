@@ -5,6 +5,7 @@ import {
   opticalRefusalMessage,
 } from "./optical-error-message.ts";
 import type {
+  OpticalDiscPlace,
   OpticalImport,
   OpticalImportState,
   OpticalReaderKind,
@@ -29,6 +30,8 @@ export type OpticalImportFacts = {
   attentionCode: string | null;
   totalBytes: number;
   receivedBytes: number;
+  /** Where the read leaves the disc's files. */
+  discPlace: OpticalDiscPlace;
   /** How far the worker's reader has read the disc; null when unknown. */
   readerProgress: {
     readBytes: number;
@@ -223,7 +226,12 @@ export type OpticalReadProgress = {
 export function opticalReadProgress(
   facts: Pick<
     OpticalImportFacts,
-    "state" | "readPhase" | "totalBytes" | "receivedBytes" | "readerProgress"
+    | "state"
+    | "readPhase"
+    | "totalBytes"
+    | "receivedBytes"
+    | "discPlace"
+    | "readerProgress"
   >,
 ): OpticalReadProgress | null {
   if (facts.state !== "OPEN" || facts.readPhase !== "READING") return null;
@@ -234,6 +242,15 @@ export function opticalReadProgress(
       stage: "WORKER_READ",
       fraction: Math.min(read / reader.totalBytes, 1),
       doneBytes: read,
+      totalBytes: reader.totalBytes,
+    };
+  }
+  // What stays on the worker is not copied: its read ends with its reader.
+  if (reader && facts.discPlace === "WORKER") {
+    return {
+      stage: "WORKER_READ",
+      fraction: 1,
+      doneBytes: reader.totalBytes,
       totalBytes: reader.totalBytes,
     };
   }
@@ -369,6 +386,7 @@ export function opticalImportFacts(
     | "attentionCode"
     | "totalBytes"
     | "receivedBytes"
+    | "discPlace"
     | "readerReadBytes"
     | "readerTotalBytes"
     | "readerPhase"
@@ -386,6 +404,7 @@ export function opticalImportFacts(
     attentionCode: row.attentionCode,
     totalBytes: byteCount(row.totalBytes),
     receivedBytes: byteCount(row.receivedBytes),
+    discPlace: row.discPlace,
     readerProgress:
       readerRead === null || readerTotal === null || readerPhase === null
         ? null

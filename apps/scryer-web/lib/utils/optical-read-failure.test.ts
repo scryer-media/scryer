@@ -119,6 +119,19 @@ test("a title its own read did not deliver waits for another read by MakeMKV", (
   assert.equal(opticalReaderChoosable(ready, [missing]), false);
 });
 
+test("a title whose worker lost its copy waits for another read of the disc", () => {
+  const ready = { ...failed, readPhase: "READY" } as const;
+  for (const reasonCode of [
+    "OPTICAL_WORKER_COPY_GONE",
+    "OPTICAL_WORKER_COPY_DAMAGED",
+  ]) {
+    const lost = { state: "HELD", reasonCode, reasonFacts: null } as const;
+    // Trying the title alone again would only miss the same copy.
+    assert.equal(opticalTitleNotDelivered(lost), true, reasonCode);
+    assert.equal(opticalCanReadAgain(ready, [lost]), true, reasonCode);
+  }
+});
+
 test("MakeMKV is offered for a Blu-ray, never for a DVD", () => {
   assert.deepEqual(
     opticalReaderOptions(failed).map((option) => [

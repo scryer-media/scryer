@@ -69,6 +69,8 @@ query OpticalImport($id: ID!) {
     readerTotalBytes
     readerPhase
     copyMode
+    discPlace
+    discUploadReason
     titleScan
     titleScanCode
     titleId

@@ -14,10 +14,10 @@ use scryer_application::optical::{
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
     DiscImportTitle, DiscImportTitleState, MOST_OPTICAL_READ_ATTEMPTS, MediaFacet, OpticalCopyMode,
-    OpticalDiscRelease, OpticalDiscType, OpticalEjectCode, OpticalExistingFiles, OpticalImport,
-    OpticalImportState, OpticalReadAttempts, OpticalReadFailure, OpticalReadPhase,
+    OpticalDiscPlace, OpticalDiscRelease, OpticalDiscType, OpticalEjectCode, OpticalExistingFiles,
+    OpticalImport, OpticalImportState, OpticalReadAttempts, OpticalReadFailure, OpticalReadPhase,
     OpticalReaderKind, OpticalReaderPhase, OpticalSelectionPhase, OpticalTitleReason,
-    OpticalTitleScan,
+    OpticalTitleScan, OpticalUploadReason,
 };
 use scryer_interface_core::app_from_ctx;
 use scryer_interface_media::mappers::from_job_run_progress;
@@ -370,6 +370,66 @@ impl From<OpticalCopyModeValue> for OpticalCopyMode {
         match value {
             OpticalCopyModeValue::WholeDisc => Self::WholeDisc,
             OpticalCopyModeValue::SelectedTitles => Self::SelectedTitles,
+        }
+    }
+}
+
+/// Where a read leaves the disc its titles are made from.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalDiscPlace", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalDiscPlaceValue {
+    /// In Scryer's scratch: the worker sends every file it read.
+    Scryer,
+    /// On the worker that read it, which makes the titles from its own copy
+    /// and sends only those.
+    Worker,
+}
+
+impl From<OpticalDiscPlace> for OpticalDiscPlaceValue {
+    fn from(value: OpticalDiscPlace) -> Self {
+        match value {
+            OpticalDiscPlace::Scryer => Self::Scryer,
+            OpticalDiscPlace::Worker => Self::Worker,
+        }
+    }
+}
+
+/// Why a whole disc is sent to Scryer and does not stay on the worker that
+/// reads it. Each value is the `OPTICAL_*` code Scryer stores.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalUploadReason")]
+pub enum OpticalUploadReasonValue {
+    /// The quality profile encodes the titles, and the worker that reads the
+    /// disc cannot encode them from its own copy.
+    #[graphql(name = "OPTICAL_UPLOAD_PROFILE_ENCODES")]
+    ProfileEncodes,
+    /// A DVD's titles are copied from the disc folder Scryer has.
+    #[graphql(name = "OPTICAL_UPLOAD_DISC_FORMAT")]
+    DiscFormat,
+    /// No title was chosen before the read, and they are chosen with
+    /// previews of the disc Scryer has.
+    #[graphql(name = "OPTICAL_UPLOAD_TITLES_NOT_CHOSEN")]
+    TitlesNotChosen,
+    /// The worker's version cannot make titles from its own copy.
+    #[graphql(name = "OPTICAL_UPLOAD_WORKER_TOO_OLD")]
+    WorkerTooOld,
+    /// The worker reads discs, but cannot copy a title's streams.
+    #[graphql(name = "OPTICAL_UPLOAD_WORKER_CANNOT_COPY")]
+    WorkerCannotCopy,
+    /// Scryer has some of the disc from an earlier read already.
+    #[graphql(name = "OPTICAL_UPLOAD_ALREADY_STARTED")]
+    AlreadyStarted,
+}
+
+impl From<OpticalUploadReason> for OpticalUploadReasonValue {
+    fn from(value: OpticalUploadReason) -> Self {
+        match value {
+            OpticalUploadReason::ProfileEncodes => Self::ProfileEncodes,
+            OpticalUploadReason::DiscFormat => Self::DiscFormat,
+            OpticalUploadReason::TitlesNotChosen => Self::TitlesNotChosen,
+            OpticalUploadReason::WorkerTooOld => Self::WorkerTooOld,
+            OpticalUploadReason::WorkerCannotCopy => Self::WorkerCannotCopy,
+            OpticalUploadReason::AlreadyStarted => Self::AlreadyStarted,
         }
     }
 }
@@ -859,6 +919,12 @@ pub struct OpticalImportPayload {
     disc_eject_code: Option<OpticalEjectCodeValue>,
     /// What the last started read copies; the whole disc before one started.
     copy_mode: OpticalCopyModeValue,
+    /// Where the last started read leaves the disc; `SCRYER` before one
+    /// started.
+    disc_place: OpticalDiscPlaceValue,
+    /// Why the whole disc is sent to Scryer; null when it stays on its
+    /// worker, when only chosen titles are read, and before a read started.
+    disc_upload_reason: Option<OpticalUploadReasonValue>,
     /// Where MakeMKV's scan of the disc for its titles stands, which a read
     /// of chosen titles needs first.
     title_scan: OpticalTitleScanValue,
@@ -993,6 +1059,8 @@ impl OpticalImportPayload {
             disc_release,
             disc_eject_code: row.disc_eject_code.map(Into::into),
             copy_mode: row.copy_mode.into(),
+            disc_place: row.disc_place.place.into(),
+            disc_upload_reason: row.disc_place.upload_reason.map(Into::into),
             title_scan: row.title_scan.into(),
             title_scan_code: row.title_scan_code,
             total_bytes: long(row.total_bytes),

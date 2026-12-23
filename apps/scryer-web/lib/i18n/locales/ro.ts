@@ -7865,6 +7865,10 @@ const ro: LocaleDictionary = {
     "Se așteaptă reconectarea lucrătorului său.",
   "transcoding.job.reason.waitingForDisc":
     "Așteaptă ca discul său să fie pus înapoi în unitate.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Se așteaptă lucrătorul care are copia discului său.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Se așteaptă spațiu liber pe lucrătorul care are copia discului său.",
   "transcoding.job.reason.waitingToReadAgain":
     "Așteaptă să citească din nou discul după o încercare eșuată.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7925,6 +7929,12 @@ const ro: LocaleDictionary = {
     "O parte a filmului de pe disc nu are aceleași piste ca restul, așa că nu s-a creat niciun fișier film. Discul a rămas neschimbat.",
   "transcoding.job.reason.discSourceChanged":
     "Fișierele video ale discului s-au schimbat după ce lucrarea a fost pusă în coadă, așa că nu s-a creat niciun fișier film. Importul este reținut pentru revizuire.",
+  "transcoding.job.reason.discCopyGone":
+    "Lucrătorul nu mai are copia discului, așa că nu a fost creat niciun fișier. Citiți din nou discul.",
+  "transcoding.job.reason.discTitleChanged":
+    "Fișierul titlului de pe lucrător s-a schimbat în timpul codificării, așa că nu a fost creat niciun fișier. Reîncercați importul.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Copia discului de pe lucrător este deteriorată, așa că nu a fost creat niciun fișier. Citiți din nou discul.",
   "transcoding.job.reason.discAppendFailed":
     "Adăugarea unei părți a filmului de pe disc în fișierul film a eșuat. Discul a rămas neschimbat.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17652,6 +17662,8 @@ const ro: LocaleDictionary = {
     "Discul nu a putut fi citit, așa că nu există o copie din care să se facă previzualizări.",
   "optical.preview.selectedTitlesOnly":
     "Previzualizările au nevoie de o copie a întregului disc. Acest import copiază doar titlurile pe care le alegeți.",
+  "optical.preview.discOnWorker":
+    "Previzualizările au nevoie de o copie a discului în Scryer. Acest disc rămâne pe lucrătorul care l-a citit.",
   "optical.preview.waiting": "Se așteaptă un worker care face previzualizări…",
   "optical.preview.running": "Se face previzualizarea…",
   "optical.preview.failed": "Previzualizarea nu a putut fi făcută.",
@@ -17698,6 +17710,20 @@ const ro: LocaleDictionary = {
   "optical.copy.wholeDisc": "Întregul disc",
   "optical.copy.wholeDiscHelp":
     "Copiază tot ce se află pe disc. Puteți alege titlurile în timpul citirii și mai târziu, fără disc.",
+  "optical.place.worker":
+    "Discul rămâne pe lucrătorul care îl citește. Acesta creează titlurile și le trimite doar pe ele către Scryer.",
+  "optical.place.profileEncodes":
+    "Întregul disc este trimis către Scryer, deoarece lucrătorul care îl citește nu poate codifica titlurile cu profilul de calitate.",
+  "optical.place.discFormat":
+    "Întregul disc este trimis către Scryer, deoarece este un DVD.",
+  "optical.place.titlesNotChosen":
+    "Întregul disc este trimis către Scryer, deoarece niciun titlu nu a fost ales înainte de citire.",
+  "optical.place.workerTooOld":
+    "Întregul disc este trimis către Scryer, deoarece versiunea lucrătorului nu poate crea titluri din propria copie.",
+  "optical.place.workerCannotCopy":
+    "Întregul disc este trimis către Scryer, deoarece lucrătorul nu îi poate copia titlurile.",
+  "optical.place.alreadyStarted":
+    "Întregul disc este trimis către Scryer, deoarece o citire anterioară a trimis deja o parte din el.",
   "optical.copy.selectedTitles": "Doar titlurile pe care le aleg (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Pentru Blu-ray și UHD. Alegeți titlurile înainte de citire. Meniul discului, imaginile și clipurile au nevoie de întregul disc, iar adăugarea ulterioară a unui titlu necesită din nou discul.",
@@ -17874,6 +17900,10 @@ const ro: LocaleDictionary = {
     "MakeMKV nu a putut crea un fișier din acest titlu. Citiți-l din nou sau copiați întregul disc.",
   "optical.refusal.titleNotRead":
     "Acest titlu nu a fost citit. Introduceți din nou discul și citiți-l încă o dată.",
+  "optical.refusal.workerCopyGone":
+    "Lucrătorul nu mai are copia acestui disc. Introduceți din nou discul și citiți-l încă o dată.",
+  "optical.refusal.workerCopyDamaged":
+    "Copia acestui disc de pe lucrător este deteriorată. Introduceți din nou discul și citiți-l încă o dată.",
   "optical.read.stoppedTitle": "Citirea s-a oprit înainte de final",
   "optical.read.stoppedUnknown":
     "Citirea s-a oprit dintr-un motiv pe care Scryer nu l-a putut identifica.",

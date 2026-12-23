@@ -2262,10 +2262,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalImportProgressState and OpticalTitleStage, and
     // OpticalImportTitleCount is gone: 1479. The transcode queue at a glance
     // adds five objects, TranscodeJobStage and TranscodeWaitingFor (listed
-    // with the counts below): 1486.
+    // with the counts below): 1486. Where a read leaves its disc adds
+    // OpticalDiscPlace and OpticalUploadReason: 1488.
     assert_eq!(
         public_types.len(),
-        1486,
+        1488,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2641,7 +2642,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeJobStage and TranscodeWaitingFor: 365->367.
     assert!(public_type_names.contains(&"TranscodeJobStage"));
     assert!(public_type_names.contains(&"TranscodeWaitingFor"));
-    assert_eq!(kind_count("ENUM"), 367);
+    // OpticalDiscPlace and OpticalUploadReason: 367->369.
+    assert!(public_type_names.contains(&"OpticalUploadReason"));
+    assert_eq!(kind_count("ENUM"), 369);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

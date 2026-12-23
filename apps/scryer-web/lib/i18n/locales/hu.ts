@@ -7748,6 +7748,10 @@ const hu: LocaleDictionary = {
     "Várakozás a feldolgozója újracsatlakozására.",
   "transcoding.job.reason.waitingForDisc":
     "Várja, hogy a lemezét visszategyék a meghajtóba.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Várakozás arra a feldolgozóra, amelyiknél a lemezének másolata van.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Várakozás szabad helyre azon a feldolgozón, amelyiknél a lemezének másolata van.",
   "transcoding.job.reason.waitingToReadAgain":
     "Várja, hogy egy sikertelen próbálkozás után újra beolvashassa a lemezét.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7808,6 +7812,12 @@ const hu: LocaleDictionary = {
     "A lemez filmjének egyik részében nem ugyanazok a sávok vannak, mint a többiben, ezért nem készült filmfájl. A lemez változatlan maradt.",
   "transcoding.job.reason.discSourceChanged":
     "A lemez videofájljai megváltoztak, miután a feladat sorba került, ezért nem készült filmfájl. Az importálás ellenőrzésre vár.",
+  "transcoding.job.reason.discCopyGone":
+    "A feldolgozónak már nincs meg a másolata a lemezről, ezért nem készült fájl. Olvassa be újra a lemezt.",
+  "transcoding.job.reason.discTitleChanged":
+    "A cím fájlja a feldolgozón megváltozott a kódolás közben, ezért nem készült fájl. Próbálja újra az importálást.",
+  "transcoding.job.reason.discCopyDamaged":
+    "A feldolgozó másolata a lemezről sérült, ezért nem készült fájl. Olvassa be újra a lemezt.",
   "transcoding.job.reason.discAppendFailed":
     "Nem sikerült a lemez filmjének egy részét hozzáadni a filmfájlhoz. A lemez változatlan maradt.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17351,6 +17361,8 @@ const hu: LocaleDictionary = {
     "A lemezt nem sikerült beolvasni, ezért nincs másolat, amelyből előnézet készülhetne.",
   "optical.preview.selectedTitlesOnly":
     "Az előnézetekhez a teljes lemez másolata kell. Ez az importálás csak a kiválasztott címeket másolja.",
+  "optical.preview.discOnWorker":
+    "Az előnézetekhez a lemez másolata kell a Scryerben. Ez a lemez azon a feldolgozón marad, amelyik beolvasta.",
   "optical.preview.waiting": "Várakozás egy előnézeteket készítő workerre…",
   "optical.preview.running": "Az előnézet készül…",
   "optical.preview.failed": "Az előnézetet nem sikerült elkészíteni.",
@@ -17397,6 +17409,20 @@ const hu: LocaleDictionary = {
   "optical.copy.wholeDisc": "A teljes lemez",
   "optical.copy.wholeDiscHelp":
     "A lemez teljes tartalmát átmásolja. A címeket olvasás közben és később, a lemez nélkül is kiválaszthatja.",
+  "optical.place.worker":
+    "A lemez azon a feldolgozón marad, amelyik beolvassa. Az elkészíti a címeket, és csak azokat küldi el a Scryernek.",
+  "optical.place.profileEncodes":
+    "A teljes lemez a Scryerhez kerül, mert az azt beolvasó feldolgozó nem tudja a címeit a minőségi profillal kódolni.",
+  "optical.place.discFormat":
+    "A teljes lemez a Scryerhez kerül, mert ez egy DVD.",
+  "optical.place.titlesNotChosen":
+    "A teljes lemez a Scryerhez kerül, mert a beolvasás előtt nem választottak ki címet.",
+  "optical.place.workerTooOld":
+    "A teljes lemez a Scryerhez kerül, mert a feldolgozó verziója nem tud a saját másolatából címeket készíteni.",
+  "optical.place.workerCannotCopy":
+    "A teljes lemez a Scryerhez kerül, mert a feldolgozó nem tudja kimásolni a címeit.",
+  "optical.place.alreadyStarted":
+    "A teljes lemez a Scryerhez kerül, mert egy korábbi beolvasás már elküldte egy részét.",
   "optical.copy.selectedTitles": "Csak az általam választott címek (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Blu-ray és UHD lemezekhez. A címeket az olvasás előtt választja ki. A lemezmenühöz, a képekhez és a részletekhez a teljes lemez kell, egy cím későbbi hozzáadásához pedig újra szükség van a lemezre.",
@@ -17573,6 +17599,10 @@ const hu: LocaleDictionary = {
     "A MakeMKV nem tudott fájlt készíteni ebből a címből. Olvassa be újra, vagy másolja át az egész lemezt.",
   "optical.refusal.titleNotRead":
     "Ezt a címet a rendszer nem olvasta be. Helyezze vissza a lemezt, és olvassa be újra.",
+  "optical.refusal.workerCopyGone":
+    "A feldolgozónak már nincs meg a másolata erről a lemezről. Helyezze vissza a lemezt, és olvassa be újra.",
+  "optical.refusal.workerCopyDamaged":
+    "A feldolgozó másolata erről a lemezről sérült. Helyezze vissza a lemezt, és olvassa be újra.",
   "optical.read.stoppedTitle": "Az olvasás a vége előtt leállt",
   "optical.read.stoppedUnknown":
     "Az olvasás olyan okból állt le, amelyet a Scryer nem tudott megnevezni.",

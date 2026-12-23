@@ -8124,6 +8124,10 @@ const fr: LocaleDictionary = {
     "En attente de la reconnexion de son worker.",
   "transcoding.job.reason.waitingForDisc":
     "En attente de la remise de son disque dans le lecteur.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "En attente du worker qui a la copie de son disque.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "En attente d'espace libre sur le worker qui a la copie de son disque.",
   "transcoding.job.reason.waitingToReadAgain":
     "En attente de relire son disque après une tentative échouée.",
   "transcoding.job.reason.notWorthEncoding":
@@ -8184,6 +8188,12 @@ const fr: LocaleDictionary = {
     "Une partie du film du disque n'a pas les mêmes pistes que le reste ; aucun fichier de film n'a donc été créé. Le disque est resté tel quel.",
   "transcoding.job.reason.discSourceChanged":
     "Les fichiers vidéo du disque ont changé après la mise en file de la tâche ; aucun fichier de film n'a donc été créé. L'importation est mise en attente pour vérification.",
+  "transcoding.job.reason.discCopyGone":
+    "Le worker n'a plus sa copie du disque, donc aucun fichier n'a été créé. Relisez le disque.",
+  "transcoding.job.reason.discTitleChanged":
+    "Le fichier du titre sur le worker a changé pendant l'encodage, donc aucun fichier n'a été créé. Relancez l'importation.",
+  "transcoding.job.reason.discCopyDamaged":
+    "La copie du disque sur le worker est endommagée, donc aucun fichier n'a été créé. Relisez le disque.",
   "transcoding.job.reason.discAppendFailed":
     "L'ajout d'une partie du film du disque au fichier de film a échoué. Le disque est resté tel quel.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17685,6 +17695,8 @@ const fr: LocaleDictionary = {
     "Le disque n’a pas pu être lu : il n’y a donc aucune copie à partir de laquelle créer des aperçus.",
   "optical.preview.selectedTitlesOnly":
     "Les aperçus nécessitent une copie du disque entier. Cette importation ne copie que les titres que vous choisissez.",
+  "optical.preview.discOnWorker":
+    "Les aperçus nécessitent une copie du disque dans Scryer. Ce disque reste sur le worker qui l'a lu.",
   "optical.preview.waiting": "En attente d’un worker qui crée des aperçus…",
   "optical.preview.running": "Création de l’aperçu…",
   "optical.preview.failed": "L’aperçu n’a pas pu être créé.",
@@ -17733,6 +17745,20 @@ const fr: LocaleDictionary = {
   "optical.copy.wholeDisc": "Le disque entier",
   "optical.copy.wholeDiscHelp":
     "Copie tout le contenu du disque. Vous pouvez choisir ses titres pendant la lecture, et plus tard sans le disque.",
+  "optical.place.worker":
+    "Le disque reste sur le worker qui le lit. Celui-ci crée les titres et n'envoie qu'eux à Scryer.",
+  "optical.place.profileEncodes":
+    "Le disque entier est envoyé à Scryer, car le worker qui le lit ne peut pas encoder ses titres avec le profil de qualité.",
+  "optical.place.discFormat":
+    "Le disque entier est envoyé à Scryer, car c'est un DVD.",
+  "optical.place.titlesNotChosen":
+    "Le disque entier est envoyé à Scryer, car aucun titre n'a été choisi avant la lecture.",
+  "optical.place.workerTooOld":
+    "Le disque entier est envoyé à Scryer, car la version du worker ne peut pas créer de titres à partir de sa propre copie.",
+  "optical.place.workerCannotCopy":
+    "Le disque entier est envoyé à Scryer, car le worker ne peut pas copier ses titres.",
+  "optical.place.alreadyStarted":
+    "Le disque entier est envoyé à Scryer, car une lecture précédente en a déjà envoyé une partie.",
   "optical.copy.selectedTitles":
     "Seulement les titres que je choisis (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
@@ -17908,6 +17934,10 @@ const fr: LocaleDictionary = {
     "MakeMKV n'a pas pu créer de fichier à partir de ce titre. Relisez-le ou copiez le disque entier.",
   "optical.refusal.titleNotRead":
     "Ce titre n'a pas été lu. Remettez le disque et relisez-le.",
+  "optical.refusal.workerCopyGone":
+    "Le worker n'a plus sa copie de ce disque. Remettez le disque et relisez-le.",
+  "optical.refusal.workerCopyDamaged":
+    "La copie de ce disque sur le worker est endommagée. Remettez le disque et relisez-le.",
   "optical.read.stoppedTitle": "La lecture s'est arrêtée avant la fin",
   "optical.read.stoppedUnknown":
     "La lecture s'est arrêtée pour une raison que Scryer n'a pas pu identifier.",

@@ -4824,6 +4824,10 @@ const cs: LocaleDictionary = {
     "Čeká na opětovné připojení svého workeru.",
   "transcoding.job.reason.waitingForDisc":
     "Čeká, až bude jeho disk vrácen do mechaniky.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Čeká na worker, který má kopii jeho disku.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Čeká na volné místo na workeru, který má kopii jeho disku.",
   "transcoding.job.reason.waitingToReadAgain":
     "Čeká na opětovné přečtení disku po neúspěšném pokusu.",
   "transcoding.job.reason.notWorthEncoding":
@@ -4884,6 +4888,12 @@ const cs: LocaleDictionary = {
     "Jedna část filmu z disku nemá stejné stopy jako zbytek, proto nevznikl žádný soubor filmu. Disk zůstal beze změny.",
   "transcoding.job.reason.discSourceChanged":
     "Videosoubory disku se po zařazení úlohy změnily, proto nevznikl žádný soubor filmu. Import čeká na kontrolu.",
+  "transcoding.job.reason.discCopyGone":
+    "Worker už svou kopii disku nemá, takže žádný soubor nevznikl. Přečtěte disk znovu.",
+  "transcoding.job.reason.discTitleChanged":
+    "Soubor titulu na workeru se během překódování změnil, takže žádný soubor nevznikl. Zkuste import znovu.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Kopie disku na workeru je poškozená, takže žádný soubor nevznikl. Přečtěte disk znovu.",
   "transcoding.job.reason.discAppendFailed":
     "Přidání části filmu z disku do souboru filmu selhalo. Disk zůstal beze změny.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17100,6 +17110,8 @@ const cs: LocaleDictionary = {
     "Disk se nepodařilo načíst, takže není kopie, ze které by se daly náhledy vytvořit.",
   "optical.preview.selectedTitlesOnly":
     "Náhledy vyžadují kopii celého disku. Tento import kopíruje jen tituly, které vyberete.",
+  "optical.preview.discOnWorker":
+    "Náhledy vyžadují kopii disku ve Scryeru. Tento disk zůstává na workeru, který ho přečetl.",
   "optical.preview.waiting": "Čeká se na worker, který vytváří náhledy…",
   "optical.preview.running": "Vytváří se náhled…",
   "optical.preview.failed": "Náhled se nepodařilo vytvořit.",
@@ -17146,6 +17158,20 @@ const cs: LocaleDictionary = {
   "optical.copy.wholeDisc": "Celý disk",
   "optical.copy.wholeDiscHelp":
     "Zkopíruje vše, co na disku je. Tituly můžete vybírat během čtení i později bez disku.",
+  "optical.place.worker":
+    "Disk zůstává na workeru, který ho čte. Ten vytvoří tituly a do Scryeru pošle jen je.",
+  "optical.place.profileEncodes":
+    "Celý disk se posílá do Scryeru, protože worker, který ho čte, neumí jeho tituly překódovat podle profilu kvality.",
+  "optical.place.discFormat":
+    "Celý disk se posílá do Scryeru, protože jde o DVD.",
+  "optical.place.titlesNotChosen":
+    "Celý disk se posílá do Scryeru, protože před čtením nebyl vybrán žádný titul.",
+  "optical.place.workerTooOld":
+    "Celý disk se posílá do Scryeru, protože verze workeru neumí vytvářet tituly z vlastní kopie.",
+  "optical.place.workerCannotCopy":
+    "Celý disk se posílá do Scryeru, protože worker neumí jeho tituly zkopírovat.",
+  "optical.place.alreadyStarted":
+    "Celý disk se posílá do Scryeru, protože jeho část už poslalo dřívější čtení.",
   "optical.copy.selectedTitles": "Jen tituly, které vyberu (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Pro Blu-ray a UHD. Tituly vyberete před čtením. Nabídka disku, snímky a ukázky vyžadují celý disk a pro pozdější přidání titulu je disk potřeba znovu.",
@@ -17320,6 +17346,10 @@ const cs: LocaleDictionary = {
     "MakeMKV z tohoto titulu nedokázal vytvořit soubor. Přečtěte ho znovu, nebo zkopírujte celý disk.",
   "optical.refusal.titleNotRead":
     "Tento titul nebyl přečten. Vložte disk zpět a přečtěte ho znovu.",
+  "optical.refusal.workerCopyGone":
+    "Worker už svou kopii tohoto disku nemá. Vložte disk zpět a přečtěte ho znovu.",
+  "optical.refusal.workerCopyDamaged":
+    "Kopie tohoto disku na workeru je poškozená. Vložte disk zpět a přečtěte ho znovu.",
   "optical.read.stoppedTitle": "Čtení se zastavilo před koncem",
   "optical.read.stoppedUnknown":
     "Čtení se zastavilo z důvodu, který Scryer nedokázal určit.",

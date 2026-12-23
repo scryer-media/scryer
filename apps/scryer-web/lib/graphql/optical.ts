@@ -1,3 +1,15 @@
+/** Where the files a disc's read copied are kept for its titles. */
+export type OpticalDiscPlace = "SCRYER" | "WORKER";
+
+/** Why a read sends the disc's files to Scryer. */
+export type OpticalUploadReason =
+  | "OPTICAL_UPLOAD_PROFILE_ENCODES"
+  | "OPTICAL_UPLOAD_DISC_FORMAT"
+  | "OPTICAL_UPLOAD_TITLES_NOT_CHOSEN"
+  | "OPTICAL_UPLOAD_WORKER_TOO_OLD"
+  | "OPTICAL_UPLOAD_WORKER_CANNOT_COPY"
+  | "OPTICAL_UPLOAD_ALREADY_STARTED";
+
 /** The optical import settings, all saved together. */
 export type OpticalSettings = {
   enabled: boolean;
@@ -436,6 +448,10 @@ export type OpticalImport = {
   readerPhase: OpticalReaderPhase | null;
   /** What the last read copied, or the next one would. */
   copyMode: OpticalCopyMode;
+  /** Where its read leaves the disc's files. */
+  discPlace: OpticalDiscPlace;
+  /** Why the read sends the disc to Scryer; null when it does not. */
+  discUploadReason: OpticalUploadReason | null;
   titleScan: OpticalTitleScan;
   /** Why the scan failed, as an `OPTICAL_*` code; null otherwise. */
   titleScanCode: string | null;
@@ -487,6 +503,8 @@ const IMPORT_FIELDS = `
     readerTotalBytes
     readerPhase
     copyMode
+    discPlace
+    discUploadReason
     titleScan
     titleScanCode
     titleId
@@ -716,6 +734,7 @@ export type OpticalPreviewAvailability =
   | "NOT_COPIED_YET"
   | "READ_FAILED"
   | "SELECTED_TITLES_ONLY"
+  | "DISC_ON_WORKER"
   | "IMPORT_ENDED";
 
 export type OpticalTitlePreviewAvailability = {

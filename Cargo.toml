@@ -45,7 +45,6 @@ members = [
     "crates/scryer",
     "crates/scryer-mock-apis",
     "crates/scryer-media-types",
-    "crates/scryer-matroska-join",
     "crates/scryer-interface-transcode-link",
     "crates/scryer-libwebp-sys",
 ]

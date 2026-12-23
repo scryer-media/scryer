@@ -71,6 +71,26 @@ turns on the fallback to it, scans a disc for its titles, or asks about it.
 Either way each title is then transcoded unless its transcode profile
 keeps it as it is.
 
+A read of the whole disc leaves the disc's files in one of two places,
+which Scryer decides when the read starts (`discPlace` on
+`OpticalImport.graphql`):
+
+- `WORKER`: the disc stays on the worker that read it. That worker copies
+  or encodes each title and sends only the results to Scryer, piece by
+  piece. This is so when the disc is a Blu-ray or UHD, its titles were
+  chosen before the read, and the worker can do what the title's transcode
+  profile asks. An encode follows that worker's schedule and the pause
+  switch. There are then no previews once the read has started, and the
+  only menu is one fetched before the read (step 7). The titles wait for
+  that one worker whenever it is away.
+- `SCRYER`: the whole disc is sent to Scryer, and any worker can go on from
+  there. `discUploadReason` says why: `OPTICAL_UPLOAD_PROFILE_ENCODES` (the
+  worker cannot encode the titles with the profile from its own copy),
+  `OPTICAL_UPLOAD_DISC_FORMAT` (a DVD), `OPTICAL_UPLOAD_TITLES_NOT_CHOSEN`,
+  `OPTICAL_UPLOAD_WORKER_TOO_OLD` (update the worker),
+  `OPTICAL_UPLOAD_WORKER_CANNOT_COPY` or `OPTICAL_UPLOAD_ALREADY_STARTED`
+  (an earlier read already sent part of it).
+
 ## Procedure
 
 1. **Settings and workers.**
@@ -231,7 +251,8 @@ keeps it as it is.
    disc, `readerReadBytes` of `readerTotalBytes` (MakeMKV reads it all on
    the worker before Scryer receives a byte). Once it is `FINISHED`, which
    can be short of `readerTotalBytes`, follow `receivedBytes` of
-   `totalBytes`, the copy to Scryer. Both are written about once a minute, and a read that
+   `totalBytes`, the copy to Scryer. With `discPlace` `WORKER` nothing is
+   copied then, and the read ends with its reader. Both are written about once a minute, and a read that
    `FAILED` keeps them as they were when it stopped. What reached Scryer of
    a whole-disc read is kept with the import: reading the same disc again
    (`StartOpticalImport.graphql` with the same import) goes on from there,
@@ -284,7 +305,8 @@ keeps it as it is.
    can be previewed once every file it plays has arrived in Scryer's copy,
    which may be before the read is `READY`:
    `OpticalPreviewAvailability.graphql` answers `AVAILABLE` or
-   `NOT_COPIED_YET` for each title. The menu's files are sent ahead of the
+   `NOT_COPIED_YET` for each title, or `DISC_ON_WORKER` for all of them when
+   `discPlace` is `WORKER`. The menu's files are sent ahead of the
    rest of the disc, so the menu is usually `AVAILABLE` early in the read;
    it is `NOT_READY` until then. Where the worker has a registered MakeMKV
    and its library, a Blu-ray's menu is fetched right after the inspection,
@@ -358,6 +380,11 @@ keeps it as it is.
    did not arrive is `HELD` with an `OPTICAL_TITLE_*` code: only another
    read brings it (`StartOpticalImport.graphql` again, `copyMode`
    `SELECTED_TITLES` without `titles` for those still missing).
+   A title held with `OPTICAL_WORKER_COPY_GONE` or
+   `OPTICAL_WORKER_COPY_DAMAGED` was to be made from a copy its worker no
+   longer has whole: put the disc back and read it again
+   (`StartOpticalImport.graphql` with the same import and library title).
+   Trying the title again alone does not help.
 
 10. **Cancel** (only on request): `CancelOpticalImport.graphql`. The read
     ends, the import closes `CANCELLED` and Scryer's copy of the disc is
@@ -455,6 +482,17 @@ keeps it as it is.
   ffmpeg could not seek the disc copy to where the preview starts) or
   `TRANSCODE_JOB_INPUT_SEEK_LANDED_LATE` (its seek landed past the time
   asked for, twice); asking again may land differently.
+- Making a title from its worker's own copy of the disc (`reasonCode` on
+  its transcode job): `TRANSCODE_JOB_WAITING_FOR_DISC_COPY_WORKER` (the
+  worker with the copy is away or off; the job goes on when it is back, and
+  no other worker can take it), `TRANSCODE_JOB_WAITING_FOR_WORKER_SCRATCH`
+  (that worker has no room for the title's file beside its copy; the job
+  tries again by itself), `TRANSCODE_JOB_DISC_TITLE_CHANGED` (the title's
+  file was not the same when the worker made it again after a restart;
+  retry the import), `TRANSCODE_JOB_DISC_COPY_GONE` and
+  `TRANSCODE_JOB_DISC_COPY_DAMAGED` (read the disc again, step 9). The
+  import's title then carries `OPTICAL_WORKER_COPY_GONE` or
+  `OPTICAL_WORKER_COPY_DAMAGED`.
 - Copying a title (`reasonCode` on its transcode job): a DVD title whose
   play item has no video fails with `TRANSCODE_JOB_DISC_VIDEO_NOT_CARRIED`
   (`discItem` names the item); one whose audio tracks no play item carries

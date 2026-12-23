@@ -795,6 +795,7 @@ mod tests {
             resume: None,
             opus: Default::default(),
             remux: None,
+            title: None,
             source_format: crate::transcoding::jobs::plan::PlannedSourceFormat::Matroska,
             video: None,
             tracks: Vec::new(),

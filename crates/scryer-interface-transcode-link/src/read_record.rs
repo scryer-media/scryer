@@ -247,6 +247,8 @@ impl ReadRecord {
             carried: None,
             fields: None,
             title_scan: None,
+            title: None,
+            phases: Vec::new(),
             menu_text: None,
             titles: Vec::new(),
             kept: None,

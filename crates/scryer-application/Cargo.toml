@@ -39,14 +39,14 @@ scryer-media-types = { path = "../scryer-media-types" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-disk = { path = "../scryer-disk" }
 # Checks a joined file's copied tracks against the source bytes served.
-scryer-matroska-join = { path = "../scryer-matroska-join" }
+scryer-matroska-join = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "eb077cc29a266c8280ce4cf07e3e8ec22fa1626a" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
 # The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
 # capability probe.
-scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "1bf54ae01ddc18b5e071c3d85ff3e7b9d1dc3c9c" }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "1bf54ae01ddc18b5e071c3d85ff3e7b9d1dc3c9c" }
-scryer-transcode-menu = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "1bf54ae01ddc18b5e071c3d85ff3e7b9d1dc3c9c", optional = true }
-scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "1bf54ae01ddc18b5e071c3d85ff3e7b9d1dc3c9c" }
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "eb077cc29a266c8280ce4cf07e3e8ec22fa1626a" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "eb077cc29a266c8280ce4cf07e3e8ec22fa1626a" }
+scryer-transcode-menu = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "eb077cc29a266c8280ce4cf07e3e8ec22fa1626a", optional = true }
+scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "eb077cc29a266c8280ce4cf07e3e8ec22fa1626a" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }
@@ -121,7 +121,7 @@ scryer-tunnel = { workspace = true, features = ["test-support"] }
 # silenced roots.
 scryer-disk = { path = "../scryer-disk", features = ["test-support"] }
 # Synthetic Matroska sources.
-scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
+scryer-matroska-join = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "eb077cc29a266c8280ce4cf07e3e8ec22fa1626a", features = ["test-support"] }
 # Local HTTP/3 CONNECT fixture, using the same approved transport and crypto.
 bytes = "1"
 http = "1"

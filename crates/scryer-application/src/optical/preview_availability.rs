@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use scryer_domain::{OpticalCopyMode, OpticalImport, OpticalReadPhase};
+use scryer_domain::{OpticalCopyMode, OpticalDiscPlace, OpticalImport, OpticalReadPhase};
 
 use super::refusal;
 use crate::transcoding::jobs::{
@@ -34,6 +34,9 @@ pub enum OpticalPreviewAvailability {
     ReadFailed,
     /// Only chosen titles are read, so the disc's own files never arrive.
     SelectedTitlesOnly,
+    /// The disc stays on the worker that reads it, so its files never
+    /// arrive.
+    DiscOnWorker,
     /// The import completed, expired or was cancelled.
     ImportEnded,
 }
@@ -115,6 +118,8 @@ impl ArrivedFiles {
                     })
                     .collect::<Option<_>>()?,
             ),
+            // Nothing of it is Scryer's.
+            TranscodeSource::Kept(_) => return None,
         })
     }
 }
@@ -132,11 +137,16 @@ pub(crate) fn availability_of(
         OpticalCopyMode::SelectedTitles => return OpticalPreviewAvailability::SelectedTitlesOnly,
         OpticalCopyMode::WholeDisc => {}
     }
+    let on_worker = match row.disc_place.place {
+        OpticalDiscPlace::Worker => true,
+        OpticalDiscPlace::Scryer => false,
+    };
     match row.read_phase {
-        OpticalReadPhase::Ready => OpticalPreviewAvailability::Available,
         OpticalReadPhase::NavigationFailed
         | OpticalReadPhase::Failed
         | OpticalReadPhase::Paused => OpticalPreviewAvailability::ReadFailed,
+        _ if on_worker => OpticalPreviewAvailability::DiscOnWorker,
+        OpticalReadPhase::Ready => OpticalPreviewAvailability::Available,
         OpticalReadPhase::None
         | OpticalReadPhase::Navigating
         | OpticalReadPhase::Queued

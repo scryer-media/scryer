@@ -11,8 +11,11 @@ use scryer_application::optical::folder::{
     create_import_folder_blocking, import_folder, remove_import_folder_blocking,
 };
 use scryer_application::optical::refusal::PassReason;
-use scryer_application::optical::{OpticalFileDoubt, OpticalReaderKind, OpticalUnreadableFile};
-use scryer_application::transcoding::jobs::OpticalReadKeep;
+use scryer_application::optical::{
+    OpticalDiscPlace, OpticalFileDoubt, OpticalHeldCopy, OpticalHeldFile, OpticalReaderKind,
+    OpticalUnreadableFile,
+};
+use scryer_application::transcoding::jobs::{KeptDiscExtent, KeptDiscSource, OpticalReadKeep};
 use scryer_transcode_link::accept::ChunkLease;
 use scryer_transcode_link::chunks::{
     AcceptedFile, CHUNK, ChunkMap, FileDamage, MAX_KEEP_SECS, ReadId, chunk_hash, chunk_span,
@@ -120,6 +123,22 @@ impl Keeping {
             }),
         );
         (id, pushes)
+    }
+
+    /// Worker `index` connects and says it can hold a read's files.
+    fn connect_holding(&mut self, index: usize) -> mpsc::Receiver<Push> {
+        let (id, pushes) = self.connect(index, true);
+        self.registry.note_optical(
+            id,
+            false,
+            Some(scryer_transcode_link::checkin::Optical {
+                resume_reads: true,
+                hold_reads: true,
+                title_builds: None,
+                ..optical_inventory()
+            }),
+        );
+        pushes
     }
 
     fn scratch(&self) -> PathBuf {
@@ -1264,6 +1283,7 @@ async fn go_on(core: &Keeping, worker: &str, start: &OpticalReadStart) {
     core.jobs.act(
         worker,
         TranscodeRunAnswer::Continue {
+            title_build: false,
             job_id: start.job_id.clone(),
             run: start.run,
         },
@@ -1339,6 +1359,7 @@ async fn a_run_whose_form_cannot_be_told_is_dropped_and_given_anew() {
     core.jobs.act(
         &worker(0),
         TranscodeRunAnswer::Continue {
+            title_build: false,
             job_id: "read-w".into(),
             run: 1,
         },
@@ -1812,4 +1833,208 @@ async fn a_title_said_to_be_sent_that_did_not_arrive_ends_the_read_incomplete() 
         assert_eq!(core.ended().1, Some(reason.code()));
         core.end(&worker(0), &start).await;
     }
+}
+
+/// The same read with its files left on the worker.
+fn staying(start: OpticalReadStart) -> OpticalReadStart {
+    OpticalReadStart {
+        place: OpticalDiscPlace::Worker,
+        ..start
+    }
+}
+
+/// The copy a worker says it holds of these files of the read.
+fn copy_of(start: &OpticalReadStart, files: &[(u32, &[u8])]) -> OpticalHeldCopy {
+    OpticalHeldCopy {
+        worker_id: worker(0),
+        read: read_id(start).to_string(),
+        files: files
+            .iter()
+            .map(|(index, bytes)| OpticalHeldFile {
+                index: *index,
+                path: start.files[*index as usize].path.clone(),
+                size: bytes.len() as u64,
+                blake3: blake3::hash(bytes).to_hex().to_string(),
+            })
+            .collect(),
+    }
+}
+
+#[tokio::test]
+async fn a_read_that_stays_with_its_worker_is_told_of_and_not_sent() {
+    let mut core = Keeping::new("held-stays");
+    let mut pushes = core.connect_holding(0);
+    let files = stream_files(40, &[100, 200]);
+    let first = staying(kept_by(IMPORT, read_start("read-held", 1, &files)));
+    core.start(&worker(0), &first).await;
+    let job = pushes.try_recv().unwrap();
+    assert!(matches!(
+        &job,
+        Push::Job {
+            drive: Some(_),
+            kept: None,
+            ..
+        }
+    ));
+    let pass = pushes.try_recv().unwrap();
+    assert!(validate_push(&pass, &[]).is_ok());
+    let Push::Pass {
+        resume: Some(resume),
+        ..
+    } = pass
+    else {
+        panic!("not a kept pass: {pass:?}");
+    };
+    assert!(resume.hold && !resume.menu_first);
+
+    // The first run holds one file whole; the second says both.
+    core.end_pass(&worker(0), &first, cut_short(&[good(1, &files[1])]))
+        .await;
+    let held = || {
+        core.sink
+            .read_reports
+            .lock()
+            .unwrap()
+            .last()
+            .unwrap()
+            .held
+            .clone()
+    };
+    assert_eq!(held(), Some(copy_of(&first, &[(1, &files[1])])));
+    core.jobs.end(&worker(0), "read-held");
+    let second = OpticalReadStart {
+        run: 2,
+        ..first.clone()
+    };
+    core.start(&worker(0), &second).await;
+    let accepted = vec![bad(0, &files[0]), good(1, &files[1])];
+    let end = PassReport {
+        accepted,
+        unreadable: vec![Unreadable {
+            index: 0,
+            bytes: Some(2048),
+        }],
+        ..report(PassEnd::PassDiscUnreadable)
+    };
+    core.end_pass(&worker(0), &second, end).await;
+    assert_eq!(
+        core.sink.read_reports.lock().unwrap().last().unwrap().held,
+        Some(copy_of(&second, &[(0, &files[0]), (1, &files[1])]))
+    );
+    let (unreadable, reason) = core.ended();
+    assert_eq!(unreadable.len(), 1);
+    assert_eq!(unreadable[0].path, second.files[0].path);
+    assert!(reason.is_some());
+    // Scryer has no file of the disc and does not take the read for one it
+    // can end by itself.
+    assert!(core.recorded().is_empty());
+    assert_eq!(core.jobs.held_of(&second).await.bytes, 0);
+    assert!(core.jobs.settled_read(&second).await.is_none());
+
+    // The end of its read leaves the copy for the titles; the import's end
+    // lets the worker drop it.
+    core.jobs.end(&worker(0), "read-held");
+    assert_eq!(released(&mut pushes), []);
+    bounded(core.jobs.release_import(IMPORT)).await;
+    assert_eq!(released(&mut pushes), [read_id(&first)]);
+}
+
+#[tokio::test]
+async fn a_worker_that_cannot_hold_a_read_is_not_given_one_that_stays() {
+    let mut core = Keeping::new("held-old-worker");
+    let files = stream_files(41, &[100]);
+    let start = staying(kept_by(IMPORT, read_start("read-old", 1, &files)));
+    // One that keeps reads but cannot hold them, and one that knows neither.
+    for resumes in [true, false] {
+        let (_, mut pushes) = core.connect(0, resumes);
+        assert!(!core.jobs.start_optical_read(&worker(0), &start));
+        assert!(pushes.try_recv().is_err());
+        assert!(core.jobs.leased_jobs(&worker(0)).is_empty());
+    }
+    // A read that no import keeps would come in blocks: it is not given.
+    let mut pushes = core.connect_holding(0);
+    let unkept = OpticalReadStart {
+        keep: None,
+        ..start.clone()
+    };
+    assert!(!core.jobs.start_optical_read(&worker(0), &unkept));
+    assert!(pushes.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn a_job_of_a_workers_copy_names_its_files_and_is_served_no_bytes() {
+    let mut core = Keeping::new("held-source");
+    let _pushes = core.connect_holding(0);
+    let files = stream_files(42, &[100, 200]);
+    let read = staying(kept_by(IMPORT, read_start("read-src", 1, &files)));
+    let copy = copy_of(&read, &[(0, &files[0]), (1, &files[1])]);
+    let source = |copy: &OpticalHeldCopy| {
+        TranscodeSource::Kept(KeptDiscSource {
+            title: None,
+            copy: copy.clone(),
+            extents: vec![
+                KeptDiscExtent {
+                    file: 1,
+                    offset: 0,
+                    length: 200,
+                },
+                KeptDiscExtent {
+                    file: 0,
+                    offset: 10,
+                    length: 90,
+                },
+            ],
+        })
+    };
+    let push = core.jobs.grant(&worker(0), "title-1", &source(&copy));
+    assert!(validate_push(&push, &[]).is_ok());
+    let Push::Job {
+        handle,
+        size: 290,
+        drive: None,
+        kept: Some(kept),
+        ..
+    } = push
+    else {
+        panic!("not a job of a kept read: {push:?}");
+    };
+    assert_eq!(kept.read, read_id(&read));
+    assert_eq!(kept.size(), Some(290));
+    assert_eq!(kept.files[1].blake3, digest(&files[1]));
+    let ranges: Vec<_> = kept
+        .extents
+        .iter()
+        .map(|extent| (extent.file, extent.offset, extent.length))
+        .collect();
+    assert_eq!(ranges, [(1, 0, 200), (0, 10, 90)]);
+
+    // Asking Scryer for its bytes is refused, and does not end the job as
+    // one whose file changed.
+    let Ok(Authorized::Read { source: lease, .. }) = core.jobs.leases().authorize(
+        &worker(0),
+        Route::Read {
+            handle: handle.clone(),
+            offset: 0,
+            length: 100,
+        },
+    ) else {
+        panic!("the source is not leased");
+    };
+    let refused = bounded(
+        core.jobs
+            .read(core.sink.as_ref(), &worker(0), &lease, 0, 100),
+    )
+    .await;
+    assert!(refused.is_err());
+
+    // Other bytes under the same names are another source.
+    let mut other = copy.clone();
+    other.files[1].blake3 = blake3::hash(b"other").to_hex().to_string();
+    let Push::Job {
+        handle: changed, ..
+    } = core.jobs.grant(&worker(0), "title-1", &source(&other))
+    else {
+        panic!("not a job");
+    };
+    assert_ne!(changed, handle);
 }

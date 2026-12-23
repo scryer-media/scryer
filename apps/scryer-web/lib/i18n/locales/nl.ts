@@ -7936,6 +7936,10 @@ const nl: LocaleDictionary = {
     "Wacht tot de eigen worker opnieuw verbinding maakt.",
   "transcoding.job.reason.waitingForDisc":
     "Wacht tot de schijf weer in het station wordt geplaatst.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Wacht op de worker die de kopie van de schijf heeft.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Wacht op vrije ruimte op de worker die de kopie van de schijf heeft.",
   "transcoding.job.reason.waitingToReadAgain":
     "Wacht om de schijf opnieuw te lezen na een mislukte poging.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7996,6 +8000,12 @@ const nl: LocaleDictionary = {
     "Een deel van de film op de schijf heeft niet dezelfde sporen als de rest, dus er is geen filmbestand gemaakt. De schijf is gebleven zoals hij was.",
   "transcoding.job.reason.discSourceChanged":
     "De videobestanden van de schijf zijn veranderd nadat de taak in de wachtrij is gezet, dus er is geen filmbestand gemaakt. De import wacht op controle.",
+  "transcoding.job.reason.discCopyGone":
+    "De worker heeft zijn kopie van de schijf niet meer, dus er is geen bestand gemaakt. Lees de schijf opnieuw.",
+  "transcoding.job.reason.discTitleChanged":
+    "Het bestand van de titel op de worker is tijdens het coderen gewijzigd, dus er is geen bestand gemaakt. Probeer de import opnieuw.",
+  "transcoding.job.reason.discCopyDamaged":
+    "De kopie van de schijf op de worker is beschadigd, dus er is geen bestand gemaakt. Lees de schijf opnieuw.",
   "transcoding.job.reason.discAppendFailed":
     "Het toevoegen van een deel van de film op de schijf aan het filmbestand is mislukt. De schijf is gebleven zoals hij was.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17401,6 +17411,8 @@ const nl: LocaleDictionary = {
     "De schijf kon niet worden gelezen, dus er is geen kopie om voorbeelden van te maken.",
   "optical.preview.selectedTitlesOnly":
     "Voorbeelden hebben een kopie van de hele schijf nodig. Deze import kopieert alleen de titels die je kiest.",
+  "optical.preview.discOnWorker":
+    "Voorbeelden hebben een kopie van de schijf op Scryer nodig. Deze schijf blijft op de worker die hem heeft gelezen.",
   "optical.preview.waiting": "Wachten op een worker die voorbeelden maakt…",
   "optical.preview.running": "Het voorbeeld wordt gemaakt…",
   "optical.preview.failed": "Het voorbeeld kon niet worden gemaakt.",
@@ -17447,6 +17459,20 @@ const nl: LocaleDictionary = {
   "optical.copy.wholeDisc": "De hele schijf",
   "optical.copy.wholeDiscHelp":
     "Kopieert alles op de schijf. Je kunt de titels kiezen terwijl de schijf wordt gelezen, en later zonder de schijf.",
+  "optical.place.worker":
+    "De schijf blijft op de worker die hem leest. Die maakt de titels en stuurt alleen die naar Scryer.",
+  "optical.place.profileEncodes":
+    "De hele schijf wordt naar Scryer gestuurd, omdat de worker die hem leest de titels niet met het kwaliteitsprofiel kan coderen.",
+  "optical.place.discFormat":
+    "De hele schijf wordt naar Scryer gestuurd, omdat het een dvd is.",
+  "optical.place.titlesNotChosen":
+    "De hele schijf wordt naar Scryer gestuurd, omdat er vóór het lezen geen titel is gekozen.",
+  "optical.place.workerTooOld":
+    "De hele schijf wordt naar Scryer gestuurd, omdat de versie van de worker geen titels kan maken van zijn eigen kopie.",
+  "optical.place.workerCannotCopy":
+    "De hele schijf wordt naar Scryer gestuurd, omdat de worker de titels niet kan kopiëren.",
+  "optical.place.alreadyStarted":
+    "De hele schijf wordt naar Scryer gestuurd, omdat een eerdere lezing al een deel heeft gestuurd.",
   "optical.copy.selectedTitles": "Alleen de titels die ik kies (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Voor Blu-ray en UHD. Je kiest de titels vóór het lezen. Het schijfmenu, beelden en clips hebben de hele schijf nodig, en om later een titel toe te voegen is de schijf opnieuw nodig.",
@@ -17622,6 +17648,10 @@ const nl: LocaleDictionary = {
     "MakeMKV kon van deze titel geen bestand maken. Lees hem opnieuw of kopieer de hele schijf.",
   "optical.refusal.titleNotRead":
     "Deze titel is niet gelezen. Plaats de schijf terug en lees hem opnieuw.",
+  "optical.refusal.workerCopyGone":
+    "De worker heeft zijn kopie van deze schijf niet meer. Plaats de schijf terug en lees hem opnieuw.",
+  "optical.refusal.workerCopyDamaged":
+    "De kopie van deze schijf op de worker is beschadigd. Plaats de schijf terug en lees hem opnieuw.",
   "optical.read.stoppedTitle": "Het lezen stopte voor het einde",
   "optical.read.stoppedUnknown":
     "Het lezen stopte om een reden die Scryer niet kon benoemen.",

@@ -56,6 +56,8 @@ pub enum OpticalPreviewAvailabilityValue {
     ReadFailed,
     /// Only chosen titles are read, so the disc's own files never arrive.
     SelectedTitlesOnly,
+    /// The disc stays on the worker that read it, so its files never arrive.
+    DiscOnWorker,
     /// The import completed, expired or was cancelled.
     ImportEnded,
 }
@@ -67,6 +69,7 @@ impl From<OpticalPreviewAvailability> for OpticalPreviewAvailabilityValue {
             OpticalPreviewAvailability::NotCopiedYet => Self::NotCopiedYet,
             OpticalPreviewAvailability::ReadFailed => Self::ReadFailed,
             OpticalPreviewAvailability::SelectedTitlesOnly => Self::SelectedTitlesOnly,
+            OpticalPreviewAvailability::DiscOnWorker => Self::DiscOnWorker,
             OpticalPreviewAvailability::ImportEnded => Self::ImportEnded,
         }
     }

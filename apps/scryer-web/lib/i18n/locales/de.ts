@@ -8066,6 +8066,10 @@ const de: LocaleDictionary = {
     "Wartet, bis sich sein Worker wieder verbindet.",
   "transcoding.job.reason.waitingForDisc":
     "Wartet, bis seine Disc wieder ins Laufwerk eingelegt wird.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Wartet auf den Worker, der die Kopie seiner Disc hat.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Wartet auf freien Speicherplatz auf dem Worker, der die Kopie seiner Disc hat.",
   "transcoding.job.reason.waitingToReadAgain":
     "Wartet darauf, seine Disc nach einem fehlgeschlagenen Versuch erneut zu lesen.",
   "transcoding.job.reason.notWorthEncoding":
@@ -8126,6 +8130,12 @@ const de: LocaleDictionary = {
     "Ein Teil des Films der Disc hat nicht dieselben Spuren wie der Rest, daher wurde keine Filmdatei erstellt. Die Disc blieb unverändert.",
   "transcoding.job.reason.discSourceChanged":
     "Die Videodateien der Disc haben sich geändert, nachdem der Auftrag eingereiht wurde, daher wurde keine Filmdatei erstellt. Der Import wartet auf Prüfung.",
+  "transcoding.job.reason.discCopyGone":
+    "Der Worker hat seine Kopie der Disc nicht mehr, daher wurde keine Datei erstellt. Lesen Sie die Disc erneut.",
+  "transcoding.job.reason.discTitleChanged":
+    "Die Datei des Titels auf dem Worker hat sich während der Kodierung geändert, daher wurde keine Datei erstellt. Wiederholen Sie den Import.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Die Kopie der Disc auf dem Worker ist beschädigt, daher wurde keine Datei erstellt. Lesen Sie die Disc erneut.",
   "transcoding.job.reason.discAppendFailed":
     "Das Anfügen eines Teils des Films der Disc an die Filmdatei ist fehlgeschlagen. Die Disc blieb unverändert.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17560,6 +17570,8 @@ const de: LocaleDictionary = {
     "Die Disc konnte nicht gelesen werden, daher gibt es keine Kopie, aus der Vorschauen erstellt werden können.",
   "optical.preview.selectedTitlesOnly":
     "Vorschauen erfordern eine Kopie der ganzen Disc. Dieser Import kopiert nur die Titel, die Sie wählen.",
+  "optical.preview.discOnWorker":
+    "Vorschauen erfordern eine Kopie der Disc in Scryer. Diese Disc bleibt auf dem Worker, der sie gelesen hat.",
   "optical.preview.waiting": "Warte auf einen Worker, der Vorschauen erstellt…",
   "optical.preview.running": "Vorschau wird erstellt…",
   "optical.preview.failed": "Die Vorschau konnte nicht erstellt werden.",
@@ -17606,6 +17618,20 @@ const de: LocaleDictionary = {
   "optical.copy.wholeDisc": "Die ganze Disc",
   "optical.copy.wholeDiscHelp":
     "Kopiert alles auf der Disc. Titel können während des Lesens und später ohne die Disc gewählt werden.",
+  "optical.place.worker":
+    "Die Disc bleibt auf dem Worker, der sie liest. Er erstellt die Titel und sendet nur diese an Scryer.",
+  "optical.place.profileEncodes":
+    "Die ganze Disc wird an Scryer gesendet, weil der Worker, der sie liest, ihre Titel nicht mit dem Qualitätsprofil kodieren kann.",
+  "optical.place.discFormat":
+    "Die ganze Disc wird an Scryer gesendet, weil sie eine DVD ist.",
+  "optical.place.titlesNotChosen":
+    "Die ganze Disc wird an Scryer gesendet, weil vor dem Lesen kein Titel gewählt wurde.",
+  "optical.place.workerTooOld":
+    "Die ganze Disc wird an Scryer gesendet, weil die Version des Workers keine Titel aus der eigenen Kopie erstellen kann.",
+  "optical.place.workerCannotCopy":
+    "Die ganze Disc wird an Scryer gesendet, weil der Worker ihre Titel nicht kopieren kann.",
+  "optical.place.alreadyStarted":
+    "Die ganze Disc wird an Scryer gesendet, weil ein früherer Lesevorgang schon einen Teil davon gesendet hat.",
   "optical.copy.selectedTitles": "Nur die von mir gewählten Titel (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Für Blu-ray und UHD. Die Titel werden vor dem Lesen gewählt. Disc-Menü, Bilder und Clips erfordern die ganze Disc, und für einen später hinzugefügten Titel wird die Disc erneut benötigt.",
@@ -17784,6 +17810,10 @@ const de: LocaleDictionary = {
     "MakeMKV konnte aus diesem Titel keine Datei erstellen. Lesen Sie ihn erneut oder kopieren Sie die ganze Disc.",
   "optical.refusal.titleNotRead":
     "Dieser Titel wurde nicht gelesen. Legen Sie die Disc wieder ein und lesen Sie ihn erneut.",
+  "optical.refusal.workerCopyGone":
+    "Der Worker hat seine Kopie dieser Disc nicht mehr. Legen Sie die Disc wieder ein und lesen Sie sie erneut.",
+  "optical.refusal.workerCopyDamaged":
+    "Die Kopie dieser Disc auf dem Worker ist beschädigt. Legen Sie die Disc wieder ein und lesen Sie sie erneut.",
   "optical.read.stoppedTitle": "Das Lesen hat vor dem Ende aufgehört",
   "optical.read.stoppedUnknown":
     "Das Lesen hat aus einem Grund aufgehört, den Scryer nicht benennen konnte.",

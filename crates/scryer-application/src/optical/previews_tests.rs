@@ -33,6 +33,8 @@ fn kept(harness: &Harness) -> KeptPreviews {
 #[cfg(feature = "runtime-media-analysis")]
 fn pass_end(outcome: TranscodePassOutcome) -> TranscodePassEnd {
     TranscodePassEnd {
+        title: None,
+        phases: Vec::new(),
         outcome,
         code: "DONE".into(),
         facts: vec![],

@@ -9,6 +9,7 @@ mod episode_names;
 #[cfg(feature = "runtime-media-analysis")]
 mod episodes;
 pub mod folder;
+pub(crate) mod held_copy;
 mod indexes;
 #[cfg(feature = "runtime-media-analysis")]
 mod inspection;
@@ -76,11 +77,12 @@ pub use read_cause::read_cause;
 pub use records::OpticalImportChangeFilter;
 pub use refusal::{ImportReason, ReadReason};
 pub use scryer_domain::{
-    OpticalAnswerGiven, OpticalAnswers, OpticalAnswersGiven, OpticalCopyMode, OpticalEjectCode,
-    OpticalExistingFiles, OpticalFileDoubt, OpticalMenuFetch, OpticalReadCause,
-    OpticalReadCauseKind, OpticalReadReport, OpticalReaderKind, OpticalReaderPhase,
-    OpticalReaderProgress, OpticalReaderTried, OpticalTitleRead, OpticalTitleReason,
-    OpticalTitleScan, OpticalUnreadableFile,
+    OpticalAnswerGiven, OpticalAnswers, OpticalAnswersGiven, OpticalCopyMode, OpticalDiscPlace,
+    OpticalEjectCode, OpticalExistingFiles, OpticalFileDoubt, OpticalHeldCopy, OpticalHeldFile,
+    OpticalMenuFetch, OpticalPlace, OpticalReadCause, OpticalReadCauseKind, OpticalReadReport,
+    OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress, OpticalReaderTried,
+    OpticalTitleRead, OpticalTitleReason, OpticalTitleScan, OpticalUnreadableFile,
+    OpticalUploadReason,
 };
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionSource,

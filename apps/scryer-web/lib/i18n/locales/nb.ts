@@ -7718,6 +7718,10 @@ const nb: LocaleDictionary = {
     "Venter på at arbeideren skal koble til igjen.",
   "transcoding.job.reason.waitingForDisc":
     "Venter på at platen settes tilbake i stasjonen.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Venter på arbeideren som har kopien av platen.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Venter på ledig plass på arbeideren som har kopien av platen.",
   "transcoding.job.reason.waitingToReadAgain":
     "Venter på å lese platen på nytt etter et mislykket forsøk.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7778,6 +7782,12 @@ const nb: LocaleDictionary = {
     "En del av diskens film har ikke de samme sporene som resten, så ingen filmfil ble laget. Disken ble latt være som den var.",
   "transcoding.job.reason.discSourceChanged":
     "Diskens videofiler endret seg etter at jobben ble satt i kø, så ingen filmfil ble laget. Importen holdes tilbake for gjennomgang.",
+  "transcoding.job.reason.discCopyGone":
+    "Arbeideren har ikke lenger kopien sin av platen, så ingen fil ble laget. Les platen på nytt.",
+  "transcoding.job.reason.discTitleChanged":
+    "Filen til tittelen på arbeideren endret seg under kodingen, så ingen fil ble laget. Prøv importen på nytt.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Arbeiderens kopi av platen er skadet, så ingen fil ble laget. Les platen på nytt.",
   "transcoding.job.reason.discAppendFailed":
     "Det mislyktes å legge til en del av diskens film i filmfilen. Disken ble latt være som den var.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17333,6 +17343,8 @@ const nb: LocaleDictionary = {
     "Platen kunne ikke leses, så det finnes ingen kopi å lage forhåndsvisninger av.",
   "optical.preview.selectedTitlesOnly":
     "Forhåndsvisninger krever en kopi av hele platen. Denne importen kopierer bare titlene du velger.",
+  "optical.preview.discOnWorker":
+    "Forhåndsvisninger krever en kopi av platen på Scryer. Denne platen blir på arbeideren som leste den.",
   "optical.preview.waiting": "Venter på en worker som lager forhåndsvisninger…",
   "optical.preview.running": "Lager forhåndsvisningen…",
   "optical.preview.failed": "Forhåndsvisningen kunne ikke lages.",
@@ -17379,6 +17391,20 @@ const nb: LocaleDictionary = {
   "optical.copy.wholeDisc": "Hele platen",
   "optical.copy.wholeDiscHelp":
     "Kopierer alt på platen. Du kan velge titler mens den leses, og senere uten platen.",
+  "optical.place.worker":
+    "Platen blir på arbeideren som leser den. Den lager titlene og sender bare dem til Scryer.",
+  "optical.place.profileEncodes":
+    "Hele platen sendes til Scryer fordi arbeideren som leser den, ikke kan kode titlene med kvalitetsprofilen.",
+  "optical.place.discFormat":
+    "Hele platen sendes til Scryer fordi det er en DVD.",
+  "optical.place.titlesNotChosen":
+    "Hele platen sendes til Scryer fordi ingen tittel ble valgt før lesingen.",
+  "optical.place.workerTooOld":
+    "Hele platen sendes til Scryer fordi arbeiderens versjon ikke kan lage titler fra sin egen kopi.",
+  "optical.place.workerCannotCopy":
+    "Hele platen sendes til Scryer fordi arbeideren ikke kan kopiere titlene.",
+  "optical.place.alreadyStarted":
+    "Hele platen sendes til Scryer fordi en tidligere lesing allerede har sendt en del av den.",
   "optical.copy.selectedTitles": "Bare titlene jeg velger (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "For Blu-ray og UHD. Du velger titlene før lesingen. Platemenyen, bilder og klipp krever hele platen, og en tittel som legges til senere, krever platen på nytt.",
@@ -17553,6 +17579,10 @@ const nb: LocaleDictionary = {
     "MakeMKV kunne ikke lage en fil av denne tittelen. Les den på nytt, eller kopier hele platen.",
   "optical.refusal.titleNotRead":
     "Denne tittelen ble ikke lest. Sett inn platen igjen, og les den på nytt.",
+  "optical.refusal.workerCopyGone":
+    "Arbeideren har ikke lenger kopien sin av denne platen. Sett inn platen igjen, og les den på nytt.",
+  "optical.refusal.workerCopyDamaged":
+    "Arbeiderens kopi av denne platen er skadet. Sett inn platen igjen, og les den på nytt.",
   "optical.read.stoppedTitle": "Lesingen stoppet før slutten",
   "optical.read.stoppedUnknown":
     "Lesingen stoppet av en grunn Scryer ikke kunne angi.",

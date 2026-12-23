@@ -7797,6 +7797,10 @@ const pl: LocaleDictionary = {
     "Oczekiwanie na ponowne połączenie jego procesu roboczego.",
   "transcoding.job.reason.waitingForDisc":
     "Czeka na ponowne włożenie płyty do napędu.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Oczekiwanie na węzeł roboczy, który ma kopię jego płyty.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Oczekiwanie na wolne miejsce na węźle roboczym, który ma kopię jego płyty.",
   "transcoding.job.reason.waitingToReadAgain":
     "Czeka na ponowne odczytanie płyty po nieudanej próbie.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7857,6 +7861,12 @@ const pl: LocaleDictionary = {
     "Część filmu z płyty nie ma tych samych ścieżek co reszta, więc nie utworzono pliku filmu. Płyta pozostała bez zmian.",
   "transcoding.job.reason.discSourceChanged":
     "Pliki wideo płyty zmieniły się po dodaniu zadania do kolejki, więc nie utworzono pliku filmu. Import czeka na przegląd.",
+  "transcoding.job.reason.discCopyGone":
+    "Węzeł roboczy nie ma już swojej kopii płyty, więc nie powstał żaden plik. Odczytaj płytę ponownie.",
+  "transcoding.job.reason.discTitleChanged":
+    "Plik tytułu na węźle roboczym zmienił się podczas kodowania, więc nie powstał żaden plik. Ponów import.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Kopia płyty na węźle roboczym jest uszkodzona, więc nie powstał żaden plik. Odczytaj płytę ponownie.",
   "transcoding.job.reason.discAppendFailed":
     "Nie udało się dodać części filmu z płyty do pliku filmu. Płyta pozostała bez zmian.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17455,6 +17465,8 @@ const pl: LocaleDictionary = {
     "Nie udało się odczytać płyty, więc nie ma kopii, z której można utworzyć podglądy.",
   "optical.preview.selectedTitlesOnly":
     "Podglądy wymagają kopii całej płyty. Ten import kopiuje tylko wybrane tytuły.",
+  "optical.preview.discOnWorker":
+    "Podglądy wymagają kopii płyty w Scryerze. Ta płyta zostaje na węźle roboczym, który ją odczytał.",
   "optical.preview.waiting": "Oczekiwanie na workera, który tworzy podglądy…",
   "optical.preview.running": "Tworzenie podglądu…",
   "optical.preview.failed": "Nie udało się utworzyć podglądu.",
@@ -17501,6 +17513,20 @@ const pl: LocaleDictionary = {
   "optical.copy.wholeDisc": "Cała płyta",
   "optical.copy.wholeDiscHelp":
     "Kopiuje całą zawartość płyty. Tytuły można wybrać podczas odczytu, a także później, bez płyty.",
+  "optical.place.worker":
+    "Płyta zostaje na węźle roboczym, który ją odczytuje. Ten węzeł tworzy tytuły i wysyła do Scryera tylko je.",
+  "optical.place.profileEncodes":
+    "Cała płyta jest wysyłana do Scryera, ponieważ węzeł roboczy, który ją odczytuje, nie może zakodować jej tytułów z profilem jakości.",
+  "optical.place.discFormat":
+    "Cała płyta jest wysyłana do Scryera, ponieważ to DVD.",
+  "optical.place.titlesNotChosen":
+    "Cała płyta jest wysyłana do Scryera, ponieważ przed odczytem nie wybrano żadnego tytułu.",
+  "optical.place.workerTooOld":
+    "Cała płyta jest wysyłana do Scryera, ponieważ wersja węzła roboczego nie potrafi tworzyć tytułów z własnej kopii.",
+  "optical.place.workerCannotCopy":
+    "Cała płyta jest wysyłana do Scryera, ponieważ węzeł roboczy nie może skopiować jej tytułów.",
+  "optical.place.alreadyStarted":
+    "Cała płyta jest wysyłana do Scryera, ponieważ wcześniejszy odczyt wysłał już jej część.",
   "optical.copy.selectedTitles": "Tylko wybrane tytuły (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Dla płyt Blu-ray i UHD. Tytuły wybiera się przed odczytem. Menu płyty, obrazy i klipy wymagają całej płyty, a późniejsze dodanie tytułu wymaga ponownego włożenia płyty.",
@@ -17674,6 +17700,10 @@ const pl: LocaleDictionary = {
     "MakeMKV nie mógł utworzyć pliku z tego tytułu. Odczytaj go ponownie lub skopiuj całą płytę.",
   "optical.refusal.titleNotRead":
     "Ten tytuł nie został odczytany. Włóż płytę ponownie i odczytaj go jeszcze raz.",
+  "optical.refusal.workerCopyGone":
+    "Węzeł roboczy nie ma już swojej kopii tej płyty. Włóż płytę ponownie i odczytaj ją jeszcze raz.",
+  "optical.refusal.workerCopyDamaged":
+    "Kopia tej płyty na węźle roboczym jest uszkodzona. Włóż płytę ponownie i odczytaj ją jeszcze raz.",
   "optical.read.stoppedTitle": "Odczyt zatrzymał się przed końcem",
   "optical.read.stoppedUnknown":
     "Odczyt zatrzymał się z powodu, którego Scryer nie potrafił określić.",

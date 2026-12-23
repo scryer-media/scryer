@@ -317,22 +317,70 @@ pub enum JobReason {
     /// Waiting: a disc read's last attempt failed, and the next one starts
     /// after a short wait.
     WaitingToReadAgain,
+    /// Waiting: only the worker that holds the title's disc can copy the
+    /// title, and it is not connected or does not offer the copy.
+    WaitingForDiscCopyWorker,
+    /// Waiting: the worker that holds the title's disc has no room in its
+    /// scratch for the title's file, which it makes to encode the title.
+    /// `availableBytes` and `requiredBytes` give the sizes when known.
+    WaitingForWorkerScratch,
+    /// The title's file, made again by its worker, is not the one the
+    /// pieces Scryer already has were encoded from.
+    DiscTitleChanged,
+    /// The worker that read the title's disc holds no copy of it any more.
+    DiscCopyGone,
+    /// The worker's copy of the title's disc is not as it was read.
+    DiscCopyDamaged,
 }
 
 impl JobReason {
-    pub const EACH: [Self; 2] = [Self::WaitingForDisc, Self::WaitingToReadAgain];
+    pub const EACH: [Self; 7] = [
+        Self::WaitingForDisc,
+        Self::WaitingToReadAgain,
+        Self::WaitingForDiscCopyWorker,
+        Self::WaitingForWorkerScratch,
+        Self::DiscTitleChanged,
+        Self::DiscCopyGone,
+        Self::DiscCopyDamaged,
+    ];
 
     /// The reason's stored and wire form.
     pub const fn code(self) -> &'static str {
         match self {
             Self::WaitingForDisc => "TRANSCODE_JOB_WAITING_FOR_DISC",
             Self::WaitingToReadAgain => "TRANSCODE_JOB_WAITING_TO_READ_AGAIN",
+            Self::WaitingForDiscCopyWorker => "TRANSCODE_JOB_WAITING_FOR_DISC_COPY_WORKER",
+            Self::WaitingForWorkerScratch => "TRANSCODE_JOB_WAITING_FOR_WORKER_SCRATCH",
+            Self::DiscTitleChanged => "TRANSCODE_JOB_DISC_TITLE_CHANGED",
+            Self::DiscCopyGone => "TRANSCODE_JOB_DISC_COPY_GONE",
+            Self::DiscCopyDamaged => "TRANSCODE_JOB_DISC_COPY_DAMAGED",
         }
     }
 
     /// The reason a code names; `None` for any other code.
     pub fn parse(code: &str) -> Option<Self> {
         Self::EACH.into_iter().find(|reason| reason.code() == code)
+    }
+
+    /// Why the job of a title ends whose worker lost its copy of the disc.
+    pub const fn of_lost_copy(lost: crate::optical::refusal::CopyLost) -> Self {
+        match lost {
+            crate::optical::refusal::CopyLost::Gone => Self::DiscCopyGone,
+            crate::optical::refusal::CopyLost::Damaged => Self::DiscCopyDamaged,
+        }
+    }
+
+    /// What happened to the worker's copy, for a job that ended by it.
+    pub const fn lost_copy(self) -> Option<crate::optical::refusal::CopyLost> {
+        match self {
+            Self::DiscCopyGone => Some(crate::optical::refusal::CopyLost::Gone),
+            Self::DiscCopyDamaged => Some(crate::optical::refusal::CopyLost::Damaged),
+            Self::WaitingForDisc
+            | Self::WaitingToReadAgain
+            | Self::WaitingForDiscCopyWorker
+            | Self::WaitingForWorkerScratch
+            | Self::DiscTitleChanged => None,
+        }
     }
 }
 
@@ -379,6 +427,11 @@ pub const ALL: &[&str] = &[
     WAITING_FOR_WORKER_RETURN,
     JobReason::WaitingForDisc.code(),
     JobReason::WaitingToReadAgain.code(),
+    JobReason::WaitingForDiscCopyWorker.code(),
+    JobReason::WaitingForWorkerScratch.code(),
+    JobReason::DiscTitleChanged.code(),
+    JobReason::DiscCopyGone.code(),
+    JobReason::DiscCopyDamaged.code(),
     WAITING_AFTER_LOST_RUN,
     RUNS_KEPT_BEING_LOST,
     WORKER_AWAY_TOO_LONG,

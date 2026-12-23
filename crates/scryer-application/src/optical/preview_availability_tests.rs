@@ -136,6 +136,12 @@ fn an_import_says_why_no_title_of_it_can_be_previewed() {
         availability_of(&chosen, &plays(&[FIRST]), &none),
         OpticalPreviewAvailability::SelectedTitlesOnly
     );
+    let mut away = row(OpticalReadPhase::Ready);
+    away.disc_place = scryer_domain::OpticalPlace::WORKER;
+    assert_eq!(
+        availability_of(&away, &plays(&[FIRST]), &none),
+        OpticalPreviewAvailability::DiscOnWorker
+    );
     let mut ended = row(OpticalReadPhase::Ready);
     ended.state = scryer_domain::OpticalImportState::Completed;
     assert_eq!(

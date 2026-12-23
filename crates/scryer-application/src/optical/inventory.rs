@@ -124,6 +124,8 @@ mod tests {
             optical: Some(Optical {
                 menu_clips: false,
                 resume_reads: false,
+                hold_reads: false,
+                title_builds: None,
                 contract,
                 readers: vec![],
                 drives: vec![Drive {

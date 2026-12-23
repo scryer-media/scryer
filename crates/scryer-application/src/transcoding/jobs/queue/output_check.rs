@@ -11,6 +11,11 @@ use crate::RefusalFact;
 /// What the joined file of `job`'s run is checked against.
 pub(super) fn assembly_check(job: &TranscodeJob) -> Option<AssemblyCheck> {
     let timing = job.plan.source_timing.clone()?;
+    let worker_edges = job
+        .disc
+        .as_ref()
+        .and_then(|disc| disc.worker_title.as_ref())
+        .map(|title| title.source_edges(&timing.track_numbers));
     let tracks = job
         .plan
         .video
@@ -26,6 +31,7 @@ pub(super) fn assembly_check(job: &TranscodeJob) -> Option<AssemblyCheck> {
             turn: job.plan.video.as_ref().and_then(|video| video.turn),
         },
         source: PathBuf::from(&job.source_path),
+        worker_edges,
         run: job.run,
         copies: copied_tracks(job),
     })

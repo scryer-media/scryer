@@ -350,7 +350,13 @@ fn ending_of(end: &TranscodePassEnd, both_halves: bool) -> Ending {
             reason: refusal::CONNECTION_LOST.to_string(),
             error_output: None,
         },
-        TranscodePassOutcome::MappedReadFailed | TranscodePassOutcome::Failed => Ending::Failed {
+        TranscodePassOutcome::MappedReadFailed
+        | TranscodePassOutcome::CopyLost(_)
+        | TranscodePassOutcome::TitleChanged
+        | TranscodePassOutcome::TitleNoRoom
+        | TranscodePassOutcome::TitleJoinFailed(_)
+        | TranscodePassOutcome::AudioPhase
+        | TranscodePassOutcome::Failed => Ending::Failed {
             reason: end.code.clone(),
             error_output: detail(),
         },

@@ -17,7 +17,12 @@ pub(super) const KEPT: Option<OpticalReadKept> = Some(OpticalReadKept {
 });
 
 pub(super) async fn kept_read() -> RunningRead {
-    let read = running_read(OpticalReaderKind::MakeMkv).await;
+    kept_read_leaving(scryer_domain::OpticalDiscPlace::Scryer).await
+}
+
+/// [`kept_read`] of a read that leaves its disc at `place`.
+pub(super) async fn kept_read_leaving(place: scryer_domain::OpticalDiscPlace) -> RunningRead {
+    let read = running_read_leaving(OpticalReaderKind::MakeMkv, place).await;
     *read.f.link.scratch.lock().unwrap() = Some(read.scratch.path().to_path_buf());
     read
 }

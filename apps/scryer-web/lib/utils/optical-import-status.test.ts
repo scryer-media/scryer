@@ -50,6 +50,7 @@ function facts(overrides: Partial<OpticalImportFacts>): OpticalImportFacts {
     attentionCode: null,
     totalBytes: 0,
     receivedBytes: 0,
+    discPlace: "SCRYER",
     readerProgress: null,
     readersTried: [],
     makemkvReady: false,
@@ -200,6 +201,25 @@ test("a stored code this client does not know gets the general text", () => {
     dictionary["optical.status.attentionUnknown"],
   );
   assert.equal(opticalAttentionMessage(null, t), null);
+});
+
+test("a disc that stays on its worker is never said to be copied", () => {
+  const reader = { readBytes: 10, totalBytes: 40, phase: "READING" } as const;
+  const reading = facts({
+    readPhase: "READING",
+    totalBytes: 40,
+    discPlace: "WORKER",
+    readerProgress: reader,
+  });
+  assert.equal(opticalReadProgress(reading)?.fraction, 0.25);
+  assert.deepEqual(
+    opticalReadProgress({
+      ...reading,
+      receivedBytes: 40,
+      readerProgress: { ...reader, readBytes: 38, phase: "FINISHED" },
+    }),
+    { stage: "WORKER_READ", fraction: 1, doneBytes: 40, totalBytes: 40 },
+  );
 });
 
 test("progress is bytes read of the disc's size, while the read runs", () => {
@@ -368,6 +388,7 @@ test("an import as the API serves it reads as its facts", () => {
     attentionCode: null,
     totalBytes: "50000000000",
     receivedBytes: 12_500_000_000,
+    discPlace: "SCRYER",
     readerReadBytes: null,
     readerTotalBytes: null,
     readerPhase: null,
@@ -409,6 +430,7 @@ test("an import whose titles all failed says so, not that it imports", () => {
     attentionCode: null,
     totalBytes: 0,
     receivedBytes: 0,
+    discPlace: "SCRYER",
     readerReadBytes: null,
     readerTotalBytes: null,
     readerPhase: null,

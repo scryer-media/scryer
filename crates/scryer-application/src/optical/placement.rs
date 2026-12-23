@@ -13,8 +13,8 @@ use scryer_domain::{
 };
 #[cfg(feature = "runtime-media-analysis")]
 use scryer_domain::{
-    DiscImportTitleChange, DiscImportTitleState, OpticalCopyMode, OpticalExistingFiles,
-    OpticalReadPhase, OpticalSelectionPhase,
+    DiscImportTitleChange, DiscImportTitleState, OpticalCopyMode, OpticalDiscPlace,
+    OpticalExistingFiles, OpticalReadPhase, OpticalSelectionPhase,
 };
 use tracing::{info, warn};
 
@@ -531,26 +531,27 @@ impl AppUseCase {
         };
         let assembled = {
             let (scratch, id) = (scratch.clone(), row.id.clone());
-            let mode = row.copy_mode;
+            let (mode, place) = (row.copy_mode, row.disc_place.place);
             tokio::task::spawn_blocking(move || {
                 let (listing, before) =
                     super::titles::probe_stored_navigation_blocking(&scratch, &id)?;
-                let read = match mode {
-                    OpticalCopyMode::WholeDisc => {
+                let read = match (mode, place) {
+                    (OpticalCopyMode::WholeDisc, OpticalDiscPlace::Scryer) => {
                         ReadDisc::Whole(super::titles::probe_tree_blocking(&scratch, &id)?)
                     }
-                    OpticalCopyMode::SelectedTitles => {
+                    (OpticalCopyMode::WholeDisc, OpticalDiscPlace::Worker) => {
+                        ReadDisc::Kept(super::held_copy::read_blocking(&scratch, &id)?)
+                    }
+                    (OpticalCopyMode::SelectedTitles, _) => {
                         ReadDisc::Titles(super::chosen_titles::titles_read_blocking(&scratch, &id)?)
                     }
                 };
-                let streams: Vec<String> =
-                    listing.streams().map(|file| file.path.clone()).collect();
-                Ok::<_, &'static str>((before, read, streams))
+                Ok::<_, &'static str>((before, read, listing))
             })
             .await
             .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
         };
-        let (before, read, streams) = match assembled {
+        let (before, read, listing) = match assembled {
             Ok(discs) => discs,
             Err(reason) => {
                 self.hold_optical_titles(&import_id, &pending, &DiscHold::new(reason))
@@ -564,11 +565,12 @@ impl AppUseCase {
             .iter()
             .map(|title| title.disc_title_id.clone())
             .collect();
-        // Chosen titles come from the navigation the operator chose from:
-        // nothing else of the disc is here to differ from it.
+        // Chosen titles, and those of a disc its worker holds, come from the
+        // navigation the operator chose from: nothing else of the disc is
+        // here to differ from it.
         let stale = match &read {
             ReadDisc::Whole(after) => super::titles::stale_titles(&before, after, &confirmed),
-            ReadDisc::Titles(_) => Vec::new(),
+            ReadDisc::Kept(_) | ReadDisc::Titles(_) => Vec::new(),
         };
         if stale.len() >= chosen {
             let facts = serde_json::json!({ refusal::TITLE_IDS_FACT: stale }).to_string();
@@ -622,7 +624,7 @@ impl AppUseCase {
         // A chosen title whose file did not arrive is held with why: only
         // the disc has it.
         let pending = match &read {
-            ReadDisc::Whole(_) => pending,
+            ReadDisc::Whole(_) | ReadDisc::Kept(_) => pending,
             ReadDisc::Titles(read) => {
                 let (arrived, missing): (Vec<_>, Vec<_>) = pending
                     .into_iter()
@@ -649,7 +651,10 @@ impl AppUseCase {
             || row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv);
         let unreadable = super::titles::UnreadableFiles::new(
             imports.optical_unreadable_files(&row.id).await?,
-            streams,
+            listing
+                .streams()
+                .map(|file| file.path.clone())
+                .collect::<Vec<String>>(),
         );
         let accepted_ahead = row.answers.unvouched_accepted.is_some();
         let mut unreadable_held = Vec::new();
@@ -698,8 +703,10 @@ impl AppUseCase {
         };
         let root = folder::tree_folder(&scratch, &row.id).ok_or_else(not_ready)?;
         // The tree's stream folder is listed once for every title it holds.
+        // What a worker holds is as the navigation listed it.
         let folder = match &read {
             ReadDisc::Titles(_) => Ok(None),
+            ReadDisc::Kept(_) => listed_stream_folder(&listing).map(Some),
             ReadDisc::Whole(disc) => {
                 let root = root.clone();
                 let dvd = crate::media::disc_selection::is_dvd(disc);
@@ -724,7 +731,14 @@ impl AppUseCase {
             let disc_title_id = pending_title.disc_title_id.as_str();
             let source = match (&read, &folder) {
                 (ReadDisc::Whole(disc), Some(folder)) => Ok(TitleSource::Disc { disc, folder }),
-                (ReadDisc::Whole(_), None) => Err(DiscHold::new(refusal::READ_INCOMPLETE)),
+                (ReadDisc::Kept(copy), Some(folder)) => Ok(TitleSource::Kept {
+                    disc: &before,
+                    folder,
+                    copy,
+                }),
+                (ReadDisc::Whole(_) | ReadDisc::Kept(_), None) => {
+                    Err(DiscHold::new(refusal::READ_INCOMPLETE))
+                }
                 (ReadDisc::Titles(titles), _) => titles
                     .of(disc_title_id)
                     .map_err(|reason| DiscHold::new(reason.as_str()))
@@ -839,6 +853,18 @@ impl AppUseCase {
             TitleSource::Disc { disc, folder } => {
                 let choice = disc_selection::film_title(disc, &evidence, Some(disc_title_id))?;
                 let remux = disc_selection::remux(disc, &choice, root, &folder.dir, &folder.files)?;
+                (remux, None)
+            }
+            // Only the navigation is here to say what the title plays; the
+            // worker reads the clips it names from its own copy.
+            TitleSource::Kept { disc, folder, copy } => {
+                let choice = disc_selection::film_title(disc, &evidence, Some(disc_title_id))?;
+                let mut remux =
+                    disc_selection::remux(disc, &choice, root, &folder.dir, &folder.files)?;
+                remux.read_from_worker(copy).map_err(|clip| {
+                    DiscHold::new(refusal::CopyLost::Gone.code())
+                        .fact(refusal::FILES_FACT, serde_json::json!([clip]))
+                })?;
                 (remux, None)
             }
             // MakeMKV made the operator's title into this file; nothing of
@@ -1005,6 +1031,8 @@ impl AppUseCase {
 enum ReadDisc {
     /// The whole disc, as its folder now lists it.
     Whole(scryer_media_types::DiscMetadata),
+    /// The whole disc, on the worker that read it.
+    Kept(scryer_domain::OpticalHeldCopy),
     /// The chosen titles' own files.
     Titles(super::chosen_titles::TitlesRead),
 }
@@ -1016,6 +1044,13 @@ enum TitleSource<'a> {
     Disc {
         disc: &'a scryer_media_types::DiscMetadata,
         folder: &'a crate::media::disc_folder::StreamFolder,
+    },
+    /// The stream files its worker holds; `disc` and `folder` are what the
+    /// navigation says of them.
+    Kept {
+        disc: &'a scryer_media_types::DiscMetadata,
+        folder: &'a crate::media::disc_folder::StreamFolder,
+        copy: &'a scryer_domain::OpticalHeldCopy,
     },
     /// The title's own file; `disc` is what the navigation says of it.
     File {
@@ -1046,6 +1081,35 @@ fn read_stream_folder_blocking(
             Err(DiscHold::new(refusal::READ_INCOMPLETE))
         }
     }
+}
+
+/// A Blu-ray's stream folder as the navigation listed it, or the hold its
+/// titles get when it lists none.
+#[cfg(feature = "runtime-media-analysis")]
+fn listed_stream_folder(
+    listing: &folder::Listing,
+) -> Result<crate::media::disc_folder::StreamFolder, DiscHold> {
+    let mut found: Option<crate::media::disc_folder::StreamFolder> = None;
+    for file in listing.streams() {
+        let Some((dir, name)) = file.path.rsplit_once('/') else {
+            continue;
+        };
+        // Not the stereo streams' own folder below it.
+        if !dir.eq_ignore_ascii_case("BDMV/STREAM") {
+            continue;
+        }
+        found
+            .get_or_insert_with(|| crate::media::disc_folder::StreamFolder {
+                dir: dir.to_owned(),
+                files: Vec::new(),
+            })
+            .files
+            .push((name.to_owned(), file.length));
+    }
+    found.ok_or_else(|| {
+        DiscHold::new(crate::error_reasons::import::DISC_NAVIGATION_INCOMPLETE)
+            .fact(refusal::FILES_FACT, serde_json::json!(["BDMV/STREAM"]))
+    })
 }
 
 /// The clip a queue refusal says it could not record, by its path in the

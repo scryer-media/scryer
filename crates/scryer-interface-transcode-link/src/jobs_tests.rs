@@ -287,6 +287,8 @@ impl Fixture {
 
 fn report(end: PassEnd) -> PassReport {
     PassReport {
+        title: None,
+        phases: Vec::new(),
         menu_clips: None,
         reader: None,
         tried: Vec::new(),
@@ -326,8 +328,12 @@ mod read_tests;
 #[path = "resume_tests.rs"]
 mod resume_tests;
 
+#[path = "title_tests.rs"]
+mod title_tests;
+
 fn copy_pass() -> TranscodePass {
     TranscodePass {
+        title: None,
         resume: None,
         opus: Default::default(),
         remux: None,
@@ -925,6 +931,7 @@ async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
             keep_from,
             spec,
             resume: None,
+            title: None,
             mapped,
         } => {
             assert_eq!((job.as_str(), run, keep_from), (JOB, 2, Some(0)));
@@ -1165,7 +1172,33 @@ fn pass_ends_map_to_what_the_queue_does() {
         PassEnd::PassRefused,
         PassEnd::PassNotHeld,
         PassEnd::PassCancelled,
+        PassEnd::PassKeptGone,
+        PassEnd::PassKeptDamaged,
+        PassEnd::PassTitleChanged,
+        PassEnd::PassTitleNoRoom,
+        PassEnd::PassTitleJoinFailed,
+        PassEnd::PassAudioPhase,
     ];
+    for (end, expected) in [
+        (
+            PassEnd::PassTitleChanged,
+            TranscodePassOutcome::TitleChanged,
+        ),
+        (PassEnd::PassTitleNoRoom, TranscodePassOutcome::TitleNoRoom),
+        (PassEnd::PassAudioPhase, TranscodePassOutcome::AudioPhase),
+        (
+            PassEnd::PassTitleJoinFailed,
+            TranscodePassOutcome::TitleJoinFailed(DiscAppendFault::Other),
+        ),
+    ] {
+        assert_eq!(outcome(end), expected);
+    }
+    for (end, lost) in [
+        (PassEnd::PassKeptGone, CopyLost::Gone),
+        (PassEnd::PassKeptDamaged, CopyLost::Damaged),
+    ] {
+        assert_eq!(outcome(end), TranscodePassOutcome::CopyLost(lost));
+    }
     let failed: Vec<PassEnd> = PassEnd::ALL
         .iter()
         .copied()
@@ -1567,6 +1600,7 @@ fn a_run_after_one_that_could_not_go_on_is_given_with_its_job() {
     fixture.jobs.act(
         WORKER,
         TranscodeRunAnswer::Continue {
+            title_build: false,
             job_id: JOB.to_string(),
             run: 1,
         },
@@ -1702,6 +1736,7 @@ async fn a_later_runs_copied_tracks_are_checked_against_what_it_was_served() {
                         turn: None,
                     },
                     source: fixture.source.clone(),
+                    worker_edges: None,
                     run: 2,
                     copies: [(0, 1), (1, 2)]
                         .map(|(index, source_track)| CopiedTrack {

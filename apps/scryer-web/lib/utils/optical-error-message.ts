@@ -97,6 +97,8 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_EJECT_FAILED: "optical.refusal.ejectFailed",
   OPTICAL_WORKER_DISABLED: "optical.refusal.workerDisabled",
   OPTICAL_KEY_FILE_NAME_INVALID: "optical.refusal.keyFileNameInvalid",
+  OPTICAL_WORKER_COPY_GONE: "optical.refusal.workerCopyGone",
+  OPTICAL_WORKER_COPY_DAMAGED: "optical.refusal.workerCopyDamaged",
   OPTICAL_KEY_FILE_EMPTY: "optical.refusal.keyFileEmpty",
   OPTICAL_KEY_FILE_TOO_LARGE: "optical.refusal.keyFileTooLarge",
   OPTICAL_KEY_FILE_LIMIT: "optical.refusal.keyFileLimit",

@@ -20,6 +20,12 @@
 //! A read that waits for its worker or its disc ends the same way, without
 //! either ([`LinkJobs::settled_read`]).
 //!
+//! A read whose files stay with its worker ([`Resume::hold`]) is a run in
+//! chunks that sends none: nothing is looked up before it, nothing is kept
+//! here of what it says, and its report names every file the worker holds,
+//! which is the copy the import's titles are then made of. A worker that
+//! cannot take it so is not given it at all.
+//!
 //! The form of a run in chunks is noted in the read's folder before the run
 //! is given, so a restarted Scryer goes on with it. A run whose form cannot
 //! be told is ended and another given: its uploads would all be refused.
@@ -29,7 +35,7 @@
 //! neither waits for what the other holds. The list of released reads is
 //! locked before the jobs and the connections, never after them.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -37,6 +43,7 @@ use bytes::Bytes;
 use chrono::Utc;
 use scryer_application::AppResult;
 use scryer_application::optical::refusal::PassReason;
+use scryer_application::optical::{OpticalDiscPlace, OpticalHeldCopy, OpticalHeldFile};
 use scryer_application::transcoding::jobs::{
     OpticalReadFile, OpticalReadHeld, OpticalReadKept, OpticalReadStart, SettledOpticalRead,
     TranscodePiece, TranscodeRunAnswer,
@@ -44,7 +51,8 @@ use scryer_application::transcoding::jobs::{
 use scryer_transcode_link::accept::{ChunkLease, UploadLease};
 use scryer_transcode_link::checkin::Optical;
 use scryer_transcode_link::chunks::{
-    ChunkMap, Hash, KeptUse, MAX_KEEP_SECS, MAX_RELEASED_READS, ReadId, Resume,
+    AcceptedFile, ChunkMap, Hash, KeptUse, MAX_KEEP_SECS, MAX_RELEASED_READS, ReadId, Resume,
+    hash_header_value,
 };
 use scryer_transcode_link::messages::{PassEnd, PassReport, Push, UploadFinish};
 use scryer_transcode_link::read_cause::ReadCause;
@@ -57,7 +65,7 @@ use super::{
 };
 use crate::chunk_store::{self, Accepted, FileLength, HeldRead};
 use crate::convert;
-use crate::read_record;
+use crate::read_record::{self, ReadRecord};
 use crate::registry::ConnectionId;
 
 /// How the files of a disc read's run are received.
@@ -133,17 +141,50 @@ pub(super) fn log_read_causes(worker_id: &str, job_id: &str, run: u32, report: &
     }
 }
 
+/// Whether the read's files stay with the worker that reads them.
+fn stays_with_worker(start: &OpticalReadStart) -> bool {
+    match start.place {
+        OpticalDiscPlace::Worker => true,
+        OpticalDiscPlace::Scryer => false,
+    }
+}
+
+/// The copy a worker says it holds of a read whose files stay with it. A
+/// place that is not in the read is no file of it.
+fn held_copy(
+    worker_id: &str,
+    start: &OpticalReadStart,
+    report: &PassReport,
+) -> Option<OpticalHeldCopy> {
+    let read = ReadId::of(&start.fingerprint, &convert::disc_read_spec(start))
+        .filter(|_| stays_with_worker(start))?;
+    let file = |said: &AcceptedFile| {
+        let file = start.files.get(usize::try_from(said.index).ok()?)?;
+        Some(OpticalHeldFile {
+            index: said.index,
+            path: file.path.clone(),
+            size: file.length,
+            blake3: hash_header_value(&said.blake3),
+        })
+    };
+    Some(OpticalHeldCopy {
+        worker_id: worker_id.to_owned(),
+        read: read.to_string(),
+        files: report.accepted.iter().filter_map(file).collect(),
+    })
+}
+
 /// Tell the use cases how a disc read's run ended.
 pub(super) async fn read_ended(
     sink: &dyn JobSink,
     worker_id: &str,
-    job_id: &str,
-    run: u32,
-    files: &[OpticalReadFile],
+    start: &OpticalReadStart,
     report: PassReport,
 ) -> AppResult<TranscodeRunAnswer> {
+    let (job_id, run) = (start.job_id.as_str(), start.run);
     let reason = PassReason::of(report.end);
-    let read = optical_read_report(&report, files);
+    let mut read = optical_read_report(&report, &start.files);
+    read.held = held_copy(worker_id, start, &report);
     let kept = report.kept.map(kept_use);
     sink.optical_read_ended(worker_id, job_id, run, pass_end(report), reason, read, kept)
         .await
@@ -291,7 +332,8 @@ impl LinkJobs {
             .with_optical_control(worker_id, |conn| {
                 conn.worker.optical.clone().filter(|_| !conn.worker.off)
             })
-            .flatten()?;
+            .flatten()
+            .filter(|optical| optical.hold_reads || !stays_with_worker(start))?;
         let spec = convert::disc_read_spec(start);
         let decided = self
             .lock()
@@ -341,6 +383,8 @@ impl LinkJobs {
         }
         let (job, run) = (start.job_id.as_str(), start.run);
         let allowed = match &form {
+            // Its files would come here, where the read is not to be.
+            ReadForm::Blocks if stays_with_worker(start) => false,
             ReadForm::Blocks if start.titles.is_empty() => self
                 .leases
                 .allow_disc_read(worker_id, job, run, &spec, &optical),
@@ -348,7 +392,7 @@ impl LinkJobs {
                 .leases
                 .allow_title_pass(worker_id, job, run, &spec, &optical),
             // Only a read of the whole disc has a menu's files to send first.
-            ReadForm::Chunks(_) if start.titles.is_empty() => self
+            ReadForm::Chunks(_) if start.titles.is_empty() && !stays_with_worker(start) => self
                 .leases
                 .allow_menu_first_read(worker_id, job, run, &spec, &optical),
             ReadForm::Chunks(_) => self
@@ -429,15 +473,7 @@ impl LinkJobs {
             }
             Given::Whole(report) => {
                 info!(job_id = %start.job_id, run = start.run, unreadable = report.unreadable.len(), "every file of a disc read was already held");
-                let ended = read_ended(
-                    sink.as_ref(),
-                    &worker_id,
-                    &start.job_id,
-                    start.run,
-                    &start.files,
-                    *report,
-                )
-                .await;
+                let ended = read_ended(sink.as_ref(), &worker_id, &start, *report).await;
                 match ended {
                     Ok(answer) => {
                         giving.later = false;
@@ -464,6 +500,10 @@ impl LinkJobs {
             // The worker hears the same trouble when it asks what is held,
             // and the pass ends by it.
             warn!(job_id = %start.job_id, reason = error.code(), detail = error.detail(), "could not make a disc read's folder");
+        }
+        // Nothing of a read whose files stay with its worker is held here.
+        if stays_with_worker(start) {
+            return self.push_run(worker_id, start, job);
         }
         let (store, at, on, wanted) = (
             self.store.clone(),
@@ -509,6 +549,12 @@ impl LinkJobs {
         if let Some(report) = report {
             return Given::Whole(Box::new(report));
         }
+        self.push_run(worker_id, start, job)
+    }
+
+    /// Push a run of a kept read: its job, then its pass.
+    fn push_run(&self, worker_id: &str, start: &OpticalReadStart, job: &Push) -> Given {
+        let hold = stays_with_worker(start);
         let left = start
             .keep
             .as_ref()
@@ -523,8 +569,10 @@ impl LinkJobs {
             mapped: None,
             resume: Some(Resume {
                 keep_secs,
-                menu_first: start.titles.is_empty(),
+                menu_first: start.titles.is_empty() && !hold,
+                hold,
             }),
+            title: None,
         };
         self.registry.drive_job_given(worker_id, &start.drive_id);
         if self.registry.push(worker_id, job) && self.registry.push(worker_id, &pass) {
@@ -548,6 +596,20 @@ impl LinkJobs {
         start: &OpticalReadStart,
         mut report: PassReport,
     ) -> Result<PassReport, LinkError> {
+        if stays_with_worker(start) {
+            lease.still()?;
+            // Each run names every file its worker holds anew, so there is
+            // nothing said before to add.
+            let holds: BTreeMap<u32, Hash> = report
+                .accepted
+                .iter()
+                .map(|said| (said.index, said.blake3))
+                .collect();
+            let mut record = ReadRecord::default();
+            record.settle(&mut report, &holds, &[]);
+            report.accepted = record.said();
+            return Ok(report);
+        }
         let (store, wanted, job) = (self.store.clone(), Wanted::of(start), job_id.to_owned());
         let (own, names) = (job.clone(), !report.accepted.is_empty());
         let settled = Self::blocking_within(&self.finishes, move || {
@@ -780,7 +842,7 @@ impl LinkJobs {
 
     /// What is already held of the read `start` is a run of.
     pub async fn held_of(&self, start: &OpticalReadStart) -> OpticalReadHeld {
-        let Some(held) = self.kept_read(start) else {
+        let Some(held) = self.kept_read(start).filter(|_| !stays_with_worker(start)) else {
             return OpticalReadHeld::default();
         };
         let wanted = Wanted::of(start);
@@ -801,7 +863,9 @@ impl LinkJobs {
     /// worker must send or say something. What an earlier run of the read
     /// still leases ends first, so none of its files changes after.
     pub async fn settled_read(&self, start: &OpticalReadStart) -> Option<SettledOpticalRead> {
-        let held = self.kept_read(start)?;
+        let held = self
+            .kept_read(start)
+            .filter(|_| !stays_with_worker(start))?;
         let mut looked = self.whole_read(&held, start).await?;
         let leased: Vec<(String, String)> = {
             let inner = self.lock();

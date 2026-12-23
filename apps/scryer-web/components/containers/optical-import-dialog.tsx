@@ -106,7 +106,10 @@ import {
   opticalRefusalFacts,
   opticalRefusalReason,
 } from "@/lib/utils/optical-error-message";
-import { opticalTitlesOffered } from "@/lib/utils/optical-copy-mode";
+import {
+  opticalDiscPlaceKey,
+  opticalTitlesOffered,
+} from "@/lib/utils/optical-copy-mode";
 import {
   opticalCanConfirm,
   opticalTitleStagesLine,
@@ -636,7 +639,7 @@ export function OpticalImportDialog({
   const arrivals = copying ? importChanges : 0;
   // Stills, clips and the menu come from a copy of the whole disc.
   const noPreviews = row
-    ? previewsUnavailable(row.readPhase, titlesMode)
+    ? previewsUnavailable(row.readPhase, titlesMode, row.discPlace)
     : "NOT_READ_YET";
   const titleId = row?.titleId ?? null;
   // The library title the import is for: its own once linked, else the one
@@ -1339,6 +1342,7 @@ export function OpticalImportDialog({
   const readFailed = row !== null && opticalReadFailed(row, importTitles);
   const canReadAgain = row !== null && opticalCanReadAgain(row, importTitles);
   const discRelease = row ? opticalDiscReleaseMessage(row, t) : null;
+  const discPlaceKey = row ? opticalDiscPlaceKey(row) : null;
   // Which attempt the read is on, or that it is paused, beside how many
   // titles stand at each stage.
   const titleStages = row
@@ -1629,6 +1633,14 @@ export function OpticalImportDialog({
                   id="optical-import-standing"
                   lines={standing}
                 />
+              ) : null}
+              {discPlaceKey ? (
+                <p
+                  id="optical-import-disc-place"
+                  className="text-xs text-muted-foreground"
+                >
+                  {t(discPlaceKey)}
+                </p>
               ) : null}
               {discRelease ? (
                 <p

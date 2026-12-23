@@ -7710,6 +7710,10 @@ const da: LocaleDictionary = {
     "Venter på, at dens arbejder genopretter forbindelsen.",
   "transcoding.job.reason.waitingForDisc":
     "Venter på, at dens disk bliver sat tilbage i drevet.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Venter på den arbejder, der har kopien af dens disk.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Venter på ledig plads på den arbejder, der har kopien af dens disk.",
   "transcoding.job.reason.waitingToReadAgain":
     "Venter på at læse sin disk igen efter et mislykket forsøg.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7770,6 +7774,12 @@ const da: LocaleDictionary = {
     "En del af diskens film har ikke de samme spor som resten, så der blev ikke lavet nogen filmfil. Disken blev efterladt, som den var.",
   "transcoding.job.reason.discSourceChanged":
     "Diskens videofiler ændrede sig, efter at jobbet blev sat i kø, så der blev ikke lavet nogen filmfil. Importen holdes tilbage til gennemgang.",
+  "transcoding.job.reason.discCopyGone":
+    "Arbejderen har ikke længere sin kopi af disken, så der blev ikke lavet nogen fil. Læs disken igen.",
+  "transcoding.job.reason.discTitleChanged":
+    "Titlens fil på arbejderen ændrede sig under kodningen, så der blev ikke lavet nogen fil. Prøv importen igen.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Arbejderens kopi af disken er beskadiget, så der blev ikke lavet nogen fil. Læs disken igen.",
   "transcoding.job.reason.discAppendFailed":
     "Det mislykkedes at føje en del af diskens film til filmfilen. Disken blev efterladt, som den var.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17304,6 +17314,8 @@ const da: LocaleDictionary = {
     "Disken kunne ikke læses, så der er ingen kopi at lave forhåndsvisninger af.",
   "optical.preview.selectedTitlesOnly":
     "Forhåndsvisninger kræver en kopi af hele disken. Denne import kopierer kun de titler, du vælger.",
+  "optical.preview.discOnWorker":
+    "Forhåndsvisninger kræver en kopi af disken på Scryer. Denne disk bliver på den arbejder, der læste den.",
   "optical.preview.waiting":
     "Venter på en worker, der laver forhåndsvisninger…",
   "optical.preview.running": "Laver forhåndsvisningen…",
@@ -17351,6 +17363,20 @@ const da: LocaleDictionary = {
   "optical.copy.wholeDisc": "Hele disken",
   "optical.copy.wholeDiscHelp":
     "Kopierer alt på disken. Du kan vælge titler, mens den læses, og senere uden disken.",
+  "optical.place.worker":
+    "Disken bliver på den arbejder, der læser den. Den laver titlerne og sender kun dem til Scryer.",
+  "optical.place.profileEncodes":
+    "Hele disken sendes til Scryer, fordi arbejderen, der læser den, ikke kan kode dens titler med kvalitetsprofilen.",
+  "optical.place.discFormat":
+    "Hele disken sendes til Scryer, fordi det er en DVD.",
+  "optical.place.titlesNotChosen":
+    "Hele disken sendes til Scryer, fordi ingen titel blev valgt før læsningen.",
+  "optical.place.workerTooOld":
+    "Hele disken sendes til Scryer, fordi arbejderens version ikke kan lave titler fra sin egen kopi.",
+  "optical.place.workerCannotCopy":
+    "Hele disken sendes til Scryer, fordi arbejderen ikke kan kopiere dens titler.",
+  "optical.place.alreadyStarted":
+    "Hele disken sendes til Scryer, fordi en tidligere læsning allerede har sendt en del af den.",
   "optical.copy.selectedTitles": "Kun de titler, jeg vælger (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Til Blu-ray og UHD. Du vælger titlerne før læsningen. Diskmenuen, billeder og klip kræver hele disken, og en titel, der tilføjes senere, kræver disken igen.",
@@ -17524,6 +17550,10 @@ const da: LocaleDictionary = {
     "MakeMKV kunne ikke lave en fil af denne titel. Læs den igen, eller kopiér hele disken.",
   "optical.refusal.titleNotRead":
     "Denne titel blev ikke læst. Sæt disken i igen, og læs den på ny.",
+  "optical.refusal.workerCopyGone":
+    "Arbejderen har ikke længere sin kopi af denne disk. Sæt disken i igen, og læs den på ny.",
+  "optical.refusal.workerCopyDamaged":
+    "Arbejderens kopi af denne disk er beskadiget. Sæt disken i igen, og læs den på ny.",
   "optical.read.stoppedTitle": "Læsningen stoppede før slutningen",
   "optical.read.stoppedUnknown":
     "Læsningen stoppede af en grund, Scryer ikke kunne angive.",
