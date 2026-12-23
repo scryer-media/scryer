@@ -14181,6 +14181,8 @@ const zh_CN: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "已为此作品设置",
   "qualityProfiles.title.saveFailed": "无法保存质量配置文件选择。",
   "qualityProfiles.title.useLibrary": "使用媒体库设置",
+  "rename.blocked.episodeTypeUnknown":
+    "此文件包含此版本的 Scryer 无法识别其类型的剧集，因此保留当前名称。",
   "rename.blocked.qualityProfileNamesUnavailable":
     "无法读取此作品的质量配置文件名称，因此其文件保留当前名称。",
   "settings.renameFunctionQualityProfileTitle": "质量配置文件",

@@ -15464,6 +15464,8 @@ const en: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Could not save the quality profile choice.",
   "qualityProfiles.title.useLibrary": "Use library setting",
+  "rename.blocked.episodeTypeUnknown":
+    "This file holds an episode of a type this version of Scryer does not know, so it keeps its current name.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "The names of this title's quality profiles could not be read, so its files keep their current names.",
   "settings.renameFunctionQualityProfileTitle": "Quality profile",

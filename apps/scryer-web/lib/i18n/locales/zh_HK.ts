@@ -14199,6 +14199,8 @@ const zh_HK: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "已為此作品設定",
   "qualityProfiles.title.saveFailed": "無法儲存質素設定檔選擇。",
   "qualityProfiles.title.useLibrary": "使用媒體庫設定",
+  "rename.blocked.episodeTypeUnknown":
+    "此檔案包含此版本的 Scryer 無法識別其類型的集數，因此保留目前名稱。",
   "rename.blocked.qualityProfileNamesUnavailable":
     "無法讀取此作品的質素設定檔名稱，因此其檔案保留目前名稱。",
   "settings.renameFunctionQualityProfileTitle": "質素設定檔",

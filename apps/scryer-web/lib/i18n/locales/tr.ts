@@ -15513,6 +15513,8 @@ const tr: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "Bu yapım için ayarla",
   "qualityProfiles.title.saveFailed": "Kalite profili seçimi kaydedilemedi.",
   "qualityProfiles.title.useLibrary": "Kitaplık ayarını kullan",
+  "rename.blocked.episodeTypeUnknown":
+    "Bu dosya, Scryer'ın bu sürümünün bilmediği türde bir bölüm içeriyor, bu yüzden geçerli adını korur.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Bu yapımın kalite profillerinin adları okunamadı, bu yüzden dosyaları geçerli adlarını korur.",
   "settings.renameFunctionQualityProfileTitle": "Kalite profili",

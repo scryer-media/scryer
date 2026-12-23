@@ -15930,6 +15930,8 @@ const ru: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Не удалось сохранить выбор профиля качества.",
   "qualityProfiles.title.useLibrary": "Использовать настройку библиотеки",
+  "rename.blocked.episodeTypeUnknown":
+    "Этот файл содержит эпизод типа, неизвестного этой версии Scryer, поэтому он сохраняет текущее имя.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Не удалось прочитать названия профилей качества этого тайтла, поэтому его файлы сохраняют текущие имена.",
   "settings.renameFunctionQualityProfileTitle": "Профиль качества",

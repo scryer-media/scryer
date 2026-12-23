@@ -15366,6 +15366,8 @@ const ko: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "이 타이틀에 설정됨",
   "qualityProfiles.title.saveFailed": "품질 프로필 선택을 저장하지 못했습니다.",
   "qualityProfiles.title.useLibrary": "라이브러리 설정 사용",
+  "rename.blocked.episodeTypeUnknown":
+    "이 파일에는 이 버전의 Scryer가 알지 못하는 유형의 에피소드가 있어 현재 이름을 그대로 유지합니다.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "이 타이틀의 품질 프로필 이름을 읽을 수 없어 파일 이름을 그대로 유지합니다.",
   "settings.renameFunctionQualityProfileTitle": "품질 프로필",

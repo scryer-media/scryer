@@ -15571,6 +15571,8 @@ const cs: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Volbu profilu kvality se nepodařilo uložit.",
   "qualityProfiles.title.useLibrary": "Použít nastavení knihovny",
+  "rename.blocked.episodeTypeUnknown":
+    "Tento soubor obsahuje epizodu typu, který tato verze Scryeru nezná, takže si ponechá současný název.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Názvy profilů kvality tohoto titulu nelze načíst, takže jeho soubory si ponechají současné názvy.",
   "settings.renameFunctionQualityProfileTitle": "Profil kvality",

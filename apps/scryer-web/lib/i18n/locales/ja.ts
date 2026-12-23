@@ -15759,6 +15759,8 @@ const ja: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "品質プロファイルの選択を保存できませんでした。",
   "qualityProfiles.title.useLibrary": "ライブラリの設定を使用",
+  "rename.blocked.episodeTypeUnknown":
+    "このファイルには、このバージョンの Scryer が認識できない種類のエピソードが含まれているため、現在の名前のままです。",
   "rename.blocked.qualityProfileNamesUnavailable":
     "このタイトルの品質プロファイル名を読み取れなかったため、ファイルは現在の名前のままです。",
   "settings.renameFunctionQualityProfileTitle": "品質プロファイル",
