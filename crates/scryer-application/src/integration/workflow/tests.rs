@@ -159,7 +159,7 @@ mod tests {
     }
 
     fn item(id: &str, state: DownloadQueueState) -> DownloadQueueItem {
-        DownloadQueueItem { client_job_protocol: None, downloaded_bytes: None,
+        DownloadQueueItem { post_processing_stage: None, client_job_protocol: None, downloaded_bytes: None,
             supports_pause: true,
             supports_resume: true,
             id: id.to_string(),
@@ -204,6 +204,34 @@ mod tests {
             seeding: None,
             attention_declared_extent: None,
         }
+    }
+
+    /// A job the client still lists as downloading reads as post-processing
+    /// by the stage the client reports, never by words in its reason.
+    #[test]
+    fn a_reported_stage_decides_post_processing_not_the_reason_text() {
+        let mut staged = item("staged", DownloadQueueState::Downloading);
+        staged.post_processing_stage =
+            Some(scryer_domain::DownloadPostProcessingStage::Unpacking);
+        assert_eq!(
+            derive_download_queue_display_state(&staged),
+            DownloadDisplayState::PostProcessing,
+        );
+
+        let mut worded = item("worded", DownloadQueueState::Downloading);
+        worded.attention_reason = Some("UNPACKING".to_string());
+        assert_eq!(
+            derive_download_queue_display_state(&worded),
+            DownloadDisplayState::Downloading,
+        );
+
+        let mut queued = item("queued", DownloadQueueState::Queued);
+        queued.post_processing_stage =
+            Some(scryer_domain::DownloadPostProcessingStage::Moving);
+        assert_eq!(
+            derive_download_queue_display_state(&queued),
+            DownloadDisplayState::Queued,
+        );
     }
 
     fn tracked_for_dispatch(id: &str) -> crate::tracked_downloads::TrackedDownload {

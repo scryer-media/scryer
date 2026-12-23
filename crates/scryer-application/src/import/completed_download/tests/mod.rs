@@ -2056,6 +2056,7 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
         client_id: "client-1".to_string(),
         client_type: "nzbget".to_string(),
         client_item: DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,

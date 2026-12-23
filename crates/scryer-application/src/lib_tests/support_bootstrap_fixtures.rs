@@ -2131,6 +2131,7 @@ pub(super) fn queue_history_fixture_item(
     last_updated_at: i64,
 ) -> DownloadQueueItem {
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -2297,6 +2298,7 @@ pub(super) fn failed_history_item(
     title_name: &str,
 ) -> DownloadQueueItem {
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,

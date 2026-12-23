@@ -922,6 +922,7 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         .await
         .expect("record the live submission");
     *client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -4117,6 +4118,7 @@ async fn acquisition_cycle_handles_a_failed_grab_older_than_the_newest_two_hundr
         .await
         .expect("record the oldest scope's submission");
     *download_client.history_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         title_id: Some(title.id.clone()),
         facet: Some("anime".to_string()),
         ..failed_history_item("grabbed-run-oldest-job", failed_release)
@@ -4435,6 +4437,7 @@ async fn acquisition_cycle_records_failed_collection_submission_once() {
         .expect("record failed collection submission");
 
     *download_client.history_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         title_id: Some(title.id.clone()),
         facet: Some("anime".to_string()),
         ..failed_history_item("shared-failed-season-pack", pack_title)
@@ -4712,6 +4715,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         .expect("record active episode submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -4959,6 +4963,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
         .expect("record active season pack submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -12914,6 +12919,7 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
         .expect("record active movie submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -21281,6 +21287,7 @@ async fn a_saved_pack_waits_while_an_episode_it_covers_is_downloading() {
         .await
         .expect("record the live episode submission");
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,

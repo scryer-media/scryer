@@ -1415,6 +1415,7 @@ mod expected_episode_release_title_tests {
             client_id: "client-1".to_string(),
             client_type: "qbittorrent".to_string(),
             client_item: DownloadQueueItem {
+                post_processing_stage: None,
                 supports_pause: true,
                 supports_resume: true,
                 client_job_protocol: None,

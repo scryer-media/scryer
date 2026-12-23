@@ -880,6 +880,7 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
         .expect("record stub submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -973,6 +974,7 @@ async fn list_download_queue_uses_live_queue_only_for_all_activity() {
     .expect("create download client config");
 
     *download_client.history_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -1093,6 +1095,7 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
         .expect("record submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -16909,6 +16912,7 @@ async fn download_queue_subscription_bootstraps_from_runtime_cache_without_clien
     .expect("create download client config");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -26198,6 +26202,7 @@ async fn an_existing_sidecar_survives_the_import_that_lands_beside_it() {
 /// download client keeps reporting tick after tick.
 pub(super) fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,

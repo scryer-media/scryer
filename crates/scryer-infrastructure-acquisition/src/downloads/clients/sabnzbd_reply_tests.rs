@@ -168,6 +168,7 @@ fn queue_rows_carry_encryption_and_post_processing_stages() {
     assert_eq!(item.title_name, "Sample.Release");
     assert!(item.attention_required);
     assert_eq!(item.attention_reason.as_deref(), Some("ENCRYPTED"));
+    assert_eq!(item.post_processing_stage, None);
 
     for (status, stage) in [
         ("Moving", Some("MOVING")),
@@ -178,6 +179,11 @@ fn queue_rows_carry_encryption_and_post_processing_stages() {
         let item = queue_item_from_sab_slot(&element, false).expect("row");
         assert_eq!(item.attention_reason.as_deref(), stage, "{status}");
         assert!(!item.attention_required);
+        assert_eq!(
+            item.post_processing_stage.is_some(),
+            stage.is_some(),
+            "{status}"
+        );
     }
 
     // Stages are only reported for rows that read as downloading.

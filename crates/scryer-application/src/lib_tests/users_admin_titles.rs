@@ -1254,6 +1254,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
 
     *download_client.queue_items.lock().await = vec![
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -1301,6 +1302,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             attention_declared_extent: None,
         },
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -1348,6 +1350,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             attention_declared_extent: None,
         },
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
