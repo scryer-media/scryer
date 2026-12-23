@@ -3580,6 +3580,8 @@ const sr: LocaleDictionary = {
     "Инфо хеш мора имати 40 хексадецималних цифара или 32 base32 знака.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "За ову скрипту изаберите само врсте медија које Scryer познаје.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Врсте медија на које је ова скрипта ограничена не могу да се прочитају. Изаберите врсте медија пре него што омогућите скрипту.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Распоред скрипте није важећи.",
   "error.reason.STANDBY_NOT_FOUND": "Овај сачувани кандидат више не постоји.",
   "error.reason.STANDBY_NOT_AVAILABLE":

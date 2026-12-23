@@ -3650,6 +3650,8 @@ const el: LocaleDictionary = {
     "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Επιλέξτε για αυτό το σενάριο μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των τύπων πολυμέσων στους οποίους περιορίζεται αυτό το σενάριο. Επιλέξτε τους τύπους πολυμέσων του πριν το ενεργοποιήσετε.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Το χρονοδιάγραμμα του σεναρίου δεν είναι έγκυρο.",
   "error.reason.STANDBY_NOT_FOUND":

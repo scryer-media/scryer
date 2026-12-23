@@ -416,7 +416,7 @@ impl CustomJobScheduler {
             let mut state = self.lock();
             let mut previous = std::mem::take(&mut state.entries);
             for script in scripts {
-                if !script.enabled || script.trigger != ScriptTrigger::Schedule {
+                if !script.is_effective() || script.trigger != ScriptTrigger::Schedule {
                     continue;
                 }
                 let Some(schedule) = script.schedule.clone() else {

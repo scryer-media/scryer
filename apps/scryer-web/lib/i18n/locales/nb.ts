@@ -3586,6 +3586,8 @@ const nb: LocaleDictionary = {
     "Infohash må være 40 heksadesimale sifre eller 32 base32-tegn.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Velg bare medietyper Scryer kjenner til, for dette skriptet.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Medietypene dette skriptet er begrenset til, kan ikke leses. Velg medietypene før du aktiverer skriptet.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Tidsplanen for skriptet er ugyldig.",
   "error.reason.STANDBY_NOT_FOUND":

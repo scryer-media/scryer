@@ -3532,6 +3532,8 @@ const tr: LocaleDictionary = {
     "Bilgi karması 40 onaltılık basamak veya 32 base32 karakteri olmalıdır.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Bu betik için yalnızca Scryer'ın tanıdığı medya türlerini seçin.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Bu betiğin sınırlandırıldığı medya türleri okunamıyor. Betiği etkinleştirmeden önce medya türlerini seçin.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Betik zamanlaması geçersiz.",
   "error.reason.STANDBY_NOT_FOUND": "Bu kayıtlı aday artık yok.",
   "error.reason.STANDBY_NOT_AVAILABLE":

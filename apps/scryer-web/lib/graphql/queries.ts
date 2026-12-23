@@ -5870,6 +5870,7 @@ export const POST_PROCESSING_SCRIPT_FIELDS = `
     scriptType
     scriptContent
     appliedFacets
+    facetsUnreadable
     executionMode
     timeoutSecs
     priority

@@ -22,15 +22,19 @@ use std::time::Duration;
 pub enum ScriptRefusal {
     /// A submitted facet list names a facet Scryer does not know.
     FacetInvalid,
+    /// The script's stored facets cannot be read, so it cannot be turned on
+    /// until facets are chosen for it.
+    FacetsUnreadable,
 }
 
 impl ScriptRefusal {
-    pub const ALL: &'static [Self] = &[Self::FacetInvalid];
+    pub const ALL: &'static [Self] = &[Self::FacetInvalid, Self::FacetsUnreadable];
 
     /// The stable code clients read.
     pub const fn code(self) -> &'static str {
         match self {
             Self::FacetInvalid => "SCRIPTS_FACET_INVALID",
+            Self::FacetsUnreadable => "SCRIPTS_FACETS_UNREADABLE",
         }
     }
 
@@ -45,6 +49,9 @@ impl ScriptRefusal {
     const fn message(self) -> &'static str {
         match self {
             Self::FacetInvalid => "a script's facets must be movie, series or anime",
+            Self::FacetsUnreadable => {
+                "this script's stored facets cannot be read; choose its facets before enabling it"
+            }
         }
     }
 
@@ -67,6 +74,34 @@ fn submitted_script_facets(
         return Err(ScriptRefusal::FacetInvalid.into_app_error());
     }
     Ok(submitted)
+}
+
+/// Apply submitted facets and the submitted switch to a stored script; `None`
+/// leaves the value as it is. While the stored facets cannot be read the script
+/// is shown off with no facets, so an empty list or an off switch submitted for
+/// it says nothing and both stored values stay. Once facets are chosen it is on
+/// only if the same submission turns it on.
+pub fn apply_submitted_script_reach(
+    script: &mut PostProcessingScript,
+    applied_facets: Option<Vec<String>>,
+    enabled: Option<bool>,
+) -> crate::AppResult<()> {
+    let was_unreadable = script.facets_unreadable();
+    if let Some(submitted) = applied_facets
+        && !(was_unreadable && submitted.is_empty())
+    {
+        script.applied_facets = StoredFacets::read(submitted);
+    }
+    match enabled {
+        Some(true) if script.facets_unreadable() => {
+            return Err(ScriptRefusal::FacetsUnreadable.into_app_error());
+        }
+        _ if script.facets_unreadable() => {}
+        Some(enabled) => script.enabled = enabled,
+        None if was_unreadable => script.enabled = false,
+        None => {}
+    }
+    Ok(())
 }
 
 /// Context passed from the import pipeline into post-processing.
@@ -336,6 +371,9 @@ impl AppUseCase {
         let mut script = self.load_post_processing_script(id).await?;
         self.require_script_trigger_permission(actor, script.trigger)
             .await?;
+        if script.facets_unreadable() {
+            return Err(ScriptRefusal::FacetsUnreadable.into_app_error());
+        }
         script.enabled = !script.enabled;
         script.updated_at = Utc::now();
         let updated = self

@@ -3581,6 +3581,8 @@ const sv: LocaleDictionary = {
     "Infohash måste vara 40 hexadecimala siffror eller 32 base32-tecken.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Välj bara medietyper som Scryer känner till för det här skriptet.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Medietyperna som det här skriptet är begränsat till kan inte läsas. Välj skriptets medietyper innan du aktiverar det.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Skriptets schema är ogiltigt.",
   "error.reason.STANDBY_NOT_FOUND":
     "Den här sparade kandidaten finns inte längre.",

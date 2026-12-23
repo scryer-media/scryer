@@ -3623,6 +3623,8 @@ const pl: LocaleDictionary = {
     "Info hash musi mieć 40 cyfr szesnastkowych lub 32 znaki base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Wybierz dla tego skryptu tylko typy mediów znane Scryerowi.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Nie można odczytać typów mediów, do których ograniczono ten skrypt. Wybierz jego typy mediów przed włączeniem.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Harmonogram skryptu jest nieprawidłowy.",
   "error.reason.STANDBY_NOT_FOUND": "Ten zapisany kandydat już nie istnieje.",

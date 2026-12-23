@@ -3105,6 +3105,8 @@ const es: LocaleDictionary = {
     "El info hash debe tener 40 dígitos hexadecimales o 32 caracteres base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Elige para este script solo tipos de contenido que Scryer conozca.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "No se pueden leer los tipos de contenido a los que se limita este script. Elige sus tipos de contenido antes de activarlo.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "La programación del script no es válida.",
   "error.reason.STANDBY_NOT_FOUND": "Este candidato guardado ya no existe.",

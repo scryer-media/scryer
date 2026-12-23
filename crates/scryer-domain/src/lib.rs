@@ -10489,6 +10489,19 @@ pub struct PostProcessingScript {
     pub updated_at: DateTime<Utc>,
 }
 
+impl PostProcessingScript {
+    /// Whether the stored facet list is not a list of facets, so nobody can
+    /// say what the script is limited to. It then never runs.
+    pub fn facets_unreadable(&self) -> bool {
+        self.applied_facets.is_malformed()
+    }
+
+    /// Whether the script is on and may run at all.
+    pub fn is_effective(&self) -> bool {
+        self.enabled && !self.facets_unreadable()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScriptRunStatus {

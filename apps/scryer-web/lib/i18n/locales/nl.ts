@@ -3084,6 +3084,8 @@ const nl: LocaleDictionary = {
     "De infohash moet uit 40 hexadecimale cijfers of 32 base32-tekens bestaan.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Kies voor dit script alleen mediatypen die Scryer kent.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "De mediatypen waartoe dit script is beperkt, kunnen niet worden gelezen. Kies de mediatypen voordat je het script inschakelt.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Het schema van het script is ongeldig.",
   "error.reason.STANDBY_NOT_FOUND":

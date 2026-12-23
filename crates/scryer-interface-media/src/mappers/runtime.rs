@@ -537,17 +537,24 @@ pub fn from_pending_release(pr: PendingRelease) -> PendingReleasePayload {
 }
 
 pub fn from_pp_script(s: scryer_domain::PostProcessingScript) -> PostProcessingScriptPayload {
+    let enabled = s.is_effective();
+    let facets_unreadable = s.facets_unreadable();
     PostProcessingScriptPayload {
         id: s.id.into(),
         name: s.name,
         description: s.description,
         script_type: s.script_type.as_str().to_string(),
         script_content: s.script_content,
-        applied_facets: s.applied_facets.to_strings(),
+        enabled,
+        facets_unreadable,
+        applied_facets: if facets_unreadable {
+            Vec::new()
+        } else {
+            s.applied_facets.to_strings()
+        },
         execution_mode: s.execution_mode.into(),
         timeout_secs: s.timeout_secs as i32,
         priority: s.priority,
-        enabled: s.enabled,
         debug: s.debug,
         language: s.language.into(),
         trigger: s.trigger.into(),

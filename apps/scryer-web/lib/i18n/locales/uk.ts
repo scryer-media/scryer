@@ -3581,6 +3581,8 @@ const uk: LocaleDictionary = {
     "Інфохеш має складатися з 40 шістнадцяткових цифр або 32 символів base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Виберіть для цього скрипту лише типи медіа, відомі Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Не вдається прочитати типи медіа, якими обмежено цей скрипт. Виберіть його типи медіа, перш ніж вмикати скрипт.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Розклад скрипту недійсний.",
   "error.reason.STANDBY_NOT_FOUND":
     "Цього збереженого кандидата більше не існує.",

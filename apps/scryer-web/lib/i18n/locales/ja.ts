@@ -3105,6 +3105,8 @@ const ja: LocaleDictionary = {
     "infohash は 16 進数 40 桁または base32 で 32 文字である必要があります。",
   "error.reason.SCRIPTS_FACET_INVALID":
     "このスクリプトには、Scryer が認識できるメディアタイプのみを選択してください。",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "このスクリプトの対象となるメディアタイプを読み取れません。有効にする前に、メディアタイプを選択してください。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "スクリプトのスケジュールが無効です。",
   "error.reason.STANDBY_NOT_FOUND": "この保存済み候補はもう存在しません。",

@@ -3584,6 +3584,8 @@ const fi: LocaleDictionary = {
     "Infohashin on oltava 40 heksadesimaalimerkkiä tai 32 base32-merkkiä.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Valitse tälle skriptille vain mediatyyppejä, jotka Scryer tuntee.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Mediatyyppejä, joihin tämä skripti on rajattu, ei voi lukea. Valitse skriptin mediatyypit ennen kuin otat sen käyttöön.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Skriptin aikataulu on virheellinen.",
   "error.reason.STANDBY_NOT_FOUND":

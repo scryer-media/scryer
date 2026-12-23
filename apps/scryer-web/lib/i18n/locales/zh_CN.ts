@@ -2735,6 +2735,8 @@ const zh_CN: LocaleDictionary = {
     "信息哈希必须是 40 位十六进制数字或 32 个 base32 字符。",
   "error.reason.SCRIPTS_FACET_INVALID":
     "请仅为此脚本选择 Scryer 支持的媒体类型。",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "无法读取此脚本所限定的媒体类型。请先选择其媒体类型，再启用脚本。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "脚本计划无效。",
   "error.reason.STANDBY_NOT_FOUND": "此已保存的候选版本已不存在。",
   "error.reason.STANDBY_NOT_AVAILABLE":

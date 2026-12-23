@@ -85,6 +85,8 @@ export type PostProcessingScript = {
   scriptType: string;
   scriptContent: string;
   appliedFacets: string[];
+  /** The stored facets cannot be read, so the empty list is not every facet. */
+  facetsUnreadable: boolean;
   executionMode: string;
   timeoutSecs: number;
   priority: number;
@@ -124,6 +126,8 @@ export type PostProcessingScriptDraft = {
   /** The other script type's text; only `scriptContent` is ever saved. */
   parkedScriptContent: string;
   appliedFacets: string[];
+  /** The stored facets cannot be read, so the empty list is not every facet. */
+  facetsUnreadable: boolean;
   executionMode: string;
   timeoutSecs: number;
   priority: number;

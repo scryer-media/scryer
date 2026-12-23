@@ -10813,6 +10813,8 @@ const ru: LocaleDictionary = {
     "Инфохеш должен состоять из 40 шестнадцатеричных цифр или 32 символов base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Выберите для этого скрипта только типы медиа, известные Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Не удаётся прочитать типы медиа, которыми ограничен этот скрипт. Выберите его типы медиа, прежде чем включать скрипт.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Недопустимое расписание скрипта.",
   "error.reason.SECURITY_ACCOUNT_NO_PASSWORD_SET":
     "Для учётной записи не установлен пароль.",

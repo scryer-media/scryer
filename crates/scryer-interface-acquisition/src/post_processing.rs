@@ -1,5 +1,6 @@
 use async_graphql::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 use chrono::Utc;
+use scryer_application::app_usecase_post_processing::apply_submitted_script_reach;
 use scryer_application::{AppError, UpdateScriptInterpreterSettings};
 use scryer_domain::{
     AppPermission, ExecutionMode, Id, PostProcessingScript, ScriptLanguage, ScriptSchedule,
@@ -142,7 +143,7 @@ impl PostProcessingMutations {
 
         let previous_script_type = script.script_type;
         let previous_script_content = script.script_content.clone();
-        let previous_enabled = script.enabled;
+        let previous_enabled = script.is_effective();
         let previous_language = script.language;
         let next_script_type = match input.script_type.as_deref() {
             Some(value) => Some(parse_script_type(value)?),
@@ -162,9 +163,8 @@ impl PostProcessingMutations {
         if let Some(script_content) = input.script_content {
             script.script_content = script_content;
         }
-        if let Some(applied_facets) = input.applied_facets {
-            script.applied_facets = StoredFacets::read(applied_facets);
-        }
+        apply_submitted_script_reach(&mut script, input.applied_facets, input.enabled)
+            .map_err(to_gql_error)?;
         if let Some(execution_mode) = next_execution_mode {
             script.execution_mode = execution_mode;
         }
@@ -173,9 +173,6 @@ impl PostProcessingMutations {
         }
         if let Some(priority) = input.priority {
             script.priority = priority;
-        }
-        if let Some(enabled) = input.enabled {
-            script.enabled = enabled;
         }
         if let Some(debug) = input.debug {
             script.debug = debug;
@@ -203,7 +200,7 @@ impl PostProcessingMutations {
         let inline_content_changed = script.script_type == ScriptType::Inline
             && script.script_content != previous_script_content;
         let inline_enabled =
-            script.script_type == ScriptType::Inline && !previous_enabled && script.enabled;
+            script.script_type == ScriptType::Inline && !previous_enabled && script.is_effective();
         let inline_language_changed =
             script.script_type == ScriptType::Inline && script.language != previous_language;
         if inline_transition || inline_content_changed || inline_enabled || inline_language_changed

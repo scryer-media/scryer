@@ -3101,6 +3101,8 @@ const fr: LocaleDictionary = {
     "L'info hash doit comporter 40 chiffres hexadécimaux ou 32 caractères base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Choisissez pour ce script uniquement des types de médias connus de Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Les types de médias auxquels ce script est limité sont illisibles. Choisissez ses types de médias avant de l'activer.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "La planification du script n'est pas valide.",
   "error.reason.STANDBY_NOT_FOUND": "Ce candidat enregistré n'existe plus.",

@@ -3604,6 +3604,8 @@ const hu: LocaleDictionary = {
     "Az info hash 40 hexadecimális számjegyből vagy 32 base32 karakterből kell álljon.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Ehhez a szkripthez csak olyan médiatípusokat válasszon, amelyeket a Scryer ismer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Nem olvashatók azok a médiatípusok, amelyekre ez a szkript korlátozódik. Engedélyezés előtt válassza ki a szkript médiatípusait.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "A szkript ütemezése érvénytelen.",
   "error.reason.STANDBY_NOT_FOUND": "Ez a mentett jelölt már nem létezik.",
   "error.reason.STANDBY_NOT_AVAILABLE":

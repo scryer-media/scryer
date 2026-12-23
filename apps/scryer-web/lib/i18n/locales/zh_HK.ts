@@ -8924,6 +8924,8 @@ const zh_HK: LocaleDictionary = {
     "資訊雜湊必須是 40 位十六進位數字或 32 個 base32 字元。",
   "error.reason.SCRIPTS_FACET_INVALID":
     "請僅為此腳本選擇 Scryer 支援的媒體類型。",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "無法讀取此腳本所限定的媒體類型。請先選擇其媒體類型，再啟用腳本。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "指令碼排程無效。",
   "settings.requestRulesDefault":
     "沒有啟用任何規則時，擁有自動批准權限的成員所提出的請求會被批准，其他請求則等待審查。",

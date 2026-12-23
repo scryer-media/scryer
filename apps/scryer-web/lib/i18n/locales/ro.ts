@@ -3635,6 +3635,8 @@ const ro: LocaleDictionary = {
     "Info hash-ul trebuie să aibă 40 de cifre hexazecimale sau 32 de caractere base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Alegeți pentru acest script doar tipuri media cunoscute de Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Tipurile media la care este limitat acest script nu pot fi citite. Alegeți tipurile lui media înainte de a-l activa.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Programul scriptului nu este valid.",
   "error.reason.STANDBY_NOT_FOUND": "Acest candidat salvat nu mai există.",

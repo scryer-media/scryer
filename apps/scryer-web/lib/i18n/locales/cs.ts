@@ -9823,6 +9823,8 @@ const cs: LocaleDictionary = {
     "Info hash musí mít 40 hexadecimálních číslic nebo 32 znaků base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Pro tento skript zvolte jen typy médií, které Scryer zná.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Typy médií, na které je tento skript omezen, nelze přečíst. Před zapnutím skriptu zvolte jeho typy médií.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Plán skriptu je neplatný.",
   "requests.preflightReason": "Důvod: {{reason}}.",
   "requests.preflightMetadataPartial":

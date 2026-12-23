@@ -3107,6 +3107,8 @@ const de: LocaleDictionary = {
     "Der Info-Hash muss aus 40 Hexadezimalziffern oder 32 Base32-Zeichen bestehen.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Wähle für dieses Skript nur Medientypen, die Scryer kennt.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Die Medientypen, auf die dieses Skript beschränkt ist, können nicht gelesen werden. Wähle seine Medientypen, bevor du es aktivierst.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Der Zeitplan des Skripts ist ungültig.",
   "error.reason.STANDBY_NOT_FOUND":

@@ -3549,6 +3549,8 @@ const en: LocaleDictionary = {
     "Info hash must be 40 hexadecimal digits or 32 base32 characters.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Choose only media types Scryer knows for this script.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "The media types this script is limited to cannot be read. Choose its media types before enabling it.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "The script schedule is invalid.",
   "error.reason.STANDBY_NOT_FOUND": "This saved candidate no longer exists.",
   "error.reason.STANDBY_NOT_AVAILABLE":

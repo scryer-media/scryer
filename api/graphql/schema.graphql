@@ -30081,6 +30081,11 @@ type PostProcessingScriptPayload {
 	"""
 	appliedFacets: [String!]!
 	"""
+	Whether the stored facets cannot be read. The script is then off and
+	never runs; choose its facets before enabling it.
+	"""
+	facetsUnreadable: Boolean!
+	"""
 	Workflow phase in which the script runs.
 	"""
 	executionMode: ExecutionModeValue!

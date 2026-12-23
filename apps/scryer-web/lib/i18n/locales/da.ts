@@ -3588,6 +3588,8 @@ const da: LocaleDictionary = {
     "Infohash skal være 40 hexcifre eller 32 base32-tegn.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Vælg kun medietyper, som Scryer kender, til dette script.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "De medietyper, som scriptet er begrænset til, kan ikke læses. Vælg scriptets medietyper, før du aktiverer det.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Scriptets tidsplan er ugyldig.",
   "error.reason.STANDBY_NOT_FOUND": "Denne gemte kandidat findes ikke længere.",
   "error.reason.STANDBY_NOT_AVAILABLE":

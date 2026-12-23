@@ -3091,6 +3091,8 @@ const it: LocaleDictionary = {
     "L'info hash deve avere 40 cifre esadecimali o 32 caratteri base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
     "Scegli per questo script solo tipi di media che Scryer conosce.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "I tipi di media a cui è limitato questo script non sono leggibili. Scegli i suoi tipi di media prima di attivarlo.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "La pianificazione dello script non è valida.",
   "error.reason.STANDBY_NOT_FOUND": "Questo candidato salvato non esiste più.",
