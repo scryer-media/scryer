@@ -790,18 +790,21 @@ impl TrackedDownloadService {
         app: &AppUseCase,
         client_item: DownloadQueueItem,
     ) -> Option<TrackOutcome> {
-        self.track_with_origin(app, client_item, false).await
+        self.track_with_origin(app, client_item, false, &app.new_title_matcher())
+            .await
     }
 
     /// [`Self::track`], told whether the read of the row's origin failed. A
     /// failed read is not evidence the origin changed, so a download already
     /// tracked keeps the origin it was last known to have instead of flipping
-    /// to the client's own marker for one poll.
+    /// to the client's own marker for one poll. `matcher` is the poll's own,
+    /// shared by every item it tracks.
     pub(crate) async fn track_with_origin(
         &mut self,
         app: &AppUseCase,
         client_item: DownloadQueueItem,
         origin_unknown: bool,
+        matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
     ) -> Option<TrackOutcome> {
         let observed_job = crate::download_identity::observed_queue_item_job(&client_item);
         // Memoized: the poller tracks every client row on every tick, and an
@@ -879,14 +882,14 @@ impl TrackedDownloadService {
                     .observe_download(&observation.source, 0)
                     .await
                 else {
-                    self.hold_password_retry(app, download_id, client_item)
+                    self.hold_password_retry(app, download_id, client_item, matcher)
                         .await;
                     return None;
                 };
                 if crate::download_identity::observed_queue_item_job(&fresh).locator
                     != observation.source
                 {
-                    self.hold_password_retry(app, download_id, client_item)
+                    self.hold_password_retry(app, download_id, client_item, matcher)
                         .await;
                     return None;
                 }
@@ -898,7 +901,7 @@ impl TrackedDownloadService {
                     .await
                     .unwrap_or(false)
                 {
-                    self.hold_password_retry(app, download_id, client_item)
+                    self.hold_password_retry(app, download_id, client_item, matcher)
                         .await;
                     return None;
                 }
@@ -1112,7 +1115,7 @@ impl TrackedDownloadService {
             existing.client_item = client_item;
             existing.is_trackable = true;
             if should_reresolve {
-                Self::resolve_title(app, existing).await;
+                Self::resolve_title(app, existing, matcher).await;
                 self.resolved_generation
                     .insert(download_id, catalog_generation);
             }
@@ -1123,7 +1126,14 @@ impl TrackedDownloadService {
         }
 
         // First time seeing this download — build, resolve, and insert.
-        let td = Self::build_new_tracked_download(app, download_id, id.clone(), client_item).await;
+        let td = Self::build_new_tracked_download_with(
+            app,
+            download_id,
+            id.clone(),
+            client_item,
+            matcher,
+        )
+        .await;
         self.cache.insert(download_id, td);
         self.resolved_generation
             .insert(download_id, catalog_generation);
@@ -1139,11 +1149,13 @@ impl TrackedDownloadService {
         app: &AppUseCase,
         download_id: DownloadId,
         item: DownloadQueueItem,
+        matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
     ) {
         let id = tracked_download_id_for_item(&item);
         if let std::collections::hash_map::Entry::Vacant(entry) = self.cache.entry(download_id) {
             let tracked =
-                Self::build_new_tracked_download(app, download_id, id.clone(), item).await;
+                Self::build_new_tracked_download_with(app, download_id, id.clone(), item, matcher)
+                    .await;
             entry.insert(tracked);
         }
         let tracked = self
@@ -1173,6 +1185,7 @@ impl TrackedDownloadService {
             })
             .map(|(id, _)| *id)
             .collect::<Vec<_>>();
+        let matcher = app.new_title_matcher();
         for id in pending {
             if matches!(
                 app.services
@@ -1183,11 +1196,12 @@ impl TrackedDownloadService {
                 Ok(None)
             ) && let Some(held) = self.cache.get(&id)
             {
-                let refreshed = Self::build_new_tracked_download(
+                let refreshed = Self::build_new_tracked_download_with(
                     app,
                     id,
                     held.id.clone(),
                     held.client_item.clone(),
+                    &matcher,
                 )
                 .await;
                 self.cache.insert(id, refreshed);
@@ -1201,6 +1215,23 @@ impl TrackedDownloadService {
         download_id: DownloadId,
         id: String,
         client_item: DownloadQueueItem,
+    ) -> TrackedDownload {
+        Self::build_new_tracked_download_with(
+            app,
+            download_id,
+            id,
+            client_item,
+            &app.new_title_matcher(),
+        )
+        .await
+    }
+
+    async fn build_new_tracked_download_with(
+        app: &AppUseCase,
+        download_id: DownloadId,
+        id: String,
+        client_item: DownloadQueueItem,
+        matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
     ) -> TrackedDownload {
         let mut td = TrackedDownload {
             download_id,
@@ -1237,7 +1268,7 @@ impl TrackedDownloadService {
             failed_without_grab_recheck: None,
         };
 
-        Self::resolve_title(app, &mut td).await;
+        Self::resolve_title(app, &mut td, matcher).await;
         Self::reconstruct_state(app, &mut td).await;
         td
     }
@@ -2010,7 +2041,11 @@ impl TrackedDownloadService {
 
     // ── Title Resolution ─────────────────────────────────────────────────
 
-    async fn resolve_title(app: &AppUseCase, td: &mut TrackedDownload) {
+    async fn resolve_title(
+        app: &AppUseCase,
+        td: &mut TrackedDownload,
+        matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
+    ) {
         let can_clear_stale_unmatched_state = should_clear_stale_unmatched_state_on_submission(td);
         // The row's own canonical submission comes first. The locator lookup
         // is not unique: after a title is deleted and the same torrent is
@@ -2142,27 +2177,25 @@ impl TrackedDownloadService {
             .filter(|value| !value.trim().is_empty())
             .unwrap_or(td.client_item.title_name.as_str());
         let parsed = crate::parse_release_metadata(release_title);
-        if let Ok(matcher) = app.monitored_title_matcher().await {
-            let matched = if parsed.episode.is_some() {
-                matcher
-                    .resolve_episode(
-                        &parsed,
-                        td.client_item.facet.as_deref().or(td.facet.as_stored()),
-                    )
-                    .await
-            } else {
-                matcher.resolve_movie(&parsed).await
-            }
-            .unwrap_or_default();
+        let matched = if parsed.episode.is_some() {
+            matcher
+                .resolve_episode(
+                    &parsed,
+                    td.client_item.facet.as_deref().or(td.facet.as_stored()),
+                )
+                .await
+        } else {
+            matcher.resolve_movie(&parsed).await
+        }
+        .unwrap_or_default();
 
-            if let Some(resolved) = matched {
-                td.title_id = Some(resolved.title.id.clone());
-                td.facet = crate::RecordedFacet::from(&resolved.title.facet);
-                if td.source_title.is_none() {
-                    td.source_title = Some(release_title.to_string());
-                }
-                td.match_type = resolved.match_type;
+        if let Some(resolved) = matched {
+            td.title_id = Some(resolved.title.id.clone());
+            td.facet = crate::RecordedFacet::from(&resolved.title.facet);
+            if td.source_title.is_none() {
+                td.source_title = Some(release_title.to_string());
             }
+            td.match_type = resolved.match_type;
         }
 
         // 4. No trustworthy title match found — completed handler will block
@@ -7721,7 +7754,7 @@ mod tests {
             (before.state, before.match_type, before.title_id.clone());
 
         tracker
-            .track_with_origin(&app, observed(false), true)
+            .track_with_origin(&app, observed(false), true, &app.new_title_matcher())
             .await
             .expect("tracked");
         let after = tracker.find(&tracked_id).expect("tracked download");
@@ -7732,7 +7765,7 @@ mod tests {
         assert_eq!(after.title_id, title_before);
 
         tracker
-            .track_with_origin(&app, observed(false), false)
+            .track_with_origin(&app, observed(false), false, &app.new_title_matcher())
             .await
             .expect("tracked");
         assert!(

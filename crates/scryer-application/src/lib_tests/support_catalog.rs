@@ -83,6 +83,10 @@ pub(crate) struct MockTitleRepo {
     /// Lookup keys that a title of an unreadable facet answers to, with that
     /// title's year.
     pub(super) unreadable_title_years: Arc<Mutex<HashMap<String, Option<i32>>>>,
+    /// Reads of whether there is any such title, and of the ones a set of
+    /// lookup keys names.
+    pub(super) unreadable_title_checks: AtomicUsize,
+    pub(super) unreadable_title_year_reads: AtomicUsize,
     /// The library store the fixture's libraries live in, so folder writes
     /// are checked against the configured roots the way the real store
     /// checks them.
@@ -1018,11 +1022,18 @@ impl TitleRepository for MockTitleRepo {
         &self,
         keys: &[String],
     ) -> AppResult<Vec<Option<i32>>> {
+        self.unreadable_title_year_reads
+            .fetch_add(1, Ordering::SeqCst);
         let years = self.unreadable_title_years.lock().await;
         Ok(keys
             .iter()
             .filter_map(|key| years.get(key).copied())
             .collect())
+    }
+
+    async fn may_hold_unreadable_titles(&self) -> AppResult<bool> {
+        self.unreadable_title_checks.fetch_add(1, Ordering::SeqCst);
+        Ok(!self.unreadable_title_years.lock().await.is_empty())
     }
 
     async fn find_titles_by_lookup_key_shapes(&self, keys: &[String]) -> AppResult<Vec<Title>> {

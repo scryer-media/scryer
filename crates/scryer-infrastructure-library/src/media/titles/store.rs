@@ -2351,6 +2351,16 @@ impl TitleRepository for TitleStore {
             .collect()
     }
 
+    async fn may_hold_unreadable_titles(&self) -> AppResult<bool> {
+        Ok(SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            crate::media::overlays::UNREADABLE_FACET_EXISTS_SQL,
+            &[],
+        )
+        .await?
+        .is_some())
+    }
+
     async fn find_titles_by_lookup_key_shapes(&self, keys: &[String]) -> AppResult<Vec<Title>> {
         if keys.is_empty() {
             return Ok(Vec::new());

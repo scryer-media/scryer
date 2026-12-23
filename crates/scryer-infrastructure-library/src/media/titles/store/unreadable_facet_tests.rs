@@ -222,3 +222,14 @@ async fn an_unreadable_titles_folder_stays_protected() {
         folder_ownership::FOLDER_ALREADY_OWNED_TITLE
     );
 }
+
+#[tokio::test]
+async fn the_catalog_says_whether_it_may_hold_an_unreadable_title() {
+    let (store, pool) = store_with_titles(&["emberfall", "cinderwake"]).await;
+    assert!(!store.may_hold_unreadable_titles().await.unwrap());
+    sqlx::query("UPDATE titles SET facet = 'synthetic-facet' WHERE id = 'emberfall'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(store.may_hold_unreadable_titles().await.unwrap());
+}

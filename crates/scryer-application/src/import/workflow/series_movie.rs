@@ -921,8 +921,9 @@ async fn try_match_titleless_archive_from_inner_video(
     // by it: SAB and NZBGet unpack before Scryer sees the download, so the
     // gated clients never reach this path.
     for candidate in title_evidence_candidates_from_video_files(&video_files) {
+    let title_matcher = app.new_title_matcher();
         if let Some(title) = resolve_title_from_release_candidate_via_port(
-            &app.services.catalog.titles,
+            &title_matcher,
             &candidate,
             Some(facet.as_str()),
         )
@@ -1081,6 +1082,7 @@ async fn resolve_completed_import_target(
     }
 
     if title.is_none() {
+    let title_matcher = app.new_title_matcher();
         // Without a client-reported release name the largest non-sample video
         // (never an arbitrary first file) is the release claim.
         let release_title = release_evidence.release_title(None).or_else(|| {
@@ -1095,7 +1097,7 @@ async fn resolve_completed_import_target(
             let parsed_release_title =
                 normalize_release_title_signal(parse_release_metadata(&release_title));
             title = resolve_title_from_release_candidate_via_port(
-                &app.services.catalog.titles,
+                &title_matcher,
                 &parsed_release_title,
                 release_evidence.facet(),
             )
@@ -1160,7 +1162,7 @@ async fn resolve_completed_import_target(
             if enriched.iter().any(|file| file.logical_name.is_some()) {
                 for candidate in title_evidence_candidates_from_video_files(&enriched) {
                     if let Some(matched) = resolve_title_from_release_candidate_via_port(
-                        &app.services.catalog.titles,
+                        &title_matcher,
                         &candidate,
                         release_evidence.facet(),
                     )

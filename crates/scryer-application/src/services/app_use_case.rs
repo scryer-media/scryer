@@ -121,12 +121,18 @@ impl AppUseCase {
     pub(crate) async fn monitored_title_matcher(
         &self,
     ) -> AppResult<Arc<crate::import_title_resolution::MonitoredTitleMatcher>> {
-        Ok(Arc::new(
-            crate::import_title_resolution::MonitoredTitleMatcher::new(
-                self.services.catalog.titles.clone(),
-            )
-            .with_reference_names(self.services.library.reference_bundle.clone()),
-        ))
+        Ok(Arc::new(self.new_title_matcher()))
+    }
+
+    /// [`Self::monitored_title_matcher`] for a pass that hands one matcher to
+    /// everything it resolves.
+    pub(crate) fn new_title_matcher(
+        &self,
+    ) -> crate::import_title_resolution::MonitoredTitleMatcher {
+        crate::import_title_resolution::MonitoredTitleMatcher::new(
+            self.services.catalog.titles.clone(),
+        )
+        .with_reference_names(self.services.library.reference_bundle.clone())
     }
 
     pub fn runtime_build_lane(&self) -> BinaryLane {

@@ -236,3 +236,51 @@ async fn a_release_an_unreadable_title_shares_a_name_with_stays_ambiguous() {
         assert_eq!(resolved.as_deref(), expected, "{unreadable_year:?}");
     }
 }
+
+/// One pass over many releases asks once whether the catalog holds a title of
+/// an unreadable facet, and looks each name up only when it does.
+#[tokio::test]
+async fn a_pass_checks_for_unreadable_titles_once() {
+    let (app, user, titles) = bootstrap_with_title_repo();
+    app.add_title(
+        &user,
+        NewTitle {
+            name: "Emberfall".to_string(),
+            facet: MediaFacet::Movie,
+            monitored: true,
+            year: Some(2031),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let release =
+        crate::release_parser::parse_release_metadata("Emberfall.2031.1080p.WEB-DL.H264-Group");
+    for (unreadable, expected_year_reads) in [(None, 0), (Some("cinderwake"), 3)] {
+        if let Some(name) = unreadable {
+            titles
+                .unreadable_title_years
+                .lock()
+                .await
+                .insert(name.to_string(), None);
+        }
+        titles.unreadable_title_checks.store(0, Ordering::SeqCst);
+        titles
+            .unreadable_title_year_reads
+            .store(0, Ordering::SeqCst);
+        let matcher = app.monitored_title_matcher().await.unwrap();
+        for _ in 0..3 {
+            assert!(matcher.resolve_movie(&release).await.unwrap().is_some());
+        }
+        assert_eq!(
+            titles.unreadable_title_checks.load(Ordering::SeqCst),
+            1,
+            "{unreadable:?}"
+        );
+        assert_eq!(
+            titles.unreadable_title_year_reads.load(Ordering::SeqCst),
+            expected_year_reads,
+            "{unreadable:?}"
+        );
+    }
+}

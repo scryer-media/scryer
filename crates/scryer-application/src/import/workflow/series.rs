@@ -3813,11 +3813,10 @@ pub(crate) fn is_sample_file(path: &Path) -> bool {
 /// while an in-memory comparison over `Vec<Title>` only ever sees the names
 /// the rows happen to carry.
 async fn resolve_title_from_release_candidate_via_port(
-    titles: &Arc<dyn crate::ports::TitleRepository>,
+    matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
     candidate: &ParsedReleaseMetadata,
     facet_hint: Option<&str>,
 ) -> Option<Title> {
-    let matcher = crate::import_title_resolution::MonitoredTitleMatcher::new(titles.clone());
     let resolved = if candidate.episode.is_some() {
         matcher.resolve_episode(candidate, facet_hint).await
     } else {

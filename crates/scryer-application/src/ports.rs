@@ -3015,6 +3015,14 @@ pub trait TitleRepository: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// Whether [`Self::unreadable_title_years_by_lookup_keys`] could find
+    /// anything, from one read that stops at its first row. It may say yes when
+    /// no title is unreadable, never no when one is, so a store that does not
+    /// answer it keeps the keyed read.
+    async fn may_hold_unreadable_titles(&self) -> AppResult<bool> {
+        Ok(true)
+    }
+
     /// Titles answering to any of `keys` on either their lookup form or its
     /// year-stripped shape. The RSS cycle's anchor probe: a release named
     /// `Tide Chart` has to reach a catalog title named `Tide Chart 2023`.

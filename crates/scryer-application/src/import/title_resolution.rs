@@ -72,6 +72,11 @@ pub(crate) struct MonitoredTitleMatcher {
     reference: Option<Arc<dyn crate::reference_bundle::ReferenceBundleRepository>>,
     /// A fixed set's facts, derived once from the set when it was built.
     fixed_facts: Option<Arc<crate::acquisition::match_facts::TitleMatchFacts>>,
+    /// Whether the catalog may hold a title of an unreadable facet, read the
+    /// first time a name matches and kept for this matcher and its clones. A
+    /// caller matching many names uses one matcher for the pass and builds a
+    /// new one for the next.
+    may_hold_unreadable: Arc<tokio::sync::OnceCell<bool>>,
 }
 
 /// Where a matcher's candidates come from.
@@ -147,6 +152,7 @@ impl MonitoredTitleMatcher {
             titles: TitleSource::Repository(titles),
             reference: None,
             fixed_facts: None,
+            may_hold_unreadable: Arc::default(),
         }
     }
 
@@ -176,6 +182,7 @@ impl MonitoredTitleMatcher {
             titles: TitleSource::Fixed(Arc::new(titles)),
             reference: None,
             fixed_facts: None,
+            may_hold_unreadable: Arc::default(),
         }
     }
 
@@ -200,6 +207,7 @@ impl MonitoredTitleMatcher {
             titles: TitleSource::Fixed(Arc::new(titles)),
             reference: None,
             fixed_facts: Some(Arc::new(facts)),
+            may_hold_unreadable: Arc::default(),
         }
     }
 
@@ -916,6 +924,10 @@ impl MonitoredTitleMatcher {
         // answers to the same name still stands beside the matches found.
         if !any_matches.titles.is_empty()
             && let TitleSource::Repository(titles) = &self.titles
+            && *self
+                .may_hold_unreadable
+                .get_or_try_init(|| titles.may_hold_unreadable_titles())
+                .await?
         {
             let years = titles
                 .unreadable_title_years_by_lookup_keys(&candidates)
