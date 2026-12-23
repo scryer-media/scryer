@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { DiscoveryHomePayload } from "../types/discovery.ts";
+import type {
+  DiscoveryHomePayload,
+  DiscoverySectionKind,
+} from "../types/discovery.ts";
 import {
   browserCacheZstdCodec,
   type BrowserCacheStore,
@@ -74,19 +77,19 @@ test("a dismissed title leaves the kept home, except the watchlist rail", async 
   const store = memoryStore();
   const key = discoveryHomeCacheKey("v", "en", "sig", "MOVIE", {})!;
   const card = (targetKey: string) => ({ targetKey });
-  const section = (sectionType: string, ...keys: string[]) => ({
-    sectionType,
+  const section = (kind: DiscoverySectionKind, ...keys: string[]) => ({
+    kind,
     items: keys.map(card),
   });
   const kept = {
     ...home,
     heroItem: card("tmdb:movie:1"),
-    publicSections: [section("TRENDING", "tmdb:movie:1", "tmdb:movie:2")],
+    publicSections: [section("TRENDING_NOW", "tmdb:movie:1", "tmdb:movie:2")],
     personalizedSections: [
       section("FROM_YOUR_WATCHLIST", "tmdb:movie:1"),
       section("FOR_YOU", "tmdb:movie:1"),
     ],
-    completeCollection: section("COMPLETE_COLLECTION", "tmdb:movie:1"),
+    completeCollection: section("COMPLETE_THE_COLLECTION", "tmdb:movie:1"),
   } as unknown as DiscoveryHomePayload;
   await writeCachedDiscoveryHome(store, key, kept, browserCacheZstdCodec);
   await dropHiddenTitlesFromCachedHome(
@@ -99,8 +102,29 @@ test("a dismissed title leaves the kept home, except the watchlist rail", async 
     await readCachedDiscoveryHome(store, key, browserCacheZstdCodec),
     {
       ...home,
-      publicSections: [section("TRENDING", "tmdb:movie:2")],
+      publicSections: [section("TRENDING_NOW", "tmdb:movie:2")],
       personalizedSections: [section("FROM_YOUR_WATCHLIST", "tmdb:movie:1")],
     },
   );
+});
+
+test("a home kept before its sections carried a kind is dropped", async () => {
+  const store = memoryStore();
+  const key = discoveryHomeCacheKey("v", "en", "sig", "MOVIE", {})!;
+  const kindless = { sectionId: "curated", items: [] };
+  for (const [rails, kept] of [
+    [{ publicSections: [kindless] }, false],
+    [{ personalizedSections: [kindless] }, false],
+    [{ completeCollection: kindless }, false],
+    // A kind the server does not know is still an answer.
+    [{ publicSections: [{ ...kindless, kind: null }] }, true],
+  ] as const) {
+    const stored = { ...home, ...rails } as unknown as DiscoveryHomePayload;
+    await writeCachedDiscoveryHome(store, key, stored, browserCacheZstdCodec);
+    assert.deepEqual(
+      await readCachedDiscoveryHome(store, key, browserCacheZstdCodec),
+      kept ? stored : null,
+    );
+    assert.equal(store.items.has(key), kept);
+  }
 });

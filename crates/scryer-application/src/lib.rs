@@ -29,8 +29,8 @@ pub use discovery::{
     DISCOVERY_MIN_CREDIBLE_RATING_SOURCE_COUNT, DISCOVERY_NEIGHBORS_DEFAULT_LIMIT,
     DiscoveryDismissalOutcome, DiscoveryDismissalPage, DiscoveryDismissalRecord,
     DiscoveryDismissalRefusal, DiscoveryDismissalRepository, DiscoveryNeighborsQuery,
-    DiscoveryNeighborsView, LibraryGraphCluster, LibraryGraphEdge, LibraryGraphNode,
-    LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
+    DiscoveryNeighborsView, DiscoverySectionKind, LibraryGraphCluster, LibraryGraphEdge,
+    LibraryGraphNode, LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
     catalog_ownership_decisions,
 };
 #[cfg(test)]

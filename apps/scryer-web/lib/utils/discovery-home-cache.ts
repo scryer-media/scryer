@@ -57,7 +57,17 @@ export function readCachedDiscoveryHome(
   return readBrowserCache(store, key, codec, (value) => {
     if (!value || typeof value !== "object" || !("publicSections" in value))
       throw new Error("not a discovery home");
-    return value as DiscoveryHomePayload;
+    const home = value as DiscoveryHomePayload;
+    // An older version kept sections without their kind, and the page cannot
+    // place those.
+    const sections = [
+      ...home.publicSections,
+      ...home.personalizedSections,
+      ...(home.completeCollection ? [home.completeCollection] : []),
+    ];
+    if (!sections.every((section) => "kind" in section))
+      throw new Error("a discovery home without section kinds");
+    return home;
   });
 }
 

@@ -274,6 +274,8 @@ mod rail_labels;
 mod records;
 mod screening;
 mod section;
+mod section_kind;
+pub use section_kind::DiscoverySectionKind;
 mod viewer_taste;
 mod watched;
 mod watchlist;
