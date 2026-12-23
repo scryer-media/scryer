@@ -28,6 +28,7 @@ import { useInstanceFeatures } from "@/lib/context/instance-features-context";
 import { HorizontalRail } from "@/components/common/horizontal-scroll-fade";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ActionTooltip } from "@/components/ui/tooltip";
 import {
   ITEM_MENU_HOLD_CLASS,
   ItemMenuButton,
@@ -64,10 +65,19 @@ import {
   discoveryBrowseLabelTitle,
   discoveryRailLabelTitle,
   discoverySectionIsBrowse,
+  discoverySectionIsUpcoming,
   discoverySectionType,
+  discoveryWatchedRailTitle,
   orderDiscoveryHomeSectionsDetailed,
   sectionIsPublicPromotion,
+  sectionsWithShownSeeds,
 } from "@/lib/utils/discovery-sections";
+import {
+  discoverySectionKeepsHiddenTitles,
+  discoveryTitleIsHidden,
+  nextFeaturedCard,
+  sectionsWithoutHiddenTitles,
+} from "@/lib/utils/discovery-dismissals";
 import {
   selectBackdropVariantUrl,
   selectPosterVariantUrl,
@@ -148,6 +158,28 @@ type DiscoveryViewProps = {
   onFiltersSettled: (filters: DiscoveryHomeFilters | null) => void;
   onRefresh: () => void;
   onAction: (item: DiscoveryHomeCard) => void;
+  /** Lower-case target keys of the titles dismissed on this page. */
+  hiddenKeys: ReadonlySet<string>;
+  onDismissItem: (item: DiscoveryHomeCard) => void;
+  onShowHidden: () => void;
+  hideWatched: boolean;
+  hideWatchedDisabled: boolean;
+  onHideWatchedChange: (hideWatched: boolean) => void;
+  /** What the featured panel shows of a card that takes it over. */
+  onLoadFeatured: (item: DiscoveryHomeCard) => Promise<FeaturedDetail | null>;
+};
+
+/** What the featured panel shows beyond a card. */
+export type FeaturedDetail = Omit<DiscoveryHomeHero, keyof DiscoveryHomeCard>;
+
+const NO_FEATURED_DETAIL: FeaturedDetail = {
+  backgroundUrl: null,
+  overview: null,
+  rating: null,
+  ratingSources: [],
+  externalRatings: [],
+  genreTags: [],
+  matchedSubjectCount: 0,
 };
 
 type DiscoveryContentType = Facet;
@@ -333,10 +365,6 @@ function normalizedPublicHomeSections(
   });
 }
 
-function normalizedSectionText(section: DiscoveryHomeSection) {
-  return `${section.sectionId} ${section.sectionType} ${section.title} ${section.surface}`.toLowerCase();
-}
-
 // sectionType -> i18n key. Preferred over SMG's raw section.title so product can
 // re-word a rail purely in locale files. Unmapped types fall back to the raw title.
 // This is also how provider names are kept off the dashboard: EVERGREEN_POPULAR
@@ -356,6 +384,8 @@ const SECTION_DISPLAY_NAME_KEYS: Record<string, string> = {
   COMPLETE_THE_COLLECTION: "discovery.section.almostComplete",
   // Sourced from MAL/AniList, so the generic SMG title lies about the content.
   UPCOMING_NEXT_SEASON: "discovery.section.nextAnimeSeason",
+  // Absorbs the next-season rail when both arrive.
+  MOST_ANTICIPATED_ANIME: "discovery.section.mostAnticipatedAnime",
   // ANIME_THIS_WEEK is the *weekly* rail (animecorner weekly / MAL top airing)
   // and absorbs the anime-fan-poll rail; ANIME_SEASON_STANDOUTS is the seasonal
   // one. Naming them the other way round mislabels both.
@@ -395,6 +425,11 @@ function sectionDisplayTitle(
       t("discovery.section.recommended")
     );
   }
+  // A "because you watched" rail is named after one title of the library.
+  const watchedTitle = discoveryWatchedRailTitle(section, t);
+  if (watchedTitle) {
+    return watchedTitle;
+  }
   const key = SECTION_DISPLAY_NAME_KEYS[discoverySectionType(section)];
   if (key) {
     const label = t(key);
@@ -424,19 +459,16 @@ function orderedHomeSections(
   if (!home) {
     return { sections: [], heroVisibilitySections: [] };
   }
-  // Detailed variant: hero visibility is validated against the post-dedupe
-  // PRE-floor list, so a rail hidden by the thin-rail floor can never blank a
-  // hero whose item rendered nowhere else.
+  // Detailed variant: the hero's side rail is chosen from the post-dedupe
+  // PRE-floor list, so it can still be one the thin-rail floor hides.
   return orderDiscoveryHomeSectionsDetailed<DiscoveryHomeSection>({
     publicSections: normalizedPublicHomeSections(home, hidden),
-    personalizedSections: home.personalizedSections,
+    personalizedSections: sectionsWithShownSeeds(
+      home.personalizedSections,
+      hidden,
+    ),
     completeCollection: home.completeCollection,
   });
-}
-
-function sectionIsUpcoming(section: DiscoveryHomeSection) {
-  const haystack = normalizedSectionText(section);
-  return haystack.includes("upcoming") || haystack.includes("future");
 }
 
 function uniqueDiscoveryItems(items: DiscoveryHomeCard[]) {
@@ -463,16 +495,6 @@ function sectionWithoutItem(
     (candidate) => itemIdentityKey(candidate) !== itemKey,
   );
   return items.length > 0 ? { ...section, items } : null;
-}
-
-function heroItemIsVisibleInSections(
-  item: DiscoveryHomeHero,
-  sections: DiscoveryHomeSection[],
-) {
-  const itemKey = itemIdentityKey(item);
-  return sections.some((section) =>
-    section.items.some((candidate) => itemIdentityKey(candidate) === itemKey),
-  );
 }
 
 function discoveryItemDisplayGenreLabels(item: DiscoveryHomeHero): string[] {
@@ -944,11 +966,13 @@ function DiscoveryHero({
   canManageTitle,
   canRequestMedia,
   onAction,
+  onDismiss,
 }: {
   item: DiscoveryHomeHero;
   canManageTitle: boolean;
   canRequestMedia: boolean;
   onAction: (item: DiscoveryHomeCard) => void;
+  onDismiss: (item: DiscoveryHomeCard) => void;
 }) {
   const t = useTranslate();
   const titleLabel = discoveryItemDisplayTitle(item);
@@ -978,12 +1002,10 @@ function DiscoveryHero({
   return (
     <section
       id="discovery-hero"
-      data-discovery-item-key={
-        heroActionAvailable ? itemStableKey(item) : undefined
-      }
+      data-discovery-item-key={itemStableKey(item)}
       className={cn(
         "group relative min-h-[340px] overflow-hidden rounded-[18px] border border-[var(--scry-border2)] bg-slate-950 lg:h-full",
-        heroActionAvailable && ITEM_MENU_HOLD_CLASS,
+        ITEM_MENU_HOLD_CLASS,
       )}
     >
       {displayedBackdropUrl ? (
@@ -1026,6 +1048,17 @@ function DiscoveryHero({
           </span>
         </>
       ) : null}
+      <ActionTooltip content={t("discovery.notInterested")}>
+        <button
+          type="button"
+          id="discovery-hero-dismiss"
+          onClick={() => onDismiss(item)}
+          aria-label={`${t("discovery.notInterested")}: ${titleLabel}`}
+          className="absolute right-4 top-4 z-40 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[rgba(4,6,12,0.82)] text-white/80 opacity-0 transition hover:border-[var(--scry-accent)] hover:bg-[var(--scry-accent)] hover:text-primary-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:opacity-100"
+        >
+          <ThumbsDown className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </ActionTooltip>
       <div className="relative flex min-h-[340px] flex-col p-6 sm:p-8 lg:h-full">
         <div className="max-w-[min(78%,760px)] max-sm:max-w-full">
           <div className="mb-3.5 flex flex-wrap gap-2">
@@ -1159,7 +1192,6 @@ function DiscoveryFilters({
   selectedStudioSlugs,
   minimumYear,
   maximumYear,
-  hiddenItemCount,
   onToggleContentType,
   onGenresChange,
   onThemesChange,
@@ -1169,6 +1201,9 @@ function DiscoveryFilters({
   onConditionsChange,
   onClear,
   onShowHidden,
+  hideWatched,
+  hideWatchedDisabled,
+  onHideWatchedChange,
   onCollapse,
   onRequestClose,
 }: {
@@ -1186,7 +1221,6 @@ function DiscoveryFilters({
   selectedStudioSlugs: string[];
   minimumYear: number;
   maximumYear: number;
-  hiddenItemCount: number;
   onToggleContentType: (contentType: DiscoveryContentType) => void;
   onGenresChange: (include: string[], exclude: string[]) => void;
   onThemesChange: (include: string[], exclude: string[]) => void;
@@ -1196,6 +1230,9 @@ function DiscoveryFilters({
   onConditionsChange: (updates: Partial<DiscoveryConditionState>) => void;
   onClear: () => void;
   onShowHidden: () => void;
+  hideWatched: boolean;
+  hideWatchedDisabled: boolean;
+  onHideWatchedChange: (hideWatched: boolean) => void;
   onCollapse?: () => void;
   onRequestClose?: () => void;
 }) {
@@ -1390,111 +1427,36 @@ function DiscoveryFilters({
         optionsInput={filterOptionsInput}
         onChange={onConditionsChange}
       />
-      {hiddenItemCount > 0 ? (
-        <div className="mt-6 border-t border-[var(--scry-border3)] pt-4">
-          <div className="mb-2.5 flex items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]">
-              {t("discovery.hiddenTitles")}
-            </span>
-            <span className="text-[11px] text-[var(--scry-faint)]">
-              {hiddenItemCount}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onShowHidden}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3 py-2 text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:border-[rgba(var(--scry-accent-rgb),0.34)]"
-          >
-            <Eye className="h-3.5 w-3.5 text-[var(--scry-accent-text)]" />
-            {t("discovery.showHidden")}
-          </button>
+      <div className="mt-6 border-t border-[var(--scry-border3)] pt-4">
+        <div className="mb-2.5 text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]">
+          {t("discovery.hiddenTitles")}
         </div>
-      ) : null}
+        <label className="mb-1.5 flex items-center gap-2 text-[12.5px] font-semibold text-[var(--scry-text2)]">
+          <Checkbox
+            checked={hideWatched}
+            disabled={hideWatchedDisabled}
+            aria-describedby={`discovery-hide-watched-help-${variant}`}
+            onCheckedChange={(checked) => onHideWatchedChange(checked === true)}
+          />
+          {t("discovery.hideWatched")}
+        </label>
+        <p
+          id={`discovery-hide-watched-help-${variant}`}
+          className="mb-3 text-xs text-[var(--scry-muted2)]"
+        >
+          {t("discovery.hideWatchedHelp")}
+        </p>
+        <button
+          type="button"
+          onClick={onShowHidden}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3 py-2 text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:border-[rgba(var(--scry-accent-rgb),0.34)]"
+        >
+          <Eye className="h-3.5 w-3.5 text-[var(--scry-accent-text)]" />
+          {t("discovery.showHidden")}
+        </button>
+      </div>
     </aside>
   );
-}
-
-// --- Local-only "not interested" (SI2: no server state, no telemetry) ---
-
-const HIDDEN_ITEMS_STORAGE_KEY = "scryer.discovery.hiddenItems.v1";
-
-function readHiddenItemKeys(): string[] {
-  if (typeof window === "undefined") {
-    return [];
-  }
-  try {
-    const raw = window.localStorage.getItem(HIDDEN_ITEMS_STORAGE_KEY);
-    if (!raw) {
-      return [];
-    }
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed)
-      ? parsed.filter((value): value is string => typeof value === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeHiddenItemKeys(keys: string[]) {
-  if (typeof window === "undefined") {
-    return;
-  }
-  try {
-    window.localStorage.setItem(HIDDEN_ITEMS_STORAGE_KEY, JSON.stringify(keys));
-  } catch {
-    // Storage may be unavailable (private mode / quota) — hiding stays
-    // in-memory for the session, which is acceptable for a local preference.
-  }
-}
-
-function useHiddenDiscoveryItems() {
-  const [hiddenKeys, setHiddenKeys] = React.useState<Set<string>>(
-    () => new Set(),
-  );
-  // Hydrate from storage on mount only (avoids SSR mismatch).
-  React.useEffect(() => {
-    setHiddenKeys(new Set(readHiddenItemKeys()));
-  }, []);
-  const hideItem = React.useCallback((item: DiscoveryHomeCard) => {
-    setHiddenKeys((current) => {
-      const key = itemStableKey(item);
-      if (current.has(key)) {
-        return current;
-      }
-      const next = new Set(current);
-      next.add(key);
-      writeHiddenItemKeys([...next]);
-      return next;
-    });
-  }, []);
-  const resetHidden = React.useCallback(() => {
-    setHiddenKeys((current) => {
-      if (current.size === 0) {
-        return current;
-      }
-      writeHiddenItemKeys([]);
-      return new Set();
-    });
-  }, []);
-  return { hiddenKeys, hideItem, resetHidden };
-}
-
-function sectionsWithoutHiddenItems(
-  sections: DiscoveryHomeSection[],
-  hiddenKeys: Set<string>,
-) {
-  if (hiddenKeys.size === 0) {
-    return sections;
-  }
-  return sections
-    .map((section) => ({
-      ...section,
-      items: section.items.filter(
-        (item) => !hiddenKeys.has(itemStableKey(item)),
-      ),
-    }))
-    .filter((section) => section.items.length > 0);
 }
 
 function sectionsForDiscoveryFacets(
@@ -1557,6 +1519,13 @@ export function DiscoveryView({
   onFiltersSettled,
   onRefresh,
   onAction,
+  hiddenKeys,
+  onDismissItem: hideItem,
+  onShowHidden,
+  hideWatched,
+  hideWatchedDisabled,
+  onHideWatchedChange,
+  onLoadFeatured,
 }: DiscoveryViewProps) {
   const t = useTranslate();
   const { personalizedDiscoveryEnabled } = useInstanceFeatures();
@@ -1615,7 +1584,6 @@ export function DiscoveryView({
   >([]);
   const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [filterRailCollapsed, setFilterRailCollapsed] = React.useState(false);
-  const { hiddenKeys, hideItem, resetHidden } = useHiddenDiscoveryItems();
   const orderedResult = React.useMemo(
     () => orderedHomeSections(home, hiddenFacets),
     [hiddenFacets, home],
@@ -1630,9 +1598,8 @@ export function DiscoveryView({
       ),
     [discoverableFacetSet, itemFacet, orderedSections],
   );
-  // Local-only "not interested" remains a presentation preference.
   const rawSections = React.useMemo(
-    () => sectionsWithoutHiddenItems(capabilitySections, hiddenKeys),
+    () => sectionsWithoutHiddenTitles(capabilitySections, hiddenKeys),
     [capabilitySections, hiddenKeys],
   );
   const gridCapabilityItems = React.useMemo(
@@ -1645,31 +1612,14 @@ export function DiscoveryView({
   );
   const gridItems = React.useMemo(
     () =>
-      hiddenKeys.size === 0
+      sectionGrid?.section &&
+      discoverySectionKeepsHiddenTitles(sectionGrid.section)
         ? gridCapabilityItems
         : gridCapabilityItems.filter(
-            (item) => !hiddenKeys.has(itemStableKey(item)),
+            (item) => !discoveryTitleIsHidden(hiddenKeys, item.targetKey),
           ),
-    [gridCapabilityItems, hiddenKeys],
+    [gridCapabilityItems, hiddenKeys, sectionGrid?.section],
   );
-  const hiddenItemCount = React.useMemo(() => {
-    if (hiddenKeys.size === 0) {
-      return 0;
-    }
-    const visibleFeedKeys = new Set(
-      (sectionGrid
-        ? gridCapabilityItems
-        : capabilitySections.flatMap((section) => section.items)
-      ).map((item) => itemStableKey(item)),
-    );
-    let count = 0;
-    for (const key of hiddenKeys) {
-      if (visibleFeedKeys.has(key)) {
-        count += 1;
-      }
-    }
-    return count;
-  }, [capabilitySections, gridCapabilityItems, hiddenKeys, sectionGrid]);
   const yearBounds = React.useMemo(
     () => ({
       minimum: DEFAULT_MINIMUM_YEAR,
@@ -1774,9 +1724,7 @@ export function DiscoveryView({
   const sections = React.useMemo(() => rawSections, [rawSections]);
   const heroSections = React.useMemo(
     () =>
-      // Pre-floor list: a thin rail hidden from the page must not blank the
-      // hero when its item rendered in no other rail.
-      sectionsWithoutHiddenItems(
+      sectionsWithoutHiddenTitles(
         sectionsForDiscoveryFacets(
           orderedResult.heroVisibilitySections,
           discoverableFacetSet,
@@ -1791,7 +1739,7 @@ export function DiscoveryView({
       orderedResult.heroVisibilitySections,
     ],
   );
-  const heroItem = React.useMemo(() => {
+  const serverHeroItem = React.useMemo(() => {
     const configuredHeroFacet = home?.heroItem
       ? itemFacet(home.heroItem)
       : null;
@@ -1799,10 +1747,65 @@ export function DiscoveryView({
       configuredHeroFacet !== null &&
       discoverableFacetSet.has(configuredHeroFacet) &&
       discoveryItemHasUsefulTitle(home.heroItem) &&
-      heroItemIsVisibleInSections(home.heroItem, heroSections)
+      // The server keeps the hero out of the public rails, so the hero does
+      // not have to appear in one to be shown.
+      !discoveryTitleIsHidden(hiddenKeys, home.heroItem.targetKey)
       ? home.heroItem
       : null;
-  }, [discoverableFacetSet, heroSections, home?.heroItem, itemFacet]);
+  }, [discoverableFacetSet, hiddenKeys, home?.heroItem, itemFacet]);
+  // A dismissed hero hands its place to the next card already on the page.
+  const heroDismissed =
+    home?.heroItem != null &&
+    discoveryTitleIsHidden(hiddenKeys, home.heroItem.targetKey);
+  const nextHeroCard = React.useMemo(
+    () =>
+      heroDismissed
+        ? nextFeaturedCard(
+            heroSections.filter(
+              (section) =>
+                !sectionIsPublicPromotion(section) &&
+                !discoverySectionIsUpcoming(section),
+            ),
+            discoveryItemHasUsefulTitle,
+          )
+        : null,
+    [heroDismissed, heroSections],
+  );
+  const nextHeroKey = nextHeroCard ? itemStableKey(nextHeroCard) : null;
+  const nextHeroCardRef = React.useRef(nextHeroCard);
+  React.useEffect(() => {
+    nextHeroCardRef.current = nextHeroCard;
+  }, [nextHeroCard]);
+  const [featuredDetail, setFeaturedDetail] = React.useState<{
+    key: string;
+    detail: FeaturedDetail;
+  } | null>(null);
+  React.useEffect(() => {
+    const card = nextHeroCardRef.current;
+    if (nextHeroKey === null || !card) return undefined;
+    let cancelled = false;
+    void onLoadFeatured(card).then((detail) => {
+      if (!cancelled && detail) {
+        setFeaturedDetail({ key: nextHeroKey, detail });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [nextHeroKey, onLoadFeatured]);
+  const heroItem = React.useMemo<DiscoveryHomeHero | null>(
+    () =>
+      serverHeroItem ??
+      (nextHeroCard
+        ? {
+            ...nextHeroCard,
+            ...(featuredDetail?.key === nextHeroKey
+              ? featuredDetail.detail
+              : NO_FEATURED_DETAIL),
+          }
+        : null),
+    [featuredDetail, nextHeroCard, nextHeroKey, serverHeroItem],
+  );
   const heroFacet = heroItem ? itemFacet(heroItem) : null;
   const heroRailSection = React.useMemo(
     () => findHeroRailSection(heroSections),
@@ -1821,11 +1824,12 @@ export function DiscoveryView({
     [heroItem, heroRailSection, sections],
   );
   const primaryRailSections = React.useMemo(
-    () => railSections.filter((section) => !sectionIsUpcoming(section)),
+    () =>
+      railSections.filter((section) => !discoverySectionIsUpcoming(section)),
     [railSections],
   );
   const upcomingRailSections = React.useMemo(
-    () => railSections.filter(sectionIsUpcoming),
+    () => railSections.filter(discoverySectionIsUpcoming),
     [railSections],
   );
   const hasRenderableContent =
@@ -1953,7 +1957,6 @@ export function DiscoveryView({
     selectedStudioSlugs,
     minimumYear: effectiveMinimumYear,
     maximumYear: effectiveMaximumYear,
-    hiddenItemCount,
     onToggleContentType: toggleContentType,
     onGenresChange: (include: string[], exclude: string[]) => {
       setSelectedGenres(include);
@@ -1968,7 +1971,10 @@ export function DiscoveryView({
     onMaximumYearChange: setMaximumYear,
     onConditionsChange: changeConditions,
     onClear: clearFilters,
-    onShowHidden: resetHidden,
+    onShowHidden,
+    hideWatched,
+    hideWatchedDisabled,
+    onHideWatchedChange,
   };
 
   const itemMenu = useItemMenu();
@@ -1996,9 +2002,6 @@ export function DiscoveryView({
     const item = key ? menuItemsByKey.get(key) : undefined;
     if (!element || !item) return;
     const facet = itemFacet(item);
-    // The featured title has no "not interested" control, so its menu has none.
-    const featured =
-      !showsGrid && heroItem !== null && itemStableKey(heroItem) === key;
     openItemMenu({
       ...discoveryItemMenuContents({
         t,
@@ -2006,7 +2009,7 @@ export function DiscoveryView({
         canManageTitle: facet !== null && manageableFacetSet.has(facet),
         canRequestMedia: facet !== null && requestableFacetSet.has(facet),
         onAction,
-        onDismiss: featured ? undefined : hideItem,
+        onDismiss: hideItem,
       }),
       label: t("title.menuActionsFor", {
         name: discoveryItemDisplayTitle(item),
@@ -2130,6 +2133,7 @@ export function DiscoveryView({
                 heroFacet !== null && requestableFacetSet.has(heroFacet)
               }
               onAction={onAction}
+              onDismiss={hideItem}
             />
             {heroRailSectionWithoutHero ? (
               <DiscoverySectionRail

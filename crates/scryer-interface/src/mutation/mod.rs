@@ -1,6 +1,7 @@
 mod application_upgrade;
 mod collections;
 mod config;
+mod discovery;
 mod filesystem;
 mod interactive_search;
 mod library;
@@ -65,4 +66,5 @@ pub struct MutationRoot(
     overlays::OverlayMutations,
     quality_profiles::QualityProfileMutations,
     toast_history::ToastHistoryMutations,
+    discovery::DiscoveryMutations,
 );

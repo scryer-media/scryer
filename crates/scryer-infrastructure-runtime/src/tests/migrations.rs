@@ -7302,6 +7302,47 @@ async fn migration_0320_adds_discovery_grid_preferences_with_their_defaults() {
 }
 
 #[tokio::test]
+async fn migration_0418_hides_watched_titles_for_saved_preferences_too() {
+    let directory = tempfile::tempdir().expect("synthetic schema fixture");
+    let services = SqliteServices::new(
+        directory
+            .path()
+            .join("hide-watched-0418.db")
+            .to_string_lossy(),
+    )
+    .await
+    .expect("migrations should apply");
+    let pool = services.pool().clone();
+    let mut conn = pool.acquire().await.expect("hide watched connection");
+
+    // Replay the migration over a stored preference row written before it.
+    sqlx::raw_sql(
+        "PRAGMA foreign_keys = OFF;
+         DROP TABLE media_server_watched_identities;
+         ALTER TABLE user_ui_settings DROP COLUMN discovery_hide_watched;
+         INSERT INTO user_ui_settings (user_id, hide_sponsor_button, reduce_motion)
+         VALUES ('user-existing', 1, 0);",
+    )
+    .execute(&mut *conn)
+    .await
+    .expect("restore the earlier shape with a saved row");
+    sqlx::raw_sql(include_str!(
+        "../../../scryer/src/db/migrations/0418_watched_identities.sql"
+    ))
+    .execute(&mut *conn)
+    .await
+    .expect("0418 should apply");
+
+    let rows: Vec<(String, i64, i64)> = sqlx::query_as(
+        "SELECT user_id, hide_sponsor_button, discovery_hide_watched FROM user_ui_settings",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .expect("read preferences");
+    assert_eq!(rows, vec![("user-existing".to_string(), 1, 1)]);
+}
+
+#[tokio::test]
 async fn migration_0325_adds_an_empty_signal_roster_beside_existing_signals() {
     let directory = tempfile::tempdir().expect("synthetic schema fixture");
     let services = SqliteServices::new(

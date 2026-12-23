@@ -3112,7 +3112,7 @@ mod tests {
                 json!({ "requests": batch_requests, "kind": "movie", "language": "eng", "createMissing": false })
             }
             "discover_public_feed" => {
-                json!({ "input": { "region": "US", "language": "eng", "sectionTypes": [], "limitPerSection": 25, "includeUnresolved": false, "fullSections": true } })
+                json!({ "input": { "region": "US", "language": "eng", "sectionTypes": [], "limitPerSection": 100, "includeUnresolved": false, "fullSections": true } })
             }
             "title_recommendations" => {
                 json!({ "subject": { "key": "tvdb:series:1", "kind": "series" }, "query": "Fixture", "limit": 25, "language": "eng", "includeUnresolved": false })

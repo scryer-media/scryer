@@ -25,9 +25,12 @@ pub use discovery_rank::{
 pub mod disk;
 pub use discovery::{
     CatalogOwnershipDecisions, DISCOVERY_CREDIBLE_RATING_MIN_VOTES,
+    DISCOVERY_DISMISSAL_BATCH_LIMIT, DISCOVERY_DISMISSALS_PER_USER,
     DISCOVERY_MIN_CREDIBLE_RATING_SOURCE_COUNT, DISCOVERY_NEIGHBORS_DEFAULT_LIMIT,
-    DiscoveryNeighborsQuery, DiscoveryNeighborsView, LibraryGraphCluster, LibraryGraphEdge,
-    LibraryGraphNode, LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
+    DiscoveryDismissalOutcome, DiscoveryDismissalPage, DiscoveryDismissalRecord,
+    DiscoveryDismissalRefusal, DiscoveryDismissalRepository, DiscoveryNeighborsQuery,
+    DiscoveryNeighborsView, LibraryGraphCluster, LibraryGraphEdge, LibraryGraphNode,
+    LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
     catalog_ownership_decisions,
 };
 #[cfg(test)]
@@ -317,17 +320,18 @@ pub use ports::{
     DiscoveryNumberField, DiscoveryPendingContextChangeRecord, DiscoveryPruneReport,
     DiscoveryPublicFeedCommit, DiscoveryRepository, DiscoverySectionItemsQuery,
     DiscoverySectionItemsRecord, DiscoverySectionRecord, DiscoverySectionResult,
-    DiscoverySectionSort, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
-    DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoverySyncStatus, DiscoveryTextCondition,
-    DiscoveryTextField, DiscoveryValueCondition, DiscoveryValueField, EpisodeImageUrlUpdate,
-    EpisodeLayoutWrite, EpisodeWrite, FilmFileLink, FilmFileLinkState, LibraryGraphClusterRecord,
-    LibraryGraphEdgeRecord, LibraryGraphNodeRecord, LibraryGraphRunRecord,
-    LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts, MediaRequestResolution,
-    MediaRequestResolutionResult, MediaRequestSubmissionResult, MediaRequestUpdateResult,
-    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, SubtitleSyncAlignment,
-    SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncRewrite, TitleArtworkUrlUpdate,
-    TitleDeletePreviewInfo, TitleExternalIdLookup, TitleExternalIdLookupMatch,
-    TitleExternalIdPresence, TitleExternalIdPresenceLookup, UserUiSettingsRepository,
+    DiscoverySectionSeed, DiscoverySectionSort, DiscoverySourceTagRecord,
+    DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
+    DiscoverySyncStatus, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
+    DiscoveryValueField, EpisodeImageUrlUpdate, EpisodeLayoutWrite, EpisodeWrite, FilmFileLink,
+    FilmFileLinkState, LibraryGraphClusterRecord, LibraryGraphEdgeRecord, LibraryGraphNodeRecord,
+    LibraryGraphRunRecord, LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts,
+    MediaRequestResolution, MediaRequestResolutionResult, MediaRequestSubmissionResult,
+    MediaRequestUpdateResult, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch,
+    SubtitleSyncAlignment, SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncRewrite,
+    TitleArtworkUrlUpdate, TitleDeletePreviewInfo, TitleExternalIdLookup,
+    TitleExternalIdLookupMatch, TitleExternalIdPresence, TitleExternalIdPresenceLookup,
+    UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -900,8 +904,8 @@ pub use ports::{
     AudienceFavorite, AudienceFavoriteAccount, AudienceFavoriteAccountRead, AudienceFavoriteRead,
     AudiencePlay, AudienceRead, MediaServerSignalReader, MediaServerSignalRepository,
     MediaServerSignalSource, ProviderAccountFavorites, ProviderAudiencePlay, ProviderItemPlay,
-    ProviderItemRecheck, ProviderPlayedItem, SignalReadFailure, SignalRosterEntry,
-    SignalRosterLink,
+    ProviderItemRecheck, ProviderPlayedItem, RecentlyPlayedTitle, SignalReadFailure,
+    SignalRosterEntry, SignalRosterLink,
 };
 pub use ports::{
     ConnectionPlaybackActivity, MediaServerPlaybackProbe, PlaybackActivitySnapshot,

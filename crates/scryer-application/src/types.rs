@@ -6371,6 +6371,9 @@ pub struct UiSettings {
     pub discovery_grid_hide_owned: bool,
     /// Discovery section grids leave out titles with a pending request.
     pub discovery_grid_hide_requested: bool,
+    /// Discovery suggestions leave out movies the user watched and rank series
+    /// they are well into lower.
+    pub discovery_hide_watched: bool,
     /// Where no saved filter is the default, a catalog reopens with the
     /// filters and sort last used.
     pub restore_last_catalog_filters: bool,
@@ -6407,6 +6410,9 @@ pub struct UiSettingsUpdate {
     pub discovery_grid_hide_owned: bool,
     /// Discovery section grids leave out titles with a pending request.
     pub discovery_grid_hide_requested: bool,
+    /// Discovery suggestions leave out movies the user watched and rank series
+    /// they are well into lower.
+    pub discovery_hide_watched: bool,
     /// Where no saved filter is the default, a catalog reopens with the
     /// filters and sort last used.
     pub restore_last_catalog_filters: bool,
@@ -6436,6 +6442,7 @@ impl UiSettings {
             hide_sponsor_button: false,
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
+            discovery_hide_watched: true,
             restore_last_catalog_filters: true,
             density: UiDensity::default(),
             sidebar_mode: UiSidebarMode::default(),

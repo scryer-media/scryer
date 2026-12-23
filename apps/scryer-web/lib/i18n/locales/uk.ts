@@ -5299,9 +5299,11 @@ const uk: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Улюблене всіх часів",
   "discovery.section.rightNow": "Просто зараз",
   "discovery.section.fromYourTaste": "За вашим смаком",
+  "discovery.section.becauseYouWatched": "Бо ви переглянули «{{title}}»",
   "discovery.section.fromYourWatchlist": "З вашого списку перегляду",
   "discovery.section.almostComplete": "Майже повні",
   "discovery.section.nextAnimeSeason": "Наступний сезон аніме",
+  "discovery.section.mostAnticipatedAnime": "Найочікуваніші аніме",
   "discovery.section.popularInAnime": "Популярне в аніме",
   "discovery.section.thisSeasonInAnime": "Аніме цього сезону",
   "discovery.section.comingSoonMovies": "Незабаром: фільми",
@@ -5323,6 +5325,24 @@ const uk: LocaleDictionary = {
   "discovery.topReason.curated": "Добірка",
   "discovery.hiddenTitles": "Приховані тайтли",
   "discovery.showHidden": "Показати приховані",
+  "discovery.dismissedToast": "«{{name}}» більше не пропонуватиметься вам.",
+  "discovery.undo": "Скасувати",
+  "discovery.dismissFailed": "Не вдалося приховати тайтл.",
+  "discovery.restore": "Відновити",
+  "discovery.restoreTitle": "Відновити: {{name}}",
+  "discovery.restoreAll": "Відновити всі",
+  "discovery.restoreFailed": "Не вдалося повернути тайтл.",
+  "discovery.hiddenTitlesDescription":
+    "Тайтли, які вас не цікавлять. Відновлений тайтл знову може бути запропонований.",
+  "discovery.hiddenTitlesEmpty": "Ви не приховали жодного тайтлу.",
+  "discovery.hiddenTitlesFailed": "Не вдалося завантажити приховані тайтли.",
+  "discovery.hideWatched": "Приховувати переглянуте",
+  "discovery.hideWatchedHelp":
+    "Фільми, додивлені на пов'язаному медіасервері, не потрапляють до ваших особистих рекомендацій.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Цього тайтлу більше немає в рекомендаціях.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Забагато тайтлів за раз. Спробуйте менше.",
   "discovery.updatePending": "Очікує оновлення",
   "discovery.updatePendingHint":
     "Нові зміни бібліотеки з'являться після наступної синхронізації.",
@@ -6612,7 +6632,7 @@ const uk: LocaleDictionary = {
     "Експериментальні функції можуть змінитися будь-коли без попередження. Ми докладаємо зусиль, щоб зберегти сумісність із попередніми змінами, але не можемо цього гарантувати.",
   "settings.personalizedDiscoveryLabel": "Персоналізовані рекомендації",
   "settings.personalizedDiscoveryHelp":
-    "Надсилає зведення вашої бібліотеки до шлюзу метаданих, щоб «Рекомендації» могли пропонувати тайтли на основі того, що у вас є. Вимкніть, щоб «Рекомендації» використовували лише публічні стрічки.",
+    "Надсилає зведення вашої бібліотеки до шлюзу метаданих, щоб «Рекомендації» могли пропонувати тайтли на основі того, що у вас є. Дані про перегляди НЕ надсилаються до шлюзу: те, що дивитеся ви та ваші користувачі, залишається на вашому сервері. Вимкніть, щоб «Рекомендації» використовували лише публічні стрічки.",
   "settings.hiddenSubsystemsLabel": "Функції",
   "settings.hiddenSubsystemsHelp":
     "Вимкніть функцію, якою тут ніхто не користується, і вона зникне з меню та пошуку в усіх. Змінюється лише те, що показується: усе вже налаштоване працює далі, і нічого не видаляється.",
@@ -10504,7 +10524,7 @@ const uk: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Надсилає до шлюзу метаданих Scryer лише ідентифікатори метаданих (TMDB, TVDB, AniDB тощо) тайтлів у ваших бібліотеках, щоб «Рекомендації» могли пропонувати тайтли, схожі на ті, що у вас є.",
   "setup.privacyDiscoveryIsNot":
-    "Дані обробляються анонімно й не зберігаються. Шлюз тримає їх лише поки складає ваші рекомендації, а потім видаляє. Вони ніколи не містять персональних даних, що ідентифікують особу.",
+    "Дані про перегляди НЕ надсилаються до шлюзу: те, що дивитеся ви та ваші користувачі, залишається на вашому сервері. Дані бібліотеки обробляються анонімно й не зберігаються. Шлюз тримає їх лише поки складає ваші рекомендації, а потім видаляє. Вони ніколи не містять персональних даних, що ідентифікують особу.",
   "setup.privacySrrdbIs":
     "Якщо завантаження з SABnzbd або NZBGet має обфусковані назви файлів, Scryer надсилає контрольну суму й розмір кожного відеофайлу на srrdb.com, щоб дізнатися його справжню назву.",
   "setup.privacySrrdbIsNot":

@@ -703,6 +703,47 @@ impl ScopeIndexerCoverageRepository for NullScopeIndexerCoverageRepository {
 pub struct NullDiscoveryRepository;
 
 #[async_trait]
+impl crate::DiscoveryDismissalRepository for NullDiscoveryRepository {
+    async fn dismiss_discovery_titles(
+        &self,
+        _user_id: &str,
+        _dismissals: &[crate::DiscoveryDismissalRecord],
+        _keep: i64,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn restore_discovery_titles(
+        &self,
+        _user_id: &str,
+        _target_keys: &[String],
+    ) -> AppResult<u64> {
+        Ok(0)
+    }
+
+    async fn restore_all_discovery_titles(&self, _user_id: &str) -> AppResult<u64> {
+        Ok(0)
+    }
+
+    async fn list_dismissed_discovery_titles(
+        &self,
+        _user_id: &str,
+        _limit: i64,
+        _offset: i64,
+    ) -> AppResult<crate::DiscoveryDismissalPage> {
+        Ok(crate::DiscoveryDismissalPage::default())
+    }
+
+    async fn dismissed_discovery_target_keys(
+        &self,
+        _user_id: &str,
+        _limit: i64,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+}
+
+#[async_trait]
 impl DiscoveryRepository for NullDiscoveryRepository {
     async fn discovery_item_rank_components(
         &self,
@@ -914,6 +955,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _section_ids: &[String],
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _excluded_identity_keys: &[String],
         _filters: &DiscoveryHomeFilters,
         _limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
@@ -927,6 +969,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
         _include_owned: bool,
+        _excluded_identity_keys: &[String],
         _filters: &DiscoveryHomeFilters,
         _limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
@@ -939,6 +982,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _readable_library_ids: &[String],
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _excluded_identity_keys: &[String],
         _filters: &DiscoveryHomeFilters,
         _limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
@@ -1023,6 +1067,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         &self,
         _run_id: &str,
         _readable_library_ids: &[String],
+        _excluded_identity_keys: &[String],
         _media_kind: &str,
         _include_unresolved: bool,
         _limit: i64,
@@ -4773,6 +4818,7 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
         current.hide_sponsor_button = settings.hide_sponsor_button;
         current.discovery_grid_hide_owned = settings.discovery_grid_hide_owned;
         current.discovery_grid_hide_requested = settings.discovery_grid_hide_requested;
+        current.discovery_hide_watched = settings.discovery_hide_watched;
         current.restore_last_catalog_filters = settings.restore_last_catalog_filters;
         current.density = settings.density;
         current.sidebar_mode = settings.sidebar_mode;
@@ -5071,6 +5117,31 @@ impl crate::ports::MediaServerSignalRepository for NullMediaServerSignalReposito
         Err(AppError::Repository("not configured".into()))
     }
 
+    async fn merge_watched_identities(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: &[crate::media_server_signals::WatchedIdentity],
+        _: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        Err(AppError::Repository("not configured".into()))
+    }
+
+    async fn prune_watched_identities(&self, _: chrono::DateTime<chrono::Utc>) -> AppResult<u64> {
+        Ok(0)
+    }
+
+    async fn watched_discovery_identities(
+        &self,
+        _: &str,
+        _: usize,
+        _: i64,
+        _: usize,
+    ) -> AppResult<crate::media_server_signals::WatchedDiscoveryIdentities> {
+        Ok(Default::default())
+    }
+
     async fn signal_roster(&self) -> AppResult<Vec<crate::ports::SignalRosterEntry>> {
         Ok(Vec::new())
     }
@@ -5087,6 +5158,15 @@ impl crate::ports::MediaServerSignalRepository for NullMediaServerSignalReposito
         _: &[String],
     ) -> AppResult<std::collections::HashMap<String, Vec<scryer_domain::UserMediaSignal>>> {
         Ok(std::collections::HashMap::new())
+    }
+
+    async fn recently_played_titles(
+        &self,
+        _: &str,
+        _: chrono::DateTime<chrono::Utc>,
+        _: usize,
+    ) -> AppResult<Vec<crate::ports::RecentlyPlayedTitle>> {
+        Ok(Vec::new())
     }
 
     async fn signal_sync_states(

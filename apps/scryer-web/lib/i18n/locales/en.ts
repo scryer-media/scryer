@@ -5243,9 +5243,11 @@ const en: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "All-Time Favorites",
   "discovery.section.rightNow": "Right Now",
   "discovery.section.fromYourTaste": "From Your Taste",
+  "discovery.section.becauseYouWatched": "Because you watched {{title}}",
   "discovery.section.fromYourWatchlist": "From Your Watchlist",
   "discovery.section.almostComplete": "Almost Complete",
   "discovery.section.nextAnimeSeason": "Next Anime Season",
+  "discovery.section.mostAnticipatedAnime": "Most Anticipated Anime",
   "discovery.section.popularInAnime": "Popular in Anime",
   "discovery.section.thisSeasonInAnime": "This Season in Anime",
   "discovery.section.comingSoonMovies": "Coming Soon: Movies",
@@ -5267,6 +5269,24 @@ const en: LocaleDictionary = {
   "discovery.topReason.curated": "Curated list",
   "discovery.hiddenTitles": "Hidden titles",
   "discovery.showHidden": "Show hidden",
+  "discovery.dismissedToast": "“{{name}}” won't be suggested to you again.",
+  "discovery.undo": "Undo",
+  "discovery.dismissFailed": "Couldn't hide the title.",
+  "discovery.restore": "Restore",
+  "discovery.restoreTitle": "Restore {{name}}",
+  "discovery.restoreAll": "Restore all",
+  "discovery.restoreFailed": "Couldn't bring the title back.",
+  "discovery.hiddenTitlesDescription":
+    "Titles you marked as not interested. Restore one and it can be suggested again.",
+  "discovery.hiddenTitlesEmpty": "You haven't hidden any titles.",
+  "discovery.hiddenTitlesFailed": "Couldn't load your hidden titles.",
+  "discovery.hideWatched": "Hide what I have watched",
+  "discovery.hideWatchedHelp":
+    "Leaves movies you finished on a linked media server out of your personal suggestions.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "This title is no longer in Discovery.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Too many titles at once. Try fewer.",
   "discovery.updatePending": "Update pending",
   "discovery.updatePendingHint":
     "New library changes will appear after the next sync.",
@@ -6514,7 +6534,7 @@ const en: LocaleDictionary = {
     "Experimental features can change at any time without notice. We make a best effort to preserve compatibility with previous changes, but cannot guarantee it.",
   "settings.personalizedDiscoveryLabel": "Personalized discovery",
   "settings.personalizedDiscoveryHelp":
-    "Sends a summary of your library to the metadata gateway so Discovery can recommend titles based on what you own. Turn off to keep Discovery to public feeds only.",
+    "Sends a summary of your library to the metadata gateway so Discovery can recommend titles based on what you own. Watch data is NOT sent to the gateway: what you and your users watch stays on your server. Turn off to keep Discovery to public feeds only.",
   "settings.hiddenSubsystemsLabel": "Features",
   "settings.hiddenSubsystemsHelp":
     "Turn off a feature nobody here uses to remove it from the menus and search for everyone. This only changes what is shown: anything already set up keeps running, and nothing is deleted.",
@@ -10305,7 +10325,7 @@ const en: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Only sends metadata IDs (TMDB, TVDB, AniDB and similar) for the titles in your libraries to the Scryer metadata gateway, so Discovery can recommend titles like the ones you have.",
   "setup.privacyDiscoveryIsNot":
-    "The data is processed anonymously and is not kept. The gateway holds it only while it builds your recommendations, then deletes it. It never includes personally identifying information.",
+    "Watch data is NOT sent to the gateway: what you and your users watch stays on your server. The library data is processed anonymously and is not kept. The gateway holds it only while it builds your recommendations, then deletes it. It never includes personally identifying information.",
   "setup.privacySrrdbIs":
     "When a SABnzbd or NZBGet download has scrambled file names, Scryer sends each video file's checksum and size to srrdb.com to find its real name.",
   "setup.privacySrrdbIsNot":

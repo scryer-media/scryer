@@ -135,13 +135,17 @@ impl Default for DiscoveryContextDefaults {
     }
 }
 
+/// Titles asked of the gateway for each public section, the most it answers
+/// with. A section may hold fewer.
+pub(crate) const DISCOVERY_PUBLIC_FEED_SECTION_LIMIT: usize = 100;
+
 impl DiscoveryContextDefaults {
     pub(crate) fn public_feed_input(&self) -> DiscoveryPublicFeedInput {
         DiscoveryPublicFeedInput {
             region: self.region.clone(),
             language: self.language.clone(),
             section_types: Vec::new(),
-            limit_per_section: 25,
+            limit_per_section: DISCOVERY_PUBLIC_FEED_SECTION_LIMIT as i32,
             include_unresolved: self.include_unresolved,
             full_sections: true,
         }
@@ -179,24 +183,34 @@ struct DiscoveryVisibility {
     requestable_library_ids: HashSet<String>,
     facets_by_library_id: HashMap<String, MediaFacet>,
     readable_library_ids: HashSet<String>,
+    /// Kinds the viewer may discover in a facet the instance has on.
     allowed_media_kinds: HashSet<&'static str>,
+    /// The facets this answer leaves out. A display choice, never a
+    /// permission: the sets above do not follow it.
+    presentation: DiscoveryPresentation,
 }
 
 impl DiscoveryVisibility {
     fn allows_facet(&self, facet: &MediaFacet) -> bool {
         self.allowed_media_kinds
             .contains(discovery_media_kind_for_facet(facet.clone()))
+            && self.presentation.shows_facet(facet)
     }
 
     fn allows_item(&self, item: &DiscoveryItemRecord) -> bool {
-        discovery_item_media_kind(item)
-            .is_some_and(|media_kind| self.allowed_media_kinds.contains(media_kind))
+        self.presentation
+            .item_facet(item)
+            .is_some_and(|facet| self.allows_facet(&facet))
     }
 
     fn sorted_allowed_media_kinds(&self) -> Vec<String> {
         let mut media_kinds = self
             .allowed_media_kinds
             .iter()
+            .filter(|media_kind| {
+                discovery_facet_for_media_kind(media_kind)
+                    .is_some_and(|facet| self.presentation.shows_facet(&facet))
+            })
             .map(|media_kind| (*media_kind).to_string())
             .collect::<Vec<_>>();
         media_kinds.sort();
@@ -242,27 +256,34 @@ mod affinity_cache;
 mod catalog;
 pub(crate) use catalog::canonical_genre_tag_is_corroborated;
 mod context;
+mod dismissals;
 mod home;
 mod language;
 mod library_graph;
 mod medium;
 mod neighbors;
+mod presentation;
 mod rail_labels;
 mod records;
 mod section;
+mod watched;
 mod watchlist;
 pub(crate) use watchlist::discovery_watchlist_source_matches;
 
 use catalog::*;
 use context::*;
+use dismissals::DiscoveryViewerExclusions;
 use home::*;
 use language::*;
 use medium::*;
+use presentation::*;
 use rail_labels::*;
 use records::*;
 pub(crate) use section::DiscoverySectionCache;
+use section::fill_discovery_public_rails;
 #[cfg(test)]
 use section::*;
+use watched::*;
 use watchlist::*;
 
 pub(crate) use affinity_cache::DiscoveryAffinityCache;
@@ -277,6 +298,11 @@ pub(crate) use context::{
 };
 #[cfg(test)]
 pub(crate) use context::{build_discovery_library_context, snapshot_item_records};
+pub use dismissals::{
+    DISCOVERY_DISMISSAL_BATCH_LIMIT, DISCOVERY_DISMISSALS_PER_USER, DiscoveryDismissalOutcome,
+    DiscoveryDismissalPage, DiscoveryDismissalRecord, DiscoveryDismissalRefusal,
+    DiscoveryDismissalRepository,
+};
 #[cfg(test)]
 pub(crate) use library_graph::{
     LIBRARY_GRAPH_AXIS, LIBRARY_GRAPH_MIN_COSINE, LIBRARY_GRAPH_NEIGHBORS_PER_NODE,
@@ -355,6 +381,8 @@ impl AppUseCase {
             item.resolved_title_id = None;
             item.owned_in_input = false;
         }
+        let exclusions = self.discovery_viewer_exclusions(actor).await?;
+        items.retain(|item| !exclusions.item_is_dismissed(item));
         let ownership = self
             .discovery_items_readable_ownership(&items, &readable_library_ids)
             .await?;
@@ -552,19 +580,12 @@ impl AppUseCase {
         let status = self
             .load_discovery_sync_status_for_visibility(can_view_personalized)
             .await?;
-        // A facet the instance has turned off offers no values: its kind
-        // leaves the scope, read once for the request. The caller may narrow
-        // the scope further to the facets it shows.
-        let disabled_media_kinds = self
-            .disabled_facets()
-            .await?
-            .into_iter()
-            .map(discovery_media_kind_for_facet)
-            .collect::<HashSet<_>>();
+        // A facet the instance has turned off is not in the visible kinds, so
+        // it offers no values. The caller may narrow the scope further to the
+        // facets it shows.
         let mut allowed_media_kinds = visibility
             .allowed_media_kinds
             .iter()
-            .filter(|media_kind| !disabled_media_kinds.contains(*media_kind))
             .filter(|media_kind| {
                 let wanted = &query.filters.content_types;
                 wanted.is_empty() || wanted.iter().any(|kind| kind == **media_kind)
@@ -592,12 +613,20 @@ impl AppUseCase {
         projection: crate::DiscoveryHomeProjection,
     ) -> AppResult<DiscoveryHomeResult> {
         let discovery_home_started_at = Instant::now();
-        let visibility = self.discovery_visibility(actor).await?;
-        let readable_library_ids = &visibility.readable_library_ids;
+        let mut visibility = self.discovery_visibility(actor).await?;
         // The instance-wide switch is a second input to the same per-caller
         // gate, so every read path below serves public rows only when it is
         // off without needing a branch of its own.
         let personalized_discovery_enabled = self.personalized_discovery_enabled().await?;
+        let exclusions = self
+            .apply_viewer_preferences(
+                actor,
+                &mut visibility,
+                query.apply_my_hidden_facets,
+                personalized_discovery_enabled,
+            )
+            .await?;
+        let readable_library_ids = &visibility.readable_library_ids;
         let can_view_personalized =
             !readable_library_ids.is_empty() && personalized_discovery_enabled;
         let status = self
@@ -608,6 +637,7 @@ impl AppUseCase {
             query,
             projection,
             &visibility,
+            &exclusions,
             personalized_discovery_enabled,
             status,
             discovery_home_started_at,
@@ -624,9 +654,10 @@ impl AppUseCase {
     async fn discovery_home_projected_for(
         &self,
         actor: &User,
-        query: DiscoveryHomeQuery,
+        mut query: DiscoveryHomeQuery,
         projection: crate::DiscoveryHomeProjection,
         visibility: &DiscoveryVisibility,
+        exclusions: &DiscoveryViewerExclusions,
         personalized_discovery_enabled: bool,
         status: DiscoverySyncStatus,
         discovery_home_started_at: Instant,
@@ -635,22 +666,20 @@ impl AppUseCase {
         CatalogOwnedVisibility,
         Option<Vec<scryer_domain::MediaRequest>>,
     )> {
+        query.filters.anime_films_as_movies = visibility.presentation.anime_films_as_movies();
         let readable_library_ids = &visibility.readable_library_ids;
         let can_view_personalized =
             !readable_library_ids.is_empty() && personalized_discovery_enabled;
         let limit = discovery_section_limit(query.limit_per_section);
         let include_unresolved = query.include_unresolved;
         let readable_library_id_list = sorted_discovery_library_ids(readable_library_ids);
-        let mut allowed_media_kinds = visibility
-            .allowed_media_kinds
-            .iter()
-            .map(|media_kind| (*media_kind).to_string())
-            .collect::<Vec<_>>();
-        allowed_media_kinds.sort();
+        let allowed_media_kinds = visibility.sorted_allowed_media_kinds();
         let owned_library_id_list = sorted_discovery_library_ids(&visibility.owned_library_ids);
         let owned_visibility = self
             .discovery_home_owned_visibility(&owned_library_id_list, &status.state)
             .await?;
+        let dismissed_identity_keys = exclusions.dismissed_keys();
+        let suggestion_identity_keys = exclusions.suggestion_keys();
         let candidate_load_started_at = Instant::now();
         let mut candidates_by_id = HashMap::<String, DiscoveryHomeCandidate>::new();
         let mut home_submitted_subjects = Vec::new();
@@ -683,9 +712,11 @@ impl AppUseCase {
             DiscoveryLibraryAffinityProfile::default()
         };
 
+        // A rail refills from as deep as the feed goes: how many of a section's
+        // titles earlier rails claim does not depend on the rail's size.
+        let public_candidate_limit = limit.max(DISCOVERY_PUBLIC_FEED_SECTION_LIMIT);
         let mut public_sections = Vec::<DiscoverySectionResult>::new();
         if query.include_public {
-            let public_candidate_limit = public_home_candidate_limit(limit);
             if let Some(public_run_id) = status.state.last_public_feed_generation_id.as_deref() {
                 let public_section_items = self
                     .services
@@ -696,6 +727,7 @@ impl AppUseCase {
                         &[],
                         &allowed_media_kinds,
                         include_unresolved,
+                        &dismissed_identity_keys,
                         &query.filters,
                         public_candidate_limit as i64,
                     )
@@ -710,11 +742,10 @@ impl AppUseCase {
                         home_section_candidates_record_to_result(record, &mut candidates_by_id)
                     })
                     .collect::<Vec<_>>();
-                public_sections = filter_discovery_sections_for_owned_items(
+                public_sections = visible_unowned_discovery_sections(
                     public_section_results,
                     &owned_visibility,
                     visibility,
-                    limit,
                 );
             }
         }
@@ -755,6 +786,7 @@ impl AppUseCase {
                     &allowed_media_kinds,
                     include_unresolved,
                     false,
+                    &suggestion_identity_keys,
                     &query.filters,
                     personalized_home_candidate_limit(limit) as i64,
                 )
@@ -774,6 +806,7 @@ impl AppUseCase {
                     &readable_library_id_list,
                     &allowed_media_kinds,
                     include_unresolved,
+                    &suggestion_identity_keys,
                     &query.filters,
                     complete_collection_candidate_limit(limit) as i64,
                 )
@@ -810,8 +843,17 @@ impl AppUseCase {
                 &visible_items,
                 limit,
             );
+            let watched_seeds = self
+                .discovery_watched_seeds(
+                    actor,
+                    &home_submitted_subjects,
+                    &visibility.presentation,
+                    Utc::now(),
+                )
+                .await?;
             personalized_sections = personalized_section_results_in_context(
                 visible_items,
+                &watched_seeds,
                 &library_profile,
                 &rail_context,
                 &watchlist.claimed_item_keys,
@@ -845,6 +887,7 @@ impl AppUseCase {
                     ..Default::default()
                 },
                 &owned_visibility,
+                exclusions,
             )
             .await?;
         if !query.include_public {
@@ -875,7 +918,8 @@ impl AppUseCase {
                 &readable_library_id_list,
                 &allowed_media_kinds,
                 &readable_library_id_list,
-                &owned_visibility.excluded_discovery_identity_keys(),
+                &exclusions
+                    .suggestion_keys_with(owned_visibility.excluded_discovery_identity_keys()),
                 include_unresolved,
                 &query.filters,
                 top_rated_home_candidate_limit(limit) as i64,
@@ -901,36 +945,41 @@ impl AppUseCase {
 
         let section_selection_started_at = Instant::now();
 
-        for section in &mut public_sections {
-            demote_out_of_profile_items(&mut section.items, &library_profile.language_profile);
-        }
         if let Some(mut top_rated_section) = top_rated_discovery_home_section_with_candidates(
             &top_rated_items,
             &[],
             &candidates_by_id,
             include_unresolved,
-            limit,
+            public_candidate_limit,
         ) {
-            demote_out_of_profile_items(
-                &mut top_rated_section.items,
-                &library_profile.language_profile,
-            );
             if top_rated_section
                 .items
                 .iter()
+                .take(limit)
                 .any(discovery_home_item_is_personalized)
             {
+                top_rated_section.items.truncate(limit);
+                demote_out_of_profile_items(
+                    &mut top_rated_section.items,
+                    &library_profile.language_profile,
+                );
                 personalized_sections.push(top_rated_section);
             } else {
+                // A public rail is never refilled with a title found through
+                // the viewer's library.
+                top_rated_section
+                    .items
+                    .retain(|item| !discovery_home_item_is_personalized(item));
                 public_sections.push(top_rated_section);
             }
         }
 
         let hero_item = if projection.hero {
             select_discovery_home_hero_with_candidates(
-                &public_sections,
+                &exclusions.sections_without_watched(&public_sections),
                 &personalized_sections,
                 &candidates_by_id,
+                limit,
             )
         } else {
             None
@@ -939,6 +988,18 @@ impl AppUseCase {
         // the candidate pool, so they carry no candidate for hero hydration.
         if let Some(watchlist_section) = watchlist.section {
             personalized_sections.insert(0, watchlist_section);
+        }
+        // Every rail read before the public ones is composed by now, so each
+        // public rail can take its titles from what those left.
+        let mut public_sections = fill_discovery_public_rails(
+            public_sections,
+            &personalized_sections,
+            complete_collection.as_ref(),
+            hero_item.as_ref(),
+            limit,
+        );
+        for section in &mut public_sections {
+            demote_out_of_profile_items(&mut section.items, &library_profile.language_profile);
         }
         let mut result = DiscoveryHomeResult {
             status,
@@ -1087,7 +1148,9 @@ impl AppUseCase {
                 .discovery_section_items(actor, &query, section_query)
                 .await;
         }
-        let visibility = self.discovery_visibility(actor).await?;
+        let mut visibility = self.discovery_visibility(actor).await?;
+        self.apply_viewer_hidden_facets(actor, &mut visibility, query.apply_my_hidden_facets)
+            .await?;
         let readable_library_ids = &visibility.readable_library_ids;
         // The instance-wide switch is a second input to the same per-caller
         // gate, so every read path below serves public rows only when it is
@@ -1114,7 +1177,10 @@ impl AppUseCase {
             readable_library_ids: readable_library_id_list,
             allowed_media_kinds: visibility.sorted_allowed_media_kinds(),
             filters: query,
-            home_filters: crate::ports::DiscoveryHomeFilters::default(),
+            home_filters: crate::ports::DiscoveryHomeFilters {
+                anime_films_as_movies: visibility.presentation.anime_films_as_movies(),
+                ..Default::default()
+            },
             limit,
             offset,
             ..DiscoveryItemsStorageQuery::default()
@@ -1187,7 +1253,10 @@ impl AppUseCase {
                 offset: 0,
                 ..DiscoveryItemsQuery::default()
             },
-            home_filters: crate::ports::DiscoveryHomeFilters::default(),
+            home_filters: crate::ports::DiscoveryHomeFilters {
+                anime_films_as_movies: visibility.presentation.anime_films_as_movies(),
+                ..Default::default()
+            },
             limit: 1,
             offset: 0,
             ..DiscoveryItemsStorageQuery::default()
@@ -1291,7 +1360,14 @@ impl AppUseCase {
         let owned_visibility = self
             .owned_discovery_visibility(&owned_library_id_list, &state)
             .await?;
-        let excluded_public_identity_keys = owned_visibility.excluded_discovery_identity_keys();
+        // Only the personalized groups leave out what was watched.
+        let hide_watched =
+            can_view_personalized && self.get_my_ui_settings(actor).await?.discovery_hide_watched;
+        let exclusions = self
+            .discovery_suggestion_exclusions(actor, hide_watched)
+            .await?;
+        let excluded_public_identity_keys =
+            exclusions.dismissed_keys_with(owned_visibility.excluded_discovery_identity_keys());
 
         let mut public_sections =
             if let Some(public_run_id) = state.last_public_feed_generation_id.as_deref() {
@@ -1329,6 +1405,7 @@ impl AppUseCase {
                 .list_catalog_personalized_discovery_items(
                     context_run_id,
                     &effective_library_id_list,
+                    &exclusions.suggestion_keys(),
                     media_kind,
                     query.include_unresolved,
                     candidate_limit as i64,
@@ -1488,7 +1565,26 @@ impl AppUseCase {
             .collect())
     }
 
+    /// What `actor` may discover. A facet turned off for the instance is left
+    /// out: its kind is not allowed and its libraries recommend nothing. The
+    /// titles in them still count as owned.
     async fn discovery_visibility(&self, actor: &User) -> AppResult<DiscoveryVisibility> {
+        let disabled_facets = self.disabled_facets().await?;
+        self.discovery_visibility_without(actor, &disabled_facets)
+            .await
+    }
+
+    /// [`Self::discovery_visibility`] for a view of titles the library holds,
+    /// which a facet turned off for the instance does not take away.
+    async fn discovery_record_visibility(&self, actor: &User) -> AppResult<DiscoveryVisibility> {
+        self.discovery_visibility_without(actor, &[]).await
+    }
+
+    async fn discovery_visibility_without(
+        &self,
+        actor: &User,
+        disabled_facets: &[MediaFacet],
+    ) -> AppResult<DiscoveryVisibility> {
         // One read of the libraries and the actor's grants serves every
         // permission below and the facet map.
         let permissions = self.library_permission_context(actor, None).await?;
@@ -1510,6 +1606,7 @@ impl AppUseCase {
         let mut visibility = DiscoveryVisibility {
             owned_library_ids: readable_library_ids.iter().cloned().collect(),
             requestable_library_ids: requestable_library_ids.iter().cloned().collect(),
+            presentation: DiscoveryPresentation::new(disabled_facets, &[]),
             ..Default::default()
         };
         let discoverable_library_ids = requestable_library_ids
@@ -1517,7 +1614,10 @@ impl AppUseCase {
             .chain(manageable_library_ids)
             .collect::<HashSet<_>>();
         for library_id in &discoverable_library_ids {
-            if let Some(facet) = facets_by_library_id.get(library_id) {
+            if let Some(facet) = facets_by_library_id
+                .get(library_id)
+                .filter(|facet| !disabled_facets.contains(facet))
+            {
                 visibility
                     .allowed_media_kinds
                     .insert(discovery_media_kind_for_facet(facet.clone()));

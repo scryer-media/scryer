@@ -15,6 +15,8 @@ export type DiscoveryHomeInput = {
   includeUnresolved?: boolean | null;
   limitPerSection?: number | null;
   filters?: DiscoveryHomeFilters | null;
+  /** Leave out the facets the user hid in their display settings. */
+  applyMyHiddenFacets?: boolean | null;
 };
 
 export type DiscoveryHomeFilters = {
@@ -176,12 +178,20 @@ export type DiscoveryNeighbors = {
   groups: DiscoveryNeighborGroup[];
 };
 
+/** A title of the library that a personalized section is named after. */
+export type DiscoverySectionSeed = {
+  title: string;
+  facet: Facet;
+};
+
 export type DiscoverySection = {
   sectionId: string;
   sectionType: string;
   title: string;
   /** Rail-label key of a "because you like" section; null for the rest. */
   labelKey?: string | null;
+  /** The title a "because you watched" section is named after. */
+  seed?: DiscoverySectionSeed | null;
   surface: string;
   totalCount: number;
   items: DiscoveryItem[];
@@ -259,12 +269,22 @@ export type DiscoveryHomeHero = DiscoveryHomeCard & {
   matchedSubjectCount: number;
 };
 
+/** One title the viewer said they are not interested in. */
+export type DismissedDiscoveryItem = {
+  targetKey: string;
+  facet: Facet;
+  displayTitle: string;
+  year: number | null;
+};
+
 export type DiscoveryHomeSection = {
   sectionId: string;
   sectionType: string;
   title: string;
   /** Rail-label key of a "because you like" section; null for the rest. */
   labelKey?: string | null;
+  /** The title a "because you watched" section is named after. */
+  seed?: DiscoverySectionSeed | null;
   surface: CatalogDiscoverySurface;
   totalCount: number;
   items: DiscoveryHomeCard[];
@@ -284,6 +304,8 @@ export type DiscoveryItemsInput = {
   includeOwned?: boolean | null;
   includeUnresolved?: boolean | null;
   includePublic?: boolean | null;
+  /** Leave out the facets the user hid in their display settings. */
+  applyMyHiddenFacets?: boolean | null;
   limit?: number | null;
   offset?: number | null;
   /** Page one home section in full; see `DiscoveryItemsPayload.section`. */

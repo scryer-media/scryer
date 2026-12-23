@@ -585,6 +585,8 @@ pub struct DiscoveryHomeQuery {
     pub include_unresolved: bool,
     pub limit_per_section: usize,
     pub filters: DiscoveryHomeFilters,
+    /// Leave out the facets the viewer hid in their own display settings.
+    pub apply_my_hidden_facets: bool,
 }
 
 impl Default for DiscoveryHomeQuery {
@@ -595,6 +597,7 @@ impl Default for DiscoveryHomeQuery {
             include_unresolved: false,
             limit_per_section: 25,
             filters: DiscoveryHomeFilters::default(),
+            apply_my_hidden_facets: false,
         }
     }
 }
@@ -608,6 +611,11 @@ pub struct DiscoveryHomeFilters {
     pub minimum_year: Option<i32>,
     pub maximum_year: Option<i32>,
     pub minimum_rating: Option<f64>,
+    /// Anime films are listed as Movies: a read that allows or asks for the
+    /// movie kind and not the anime kind returns them too. The use cases set
+    /// it when the Anime facet is left out of the answer; a caller's own value
+    /// is replaced.
+    pub anime_films_as_movies: bool,
     /// The filter builder's finer conditions, ANDed with the fields above.
     pub conditions: DiscoveryConditions,
 }
@@ -823,11 +831,13 @@ pub struct DiscoveryItemsQuery {
     pub include_owned: bool,
     pub include_unresolved: bool,
     pub include_public: bool,
+    /// Leave out the facets the viewer hid in their own display settings.
+    pub apply_my_hidden_facets: bool,
     pub limit: usize,
     pub offset: usize,
     /// Page one discovery home section in full instead of the general
     /// listing. The other filters above are ignored except `include_owned`,
-    /// `include_unresolved`, `limit` and `offset`.
+    /// `include_unresolved`, `apply_my_hidden_facets`, `limit` and `offset`.
     pub section: Option<DiscoverySectionItemsQuery>,
 }
 
@@ -918,6 +928,18 @@ pub struct DiscoverySectionResult {
     /// after, in its canonical hyphenated form (`coming-of-age`); `None` for
     /// every other section. Clients translate it and fall back to `title`.
     pub label_key: Option<String>,
+    /// The watched title a "because you watched" section is named after;
+    /// `None` for every other section. Clients name the rail from it and fall
+    /// back to `title`.
+    pub seed: Option<DiscoverySectionSeed>,
+}
+
+/// The library title a personalized section was built from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoverySectionSeed {
+    pub title_id: String,
+    pub title: String,
+    pub facet: scryer_domain::MediaFacet,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1356,12 +1378,16 @@ pub trait DiscoveryRepository: Send + Sync {
     ) -> AppResult<Vec<DiscoverySectionRecord>>;
     /// Public section candidates, `limit_per_section` deep. `section_ids`
     /// narrows the load to those sections; empty loads every public section.
+    /// `excluded_identity_keys`, lower-case target keys, are left out before
+    /// the limit, so a section fills with what is left.
+    #[allow(clippy::too_many_arguments)]
     async fn list_public_discovery_section_items(
         &self,
         run_id: &str,
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>>;
@@ -1376,6 +1402,7 @@ pub trait DiscoveryRepository: Send + Sync {
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
@@ -1385,6 +1412,7 @@ pub trait DiscoveryRepository: Send + Sync {
             section_ids,
             allowed_media_kinds,
             include_unresolved,
+            excluded_identity_keys,
             filters,
             limit_per_section,
         )
@@ -1400,15 +1428,18 @@ pub trait DiscoveryRepository: Send + Sync {
         allowed_media_kinds: &[String],
         include_unresolved: bool,
         include_owned: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>>;
+    #[allow(clippy::too_many_arguments)]
     async fn list_personalized_complete_collection_items(
         &self,
         run_id: &str,
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>>;
@@ -1495,6 +1526,7 @@ pub trait DiscoveryRepository: Send + Sync {
         &self,
         run_id: &str,
         readable_library_ids: &[String],
+        excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
         limit: i64,
@@ -18449,6 +18481,13 @@ pub struct ProviderItemRecheck {
     pub parent_item_ids: Vec<String>,
 }
 
+/// One title a user played, with the latest play of it or of its episodes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecentlyPlayedTitle {
+    pub title_id: String,
+    pub last_played_at: DateTime<Utc>,
+}
+
 /// Durable storage for normalized media-server watch signals.
 #[async_trait]
 pub trait MediaServerSignalRepository: Send + Sync {
@@ -18485,8 +18524,36 @@ pub trait MediaServerSignalRepository: Send + Sync {
         ))
     }
 
-    /// Remove stored observations, and the roster entries that read them, for
-    /// retired account identities. Each pair is `(external_user_id,
+    /// Fold what one read saw a participant finish into their watched
+    /// identities, through [`crate::media_server_signals::changed_watched_identities`].
+    /// Only changed rows are written, and none is removed. Returns how many
+    /// were written.
+    async fn merge_watched_identities(
+        &self,
+        connection_id: &str,
+        external_user_id: &str,
+        scryer_user_id: &str,
+        seen: &[crate::media_server_signals::WatchedIdentity],
+        seen_at: DateTime<Utc>,
+    ) -> AppResult<u64>;
+
+    /// Remove watched identities no sweep has seen since `unseen_since`. With
+    /// none that old, nothing is written.
+    async fn prune_watched_identities(&self, unseen_since: DateTime<Utc>) -> AppResult<u64>;
+
+    /// What this user finished, newest first: at most `movie_limit` movie ids,
+    /// and at most `series_limit` ids of series with `min_finished_episodes`
+    /// or more. Only the given user's own rows are read.
+    async fn watched_discovery_identities(
+        &self,
+        scryer_user_id: &str,
+        movie_limit: usize,
+        min_finished_episodes: i64,
+        series_limit: usize,
+    ) -> AppResult<crate::media_server_signals::WatchedDiscoveryIdentities>;
+
+    /// Remove stored observations, watched identities, and the roster entries
+    /// that read them, for retired account identities. Each pair is `(external_user_id,
     /// scryer_user_id)` from a successful verified-account read.
     async fn retain_connection_participants(
         &self,
@@ -18513,6 +18580,16 @@ pub trait MediaServerSignalRepository: Send + Sync {
         &self,
         title_ids: &[String],
     ) -> AppResult<HashMap<String, Vec<scryer_domain::UserMediaSignal>>>;
+
+    /// The titles this user played at or after `since`, latest play first and
+    /// at most `limit` of them. An episode counts as a play of its series.
+    /// Only the given user's own signals are read.
+    async fn recently_played_titles(
+        &self,
+        scryer_user_id: &str,
+        since: DateTime<Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<RecentlyPlayedTitle>>;
 
     /// Every favourite row (`is_favorite`, any kind: movie, series, season or
     /// episode) grouped by the owning title id. A title nobody favourited is

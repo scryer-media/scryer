@@ -5292,9 +5292,11 @@ const sv: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Favoriter genom tiderna",
   "discovery.section.rightNow": "Just nu",
   "discovery.section.fromYourTaste": "Efter din smak",
+  "discovery.section.becauseYouWatched": "Eftersom du har sett {{title}}",
   "discovery.section.fromYourWatchlist": "Från din bevakningslista",
   "discovery.section.almostComplete": "Nästan kompletta",
   "discovery.section.nextAnimeSeason": "Nästa animesäsong",
+  "discovery.section.mostAnticipatedAnime": "Mest efterlängtade anime",
   "discovery.section.popularInAnime": "Populärt inom anime",
   "discovery.section.thisSeasonInAnime": "Den här säsongen inom anime",
   "discovery.section.comingSoonMovies": "Kommer snart: filmer",
@@ -5316,6 +5318,24 @@ const sv: LocaleDictionary = {
   "discovery.topReason.curated": "Kurerad lista",
   "discovery.hiddenTitles": "Dolda titlar",
   "discovery.showHidden": "Visa dolda",
+  "discovery.dismissedToast": "”{{name}}” föreslås inte för dig igen.",
+  "discovery.undo": "Ångra",
+  "discovery.dismissFailed": "Titeln kunde inte döljas.",
+  "discovery.restore": "Återställ",
+  "discovery.restoreTitle": "Återställ {{name}}",
+  "discovery.restoreAll": "Återställ alla",
+  "discovery.restoreFailed": "Titeln kunde inte tas tillbaka.",
+  "discovery.hiddenTitlesDescription":
+    "Titlar du inte är intresserad av. Återställ en så kan den föreslås igen.",
+  "discovery.hiddenTitlesEmpty": "Du har inte dolt några titlar.",
+  "discovery.hiddenTitlesFailed": "Dina dolda titlar kunde inte läsas in.",
+  "discovery.hideWatched": "Dölj det jag har sett",
+  "discovery.hideWatchedHelp":
+    "Filmer du har sett klart på en länkad medieserver utelämnas från dina personliga förslag.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Den här titeln finns inte längre i Upptäck.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "För många titlar på en gång. Prova med färre.",
   "discovery.updatePending": "Uppdatering väntar",
   "discovery.updatePendingHint":
     "Nya ändringar i biblioteket visas efter nästa synkronisering.",
@@ -6603,7 +6623,7 @@ const sv: LocaleDictionary = {
     "Experimentella funktioner kan ändras när som helst utan förvarning. Vi gör vårt bästa för att bevara kompatibiliteten med tidigare ändringar, men kan inte garantera den.",
   "settings.personalizedDiscoveryLabel": "Personligt Upptäck",
   "settings.personalizedDiscoveryHelp":
-    "Skickar en sammanfattning av ditt bibliotek till metadatagatewayen så att Upptäck kan rekommendera titlar utifrån vad du äger. Stäng av för att begränsa Upptäck till offentliga flöden.",
+    "Skickar en sammanfattning av ditt bibliotek till metadatagatewayen så att Upptäck kan rekommendera titlar utifrån vad du äger. Visningsdata skickas INTE till gatewayen: det du och dina användare tittar på stannar på din server. Stäng av för att begränsa Upptäck till offentliga flöden.",
   "settings.hiddenSubsystemsLabel": "Funktioner",
   "settings.hiddenSubsystemsHelp":
     "Stäng av en funktion som ingen här använder för att ta bort den från menyerna och sökningen för alla. Det ändrar bara vad som visas: allt som redan är inställt fortsätter att köras och inget tas bort.",
@@ -10536,7 +10556,7 @@ const sv: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Skickar bara metadata-ID:n (TMDB, TVDB, AniDB och liknande) för titlarna i dina bibliotek till Scryers metadatagateway, så att Upptäck kan rekommendera titlar som liknar dem du har.",
   "setup.privacyDiscoveryIsNot":
-    "Datan behandlas anonymt och sparas inte. Gatewayen behåller den bara medan den tar fram dina rekommendationer och raderar den sedan. Den innehåller aldrig personligt identifierbar information.",
+    "Visningsdata skickas INTE till gatewayen: det du och dina användare tittar på stannar på din server. Biblioteksdatan behandlas anonymt och sparas inte. Gatewayen behåller den bara medan den tar fram dina rekommendationer och raderar den sedan. Den innehåller aldrig personligt identifierbar information.",
   "setup.privacySrrdbIs":
     "När en nedladdning från SABnzbd eller NZBGet har förvrängda filnamn skickar Scryer varje videofils kontrollsumma och storlek till srrdb.com för att hitta dess riktiga namn.",
   "setup.privacySrrdbIsNot":

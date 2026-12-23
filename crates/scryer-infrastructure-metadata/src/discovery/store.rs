@@ -107,6 +107,9 @@ const DISCOVERY_SYNC_RUN_COLUMNS: &str = "id, kind, status, trigger_source, regi
     created_at, updated_at";
 
 const DISCOVERY_INDEXED_TITLE_LIMIT: usize = 1_000;
+/// Titles found through the library that are kept however many the public feed
+/// brings, so a deep feed does not push the personalized pool out.
+const DISCOVERY_CONTEXT_TITLE_RESERVE: usize = 625;
 const TITLE_RECOMMENDATION_CARD_LIMIT: usize = 24;
 const TITLE_RECOMMENDATION_PAYLOAD_VERSION: i32 = 1;
 
@@ -237,6 +240,10 @@ pub struct DiscoveryStore {
 impl DiscoveryStore {
     pub fn new(datastore: StoreDatastore) -> Self {
         Self { datastore }
+    }
+
+    pub(super) fn datastore(&self) -> &StoreDatastore {
+        &self.datastore
     }
 }
 
@@ -1122,6 +1129,7 @@ impl DiscoveryRepository for DiscoveryStore {
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
@@ -1132,6 +1140,7 @@ impl DiscoveryRepository for DiscoveryStore {
             section_ids,
             allowed_media_kinds,
             include_unresolved,
+            excluded_identity_keys,
             filters,
             limit_per_section,
         )
@@ -1145,6 +1154,7 @@ impl DiscoveryRepository for DiscoveryStore {
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
@@ -1161,6 +1171,7 @@ impl DiscoveryRepository for DiscoveryStore {
             section_ids,
             allowed_media_kinds,
             include_unresolved,
+            excluded_identity_keys,
             filters,
             limit_per_section.clamp(1, 2_500),
         )
@@ -1175,6 +1186,7 @@ impl DiscoveryRepository for DiscoveryStore {
         allowed_media_kinds: &[String],
         include_unresolved: bool,
         include_owned: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
@@ -1185,6 +1197,7 @@ impl DiscoveryRepository for DiscoveryStore {
             allowed_media_kinds,
             include_unresolved,
             include_owned,
+            excluded_identity_keys,
             filters,
             None,
             limit.clamp(1, 5_000),
@@ -1198,6 +1211,7 @@ impl DiscoveryRepository for DiscoveryStore {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
@@ -1208,6 +1222,7 @@ impl DiscoveryRepository for DiscoveryStore {
             allowed_media_kinds,
             include_unresolved,
             false,
+            excluded_identity_keys,
             filters,
             Some(PersonalizedItemSubset::CompleteCollection),
             limit.clamp(1, 2_000),
@@ -1420,6 +1435,7 @@ impl DiscoveryRepository for DiscoveryStore {
         &self,
         run_id: &str,
         readable_library_ids: &[String],
+        excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
         limit: i64,
@@ -1428,6 +1444,7 @@ impl DiscoveryRepository for DiscoveryStore {
             &self.datastore,
             run_id,
             readable_library_ids,
+            excluded_identity_keys,
             media_kind,
             include_unresolved,
             limit.clamp(1, 1_000),
@@ -2126,9 +2143,9 @@ async fn enforce_discovery_indexed_title_limit_tx(
         }
     }
 
-    if keep_title_ids.len() < DISCOVERY_INDEXED_TITLE_LIMIT
-        && let Some(context_run_id) = context_run_id.as_deref()
-    {
+    let title_limit =
+        DISCOVERY_INDEXED_TITLE_LIMIT.max(keep_title_ids.len() + DISCOVERY_CONTEXT_TITLE_RESERVE);
+    if let Some(context_run_id) = context_run_id.as_deref() {
         let candidates = SqlRuntime::fetch_all(
             SqlExec::Tx(tx),
             "SELECT discovery_title_id,
@@ -2152,7 +2169,7 @@ async fn enforce_discovery_indexed_title_limit_tx(
         )
         .await?;
         for candidate in candidates {
-            if keep_title_ids.len() >= DISCOVERY_INDEXED_TITLE_LIMIT {
+            if keep_title_ids.len() >= title_limit {
                 break;
             }
             keep_title_ids.insert(candidate.text("discovery_title_id")?);
@@ -2280,6 +2297,11 @@ fn excluded_identity_keys_clause(value_expression: &str) -> String {
          )"
     )
 }
+
+/// The identity key of a discovery row `i` with its title row `t`, as the
+/// exclusion lists name it.
+const DISCOVERY_ROW_IDENTITY_KEY: &str =
+    "CASE WHEN TRIM(t.target_key) = '' THEN LOWER(i.id) ELSE LOWER(TRIM(t.target_key)) END";
 
 /// Renders the leading `WITH` fragment (including its trailing comma) for the
 /// exclusion CTE, pushing the JSON argument at the head of `args` so it lines
@@ -2932,12 +2954,14 @@ struct DiscoveryItemsSql {
     args: Vec<SqlArg>,
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn fetch_public_section_item_rows(
     datastore: &StoreDatastore,
     run_id: &str,
     section_ids: &[String],
     allowed_media_kinds: &[String],
     include_unresolved: bool,
+    excluded_identity_keys: &[String],
     filters: &DiscoveryHomeFilters,
     limit_per_section: i64,
 ) -> AppResult<Vec<SqlRow>> {
@@ -2959,6 +2983,7 @@ async fn fetch_public_section_item_rows(
         &mut args,
         "t",
         allowed_media_kinds,
+        filters.anime_films_as_movies,
     );
     let mut home_filter_clauses = Vec::new();
     append_discovery_home_filters(datastore, &mut home_filter_clauses, &mut args, filters);
@@ -2969,11 +2994,16 @@ async fn fetch_public_section_item_rows(
         ));
         args.extend(section_ids.iter().cloned().map(SqlArg::Text));
     }
+    if !excluded_identity_keys.is_empty() {
+        home_filter_clauses.push(excluded_identity_keys_clause(DISCOVERY_ROW_IDENTITY_KEY));
+    }
     args.push(SqlArg::I64(limit_per_section));
+    let leading_cte =
+        prepend_excluded_identity_keys_cte(datastore, &mut args, excluded_identity_keys);
     SqlRuntime::fetch_all(
         datastore.read_exec(),
         &format!(
-            "WITH candidates AS (
+            "WITH {leading_cte}candidates AS (
                 SELECT {}, si.section_id AS result_section_id, si.sort_index AS section_sort_index,
                        ROW_NUMBER() OVER (
                            PARTITION BY si.section_id,
@@ -3084,6 +3114,7 @@ async fn fetch_personalized_home_candidates(
     allowed_media_kinds: &[String],
     include_unresolved: bool,
     include_owned: bool,
+    excluded_identity_keys: &[String],
     filters: &DiscoveryHomeFilters,
     subset: Option<PersonalizedItemSubset>,
     limit: i64,
@@ -3099,6 +3130,7 @@ async fn fetch_personalized_home_candidates(
         allowed_media_kinds,
         include_unresolved,
         include_owned,
+        excluded_identity_keys,
         filters,
         subset,
         limit,
@@ -3114,6 +3146,7 @@ fn personalized_home_candidates_query(
     allowed_media_kinds: &[String],
     include_unresolved: bool,
     include_owned: bool,
+    excluded_identity_keys: &[String],
     filters: &DiscoveryHomeFilters,
     subset: Option<PersonalizedItemSubset>,
     limit: i64,
@@ -3130,7 +3163,13 @@ fn personalized_home_candidates_query(
     if !include_unresolved {
         clauses.push("t.resolved = TRUE".to_string());
     }
-    append_authoritative_media_kind_filter(&mut clauses, &mut args, "t", allowed_media_kinds);
+    append_authoritative_media_kind_filter(
+        &mut clauses,
+        &mut args,
+        "t",
+        allowed_media_kinds,
+        filters.anime_films_as_movies,
+    );
     clauses.push(library_provenance_exists_clause(
         "i",
         readable_library_ids,
@@ -3141,10 +3180,19 @@ fn personalized_home_candidates_query(
         clauses.push(authoritative_media_kind_clause("t", "movie"));
         clauses.push(collection_signal_clause("i", "t"));
     }
+    if !excluded_identity_keys.is_empty() {
+        clauses.push(excluded_identity_keys_clause(DISCOVERY_ROW_IDENTITY_KEY));
+    }
     args.push(SqlArg::I64(limit));
+    let with_exclusions = if excluded_identity_keys.is_empty() {
+        String::new()
+    } else {
+        args.insert(0, excluded_identity_keys_arg(excluded_identity_keys));
+        format!("WITH {}\n         ", excluded_identity_keys_cte(datastore))
+    };
 
     let sql = format!(
-        "SELECT {}
+        "{with_exclusions}SELECT {}
          FROM discovery_items i
          JOIN discovery_titles t
            ON t.id = i.discovery_title_id
@@ -3191,7 +3239,13 @@ async fn fetch_discovery_home_top_rated_candidates(
         ];
         args.push(SqlArg::Text(run_id.to_string()));
         args.push(SqlArg::Text(run_id.to_string()));
-        append_authoritative_media_kind_filter(&mut clauses, &mut args, "t", allowed_media_kinds);
+        append_authoritative_media_kind_filter(
+            &mut clauses,
+            &mut args,
+            "t",
+            allowed_media_kinds,
+            filters.anime_films_as_movies,
+        );
         if !include_unresolved {
             clauses.push("t.resolved = TRUE".to_string());
         }
@@ -3252,7 +3306,13 @@ async fn fetch_discovery_home_top_rated_candidates(
             displayable_discovery_title_clause(datastore, "t"),
         ];
         args.push(SqlArg::Text(run_id.to_string()));
-        append_authoritative_media_kind_filter(&mut clauses, &mut args, "t", allowed_media_kinds);
+        append_authoritative_media_kind_filter(
+            &mut clauses,
+            &mut args,
+            "t",
+            allowed_media_kinds,
+            filters.anime_films_as_movies,
+        );
         if !include_unresolved {
             clauses.push("t.resolved = TRUE".to_string());
         }
@@ -3386,7 +3446,7 @@ fn discovery_filter_option_title_branches(
         if !include_unresolved {
             clauses.push("t.resolved = TRUE".to_string());
         }
-        append_authoritative_media_kind_filter(&mut clauses, args, "t", allowed_media_kinds);
+        append_authoritative_media_kind_filter(&mut clauses, args, "t", allowed_media_kinds, false);
         branches.push(format!(
             "SELECT DISTINCT i.discovery_title_id
              FROM discovery_items i
@@ -3406,7 +3466,7 @@ fn discovery_filter_option_title_branches(
         if !include_unresolved {
             clauses.push("t.resolved = TRUE".to_string());
         }
-        append_authoritative_media_kind_filter(&mut clauses, args, "t", allowed_media_kinds);
+        append_authoritative_media_kind_filter(&mut clauses, args, "t", allowed_media_kinds, false);
         clauses.push(library_provenance_exists_clause(
             "i",
             readable_library_ids,
@@ -3729,6 +3789,7 @@ async fn fetch_catalog_personalized_items(
     datastore: &StoreDatastore,
     run_id: &str,
     readable_library_ids: &[String],
+    excluded_identity_keys: &[String],
     media_kind: &str,
     include_unresolved: bool,
     limit: i64,
@@ -3756,10 +3817,15 @@ async fn fetch_catalog_personalized_items(
         readable_library_ids,
         &mut args,
     ));
+    if !excluded_identity_keys.is_empty() {
+        clauses.push(excluded_identity_keys_clause(DISCOVERY_ROW_IDENTITY_KEY));
+    }
     args.push(SqlArg::I64(limit));
+    let leading_cte =
+        prepend_excluded_identity_keys_cte(datastore, &mut args, excluded_identity_keys);
 
     let sql = format!(
-        "WITH candidates AS (
+        "WITH {leading_cte}candidates AS (
             SELECT {},
                    ROW_NUMBER() OVER (
                        PARTITION BY CASE WHEN TRIM(t.target_key) = '' THEN i.id ELSE t.target_key END
@@ -3891,6 +3957,7 @@ async fn fetch_personalized_facets(
         &mut title_args,
         "dt",
         allowed_media_kinds,
+        false,
     );
     let mut args = item_args;
     args.extend(title_args);
@@ -4145,6 +4212,7 @@ fn build_discovery_items_sql(
         &mut args,
         "i",
         &query.allowed_media_kinds,
+        query.home_filters.anime_films_as_movies,
     );
     append_discovery_items_filters(&mut clauses, &mut args, &query.filters);
     if !query.excluded_identity_keys.is_empty() {
@@ -4242,7 +4310,13 @@ fn append_discovery_home_filters(
     filters: &DiscoveryHomeFilters,
 ) {
     let clause_count = clauses.len();
-    append_authoritative_media_kind_filter(clauses, args, "t", &filters.content_types);
+    append_authoritative_media_kind_filter(
+        clauses,
+        args,
+        "t",
+        &filters.content_types,
+        filters.anime_films_as_movies,
+    );
     append_canonical_tag_key_filter(clauses, args, "genre", &filters.genre_tag_keys);
     append_canonical_tag_key_filter(clauses, args, "theme", &filters.theme_tag_keys);
     append_term_filter(clauses, args, "studio", &filters.studio_slugs);
@@ -4516,16 +4590,27 @@ fn append_authoritative_media_kind_filter(
     args: &mut Vec<SqlArg>,
     item_alias: &str,
     media_kinds: &[String],
+    anime_films_as_movies: bool,
 ) {
     let media_kinds = normalized_filter_values(media_kinds);
     if media_kinds.is_empty() {
         return;
     }
+    let lists = |wanted: &str| media_kinds.iter().any(|media_kind| media_kind == wanted);
+    let anime_films = anime_films_as_movies && lists("movie") && !lists("anime");
     let placeholders = placeholders(media_kinds.len());
     args.extend(media_kinds.into_iter().map(SqlArg::Text));
-    clauses.push(format!(
-        "LOWER(COALESCE(NULLIF(TRIM({item_alias}.content_type), ''), {item_alias}.target_kind)) IN ({placeholders})"
-    ));
+    let kind = format!(
+        "LOWER(COALESCE(NULLIF(TRIM({item_alias}.content_type), ''), {item_alias}.target_kind))"
+    );
+    clauses.push(if anime_films {
+        format!(
+            "({kind} IN ({placeholders})
+              OR ({kind} = 'anime' AND LOWER(TRIM({item_alias}.target_kind)) = 'movie'))"
+        )
+    } else {
+        format!("{kind} IN ({placeholders})")
+    });
 }
 
 fn collection_signal_clause(item_alias: &str, title_alias: &str) -> String {
@@ -8013,6 +8098,7 @@ mod tests {
             minimum_year: Some(2020),
             maximum_year: Some(2024),
             minimum_rating: Some(8.5),
+            anime_films_as_movies: false,
             conditions: Default::default(),
         };
         let candidates = fetch_personalized_home_candidates(
@@ -8022,6 +8108,7 @@ mod tests {
             &["movie".to_string()],
             true,
             false,
+            &[],
             &filters,
             None,
             25,
@@ -8047,6 +8134,7 @@ mod tests {
             &["movie".to_string()],
             true,
             false,
+            &[],
             &no_rating_filter,
             None,
             25,
@@ -8059,6 +8147,125 @@ mod tests {
             .collect::<Vec<_>>();
         assert!(candidate_keys_without_minimum.contains(&"tmdb:movie:102"));
         assert!(candidate_keys_without_minimum.contains(&"tmdb:movie:103"));
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    #[tokio::test]
+    async fn anime_films_are_read_as_movies_only_when_asked() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_discovery_anime_films_{}.db",
+            Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("sqlite services should initialize");
+        let store = DiscoveryStore::new(services.datastore());
+        let now = Utc::now();
+        let run_id = "run-anime-films";
+        let library_id = "movie-library";
+        store
+            .upsert_discovery_sync_run(&discovery_prune_run(
+                run_id,
+                "context_snapshot",
+                "complete",
+                now,
+            ))
+            .await
+            .expect("run should upsert");
+        let item = |target_key: &str, target_kind: &str, content_type: &str| {
+            let mut item = discovery_prune_item(run_id, now);
+            item.id = format!("{run_id}:{target_key}");
+            item.target_key = target_key.to_string();
+            item.target_kind = target_kind.to_string();
+            item.content_type = Some(content_type.to_string());
+            item.poster_url = Some("https://example.invalid/poster.jpg".to_string());
+            item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
+                subject_key: "tmdb:movie:1".to_string(),
+                title_id: Some("library-title-1".to_string()),
+                library_id: Some(library_id.to_string()),
+            }];
+            item
+        };
+        store
+            .replace_discovery_items(
+                run_id,
+                &[
+                    item("tmdb:movie:200", "movie", "movie"),
+                    item("tmdb:movie:201", "movie", "anime"),
+                    item("tvdb:series:202", "series", "anime"),
+                ],
+            )
+            .await
+            .expect("items should upsert");
+
+        for (anime_films_as_movies, kinds, chips, expected) in [
+            (false, vec!["movie"], vec![], vec!["tmdb:movie:200"]),
+            (
+                true,
+                vec!["movie"],
+                vec![],
+                vec!["tmdb:movie:200", "tmdb:movie:201"],
+            ),
+            (
+                true,
+                vec!["movie", "series"],
+                vec!["movie"],
+                vec!["tmdb:movie:200", "tmdb:movie:201"],
+            ),
+            (true, vec!["series"], vec![], vec![]),
+        ] {
+            let kinds = kinds.into_iter().map(str::to_string).collect::<Vec<_>>();
+            let filters = DiscoveryHomeFilters {
+                content_types: chips.into_iter().map(str::to_string).collect(),
+                anime_films_as_movies,
+                ..DiscoveryHomeFilters::default()
+            };
+            let home = store
+                .list_personalized_discovery_home_items(
+                    run_id,
+                    &[library_id.to_string()],
+                    &kinds,
+                    true,
+                    false,
+                    &[],
+                    &filters,
+                    25,
+                )
+                .await
+                .expect("home candidates should load");
+            let page = store
+                .query_discovery_items(&DiscoveryItemsStorageQuery {
+                    context_run_id: Some(run_id.to_string()),
+                    readable_library_ids: vec![library_id.to_string()],
+                    allowed_media_kinds: kinds,
+                    home_filters: filters,
+                    filters: scryer_application::DiscoveryItemsQuery {
+                        include_unresolved: true,
+                        ..Default::default()
+                    },
+                    limit: 25,
+                    ..DiscoveryItemsStorageQuery::default()
+                })
+                .await
+                .expect("items should load");
+            let sorted = |mut keys: Vec<String>| {
+                keys.sort();
+                keys
+            };
+            assert_eq!(
+                sorted(
+                    home.into_iter()
+                        .map(|candidate| candidate.item.target_key)
+                        .collect()
+                ),
+                expected
+            );
+            assert_eq!(
+                sorted(page.items.into_iter().map(|item| item.target_key).collect()),
+                expected
+            );
+        }
 
         let _ = std::fs::remove_file(db);
     }
@@ -8527,6 +8734,7 @@ mod tests {
                 &[],
                 &["movie".to_string()],
                 true,
+                &[],
                 &DiscoveryHomeFilters::default(),
                 1,
             )
@@ -8540,6 +8748,22 @@ mod tests {
             .map(|candidate| candidate.item.target_key.as_str())
             .collect::<Vec<_>>();
         assert_eq!(target_keys, vec!["tmdb:movie:1"]);
+
+        // An excluded title gives its place to the next one.
+        let sections = store
+            .list_public_discovery_section_items(
+                run_id,
+                &[],
+                &["movie".to_string()],
+                true,
+                &["tmdb:movie:1".to_string()],
+                &DiscoveryHomeFilters::default(),
+                1,
+            )
+            .await
+            .expect("public items should list");
+        assert_eq!(sections[0].total_count, 1);
+        assert_eq!(sections[0].items[0].item.target_key, "tvdb:movie:5");
 
         let catalog_sections = store
             .list_catalog_public_discovery_sections(run_id, &[], &[], "movie", true, 10)
@@ -9087,6 +9311,7 @@ mod tests {
                 &["movie".to_string()],
                 true,
                 false,
+                &[],
                 &filters,
                 None,
                 25,
@@ -10409,6 +10634,7 @@ mod tests {
             .list_catalog_personalized_discovery_items(
                 "run-1",
                 &["series-library-a".to_string()],
+                &[],
                 "movie",
                 false,
                 10,
@@ -10421,6 +10647,7 @@ mod tests {
             .list_catalog_personalized_discovery_items(
                 "run-1",
                 &["series-library-b".to_string()],
+                &[],
                 "movie",
                 false,
                 10,
@@ -11860,6 +12087,91 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn sqlite_deep_public_feed_leaves_room_for_context_titles() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_discovery_context_title_reserve_{}.db",
+            Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("sqlite services should initialize");
+        let store = DiscoveryStore::new(services.datastore());
+        let now = Utc::now();
+        let items = |run_id: &str, first_target: i64, count: i64| {
+            (0..count)
+                .map(|index| {
+                    let mut item = discovery_prune_item(run_id, now);
+                    item.id = format!("{run_id}-item-{index}");
+                    item.target_key = format!("tmdb:movie:{}", first_target + index);
+                    item.display_title = format!("{run_id} {index}");
+                    item.sort_title = Some(item.display_title.clone());
+                    item.rank_score = Some(index as f64);
+                    item
+                })
+                .collect::<Vec<_>>()
+        };
+
+        let public_run_id = "public-deep";
+        let mut public_items = items(public_run_id, 30_000, 500);
+        for item in &mut public_items {
+            item.base_generation_id = None;
+            item.source_run_kind = "public_feed".to_string();
+        }
+        store
+            .commit_discovery_public_feed(&DiscoveryPublicFeedCommit {
+                state: DiscoverySyncStateRecord {
+                    last_public_feed_generation_id: Some(public_run_id.to_string()),
+                    updated_at: now,
+                    ..DiscoverySyncStateRecord::default()
+                },
+                run: discovery_prune_run(public_run_id, "public_feed", "complete", now),
+                sections: Vec::new(),
+                items: public_items,
+            })
+            .await
+            .expect("public feed should commit");
+        let context_run_id = "context-deep";
+        store
+            .commit_discovery_context_snapshot(&DiscoveryContextSnapshotCommit {
+                state: DiscoverySyncStateRecord {
+                    last_success_generation_id: Some(context_run_id.to_string()),
+                    last_public_feed_generation_id: Some(public_run_id.to_string()),
+                    updated_at: now,
+                    ..DiscoverySyncStateRecord::default()
+                },
+                run: discovery_prune_run(context_run_id, "context_snapshot", "complete", now),
+                submitted_subjects: Vec::new(),
+                items: items(context_run_id, 40_000, 640),
+                facets: Vec::new(),
+                clear_pending_through_sequence: None,
+            })
+            .await
+            .expect("context snapshot should commit");
+
+        let counts = SqlRuntime::fetch_optional(
+            store.datastore.read_exec(),
+            "SELECT SUM(CASE WHEN run_id = {} THEN 1 ELSE 0 END) AS public_count,
+                    SUM(CASE WHEN run_id = {} THEN 1 ELSE 0 END) AS context_count
+             FROM discovery_items",
+            &[
+                SqlArg::Text(public_run_id.to_string()),
+                SqlArg::Text(context_run_id.to_string()),
+            ],
+        )
+        .await
+        .expect("active counts should query")
+        .expect("active counts should exist");
+        assert_eq!(counts.i64("public_count").expect("public count"), 500);
+        assert_eq!(
+            counts.i64("context_count").expect("context count"),
+            DISCOVERY_CONTEXT_TITLE_RESERVE as i64,
+            "the best library titles stay beside a feed that nearly fills the limit"
+        );
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    #[tokio::test]
     async fn sqlite_commit_drops_child_rows_a_title_no_longer_has() {
         let db = std::env::temp_dir().join(format!(
             "scryer_discovery_stale_title_children_{}.db",
@@ -12386,6 +12698,7 @@ mod tests {
             &["movie".to_string()],
             true,
             false,
+            &[],
             &DiscoveryHomeFilters::default(),
             None,
             18,
@@ -12398,6 +12711,37 @@ mod tests {
             candidates[0].affinity_terms,
             vec!["canonical:genre:drama".to_string()]
         );
+
+        let excluded = ["tmdb:movie:10".to_string()];
+        let candidates = fetch_personalized_home_candidates(
+            &store.datastore,
+            run_id,
+            &["movie-library".to_string()],
+            &["movie".to_string()],
+            true,
+            false,
+            &excluded,
+            &DiscoveryHomeFilters::default(),
+            None,
+            18,
+        )
+        .await
+        .expect("personalized home candidates should load");
+        assert!(candidates.is_empty(), "an excluded title is not read");
+        for (excluded, expected) in [(&[][..], 1), (&excluded[..], 0)] {
+            let catalog = store
+                .list_catalog_personalized_discovery_items(
+                    run_id,
+                    &["movie-library".to_string()],
+                    excluded,
+                    "movie",
+                    true,
+                    18,
+                )
+                .await
+                .expect("catalog candidates should load");
+            assert_eq!(catalog.total_count, expected);
+        }
 
         let _ = std::fs::remove_file(db);
     }
@@ -12532,6 +12876,7 @@ mod tests {
             &["movie".to_string()],
             true,
             false,
+            &[],
             &DiscoveryHomeFilters::default(),
             None,
             18,
@@ -12566,6 +12911,7 @@ mod tests {
             &["movie".to_string()],
             true,
             false,
+            &[],
             &DiscoveryHomeFilters::default(),
             None,
             18,
@@ -13560,6 +13906,7 @@ mod tests {
                         &["movie".to_string()],
                         true,
                         false,
+                        &[],
                         &DiscoveryHomeFilters::default(),
                         limit,
                     )

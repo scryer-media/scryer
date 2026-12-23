@@ -5404,3 +5404,54 @@ kind = "sql"
 file = "postgres/migrations/0415_drop_history_event_metadata.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 416
+description = "recently played titles index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0416_recently_played_titles_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0416_recently_played_titles_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 417
+description = "user discovery dismissals"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0417_user_discovery_dismissals.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0417_user_discovery_dismissals.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 418
+description = "watched identities"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0418_watched_identities.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0418_watched_identities.sql"
+engine = "postgres"
+scope = "all"

@@ -5296,9 +5296,11 @@ const fi: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Kaikkien aikojen suosikit",
   "discovery.section.rightNow": "Juuri nyt",
   "discovery.section.fromYourTaste": "Makusi mukaan",
+  "discovery.section.becauseYouWatched": "Koska katsoit nimikkeen {{title}}",
   "discovery.section.fromYourWatchlist": "Katselulistaltasi",
   "discovery.section.almostComplete": "Melkein valmiit",
   "discovery.section.nextAnimeSeason": "Seuraava animekausi",
+  "discovery.section.mostAnticipatedAnime": "Odotetuimmat animet",
   "discovery.section.popularInAnime": "Suosittua animessa",
   "discovery.section.thisSeasonInAnime": "Tämän kauden anime",
   "discovery.section.comingSoonMovies": "Tulossa: elokuvat",
@@ -5320,6 +5322,24 @@ const fi: LocaleDictionary = {
   "discovery.topReason.curated": "Koottu lista",
   "discovery.hiddenTitles": "Piilotetut nimikkeet",
   "discovery.showHidden": "Näytä piilotetut",
+  "discovery.dismissedToast": "Nimikettä ”{{name}}” ei enää ehdoteta sinulle.",
+  "discovery.undo": "Kumoa",
+  "discovery.dismissFailed": "Nimikettä ei voitu piilottaa.",
+  "discovery.restore": "Palauta",
+  "discovery.restoreTitle": "Palauta {{name}}",
+  "discovery.restoreAll": "Palauta kaikki",
+  "discovery.restoreFailed": "Nimikettä ei voitu palauttaa.",
+  "discovery.hiddenTitlesDescription":
+    "Nimikkeet, jotka eivät kiinnosta sinua. Palautettua nimikettä voidaan taas ehdottaa.",
+  "discovery.hiddenTitlesEmpty": "Et ole piilottanut yhtään nimikettä.",
+  "discovery.hiddenTitlesFailed": "Piilotettuja nimikkeitä ei voitu ladata.",
+  "discovery.hideWatched": "Piilota katsomani",
+  "discovery.hideWatchedHelp":
+    "Linkitetyllä mediapalvelimella loppuun katsomasi elokuvat jätetään pois omista ehdotuksistasi.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Tämä nimike ei ole enää Löydöissä.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Liian monta nimikettä kerralla. Kokeile vähemmällä.",
   "discovery.updatePending": "Päivitys odottaa",
   "discovery.updatePendingHint":
     "Uudet kirjaston muutokset näkyvät seuraavan synkronoinnin jälkeen.",
@@ -6600,7 +6620,7 @@ const fi: LocaleDictionary = {
     "Kokeelliset ominaisuudet voivat muuttua milloin tahansa ilman ilmoitusta. Pyrimme säilyttämään yhteensopivuuden aiempien muutosten kanssa, mutta emme voi taata sitä.",
   "settings.personalizedDiscoveryLabel": "Henkilökohtaiset löydöt",
   "settings.personalizedDiscoveryHelp":
-    "Lähettää yhteenvedon kirjastostasi metatietoyhdyskäytävään, jotta Löydä voi suositella nimikkeitä omistamiesi perusteella. Poista käytöstä, jos haluat Löydä-näkymän käyttävän vain julkisia syötteitä.",
+    "Lähettää yhteenvedon kirjastostasi metatietoyhdyskäytävään, jotta Löydä voi suositella nimikkeitä omistamiesi perusteella. Katselutietoja EI lähetetä yhdyskäytävään: se, mitä sinä ja käyttäjäsi katsotte, pysyy omalla palvelimellasi. Poista käytöstä, jos haluat Löydä-näkymän käyttävän vain julkisia syötteitä.",
   "settings.hiddenSubsystemsLabel": "Ominaisuudet",
   "settings.hiddenSubsystemsHelp":
     "Poista käytöstä ominaisuus, jota kukaan täällä ei käytä, niin se poistuu kaikilta valikoista ja hausta. Tämä muuttaa vain sitä, mitä näytetään: kaikki jo määritetty toimii edelleen, eikä mitään poisteta.",
@@ -10471,7 +10491,7 @@ const fi: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Lähettää Scryerin metatietoyhdyskäytävään vain kirjastojesi nimikkeiden metatietotunnisteet (TMDB, TVDB, AniDB ja vastaavat), jotta Löydä voi suositella nimikkeitä, jotka muistuttavat omiasi.",
   "setup.privacyDiscoveryIsNot":
-    "Tiedot käsitellään anonyymisti eikä niitä säilytetä. Yhdyskäytävä pitää niitä vain suositusten laatimisen ajan ja poistaa ne sitten. Ne eivät koskaan sisällä henkilön tunnistavia tietoja.",
+    "Katselutietoja EI lähetetä yhdyskäytävään: se, mitä sinä ja käyttäjäsi katsotte, pysyy omalla palvelimellasi. Kirjaston tiedot käsitellään anonyymisti eikä niitä säilytetä. Yhdyskäytävä pitää niitä vain suositusten laatimisen ajan ja poistaa ne sitten. Ne eivät koskaan sisällä henkilön tunnistavia tietoja.",
   "setup.privacySrrdbIs":
     "Kun SABnzbd- tai NZBGet-latauksen tiedostonimet on hämärretty, Scryer lähettää jokaisen videotiedoston tarkistussumman ja koon srrdb.comiin löytääkseen sen oikean nimen.",
   "setup.privacySrrdbIsNot":

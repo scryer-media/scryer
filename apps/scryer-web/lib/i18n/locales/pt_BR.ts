@@ -6456,7 +6456,7 @@ const pt_BR: LocaleDictionary = {
     "Mostra recursos que ainda estão sendo finalizados para todos nesta instância: mover títulos entre bibliotecas e raízes, e as regras de ciclo de vida.",
   "settings.personalizedDiscoveryLabel": "Descoberta personalizada",
   "settings.personalizedDiscoveryHelp":
-    "Envia um resumo da sua biblioteca para o gateway de metadados para que a Descoberta possa recomendar títulos com base no que você tem. Desative para limitar a Descoberta aos feeds públicos.",
+    "Envia um resumo da sua biblioteca para o gateway de metadados para que a Descoberta possa recomendar títulos com base no que você tem. Os dados de exibição NÃO são enviados ao gateway: o que você e seus usuários assistem fica no seu servidor. Desative para limitar a Descoberta aos feeds públicos.",
   "settings.hiddenSubsystemsLabel": "Recursos",
   "settings.hiddenSubsystemsHelp":
     "Desative um recurso que ninguém usa aqui para removê-lo dos menus e da busca para todos. Isso só muda o que é exibido: o que já está configurado continua funcionando e nada é excluído.",
@@ -6545,9 +6545,11 @@ const pt_BR: LocaleDictionary = {
   "discovery.section.loadMore": "Carregar mais",
   "discovery.section.preferenceSaveFailed":
     "Não foi possível salvar a preferência de grade.",
+  "discovery.section.becauseYouWatched": "Porque você assistiu a {{title}}",
   "discovery.section.fromYourWatchlist": "Da sua lista para assistir",
   "discovery.section.almostComplete": "Quase completos",
   "discovery.section.nextAnimeSeason": "Próxima temporada de anime",
+  "discovery.section.mostAnticipatedAnime": "Animes mais aguardados",
   "discovery.section.popularInAnime": "Populares em anime",
   "discovery.section.thisSeasonInAnime": "Nesta temporada de anime",
   "discovery.section.comingSoonMovies": "Em breve: filmes",
@@ -6569,6 +6571,25 @@ const pt_BR: LocaleDictionary = {
   "discovery.topReason.curated": "Lista selecionada",
   "discovery.hiddenTitles": "Títulos ocultos",
   "discovery.showHidden": "Mostrar ocultos",
+  "discovery.dismissedToast": "“{{name}}” não será mais sugerido para você.",
+  "discovery.undo": "Desfazer",
+  "discovery.dismissFailed": "Não foi possível ocultar o título.",
+  "discovery.restore": "Restaurar",
+  "discovery.restoreTitle": "Restaurar {{name}}",
+  "discovery.restoreAll": "Restaurar tudo",
+  "discovery.restoreFailed": "Não foi possível trazer o título de volta.",
+  "discovery.hiddenTitlesDescription":
+    "Títulos que não interessam a você. Ao restaurar um título, ele poderá ser sugerido novamente.",
+  "discovery.hiddenTitlesEmpty": "Você não ocultou nenhum título.",
+  "discovery.hiddenTitlesFailed":
+    "Não foi possível carregar seus títulos ocultos.",
+  "discovery.hideWatched": "Ocultar o que já assisti",
+  "discovery.hideWatchedHelp":
+    "Filmes que você terminou em um servidor de mídia vinculado ficam fora das suas sugestões pessoais.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Este título não está mais na descoberta.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Títulos demais de uma vez. Tente com menos.",
   "discovery.updatePending": "Atualização pendente",
   "discovery.updatePendingHint":
     "As novas alterações da biblioteca aparecerão após a próxima sincronização.",
@@ -10460,7 +10481,7 @@ const pt_BR: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Envia apenas IDs de metadados (TMDB, TVDB, AniDB e similares) dos títulos das suas bibliotecas para o gateway de metadados do Scryer, para que a Descoberta possa recomendar títulos parecidos com os que você tem.",
   "setup.privacyDiscoveryIsNot":
-    "Os dados são processados de forma anônima e não são guardados. O gateway os mantém só enquanto monta suas recomendações e depois os apaga. Eles nunca incluem informações de identificação pessoal.",
+    "Os dados de exibição NÃO são enviados ao gateway: o que você e seus usuários assistem fica no seu servidor. Os dados da biblioteca são processados de forma anônima e não são guardados. O gateway os mantém só enquanto monta suas recomendações e depois os apaga. Eles nunca incluem informações de identificação pessoal.",
   "setup.privacySrrdbIs":
     "Quando um download do SABnzbd ou NZBGet tem nomes de arquivo ofuscados, o Scryer envia a soma de verificação e o tamanho de cada arquivo de vídeo para o srrdb.com para descobrir o nome real.",
   "setup.privacySrrdbIsNot":

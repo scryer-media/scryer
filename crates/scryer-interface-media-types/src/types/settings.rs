@@ -777,6 +777,9 @@ pub struct UiSettingsPayload {
     pub discovery_grid_hide_owned: bool,
     /// Whether discovery section grids leave out titles with a pending request.
     pub discovery_grid_hide_requested: bool,
+    /// Whether discovery suggestions leave out movies the user watched and rank
+    /// series they are well into lower.
+    pub discovery_hide_watched: bool,
     /// Whether a catalog with no default saved filter reopens with the filters
     /// and sort last used.
     pub restore_last_catalog_filters: bool,
@@ -940,6 +943,10 @@ pub struct SetMyUiSettingsInput {
     /// Whether discovery section grids leave out titles with a pending
     /// request; omitted or null preserves the saved value.
     pub discovery_grid_hide_requested: Option<bool>,
+    /// Whether discovery suggestions leave out movies the user watched and rank
+    /// series they are well into lower; omitted or null preserves the saved
+    /// value.
+    pub discovery_hide_watched: Option<bool>,
     /// Whether a catalog with no default saved filter reopens with the filters
     /// and sort last used; omitted or null preserves the saved value.
     pub restore_last_catalog_filters: Option<bool>,

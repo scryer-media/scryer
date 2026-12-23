@@ -279,6 +279,10 @@ impl AppUseCase {
                 ..DiscoveryItemsStorageQuery::default()
             };
 
+        let unfiltered = DiscoveryHomeFilters {
+            anime_films_as_movies: filters.anime_films_as_movies,
+            ..DiscoveryHomeFilters::default()
+        };
         // Every member resolves first, unfiltered, so a title the filter bar
         // hides is still claimed from the reason rails and never mistaken for
         // one with no stored item.
@@ -288,15 +292,12 @@ impl AppUseCase {
                 self.services
                     .library
                     .discovery
-                    .query_discovery_items_uncounted(&storage_query(
-                        keys,
-                        &DiscoveryHomeFilters::default(),
-                    ))
+                    .query_discovery_items_uncounted(&storage_query(keys, &unfiltered))
                     .await?,
             );
         }
 
-        let admitted_item_keys = if *filters == DiscoveryHomeFilters::default() {
+        let admitted_item_keys = if *filters == unfiltered {
             None
         } else {
             // A sync that tombstones an item between the two queries leaves it
@@ -472,7 +473,7 @@ fn discovery_watchlist_row_card_media_kinds(
         .collect()
 }
 
-fn discovery_facet_for_media_kind(media_kind: &str) -> Option<MediaFacet> {
+pub(super) fn discovery_facet_for_media_kind(media_kind: &str) -> Option<MediaFacet> {
     match media_kind {
         "movie" => Some(MediaFacet::Movie),
         "series" => Some(MediaFacet::Series),
@@ -754,6 +755,7 @@ pub(super) fn compose_discovery_watchlist(
             total_count,
             items: offered,
             label_key: None,
+            seed: None,
         });
     }
     composition

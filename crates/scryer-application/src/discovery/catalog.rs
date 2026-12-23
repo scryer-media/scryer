@@ -1048,6 +1048,7 @@ pub(super) fn section_result(
         total_count,
         items,
         label_key: None,
+        seed: None,
     })
 }
 

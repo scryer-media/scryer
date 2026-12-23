@@ -277,6 +277,76 @@ fn discovery_projected_context_preserves_identity_provenance_and_medium_mix() {
     );
 }
 
+/// The setup wizard and the discovery setting both say watch data is not sent
+/// to the gateway. A library title is sent as ids, a kind and a facet, so a new
+/// field here means that text has to be checked before it ships.
+#[test]
+fn a_discovery_subject_sends_ids_kind_and_facet_and_no_watch_data() {
+    let mut title = test_title(
+        "watched-title",
+        "Watched Example",
+        MediaFacet::Anime,
+        vec![
+            ("tvdb", "123"),
+            ("tmdb_tv", "456"),
+            ("mal", "7"),
+            ("anidb", "8"),
+        ],
+    );
+    title.tags = vec!["watched".to_string(), "favorite".to_string()];
+    let context = build_discovery_library_context(&[title], DiscoveryContextDefaults::default());
+    let mut subject = context.subjects[0].subject.clone();
+    // Built without a key of its own; set so that every field is serialized.
+    subject.key = Some("tvdb:series:123".to_string());
+
+    // Names every field, so one left out of the JSON when empty still stops
+    // this test from compiling.
+    let DiscoverySubjectInput {
+        key: _,
+        tvdb_id: _,
+        tmdb_id: _,
+        mal_id: _,
+        anidb_id: _,
+        kind: _,
+        facet: _,
+        external_ids: _,
+    } = &subject;
+
+    let sent = serde_json::to_value(&subject).expect("subject serializes");
+    let field_names = |value: &JsonValue| {
+        value
+            .as_object()
+            .expect("a JSON object")
+            .keys()
+            .cloned()
+            .collect::<BTreeSet<_>>()
+    };
+    let names = |expected: &[&str]| {
+        expected
+            .iter()
+            .map(|name| name.to_string())
+            .collect::<BTreeSet<_>>()
+    };
+    assert_eq!(
+        field_names(&sent),
+        names(&[
+            "key",
+            "tvdbId",
+            "tmdbId",
+            "malId",
+            "anidbId",
+            "kind",
+            "facet",
+            "externalIds",
+        ])
+    );
+    let external_ids = sent["externalIds"].as_array().expect("external ids");
+    assert!(!external_ids.is_empty());
+    for external_id in external_ids {
+        assert_eq!(field_names(external_id), names(&["source", "value"]));
+    }
+}
+
 #[test]
 fn discovery_context_only_builds_subjects_with_smg_supported_ids() {
     let mut imdb_only = test_title(
@@ -398,7 +468,7 @@ fn discovery_home_public_sections_filter_owned_catalog_titles() {
         ..DiscoveryVisibility::default()
     };
 
-    let sections = filter_discovery_sections_for_owned_items(
+    let sections = visible_unowned_discovery_sections(
         vec![DiscoverySectionResult {
             section_id: "trending_now".to_string(),
             section_type: "TRENDING_NOW".to_string(),
@@ -407,10 +477,10 @@ fn discovery_home_public_sections_filter_owned_catalog_titles() {
             total_count: 3,
             items: vec![owned_item, visible_item, refill_item],
             label_key: None,
+            seed: None,
         }],
         &owned_visibility,
         &visibility,
-        2,
     );
 
     assert_eq!(sections.len(), 1);
@@ -1399,7 +1469,11 @@ fn personalized_sections_dedupe_derived_items_and_require_subject_match() {
     }
 }
 
-fn affinity_test_item(id: &str, content_type: &str, facet_terms: &[&str]) -> DiscoveryItemRecord {
+pub(super) fn affinity_test_item(
+    id: &str,
+    content_type: &str,
+    facet_terms: &[&str],
+) -> DiscoveryItemRecord {
     let target_kind = if content_type == "movie" {
         "movie"
     } else {
@@ -1452,7 +1526,7 @@ fn affinity_section_titles(section: &DiscoverySectionResult) -> Vec<&str> {
 /// open the full ladder. Fixtures say this explicitly rather than inheriting a
 /// default mix of all zeros, which the medium law would (correctly) read as a
 /// library that has rejected everything.
-fn affinity_profile(
+pub(super) fn affinity_profile(
     genre_labels: &[&str],
     theme_labels: &[&str],
     mix: DiscoveryLibraryMediumMix,
@@ -1466,7 +1540,11 @@ fn affinity_profile(
     }
 }
 
-fn library_mix(live_action: usize, animation: usize, anime: usize) -> DiscoveryLibraryMediumMix {
+pub(super) fn library_mix(
+    live_action: usize,
+    animation: usize,
+    anime: usize,
+) -> DiscoveryLibraryMediumMix {
     DiscoveryLibraryMediumMix {
         live_action,
         animation,
@@ -2005,7 +2083,11 @@ fn medium_item(id: &str, medium: DiscoveryMedium) -> DiscoveryItemRecord {
     }
 }
 
-fn medium_items(prefix: &str, medium: DiscoveryMedium, count: usize) -> Vec<DiscoveryItemRecord> {
+pub(super) fn medium_items(
+    prefix: &str,
+    medium: DiscoveryMedium,
+    count: usize,
+) -> Vec<DiscoveryItemRecord> {
     Vec::from_fn(count, |index| {
         let mut item = medium_item(&format!("{prefix}-{index}"), medium);
         item.display_title = format!("{prefix} {index}");
@@ -3054,6 +3136,7 @@ fn test_discovery_section(
         total_count: items.len() as i64,
         items,
         label_key: None,
+        seed: None,
     }
 }
 
@@ -4094,6 +4177,7 @@ fn discovery_home_composition_timing() {
             );
             let sections = personalized_section_results_in_context(
                 visible_items,
+                &[],
                 &profile,
                 &context,
                 &HashSet::new(),
@@ -4214,6 +4298,7 @@ fn rendered_test_section(
         total_count: items.len() as i64,
         items,
         label_key: None,
+        seed: None,
     }
 }
 
@@ -4298,7 +4383,7 @@ fn rendered_window_drops_what_earlier_rails_showed_in_the_dashboard_order() {
 }
 
 #[test]
-fn rendered_window_counts_a_shown_hero_as_shown_before_every_rail() {
+fn rendered_window_counts_the_hero_as_shown_before_every_rail() {
     let mut home = rendered_test_home(
         Vec::new(),
         vec![
@@ -4337,44 +4422,282 @@ fn rendered_window_counts_a_shown_hero_as_shown_before_every_rail() {
     .expect("the section continues");
     assert_eq!(rendered_keys(&continued), ["a", "b", "c", "g"]);
 
-    // A hero no rendered rail shows is not shown, so nothing is taken out.
+    // The home keeps its hero out of the rails, so a hero no rail holds is
+    // still shown.
     home.hero_item = Some(rendered_test_item("elsewhere", "movie"));
     let hero_key = discovery_home_hero_key(&home);
     let next = discovery_rendered_window(&home, "next", hero_key.as_deref()).expect("next renders");
     assert_eq!(rendered_keys(&next.section), ["d", "e", "f"]);
-    assert!(!next.preceding_keys.contains("MOVIE:elsewhere"));
+    assert!(next.preceding_keys.contains("MOVIE:elsewhere"));
 }
 
 #[test]
-fn folded_public_section_page_one_is_each_rail_window_first() {
-    let mut anime = rendered_test_section("trending", "TRENDING_NOW", "public", &[]);
-    anime.items = vec![
+fn folded_public_section_lists_the_target_then_its_source() {
+    let mut trending = rendered_test_section("trending", "TRENDING_NOW", "public", &[]);
+    trending.items = vec![
         rendered_test_item("t1", "movie"),
         rendered_test_item("t-anime", "anime"),
+        rendered_test_item("p2", "movie"),
         rendered_test_item("t2", "movie"),
         rendered_test_item("t3", "movie"),
     ];
     let folded = fold_discovery_public_section(
         "popular",
         vec![
+            trending,
             rendered_test_section(
                 "popular",
                 "POPULAR_RIGHT_NOW",
                 "public",
                 &["p1", "p2", "p3", "p4"],
             ),
-            anime,
         ],
-        2,
     )
     .expect("the folded section has items");
-    // Window of two from each rail, narrowed after the cut, then the rest.
     assert_eq!(
         rendered_keys(&folded),
-        ["p1", "p2", "t1", "p3", "p4", "t2", "t3"]
+        ["p1", "p2", "p3", "p4", "t1", "t2", "t3"]
     );
     assert_eq!(folded.section_id, "popular");
     assert_eq!(folded.total_count, 7);
+}
+
+/// Each filled rail's id with the titles it shows.
+fn filled_rails(sections: &[DiscoverySectionResult]) -> Vec<(&str, Vec<&str>)> {
+    sections
+        .iter()
+        .map(|section| (section.section_id.as_str(), rendered_keys(section)))
+        .collect()
+}
+
+#[test]
+fn public_rail_refills_past_the_titles_an_earlier_rail_claimed() {
+    let filled = fill_discovery_public_rails(
+        vec![
+            // Delivered first, read second.
+            rendered_test_section(
+                "movies",
+                "POPULAR_MOVIES",
+                "public",
+                &["a", "b", "c", "d", "e", "f", "g"],
+            ),
+            rendered_test_section(
+                "streaming",
+                "NEW_ON_STREAMING",
+                "public",
+                &["a", "b", "c", "g"],
+            ),
+        ],
+        &[],
+        None,
+        None,
+        3,
+    );
+    assert_eq!(
+        filled_rails(&filled),
+        [
+            ("streaming", vec!["a", "b", "c"]),
+            // "g" was not shown by the earlier rail, so it is still free.
+            ("movies", vec!["d", "e", "f"]),
+        ]
+    );
+    assert_eq!(filled[0].total_count, 4);
+    assert_eq!(filled[1].total_count, 4);
+}
+
+#[test]
+fn public_rails_claim_titles_in_the_reading_order() {
+    let keys = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
+    let personalized = [rendered_test_section(
+        "because_you_like_genre_drama",
+        "BECAUSE_YOU_LIKE_GENRE",
+        "personalized",
+        &["a", "b"],
+    )];
+    let collection = rendered_test_section(
+        "complete_the_collection",
+        "COMPLETE_THE_COLLECTION",
+        "personalized",
+        &["c"],
+    );
+    let filled = fill_discovery_public_rails(
+        vec![
+            rendered_test_section("curated", "CURATED", "public", &keys),
+            rendered_test_section("unlisted", "SOMETHING_NEW", "public", &keys),
+            rendered_test_section("movies", "POPULAR_MOVIES", "public", &keys),
+            rendered_test_section("retired", "BECAUSE_YOU_HAVE", "public", &keys),
+            rendered_test_section("streaming", "NEW_ON_STREAMING", "public", &keys),
+        ],
+        &personalized,
+        Some(&collection),
+        None,
+        2,
+    );
+    assert_eq!(
+        filled_rails(&filled),
+        [
+            ("streaming", vec!["d", "e"]),
+            ("movies", vec!["f", "g"]),
+            ("unlisted", vec!["h", "i"]),
+            ("curated", vec!["j", "k"]),
+        ]
+    );
+}
+
+#[test]
+fn generic_rail_the_dashboard_hides_claims_nothing() {
+    let personalized = [
+        rendered_test_section(
+            "because_you_like_genre_drama",
+            "BECAUSE_YOU_LIKE_GENRE",
+            "personalized",
+            &["a"],
+        ),
+        rendered_test_section("for_you", "FOR_YOU", "personalized", &["b"]),
+    ];
+    let filled = fill_discovery_public_rails(
+        vec![rendered_test_section(
+            "movies",
+            "POPULAR_MOVIES",
+            "public",
+            &["a", "b", "c", "d"],
+        )],
+        &personalized,
+        None,
+        None,
+        3,
+    );
+    assert_eq!(filled_rails(&filled), [("movies", vec!["b", "c", "d"])]);
+}
+
+#[test]
+fn folded_public_rail_is_one_rail_of_the_limit() {
+    let filled = fill_discovery_public_rails(
+        vec![
+            rendered_test_section(
+                "trending",
+                "TRENDING_NOW",
+                "public",
+                &["t1", "p1", "t2", "t3"],
+            ),
+            rendered_test_section("popular", "POPULAR_RIGHT_NOW", "public", &["p1", "p2"]),
+        ],
+        &[],
+        None,
+        None,
+        4,
+    );
+    assert_eq!(
+        filled_rails(&filled),
+        [("popular", vec!["p1", "p2", "t1", "t2"])]
+    );
+    assert_eq!(filled[0].total_count, 5);
+
+    // A source without its target keeps its identity and takes the target's
+    // place, ahead of a rail that is read after it.
+    let alone = fill_discovery_public_rails(
+        vec![
+            rendered_test_section("movies", "POPULAR_MOVIES", "public", &["t1", "m1", "m2"]),
+            rendered_test_section("trending", "TRENDING_NOW", "public", &["t1", "t2"]),
+        ],
+        &[],
+        None,
+        None,
+        2,
+    );
+    assert_eq!(
+        filled_rails(&alone),
+        [("trending", vec!["t1", "t2"]), ("movies", vec!["m1", "m2"])]
+    );
+}
+
+#[test]
+fn public_rail_is_narrowed_before_it_fills() {
+    let mixed = || {
+        vec![
+            rendered_test_item("anime-1", "anime"),
+            rendered_test_item("series-1", "series"),
+            rendered_test_item("anime-2", "anime"),
+            rendered_test_item("series-2", "series"),
+            rendered_test_item("anime-3", "anime"),
+            rendered_test_item("series-3", "series"),
+        ]
+    };
+    let mut popular = rendered_test_section("series", "POPULAR_SERIES", "public", &[]);
+    popular.items = mixed();
+    let mut anime = rendered_test_section("anime", "ANIME_THIS_WEEK", "public", &[]);
+    anime.items = mixed();
+    let filled = fill_discovery_public_rails(vec![popular, anime], &[], None, None, 3);
+    assert_eq!(
+        filled_rails(&filled),
+        [
+            ("series", vec!["series-1", "series-2", "series-3"]),
+            ("anime", vec!["anime-1", "anime-2", "anime-3"]),
+        ]
+    );
+}
+
+#[test]
+fn thin_public_rail_is_left_out_and_releases_its_titles() {
+    let filled = fill_discovery_public_rails(
+        vec![
+            rendered_test_section("physical", "NEW_ON_PHYSICAL", "public", &["a", "b"]),
+            rendered_test_section("movies", "POPULAR_MOVIES", "public", &["a", "b", "c"]),
+        ],
+        &[],
+        None,
+        None,
+        10,
+    );
+    assert_eq!(filled_rails(&filled), [("movies", vec!["a", "b", "c"])]);
+}
+
+#[test]
+fn hero_is_in_no_public_rail_and_is_replaced_by_the_next_title() {
+    let hero = rendered_test_item("h", "movie");
+    let filled = fill_discovery_public_rails(
+        vec![
+            rendered_test_section(
+                "popular",
+                "POPULAR_RIGHT_NOW",
+                "public",
+                &["h", "a", "b", "c"],
+            ),
+            rendered_test_section("movies", "POPULAR_MOVIES", "public", &["d", "h", "e", "f"]),
+        ],
+        &[],
+        None,
+        Some(&hero),
+        3,
+    );
+    assert_eq!(
+        filled_rails(&filled),
+        [
+            ("popular", vec!["a", "b", "c"]),
+            ("movies", vec!["d", "e", "f"]),
+        ]
+    );
+}
+
+#[test]
+fn public_hero_comes_from_the_titles_a_rail_leads_with() {
+    let mut section = rendered_test_section("popular", "POPULAR_RIGHT_NOW", "public", &["a", "b"]);
+    for (item, score) in section.items.iter_mut().zip([1.0, 9.0]) {
+        item.source_run_kind = "public_feed".to_string();
+        item.background_url = Some("https://example.invalid/backdrop.jpg".to_string());
+        item.rank_score = Some(score);
+    }
+    let hero_within = |window: usize| {
+        select_discovery_home_hero_with_candidates(
+            std::slice::from_ref(&section),
+            &[],
+            &HashMap::new(),
+            window,
+        )
+        .map(|item| item.target_key)
+    };
+    assert_eq!(hero_within(1).as_deref(), Some("a"));
+    assert_eq!(hero_within(2).as_deref(), Some("b"));
 }
 
 #[test]
