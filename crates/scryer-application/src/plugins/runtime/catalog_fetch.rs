@@ -319,17 +319,37 @@ fn same_version_simd_artifact_update_available(
         && !installed_artifact_matches_catalog_artifact(installation, artifact)
 }
 impl AppUseCase {
-    /// Whether to offer the operator this catalog release as an update.
+    /// Why no catalog release may replace this installation, or `None` when
+    /// one may. Both the update offer and the upgrade itself ask this.
     ///
     /// A provider that runs on the host's own built-in is updated with the
     /// host, so no catalog release is an update to it. An operator's own
     /// override of a built-in is updated like any other downloaded plugin.
+    fn catalog_plugin_update_refusal(
+        &self,
+        installation: &PluginInstallation,
+    ) -> Option<PluginUpdateRefusalReason> {
+        self.runs_on_host_builtin(installation)
+            .then_some(PluginUpdateRefusalReason::BuiltIntoHost)
+    }
+
+    fn ensure_catalog_plugin_update_allowed(
+        &self,
+        installation: &PluginInstallation,
+    ) -> AppResult<()> {
+        match self.catalog_plugin_update_refusal(installation) {
+            Some(reason) => Err(reason.into_error(&installation.plugin_id)),
+            None => Ok(()),
+        }
+    }
+
+    /// Whether to offer the operator this catalog release as an update.
     fn catalog_plugin_update_offered(
         &self,
         installation: &PluginInstallation,
         resolved: &CatalogPluginResolution,
     ) -> bool {
-        !self.runs_on_host_builtin(installation)
+        self.catalog_plugin_update_refusal(installation).is_none()
             && catalog_plugin_update_available(installation, resolved)
     }
 }
@@ -1539,13 +1559,14 @@ impl AppUseCase {
 }
 impl AppUseCase {
     async fn validate_catalog_upgrade_request(&self, plugin_id: &str) -> AppResult<()> {
-        self.services
+        let installation = self
+            .services
             .customization
             .plugin_installations
             .get_plugin_installation(plugin_id)
             .await?
             .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::plugins::RESOURCE_NOT_FOUND, format!("plugin '{plugin_id}' not installed")))?;
-        Ok(())
+        self.ensure_catalog_plugin_update_allowed(&installation)
     }
 }
 impl AppUseCase {

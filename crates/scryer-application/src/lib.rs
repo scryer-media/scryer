@@ -382,6 +382,7 @@ pub use plugins::managed_rules;
 pub use plugins::plugins::RuntimePluginLoadReport;
 pub use plugins::plugins::decode_persisted_plugin_wasm_payload;
 pub use plugins::settings::PluginSettingsView;
+pub use plugins::update_refusal::PluginUpdateRefusalReason;
 pub use quality::evaluations::{
     FileScoreEvaluation, FileScoreEvaluationView, ScoreEvaluationEntry, ScoreRefreshSelection,
 };

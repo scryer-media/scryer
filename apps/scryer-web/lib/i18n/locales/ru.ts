@@ -10361,6 +10361,8 @@ const ru: LocaleDictionary = {
     "Этот плагин заблокирован в этой версии Scryer, поэтому его нельзя протестировать.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Распаковка плагинов brotli не включена в эту сборку.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Этот плагин встроен в Scryer и обновляется вместе с ним.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Это встроенный плагин; удалите загруженную замену, прежде чем загружать локальную сборку.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

@@ -3160,6 +3160,8 @@ const ro: LocaleDictionary = {
     "Acest plugin este blocat pe această versiune de Scryer, așa că nu poate fi testat.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Decompresia brotli a pluginurilor nu este compilată pentru această țintă.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Acest plugin este încorporat în Scryer și se actualizează odată cu acesta.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Acesta este un plugin inclus; dezinstalați orice înlocuire descărcată înainte de a încărca o versiune locală.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

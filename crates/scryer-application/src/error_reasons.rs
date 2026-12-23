@@ -3338,6 +3338,7 @@ pub mod plugins {
         ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_URL,
         ARTIFACT_UNTRUSTED,
         COMPONENT_UPGRADE_BLOCKED,
+        crate::PluginUpdateRefusalReason::BuiltIntoHost.as_str(),
     ];
 }
 

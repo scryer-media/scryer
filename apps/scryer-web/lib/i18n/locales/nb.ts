@@ -3110,6 +3110,8 @@ const nb: LocaleDictionary = {
     "Dette programtillegget er blokkert i denne versjonen av Scryer, så det kan ikke testes.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Brotli-dekomprimering av programtillegg er ikke kompilert inn i dette målet.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Dette programtillegget er innebygd i Scryer og oppdateres sammen med det.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Dette er et medfølgende programtillegg; avinstaller en nedlastet overstyring før du laster opp en lokal versjon.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

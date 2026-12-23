@@ -2622,6 +2622,8 @@ const es: LocaleDictionary = {
     "Este plugin está bloqueado en esta versión de Scryer, así que no se puede probar.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "La descompresión brotli de plugins no está compilada en este destino.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Este plugin está integrado en Scryer y se actualiza junto con él.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Este es un plugin incluido; desinstala cualquier sustitución descargada antes de subir una compilación local.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

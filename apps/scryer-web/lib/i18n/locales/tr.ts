@@ -3070,6 +3070,8 @@ const tr: LocaleDictionary = {
     "Bu eklenti Scryer'ın bu sürümünde engellendiği için test edilemez.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Eklenti brotli açma desteği bu hedefe derlenmemiş.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Bu eklenti Scryer'da yerleşiktir ve onunla birlikte güncellenir.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Bu, birlikte gelen bir eklenti; yerel bir derlemeyi yüklemeden önce indirilmiş geçersiz kılmaları kaldırın.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

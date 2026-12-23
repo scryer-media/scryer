@@ -614,6 +614,46 @@ async fn uninstalling_a_catalog_build_of_a_builtin_keeps_its_indexers() {
     assert!(available_provider_types(&ctx.app, "indexer").contains(&"newznab".to_string()));
 }
 
+// ── upgrade_plugin ───────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn upgrading_a_native_engine_is_refused_and_keeps_it_as_the_provider() {
+    let ctx = TestContext::new().await;
+    ctx.app.seed_builtin_plugins().await.unwrap();
+
+    for plugin_id in ["newznab", "torznab"] {
+        let before = ctx
+            .customization
+            .get_plugin_installation(plugin_id)
+            .await
+            .unwrap()
+            .unwrap();
+
+        let err = ctx
+            .app
+            .begin_upgrade_plugin(&admin(), plugin_id)
+            .await
+            .map(|_| ())
+            .unwrap_err();
+
+        assert_eq!(
+            scryer_application::PluginUpdateRefusalReason::of(&err),
+            Some(scryer_application::PluginUpdateRefusalReason::BuiltIntoHost),
+            "{plugin_id}: {err:?}"
+        );
+        let after = ctx
+            .customization
+            .get_plugin_installation(plugin_id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(after.version, before.version);
+        assert_eq!(after.source_kind, scryer_domain::PluginSourceKind::Bundled);
+        assert!(after.is_builtin);
+        assert!(available_provider_types(&ctx.app, "indexer").contains(&plugin_id.to_string()));
+    }
+}
+
 // ── available_provider_types ─────────────────────────────────────────────────
 
 #[tokio::test]

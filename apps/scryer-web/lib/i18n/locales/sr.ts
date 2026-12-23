@@ -3108,6 +3108,8 @@ const sr: LocaleDictionary = {
     "Овај додатак је блокиран на овој верзији Scryer-а, па не може да се тестира.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Brotli декомпресија додатака није уграђена у ово циљно издање.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Овај додатак је уграђен у Scryer и ажурира се заједно са њим.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Ово је уграђени додатак; деинсталирајте преузету замену пре отпремања локалне верзије.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

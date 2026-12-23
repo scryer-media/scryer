@@ -2313,6 +2313,8 @@ const zh_CN: LocaleDictionary = {
     "此插件在此版本的 Scryer 上已被封锁，因此无法测试。",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "此目标未编译插件 brotli 解压缩功能。",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "此插件内建于 Scryer，并随 Scryer 一起更新。",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "这是内建的插件；上传本地建置前，请先卸载任何已下载的覆写版本。",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

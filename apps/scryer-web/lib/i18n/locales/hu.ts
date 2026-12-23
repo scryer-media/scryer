@@ -3132,6 +3132,8 @@ const hu: LocaleDictionary = {
     "Ez a bővítmény le van tiltva a Scryer ezen verzióján, ezért nem tesztelhető.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Ehhez a célplatformhoz a bővítmények brotli-kibontása nincs befordítva.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Ez a bővítmény be van építve a Scryerbe, és azzal együtt frissül.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Ez egy beépített bővítmény; helyi build feltöltése előtt távolítsa el a letöltött felülírást.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

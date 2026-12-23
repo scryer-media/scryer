@@ -3169,6 +3169,8 @@ const el: LocaleDictionary = {
     "Αυτό το πρόσθετο είναι αποκλεισμένο σε αυτή την έκδοση του Scryer, οπότε δεν μπορεί να δοκιμαστεί.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Η αποσυμπίεση brotli πρόσθετων δεν έχει μεταγλωττιστεί σε αυτόν τον στόχο.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Αυτό το πρόσθετο είναι ενσωματωμένο στο Scryer και ενημερώνεται μαζί του.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Αυτό είναι ενσωματωμένο πρόσθετο· απεγκαταστήστε κάθε ληφθείσα παράκαμψη πριν ανεβάσετε τοπική έκδοση.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

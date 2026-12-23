@@ -2625,6 +2625,8 @@ const ja: LocaleDictionary = {
     "このプラグインはこのバージョンの Scryer ではブロックされているため、テストできません。",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "プラグインの brotli 展開はこのターゲットに組み込まれていません。",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "このプラグインは Scryer に組み込まれており、Scryer と一緒に更新されます。",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "これは同梱プラグインです。ローカルビルドをアップロードする前に、ダウンロードした上書き版をアンインストールしてください。",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
