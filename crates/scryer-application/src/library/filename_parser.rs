@@ -1428,7 +1428,7 @@ fn parsed_release_has_title_scan_episode_identity(
             if !ep.episode_numbers.is_empty()
                 || ep.air_date.is_some()
                 || !ep.special_absolute_episode_numbers.is_empty()
-                || (facet == Some(&MediaFacet::Anime)
+                || (facet.is_some_and(|facet| crate::facet_definition(facet).uses_absolute_numbering)
                     && (ep.absolute_episode.is_some()
                         || !ep.absolute_episode_numbers.is_empty()))
     )

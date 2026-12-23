@@ -2268,6 +2268,7 @@ impl AppUseCase {
 
         let valid_root_count = valid_roots.len();
         let ownership_context = crate::folder_ownership::ScanOwnershipContext::new();
+        let metadata_entity = crate::facet_definition(facet).metadata_entity;
 
         for (root_index, library_path) in valid_roots.into_iter().enumerate() {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
@@ -2278,8 +2279,8 @@ impl AppUseCase {
             let root_summary = crate::folder_ownership::with_scan_ownership(
                 Some(ownership_context.clone()),
                 async {
-                    Ok::<_, AppError>(match (mode.clone(), facet) {
-                        (LibraryScanMode::Full, MediaFacet::Movie) => {
+                    Ok::<_, AppError>(match (mode.clone(), metadata_entity) {
+                        (LibraryScanMode::Full, crate::MetadataEntity::Movie) => {
                             scan_library_movies(
                                 self,
                                 actor,
@@ -2293,7 +2294,7 @@ impl AppUseCase {
                             )
                             .await?
                         }
-                        (LibraryScanMode::Full, MediaFacet::Series | MediaFacet::Anime) => {
+                        (LibraryScanMode::Full, crate::MetadataEntity::Series) => {
                             // Both Series and Anime route through scan_library_series and
                             // look up hints under LibraryScanHintFacet::Series, which is how
                             // BOTH Sonarr series and Sonarr anime import hints are stamped.
@@ -2312,7 +2313,7 @@ impl AppUseCase {
                             )
                             .await?
                         }
-                        (LibraryScanMode::Additive, MediaFacet::Movie) => {
+                        (LibraryScanMode::Additive, crate::MetadataEntity::Movie) => {
                             background_refresh_movies(
                                 self,
                                 actor,
@@ -2323,7 +2324,7 @@ impl AppUseCase {
                             )
                             .await?
                         }
-                        (LibraryScanMode::Additive, MediaFacet::Series | MediaFacet::Anime) => {
+                        (LibraryScanMode::Additive, crate::MetadataEntity::Series) => {
                             background_refresh_series(
                                 self,
                                 actor,

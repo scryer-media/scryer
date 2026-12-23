@@ -3121,7 +3121,7 @@ fn implied_title_folder(
                 "recorded media path has no folder",
             )
         })?;
-        if *facet == MediaFacet::Movie {
+        if !crate::facet_definition(facet).has_episodes {
             if let Some(disc_root) = folder.ancestors().find(|ancestor| {
                 ancestor
                     .file_name()
@@ -3191,7 +3191,11 @@ async fn ensure_owned_title_delete_boundary(
                 error @ (AppError::Validation(_)
                 | AppError::ValidationRefused { .. }
                 | AppError::ValidationRefusedWithCount { .. }),
-            ) if title.facet == MediaFacet::Movie => title_delete_boundary_error(error),
+            ) if crate::facet_definition(&title.facet).metadata_entity
+                == crate::MetadataEntity::Movie =>
+            {
+                title_delete_boundary_error(error)
+            }
             Err(error) => return Err(title_delete_boundary_error(error)),
         };
     // Discovery cannot distinguish a movie's disc folders from nested titles.
@@ -4183,6 +4187,63 @@ mod tests {
         apply_delete_manifest(&manifest).await.unwrap();
         assert!(!folder.exists());
         assert_eq!(std::fs::read(sibling).unwrap(), b"unrelated");
+    }
+
+    /// Only a movie's own files may sit in folders that read as nested
+    /// titles; the same layout under a series or anime title is refused.
+    #[tokio::test]
+    async fn only_a_movie_delete_accepts_owned_nested_media_folders() {
+        let mut accepted = Vec::new();
+        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+            let root = tempfile::tempdir().unwrap();
+            let mut context = TitleDeleteContext {
+                facet,
+                ..multi_disc_context(root.path())
+            };
+            let folder = root.path().join("Movie");
+            // A folder that reads as another title, unlike the disc folders.
+            let nested = folder.join("Other Title/movie.mkv");
+            std::fs::create_dir_all(nested.parent().unwrap()).unwrap();
+            std::fs::write(&nested, b"owned media").unwrap();
+            context.recorded_paths.push(path_to_stored_string(&nested));
+            let manifest = build_title_delete_manifest(context.clone()).unwrap();
+            accepted.push(
+                ensure_owned_title_delete_boundary(&context, &folder, &[], &manifest)
+                    .await
+                    .is_ok(),
+            );
+            for path in context.recorded_paths {
+                assert_eq!(std::fs::read(path).unwrap(), b"owned media");
+            }
+        }
+        assert_eq!(accepted, [true, false, false]);
+    }
+
+    #[test]
+    fn a_title_folder_is_implied_above_a_movie_disc_or_an_episodic_season() {
+        let implied = |path: &str| {
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime].map(|facet| {
+                path_to_stored_string(
+                    &implied_title_folder(&facet, &[path.to_string()], &[]).unwrap(),
+                )
+            })
+        };
+        assert_eq!(
+            implied("/media/Lantern/BDMV/STREAM/00001.m2ts"),
+            [
+                "/media/Lantern",
+                "/media/Lantern/BDMV/STREAM",
+                "/media/Lantern/BDMV/STREAM"
+            ]
+        );
+        assert_eq!(
+            implied("/media/Lantern/Season 1/Lantern.mkv"),
+            [
+                "/media/Lantern/Season 1",
+                "/media/Lantern",
+                "/media/Lantern"
+            ]
+        );
     }
 
     #[tokio::test]

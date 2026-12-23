@@ -33,9 +33,9 @@ fn pending_import_target_identities(
     facet: &MediaFacet,
     external_ids: &[ExternalId],
 ) -> Vec<(&'static str, String)> {
-    let sources: &[&'static str] = match facet {
-        MediaFacet::Movie => &["smg", "tvdb", "tmdb", "imdb"],
-        MediaFacet::Series | MediaFacet::Anime => &["smg", "tvdb", "tmdb"],
+    let sources: &[&'static str] = match crate::facet_definition(facet).metadata_entity {
+        crate::MetadataEntity::Movie => &["smg", "tvdb", "tmdb", "imdb"],
+        crate::MetadataEntity::Series => &["smg", "tvdb", "tmdb"],
     };
     sources
         .iter()
@@ -124,17 +124,15 @@ fn pending_import_movie_entry_path(item: &LibraryScanUnmatchedItem) -> PathBuf {
 }
 
 fn pending_import_folder_path(item: &LibraryScanUnmatchedItem) -> Option<String> {
-    match item.facet {
-        MediaFacet::Movie => {
-            let entry_path = pending_import_movie_entry_path(item);
-            let entry_path = path_to_stored_string(&entry_path).trim().to_string();
-            if entry_path.is_empty() || entry_path == item.item_path {
-                None
-            } else {
-                Some(entry_path)
-            }
-        }
-        MediaFacet::Series | MediaFacet::Anime => Some(item.item_path.clone()),
+    if crate::facet_definition(&item.facet).has_episodes {
+        return Some(item.item_path.clone());
+    }
+    let entry_path = pending_import_movie_entry_path(item);
+    let entry_path = path_to_stored_string(&entry_path).trim().to_string();
+    if entry_path.is_empty() || entry_path == item.item_path {
+        None
+    } else {
+        Some(entry_path)
     }
 }
 
@@ -381,13 +379,14 @@ pub const PENDING_IMPORT_FOLDER_OWNERSHIP_REASON_CODES: [&str; 2] = [
 /// anything other than a movie already bound to a title.
 pub fn pending_import_item_requires_action(item: &LibraryScanUnmatchedItem) -> bool {
     pending_import_item_is_folder_ownership_item(item)
-        || !(item.facet == MediaFacet::Movie && item.title_id.is_some())
+        || crate::facet_definition(&item.facet).has_episodes
+        || item.title_id.is_none()
 }
 
 /// Whether a person may match this item to a different title: a movie the
 /// scan bound to a title that already owns another folder.
 fn pending_import_item_allows_fix_match(item: &LibraryScanUnmatchedItem) -> bool {
-    item.facet == MediaFacet::Movie
+    !crate::facet_definition(&item.facet).has_episodes
         && item.reason_code
             == crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER
 }
@@ -518,7 +517,8 @@ impl AppUseCase {
             }
             return Ok(by_library);
         }
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        for definition in crate::facet_definitions() {
+            let facet = &definition.facet;
             let items = repository
                 .list_library_scan_unmatched_items(
                     Some(facet.clone()),
@@ -1040,7 +1040,9 @@ impl AppUseCase {
         // a directory, which no episode bind can use, so take the folder route
         // now: the new title claims the folder and each file becomes its own
         // title-bound row for episode binding once metadata arrives.
-        if item.facet != MediaFacet::Movie && pending_import_path_is_directory(&item).await {
+        if crate::facet_definition(&item.facet).has_episodes
+            && pending_import_path_is_directory(&item).await
+        {
             let (title, library_scan) = self
                 .bind_pending_import_to_existing_title(actor, &item, &outcome.title)
                 .await?;
@@ -1071,7 +1073,7 @@ impl AppUseCase {
         item: &LibraryScanUnmatchedItem,
         title: &Title,
     ) -> AppResult<(Title, Option<LibraryScanSummary>)> {
-        if item.facet == MediaFacet::Movie {
+        if !crate::facet_definition(&item.facet).has_episodes {
             let mut title = title.clone();
             let item_path = stored_path_to_path_buf(item.item_path.trim());
             let reading = Disk::process().follow(&item_path).await;
@@ -1708,7 +1710,7 @@ impl AppUseCase {
                     format!("title {title_id}"),
                 )
             })?;
-        if title.facet == MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             return Err(not_pending());
         }
         self.require_library_permission(
