@@ -552,6 +552,7 @@ export function SettingsSubtitleProvidersSection({
       >
         <div className="overflow-hidden">
           <Table
+            stacked
             overflow="clip"
             layout="fixed"
             density="dense"
@@ -611,7 +612,10 @@ export function SettingsSubtitleProvidersSection({
                     <TableCell className="truncate font-medium text-[var(--scry-ink2)]">
                       {provider.name}
                     </TableCell>
-                    <TableCell className="text-center text-[var(--scry-ink2)]">
+                    <TableCell
+                      data-label={t("settings.subtitleProviderType")}
+                      className="text-center text-[var(--scry-ink2)]"
+                    >
                       <span className="inline-flex justify-center">
                         <PluginVisualLabel
                           providerType={provider.providerType}
@@ -620,7 +624,10 @@ export function SettingsSubtitleProvidersSection({
                         />
                       </span>
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      data-label={t("label.enabled")}
+                      className="text-center"
+                    >
                       <span
                         className={
                           provider.isEnabled
@@ -633,12 +640,18 @@ export function SettingsSubtitleProvidersSection({
                           : t("label.disabled")}
                       </span>
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      data-label={t("settings.subtitleProviderFacets")}
+                      className="text-center"
+                    >
                       <SubtitleProviderFacetChips
                         facets={provider.enabledFacets ?? []}
                       />
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      data-label={t("settings.subtitleProviderStatus")}
+                      className="text-center"
+                    >
                       <SubtitleProviderStatusCell provider={provider} />
                     </TableCell>
                     <TableActionsCell className="w-36">

@@ -226,6 +226,7 @@ export function SettingsDelayProfilesSection({
           ) : (
             <div className="overflow-hidden">
               <Table
+                stacked
                 overflow="clip"
                 layout="fixed"
                 density="dense"
@@ -304,49 +305,70 @@ export function SettingsDelayProfilesSection({
                         {profile.name}
                       </TableCell>
                       <TableCell
+                        data-label={t("settings.delayProfileUsenetDelay")}
                         className={`text-center ${DELAY_MUTED_TEXT_CLASS}`}
                       >
                         {profile.usenet_delay_minutes}m
                       </TableCell>
                       <TableCell
+                        data-label={t("settings.delayProfileTorrentDelay")}
                         className={`text-center ${DELAY_MUTED_TEXT_CLASS}`}
                       >
                         {profile.torrent_delay_minutes}m
                       </TableCell>
-                      <TableCell className="text-center text-[var(--scry-ink2)]">
+                      <TableCell
+                        data-label={t("settings.delayProfileProtocolModeLabel")}
+                        className="text-center text-[var(--scry-ink2)]"
+                      >
                         {t(
                           protocolModeLabelKey(
                             delayProfileProtocolMode(profile),
                           ),
                         )}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("settings.delayProfileMinAge")}
+                        className="text-center"
+                      >
                         {profile.min_age_minutes > 0
                           ? `${profile.min_age_minutes}m`
                           : "—"}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("settings.delayProfileBypassLabel")}
+                        className="text-center"
+                      >
                         {profile.bypass_score_threshold != null
                           ? `≥ ${profile.bypass_score_threshold}`
                           : "—"}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("settings.delayProfileFacetsLabel")}
+                        className="text-center"
+                      >
                         <FacetTags
-                          className="justify-center"
+                          className="justify-center max-sm:justify-start"
                           values={profile.applies_to_facets}
                           emptyLabel={t("settings.delayProfileAllFacets")}
                         />
                       </TableCell>
                       <TableCell
+                        data-label={t("settings.delayProfileLibrariesLabel")}
                         className={`truncate text-center ${DELAY_MUTED_TEXT_CLASS}`}
                         title={libraryLabel(profile.library_ids)}
                       >
                         {libraryLabel(profile.library_ids)}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("settings.delayProfilePriorityLabel")}
+                        className="text-center"
+                      >
                         {profile.priority}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("settings.delayProfileEnabledLabel")}
+                        className="text-center"
+                      >
                         <RenderBooleanIcon
                           value={profile.enabled}
                           label={`${t("settings.delayProfileEnabledLabel")}: ${profile.name}`}
