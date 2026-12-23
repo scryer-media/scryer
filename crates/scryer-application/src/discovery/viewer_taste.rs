@@ -75,13 +75,6 @@ pub(super) struct DiscoveryWatchedTitle {
 
 /// A title the viewer said they are not interested in.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    allow(
-        dead_code,
-        reason = "constructed once dismissals are read on the server"
-    )
-)]
 pub(super) struct DiscoveryDismissedTitle {
     pub(super) facet: MediaFacet,
     pub(super) collection_id: Option<String>,
@@ -94,7 +87,8 @@ pub(super) struct DiscoveryDismissedTitle {
 #[derive(Clone, Debug, Default)]
 pub(super) struct DiscoveryViewerTasteInputs {
     pub(super) watched: Vec<DiscoveryWatchedTitle>,
-    /// Identity keys of series outside the library the viewer partly watched.
+    /// Lower-case identity keys of series outside the library the viewer
+    /// partly watched.
     pub(super) partly_watched_series: HashSet<String>,
     pub(super) dismissed: Vec<DiscoveryDismissedTitle>,
 }
@@ -163,9 +157,12 @@ impl DiscoveryViewerTaste {
                     &matched,
                 );
                 let mut drop = dismissed.drop_for(item);
-                if inputs
-                    .partly_watched_series
-                    .contains(discovery_item_identity_key(item))
+                if !inputs.partly_watched_series.is_empty()
+                    && inputs.partly_watched_series.contains(
+                        &discovery_item_identity_key(item)
+                            .trim()
+                            .to_ascii_lowercase(),
+                    )
                 {
                     drop += DISCOVERY_TASTE_PARTLY_WATCHED_DROP;
                 }
@@ -435,18 +432,41 @@ fn weighted_watched_titles(
 }
 
 impl AppUseCase {
-    /// What the viewer's `history` contributes to their taste, or nothing
-    /// while the weighting is switched off. `submitted_subjects` must already
-    /// be limited to the libraries the viewer may read.
+    /// What the viewer's `history`, the series in `exclusions` they partly
+    /// watched and the titles they `dismissed` contribute to their taste, or
+    /// nothing while the weighting is switched off. `submitted_subjects` must
+    /// already be limited to the libraries the viewer may read.
     pub(super) async fn discovery_viewer_taste_inputs(
         &self,
         history: &[ViewerTitleHistory],
         submitted_subjects: &[DiscoverySubmittedSubjectRecord],
+        exclusions: &DiscoveryViewerExclusions,
+        dismissed: Vec<DiscoveryDismissedTitle>,
         settings: DiscoveryRailCompositionSettings,
         now: DateTime<Utc>,
     ) -> DiscoveryViewerTasteInputs {
-        if !settings.viewer_weighting || history.is_empty() {
+        if !settings.viewer_weighting {
             return DiscoveryViewerTasteInputs::default();
+        }
+        DiscoveryViewerTasteInputs {
+            watched: self
+                .discovery_weighted_watched_titles(history, submitted_subjects, now)
+                .await,
+            partly_watched_series: exclusions.partly_watched_series(),
+            dismissed,
+        }
+    }
+
+    /// The titles in `history` weighted as of `now`: by recency, and for a
+    /// series by how much of what aired the viewer finished.
+    async fn discovery_weighted_watched_titles(
+        &self,
+        history: &[ViewerTitleHistory],
+        submitted_subjects: &[DiscoverySubmittedSubjectRecord],
+        now: DateTime<Utc>,
+    ) -> Vec<DiscoveryWatchedTitle> {
+        if history.is_empty() {
+            return Vec::new();
         }
         // Chosen before anything about the pool is known, so the home and a
         // section page, whose pools differ in depth, ask about the same series.
@@ -476,10 +496,7 @@ impl AppUseCase {
                 }
             }
         };
-        DiscoveryViewerTasteInputs {
-            watched: weighted_watched_titles(history, &aired_episodes, submitted_subjects, now),
-            ..DiscoveryViewerTasteInputs::default()
-        }
+        weighted_watched_titles(history, &aired_episodes, submitted_subjects, now)
     }
 }
 

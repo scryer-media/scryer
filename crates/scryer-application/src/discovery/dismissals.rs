@@ -24,6 +24,8 @@ const DISCOVERY_WATCHED_MOVIE_LIMIT: usize = 20_000;
 const DISCOVERY_LOWERED_SERIES_MIN_EPISODES: i64 = 3;
 /// Ids of such series one composition reads, newest plays first.
 const DISCOVERY_LOWERED_SERIES_LIMIT: usize = 5_000;
+/// Newest dismissals whose likeness to other cards ranks those lower.
+const DISCOVERY_DISMISSED_LIKENESS_LOOKBACK: usize = 100;
 
 /// Why a dismissal call was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,6 +131,9 @@ pub trait DiscoveryDismissalRepository: Send + Sync {
 pub(super) struct DiscoveryViewerExclusions {
     /// Lower-case identity keys of dismissed titles.
     dismissed: BTreeSet<String>,
+    /// The first [`DISCOVERY_DISMISSED_LIKENESS_LOOKBACK`] of them in the
+    /// order they were given, which storage makes newest first.
+    newest_dismissed: Vec<String>,
     /// Identity keys of movies the viewer watched.
     watched_movies: BTreeSet<String>,
     /// Identity keys of series the viewer finished several episodes of. How
@@ -138,11 +143,27 @@ pub(super) struct DiscoveryViewerExclusions {
 }
 
 impl DiscoveryViewerExclusions {
+    /// `dismissed` is read newest first.
     pub(super) fn new(dismissed: impl IntoIterator<Item = String>) -> Self {
+        let mut newest_dismissed = Vec::new();
+        let dismissed = dismissed
+            .into_iter()
+            .inspect(|key| {
+                if newest_dismissed.len() < DISCOVERY_DISMISSED_LIKENESS_LOOKBACK {
+                    newest_dismissed.push(key.clone());
+                }
+            })
+            .collect();
         Self {
-            dismissed: dismissed.into_iter().collect(),
+            dismissed,
+            newest_dismissed,
             ..Self::default()
         }
+    }
+
+    /// Identity keys of series outside the library the viewer partly watched.
+    pub(super) fn partly_watched_series(&self) -> HashSet<String> {
+        self.lowered_series.iter().cloned().collect()
     }
 
     fn with_watched(mut self, watched: &WatchedDiscoveryIdentities) -> Self {
@@ -305,6 +326,71 @@ impl AppUseCase {
                 Ok(exclusions)
             }
         }
+    }
+
+    /// What the newest dismissals in `exclusions` are, so that cards like them
+    /// rank lower. A dismissed title the current runs no longer hold, or one
+    /// the viewer's discovery does not show, is left out, so a dismissal stops
+    /// counting once discovery stops suggesting the title.
+    ///
+    /// One bounded read by key. It only improves the order, so an unreadable
+    /// one counts as no dismissals and never fails the page around it.
+    pub(super) async fn discovery_dismissed_titles(
+        &self,
+        exclusions: &DiscoveryViewerExclusions,
+        visibility: &DiscoveryVisibility,
+        context_run_id: Option<&str>,
+        public_run_id: Option<&str>,
+        settings: DiscoveryRailCompositionSettings,
+    ) -> Vec<DiscoveryDismissedTitle> {
+        let target_keys = &exclusions.newest_dismissed;
+        if !settings.viewer_weighting || target_keys.is_empty() {
+            return Vec::new();
+        }
+        let items = match self
+            .services
+            .library
+            .discovery
+            .query_discovery_items_uncounted(&DiscoveryItemsStorageQuery {
+                context_run_id: context_run_id.map(str::to_string),
+                public_run_id: public_run_id.map(str::to_string),
+                readable_library_ids: sorted_discovery_library_ids(
+                    &visibility.readable_library_ids,
+                ),
+                allowed_media_kinds: visibility.sorted_allowed_media_kinds(),
+                filters: DiscoveryItemsQuery {
+                    target_keys: target_keys.clone(),
+                    include_owned: true,
+                    include_unresolved: true,
+                    include_public: true,
+                    limit: target_keys.len(),
+                    offset: 0,
+                    ..DiscoveryItemsQuery::default()
+                },
+                limit: target_keys.len(),
+                offset: 0,
+                ..DiscoveryItemsStorageQuery::default()
+            })
+            .await
+        {
+            Ok(items) => items,
+            Err(error) => {
+                warn!(%error, "dismissed titles unreadable, discovery ranks without them");
+                return Vec::new();
+            }
+        };
+        items
+            .iter()
+            .filter(|item| visibility.allows_item(item))
+            .filter_map(|item| {
+                Some(DiscoveryDismissedTitle {
+                    facet: discovery_item_media_kind(item).and_then(MediaFacet::parse)?,
+                    collection_id: item.tmdb_collection_id.clone(),
+                    themes: discovery_item_canonical_facet_labels(item, "theme"),
+                    genres: discovery_item_canonical_facet_labels(item, "genre"),
+                })
+            })
+            .collect()
     }
 
     /// Marks titles as not interested for `actor`. Each must be one the

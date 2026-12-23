@@ -90,3 +90,17 @@ fn watched_movies_leave_suggestions_and_known_series_only_rank_lower() {
     assert!(exclusions.lowered_series.contains("tmdb:series:3"));
     assert_ne!(exclusions.revision(), dismissed.revision());
 }
+
+#[test]
+fn only_the_newest_dismissals_are_compared_with_other_cards() {
+    let exclusions = DiscoveryViewerExclusions::new(
+        (0..DISCOVERY_DISMISSED_LIKENESS_LOOKBACK + 5).map(|index| format!("tmdb:movie:{index}")),
+    );
+    assert_eq!(
+        exclusions.newest_dismissed,
+        (0..DISCOVERY_DISMISSED_LIKENESS_LOOKBACK)
+            .map(|index| format!("tmdb:movie:{index}"))
+            .collect::<Vec<_>>()
+    );
+    assert!(exclusions.key_is_dismissed("tmdb:movie:104"));
+}

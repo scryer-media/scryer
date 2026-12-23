@@ -48,6 +48,7 @@ use tokio::sync::{Mutex, Notify};
 mod dismissals;
 mod hidden_facets;
 mod rail_screening;
+mod viewer_lowering;
 mod watched_rails;
 mod watched_titles;
 

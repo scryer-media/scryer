@@ -90,7 +90,7 @@ impl DiscoveryDismissalRepository for MemoryDismissals {
     }
 }
 
-async fn dismissal_fixture(username: &str) -> (DiscoverySectionFixture, User, User) {
+pub(super) async fn dismissal_fixture(username: &str) -> (DiscoverySectionFixture, User, User) {
     let mut fixture = discovery_section_fixture(username, 60).await;
     fixture.app = fixture.app.with_test_overrides(|builder| {
         builder.with_discovery_dismissal_store(Arc::new(MemoryDismissals::default()))
@@ -109,7 +109,7 @@ async fn dismissal_fixture(username: &str) -> (DiscoverySectionFixture, User, Us
     (fixture, mine, other)
 }
 
-fn keys(names: &[&str]) -> Vec<String> {
+pub(super) fn keys(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| name.to_string()).collect()
 }
 

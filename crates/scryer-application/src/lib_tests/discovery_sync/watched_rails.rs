@@ -532,13 +532,13 @@ async fn a_watched_page_still_opens_after_two_newer_plays() {
 
 /// Gives the fixture's cards a relevance score each, best first, close enough
 /// together that a watched lift can move them.
-async fn score_items(fixture: &DiscoverySectionFixture) {
+pub(super) async fn score_items(fixture: &DiscoverySectionFixture) {
     for (index, item) in fixture.discovery.items.lock().await.iter_mut().enumerate() {
         item.recommendation_score = Some(100.0 - index as f64 * 0.1);
     }
 }
 
-fn for_you_keys(home: &crate::ports::DiscoveryHomeResult) -> Vec<String> {
+pub(super) fn for_you_keys(home: &crate::ports::DiscoveryHomeResult) -> Vec<String> {
     home.personalized_sections
         .iter()
         .find(|section| section.section_id == "for_you")
@@ -549,7 +549,7 @@ fn for_you_keys(home: &crate::ports::DiscoveryHomeResult) -> Vec<String> {
         .collect()
 }
 
-fn item_keys(indexes: impl IntoIterator<Item = usize>) -> Vec<String> {
+pub(super) fn item_keys(indexes: impl IntoIterator<Item = usize>) -> Vec<String> {
     indexes
         .into_iter()
         .map(|index| format!("tmdb:movie:{}", 20_000 + index))

@@ -863,6 +863,15 @@ impl AppUseCase {
             let viewer_history = self
                 .discovery_viewer_history(actor, &home_submitted_subjects, now)
                 .await;
+            let dismissed_titles = self
+                .discovery_dismissed_titles(
+                    exclusions,
+                    visibility,
+                    Some(context_run_id),
+                    status.state.last_public_feed_generation_id.as_deref(),
+                    rail_settings,
+                )
+                .await;
             viewer_taste = DiscoveryViewerTaste::for_items(
                 personalized_items.iter().chain(&complete_collection_items),
                 &candidates_by_id,
@@ -870,6 +879,8 @@ impl AppUseCase {
                     .discovery_viewer_taste_inputs(
                         &viewer_history,
                         &home_submitted_subjects,
+                        exclusions,
+                        dismissed_titles,
                         rail_settings,
                         now,
                     )

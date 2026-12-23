@@ -1420,6 +1420,15 @@ impl AppUseCase {
                         rail_settings.genre_rail_corroboration,
                     )
                     .await?;
+                let dismissed_titles = self
+                    .discovery_dismissed_titles(
+                        exclusions,
+                        visibility,
+                        Some(context_run_id),
+                        public_run_id,
+                        rail_settings,
+                    )
+                    .await;
                 let viewer_taste = DiscoveryViewerTaste::for_items(
                     &items,
                     &candidates_by_id,
@@ -1427,6 +1436,8 @@ impl AppUseCase {
                         .discovery_viewer_taste_inputs(
                             &viewer_history,
                             &submitted_subjects,
+                            exclusions,
+                            dismissed_titles,
                             rail_settings,
                             now,
                         )
