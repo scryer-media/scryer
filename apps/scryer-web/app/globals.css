@@ -2267,3 +2267,16 @@ body {
 [data-reorder-grab] :is(button, input, select, textarea):disabled {
   cursor: not-allowed;
 }
+
+/* iOS zooms the page into any focused text control under 16px and stays
+   zoomed, so on a touch phone, either way up, they are all 16px. Unlayered,
+   so it wins over the text size utilities on each control. */
+@media (pointer: coarse) and (max-width: 767px),
+  (pointer: coarse) and (max-height: 499px) {
+  :is(input, textarea):not([class~="text-2xl"]),
+  select,
+  [contenteditable="true"]:not(.cm-content),
+  .cm-editor {
+    font-size: 16px;
+  }
+}
