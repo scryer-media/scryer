@@ -2066,6 +2066,66 @@ async fn an_unlinked_grab_records_an_orphan_scoped_submission_and_history() {
     );
 }
 
+/// A grab the client already accepted is only recorded on the retry. When its
+/// facet cannot be read, the retry is refused instead of filing it as a movie.
+#[tokio::test]
+async fn an_unlinked_grab_with_an_unreadable_facet_is_refused_not_recorded_as_a_movie() {
+    let client = ScriptedIndexerClient::default()
+        .with_releases(
+            "idx-a",
+            vec![nzb_release("Emberfall.2012.1080p.WEB-DL", "g1")],
+        )
+        .await;
+    let (app, user) = bootstrap_search(
+        Arc::new(StoredSettingsRepo::default()),
+        client,
+        vec![synthetic_direct_nab_indexer_config("idx-a", "newznab")],
+    );
+    let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let app =
+        app.with_test_overrides(|services| services.with_download_submissions(submissions.clone()));
+    let download_client =
+        create_enabled_download_client_config(&app, &user, "Primary", "nzbget").await;
+    let start = app
+        .start_interactive_release_search(&user, query_request("emberfall"))
+        .await
+        .expect("start");
+    let done = await_completion(&app, &user, &start.id).await;
+    let download_url = done.results[0].download_url.clone().expect("download url");
+
+    *submissions.record_submission_error.lock().await = Some("temporary catalog outage".into());
+    app.queue_unlinked_release_with_category(
+        &user,
+        &start.id,
+        &download_url,
+        &download_client.id,
+        None,
+    )
+    .await
+    .expect_err("the grab is accepted but not recorded");
+    *submissions.record_submission_error.lock().await = None;
+    app.runtime
+        .acquisition
+        .download_submission_guards
+        .set_accepted_facets_for_tests("synthetic-facet");
+
+    let error = app
+        .queue_unlinked_release_with_category(
+            &user,
+            &start.id,
+            &download_url,
+            &download_client.id,
+            None,
+        )
+        .await
+        .expect_err("an unreadable facet is refused");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::catalog::TITLE_FACET_UNSUPPORTED)
+    );
+    assert!(submissions.store.lock().await.is_empty());
+}
+
 /// The download-client router refuses an indexer URL it has to fetch itself,
 /// so an unlinked grab must resolve the indexer artifact first, exactly as
 /// the canonical submission path does, and hold the artifact lease until the
