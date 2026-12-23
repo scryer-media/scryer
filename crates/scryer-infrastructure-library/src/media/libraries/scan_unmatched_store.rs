@@ -567,6 +567,9 @@ fn push_unmatched_filters(
     if let Some(facet) = facet {
         sql.push_str(" AND facet = {}");
         args.push(SqlArg::Text(facet.as_str().to_string()));
+    } else {
+        // An item whose facet cannot be read is in no list and no count.
+        sql.push_str(" AND LOWER(facet) IN ('anime', 'movie', 'series')");
     }
     if let Some(scan_root) = scan_root {
         sql.push_str(" AND scan_root = {}");
@@ -596,11 +599,13 @@ async fn fetch_optional_unmatched_item(
     sql: &str,
     args: &[SqlArg],
 ) -> AppResult<Option<LibraryScanUnmatchedItem>> {
-    SqlRuntime::fetch_optional(exec, sql, args)
-        .await?
-        .as_ref()
-        .map(row_to_library_scan_unmatched_item)
-        .transpose()
+    let Some(row) = SqlRuntime::fetch_optional(exec, sql, args).await? else {
+        return Ok(None);
+    };
+    if MediaFacet::from_stored(&row.text("facet")?).is_err() {
+        return Ok(None);
+    }
+    row_to_library_scan_unmatched_item(&row).map(Some)
 }
 
 fn row_to_library_scan_unmatched_item(row: &SqlRow) -> AppResult<LibraryScanUnmatchedItem> {
@@ -771,6 +776,38 @@ mod tests {
                 .or_insert(0) += count;
         }
         counts
+    }
+
+    #[tokio::test]
+    async fn an_item_with_an_unreadable_facet_is_in_no_list_and_not_found() {
+        let store = test_store().await;
+        for (id, facet) in [("kept", "movie"), ("ashen", "synthetic-facet")] {
+            seed_row(&store, id, None, facet, "pending", None, "no_match").await;
+        }
+        let listed = store
+            .list_library_scan_unmatched_items(None, None, None, 10, 0)
+            .await
+            .expect("the list reads");
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].id, "kept");
+        assert_eq!(
+            store
+                .count_library_scan_unmatched_items(None, None, None)
+                .await
+                .expect("count"),
+            1
+        );
+        for (id, found) in [("kept", true), ("ashen", false)] {
+            assert_eq!(
+                store
+                    .get_library_scan_unmatched_item(id)
+                    .await
+                    .expect("lookup")
+                    .is_some(),
+                found,
+                "{id}"
+            );
+        }
     }
 
     #[tokio::test]
