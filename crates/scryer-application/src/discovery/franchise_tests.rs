@@ -103,6 +103,7 @@ fn a_page_lists_a_whole_franchise_and_puts_it_off_while_others_remain() {
             items,
             context,
             DiscoveryRailMediumPolicy::ShareCapped,
+            DiscoveryRailLead::MostRelevant,
             &HashSet::new(),
         )
     })

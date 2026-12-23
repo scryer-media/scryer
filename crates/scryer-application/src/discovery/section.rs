@@ -693,10 +693,7 @@ pub(super) fn continue_discovery_personalized_rail(
             let seed = watched_seeds
                 .iter()
                 .find(|seed| seed.title_id == *title_id)?;
-            listable
-                .into_iter()
-                .filter(|item| seed.matches(item))
-                .collect()
+            seed.members(&listable)
         }
         DiscoveryPersonalizedRail::ForYou => listable,
     };
@@ -704,6 +701,7 @@ pub(super) fn continue_discovery_personalized_rail(
         members,
         context,
         rail.medium_policy(),
+        rail.lead(),
         &claimed,
     ));
     section.total_count = section.items.len() as i64;

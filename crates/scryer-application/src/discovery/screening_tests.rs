@@ -61,6 +61,7 @@ fn rail_and_page(
         items.to_vec(),
         &context,
         DiscoveryPersonalizedRail::ForYou.medium_policy(),
+        DiscoveryPersonalizedRail::ForYou.lead(),
         &HashSet::new(),
     );
     (ids(&rail.items), ids(&page))

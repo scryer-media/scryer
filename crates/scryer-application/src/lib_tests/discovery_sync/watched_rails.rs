@@ -461,6 +461,46 @@ async fn a_watched_rails_page_starts_with_the_home_rail_and_lists_only_its_title
 }
 
 #[tokio::test]
+async fn a_watched_rail_leads_with_what_only_its_title_leads_to() {
+    let (fixture, history) = watched_fixture("watched-rail-closest", 60).await;
+    // The pool's twenty best cards were found through another title as well.
+    add_seed(&fixture, "other", &fixture.movie_library_id, |index| {
+        index < 20
+    })
+    .await;
+    history
+        .play(
+            &fixture.viewer,
+            WATCHED_TITLE_ID,
+            chrono::Duration::hours(1),
+        )
+        .await;
+
+    let home = home_for(&fixture, &fixture.viewer).await;
+    let rail = home
+        .personalized_sections
+        .iter()
+        .find(|section| section.section_id == WATCHED_RAIL_ID)
+        .expect("the watched title names a rail");
+    let rail_keys = rail
+        .items
+        .iter()
+        .map(|item| item.target_key.clone())
+        .collect::<Vec<_>>();
+    assert_eq!(rail_keys, item_keys(20..45));
+
+    let (pages, total_count) = discovery_section_pages(&fixture, |offset| {
+        discovery_section_items_query(WATCHED_RAIL_ID, 25, offset, 25)
+    })
+    .await;
+    assert_eq!(
+        pages.into_iter().flatten().collect::<Vec<_>>(),
+        item_keys((20..60).chain(0..20))
+    );
+    assert_eq!(total_count, 60);
+}
+
+#[tokio::test]
 async fn a_watched_page_opens_only_for_a_title_its_viewer_watched() {
     let (fixture, history) = watched_fixture("watched-rail-access", 60).await;
     let other = movie_viewer(&fixture, "watched-rail-access-other");

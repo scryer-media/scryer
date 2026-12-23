@@ -53,6 +53,13 @@ impl DiscoveryPersonalizedRail {
         }
     }
 
+    pub(super) fn lead(&self) -> DiscoveryRailLead {
+        match self {
+            Self::ForYou | Self::Label(_) => DiscoveryRailLead::MostRelevant,
+            Self::Watched { .. } => DiscoveryRailLead::FewestMatchedTitles,
+        }
+    }
+
     /// What a log line may call this rail. A watched rail's section id names
     /// a title the viewer watched, so only its type is ever logged.
     pub(super) fn log_name<'a>(&self, section_id: &'a str) -> &'a str {
@@ -61,6 +68,18 @@ impl DiscoveryPersonalizedRail {
             Self::Watched { .. } => DISCOVERY_WATCHED_SECTION_TYPE,
         }
     }
+}
+
+/// Which of a rail's items come first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DiscoveryRailLead {
+    /// The most relevant to the library and the viewer.
+    MostRelevant,
+    /// The ones the fewest library titles led to, the most relevant first
+    /// among equals. A rail named after one title leads with what that title
+    /// in particular leads to: an item most of the library leads to is merely
+    /// popular and says little about any one of them.
+    FewestMatchedTitles,
 }
 
 /// How a rail treats a medium the library holds little of. Every rail leaves
@@ -91,6 +110,15 @@ impl DiscoveryWatchedSeed {
             .any(|key| self.subject_keys.contains(key))
     }
 
+    /// The `items` found through this title.
+    pub(super) fn members(&self, items: &[DiscoveryItemRecord]) -> Vec<DiscoveryItemRecord> {
+        items
+            .iter()
+            .filter(|item| self.matches(item))
+            .cloned()
+            .collect()
+    }
+
     fn section_id(&self) -> String {
         format!("{DISCOVERY_WATCHED_SECTION_ID_PREFIX}{}", self.title_id)
     }
@@ -101,11 +129,7 @@ impl DiscoveryWatchedSeed {
         context: &DiscoveryRailContext<'_>,
         emitted_item_keys: &mut HashSet<String>,
     ) -> Option<DiscoverySectionResult> {
-        let members = items
-            .iter()
-            .filter(|item| self.matches(item))
-            .cloned()
-            .collect();
+        let members = self.members(items);
         let mut section = compose_personalized_section(
             self.section_id(),
             DISCOVERY_WATCHED_SECTION_TYPE.to_string(),
@@ -124,6 +148,13 @@ impl DiscoveryWatchedSeed {
         });
         Some(section)
     }
+}
+
+/// How many library titles led to `item`.
+pub(super) fn discovery_item_matched_title_count(item: &DiscoveryItemRecord) -> usize {
+    usize::try_from(item.matched_subject_count)
+        .unwrap_or(0)
+        .max(item.matched_subject_keys.len())
 }
 
 /// The watched rails of a home, latest play first. A seed whose titles do not

@@ -1025,7 +1025,8 @@ pub(super) fn compose_personalized_section(
     emitted_item_keys: &mut HashSet<String>,
 ) -> Option<DiscoverySectionResult> {
     let mut stats = DiscoveryRailStats::default();
-    let eligible = eligible_discovery_rail_items(items, context, emitted_item_keys, &mut stats);
+    let eligible =
+        eligible_discovery_rail_items(items, context, rail.lead(), emitted_item_keys, &mut stats);
 
     let total_count = eligible.len() as i64;
     let (first_window, _) = take_discovery_rail_window(
@@ -1073,6 +1074,7 @@ pub(super) fn compose_personalized_section(
 fn eligible_discovery_rail_items(
     items: Vec<DiscoveryItemRecord>,
     context: &DiscoveryRailContext<'_>,
+    lead: DiscoveryRailLead,
     claimed_item_keys: &HashSet<String>,
     stats: &mut DiscoveryRailStats,
 ) -> Vec<(String, DiscoveryItemRecord)> {
@@ -1114,6 +1116,13 @@ fn eligible_discovery_rail_items(
         eligible.push((key, item));
     }
     sort_personalized_discovery_items(&mut eligible, context);
+    match lead {
+        DiscoveryRailLead::MostRelevant => {}
+        // Stable, so equals stay in relevance order.
+        DiscoveryRailLead::FewestMatchedTitles => {
+            eligible.sort_by_key(|(_, item)| discovery_item_matched_title_count(item));
+        }
+    }
     eligible
 }
 
@@ -1125,10 +1134,12 @@ pub(super) fn compose_discovery_browse_items(
     items: Vec<DiscoveryItemRecord>,
     context: &DiscoveryRailContext<'_>,
     medium_policy: DiscoveryRailMediumPolicy,
+    lead: DiscoveryRailLead,
     claimed_item_keys: &HashSet<String>,
 ) -> Vec<DiscoveryItemRecord> {
     let mut stats = DiscoveryRailStats::default();
-    let mut pending = eligible_discovery_rail_items(items, context, claimed_item_keys, &mut stats);
+    let mut pending =
+        eligible_discovery_rail_items(items, context, lead, claimed_item_keys, &mut stats);
     let mut emitted = Vec::with_capacity(pending.len());
     while !pending.is_empty() {
         let (window, rest) = take_discovery_rail_window(
