@@ -17111,6 +17111,7 @@ const cs: LocaleDictionary = {
   "optical.status.expired": "Vypršelo",
   "optical.status.failed": "Selhalo",
   "optical.status.attentionUnknown": "Tento import vyžaduje pozornost.",
+  "optical.progress.needsYou": "Čeká na vás",
   "optical.progress.starting": "Spouští se čtení disku na pracovním uzlu",
   "optical.progress.workerReadOf":
     "Čtení disku na pracovním uzlu: {{read}} z {{total}}",
@@ -17247,7 +17248,6 @@ const cs: LocaleDictionary = {
   "optical.workers.empty": "Žádný připojený worker nečte disky.",
   "optical.workers.unnamed": "Worker bez názvu",
   "optical.workers.builtIn": "Vestavěný",
-  "optical.title.pending": "Čeká",
   "optical.title.running": "Kopíruje se",
   "optical.title.placed": "V knihovně",
   "optical.title.held": "Pozdrženo",

@@ -19,12 +19,17 @@ import {
 } from "@/components/views/settings/transcoding/transcode-section-card";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
-import type { OpticalDiscFormat } from "@/lib/graphql/optical";
+import type {
+  OpticalDiscFormat,
+  OpticalImport,
+  OpticalImportProgressState,
+} from "@/lib/graphql/optical";
 import { cn } from "@/lib/utils";
 import { getProgressBarColor } from "@/lib/utils/activity-utils";
 import { formatUiDate } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { OPTICAL_DISC_FORMAT_KEYS } from "@/lib/utils/optical-drives";
+import { opticalTitleStagesLine } from "@/lib/utils/optical-import-titles";
 import type { OpticalReadOutcome } from "@/lib/utils/optical-read-outcome";
 import {
   type OpticalImportAction,
@@ -54,6 +59,42 @@ const ACTION_KEYS: Record<Exclude<OpticalImportAction, null>, string> = {
   TRY_MAKEMKV: "optical.action.tryMakemkv",
   RETRY: "label.retry",
 };
+
+/**
+ * Whether an import goes on by itself or waits for the operator. One that is
+ * done or closed has no chip of its own: its status says so.
+ */
+const OVERALL_CHIPS: Record<
+  OpticalImportProgressState,
+  { labelKey: string; tone: ComponentProps<typeof Badge>["tone"] } | null
+> = {
+  RUNNING: { labelKey: "jobs.status.running", tone: "info" },
+  NEEDS_YOU: { labelKey: "optical.progress.needsYou", tone: "warning" },
+  DONE: null,
+  ENDED: null,
+};
+
+/** Where an import stands as a whole, then what it does now. */
+export function OpticalImportChips({
+  overall,
+  presentation,
+}: {
+  overall: OpticalImportProgressState;
+  presentation: OpticalImportPresentation;
+}) {
+  const t = useTranslate();
+  const chip = OVERALL_CHIPS[overall];
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {chip ? (
+        <Badge data-overall={overall} tone={chip.tone}>
+          {t(chip.labelKey)}
+        </Badge>
+      ) : null}
+      <OpticalStatusChip presentation={presentation} />
+    </div>
+  );
+}
 
 /** An import's status as a chip. */
 export function OpticalStatusChip({
@@ -128,6 +169,7 @@ export function OpticalImportRow({
   libraryTitle,
   titleChosen = libraryTitle !== null,
   presentation,
+  overall,
   progress,
   discRelease = null,
   outcome = null,
@@ -146,6 +188,8 @@ export function OpticalImportRow({
   /** Whether a library title is chosen, when its name is not at hand. */
   titleChosen?: boolean;
   presentation: OpticalImportPresentation;
+  /** Where the whole import stands, and its titles by stage. */
+  overall: OpticalImport["progress"];
   progress: OpticalReadProgress | null;
   /** What to say of the disc once its read ended; null while it is needed. */
   discRelease?: string | null;
@@ -165,6 +209,7 @@ export function OpticalImportRow({
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
   const attention = opticalAttentionMessage(presentation.attentionCode, t);
+  const titles = opticalTitleStagesLine(overall.stageCounts, t);
   const closed =
     presentation.status === "completed" ||
     presentation.status === "cancelled" ||
@@ -198,7 +243,18 @@ export function OpticalImportRow({
           ))}
       </TableCell>
       <TableCell className="space-y-1 align-top max-md:col-span-2 max-md:row-start-3 max-md:p-0">
-        <OpticalStatusChip presentation={presentation} />
+        <OpticalImportChips
+          overall={overall.state}
+          presentation={presentation}
+        />
+        {titles ? (
+          <p
+            id={selectorId(id, "titles")}
+            className="text-xs text-[var(--scry-ink2)]"
+          >
+            {titles}
+          </p>
+        ) : null}
         {progress ? (
           <div className="max-w-xs">
             <OpticalReadProgressBar progress={progress} />

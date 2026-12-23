@@ -17059,6 +17059,7 @@ const tr: LocaleDictionary = {
   "optical.status.expired": "Süresi doldu",
   "optical.status.failed": "Başarısız",
   "optical.status.attentionUnknown": "Bu içe aktarma ilgi bekliyor.",
+  "optical.progress.needsYou": "Sizi bekliyor",
   "optical.progress.starting": "Diskin worker üzerinde okunması başlatılıyor",
   "optical.progress.workerReadOf":
     "Disk worker üzerinde okunuyor: {{read}} / {{total}}",
@@ -17195,7 +17196,6 @@ const tr: LocaleDictionary = {
   "optical.workers.empty": "Bağlı hiçbir worker disk okumuyor.",
   "optical.workers.unnamed": "Adsız worker",
   "optical.workers.builtIn": "Yerleşik",
-  "optical.title.pending": "Bekliyor",
   "optical.title.running": "Kopyalanıyor",
   "optical.title.placed": "Kitaplıkta",
   "optical.title.held": "Bekletildi",

@@ -17714,6 +17714,7 @@ const el: LocaleDictionary = {
   "optical.status.expired": "Έληξε",
   "optical.status.failed": "Απέτυχε",
   "optical.status.attentionUnknown": "Αυτή η εισαγωγή χρειάζεται προσοχή.",
+  "optical.progress.needsYou": "Περιμένει εσάς",
   "optical.progress.starting": "Έναρξη ανάγνωσης του δίσκου στον worker",
   "optical.progress.workerReadOf":
     "Ανάγνωση του δίσκου στον worker: {{read}} από {{total}}",
@@ -17854,7 +17855,6 @@ const el: LocaleDictionary = {
   "optical.workers.empty": "Κανένας συνδεδεμένος worker δεν διαβάζει δίσκους.",
   "optical.workers.unnamed": "Worker χωρίς όνομα",
   "optical.workers.builtIn": "Ενσωματωμένος",
-  "optical.title.pending": "Σε αναμονή",
   "optical.title.running": "Αντιγραφή",
   "optical.title.placed": "Στη βιβλιοθήκη",
   "optical.title.held": "Σε αναμονή ελέγχου",

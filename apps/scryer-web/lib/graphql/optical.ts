@@ -358,6 +358,28 @@ export type OpticalReadCause = {
 export type OpticalDiscRelease =
   "NEEDED" | "REMOVABLE" | "EJECTED" | "EJECT_FAILED";
 
+/**
+ * Where an import stands as a whole: it goes on by itself, some of it waits
+ * for the operator, every chosen title not cancelled is in the library, or
+ * it ended without any.
+ */
+export type OpticalImportProgressState =
+  "RUNNING" | "NEEDS_YOU" | "DONE" | "ENDED";
+
+/** Where one chosen title stands on its way from the disc to the library. */
+export type OpticalTitleStage =
+  | "WAITING_FOR_DISC"
+  | "QUEUED"
+  | "PAUSED"
+  | "COPYING"
+  | "ENCODING"
+  | "JOINING"
+  | "PLACING"
+  | "PLACED"
+  | "HELD"
+  | "FAILED"
+  | "CANCELLED";
+
 /** An optical import as the Activity lists it. Its ids are not for display. */
 export type OpticalImport = {
   id: string;
@@ -426,8 +448,12 @@ export type OpticalImport = {
   qualityProfileName: string | null;
   /** What was answered ahead. */
   answers: OpticalImportAnswers;
-  /** The chosen titles by where they stand; a state with none is left out. */
-  titleCounts: { state: OpticalImportTitleState; count: number }[];
+  /** How far it has come, from its disc to the library. */
+  progress: {
+    state: OpticalImportProgressState;
+    /** The chosen titles by stage, in order; a stage with none is left out. */
+    stageCounts: { stage: OpticalTitleStage; count: number }[];
+  };
   /** Whether the viewer may cancel it: its owner or an administrator. */
   viewerCanCancel: boolean;
   expiresAt: string;
@@ -468,7 +494,7 @@ const IMPORT_FIELDS = `
     titleFacet
     qualityProfileName
     answers { acceptUnvouched acceptUnvouchedDefault acceptedBy acceptedAt existingFiles }
-    titleCounts { state count }
+    progress { state stageCounts { stage count } }
     viewerCanCancel
     expiresAt
     updatedAt`;
@@ -737,6 +763,15 @@ export type OpticalImportTitle = {
   reasonCode: string | null;
   /** The facts beside `reasonCode`: fact name to a string or a list. */
   reasonFacts: Record<string, unknown> | null;
+  /** Where it stands, and how far its copy has come while one runs. */
+  progress: {
+    stage: OpticalTitleStage;
+    /** Long scalars, as the API sends them. */
+    copy: {
+      done: number | string | null;
+      total: number | string | null;
+    } | null;
+  };
 };
 
 export const opticalImportTitlesQuery = `query OpticalImportTitles($importId: ID!) {
@@ -746,25 +781,7 @@ export const opticalImportTitlesQuery = `query OpticalImportTitles($importId: ID
     state
     reasonCode
     reasonFacts
-  }
-}`;
-
-/** How far one copying title has come, as its copy last reported it. */
-export type OpticalImportTitleProgress = {
-  discTitleId: string;
-  progress: {
-    /** Long scalars, as the API sends them. */
-    done: number | string | null;
-    total: number | string | null;
-    unit: string | null;
-    estimatedFinishAt: string | null;
-  };
-};
-
-export const opticalImportTitleProgressQuery = `query OpticalImportTitleProgress($importId: ID!) {
-  opticalImportTitleProgress(importId: $importId) {
-    discTitleId
-    progress { done total unit estimatedFinishAt }
+    progress { stage copy { done total } }
   }
 }`;
 

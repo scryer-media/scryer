@@ -17513,6 +17513,7 @@ const pt_BR: LocaleDictionary = {
   "optical.status.expired": "Expirado",
   "optical.status.failed": "Falhou",
   "optical.status.attentionUnknown": "Esta importação precisa de atenção.",
+  "optical.progress.needsYou": "Precisa de você",
   "optical.progress.starting": "Iniciando a leitura do disco no worker",
   "optical.progress.workerReadOf":
     "Lendo o disco no worker: {{read}} de {{total}}",
@@ -17650,7 +17651,6 @@ const pt_BR: LocaleDictionary = {
   "optical.workers.empty": "Nenhum worker conectado lê discos.",
   "optical.workers.unnamed": "Worker sem nome",
   "optical.workers.builtIn": "Integrado",
-  "optical.title.pending": "Aguardando",
   "optical.title.running": "Copiando",
   "optical.title.placed": "Na biblioteca",
   "optical.title.held": "Retido",

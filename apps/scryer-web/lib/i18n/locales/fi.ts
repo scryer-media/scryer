@@ -17289,6 +17289,7 @@ const fi: LocaleDictionary = {
   "optical.status.expired": "Vanhentunut",
   "optical.status.failed": "Epäonnistui",
   "optical.status.attentionUnknown": "Tämä tuonti vaatii huomiota.",
+  "optical.progress.needsYou": "Odottaa sinua",
   "optical.progress.starting": "Aloitetaan levyn lukeminen työntekijällä",
   "optical.progress.workerReadOf":
     "Levyä luetaan työntekijällä: {{read}} / {{total}}",
@@ -17425,7 +17426,6 @@ const fi: LocaleDictionary = {
   "optical.workers.empty": "Mikään yhdistetty worker ei lue levyjä.",
   "optical.workers.unnamed": "Nimetön worker",
   "optical.workers.builtIn": "Sisäänrakennettu",
-  "optical.title.pending": "Odottaa",
   "optical.title.running": "Kopioidaan",
   "optical.title.placed": "Kirjastossa",
   "optical.title.held": "Pidätetty",

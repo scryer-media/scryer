@@ -17364,6 +17364,7 @@ const sv: LocaleDictionary = {
   "optical.status.expired": "Utgången",
   "optical.status.failed": "Misslyckades",
   "optical.status.attentionUnknown": "Den här importen behöver uppmärksamhet.",
+  "optical.progress.needsYou": "Väntar på dig",
   "optical.progress.starting": "Startar läsning av skivan på arbetaren",
   "optical.progress.workerReadOf":
     "Läser skivan på arbetaren: {{read}} av {{total}}",
@@ -17500,7 +17501,6 @@ const sv: LocaleDictionary = {
   "optical.workers.empty": "Ingen ansluten worker läser skivor.",
   "optical.workers.unnamed": "Namnlös worker",
   "optical.workers.builtIn": "Inbyggd",
-  "optical.title.pending": "Väntar",
   "optical.title.running": "Kopierar",
   "optical.title.placed": "I biblioteket",
   "optical.title.held": "Kvarhållen",

@@ -17491,6 +17491,7 @@ const ru: LocaleDictionary = {
   "optical.status.expired": "Истекло",
   "optical.status.failed": "Ошибка",
   "optical.status.attentionUnknown": "Этот импорт требует внимания.",
+  "optical.progress.needsYou": "Требуется ваше участие",
   "optical.progress.starting": "Запускается чтение диска на воркере",
   "optical.progress.workerReadOf":
     "Чтение диска на воркере: {{read}} из {{total}}",
@@ -17628,7 +17629,6 @@ const ru: LocaleDictionary = {
   "optical.workers.empty": "Ни один подключённый воркер не читает диски.",
   "optical.workers.unnamed": "Воркер без имени",
   "optical.workers.builtIn": "Встроенный",
-  "optical.title.pending": "Ожидает",
   "optical.title.running": "Копируется",
   "optical.title.placed": "В библиотеке",
   "optical.title.held": "Задержан",

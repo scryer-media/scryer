@@ -17411,6 +17411,7 @@ const nl: LocaleDictionary = {
   "optical.status.expired": "Verlopen",
   "optical.status.failed": "Mislukt",
   "optical.status.attentionUnknown": "Deze import vraagt aandacht.",
+  "optical.progress.needsYou": "Wacht op jou",
   "optical.progress.starting": "Lezen van de schijf op de worker wordt gestart",
   "optical.progress.workerReadOf":
     "Schijf wordt gelezen op de worker: {{read}} van {{total}}",
@@ -17548,7 +17549,6 @@ const nl: LocaleDictionary = {
   "optical.workers.empty": "Geen verbonden worker leest schijven.",
   "optical.workers.unnamed": "Naamloze worker",
   "optical.workers.builtIn": "Ingebouwd",
-  "optical.title.pending": "Wachtend",
   "optical.title.running": "Kopiëren",
   "optical.title.placed": "In de bibliotheek",
   "optical.title.held": "Vastgehouden",

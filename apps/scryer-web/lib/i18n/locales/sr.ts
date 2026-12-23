@@ -17328,6 +17328,7 @@ const sr: LocaleDictionary = {
   "optical.status.expired": "Истекло",
   "optical.status.failed": "Није успело",
   "optical.status.attentionUnknown": "Овај увоз захтева пажњу.",
+  "optical.progress.needsYou": "Чека на вас",
   "optical.progress.starting": "Покреће се читање диска на воркеру",
   "optical.progress.workerReadOf":
     "Читање диска на воркеру: {{read}} од {{total}}",
@@ -17464,7 +17465,6 @@ const sr: LocaleDictionary = {
   "optical.workers.empty": "Ниједан повезани воркер не чита дискове.",
   "optical.workers.unnamed": "Воркер без имена",
   "optical.workers.builtIn": "Уграђени",
-  "optical.title.pending": "Чека",
   "optical.title.running": "Копира се",
   "optical.title.placed": "У библиотеци",
   "optical.title.held": "Задржано",

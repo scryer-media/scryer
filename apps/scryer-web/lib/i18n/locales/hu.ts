@@ -17359,6 +17359,7 @@ const hu: LocaleDictionary = {
   "optical.status.expired": "Lejárt",
   "optical.status.failed": "Sikertelen",
   "optical.status.attentionUnknown": "Ez az importálás figyelmet igényel.",
+  "optical.progress.needsYou": "Önre vár",
   "optical.progress.starting": "A lemez olvasásának indítása a workeren",
   "optical.progress.workerReadOf":
     "A lemez olvasása a workeren: {{read}} / {{total}}",
@@ -17497,7 +17498,6 @@ const hu: LocaleDictionary = {
     "Egyetlen csatlakoztatott worker sem olvas lemezeket.",
   "optical.workers.unnamed": "Névtelen worker",
   "optical.workers.builtIn": "Beépített",
-  "optical.title.pending": "Várakozik",
   "optical.title.running": "Másolás",
   "optical.title.placed": "A könyvtárban",
   "optical.title.held": "Visszatartva",

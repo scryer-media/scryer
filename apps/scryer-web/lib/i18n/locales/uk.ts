@@ -17356,6 +17356,7 @@ const uk: LocaleDictionary = {
   "optical.status.expired": "Термін минув",
   "optical.status.failed": "Помилка",
   "optical.status.attentionUnknown": "Цей імпорт потребує уваги.",
+  "optical.progress.needsYou": "Потрібна ваша участь",
   "optical.progress.starting": "Запускається читання диска на воркері",
   "optical.progress.workerReadOf":
     "Читання диска на воркері: {{read}} з {{total}}",
@@ -17493,7 +17494,6 @@ const uk: LocaleDictionary = {
   "optical.workers.empty": "Жоден підключений воркер не читає диски.",
   "optical.workers.unnamed": "Воркер без назви",
   "optical.workers.builtIn": "Вбудований",
-  "optical.title.pending": "Очікує",
   "optical.title.running": "Копіюється",
   "optical.title.placed": "У бібліотеці",
   "optical.title.held": "Затримано",

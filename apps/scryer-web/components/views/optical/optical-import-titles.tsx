@@ -8,14 +8,15 @@ import { SECTION_FRAME_CLASS } from "@/components/views/settings/transcoding/tra
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   OpticalImportTitle,
-  OpticalImportTitleState,
+  OpticalTitleStage,
 } from "@/lib/graphql/optical";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { importHoldReasonKey } from "@/lib/utils/download-queue";
 import {
   OPTICAL_READ_DOUBT_KEYS,
-  OPTICAL_TITLE_STATE_KEYS,
+  OPTICAL_TITLE_STAGE_KEYS,
+  opticalTitleBar,
   opticalTitleReadDoubt,
   opticalTitleReasonKey,
   opticalTitleRetryable,
@@ -29,12 +30,17 @@ function retryable(title: OpticalImportTitle): boolean {
   return opticalTitleRetryable(title.state) && !opticalTitleNotDelivered(title);
 }
 
-const STATE_TONE: Record<
-  OpticalImportTitleState,
+const STAGE_TONE: Record<
+  OpticalTitleStage,
   ComponentProps<typeof Badge>["tone"]
 > = {
-  PENDING: "neutral",
-  RUNNING: "info",
+  WAITING_FOR_DISC: "neutral",
+  QUEUED: "neutral",
+  PAUSED: "warning",
+  COPYING: "info",
+  ENCODING: "info",
+  JOINING: "info",
+  PLACING: "info",
   PLACED: "positive",
   HELD: "warning",
   FAILED: "negative",
@@ -42,7 +48,7 @@ const STATE_TONE: Record<
 };
 
 /**
- * The titles confirmed for an import: how far each has come, why one is
+ * The titles confirmed for an import: the stage each is at, why one is
  * held or failed, and trying one again, or all of them, once it ended
  * without its file. A title held because it plays a file its read could
  * not read whole names those files, and its read can be accepted as it is.
@@ -50,7 +56,6 @@ const STATE_TONE: Record<
 export function OpticalImportTitles({
   id,
   titles,
-  percents = new Map(),
   labelOf,
   canRetry,
   retrying,
@@ -60,8 +65,6 @@ export function OpticalImportTitles({
 }: {
   id: string;
   titles: readonly OpticalImportTitle[];
-  /** How far each copying title has come, as a percentage by disc title. */
-  percents?: ReadonlyMap<string, number>;
   /** The disc title's label, or null when the disc no longer lists it. */
   labelOf: (discTitleId: string) => string | null;
   canRetry: boolean;
@@ -147,10 +150,8 @@ export function OpticalImportTitles({
           const reasonKey = title.reasonCode
             ? opticalTitleReasonKey(title.reasonCode, importHoldReasonKey)
             : null;
-          const percent =
-            title.state === "RUNNING"
-              ? (percents.get(title.discTitleId) ?? null)
-              : null;
+          const { stage } = title.progress;
+          const bar = opticalTitleBar(title.progress);
           return (
             <li
               key={title.discTitleId}
@@ -180,13 +181,20 @@ export function OpticalImportTitles({
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <Badge
                   id={selectorId(rowId, "state")}
-                  tone={STATE_TONE[title.state]}
+                  data-stage={stage}
+                  tone={STAGE_TONE[stage]}
                 >
-                  {title.state === "RUNNING" ? (
-                    <LoadingMark className="h-3 w-3" />
-                  ) : null}
-                  {t(OPTICAL_TITLE_STATE_KEYS[title.state])}
+                  {bar ? <LoadingMark className="h-3 w-3" /> : null}
+                  {t(OPTICAL_TITLE_STAGE_KEYS[stage])}
                 </Badge>
+                {bar && bar.percent !== null ? (
+                  <span
+                    id={selectorId(rowId, "percent")}
+                    className="text-xs tabular-nums text-muted-foreground"
+                  >
+                    {bar.percent}%
+                  </span>
+                ) : null}
                 {canRetry && unreadable ? (
                   <Button
                     id={selectorId(rowId, "accept")}
@@ -222,12 +230,12 @@ export function OpticalImportTitles({
                   </Button>
                 ) : null}
               </div>
-              {title.state === "RUNNING" ? (
+              {bar ? (
                 <Progress
                   id={selectorId(rowId, "progress")}
-                  aria-label={t(OPTICAL_TITLE_STATE_KEYS.RUNNING)}
-                  value={percent ?? 0}
-                  indeterminate={percent === null}
+                  aria-label={t(OPTICAL_TITLE_STAGE_KEYS[stage])}
+                  value={bar.percent ?? 0}
+                  indeterminate={bar.percent === null}
                   className="h-1.5 basis-full"
                 />
               ) : null}

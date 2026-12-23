@@ -17661,6 +17661,7 @@ const ro: LocaleDictionary = {
   "optical.status.expired": "Expirat",
   "optical.status.failed": "Eșuat",
   "optical.status.attentionUnknown": "Acest import necesită atenție.",
+  "optical.progress.needsYou": "Așteaptă acțiunea ta",
   "optical.progress.starting": "Se pornește citirea discului pe worker",
   "optical.progress.workerReadOf":
     "Se citește discul pe worker: {{read}} din {{total}}",
@@ -17799,7 +17800,6 @@ const ro: LocaleDictionary = {
   "optical.workers.empty": "Niciun worker conectat nu citește discuri.",
   "optical.workers.unnamed": "Worker fără nume",
   "optical.workers.builtIn": "Integrat",
-  "optical.title.pending": "În așteptare",
   "optical.title.running": "Se copiază",
   "optical.title.placed": "În bibliotecă",
   "optical.title.held": "Reținut",

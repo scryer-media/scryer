@@ -11,6 +11,7 @@ import type {
   OpticalReaderPhase,
   OpticalReadPhase,
   OpticalSelectionPhase,
+  OpticalTitleStage,
 } from "../graphql/optical.ts";
 
 export type {
@@ -19,10 +20,6 @@ export type {
   OpticalReadPhase,
   OpticalSelectionPhase,
 };
-
-/** Where one selected disc title stands after the read. */
-export type OpticalTitleState =
-  "PENDING" | "RUNNING" | "PLACED" | "HELD" | "FAILED" | "CANCELLED";
 
 /** The facts of an import that its status is shown from. */
 export type OpticalImportFacts = {
@@ -42,8 +39,8 @@ export type OpticalImportFacts = {
   readersTried: readonly OpticalReaderKind[];
   /** Whether the drive's worker has MakeMKV ready to read with. */
   makemkvReady: boolean;
-  /** The states the chosen titles are in, in any order. */
-  titleStates: readonly OpticalTitleState[];
+  /** The stages the chosen titles are at, in any order. */
+  titleStages: readonly OpticalTitleStage[];
 };
 
 export type OpticalStatusTone =
@@ -116,17 +113,24 @@ function present(
   };
 }
 
-/** The status after the read, from the selected titles' own states. */
+/** The stages a title goes no further from. */
+const TITLE_ENDS: ReadonlySet<OpticalTitleStage> = new Set([
+  "PLACED",
+  "HELD",
+  "FAILED",
+  "CANCELLED",
+]);
+
+/** The status after the read, from where the selected titles stand. */
 function afterRead(facts: OpticalImportFacts): OpticalImportPresentation {
   if (facts.selectionPhase === "AWAITING") {
     return present("awaitingSelection", "REVIEW", facts);
   }
-  const states = facts.titleStates;
-  const some = (state: OpticalTitleState) => states.includes(state);
+  const some = (stage: OpticalTitleStage) => facts.titleStages.includes(stage);
   // What waits for the operator is said first, though others still copy.
   if (some("FAILED")) return present("titleFailed", "VIEW", facts);
   if (some("HELD")) return present("titleHeld", "VIEW", facts);
-  if (some("RUNNING") || some("PENDING")) {
+  if (facts.titleStages.some((stage) => !TITLE_ENDS.has(stage))) {
     return present("importing", "VIEW", facts);
   }
   if (some("PLACED")) return present("completed", "VIEW", facts);
@@ -369,7 +373,7 @@ export function opticalImportFacts(
     | "readerTotalBytes"
     | "readerPhase"
     | "readersTried"
-    | "titleCounts"
+    | "progress"
   >,
 ): OpticalImportFacts {
   const readerRead = row.readerReadBytes;
@@ -392,7 +396,7 @@ export function opticalImportFacts(
           },
     readersTried: row.readersTried.map((tried) => tried.reader),
     makemkvReady: false,
-    titleStates: row.titleCounts.map(({ state }) => state),
+    titleStages: row.progress.stageCounts.map(({ stage }) => stage),
   };
 }
 

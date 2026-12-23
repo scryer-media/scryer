@@ -17343,6 +17343,7 @@ const nb: LocaleDictionary = {
   "optical.status.expired": "Utløpt",
   "optical.status.failed": "Mislyktes",
   "optical.status.attentionUnknown": "Denne importen trenger oppmerksomhet.",
+  "optical.progress.needsYou": "Venter på deg",
   "optical.progress.starting": "Starter lesing av disken på arbeideren",
   "optical.progress.workerReadOf":
     "Leser disken på arbeideren: {{read}} av {{total}}",
@@ -17479,7 +17480,6 @@ const nb: LocaleDictionary = {
   "optical.workers.empty": "Ingen tilkoblet worker leser plater.",
   "optical.workers.unnamed": "Worker uten navn",
   "optical.workers.builtIn": "Innebygd",
-  "optical.title.pending": "Venter",
   "optical.title.running": "Kopierer",
   "optical.title.placed": "I biblioteket",
   "optical.title.held": "Holdt tilbake",

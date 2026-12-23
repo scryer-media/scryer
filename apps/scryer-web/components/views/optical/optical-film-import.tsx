@@ -1,7 +1,9 @@
 import { Disc3, Film, Tv } from "lucide-react";
 import { ManualDiscFolderSelectionControl } from "@/components/dialogs/manual-disc-selection";
 import { useTranslate } from "@/lib/context/translate-context";
+import type { OpticalImportProgressState } from "@/lib/graphql/optical";
 import { cn } from "@/lib/utils";
+import { selectorId } from "@/lib/utils/dom-ids";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 import type {
   ManualDiscFolder,
@@ -14,8 +16,8 @@ import {
   opticalAttentionMessage,
 } from "@/lib/utils/optical-import-status";
 import {
+  OpticalImportChips,
   OpticalReadProgressBar,
-  OpticalStatusChip,
 } from "@/components/views/optical/optical-import-row";
 
 /** The banner's surface, which follows where the import stands. */
@@ -81,19 +83,25 @@ export function OpticalTargetSummary({
 }
 
 /**
- * Where the read stands, above the title list: the operator can choose while
- * the disc is still read, and the import starts once both are done.
+ * Where the import stands, above the title list: as a whole, its read with
+ * its attempts, and its chosen titles by stage. The operator can choose while
+ * the disc is still read, and the titles go on once both are done.
  */
 export function OpticalReadBanner({
   id,
   presentation,
+  overall,
   progress,
+  lines = [],
   needsTitle = false,
   message = null,
 }: {
   id: string;
   presentation: OpticalImportPresentation;
+  overall: OpticalImportProgressState;
   progress: OpticalReadProgress | null;
+  /** What to say of the read's attempts and the titles, a line each. */
+  lines?: readonly string[];
   /** No library title is chosen yet, so nothing can be chosen from the disc. */
   needsTitle?: boolean;
   /** What is said until the disc is read, instead of the usual sentence. */
@@ -124,7 +132,7 @@ export function OpticalReadBanner({
     >
       <div className="flex flex-wrap items-center gap-2">
         <Disc3 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        <OpticalStatusChip presentation={presentation} />
+        <OpticalImportChips overall={overall} presentation={presentation} />
       </div>
       {ended ? null : (
         <p className="text-[var(--scry-ink2)]">
@@ -139,10 +147,29 @@ export function OpticalReadBanner({
         </p>
       )}
       {progress ? <OpticalReadProgressBar progress={progress} /> : null}
+      <OpticalStandingLines id={selectorId(id, "standing")} lines={lines} />
       {attention ? (
         <p className="text-xs text-[var(--scry-warning-text)]">{attention}</p>
       ) : null}
     </section>
+  );
+}
+
+/** What there is to say of an import's read and its titles, a line each. */
+export function OpticalStandingLines({
+  id,
+  lines,
+}: {
+  id: string;
+  lines: readonly string[];
+}) {
+  if (lines.length === 0) return null;
+  return (
+    <div id={id} className="text-xs text-muted-foreground">
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </div>
   );
 }
 

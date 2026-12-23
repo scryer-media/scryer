@@ -378,6 +378,7 @@ export function OpticalDiscsContainer() {
                   libraryTitle={row.titleName}
                   titleChosen={row.titleId !== null}
                   presentation={served}
+                  overall={row.progress}
                   progress={opticalReadProgress(facts)}
                   discRelease={opticalDiscReleaseMessage(row, t)}
                   outcome={
