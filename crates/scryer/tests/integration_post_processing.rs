@@ -1565,3 +1565,62 @@ async fn latest_job_runs_has_a_row_per_custom_job() {
         assert_eq!(run.display_name, script.name, "runs carry the script name");
     }
 }
+
+#[tokio::test]
+async fn an_unknown_script_facet_is_refused_with_its_reason() {
+    let ctx = TestContext::new().await;
+    let gql = async |query: &str, input: serde_json::Value| -> serde_json::Value {
+        ctx.http_client()
+            .post(ctx.graphql_url())
+            .json(&serde_json::json!({ "query": query, "variables": { "input": input } }))
+            .send()
+            .await
+            .expect("request should succeed")
+            .json()
+            .await
+            .expect("should be valid JSON")
+    };
+    let create = "mutation($input: CreatePostProcessingScriptInput!) {
+        createPostProcessingScript(input: $input) { id appliedFacets }
+    }";
+    let update = "mutation($input: UpdatePostProcessingScriptInput!) {
+        updatePostProcessingScript(input: $input) { id appliedFacets }
+    }";
+    let script = |facets: &[&str]| {
+        serde_json::json!({
+            "name": "Facet fixture",
+            "scriptType": "inline",
+            "scriptContent": "echo fixture",
+            "inlineShellAcknowledged": true,
+            "appliedFacets": facets,
+        })
+    };
+
+    let refused = gql(create, script(&["movie", "unknown"])).await;
+    let extensions = &refused["errors"][0]["extensions"];
+    assert_eq!(extensions["reason"], "SCRIPTS_FACET_INVALID", "{refused}");
+    assert!(
+        ctx.app
+            .list_post_processing_scripts(&admin())
+            .await
+            .expect("list scripts")
+            .is_empty()
+    );
+
+    let created = gql(create, script(&["movie"])).await;
+    let id = &created["data"]["createPostProcessingScript"]["id"];
+    assert!(id.is_string(), "{created}");
+    let refused = gql(
+        update,
+        serde_json::json!({ "id": id, "appliedFacets": ["unknown"] }),
+    )
+    .await;
+    let extensions = &refused["errors"][0]["extensions"];
+    assert_eq!(extensions["reason"], "SCRIPTS_FACET_INVALID", "{refused}");
+    let stored = ctx
+        .app
+        .list_post_processing_scripts(&admin())
+        .await
+        .expect("list scripts");
+    assert_eq!(stored[0].applied_facets, ["movie"]);
+}

@@ -17,6 +17,59 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+/// Why a change to a post-processing script was refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScriptRefusal {
+    /// A submitted facet list names a facet Scryer does not know.
+    FacetInvalid,
+}
+
+impl ScriptRefusal {
+    pub const ALL: &'static [Self] = &[Self::FacetInvalid];
+
+    /// The stable code clients read.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::FacetInvalid => "SCRIPTS_FACET_INVALID",
+        }
+    }
+
+    /// The refusal a code names, or `None` for a code this build does not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|refusal| refusal.code() == code)
+    }
+
+    const fn message(self) -> &'static str {
+        match self {
+            Self::FacetInvalid => "a script's facets must be movie, series or anime",
+        }
+    }
+
+    fn into_app_error(self) -> AppError {
+        AppError::validation_refused(self.code(), self.message())
+    }
+}
+
+/// The stored form of a script's facets. An unknown facet is refused, because
+/// the script would never run for it. One the script already holds may stay, so
+/// it does not block an unrelated edit.
+fn submitted_script_facets(
+    submitted: Vec<String>,
+    stored: &[String],
+) -> crate::AppResult<Vec<String>> {
+    submitted
+        .into_iter()
+        .map(|value| match MediaFacet::parse(&value) {
+            Some(facet) => Ok(facet.as_str().to_string()),
+            None if stored.contains(&value) => Ok(value),
+            None => Err(ScriptRefusal::FacetInvalid.into_app_error()),
+        })
+        .collect()
+}
+
 /// Context passed from the import pipeline into post-processing.
 /// All fields that the caller already has are included here so the
 /// execution engine does not need to re-query the database.
@@ -166,7 +219,8 @@ impl AppUseCase {
     ) -> crate::AppResult<PostProcessingScript> {
         self.require_script_trigger_permission(actor, script.trigger)
             .await?;
-        let script = normalize_script_trigger(script)?;
+        let mut script = normalize_script_trigger(script)?;
+        script.applied_facets = submitted_script_facets(script.applied_facets, &[])?;
         let created = self
             .services
             .customization
@@ -221,7 +275,9 @@ impl AppUseCase {
                 "a script's trigger cannot be changed after it is created".to_string(),
             ));
         }
-        let script = normalize_script_trigger(script)?;
+        let mut script = normalize_script_trigger(script)?;
+        script.applied_facets =
+            submitted_script_facets(script.applied_facets, &stored.applied_facets)?;
         let updated = self
             .services
             .customization
@@ -707,5 +763,42 @@ async fn persist_run_record(app: &AppUseCase, run: PostProcessingScriptRun) {
             title_id = ?title_id,
             "failed to record post-processing script run"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn refusal_codes_are_distinct_prefixed_and_read_back() {
+        let codes: BTreeSet<_> = ScriptRefusal::ALL.iter().map(|it| it.code()).collect();
+        assert_eq!(codes.len(), ScriptRefusal::ALL.len());
+        for refusal in ScriptRefusal::ALL {
+            assert!(refusal.code().starts_with("SCRIPTS_"));
+            assert_eq!(ScriptRefusal::parse(refusal.code()), Some(*refusal));
+        }
+        assert_eq!(ScriptRefusal::parse("SCRIPTS_SOMETHING_ELSE"), None);
+    }
+
+    #[test]
+    fn a_script_takes_known_facets_and_keeps_an_unknown_one_it_already_holds() {
+        let list = |values: &[&str]| values.iter().map(|v| v.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            submitted_script_facets(list(&["Movie", "anime"]), &[]).unwrap(),
+            ["movie", "anime"]
+        );
+        assert!(submitted_script_facets(vec![], &[]).unwrap().is_empty());
+
+        let error = submitted_script_facets(list(&["movie", "unknown"]), &[]).unwrap_err();
+        assert_eq!(error.reason(), Some("SCRIPTS_FACET_INVALID"));
+
+        let stored = list(&["unknown"]);
+        assert_eq!(
+            submitted_script_facets(list(&["unknown", "movie"]), &stored).unwrap(),
+            ["unknown", "movie"]
+        );
+        assert!(submitted_script_facets(list(&["other"]), &stored).is_err());
     }
 }

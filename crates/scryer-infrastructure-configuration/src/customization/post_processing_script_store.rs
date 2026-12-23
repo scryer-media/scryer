@@ -516,9 +516,12 @@ fn row_to_run(row: &SqlRow) -> AppResult<PostProcessingScriptRun> {
     })
 }
 
+/// A facet list that cannot be read is an error: an empty one means every
+/// facet, so reading it as empty would run the script for all of them.
 fn applied_facets(row: &SqlRow) -> AppResult<Vec<String>> {
     let raw = json_text_or(row, "applied_facets", "[]")?;
-    Ok(scryer_codec::json::from_str(&raw).unwrap_or_default())
+    scryer_codec::json::from_str(&raw)
+        .map_err(|error| AppError::Repository(format!("invalid script facets: {error}")))
 }
 
 /// An undecodable schedule reads as no schedule, so the script stays visible
@@ -718,6 +721,39 @@ mod tests {
             .collect::<Vec<_>>();
         by_trigger.sort();
         assert_eq!(by_trigger, vec!["disabled-scheduled", "scheduled"]);
+    }
+
+    #[tokio::test]
+    async fn stored_facets_that_are_unknown_or_unreadable_never_run_for_every_facet() {
+        let (store, pool) = store().await;
+        for (id, stored) in [
+            ("every", "[]"),
+            ("known", r#"["unknown","movie"]"#),
+            ("unknown", r#"["unknown"]"#),
+            ("mixed", r#"["series",7]"#),
+            ("broken", r#"["series""#),
+        ] {
+            store
+                .create_script(script(id, ScriptTrigger::PostImport))
+                .await
+                .expect("create");
+            sqlx::query("UPDATE post_processing_scripts SET applied_facets = ? WHERE id = ?")
+                .bind(stored)
+                .bind(id)
+                .execute(&pool)
+                .await
+                .expect("fixture facets are written");
+        }
+
+        for (facet, expected) in [("movie", vec!["every", "known"]), ("anime", vec!["every"])] {
+            let scripts = store.list_enabled_for_facet(facet).await.expect("facet");
+            let ids = scripts.iter().map(|s| s.id.as_str()).collect::<Vec<_>>();
+            assert_eq!(ids, expected, "{facet}");
+        }
+        assert!(matches!(
+            store.get_script("broken").await,
+            Err(AppError::Repository(_))
+        ));
     }
 
     #[tokio::test]
