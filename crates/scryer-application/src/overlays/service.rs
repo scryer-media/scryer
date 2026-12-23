@@ -2096,7 +2096,7 @@ impl AppUseCase {
     /// Facets turned off for the instance, whose titles overlay passes leave
     /// alone. Read once per pass.
     pub(crate) async fn overlay_excluded_facets(&self) -> AppResult<Vec<MediaFacet>> {
-        Ok(self.disabled_facets().await?.iter().cloned().collect())
+        Ok(self.disabled_facets().await?.to_vec())
     }
 
     // ── Queries and mutations ──────────────────────────────────────────────
@@ -2815,7 +2815,7 @@ impl AppUseCase {
     pub(crate) async fn overlay_pass(&self) -> AppResult<OverlayPass> {
         let overlays = self.require_poster_overlays()?;
         let disabled_facets = self.disabled_facets().await?;
-        let excluded_facets = disabled_facets.iter().cloned().collect();
+        let excluded_facets = disabled_facets.to_vec();
         let settings = overlays.repository.get_settings().await?;
         let shows_dates = self
             .settings_show_lifecycle_deletion_dates(&settings)

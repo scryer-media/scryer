@@ -2588,7 +2588,7 @@ async fn a_transfer_into_a_library_holding_an_unreadable_title_is_refused() {
         let started = fixture
             .start_with(&[&title.id], &confirmed.plan.fingerprint)
             .await;
-        assert_refused_over_unreadable_destination(&started.err().expect("the start is refused"));
+        assert_refused_over_unreadable_destination(&started.expect_err("the start is refused"));
     }
     assert_eq!(
         super::libraries::root_removal_disk_snapshot(fixture.temp.path()),

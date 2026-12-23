@@ -1122,7 +1122,7 @@ async fn a_root_holding_an_unreadable_title_is_not_changed() {
             },
         )
         .await;
-    assert_refused_over_unreadable_titles(&started.err().expect("the start is refused"));
+    assert_refused_over_unreadable_titles(&started.expect_err("the start is refused"));
 
     assert!(!fixture.destination().exists());
     assert_eq!(
@@ -1216,7 +1216,7 @@ async fn an_interrupted_root_change_is_not_resumed_over_an_unreadable_title() {
     fixture.app = with_unreadable_title(&fixture.app, &fixture.library_id, &fixture.root_id).await;
 
     let resumed = fixture.app.resume_location_operation(operation_id).await;
-    assert_refused_over_unreadable_titles(&resumed.err().expect("the resume is refused"));
+    assert_refused_over_unreadable_titles(&resumed.expect_err("the resume is refused"));
 
     let operation = fixture
         .app
