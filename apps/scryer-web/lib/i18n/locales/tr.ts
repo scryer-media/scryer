@@ -14528,6 +14528,7 @@ const tr: LocaleDictionary = {
   "calendar.library": "Kitaplık: {{library}}",
   "calendar.typeLabel": "Tür: {{type}}",
   "calendar.notMonitored": "(Takip edilmiyor)",
+  "calendar.watchOptionsFor": "{{title}} için izleme seçenekleri",
   "calendar.dateAtTime": "{{date}}, {{time}}",
   "oauth.ui.OAuth_application_updated": "OAuth uygulaması güncellendi.",
   "oauth.ui.OAuth_application_created": "OAuth uygulaması oluşturuldu.",

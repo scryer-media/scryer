@@ -14679,6 +14679,7 @@ const fr: LocaleDictionary = {
   "calendar.library": "Bibliothèque : {{library}}",
   "calendar.typeLabel": "Type : {{type}}",
   "calendar.notMonitored": "(Non surveillé)",
+  "calendar.watchOptionsFor": "Options de visionnage pour {{title}}",
   "calendar.dateAtTime": "{{date}} à {{time}}",
   "oauth.ui.OAuth_application_updated": "Application OAuth mise à jour.",
   "oauth.ui.OAuth_application_created": "Application OAuth créée.",

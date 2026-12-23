@@ -14793,6 +14793,7 @@ const nb: LocaleDictionary = {
   "calendar.library": "Bibliotek: {{library}}",
   "calendar.typeLabel": "Type: {{type}}",
   "calendar.notMonitored": "(Ikke overvåket)",
+  "calendar.watchOptionsFor": "Visningsalternativer for {{title}}",
   "calendar.dateAtTime": "{{date}} kl. {{time}}",
   "oauth.ui.OAuth_application_updated": "OAuth-appen er oppdatert.",
   "oauth.ui.OAuth_application_created": "OAuth-appen er opprettet.",

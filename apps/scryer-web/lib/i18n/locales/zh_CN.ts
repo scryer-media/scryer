@@ -12909,6 +12909,7 @@ const zh_CN: LocaleDictionary = {
   "calendar.library": "媒体库：{{library}}",
   "calendar.typeLabel": "类型：{{type}}",
   "calendar.notMonitored": "（未监控）",
+  "calendar.watchOptionsFor": "{{title}} 的观看选项",
   "calendar.dateAtTime": "{{date}} {{time}}",
   "oauth.ui.OAuth_application_updated": "已更新 OAuth 应用程序。",
   "oauth.ui.OAuth_application_created": "已创建 OAuth 应用程序。",

@@ -14770,6 +14770,7 @@ const da: LocaleDictionary = {
   "calendar.library": "Bibliotek: {{library}}",
   "calendar.typeLabel": "Type: {{type}}",
   "calendar.notMonitored": "(Ikke overvåget)",
+  "calendar.watchOptionsFor": "Muligheder for at se {{title}}",
   "calendar.dateAtTime": "{{date}} kl. {{time}}",
   "oauth.ui.OAuth_application_updated": "OAuth-applikation opdateret.",
   "oauth.ui.OAuth_application_created": "OAuth-applikation oprettet.",

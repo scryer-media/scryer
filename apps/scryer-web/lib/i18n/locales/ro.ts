@@ -15067,6 +15067,7 @@ const ro: LocaleDictionary = {
   "calendar.library": "Bibliotecă: {{library}}",
   "calendar.typeLabel": "Tip: {{type}}",
   "calendar.notMonitored": "(Nemonitorizat)",
+  "calendar.watchOptionsFor": "Opțiuni de vizionare pentru {{title}}",
   "calendar.dateAtTime": "{{date}} la {{time}}",
   "oauth.ui.OAuth_application_updated": "Aplicația OAuth a fost actualizată.",
   "oauth.ui.OAuth_application_created": "Aplicația OAuth a fost creată.",

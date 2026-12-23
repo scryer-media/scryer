@@ -14729,6 +14729,7 @@ const fi: LocaleDictionary = {
   "calendar.library": "Kirjasto: {{library}}",
   "calendar.typeLabel": "Tyyppi: {{type}}",
   "calendar.notMonitored": "(Ei valvottu)",
+  "calendar.watchOptionsFor": "Katseluvaihtoehdot: {{title}}",
   "calendar.dateAtTime": "{{date}} klo {{time}}",
   "oauth.ui.OAuth_application_updated": "OAuth-sovellus päivitetty.",
   "oauth.ui.OAuth_application_created": "OAuth-sovellus luotu.",
