@@ -1420,7 +1420,7 @@ fn decide_release_match(
         if let Some(year) = candidate.evidence.episode_release_years.iter().max() {
             latest_air_year.insert(candidate.info.title_id.as_str(), *year);
         }
-        if !crate::acquisition_release_search::evidence_has_episodes(&candidate.evidence) {
+        if !crate::acquisition_release_search::evidence_has_episodes(candidate.evidence) {
             movie_ids.insert(candidate.info.title_id.as_str());
         }
         // The target-biased parse supplies year/projection semantics (it knows
@@ -1460,7 +1460,7 @@ fn decide_release_match(
         // A year range in the name that covers
         // a series' catalog year is that year (`Медный фонарь (2017-2024)`).
         let range_covers =
-            crate::acquisition_release_search::evidence_has_episodes(&candidate.evidence)
+            crate::acquisition_release_search::evidence_has_episodes(candidate.evidence)
                 && candidate.info.year.is_some_and(|title_year| {
                     crate::acquisition_release_search::name_year_range(release_title)
                         .is_some_and(|(start, end)| start <= title_year && title_year <= end)
@@ -2272,7 +2272,7 @@ fn decide_release_match(
                             .iter()
                             .filter(|candidate| {
                                 crate::acquisition_release_search::evidence_has_episodes(
-                                    &candidate.evidence,
+                                    candidate.evidence,
                                 )
                             })
                             .filter(|candidate| {

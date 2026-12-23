@@ -4224,7 +4224,7 @@ mod tests {
         let implied = |path: &str| {
             [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime].map(|facet| {
                 path_to_stored_string(
-                    &implied_title_folder(&facet, &[path.to_string()], &[]).unwrap(),
+                    implied_title_folder(&facet, &[path.to_string()], &[]).unwrap(),
                 )
             })
         };

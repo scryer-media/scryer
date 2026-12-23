@@ -1334,10 +1334,13 @@ impl AppUseCase {
 
         let metadata_hydration_state = if created.title.metadata_fetched_at.is_some() {
             AddTitleHydrationState::Complete
-        } else if (crate::facet_definition(&created.title.facet).metadata_entity == crate::MetadataEntity::Movie)
-            .then(|| movie_title_ref(&created.title).is_some())
-            .unwrap_or_else(|| series_title_ref(&created.title).is_some())
+        } else if if crate::facet_definition(&created.title.facet).metadata_entity
+            == crate::MetadataEntity::Movie
         {
+            movie_title_ref(&created.title).is_some()
+        } else {
+            series_title_ref(&created.title).is_some()
+        } {
             if created.reused_existing {
                 self.services
                     .catalog

@@ -755,7 +755,7 @@ impl MonitoredTitleMatcher {
                 .monitored_by_external_id(source, value)
                 .await?
                 .into_iter()
-                .filter(|title| is_movie(title))
+                .filter(is_movie)
                 .collect::<Vec<_>>();
             if matches.len() == 1
                 && let Some(title) = matches.pop()
