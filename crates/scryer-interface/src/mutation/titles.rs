@@ -99,6 +99,7 @@ fn resolved_title_options(
     })
     .map_err(to_gql_error)?;
 
+    let definition = scryer_application::facet_definition(facet);
     let min_availability = match min_availability {
         MaybeUndefined::Undefined => None,
         MaybeUndefined::Null => Some(None),
@@ -113,7 +114,7 @@ fn resolved_title_options(
             Some(Some(value))
         }
     };
-    if facet != &MediaFacet::Movie && min_availability.is_some() {
+    if !definition.has_release_windows && min_availability.is_some() {
         return Err(validation_error(
             scryer_interface_core::refusal::INTERFACE_MINIMUM_AVAILABILITY_FACET_UNSUPPORTED,
             "minAvailability is only valid for movie titles",
@@ -125,7 +126,7 @@ fn resolved_title_options(
         MaybeUndefined::Null => Some(None),
         MaybeUndefined::Value(value) => Some(Some(value)),
     };
-    if *facet == MediaFacet::Movie && use_season_folders.is_some() {
+    if !definition.has_episodes && use_season_folders.is_some() {
         return Err(validation_error(
             scryer_interface_core::refusal::INTERFACE_SEASON_FOLDERS_FACET_UNSUPPORTED,
             "useSeasonFolders is only valid for series and anime titles",
@@ -138,7 +139,7 @@ fn resolved_title_options(
         MaybeUndefined::Null => Some(None),
         MaybeUndefined::Value(value) => Some(Some(value.into_domain())),
     };
-    if *facet == MediaFacet::Movie && release_numbering.is_some() {
+    if !definition.has_episodes && release_numbering.is_some() {
         return Err(validation_error(
             scryer_interface_core::refusal::INTERFACE_RELEASE_NUMBERING_FACET_UNSUPPORTED,
             "releaseNumbering is only valid for series and anime titles",
@@ -151,7 +152,7 @@ fn resolved_title_options(
         MaybeUndefined::Null => Some(None),
         MaybeUndefined::Value(value) => Some(Some(value.into_domain())),
     };
-    if *facet == MediaFacet::Movie && library_numbering.is_some() {
+    if !definition.has_episodes && library_numbering.is_some() {
         return Err(validation_error(
             scryer_interface_core::refusal::INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED,
             "libraryNumbering is only valid for series and anime titles",
@@ -163,7 +164,7 @@ fn resolved_title_options(
         MaybeUndefined::Null => Some(None),
         MaybeUndefined::Value(value) => Some(Some(monitor_selection_from_input(value))),
     };
-    if *facet == MediaFacet::Movie && monitor_selection.is_some() {
+    if !definition.has_episodes && monitor_selection.is_some() {
         return Err(validation_error(
             scryer_interface_core::refusal::INTERFACE_MONITOR_SELECTION_FACET_UNSUPPORTED,
             "monitorSelection is only valid for series and anime titles",
