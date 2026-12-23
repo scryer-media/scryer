@@ -49,7 +49,11 @@ export const BETA_DOWNLOAD_CLIENT_TYPES: ReadonlySet<string> = new Set([
 
 export const DEFAULT_DOWNLOAD_CLIENT_TYPE = "weaver";
 
-export const BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS: Record<string, string> = {
+/// The name of each client type the web knows.
+export const KNOWN_DOWNLOAD_CLIENT_TYPE_LABELS: Record<
+  KnownDownloadClientType,
+  string
+> = {
   nzbget: "NZBGet",
   sabnzbd: "SABnzbd",
   weaver: "Weaver",
@@ -57,6 +61,9 @@ export const BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS: Record<string, string> = {
   http: "HTTP",
   torbox: "TorBox",
   infinidysk: "InfiniDysk",
+  deluge: "Deluge",
+  transmission: "Transmission",
+  rtorrent: "rTorrent",
 };
 
 function builtInField(

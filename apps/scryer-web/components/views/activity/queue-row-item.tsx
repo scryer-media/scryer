@@ -36,6 +36,7 @@ import {
 } from "@/lib/utils/activity-utils";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { downloadClientTypeLabel } from "@/lib/utils/download-clients";
 import { LoadingMark } from "@/components/common/loading-mark";
 import {
   diskSpaceReason,
@@ -102,6 +103,7 @@ export const QueueRowItem = memo(function QueueRowItem({
   onMarkFailedOnly,
   onRequestDelete,
 }: QueueRowItemProps) {
+  const clientTypeLabel = downloadClientTypeLabel(queueItem.clientType);
   return (
     <div
       id={selectorId("activity", activeTab, "row", rowSelectorKey)}
@@ -136,8 +138,7 @@ export const QueueRowItem = memo(function QueueRowItem({
               releaseTitle={row.releaseTitle}
             />
             <p className="mt-1 text-xs text-muted-foreground">
-              {queueItem.clientName || queueItem.clientType} •{" "}
-              {queueItem.clientType}
+              {queueItem.clientName || clientTypeLabel} • {clientTypeLabel}
               {queueItem.sourceProvider ? (
                 <span
                   data-ui="activity-source-provider"

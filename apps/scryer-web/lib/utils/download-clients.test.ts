@@ -9,6 +9,7 @@ import {
   defaultDownloadClientConfigValuesForFields,
   downloadClientConfigFieldValue,
   downloadClientConnectionTestBlocker,
+  downloadClientTypeLabel,
   isFileBackedDownloadClientConfigField,
   isApiKeyDownloadClientType,
   isBetaDownloadClientType,
@@ -607,4 +608,11 @@ test("InfiniDysk is offered as a server client that saves its API key", () => {
   );
   assert.equal(values.get("api_key")?.secretValue, "synthetic-infinidysk-key");
   assert.equal(values.get("client_type")?.stringValue, "infinidysk");
+});
+
+test("a client type reads as its product name, and any other plugin type as itself", () => {
+  assert.equal(downloadClientTypeLabel("qbittorrent"), "qBittorrent");
+  assert.equal(downloadClientTypeLabel("SABnzbd"), "SABnzbd");
+  assert.equal(downloadClientTypeLabel("rtorrent"), "rTorrent");
+  assert.equal(downloadClientTypeLabel("some-plugin"), "some-plugin");
 });

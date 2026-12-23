@@ -49,6 +49,7 @@ import {
   importTitleHref,
   isWaitingForDiskSpace,
 } from "@/lib/utils/import-row";
+import { downloadClientTypeLabel } from "@/lib/utils/download-clients";
 
 export type QueueTableRowProps = {
   queueItem: DownloadQueueItem;
@@ -193,6 +194,7 @@ export const QueueTableRow = memo(function QueueTableRow({
     }
   }, [isExpanded, measureElement]);
 
+  const clientTypeLabel = downloadClientTypeLabel(queueItem.clientType);
   return (
     <Fragment>
       <TableRow
@@ -234,11 +236,9 @@ export const QueueTableRow = memo(function QueueTableRow({
         </TableCell>
         <TableCell className="w-[13%] align-middle">
           <p className="break-words whitespace-normal text-sm">
-            {queueItem.clientName || queueItem.clientType}
+            {queueItem.clientName || clientTypeLabel}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {queueItem.clientType}
-          </p>
+          <p className="text-xs text-muted-foreground">{clientTypeLabel}</p>
         </TableCell>
         <TableCell className="w-[15%] align-middle">
           <ActivityQueueStatusBadge

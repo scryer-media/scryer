@@ -9,7 +9,7 @@ import type {
 import {
   API_KEY_DOWNLOAD_CLIENT_TYPES,
   BUILT_IN_DOWNLOAD_CLIENT_CONFIG_FIELDS,
-  BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS,
+  KNOWN_DOWNLOAD_CLIENT_TYPE_LABELS,
   BUILT_IN_DOWNLOAD_CLIENT_TYPES,
   HOSTLESS_DOWNLOAD_CLIENT_TYPES,
   SETUP_WIZARD_HOSTLESS_DOWNLOAD_CLIENT_TYPES,
@@ -50,6 +50,15 @@ export function knownDownloadClientType(
   return (
     KNOWN_DOWNLOAD_CLIENT_TYPES.find((known) => known === normalized) ?? null
   );
+}
+
+/**
+ * What to call a client of this type: its name for a type the web knows, and
+ * the type itself for any other plugin client.
+ */
+export function downloadClientTypeLabel(clientType: string): string {
+  const known = knownDownloadClientType(clientType);
+  return known ? KNOWN_DOWNLOAD_CLIENT_TYPE_LABELS[known] : clientType.trim();
 }
 
 /** How a known client asks for a username and password beside its own fields. */
@@ -242,7 +251,7 @@ export function buildDownloadClientTypeOptions(
   const options: DownloadClientTypeOption[] =
     BUILT_IN_DOWNLOAD_CLIENT_TYPES.map((value) => ({
       value,
-      label: BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS[value],
+      label: KNOWN_DOWNLOAD_CLIENT_TYPE_LABELS[value],
       ...(BUILT_IN_DOWNLOAD_CLIENT_CONFIG_FIELDS[value]
         ? { configFields: BUILT_IN_DOWNLOAD_CLIENT_CONFIG_FIELDS[value] }
         : {}),

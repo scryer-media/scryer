@@ -69,10 +69,13 @@ import type {
 } from "@/lib/types";
 import type { Translate } from "@/components/root/types";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { useReleaseHeldSources } from "@/lib/hooks/use-release-held-sources";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
+import { formatUiTime } from "@/lib/utils/date-format";
+import { downloadClientTypeLabel } from "@/lib/utils/download-clients";
 import { downloadQueueItemIdentityKey } from "@/lib/utils/download-queue";
 import {
   activityStatusRank,
@@ -330,7 +333,7 @@ function ActivityClientFilterSection({
             <label
               key={option.clientId}
               className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-accent/50"
-              title={`${option.clientName} • ${option.clientType}`}
+              title={`${option.clientName} • ${downloadClientTypeLabel(option.clientType)}`}
             >
               <Checkbox
                 checked={isSelected}
@@ -341,7 +344,10 @@ function ActivityClientFilterSection({
                 typeValue={option.clientType}
                 className="h-[14px] w-[14px] shrink-0"
               />
-              <span>{option.clientName || option.clientType}</span>
+              <span>
+                {option.clientName ||
+                  downloadClientTypeLabel(option.clientType)}
+              </span>
             </label>
           );
         })}
@@ -397,6 +403,7 @@ export function ActivityView({
   const navigate = useNavigate();
   // The one rule that picks cards or the table, for every list on the page. A
   // breakpoint class on one of them would leave widths that show neither.
+  const dateTimeFormat = useUiDateTimeFormat();
   const isMobile = useIsMobile();
   const itemMenu = useItemMenu();
   const {
@@ -1509,10 +1516,7 @@ export function ActivityView({
               <div>{status}</div>
               <div className="text-xs text-muted-foreground">
                 {t("jobs.custom.started")}{" "}
-                {new Date(startedAt).toLocaleTimeString([], {
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}
+                {formatUiTime(startedAt, dateTimeFormat)}
               </div>
             </TableCell>
             <TableCell>
@@ -1854,10 +1858,7 @@ export function ActivityView({
                             </div>
                             <div className="mt-1 text-xs text-muted-foreground">
                               {t("jobs.custom.started")}{" "}
-                              {new Date(startedAt).toLocaleTimeString([], {
-                                hour: "numeric",
-                                minute: "2-digit",
-                              })}
+                              {formatUiTime(startedAt, dateTimeFormat)}
                             </div>
                             {progress === null ? (
                               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
