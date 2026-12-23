@@ -185,6 +185,71 @@ mod requests {
         );
     }
 
+    /// A DVD's title is asked for by its number on the disc and every cell
+    /// it plays, and refused where MakeMKV's title of that number differs.
+    #[test]
+    fn a_dvd_title_is_asked_for_by_its_number_and_cells() {
+        use scryer_media_types::{DiscMetadata, DiscSegment, DiscTitle, DvdCell};
+        let title = |id: &str, cells: u32| DiscTitle {
+            id: id.into(),
+            segments: (0..cells)
+                .map(|at| DiscSegment {
+                    path: format!("VIDEO_TS/VTS_01_TITLE.VOB#{at}-{at}"),
+                    dvd_cell: Some(DvdCell {
+                        first_sector: at,
+                        last_sector: at,
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let disc = DiscMetadata {
+            disc_type: "dvd".into(),
+            titles: vec![
+                title("1", 3),
+                title("2", 1),
+                title("3", 2),
+                title("4", 2),
+                // Held for its navigation: no cell of it is known.
+                title("5", 0),
+            ],
+            ..Default::default()
+        };
+        let listed = |index, number, clips: &[u32], bytes| ScannedTitle {
+            source: ScannedSource::Title { number },
+            ..scanned(index, number, clips, bytes)
+        };
+        let scan = TitleScan {
+            count: 4,
+            titles: vec![
+                listed(0, 3, &[1, 3], None),
+                listed(1, 1, &[1, 2, 3], Some(9_000)),
+                listed(2, 4, &[1, 2], None),
+                listed(3, 5, &[1], None),
+            ],
+        };
+        let listing = folder::Listing { files: Vec::new() };
+        let request = |number, clips: &[u32], bytes| {
+            Ok(TitleRequest {
+                source: TitleSource::Title { number },
+                clips: clips.to_vec(),
+                max_bytes: title_cap(bytes),
+            })
+        };
+        assert_eq!(
+            chosen_requests(&disc, &listing, &scan, |_| true),
+            [
+                ("1".to_string(), request(1, &[1, 2, 3], 9_000)),
+                ("2".to_string(), Err(OpticalTitleReason::NotListed)),
+                ("3".to_string(), Err(OpticalTitleReason::ClipsDiffer)),
+                ("4".to_string(), request(4, &[1, 2], 2 * 2048)),
+                ("5".to_string(), Err(OpticalTitleReason::NotMapped)),
+            ]
+        );
+    }
+
     #[test]
     fn a_missing_scan_asks_for_one() {
         let scratch = tempfile::tempdir().unwrap();

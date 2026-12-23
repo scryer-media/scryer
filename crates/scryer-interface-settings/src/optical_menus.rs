@@ -486,8 +486,6 @@ pub enum OpticalMenuFetchValue {
     Fetched,
     /// The worker's MakeMKV has no registration.
     NoRegistration,
-    /// The disc is no Blu-ray.
-    NotBluRay,
     /// The worker does not fetch menus.
     NotSupported,
     /// MakeMKV's library is not installed on the worker.
@@ -500,6 +498,8 @@ pub enum OpticalMenuFetchValue {
     ClipNotFound,
     /// MakeMKV did not decrypt a clip.
     DecryptFailed,
+    /// The menu is encrypted, and MakeMKV could not decrypt it before the read.
+    Scrambled,
     /// The disc could not be read.
     DiscUnreadable,
     /// The menu's clips are larger than Scryer takes.
@@ -523,13 +523,13 @@ impl From<OpticalMenuFetch> for OpticalMenuFetchValue {
         match value {
             OpticalMenuFetch::Fetched => Self::Fetched,
             OpticalMenuFetch::NoRegistration => Self::NoRegistration,
-            OpticalMenuFetch::NotBluRay => Self::NotBluRay,
             OpticalMenuFetch::NotSupported => Self::NotSupported,
             OpticalMenuFetch::LibraryMissing => Self::LibraryMissing,
             OpticalMenuFetch::OpenFailed => Self::OpenFailed,
             OpticalMenuFetch::TimedOut => Self::TimedOut,
             OpticalMenuFetch::ClipNotFound => Self::ClipNotFound,
             OpticalMenuFetch::DecryptFailed => Self::DecryptFailed,
+            OpticalMenuFetch::Scrambled => Self::Scrambled,
             OpticalMenuFetch::DiscUnreadable => Self::DiscUnreadable,
             OpticalMenuFetch::TooLarge => Self::TooLarge,
             OpticalMenuFetch::NoMenu => Self::NoMenu,

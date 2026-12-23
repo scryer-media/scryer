@@ -1,7 +1,7 @@
-//! A disc's menu fetched ahead of its read: once a Blu-ray is inspected, its
-//! worker is asked for the clips the menu is drawn from, decrypted through
-//! MakeMKV's library, and the menu is drawn from them with the reader and
-//! renderer a read's own files go through.
+//! A disc's menu fetched ahead of its read: once a disc is inspected, its
+//! worker is asked for the files the menu is drawn from, decrypted with the
+//! installed MakeMKV where they are encrypted, and the menu is drawn from
+//! them with the reader and renderer a read's own files go through.
 //!
 //! The clips are never files of a read. They are kept as the worker sent
 //! them, one verified frame in [`MENU_CLIPS_FILE`], never looked up as an
@@ -45,13 +45,13 @@ pub fn faulted_fetch(reason: &MenuClipsReason) -> OpticalMenuFetch {
     };
     match fault {
         MenuClipsFault::NoRegistration => OpticalMenuFetch::NoRegistration,
-        MenuClipsFault::NotBluRay => OpticalMenuFetch::NotBluRay,
         MenuClipsFault::NotSupported => OpticalMenuFetch::NotSupported,
         MenuClipsFault::LibraryMissing => OpticalMenuFetch::LibraryMissing,
         MenuClipsFault::OpenFailed => OpticalMenuFetch::OpenFailed,
         MenuClipsFault::TimedOut => OpticalMenuFetch::TimedOut,
         MenuClipsFault::ClipNotFound => OpticalMenuFetch::ClipNotFound,
         MenuClipsFault::DecryptFailed => OpticalMenuFetch::DecryptFailed,
+        MenuClipsFault::Scrambled => OpticalMenuFetch::Scrambled,
         MenuClipsFault::DiscUnreadable => OpticalMenuFetch::DiscUnreadable,
         MenuClipsFault::TooLarge => OpticalMenuFetch::TooLarge,
         MenuClipsFault::NoMenu => OpticalMenuFetch::NoMenu,
@@ -196,12 +196,15 @@ pub(super) fn background_source_blocking(
     source: &TranscodeSource,
     tree: &Path,
 ) -> Option<TranscodeSource> {
-    let (OpticalPreviewRequest::Background { .. }, TranscodeSource::File { path, .. }) =
+    let (OpticalPreviewRequest::Background { .. }, TranscodeSource::Extents(extents)) =
         (request, source)
     else {
         return None;
     };
-    let wanted = path.strip_prefix(tree).ok()?.to_str()?;
+    let [played] = extents.as_slice() else {
+        return None;
+    };
+    let wanted = played.path.strip_prefix(tree).ok()?.to_str()?;
     let file = folder::import_folder(scratch, id)?.join(MENU_CLIPS_FILE);
     let frame = scryer_disk::Disk::process().read_blocking(&file).ok()?;
     let clips = scryer_transcode_link::menu_clips::decode(&frame).ok()?;
@@ -210,10 +213,12 @@ pub(super) fn background_source_blocking(
     let mut offset = (frame.len() as u64).checked_sub(total)?;
     for (clip, _) in clips.iter() {
         if clip.path.eq_ignore_ascii_case(wanted) {
+            // A clip is held from its start on, and not always to its end.
+            let length = clip.length.checked_sub(played.offset)?.min(played.length);
             return Some(TranscodeSource::Extents(vec![SourceExtent {
                 path: file,
-                offset,
-                length: clip.length,
+                offset: offset.checked_add(played.offset)?,
+                length,
             }]));
         }
         offset = offset.checked_add(clip.length)?;
@@ -335,8 +340,9 @@ mod fetching {
         ) -> Result<Vec<u8>, Ended> {
             let known = |outcome| Err(Ended::Known(outcome));
             match row.disc_type {
-                Some(OpticalDiscType::BluRay | OpticalDiscType::Uhd) => {}
-                Some(OpticalDiscType::Dvd) | None => return known(OpticalMenuFetch::NotBluRay),
+                Some(OpticalDiscType::BluRay | OpticalDiscType::Uhd | OpticalDiscType::Dvd) => {}
+                // No disc of a kind that has a menu.
+                None => return Err(Ended::Untold),
             }
             let Some(fingerprint) = row
                 .disc_fingerprint

@@ -1295,13 +1295,7 @@ mod prepare {
             _ => super::super::titles::probe_stored_navigation_blocking(scratch, id)?.1,
         };
         let tree = folder::tree_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
-        // A disc path as the read spelled it, and its length.
-        let by_path: std::collections::HashMap<String, &super::super::folder::ListedFile> = listing
-            .files
-            .iter()
-            .map(|file| (file.path.to_ascii_uppercase(), file))
-            .collect();
-        let listed = |path: &str| by_path.get(&path.to_ascii_uppercase()).copied();
+        let streams = super::super::titles::StreamFiles::of(&listing);
         let title_of = |title_id: &str| -> Result<&DiscTitle, &'static str> {
             disc.titles
                 .iter()
@@ -1326,18 +1320,15 @@ mod prepare {
         };
         let extents = |title: &DiscTitle| -> Result<TranscodeSource, &'static str> {
             let mut extents = Vec::with_capacity(title.segments.len());
-            for (index, segment) in title.segments.iter().enumerate() {
-                let file = listed(&segment.path).ok_or(refusal::READ_INCOMPLETE)?;
-                let item = title.play_items.get(index);
-                let offset = item.and_then(|item| item.byte_offset).unwrap_or(0);
-                let length = item
-                    .and_then(|item| item.byte_length)
-                    .unwrap_or_else(|| file.length.saturating_sub(offset));
-                extents.push(SourceExtent {
-                    path: tree.join(&file.path),
-                    offset,
-                    length,
-                });
+            for index in 0..title.segments.len() {
+                let played = streams
+                    .played(title, index)
+                    .ok_or(refusal::READ_INCOMPLETE)?;
+                extents.extend(played.into_iter().map(|range| SourceExtent {
+                    path: tree.join(range.path),
+                    offset: range.offset,
+                    length: range.length,
+                }));
             }
             if extents.is_empty() {
                 return Err(refusal::PREVIEW_NOT_FOUND);
@@ -1356,7 +1347,9 @@ mod prepare {
                     .get(*page as usize)
                     .and_then(|page| page.background.as_ref())
                     .ok_or(refusal::PREVIEW_NOT_FOUND)?;
-                let file = listed(&background.clip).ok_or(refusal::PREVIEW_NOT_FOUND)?;
+                let played = streams
+                    .background(&background.clip)
+                    .ok_or(refusal::PREVIEW_NOT_FOUND)?;
                 let stills = command::Stills {
                     frames: vec![(background.time_seconds.max(0.0) * 1e6) as u64],
                     tile: None,
@@ -1365,10 +1358,11 @@ mod prepare {
                 };
                 let count = sheets(&stills);
                 Ok((
-                    TranscodeSource::File {
-                        path: tree.join(&file.path),
-                        size: file.length,
-                    },
+                    TranscodeSource::Extents(vec![SourceExtent {
+                        path: tree.join(played.path),
+                        offset: played.offset,
+                        length: played.length,
+                    }]),
                     still_spec(source_of(dvd.then_some(DvdVideoCodec::Mpeg2)), stills),
                     count,
                 ))

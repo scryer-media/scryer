@@ -34,7 +34,7 @@ export type OpticalReaderOption = {
   unavailable: string | null;
 };
 
-type ReadRow = Pick<OpticalImport, "state" | "readPhase" | "discType"> & {
+type ReadRow = Pick<OpticalImport, "state" | "readPhase"> & {
   readersTried: readonly Pick<
     OpticalImport["readersTried"][number],
     "reader" | "endCode"
@@ -129,9 +129,9 @@ export function opticalCanReadAgain(
 }
 
 /**
- * The reader picker: Automatic, FreeMKV and MakeMKV. MakeMKV reads no DVD,
- * and once a read found MakeMKV unregistered it stays unavailable here; the
- * server refuses it the same way.
+ * The reader picker: Automatic, FreeMKV and MakeMKV. Once a read found
+ * MakeMKV unregistered it stays unavailable here; the server refuses it the
+ * same way.
  */
 export function opticalReaderOptions(row: ReadRow): OpticalReaderOption[] {
   const makemkvUnregistered = row.readersTried.some(
@@ -144,12 +144,9 @@ export function opticalReaderOptions(row: ReadRow): OpticalReaderOption[] {
     { reader: "FREE_MKV", unavailable: null },
     {
       reader: "MAKE_MKV",
-      unavailable:
-        row.discType === "DVD"
-          ? "OPTICAL_READER_UNSUITED"
-          : makemkvUnregistered
-            ? "OPTICAL_READER_REGISTRATION_REQUIRED"
-            : null,
+      unavailable: makemkvUnregistered
+        ? "OPTICAL_READER_REGISTRATION_REQUIRED"
+        : null,
     },
   ];
 }

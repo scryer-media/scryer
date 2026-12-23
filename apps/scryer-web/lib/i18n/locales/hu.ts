@@ -17195,7 +17195,7 @@ const hu: LocaleDictionary = {
     "Amíg ki van kapcsolva, egy meghajtó sem jelenik meg, és lemez sem olvasható.",
   "optical.settings.autoFallback": "Visszalépés MakeMKV-re",
   "optical.settings.autoFallbackHelp":
-    "Ha a FreeMKV nem tud beolvasni egy Blu-rayt, a MakeMKV-regisztrációval rendelkező feldolgozó magától megpróbálja a MakeMKV-t.",
+    "Ha a FreeMKV nem tud beolvasni egy lemezt, a MakeMKV-regisztrációval rendelkező feldolgozó magától megpróbálja a MakeMKV-t.",
   "optical.settings.ejectAfterRead": "Kiadás olvasás után",
   "optical.settings.ejectAfterReadHelp":
     "A tálca kinyitása, miután egy lemez sikeresen beolvasásra került.",
@@ -17232,7 +17232,7 @@ const hu: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "A feldolgozón nem érhető el lemezolvasó.",
   "optical.refusal.readerKeysMissing":
-    "A FreeMKV-nek kulcsfájlra van szüksége a lemez olvasásához.",
+    "A FreeMKV nem tudja visszafejteni ezt a lemezt. Olvassa be regisztrált MakeMKV-vel, vagy Blu-ray esetén adjon kulcsfájlt a FreeMKV-nek.",
   "optical.refusal.readerRegistrationRequired":
     "A MakeMKV-nek regisztrációs kulcsra van szüksége a lemez olvasásához.",
   "optical.refusal.readerCannotOpen": "Az olvasó nem tudta megnyitni a lemezt.",
@@ -17425,7 +17425,7 @@ const hu: LocaleDictionary = {
     "A teljes lemez a Scryerhez kerül, mert egy korábbi beolvasás már elküldte egy részét.",
   "optical.copy.selectedTitles": "Csak az általam választott címek (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "Blu-ray és UHD lemezekhez. A címeket az olvasás előtt választja ki. A lemezmenühöz, a képekhez és a részletekhez a teljes lemez kell, egy cím későbbi hozzáadásához pedig újra szükség van a lemezre.",
+    "A címeket az olvasás előtt választja ki. A lemezmenühöz, a képekhez és a részletekhez a teljes lemez kell, egy cím későbbi hozzáadásához pedig újra szükség van a lemezre.",
   "optical.copy.chosenBanner":
     "Csak a kiválasztott címek beolvasása történik meg. Másik cím későbbi hozzáadásához újra szükség van a lemezre.",
   "optical.copy.scan": "Címek listázása",
@@ -17532,8 +17532,6 @@ const hu: LocaleDictionary = {
     "Egyik kiválasztott cím sem vár olyan fájlra, amelyet a beolvasás nem tudott teljesen beolvasni, így nincs mit elfogadni.",
   "optical.refusal.noTranscodePolicy":
     "A cím minőségi profiljának nincs átkódolási szabályzata, ezért a lemez egyetlen címe sem másolható.",
-  "optical.refusal.readerUnsuited":
-    "Ez az olvasó nem tudja olvasni ezt a lemezt. A MakeMKV nem olvas DVD-t.",
   "optical.workers.title": "Lemezolvasás",
   "optical.workers.help":
     "Olvas-e a Scryer lemezeket az egyes workereken, és milyen olvasói vannak az egyes workereknek.",
@@ -17635,6 +17633,8 @@ const hu: LocaleDictionary = {
   "optical.cause.noEnd": "Az olvasó leállt, de nem jelezte, hogyan végzett.",
   "optical.cause.noTree":
     "Az olvasó végzett, de nem hagyott használható másolatot a lemezről.",
+  "optical.cause.imageNotUnpacked":
+    "A feldolgozó nem tudta kicsomagolni az olvasó által készített lemezmásolatot.",
   "optical.cause.scanTimedOut":
     "A lemez címeinek listázása túl sokáig tartott.",
   "optical.cause.scanTooLarge":
@@ -17697,7 +17697,7 @@ const hu: LocaleDictionary = {
   "optical.read.readerLabel": "Olvasó a következő olvasáshoz",
   "optical.read.readerAutomatic": "Automatikus",
   "optical.read.readerAutomaticHelp":
-    "Először FreeMKV, majd Blu-ray esetén MakeMKV, ha az automatikus váltás be van kapcsolva.",
+    "Először FreeMKV, majd MakeMKV, ha az automatikus váltás be van kapcsolva.",
   "optical.read.readerAlone": "Csak ez az olvasó fut, váltás nélkül.",
   "optical.read.again": "Újraolvasás",
   "optical.attempt.of": "{{attempt}}. próbálkozás, legfeljebb {{most}}",

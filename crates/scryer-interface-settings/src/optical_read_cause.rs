@@ -54,6 +54,12 @@ pub enum OpticalReadCauseKindValue {
     /// The reader exited well and left no copy the worker can use.
     #[graphql(name = "READ_READER_NO_TREE")]
     ReaderNoTree,
+    /// The reader's copy is a disc image the worker could not read.
+    #[graphql(name = "READ_IMAGE_UNREADABLE")]
+    ImageUnreadable,
+    /// The files of the reader's disc image could not be written to the worker's scratch.
+    #[graphql(name = "READ_IMAGE_NOT_UNPACKED")]
+    ImageNotUnpacked,
     /// Listing the disc's titles ran past its time bound.
     #[graphql(name = "READ_SCAN_TIMED_OUT")]
     ScanTimedOut,
@@ -149,6 +155,8 @@ impl From<OpticalReadCauseKind> for OpticalReadCauseKindValue {
             OpticalReadCauseKind::ReaderKilled => Self::ReaderKilled,
             OpticalReadCauseKind::ReaderNoEnd => Self::ReaderNoEnd,
             OpticalReadCauseKind::ReaderNoTree => Self::ReaderNoTree,
+            OpticalReadCauseKind::ImageUnreadable => Self::ImageUnreadable,
+            OpticalReadCauseKind::ImageNotUnpacked => Self::ImageNotUnpacked,
             OpticalReadCauseKind::ScanTimedOut => Self::ScanTimedOut,
             OpticalReadCauseKind::ScanTooLong => Self::ScanTooLong,
             OpticalReadCauseKind::ScanTooMany => Self::ScanTooMany,

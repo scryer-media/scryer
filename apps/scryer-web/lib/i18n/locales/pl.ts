@@ -17301,7 +17301,7 @@ const pl: LocaleDictionary = {
     "Gdy ta opcja jest wyłączona, żaden napęd nie jest wyświetlany i nie można odczytać żadnej płyty.",
   "optical.settings.autoFallback": "Przejdź na MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Gdy FreeMKV nie może odczytać płyty Blu-ray, proces roboczy z rejestracją MakeMKV sam próbuje użyć MakeMKV.",
+    "Gdy FreeMKV nie może odczytać płyty, proces roboczy z rejestracją MakeMKV sam próbuje użyć MakeMKV.",
   "optical.settings.ejectAfterRead": "Wysuń po odczycie",
   "optical.settings.ejectAfterReadHelp":
     "Otwórz tackę, gdy płyta zostanie odczytana bez błędów.",
@@ -17338,7 +17338,7 @@ const pl: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "W procesie roboczym nie jest dostępny żaden czytnik płyt.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV potrzebuje pliku kluczy, aby odczytać tę płytę.",
+    "FreeMKV nie może odszyfrować tej płyty. Odczytaj ją zarejestrowanym MakeMKV albo, w przypadku Blu-ray, daj FreeMKV plik kluczy.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV potrzebuje klucza rejestracyjnego, aby odczytać tę płytę.",
   "optical.refusal.readerCannotOpen": "Czytnik nie mógł otworzyć płyty.",
@@ -17529,7 +17529,7 @@ const pl: LocaleDictionary = {
     "Cała płyta jest wysyłana do Scryera, ponieważ wcześniejszy odczyt wysłał już jej część.",
   "optical.copy.selectedTitles": "Tylko wybrane tytuły (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "Dla płyt Blu-ray i UHD. Tytuły wybiera się przed odczytem. Menu płyty, obrazy i klipy wymagają całej płyty, a późniejsze dodanie tytułu wymaga ponownego włożenia płyty.",
+    "Tytuły wybiera się przed odczytem. Menu płyty, obrazy i klipy wymagają całej płyty, a późniejsze dodanie tytułu wymaga ponownego włożenia płyty.",
   "optical.copy.chosenBanner":
     "Odczytywane są tylko wybrane tytuły. Późniejsze dodanie kolejnego tytułu wymaga ponownego włożenia płyty.",
   "optical.copy.scan": "Wyświetl tytuły",
@@ -17634,8 +17634,6 @@ const pl: LocaleDictionary = {
     "Żaden wybrany tytuł nie czeka na plik, którego odczyt nie mógł przeczytać w całości, więc nie ma odczytu do zaakceptowania.",
   "optical.refusal.noTranscodePolicy":
     "Profil jakości tytułu nie ma zasady transkodowania, więc nie można skopiować żadnego tytułu z płyty.",
-  "optical.refusal.readerUnsuited":
-    "Ten czytnik nie może odczytać tej płyty. MakeMKV nie odczytuje płyt DVD.",
   "optical.workers.title": "Odczyt płyt",
   "optical.workers.help":
     "Czy Scryer odczytuje płyty na każdym workerze i jakie czytniki ma każdy worker.",
@@ -17739,6 +17737,8 @@ const pl: LocaleDictionary = {
     "Program odczytujący zatrzymał się, nie podając wyniku.",
   "optical.cause.noTree":
     "Program odczytujący zakończył pracę, ale nie zostawił użytecznej kopii płyty.",
+  "optical.cause.imageNotUnpacked":
+    "Proces roboczy nie mógł rozpakować kopii płyty utworzonej przez program odczytujący.",
   "optical.cause.scanTimedOut":
     "Tworzenie listy tytułów płyty trwało zbyt długo.",
   "optical.cause.scanTooLarge":
@@ -17805,7 +17805,7 @@ const pl: LocaleDictionary = {
   "optical.read.readerLabel": "Czytnik do następnego odczytu",
   "optical.read.readerAutomatic": "Automatycznie",
   "optical.read.readerAutomaticHelp":
-    "Najpierw FreeMKV, potem MakeMKV dla Blu-ray, gdy automatyczne przełączanie jest włączone.",
+    "Najpierw FreeMKV, potem MakeMKV, gdy automatyczne przełączanie jest włączone.",
   "optical.read.readerAlone":
     "Używany jest tylko ten czytnik, bez przełączania.",
   "optical.read.again": "Odczytaj ponownie",

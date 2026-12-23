@@ -1279,6 +1279,45 @@ fn dvd_streams(title: &DiscTitle) -> Result<DiscStreamTable, DiscHold> {
     Ok(table)
 }
 
+/// Bytes of a DVD's sector.
+pub(crate) const DVD_SECTOR: u64 = 2048;
+
+/// What the video object files of the title set a DVD title's segment names
+/// (`VIDEO_TS/VTS_01_TITLE.VOB#first-last`) begin with, in upper case and
+/// with their folder: `VIDEO_TS/VTS_01_`.
+pub(crate) fn dvd_title_set(segment: &str) -> Option<String> {
+    let path = segment.split('#').next()?.to_ascii_uppercase();
+    let set = path.strip_suffix("TITLE.VOB")?;
+    set.rsplit('/')
+        .next()?
+        .starts_with("VTS_")
+        .then(|| set.to_owned())
+}
+
+/// The bytes the sectors `first` to `last` of a title set are, across its
+/// video object files `files`, each with its length, in the set's order:
+/// every stretch's file, offset and length. `None` when the files do not
+/// hold them all.
+pub(crate) fn dvd_sector_parts<'a>(
+    files: &[(&'a str, u64)],
+    first: u32,
+    last: u32,
+) -> Option<Vec<(&'a str, u64, u64)>> {
+    let from = u64::from(first) * DVD_SECTOR;
+    let to = (u64::from(last) + 1) * DVD_SECTOR;
+    let (mut begins, mut parts, mut held) = (0_u64, Vec::new(), 0_u64);
+    for (name, length) in files {
+        let ends = begins.saturating_add(*length);
+        let (start, end) = (from.max(begins), to.min(ends));
+        if start < end {
+            parts.push((*name, start - begins, end - start));
+            held += end - start;
+        }
+        begins = ends;
+    }
+    (from < to && held == to - from).then_some(parts)
+}
+
 /// The copy of a DVD title: per run of its cells that play on from one
 /// another (the same video object, the next sectors, a seamless join and an
 /// unbroken clock), one play item that reads the run's sectors from the
@@ -1298,7 +1337,6 @@ fn dvd_remux(
         DiscChapter, DiscItem, DiscPart, DiscRemux, DiscStage, DiscTrack, DiscTrackKind,
         DvdPicture, DvdVideoCodec, RemuxTrack, dvd_codec,
     };
-    const SECTOR: u64 = 2048;
     let table = dvd_streams(film)?;
     if film.segments.len() > MAX_REMUX_ITEMS {
         return Err(DiscHold::new(reason::DISC_LAYOUT_TOO_LARGE));
@@ -1357,9 +1395,6 @@ fn dvd_remux(
         track.coding_type = dvd.video.coding_type();
     }
 
-    // The title set's video object files, in order, with where each starts
-    // in the set.
-    let mut set_files: Vec<(&str, u64, u64)> = Vec::new();
     let mut set: Option<String> = None;
     let mut items: Vec<DiscItem> = Vec::new();
     let mut last: Option<scryer_media_types::DvdCell> = None;
@@ -1386,16 +1421,9 @@ fn dvd_remux(
         cell_starts.push((listed, laid));
         listed += (segment.out_seconds - segment.in_seconds).max(0.0);
         laid += u64::from(end / 2 - start / 2);
-        // `VIDEO_TS/VTS_01_TITLE.VOB#first-last`: the title set's name.
-        let name = segment
-            .path
-            .split('#')
-            .next()
-            .and_then(|path| path.rsplit('/').next())
-            .and_then(|name| name.get(..7))
-            .filter(|prefix| prefix.to_ascii_uppercase().starts_with("VTS_"))
-            .ok_or_else(|| unclear(at, "clip"))?
-            .to_ascii_uppercase();
+        let name = dvd_title_set(&segment.path)
+            .and_then(|set| set.rsplit('/').next().map(str::to_owned))
+            .ok_or_else(|| unclear(at, "clip"))?;
         match &set {
             None => set = Some(name),
             Some(known) if *known != name => return Err(unclear(at, "clip")),
@@ -1444,36 +1472,24 @@ fn dvd_remux(
         })
         .collect();
     numbered.sort_by_key(|(number, _, _)| *number);
-    let mut start = 0u64;
-    for (_, name, length) in numbered {
-        set_files.push((name, start, length));
-        start = start.saturating_add(length);
-    }
+    // The title set's video object files, in order.
+    let set_files: Vec<(&str, u64)> = numbered
+        .into_iter()
+        .map(|(_, name, length)| (name, length))
+        .collect();
     for (at, first, last_sector, start_90k, end_90k, connection) in runs {
-        let from = u64::from(first) * SECTOR;
-        let to = (u64::from(last_sector) + 1) * SECTOR;
-        let mut parts = set_files
-            .iter()
-            .filter(|(_, begins, length)| *begins < to && begins + length > from)
-            .map(|(name, begins, length)| {
-                let offset = from.saturating_sub(*begins);
-                let end = (to - begins).min(*length);
-                DiscPart {
-                    clip_path: format!("{stream_dir}/{name}"),
-                    offset,
-                    length: end - offset,
-                }
+        let mut parts = dvd_sector_parts(&set_files, first, last_sector)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(name, offset, length)| DiscPart {
+                clip_path: format!("{stream_dir}/{name}"),
+                offset,
+                length,
             });
         let Some(head) = parts.next() else {
             return Err(unclear(at, "clip"));
         };
         let continued: Vec<DiscPart> = parts.collect();
-        let read = continued
-            .iter()
-            .fold(head.length, |sum, part| sum + part.length);
-        if read != to - from {
-            return Err(unclear(at, "clip"));
-        }
         items.push(DiscItem {
             clip_path: head.clip_path,
             offset: head.offset,

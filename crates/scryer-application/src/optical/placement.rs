@@ -653,8 +653,8 @@ impl AppUseCase {
             imports.optical_unreadable_files(&row.id).await?,
             listing
                 .streams()
-                .map(|file| file.path.clone())
-                .collect::<Vec<String>>(),
+                .map(|file| (file.path.clone(), file.length))
+                .collect::<Vec<(String, u64)>>(),
         );
         let accepted_ahead = row.answers.unvouched_accepted.is_some();
         let mut unreadable_held = Vec::new();

@@ -441,7 +441,9 @@ fn a_title_is_named_with_the_unreadable_files_it_plays_and_no_others() {
     };
     // The listing names the file in its own case; the title matches it
     // without regard to case.
-    let listed = || ["BDMV/STREAM/00001.M2TS", "BDMV/STREAM/00002.M2TS"].map(String::from);
+    let listed = || {
+        ["BDMV/STREAM/00001.M2TS", "BDMV/STREAM/00002.M2TS"].map(|path| (path.to_string(), 6144))
+    };
     let file = |path: &str, doubt| OpticalUnreadableFile {
         path: path.into(),
         bytes: None,
@@ -522,6 +524,123 @@ fn a_title_is_named_with_the_unreadable_files_it_plays_and_no_others() {
         let doubts = UnreadableFiles::new(vec![file("00801", doubt)], listed())
             .played_by(&disc, "00801", true);
         assert_eq!(doubts.hold(false).map(|(code, _)| code), Some(held));
+    }
+}
+
+/// Three cells of title set 1, the second of them on both of its files.
+fn dvd_title() -> DiscTitle {
+    use scryer_media_types::{DiscSegment, DvdCell};
+    DiscTitle {
+        id: "1".into(),
+        segments: [(0, 99), (250, 349), (350, 399)]
+            .into_iter()
+            .map(|(first_sector, last_sector)| DiscSegment {
+                path: format!("VIDEO_TS/VTS_01_TITLE.VOB#{first_sector}-{last_sector}"),
+                dvd_cell: Some(DvdCell {
+                    first_sector,
+                    last_sector,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            })
+            .collect(),
+        ..Default::default()
+    }
+}
+
+/// A DVD whose title set 1 has 300 sectors, then 100.
+fn dvd_files() -> Vec<(String, u64)> {
+    [
+        ("VIDEO_TS/VTS_01_0.VOB", 50),
+        ("VIDEO_TS/VTS_01_1.VOB", 300),
+        ("VIDEO_TS/VTS_01_2.VOB", 100),
+        ("VIDEO_TS/VTS_02_1.VOB", 400),
+    ]
+    .map(|(path, sectors)| (path.to_string(), sectors * 2048))
+    .to_vec()
+}
+
+#[test]
+fn a_dvd_title_plays_the_files_its_sectors_are_in() {
+    let streams = StreamFiles::new(dvd_files());
+    let title = dvd_title();
+    let part = |path, offset: u64, length: u64| PlayedRange {
+        path,
+        offset: offset * 2048,
+        length: length * 2048,
+    };
+    let (first, second) = ("VIDEO_TS/VTS_01_1.VOB", "VIDEO_TS/VTS_01_2.VOB");
+    assert_eq!(streams.played(&title, 0), Some(vec![part(first, 0, 100)]));
+    assert_eq!(
+        streams.played(&title, 1),
+        Some(vec![part(first, 250, 50), part(second, 0, 50)])
+    );
+    assert_eq!(streams.played(&title, 2), Some(vec![part(second, 50, 50)]));
+    assert_eq!(streams.played(&title, 3), None);
+    // Files that do not hold a cell's sectors do not play it.
+    let short = StreamFiles::new(dvd_files().into_iter().take(2));
+    assert!(short.played(&title, 0).is_some());
+    assert_eq!(short.played(&title, 1), None);
+    // Its bytes are its cells', whatever the listing says.
+    let listing = Listing { files: Vec::new() };
+    assert_eq!(title_bytes(&title, &listing), 250 * 2048);
+}
+
+#[test]
+fn a_dvd_title_waits_for_the_damaged_files_it_plays_and_no_others() {
+    let mut other = dvd_title();
+    other.id = "2".into();
+    other.segments.truncate(1);
+    let disc = DiscMetadata {
+        titles: vec![dvd_title(), other],
+        ..Default::default()
+    };
+    let (first, second) = ("VIDEO_TS/VTS_01_1.VOB", "VIDEO_TS/VTS_01_2.VOB");
+    let damaged = OpticalUnreadableFile {
+        path: second.into(),
+        bytes: None,
+        doubt: OpticalFileDoubt::Reported,
+    };
+    let unreadable = UnreadableFiles::new(vec![damaged], dvd_files());
+    let doubts = unreadable.played_by(&disc, "1", false);
+    assert_eq!(doubts.reported, [second]);
+    assert_eq!(doubts.unvouched, Vec::<String>::new());
+    assert_eq!(
+        unreadable.played_by(&disc, "2", false),
+        TitleDoubts::default()
+    );
+    // MakeMKV vouches for no file, so each is named once.
+    let every = UnreadableFiles::new(Vec::new(), dvd_files()).played_by(&disc, "1", true);
+    assert_eq!(every.unvouched, [first, second]);
+}
+
+#[test]
+fn a_menu_pages_background_is_a_clip_or_a_run_of_a_menu_files_sectors() {
+    let mut files = dvd_files();
+    files.push(("BDMV/STREAM/00009.m2ts".into(), 6144));
+    let streams = StreamFiles::new(files);
+    let menu = "VIDEO_TS/VTS_01_0.VOB";
+    for (clip, path, offset, length) in [
+        ("BDMV/STREAM/00009.M2TS", "BDMV/STREAM/00009.m2ts", 0, 6144),
+        ("VIDEO_TS/VTS_01_0.VOB#10-19", menu, 10 * 2048, 10 * 2048),
+        ("VIDEO_TS/VTS_01_0.VOB#49-49", menu, 49 * 2048, 2048),
+    ] {
+        let range = PlayedRange {
+            path,
+            offset,
+            length,
+        };
+        assert_eq!(streams.background(clip), Some(range), "{clip}");
+    }
+    for clip in [
+        "VIDEO_TS/VTS_01_0.VOB#49-50",
+        "VIDEO_TS/VTS_01_0.VOB#3-2",
+        "VIDEO_TS/VTS_01_0.VOB#",
+        "VIDEO_TS/VTS_01_0.VOB#a-b",
+        "VIDEO_TS/VTS_03_0.VOB#0-1",
+        "BDMV/STREAM/00001.m2ts",
+    ] {
+        assert_eq!(streams.background(clip), None, "{clip}");
     }
 }
 

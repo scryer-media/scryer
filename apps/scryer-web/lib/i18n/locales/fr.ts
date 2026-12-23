@@ -17522,7 +17522,7 @@ const fr: LocaleDictionary = {
     "Tant que c'est désactivé, aucun lecteur n'est affiché et aucun disque ne peut être lu.",
   "optical.settings.autoFallback": "Basculer sur MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Quand FreeMKV ne peut pas lire un Blu-ray, un worker disposant d'un enregistrement MakeMKV essaie MakeMKV de lui-même.",
+    "Quand FreeMKV ne peut pas lire un disque, un worker disposant d'un enregistrement MakeMKV essaie MakeMKV de lui-même.",
   "optical.settings.ejectAfterRead": "Éjecter après la lecture",
   "optical.settings.ejectAfterReadHelp":
     "Ouvrir le tiroir une fois le disque lu avec succès.",
@@ -17560,7 +17560,7 @@ const fr: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Aucun lecteur de disque logiciel n'est disponible sur le worker.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV a besoin d'un fichier de clés pour lire ce disque.",
+    "FreeMKV ne peut pas déchiffrer ce disque. Lisez-le avec un MakeMKV enregistré ou, pour un Blu-ray, donnez un fichier de clés à FreeMKV.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV a besoin d'une clé d'enregistrement pour lire ce disque.",
   "optical.refusal.readerCannotOpen":
@@ -17762,7 +17762,7 @@ const fr: LocaleDictionary = {
   "optical.copy.selectedTitles":
     "Seulement les titres que je choisis (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "Pour les Blu-ray et UHD. Vous choisissez les titres avant la lecture. Le menu du disque, les images et les extraits nécessitent le disque entier, et ajouter un titre plus tard nécessite de nouveau le disque.",
+    "Vous choisissez les titres avant la lecture. Le menu du disque, les images et les extraits nécessitent le disque entier, et ajouter un titre plus tard nécessite de nouveau le disque.",
   "optical.copy.chosenBanner":
     "Seuls les titres que vous avez choisis sont lus. Ajouter un autre titre plus tard nécessite de nouveau le disque.",
   "optical.copy.scan": "Lister les titres",
@@ -17867,8 +17867,6 @@ const fr: LocaleDictionary = {
     "Aucun titre choisi n'attend un fichier que la lecture n'a pas pu lire en entier : il n'y a aucune lecture à accepter.",
   "optical.refusal.noTranscodePolicy":
     "Le profil de qualité du titre n'a pas de politique de transcodage ; aucun titre du disque ne peut donc être copié.",
-  "optical.refusal.readerUnsuited":
-    "Ce lecteur ne peut pas lire ce disque. MakeMKV ne lit pas les DVD.",
   "optical.workers.title": "Lecture de disques",
   "optical.workers.help":
     "Si Scryer lit des disques sur chaque worker, et les lecteurs dont dispose chaque worker.",
@@ -17974,6 +17972,8 @@ const fr: LocaleDictionary = {
     "Le programme de lecture s'est arrêté sans dire comment il s'est terminé.",
   "optical.cause.noTree":
     "Le programme de lecture a terminé, mais n'a laissé aucune copie utilisable du disque.",
+  "optical.cause.imageNotUnpacked":
+    "Le worker n'a pas pu extraire les fichiers de la copie du disque faite par le programme de lecture.",
   "optical.cause.scanTimedOut":
     "Le relevé des titres du disque a pris trop de temps.",
   "optical.cause.scanTooLarge":
@@ -18041,7 +18041,7 @@ const fr: LocaleDictionary = {
   "optical.read.readerLabel": "Programme de lecture pour la prochaine lecture",
   "optical.read.readerAutomatic": "Automatique",
   "optical.read.readerAutomaticHelp":
-    "FreeMKV d'abord, puis MakeMKV pour un Blu-ray quand le repli automatique est activé.",
+    "FreeMKV d'abord, puis MakeMKV quand le repli automatique est activé.",
   "optical.read.readerAlone":
     "Seul ce programme de lecture est utilisé, sans repli.",
   "optical.read.again": "Relire",

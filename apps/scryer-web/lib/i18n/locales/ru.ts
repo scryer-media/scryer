@@ -17324,7 +17324,7 @@ const ru: LocaleDictionary = {
     "Пока это выключено, приводы не показываются и диски не читаются.",
   "optical.settings.autoFallback": "Переходить на MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Если FreeMKV не может прочитать Blu-ray, обработчик с регистрацией MakeMKV сам пробует MakeMKV.",
+    "Если FreeMKV не может прочитать диск, обработчик с регистрацией MakeMKV сам пробует MakeMKV.",
   "optical.settings.ejectAfterRead": "Извлекать после чтения",
   "optical.settings.ejectAfterReadHelp":
     "Открывать лоток, когда диск успешно прочитан.",
@@ -17361,7 +17361,7 @@ const ru: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "На обработчике нет доступной программы чтения дисков.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV нужен файл ключей, чтобы прочитать этот диск.",
+    "FreeMKV не может расшифровать этот диск. Прочитайте его с помощью зарегистрированного MakeMKV или, если это Blu-ray, дайте FreeMKV файл ключей.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV нужен регистрационный ключ, чтобы прочитать этот диск.",
   "optical.refusal.readerCannotOpen":
@@ -17555,7 +17555,7 @@ const ru: LocaleDictionary = {
     "Весь диск отправляется в Scryer, потому что предыдущее чтение уже отправило его часть.",
   "optical.copy.selectedTitles": "Только выбранные мной заголовки (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "Для Blu-ray и UHD. Заголовки выбираются до чтения. Для меню диска, кадров и фрагментов нужен весь диск, а чтобы добавить заголовок позже, диск понадобится снова.",
+    "Заголовки выбираются до чтения. Для меню диска, кадров и фрагментов нужен весь диск, а чтобы добавить заголовок позже, диск понадобится снова.",
   "optical.copy.chosenBanner":
     "Читаются только выбранные заголовки. Чтобы добавить ещё один заголовок позже, диск понадобится снова.",
   "optical.copy.scan": "Показать заголовки",
@@ -17662,8 +17662,6 @@ const ru: LocaleDictionary = {
     "Ни один выбранный тайтл не ожидает файла, который чтение не смогло прочитать целиком, поэтому принимать нечего.",
   "optical.refusal.noTranscodePolicy":
     "У профиля качества этого названия нет политики перекодирования, поэтому ни один заголовок диска нельзя скопировать.",
-  "optical.refusal.readerUnsuited":
-    "Этот считыватель не может прочитать этот диск. MakeMKV не читает DVD.",
   "optical.workers.title": "Чтение дисков",
   "optical.workers.help":
     "Читает ли Scryer диски на каждом воркере и какие считыватели есть у каждого воркера.",
@@ -17766,6 +17764,8 @@ const ru: LocaleDictionary = {
     "Программа чтения остановилась, не сообщив результата.",
   "optical.cause.noTree":
     "Программа чтения завершила работу, но не оставила пригодной копии диска.",
+  "optical.cause.imageNotUnpacked":
+    "Обработчик не смог распаковать копию диска, созданную программой чтения.",
   "optical.cause.scanTimedOut":
     "Составление списка заголовков диска заняло слишком много времени.",
   "optical.cause.scanTooLarge":
@@ -17829,7 +17829,7 @@ const ru: LocaleDictionary = {
   "optical.read.readerLabel": "Считыватель для следующего чтения",
   "optical.read.readerAutomatic": "Автоматически",
   "optical.read.readerAutomaticHelp":
-    "Сначала FreeMKV, затем MakeMKV для Blu-ray, если автоматическое переключение включено.",
+    "Сначала FreeMKV, затем MakeMKV, если автоматическое переключение включено.",
   "optical.read.readerAlone":
     "Используется только этот считыватель, без переключения.",
   "optical.read.again": "Прочитать ещё раз",

@@ -17495,7 +17495,7 @@ const ro: LocaleDictionary = {
     "Cât timp este dezactivat, nu se afișează nicio unitate și niciun disc nu poate fi citit.",
   "optical.settings.autoFallback": "Revino la MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Când FreeMKV nu poate citi un Blu-ray, un lucrător cu înregistrare MakeMKV încearcă singur MakeMKV.",
+    "Când FreeMKV nu poate citi un disc, un lucrător cu înregistrare MakeMKV încearcă singur MakeMKV.",
   "optical.settings.ejectAfterRead": "Scoate discul după citire",
   "optical.settings.ejectAfterReadHelp":
     "Deschide sertarul după ce un disc a fost citit cu succes.",
@@ -17532,7 +17532,7 @@ const ro: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Pe lucrător nu este disponibil niciun cititor de discuri.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV are nevoie de un fișier de chei pentru a citi acest disc.",
+    "FreeMKV nu poate decripta acest disc. Citiți-l cu un MakeMKV înregistrat sau, pentru un Blu-ray, dați-i lui FreeMKV un fișier de chei.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV are nevoie de o cheie de înregistrare pentru a citi acest disc.",
   "optical.refusal.readerCannotOpen": "Cititorul nu a putut deschide discul.",
@@ -17726,7 +17726,7 @@ const ro: LocaleDictionary = {
     "Întregul disc este trimis către Scryer, deoarece o citire anterioară a trimis deja o parte din el.",
   "optical.copy.selectedTitles": "Doar titlurile pe care le aleg (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "Pentru Blu-ray și UHD. Alegeți titlurile înainte de citire. Meniul discului, imaginile și clipurile au nevoie de întregul disc, iar adăugarea ulterioară a unui titlu necesită din nou discul.",
+    "Alegeți titlurile înainte de citire. Meniul discului, imaginile și clipurile au nevoie de întregul disc, iar adăugarea ulterioară a unui titlu necesită din nou discul.",
   "optical.copy.chosenBanner":
     "Se citesc doar titlurile pe care le-ați ales. Adăugarea ulterioară a altui titlu necesită din nou discul.",
   "optical.copy.scan": "Listează titlurile",
@@ -17834,8 +17834,6 @@ const ro: LocaleDictionary = {
     "Niciun titlu ales nu așteaptă un fișier pe care citirea nu l-a putut citi complet, deci nu există nicio citire de acceptat.",
   "optical.refusal.noTranscodePolicy":
     "Profilul de calitate al titlului nu are o politică de transcodare, deci niciun titlu al discului nu poate fi copiat.",
-  "optical.refusal.readerUnsuited":
-    "Acest cititor nu poate citi acest disc. MakeMKV nu citește DVD-uri.",
   "optical.workers.title": "Citirea discurilor",
   "optical.workers.help":
     "Dacă Scryer citește discuri pe fiecare worker și ce cititoare are fiecare worker.",
@@ -17936,6 +17934,8 @@ const ro: LocaleDictionary = {
   "optical.cause.noEnd": "Cititorul s-a oprit fără să spună cum s-a încheiat.",
   "optical.cause.noTree":
     "Cititorul a terminat, dar nu a lăsat o copie utilizabilă a discului.",
+  "optical.cause.imageNotUnpacked":
+    "Lucrătorul nu a putut extrage fișierele din copia discului făcută de cititor.",
   "optical.cause.scanTimedOut":
     "Listarea titlurilor discului a durat prea mult.",
   "optical.cause.scanTooLarge":
@@ -18002,7 +18002,7 @@ const ro: LocaleDictionary = {
   "optical.read.readerLabel": "Cititorul pentru următoarea citire",
   "optical.read.readerAutomatic": "Automat",
   "optical.read.readerAutomaticHelp":
-    "Întâi FreeMKV, apoi MakeMKV pentru un Blu-ray când comutarea automată este activă.",
+    "Întâi FreeMKV, apoi MakeMKV când comutarea automată este activă.",
   "optical.read.readerAlone": "Se folosește doar acest cititor, fără comutare.",
   "optical.read.again": "Citește din nou",
   "optical.attempt.of": "Încercarea {{attempt}} din {{most}}",

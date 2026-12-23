@@ -17125,7 +17125,7 @@ const fi: LocaleDictionary = {
     "Kun tämä on pois päältä, asemia ei näytetä eikä levyjä voi lukea.",
   "optical.settings.autoFallback": "Varavaihtoehtona MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Kun FreeMKV ei pysty lukemaan Blu-ray-levyä, työntekijä, jolla on MakeMKV-rekisteröinti, kokeilee itse MakeMKV:tä.",
+    "Kun FreeMKV ei pysty lukemaan levyä, työntekijä, jolla on MakeMKV-rekisteröinti, kokeilee itse MakeMKV:tä.",
   "optical.settings.ejectAfterRead": "Avaa lukemisen jälkeen",
   "optical.settings.ejectAfterReadHelp":
     "Avaa levykelkka, kun levy on luettu onnistuneesti.",
@@ -17161,7 +17161,7 @@ const fi: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Työntekijällä ei ole käytettävissä levynlukijaa.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV tarvitsee avaintiedoston lukeakseen tämän levyn.",
+    "FreeMKV ei pysty purkamaan tämän levyn salausta. Lue se rekisteröidyllä MakeMKV:llä tai anna Blu-ray-levyä varten FreeMKV:lle avaintiedosto.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV tarvitsee rekisteröintiavaimen lukeakseen tämän levyn.",
   "optical.refusal.readerCannotOpen": "Lukija ei voinut avata levyä.",
@@ -17354,7 +17354,7 @@ const fi: LocaleDictionary = {
     "Koko levy lähetetään Scryeriin, koska aiempi luku lähetti jo osan siitä.",
   "optical.copy.selectedTitles": "Vain valitsemani nimikkeet (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "Blu-ray- ja UHD-levyille. Valitset nimikkeet ennen lukemista. Levyn valikko, kuvat ja näytteet vaativat koko levyn, ja nimikkeen lisääminen myöhemmin vaatii levyn uudelleen.",
+    "Valitset nimikkeet ennen lukemista. Levyn valikko, kuvat ja näytteet vaativat koko levyn, ja nimikkeen lisääminen myöhemmin vaatii levyn uudelleen.",
   "optical.copy.chosenBanner":
     "Vain valitsemasi nimikkeet luetaan. Toisen nimikkeen lisääminen myöhemmin vaatii levyn uudelleen.",
   "optical.copy.scan": "Luettele nimikkeet",
@@ -17459,8 +17459,6 @@ const fi: LocaleDictionary = {
     "Mikään valittu nimike ei odota tiedostoa, jota luku ei voinut lukea kokonaan, joten hyväksyttävää lukua ei ole.",
   "optical.refusal.noTranscodePolicy":
     "Nimikkeen laatuprofiililla ei ole transkoodauskäytäntöä, joten levyn nimikkeitä ei voi kopioida.",
-  "optical.refusal.readerUnsuited":
-    "Tämä lukija ei voi lukea tätä levyä. MakeMKV ei lue DVD-levyjä.",
   "optical.workers.title": "Levyjen luku",
   "optical.workers.help":
     "Lukeeko Scryer levyjä kullakin workerilla ja mitkä lukijat kullakin workerilla on.",
@@ -17558,6 +17556,8 @@ const fi: LocaleDictionary = {
   "optical.cause.noEnd": "Lukija pysähtyi kertomatta, miten se päättyi.",
   "optical.cause.noTree":
     "Lukija valmistui, mutta ei jättänyt käyttökelpoista kopiota levystä.",
+  "optical.cause.imageNotUnpacked":
+    "Työntekijä ei voinut purkaa lukijan tekemää levyn kopiota.",
   "optical.cause.scanTimedOut":
     "Levyn nimikkeiden luettelointi kesti liian kauan.",
   "optical.cause.scanTooLarge":
@@ -17621,7 +17621,7 @@ const fi: LocaleDictionary = {
   "optical.read.readerLabel": "Lukija seuraavaan lukuun",
   "optical.read.readerAutomatic": "Automaattinen",
   "optical.read.readerAutomaticHelp":
-    "Ensin FreeMKV, sitten MakeMKV Blu-ray-levylle, kun automaattinen vaihto on päällä.",
+    "Ensin FreeMKV, sitten MakeMKV, kun automaattinen vaihto on päällä.",
   "optical.read.readerAlone": "Vain tätä lukijaa käytetään, ilman vaihtoa.",
   "optical.read.again": "Lue uudelleen",
   "optical.attempt.of": "Yritys {{attempt}}/{{most}}",

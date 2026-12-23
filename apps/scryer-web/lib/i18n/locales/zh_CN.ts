@@ -15453,7 +15453,7 @@ const zh_CN: LocaleDictionary = {
   "optical.settings.enabledHelp": "关闭时不列出任何光驱，也无法读取任何光盘。",
   "optical.settings.autoFallback": "回退到 MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "FreeMKV 无法读取蓝光光盘时，拥有 MakeMKV 注册的工作节点会自行尝试 MakeMKV。",
+    "FreeMKV 无法读取光盘时，拥有 MakeMKV 注册的工作节点会自行尝试 MakeMKV。",
   "optical.settings.ejectAfterRead": "读取后弹出",
   "optical.settings.ejectAfterReadHelp": "光盘读取成功后打开托盘。",
   "optical.workerDrives": "光驱",
@@ -15483,7 +15483,8 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.discFormatUnsupported": "不支持此光盘格式。",
   "optical.refusal.navigationTooLarge": "光盘的导航文件太大，无法读取。",
   "optical.refusal.readerUnavailable": "工作节点上没有可用的光盘读取器。",
-  "optical.refusal.readerKeysMissing": "FreeMKV 需要密钥文件才能读取此光盘。",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV 无法解密此光盘。请用已注册的 MakeMKV 读取；如果是 Blu-ray，也可以为 FreeMKV 提供密钥文件。",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV 需要注册密钥才能读取此光盘。",
   "optical.refusal.readerCannotOpen": "读取器无法打开光盘。",
@@ -15650,7 +15651,7 @@ const zh_CN: LocaleDictionary = {
     "由于先前的读取已发送部分内容，整张光盘将发送到 Scryer。",
   "optical.copy.selectedTitles": "仅我选择的标题 (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "适用于 Blu-ray 和 UHD。需在读取前选择标题。光盘菜单、画面和片段需要整张光盘，之后添加标题需要再次放入光盘。",
+    "需在读取前选择标题。光盘菜单、画面和片段需要整张光盘，之后添加标题需要再次放入光盘。",
   "optical.copy.chosenBanner":
     "仅读取您选择的标题。之后添加其他标题需要再次放入光盘。",
   "optical.copy.scan": "列出标题",
@@ -15749,8 +15750,6 @@ const zh_CN: LocaleDictionary = {
     "没有所选标题在等待读取未能完整读取的文件，因此没有可接受的读取。",
   "optical.refusal.noTranscodePolicy":
     "该标题的质量配置文件没有转码策略，因此无法复制光盘中的任何标题。",
-  "optical.refusal.readerUnsuited":
-    "此读取器无法读取此光盘。MakeMKV 不读取 DVD。",
   "optical.workers.title": "光盘读取",
   "optical.workers.help":
     "Scryer 是否在各工作节点上读取光盘，以及各工作节点拥有的读取器。",
@@ -15840,6 +15839,7 @@ const zh_CN: LocaleDictionary = {
   "optical.cause.killed": "工作节点的系统终止了读取程序。",
   "optical.cause.noEnd": "读取程序停止时没有说明结果。",
   "optical.cause.noTree": "读取程序已结束，但没有留下可用的光盘副本。",
+  "optical.cause.imageNotUnpacked": "工作节点无法解包读取程序生成的光盘副本。",
   "optical.cause.scanTimedOut": "列出光盘标题耗时过长。",
   "optical.cause.scanTooLarge": "MakeMKV 给出的光盘标题列表过大或不完整。",
   "optical.cause.fileNotReported": "读取程序始终没有报告光盘的某个文件已复制。",
@@ -15886,7 +15886,7 @@ const zh_CN: LocaleDictionary = {
   "optical.read.readerLabel": "下次读取使用的读取器",
   "optical.read.readerAutomatic": "自动",
   "optical.read.readerAutomaticHelp":
-    "先用 FreeMKV，开启自动回退时 Blu-ray 再用 MakeMKV。",
+    "先用 FreeMKV，开启自动回退时再用 MakeMKV。",
   "optical.read.readerAlone": "只使用此读取器，不回退。",
   "optical.read.again": "重新读取",
   "optical.attempt.of": "第 {{attempt}} 次尝试，共 {{most}} 次",

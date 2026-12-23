@@ -94,7 +94,7 @@ pub struct OpticalSettingsPayload {
     /// offered and no drive is listed.
     enabled: bool,
     /// Whether a worker falls back to MakeMKV by itself when FreeMKV cannot
-    /// read a Blu-ray and a MakeMKV registration is present.
+    /// read a disc and a MakeMKV registration is present.
     auto_fallback: bool,
     /// Whether the tray opens once a read ends well.
     eject_after_read: bool,
@@ -778,7 +778,7 @@ impl OpticalQueries {
     /// drawn, or after the metadata language changed, waits for the
     /// drawing. During a read of the whole disc it is drawn as soon as
     /// every file it shows has arrived, and on a worker that can, it is
-    /// fetched from an inspected Blu-ray ahead of its read; `origin` tells
+    /// fetched from an inspected disc ahead of its read; `origin` tells
     /// which one is shown. Before that, a Java menu or none is
     /// known from the navigation files and anything else is `NOT_READY`.
     /// Visible to whoever may see the import.
@@ -1007,7 +1007,6 @@ impl OpticalMutations {
     /// (`scanOpticalTitles`, else `OPTICAL_TITLE_SCAN_REQUIRED`);
     /// `OPTICAL_TITLE_NOT_OFFERED` names in
     /// `titleIds` the titles MakeMKV cannot deliver. It is refused with
-    /// `OPTICAL_READER_UNSUITED` for a DVD, and with
     /// `OPTICAL_TITLES_MODE_UNAVAILABLE`,
     /// `OPTICAL_READER_REGISTRATION_REQUIRED` or
     /// `OPTICAL_WORKER_DISCONNECTED` when the drive's worker cannot do it.
@@ -1167,8 +1166,7 @@ impl OpticalMutations {
     /// Name the reader the import's next read uses, alone and without
     /// fallback, or go back to the default order when `reader` is omitted.
     /// Only while no read is queued or running (`OPTICAL_IMPORT_NOT_READY`
-    /// otherwise). MakeMKV is refused for a DVD with
-    /// `OPTICAL_READER_UNSUITED`, and while the import's worker lacks its
+    /// otherwise). MakeMKV is refused while the import's worker lacks its
     /// registration with `OPTICAL_READER_REGISTRATION_REQUIRED`.
     async fn select_optical_reader(
         &self,

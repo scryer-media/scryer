@@ -17168,7 +17168,7 @@ const sr: LocaleDictionary = {
     "Док је ово искључено, ниједан уређај се не приказује и ниједан диск не може да се чита.",
   "optical.settings.autoFallback": "Пређи на MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Када FreeMKV не може да прочита Blu-ray, радник са MakeMKV регистрацијом сам покушава MakeMKV.",
+    "Када FreeMKV не може да прочита диск, радник са MakeMKV регистрацијом сам покушава MakeMKV.",
   "optical.settings.ejectAfterRead": "Избаци после читања",
   "optical.settings.ejectAfterReadHelp":
     "Отвори лежиште када се диск успешно прочита.",
@@ -17204,7 +17204,7 @@ const sr: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "На раднику није доступан ниједан читач дискова.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV-у је потребна датотека кључева да прочита овај диск.",
+    "FreeMKV не може да дешифрује овај диск. Прочитајте га регистрованим MakeMKV-ом или, за Blu-ray, дајте FreeMKV-у датотеку кључева.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV-у је потребан регистрациони кључ да прочита овај диск.",
   "optical.refusal.readerCannotOpen": "Читач није могао да отвори диск.",
@@ -17391,7 +17391,7 @@ const sr: LocaleDictionary = {
     "Цео диск се шаље у Scryer јер је раније читање већ послало његов део.",
   "optical.copy.selectedTitles": "Само наслови које изаберем (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "За Blu-ray и UHD. Наслове бирате пре читања. Мени диска, слике и исечци захтевају цео диск, а за касније додавање наслова диск је поново потребан.",
+    "Наслове бирате пре читања. Мени диска, слике и исечци захтевају цео диск, а за касније додавање наслова диск је поново потребан.",
   "optical.copy.chosenBanner":
     "Читају се само наслови које сте изабрали. За касније додавање другог наслова диск је поново потребан.",
   "optical.copy.scan": "Прикажи наслове",
@@ -17497,8 +17497,6 @@ const sr: LocaleDictionary = {
     "Ниједан изабрани наслов не чека датотеку коју читање није могло да прочита у целости, па нема читања за прихватање.",
   "optical.refusal.noTranscodePolicy":
     "Профил квалитета наслова нема политику транскодирања, па ниједан наслов диска не може да се копира.",
-  "optical.refusal.readerUnsuited":
-    "Овај читач не може да прочита овај диск. MakeMKV не чита DVD дискове.",
   "optical.workers.title": "Читање дискова",
   "optical.workers.help":
     "Да ли Scryer чита дискове на сваком воркеру и које читаче сваки воркер има.",
@@ -17598,6 +17596,8 @@ const sr: LocaleDictionary = {
   "optical.cause.noEnd": "Читач је стао не рекавши како се завршило.",
   "optical.cause.noTree":
     "Читач је завршио, али није оставио употребљиву копију диска.",
+  "optical.cause.imageNotUnpacked":
+    "Радник није могао да распакује копију диска коју је направио читач.",
   "optical.cause.scanTimedOut": "Навођење наслова диска је трајало предуго.",
   "optical.cause.scanTooLarge":
     "MakeMKV-ова листа наслова диска била је превелика или непотпуна.",
@@ -17660,7 +17660,7 @@ const sr: LocaleDictionary = {
   "optical.read.readerLabel": "Читач за следеће читање",
   "optical.read.readerAutomatic": "Аутоматски",
   "optical.read.readerAutomaticHelp":
-    "Прво FreeMKV, затим MakeMKV за Blu-ray када је аутоматска замена укључена.",
+    "Прво FreeMKV, затим MakeMKV када је аутоматска замена укључена.",
   "optical.read.readerAlone": "Користи се само овај читач, без замене.",
   "optical.read.again": "Прочитај поново",
   "optical.attempt.of": "Покушај {{attempt}} од {{most}}",

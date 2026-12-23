@@ -6,13 +6,13 @@ fn every_fault_a_worker_names_is_told_apart() {
     use std::collections::HashSet;
     let faults = [
         MenuClipsFault::NoRegistration,
-        MenuClipsFault::NotBluRay,
         MenuClipsFault::NotSupported,
         MenuClipsFault::LibraryMissing,
         MenuClipsFault::OpenFailed,
         MenuClipsFault::TimedOut,
         MenuClipsFault::ClipNotFound,
         MenuClipsFault::DecryptFailed,
+        MenuClipsFault::Scrambled,
         MenuClipsFault::DiscUnreadable,
         MenuClipsFault::TooLarge,
         MenuClipsFault::NoMenu,
@@ -54,7 +54,10 @@ mod with_the_reader {
     use crate::optical::folder::{LISTING_FILE, ListedFile, Listing, NAV_FOLDER, TREE_FOLDER};
     use crate::optical::inventory::OpticalWorker;
     use crate::optical::menu::{OpticalDiscMenu, OpticalMenuOrigin, OpticalMenuStatus};
-    use crate::optical::menu_fixture::{EPISODE_CLIP, MENU_CLIP, java_files, menu_clip, menu_disc};
+    use crate::optical::menu_fixture::{
+        DVD_MENU, EPISODE_CLIP, MENU_CLIP, dvd_menu, dvd_menu_disc, java_files, menu_clip,
+        menu_disc,
+    };
     use crate::optical::test_harness::{Harness, IMPORT_ID, piece, read_job, stranger};
     use crate::transcoding::jobs::{TranscodeJob, TranscodePiece};
     use crate::transcoding::workers::TranscodeWorkerConnections;
@@ -139,16 +142,15 @@ mod with_the_reader {
 
     /// The frame a worker sends for the menu whose button is at `x`.
     fn frame(x: u16) -> Vec<u8> {
-        let clip = menu_clip(x);
-        scryer_transcode_link::menu_clips::encode(&[(
-            MENU_CLIP.to_owned(),
-            clip.len() as u64,
-            clip,
-        )])
-        .unwrap()
+        frame_of(MENU_CLIP, menu_clip(x))
     }
 
-    /// An inspected Blu-ray of `files` and a worker that answers a fetch.
+    fn frame_of(path: &str, clip: Vec<u8>) -> Vec<u8> {
+        scryer_transcode_link::menu_clips::encode(&[(path.to_owned(), clip.len() as u64, clip)])
+            .unwrap()
+    }
+
+    /// An inspected disc of `files` and a worker that answers a fetch.
     fn fixture(
         files: &[(&'static str, Vec<u8>)],
         menu_clips: bool,
@@ -167,13 +169,18 @@ mod with_the_reader {
         {
             let mut row = harness.imports.row.lock().unwrap();
             let row = row.as_mut().unwrap();
-            row.disc_type = Some(OpticalDiscType::BluRay);
+            let dvd = files.iter().any(|(path, _)| path.starts_with("VIDEO_TS/"));
+            row.disc_type = Some(if dvd {
+                OpticalDiscType::Dvd
+            } else {
+                OpticalDiscType::BluRay
+            });
             row.disc_fingerprint = Some("ab".repeat(32));
         }
         let nav = harness.import_folder().join(NAV_FOLDER);
         let mut listed = Vec::new();
         for (path, bytes) in files {
-            let navigation = !path.starts_with("BDMV/STREAM/");
+            let navigation = scryer_transcode_link::navigation::contents_required(path).unwrap();
             if navigation {
                 put(&nav, path, bytes);
             }
@@ -328,6 +335,52 @@ mod with_the_reader {
         assert!(refused.is_err());
     }
 
+    /// A DVD's menu file is fetched as a Blu-ray's menu clip is. The disc's
+    /// other menu file, with nothing to choose from, is not sent and not
+    /// missed.
+    #[tokio::test]
+    async fn a_dvds_menu_fetched_ahead_is_shown_before_any_read() {
+        let disc = dvd_menu_disc(8, 4);
+        let f = fixture(&disc, true, Ok(frame_of(DVD_MENU, dvd_menu(8))));
+        assert_eq!(f.menu().await.status, OpticalMenuStatus::NotReady);
+        f.fetch().await;
+        assert_eq!(f.told().await, (false, Some(OpticalMenuFetch::Fetched)));
+        let menu = f.menu().await;
+        assert_eq!(menu.status, OpticalMenuStatus::Available);
+        assert_eq!(menu.origin, Some(OpticalMenuOrigin::LibraryFetch));
+        assert_eq!(menu.pages.len(), 1);
+        assert_eq!(button_x(&menu), 8);
+        // Its background is the page's own sectors of the file fetched.
+        let clip = &menu.pages[0].background.as_ref().unwrap().clip;
+        let listing = folder::read_listing_blocking(f.harness.scratch(), IMPORT_ID).unwrap();
+        let streams = crate::optical::titles::StreamFiles::of(&listing);
+        let played = streams.background(clip).unwrap();
+        assert_eq!(played.path, DVD_MENU);
+        let tree = f.folder().join(TREE_FOLDER);
+        let source = TranscodeSource::Extents(vec![SourceExtent {
+            path: tree.join(played.path),
+            offset: played.offset,
+            length: played.length,
+        }]);
+        let page = OpticalPreviewRequest::Background { page: 0 };
+        let made =
+            background_source_blocking(f.harness.scratch(), IMPORT_ID, &page, &source, &tree);
+        let Some(TranscodeSource::Extents(extents)) = made else {
+            panic!("the background has a source");
+        };
+        let [extent] = extents.as_slice() else {
+            panic!("the page is one extent");
+        };
+        let kept = std::fs::read(&extent.path).unwrap();
+        let from = extent.offset as usize;
+        assert_eq!(kept[from..from + extent.length as usize], dvd_menu(8));
+        // The read's own files draw the same menu.
+        f.read_ends(&disc);
+        let whole = f.menu().await;
+        assert_eq!(whole.origin, Some(OpticalMenuOrigin::FullRead));
+        assert_eq!(whole.pages, menu.pages);
+    }
+
     #[tokio::test]
     async fn the_reads_same_clips_keep_the_menu_and_only_its_origin_changes() {
         let disc = menu_disc(8, 4);
@@ -455,25 +508,28 @@ mod with_the_reader {
             OpticalMenuFetch::NoRegistration,
             OpticalMenuFetch::LibraryMissing,
             OpticalMenuFetch::OpenFailed,
+            OpticalMenuFetch::Scrambled,
             OpticalMenuFetch::HelperFailed,
         ] {
-            let f = fixture(&menu_disc(8, 4), true, Err(outcome));
-            f.fetch().await;
-            assert_eq!(f.told().await, (false, Some(outcome)));
-            assert_eq!(f.menu().await.status, OpticalMenuStatus::NotReady);
-            assert!(!f.clips().exists());
+            for disc in [menu_disc(8, 4), dvd_menu_disc(8, 4)] {
+                let f = fixture(&disc, true, Err(outcome));
+                f.fetch().await;
+                assert_eq!(f.told().await, (false, Some(outcome)));
+                assert_eq!(f.menu().await.status, OpticalMenuStatus::NotReady);
+                assert!(!f.clips().exists());
+            }
         }
     }
 
     #[tokio::test]
-    async fn a_dvd_and_a_java_menu_are_not_asked_for() {
+    async fn a_disc_of_no_known_kind_and_a_java_menu_are_not_asked_for() {
         let f = fixture(&menu_disc(8, 4), true, Ok(frame(8)));
         if let Some(row) = f.harness.imports.row.lock().unwrap().as_mut() {
-            row.disc_type = Some(OpticalDiscType::Dvd);
+            row.disc_type = None;
         }
         f.start();
         f.ended().await;
-        assert_eq!(f.told().await, (false, Some(OpticalMenuFetch::NotBluRay)));
+        assert_eq!(f.told().await, (false, None));
         let java = fixture(&java_files(), true, Ok(frame(8)));
         java.start();
         java.ended().await;
@@ -581,9 +637,12 @@ mod with_the_reader {
         let f = fixture(&menu_disc(8, 4), true, Ok(frame(8)));
         f.fetch().await;
         let tree = f.folder().join(TREE_FOLDER);
-        let file = |path: &str| TranscodeSource::File {
-            path: tree.join(path),
-            size: 0,
+        let file = |path: &str| {
+            TranscodeSource::Extents(vec![SourceExtent {
+                path: tree.join(path),
+                offset: 0,
+                length: u64::MAX,
+            }])
         };
         let source = |request: &OpticalPreviewRequest, path: &str| {
             background_source_blocking(f.harness.scratch(), IMPORT_ID, request, &file(path), &tree)

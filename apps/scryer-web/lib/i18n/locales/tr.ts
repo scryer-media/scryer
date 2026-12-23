@@ -16901,7 +16901,7 @@ const tr: LocaleDictionary = {
     "Kapalıyken hiçbir sürücü listelenmez ve hiçbir disk okunamaz.",
   "optical.settings.autoFallback": "MakeMKV'ye geri dön",
   "optical.settings.autoFallbackHelp":
-    "FreeMKV bir Blu-ray'i okuyamadığında, MakeMKV kaydı olan bir çalışan MakeMKV'yi kendiliğinden dener.",
+    "FreeMKV bir diski okuyamadığında, MakeMKV kaydı olan bir çalışan MakeMKV'yi kendiliğinden dener.",
   "optical.settings.ejectAfterRead": "Okuduktan sonra çıkar",
   "optical.settings.ejectAfterReadHelp":
     "Bir disk başarıyla okunduğunda tepsiyi aç.",
@@ -16936,7 +16936,7 @@ const tr: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Çalışanda kullanılabilir disk okuyucu yok.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV'nin bu diski okumak için bir anahtar dosyasına ihtiyacı var.",
+    "FreeMKV bu diskin şifresini çözemiyor. Diski kayıtlı bir MakeMKV ile okuyun veya Blu-ray ise FreeMKV'ye bir anahtar dosyası verin.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV'nin bu diski okumak için bir kayıt anahtarına ihtiyacı var.",
   "optical.refusal.readerCannotOpen": "Okuyucu diski açamadı.",
@@ -17125,7 +17125,7 @@ const tr: LocaleDictionary = {
     "Önceki bir okuma bir kısmını zaten gönderdiği için diskin tamamı Scryer'a gönderilir.",
   "optical.copy.selectedTitles": "Yalnızca seçtiğim başlıklar (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "Blu-ray ve UHD içindir. Başlıkları okumadan önce seçersiniz. Disk menüsü, görüntüler ve klipler diskin tamamını gerektirir; sonradan başlık eklemek için disk yeniden gerekir.",
+    "Başlıkları okumadan önce seçersiniz. Disk menüsü, görüntüler ve klipler diskin tamamını gerektirir; sonradan başlık eklemek için disk yeniden gerekir.",
   "optical.copy.chosenBanner":
     "Yalnızca seçtiğiniz başlıklar okunur. Sonradan başka bir başlık eklemek için disk yeniden gerekir.",
   "optical.copy.scan": "Başlıkları listele",
@@ -17230,8 +17230,6 @@ const tr: LocaleDictionary = {
     "Seçilen hiçbir başlık, okumanın tamamını okuyamadığı bir dosyayı beklemiyor; bu yüzden kabul edilecek bir okuma yok.",
   "optical.refusal.noTranscodePolicy":
     "Başlığın kalite profilinde dönüştürme ilkesi yok, bu yüzden diskin hiçbir başlığı kopyalanamaz.",
-  "optical.refusal.readerUnsuited":
-    "Bu okuyucu bu diski okuyamaz. MakeMKV DVD okumaz.",
   "optical.workers.title": "Disk okuma",
   "optical.workers.help":
     "Scryer'ın her worker'da disk okuyup okumadığı ve her worker'ın hangi okuyuculara sahip olduğu.",
@@ -17329,6 +17327,8 @@ const tr: LocaleDictionary = {
   "optical.cause.noEnd": "Okuyucu nasıl bittiğini bildirmeden durdu.",
   "optical.cause.noTree":
     "Okuyucu bitirdi ancak diskin kullanılabilir bir kopyasını bırakmadı.",
+  "optical.cause.imageNotUnpacked":
+    "Çalışan, okuyucunun oluşturduğu disk kopyasını açamadı.",
   "optical.cause.scanTimedOut":
     "Diskin başlıklarını listelemek çok uzun sürdü.",
   "optical.cause.scanTooLarge":
@@ -17386,7 +17386,7 @@ const tr: LocaleDictionary = {
   "optical.read.readerLabel": "Sonraki okuma için okuyucu",
   "optical.read.readerAutomatic": "Otomatik",
   "optical.read.readerAutomaticHelp":
-    "Önce FreeMKV, otomatik geçiş açıksa Blu-ray için ardından MakeMKV.",
+    "Önce FreeMKV, otomatik geçiş açıksa ardından MakeMKV.",
   "optical.read.readerAlone": "Yalnızca bu okuyucu kullanılır, geçiş yapılmaz.",
   "optical.read.again": "Yeniden oku",
   "optical.attempt.of": "Deneme {{attempt}} / {{most}}",

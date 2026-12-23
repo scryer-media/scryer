@@ -16950,7 +16950,7 @@ const cs: LocaleDictionary = {
     "Dokud je to vypnuté, nezobrazí se žádná mechanika a nelze číst žádný disk.",
   "optical.settings.autoFallback": "Přejít na MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Když FreeMKV nedokáže přečíst Blu-ray, worker s registrací MakeMKV sám zkusí MakeMKV.",
+    "Když FreeMKV nedokáže přečíst disk, worker s registrací MakeMKV sám zkusí MakeMKV.",
   "optical.settings.ejectAfterRead": "Po přečtení vysunout",
   "optical.settings.ejectAfterReadHelp":
     "Otevřít mechaniku, jakmile se disk úspěšně přečte.",
@@ -16987,7 +16987,7 @@ const cs: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Na workeru není k dispozici žádná čtečka disků.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV potřebuje k přečtení tohoto disku soubor klíčů.",
+    "FreeMKV nedokáže tento disk dešifrovat. Přečtěte ho registrovaným MakeMKV, nebo u Blu-ray dejte FreeMKV soubor klíčů.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV potřebuje k přečtení tohoto disku registrační klíč.",
   "optical.refusal.readerCannotOpen": "Čtečka nedokázala disk otevřít.",
@@ -17174,7 +17174,7 @@ const cs: LocaleDictionary = {
     "Celý disk se posílá do Scryeru, protože jeho část už poslalo dřívější čtení.",
   "optical.copy.selectedTitles": "Jen tituly, které vyberu (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "Pro Blu-ray a UHD. Tituly vyberete před čtením. Nabídka disku, snímky a ukázky vyžadují celý disk a pro pozdější přidání titulu je disk potřeba znovu.",
+    "Tituly vyberete před čtením. Nabídka disku, snímky a ukázky vyžadují celý disk a pro pozdější přidání titulu je disk potřeba znovu.",
   "optical.copy.chosenBanner":
     "Čtou se jen tituly, které jste vybrali. Pro pozdější přidání dalšího titulu bude disk potřeba znovu.",
   "optical.copy.scan": "Vypsat tituly",
@@ -17280,8 +17280,6 @@ const cs: LocaleDictionary = {
     "Žádný vybraný titul nečeká na soubor, který čtení nepřečetlo celý, takže není co přijmout.",
   "optical.refusal.noTranscodePolicy":
     "Profil kvality titulu nemá zásadu překódování, proto nelze zkopírovat žádný titul disku.",
-  "optical.refusal.readerUnsuited":
-    "Tato čtečka tento disk nepřečte. MakeMKV nečte DVD.",
   "optical.workers.title": "Čtení disků",
   "optical.workers.help":
     "Zda Scryer čte disky na jednotlivých workerech a jaké čtečky každý worker má.",
@@ -17380,6 +17378,8 @@ const cs: LocaleDictionary = {
   "optical.cause.noEnd": "Čtečka skončila, aniž by řekla jak.",
   "optical.cause.noTree":
     "Čtečka skončila, ale nezanechala použitelnou kopii disku.",
+  "optical.cause.imageNotUnpacked":
+    "Worker nemohl rozbalit kopii disku, kterou čtečka vytvořila.",
   "optical.cause.scanTimedOut": "Vypsání titulů disku trvalo příliš dlouho.",
   "optical.cause.scanTooLarge":
     "Seznam titulů disku od MakeMKV byl příliš velký nebo neúplný.",
@@ -17440,7 +17440,7 @@ const cs: LocaleDictionary = {
   "optical.read.readerLabel": "Čtečka pro další čtení",
   "optical.read.readerAutomatic": "Automaticky",
   "optical.read.readerAutomaticHelp":
-    "Nejprve FreeMKV, pak MakeMKV pro Blu-ray, je-li zapnuto automatické přepnutí.",
+    "Nejprve FreeMKV, pak MakeMKV, je-li zapnuto automatické přepnutí.",
   "optical.read.readerAlone":
     "Použije se jen tato čtečka, bez přepnutí na jinou.",
   "optical.read.again": "Přečíst znovu",

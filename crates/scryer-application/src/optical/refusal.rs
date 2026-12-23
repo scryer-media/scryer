@@ -130,8 +130,6 @@ pub const TITLE_DELETED: &str = "OPTICAL_TITLE_DELETED";
 pub const IMPORT_CANCELLED: &str = "OPTICAL_IMPORT_CANCELLED";
 /// The quality profile copies no disc title: it has no transcode policy.
 pub const NO_TRANSCODE_POLICY: &str = "OPTICAL_NO_TRANSCODE_POLICY";
-/// The reader cannot read this disc: MakeMKV reads no DVD.
-pub const READER_UNSUITED: &str = "OPTICAL_READER_UNSUITED";
 /// The import's menu has no picture of that page, button and state.
 pub const MENU_PICTURE_NOT_FOUND: &str = "OPTICAL_MENU_PICTURE_NOT_FOUND";
 /// The import has no preview of that number, or it has not arrived.
@@ -225,7 +223,6 @@ pub const ALL: &[&str] = &[
     PassReason::WorkerRefused.code(),
     Refusal::MakemkvKeyInvalid.code(),
     NO_TRANSCODE_POLICY,
-    READER_UNSUITED,
     TITLE_DELETED,
     IMPORT_CANCELLED,
     DRIVE_READ_ERROR,

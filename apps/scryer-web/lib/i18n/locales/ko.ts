@@ -16748,7 +16748,7 @@ const ko: LocaleDictionary = {
     "꺼져 있는 동안에는 드라이브가 표시되지 않고 디스크를 읽을 수 없습니다.",
   "optical.settings.autoFallback": "MakeMKV로 대체",
   "optical.settings.autoFallbackHelp":
-    "FreeMKV가 Blu-ray를 읽지 못하면 MakeMKV 등록이 있는 워커가 스스로 MakeMKV를 시도합니다.",
+    "FreeMKV가 디스크를 읽지 못하면 MakeMKV 등록이 있는 워커가 스스로 MakeMKV를 시도합니다.",
   "optical.settings.ejectAfterRead": "읽은 후 꺼내기",
   "optical.settings.ejectAfterReadHelp":
     "디스크를 성공적으로 읽으면 트레이를 엽니다.",
@@ -16785,7 +16785,7 @@ const ko: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "워커에서 사용할 수 있는 디스크 리더가 없습니다.",
   "optical.refusal.readerKeysMissing":
-    "이 디스크를 읽으려면 FreeMKV에 키 파일이 필요합니다.",
+    "FreeMKV가 이 디스크의 암호를 해독할 수 없습니다. 등록된 MakeMKV로 읽거나, Blu-ray인 경우 FreeMKV에 키 파일을 제공하세요.",
   "optical.refusal.readerRegistrationRequired":
     "이 디스크를 읽으려면 MakeMKV에 등록 키가 필요합니다.",
   "optical.refusal.readerCannotOpen": "리더가 디스크를 열지 못했습니다.",
@@ -16977,7 +16977,7 @@ const ko: LocaleDictionary = {
     "이전 읽기에서 이미 일부를 보냈으므로 디스크 전체를 Scryer로 보냅니다.",
   "optical.copy.selectedTitles": "선택한 타이틀만(MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "Blu-ray 및 UHD용입니다. 읽기 전에 타이틀을 선택합니다. 디스크 메뉴, 이미지, 클립에는 디스크 전체가 필요하며, 나중에 타이틀을 추가하려면 디스크가 다시 필요합니다.",
+    "읽기 전에 타이틀을 선택합니다. 디스크 메뉴, 이미지, 클립에는 디스크 전체가 필요하며, 나중에 타이틀을 추가하려면 디스크가 다시 필요합니다.",
   "optical.copy.chosenBanner":
     "선택한 타이틀만 읽습니다. 나중에 다른 타이틀을 추가하려면 디스크가 다시 필요합니다.",
   "optical.copy.scan": "타이틀 목록 가져오기",
@@ -17082,8 +17082,6 @@ const ko: LocaleDictionary = {
     "읽기에서 완전히 읽지 못한 파일을 기다리는 선택된 타이틀이 없어 승인할 읽기가 없습니다.",
   "optical.refusal.noTranscodePolicy":
     "타이틀의 품질 프로필에 트랜스코딩 정책이 없어 디스크의 타이틀을 복사할 수 없습니다.",
-  "optical.refusal.readerUnsuited":
-    "이 리더는 이 디스크를 읽을 수 없습니다. MakeMKV는 DVD를 읽지 않습니다.",
   "optical.workers.title": "디스크 읽기",
   "optical.workers.help":
     "각 워커에서 Scryer가 디스크를 읽는지 여부와 각 워커에 있는 리더.",
@@ -17182,6 +17180,8 @@ const ko: LocaleDictionary = {
   "optical.cause.noEnd": "리더가 결과를 알리지 않고 중지되었습니다.",
   "optical.cause.noTree":
     "리더가 끝났지만 사용할 수 있는 디스크 사본이 없습니다.",
+  "optical.cause.imageNotUnpacked":
+    "워커가 리더가 만든 디스크 사본의 압축을 풀지 못했습니다.",
   "optical.cause.scanTimedOut":
     "디스크의 타이틀 목록을 만드는 데 너무 오래 걸렸습니다.",
   "optical.cause.scanTooLarge":
@@ -17239,7 +17239,7 @@ const ko: LocaleDictionary = {
   "optical.read.readerLabel": "다음 읽기에 사용할 리더",
   "optical.read.readerAutomatic": "자동",
   "optical.read.readerAutomaticHelp":
-    "먼저 FreeMKV, 자동 전환이 켜져 있으면 Blu-ray는 다음으로 MakeMKV.",
+    "먼저 FreeMKV, 자동 전환이 켜져 있으면 다음으로 MakeMKV.",
   "optical.read.readerAlone": "이 리더만 사용하며 전환하지 않습니다.",
   "optical.read.again": "다시 읽기",
   "optical.attempt.of": "시도 {{attempt}}/{{most}}",

@@ -42,7 +42,8 @@ the operator first and waits for a yes.
 
 A worker reads discs with **FreeMKV** or **MakeMKV**, whichever it has.
 `OpticalWorkers` lists each worker's readers: `ready` and what each
-`missing` (`KEYS`, `REGISTRATION`, `EXECUTABLE`). MakeMKV reads no DVD.
+`missing` (`KEYS`, `REGISTRATION`, `EXECUTABLE`). Both read Blu-ray, UHD
+and DVD. Missing `KEYS` do not stop FreeMKV from trying a DVD.
 
 A MakeMKV registration belongs to the operator. It is set up on the
 worker's host, or its key is entered once in Scryer, which hands it to every
@@ -63,10 +64,10 @@ turns on the fallback to it, scans a disc for its titles, or asks about it.
   be chosen during or after it, with previews and the menu to tell them
   apart.
 - `SELECTED_TITLES`: only the titles chosen **before** the read, each made
-  into its own MKV by MakeMKV. Blu-ray and UHD only, on a worker whose
-  MakeMKV is registered. There are no previews and no menu, a title added
-  later needs the disc again, and MakeMKV may offer several episodes only
-  as one combined title: then use `WHOLE_DISC`.
+  into its own MKV by MakeMKV, on a worker whose MakeMKV is registered.
+  There are no previews and no menu, a title added later needs the disc
+  again, and MakeMKV may offer several episodes only as one combined title:
+  then use `WHOLE_DISC`.
 
 Either way each title is then transcoded unless its transcode profile
 keeps it as it is.
@@ -97,7 +98,7 @@ which Scryer decides when the read starts (`discPlace` on
    `sh "$G" "$S"/operations/OpticalSettings.graphql > settings.json` and
    `sh "$G" "$S"/operations/OpticalWorkers.graphql > workers.json`.
    - `enabled: false`: nothing is read anywhere. `autoFallback`: when
-     FreeMKV cannot read a Blu-ray, MakeMKV tries on a worker registered
+     FreeMKV cannot read a disc, MakeMKV tries on a worker registered
      for it. `ejectAfterRead`: the tray opens after a successful read.
      `copyMode`: what a read copies unless its start says otherwise.
      Changes go through `UpdateOpticalSettings.graphql` with all four
@@ -245,7 +246,7 @@ which Scryer decides when the read starts (`discPlace` on
    refused start starts nothing. A profile with no transcode
    policy is refused with `OPTICAL_NO_TRANSCODE_POLICY`. To force one reader for this
    read, `SelectOpticalReader.graphql` first (`null` returns to the default
-   order: FreeMKV, then MakeMKV for a Blu-ray when `autoFallback` is on).
+   order: FreeMKV, then MakeMKV when `autoFallback` is on).
    Follow `readPhase` (`QUEUED`, `READING`, then `READY`). While
    `readerPhase` is `READING`, the worker's reader is still reading the
    disc, `readerReadBytes` of `readerTotalBytes` (MakeMKV reads it all on
@@ -309,10 +310,11 @@ which Scryer decides when the read starts (`discPlace` on
    `discPlace` is `WORKER`. The menu's files are sent ahead of the
    rest of the disc, so the menu is usually `AVAILABLE` early in the read;
    it is `NOT_READY` until then. Where the worker has a registered MakeMKV
-   and its library, a Blu-ray's menu is fetched right after the inspection,
+   and its library, a disc's menu is fetched right after the inspection,
    before any read: `fetchingAhead` is true while that runs and `aheadFetch`
-   says how it ended (`NO_REGISTRATION`, `LIBRARY_MISSING` and so on). It
-   never delays or fails the read. `origin` says what the menu was drawn
+   says how it ended (`NO_REGISTRATION`, `LIBRARY_MISSING`, `SCRAMBLED` when
+   MakeMKV could not decrypt the menu early, and so on). It never fails the
+   read, and the menu is drawn from the read when the early fetch fails. `origin` says what the menu was drawn
    from: `LIBRARY_FETCH`, `PARTIAL_READ` or `FULL_READ`. Ask again after the
    read: buttons can change if the whole disc differs from the early files.
    `RequestOpticalPreview.graphql` asks a worker for `chapterFrames` or
@@ -411,8 +413,7 @@ which Scryer decides when the read starts (`discPlace` on
 - Readers: `OPTICAL_READER_UNAVAILABLE`, `OPTICAL_READER_KEYS_MISSING`
   (the reader lacks keys; see step 2), `OPTICAL_READER_REGISTRATION_REQUIRED`
   (MakeMKV has no registration on that worker; see its `registration` and
-  step 2), `OPTICAL_READER_UNSUITED`
-  (MakeMKV and a DVD), `OPTICAL_READER_CANNOT_OPEN`, `OPTICAL_READER_FAILED`,
+  step 2), `OPTICAL_READER_CANNOT_OPEN`, `OPTICAL_READER_FAILED`,
   `OPTICAL_READER_AUTH_REFUSED` (the drive refused the reader; may be
   started again), `OPTICAL_READER_DRIVE_UNRESOLVED` (MakeMKV could not tell
   which drive holds the disc; start again or name another reader).

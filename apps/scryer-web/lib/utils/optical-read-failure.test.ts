@@ -15,7 +15,6 @@ const failed = {
   titleId: "title-1",
   copyMode: "WHOLE_DISC",
   discRelease: "NEEDED",
-  discType: "BLU_RAY",
   readersTried: [{ reader: "FREE_MKV", endCode: "OPTICAL_DRIVE_READ_ERROR" }],
 } as const;
 
@@ -132,7 +131,7 @@ test("a title whose worker lost its copy waits for another read of the disc", ()
   }
 });
 
-test("MakeMKV is offered for a Blu-ray, never for a DVD", () => {
+test("every reader is offered, whatever the disc is", () => {
   assert.deepEqual(
     opticalReaderOptions(failed).map((option) => [
       option.reader,
@@ -143,10 +142,6 @@ test("MakeMKV is offered for a Blu-ray, never for a DVD", () => {
       ["FREE_MKV", null],
       ["MAKE_MKV", null],
     ],
-  );
-  assert.equal(
-    opticalReaderOptions({ ...failed, discType: "DVD" })[2].unavailable,
-    "OPTICAL_READER_UNSUITED",
   );
 });
 

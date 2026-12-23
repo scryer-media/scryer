@@ -17150,7 +17150,7 @@ const da: LocaleDictionary = {
     "Så længe det er slået fra, vises intet drev, og ingen disk kan læses.",
   "optical.settings.autoFallback": "Fald tilbage på MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Når FreeMKV ikke kan læse en Blu-ray, prøver en worker med en MakeMKV-registrering selv MakeMKV.",
+    "Når FreeMKV ikke kan læse en disk, prøver en worker med en MakeMKV-registrering selv MakeMKV.",
   "optical.settings.ejectAfterRead": "Skub ud efter læsning",
   "optical.settings.ejectAfterReadHelp":
     "Åbn skuffen, når en disk er læst uden fejl.",
@@ -17187,7 +17187,7 @@ const da: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Der er ingen disklæser tilgængelig på workeren.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV skal bruge en nøglefil for at læse denne disk.",
+    "FreeMKV kan ikke dekryptere denne disk. Læs den med en registreret MakeMKV, eller giv FreeMKV en nøglefil, hvis det er en Blu-ray.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV skal bruge en registreringsnøgle for at læse denne disk.",
   "optical.refusal.readerCannotOpen": "Læseren kunne ikke åbne disken.",
@@ -17379,7 +17379,7 @@ const da: LocaleDictionary = {
     "Hele disken sendes til Scryer, fordi en tidligere læsning allerede har sendt en del af den.",
   "optical.copy.selectedTitles": "Kun de titler, jeg vælger (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "Til Blu-ray og UHD. Du vælger titlerne før læsningen. Diskmenuen, billeder og klip kræver hele disken, og en titel, der tilføjes senere, kræver disken igen.",
+    "Du vælger titlerne før læsningen. Diskmenuen, billeder og klip kræver hele disken, og en titel, der tilføjes senere, kræver disken igen.",
   "optical.copy.chosenBanner":
     "Kun de titler, du har valgt, læses. Det kræver disken igen at tilføje en titel senere.",
   "optical.copy.scan": "Vis titler",
@@ -17484,8 +17484,6 @@ const da: LocaleDictionary = {
     "Ingen valgt titel venter på en fil, som læsningen ikke kunne læse helt, så der er ingen læsning at godkende.",
   "optical.refusal.noTranscodePolicy":
     "Titlens kvalitetsprofil har ingen transkodningspolitik, så ingen af diskens titler kan kopieres.",
-  "optical.refusal.readerUnsuited":
-    "Denne læser kan ikke læse denne disk. MakeMKV læser ikke dvd'er.",
   "optical.workers.title": "Disklæsning",
   "optical.workers.help":
     "Om Scryer læser diske på hver worker, og hvilke læsere hver worker har.",
@@ -17584,6 +17582,8 @@ const da: LocaleDictionary = {
   "optical.cause.noEnd": "Læseren stoppede uden at sige, hvordan det endte.",
   "optical.cause.noTree":
     "Læseren blev færdig, men efterlod ingen brugbar kopi af disken.",
+  "optical.cause.imageNotUnpacked":
+    "Workeren kunne ikke udpakke læserens kopi af disken.",
   "optical.cause.scanTimedOut": "Det tog for lang tid at finde diskens titler.",
   "optical.cause.scanTooLarge":
     "MakeMKV's liste over diskens titler var for stor eller ufuldstændig.",
@@ -17644,7 +17644,7 @@ const da: LocaleDictionary = {
   "optical.read.readerLabel": "Læser til næste læsning",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":
-    "FreeMKV først, derefter MakeMKV til en Blu-ray, når automatisk reserve er slået til.",
+    "FreeMKV først, derefter MakeMKV, når automatisk reserve er slået til.",
   "optical.read.readerAlone": "Kun denne læser bruges, uden reserve.",
   "optical.read.again": "Læs igen",
   "optical.attempt.of": "Forsøg {{attempt}} af {{most}}",

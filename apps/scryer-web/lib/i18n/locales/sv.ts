@@ -17202,7 +17202,7 @@ const sv: LocaleDictionary = {
     "Så länge detta är avstängt visas ingen enhet och ingen skiva kan läsas.",
   "optical.settings.autoFallback": "Fall tillbaka på MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "När FreeMKV inte kan läsa en Blu-ray provar en arbetare med MakeMKV-registrering MakeMKV på egen hand.",
+    "När FreeMKV inte kan läsa en skiva provar en arbetare med MakeMKV-registrering MakeMKV på egen hand.",
   "optical.settings.ejectAfterRead": "Mata ut efter läsning",
   "optical.settings.ejectAfterReadHelp":
     "Öppna luckan när en skiva har lästs utan fel.",
@@ -17238,7 +17238,7 @@ const sv: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Ingen skivläsare är tillgänglig på arbetaren.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV behöver en nyckelfil för att läsa den här skivan.",
+    "FreeMKV kan inte dekryptera den här skivan. Läs den med ett registrerat MakeMKV, eller ge FreeMKV en nyckelfil om det är en Blu-ray.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV behöver en registreringsnyckel för att läsa den här skivan.",
   "optical.refusal.readerCannotOpen": "Läsaren kunde inte öppna skivan.",
@@ -17427,7 +17427,7 @@ const sv: LocaleDictionary = {
     "Hela skivan skickas till Scryer eftersom en tidigare läsning redan har skickat en del av den.",
   "optical.copy.selectedTitles": "Bara titlarna jag väljer (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "För Blu-ray och UHD. Du väljer titlarna före läsningen. Skivmenyn, bilder och klipp kräver hela skivan, och att lägga till en titel senare kräver skivan igen.",
+    "Du väljer titlarna före läsningen. Skivmenyn, bilder och klipp kräver hela skivan, och att lägga till en titel senare kräver skivan igen.",
   "optical.copy.chosenBanner":
     "Bara titlarna du valde läses. Att lägga till en annan titel senare kräver skivan igen.",
   "optical.copy.scan": "Lista titlar",
@@ -17533,8 +17533,6 @@ const sv: LocaleDictionary = {
     "Ingen vald titel väntar på en fil som läsningen inte kunde läsa helt, så det finns ingen läsning att godkänna.",
   "optical.refusal.noTranscodePolicy":
     "Titelns kvalitetsprofil saknar transkodningspolicy, så ingen av skivans titlar kan kopieras.",
-  "optical.refusal.readerUnsuited":
-    "Den här läsaren kan inte läsa den här skivan. MakeMKV läser inte dvd-skivor.",
   "optical.workers.title": "Skivläsning",
   "optical.workers.help":
     "Om Scryer läser skivor på varje worker, och vilka läsare varje worker har.",
@@ -17634,6 +17632,8 @@ const sv: LocaleDictionary = {
   "optical.cause.noEnd": "Läsaren stannade utan att säga hur det slutade.",
   "optical.cause.noTree":
     "Läsaren blev klar men lämnade ingen användbar kopia av skivan.",
+  "optical.cause.imageNotUnpacked":
+    "Arbetaren kunde inte packa upp läsarens kopia av skivan.",
   "optical.cause.scanTimedOut":
     "Det tog för lång tid att lista skivans titlar.",
   "optical.cause.scanTooLarge":
@@ -17696,7 +17696,7 @@ const sv: LocaleDictionary = {
   "optical.read.readerLabel": "Läsare för nästa läsning",
   "optical.read.readerAutomatic": "Automatiskt",
   "optical.read.readerAutomaticHelp":
-    "FreeMKV först, sedan MakeMKV för en Blu-ray när automatisk reserv är på.",
+    "FreeMKV först, sedan MakeMKV när automatisk reserv är på.",
   "optical.read.readerAlone": "Bara den här läsaren används, utan reserv.",
   "optical.read.again": "Läs igen",
   "optical.attempt.of": "Försök {{attempt}} av {{most}}",

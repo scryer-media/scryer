@@ -166,7 +166,8 @@ pub(crate) fn availability_of(
 /// navigation files.
 #[cfg(feature = "runtime-media-analysis")]
 fn title_files_blocking(scratch: &Path, id: &str) -> Result<TitleFiles, &'static str> {
-    let (_, disc) = super::titles::probe_stored_navigation_blocking(scratch, id)?;
+    let (listing, disc) = super::titles::probe_stored_navigation_blocking(scratch, id)?;
+    let streams = super::titles::StreamFiles::of(&listing);
     Ok(disc
         .titles
         .iter()
@@ -174,7 +175,15 @@ fn title_files_blocking(scratch: &Path, id: &str) -> Result<TitleFiles, &'static
             let mut files: Vec<String> = title
                 .segments
                 .iter()
-                .map(|segment| segment.path.to_ascii_uppercase())
+                .enumerate()
+                .flat_map(|(at, segment)| match streams.played(title, at) {
+                    Some(ranges) => ranges
+                        .into_iter()
+                        .map(|range| range.path.to_ascii_uppercase())
+                        .collect(),
+                    // Not a file that can arrive.
+                    None => vec![segment.path.to_ascii_uppercase()],
+                })
                 .collect();
             files.sort_unstable();
             files.dedup();

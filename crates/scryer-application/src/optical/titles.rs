@@ -12,11 +12,12 @@ use scryer_disk::Disk;
 use scryer_domain::{OpticalFileDoubt, OpticalUnreadableFile};
 use scryer_media_types::{DiscMetadata, DiscTitle};
 
-use scryer_transcode_link::menu_clips::MenuClips;
+use scryer_transcode_link::menu_clips::{MenuClips, is_dvd_menu};
 
 use super::folder::{self, Listing};
 use super::preview_availability::ArrivedFiles;
 use super::refusal;
+use crate::media::disc_selection::{DVD_SECTOR, dvd_sector_parts, dvd_title_set};
 
 /// The disc as its stored navigation files describe it, every title with
 /// its navigation facts; facts that need a stream file are incomplete.
@@ -121,8 +122,110 @@ pub fn probe_tree_blocking(scratch: &Path, id: &str) -> Result<DiscMetadata, &'s
         .ok_or(refusal::READ_INCOMPLETE)
 }
 
-/// The bytes a title plays: the sum of its play items' byte ranges. An
-/// item whose range is not known counts its whole clip file, as listed.
+/// A disc's stream files with their lengths, found by the paths its titles
+/// and menu name, without regard to ASCII case.
+pub(super) struct StreamFiles {
+    by_upper: HashMap<String, (String, u64)>,
+}
+
+/// Bytes a title or a menu page plays of the disc file `path`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct PlayedRange<'a> {
+    /// As the disc lists the file.
+    pub path: &'a str,
+    pub offset: u64,
+    pub length: u64,
+}
+
+impl StreamFiles {
+    pub fn new(files: impl IntoIterator<Item = (String, u64)>) -> Self {
+        Self {
+            by_upper: files
+                .into_iter()
+                .map(|(path, length)| (path.to_ascii_uppercase(), (path, length)))
+                .collect(),
+        }
+    }
+
+    pub fn of(listing: &Listing) -> Self {
+        Self::new(
+            listing
+                .files
+                .iter()
+                .map(|file| (file.path.clone(), file.length)),
+        )
+    }
+
+    fn file(&self, path: &str) -> Option<(&str, u64)> {
+        self.by_upper
+            .get(&path.to_ascii_uppercase())
+            .map(|(path, length)| (path.as_str(), *length))
+    }
+
+    /// What the play item `index` of `title` plays, in order: bytes of one
+    /// clip on a Blu-ray, sectors of the title set's video object files on a
+    /// DVD, which may run on from one file into the next. `None` when a file
+    /// is not here or does not hold them.
+    pub fn played(&self, title: &DiscTitle, index: usize) -> Option<Vec<PlayedRange<'_>>> {
+        let segment = title.segments.get(index)?;
+        let Some(cell) = segment.dvd_cell else {
+            let (path, whole) = self.file(&segment.path)?;
+            let item = title.play_items.get(index);
+            let offset = item.and_then(|item| item.byte_offset).unwrap_or(0);
+            let length = item
+                .and_then(|item| item.byte_length)
+                .unwrap_or_else(|| whole.saturating_sub(offset));
+            return Some(vec![PlayedRange {
+                path,
+                offset,
+                length,
+            }]);
+        };
+        let set = dvd_title_set(&segment.path)?;
+        let files: Vec<(&str, u64)> = (1..=9)
+            .filter_map(|number| self.file(&format!("{set}{number}.VOB")))
+            .collect();
+        let parts = dvd_sector_parts(&files, cell.first_sector, cell.last_sector)?;
+        Some(
+            parts
+                .into_iter()
+                .map(|(path, offset, length)| PlayedRange {
+                    path,
+                    offset,
+                    length,
+                })
+                .collect(),
+        )
+    }
+
+    /// The bytes the clip of a menu page's background is: a clip whole on a
+    /// Blu-ray, a run of a menu file's sectors (`path#first-last`) on a DVD.
+    pub fn background(&self, clip: &str) -> Option<PlayedRange<'_>> {
+        let Some((path, run)) = clip.split_once('#') else {
+            let (path, length) = self.file(clip)?;
+            return Some(PlayedRange {
+                path,
+                offset: 0,
+                length,
+            });
+        };
+        let (first, last) = run.split_once('-')?;
+        let file = self.file(path)?;
+        let parts = dvd_sector_parts(&[file], first.parse().ok()?, last.parse().ok()?)?;
+        let [(path, offset, length)] = parts[..] else {
+            return None;
+        };
+        Some(PlayedRange {
+            path,
+            offset,
+            length,
+        })
+    }
+}
+
+/// The bytes a title plays: the sum of its play items' byte ranges, or of
+/// its cells' sectors on a DVD. An item whose range is not known counts its
+/// whole clip file, as listed.
 pub fn title_bytes(title: &DiscTitle, listing: &Listing) -> u64 {
     let lengths: HashMap<String, u64> = listing
         .files
@@ -138,6 +241,13 @@ pub fn title_bytes(title: &DiscTitle, listing: &Listing) -> u64 {
                 .play_items
                 .get(index)
                 .and_then(|item| item.byte_length)
+                .or_else(|| {
+                    let cell = segment.dvd_cell?;
+                    let sectors = u64::from(cell.last_sector)
+                        .checked_sub(u64::from(cell.first_sector))?
+                        .saturating_add(1);
+                    Some(sectors.saturating_mul(DVD_SECTOR))
+                })
                 .unwrap_or_else(|| {
                     lengths
                         .get(&segment.path.to_ascii_uppercase())
@@ -359,7 +469,16 @@ impl ArrivingDisc<'_> {
 impl DiscFolder for ArrivingDisc<'_> {
     fn list(&mut self, dir: &str) -> io::Result<Vec<DiscFolderEntry>> {
         self.check()?;
-        self.stored.list(dir)
+        let mut children = self.stored.list(dir)?;
+        // A DVD's menu files with nothing to choose from are not fetched. The
+        // disc is read as one without them, so the menus that are here are.
+        if let StreamsHere::Ahead(clips) = self.streams {
+            children.retain(|child| {
+                let path = format!("{dir}/{}", child.name);
+                !is_dvd_menu(&path) || clips.iter().any(|(clip, _)| clip.path == path)
+            });
+        }
+        Ok(children)
     }
 
     fn read_at(&mut self, file: &str, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
@@ -449,27 +568,24 @@ impl TitleDoubts {
 /// ASCII case. Built once per queueing; one entry per unreadable file.
 pub struct UnreadableFiles {
     by_upper: HashMap<String, OpticalUnreadableFile>,
-    /// Every stream file the disc lists, by its name in upper case, so a
-    /// title's file is named as the disc names it.
-    listed: HashMap<String, String>,
+    /// Every stream file the disc lists, so a title's file is named as the
+    /// disc names it.
+    listed: StreamFiles,
 }
 
 impl UnreadableFiles {
     /// The `files` the read does not vouch for, among the disc's stream
-    /// files `listed`.
+    /// files `listed`, each with its length.
     pub fn new(
         files: Vec<OpticalUnreadableFile>,
-        listed: impl IntoIterator<Item = String>,
+        listed: impl IntoIterator<Item = (String, u64)>,
     ) -> Self {
         Self {
             by_upper: files
                 .into_iter()
                 .map(|file| (file.path.to_ascii_uppercase(), file))
                 .collect(),
-            listed: listed
-                .into_iter()
-                .map(|path| (path.to_ascii_uppercase(), path))
-                .collect(),
+            listed: StreamFiles::new(listed),
         }
     }
 
@@ -490,8 +606,14 @@ impl UnreadableFiles {
             .get(&disc_title_id.to_ascii_uppercase())
             .map(|file| file.doubt);
         let mut seen = std::collections::HashSet::new();
-        for segment in &title.segments {
-            let upper = segment.path.to_ascii_uppercase();
+        let played = title.segments.iter().enumerate().flat_map(|(at, segment)| {
+            match self.listed.played(title, at) {
+                Some(ranges) => ranges.into_iter().map(|range| range.path).collect(),
+                None => vec![segment.path.as_str()],
+            }
+        });
+        for path in played {
+            let upper = path.to_ascii_uppercase();
             let own = self.by_upper.get(&upper);
             let doubt = match (whole, own.map(|file| file.doubt)) {
                 (Some(Reported), _) | (_, Some(Reported)) => Reported,
@@ -500,10 +622,7 @@ impl UnreadableFiles {
                 (None, None) if every => Unvouched,
                 (None, None) => continue,
             };
-            let path = own
-                .map(|file| file.path.clone())
-                .or_else(|| self.listed.get(&upper).cloned())
-                .unwrap_or_else(|| segment.path.clone());
+            let path = own.map_or_else(|| path.to_owned(), |file| file.path.clone());
             if !seen.insert(upper) {
                 continue;
             }

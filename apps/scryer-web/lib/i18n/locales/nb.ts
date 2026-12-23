@@ -17182,7 +17182,7 @@ const nb: LocaleDictionary = {
     "Så lenge dette er av, vises ingen stasjon, og ingen plate kan leses.",
   "optical.settings.autoFallback": "Fall tilbake på MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Når FreeMKV ikke kan lese en Blu-ray, prøver en arbeider med MakeMKV-registrering MakeMKV på egen hånd.",
+    "Når FreeMKV ikke kan lese en plate, prøver en arbeider med MakeMKV-registrering MakeMKV på egen hånd.",
   "optical.settings.ejectAfterRead": "Løs ut etter lesing",
   "optical.settings.ejectAfterReadHelp":
     "Åpne skuffen når en plate er lest uten feil.",
@@ -17218,7 +17218,7 @@ const nb: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Ingen platelesere er tilgjengelige på arbeideren.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV trenger en nøkkelfil for å lese denne platen.",
+    "FreeMKV kan ikke dekryptere denne platen. Les den med en registrert MakeMKV, eller gi FreeMKV en nøkkelfil hvis det er en Blu-ray.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV trenger en registreringsnøkkel for å lese denne platen.",
   "optical.refusal.readerCannotOpen": "Leseren kunne ikke åpne platen.",
@@ -17407,7 +17407,7 @@ const nb: LocaleDictionary = {
     "Hele platen sendes til Scryer fordi en tidligere lesing allerede har sendt en del av den.",
   "optical.copy.selectedTitles": "Bare titlene jeg velger (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "For Blu-ray og UHD. Du velger titlene før lesingen. Platemenyen, bilder og klipp krever hele platen, og en tittel som legges til senere, krever platen på nytt.",
+    "Du velger titlene før lesingen. Platemenyen, bilder og klipp krever hele platen, og en tittel som legges til senere, krever platen på nytt.",
   "optical.copy.chosenBanner":
     "Bare titlene du valgte, leses. Å legge til en annen tittel senere krever platen på nytt.",
   "optical.copy.scan": "Vis titler",
@@ -17513,8 +17513,6 @@ const nb: LocaleDictionary = {
     "Ingen valgt tittel venter på en fil som lesingen ikke kunne lese helt, så det er ingen lesing å godta.",
   "optical.refusal.noTranscodePolicy":
     "Tittelens kvalitetsprofil har ingen transkodingspolicy, så ingen av platens titler kan kopieres.",
-  "optical.refusal.readerUnsuited":
-    "Denne leseren kan ikke lese denne platen. MakeMKV leser ikke DVD-er.",
   "optical.workers.title": "Platelesing",
   "optical.workers.help":
     "Om Scryer leser plater på hver worker, og hvilke lesere hver worker har.",
@@ -17613,6 +17611,8 @@ const nb: LocaleDictionary = {
   "optical.cause.noEnd": "Leseren stoppet uten å si hvordan det endte.",
   "optical.cause.noTree":
     "Leseren ble ferdig, men etterlot ingen brukbar kopi av platen.",
+  "optical.cause.imageNotUnpacked":
+    "Arbeideren kunne ikke pakke ut leserens kopi av platen.",
   "optical.cause.scanTimedOut":
     "Det tok for lang tid å liste opp platens titler.",
   "optical.cause.scanTooLarge":
@@ -17674,7 +17674,7 @@ const nb: LocaleDictionary = {
   "optical.read.readerLabel": "Leser for neste lesing",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":
-    "FreeMKV først, deretter MakeMKV for en Blu-ray når automatisk reserve er på.",
+    "FreeMKV først, deretter MakeMKV når automatisk reserve er på.",
   "optical.read.readerAlone": "Bare denne leseren brukes, uten reserve.",
   "optical.read.again": "Les på nytt",
   "optical.attempt.of": "Forsøk {{attempt}} av {{most}}",

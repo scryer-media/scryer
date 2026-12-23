@@ -17164,7 +17164,7 @@ const ja: LocaleDictionary = {
     "オフの間はドライブが表示されず、ディスクも読み取れません。",
   "optical.settings.autoFallback": "MakeMKV に切り替える",
   "optical.settings.autoFallbackHelp":
-    "FreeMKV で Blu-ray を読み取れないとき、MakeMKV の登録があるワーカーが自動で MakeMKV を試します。",
+    "FreeMKV でディスクを読み取れないとき、MakeMKV の登録があるワーカーが自動で MakeMKV を試します。",
   "optical.settings.ejectAfterRead": "読み取り後に取り出す",
   "optical.settings.ejectAfterReadHelp":
     "ディスクを正常に読み取ったらトレイを開きます。",
@@ -17201,7 +17201,7 @@ const ja: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "ワーカーで使えるディスク読み取りツールがありません。",
   "optical.refusal.readerKeysMissing":
-    "このディスクを読み取るには、FreeMKV にキーファイルが必要です。",
+    "FreeMKV ではこのディスクを復号できません。登録済みの MakeMKV で読み取るか、Blu-ray の場合は FreeMKV にキーファイルを指定してください。",
   "optical.refusal.readerRegistrationRequired":
     "このディスクを読み取るには、MakeMKV に登録キーが必要です。",
   "optical.refusal.readerCannotOpen":
@@ -17396,7 +17396,7 @@ const ja: LocaleDictionary = {
     "以前の読み取りですでに一部が送られているため、ディスク全体を Scryer に送ります。",
   "optical.copy.selectedTitles": "選択したタイトルのみ (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "Blu-ray と UHD 用です。タイトルは読み取り前に選択します。ディスクメニュー、画像、クリップにはディスク全体が必要で、後からタイトルを追加するにはディスクが再度必要です。",
+    "タイトルは読み取り前に選択します。ディスクメニュー、画像、クリップにはディスク全体が必要で、後からタイトルを追加するにはディスクが再度必要です。",
   "optical.copy.chosenBanner":
     "選択したタイトルだけが読み取られます。後から別のタイトルを追加するには、ディスクが再度必要です。",
   "optical.copy.scan": "タイトルを一覧表示",
@@ -17501,8 +17501,6 @@ const ja: LocaleDictionary = {
     "読み取りで完全に読めなかったファイルを待っている選択済みタイトルがないため、承認する読み取りはありません。",
   "optical.refusal.noTranscodePolicy":
     "タイトルの品質プロファイルにトランスコードポリシーがないため、ディスクのタイトルをコピーできません。",
-  "optical.refusal.readerUnsuited":
-    "このリーダーではこのディスクを読み取れません。MakeMKV は DVD を読み取りません。",
   "optical.workers.title": "ディスク読み取り",
   "optical.workers.help":
     "各ワーカーで Scryer がディスクを読み取るかどうかと、各ワーカーにあるリーダー。",
@@ -17605,6 +17603,8 @@ const ja: LocaleDictionary = {
   "optical.cause.noEnd": "リーダーが結果を報告せずに停止しました。",
   "optical.cause.noTree":
     "リーダーは終了しましたが、使用できるディスクのコピーがありません。",
+  "optical.cause.imageNotUnpacked":
+    "ワーカーが、リーダーの作成したディスクのコピーを展開できませんでした。",
   "optical.cause.scanTimedOut":
     "ディスクのタイトル一覧の取得に時間がかかりすぎました。",
   "optical.cause.scanTooLarge":
@@ -17674,7 +17674,7 @@ const ja: LocaleDictionary = {
   "optical.read.readerLabel": "次の読み取りに使うリーダー",
   "optical.read.readerAutomatic": "自動",
   "optical.read.readerAutomaticHelp":
-    "まず FreeMKV、自動切り替えがオンなら Blu-ray では次に MakeMKV。",
+    "まず FreeMKV、自動切り替えがオンなら次に MakeMKV。",
   "optical.read.readerAlone": "このリーダーだけを使い、切り替えません。",
   "optical.read.again": "もう一度読み取る",
   "optical.attempt.of": "試行 {{attempt}} / {{most}}",

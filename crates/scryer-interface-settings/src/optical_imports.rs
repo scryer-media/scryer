@@ -352,7 +352,6 @@ pub enum OpticalCopyModeValue {
     /// The whole disc, decrypted; titles are copied from it after the read.
     WholeDisc,
     /// Only the titles chosen before the read, each remuxed by MakeMKV.
-    /// Not for a DVD.
     SelectedTitles,
 }
 
@@ -440,9 +439,9 @@ impl From<OpticalUploadReason> for OpticalUploadReasonValue {
 pub struct OpticalCopyChoicesPayload {
     /// What a read copies when its start names no mode.
     default: OpticalCopyModeValue,
-    /// The modes a start may name now. `SELECTED_TITLES` is missing for a
-    /// DVD, and without a connected worker whose MakeMKV is registered and
-    /// reads titles.
+    /// The modes a start may name now. `SELECTED_TITLES` is missing
+    /// without a connected worker whose MakeMKV is registered and reads
+    /// titles.
     available: Vec<OpticalCopyModeValue>,
 }
 

@@ -16841,7 +16841,7 @@ const en: LocaleDictionary = {
     "While off, no drive is listed and no disc can be read.",
   "optical.settings.autoFallback": "Fall back to MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "When FreeMKV cannot read a Blu-ray, a worker with a MakeMKV registration tries MakeMKV by itself.",
+    "When FreeMKV cannot read a disc, a worker with a MakeMKV registration tries MakeMKV by itself.",
   "optical.settings.ejectAfterRead": "Eject after reading",
   "optical.settings.ejectAfterReadHelp":
     "Open the tray once a disc has been read successfully.",
@@ -16877,7 +16877,7 @@ const en: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "No disc reader is available on the worker.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV needs a key file to read this disc.",
+    "FreeMKV cannot decrypt this disc. Read it with a registered MakeMKV, or for a Blu-ray give FreeMKV a key file.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV needs a registration key to read this disc.",
   "optical.refusal.readerCannotOpen": "The reader could not open the disc.",
@@ -17066,7 +17066,7 @@ const en: LocaleDictionary = {
     "The whole disc is sent to Scryer, because an earlier read already sent part of it.",
   "optical.copy.selectedTitles": "Only the titles I choose (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "For Blu-ray and UHD. You choose the titles before the read. The disc menu, pictures and clips need the whole disc, and adding a title later needs the disc again.",
+    "You choose the titles before the read. The disc menu, pictures and clips need the whole disc, and adding a title later needs the disc again.",
   "optical.copy.chosenBanner":
     "Only the titles you chose are read. Adding another title later needs the disc again.",
   "optical.copy.scan": "List titles",
@@ -17170,8 +17170,6 @@ const en: LocaleDictionary = {
     "No chosen title is waiting on a file the read could not read whole, so there is no read to accept.",
   "optical.refusal.noTranscodePolicy":
     "The title's quality profile has no transcode policy, so no title of the disc can be copied.",
-  "optical.refusal.readerUnsuited":
-    "This reader cannot read this disc. MakeMKV does not read DVDs.",
   "optical.workers.title": "Disc reading",
   "optical.workers.help":
     "Whether Scryer reads discs on each worker, and the readers each worker has.",
@@ -17271,6 +17269,8 @@ const en: LocaleDictionary = {
   "optical.cause.noEnd": "The reader stopped without saying how it ended.",
   "optical.cause.noTree":
     "The reader finished but left no usable copy of the disc.",
+  "optical.cause.imageNotUnpacked":
+    "The worker could not unpack the reader's copy of the disc.",
   "optical.cause.scanTimedOut": "Listing the disc's titles took too long.",
   "optical.cause.scanTooLarge":
     "MakeMKV's list of the disc's titles was too large or incomplete.",
@@ -17330,7 +17330,7 @@ const en: LocaleDictionary = {
   "optical.read.readerLabel": "Reader for the next read",
   "optical.read.readerAutomatic": "Automatic",
   "optical.read.readerAutomaticHelp":
-    "FreeMKV first, then MakeMKV for a Blu-ray when automatic fallback is on.",
+    "FreeMKV first, then MakeMKV when automatic fallback is on.",
   "optical.read.readerAlone": "Only this reader is used, with no fallback.",
   "optical.read.again": "Read again",
   "optical.attempt.of": "Attempt {{attempt}} of {{most}}",

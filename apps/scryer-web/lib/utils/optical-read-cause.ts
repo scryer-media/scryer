@@ -25,6 +25,8 @@ export const OPTICAL_READ_CAUSE_KEYS: Readonly<
   READ_READER_KILLED: "optical.cause.killed",
   READ_READER_NO_END: "optical.cause.noEnd",
   READ_READER_NO_TREE: "optical.cause.noTree",
+  READ_IMAGE_UNREADABLE: "optical.cause.noTree",
+  READ_IMAGE_NOT_UNPACKED: "optical.cause.imageNotUnpacked",
   READ_SCAN_TIMED_OUT: "optical.cause.scanTimedOut",
   READ_SCAN_TOO_LONG: "optical.cause.scanTooLarge",
   READ_SCAN_TOO_MANY: "optical.cause.scanTooLarge",

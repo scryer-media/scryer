@@ -51,6 +51,8 @@ fn kind(kind: ReadCauseKind) -> OpticalReadCauseKind {
         ReadCauseKind::ReaderKilled => OpticalReadCauseKind::ReaderKilled,
         ReadCauseKind::ReaderNoEnd => OpticalReadCauseKind::ReaderNoEnd,
         ReadCauseKind::ReaderNoTree => OpticalReadCauseKind::ReaderNoTree,
+        ReadCauseKind::ImageUnreadable => OpticalReadCauseKind::ImageUnreadable,
+        ReadCauseKind::ImageNotUnpacked => OpticalReadCauseKind::ImageNotUnpacked,
         ReadCauseKind::ScanTimedOut => OpticalReadCauseKind::ScanTimedOut,
         ReadCauseKind::ScanTooLong => OpticalReadCauseKind::ScanTooLong,
         ReadCauseKind::ScanTooMany => OpticalReadCauseKind::ScanTooMany,

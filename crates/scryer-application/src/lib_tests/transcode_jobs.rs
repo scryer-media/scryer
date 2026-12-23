@@ -9245,7 +9245,7 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
     };
     assert_eq!(
         refused("dvd", Some(OpticalReaderKind::MakeMkv)).await,
-        Some(refusal::READER_UNSUITED)
+        Some(refusal::READER_REGISTRATION_REQUIRED)
     );
     assert_eq!(
         refused("bd", Some(OpticalReaderKind::MakeMkv)).await,
@@ -9273,6 +9273,19 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
         .await
         .expect("FreeMKV reads a DVD");
     assert_eq!(dvd.reader_choice, Some(OpticalReaderKind::FreeMkv));
+    // Once the worker's MakeMKV is registered it reads the DVD too.
+    for worker in f.link.optical.lock().unwrap().iter_mut() {
+        for reader in &mut worker.optical.as_mut().expect("optical").readers {
+            reader.ready = true;
+            reader.missing = ReaderMissing::None;
+        }
+    }
+    let dvd = f
+        .app
+        .select_optical_reader(&f.admin, "dvd", Some(OpticalReaderKind::MakeMkv))
+        .await
+        .expect("a registered MakeMKV reads a DVD");
+    assert_eq!(dvd.reader_choice, Some(OpticalReaderKind::MakeMkv));
 
     // Denied: a caller who may resolve no imports. Wrong object: one who
     // may, for an import of no library yet that another user started.
@@ -9297,7 +9310,7 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
     let dvd = f.app.optical_import(&f.admin, "dvd").await.expect("read");
     assert_eq!(
         dvd.reader_choice,
-        Some(OpticalReaderKind::FreeMkv),
+        Some(OpticalReaderKind::MakeMkv),
         "a refused choice changes nothing"
     );
 }
@@ -12488,7 +12501,7 @@ impl RunningRead {
     }
 }
 
-/// Chosen titles are read alone only from a Blu-ray in the drive of a
+/// Chosen titles are read alone only from a disc in the drive of a
 /// connected worker whose registered MakeMKV reads titles; anything else says
 /// why, and leaves the whole disc.
 #[cfg(feature = "runtime-media-analysis")]
@@ -12543,7 +12556,7 @@ async fn chosen_titles_are_offered_only_where_makemkv_reads_them() {
         (
             vec![makemkv(true, none, Some(Registration::Worker))],
             OpticalDiscType::Dvd,
-            Some(refusal::READER_UNSUITED),
+            None,
         ),
         (
             vec![makemkv(true, none, Some(Registration::Worker))],

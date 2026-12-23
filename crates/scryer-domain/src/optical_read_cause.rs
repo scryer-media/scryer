@@ -36,6 +36,10 @@ pub enum OpticalReadCauseKind {
     ReaderNoEnd,
     /// The reader exited well and left no copy the worker can use.
     ReaderNoTree,
+    /// The reader's copy is a disc image the worker could not read.
+    ImageUnreadable,
+    /// The files of the reader's disc image could not be written to the worker's scratch.
+    ImageNotUnpacked,
     /// Listing the disc's titles ran past its time bound.
     ScanTimedOut,
     /// The list of the disc's titles has too many lines.
@@ -91,7 +95,7 @@ pub enum OpticalReadCauseKind {
 
 impl OpticalReadCauseKind {
     /// Every one, `Unknown` last.
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 41] = [
         Self::DriveCheckFailed,
         Self::NavigationFailed,
         Self::ScratchRoom,
@@ -106,6 +110,8 @@ impl OpticalReadCauseKind {
         Self::ReaderKilled,
         Self::ReaderNoEnd,
         Self::ReaderNoTree,
+        Self::ImageUnreadable,
+        Self::ImageNotUnpacked,
         Self::ScanTimedOut,
         Self::ScanTooLong,
         Self::ScanTooMany,
@@ -150,6 +156,8 @@ impl OpticalReadCauseKind {
             Self::ReaderKilled => "READ_READER_KILLED",
             Self::ReaderNoEnd => "READ_READER_NO_END",
             Self::ReaderNoTree => "READ_READER_NO_TREE",
+            Self::ImageUnreadable => "READ_IMAGE_UNREADABLE",
+            Self::ImageNotUnpacked => "READ_IMAGE_NOT_UNPACKED",
             Self::ScanTimedOut => "READ_SCAN_TIMED_OUT",
             Self::ScanTooLong => "READ_SCAN_TOO_LONG",
             Self::ScanTooMany => "READ_SCAN_TOO_MANY",

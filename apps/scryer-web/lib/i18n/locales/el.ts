@@ -17541,7 +17541,7 @@ const el: LocaleDictionary = {
     "Όσο είναι απενεργοποιημένο, δεν εμφανίζεται καμία μονάδα και δεν διαβάζεται κανένας δίσκος.",
   "optical.settings.autoFallback": "Εναλλακτικά MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Όταν το FreeMKV δεν μπορεί να διαβάσει ένα Blu-ray, ένας εργάτης με καταχώριση MakeMKV δοκιμάζει μόνος του το MakeMKV.",
+    "Όταν το FreeMKV δεν μπορεί να διαβάσει έναν δίσκο, ένας εργάτης με καταχώριση MakeMKV δοκιμάζει μόνος του το MakeMKV.",
   "optical.settings.ejectAfterRead": "Εξαγωγή μετά την ανάγνωση",
   "optical.settings.ejectAfterReadHelp":
     "Άνοιγμα της θήκης μόλις ένας δίσκος διαβαστεί επιτυχώς.",
@@ -17579,7 +17579,7 @@ const el: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Δεν υπάρχει διαθέσιμος αναγνώστης δίσκων στον εργάτη.",
   "optical.refusal.readerKeysMissing":
-    "Το FreeMKV χρειάζεται αρχείο κλειδιών για να διαβάσει αυτόν τον δίσκο.",
+    "Το FreeMKV δεν μπορεί να αποκρυπτογραφήσει αυτόν τον δίσκο. Διαβάστε τον με καταχωρισμένο MakeMKV ή, για Blu-ray, δώστε στο FreeMKV αρχείο κλειδιών.",
   "optical.refusal.readerRegistrationRequired":
     "Το MakeMKV χρειάζεται κλειδί καταχώρισης για να διαβάσει αυτόν τον δίσκο.",
   "optical.refusal.readerCannotOpen":
@@ -17780,7 +17780,7 @@ const el: LocaleDictionary = {
     "Ολόκληρος ο δίσκος στέλνεται στο Scryer, επειδή μια προηγούμενη ανάγνωση έστειλε ήδη ένα μέρος του.",
   "optical.copy.selectedTitles": "Μόνο οι τίτλοι που επιλέγω (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "Για Blu-ray και UHD. Επιλέγετε τους τίτλους πριν από την ανάγνωση. Το μενού δίσκου, οι εικόνες και τα αποσπάσματα χρειάζονται ολόκληρο τον δίσκο, και η προσθήκη τίτλου αργότερα χρειάζεται ξανά τον δίσκο.",
+    "Επιλέγετε τους τίτλους πριν από την ανάγνωση. Το μενού δίσκου, οι εικόνες και τα αποσπάσματα χρειάζονται ολόκληρο τον δίσκο, και η προσθήκη τίτλου αργότερα χρειάζεται ξανά τον δίσκο.",
   "optical.copy.chosenBanner":
     "Διαβάζονται μόνο οι τίτλοι που επιλέξατε. Η προσθήκη άλλου τίτλου αργότερα χρειάζεται ξανά τον δίσκο.",
   "optical.copy.scan": "Εμφάνιση τίτλων",
@@ -17889,8 +17889,6 @@ const el: LocaleDictionary = {
     "Κανένας επιλεγμένος τίτλος δεν περιμένει αρχείο που η ανάγνωση δεν μπόρεσε να διαβάσει ολόκληρο, οπότε δεν υπάρχει ανάγνωση προς αποδοχή.",
   "optical.refusal.noTranscodePolicy":
     "Το προφίλ ποιότητας του τίτλου δεν έχει πολιτική διακωδικοποίησης, οπότε κανένας τίτλος του δίσκου δεν μπορεί να αντιγραφεί.",
-  "optical.refusal.readerUnsuited":
-    "Αυτός ο αναγνώστης δεν μπορεί να διαβάσει αυτόν τον δίσκο. Το MakeMKV δεν διαβάζει DVD.",
   "optical.workers.title": "Ανάγνωση δίσκων",
   "optical.workers.help":
     "Αν το Scryer διαβάζει δίσκους σε κάθε worker και ποιους αναγνώστες έχει κάθε worker.",
@@ -17994,6 +17992,8 @@ const el: LocaleDictionary = {
     "Το πρόγραμμα ανάγνωσης σταμάτησε χωρίς να πει πώς τελείωσε.",
   "optical.cause.noTree":
     "Το πρόγραμμα ανάγνωσης ολοκληρώθηκε αλλά δεν άφησε χρησιμοποιήσιμο αντίγραφο του δίσκου.",
+  "optical.cause.imageNotUnpacked":
+    "Ο εργάτης δεν μπόρεσε να αποσυμπιέσει το αντίγραφο του δίσκου που άφησε το πρόγραμμα ανάγνωσης.",
   "optical.cause.scanTimedOut":
     "Η καταγραφή των τίτλων του δίσκου διήρκεσε πολύ.",
   "optical.cause.scanTooLarge":
@@ -18062,7 +18062,7 @@ const el: LocaleDictionary = {
   "optical.read.readerLabel": "Αναγνώστης για την επόμενη ανάγνωση",
   "optical.read.readerAutomatic": "Αυτόματα",
   "optical.read.readerAutomaticHelp":
-    "Πρώτα FreeMKV, μετά MakeMKV για Blu-ray όταν η αυτόματη εναλλαγή είναι ενεργή.",
+    "Πρώτα FreeMKV, μετά MakeMKV όταν η αυτόματη εναλλαγή είναι ενεργή.",
   "optical.read.readerAlone":
     "Χρησιμοποιείται μόνο αυτός ο αναγνώστης, χωρίς εναλλαγή.",
   "optical.read.again": "Ανάγνωση ξανά",

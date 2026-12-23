@@ -1,6 +1,6 @@
-//! A synthetic Blu-ray whose menu mediaprobe can read, authored byte by
-//! byte for tests: one menu page with one button that plays the disc's
-//! episode.
+//! A synthetic Blu-ray, and a DVD, whose menu mediaprobe can read, authored
+//! byte by byte for tests: one menu page with one button that plays the
+//! disc's episode.
 
 /// The clip the menu is drawn from.
 pub const MENU_CLIP: &str = "BDMV/STREAM/00002.m2ts";
@@ -201,6 +201,119 @@ fn clip(segments: &[Vec<u8>], units: usize) -> Vec<u8> {
     while bytes.len() < units.max(1) * UNIT || !bytes.len().is_multiple_of(UNIT) {
         bytes.extend(null(n));
         n += 1;
+    }
+    bytes
+}
+
+/// The menu file of [`dvd_menu_disc`] its one page is in.
+pub const DVD_MENU: &str = "VIDEO_TS/VTS_01_0.VOB";
+
+/// Bytes of a DVD's sector and pack.
+const SECTOR: usize = 2048;
+
+/// A synthetic DVD of one title, `episode` sectors long: its title set's
+/// menu is one page with one button, at `x`, that plays the title's first
+/// chapter; the disc's own menu file shows nothing to choose from.
+pub fn dvd_menu_disc(x: u16, episode: usize) -> Vec<(&'static str, Vec<u8>)> {
+    vec![
+        (
+            "VIDEO_TS/VIDEO_TS.IFO",
+            dvd_information(b"DVDVIDEO-VMG", 0xc8, 0x82, 0),
+        ),
+        ("VIDEO_TS/VIDEO_TS.VOB", dvd_navigation(None)),
+        (
+            "VIDEO_TS/VTS_01_0.IFO",
+            dvd_information(b"DVDVIDEO-VTS", 0xd0, 0x83, 1),
+        ),
+        (DVD_MENU, dvd_menu(x)),
+        ("VIDEO_TS/VTS_01_1.VOB", vec![0x5a; episode * SECTOR]),
+    ]
+}
+
+/// The bytes of [`DVD_MENU`]: the page's navigation pack and its picture's.
+pub fn dvd_menu(x: u16) -> Vec<u8> {
+    // Two lines of 40 pixels of one colour, then the control sequence that
+    // shows them at the page's top left.
+    let unit = [
+        0, 30, 0, 8, 0x0a, 0x30, 0x0a, 0x30, 0, 0, 0, 8, 0x03, 0x32, 0x10, 0x04, 0xff, 0xf0, 0x05,
+        0, 0, 39, 0, 0, 1, 0x06, 0, 4, 0, 6, 0x01, 0xff,
+    ];
+    let mut picture = vec![0x80, 0, 0, 0x20];
+    picture.extend((unit.len() as u16).to_be_bytes());
+    picture.extend(&unit[2..]);
+    let mut bytes = dvd_navigation(Some(x));
+    bytes.extend(dvd_pack(&[(0xbd, picture)]));
+    bytes
+}
+
+/// A pack: its header, then each packet with its stream id, padded.
+fn dvd_pack(packets: &[(u8, Vec<u8>)]) -> Vec<u8> {
+    let mut sector = vec![0, 0, 1, 0xba, 0x44, 0, 4, 0, 4, 1, 1, 0x89, 0xc3, 0xf8];
+    for (id, payload) in packets {
+        sector.extend([0, 0, 1, *id]);
+        sector.extend((payload.len() as u16).to_be_bytes());
+        sector.extend(payload);
+    }
+    sector.resize(SECTOR, 0xff);
+    sector
+}
+
+/// A navigation pack, with a highlight of one button at `button`.
+fn dvd_navigation(button: Option<u16>) -> Vec<u8> {
+    let mut packet = vec![0; 980];
+    let pci = &mut packet[1..];
+    if let Some(x) = button {
+        (pci[0x61], pci[0x6e], pci[0x71]) = (1, 0x10, 1);
+        pci[0x76..0x7e].copy_from_slice(&[0x32, 0x10, 0xfe, 0xdc, 0x76, 0x54, 0xba, 0x98]);
+        let (right, bottom) = (x + 3, 1_u16);
+        pci[0x8e..0x94].copy_from_slice(&[
+            1 << 6 | (x >> 4) as u8,
+            ((x & 0xf) as u8) << 4 | (right >> 8) as u8,
+            right as u8,
+            0,
+            (bottom >> 8) as u8,
+            bottom as u8,
+        ]);
+        // JumpVTS_PTT: title 1 of the set, chapter 1.
+        pci[0x98..0xa0].copy_from_slice(&[0x30, 5, 0, 1, 0, 1, 0, 0]);
+    }
+    dvd_pack(&[(0xbb, vec![0; 18]), (0xbf, packet)])
+}
+
+/// An information file: its header sector, the disc's title table when it
+/// is the video manager's, and at `pointer` a table of one menu, `entry`,
+/// from the file's first sector to its `last`.
+fn dvd_information(signature: &[u8; 12], pointer: usize, entry: u8, last: u32) -> Vec<u8> {
+    let mut chain = vec![0; 260];
+    chain[3] = 1;
+    chain[232..234].copy_from_slice(&236_u16.to_be_bytes());
+    chain[256..260].copy_from_slice(&last.to_be_bytes());
+    let mut unit = vec![0, 1, 0, 0, 0, 0, 0, 0, entry, 0, 0, 0, 0, 0, 0, 16];
+    unit.extend(&chain);
+    let end = unit.len() as u32 - 1;
+    unit[4..8].copy_from_slice(&end.to_be_bytes());
+    let mut menus = vec![0, 1, 0, 0, 0, 0, 0, 0, b'e', b'n', 0, 0, 0, 0, 0, 16];
+    menus.extend(unit);
+    let end = menus.len() as u32 - 1;
+    menus[4..8].copy_from_slice(&end.to_be_bytes());
+    let mut bytes = vec![0; SECTOR];
+    bytes[..12].copy_from_slice(signature);
+    let mut tables = vec![(pointer, menus)];
+    if signature == b"DVDVIDEO-VMG" {
+        // One title: title 1 of set 1.
+        tables.insert(
+            0,
+            (
+                0xc4,
+                vec![0, 1, 0, 0, 0, 0, 0, 19, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0],
+            ),
+        );
+    }
+    for (pointer, mut table) in tables {
+        let sector = (bytes.len() / SECTOR) as u32;
+        bytes[pointer..pointer + 4].copy_from_slice(&sector.to_be_bytes());
+        table.resize(table.len().next_multiple_of(SECTOR), 0);
+        bytes.extend(table);
     }
     bytes
 }

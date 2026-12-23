@@ -204,13 +204,28 @@ mod mapping {
     /// A Blu-ray stream file is padded to whole units of this many bytes.
     const ALIGNED_UNIT: u64 = 6144;
 
-    /// What MakeMKV is asked for the title: its playlist, or for a title
-    /// made of one play item the clip that item plays whole. The cap is not
-    /// known yet.
+    /// What MakeMKV is asked for the title: a DVD's by its number and every
+    /// cell it plays, a Blu-ray's by its playlist, or for a title made of one
+    /// play item the clip that item plays whole. The cap is not known yet.
     fn request(
         title: &DiscTitle,
         lengths: &HashMap<String, u64>,
     ) -> Result<TitleRequest, OpticalTitleReason> {
+        if !title.segments.is_empty() && title.segments.iter().all(|cell| cell.dvd_cell.is_some()) {
+            // MakeMKV names a DVD title's cells by their place, from 1.
+            let cells =
+                u32::try_from(title.segments.len()).map_err(|_| OpticalTitleReason::NotMapped)?;
+            return Ok(TitleRequest {
+                source: TitleSource::Title {
+                    number: title
+                        .id
+                        .parse()
+                        .map_err(|_| OpticalTitleReason::NotMapped)?,
+                },
+                clips: (1..=cells).collect(),
+                max_bytes: 1,
+            });
+        }
         let clips = title
             .segments
             .iter()
@@ -299,8 +314,7 @@ mod mapping {
 mod scan {
     use chrono::Utc;
     use scryer_domain::{
-        OpticalDiscType, OpticalImport, OpticalImportState, OpticalTitleScan,
-        OpticalTitleScanStart, User,
+        OpticalImport, OpticalImportState, OpticalTitleScan, OpticalTitleScanStart, User,
     };
     use scryer_transcode_link::checkin::DriveState;
     use tokio_util::sync::CancellationToken;
@@ -561,9 +575,8 @@ mod scan {
     }
 
     impl AppUseCase {
-        /// Whether the titles of the import's disc can be read alone: the
-        /// disc is no DVD, and its worker has a registered MakeMKV that
-        /// reads titles. Otherwise `OPTICAL_READER_UNSUITED`,
+        /// Whether the titles of the import's disc can be read alone: its
+        /// worker has a registered MakeMKV that reads titles. Otherwise
         /// `OPTICAL_WORKER_DISCONNECTED`, `OPTICAL_TITLES_MODE_UNAVAILABLE`
         /// or `OPTICAL_READER_REGISTRATION_REQUIRED`. Read from memory.
         pub fn optical_titles_mode(&self, row: &OpticalImport) -> AppResult<()> {
@@ -571,12 +584,8 @@ mod scan {
             let refused = |reason: &'static str, message: &str| {
                 Err(AppError::validation_refused(reason, message.to_owned()))
             };
-            match row.disc_type {
-                Some(OpticalDiscType::BluRay | OpticalDiscType::Uhd) => {}
-                Some(OpticalDiscType::Dvd) => {
-                    return refused(refusal::READER_UNSUITED, "MakeMKV reads no DVD.");
-                }
-                None => return Err(not_ready()),
+            if row.disc_type.is_none() {
+                return Err(not_ready());
             }
             let optical = self
                 .services

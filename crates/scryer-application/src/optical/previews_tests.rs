@@ -295,6 +295,7 @@ fn a_kept_clip_past_the_bound_drops_the_oldest_and_its_file_only() {
 #[cfg(feature = "runtime-media-analysis")]
 mod made {
     use super::*;
+    use crate::transcoding::jobs::SourceExtent;
     use scryer_media_types::{DiscMenu, DiscMenuStatus, DiscMetadata, MenuBackground, MenuPage};
 
     /// Keep a menu of `pages` pages, each over the stream file.
@@ -350,10 +351,11 @@ mod made {
         assert!(start.spec.validate().is_ok());
         assert_eq!(
             start.source,
-            TranscodeSource::File {
+            TranscodeSource::Extents(vec![SourceExtent {
                 path: folder.join("tree").join(STREAM),
-                size: 4096,
-            }
+                offset: 0,
+                length: 4096,
+            }])
         );
         // Asked again while it runs, the same preview answers.
         let again = harness
@@ -2023,10 +2025,11 @@ mod made {
         let start = harness.link.started.lock().unwrap()[0].1.clone();
         assert_eq!(
             start.source,
-            TranscodeSource::File {
+            TranscodeSource::Extents(vec![SourceExtent {
                 path: accepted,
-                size: 4096,
-            }
+                offset: 0,
+                length: 4096,
+            }])
         );
         (harness, job, asked.number)
     }
@@ -2066,12 +2069,13 @@ mod made {
         assert_ne!(again.job_id, first);
         assert_eq!(
             again.source,
-            TranscodeSource::File {
+            TranscodeSource::Extents(vec![SourceExtent {
                 path: crate::optical::folder::tree_folder(harness.scratch(), IMPORT_ID)
                     .unwrap()
                     .join(STREAM),
-                size: 4096,
-            }
+                offset: 0,
+                length: 4096,
+            }])
         );
         let records = harness.imports.previews.lock().unwrap().clone();
         assert_eq!(records.len(), 1);

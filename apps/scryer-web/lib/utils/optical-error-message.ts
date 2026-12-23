@@ -85,7 +85,6 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_READ_NOT_ACCEPTABLE: "optical.refusal.readNotAcceptable",
   OPTICAL_ANOTHER_DISC_IN_DRIVE: "optical.refusal.anotherDisc",
   OPTICAL_NO_TRANSCODE_POLICY: "optical.refusal.noTranscodePolicy",
-  OPTICAL_READER_UNSUITED: "optical.refusal.readerUnsuited",
   OPTICAL_COPY_EXPIRED: "optical.refusal.copyExpired",
   OPTICAL_PREVIEW_UNAVAILABLE: "optical.refusal.previewUnavailable",
   OPTICAL_PREVIEW_LIMIT: "optical.refusal.previewLimit",

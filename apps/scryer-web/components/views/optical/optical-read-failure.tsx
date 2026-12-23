@@ -50,7 +50,6 @@ export function OpticalReadFailure({
     | "state"
     | "readPhase"
     | "titleId"
-    | "discType"
     | "readersTried"
     | "readerChoice"
     | "attentionCode"
@@ -236,7 +235,7 @@ export function OpticalReadAgain({
   id: string;
   row: Pick<
     OpticalImport,
-    "state" | "readPhase" | "discType" | "readersTried" | "readerChoice"
+    "state" | "readPhase" | "readersTried" | "readerChoice"
   >;
   canReadAgain: boolean;
   canChooseReader: boolean;

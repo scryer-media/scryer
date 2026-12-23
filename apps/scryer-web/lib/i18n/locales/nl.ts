@@ -17242,7 +17242,7 @@ const nl: LocaleDictionary = {
     "Zolang dit uit staat, wordt geen station getoond en kan geen schijf worden gelezen.",
   "optical.settings.autoFallback": "Terugvallen op MakeMKV",
   "optical.settings.autoFallbackHelp":
-    "Als FreeMKV een Blu-ray niet kan lezen, probeert een worker met een MakeMKV-registratie zelf MakeMKV.",
+    "Als FreeMKV een schijf niet kan lezen, probeert een worker met een MakeMKV-registratie zelf MakeMKV.",
   "optical.settings.ejectAfterRead": "Uitwerpen na het lezen",
   "optical.settings.ejectAfterReadHelp":
     "De lade openen zodra een schijf goed is gelezen.",
@@ -17280,7 +17280,7 @@ const nl: LocaleDictionary = {
   "optical.refusal.readerUnavailable":
     "Er is geen schijflezer beschikbaar op de worker.",
   "optical.refusal.readerKeysMissing":
-    "FreeMKV heeft een sleutelbestand nodig om deze schijf te lezen.",
+    "FreeMKV kan deze schijf niet ontsleutelen. Lees de schijf met een geregistreerde MakeMKV, of geef FreeMKV bij een Blu-ray een sleutelbestand.",
   "optical.refusal.readerRegistrationRequired":
     "MakeMKV heeft een registratiesleutel nodig om deze schijf te lezen.",
   "optical.refusal.readerCannotOpen": "De lezer kon de schijf niet openen.",
@@ -17475,7 +17475,7 @@ const nl: LocaleDictionary = {
     "De hele schijf wordt naar Scryer gestuurd, omdat een eerdere lezing al een deel heeft gestuurd.",
   "optical.copy.selectedTitles": "Alleen de titels die ik kies (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
-    "Voor Blu-ray en UHD. Je kiest de titels vóór het lezen. Het schijfmenu, beelden en clips hebben de hele schijf nodig, en om later een titel toe te voegen is de schijf opnieuw nodig.",
+    "Je kiest de titels vóór het lezen. Het schijfmenu, beelden en clips hebben de hele schijf nodig, en om later een titel toe te voegen is de schijf opnieuw nodig.",
   "optical.copy.chosenBanner":
     "Alleen de titels die je hebt gekozen, worden gelezen. Om later nog een titel toe te voegen is de schijf opnieuw nodig.",
   "optical.copy.scan": "Titels weergeven",
@@ -17582,8 +17582,6 @@ const nl: LocaleDictionary = {
     "Geen gekozen titel wacht op een bestand dat de leesbeurt niet volledig kon lezen, dus er is niets te accepteren.",
   "optical.refusal.noTranscodePolicy":
     "Het kwaliteitsprofiel van de titel heeft geen transcodeerbeleid, dus geen enkele titel van de schijf kan worden gekopieerd.",
-  "optical.refusal.readerUnsuited":
-    "Deze lezer kan deze schijf niet lezen. MakeMKV leest geen dvd's.",
   "optical.workers.title": "Schijven lezen",
   "optical.workers.help":
     "Of Scryer op elke worker schijven leest, en welke lezers elke worker heeft.",
@@ -17683,6 +17681,8 @@ const nl: LocaleDictionary = {
   "optical.cause.noEnd": "De lezer stopte zonder te melden hoe het afliep.",
   "optical.cause.noTree":
     "De lezer was klaar, maar liet geen bruikbare kopie van de schijf achter.",
+  "optical.cause.imageNotUnpacked":
+    "De worker kon de kopie van de schijf die de lezer maakte niet uitpakken.",
   "optical.cause.scanTimedOut":
     "Het opsommen van de titels van de schijf duurde te lang.",
   "optical.cause.scanTooLarge":
@@ -17750,7 +17750,7 @@ const nl: LocaleDictionary = {
   "optical.read.readerLabel": "Lezer voor de volgende keer lezen",
   "optical.read.readerAutomatic": "Automatisch",
   "optical.read.readerAutomaticHelp":
-    "Eerst FreeMKV, daarna MakeMKV voor een Blu-ray als automatisch terugvallen aan staat.",
+    "Eerst FreeMKV, daarna MakeMKV als automatisch terugvallen aan staat.",
   "optical.read.readerAlone":
     "Alleen deze lezer wordt gebruikt, zonder terugvallen.",
   "optical.read.again": "Opnieuw lezen",
