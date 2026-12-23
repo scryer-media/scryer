@@ -267,12 +267,15 @@ impl LifecycleTitleEpisodeInventory {
             })
             .map(|collection| collection.id.as_str())
             .collect();
+        // An episode of an unknown type, and a collection of one, hold their
+        // places: a rule that selects by rank must reach the same episodes
+        // and seasons whether or not this version can read the row beside
+        // them. The row itself is kept from every action as ambiguous.
         let mut eligible: Vec<&Episode> = self
             .episodes
             .iter()
             .filter(|episode| {
                 episode.episode_type != EpisodeType::Special
-                    && episode.episode_type.is_known()
                     && !is_special_season_number(episode.season_number.as_deref())
                     && !episode
                         .collection_id
@@ -302,7 +305,7 @@ impl LifecycleTitleEpisodeInventory {
             else {
                 continue;
             };
-            if collection.collection_type != CollectionType::Season
+            if !collection.collection_type.takes_season_place()
                 || is_special_season_number(Some(&collection.collection_index))
             {
                 continue;
@@ -1894,7 +1897,7 @@ mod tests {
     }
 
     /// A season or an episode an unknown type touches never offers its files
-    /// to a rule's action, and takes no place among the newest.
+    /// to a rule's action, and moves nothing else in the newest-first order.
     #[test]
     fn rows_of_an_unknown_type_are_never_an_action_target() {
         let title = crate::lifecycle_rules::facts::tests::faceted_title(
@@ -1975,11 +1978,26 @@ mod tests {
                 .expect("fixed timestamp parses")
                 .with_timezone(&Utc),
         );
-        assert_eq!(ranks.episode_positions.get("untyped"), Some(&1));
-        assert_eq!(ranks.episode_positions.get("mixed-known"), Some(&2));
-        assert_eq!(ranks.episode_positions.get("mixed-unknown"), None);
-        assert_eq!(ranks.season_positions.get("s2"), Some(&1));
-        assert_eq!(ranks.season_positions.get("s3"), None);
+        let positions = |expected: &[(&str, i64)]| {
+            expected
+                .iter()
+                .map(|(id, position)| ((*id).to_string(), *position))
+                .collect::<HashMap<_, _>>()
+        };
+        // The order a season and an episode of a known type would have there.
+        assert_eq!(
+            ranks.episode_positions,
+            positions(&[
+                ("untyped", 1),
+                ("mixed-unknown", 2),
+                ("mixed-known", 3),
+                ("known", 4)
+            ])
+        );
+        assert_eq!(
+            ranks.season_positions,
+            positions(&[("s3", 1), ("s2", 2), ("s1", 3)])
+        );
     }
 
     /// A scanned subject: its id, collection index, episode ids, file ids and

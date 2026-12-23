@@ -4708,6 +4708,80 @@ async fn a_monitor_type_change_leaves_rows_of_an_unknown_type_as_they_are() {
     assert!(stored_collection_monitored(&app, &untyped_season.id).await);
 }
 
+/// A specials season holding only an episode of an unknown type still has an
+/// episode, so picking it monitors the season and leaves the episode as it is.
+#[tokio::test]
+async fn an_added_specials_pick_counts_an_episode_of_an_unknown_type() {
+    let (app, user) = bootstrap();
+    let (title, season, episodes) =
+        series_with_season_episodes(&app, &user, "Policy Specials", 1, false).await;
+    let shows = &app.services.catalog.shows;
+    let specials = shows
+        .create_collection(Collection {
+            id: "specials".to_string(),
+            collection_type: scryer_domain::CollectionType::Specials,
+            collection_index: "0".to_string(),
+            monitored: false,
+            ..season
+        })
+        .await
+        .expect("specials should be stored");
+    let untyped = shows
+        .create_episode(Episode {
+            id: "untyped-special".to_string(),
+            collection_id: Some(specials.id.clone()),
+            episode_type: scryer_domain::EpisodeType::Unknown,
+            season_number: Some("0".to_string()),
+            monitored: false,
+            ..episodes[0].clone()
+        })
+        .await
+        .expect("untyped special should be stored");
+    save_monitor_type(&app, &user, &title.id, "advanced").await;
+    let title = app.get_title(&user, &title.id).await.unwrap().unwrap();
+
+    app.monitor_selection_added_to_existing_title(
+        &title,
+        &scryer_domain::MonitorSelection {
+            seasons: vec![0],
+            series_movies: vec![],
+        },
+    )
+    .await
+    .expect("the pick applies");
+
+    assert!(stored_collection_monitored(&app, &specials.id).await);
+    assert!(!stored_episode_monitored(&app, &untyped.id).await);
+}
+
+/// A title search queues the monitored episodes whose type is known, and
+/// leaves a monitored one of an unknown type out.
+#[tokio::test]
+async fn a_title_search_queues_no_episode_of_an_unknown_type() {
+    let (app, user) = bootstrap();
+    let (title, _, episodes) =
+        series_with_season_episodes(&app, &user, "Search Untyped", 2, true).await;
+    app.services
+        .catalog
+        .shows
+        .create_episode(Episode {
+            id: "untyped-search".to_string(),
+            episode_type: scryer_domain::EpisodeType::Unknown,
+            episode_number: Some("9".to_string()),
+            ..episodes[0].clone()
+        })
+        .await
+        .expect("untyped episode should be stored");
+
+    let outcome = app
+        .trigger_title_wanted_search_unchecked(&title.id, SubmissionConflictPolicy::Skip)
+        .await
+        .expect("the search is queued");
+
+    assert_eq!(episodes.len(), 2);
+    assert_eq!(outcome.queued_count, 2);
+}
+
 #[tokio::test]
 async fn monitor_type_change_to_all_monitors_an_unmonitored_title() {
     let (app, user) = bootstrap();

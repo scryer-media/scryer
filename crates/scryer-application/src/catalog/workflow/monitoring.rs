@@ -2030,10 +2030,6 @@ impl AppUseCase {
         let mut episodes_to_enable = Vec::new();
         let mut episodes_to_disable = Vec::new();
         for episode in &episodes {
-            // No monitor type names an episode of an unknown type either.
-            if !episode.episode_type.is_known() {
-                continue;
-            }
             let numbers = episode
                 .season_number
                 .as_deref()
@@ -2050,6 +2046,11 @@ impl AppUseCase {
                 continue;
             };
             seasons_with_episodes.insert(season_number);
+            // No monitor type names an episode of an unknown type either. Its
+            // season still has an episode.
+            if !episode.episode_type.is_known() {
+                continue;
+            }
             let desired = !skips.skips(episode)
                 && monitor_type.monitors_episode(
                     season_number,
@@ -2188,10 +2189,7 @@ impl AppUseCase {
             let collections = shows.list_collections_for_title(&title.id).await?;
             let episodes = shows.list_episodes_for_title(&title.id).await?;
             let mut seasons_with_episodes = HashSet::new();
-            for episode in episodes
-                .iter()
-                .filter(|episode| episode.episode_type.is_known())
-            {
+            for episode in &episodes {
                 let Some(season_number) = episode
                     .season_number
                     .as_deref()
@@ -2200,7 +2198,10 @@ impl AppUseCase {
                     continue;
                 };
                 seasons_with_episodes.insert(season_number);
+                // An episode of an unknown type counts as one its season has,
+                // and keeps its own state.
                 if added.monitors_season(season_number)
+                    && episode.episode_type.is_known()
                     && !episode.monitored
                     && !skips.skips(episode)
                 {

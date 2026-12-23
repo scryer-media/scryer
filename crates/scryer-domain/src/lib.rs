@@ -2627,10 +2627,15 @@ pub enum CollectionType {
 }
 
 impl CollectionType {
-    /// Every stored text that names a type, for a statement that must leave
-    /// out rows whose type is [`CollectionType::Unknown`].
-    pub const STORED_NAMES: [&'static str; 5] =
-        ["season", "movie", "arc", "specials", "interstitial"];
+    /// Whether a collection of this type takes a place among a title's
+    /// seasons. One of an unknown type does: nothing acts on it, and the
+    /// seasons beside it keep the positions they have with it there.
+    pub fn takes_season_place(self) -> bool {
+        match self {
+            Self::Season | Self::Unknown => true,
+            Self::Movie | Self::Arc | Self::Specials => false,
+        }
+    }
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -2696,8 +2701,8 @@ pub enum EpisodeType {
     Ona,
     Alternate,
     /// The stored text names no type this version has. The row keeps its
-    /// stored text and is left alone: not searched for, not renamed, not
-    /// counted, never deleted on its own.
+    /// stored text and is left alone: not searched for, not renamed, never
+    /// deleted on its own. It still takes its place beside the others.
     Unknown,
 }
 
@@ -2735,6 +2740,17 @@ impl EpisodeType {
             | Self::Ona
             | Self::Alternate => true,
             Self::Unknown => false,
+        }
+    }
+
+    /// Whether an episode of this type takes a place among a season's regular
+    /// episodes. One of an unknown type does: nothing acts on it, and the
+    /// counts, shares and mappings of the episodes beside it stay as they are
+    /// with it there.
+    pub fn takes_regular_place(self) -> bool {
+        match self {
+            Self::Standard | Self::Unknown => true,
+            Self::Special | Self::Official | Self::Ova | Self::Ona | Self::Alternate => false,
         }
     }
 
@@ -11113,18 +11129,18 @@ mod stored_catalog_type_tests {
 
     #[test]
     fn every_stored_type_name_reads_as_a_known_type() {
-        for text in CollectionType::STORED_NAMES {
-            assert_ne!(CollectionType::from_stored(text), CollectionType::Unknown);
-        }
         for known in [
             CollectionType::Season,
             CollectionType::Movie,
             CollectionType::Arc,
             CollectionType::Specials,
         ] {
-            assert!(CollectionType::STORED_NAMES.contains(&known.as_str()));
             assert_eq!(CollectionType::from_stored(known.as_str()), known);
         }
+        assert_ne!(
+            CollectionType::from_stored("interstitial"),
+            CollectionType::Unknown
+        );
         for text in EpisodeType::STORED_NAMES {
             let known = EpisodeType::from_stored(text);
             assert!(known.is_known());

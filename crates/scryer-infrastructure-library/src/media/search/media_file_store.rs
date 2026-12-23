@@ -13,7 +13,7 @@ use scryer_application::{
     TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary,
     TitleQualitySummary, derive_primary_quality_label,
 };
-use scryer_domain::{CollectionType, EpisodeType, Id, ProfileSlot};
+use scryer_domain::{EpisodeType, Id, ProfileSlot};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 // `JsonValue` is read only when a stored analysis fails the typed read: each
@@ -1458,10 +1458,7 @@ impl MediaFileStore {
             dialect_for_datastore(&self.datastore),
             "e.title_id",
             "LEFT JOIN collections c ON c.id = e.collection_id",
-            &format!(
-                "c.collection_type <> 'specials' AND {} AND c.collection_index <> '0' AND ",
-                known_collection_type_sql("c")
-            ),
+            "c.collection_type <> 'specials' AND c.collection_index <> '0' AND ",
             &format!("e.title_id IN ({placeholders})"),
         );
         let sql = format!(
@@ -1528,8 +1525,7 @@ const EPISODE_PROGRESS_COUNTS: &str = "COUNT(*) AS episode_records_total,
 /// month alone has not aired. A file counts when it is a live
 /// primary file not awaiting review; it is asked as EXISTS, so an episode with
 /// several files is still one row. `countable` leaves out unnamed, TBA and
-/// undated placeholder episodes, episodes of an unknown type, and whatever
-/// `countable_prefix` adds.
+/// undated placeholder episodes, and whatever `countable_prefix` adds.
 fn episode_progress_rows_sql(
     dialect: SqlDialect,
     owner: &str,
@@ -1551,7 +1547,7 @@ fn episode_progress_rows_sql(
                         AND mf.scan_status <> '{review_required}'
                         AND {live_file}
                 ) THEN 1 ELSE 0 END AS has_file,
-                CASE WHEN {countable_prefix}{known_type} AND trim(COALESCE(e.title, '')) <> ''
+                CASE WHEN {countable_prefix}trim(COALESCE(e.title, '')) <> ''
                       AND upper(trim(e.title)) NOT IN ('TBA', 'TBD')
                       AND trim(COALESCE(e.air_date, '')) <> ''
                      THEN 1 ELSE 0 END AS countable
@@ -1561,24 +1557,15 @@ fn episode_progress_rows_sql(
         monitored = bool_column_is_true(dialect, "e.monitored"),
         aired = episode_aired_by_sql("e", "{}"),
         live_file = live_media_file_predicate(dialect, "mf"),
-        known_type = known_episode_type_sql("e"),
     )
 }
 
 /// Whether `alias` is an episode of a type this version knows. Rows of an
-/// unknown type are not counted and are never nominated for a search.
+/// unknown type are never nominated for a search.
 fn known_episode_type_sql(alias: &str) -> String {
     format!(
         "{alias}.episode_type IN ('{}')",
         EpisodeType::STORED_NAMES.join("', '")
-    )
-}
-
-/// Whether `alias` is a collection of a type this version knows.
-fn known_collection_type_sql(alias: &str) -> String {
-    format!(
-        "{alias}.collection_type IN ('{}')",
-        CollectionType::STORED_NAMES.join("', '")
     )
 }
 
@@ -10405,16 +10392,14 @@ mod tests {
         assert_eq!(quiet_season_summary.episode_records_total, 4);
 
         // An episode, then the whole season, of a type this version does not
-        // know is not counted as regular; the record total still counts it.
-        for (sql, regular) in [
-            (
-                "UPDATE episodes SET episode_type = 'chapter' WHERE id = 'progress-e1'",
-                (1, 4, 6),
-            ),
-            (
-                "UPDATE collections SET collection_type = 'volume' WHERE id = 'progress-season'",
-                (0, 0, 0),
-            ),
+        // know keeps its place, so the title's counts stay what they were.
+        let before = media_files
+            .list_title_episode_progress_summaries(std::slice::from_ref(&title.id), today)
+            .await
+            .expect("title progress should load");
+        for sql in [
+            "UPDATE episodes SET episode_type = 'chapter' WHERE id = 'progress-e1'",
+            "UPDATE collections SET collection_type = 'volume' WHERE id = 'progress-season'",
         ] {
             sqlx::query(sql)
                 .execute(services.pool())
@@ -10424,15 +10409,7 @@ mod tests {
                 .list_title_episode_progress_summaries(std::slice::from_ref(&title.id), today)
                 .await
                 .expect("title progress should load");
-            assert_eq!(
-                (
-                    counted[0].owned_episodes,
-                    counted[0].monitored_episodes,
-                    counted[0].total_episodes
-                ),
-                regular
-            );
-            assert_eq!(counted[0].episode_records_total, 11);
+            assert_eq!(format!("{counted:?}"), format!("{before:?}"));
         }
     }
 
