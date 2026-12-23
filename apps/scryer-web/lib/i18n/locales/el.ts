@@ -15095,6 +15095,7 @@ const el: LocaleDictionary = {
   "calendar.library": "Βιβλιοθήκη: {{library}}",
   "calendar.typeLabel": "Τύπος: {{type}}",
   "calendar.notMonitored": "(Δεν παρακολουθείται)",
+  "calendar.watchOptionsFor": "Επιλογές παρακολούθησης για {{title}}",
   "calendar.dateAtTime": "{{date}} στις {{time}}",
   "oauth.ui.OAuth_application_updated": "Η εφαρμογή OAuth ενημερώθηκε.",
   "oauth.ui.OAuth_application_created": "Η εφαρμογή OAuth δημιουργήθηκε.",

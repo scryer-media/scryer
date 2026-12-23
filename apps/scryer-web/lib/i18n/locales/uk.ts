@@ -14810,6 +14810,7 @@ const uk: LocaleDictionary = {
   "calendar.library": "Бібліотека: {{library}}",
   "calendar.typeLabel": "Тип: {{type}}",
   "calendar.notMonitored": "(Не відстежується)",
+  "calendar.watchOptionsFor": "Варіанти перегляду: {{title}}",
   "calendar.dateAtTime": "{{date}} о {{time}}",
   "oauth.ui.OAuth_application_updated": "Застосунок OAuth оновлено.",
   "oauth.ui.OAuth_application_created": "Застосунок OAuth створено.",

@@ -14794,6 +14794,7 @@ const sr: LocaleDictionary = {
   "calendar.library": "Библиотека: {{library}}",
   "calendar.typeLabel": "Тип: {{type}}",
   "calendar.notMonitored": "(Није праћено)",
+  "calendar.watchOptionsFor": "Опције гледања за {{title}}",
   "calendar.dateAtTime": "{{date}} у {{time}}",
   "oauth.ui.OAuth_application_updated": "OAuth апликација је ажурирана.",
   "oauth.ui.OAuth_application_created": "OAuth апликација је направљена.",

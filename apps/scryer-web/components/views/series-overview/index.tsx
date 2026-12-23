@@ -1757,12 +1757,12 @@ function SeriesOverviewViewImpl({
             >
               {/* min-h matches the action buttons so the header keeps one
                 height whether or not the selection controls are showing. */}
-              <div className="flex min-h-9 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-h-9 flex-col gap-3 max-sm:justify-center sm:flex-row sm:items-center sm:justify-between">
                 <CardTitle className="flex items-center gap-2 text-base">
                   <FolderOpen className="h-4 w-4" />
                   {t("title.seasonsAndEpisodes")}
                 </CardTitle>
-                <div className="flex flex-wrap items-center gap-2 sm:justify-end [&_button]:h-9">
+                <div className="flex flex-wrap items-center gap-2 max-sm:empty:hidden sm:justify-end [&_button]:h-9">
                   {episodeSelectionEnabled && selectedEpisodeIds.size > 0 ? (
                     <>
                       {canManageTitle ? (

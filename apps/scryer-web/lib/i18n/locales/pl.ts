@@ -14903,6 +14903,7 @@ const pl: LocaleDictionary = {
   "calendar.library": "Biblioteka: {{library}}",
   "calendar.typeLabel": "Typ: {{type}}",
   "calendar.notMonitored": "(Niemonitorowane)",
+  "calendar.watchOptionsFor": "Opcje oglądania: {{title}}",
   "calendar.dateAtTime": "{{date}} o {{time}}",
   "oauth.ui.OAuth_application_updated": "Zaktualizowano aplikację OAuth.",
   "oauth.ui.OAuth_application_created": "Utworzono aplikację OAuth.",

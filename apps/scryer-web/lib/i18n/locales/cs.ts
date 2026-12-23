@@ -7037,6 +7037,7 @@ const cs: LocaleDictionary = {
   "calendar.library": "Knihovna: {{library}}",
   "calendar.typeLabel": "Typ: {{type}}",
   "calendar.notMonitored": "(Nesledováno)",
+  "calendar.watchOptionsFor": "Možnosti sledování pro {{title}}",
   "calendar.dateAtTime": "{{date}} v {{time}}",
   "oauth.ui.OAuth_application_updated": "Aplikace OAuth aktualizována.",
   "oauth.ui.OAuth_application_created": "Aplikace OAuth vytvořena.",

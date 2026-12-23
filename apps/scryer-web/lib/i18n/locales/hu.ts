@@ -14780,6 +14780,7 @@ const hu: LocaleDictionary = {
   "calendar.library": "Könyvtár: {{library}}",
   "calendar.typeLabel": "Típus: {{type}}",
   "calendar.notMonitored": "(Nem figyelt)",
+  "calendar.watchOptionsFor": "Megtekintési lehetőségek: {{title}}",
   "calendar.dateAtTime": "{{date}}, {{time}}",
   "oauth.ui.OAuth_application_updated": "OAuth-alkalmazás frissítve.",
   "oauth.ui.OAuth_application_created": "OAuth-alkalmazás létrehozva.",

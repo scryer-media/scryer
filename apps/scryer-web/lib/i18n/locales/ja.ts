@@ -14376,6 +14376,7 @@ const ja: LocaleDictionary = {
   "calendar.library": "ライブラリ: {{library}}",
   "calendar.typeLabel": "種類: {{type}}",
   "calendar.notMonitored": "（モニタリング対象外）",
+  "calendar.watchOptionsFor": "{{title}}の視聴オプション",
   "calendar.dateAtTime": "{{date}} {{time}}",
   "oauth.ui.OAuth_application_updated":
     "OAuth アプリケーションを更新しました。",

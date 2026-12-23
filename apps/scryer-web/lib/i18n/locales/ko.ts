@@ -14014,6 +14014,7 @@ const ko: LocaleDictionary = {
   "calendar.library": "라이브러리: {{library}}",
   "calendar.typeLabel": "유형: {{type}}",
   "calendar.notMonitored": "(모니터링 안 함)",
+  "calendar.watchOptionsFor": "{{title}} 시청 옵션",
   "calendar.dateAtTime": "{{date}} {{time}}",
   "oauth.ui.OAuth_application_updated":
     "OAuth 애플리케이션을 업데이트했습니다.",

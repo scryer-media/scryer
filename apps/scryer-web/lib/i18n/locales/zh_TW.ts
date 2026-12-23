@@ -6518,6 +6518,7 @@ const zh_TW: LocaleDictionary = {
   "calendar.library": "媒體庫：{{library}}",
   "calendar.typeLabel": "類型：{{type}}",
   "calendar.notMonitored": "（未監控）",
+  "calendar.watchOptionsFor": "{{title}} 的觀看選項",
   "calendar.dateAtTime": "{{date}} {{time}}",
   "oauth.ui.OAuth_application_updated": "已更新 OAuth 應用程式。",
   "oauth.ui.OAuth_application_created": "已建立 OAuth 應用程式。",

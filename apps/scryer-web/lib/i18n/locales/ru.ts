@@ -14235,6 +14235,7 @@ const ru: LocaleDictionary = {
   "calendar.library": "Библиотека: {{library}}",
   "calendar.typeLabel": "Тип: {{type}}",
   "calendar.notMonitored": "(Не отслеживается)",
+  "calendar.watchOptionsFor": "Варианты просмотра: {{title}}",
   "calendar.dateAtTime": "{{date}} в {{time}}",
   "oauth.ui.OAuth_application_updated": "Приложение OAuth обновлено.",
   "oauth.ui.OAuth_application_created": "Приложение OAuth создано.",

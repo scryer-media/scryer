@@ -14399,6 +14399,7 @@ const nl: LocaleDictionary = {
   "calendar.library": "Bibliotheek: {{library}}",
   "calendar.typeLabel": "Type: {{type}}",
   "calendar.notMonitored": "(Niet gemonitord)",
+  "calendar.watchOptionsFor": "Kijkopties voor {{title}}",
   "calendar.dateAtTime": "{{date}} om {{time}}",
   "oauth.ui.OAuth_application_updated": "OAuth-applicatie bijgewerkt.",
   "oauth.ui.OAuth_application_created": "OAuth-applicatie gemaakt.",

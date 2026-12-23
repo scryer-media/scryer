@@ -14573,6 +14573,7 @@ const de: LocaleDictionary = {
   "calendar.library": "Bibliothek: {{library}}",
   "calendar.typeLabel": "Typ: {{type}}",
   "calendar.notMonitored": "(Nicht überwacht)",
+  "calendar.watchOptionsFor": "Wiedergabeoptionen für {{title}}",
   "calendar.dateAtTime": "{{date}} um {{time}}",
   "oauth.ui.OAuth_application_updated": "OAuth-Anwendung aktualisiert.",
   "oauth.ui.OAuth_application_created": "OAuth-Anwendung erstellt.",

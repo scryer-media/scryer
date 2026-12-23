@@ -300,7 +300,9 @@ function TitleCardImpl({
           <span
             className={cn(
               "inline-flex items-center gap-1.5 rounded-[8px] font-black uppercase tracking-[0.035em] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_18px_rgba(0,0,0,0.22)]",
-              compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1 text-[11px]",
+              compact
+                ? "px-2 py-1 text-[10px] max-sm:text-[11px]"
+                : "px-2.5 py-1 text-[11px]",
               badgeColorClass,
             )}
           >
@@ -511,7 +513,7 @@ function TitleCardImpl({
           <p
             className={cn(
               "mt-0.5 line-clamp-1 font-medium text-white/60",
-              compact ? "text-[10.5px]" : "text-[11.5px]",
+              compact ? "text-[10.5px] max-sm:text-[11px]" : "text-[11.5px]",
             )}
           >
             {caption}

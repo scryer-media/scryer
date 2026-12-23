@@ -14826,6 +14826,7 @@ const sv: LocaleDictionary = {
   "calendar.library": "Bibliotek: {{library}}",
   "calendar.typeLabel": "Typ: {{type}}",
   "calendar.notMonitored": "(Inte bevakad)",
+  "calendar.watchOptionsFor": "Visningsalternativ för {{title}}",
   "calendar.dateAtTime": "{{date}} kl. {{time}}",
   "oauth.ui.OAuth_application_updated": "OAuth-programmet har uppdaterats.",
   "oauth.ui.OAuth_application_created": "OAuth-programmet har skapats.",
