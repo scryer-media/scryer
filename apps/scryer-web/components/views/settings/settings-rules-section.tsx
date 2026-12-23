@@ -979,7 +979,11 @@ export function SettingsRulesSection({
                         <TableCell>
                           <FacetTags
                             values={record.appliedFacets}
-                            emptyLabel={t("uiAttr.Global")}
+                            emptyLabel={
+                              record.disabledReasonCode === "FACETS_UNREADABLE"
+                                ? "—"
+                                : t("uiAttr.Global")
+                            }
                           />
                         </TableCell>
                         <TableCell className="text-center">

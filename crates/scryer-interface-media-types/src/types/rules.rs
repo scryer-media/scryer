@@ -8,6 +8,35 @@ use scryer_application::arr_custom_format::{
 
 // ── Rule Sets ──────────────────────────────────────────────────────────────
 
+/// Why Scryer turned a rule off.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum RuleDisabledReasonValue {
+    /// The rule's source uses a release input Scryer no longer provides.
+    InputRetired,
+    /// None of the facets the rule is limited to can be read.
+    FacetsUnreadable,
+    /// The tags the rule is limited to cannot be read.
+    TagFilterUnreadable,
+    /// This version of Scryer does not know when the rule is evaluated.
+    EvaluationPhaseUnreadable,
+    /// A reason this version of Scryer does not know.
+    Unrecognized,
+}
+
+impl RuleDisabledReasonValue {
+    pub fn from_domain(reason: &scryer_domain::RuleDisabledReason) -> Self {
+        use scryer_domain::RuleDisabledReason;
+        match reason {
+            RuleDisabledReason::InputRetired => Self::InputRetired,
+            RuleDisabledReason::FacetsUnreadable => Self::FacetsUnreadable,
+            RuleDisabledReason::TagFilterUnreadable => Self::TagFilterUnreadable,
+            RuleDisabledReason::EvaluationPhaseUnreadable => Self::EvaluationPhaseUnreadable,
+            RuleDisabledReason::Unrecognized(_) => Self::Unrecognized,
+        }
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// Rego rule set configuration and managed-pack metadata.
 pub struct RuleSetPayload {
@@ -27,8 +56,8 @@ pub struct RuleSetPayload {
     pub evaluation_phase: String,
     /// Why a retained rule was disabled during a context migration.
     pub disabled_reason: Option<String>,
-    /// Stable code for `disabledReason`, or null when the rule has none.
-    pub disabled_reason_code: Option<String>,
+    /// Why the rule is off, or null when no reason is stored for it.
+    pub disabled_reason_code: Option<RuleDisabledReasonValue>,
     /// Other rules with this group cannot be enabled simultaneously.
     pub exclusive_group: Option<String>,
     /// Media facets to which the rule set applies. Empty means every facet, unless `facetsUnreadable` is true.

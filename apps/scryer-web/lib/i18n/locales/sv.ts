@@ -3485,6 +3485,10 @@ const sv: LocaleDictionary = {
     "Ett avsnitt krävs när en serie- eller animeregel testas.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "Medietyperna som den här regeln är begränsad till kan inte läsas. Välj regelns medietyper innan du aktiverar den.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Taggarna som den här regeln är begränsad till kan inte läsas. Välj regelns taggar innan du aktiverar den.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Den här versionen av Scryer vet inte när den här regeln utvärderas, så den kan inte aktiveras.",
   "error.reason.RULE_FACET_INVALID":
     "Välj bara medietyper som Scryer känner till för den här regeln.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8249,6 +8253,8 @@ const sv: LocaleDictionary = {
     "Dina aktuella ändringar i regeln går förlorade.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "använder det utfasade fältet input.release.guide_facts; uppdatera regelns källkod innan du aktiverar den",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer stängde av den här regeln av en orsak som den här versionen inte känner till.",
   "settings.ruleDescription": "Beskrivning",
   "settings.ruleRegoSource": "Rego-källkod",
   "settings.ruleAppliedFacets": "Tillämpade fasetter",

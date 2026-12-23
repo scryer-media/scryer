@@ -160,16 +160,20 @@ pub fn from_rule_set(rs: RuleSet) -> RuleSetPayload {
         rego_source: scryer_rules::strip_editor_source(&rs.rego_source),
         enabled: rs.enabled,
         priority: rs.priority,
-        evaluation_phase: rs.evaluation_phase.as_storage_str().to_string(),
+        evaluation_phase: rs
+            .unreadable
+            .evaluation_phase
+            .unwrap_or_else(|| rs.evaluation_phase.as_storage_str().to_string()),
         disabled_reason: rs.disabled_reason,
         disabled_reason_code: rs
             .disabled_reason_code
-            .map(|reason| reason.code().to_string()),
+            .as_ref()
+            .map(RuleDisabledReasonValue::from_domain),
         exclusive_group: rs.exclusive_group,
         applied_facets: rs
             .applied_facets
-            .iter()
-            .map(|f| format!("{:?}", f).to_lowercase())
+            .known()
+            .map(|facet| facet.as_str().to_string())
             .collect(),
         is_managed: rs.is_managed,
         managed_key: rs.managed_key,

@@ -1208,13 +1208,17 @@ async fn rego_a_rule_with_unreadable_facets_says_its_empty_list_is_not_every_fac
 async fn rego_a_disabled_rule_serves_its_stored_reason_code() {
     let ctx = TestContext::new().await;
     let id = create_rule_with_facets(&ctx, "Disabled", SIMPLE_BONUS_REGO, &[]).await;
-    for code in [None, Some("RULE_INPUT_RETIRED"), Some("RULE_SOMETHING_NEW")] {
+    for (stored, served) in [
+        (None, None),
+        (Some("RULE_INPUT_RETIRED"), Some("INPUT_RETIRED")),
+        (Some("RULE_SOMETHING_NEW"), Some("UNRECOGNIZED")),
+    ] {
         sqlx::query(
             "UPDATE rule_sets
                 SET enabled = 0, disabled_reason = 'fixture reason', disabled_reason_code = ?
               WHERE id = ?",
         )
-        .bind(code)
+        .bind(stored)
         .bind(&id)
         .execute(&ctx.db.pool)
         .await
@@ -1228,7 +1232,79 @@ async fn rego_a_disabled_rule_serves_its_stored_reason_code() {
         assert_no_errors(&read);
         assert_eq!(
             read["data"]["ruleSet"],
-            json!({ "disabledReason": "fixture reason", "disabledReasonCode": code })
+            json!({ "disabledReason": "fixture reason", "disabledReasonCode": served })
         );
+    }
+}
+
+/// One rule Scryer cannot read is off by itself: start-up and the list go on,
+/// and saving the rule does not erase what its row holds.
+#[tokio::test]
+async fn rego_an_unreadable_rule_does_not_stop_start_up_or_lose_its_row_on_a_save() {
+    for (column, stored, code) in [
+        ("managed_tag_filter", "null", "TAG_FILTER_UNREADABLE"),
+        ("managed_tag_filter", "not json", "TAG_FILTER_UNREADABLE"),
+        ("facet_scope", "[\"unknown\"]", "FACETS_UNREADABLE"),
+        ("applied_facets", "[\"unknown\"]", "FACETS_UNREADABLE"),
+        (
+            "evaluation_phase",
+            "future_phase",
+            "EVALUATION_PHASE_UNREADABLE",
+        ),
+    ] {
+        let case = format!("{column} = {stored}");
+        let ctx = TestContext::new().await;
+        let broken = create_rule_with_facets(&ctx, "Broken", SIMPLE_BONUS_REGO, &["movie"]).await;
+        let whole = create_rule_with_facets(&ctx, "Whole", SIMPLE_BONUS_REGO, &["movie"]).await;
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE rule_sets SET {column} = ? WHERE id = ?"
+        )))
+        .bind(stored)
+        .bind(&broken)
+        .execute(&ctx.db.pool)
+        .await
+        .expect("fixture row is written");
+
+        ctx.app
+            .bootstrap_builtin_trash_rule_pack()
+            .await
+            .unwrap_or_else(|error| panic!("{case}: {error}"));
+
+        let renamed = gql(
+            &ctx,
+            "mutation($input: UpdateRuleSetInput!) { updateRuleSet(input: $input) { name } }",
+            json!({ "input": { "id": broken, "name": "Renamed" } }),
+        )
+        .await;
+        assert_no_errors(&renamed);
+        let listed = gql(
+            &ctx,
+            "{ ruleSets { id name enabled disabledReasonCode } }",
+            json!({}),
+        )
+        .await;
+        assert_no_errors(&listed);
+        let rules = listed["data"]["ruleSets"].as_array().unwrap();
+        let read = |id: &str| rules.iter().find(|rule| rule["id"] == id).unwrap();
+        assert_eq!(
+            *read(&broken),
+            json!({
+                "id": broken,
+                "name": "Renamed",
+                "enabled": false,
+                "disabledReasonCode": code,
+            }),
+            "{case}"
+        );
+        assert_eq!(read(&whole)["enabled"], json!(true), "{case}");
+
+        let row: (String, bool, Option<String>) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT {column}, enabled, disabled_reason_code FROM rule_sets WHERE id = ?"
+        )))
+        .bind(&broken)
+        .fetch_one(&ctx.db.pool)
+        .await
+        .expect("row is read");
+        assert_eq!(row, (stored.to_string(), true, None), "{case}");
     }
 }

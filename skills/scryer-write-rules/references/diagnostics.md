@@ -60,9 +60,17 @@ Nothing is saved when validation fails.
   facets for a rule that applies everywhere. `ruleSet` reports this state as
   `facetsUnreadable: true`; when copying such a rule, ask which facets the copy
   is for, since an empty list on a new rule means every facet.
+- `reason = "RULE_TAG_FILTER_UNREADABLE"`: the tags this rule is limited to
+  cannot be read. For a rule from a pack, choose its tags in the pack's
+  settings. A custom copy has no tag setting: create the rule again.
+- `reason = "RULE_EVALUATION_PHASE_UNREADABLE"`: this Scryer version does not
+  know when the rule is evaluated, usually because a newer version saved it.
+  Update Scryer, or create the rule again.
 - A rule Scryer disabled on its own names why in `disabledReasonCode`, with a
-  sentence in `disabledReason`: `RULE_INPUT_RETIRED` or `RULE_FACETS_UNREADABLE`.
-  Decide on the code. An older rule may have only the sentence.
+  sentence in `disabledReason`: `INPUT_RETIRED`, `FACETS_UNREADABLE`,
+  `TAG_FILTER_UNREADABLE`, `EVALUATION_PHASE_UNREADABLE`, or `UNRECOGNIZED` for
+  a reason this Scryer version does not know. Decide on the code. An older rule
+  may have only the sentence.
 
 ## From testRuleSet
 

@@ -5319,6 +5319,8 @@ const cs: LocaleDictionary = {
     "Aktuální úpravy pravidla budou ztraceny.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "používá vyřazené pole input.release.guide_facts; před zapnutím upravte zdrojový kód pravidla",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer toto pravidlo vypnul z důvodu, který tato verze nezná.",
   "settings.ruleDescription": "Popis",
   "settings.ruleRegoSource": "Zdrojový kód Rego",
   "settings.ruleAppliedFacets": "Platí pro oblasti",
@@ -9727,6 +9729,10 @@ const cs: LocaleDictionary = {
     "Při testování pravidla pro seriály nebo anime je nutná epizoda.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "Typy médií, na které je toto pravidlo omezeno, nelze přečíst. Před zapnutím pravidla zvolte jeho typy médií.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Štítky, na které je toto pravidlo omezeno, nelze přečíst. Před zapnutím pravidla zvolte jeho štítky.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Tato verze Scryeru neví, kdy se toto pravidlo vyhodnocuje, proto je nelze zapnout.",
   "error.reason.RULE_FACET_INVALID":
     "Pro toto pravidlo zvolte jen typy médií, které Scryer zná.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":

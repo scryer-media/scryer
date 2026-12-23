@@ -2986,6 +2986,10 @@ const nl: LocaleDictionary = {
     "Bij het testen van een serie- of animeregel is een aflevering vereist.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "De mediatypen waartoe deze regel is beperkt, kunnen niet worden gelezen. Kies de mediatypen voordat je de regel inschakelt.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "De tags waartoe deze regel is beperkt, kunnen niet worden gelezen. Kies de tags voordat je de regel inschakelt.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Deze versie van Scryer weet niet wanneer deze regel wordt geëvalueerd, dus kan de regel niet worden ingeschakeld.",
   "error.reason.RULE_FACET_INVALID":
     "Kies voor deze regel alleen mediatypen die Scryer kent.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8456,6 +8460,8 @@ const nl: LocaleDictionary = {
     "Je huidige regelwijzigingen gaan verloren.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "gebruikt het buiten gebruik gestelde veld input.release.guide_facts; werk de broncode van de regel bij voordat je deze inschakelt",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer heeft deze regel uitgeschakeld om een reden die deze versie niet kent.",
   "settings.ruleDescription": "Beschrijving",
   "settings.ruleRegoSource": "Rego-bron",
   "settings.ruleAppliedFacets": "Toegepaste facets",

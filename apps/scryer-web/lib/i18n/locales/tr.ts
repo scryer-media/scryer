@@ -3438,6 +3438,10 @@ const tr: LocaleDictionary = {
     "Bir dizi veya anime kuralı test edilirken bölüm gerekli.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "Bu kuralın sınırlandırıldığı medya türleri okunamıyor. Kuralı etkinleştirmeden önce medya türlerini seçin.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Bu kuralın sınırlandırıldığı etiketler okunamıyor. Kuralı etkinleştirmeden önce etiketlerini seçin.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Bu Scryer sürümü bu kuralın ne zaman değerlendirildiğini bilmiyor, bu yüzden kural etkinleştirilemiyor.",
   "error.reason.RULE_FACET_INVALID":
     "Bu kural için yalnızca Scryer'ın tanıdığı medya türlerini seçin.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "Kural motoru oluşturulamadı.",
@@ -8100,6 +8104,8 @@ const tr: LocaleDictionary = {
     "Geçerli kural düzenlemeleriniz kaybolacak.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "kullanımdan kaldırılmış input.release.guide_facts alanını kullanıyor; etkinleştirmeden önce kuralın kaynak kodunu güncelleyin",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer bu kuralı, bu sürümün tanımadığı bir nedenle kapattı.",
   "settings.ruleDescription": "Açıklama",
   "settings.ruleRegoSource": "Rego kaynağı",
   "settings.ruleAppliedFacets": "Uygulanan medya türleri",

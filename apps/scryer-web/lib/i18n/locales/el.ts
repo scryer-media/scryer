@@ -3550,6 +3550,10 @@ const el: LocaleDictionary = {
     "Απαιτείται επεισόδιο κατά τη δοκιμή κανόνα σειράς ή anime.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "Δεν είναι δυνατή η ανάγνωση των τύπων πολυμέσων στους οποίους περιορίζεται αυτός ο κανόνας. Επιλέξτε τους τύπους πολυμέσων του πριν τον ενεργοποιήσετε.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των ετικετών στις οποίες περιορίζεται αυτός ο κανόνας. Επιλέξτε τις ετικέτες του πριν τον ενεργοποιήσετε.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Αυτή η έκδοση του Scryer δεν γνωρίζει πότε αξιολογείται αυτός ο κανόνας, οπότε δεν μπορεί να ενεργοποιηθεί.",
   "error.reason.RULE_FACET_INVALID":
     "Επιλέξτε για αυτόν τον κανόνα μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8408,6 +8412,8 @@ const el: LocaleDictionary = {
     "Οι τρέχουσες αλλαγές σας στον κανόνα θα χαθούν.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "χρησιμοποιεί το καταργημένο πεδίο input.release.guide_facts· ενημερώστε τον πηγαίο κώδικα του κανόνα πριν τον ενεργοποιήσετε",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Το Scryer απενεργοποίησε αυτόν τον κανόνα για λόγο που αυτή η έκδοση δεν γνωρίζει.",
   "settings.ruleDescription": "Περιγραφή",
   "settings.ruleRegoSource": "Πηγαίος κώδικας Rego",
   "settings.ruleAppliedFacets": "Τύποι πολυμέσων εφαρμογής",

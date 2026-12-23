@@ -2993,6 +2993,10 @@ const it: LocaleDictionary = {
     "Per testare una regola per serie o anime è necessario un episodio.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "I tipi di media a cui è limitata questa regola non sono leggibili. Scegli i suoi tipi di media prima di attivarla.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "I tag a cui è limitata questa regola non sono leggibili. Scegli i suoi tag prima di attivarla.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Questa versione di Scryer non sa quando viene valutata questa regola, quindi non può essere attivata.",
   "error.reason.RULE_FACET_INVALID":
     "Scegli per questa regola solo tipi di media che Scryer conosce.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8600,6 +8604,8 @@ const it: LocaleDictionary = {
     "Le modifiche correnti alla regola andranno perse.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "usa il campo dismesso input.release.guide_facts; aggiorna il codice sorgente della regola prima di abilitarla",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer ha disattivato questa regola per un motivo che questa versione non conosce.",
   "settings.ruleDescription": "Descrizione",
   "settings.ruleRegoSource": "Sorgente Rego",
   "settings.ruleAppliedFacets": "Tipi applicati",

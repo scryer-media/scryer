@@ -1,3 +1,11 @@
+/// Why Scryer turned a rule off, as the server sends it.
+export type RuleDisabledReason =
+  | "INPUT_RETIRED"
+  | "FACETS_UNREADABLE"
+  | "TAG_FILTER_UNREADABLE"
+  | "EVALUATION_PHASE_UNREADABLE"
+  | "UNRECOGNIZED";
+
 export type RuleSetRecord = {
   id: string;
   name: string;
@@ -7,8 +15,8 @@ export type RuleSetRecord = {
   priority: number;
   evaluationPhase?: "baseline" | "additional";
   disabledReason?: string | null;
-  /// The stable code behind `disabledReason`, when it has one.
-  disabledReasonCode?: string | null;
+  /// The reason behind `disabledReason`, when it has one.
+  disabledReasonCode?: RuleDisabledReason | null;
   exclusiveGroup?: string | null;
   appliedFacets: string[];
   isManaged: boolean;

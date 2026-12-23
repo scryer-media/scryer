@@ -3484,6 +3484,10 @@ const sr: LocaleDictionary = {
     "При тестирању правила за серију или аниме потребна је епизода.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "Врсте медија на које је ово правило ограничено не могу да се прочитају. Изаберите врсте медија пре него што омогућите правило.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Ознаке на које је ово правило ограничено не могу да се прочитају. Изаберите ознаке пре него што омогућите правило.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Ова верзија Scryer-а не зна када се ово правило процењује, па не може да се омогући.",
   "error.reason.RULE_FACET_INVALID":
     "За ово правило изаберите само врсте медија које Scryer познаје.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8234,6 +8238,8 @@ const sr: LocaleDictionary = {
     "Тренутне измене правила биће изгубљене.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "користи повучено поље input.release.guide_facts; ажурирајте изворни код правила пре укључивања",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer је искључио ово правило из разлога који ова верзија не познаје.",
   "settings.ruleDescription": "Опис",
   "settings.ruleRegoSource": "Rego извор",
   "settings.ruleAppliedFacets": "Врсте медија на које се примењује",

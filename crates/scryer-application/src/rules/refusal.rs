@@ -1,7 +1,7 @@
 //! Conditions a client can act on when writing or testing a rule or changing
 //! the settings of an installed rule pack.
 
-use scryer_domain::{MediaFacet, RuleDisabledReason};
+use scryer_domain::{MediaFacet, RuleDisabledReason, RuleSet, StoredFacets, UnreadableRulePart};
 
 use crate::{AppError, AppResult};
 
@@ -19,6 +19,20 @@ pub enum RuleRefusal {
     /// None of the rule's stored facets can be read, so it cannot run until
     /// facets are chosen for it.
     FacetsUnreadable,
+    /// The tags the rule is limited to cannot be read, so it cannot run.
+    TagFilterUnreadable,
+    /// This build cannot tell when the rule is evaluated, so it cannot run.
+    EvaluationPhaseUnreadable,
+}
+
+impl From<UnreadableRulePart> for RuleRefusal {
+    fn from(part: UnreadableRulePart) -> Self {
+        match part {
+            UnreadableRulePart::Facets => Self::FacetsUnreadable,
+            UnreadableRulePart::TagFilter => Self::TagFilterUnreadable,
+            UnreadableRulePart::EvaluationPhase => Self::EvaluationPhaseUnreadable,
+        }
+    }
 }
 
 impl RuleRefusal {
@@ -28,6 +42,8 @@ impl RuleRefusal {
         Self::PackFacetScopeOutsideDeclared,
         Self::FacetInvalid,
         Self::FacetsUnreadable,
+        Self::TagFilterUnreadable,
+        Self::EvaluationPhaseUnreadable,
     ];
 
     /// The stable code clients read.
@@ -40,6 +56,8 @@ impl RuleRefusal {
             Self::PackFacetScopeOutsideDeclared => "RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED",
             Self::FacetInvalid => "RULE_FACET_INVALID",
             Self::FacetsUnreadable => RuleDisabledReason::FACETS_UNREADABLE_CODE,
+            Self::TagFilterUnreadable => RuleDisabledReason::TAG_FILTER_UNREADABLE_CODE,
+            Self::EvaluationPhaseUnreadable => RuleDisabledReason::EVALUATION_PHASE_UNREADABLE_CODE,
         }
     }
 
@@ -64,12 +82,39 @@ impl RuleRefusal {
             Self::FacetsUnreadable => {
                 "none of the facets this rule is limited to can be read; choose its facets first"
             }
+            Self::TagFilterUnreadable => {
+                "the tags this rule is limited to cannot be read, so it cannot run"
+            }
+            Self::EvaluationPhaseUnreadable => {
+                "this version of Scryer does not know when this rule is evaluated, so it cannot run"
+            }
         }
     }
 
     pub(crate) fn into_app_error(self) -> AppError {
         AppError::validation_refused(self.code(), self.message())
     }
+}
+
+/// Refuse to run or copy a rule while part of its row cannot be read.
+pub(crate) fn require_readable(rule: &RuleSet) -> AppResult<()> {
+    match rule.unreadable_part() {
+        Some(part) => Err(RuleRefusal::from(part).into_app_error()),
+        None => Ok(()),
+    }
+}
+
+/// Refuse to copy a tracked rule while part of its row cannot be read. The copy
+/// form asks for facets, so facets chosen there stand in for lost ones. It
+/// shows lost facets as an empty list, which would copy the rule to every
+/// facet, and it has no place for tags or a phase, which the copy would lose.
+pub(crate) fn require_copyable(source: &RuleSet, chose_facets: bool) -> AppResult<()> {
+    let mut copied = source.clone();
+    if chose_facets {
+        copied.applied_facets = StoredFacets::default();
+        copied.facet_scope = StoredFacets::default();
+    }
+    require_readable(&copied)
 }
 
 /// Read the facets a client submitted for a rule. One it does not know refuses

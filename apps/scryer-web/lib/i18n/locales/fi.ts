@@ -3488,6 +3488,10 @@ const fi: LocaleDictionary = {
     "Sarja- tai animesääntöä testattaessa vaaditaan jakso.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "Mediatyyppejä, joihin tämä sääntö on rajattu, ei voi lukea. Valitse säännön mediatyypit ennen kuin otat sen käyttöön.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Tunnisteita, joihin tämä sääntö on rajattu, ei voi lukea. Valitse säännön tunnisteet ennen kuin otat sen käyttöön.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Tämä Scryerin versio ei tiedä, milloin tämä sääntö arvioidaan, joten sitä ei voi ottaa käyttöön.",
   "error.reason.RULE_FACET_INVALID":
     "Valitse tälle säännölle vain mediatyyppejä, jotka Scryer tuntee.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8214,6 +8218,8 @@ const fi: LocaleDictionary = {
     "Säännön nykyiset muutokset menetetään.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "käyttää poistunutta kenttää input.release.guide_facts; päivitä säännön lähdekoodi ennen käyttöönottoa",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer poisti tämän säännön käytöstä syystä, jota tämä versio ei tunne.",
   "settings.ruleDescription": "Kuvaus",
   "settings.ruleRegoSource": "Rego-lähdekoodi",
   "settings.ruleAppliedFacets": "Koskee mediatyyppejä",

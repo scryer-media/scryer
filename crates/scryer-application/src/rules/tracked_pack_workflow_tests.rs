@@ -133,13 +133,14 @@ async fn tracked_app() -> (
         exclusive_group: None,
         disabled_reason_code: None,
         disabled_reason: None,
-        applied_facets: vec![MediaFacet::Movie],
+        applied_facets: [MediaFacet::Movie].into_iter().collect(),
         created_at: now,
         updated_at: now,
         is_managed: false,
         managed_key: None,
         managed_tag_filter: None,
-        facet_scope: Vec::new(),
+        facet_scope: Default::default(),
+        unreadable: Default::default(),
     };
     let pack = scryer_domain::RulePackInstallation {
         pack_id: "community-fixture".into(),
@@ -339,6 +340,9 @@ async fn tracked_pack_facet_scope_narrows_a_rule_and_survives_pack_updates() {
             .unwrap()
             .unwrap()
             .facet_scope
+            .known()
+            .cloned()
+            .collect::<Vec<_>>()
     };
 
     let narrowed = set(
@@ -1194,7 +1198,7 @@ async fn builtin_trash_adopts_locale_scope_and_preserves_it_through_copy() {
         "My German policy",
         "package old\nimport rego.v1\nscore_entry[\"old\"] := 5",
     );
-    legacy.applied_facets = vec![MediaFacet::Movie];
+    legacy.applied_facets = [MediaFacet::Movie].into_iter().collect();
     legacy.managed_tag_filter = Some(vec!["german-library".into()]);
     legacy.priority = 37;
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![legacy.clone()]);
@@ -1241,7 +1245,7 @@ async fn builtin_trash_adopts_locale_scope_and_preserves_it_through_copy() {
             "Custom German".into(),
             "My preferences".into(),
             adopted.rego_source.clone(),
-            adopted.applied_facets.clone(),
+            adopted.applied_facets.known().cloned().collect(),
             38,
         )
         .await
@@ -1374,11 +1378,17 @@ async fn tracked_pack_custom_baseline_keeps_phase_and_exclusive_group() {
     assert_eq!(tracked_score(&app), 900);
 }
 
-/// A rule as the store hands it over when none of its facets can be read.
+/// A rule as the store hands it over when none of its facets can be read. Its
+/// row says it is on.
 fn unreadable_rule(id: &str) -> RuleSet {
     let mut rule = engine_rebuild_rule(id, 7, None);
-    rule.mark_facets_unreadable();
+    lose_facets(&mut rule);
     rule
+}
+
+fn lose_facets(rule: &mut RuleSet) {
+    rule.applied_facets = StoredFacets::read(["unknown"]);
+    rule.settle();
 }
 
 #[tokio::test]
@@ -1401,14 +1411,14 @@ async fn a_rule_whose_facets_are_unreadable_applies_nowhere_until_facets_are_cho
             None,
             source.map(str::to_string),
             facets,
-            None,
+            Some(3),
             None,
         )
         .await
         .unwrap()
     };
     // Neither an unrelated edit, a new source nor an empty list says which
-    // facets were meant.
+    // facets were meant, and none of them loses what the row holds.
     for (source, facets) in [
         (None, None),
         (None, Some(vec![])),
@@ -1416,7 +1426,9 @@ async fn a_rule_whose_facets_are_unreadable_applies_nowhere_until_facets_are_cho
     ] {
         let saved = update(source, facets).await;
         assert!(!saved.enabled);
-        assert!(saved.facets_unreadable());
+        assert_eq!(saved.applied_facets, StoredFacets::read(["unknown"]));
+        assert!(saved.stored_status().enabled);
+        assert_eq!(saved.stored_status().disabled_reason, None);
         let refused = app
             .toggle_rule_set(&actor, &rule.id, true)
             .await
@@ -1434,27 +1446,76 @@ async fn a_rule_whose_facets_are_unreadable_applies_nowhere_until_facets_are_cho
 }
 
 #[tokio::test]
+async fn an_unknown_facet_beside_known_ones_survives_every_save_but_a_new_list() {
+    let mut rule = engine_rebuild_rule("mixed", 7, None);
+    rule.applied_facets = StoredFacets::read(["unknown", "movie"]);
+    let (app, _) = build_test_app_with_rule_repo(vec![], vec![rule.clone()]);
+    let actor = crate::identity::scryer_caller();
+    let update = async |facets: Option<Vec<MediaFacet>>| {
+        app.update_rule_set(
+            &actor,
+            rule.id.clone(),
+            Some("Renamed".into()),
+            None,
+            None,
+            facets,
+            None,
+            None,
+        )
+        .await
+        .unwrap()
+        .applied_facets
+    };
+    assert_eq!(update(None).await, rule.applied_facets);
+    assert_eq!(
+        update(Some(vec![MediaFacet::Movie])).await,
+        rule.applied_facets
+    );
+    for enabled in [false, true] {
+        let toggled = app
+            .toggle_rule_set(&actor, &rule.id, enabled)
+            .await
+            .unwrap();
+        assert_eq!(toggled.applied_facets, rule.applied_facets);
+        assert_eq!(toggled.enabled, enabled);
+    }
+    assert_eq!(facet_scores(&app), [7, 0, 0]);
+    assert_eq!(
+        update(Some(vec![MediaFacet::Movie, MediaFacet::Anime])).await,
+        StoredFacets::read(["movie", "anime"])
+    );
+}
+
+#[tokio::test]
 async fn a_pack_rule_whose_facets_are_unreadable_is_not_enabled_or_copied_to_every_facet() {
     let (app, repo, installed) = tracked_app().await;
     let actor = crate::identity::scryer_caller();
     let mut rule = repo.get_rule_set("tracked_fixture").await.unwrap().unwrap();
-    rule.mark_facets_unreadable();
+    lose_facets(&mut rule);
     repo.update_rule_set(&rule).await.unwrap();
 
-    let refused = app
-        .set_tracked_rule_pack_settings(
+    let set = async |enabled: &[String], priority: i32, revision: i64| {
+        app.set_tracked_rule_pack_settings(
             &actor,
             &installed.pack_id,
-            &["a".into()],
+            enabled,
+            &[("a".into(), priority)],
             &[],
-            &[],
-            &[],
+            &[("a".into(), vec![])],
             false,
-            installed.revision,
+            revision,
         )
         .await
-        .unwrap_err();
+    };
+    let refused = set(&["a".into()], 17, installed.revision).await.unwrap_err();
     assert_eq!(refused.reason(), Some("RULE_FACETS_UNREADABLE"));
+    // The settings show the rule as off, so submitting it as off changes only
+    // its priority.
+    set(&[], 23, installed.revision).await.unwrap();
+    let saved = repo.get_rule_set(&rule.id).await.unwrap().unwrap();
+    assert_eq!(saved.priority, 23);
+    assert_eq!(saved.applied_facets, rule.applied_facets);
+    assert_eq!(saved.stored_status(), rule.stored_status());
 
     let copy = async |facets: Vec<MediaFacet>| {
         app.copy_tracked_rule_pack_rule(
@@ -1471,8 +1532,129 @@ async fn a_pack_rule_whose_facets_are_unreadable_is_not_enabled_or_copied_to_eve
     let refused = copy(vec![]).await.unwrap_err();
     assert_eq!(refused.reason(), Some("RULE_FACETS_UNREADABLE"));
     let copied = copy(vec![MediaFacet::Movie]).await.unwrap();
-    assert_eq!(copied.applied_facets, [MediaFacet::Movie]);
+    assert_eq!(copied.applied_facets, StoredFacets::read(["movie"]));
     assert!(!copied.enabled);
+}
+
+/// A pack update restores what its template declares. The rule then follows
+/// its stored switch; it is never left off without a reason.
+#[tokio::test]
+async fn a_pack_update_restores_an_unreadable_rule_to_its_stored_switch() {
+    for stored_enabled in [true, false] {
+        let (app, repo, installed) = tracked_app().await;
+        let actor = crate::identity::scryer_caller();
+        let mut rule = repo.get_rule_set("tracked_fixture").await.unwrap().unwrap();
+        rule.enabled = stored_enabled;
+        lose_facets(&mut rule);
+        assert_eq!(
+            rule.disabled_reason_code,
+            Some(scryer_domain::RuleDisabledReason::FacetsUnreadable)
+        );
+        repo.update_rule_set(&rule).await.unwrap();
+        app.apply_verified_tracked_pack_update(
+            &actor,
+            &tracked_fixture("1.0.1", &[("a", 300)]),
+            installed.revision,
+            false,
+        )
+        .await
+        .unwrap();
+        let updated = repo.get_rule_set(&rule.id).await.unwrap().unwrap();
+        assert_eq!(updated.applied_facets, StoredFacets::read(["movie"]));
+        assert_eq!(updated.enabled, stored_enabled);
+        assert_eq!(updated.disabled_reason_code, None);
+        assert_eq!(updated.unreadable, Default::default());
+        assert_eq!(tracked_score(&app), if stored_enabled { 300 } else { 0 });
+    }
+}
+
+/// Tags are the operator's, not the template's, so an update carries a filter
+/// that cannot be read and the rule stays off with that reason. New tags
+/// replace it.
+#[tokio::test]
+async fn an_unreadable_tag_filter_survives_pack_updates_until_tags_are_chosen() {
+    let (app, repo, installed) = tracked_app().await;
+    let actor = crate::identity::scryer_caller();
+    let mut rule = repo.get_rule_set("tracked_fixture").await.unwrap().unwrap();
+    rule.unreadable.managed_tag_filter = Some("null".into());
+    rule.settle();
+    repo.update_rule_set(&rule).await.unwrap();
+    app.rebuild_user_rules_engine().await.unwrap();
+    assert_eq!(tracked_score(&app), 0);
+
+    let updated = app
+        .apply_verified_tracked_pack_update(
+            &actor,
+            &tracked_fixture("1.0.1", &[("a", 300)]),
+            installed.revision,
+            false,
+        )
+        .await
+        .unwrap();
+    let read = repo.get_rule_set(&rule.id).await.unwrap().unwrap();
+    assert!(!read.enabled);
+    assert!(read.stored_status().enabled);
+    assert_eq!(read.unreadable.managed_tag_filter, Some("null".into()));
+    assert_eq!(
+        read.disabled_reason_code,
+        Some(scryer_domain::RuleDisabledReason::TagFilterUnreadable)
+    );
+
+    let set = async |tags: Vec<String>, revision: i64| {
+        app.set_tracked_rule_pack_settings(
+            &actor,
+            &installed.pack_id,
+            &["a".into()],
+            &[],
+            &[("a".into(), tags)],
+            &[],
+            false,
+            revision,
+        )
+        .await
+    };
+    let refused = set(vec![], updated.revision).await.unwrap_err();
+    assert_eq!(refused.reason(), Some("RULE_TAG_FILTER_UNREADABLE"));
+    let refused = app
+        .copy_tracked_rule_pack_rule(
+            &actor,
+            &rule.id,
+            "Copy".into(),
+            String::new(),
+            rule.rego_source.clone(),
+            vec![MediaFacet::Movie],
+            0,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.reason(), Some("RULE_TAG_FILTER_UNREADABLE"));
+    set(vec!["fr".into()], updated.revision).await.unwrap();
+    let read = repo.get_rule_set(&rule.id).await.unwrap().unwrap();
+    assert!(read.enabled);
+    assert_eq!(read.managed_tag_filter, Some(vec!["fr".into()]));
+    assert_eq!(read.disabled_reason_code, None);
+}
+
+#[tokio::test]
+async fn a_rule_of_an_unknown_phase_is_off_and_cannot_be_turned_on() {
+    let mut rule = engine_rebuild_rule("future", 7, None);
+    rule.unreadable.evaluation_phase = Some("future_phase".into());
+    rule.settle();
+    let (app, repo) = build_test_app_with_rule_repo(vec![], vec![rule.clone()]);
+    app.rebuild_user_rules_engine().await.unwrap();
+    assert_eq!(facet_scores(&app), [0, 0, 0]);
+    let actor = crate::identity::scryer_caller();
+    let refused = app
+        .toggle_rule_set(&actor, &rule.id, true)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.reason(), Some("RULE_EVALUATION_PHASE_UNREADABLE"));
+
+    // Turning it off is the operator's word and outlasts the unknown phase.
+    app.toggle_rule_set(&actor, &rule.id, false).await.unwrap();
+    let read = repo.get_rule_set(&rule.id).await.unwrap().unwrap();
+    assert!(!read.stored_status().enabled);
+    assert_eq!(read.unreadable.evaluation_phase, Some("future_phase".into()));
 }
 
 #[tokio::test]

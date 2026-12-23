@@ -2654,6 +2654,10 @@ const zh_CN: LocaleDictionary = {
     "测试剧集或动漫规则时必须选择集数。",
   "error.reason.RULE_FACETS_UNREADABLE":
     "无法读取此规则所限定的媒体类型。请先选择其媒体类型，再启用规则。",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "无法读取此规则所限定的标签。请先选择其标签，再启用规则。",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "此版本的 Scryer 不知道何时评估此规则，因此无法启用。",
   "error.reason.RULE_FACET_INVALID": "请仅为此规则选择 Scryer 支持的媒体类型。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "无法创建规则引擎。",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -7962,6 +7966,8 @@ const zh_CN: LocaleDictionary = {
   "settings.ruleConfirmDiscardDescription": "您当前的规则编辑内容将会遗失。",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "使用了已淘汰的 input.release.guide_facts；启用前请更新规则源代码",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer 因此版本无法识别的原因停用了此规则。",
   "settings.ruleDescription": "描述",
   "settings.ruleRegoSource": "Rego 源码",
   "settings.ruleAppliedFacets": "适用类型",

@@ -2845,6 +2845,8 @@ const ru: LocaleDictionary = {
     "Все внесённые изменения будут потеряны.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "использует выведенное из эксплуатации поле input.release.guide_facts; обновите исходный код правила перед включением",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer отключил это правило по причине, неизвестной этой версии.",
   "settings.ruleDescription": "Описание",
   "settings.ruleRegoSource": "Исходный код Rego",
   "settings.ruleAppliedFacets": "Применяемые категории",
@@ -10712,6 +10714,10 @@ const ru: LocaleDictionary = {
     "Для проверки правила сериала или аниме необходимо указать эпизод.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "Не удаётся прочитать типы медиа, которыми ограничено это правило. Выберите его типы медиа, прежде чем включать правило.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Не удаётся прочитать теги, которыми ограничено это правило. Выберите его теги, прежде чем включать правило.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Эта версия Scryer не знает, когда применяется это правило, поэтому включить его нельзя.",
   "error.reason.RULE_FACET_INVALID":
     "Выберите для этого правила только типы медиа, известные Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":

@@ -3489,6 +3489,10 @@ const nb: LocaleDictionary = {
     "En episode kreves når en serie- eller animeregel testes.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "Medietypene denne regelen er begrenset til, kan ikke leses. Velg medietypene før du aktiverer regelen.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Etikettene denne regelen er begrenset til, kan ikke leses. Velg etikettene før du aktiverer regelen.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Denne versjonen av Scryer vet ikke når denne regelen evalueres, så den kan ikke aktiveres.",
   "error.reason.RULE_FACET_INVALID":
     "Velg bare medietyper Scryer kjenner til, for denne regelen.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8244,6 +8248,8 @@ const nb: LocaleDictionary = {
     "De gjeldende endringene i regelen går tapt.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "bruker det utfasede feltet input.release.guide_facts; oppdater kildekoden til regelen før du aktiverer den",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer slo av denne regelen av en årsak denne versjonen ikke kjenner til.",
   "settings.ruleDescription": "Beskrivelse",
   "settings.ruleRegoSource": "Rego-kilde",
   "settings.ruleAppliedFacets": "Fasetter som gjelder",

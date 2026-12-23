@@ -3526,6 +3526,10 @@ const pl: LocaleDictionary = {
     "Podczas testowania reguły serialu lub anime wymagany jest odcinek.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "Nie można odczytać typów mediów, do których ograniczono tę regułę. Wybierz jej typy mediów przed włączeniem.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Nie można odczytać tagów, do których ograniczono tę regułę. Wybierz jej tagi przed włączeniem.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Ta wersja Scryera nie wie, kiedy ta reguła jest oceniana, więc nie można jej włączyć.",
   "error.reason.RULE_FACET_INVALID":
     "Wybierz dla tej reguły tylko typy mediów znane Scryerowi.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8315,6 +8319,8 @@ const pl: LocaleDictionary = {
     "Bieżące zmiany reguły zostaną utracone.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "używa wycofanego pola input.release.guide_facts; zaktualizuj kod źródłowy reguły przed jej włączeniem",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer wyłączył tę regułę z powodu, którego ta wersja nie zna.",
   "settings.ruleDescription": "Opis",
   "settings.ruleRegoSource": "Źródło Rego",
   "settings.ruleAppliedFacets": "Typy mediów",

@@ -3538,6 +3538,10 @@ const ro: LocaleDictionary = {
     "Este necesar un episod când se testează o regulă de serial sau anime.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "Tipurile media la care este limitată această regulă nu pot fi citite. Alegeți tipurile ei media înainte de a o activa.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Etichetele la care este limitată această regulă nu pot fi citite. Alegeți etichetele ei înainte de a o activa.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Această versiune de Scryer nu știe când este evaluată această regulă, așa că nu poate fi activată.",
   "error.reason.RULE_FACET_INVALID":
     "Alegeți pentru această regulă doar tipuri media cunoscute de Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8390,6 +8394,8 @@ const ro: LocaleDictionary = {
     "Modificările curente ale regulii se vor pierde.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "folosește câmpul retras input.release.guide_facts; actualizează codul sursă al regulii înainte de a o activa",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer a dezactivat această regulă dintr-un motiv pe care această versiune nu îl cunoaște.",
   "settings.ruleDescription": "Descriere",
   "settings.ruleRegoSource": "Sursă Rego",
   "settings.ruleAppliedFacets": "Tipuri media vizate",

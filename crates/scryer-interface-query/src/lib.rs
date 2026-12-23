@@ -286,14 +286,14 @@ fn from_tracked_rule_pack(
                     applied_facets: rule_set.map_or_default(|rule_set| {
                         rule_set
                             .applied_facets
-                            .iter()
+                            .known()
                             .map(|facet| facet.as_str().to_string())
                             .collect()
                     }),
                     facet_scope: rule_set.map_or_default(|rule_set| {
                         rule_set
                             .facet_scope
-                            .iter()
+                            .known()
                             .cloned()
                             .map(MediaFacetValue::from_domain)
                             .collect()

@@ -1,9 +1,9 @@
 use super::*;
 use crate::plugins::plugins::VerifiedRulePack;
-use crate::rules::refusal::RuleRefusal;
+use crate::rules::refusal::{RuleRefusal, require_copyable, require_readable};
 use scryer_domain::{
     AppPermission, Id, MediaFacet, RuleDisabledReason, RulePackInstallation, RulePackMember,
-    RuleSet,
+    RuleSet, StoredFacets, UnreadableRuleParts,
 };
 use scryer_rules::validation::{retired_release_input_fields, validate_user_rule};
 use std::collections::{BTreeMap, BTreeSet};
@@ -365,52 +365,50 @@ impl AppUseCase {
             if member.removed {
                 continue;
             }
-            let mut rule = all
+            let stored = all
                 .iter()
                 .find(|rule| rule.id == member.rule_set_id)
-                .cloned()
                 .ok_or_else(|| {
                     AppError::validation_refused(
                         crate::error_reasons::rules::TRACKED_RULE_REQUIRED,
                         format!("tracked rule {} is missing", member.rule_set_id),
                     )
                 })?;
-            let next_enabled = enabled.contains(&member.template_id);
-            let next_priority = priority_by_template
-                .get(&member.template_id)
-                .copied()
-                .unwrap_or(rule.priority);
-            let next_tag_filter = tag_filter_by_template
-                .get(&member.template_id)
-                .cloned()
-                .unwrap_or_else(|| rule.managed_tag_filter.clone());
-            let next_facet_scope = facet_scope_by_template
-                .get(&member.template_id)
-                .cloned()
-                .unwrap_or_else(|| rule.facet_scope.clone());
+            let mut rule = stored.clone();
+            rule.restore_stored_status();
+            if let Some(priority) = priority_by_template.get(&member.template_id) {
+                rule.priority = *priority;
+            }
+            if let Some(tags) = tag_filter_by_template.get(&member.template_id) {
+                // The settings show a filter that cannot be read as an empty
+                // one, so submitting an empty one for it says nothing.
+                if tags.is_some() {
+                    rule.unreadable.managed_tag_filter = None;
+                }
+                rule.managed_tag_filter = tags.clone();
+            }
+            if let Some(scope) = facet_scope_by_template.get(&member.template_id) {
+                rule.facet_scope = rule.facet_scope.updated_with(scope.clone());
+            }
             // A facet a pack update stopped declaring may stay in a saved
             // scope, but it cannot be added to one.
-            if !rule.applied_facets.is_empty()
-                && next_facet_scope.iter().any(|facet| {
-                    !rule.applied_facets.contains(facet) && !rule.facet_scope.contains(facet)
-                })
-            {
+            if rule.facet_scope.known().any(|facet| {
+                !rule.applied_facets.is_empty_or_names(facet) && !stored.facet_scope.names(facet)
+            }) {
                 return Err(RuleRefusal::PackFacetScopeOutsideDeclared.into_app_error());
             }
-            if rule.enabled == next_enabled
-                && rule.priority == next_priority
-                && rule.managed_tag_filter == next_tag_filter
-                && rule.facet_scope == next_facet_scope
-            {
+            // A rule that cannot be read is shown off, so submitting it as off
+            // leaves the stored switch as it is.
+            if enabled.contains(&member.template_id) {
+                require_readable(&rule)?;
+                rule.enabled = true;
+            } else if rule.unreadable_part().is_none() {
+                rule.enabled = false;
+            }
+            rule.settle();
+            if rule == *stored {
                 continue;
             }
-            if next_enabled && rule.facets_unreadable() {
-                return Err(RuleRefusal::FacetsUnreadable.into_app_error());
-            }
-            rule.enabled = next_enabled;
-            rule.priority = next_priority;
-            rule.managed_tag_filter = next_tag_filter;
-            rule.facet_scope = next_facet_scope;
             rule.updated_at = Utc::now();
             changed.push(rule);
         }
@@ -497,11 +495,7 @@ impl AppUseCase {
                     format!("rule set {rule_set_id}"),
                 )
             })?;
-        // The copy form shows the lost facets as an empty list, which would
-        // copy the rule to every facet.
-        if original.facets_unreadable() && facets.is_empty() {
-            return Err(RuleRefusal::FacetsUnreadable.into_app_error());
-        }
+        require_copyable(&original, !facets.is_empty())?;
         let id = Id::new_rego_safe().0;
         let source = validate_pack_source(&source, &id)?;
         let now = Utc::now();
@@ -516,13 +510,14 @@ impl AppUseCase {
             exclusive_group: original.exclusive_group.clone(),
             disabled_reason_code: None,
             disabled_reason: None,
-            applied_facets: facets,
+            applied_facets: facets.into_iter().collect(),
             created_at: now,
             updated_at: now,
             is_managed: false,
             managed_key: None,
             managed_tag_filter: original.managed_tag_filter.clone(),
-            facet_scope: Vec::new(),
+            facet_scope: StoredFacets::default(),
+            unreadable: UnreadableRuleParts::default(),
         };
         let mut disabled_original = original;
         disabled_original.enabled = false;
@@ -703,7 +698,7 @@ impl AppUseCase {
                         format!("tracked rule {} is missing", member.rule_set_id),
                     )
                 })?;
-            if !member.removed && rule.enabled {
+            if !member.removed && rule.stored_status().enabled {
                 enabled.push(member.template_id.clone());
             }
             priorities.push((member.template_id.clone(), rule.priority));
@@ -739,7 +734,9 @@ impl AppUseCase {
                 .find(|rule| rule.id == member.rule_set_id)
                 .cloned()
             {
+                rule.restore_stored_status();
                 rule.enabled = false;
+                rule.settle();
                 rule.updated_at = Utc::now();
                 history.push(RuleSetHistoryChange {
                     rule_set_id: rule.id.clone(),
@@ -823,7 +820,7 @@ fn adopted_legacy_locale_members(
     let mut members = Vec::new();
     let mut priorities = Vec::new();
     for (template_id, rule) in by_template {
-        if rule.enabled {
+        if rule.stored_status().enabled {
             enabled.push(template_id.clone());
         }
         priorities.push((template_id.clone(), rule.priority));
@@ -853,18 +850,20 @@ fn legacy_locale_template_id(managed_key: Option<&str>) -> Option<&'static str> 
     }
 }
 
+/// Carry what belongs to the operator from the rule a template replaces. What
+/// the template restores is readable again and the rule returns to its stored
+/// switch; what is carried unreadable keeps it off with its reason.
 fn preserve_adopted_metadata(adopted: &mut RuleSet, legacy: &RuleSet) {
     adopted.created_at = legacy.created_at;
+    adopted.unreadable.managed_tag_filter = legacy.unreadable.managed_tag_filter.clone();
     adopted.managed_tag_filter = legacy.managed_tag_filter.clone();
     adopted.facet_scope = legacy.facet_scope.clone();
     if legacy.is_managed {
         adopted.is_managed = true;
         adopted.applied_facets = legacy.applied_facets.clone();
         adopted.managed_key = legacy.managed_key.clone();
-        if legacy.facets_unreadable() {
-            adopted.mark_facets_unreadable();
-        }
     }
+    adopted.settle();
 }
 
 /// The stored form of a tag filter: lowercase, trimmed, without blanks or
@@ -880,7 +879,7 @@ fn normalized_tag_filter(tags: &[String]) -> Option<Vec<String>> {
 }
 
 /// The stored form of a facet scope: each facet once, in a fixed order.
-fn normalized_facet_scope(facets: &[MediaFacet]) -> Vec<MediaFacet> {
+fn normalized_facet_scope(facets: &[MediaFacet]) -> StoredFacets {
     [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
         .into_iter()
         .filter(|facet| facets.contains(facet))
@@ -1044,7 +1043,8 @@ fn prepare_pack_rules(
             is_managed: false,
             managed_key: None,
             managed_tag_filter: None,
-            facet_scope: Vec::new(),
+            facet_scope: StoredFacets::default(),
+            unreadable: UnreadableRuleParts::default(),
         });
         members.push(RulePackMember {
             template_id: template.id.clone(),
@@ -1068,7 +1068,7 @@ fn prepare_pack_rules(
     Ok((installation, rules))
 }
 
-fn parse_facets(values: &[String]) -> AppResult<Vec<MediaFacet>> {
+fn parse_facets(values: &[String]) -> AppResult<StoredFacets> {
     values
         .iter()
         .map(|value| {
@@ -1138,13 +1138,14 @@ mod builtin_trash_tests {
             exclusive_group: None,
             disabled_reason_code: None,
             disabled_reason: None,
-            applied_facets: vec![],
+            applied_facets: StoredFacets::default(),
             created_at: now,
             updated_at: now,
             is_managed: true,
             managed_key: Some("trash-guides:locale:german".to_string()),
             managed_tag_filter: Some(vec!["locale:german".to_string()]),
-            facet_scope: Vec::new(),
+            facet_scope: StoredFacets::default(),
+            unreadable: UnreadableRuleParts::default(),
         };
         let pack = super::super::builtin_trash::verified_pack().expect("bundled pack parses");
         let AdoptedLocaleMembers {
@@ -1163,7 +1164,7 @@ mod builtin_trash_tests {
         adopted.is_managed = false;
         adopted.managed_key = None;
         adopted.managed_tag_filter = None;
-        adopted.applied_facets = vec![];
+        adopted.applied_facets = StoredFacets::default();
         preserve_adopted_metadata(&mut adopted, &legacy);
         assert!(adopted.is_managed);
         assert_eq!(adopted.managed_key, legacy.managed_key);
@@ -1172,7 +1173,8 @@ mod builtin_trash_tests {
         assert!(adopted.enabled);
 
         let mut unreadable = legacy.clone();
-        unreadable.mark_facets_unreadable();
+        unreadable.applied_facets = StoredFacets::read(["unknown"]);
+        unreadable.settle();
         preserve_adopted_metadata(&mut adopted, &unreadable);
         assert!(!adopted.enabled);
         assert!(adopted.facets_unreadable());

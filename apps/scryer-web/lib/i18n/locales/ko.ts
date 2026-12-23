@@ -2959,6 +2959,10 @@ const ko: LocaleDictionary = {
     "시리즈나 애니메이션 규칙을 테스트할 때는 에피소드가 필요합니다.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "이 규칙이 제한된 미디어 유형을 읽을 수 없습니다. 활성화하기 전에 미디어 유형을 선택하세요.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "이 규칙이 제한된 태그를 읽을 수 없습니다. 활성화하기 전에 태그를 선택하세요.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "이 버전의 Scryer는 이 규칙을 언제 평가하는지 알 수 없어 활성화할 수 없습니다.",
   "error.reason.RULE_FACET_INVALID":
     "이 규칙에는 Scryer가 인식하는 미디어 유형만 선택하세요.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8351,6 +8355,8 @@ const ko: LocaleDictionary = {
   "settings.ruleConfirmDiscardDescription": "현재 규칙 편집 내용이 사라집니다.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "폐기된 input.release.guide_facts 필드를 사용합니다. 활성화하기 전에 규칙 소스를 업데이트하세요",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "이 버전이 인식하지 못하는 이유로 Scryer가 이 규칙을 비활성화했습니다.",
   "settings.ruleDescription": "설명",
   "settings.ruleRegoSource": "Rego 소스",
   "settings.ruleAppliedFacets": "적용 유형",

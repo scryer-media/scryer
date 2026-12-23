@@ -5,16 +5,16 @@ use scryer_application::{
     RuleSetRepository,
 };
 use scryer_domain::{
-    Id, MediaFacet, RuleDisabledReason, RuleEvaluationPhase, RulePackInstallation, RulePackMember,
-    RuleSet,
+    Id, RuleDisabledReason, RuleEvaluationPhase, RulePackInstallation, RulePackMember, RuleSet,
+    StoredFacets, UnreadableRuleParts,
 };
 use scryer_infrastructure_sql::compressed_blob::{RULE_SOURCE_MAX_BYTES, compress_text};
 use std::sync::Arc;
 
-use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
-use crate::storage::sql::json::{
-    canonical_json_arg, canonical_json_text, json_text_or, opt_json_text,
+use crate::queries::sql_runtime::{
+    SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err,
 };
+use crate::storage::sql::json::{canonical_json_text, json_text_or, opt_json_text};
 
 #[derive(Clone)]
 pub struct RuleSetStore {
@@ -618,25 +618,34 @@ async fn execute_write(
     .await
 }
 
+/// The row to store. What reading the row could not use goes back as it was,
+/// the status included, so a build that can use it finds it unchanged.
 fn rule_set_args(rule_set: &RuleSet) -> AppResult<Vec<SqlArg>> {
+    let status = rule_set.stored_status();
     Ok(vec![
         SqlArg::Text(rule_set.id.clone()),
         SqlArg::Text(rule_set.name.clone()),
         SqlArg::Text(rule_set.description.clone()),
         SqlArg::Text(rule_set.rego_source.clone()),
-        SqlArg::Bool(rule_set.enabled),
+        SqlArg::Bool(status.enabled),
         SqlArg::I32(rule_set.priority),
-        canonical_json_arg(&rule_set.applied_facets)?,
+        SqlArg::Text(rule_set.applied_facets.to_json().map_err(repo_err)?),
         SqlArg::Timestamp(rule_set.created_at),
         SqlArg::Timestamp(rule_set.updated_at),
         SqlArg::Bool(rule_set.is_managed),
         SqlArg::OptText(rule_set.managed_key.clone()),
-        managed_tag_filter_arg(rule_set.managed_tag_filter.as_deref())?,
-        SqlArg::Text(rule_set.evaluation_phase.as_storage_str().to_string()),
-        SqlArg::OptText(rule_set.exclusive_group.clone()),
-        SqlArg::OptText(rule_set.disabled_reason.clone()),
-        SqlArg::OptText(
+        managed_tag_filter_arg(rule_set)?,
+        SqlArg::Text(
             rule_set
+                .unreadable
+                .evaluation_phase
+                .clone()
+                .unwrap_or_else(|| rule_set.evaluation_phase.as_storage_str().to_string()),
+        ),
+        SqlArg::OptText(rule_set.exclusive_group.clone()),
+        SqlArg::OptText(status.disabled_reason),
+        SqlArg::OptText(
+            status
                 .disabled_reason_code
                 .as_ref()
                 .map(|reason| reason.code().to_string()),
@@ -645,9 +654,13 @@ fn rule_set_args(rule_set: &RuleSet) -> AppResult<Vec<SqlArg>> {
     ])
 }
 
-/// Stored as a JSON text array, or SQL NULL when the pack is unfiltered.
-fn managed_tag_filter_arg(tags: Option<&[String]>) -> AppResult<SqlArg> {
-    match tags {
+/// Stored as a JSON text array, or SQL NULL when the pack is unfiltered. A
+/// filter that could not be read is written back as it was.
+fn managed_tag_filter_arg(rule_set: &RuleSet) -> AppResult<SqlArg> {
+    if let Some(stored) = &rule_set.unreadable.managed_tag_filter {
+        return Ok(SqlArg::OptText(Some(stored.clone())));
+    }
+    match &rule_set.managed_tag_filter {
         Some(tags) => canonical_json_text(&tags).map(|json| SqlArg::OptText(Some(json))),
         None => Ok(SqlArg::OptText(None)),
     }
@@ -656,19 +669,38 @@ fn managed_tag_filter_arg(tags: Option<&[String]>) -> AppResult<SqlArg> {
 /// Stored as a JSON array of facet codes, or SQL NULL when the rule is not
 /// narrowed. The list holds at most one entry per facet, is always read with
 /// its rule and is never filtered on.
-fn facet_scope_arg(facets: &[MediaFacet]) -> AppResult<SqlArg> {
+fn facet_scope_arg(facets: &StoredFacets) -> AppResult<SqlArg> {
     if facets.is_empty() {
         return Ok(SqlArg::OptText(None));
     }
-    canonical_json_text(&facets).map(|json| SqlArg::OptText(Some(json)))
+    facets
+        .to_json()
+        .map(|json| SqlArg::OptText(Some(json)))
+        .map_err(repo_err)
 }
 
-/// A rule whose stored facets are all unreadable comes back disabled with its
-/// reason. The row itself is left alone, so reading writes nothing and a build
-/// that knows the facets reads them again.
+/// A rule whose facets, tag filter or evaluation phase cannot be read comes
+/// back off, with a typed reason, and the other rules load as usual. The row
+/// itself is left alone: reading writes nothing.
 fn row_to_rule_set(row: &SqlRow) -> AppResult<RuleSet> {
-    let applied_facets = applied_facets(row)?;
-    let facets_unreadable = applied_facets.is_none();
+    let mut unreadable = UnreadableRuleParts::default();
+    let managed_tag_filter = match opt_json_text(row, "managed_tag_filter")? {
+        Some(raw) => match scryer_codec::json::from_str::<Vec<String>>(&raw) {
+            Ok(tags) => Some(tags).filter(|tags| !tags.is_empty()),
+            // Reading no filter here would apply the rule to titles the
+            // operator left out.
+            Err(_) => {
+                unreadable.managed_tag_filter = Some(raw);
+                None
+            }
+        },
+        None => None,
+    };
+    let phase = row.text("evaluation_phase")?;
+    let evaluation_phase = RuleEvaluationPhase::from_storage_str(&phase).unwrap_or_else(|| {
+        unreadable.evaluation_phase = Some(phase);
+        RuleEvaluationPhase::default()
+    });
     let mut rule_set = RuleSet {
         id: row.text("id")?,
         name: row.text("name")?,
@@ -676,79 +708,24 @@ fn row_to_rule_set(row: &SqlRow) -> AppResult<RuleSet> {
         rego_source: row.text("rego_source")?,
         enabled: row.bool("enabled")?,
         priority: row.i32("priority")?,
-        evaluation_phase: evaluation_phase(row)?,
+        evaluation_phase,
         exclusive_group: row.opt_text("exclusive_group")?,
         disabled_reason: row.opt_text("disabled_reason")?,
         disabled_reason_code: row
             .opt_text("disabled_reason_code")?
             .map(RuleDisabledReason::from_stored),
-        applied_facets: applied_facets.unwrap_or_default(),
-        facet_scope: facet_scope(row)?,
+        applied_facets: StoredFacets::from_json(&json_text_or(row, "applied_facets", "[]")?),
+        facet_scope: opt_json_text(row, "facet_scope")?
+            .map_or_default(|raw| StoredFacets::from_json(&raw)),
         created_at: row.timestamp_or_now("created_at")?,
         updated_at: row.timestamp_or_now("updated_at")?,
         is_managed: row.bool("is_managed")?,
         managed_key: row.opt_text("managed_key")?,
-        managed_tag_filter: managed_tag_filter(row)?,
+        managed_tag_filter,
+        unreadable,
     };
-    if facets_unreadable || rule_set.facets_unreadable() {
-        rule_set.mark_facets_unreadable();
-    }
+    rule_set.settle();
     Ok(rule_set)
-}
-
-fn evaluation_phase(row: &SqlRow) -> AppResult<RuleEvaluationPhase> {
-    let value = row.text("evaluation_phase")?;
-    RuleEvaluationPhase::from_storage_str(&value)
-        .ok_or_else(|| AppError::Repository(format!("invalid rule set evaluation phase: {value}")))
-}
-
-/// A filter that cannot be read is an error: dropping it would apply the pack
-/// to titles the operator left out.
-fn managed_tag_filter(row: &SqlRow) -> AppResult<Option<Vec<String>>> {
-    let Some(raw) = opt_json_text(row, "managed_tag_filter")? else {
-        return Ok(None);
-    };
-    scryer_codec::json::from_str::<Vec<String>>(&raw)
-        .map(|tags| Some(tags).filter(|tags| !tags.is_empty()))
-        .map_err(|error| {
-            AppError::Repository(format!("invalid rule set managed tag filter: {error}"))
-        })
-}
-
-/// One entry of a stored facet list, whatever it holds.
-#[derive(serde::Deserialize)]
-#[serde(untagged)]
-enum StoredFacet {
-    Named(String),
-    Other(serde::de::IgnoredAny),
-}
-
-/// The facets a rule is limited to, without the entries this build does not
-/// know. An empty list limits nothing, so a list that held entries and lost
-/// them all, or that cannot be read, is `None` instead.
-fn applied_facets(row: &SqlRow) -> AppResult<Option<Vec<MediaFacet>>> {
-    let raw = json_text_or(row, "applied_facets", "[]")?;
-    let Ok(stored) = scryer_codec::json::from_str::<Vec<StoredFacet>>(&raw) else {
-        return Ok(None);
-    };
-    let facets = stored
-        .iter()
-        .filter_map(|entry| match entry {
-            StoredFacet::Named(name) => MediaFacet::parse(name),
-            StoredFacet::Other(_) => None,
-        })
-        .collect::<Vec<_>>();
-    Ok((stored.is_empty() || !facets.is_empty()).then_some(facets))
-}
-
-/// A scope this build cannot read is an error: dropping it would apply the
-/// rule to facets the operator turned off.
-fn facet_scope(row: &SqlRow) -> AppResult<Vec<MediaFacet>> {
-    let Some(raw) = opt_json_text(row, "facet_scope")? else {
-        return Ok(Vec::new());
-    };
-    scryer_codec::json::from_str(&raw)
-        .map_err(|error| AppError::Repository(format!("invalid rule set facet scope: {error}")))
 }
 
 fn rule_pack_installation_args(installation: &RulePackInstallation) -> Vec<SqlArg> {
@@ -966,11 +943,10 @@ async fn prune_rule_set_history_sources(tx: &mut SqlTx<'_>, rule_set_id: SqlArg)
 
 #[cfg(test)]
 mod tests {
-    use std::assert_matches;
     use std::sync::Arc;
 
     use chrono::Utc;
-    use scryer_domain::RuleFacetReach;
+    use scryer_domain::{MediaFacet, RuleFacetReach, StoredRuleStatus};
     use scryer_infrastructure_sql::compressed_blob::{decompress_text, is_compressed_text};
     use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
 
@@ -1046,13 +1022,14 @@ mod tests {
             evaluation_phase: RuleEvaluationPhase::Baseline,
             exclusive_group: Some("locale".to_string()),
             disabled_reason: Some("retired input.release.guide_facts".to_string()),
-            applied_facets: vec![MediaFacet::Movie],
+            applied_facets: StoredFacets::from_iter([MediaFacet::Movie]),
             created_at: now,
             updated_at: now,
             is_managed: true,
             managed_key: Some("trash-guides:locale:fixture".to_string()),
             managed_tag_filter: Some(vec!["fr".to_string()]),
-            facet_scope: vec![MediaFacet::Movie],
+            facet_scope: StoredFacets::from_iter([MediaFacet::Movie]),
+            unreadable: UnreadableRuleParts::default(),
         }
     }
 
@@ -1112,52 +1089,123 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_unreadable_facet_scope_is_an_error_and_a_null_one_does_not_narrow() {
+    async fn an_empty_scope_or_tag_filter_does_not_narrow() {
         let (store, pool) = store(true).await;
-        let rule = rule_set("package scryer.rules.user.rule_1");
+        let mut rule = rule_set("package scryer.rules.user.rule_1");
+        rule.facet_scope = StoredFacets::default();
+        rule.managed_tag_filter = None;
         store.create_rule_set(&rule).await.expect("rule is stored");
-        let mut cleared = rule.clone();
-        cleared.facet_scope = Vec::new();
-        store.update_rule_set(&cleared).await.expect("scope clears");
-        let read = store.get_rule_set(&rule.id).await.expect("rule reads");
-        assert_eq!(read, Some(cleared));
+        for empty in [None, Some(""), Some("[]")] {
+            sqlx::query("UPDATE rule_sets SET managed_tag_filter = ?1, facet_scope = ?1")
+                .bind(empty)
+                .execute(&pool)
+                .await
+                .expect("fixture columns are written");
+            let read = store.get_rule_set(&rule.id).await.expect("rule reads");
+            assert_eq!(read, Some(rule.clone()), "{empty:?}");
+        }
+    }
 
-        sqlx::query("UPDATE rule_sets SET facet_scope = '[\"unknown\"]'")
+    /// One unreadable value in any column that says where a rule applies turns
+    /// that rule off. The other rules load, and no save of the rule loses the
+    /// value or the status stored beside it.
+    #[tokio::test]
+    async fn a_rule_with_an_unreadable_part_is_off_and_the_others_load() {
+        for (column, stored, code) in [
+            ("applied_facets", r#"["unknown"]"#, "RULE_FACETS_UNREADABLE"),
+            ("applied_facets", r#"[7]"#, "RULE_FACETS_UNREADABLE"),
+            ("applied_facets", r#"["movie""#, "RULE_FACETS_UNREADABLE"),
+            ("applied_facets", r#"{"a":1}"#, "RULE_FACETS_UNREADABLE"),
+            ("applied_facets", "null", "RULE_FACETS_UNREADABLE"),
+            ("facet_scope", r#"["unknown"]"#, "RULE_FACETS_UNREADABLE"),
+            ("facet_scope", "null", "RULE_FACETS_UNREADABLE"),
+            (
+                "managed_tag_filter",
+                r#"{"tag":"fr"}"#,
+                "RULE_TAG_FILTER_UNREADABLE",
+            ),
+            ("managed_tag_filter", "[1]", "RULE_TAG_FILTER_UNREADABLE"),
+            (
+                "managed_tag_filter",
+                "[\"fr\"",
+                "RULE_TAG_FILTER_UNREADABLE",
+            ),
+            ("managed_tag_filter", "null", "RULE_TAG_FILTER_UNREADABLE"),
+            (
+                "evaluation_phase",
+                "future_phase",
+                "RULE_EVALUATION_PHASE_UNREADABLE",
+            ),
+        ] {
+            let case = format!("{column} = {stored}");
+            let (store, pool) = store(true).await;
+            let mut rule = rule_set("package scryer.rules.user.rule_1");
+            rule.enabled = true;
+            rule.disabled_reason = None;
+            rule.disabled_reason_code = None;
+            store.create_rule_set(&rule).await.expect("rule is stored");
+            let mut other = rule.clone();
+            other.id = "rule-2".into();
+            other.managed_key = None;
+            store.create_rule_set(&other).await.expect("rule is stored");
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE rule_sets SET {column} = ? WHERE id = 'rule-1'"
+            )))
+            .bind(stored)
             .execute(&pool)
             .await
-            .expect("fixture scope is written");
-        assert_matches!(
-            store.get_rule_set(&rule.id).await,
-            Err(AppError::Repository(_))
-        );
+            .expect("fixture value is written");
+
+            let all = store.list_rule_sets().await.expect("the list loads");
+            assert_eq!(all.len(), 2, "{case}");
+            let enabled = store.list_enabled_rule_sets().await.expect("rules read");
+            assert_eq!(enabled, [other], "{case}");
+
+            let read = store.get_rule_set("rule-1").await.unwrap().unwrap();
+            assert!(!read.enabled, "{case}");
+            assert_eq!(read.facet_reach(), RuleFacetReach::Nowhere, "{case}");
+            assert!(read.disabled_reason.is_some(), "{case}");
+            let read_code = read.disabled_reason_code.as_ref().map(|it| it.code());
+            assert_eq!(read_code, Some(code), "{case}");
+
+            let mut renamed = read.clone();
+            renamed.name = "Renamed".into();
+            store.update_rule_set(&renamed).await.expect("rule updates");
+            let row: (String, bool, Option<String>, Option<String>) =
+                sqlx::query_as(sqlx::AssertSqlSafe(format!(
+                    "SELECT {column}, enabled, disabled_reason, disabled_reason_code
+                       FROM rule_sets WHERE id = 'rule-1'"
+                )))
+                .fetch_one(&pool)
+                .await
+                .expect("row reads");
+            assert_eq!(row, (stored.to_string(), true, None, None), "{case}");
+        }
     }
 
     #[tokio::test]
-    async fn an_unreadable_managed_tag_filter_is_an_error_and_an_empty_one_does_not_narrow() {
+    async fn an_unreadable_rule_already_off_for_a_reason_keeps_showing_it() {
         let (store, pool) = store(true).await;
-        let mut rule = rule_set("package scryer.rules.user.rule_1");
+        let rule = rule_set("package scryer.rules.user.rule_1");
         store.create_rule_set(&rule).await.expect("rule is stored");
-        let write = async |stored: Option<&str>| {
-            sqlx::query("UPDATE rule_sets SET managed_tag_filter = ?")
-                .bind(stored)
-                .execute(&pool)
-                .await
-                .expect("fixture filter is written");
-        };
-        rule.managed_tag_filter = None;
-        for empty in [None, Some("[]")] {
-            write(empty).await;
-            let read = store.get_rule_set(&rule.id).await.expect("rule reads");
-            assert_eq!(read, Some(rule.clone()));
-        }
-        for unreadable in ["{\"tag\":\"fr\"}", "[1]", "[\"fr\""] {
-            write(Some(unreadable)).await;
-            assert_matches!(
-                store.get_rule_set(&rule.id).await,
-                Err(AppError::Repository(_)),
-                "{unreadable}"
-            );
-        }
+        sqlx::query("UPDATE rule_sets SET applied_facets = 'null'")
+            .execute(&pool)
+            .await
+            .expect("fixture facets are written");
+        let read = store.get_rule_set(&rule.id).await.unwrap().unwrap();
+        assert_eq!(read.facet_reach(), RuleFacetReach::Nowhere);
+        assert_eq!(
+            read.stored_status(),
+            StoredRuleStatus {
+                enabled: false,
+                disabled_reason: rule.disabled_reason,
+                disabled_reason_code: rule.disabled_reason_code,
+            }
+        );
+        assert_eq!(
+            read.disabled_reason_code,
+            Some(RuleDisabledReason::InputRetired)
+        );
     }
 
     /// The rule as read once its stored facet list holds `stored`, with the
@@ -1168,7 +1216,7 @@ mod tests {
         rule.enabled = true;
         rule.disabled_reason = None;
         rule.disabled_reason_code = None;
-        rule.facet_scope = Vec::new();
+        rule.facet_scope = StoredFacets::default();
         store.create_rule_set(&rule).await.expect("rule is stored");
         sqlx::query("UPDATE rule_sets SET applied_facets = ?")
             .bind(stored)
@@ -1197,35 +1245,22 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_unknown_stored_facet_is_dropped_and_the_known_ones_stay() {
+    async fn an_unknown_stored_facet_is_kept_and_does_not_stop_the_rule() {
         for stored in [
             r#"["unknown","movie"]"#,
             r#"["movie",7,null]"#,
             r#"["movie"]"#,
         ] {
             let (rule, evaluated) = read_with_stored_facets(stored).await;
-            assert_eq!(rule.applied_facets, [MediaFacet::Movie], "{stored}");
+            assert_eq!(
+                rule.facet_reach(),
+                RuleFacetReach::Only(vec![MediaFacet::Movie]),
+                "{stored}"
+            );
+            assert_eq!(rule.applied_facets.to_json().unwrap(), stored);
             assert!(rule.enabled, "{stored}");
             assert_eq!(rule.disabled_reason_code, None, "{stored}");
             assert_eq!(evaluated, ["rule-1"], "{stored}");
-        }
-    }
-
-    #[tokio::test]
-    async fn a_rule_left_without_a_readable_facet_is_disabled_not_widened() {
-        for stored in [r#"["unknown"]"#, r#"[7]"#, r#"["movie""#, r#"{"a":1}"#, "x"] {
-            let (rule, evaluated) = read_with_stored_facets(stored).await;
-            assert!(!rule.enabled, "{stored}");
-            assert_eq!(
-                rule.disabled_reason_code
-                    .as_ref()
-                    .map(RuleDisabledReason::code),
-                Some("RULE_FACETS_UNREADABLE"),
-                "{stored}"
-            );
-            assert!(rule.disabled_reason.is_some(), "{stored}");
-            assert_eq!(rule.facet_reach(), RuleFacetReach::Nowhere, "{stored}");
-            assert!(evaluated.is_empty(), "{stored}");
         }
     }
 
@@ -1272,28 +1307,6 @@ mod tests {
                     .expect("row reads");
             assert_eq!(kept.as_deref(), stored);
         }
-    }
-
-    #[tokio::test]
-    async fn an_unreadable_rule_written_back_stays_disabled() {
-        let (store, pool) = store(true).await;
-        let mut rule = rule_set("package scryer.rules.user.rule_1");
-        rule.facet_scope = Vec::new();
-        store.create_rule_set(&rule).await.expect("rule is stored");
-        sqlx::query("UPDATE rule_sets SET applied_facets = '[\"unknown\"]', enabled = 1")
-            .execute(&pool)
-            .await
-            .expect("fixture facets are written");
-
-        let read = store.get_rule_set(&rule.id).await.unwrap().unwrap();
-        let mut renamed = read.clone();
-        renamed.name = "Renamed".into();
-        store.update_rule_set(&renamed).await.expect("rule updates");
-
-        let again = store.get_rule_set(&rule.id).await.unwrap().unwrap();
-        assert!(!again.enabled);
-        assert_eq!(again.facet_reach(), RuleFacetReach::Nowhere);
-        assert_eq!(again.disabled_reason, read.disabled_reason);
     }
 
     #[tokio::test]
@@ -1507,7 +1520,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sqlite_0228_defaults_old_rows_and_rejects_unknown_phases() {
+    async fn sqlite_0228_defaults_old_rows() {
         let (store, pool) = store(false).await;
         let now = Utc::now().to_rfc3339();
         sqlx::query(
@@ -1541,19 +1554,5 @@ mod tests {
         assert_eq!(old.evaluation_phase, RuleEvaluationPhase::Additional);
         assert_eq!(old.exclusive_group, None);
         assert_eq!(old.disabled_reason, None);
-
-        sqlx::query("UPDATE rule_sets SET evaluation_phase = 'future_phase' WHERE id = ?")
-            .bind("old-rule")
-            .execute(&pool)
-            .await
-            .expect("fixture should write unknown phase");
-        let error = store
-            .get_rule_set("old-rule")
-            .await
-            .expect_err("unknown stored phase must not silently change evaluation order");
-        assert_matches!(
-            error,
-            AppError::Repository(message) | AppError::RepositoryFailure { message, .. } if message.contains("invalid rule set evaluation phase: future_phase")
-        );
     }
 }

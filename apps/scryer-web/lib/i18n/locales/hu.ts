@@ -3507,6 +3507,10 @@ const hu: LocaleDictionary = {
     "Sorozat- vagy animeszabály tesztelésekor epizód megadása kötelező.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "Nem olvashatók azok a médiatípusok, amelyekre ez a szabály korlátozódik. Engedélyezés előtt válassza ki a szabály médiatípusait.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Nem olvashatók azok a címkék, amelyekre ez a szabály korlátozódik. Engedélyezés előtt válassza ki a szabály címkéit.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "A Scryer ezen verziója nem tudja, mikor kell kiértékelni ezt a szabályt, ezért nem engedélyezhető.",
   "error.reason.RULE_FACET_INVALID":
     "Ehhez a szabályhoz csak olyan médiatípusokat válasszon, amelyeket a Scryer ismer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8272,6 +8276,8 @@ const hu: LocaleDictionary = {
     "A szabály jelenlegi módosításai elvesznek.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "a kivezetett input.release.guide_facts mezőt használja; engedélyezés előtt frissítse a szabály forráskódját",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "A Scryer olyan okból kapcsolta ki ezt a szabályt, amelyet ez a verzió nem ismer.",
   "settings.ruleDescription": "Leírás",
   "settings.ruleRegoSource": "Rego-forrás",
   "settings.ruleAppliedFacets": "Érintett médiatípusok",

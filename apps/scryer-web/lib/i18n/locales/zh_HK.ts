@@ -4983,6 +4983,8 @@ const zh_HK: LocaleDictionary = {
   "settings.ruleConfirmDiscardDescription": "您目前的規則編輯內容將會遺失。",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "使用了已淘汰的 input.release.guide_facts；啟用前請更新規則原始碼",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer 因此版本無法識別的原因停用了此規則。",
   "settings.ruleDescription": "描述",
   "settings.ruleRegoSource": "Rego 源碼",
   "settings.ruleAppliedFacets": "適用類型",
@@ -8841,6 +8843,10 @@ const zh_HK: LocaleDictionary = {
     "測試劇集或動漫規則時必須選取集數。",
   "error.reason.RULE_FACETS_UNREADABLE":
     "無法讀取此規則所限定的媒體類型。請先選擇其媒體類型，再啟用規則。",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "無法讀取此規則所限定的標籤。請先選擇其標籤，再啟用規則。",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "此版本的 Scryer 不知道何時評估此規則，因此無法啟用。",
   "error.reason.RULE_FACET_INVALID": "請僅為此規則選擇 Scryer 支援的媒體類型。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "無法建立規則引擎。",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":

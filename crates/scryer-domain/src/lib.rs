@@ -7390,24 +7390,37 @@ pub enum RuleDisabledReason {
     /// The rule was limited to facets and none of them can be read, so nobody
     /// can say what it applies to.
     FacetsUnreadable,
+    /// The tags the rule is limited to cannot be read.
+    TagFilterUnreadable,
+    /// This build cannot tell when the rule is evaluated.
+    EvaluationPhaseUnreadable,
     /// A stored code this build does not know, exactly as it is stored.
     Unrecognized(String),
 }
 
 impl RuleDisabledReason {
     /// Every reason this build knows.
-    pub const ALL: &'static [Self] = &[Self::InputRetired, Self::FacetsUnreadable];
+    pub const ALL: &'static [Self] = &[
+        Self::InputRetired,
+        Self::FacetsUnreadable,
+        Self::TagFilterUnreadable,
+        Self::EvaluationPhaseUnreadable,
+    ];
 
     /// The stable code stored with the rule.
     pub const fn code(&self) -> &str {
         match self {
             Self::InputRetired => "RULE_INPUT_RETIRED",
             Self::FacetsUnreadable => Self::FACETS_UNREADABLE_CODE,
+            Self::TagFilterUnreadable => Self::TAG_FILTER_UNREADABLE_CODE,
+            Self::EvaluationPhaseUnreadable => Self::EVALUATION_PHASE_UNREADABLE_CODE,
             Self::Unrecognized(code) => code.as_str(),
         }
     }
 
     pub const FACETS_UNREADABLE_CODE: &'static str = "RULE_FACETS_UNREADABLE";
+    pub const TAG_FILTER_UNREADABLE_CODE: &'static str = "RULE_TAG_FILTER_UNREADABLE";
+    pub const EVALUATION_PHASE_UNREADABLE_CODE: &'static str = "RULE_EVALUATION_PHASE_UNREADABLE";
 
     /// The reason a stored code names, or `None` for a code this build does
     /// not know.
@@ -7426,7 +7439,10 @@ impl RuleDisabledReason {
     /// Whether this build knows the reason.
     pub const fn is_recognized(&self) -> bool {
         match self {
-            Self::InputRetired | Self::FacetsUnreadable => true,
+            Self::InputRetired
+            | Self::FacetsUnreadable
+            | Self::TagFilterUnreadable
+            | Self::EvaluationPhaseUnreadable => true,
             Self::Unrecognized(_) => false,
         }
     }
@@ -7442,6 +7458,57 @@ impl<'de> Deserialize<'de> for RuleDisabledReason {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         String::deserialize(deserializer).map(Self::from_stored)
     }
+}
+
+/// The part of a rule's row that this build cannot read and that says where or
+/// when the rule applies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnreadableRulePart {
+    Facets,
+    TagFilter,
+    EvaluationPhase,
+}
+
+impl UnreadableRulePart {
+    pub const fn reason(self) -> RuleDisabledReason {
+        match self {
+            Self::Facets => RuleDisabledReason::FacetsUnreadable,
+            Self::TagFilter => RuleDisabledReason::TagFilterUnreadable,
+            Self::EvaluationPhase => RuleDisabledReason::EvaluationPhaseUnreadable,
+        }
+    }
+
+    const fn sentence(self) -> &'static str {
+        match self {
+            Self::Facets => {
+                "none of the facets this rule is limited to can be read; choose its facets before enabling it"
+            }
+            Self::TagFilter => "the tags this rule is limited to cannot be read",
+            Self::EvaluationPhase => {
+                "this version of Scryer does not know when this rule is evaluated"
+            }
+        }
+    }
+}
+
+/// Whether a rule is on and why Scryer turned it off, as its row says.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct StoredRuleStatus {
+    pub enabled: bool,
+    pub disabled_reason: Option<String>,
+    pub disabled_reason_code: Option<RuleDisabledReason>,
+}
+
+/// What a rule's row holds that this build cannot use, kept so that saving the
+/// rule writes it back unchanged.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct UnreadableRuleParts {
+    /// The stored tag filter, when it is not a list of tags.
+    pub managed_tag_filter: Option<String>,
+    /// The stored evaluation phase, when this build does not know it.
+    pub evaluation_phase: Option<String>,
+    /// The stored status of a rule that [`RuleSet::settle`] turned off.
+    pub status: Option<StoredRuleStatus>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -7461,14 +7528,13 @@ pub struct RuleSet {
     /// Stable policy condition that disabled this rule.
     #[serde(default)]
     pub disabled_reason_code: Option<RuleDisabledReason>,
-    /// Facets this rule applies to. Empty = all facets, unless
-    /// [`RuleSet::facets_unreadable`] says the list was lost.
-    pub applied_facets: Vec<MediaFacet>,
+    /// Facets this rule applies to. Empty = all facets.
+    pub applied_facets: StoredFacets,
     /// Facets the operator narrowed an installed pack's rule to. Empty = not
     /// narrowed. It never widens `applied_facets`; read both through
     /// [`RuleSet::facet_reach`].
     #[serde(default)]
-    pub facet_scope: Vec<MediaFacet>,
+    pub facet_scope: StoredFacets,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub is_managed: bool,
@@ -7477,6 +7543,10 @@ pub struct RuleSet {
     /// applies wherever its facts match; tags restrict it to titles carrying
     /// one of them. Only meaningful for managed rows.
     pub managed_tag_filter: Option<Vec<String>>,
+    /// Stored values this build cannot use. While it holds any, the rule is
+    /// off; see [`RuleSet::settle`].
+    #[serde(default)]
+    pub unreadable: UnreadableRuleParts,
 }
 
 /// The facets a rule is evaluated for once its declared facets and the
@@ -7494,23 +7564,22 @@ pub enum RuleFacetReach {
 
 impl RuleFacetReach {
     /// Combine a rule's declared facets with the operator's narrowing. An
-    /// empty side does not restrict the other.
-    pub fn of(declared: &[MediaFacet], scope: &[MediaFacet]) -> Self {
-        match (declared, scope) {
-            ([], []) => Self::Every,
-            (facets, []) | ([], facets) => Self::Only(facets.to_vec()),
-            (declared, scope) => {
-                let shared = declared
-                    .iter()
-                    .filter(|facet| scope.contains(facet))
-                    .cloned()
-                    .collect::<Vec<_>>();
-                if shared.is_empty() {
-                    Self::Nowhere
-                } else {
-                    Self::Only(shared)
-                }
-            }
+    /// empty side does not restrict the other. An entry this build cannot read
+    /// covers nothing, so a side that holds only such entries leaves nothing.
+    pub fn of(declared: &StoredFacets, scope: &StoredFacets) -> Self {
+        if declared.is_empty() && scope.is_empty() {
+            return Self::Every;
+        }
+        let named = if declared.is_empty() { scope } else { declared };
+        let shared = named
+            .known()
+            .filter(|facet| declared.is_empty_or_names(facet) && scope.is_empty_or_names(facet))
+            .cloned()
+            .collect::<Vec<_>>();
+        if shared.is_empty() {
+            Self::Nowhere
+        } else {
+            Self::Only(shared)
         }
     }
 
@@ -7524,37 +7593,78 @@ impl RuleFacetReach {
 }
 
 impl RuleSet {
-    const FACETS_UNREADABLE_REASON: &str = "none of the facets this rule is limited to can be read; choose its facets before enabling it";
-
+    /// Where the rule is evaluated. Nowhere while a part of its row that says
+    /// so cannot be read: guessing could widen what it applies to.
     pub fn facet_reach(&self) -> RuleFacetReach {
-        if self.facets_unreadable() {
+        if self.unreadable_part().is_some() {
             return RuleFacetReach::Nowhere;
         }
         RuleFacetReach::of(&self.applied_facets, &self.facet_scope)
     }
 
-    /// Whether the rule named facets that are all unknown now. Its empty facet
-    /// list then means "applies nowhere", not "every facet".
+    /// Whether the rule is limited to facets and none of them can be read.
     pub fn facets_unreadable(&self) -> bool {
-        self.applied_facets.is_empty()
-            && self.disabled_reason_code == Some(RuleDisabledReason::FacetsUnreadable)
+        self.applied_facets.unreadable() || self.facet_scope.unreadable()
     }
 
-    /// Turn the rule off because none of its facets can be read. An earlier
-    /// reason keeps its sentence. Marking a marked rule changes no text.
-    pub fn mark_facets_unreadable(&mut self) {
-        self.enabled = false;
-        self.applied_facets.clear();
+    /// The part of the row that keeps the rule from running, or `None` when
+    /// all of it can be read.
+    pub fn unreadable_part(&self) -> Option<UnreadableRulePart> {
         if self.facets_unreadable() {
+            Some(UnreadableRulePart::Facets)
+        } else if self.unreadable.managed_tag_filter.is_some() {
+            Some(UnreadableRulePart::TagFilter)
+        } else if self.unreadable.evaluation_phase.is_some() {
+            Some(UnreadableRulePart::EvaluationPhase)
+        } else {
+            None
+        }
+    }
+
+    /// The status to store: what the row said before [`RuleSet::settle`]
+    /// turned the rule off.
+    pub fn stored_status(&self) -> StoredRuleStatus {
+        self.unreadable
+            .status
+            .clone()
+            .unwrap_or_else(|| StoredRuleStatus {
+                enabled: self.enabled,
+                disabled_reason: self.disabled_reason.clone(),
+                disabled_reason_code: self.disabled_reason_code.clone(),
+            })
+    }
+
+    /// Put the stored status back, so that an edit applies to it. Call
+    /// [`RuleSet::settle`] once the edit is done.
+    pub fn restore_stored_status(&mut self) {
+        if let Some(status) = self.unreadable.status.take() {
+            self.enabled = status.enabled;
+            self.disabled_reason = status.disabled_reason;
+            self.disabled_reason_code = status.disabled_reason_code;
+        }
+    }
+
+    /// Turn the rule off while part of its row cannot be read, and undo that
+    /// once all of it can. The stored status is kept apart, so saving the rule
+    /// never replaces it. A rule already off for a stored reason keeps showing
+    /// that reason.
+    pub fn settle(&mut self) {
+        self.restore_stored_status();
+        let Some(part) = self.unreadable_part() else {
+            return;
+        };
+        let has_reason = self.disabled_reason_code.is_some()
+            || self
+                .disabled_reason
+                .as_ref()
+                .is_some_and(|reason| !reason.is_empty());
+        if !self.enabled && has_reason {
             return;
         }
-        self.disabled_reason_code = Some(RuleDisabledReason::FacetsUnreadable);
-        self.disabled_reason = Some(match self.disabled_reason.take() {
-            Some(reason) if !reason.is_empty() => {
-                format!("{reason}; {}", Self::FACETS_UNREADABLE_REASON)
-            }
-            _ => Self::FACETS_UNREADABLE_REASON.to_string(),
-        });
+        self.unreadable.status = Some(self.stored_status());
+        self.enabled = false;
+        self.disabled_reason = Some(part.sentence().to_string());
+        self.disabled_reason_code = Some(part.reason());
     }
 }
 

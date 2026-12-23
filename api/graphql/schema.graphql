@@ -36643,6 +36643,32 @@ enum RuleBuilderValueKind {
 }
 
 """
+Why Scryer turned a rule off.
+"""
+enum RuleDisabledReasonValue {
+	"""
+	The rule's source uses a release input Scryer no longer provides.
+	"""
+	INPUT_RETIRED
+	"""
+	None of the facets the rule is limited to can be read.
+	"""
+	FACETS_UNREADABLE
+	"""
+	The tags the rule is limited to cannot be read.
+	"""
+	TAG_FILTER_UNREADABLE
+	"""
+	This version of Scryer does not know when the rule is evaluated.
+	"""
+	EVALUATION_PHASE_UNREADABLE
+	"""
+	A reason this version of Scryer does not know.
+	"""
+	UNRECOGNIZED
+}
+
+"""
 Rule-pack registry entry.
 """
 type RulePackRegistryEntryPayload {
@@ -36743,9 +36769,9 @@ type RuleSetPayload {
 	"""
 	disabledReason: String
 	"""
-	Stable code for `disabledReason`, or null when the rule has none.
+	Why the rule is off, or null when no reason is stored for it.
 	"""
-	disabledReasonCode: String
+	disabledReasonCode: RuleDisabledReasonValue
 	"""
 	Other rules with this group cannot be enabled simultaneously.
 	"""

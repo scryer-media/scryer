@@ -3456,6 +3456,10 @@ const en: LocaleDictionary = {
     "An episode is required when testing a series or anime rule.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "The media types this rule is limited to cannot be read. Choose its media types before enabling it.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "The tags this rule is limited to cannot be read. Choose its tags before enabling it.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "This version of Scryer does not know when this rule is evaluated, so it cannot be enabled.",
   "error.reason.RULE_FACET_INVALID":
     "Choose only media types Scryer knows for this rule.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8092,6 +8096,8 @@ const en: LocaleDictionary = {
     "Your current rule edits will be lost.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "uses retired input.release.guide_facts; update the rule source before enabling it",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer turned this rule off for a reason this version does not know.",
   "settings.ruleDescription": "Description",
   "settings.ruleRegoSource": "Rego Source",
   "settings.ruleAppliedFacets": "Applied Facets",

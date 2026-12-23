@@ -3010,6 +3010,10 @@ const de: LocaleDictionary = {
     "Beim Testen einer Serien- oder Anime-Regel ist eine Folge erforderlich.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "Die Medientypen, auf die diese Regel beschränkt ist, können nicht gelesen werden. Wähle ihre Medientypen, bevor du sie aktivierst.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Die Tags, auf die diese Regel beschränkt ist, können nicht gelesen werden. Wähle ihre Tags, bevor du sie aktivierst.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Diese Scryer-Version weiß nicht, wann diese Regel ausgewertet wird, daher kann sie nicht aktiviert werden.",
   "error.reason.RULE_FACET_INVALID":
     "Wähle für diese Regel nur Medientypen, die Scryer kennt.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8596,6 +8600,8 @@ const de: LocaleDictionary = {
     "Deine aktuellen Regeländerungen gehen verloren.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "verwendet das ausgemusterte Feld input.release.guide_facts; den Quelltext der Regel vor dem Aktivieren anpassen",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer hat diese Regel aus einem Grund deaktiviert, den diese Version nicht kennt.",
   "settings.ruleDescription": "Beschreibung",
   "settings.ruleRegoSource": "Rego-Quellcode",
   "settings.ruleAppliedFacets": "Angewandte Typen",

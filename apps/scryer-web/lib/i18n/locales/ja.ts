@@ -3009,6 +3009,10 @@ const ja: LocaleDictionary = {
     "シリーズまたはアニメのルールをテストするにはエピソードが必要です。",
   "error.reason.RULE_FACETS_UNREADABLE":
     "このルールの対象となるメディアタイプを読み取れません。有効にする前に、メディアタイプを選択してください。",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "このルールの対象となるタグを読み取れません。有効にする前に、タグを選択してください。",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "このバージョンの Scryer では、このルールをいつ評価するかを判別できないため、有効にできません。",
   "error.reason.RULE_FACET_INVALID":
     "このルールには、Scryer が認識できるメディアタイプのみを選択してください。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8524,6 +8528,8 @@ const ja: LocaleDictionary = {
     "現在のルールの編集内容は失われます。",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "廃止された input.release.guide_facts を使用しています。有効にする前にルールのソースを更新してください",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "このバージョンでは認識できない理由により、Scryer がこのルールを無効にしました。",
   "settings.ruleDescription": "説明",
   "settings.ruleRegoSource": "Regoソース",
   "settings.ruleAppliedFacets": "適用タイプ",

@@ -3,7 +3,9 @@
 use std::collections::{BTreeMap, HashMap};
 
 use chrono::{DateTime, Utc};
-use scryer_domain::{AppPermission, Id, MediaFacet, RuleFacetReach, RuleSet, User};
+use scryer_domain::{
+    AppPermission, Id, MediaFacet, RuleFacetReach, RuleSet, StoredFacets, UnreadableRuleParts, User,
+};
 use serde_json::Value;
 
 use crate::canonical_scoring::ListingFacts;
@@ -394,18 +396,7 @@ impl AppUseCase {
         // Take one consistent policy snapshot while mutations are excluded.
         // Compilation happens after this scope, so a slow/large preview never
         // holds the mutation lock or replaces the production engine.
-        let (
-            rule_sets,
-            plugin_policies,
-            draft_phase,
-            draft_exclusive_group,
-            draft_tags,
-            draft_facet_scope,
-            draft,
-            draft_id,
-            saved_rule_test,
-            saved_rule_result,
-        ) = {
+        let (rule_sets, plugin_policies, draft_rule, saved_rule_result) = {
             let _mutation = self.services.customization.rule_mutation_lock.lock().await;
             let saved_rule = match request.test_rule_set_id.as_deref() {
                 Some(id) => Some(self.require_preview_source_rule(id).await?),
@@ -469,6 +460,14 @@ impl AppUseCase {
                     ));
                 }
                 let tracked = tracked.is_some();
+                let chose_facets = request
+                    .draft
+                    .as_ref()
+                    .is_some_and(|draft| !draft.applied_facets.is_empty());
+                // Copying says the same: the editor has to ask for facets.
+                if tracked || source.facets_unreadable() {
+                    crate::rule_refusal::require_copyable(source, chose_facets)?;
+                }
                 if tracked && !request.copy_disables_source {
                     return Err(AppError::validation_refused(
                         crate::error_reasons::rules::COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE,
@@ -483,56 +482,60 @@ impl AppUseCase {
             let inherited_source = edit_source
                 .as_ref()
                 .or_else(|| tracked_copy.then_some(copy_source.as_ref()).flatten());
-            let draft_phase = inherited_source.map_or_default(|source| source.evaluation_phase);
-            let draft_exclusive_group =
-                inherited_source.and_then(|source| source.exclusive_group.clone());
-            let draft_tags = inherited_source.and_then(|source| source.managed_tag_filter.clone());
-            // A copy picks its own facets, so only the rule under test or edit
-            // keeps the narrowing saved on it.
-            let draft_facet_scope = saved_rule
-                .as_ref()
-                .or(edit_source.as_ref())
-                .map_or_default(|rule| rule.facet_scope.clone());
             let plugin_policies = self
                 .services
                 .integrations
                 .plugin_provider
                 .available()
                 .map_or_default(|provider| provider.scoring_policies());
-            let (draft, draft_id, saved_rule_test) = match saved_rule {
-                Some(rule) => (
-                    RuleSetTestDraft {
-                        name: rule.name,
-                        description: rule.description,
-                        rego_source: rule.rego_source,
-                        enabled: rule.enabled,
-                        priority: rule.priority,
-                        applied_facets: rule.applied_facets,
-                    },
-                    rule.id,
-                    true,
-                ),
-                None => (
-                    request.draft.clone().expect("validated preview draft"),
-                    request
-                        .edit_rule_set_id
-                        .clone()
-                        .unwrap_or_else(|| Id::new_rego_safe().0),
-                    false,
-                ),
+            // The rule as saving the draft would leave it, so that testing and
+            // saving agree on where it applies.
+            let draft_rule = match saved_rule {
+                Some(rule) => rule,
+                None => {
+                    let draft = request.draft.clone().expect("validated preview draft");
+                    let submitted: StoredFacets = draft.applied_facets.into_iter().collect();
+                    let mut rule = RuleSet {
+                        id: request
+                            .edit_rule_set_id
+                            .clone()
+                            .unwrap_or_else(|| Id::new_rego_safe().0),
+                        name: draft.name,
+                        description: draft.description,
+                        rego_source: draft.rego_source,
+                        enabled: draft.enabled,
+                        priority: draft.priority,
+                        evaluation_phase: inherited_source
+                            .map_or_default(|source| source.evaluation_phase),
+                        exclusive_group: inherited_source
+                            .and_then(|source| source.exclusive_group.clone()),
+                        disabled_reason_code: None,
+                        disabled_reason: None,
+                        applied_facets: match edit_source.as_ref() {
+                            Some(source) => source.applied_facets.updated_with(submitted),
+                            None => submitted,
+                        },
+                        // A copy picks its own facets, so only the rule under
+                        // edit keeps the narrowing saved on it.
+                        facet_scope: edit_source
+                            .as_ref()
+                            .map_or_default(|source| source.facet_scope.clone()),
+                        created_at: now,
+                        updated_at: now,
+                        is_managed: false,
+                        managed_key: None,
+                        managed_tag_filter: inherited_source
+                            .and_then(|source| source.managed_tag_filter.clone()),
+                        unreadable: inherited_source.map_or_default(|source| UnreadableRuleParts {
+                            status: None,
+                            ..source.unreadable.clone()
+                        }),
+                    };
+                    rule.settle();
+                    rule
+                }
             };
-            (
-                enabled,
-                plugin_policies,
-                draft_phase,
-                draft_exclusive_group,
-                draft_tags,
-                draft_facet_scope,
-                draft,
-                draft_id,
-                saved_rule_test,
-                saved_rule_result,
-            )
+            (enabled, plugin_policies, draft_rule, saved_rule_result)
         };
 
         // A stored file is judged under the quality profile it is kept for;
@@ -562,9 +565,8 @@ impl AppUseCase {
             .for_profile_slot(profile_slot);
         let compute_title = title.clone();
         let compute_episode = episode.clone();
-        let compute_draft = draft.clone();
-        let compute_draft_id = draft_id.clone();
-        let compute_facet_scope = draft_facet_scope.clone();
+        let saved_rule_test = saved_rule_result.is_some();
+        let compute_draft = draft_rule.clone();
         let subject = match (stored_file, request.release_name.clone()) {
             (Some((file, episode_ids)), _) => PreviewSubject::StoredFile {
                 file: Box::new(file),
@@ -586,7 +588,7 @@ impl AppUseCase {
         let scored_subject = tokio::task::spawn_blocking(move || -> AppResult<ScoredSubject> {
             let rewritten_source = scryer_rules::rewrite_package_declaration(
                 &compute_draft.rego_source,
-                &compute_draft_id,
+                &compute_draft.id,
             );
             let retired = scryer_rules::validation::retired_release_input_fields(&rewritten_source)
                 .map_err(|error| AppError::validation_refused(crate::error_reasons::rules::VALIDATION_ERROR, format!("rule validation error: {error}")))?;
@@ -597,7 +599,7 @@ impl AppUseCase {
                 )));
             }
             let validation =
-                scryer_rules::validation::validate_user_rule(&rewritten_source, &compute_draft_id)
+                scryer_rules::validation::validate_user_rule(&rewritten_source, &compute_draft.id)
                     .map_err(|error| {
                         AppError::validation_refused(crate::error_reasons::rules::VALIDATION_ERROR, format!("rule validation error: {error}"))
                     })?;
@@ -612,23 +614,8 @@ impl AppUseCase {
             // identity; only a draft needs to be appended for evaluation.
             if !saved_rule_test {
                 rule_sets.push(RuleSet {
-                    id: compute_draft_id.clone(),
-                    name: compute_draft.name.clone(),
-                    description: compute_draft.description.clone(),
                     rego_source: rewritten_source,
-                    enabled: compute_draft.enabled,
-                    priority: compute_draft.priority,
-                    evaluation_phase: draft_phase,
-                    exclusive_group: draft_exclusive_group,
-                    disabled_reason_code: None,
-                    disabled_reason: None,
-                    applied_facets: compute_draft.applied_facets.clone(),
-                    facet_scope: compute_facet_scope,
-                    created_at: now,
-                    updated_at: now,
-                    is_managed: false,
-                    managed_key: None,
-                    managed_tag_filter: draft_tags,
+                    ..compute_draft
                 });
             }
             let engine = AppUseCase::build_user_rules_engine_for_purpose(
@@ -782,16 +769,14 @@ impl AppUseCase {
         let mut rule_sets = preview_rule_sets(
             &decision.scoring_log,
             &preview.rule_errors,
-            &draft_id,
+            &draft_rule.id,
             !saved_rule_test,
         );
         if let Some(rule) = saved_rule_result {
             ensure_saved_rule_result(&mut rule_sets, &rule, &title.facet);
         }
         let draft_contribution = preview_draft_contribution(
-            &draft,
-            &draft_id,
-            &RuleFacetReach::of(&draft.applied_facets, &draft_facet_scope),
+            &draft_rule,
             &title.facet,
             &decision.scoring_log,
             &preview.rule_errors,
@@ -1120,19 +1105,17 @@ fn ensure_saved_rule_result(
 }
 
 fn preview_draft_contribution(
-    draft: &RuleSetTestDraft,
-    draft_id: &str,
-    reach: &RuleFacetReach,
+    draft: &RuleSet,
     facet: &MediaFacet,
     entries: &[crate::quality_profile::ScoringEntry],
     errors: &[scryer_rules::RuleEvalError],
 ) -> RuleSetTestDraftContribution {
-    let applies = reach.covers(facet);
+    let applies = draft.facet_reach().covers(facet);
     let matching = entries
         .iter()
         .filter(|entry| !is_rule_diagnostic(entry, errors))
         .filter_map(|entry| match &entry.source {
-            crate::quality_profile::ScoringSource::UserRule { id, .. } if id == draft_id => {
+            crate::quality_profile::ScoringSource::UserRule { id, .. } if id == &draft.id => {
                 Some(entry.delta)
             }
             _ => None,
@@ -1140,7 +1123,7 @@ fn preview_draft_contribution(
         .collect::<Vec<_>>();
     let error = errors
         .iter()
-        .find(|error| error.rule_set_id == draft_id)
+        .find(|error| error.rule_set_id == draft.id)
         .map(|error| error.message.clone());
     let message = if !draft.enabled {
         Some("The draft is disabled, so it was validated but not evaluated.".into())

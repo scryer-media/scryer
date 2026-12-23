@@ -3485,6 +3485,10 @@ const uk: LocaleDictionary = {
     "Під час перевірки правила для серіалів чи аніме потрібен епізод.",
   "error.reason.RULE_FACETS_UNREADABLE":
     "Не вдається прочитати типи медіа, якими обмежено це правило. Виберіть його типи медіа, перш ніж вмикати правило.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Не вдається прочитати мітки, якими обмежено це правило. Виберіть його мітки, перш ніж вмикати правило.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Ця версія Scryer не знає, коли оцінюється це правило, тому його не можна ввімкнути.",
   "error.reason.RULE_FACET_INVALID":
     "Виберіть для цього правила лише типи медіа, відомі Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
@@ -8244,6 +8248,8 @@ const uk: LocaleDictionary = {
     "Поточні зміни правила буде втрачено.",
   "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
     "використовує застаріле поле input.release.guide_facts; оновіть вихідний код правила перед увімкненням",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer вимкнув це правило з причини, невідомої цій версії.",
   "settings.ruleDescription": "Опис",
   "settings.ruleRegoSource": "Код Rego",
   "settings.ruleAppliedFacets": "Застосовні типи медіа",
