@@ -117,6 +117,9 @@ pub struct FacetDefinition {
     /// The facet's name as a heading, in English. Also the name of the
     /// library created for it.
     pub label: &'static str,
+    /// The word the web's sections use for the facet, and the settings a user
+    /// keeps for a section.
+    pub section: &'static str,
     /// What one title of the facet is called inside an English sentence.
     pub title_noun: &'static str,
     pub media_class: MediaClass,
@@ -168,6 +171,7 @@ static MOVIE: FacetDefinition = FacetDefinition {
     facet: MediaFacet::Movie,
     id: "movie",
     label: "Movies",
+    section: "movies",
     title_noun: "movie",
     media_class: MediaClass::Video,
     has_episodes: false,
@@ -205,6 +209,7 @@ static SERIES: FacetDefinition = FacetDefinition {
     facet: MediaFacet::Series,
     id: "series",
     label: "Series",
+    section: "series",
     title_noun: "series",
     media_class: MediaClass::Video,
     has_episodes: true,
@@ -242,6 +247,7 @@ static ANIME: FacetDefinition = FacetDefinition {
     facet: MediaFacet::Anime,
     id: "anime",
     label: "Anime",
+    section: "anime",
     title_noun: "anime",
     media_class: MediaClass::Video,
     has_episodes: true,
@@ -320,6 +326,7 @@ mod tests {
     #[test]
     fn each_question_has_its_answer_for_every_facet() {
         assert_eq!(answers(|d| d.label), ["Movies", "Series", "Anime"]);
+        assert_eq!(answers(|d| d.section), ["movies", "series", "anime"]);
         assert_eq!(answers(|d| d.title_noun), ["movie", "series", "anime"]);
         assert_eq!(answers(|d| d.media_class), [MediaClass::Video; 3]);
         assert_eq!(answers(|d| d.has_episodes), [false, true, true]);

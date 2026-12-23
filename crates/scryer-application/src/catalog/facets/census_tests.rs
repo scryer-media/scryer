@@ -58,7 +58,7 @@ const BASELINE: &[(&str, usize)] = &[
     ("scryer-application/settings", 2),
     ("scryer-application/subtitles", 7),
     ("scryer-application/transcoding", 1),
-    ("scryer-application/types", 10),
+    ("scryer-application/types", 7),
     ("scryer-domain", 7),
     ("scryer-infrastructure-acquisition", 15),
     ("scryer-infrastructure-library", 14),
@@ -86,6 +86,11 @@ const ALLOWED: &[(&str, Option<&str>, &str)] = &[
         "scryer-domain/src/lib.rs",
         Some("impl MediaFacet"),
         "is the one conversion between a facet and its stored name",
+    ),
+    (
+        "scryer-application/src/types.rs",
+        Some("impl UiSettingsFacet"),
+        "converts a settings section to and from its facet",
     ),
     (
         "scryer-interface-media-types/src/types/schema_values.rs",
