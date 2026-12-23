@@ -12960,6 +12960,7 @@ mod tests {
             candidates[0].affinity_terms,
             vec!["canonical:genre:drama".to_string()]
         );
+
         assert_eq!(
             candidates[0].relation_kinds,
             vec![
@@ -12994,6 +12995,37 @@ mod tests {
                     .any(|step| step.contains("(discovery_title_id=? AND term_kind=?")),
                 "{plan:?}"
             );
+        }
+
+        let excluded = ["tmdb:movie:10".to_string()];
+        let candidates = fetch_personalized_home_candidates(
+            &store.datastore,
+            run_id,
+            &["movie-library".to_string()],
+            &["movie".to_string()],
+            true,
+            false,
+            &excluded,
+            &DiscoveryHomeFilters::default(),
+            None,
+            18,
+        )
+        .await
+        .expect("personalized home candidates should load");
+        assert!(candidates.is_empty(), "an excluded title is not read");
+        for (excluded, expected) in [(&[][..], 1), (&excluded[..], 0)] {
+            let catalog = store
+                .list_catalog_personalized_discovery_items(
+                    run_id,
+                    &["movie-library".to_string()],
+                    excluded,
+                    "movie",
+                    true,
+                    18,
+                )
+                .await
+                .expect("catalog candidates should load");
+            assert_eq!(catalog.total_count, expected);
         }
 
         let _ = std::fs::remove_file(db);
@@ -13102,37 +13134,6 @@ mod tests {
             listed(&["movies", "private"]).await,
             ["tmdb:movie:101", "tmdb:movie:102", "tmdb:movie:105"]
         );
-
-        let excluded = ["tmdb:movie:10".to_string()];
-        let candidates = fetch_personalized_home_candidates(
-            &store.datastore,
-            run_id,
-            &["movie-library".to_string()],
-            &["movie".to_string()],
-            true,
-            false,
-            &excluded,
-            &DiscoveryHomeFilters::default(),
-            None,
-            18,
-        )
-        .await
-        .expect("personalized home candidates should load");
-        assert!(candidates.is_empty(), "an excluded title is not read");
-        for (excluded, expected) in [(&[][..], 1), (&excluded[..], 0)] {
-            let catalog = store
-                .list_catalog_personalized_discovery_items(
-                    run_id,
-                    &["movie-library".to_string()],
-                    excluded,
-                    "movie",
-                    true,
-                    18,
-                )
-                .await
-                .expect("catalog candidates should load");
-            assert_eq!(catalog.total_count, expected);
-        }
 
         let _ = std::fs::remove_file(db);
     }
