@@ -1585,6 +1585,7 @@ export const upsertDelayProfileMutation = `mutation UpsertDelayProfile($input: D
     bypassScoreThreshold
     bypassIfHighestQuality
     appliesToFacets
+    facetsUnreadable
     tags
     libraryIds
     priority

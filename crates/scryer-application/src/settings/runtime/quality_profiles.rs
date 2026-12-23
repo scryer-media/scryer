@@ -1027,16 +1027,18 @@ impl AppUseCase {
             .iter_mut()
             .find(|existing| existing.id == profile.id)
         {
-            // Clients are shown no facets for a profile whose stored ones are
-            // all unknown, so an empty list says nothing about them: the
-            // stored list stays and the profile stays off.
-            if existing.facets_unreadable() && profile.applies_to_facets.is_empty() {
+            // Clients are not shown the entries this build cannot read, so
+            // they stay unless the submission names other facets.
+            profile.applies_to_facets = existing
+                .applies_to_facets
+                .updated_with(profile.applies_to_facets);
+            // A profile without one readable facet is shown off, so submitting
+            // it as off leaves the stored switch as it is.
+            if profile.facets_unreadable() {
                 if profile.enabled {
                     return Err(crate::DelayProfileRefusal::FacetsUnreadable.into_app_error());
                 }
-                profile
-                    .applies_to_facets
-                    .clone_from(&existing.applies_to_facets);
+                profile.enabled = existing.enabled;
             }
             *existing = profile.clone();
         } else {

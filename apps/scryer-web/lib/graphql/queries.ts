@@ -4042,6 +4042,7 @@ export const delayProfilesQuery = `query DelayProfiles {
     bypassScoreThreshold
     bypassIfHighestQuality
     appliesToFacets
+    facetsUnreadable
     tags
     libraryIds
     priority

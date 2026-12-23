@@ -1312,14 +1312,14 @@ async fn graphql_a_delay_profile_with_unreadable_facets_reads_as_off_and_cannot_
 
     let read = gql(
         &ctx,
-        "{ delayProfiles { appliesToFacets enabled } }",
+        "{ delayProfiles { appliesToFacets facetsUnreadable enabled } }",
         json!({}),
     )
     .await;
     assert_no_errors(&read);
     assert_eq!(
         read["data"]["delayProfiles"],
-        json!([{ "appliesToFacets": [], "enabled": false }])
+        json!([{ "appliesToFacets": [], "facetsUnreadable": true, "enabled": false }])
     );
 
     input["input"]["appliesToFacets"] = json!([]);

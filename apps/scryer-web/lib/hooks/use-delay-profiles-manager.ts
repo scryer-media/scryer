@@ -11,6 +11,7 @@ import {
   buildDelayProfileTemplate,
   createDelayProfileId,
   DELAY_PROFILE_CATALOG_KEY,
+  delayProfileNeedsFacets,
   validateDelayProfileDraft,
 } from "@/lib/utils/delay-profiles";
 import type {
@@ -32,6 +33,7 @@ type DelayProfilePayload = {
   bypassScoreThreshold?: number | null;
   bypassIfHighestQuality?: boolean;
   appliesToFacets: Array<"MOVIE" | "SERIES" | "ANIME">;
+  facetsUnreadable: boolean;
   tags: string[];
   libraryIds: string[];
   priority: number;
@@ -53,6 +55,7 @@ function fromDelayProfilePayload(
     bypass_score_threshold: profile.bypassScoreThreshold ?? null,
     bypass_if_highest_quality: profile.bypassIfHighestQuality ?? false,
     applies_to_facets: profile.appliesToFacets,
+    facets_unreadable: profile.facetsUnreadable,
     tags: profile.tags,
     library_ids: profile.libraryIds,
     priority: profile.priority,
@@ -160,6 +163,13 @@ export function useDelayProfilesManager() {
       const validationError = validateDelayProfileDraft(entry);
       if (validationError) {
         showStatus(validationError);
+        return false;
+      }
+
+      if (entry.enabled && delayProfileNeedsFacets(entry)) {
+        showStatus(t("error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE"), {
+          level: "WARNING",
+        });
         return false;
       }
 

@@ -2600,6 +2600,61 @@ async fn editing_a_delay_profile_with_unreadable_facets_never_applies_it_to_ever
     );
 }
 
+#[tokio::test]
+async fn an_edit_that_does_not_choose_facets_keeps_the_ones_this_build_cannot_read() {
+    let (app, user) = bootstrap();
+    let edited = async |stored: &[&str], enabled: bool, submitted: &[&str], on: bool| {
+        let mut profile = tagged_delay_profile(Vec::new());
+        profile.applies_to_facets = StoredFacets::read(stored.iter().copied());
+        profile.enabled = enabled;
+        app.services
+            .config
+            .delay_profiles
+            .save_many(vec![profile.clone()])
+            .await
+            .expect("fixture profile is stored");
+        profile.name = "Renamed".to_string();
+        profile.applies_to_facets = StoredFacets::read(submitted.iter().copied());
+        profile.enabled = on;
+        app.upsert_delay_profile(&user, profile)
+            .await
+            .expect("the edit saves");
+        let saved = app.get_delay_profiles(&user).await.unwrap().remove(0);
+        assert_eq!(saved.name, "Renamed");
+        (saved.applies_to_facets.to_strings(), saved.enabled)
+    };
+    let names = |facets: &[&str]| {
+        facets
+            .iter()
+            .map(|it| (*it).to_string())
+            .collect::<Vec<_>>()
+    };
+    // The known facets come back as shown: nothing was chosen.
+    assert_eq!(
+        edited(&["unknown", "movie"], true, &["movie"], true).await,
+        (names(&["unknown", "movie"]), true)
+    );
+    // Another choice replaces the list.
+    assert_eq!(
+        edited(&["unknown", "movie"], true, &["movie", "anime"], true).await,
+        (names(&["movie", "anime"]), true)
+    );
+    // An unreadable profile is shown as off. Sending that back is not the
+    // operator turning it off.
+    assert_eq!(
+        edited(&["unknown"], true, &[], false).await,
+        (names(&["unknown"]), true)
+    );
+    assert_eq!(
+        edited(&["unknown"], false, &[], false).await,
+        (names(&["unknown"]), false)
+    );
+    assert_eq!(
+        edited(&["unknown"], true, &["movie"], false).await,
+        (names(&["movie"]), false)
+    );
+}
+
 fn assert_refused(
     result: crate::AppResult<crate::DelayProfile>,
     refusal: crate::DelayProfileRefusal,
@@ -3241,13 +3296,14 @@ fn fixture_rule_set(id: &str, rego_source: &str) -> scryer_domain::RuleSet {
         exclusive_group: None,
         disabled_reason_code: None,
         disabled_reason: None,
-        applied_facets: Vec::new(),
+        applied_facets: Default::default(),
         created_at: now,
         updated_at: now,
         is_managed: false,
         managed_key: None,
         managed_tag_filter: None,
-        facet_scope: Vec::new(),
+        facet_scope: Default::default(),
+        unreadable: Default::default(),
     }
 }
 

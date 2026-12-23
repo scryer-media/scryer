@@ -3941,6 +3941,12 @@ type DelayProfilePayload {
 	"""
 	appliesToFacets: [MediaFacetValue!]!
 	"""
+	Whether the profile is limited to facets and none of them can be read.
+	It then applies to no title, unlike one with an empty list, and is off
+	until facets are chosen.
+	"""
+	facetsUnreadable: Boolean!
+	"""
 	Tags used to select this profile.
 	"""
 	tags: [String!]!

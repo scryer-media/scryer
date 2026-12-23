@@ -83,6 +83,7 @@ export function buildDelayProfileTemplate(
     bypass_score_threshold: null,
     bypass_if_highest_quality: false,
     applies_to_facets: [],
+    facets_unreadable: false,
     tags: [],
     library_ids: [],
     priority: maxPriority + 1,
@@ -105,6 +106,16 @@ export function createDelayProfileId(
     const candidate = `${slug}-${i}`;
     if (!ids.has(candidate)) return candidate;
   }
+}
+
+/**
+ * Whether the profile's stored facets cannot be read and no facets were chosen
+ * in their place. It then applies to nothing and cannot be turned on.
+ */
+export function delayProfileNeedsFacets(
+  profile: Pick<DelayProfileDraft, "applies_to_facets" | "facets_unreadable">,
+): boolean {
+  return profile.facets_unreadable && profile.applies_to_facets.length === 0;
 }
 
 export function validateDelayProfileDraft(

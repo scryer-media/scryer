@@ -1036,6 +1036,7 @@ fn from_delay_profile(profile: scryer_application::DelayProfile) -> DelayProfile
     // A profile limited to facets this build does not know applies to none, so
     // it is shown as off: its facet list reads as empty here.
     let enabled = profile.is_effective();
+    let facets_unreadable = profile.facets_unreadable();
     DelayProfilePayload {
         id: profile.id.into(),
         name: profile.name,
@@ -1055,6 +1056,7 @@ fn from_delay_profile(profile: scryer_application::DelayProfile) -> DelayProfile
             .cloned()
             .map(MediaFacetValue::from_domain)
             .collect(),
+        facets_unreadable,
         tags: profile.tags,
         library_ids: profile.library_ids.into_iter().map(ID::from).collect(),
         priority: profile.priority,

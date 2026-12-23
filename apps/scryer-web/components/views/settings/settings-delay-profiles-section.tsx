@@ -42,6 +42,7 @@ import type {
 import {
   applyDelayProfileProtocolMode,
   DELAY_PROFILE_PROTOCOL_MODES,
+  delayProfileNeedsFacets,
   delayProfileProtocolMode,
   FACET_OPTIONS,
   type DelayProfileProtocolMode,
@@ -334,7 +335,11 @@ export function SettingsDelayProfilesSection({
                         <FacetTags
                           className="justify-center"
                           values={profile.applies_to_facets}
-                          emptyLabel={t("settings.delayProfileAllFacets")}
+                          emptyLabel={
+                            profile.facets_unreadable
+                              ? "—"
+                              : t("settings.delayProfileAllFacets")
+                          }
                         />
                       </TableCell>
                       <TableCell
@@ -580,6 +585,15 @@ export function SettingsDelayProfilesSection({
                     }));
                   }}
                 />
+                {delayProfileNeedsFacets(draft) ? (
+                  <p
+                    id="settings-delay-profile-facets-unreadable"
+                    role="status"
+                    className="text-sm text-amber-400"
+                  >
+                    {t("error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE")}
+                  </p>
+                ) : null}
               </div>
 
               {/* Libraries */}

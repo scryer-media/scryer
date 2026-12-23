@@ -1,6 +1,6 @@
 use crate::{AppError, DownloadSourceKind};
 use chrono::{DateTime, Utc};
-use scryer_domain::{MediaFacet, StoredFacet, StoredFacets};
+use scryer_domain::{MediaFacet, StoredFacets};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use thiserror::Error;
@@ -205,25 +205,20 @@ impl DelayProfileRefusal {
     }
 }
 
-/// Trim the id and name, keep only valid facets in their canonical spelling,
-/// and drop blank or repeated tags and library ids.
+/// Trim the id and name, keep each facet once in its canonical spelling, and
+/// drop blank or repeated tags and library ids.
 ///
-/// An empty facet list means every facet, so a list without one readable
-/// entry is kept as it is: it matches nothing (see
-/// [`DelayProfile::facets_unreadable`]).
+/// A facet this build cannot read is kept: it matches nothing (see
+/// [`DelayProfile::facets_unreadable`]), and dropping it could leave an empty
+/// list, which means every facet.
 pub fn normalize_delay_profile(mut profile: DelayProfile) -> DelayProfile {
     profile.id = profile.id.trim().to_string();
     profile.name = profile.name.trim().to_string();
 
-    let keep_unreadable = profile.facets_unreadable();
     let mut seen_facets = HashSet::new();
     profile.applies_to_facets = profile
         .applies_to_facets
         .into_iter()
-        .filter(|entry| match entry {
-            StoredFacet::Known(_) => true,
-            StoredFacet::Unreadable(_) => keep_unreadable,
-        })
         .filter(|entry| seen_facets.insert(entry.clone()))
         .collect();
 

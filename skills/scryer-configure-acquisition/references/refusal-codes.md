@@ -149,7 +149,8 @@ unreadable; rebuild it.
   facet Scryer knows; send MOVIE, SERIES or ANIME.
 - `SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE`: none of the facets stored for
   this profile can be read, so it applies to no title and reads as
-  `enabled: false` with an empty `appliesToFacets`. Ask which media types it
-  is for and send them with `enabled: true`.
+  `enabled: false`, `facetsUnreadable: true` and an empty `appliesToFacets`.
+  Other edits are saved while it stays `enabled: false`. To repair it, ask
+  which media types it is for and send them with `enabled: true`.
 - `SETTINGS_DELAY_PROFILE_CATALOG_INVALID`: stored set of profiles invalid;
   stop and report it.
