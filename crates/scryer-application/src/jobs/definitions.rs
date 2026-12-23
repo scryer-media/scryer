@@ -1012,7 +1012,50 @@ impl JobKey {
                 Some(crate::catalog::title_images::ARTWORK_WINDOW)
             }
             Self::FullHashBackfill => Some(crate::location::backfill::FULL_HASH_BACKFILL_WINDOW),
-            _ => None,
+            Self::LibraryScanMovies
+            | Self::LibraryScanSeries
+            | Self::LibraryScanAnime
+            | Self::TitleImageCacheRefresh
+            | Self::BackgroundLibraryRefreshMovies
+            | Self::BackgroundLibraryRefreshSeries
+            | Self::BackgroundLibraryRefreshAnime
+            | Self::ProwlarrSync
+            | Self::PluginRegistryRefresh
+            | Self::Housekeeping
+            | Self::HealthChecks
+            | Self::StagedNzbPrune
+            | Self::LifecycleRuleEvaluation
+            | Self::MediaServerSignalSync
+            | Self::ListSync
+            | Self::RssSync
+            | Self::SubtitleSearch
+            | Self::SubtitleOcrBacklog
+            | Self::AutoBackup
+            | Self::PendingReleaseProcessing
+            | Self::DiscoverySync
+            | Self::TitleDeletion
+            | Self::LibraryDeletion
+            | Self::TitleRename
+            | Self::MediaFileDeletion
+            | Self::MediaFileRescore
+            | Self::RecycleBinRestore
+            | Self::RecycleBinPurge
+            | Self::AcquisitionSearch
+            | Self::ReleaseGrab
+            | Self::ApplicationUpgrade
+            | Self::LocationOperation
+            | Self::CustomJob
+            | Self::SourceImport
+            | Self::ExternalRuleImport
+            | Self::DownloadImport
+            | Self::ManualImport
+            | Self::WantedWalk
+            | Self::MediaServerPlaybackReconcile
+            | Self::TitleHydration
+            | Self::BackupRestore
+            | Self::InteractiveReleaseSearch
+            | Self::ExternalImportWarmup
+            | Self::Transcode => None,
         }
     }
 
