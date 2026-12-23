@@ -9,6 +9,7 @@ import {
   defaultDownloadClientConfigValuesForFields,
   downloadClientConfigFieldValue,
   downloadClientConnectionTestBlocker,
+  downloadClientTakesArchivePassword,
   downloadClientTypeLabel,
   isFileBackedDownloadClientConfigField,
   isApiKeyDownloadClientType,
@@ -18,7 +19,10 @@ import {
   normalizeDownloadClientDraft,
 } from "./download-clients.ts";
 import { providerConfigValuesToRecord } from "./provider-config.ts";
-import { DEFAULT_PORT_FOR_CLIENT_TYPE } from "../constants/download-clients.ts";
+import {
+  DEFAULT_PORT_FOR_CLIENT_TYPE,
+  KNOWN_DOWNLOAD_CLIENT_TYPES,
+} from "../constants/download-clients.ts";
 import en from "../i18n/locales/en.ts";
 import type { ConfigFieldDef, DownloadClientDraft } from "../types/index.ts";
 
@@ -615,4 +619,12 @@ test("a client type reads as its product name, and any other plugin type as itse
   assert.equal(downloadClientTypeLabel("SABnzbd"), "SABnzbd");
   assert.equal(downloadClientTypeLabel("rtorrent"), "rTorrent");
   assert.equal(downloadClientTypeLabel("some-plugin"), "some-plugin");
+});
+
+test("only the usenet clients that accept one are offered an archive password", () => {
+  assert.deepEqual(
+    KNOWN_DOWNLOAD_CLIENT_TYPES.filter(downloadClientTakesArchivePassword),
+    ["weaver", "sabnzbd", "nzbget"],
+  );
+  assert.equal(downloadClientTakesArchivePassword("some-plugin"), false);
 });
