@@ -400,10 +400,10 @@ export function ActivityView({
   runningJobs?: import("react").ReactNode;
 }) {
   const t = useTranslate();
+  const dateTimeFormat = useUiDateTimeFormat();
   const navigate = useNavigate();
   // The one rule that picks cards or the table, for every list on the page. A
   // breakpoint class on one of them would leave widths that show neither.
-  const dateTimeFormat = useUiDateTimeFormat();
   const isMobile = useIsMobile();
   const itemMenu = useItemMenu();
   const {
@@ -779,14 +779,8 @@ export function ActivityView({
             activityStatusRank(activeTab, leftItem.displayState) -
             activityStatusRank(activeTab, rightItem.displayState);
           if (comparison === 0) {
-            const leftStatus = t(
-              queueStateLabels[leftItem.displayState.toLowerCase()] ??
-                "queue.state.unknown",
-            );
-            const rightStatus = t(
-              queueStateLabels[rightItem.displayState.toLowerCase()] ??
-                "queue.state.unknown",
-            );
+            const leftStatus = t(queueStateLabels[leftItem.displayState]);
+            const rightStatus = t(queueStateLabels[rightItem.displayState]);
             comparison = compareStrings(leftStatus, rightStatus);
           }
           break;
@@ -1152,9 +1146,8 @@ export function ActivityView({
       );
       const isActionLoading = actionLoadingId === rowId;
       const isRowBusy = rowActionBusy[rowId] ?? false;
-      const isManualImportPending =
-        row.displayStateKey.toLowerCase() === "importing";
-      const isDeletePending = row.displayStateKey.toLowerCase() === "removing";
+      const isManualImportPending = row.displayStateKey === "IMPORTING";
+      const isDeletePending = row.displayStateKey === "REMOVING";
       const isRowBlocked =
         isRowBusy ||
         isManualImportPending ||

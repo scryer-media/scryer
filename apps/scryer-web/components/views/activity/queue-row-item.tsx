@@ -316,7 +316,7 @@ export const QueueRowItem = memo(function QueueRowItem({
           >
             <Link2 className="h-4 w-4" />
             <span>
-              {row.trackedMatchTypeKey === "unmatched" || !queueItem.titleId
+              {row.trackedMatchTypeKey === "UNMATCHED" || !queueItem.titleId
                 ? t("queue.assignTitle")
                 : t("queue.reassignTitle")}
             </span>

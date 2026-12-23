@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { resolveFacetId } from "../facets/visibility.ts";
 import {
   diskSpaceReason,
   importTitleHref,
@@ -30,7 +31,7 @@ test("matched facets use existing overview routes; unmatched and unknown identit
     ["MOVIE", "movies"],
     ["SERIES", "series"],
     ["ANIME", "anime"],
-  ]) {
+  ] as const) {
     const href = importTitleHref({
       titleId: "title-1",
       facet,
@@ -57,7 +58,7 @@ test("matched facets use existing overview routes; unmatched and unknown identit
   assert.equal(
     importTitleHref({
       titleId: "title-1",
-      facet: "UNKNOWN",
+      facet: resolveFacetId("UNKNOWN"),
       trackedMatchType: null,
     }),
     null,

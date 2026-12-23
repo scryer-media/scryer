@@ -1,10 +1,13 @@
 import type { ActivitySection } from "@/components/root/types";
-import type { DownloadQueueItem } from "@/lib/types";
+import type {
+  DownloadDisplayState,
+  DownloadQueueItem,
+  DownloadQueueState,
+  TitleMatchType,
+  TrackedDownloadState,
+} from "@/lib/types";
 import { useTranslate } from "@/lib/context/translate-context";
-import {
-  buildQueueStatusDetail,
-  normalizeQueueState,
-} from "@/lib/utils/download-queue";
+import { buildQueueStatusDetail } from "@/lib/utils/download-queue";
 import { downloadImportActions } from "@/lib/utils/manual-import-actions";
 import { isWaitingForDiskSpace } from "@/lib/utils/import-row";
 import { formatByteCount } from "@/lib/utils/byte-size";
@@ -15,75 +18,90 @@ export type TranslateFn = ReturnType<typeof useTranslate>;
 
 export type ActivityTab = Exclude<ActivitySection, "history" | "jobs">;
 
-export const queueStateClasses: Record<string, string> = {
-  queued:
+export const queueStateClasses: Record<DownloadDisplayState, string> = {
+  QUEUED:
     "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)]",
-  downloading:
+  DOWNLOADING:
     "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]",
-  post_processing:
+  POST_PROCESSING:
     "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]",
-  paused:
+  PAUSED:
     "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)]",
-  completed:
+  COMPLETED:
     "border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]",
   // Imported and still seeding is a healthy post-import state, so it stays in
   // the success family that `completed` uses; the stronger border is what makes
   // it legible as its own thing rather than a warning.
-  imported_seeding:
+  IMPORTED_SEEDING:
     "border-[var(--scry-success-border-strong)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]",
-  importing:
+  IMPORTING:
     "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]",
-  removing:
+  REMOVING:
     "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]",
-  import_pending:
+  IMPORT_PENDING:
     "border-[rgba(var(--scry-accent-rgb),0.4)] bg-[rgba(var(--scry-accent-rgb),0.1)] text-[var(--scry-accent-text)]",
-  import_blocked:
+  IMPORT_BLOCKED:
     "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)]",
-  import_failed:
+  IMPORT_FAILED:
     "border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]",
-  ignored:
+  IGNORED:
     "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]",
-  remove_failed:
+  REMOVE_FAILED:
     "border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]",
   // A recoverable client problem: loud enough to be noticed, not dressed as a
   // dead grab.
-  warning:
+  WARNING:
     "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)]",
-  failed:
+  FAILED:
     "border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]",
+  UNKNOWN: "border-border bg-muted text-card-foreground",
 };
 
-export const queueStateLabels: Record<string, string> = {
-  queued: "queue.state.queued",
-  downloading: "queue.state.downloading",
-  post_processing: "queue.state.postProcessing",
-  paused: "queue.state.paused",
-  completed: "queue.state.completed",
-  imported_seeding: "queue.state.importedSeeding",
-  importing: "queue.state.importing",
-  removing: "queue.deleting",
-  import_pending: "queue.state.importPending",
-  import_blocked: "queue.state.importBlocked",
-  import_failed: "queue.manualImportFailed",
-  ignored: "queue.state.ignored",
-  remove_failed: "queue.removeFailed",
-  warning: "queue.state.warning",
-  failed: "queue.state.failed",
+export const queueStateLabels: Record<DownloadDisplayState, string> = {
+  QUEUED: "queue.state.queued",
+  DOWNLOADING: "queue.state.downloading",
+  POST_PROCESSING: "queue.state.postProcessing",
+  PAUSED: "queue.state.paused",
+  COMPLETED: "queue.state.completed",
+  IMPORTED_SEEDING: "queue.state.importedSeeding",
+  IMPORTING: "queue.state.importing",
+  REMOVING: "queue.deleting",
+  IMPORT_PENDING: "queue.state.importPending",
+  IMPORT_BLOCKED: "queue.state.importBlocked",
+  IMPORT_FAILED: "queue.manualImportFailed",
+  IGNORED: "queue.state.ignored",
+  REMOVE_FAILED: "queue.removeFailed",
+  WARNING: "queue.state.warning",
+  FAILED: "queue.state.failed",
+  UNKNOWN: "queue.state.unknown",
 };
 
-export const queueStateAttention: Record<string, boolean> = {
-  warning: true,
-  failed: true,
-  importing: true,
-  removing: true,
-  import_pending: true,
-  import_blocked: true,
-  import_failed: true,
-  remove_failed: true,
+/** Display states that ask for the operator. */
+const DISPLAY_STATE_NEEDS_ATTENTION: Record<DownloadDisplayState, boolean> = {
+  QUEUED: false,
+  DOWNLOADING: false,
+  PAUSED: false,
+  POST_PROCESSING: false,
+  COMPLETED: false,
+  IMPORTED_SEEDING: false,
+  FAILED: true,
+  WARNING: true,
+  IMPORTING: true,
+  IMPORT_PENDING: true,
+  IMPORT_BLOCKED: true,
+  IMPORT_FAILED: true,
+  IGNORED: false,
+  REMOVING: true,
+  REMOVE_FAILED: true,
+  UNKNOWN: false,
 };
 
-/** The import's code that a disc job is copying the picked disc title. */
-const DISC_REMUX_QUEUED_CODE = "IMPORT_DISC_REMUX_QUEUED";
+/** What the download client itself reports that asks for the operator. */
+function clientStateNeedsAttention(state: DownloadQueueState): boolean {
+  return (
+    state === "WARNING" || state === "FAILED" || state === "IMPORT_PENDING"
+  );
+}
 
 /**
  * Whether the row's import ended by queueing a disc job that copies the
@@ -92,11 +110,10 @@ const DISC_REMUX_QUEUED_CODE = "IMPORT_DISC_REMUX_QUEUED";
 export function isQueuedDiscCopy(
   queueItem: Pick<DownloadQueueItem, "displayState" | "attentionReasonCode">,
 ): boolean {
-  const displayStateKey = normalizeQueueState(queueItem.displayState);
   return (
-    queueItem.attentionReasonCode === DISC_REMUX_QUEUED_CODE &&
-    (displayStateKey === "import_failed" ||
-      displayStateKey === "import_blocked")
+    queueItem.attentionReasonCode === "IMPORT_DISC_REMUX_QUEUED" &&
+    (queueItem.displayState === "IMPORT_FAILED" ||
+      queueItem.displayState === "IMPORT_BLOCKED")
   );
 }
 
@@ -104,50 +121,41 @@ export function compareStrings(left: string, right: string): number {
   return left.localeCompare(right, undefined, { sensitivity: "base" });
 }
 
+/** Where a state sorts on each tab; a state the tab does not list sorts last. */
+const STATUS_RANKS: Record<
+  ActivityTab,
+  Partial<Record<DownloadDisplayState, number>>
+> = {
+  import: {
+    IMPORTING: 0,
+    IMPORT_PENDING: 1,
+    IMPORT_BLOCKED: 2,
+    IMPORT_FAILED: 3,
+  },
+  activity: {
+    DOWNLOADING: 0,
+    QUEUED: 1,
+    PAUSED: 2,
+    POST_PROCESSING: 3,
+    WARNING: 4,
+  },
+};
+const UNRANKED_STATUS = 99;
+
 export function activityStatusRank(
   tab: ActivityTab,
-  displayState: string,
+  displayState: DownloadDisplayState,
 ): number {
-  switch (tab) {
-    case "import":
-      switch (displayState.toLowerCase()) {
-        case "importing":
-          return 0;
-        case "import_pending":
-          return 1;
-        case "import_blocked":
-          return 2;
-        case "import_failed":
-          return 3;
-        default:
-          return 99;
-      }
-    case "activity":
-    default:
-      switch (displayState.toLowerCase()) {
-        case "downloading":
-          return 0;
-        case "queued":
-          return 1;
-        case "paused":
-          return 2;
-        case "post_processing":
-          return 3;
-        case "warning":
-          return 4;
-        default:
-          return 99;
-      }
-  }
+  return STATUS_RANKS[tab][displayState] ?? UNRANKED_STATUS;
 }
 
 export type QueueRowPresentation = {
-  stateKey: string;
-  trackedStateKey: string;
-  trackedMatchTypeKey: string;
-  displayStateKey: string;
+  stateKey: DownloadQueueState;
+  trackedStateKey: TrackedDownloadState | null;
+  trackedMatchTypeKey: TitleMatchType | null;
+  displayStateKey: DownloadDisplayState;
   /** Key the status badge renders under; normally the projected display state. */
-  statusBadgeKey: string;
+  statusBadgeKey: DownloadDisplayState;
   percent: number;
   remainingLabel: string | null;
   hasTransferProgress: boolean;
@@ -174,24 +182,23 @@ export function deriveQueueRowPresentation(
   queueItem: DownloadQueueItem,
   t: TranslateFn,
 ): QueueRowPresentation {
-  const stateKey = normalizeQueueState(queueItem.state);
-  const trackedStateKey = normalizeQueueState(queueItem.trackedState);
-  const trackedMatchTypeKey = normalizeQueueState(queueItem.trackedMatchType);
+  const stateKey = queueItem.state;
+  const trackedStateKey = queueItem.trackedState;
+  const trackedMatchTypeKey = queueItem.trackedMatchType;
   const displayStateKey = queueItem.displayState;
   // A disc title whose copy a disc job runs has not failed: the job places it
   // when the copy ends, so the badge reads as an import in progress. The
   // projected state, and with it the actions, stay the server's.
-  const statusBadgeKey = isQueuedDiscCopy(queueItem)
+  const statusBadgeKey: DownloadDisplayState = isQueuedDiscCopy(queueItem)
     ? "IMPORTING"
     : displayStateKey;
   const reportedFailureReason = buildQueueStatusDetail(queueItem, t);
-  const facetKey = normalizeQueueState(queueItem.facet);
   const failureReason =
     reportedFailureReason || displayStateKey !== "IMPORT_BLOCKED"
       ? reportedFailureReason
       : !queueItem.titleId
         ? t("queue.blockReasonFallbackUnassigned")
-        : facetKey === "series" || facetKey === "anime"
+        : queueItem.facet === "SERIES" || queueItem.facet === "ANIME"
           ? t("queue.blockReasonFallbackEpisodic")
           : t("queue.blockReasonFallbackReview");
   const transferBytes = parseByteCount(queueItem.importTransferBytes);
@@ -210,19 +217,19 @@ export function deriveQueueRowPresentation(
     : formatRemainingDuration(queueItem.remainingSeconds);
   const needsManualImport =
     queueItem.attentionRequired ||
-    queueStateAttention[stateKey] ||
-    queueStateAttention[displayStateKey.toLowerCase()];
+    clientStateNeedsAttention(stateKey) ||
+    DISPLAY_STATE_NEEDS_ATTENTION[displayStateKey];
   const postProcessingStatusKey =
-    stateKey === "verifying"
+    stateKey === "VERIFYING"
       ? "queue.state.verifying"
-      : stateKey === "repairing"
+      : stateKey === "REPAIRING"
         ? "queue.state.repairing"
-        : stateKey === "extracting"
+        : stateKey === "EXTRACTING"
           ? "queue.state.extracting"
           : "queue.state.postProcessing";
   const statusLabel = isWaitingForDiskSpace(queueItem)
     ? t("queue.state.waitingForDiskSpace")
-    : trackedStateKey === "import_dismissed"
+    : trackedStateKey === "IMPORT_DISMISSED"
       ? t("queue.state.importDismissed")
       : displayStateKey === "IGNORED"
         ? t("queue.state.ignored")
@@ -238,13 +245,10 @@ export function deriveQueueRowPresentation(
                   ? t("queue.transfer.finalizing")
                   : displayStateKey === "POST_PROCESSING"
                     ? t(postProcessingStatusKey)
-                    : t(
-                        queueStateLabels[statusBadgeKey.toLowerCase()] ??
-                          "queue.state.unknown",
-                      );
+                    : t(queueStateLabels[statusBadgeKey]);
   const hasStatusDetails =
-    (stateKey === "failed" ||
-      stateKey === "warning" ||
+    (stateKey === "FAILED" ||
+      stateKey === "WARNING" ||
       displayStateKey === "REMOVE_FAILED" ||
       displayStateKey === "IMPORT_BLOCKED" ||
       displayStateKey === "IMPORT_FAILED") &&
@@ -283,8 +287,8 @@ export function deriveQueueRowPresentation(
     releaseTitle,
     canPause:
       queueItem.supportsPause &&
-      (stateKey === "downloading" || stateKey === "queued"),
-    canResume: queueItem.supportsResume && stateKey === "paused",
+      (stateKey === "DOWNLOADING" || stateKey === "QUEUED"),
+    canResume: queueItem.supportsResume && stateKey === "PAUSED",
     canAssignTitle: actions.assignTitle,
     canIgnore: actions.ignore,
     canDismissImport:
@@ -318,8 +322,10 @@ export function canIgnoreImportItem(queueItem: DownloadQueueItem): boolean {
 }
 
 export function canDeleteImportItem(queueItem: DownloadQueueItem): boolean {
-  const displayStateKey = normalizeQueueState(queueItem.displayState);
-  return displayStateKey !== "importing" && displayStateKey !== "removing";
+  return (
+    queueItem.displayState !== "IMPORTING" &&
+    queueItem.displayState !== "REMOVING"
+  );
 }
 
 export function parseByteCount(
@@ -389,26 +395,27 @@ export function formatRemainingDuration(
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
-export function getProgressBarColor(stateKey: string): string {
-  switch (stateKey.toLowerCase()) {
-    case "completed":
-      return "bg-[var(--scry-success-solid)]";
-    case "failed":
-    case "remove_failed":
-      return "bg-[var(--scry-danger-solid)]";
-    case "paused":
-    case "warning":
-      return "bg-[var(--scry-warning-solid)]";
-    case "import_pending":
-      return "bg-[rgb(var(--scry-accent-rgb))]";
-    case "downloading":
-    case "removing":
-      return "bg-[var(--scry-info-solid)]";
-    case "post_processing":
-      return "bg-[var(--scry-info-solid)]";
-    case "queued":
-      return "bg-gray-400";
-    default:
-      return "bg-muted-foreground";
-  }
+const PROGRESS_BAR_COLORS: Record<DownloadDisplayState, string> = {
+  QUEUED: "bg-gray-400",
+  DOWNLOADING: "bg-[var(--scry-info-solid)]",
+  PAUSED: "bg-[var(--scry-warning-solid)]",
+  POST_PROCESSING: "bg-[var(--scry-info-solid)]",
+  COMPLETED: "bg-[var(--scry-success-solid)]",
+  IMPORTED_SEEDING: "bg-muted-foreground",
+  FAILED: "bg-[var(--scry-danger-solid)]",
+  WARNING: "bg-[var(--scry-warning-solid)]",
+  IMPORTING: "bg-muted-foreground",
+  IMPORT_PENDING: "bg-[rgb(var(--scry-accent-rgb))]",
+  IMPORT_BLOCKED: "bg-muted-foreground",
+  IMPORT_FAILED: "bg-muted-foreground",
+  IGNORED: "bg-muted-foreground",
+  REMOVING: "bg-[var(--scry-info-solid)]",
+  REMOVE_FAILED: "bg-[var(--scry-danger-solid)]",
+  UNKNOWN: "bg-muted-foreground",
+};
+
+export function getProgressBarColor(
+  displayState: DownloadDisplayState,
+): string {
+  return PROGRESS_BAR_COLORS[displayState];
 }

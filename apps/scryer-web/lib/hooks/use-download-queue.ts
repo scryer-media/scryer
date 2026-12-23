@@ -18,6 +18,10 @@ import {
   sortDownloadQueueItems,
 } from "@/lib/utils/download-queue";
 import type { DownloadActivityFilter } from "@/lib/types";
+import {
+  type DownloadQueueItemWire,
+  downloadQueueItemsFromWire,
+} from "@/lib/utils/download-queue-wire";
 
 type UseDownloadQueueArgs = {
   enabled: boolean;
@@ -80,43 +84,44 @@ export function useDownloadQueue({
   // The subscription is gated on `initialFetchDone` so the first broadcast
   // (which may carry stale/un-enriched data) cannot overwrite the HTTP query
   // result that the user is already looking at.
-  useDeferredWsSubscription<{ data?: { downloadQueue?: DownloadQueueItem[] } }>(
-    {
-      enabled: enabled && !includeHistoryOnly && initialFetchDone,
-      requestKey: `downloadQueue:${scopeKey}`,
-      request: {
-        query: downloadQueueSubscription,
-        variables: {
-          includeAllActivity,
-          includeHistoryOnly,
-          includeImportActivity,
-          titleId,
-          activityFilter,
-        },
-      },
-      onNext(result) {
-        const items = result.data?.downloadQueue;
-        if (!items) {
-          return;
-        }
-
-        // The subscription payload is a full filtered snapshot. Merge same-key
-        // items to retain enrichment-only fields, but let absence in the latest
-        // snapshot remove stale rows immediately.
-        setQueueItems((prev) => mergeLiveQueueItems(items, prev));
-        setQueueError(null);
-        lastReportedErrorRef.current = null;
-        setLastRefreshedAt(new Date());
-        if (pollingRef.current) {
-          clearInterval(pollingRef.current);
-          pollingRef.current = null;
-        }
-      },
-      onError(err) {
-        console.error("[download-queue] subscription error:", err);
+  useDeferredWsSubscription<{
+    data?: { downloadQueue?: DownloadQueueItemWire[] };
+  }>({
+    enabled: enabled && !includeHistoryOnly && initialFetchDone,
+    requestKey: `downloadQueue:${scopeKey}`,
+    request: {
+      query: downloadQueueSubscription,
+      variables: {
+        includeAllActivity,
+        includeHistoryOnly,
+        includeImportActivity,
+        titleId,
+        activityFilter,
       },
     },
-  );
+    onNext(result) {
+      const wireItems = result.data?.downloadQueue;
+      if (!wireItems) {
+        return;
+      }
+      const items = downloadQueueItemsFromWire(wireItems);
+
+      // The subscription payload is a full filtered snapshot. Merge same-key
+      // items to retain enrichment-only fields, but let absence in the latest
+      // snapshot remove stale rows immediately.
+      setQueueItems((prev) => mergeLiveQueueItems(items, prev));
+      setQueueError(null);
+      lastReportedErrorRef.current = null;
+      setLastRefreshedAt(new Date());
+      if (pollingRef.current) {
+        clearInterval(pollingRef.current);
+        pollingRef.current = null;
+      }
+    },
+    onError(err) {
+      console.error("[download-queue] subscription error:", err);
+    },
+  });
 
   // --- Query fetch (initial load + manual refresh) ---
   // The query is authoritative for enrichment fields and history/import overlays.
@@ -142,7 +147,7 @@ export function useDownloadQueue({
         return;
       }
       if (error) throw error;
-      const queryItems = data?.downloadQueue || [];
+      const queryItems = downloadQueueItemsFromWire(data?.downloadQueue);
       // If the subscription isn't active yet (initial load), full replace.
       // Once the subscription is running, merge so we don't clobber live data.
       if (!initialFetchDoneRef.current) {

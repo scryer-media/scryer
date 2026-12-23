@@ -384,7 +384,7 @@ export const QueueTableRow = memo(function QueueTableRow({
                 className={`h-10 w-10 border border-[var(--scry-warning-border-strong)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)] hover:bg-[var(--scry-warning-bg-strong)] ${rowActionVisualClass}`}
                 disabled={isRowFullyBusy}
                 label={
-                  row.trackedMatchTypeKey === "unmatched" || !queueItem.titleId
+                  row.trackedMatchTypeKey === "UNMATCHED" || !queueItem.titleId
                     ? t("queue.assignTitle")
                     : t("queue.reassignTitle")
                 }
