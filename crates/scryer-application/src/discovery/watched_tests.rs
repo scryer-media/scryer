@@ -51,12 +51,14 @@ fn compose(
     let profile = affinity_profile(&["crime"], &[], mix);
     let candidates_by_id = HashMap::new();
     let visible_items = discovery_home_visible_items(items, true);
+    let viewer = DiscoveryViewerTaste::default();
     let context = DiscoveryRailContext::new(
         &candidates_by_id,
         DiscoveryRailCompositionSettings::default(),
         &profile,
         &visible_items,
         18,
+        &viewer,
     );
     personalized_section_results_in_context(visible_items, seeds, &profile, &context, claimed)
 }
@@ -263,12 +265,14 @@ fn a_page_still_opens_once_newer_plays_push_its_title_off_the_home() {
     let seeds = [seed("first"), seed("second"), seed("third"), seed("short")];
     let profile = affinity_profile(&[], &[], library_mix(60, 0, 0));
     let candidates_by_id = HashMap::new();
+    let viewer = DiscoveryViewerTaste::default();
     let context = DiscoveryRailContext::new(
         &candidates_by_id,
         DiscoveryRailCompositionSettings::default(),
         &profile,
         &items,
         18,
+        &viewer,
     );
     let shelf = |seed: &DiscoveryWatchedSeed| {
         watched_section_page_shelf(seed, &items, &seeds, &context, &HashSet::new())

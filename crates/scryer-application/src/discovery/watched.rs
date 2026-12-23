@@ -165,7 +165,7 @@ pub(super) fn watched_section_page_shelf(
 }
 
 /// The subjects the context submitted for each library title.
-fn submitted_subjects_by_title_id(
+pub(super) fn submitted_subjects_by_title_id(
     submitted_subjects: &[DiscoverySubmittedSubjectRecord],
 ) -> HashMap<&str, Vec<&DiscoverySubmittedSubjectRecord>> {
     let mut subjects_by_title_id = HashMap::<&str, Vec<_>>::new();

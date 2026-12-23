@@ -20,7 +20,7 @@ use crate::ports::{
 use crate::settings::keys::{
     DISCOVERY_GENRE_RAIL_CORROBORATION_KEY, DISCOVERY_GENRE_RAIL_CREDIBILITY_GATE_KEY,
     DISCOVERY_MEDIUM_AFFINITY_GATE_KEY, DISCOVERY_RAIL_ORDER_KEY, DISCOVERY_RAIL_ORDER_LEGACY,
-    SETTINGS_SCOPE_SYSTEM,
+    DISCOVERY_VIEWER_WEIGHTING_KEY, SETTINGS_SCOPE_SYSTEM,
 };
 use crate::{AppError, AppResult, AppUseCase};
 use chrono::{DateTime, Utc};
@@ -253,6 +253,7 @@ mod neighbors;
 mod rail_labels;
 mod records;
 mod section;
+mod viewer_taste;
 mod watched;
 mod watchlist;
 pub(crate) use watchlist::discovery_watchlist_source_matches;
@@ -268,6 +269,7 @@ pub(crate) use section::DiscoverySectionCache;
 use section::fill_discovery_public_rails;
 #[cfg(test)]
 use section::*;
+use viewer_taste::*;
 use watched::*;
 use watchlist::*;
 
@@ -806,6 +808,21 @@ impl AppUseCase {
                 &mut complete_collection_items,
                 &home_submitted_subjects,
             )?;
+            let now = Utc::now();
+            let viewer_history = self
+                .discovery_viewer_history(actor, &home_submitted_subjects, now)
+                .await;
+            let viewer_taste = DiscoveryViewerTaste::for_items(
+                personalized_items.iter().chain(&complete_collection_items),
+                &self
+                    .discovery_viewer_taste_inputs(
+                        &viewer_history,
+                        &home_submitted_subjects,
+                        rail_settings,
+                        now,
+                    )
+                    .await,
+            );
             complete_collection =
                 complete_collection_section(&complete_collection_items, include_unresolved, limit);
             let visible_items =
@@ -816,11 +833,8 @@ impl AppUseCase {
                 &library_profile,
                 &visible_items,
                 limit,
+                &viewer_taste,
             );
-            let now = Utc::now();
-            let viewer_history = self
-                .discovery_viewer_history(actor, &home_submitted_subjects, now)
-                .await;
             let watched_seeds = self
                 .discovery_watched_seeds(&viewer_history, &home_submitted_subjects, now)
                 .await?;
@@ -1797,7 +1811,7 @@ impl AppUseCase {
         ))
     }
 
-    /// Reads the four rail-quality rollback levers. They are unseeded, so an
+    /// Reads the five rail-quality rollback levers. They are unseeded, so an
     /// absent row is the default and a fresh install needs no data change.
     pub(crate) async fn discovery_rail_composition_settings(
         &self,
@@ -1839,6 +1853,12 @@ impl AppUseCase {
                 )
                 .await,
             rail_order,
+            viewer_weighting: self
+                .read_discovery_rail_switch(
+                    DISCOVERY_VIEWER_WEIGHTING_KEY,
+                    defaults.viewer_weighting,
+                )
+                .await,
         }
     }
 

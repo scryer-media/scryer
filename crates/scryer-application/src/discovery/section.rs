@@ -1374,6 +1374,17 @@ impl AppUseCase {
                         rail_settings.genre_rail_corroboration,
                     )
                     .await?;
+                let viewer_taste = DiscoveryViewerTaste::for_items(
+                    &items,
+                    &self
+                        .discovery_viewer_taste_inputs(
+                            &viewer_history,
+                            &submitted_subjects,
+                            rail_settings,
+                            now,
+                        )
+                        .await,
+                );
                 let home_items = items
                     .iter()
                     .filter(|item| home_item_ids.contains(&item.id))
@@ -1396,6 +1407,7 @@ impl AppUseCase {
                     &library_profile,
                     &home_visible_items,
                     rail_limit,
+                    &viewer_taste,
                 );
                 // The home's own watchlist claims, so page one is the
                 // home rail and later pages never offer a title the

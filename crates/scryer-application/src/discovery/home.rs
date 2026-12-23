@@ -664,12 +664,14 @@ pub(super) fn personalized_section_results(
     limit: usize,
 ) -> Vec<DiscoverySectionResult> {
     let visible_items = discovery_home_visible_items(items, include_unresolved);
+    let viewer = DiscoveryViewerTaste::default();
     let context = DiscoveryRailContext::new(
         candidates_by_id,
         settings,
         library_profile,
         &visible_items,
         limit,
+        &viewer,
     );
     personalized_section_results_in_context(
         visible_items,
@@ -776,6 +778,8 @@ pub(super) struct DiscoveryRailContext<'a> {
     pub(super) language_profile: &'a DiscoveryLibraryLanguageProfile,
     pub(super) median_base_rank: Option<f64>,
     pub(super) limit: usize,
+    /// What the viewer's own watching adds to the relevance order.
+    pub(super) viewer: &'a DiscoveryViewerTaste,
 }
 
 impl<'a> DiscoveryRailContext<'a> {
@@ -785,6 +789,7 @@ impl<'a> DiscoveryRailContext<'a> {
         library_profile: &'a DiscoveryLibraryAffinityProfile,
         visible_items: &[DiscoveryItemRecord],
         limit: usize,
+        viewer: &'a DiscoveryViewerTaste,
     ) -> Self {
         Self {
             candidates_by_id,
@@ -797,6 +802,7 @@ impl<'a> DiscoveryRailContext<'a> {
             // being thin.
             median_base_rank: discovery_pool_median_base_rank(visible_items),
             limit,
+            viewer,
         }
     }
 }
@@ -810,6 +816,7 @@ pub(crate) struct DiscoveryRailCompositionSettings {
     pub(super) genre_rail_corroboration: bool,
     pub(super) evidence_gate: bool,
     pub(super) rail_order: DiscoveryRailOrder,
+    pub(super) viewer_weighting: bool,
 }
 
 impl Default for DiscoveryRailCompositionSettings {
@@ -819,6 +826,7 @@ impl Default for DiscoveryRailCompositionSettings {
             genre_rail_corroboration: true,
             evidence_gate: true,
             rail_order: DiscoveryRailOrder::Relevance,
+            viewer_weighting: true,
         }
     }
 }
@@ -1043,7 +1051,12 @@ fn sort_personalized_discovery_items(
 ) {
     match context.settings.rail_order {
         DiscoveryRailOrder::Relevance => items.sort_by(|left, right| {
-            compare_discovery_home_relevance_items(&left.1, &right.1, context.candidates_by_id)
+            compare_discovery_home_relevance_items(
+                &left.1,
+                &right.1,
+                context.candidates_by_id,
+                context.viewer,
+            )
         }),
         DiscoveryRailOrder::Legacy => {
             items.sort_by(|left, right| compare_discovery_items(&left.1, &right.1))
@@ -1054,7 +1067,9 @@ fn sort_personalized_discovery_items(
 /// Relevance order for personalized rails.
 ///
 /// `recommendation_score` is the only field that means "SMG thinks this is
-/// relevant to your library", so it leads. `rank_score` is the strength of a
+/// relevant to your library", so it leads, scaled by what the viewer watched:
+/// scores are fine-grained enough that anything after them almost never
+/// decides. `rank_score` is the strength of a
 /// single edge, not relevance and not popularity, which is why it sits near the
 /// bottom — ordering by it is what put four tag-inflated titles above three
 /// well-evidenced ones. Title is the very last tiebreak: a rail that falls into
@@ -1063,8 +1078,9 @@ pub(super) fn compare_discovery_home_relevance_items(
     left: &DiscoveryItemRecord,
     right: &DiscoveryItemRecord,
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
+    viewer: &DiscoveryViewerTaste,
 ) -> Ordering {
-    compare_optional_f64_desc(left.recommendation_score, right.recommendation_score)
+    compare_optional_f64_desc(viewer.weighted_score(left), viewer.weighted_score(right))
         .then_with(|| right.matched_subject_count.cmp(&left.matched_subject_count))
         .then_with(|| compare_discovery_home_rating_evidence(left, right, candidates_by_id))
         .then_with(|| compare_optional_f64_desc(left.base_rank, right.base_rank))

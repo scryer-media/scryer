@@ -3806,6 +3806,7 @@ fn discovery_home_composition_timing() {
         let mut samples = Vec::with_capacity(ROUNDS);
         let mut rails = 0;
         let candidates_by_id = HashMap::new();
+        let viewer = DiscoveryViewerTaste::default();
         for _ in 0..ROUNDS {
             let started = Instant::now();
             // The same steps the home runs: visibility, the shared rail
@@ -3817,6 +3818,7 @@ fn discovery_home_composition_timing() {
                 &profile,
                 &visible_items,
                 18,
+                &viewer,
             );
             let sections = personalized_section_results_in_context(
                 visible_items,
