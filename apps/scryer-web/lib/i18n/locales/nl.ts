@@ -17257,15 +17257,9 @@ const nl: LocaleDictionary = {
   "tvApp.saveFailed": "Dat kon niet worden opgeslagen",
   "tvApp.loadFailed": "Dit kon niet worden geladen",
   "tvApp.emptyHome": "Je bibliotheek is leeg",
-  "tvApp.emptyHomeNote": "Voeg titels toe vanaf een telefoon of computer, of open hier de volledige app.",
-  "tvApp.openFullApp": "De volledige app openen",
   "tvApp.emptyLibrary": "Hier staat nog niets",
   "tvApp.emptyLibraryNote": "Titels die je toevoegt, verschijnen hier.",
-  "tvApp.emptyFilter": "Niets komt overeen met dit filter",
   "tvApp.titleGone": "Deze titel staat niet meer in de bibliotheek",
-  "tvApp.sortTitle": "Titel, A tot Z",
-  "tvApp.sortAdded": "Nieuwste eerst",
-  "tvApp.sortYear": "Jaar, nieuwste eerst",
   "tvApp.titlesCount": "Titels: {{count}}",
   "tvApp.onDisk": "Op schijf: {{size}}",
   "tvApp.noFile": "Nog geen bestand",
@@ -17275,7 +17269,6 @@ const nl: LocaleDictionary = {
   "tvApp.specials": "Specials",
   "tvApp.episodesHave": "Afleveringen: {{have}} van {{expected}}",
   "tvApp.activityEmpty": "Er wordt niets gedownload",
-  "tvApp.activityEmptyNote": "Downloads en imports verschijnen hier terwijl ze bezig zijn.",
   "tvApp.timeLeft": "nog {{time}}",
   "tvApp.searchPrompt": "Zoek een titel in je bibliotheek, of een nieuwe om toe te voegen",
   "tvApp.searchNew": "Nog niet in je bibliotheek",
@@ -17344,6 +17337,34 @@ const nl: LocaleDictionary = {
   "networkShares.connectedAs": "Verbonden als {{username}}.",
   "networkShares.useAccount": "Een account gebruiken",
   "networkShares.typeShare": "Typ de naam van de share",
+  "tvApp.comingUp": "Binnenkort",
+  "tvApp.recentlyFinished": "Onlangs voltooid",
+  "tvApp.recentSearches": "Recente zoekopdrachten",
+  "tvApp.removeRecentSearch":
+    "‘{{text}}’ uit recente zoekopdrachten verwijderen",
+  "tvApp.downloadNoTitle":
+    "‘{{name}}’ is niet gekoppeld aan een titel in je bibliotheek",
+  "tvApp.activityEmptyNote":
+    "Downloads en imports verschijnen hier terwijl ze bezig zijn en nadat ze zijn voltooid.",
+  "tvApp.moreOptions": "Meer opties",
+  "tvApp.phoneSetup": "Instellen op je telefoon of computer",
+  "tvApp.phoneSetupNote": "Alles in Scryer, met een toetsenbord",
+  "tvApp.phoneShareNote": "Typ het adres en wachtwoord daar",
+  "tvApp.serverNote": "Adres, versie, bestandstoegang en de server stoppen",
+  "tvApp.openFullAppHere": "De volledige app hier openen",
+  "tvApp.openFullAppNote":
+    "Gemaakt voor muis of aanraking, niet voor een afstandsbediening",
+  "tvApp.shareAdded": "{{share}} toegevoegd",
+  "tvApp.shareRemoved": "{{share}} verwijderd",
+  "tvApp.shareRemoveNote":
+    "Na het verwijderen gebruikt Scryer de share niet meer en vergeet het account. Er wordt geen bestand verwijderd.",
+  "tvApp.shareGuestHint":
+    "Als de server voor deze share een account vraagt, meld je dan aan met een account.",
+  "tvApp.more": "Meer",
+  "tvApp.refreshTitle": "Deze titel vernieuwen",
+  "tvApp.refreshStarted": "{{title}} vernieuwen",
+  "tvApp.searchEpisode": "Deze aflevering zoeken",
+  "tvApp.emptyHomeNote": "Voeg titels toe vanaf een telefoon of computer.",
 };
 
 export default nl;

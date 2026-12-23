@@ -4,8 +4,13 @@ import { test } from "node:test";
 import { parseTvRoute } from "./tv-app.ts";
 import {
   TV_SETTINGS_PATH,
+  tvSettingsPanel,
+  tvSettingsPanelState,
+  tvShareAddress,
+  tvShareServer,
   tvStoragePlace,
   tvStorageRows,
+  tvStorageShown,
 } from "./tv-settings.ts";
 
 const GIB = 1024 ** 3;
@@ -93,4 +98,39 @@ test("a folder name that only starts like a location is not inside it", () => {
 test("a folder outside every storage location has no place", () => {
   assert.equal(tvStoragePlace("/media/films", []), null);
   assert.equal(tvStoragePlace("/media/films", [{ path: "/" }]), null);
+});
+
+test("a share names its server's port only when it is not the usual one", () => {
+  const usual = { host: "nas.example", port: 445, share: "Media" };
+  assert.equal(tvShareServer(usual), "nas.example");
+  assert.equal(tvShareAddress(usual), "//nas.example/Media");
+  assert.equal(
+    tvShareAddress({ ...usual, port: 4445 }),
+    "//nas.example:4445/Media",
+  );
+  assert.equal(
+    tvShareAddress({ host: "2001:db8::1", port: 445, share: "Media" }),
+    "//[2001:db8::1]/Media",
+  );
+});
+
+test("a history entry opens a panel only when it names one", () => {
+  assert.equal(tvSettingsPanel(tvSettingsPanelState("phone")), "phone");
+  assert.equal(tvSettingsPanel({ tvPanel: "elsewhere" }), null);
+  assert.equal(tvSettingsPanel({}), null);
+  assert.equal(tvSettingsPanel(null), null);
+});
+
+test("when not every folder fits, the ones that need a look are kept", () => {
+  const rows = tvStorageRows([
+    { path: "/a", libraryName: null, usedBytes: 10, totalBytes: 100 },
+    { path: "/b", libraryName: null, usedBytes: 90, totalBytes: 100 },
+    { path: "/c", libraryName: null, usedBytes: null, totalBytes: null },
+  ]);
+  const paths = (room: number) =>
+    tvStorageShown(rows, room).shown.map((row) => row.path);
+  assert.deepEqual(paths(3), ["/a", "/b", "/c"]);
+  assert.deepEqual(paths(2), ["/c", "/b"]);
+  assert.equal(tvStorageShown(rows, 2).hidden, 1);
+  assert.equal(tvStorageShown(rows, 3).hidden, 0);
 });

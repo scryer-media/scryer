@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
 import { BackendRestartOverlay } from "@/components/common/backend-restart-overlay";
@@ -15,7 +15,12 @@ export default function TvPage() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { uiLanguage } = useLanguage(searchParams);
+  // The TV app shows its own messages, so a failure here is handed to it.
+  const [languageError, setLanguageError] = useState<string | null>(null);
+  const clearLanguageError = useCallback(() => setLanguageError(null), []);
+  const { uiLanguage } = useLanguage(searchParams, {
+    onError: setLanguageError,
+  });
   const [setupChecked, setSetupChecked] = useState(false);
 
   useEffect(() => {
@@ -58,7 +63,12 @@ export default function TvPage() {
 
   return (
     <ScryerGraphqlProvider language={uiLanguage}>
-      <TvApp user={user} language={uiLanguage} />
+      <TvApp
+        user={user}
+        language={uiLanguage}
+        error={languageError}
+        onErrorShown={clearLanguageError}
+      />
     </ScryerGraphqlProvider>
   );
 }

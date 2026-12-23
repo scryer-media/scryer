@@ -1,7 +1,14 @@
 /*
  * The app on a TV. It is drawn on the same 1920x1080 stage as setup (see
- * tv-setup.css for the stage, the buttons and what focus looks like), so
- * every size here is a design pixel.
+ * tv-setup.css for the stage and the buttons), so every size here is a
+ * design pixel.
+ *
+ * Focus is styled once, in tv-setup.css: everything the remote can land on
+ * (`data-tvf`, or the class `tva-focus`) looks the same under it.
+ *
+ * Screens: `tva-lib` is a page with a heading and scrolls as a whole, so a
+ * heading never covers or cuts what is under it. The library alone keeps its
+ * heading and filters still over a grid that scrolls by itself.
  */
 .tva-backdrop {
   position: absolute;
@@ -60,15 +67,33 @@
   gap: 8px;
   overflow: hidden;
   background: rgba(7, 13, 28, 0.55);
-  transition:
-    width 160ms ease-out,
-    background-color 160ms ease-out;
+  transition: width 160ms ease-out;
 }
 
-.tva-rail:focus-within {
+.tva-rail.is-open {
   width: 380px;
-  background: rgba(8, 13, 28, 0.97);
-  box-shadow: 40px 0 90px rgba(0, 0, 0, 0.6);
+  background: var(--tvs-surf);
+}
+
+/* While the rail is open the page steps back; right beside the rail it is
+   gone, so no word is left half covered. */
+.tva-rail-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--tvs-bg) 0,
+    var(--tvs-bg) 480px,
+    rgba(7, 13, 28, 0.76) 1000px
+  );
+  transition: opacity 160ms ease-out;
+}
+
+.tva-rail-scrim.is-shown {
+  opacity: 1;
 }
 
 .tva-rail-mark {
@@ -103,19 +128,13 @@
   transition: opacity 120ms ease-out;
 }
 
-.tva-rail:focus-within .tva-rail-item span {
+.tva-rail.is-open .tva-rail-item span {
   opacity: 1;
 }
 
 .tva-stage .tva-rail-item[aria-current="page"] {
   background: var(--tvs-surf2);
   color: var(--tvs-hi);
-}
-
-.tva-stage .tva-rail-item:focus {
-  background: var(--tvs-hi);
-  color: var(--tvs-bg);
-  font-weight: 700;
 }
 
 .tva-rail-grow {
@@ -152,6 +171,7 @@
   padding: 0 96px 80px 56px;
 }
 
+.tva-lib::-webkit-scrollbar,
 .tva-scroll::-webkit-scrollbar,
 .tva-strip::-webkit-scrollbar,
 .tva-grid::-webkit-scrollbar {
@@ -329,7 +349,6 @@
   overflow: hidden;
   background: var(--tvs-surf2);
   scroll-margin: 60px 96px 36px 24px;
-  transition: transform 120ms ease-out;
 }
 
 .tva-poster img {
@@ -339,32 +358,55 @@
   display: block;
 }
 
+/* A title without artwork: its name, large, under its facet's icon. */
 .tva-poster-name {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: flex-end;
-  padding: 18px;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 18px;
+  border: 2px solid rgba(219, 229, 255, 0.16);
+  border-radius: 16px;
+  color: var(--tvs-hi);
+  background: linear-gradient(165deg, #2a3872 0%, #162044 55%, #101831 100%);
+}
+
+.tva-poster-name svg {
+  flex-shrink: 0;
+  color: #aab4ff;
+}
+
+.tva-poster-name span {
   font-family: var(--font-space-grotesk);
   font-weight: 700;
-  font-size: 25px;
-  line-height: 1.15;
-  color: var(--tvs-hi);
-  background: linear-gradient(160deg, #1a2752 0%, #0c1428 100%);
+  font-size: 34px;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.tva-stage .tva-poster:focus,
-.tva-stage .tva-card:focus,
-.tva-stage .tva-season:focus {
-  outline: 4px solid var(--tvs-hi);
-  outline-offset: 5px;
-  box-shadow:
-    0 30px 70px rgba(0, 0, 0, 0.65),
-    0 8px 20px rgba(0, 0, 0, 0.5);
+.tva-poster-name span.is-long {
+  font-size: 27px;
+  line-height: 1.12;
+  -webkit-line-clamp: 7;
 }
 
-.tva-stage .tva-poster:focus {
-  transform: scale(1.04);
+/* A landscape picture that is missing. */
+.tva-art-blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border: 2px solid rgba(219, 229, 255, 0.16);
+  border-radius: 12px;
+  color: #aab4ff;
+  background: linear-gradient(165deg, #2a3872 0%, #162044 55%, #101831 100%);
 }
 
 .tva-ghost {
@@ -386,6 +428,12 @@
   .tva-ghost {
     animation: none;
   }
+  .tva-rail,
+  .tva-rail-scrim,
+  .tva-rail-item span {
+    transition: none;
+  }
+  .tva-lib,
   .tva-scroll,
   .tva-strip,
   .tva-grid {
@@ -448,6 +496,33 @@
   padding: 44px 96px 0 56px;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+
+/* The lists of a page are as long as they are; the page scrolls. */
+.tva-lib > .tva-act-list,
+.tva-lib > .tva-set {
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+/*
+ * Going back up to a page's first items brings its heading back. Every strip
+ * has a first item, wherever it is on the page, so strips are left out.
+ */
+.tva-stage
+  .tva-lib
+  [data-tvf-scroll]:not(.tva-grid, .tva-strip)
+  > [data-tvf]:first-child,
+.tva-stage
+  .tva-lib
+  [data-tvf-scroll]:not(.tva-grid, .tva-strip)
+  > :first-child
+  [data-tvf]:first-of-type {
+  scroll-margin-top: 600px;
 }
 
 .tva-lib-head {
@@ -486,7 +561,7 @@
   font-size: 24px;
 }
 
-.tva-stage .tva-chip.is-on:not(:focus) {
+.tva-stage .tva-chip.is-on {
   background: var(--tvs-acc);
   color: #ffffff;
 }
@@ -697,37 +772,6 @@
   background: var(--tvs-ok);
 }
 
-.tva-toast {
-  position: absolute;
-  left: 50%;
-  bottom: 56px;
-  z-index: 6;
-  transform: translateX(-50%);
-  max-width: 1200px;
-  padding: 18px 30px;
-  border-radius: 16px;
-  font-size: 25px;
-  font-weight: 600;
-  background: var(--tvs-hi);
-  color: var(--tvs-bg);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tva-toast.is-bad {
-  background: #3a1220;
-  color: var(--tvs-bad);
-}
-
-.tva-stage .tva-poster-more {
-  align-self: center;
-  flex-shrink: 0;
-  margin: 0 30px;
-  scroll-margin: 60px 96px 60px 24px;
-}
-
 /* A scrolled screen: its artwork and the clock step back. */
 .tva-backdrop,
 .tva-clock {
@@ -853,30 +897,6 @@
   color: var(--tvs-bad);
 }
 
-.tva-stage .tva-act:focus {
-  background: var(--tvs-hi);
-  color: var(--tvs-bg);
-  outline: 4px solid var(--tvs-hi);
-  outline-offset: 5px;
-  box-shadow:
-    0 30px 70px rgba(0, 0, 0, 0.65),
-    0 8px 20px rgba(0, 0, 0, 0.5);
-}
-
-.tva-act:focus:not([aria-disabled="true"]) .tva-act-sub,
-.tva-act:focus:not([aria-disabled="true"]) .tva-act-state {
-  color: rgba(7, 13, 28, 0.72);
-}
-
-.tva-act:focus i {
-  background: rgba(7, 13, 28, 0.16);
-}
-
-.tva-stage .tva-act[aria-disabled="true"]:focus {
-  background: var(--tvs-surf2);
-  color: var(--tvs-hi);
-}
-
 /* ── The options of adding a title ────────────────────────── */
 .tva-add-list {
   margin-top: 20px;
@@ -913,10 +933,6 @@
   color: var(--tvs-ok);
 }
 
-.tva-opt:focus:not([aria-disabled="true"]) svg {
-  color: var(--tvs-bg);
-}
-
 .tva-add-note {
   margin: 22px 0 0;
   font-size: 24px;
@@ -937,17 +953,6 @@
   width: 1100px;
   margin-top: 8px;
   flex-shrink: 0;
-}
-
-.tva-find-rows {
-  margin: 18px -96px 0 -24px;
-  padding: 0 96px 60px 24px;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.tva-find-rows::-webkit-scrollbar {
-  display: none;
 }
 
 .tva-find-pick {
@@ -988,12 +993,6 @@
 .tva-find-text {
   min-width: 0;
   max-width: 1100px;
-}
-
-/* A row's heading stays in view with its posters. */
-.tva-find-rows .tva-poster {
-  scroll-margin-top: 78px;
-  scroll-margin-bottom: 36px;
 }
 
 /* ── Calendar ─────────────────────────────────────────────── */
@@ -1097,10 +1096,6 @@
   color: var(--tvs-mute);
 }
 
-.tva-set-row:focus:not([aria-disabled="true"]) svg {
-  color: rgba(7, 13, 28, 0.72);
-}
-
 .tva-set-row.is-warn b {
   background: var(--tvs-warn);
 }
@@ -1117,4 +1112,19 @@
 
 .tva-season-list .tva-actions {
   margin-top: 0;
+}
+
+/* ── Under the focus ring ─────────────────────────────────── */
+/* What focus looks like is set once, in tv-setup.css. */
+
+/* A filter that is on stays recognisable under the ring. */
+.tvs-root .tva-stage .tva-chip.is-on:focus {
+  background-color: var(--tvs-acc);
+}
+
+/* Quiet text on the lifted surface. */
+.tva-stage .tva-act:focus .tva-act-sub,
+.tva-stage .tva-act.is-idle:focus .tva-act-state,
+.tva-stage .tva-opt:focus .tva-act-state {
+  color: var(--tvs-txt);
 }

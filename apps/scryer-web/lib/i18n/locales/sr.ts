@@ -17196,15 +17196,9 @@ const sr: LocaleDictionary = {
   "tvApp.saveFailed": "Није могуће сачувати",
   "tvApp.loadFailed": "Није могуће учитати",
   "tvApp.emptyHome": "Ваша библиотека је празна",
-  "tvApp.emptyHomeNote": "Додајте наслове са телефона или рачунара или овде отворите целу апликацију.",
-  "tvApp.openFullApp": "Отвори целу апликацију",
   "tvApp.emptyLibrary": "Овде још нема ничега",
   "tvApp.emptyLibraryNote": "Наслови које додате појављују се овде.",
-  "tvApp.emptyFilter": "Ништа не одговара овом филтеру",
   "tvApp.titleGone": "Овај наслов више није у библиотеци",
-  "tvApp.sortTitle": "Наслов, од А до Ш",
-  "tvApp.sortAdded": "Прво најновије",
-  "tvApp.sortYear": "Година, прво најновије",
   "tvApp.titlesCount": "Наслови: {{count}}",
   "tvApp.onDisk": "На диску: {{size}}",
   "tvApp.noFile": "Још нема датотеке",
@@ -17214,7 +17208,6 @@ const sr: LocaleDictionary = {
   "tvApp.specials": "Специјали",
   "tvApp.episodesHave": "Епизоде: {{have}} од {{expected}}",
   "tvApp.activityEmpty": "Ништа се не преузима",
-  "tvApp.activityEmptyNote": "Преузимања и увози се приказују овде док трају.",
   "tvApp.timeLeft": "преостало {{time}}",
   "tvApp.searchPrompt": "Пронађите наслов у својој библиотеци или нови за додавање",
   "tvApp.searchNew": "Још није у вашој библиотеци",
@@ -17283,6 +17276,34 @@ const sr: LocaleDictionary = {
   "networkShares.connectedAs": "Повезано као {{username}}.",
   "networkShares.useAccount": "Користи налог",
   "networkShares.typeShare": "Унесите име дељења",
+  "tvApp.comingUp": "Ускоро",
+  "tvApp.recentlyFinished": "Недавно завршено",
+  "tvApp.recentSearches": "Недавне претраге",
+  "tvApp.removeRecentSearch": "Уклони „{{text}}“ из недавних претрага",
+  "tvApp.downloadNoTitle":
+    "„{{name}}“ није повезано са насловом у вашој библиотеци",
+  "tvApp.activityEmptyNote":
+    "Преузимања и увози се приказују овде док трају и након што се заврше.",
+  "tvApp.moreOptions": "Још опција",
+  "tvApp.phoneSetup": "Подесите на телефону или рачунару",
+  "tvApp.phoneSetupNote": "Цео Scryer, са тастатуром",
+  "tvApp.phoneShareNote": "Унесите адресу и лозинку тамо",
+  "tvApp.serverNote":
+    "Адреса, верзија, приступ датотекама и заустављање сервера",
+  "tvApp.openFullAppHere": "Отвори целу апликацију овде",
+  "tvApp.openFullAppNote":
+    "Направљена за миш или додир, не за даљински управљач",
+  "tvApp.shareAdded": "Додато: {{share}}",
+  "tvApp.shareRemoved": "Уклоњено: {{share}}",
+  "tvApp.shareRemoveNote":
+    "Када се уклони, Scryer престаје да користи дељење и заборавља његов налог. Ниједна датотека се не брише.",
+  "tvApp.shareGuestHint":
+    "Ако сервер тражи налог за ово дељење, пријавите се налогом.",
+  "tvApp.more": "Још",
+  "tvApp.refreshTitle": "Освежи овај наслов",
+  "tvApp.refreshStarted": "Освежава се {{title}}",
+  "tvApp.searchEpisode": "Потражи ову епизоду",
+  "tvApp.emptyHomeNote": "Додајте наслове са телефона или рачунара.",
 };
 
 export default sr;

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowDownUp } from "lucide-react";
+import { Search } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useClient } from "urql";
 
@@ -12,18 +12,13 @@ import { tvTitlesQuery } from "@/lib/graphql/queries";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import {
   needsNextPage,
-  nextTvLibrarySort,
   TV_GRID_PAGE,
-  TV_LIBRARY_FILTER_KEYS,
-  TV_LIBRARY_FILTERS,
-  TV_LIBRARY_SORT_KEYS,
-  tvLibraryFilterInput,
   tvLibrarySortInput,
   tvTitlePath,
-  type TvLibraryFilter,
-  type TvLibrarySort,
 } from "@/lib/utils/tv-app";
+import { TV_SEARCH_PATH } from "@/lib/utils/tv-search";
 
+import "./tv-browse.css";
 import {
   Poster,
   PosterGhosts,
@@ -33,8 +28,6 @@ import {
 } from "./tv-parts";
 
 type Shelf = {
-  filter: TvLibraryFilter;
-  sort: TvLibrarySort;
   titles: TvPosterTitle[];
   hasMore: boolean;
   total: number | null;
@@ -50,33 +43,30 @@ type Shelf = {
  */
 const shelves = new Map<string, Shelf>();
 
-function emptyShelf(filter: TvLibraryFilter, sort: TvLibrarySort): Shelf {
-  return {
-    filter,
-    sort,
-    titles: [],
-    hasMore: true,
-    total: null,
-    bytes: null,
-    focusId: null,
-  };
-}
+const EMPTY_SHELF: Shelf = {
+  titles: [],
+  hasMore: true,
+  total: null,
+  bytes: null,
+  focusId: null,
+};
 
 type Load =
   | { state: "idle" }
   | { state: "loading" }
   | { state: "failed"; message: string };
 
+/** A library: every title it holds, A to Z, as one wall of posters. */
 export function TvLibrary({ facet }: { facet: FacetDefinition }) {
   const t = useTranslate();
   const navigate = useNavigate();
   const client = useClient();
   const [shelf, setShelf] = React.useState<Shelf>(
-    () => shelves.get(facet.id) ?? emptyShelf("all", "title"),
+    () => shelves.get(facet.id) ?? EMPTY_SHELF,
   );
   const [load, setLoad] = React.useState<Load>({ state: "idle" });
   const [focused, setFocused] = React.useState<TvPosterTitle | null>(null);
-  // One read at a time; a filter or sort change makes older answers stale.
+  // One read at a time; a newer one makes older answers stale.
   const reading = React.useRef(0);
 
   React.useEffect(() => {
@@ -93,8 +83,7 @@ export function TvLibrary({ facet }: { facet: FacetDefinition }) {
           tvTitlesQuery,
           {
             facet: facet.id,
-            filter: tvLibraryFilterInput(from.filter),
-            sort: tvLibrarySortInput(from.sort),
+            sort: tvLibrarySortInput("title"),
             limit: TV_GRID_PAGE,
             offset: from.titles.length,
             withTotals: first,
@@ -118,9 +107,6 @@ export function TvLibrary({ facet }: { facet: FacetDefinition }) {
           }
           setLoad({ state: "idle" });
           setShelf((current) => {
-            if (current.filter !== from.filter || current.sort !== from.sort) {
-              return current;
-            }
             const known = new Set(current.titles.map((title) => title.id));
             return {
               ...current,
@@ -141,15 +127,9 @@ export function TvLibrary({ facet }: { facet: FacetDefinition }) {
   const started = shelf.titles.length > 0 || !shelf.hasMore;
   React.useEffect(() => {
     if (!started) readPage(shelf);
-    // Only a new filter, sort or library starts a shelf over.
+    // Only another library starts a shelf over.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [started, shelf.filter, shelf.sort, facet.id]);
-
-  const choose = (filter: TvLibraryFilter, sort: TvLibrarySort) => {
-    if (filter === shelf.filter && sort === shelf.sort) return;
-    setFocused(null);
-    setShelf(emptyShelf(filter, sort));
-  };
+  }, [started, facet.id]);
 
   const onPosterFocus = (title: TvPosterTitle) => {
     setFocused(title);
@@ -159,9 +139,10 @@ export function TvLibrary({ facet }: { facet: FacetDefinition }) {
         : { ...current, focusId: title.id },
     );
     const at = shelf.titles.findIndex((item) => item.id === title.id);
+    // A page that failed is asked for again as the remote moves on.
     if (
       shelf.hasMore &&
-      load.state === "idle" &&
+      load.state !== "loading" &&
       needsNextPage(at, shelf.titles.length)
     ) {
       readPage(shelf);
@@ -169,7 +150,8 @@ export function TvLibrary({ facet }: { facet: FacetDefinition }) {
   };
 
   // Land once the shelf first has something to land on.
-  useLanding(`${facet.id}:${shelf.filter}:${started}`);
+  const failed = load.state === "failed" && shelf.titles.length === 0;
+  useLanding(`${facet.id}:${started}:${failed}`);
 
   const empty = started && shelf.titles.length === 0;
   const landOn = shelf.focusId ?? shelf.titles[0]?.id ?? null;
@@ -187,26 +169,6 @@ export function TvLibrary({ facet }: { facet: FacetDefinition }) {
         {shelf.bytes != null && Number(shelf.bytes) > 0 ? (
           <span>{t("tvApp.onDisk", { size: formatBytes(shelf.bytes) })}</span>
         ) : null}
-      </div>
-      <div className="tva-chips">
-        {TV_LIBRARY_FILTERS.map((filter) => (
-          <TvButton
-            key={filter}
-            className={`tva-chip${filter === shelf.filter ? " is-on" : ""}`}
-            aria-pressed={filter === shelf.filter}
-            first={shelf.titles.length === 0 && filter === shelf.filter}
-            onClick={() => choose(filter, shelf.sort)}
-          >
-            {t(TV_LIBRARY_FILTER_KEYS[filter])}
-          </TvButton>
-        ))}
-        <TvButton
-          className="tva-chip tva-chip-end"
-          icon={ArrowDownUp}
-          onClick={() => choose(shelf.filter, nextTvLibrarySort(shelf.sort))}
-        >
-          {t(TV_LIBRARY_SORT_KEYS[shelf.sort])}
-        </TvButton>
       </div>
       <div className="tva-focused" aria-live="polite">
         {focused ? (
@@ -234,17 +196,20 @@ export function TvLibrary({ facet }: { facet: FacetDefinition }) {
         />
       ) : empty ? (
         <ScreenState
-          title={
-            shelf.filter === "all"
-              ? t("tvApp.emptyLibrary")
-              : t("tvApp.emptyFilter")
-          }
-          note={
-            shelf.filter === "all" ? t("tvApp.emptyLibraryNote") : undefined
-          }
-        />
+          title={t("tvApp.emptyLibrary")}
+          note={t("tvApp.emptyLibraryNote")}
+        >
+          <TvButton
+            className="tva-focus"
+            icon={Search}
+            first
+            onClick={() => navigate(TV_SEARCH_PATH)}
+          >
+            {t("label.search")}
+          </TvButton>
+        </ScreenState>
       ) : (
-        <div className="tva-grid" data-tvf-scroll="">
+        <div className="tva-grid tva-wall" data-tvf-scroll="">
           {shelf.titles.map((title) => (
             <Poster
               key={title.id}

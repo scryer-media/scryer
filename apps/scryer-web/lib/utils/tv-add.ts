@@ -1,4 +1,6 @@
+import type { ViewCategoryId } from "../types/quality-profiles.ts";
 import type { CatalogAudioLanguageDraft } from "./catalog-audio-languages.ts";
+import { topOrderedRatingSource } from "./title-ratings.ts";
 
 /**
  * The screens of adding a title on a TV: the options, and one for each
@@ -29,7 +31,7 @@ type TvQualityProfileSettings = {
   globalProfileId?: string | null;
   profiles?: ReadonlyArray<{ id: string }> | null;
   categorySelections?: ReadonlyArray<{
-    scope: string;
+    scope: ViewCategoryId;
     effectiveProfileId?: string | null;
   }> | null;
 };
@@ -41,10 +43,12 @@ type TvQualityProfileSettings = {
  * exists is passed over.
  */
 export function tvDefaultQualityProfileId(
-  scope: string,
+  scope: ViewCategoryId,
   settings: TvQualityProfileSettings | null | undefined,
 ): string {
-  const known = new Set((settings?.profiles ?? []).map((profile) => profile.id));
+  const known = new Set(
+    (settings?.profiles ?? []).map((profile) => profile.id),
+  );
   const candidates = [
     settings?.categorySelections?.find((selection) => selection.scope === scope)
       ?.effectiveProfileId,
@@ -91,4 +95,38 @@ export function tvPreferredAudioTicked(
     preferred,
     preferredMode: preferred.length > 0 ? "choose" : "inherit",
   };
+}
+
+/**
+ * A long list with the likely choices moved to its top, in the order given;
+ * the rest keep their own order. A code named twice counts once, and one the
+ * list does not hold is passed over.
+ */
+export function tvLikelyFirst<T extends { code: string }>(
+  options: readonly T[],
+  likely: ReadonlyArray<string | null | undefined>,
+): T[] {
+  const byCode = new Map(options.map((option) => [option.code, option]));
+  const top = new Map<string, T>();
+  for (const code of likely) {
+    const option = code ? byCode.get(code) : undefined;
+    if (option) top.set(option.code, option);
+  }
+  return [
+    ...top.values(),
+    ...options.filter((option) => !top.has(option.code)),
+  ];
+}
+
+/**
+ * The one rating shown beside a found title, out of ten: that of the source
+ * the rest of the app puts first. Null when nobody has rated it.
+ */
+export function tvRatingOfTen(
+  ratings: ReadonlyArray<{ source: string; normalized: number }>,
+): number | null {
+  const source = topOrderedRatingSource(ratings.map((entry) => entry.source));
+  const found = ratings.find((entry) => entry.source.trim() === source);
+  if (!found || !(found.normalized > 0)) return null;
+  return found.normalized <= 1 ? found.normalized * 10 : found.normalized;
 }

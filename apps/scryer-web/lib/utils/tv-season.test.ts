@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { tvEpisodeMark, tvEpisodes, type TvEpisode } from "./tv-season.ts";
+import {
+  tvEpisodeCount,
+  tvEpisodeMark,
+  tvEpisodes,
+  type TvEpisode,
+} from "./tv-season.ts";
 
 function episode(
   number: string | null,
@@ -37,6 +42,10 @@ test("an episode without a file is missing once its day has come", () => {
   );
   assert.equal(tvEpisodeMark(episode("1", "MISSING", null), today), "undated");
   assert.equal(
+    tvEpisodeMark(episode("1", "MISSING", "2026"), today),
+    "undated",
+  );
+  assert.equal(
     tvEpisodeMark(episode("1", "SCAN_FAILED", "2026-01-01"), today),
     "missing",
   );
@@ -56,5 +65,29 @@ test("episodes are listed by number, the unnumbered last", () => {
   assert.deepEqual(
     listed.map((item) => item.episodeNumber),
     ["1", "2", "10", null],
+  );
+});
+
+test("the count is of every aired episode, not only the ones on disk", () => {
+  const today = "2026-12-22";
+  // Seven of eight on disk: the missing one must be in the count.
+  const seven = Array.from({ length: 7 }, (_, index) =>
+    episode(String(index + 1), "AVAILABLE"),
+  );
+  assert.deepEqual(tvEpisodeCount([...seven, episode("8", "MISSING")], today), {
+    have: 7,
+    aired: 8,
+  });
+  // Episodes still to come, or with no date, are not counted as missing.
+  assert.deepEqual(
+    tvEpisodeCount(
+      [
+        episode("1", "MISSING"),
+        episode("2", "MISSING", "2027-01-05"),
+        episode("3", "MISSING", null),
+      ],
+      today,
+    ),
+    { have: 0, aired: 1 },
   );
 });

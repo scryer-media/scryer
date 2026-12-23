@@ -10,6 +10,7 @@ import {
   TV_STAGE_WIDTH,
   tvFullWindow,
   tvStagePlacement,
+  type FocusBox,
   type TvWindow,
   TV_SETUP_PROGRESS_KEYS,
   type FocusDirection,
@@ -28,8 +29,65 @@ const DIRECTIONS: Readonly<Record<string, FocusDirection>> = {
   ArrowRight: "right",
 };
 
+/** Items that stand in a row or a grid; a screen marks others itself. */
+const STRIP =
+  ".tva-strip, .tva-grid, .tva-actions, .tva-chips, [data-tvf-strip]";
+/** What stands beside a strip's own items. */
+const ASIDE = "[data-tvf-aside]";
+
+/** Where each choice is drawn, and which strip it is part of. */
+function focusBoxes(items: readonly HTMLElement[]): FocusBox[] {
+  const strips = new Map<Element, number>();
+  return items.map((item) => {
+    const { left, top, right, bottom } = item.getBoundingClientRect();
+    const box: FocusBox = { left, top, right, bottom };
+    const strip = item.closest(STRIP);
+    if (strip) {
+      const known = strips.get(strip) ?? strips.size;
+      strips.set(strip, known);
+      box.strip = known;
+    }
+    if (item.matches(ASIDE)) box.aside = true;
+    if (item.closest("[data-tvf-edge]")) box.edge = true;
+    return box;
+  });
+}
+
+/** Room a nudge takes, in stage units, and how long it lasts. */
+const NUDGE = 12;
+const NUDGE_MS = 200;
+const NUDGES: Readonly<Record<FocusDirection, string>> = {
+  up: `translateY(-${NUDGE}px)`,
+  down: `translateY(${NUDGE}px)`,
+  left: `translateX(-${NUDGE}px)`,
+  right: `translateX(${NUDGE}px)`,
+};
+
+/** Show that nothing lies that way: what the remote is on gives a little. */
+export function nudge(item: HTMLElement, direction: FocusDirection) {
+  if (item.getAnimations().some((running) => running.id === "tvf-nudge")) {
+    return;
+  }
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  item.animate(
+    still
+      ? [{ opacity: 1 }, { opacity: 0.6 }, { opacity: 1 }]
+      : [
+          { transform: "none" },
+          { transform: NUDGES[direction] },
+          { transform: "none" },
+        ],
+    { id: "tvf-nudge", duration: NUDGE_MS, easing: "ease-out" },
+  );
+}
+
 function focusables(stage: HTMLElement): HTMLElement[] {
   return Array.from(stage.querySelectorAll<HTMLElement>(FOCUSABLE));
+}
+
+/** What the remote can reach: the menu open over the screen, or all of it. */
+function reach(stage: HTMLElement): HTMLElement {
+  return stage.querySelector<HTMLElement>("[data-tvf-trap]") ?? stage;
 }
 
 function land(target: HTMLElement) {
@@ -37,16 +95,26 @@ function land(target: HTMLElement) {
   // A long folder list scrolls inside its own box; nothing else moves.
   if (target.closest("[data-tvf-scroll]")) {
     target.scrollIntoView({ block: "nearest" });
+    return;
   }
+  // What stands over a page's list scrolls away with it, so landing there
+  // brings the top of the page back.
+  target.closest(".tva-lib")?.scrollTo({ top: 0 });
 }
 
 /** Put the remote on the screen's first choice unless it is already on one. */
-export function focusFirst(stage: HTMLElement | null, fresh = false) {
-  if (!stage) return;
+export function focusFirst(root: HTMLElement | null, fresh = false) {
+  if (!root) return;
+  const stage = reach(root);
   const active = document.activeElement;
   // A screen that just opened lands on its own first choice, even when the
-  // remote was left on a control the new screen happens to reuse.
-  if (!fresh && active instanceof HTMLElement && stage.contains(active)) {
+  // remote was left on a control the new screen happens to reuse. Under an
+  // open menu the remote stays where it is in the menu.
+  if (
+    (!fresh || stage !== root) &&
+    active instanceof HTMLElement &&
+    stage.contains(active)
+  ) {
     if (active.matches(FOCUSABLE)) return;
   }
   // A screen with nothing of its own to choose leaves the remote on the
@@ -84,21 +152,19 @@ export function useRemoteFocus(stage: React.RefObject<HTMLElement | null>) {
       // A menu down the side is entered sideways only: running off the top
       // or bottom of a screen stays on the screen.
       const sideways = direction === "left" || direction === "right";
-      const items = focusables(root).filter(
+      const items = focusables(reach(root)).filter(
         (item) =>
           sideways || item === active || !item.closest("[data-tvf-edge]"),
       );
-      const from = items.indexOf(document.activeElement as HTMLElement);
+      const from = items.findIndex((item) => item === active);
       if (from < 0) {
         focusFirst(root);
         return;
       }
-      const next = nextFocusIndex(
-        items.map((item) => item.getBoundingClientRect()),
-        from,
-        direction,
-      );
+      const next = nextFocusIndex(focusBoxes(items), from, direction);
       if (next != null) land(items[next]);
+      // A key held down runs into the end of a list; one press says so.
+      else if (!event.repeat) nudge(items[from], direction);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

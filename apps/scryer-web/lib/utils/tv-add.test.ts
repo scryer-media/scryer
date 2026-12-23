@@ -8,7 +8,9 @@ import {
 import {
   tvAddStep,
   tvDefaultQualityProfileId,
+  tvLikelyFirst,
   tvPreferredAudioTicked,
+  tvRatingOfTen,
   tvRequiredAudioTicked,
   tvToggled,
 } from "./tv-add.ts";
@@ -85,4 +87,35 @@ test("preferred languages keep the order they were ticked in", () => {
   draft = tvPreferredAudioTicked(draft, "jpn");
   draft = tvPreferredAudioTicked(draft, "eng");
   assert.equal(draft.preferredMode, "inherit");
+});
+
+test("a long list starts with the likely choices, each once", () => {
+  const options = ["original", "ara", "deu", "eng", "jpn"].map((code) => ({
+    code,
+  }));
+  assert.deepEqual(
+    tvLikelyFirst(options, ["jpn", "original", "deu", "eng", "deu"]).map(
+      (option) => option.code,
+    ),
+    ["jpn", "original", "deu", "eng", "ara"],
+  );
+  assert.deepEqual(
+    tvLikelyFirst(options, [null, "unknown", undefined]).map(
+      (option) => option.code,
+    ),
+    ["original", "ara", "deu", "eng", "jpn"],
+  );
+});
+
+test("the rating shown is out of ten, from the source that comes first", () => {
+  assert.equal(
+    tvRatingOfTen([
+      { source: "tmdb", normalized: 0.5 },
+      { source: "imdb", normalized: 0.75 },
+    ]),
+    7.5,
+  );
+  assert.equal(tvRatingOfTen([{ source: "tmdb", normalized: 8 }]), 8);
+  assert.equal(tvRatingOfTen([{ source: "tmdb", normalized: 0 }]), null);
+  assert.equal(tvRatingOfTen([]), null);
 });

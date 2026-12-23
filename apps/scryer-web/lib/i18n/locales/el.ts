@@ -17560,15 +17560,9 @@ const el: LocaleDictionary = {
   "tvApp.saveFailed": "Δεν ήταν δυνατή η αποθήκευση",
   "tvApp.loadFailed": "Δεν ήταν δυνατή η φόρτωση",
   "tvApp.emptyHome": "Η βιβλιοθήκη σας είναι άδεια",
-  "tvApp.emptyHomeNote": "Προσθέστε τίτλους από τηλέφωνο ή υπολογιστή ή ανοίξτε εδώ την πλήρη εφαρμογή.",
-  "tvApp.openFullApp": "Άνοιγμα πλήρους εφαρμογής",
   "tvApp.emptyLibrary": "Τίποτα εδώ ακόμη",
   "tvApp.emptyLibraryNote": "Οι τίτλοι που προσθέτετε εμφανίζονται εδώ.",
-  "tvApp.emptyFilter": "Τίποτα δεν ταιριάζει με αυτό το φίλτρο",
   "tvApp.titleGone": "Αυτός ο τίτλος δεν υπάρχει πλέον στη βιβλιοθήκη",
-  "tvApp.sortTitle": "Τίτλος, Α έως Ω",
-  "tvApp.sortAdded": "Νεότερα πρώτα",
-  "tvApp.sortYear": "Έτος, νεότερα πρώτα",
   "tvApp.titlesCount": "Τίτλοι: {{count}}",
   "tvApp.onDisk": "Στον δίσκο: {{size}}",
   "tvApp.noFile": "Κανένα αρχείο ακόμη",
@@ -17578,7 +17572,6 @@ const el: LocaleDictionary = {
   "tvApp.specials": "Ειδικά επεισόδια",
   "tvApp.episodesHave": "Επεισόδια: {{have}} από {{expected}}",
   "tvApp.activityEmpty": "Δεν γίνεται καμία λήψη",
-  "tvApp.activityEmptyNote": "Οι λήψεις και οι εισαγωγές εμφανίζονται εδώ όσο εκτελούνται.",
   "tvApp.timeLeft": "απομένουν {{time}}",
   "tvApp.searchPrompt": "Βρείτε έναν τίτλο στη βιβλιοθήκη σας ή έναν νέο για προσθήκη",
   "tvApp.searchNew": "Δεν υπάρχει ακόμη στη βιβλιοθήκη σας",
@@ -17647,6 +17640,36 @@ const el: LocaleDictionary = {
   "networkShares.connectedAs": "Συνδεθήκατε ως {{username}}.",
   "networkShares.useAccount": "Χρήση λογαριασμού",
   "networkShares.typeShare": "Πληκτρολογήστε το όνομα του κοινόχρηστου φακέλου",
+  "tvApp.comingUp": "Προσεχώς",
+  "tvApp.recentlyFinished": "Ολοκληρώθηκαν πρόσφατα",
+  "tvApp.recentSearches": "Πρόσφατες αναζητήσεις",
+  "tvApp.removeRecentSearch":
+    "Αφαίρεση «{{text}}» από τις πρόσφατες αναζητήσεις",
+  "tvApp.downloadNoTitle":
+    "Το «{{name}}» δεν συνδέεται με τίτλο στη βιβλιοθήκη σας",
+  "tvApp.activityEmptyNote":
+    "Οι λήψεις και οι εισαγωγές εμφανίζονται εδώ όσο εκτελούνται και αφού ολοκληρωθούν.",
+  "tvApp.moreOptions": "Περισσότερες επιλογές",
+  "tvApp.phoneSetup": "Ρύθμιση από το κινητό ή τον υπολογιστή",
+  "tvApp.phoneSetupNote": "Όλο το Scryer, με πληκτρολόγιο",
+  "tvApp.phoneShareNote":
+    "Πληκτρολογήστε εκεί τη διεύθυνση και τον κωδικό πρόσβασης",
+  "tvApp.serverNote":
+    "Διεύθυνση, έκδοση, πρόσβαση σε αρχεία και διακοπή του διακομιστή",
+  "tvApp.openFullAppHere": "Άνοιγμα πλήρους εφαρμογής εδώ",
+  "tvApp.openFullAppNote":
+    "Σχεδιασμένη για ποντίκι ή αφή, όχι για τηλεχειριστήριο",
+  "tvApp.shareAdded": "Προστέθηκε: {{share}}",
+  "tvApp.shareRemoved": "Αφαιρέθηκε: {{share}}",
+  "tvApp.shareRemoveNote":
+    "Με την αφαίρεση, το Scryer σταματά να χρησιμοποιεί τον κοινόχρηστο φάκελο και ξεχνά τον λογαριασμό του. Δεν διαγράφεται κανένα αρχείο.",
+  "tvApp.shareGuestHint":
+    "Αν ο διακομιστής ζητά λογαριασμό για αυτόν τον κοινόχρηστο φάκελο, συνδεθείτε με έναν.",
+  "tvApp.more": "Περισσότερα",
+  "tvApp.refreshTitle": "Ανανέωση αυτού του τίτλου",
+  "tvApp.refreshStarted": "Ανανέωση: {{title}}",
+  "tvApp.searchEpisode": "Αναζήτηση αυτού του επεισοδίου",
+  "tvApp.emptyHomeNote": "Προσθέστε τίτλους από τηλέφωνο ή υπολογιστή.",
 };
 
 export default el;

@@ -5,7 +5,10 @@ import { useClient } from "urql";
 import { DEFAULT_DOWNLOAD_CLIENT_DRAFT } from "@/lib/constants/download-clients";
 import { useRefreshInstanceFeatures } from "@/lib/context/instance-features-context";
 import { useTranslate } from "@/lib/context/translate-context";
-import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import {
+  hasGraphQlErrorReason,
+  userFacingGraphQlErrorMessage,
+} from "@/lib/graphql/error-message";
 import {
   completeSetupMutation,
   createDownloadClientMutation,
@@ -13,7 +16,6 @@ import {
   startWeaverLinkMutation,
   unlinkWeaverMutation,
   updateLibraryMutation,
-  updateServiceSettingsMutation,
   updateSetupVisibilitySettingsMutation,
 } from "@/lib/graphql/mutations";
 import {
@@ -23,23 +25,18 @@ import {
   setupStatusQuery,
   setupVisibilitySettingsQuery,
   storageLocationsQuery,
-  tlsSettingsQuery,
   weaverLinkQuery,
 } from "@/lib/graphql/queries";
-import { useDevicePairingOffer } from "@/lib/hooks/use-device-pairing-offer";
-import { useNetworkRestart } from "@/lib/hooks/use-network-restart";
 import type {
   DownloadClientRecord,
   WeaverLink,
 } from "@/lib/types/download-clients";
-import type { ServiceSettings } from "@/lib/types/settings";
 import type { Facet, LibraryRecord } from "@/lib/types/titles";
 import {
   buildDownloadClientDraftFromRecord,
   buildDownloadClientSaveFields,
   normalizeDownloadClientType,
 } from "@/lib/utils/download-clients";
-import { NETWORK_HOST } from "@/lib/utils/network-bind";
 import type { SetupMediaPathField } from "@/lib/utils/setup-media-paths";
 import { saveSetupQualityPrefs } from "@/lib/utils/setup-quality";
 import {
@@ -63,11 +60,17 @@ import {
   type TvSetupMemo,
   type TvSetupStep,
 } from "@/lib/utils/tv-setup";
+import { tvShareAddress } from "@/lib/utils/tv-settings";
 import {
   readWeaverLinkReturn,
   weaverLinkRefusalKey,
 } from "@/lib/utils/weaver-link";
 
+import {
+  type TvToast,
+  TvToastProvider,
+  TvToastView,
+} from "@/components/tv/tv-parts";
 import { TvShareSetup } from "@/components/tv/tv-share-setup";
 import { Frame, TvStageProvider, useRemoteFocus, useStageFit } from "./tv-kit";
 import {
@@ -87,11 +90,8 @@ import {
   WelcomeScreen,
   type FolderEntry,
 } from "./tv-setup-library";
-import {
-  IndexerScreen,
-  PhoneScreen,
-  type PairingReach,
-} from "./tv-setup-pairing";
+import { IndexerScreen, PhoneScreen } from "./tv-setup-pairing";
+import { useTvPairing } from "./use-tv-pairing";
 import "./tv-setup.css";
 
 /** How often a screen that waits on a phone asks the server how far it got. */
@@ -118,17 +118,12 @@ function writeMemo(memo: TvSetupMemo) {
   window.sessionStorage.setItem(TV_SETUP_MEMO_KEY, JSON.stringify(memo));
 }
 
-function refusedBecause(error: unknown, reason: string): boolean {
-  const entries =
-    typeof error === "object" && error !== null && "graphQLErrors" in error
-      ? (error as { graphQLErrors?: unknown }).graphQLErrors
-      : null;
-  return (
-    Array.isArray(entries) &&
-    entries.some(
-      (entry: { extensions?: { reason?: unknown } } | null) =>
-        entry?.extensions?.reason === reason,
-    )
+/** Whether a new folder was refused because it is there already. */
+function folderAlreadyExists(error: unknown): boolean {
+  return hasGraphQlErrorReason(
+    error,
+    "FOLDER_CREATE_ALREADY_EXISTS",
+    "VALIDATION_ERROR",
   );
 }
 
@@ -137,7 +132,16 @@ function defaultLibrary(libraries: readonly LibraryRow[], facet: Facet) {
 }
 
 /** Setup, as a television shows it: every step is driven with the remote. */
-export function TvSetupContainer({ language }: { language: string }) {
+export function TvSetupContainer({
+  language,
+  error: pageError,
+  onErrorShown,
+}: {
+  language: string;
+  /** A failure from outside these screens, to be said on them. */
+  error: string | null;
+  onErrorShown: () => void;
+}) {
   const client = useClient();
   const t = useTranslate();
   const navigate = useNavigate();
@@ -156,6 +160,14 @@ export function TvSetupContainer({ language }: { language: string }) {
     [navigate],
   );
   const back = React.useCallback(() => navigate(-1), [navigate]);
+
+  const [toast, setToast] = React.useState<TvToast | null>(null);
+  const clearToast = React.useCallback(() => setToast(null), []);
+  React.useEffect(() => {
+    if (pageError === null) return;
+    setToast({ text: pageError, bad: true });
+    onErrorShown();
+  }, [pageError, onErrorShown]);
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -310,9 +322,7 @@ export function TvSetupContainer({ language }: { language: string }) {
           name,
         })
         .toPromise();
-      if (failure && !refusedBecause(failure, "FOLDER_CREATE_ALREADY_EXISTS")) {
-        throw failure;
-      }
+      if (failure && !folderAlreadyExists(failure)) throw failure;
       return data?.createFolder.path ?? `${parent.replace(/\/+$/, "")}/${name}`;
     },
     [client],
@@ -625,62 +635,7 @@ export function TvSetupContainer({ language }: { language: string }) {
 
   // ── A phone or laptop ─────────────────────────────────────────────────
   const pairingShown = step === "phone" || step === "indexer";
-  const pairing = useDevicePairingOffer(pairingShown);
-  const restart = useNetworkRestart();
-  const [service, setService] = React.useState<ServiceSettings | null>(null);
-  const [allowing, setAllowing] = React.useState(false);
-  const [reachError, setReachError] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (!pairingShown || service != null) return;
-    let cancelled = false;
-    void client
-      .query<{ serviceSettings: ServiceSettings }>(
-        tlsSettingsQuery,
-        {},
-        { requestPolicy: "network-only" },
-      )
-      .toPromise()
-      .then(({ data }) => {
-        if (!cancelled && data) setService(data.serviceSettings);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [client, pairingShown, service]);
-
-  const allowNetwork = async () => {
-    setAllowing(true);
-    setReachError(null);
-    const { error: failure } = await client
-      .mutation(updateServiceSettingsMutation, {
-        input: { bindHost: NETWORK_HOST },
-      })
-      .toPromise();
-    if (failure) {
-      setReachError(
-        userFacingGraphQlErrorMessage(
-          failure,
-          t("settings.networkSaveError"),
-          t,
-        ),
-      );
-      setAllowing(false);
-      return;
-    }
-    await restart.restart();
-    setAllowing(false);
-  };
-
-  const reach: PairingReach = {
-    offer: pairing.offer,
-    remaining: pairing.remaining,
-    error: reachError ?? restart.error ?? pairing.error,
-    canAllow: service?.bindEditable ?? false,
-    allowing,
-    restart: restart.phase,
-    onAllow: () => void allowNetwork(),
-  };
+  const { reach, pairedCount } = useTvPairing(pairingShown);
 
   // ── What the server says while a phone does the work ──────────────────
   const [status, setStatus] = React.useState<SetupStatus | null>(null);
@@ -842,6 +797,9 @@ export function TvSetupContainer({ language }: { language: string }) {
             onAdded={(share) => {
               setAddedSharePath(share.root);
               void loadLocations().then(setLocations);
+              setToast({
+                text: t("tvApp.shareAdded", { share: tvShareAddress(share) }),
+              });
               back();
             }}
           />
@@ -892,7 +850,7 @@ export function TvSetupContainer({ language }: { language: string }) {
         <IndexerScreen
           reach={reach}
           hasIndexer={status?.hasIndexers === true}
-          pairedCount={pairing.devices?.length ?? null}
+          pairedCount={pairedCount}
           onContinue={() => go("ready")}
           onBack={back}
         />
@@ -914,7 +872,14 @@ export function TvSetupContainer({ language }: { language: string }) {
   return (
     <div className="tvs-root">
       <div ref={stage} className="tvs-stage" style={{ transform: fit }}>
-        <TvStageProvider value={stage}>{screen}</TvStageProvider>
+        <TvStageProvider value={stage}>
+          <TvToastProvider value={setToast}>
+            {screen}
+            {toast ? (
+              <TvToastView toast={toast} stage={stage} onDone={clearToast} />
+            ) : null}
+          </TvToastProvider>
+        </TvStageProvider>
       </div>
     </div>
   );

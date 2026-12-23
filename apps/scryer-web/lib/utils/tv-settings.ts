@@ -1,8 +1,52 @@
+import { serverLabel, SHARE_PORT } from "./network-share-setup.ts";
 import { TV_APP_ROOT, TV_SETTINGS_SEGMENT } from "./tv-app.ts";
 import type { StorageLocation } from "./tv-setup.ts";
 
 /** Where the TV's own settings and the server's state are shown. */
 export const TV_SETTINGS_PATH = `${TV_APP_ROOT}/${TV_SETTINGS_SEGMENT}`;
+
+/**
+ * The address the Android app answers with its own screen: the server's
+ * address, version and file access, and starting or stopping it.
+ */
+export const TV_SERVER_SCREEN_PATH = "/device/server";
+
+/** What opens over the settings as a step in the history, so BACK closes it. */
+export const TV_SETTINGS_PANELS = ["phone"] as const;
+export type TvSettingsPanel = (typeof TV_SETTINGS_PANELS)[number];
+
+/** The state of the history entry that has `tvPanel` open. */
+export function tvSettingsPanelState(tvPanel: TvSettingsPanel): {
+  tvPanel: TvSettingsPanel;
+} {
+  return { tvPanel };
+}
+
+/** The panel a history entry has open, or null when it has none. */
+export function tvSettingsPanel(state: unknown): TvSettingsPanel | null {
+  const named =
+    typeof state === "object" && state !== null && "tvPanel" in state
+      ? state.tvPanel
+      : null;
+  return TV_SETTINGS_PANELS.find((panel) => panel === named) ?? null;
+}
+
+/** The server a share is on, with its port when that is not the usual one. */
+export function tvShareServer(share: { host: string; port: number }): string {
+  return serverLabel({
+    host: share.host,
+    port: share.port === SHARE_PORT ? null : share.port,
+  });
+}
+
+/** A share as an address: `//nas/Media`, `//nas:4445/Media`. */
+export function tvShareAddress(share: {
+  host: string;
+  port: number;
+  share: string;
+}): string {
+  return `//${tvShareServer(share)}/${share.share}`;
+}
 
 /** A library folder and the disk behind it, as the server reports it. */
 export type TvStorageRoot = {
@@ -66,6 +110,25 @@ export function tvStorageRows(roots: readonly TvStorageRoot[]): TvStorageRow[] {
     });
   }
   return [...rows.values()];
+}
+
+const TONE_ORDER: Record<TvStorageTone, number> = { bad: 0, warn: 1, idle: 2 };
+
+/**
+ * The rows a screen has room for, and how many it leaves out. When some are
+ * left out the disks that need a look are kept first.
+ */
+export function tvStorageShown(
+  rows: readonly TvStorageRow[],
+  room: number,
+): { shown: TvStorageRow[]; hidden: number } {
+  if (rows.length <= room) return { shown: [...rows], hidden: 0 };
+  return {
+    shown: rows
+      .toSorted((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone])
+      .slice(0, room),
+    hidden: rows.length - room,
+  };
 }
 
 /** A library folder as a storage location and the folders below it. */

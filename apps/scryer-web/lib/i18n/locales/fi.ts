@@ -17148,15 +17148,9 @@ const fi: LocaleDictionary = {
   "tvApp.saveFailed": "Tallennus ei onnistunut",
   "tvApp.loadFailed": "Lataus ei onnistunut",
   "tvApp.emptyHome": "Kirjastosi on tyhjä",
-  "tvApp.emptyHomeNote": "Lisää nimikkeitä puhelimella tai tietokoneella tai avaa koko sovellus tästä.",
-  "tvApp.openFullApp": "Avaa koko sovellus",
   "tvApp.emptyLibrary": "Täällä ei ole vielä mitään",
   "tvApp.emptyLibraryNote": "Lisäämäsi nimikkeet näkyvät täällä.",
-  "tvApp.emptyFilter": "Mikään ei vastaa tätä suodatinta",
   "tvApp.titleGone": "Tämä nimike ei ole enää kirjastossa",
-  "tvApp.sortTitle": "Nimi, A–Ö",
-  "tvApp.sortAdded": "Uusimmat ensin",
-  "tvApp.sortYear": "Vuosi, uusimmat ensin",
   "tvApp.titlesCount": "Nimikkeitä: {{count}}",
   "tvApp.onDisk": "Levyllä: {{size}}",
   "tvApp.noFile": "Ei vielä tiedostoa",
@@ -17166,7 +17160,6 @@ const fi: LocaleDictionary = {
   "tvApp.specials": "Erikoisjaksot",
   "tvApp.episodesHave": "Jaksoja: {{have}} / {{expected}}",
   "tvApp.activityEmpty": "Mitään ei ladata",
-  "tvApp.activityEmptyNote": "Lataukset ja tuonnit näkyvät täällä, kun ne ovat käynnissä.",
   "tvApp.timeLeft": "{{time}} jäljellä",
   "tvApp.searchPrompt": "Etsi nimike kirjastostasi tai uusi lisättäväksi",
   "tvApp.searchNew": "Ei vielä kirjastossasi",
@@ -17235,6 +17228,34 @@ const fi: LocaleDictionary = {
   "networkShares.connectedAs": "Yhdistetty käyttäjänä {{username}}.",
   "networkShares.useAccount": "Käytä tiliä",
   "networkShares.typeShare": "Kirjoita jaon nimi",
+  "tvApp.comingUp": "Tulossa",
+  "tvApp.recentlyFinished": "Äskettäin päättyneet",
+  "tvApp.recentSearches": "Viimeisimmät haut",
+  "tvApp.removeRecentSearch": "Poista ”{{text}}” viimeisimmistä hauista",
+  "tvApp.downloadNoTitle":
+    "”{{name}}” ei liity mihinkään kirjastosi nimikkeeseen",
+  "tvApp.activityEmptyNote":
+    "Lataukset ja tuonnit näkyvät täällä, kun ne ovat käynnissä ja kun ne ovat päättyneet.",
+  "tvApp.moreOptions": "Lisää valintoja",
+  "tvApp.phoneSetup": "Määritä puhelimella tai tietokoneella",
+  "tvApp.phoneSetupNote": "Koko Scryer, näppäimistöllä",
+  "tvApp.phoneShareNote": "Kirjoita osoite ja salasana mieluummin siellä",
+  "tvApp.serverNote":
+    "Osoite, versio, tiedostojen käyttö ja palvelimen pysäytys",
+  "tvApp.openFullAppHere": "Avaa koko sovellus tässä",
+  "tvApp.openFullAppNote":
+    "Tehty hiirelle tai kosketukselle, ei kaukosäätimelle",
+  "tvApp.shareAdded": "Lisätty: {{share}}",
+  "tvApp.shareRemoved": "Poistettu: {{share}}",
+  "tvApp.shareRemoveNote":
+    "Kun jako poistetaan, Scryer lakkaa käyttämästä sitä ja unohtaa sen tilin. Yhtään tiedostoa ei poisteta.",
+  "tvApp.shareGuestHint":
+    "Jos palvelin vaatii tilin tähän jakoon, kirjaudu sisään tilillä.",
+  "tvApp.more": "Lisää",
+  "tvApp.refreshTitle": "Päivitä tämä nimike",
+  "tvApp.refreshStarted": "Päivitetään: {{title}}",
+  "tvApp.searchEpisode": "Etsi tämä jakso",
+  "tvApp.emptyHomeNote": "Lisää nimikkeitä puhelimella tai tietokoneella.",
 };
 
 export default fi;

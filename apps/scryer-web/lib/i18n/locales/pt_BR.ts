@@ -17370,15 +17370,9 @@ const pt_BR: LocaleDictionary = {
   "tvApp.saveFailed": "Não foi possível salvar",
   "tvApp.loadFailed": "Não foi possível carregar",
   "tvApp.emptyHome": "Sua biblioteca está vazia",
-  "tvApp.emptyHomeNote": "Adicione títulos por um celular ou computador, ou abra aqui o aplicativo completo.",
-  "tvApp.openFullApp": "Abrir o aplicativo completo",
   "tvApp.emptyLibrary": "Nada aqui ainda",
   "tvApp.emptyLibraryNote": "Os títulos que você adicionar aparecem aqui.",
-  "tvApp.emptyFilter": "Nada corresponde a este filtro",
   "tvApp.titleGone": "Este título não está mais na biblioteca",
-  "tvApp.sortTitle": "Título, de A a Z",
-  "tvApp.sortAdded": "Mais recentes primeiro",
-  "tvApp.sortYear": "Ano, mais recentes primeiro",
   "tvApp.titlesCount": "Títulos: {{count}}",
   "tvApp.onDisk": "Em disco: {{size}}",
   "tvApp.noFile": "Nenhum arquivo ainda",
@@ -17388,7 +17382,6 @@ const pt_BR: LocaleDictionary = {
   "tvApp.specials": "Especiais",
   "tvApp.episodesHave": "Episódios: {{have}} de {{expected}}",
   "tvApp.activityEmpty": "Nada está sendo baixado",
-  "tvApp.activityEmptyNote": "Downloads e importações aparecem aqui enquanto estão em andamento.",
   "tvApp.timeLeft": "{{time}} restantes",
   "tvApp.searchPrompt": "Encontre um título na sua biblioteca ou um novo para adicionar",
   "tvApp.searchNew": "Ainda não está na sua biblioteca",
@@ -17457,6 +17450,33 @@ const pt_BR: LocaleDictionary = {
   "networkShares.connectedAs": "Conectado como {{username}}.",
   "networkShares.useAccount": "Usar uma conta",
   "networkShares.typeShare": "Digite o nome do compartilhamento",
+  "tvApp.comingUp": "Em breve",
+  "tvApp.recentlyFinished": "Concluídos recentemente",
+  "tvApp.recentSearches": "Buscas recentes",
+  "tvApp.removeRecentSearch": "Remover “{{text}}” das buscas recentes",
+  "tvApp.downloadNoTitle":
+    "“{{name}}” não está vinculado a um título da sua biblioteca",
+  "tvApp.activityEmptyNote":
+    "Downloads e importações aparecem aqui enquanto estão em andamento e depois de concluídos.",
+  "tvApp.moreOptions": "Mais opções",
+  "tvApp.phoneSetup": "Configurar no celular ou computador",
+  "tvApp.phoneSetupNote": "Tudo no Scryer, com um teclado",
+  "tvApp.phoneShareNote": "Digite o endereço e a senha por lá",
+  "tvApp.serverNote": "Endereço, versão, acesso a arquivos e parar o servidor",
+  "tvApp.openFullAppHere": "Abrir o aplicativo completo aqui",
+  "tvApp.openFullAppNote":
+    "Feito para mouse ou toque, não para controle remoto",
+  "tvApp.shareAdded": "{{share}} adicionado",
+  "tvApp.shareRemoved": "{{share}} removido",
+  "tvApp.shareRemoveNote":
+    "Ao remover, o Scryer deixa de usar o compartilhamento e esquece a conta dele. Nenhum arquivo é excluído.",
+  "tvApp.shareGuestHint":
+    "Se o servidor exigir uma conta para este compartilhamento, entre com uma.",
+  "tvApp.more": "Mais",
+  "tvApp.refreshTitle": "Atualizar este título",
+  "tvApp.refreshStarted": "Atualizando {{title}}",
+  "tvApp.searchEpisode": "Procurar este episódio",
+  "tvApp.emptyHomeNote": "Adicione títulos por um celular ou computador.",
 };
 
 export default pt_BR;

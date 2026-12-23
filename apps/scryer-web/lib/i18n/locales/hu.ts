@@ -17214,15 +17214,9 @@ const hu: LocaleDictionary = {
   "tvApp.saveFailed": "Nem sikerült menteni",
   "tvApp.loadFailed": "Nem sikerült betölteni",
   "tvApp.emptyHome": "A könyvtárad üres",
-  "tvApp.emptyHomeNote": "Adj hozzá címeket telefonról vagy számítógépről, vagy nyisd meg itt a teljes alkalmazást.",
-  "tvApp.openFullApp": "A teljes alkalmazás megnyitása",
   "tvApp.emptyLibrary": "Itt még nincs semmi",
   "tvApp.emptyLibraryNote": "A hozzáadott címek itt jelennek meg.",
-  "tvApp.emptyFilter": "Semmi sem felel meg ennek a szűrőnek",
   "tvApp.titleGone": "Ez a cím már nincs a könyvtárban",
-  "tvApp.sortTitle": "Cím, A–Z",
-  "tvApp.sortAdded": "Legújabb elöl",
-  "tvApp.sortYear": "Év, legújabb elöl",
   "tvApp.titlesCount": "Címek: {{count}}",
   "tvApp.onDisk": "Lemezen: {{size}}",
   "tvApp.noFile": "Még nincs fájl",
@@ -17232,7 +17226,6 @@ const hu: LocaleDictionary = {
   "tvApp.specials": "Különkiadások",
   "tvApp.episodesHave": "Epizódok: {{have}} / {{expected}}",
   "tvApp.activityEmpty": "Nincs folyamatban letöltés",
-  "tvApp.activityEmptyNote": "A letöltések és az importálások itt jelennek meg, amíg futnak.",
   "tvApp.timeLeft": "{{time}} van hátra",
   "tvApp.searchPrompt": "Keressen egy címet a könyvtárában, vagy egy újat a hozzáadáshoz",
   "tvApp.searchNew": "Még nincs a könyvtárában",
@@ -17301,6 +17294,34 @@ const hu: LocaleDictionary = {
   "networkShares.connectedAs": "Csatlakozva mint {{username}}.",
   "networkShares.useAccount": "Fiók használata",
   "networkShares.typeShare": "Írja be a megosztás nevét",
+  "tvApp.comingUp": "Hamarosan",
+  "tvApp.recentlyFinished": "Nemrég befejeződött",
+  "tvApp.recentSearches": "Legutóbbi keresések",
+  "tvApp.removeRecentSearch":
+    "„{{text}}” eltávolítása a legutóbbi keresések közül",
+  "tvApp.downloadNoTitle":
+    "„{{name}}” nem kapcsolódik a könyvtárad egyik címéhez sem",
+  "tvApp.activityEmptyNote":
+    "A letöltések és az importálások itt jelennek meg, amíg futnak, és miután befejeződtek.",
+  "tvApp.moreOptions": "További lehetőségek",
+  "tvApp.phoneSetup": "Beállítás telefonon vagy számítógépen",
+  "tvApp.phoneSetupNote": "A teljes Scryer, billentyűzettel",
+  "tvApp.phoneShareNote": "A címet és a jelszót inkább ott írd be",
+  "tvApp.serverNote": "Cím, verzió, fájlhozzáférés és a szerver leállítása",
+  "tvApp.openFullAppHere": "A teljes alkalmazás megnyitása itt",
+  "tvApp.openFullAppNote":
+    "Egérhez vagy érintéshez készült, nem távirányítóhoz",
+  "tvApp.shareAdded": "Hozzáadva: {{share}}",
+  "tvApp.shareRemoved": "Eltávolítva: {{share}}",
+  "tvApp.shareRemoveNote":
+    "Eltávolítás után a Scryer nem használja többé a megosztást, és elfelejti a fiókját. Egyetlen fájl sem törlődik.",
+  "tvApp.shareGuestHint":
+    "Ha a szerver fiókot kér ehhez a megosztáshoz, jelentkezz be eggyel.",
+  "tvApp.more": "Továbbiak",
+  "tvApp.refreshTitle": "Cím frissítése",
+  "tvApp.refreshStarted": "Frissítés: {{title}}",
+  "tvApp.searchEpisode": "Epizód keresése",
+  "tvApp.emptyHomeNote": "Adj hozzá címeket telefonról vagy számítógépről.",
 };
 
 export default hu;

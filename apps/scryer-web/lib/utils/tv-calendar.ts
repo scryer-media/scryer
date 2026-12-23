@@ -1,4 +1,5 @@
 import {
+  episodeNumberLabel,
   groupEpisodeRuns,
   type CalendarRunEpisode,
   type WithRun,
@@ -130,4 +131,36 @@ export function tvCalendarReady(states: readonly string[]): boolean {
         return false;
     }
   });
+}
+
+/** A show's season as the calendar needs it: enough to find it by number. */
+export type TvSeasonPlace = {
+  id: string;
+  collectionType: string;
+  collectionIndex: string;
+};
+
+/** The id of the season an episode belongs to; null when it is not listed. */
+export function tvSeasonIdFor(
+  seasons: readonly TvSeasonPlace[],
+  seasonNumber: string | null,
+): string | null {
+  const wanted = seasonNumber?.trim() ? Number(seasonNumber) : NaN;
+  if (!Number.isInteger(wanted)) return null;
+  const match = seasons.find((season) =>
+    wanted === 0
+      ? season.collectionType === "SPECIALS"
+      : season.collectionType === "SEASON" &&
+        Number(season.collectionIndex) === wanted,
+  );
+  return match?.id ?? null;
+}
+
+/** `S2E5`, `S2E5-7` for a run, `E5` without a season; null without a number. */
+export function tvEpisodeCode<T extends CalendarRunEpisode>(
+  entry: WithRun<T>,
+): string | null {
+  const number = episodeNumberLabel(entry);
+  if (!number) return null;
+  return entry.seasonNumber ? `S${entry.seasonNumber}E${number}` : `E${number}`;
 }

@@ -7456,11 +7456,10 @@ export const pairedDevicesQuery = `query PairedDevices {
 
 /** A row or a grid page of posters. The totals are read with a page that asks. */
 export const tvTitlesQuery = `query TvTitles(
-  $facet: MediaFacetValue!, $filter: TitleCatalogFilterInput,
-  $sort: TitleCatalogSortInput, $limit: Int!, $offset: Int!,
-  $withTotals: Boolean! = false
+  $facet: MediaFacetValue!, $sort: TitleCatalogSortInput,
+  $limit: Int!, $offset: Int!, $withTotals: Boolean! = false
 ) {
-  titles(facet: $facet, filter: $filter, sort: $sort, limit: $limit, offset: $offset) {
+  titles(facet: $facet, sort: $sort, limit: $limit, offset: $offset) {
     items {
       id
       name
@@ -7486,7 +7485,6 @@ export const tvTitleQuery = `query TvTitle($id: ID!, $withFiles: Boolean!, $with
     name
     facet
     libraryId
-    libraryName
     year
     overview
     posterUrl
@@ -7494,13 +7492,9 @@ export const tvTitleQuery = `query TvTitle($id: ID!, $withFiles: Boolean!, $with
     runtimeMinutes
     monitored
     certificationLabel
-    createdAt
-    sizeBytes
     mediaResolution
     mediaHdr
     mediaAudioCodec
-    episodesOnDisk
-    episodesExpected
     ratings {
       rating
     }
@@ -7531,6 +7525,7 @@ export const tvTitleQuery = `query TvTitle($id: ID!, $withFiles: Boolean!, $with
       monitored
       episodesOnDisk
       episodesExpected
+      episodesAired
     }
   }
 }`;
@@ -7577,9 +7572,7 @@ export const tvDownloadsQuery = `query TvDownloads($limit: Int!, $filters: [Down
       titleId
       titleName
       facet
-      displayState
       progressPercent
-      remainingSeconds
     }
     totalCount
   }
@@ -7599,6 +7592,23 @@ export const tvActivityQuery = `query TvActivity($limit: Int!, $filters: [Downlo
       clientName
     }
     totalCount
+  }
+}`;
+
+/** The newest finished downloads, for the list under the running ones. */
+export const tvFinishedQuery = `query TvFinished($filter: TitleHistoryFilterInput!) {
+  titleHistory(filter: $filter) {
+    items {
+      id
+      titleId
+      titleName
+      displayTitle
+      facet
+      posterUrl
+      eventType
+      quality
+      occurredAt
+    }
   }
 }`;
 
@@ -7661,9 +7671,28 @@ export const tvCalendarQuery = `query TvCalendar($startDate: Date!, $endDate: Da
   }
 }`;
 
+/** A show's seasons by number, to open the one a calendar episode is in. */
+export const tvSeasonPlacesQuery = `query TvSeasonPlaces($id: ID!) {
+  title(id: $id) {
+    id
+    collections {
+      id
+      collectionType
+      collectionIndex
+    }
+  }
+}`;
+
 /** The TV settings screen's heading. */
 export const tvSettingsQuery = `query TvSettings {
   scryerVersion
+}`;
+
+/** Whether the TV can let other devices on the network reach Scryer. */
+export const tvNetworkChoiceQuery = `query TvNetworkChoice {
+  serviceSettings {
+    bindEditable
+  }
 }`;
 
 /** The folders a TV lists under Storage: where, whose, and how full. */
@@ -7685,9 +7714,17 @@ export const tvSeasonQuery = `query TvSeason($id: ID!) {
       episodeNumber
       title
       airDate
+      overview
       imageUrl
+      monitored
       mediaAvailability {
         state
+      }
+      playbackLinks {
+        connectionId
+        displayName
+        href
+        appHref
       }
     }
   }

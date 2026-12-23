@@ -218,6 +218,63 @@ test("a wide row under a small button is in line, not a diagonal", () => {
   assert.equal(nextFocusIndex(boxes, 3, "left"), 0);
 });
 
+test("up and down take each row in turn, at the nearest item", () => {
+  const item = (
+    strip: number,
+    left: number,
+    top: number,
+    rest: Partial<FocusBox> = {},
+  ): FocusBox => ({
+    left,
+    top,
+    right: left + 213,
+    bottom: top + 320,
+    strip,
+    ...rest,
+  });
+  const pill = (strip: number, left: number, top: number) =>
+    item(strip, left, top + 126, {
+      right: left + 140,
+      bottom: top + 194,
+      aside: true,
+    });
+  const boxes = [
+    // A long row, a row of one with its "See all", and another long row.
+    item(1, 176, 0),
+    item(1, 416, 0),
+    item(1, 656, 0),
+    item(1, 896, 0),
+    item(2, 176, 440),
+    pill(2, 446, 440),
+    item(3, 176, 880),
+    item(3, 416, 880),
+    item(3, 656, 880),
+  ];
+  // The row's own item is taken, not its "See all", even right above it.
+  assert.equal(nextFocusIndex(boxes, 2, "down"), 4);
+  assert.equal(nextFocusIndex(boxes, 1, "down"), 4);
+  // The short row is not skipped for a longer one further on.
+  assert.equal(nextFocusIndex(boxes, 3, "down"), 4);
+  assert.equal(nextFocusIndex(boxes, 8, "up"), 4);
+  // "See all" is reached along its own row, and left by position.
+  assert.equal(nextFocusIndex(boxes, 4, "right"), 5);
+  assert.equal(nextFocusIndex(boxes, 5, "down"), 7);
+  assert.equal(nextFocusIndex(boxes, 5, "up"), 1);
+  // The end of a row is an end, not a step into another row.
+  assert.equal(nextFocusIndex(boxes, 5, "right"), null);
+  assert.equal(nextFocusIndex(boxes, 8, "down"), null);
+});
+
+test("a strip's first item leads left to the side menu at any height", () => {
+  const boxes: FocusBox[] = [
+    { left: 22, top: 100, right: 90, bottom: 168, edge: true },
+    { left: 176, top: 700, right: 389, bottom: 1020, strip: 1 },
+    { left: 416, top: 700, right: 629, bottom: 1020, strip: 1 },
+  ];
+  assert.equal(nextFocusIndex(boxes, 1, "left"), 0);
+  assert.equal(nextFocusIndex(boxes, 2, "left"), 1);
+});
+
 test("setup moves a fresh root, keeps an operator's roots, and never drops one", () => {
   const fresh = [{ id: "a", path: "/data/movies", isDefault: true }];
   assert.deepEqual(rootsWithLibraryFolder(fresh, true, "/usb/Scryer/Movies"), [

@@ -3,24 +3,25 @@ import test from "node:test";
 
 import {
   fileNameOf,
+  isLongArtName,
   needsNextPage,
   newestTitle,
-  nextTvLibrarySort,
   opensTvHome,
   parseTvRoute,
   TV_ACTIVITY_PATH,
   TV_DOWNLOAD_STATES,
   TV_DOWNLOAD_STATE_KEYS,
   TV_SHARE_PATH,
+  TV_TOAST_BOTTOM,
   tvDownloadState,
   tvDownloadTone,
   tvBadges,
-  tvLibraryFilterInput,
   tvLibraryPath,
   tvLibrarySortInput,
   tvSeasonNumber,
   tvSeasons,
   tvTitlePath,
+  tvToastBottom,
 } from "./tv-app.ts";
 
 const VIEWS = ["movies", "series", "anime"];
@@ -81,13 +82,7 @@ test("the next page is read two rows before the end", () => {
   assert.equal(needsNextPage(-1, 63), false);
 });
 
-test("each library filter and sort has its own request", () => {
-  assert.equal(tvLibraryFilterInput("all"), null);
-  assert.deepEqual(tvLibraryFilterInput("missing"), {
-    presences: ["MISSING", "PARTIAL"],
-  });
-  assert.deepEqual(tvLibraryFilterInput("monitored"), { monitored: true });
-  assert.deepEqual(tvLibraryFilterInput("unmonitored"), { monitored: false });
+test("the library is by title and a home row by newest", () => {
   assert.deepEqual(tvLibrarySortInput("title"), {
     key: "TITLE",
     direction: "ASC",
@@ -96,8 +91,6 @@ test("each library filter and sort has its own request", () => {
     key: "ADDED",
     direction: "DESC",
   });
-  assert.equal(nextTvLibrarySort("title"), "added");
-  assert.equal(nextTvLibrarySort("year"), "title");
 });
 
 test("the newest title across the rows is found", () => {
@@ -182,4 +175,36 @@ test("the address where a share is added is its own screen", () => {
     parseTvRoute(TV_SHARE_PATH, ["movies"], (view) => view === "movies"),
     { kind: "share" },
   );
+});
+
+test("a message never stands on what the remote is on", () => {
+  const stage = { width: 1920, height: 1080 };
+  const toast = { width: 900, height: 100 };
+  const at = (left: number, top: number, w: number, h: number) => ({
+    left,
+    top,
+    right: left + w,
+    bottom: top + h,
+  });
+  assert.equal(tvToastBottom(stage, toast, null), TV_TOAST_BOTTOM);
+  // Far above it, or beside it: the message rests at the bottom.
+  for (const focus of [at(168, 200, 1600, 130), at(168, 700, 213, 320)]) {
+    assert.equal(tvToastBottom(stage, toast, focus), TV_TOAST_BOTTOM);
+  }
+  // Under it: the message stands clear above.
+  const row = at(168, 900, 1600, 130);
+  const bottom = tvToastBottom(stage, toast, row);
+  assert.ok(stage.height - bottom < row.top);
+  assert.ok(stage.height - bottom - toast.height >= 0);
+  // No room above something as tall as the screen.
+  assert.equal(
+    tvToastBottom(stage, toast, at(168, 20, 1600, 1040)),
+    TV_TOAST_BOTTOM,
+  );
+});
+
+test("a long name or word is set smaller on a poster without artwork", () => {
+  assert.equal(isLongArtName("Low Orbit"), false);
+  assert.equal(isLongArtName("The Long Road Out Of Glass Harbor"), true);
+  assert.equal(isLongArtName("Counterintelligence"), true);
 });

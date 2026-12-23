@@ -169,53 +169,11 @@ export function needsNextPage(
   return focusIndex >= 0 && focusIndex >= loaded - columns * 2;
 }
 
-export const TV_LIBRARY_FILTERS = [
-  "all",
-  "missing",
-  "monitored",
-  "unmonitored",
-] as const;
-export type TvLibraryFilter = (typeof TV_LIBRARY_FILTERS)[number];
-
-export const TV_LIBRARY_FILTER_KEYS: Readonly<Record<TvLibraryFilter, string>> =
-  {
-    all: "dashboard.viewAll",
-    missing: "episode.missing",
-    monitored: "title.monitored",
-    unmonitored: "title.unmonitored",
-  };
-
-export type TvTitleFilterInput = {
-  monitored?: boolean;
-  presences?: Array<"MISSING" | "PARTIAL" | "COMPLETE">;
-};
-
-export function tvLibraryFilterInput(
-  filter: TvLibraryFilter,
-): TvTitleFilterInput | null {
-  switch (filter) {
-    case "all":
-      return null;
-    case "missing":
-      return { presences: ["MISSING", "PARTIAL"] };
-    case "monitored":
-      return { monitored: true };
-    case "unmonitored":
-      return { monitored: false };
-  }
-}
-
-export const TV_LIBRARY_SORTS = ["title", "added", "year"] as const;
-export type TvLibrarySort = (typeof TV_LIBRARY_SORTS)[number];
-
-export const TV_LIBRARY_SORT_KEYS: Readonly<Record<TvLibrarySort, string>> = {
-  title: "tvApp.sortTitle",
-  added: "tvApp.sortAdded",
-  year: "tvApp.sortYear",
-};
+/** The orders the TV reads titles in: the library's own, and a home row's. */
+export type TvLibrarySort = "title" | "added";
 
 export type TvTitleSortInput = {
-  key: "TITLE" | "ADDED" | "YEAR";
+  key: "TITLE" | "ADDED";
   direction: "ASC" | "DESC";
 };
 
@@ -225,15 +183,7 @@ export function tvLibrarySortInput(sort: TvLibrarySort): TvTitleSortInput {
       return { key: "TITLE", direction: "ASC" };
     case "added":
       return { key: "ADDED", direction: "DESC" };
-    case "year":
-      return { key: "YEAR", direction: "DESC" };
   }
-}
-
-/** The sort after this one; the sort button steps through them in a ring. */
-export function nextTvLibrarySort(sort: TvLibrarySort): TvLibrarySort {
-  const at = TV_LIBRARY_SORTS.indexOf(sort);
-  return TV_LIBRARY_SORTS[(at + 1) % TV_LIBRARY_SORTS.length];
 }
 
 /** The newest title among the home rows; it is the one shown large. */
@@ -305,4 +255,51 @@ export function tvSeasonNumber(season: TvSeason): number | null {
 export function fileNameOf(path: string): string {
   const parts = path.split(/[\\/]/).filter(Boolean);
   return parts[parts.length - 1] ?? path;
+}
+
+/** A box on the stage, in stage units. */
+export type TvBox = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
+/** Clear space under a message, and between it and what the remote is on. */
+export const TV_TOAST_BOTTOM = 56;
+const TV_TOAST_GAP = 28;
+
+/**
+ * How far from the bottom of the stage a message stands. It rests at the
+ * bottom, in the middle; when that would cover what the remote is on, it
+ * stands just above it instead.
+ */
+export function tvToastBottom(
+  stage: { width: number; height: number },
+  toast: { width: number; height: number },
+  focus: TvBox | null,
+): number {
+  if (!focus) return TV_TOAST_BOTTOM;
+  const left = (stage.width - toast.width) / 2;
+  const top = stage.height - TV_TOAST_BOTTOM - toast.height;
+  const clear =
+    focus.right <= left ||
+    focus.left >= left + toast.width ||
+    focus.bottom + TV_TOAST_GAP <= top ||
+    focus.top >= stage.height - TV_TOAST_BOTTOM;
+  if (clear) return TV_TOAST_BOTTOM;
+  const above = stage.height - focus.top + TV_TOAST_GAP;
+  // Something as tall as the screen leaves no room above it.
+  return above + toast.height <= stage.height ? above : TV_TOAST_BOTTOM;
+}
+
+/** Past this many letters a name on a poster without artwork is set smaller. */
+const TV_ART_NAME_LONG = 22;
+
+/** Whether a name needs the smaller of the two sizes on a blank poster. */
+export function isLongArtName(name: string): boolean {
+  return (
+    name.length > TV_ART_NAME_LONG ||
+    name.split(/\s+/).some((word) => word.length > 10)
+  );
 }

@@ -11,6 +11,8 @@ import {
   tvCalendarReady,
   tvDayDate,
   tvDayKey,
+  tvEpisodeCode,
+  tvSeasonIdFor,
   type TvCalendarEntry,
 } from "./tv-calendar.ts";
 
@@ -140,5 +142,30 @@ test("the calendar has its own route", () => {
   assert.deepEqual(
     parseTvRoute(TV_CALENDAR_PATH, [], () => false),
     { kind: "calendar" },
+  );
+});
+
+test("an episode's season is found by its number", () => {
+  const seasons = [
+    { id: "arc", collectionType: "ARC", collectionIndex: "2" },
+    { id: "two", collectionType: "SEASON", collectionIndex: "2" },
+    { id: "extra", collectionType: "SPECIALS", collectionIndex: "0" },
+  ];
+  assert.equal(tvSeasonIdFor(seasons, "2"), "two");
+  assert.equal(tvSeasonIdFor(seasons, "0"), "extra");
+  assert.equal(tvSeasonIdFor(seasons, "3"), null);
+  assert.equal(tvSeasonIdFor(seasons, null), null);
+  assert.equal(tvSeasonIdFor(seasons, ""), null);
+});
+
+test("an episode's code names its season when it has one", () => {
+  assert.equal(tvEpisodeCode(entry("a", "2026-12-30")), "S1E1");
+  assert.equal(
+    tvEpisodeCode(entry("a", "2026-12-30", { seasonNumber: null })),
+    "E1",
+  );
+  assert.equal(
+    tvEpisodeCode(entry("a", "2026-12-30", { episodeNumber: null })),
+    null,
   );
 });

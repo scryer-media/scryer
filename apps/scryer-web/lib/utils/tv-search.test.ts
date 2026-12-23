@@ -3,11 +3,14 @@ import { test } from "node:test";
 
 import { parseTvRoute } from "./tv-app.ts";
 import {
+  parseTvRecentSearches,
+  TV_RECENT_SEARCHES,
   TV_SEARCH_PATH,
   tvOwnedKeys,
   tvOwnershipQuestion,
   tvSearchSections,
   tvSearchText,
+  withTvRecentSearch,
 } from "./tv-search.ts";
 
 const ALL = [
@@ -83,5 +86,29 @@ test("the ownership question names each id once", () => {
       series: [{ tvdbId: "1" }, { tvdbId: " ", smgId: 12 }],
     }),
     { smg: ["11", "12"], tvdb: ["1"] },
+  );
+});
+
+test("recent searches are bounded, newest first and not repeated", () => {
+  assert.deepEqual(withTvRecentSearch(["Low Orbit", "salt"], "low orbit"), [
+    "low orbit",
+    "salt",
+  ]);
+  let recent: string[] = [];
+  for (let at = 0; at < TV_RECENT_SEARCHES + 3; at += 1) {
+    recent = withTvRecentSearch(recent, `search ${at}`);
+  }
+  assert.equal(recent.length, TV_RECENT_SEARCHES);
+  assert.equal(recent[0], `search ${TV_RECENT_SEARCHES + 2}`);
+  assert.deepEqual(withTvRecentSearch(["salt"], "x".repeat(500)), ["salt"]);
+});
+
+test("stored searches that make no sense are dropped", () => {
+  assert.deepEqual(parseTvRecentSearches(null), []);
+  assert.deepEqual(parseTvRecentSearches("{"), []);
+  assert.deepEqual(parseTvRecentSearches('{"a":1}'), []);
+  assert.deepEqual(
+    parseTvRecentSearches(JSON.stringify(["salt", 4, "", "a", " pad "])),
+    ["salt"],
   );
 });

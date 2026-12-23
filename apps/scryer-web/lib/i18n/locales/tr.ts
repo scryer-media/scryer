@@ -16928,15 +16928,9 @@ const tr: LocaleDictionary = {
   "tvApp.saveFailed": "Kaydedilemedi",
   "tvApp.loadFailed": "Yüklenemedi",
   "tvApp.emptyHome": "Kitaplığınız boş",
-  "tvApp.emptyHomeNote": "Telefondan veya bilgisayardan içerik ekleyin ya da tam uygulamayı burada açın.",
-  "tvApp.openFullApp": "Tam uygulamayı aç",
   "tvApp.emptyLibrary": "Henüz burada bir şey yok",
   "tvApp.emptyLibraryNote": "Eklediğiniz içerikler burada görünür.",
-  "tvApp.emptyFilter": "Bu filtreyle eşleşen bir şey yok",
   "tvApp.titleGone": "Bu içerik artık kitaplıkta değil",
-  "tvApp.sortTitle": "Ad, A'dan Z'ye",
-  "tvApp.sortAdded": "Önce en yeniler",
-  "tvApp.sortYear": "Yıl, önce en yeniler",
   "tvApp.titlesCount": "İçerik: {{count}}",
   "tvApp.onDisk": "Diskte: {{size}}",
   "tvApp.noFile": "Henüz dosya yok",
@@ -16946,7 +16940,6 @@ const tr: LocaleDictionary = {
   "tvApp.specials": "Özel bölümler",
   "tvApp.episodesHave": "Bölümler: {{have}} / {{expected}}",
   "tvApp.activityEmpty": "Hiçbir şey indirilmiyor",
-  "tvApp.activityEmptyNote": "İndirmeler ve içe aktarmalar sürerken burada görünür.",
   "tvApp.timeLeft": "{{time}} kaldı",
   "tvApp.searchPrompt": "Kitaplığınızda bir içerik veya eklenecek yeni bir içerik bulun",
   "tvApp.searchNew": "Henüz kitaplığınızda değil",
@@ -17015,6 +17008,33 @@ const tr: LocaleDictionary = {
   "networkShares.connectedAs": "{{username}} olarak bağlanıldı.",
   "networkShares.useAccount": "Hesap kullan",
   "networkShares.typeShare": "Paylaşımın adını yazın",
+  "tvApp.comingUp": "Yakında",
+  "tvApp.recentlyFinished": "Son tamamlananlar",
+  "tvApp.recentSearches": "Son aramalar",
+  "tvApp.removeRecentSearch": "“{{text}}” aramasını son aramalardan kaldır",
+  "tvApp.downloadNoTitle":
+    "“{{name}}” kitaplığınızdaki bir içeriğe bağlı değil",
+  "tvApp.activityEmptyNote":
+    "İndirmeler ve içe aktarmalar sürerken ve tamamlandıktan sonra burada görünür.",
+  "tvApp.moreOptions": "Diğer seçenekler",
+  "tvApp.phoneSetup": "Telefonunuzda veya bilgisayarınızda ayarlayın",
+  "tvApp.phoneSetupNote": "Scryer'daki her şey, klavyeyle",
+  "tvApp.phoneShareNote": "Adresi ve parolayı orada yazın",
+  "tvApp.serverNote": "Adres, sürüm, dosya erişimi ve sunucuyu durdurma",
+  "tvApp.openFullAppHere": "Tam uygulamayı burada aç",
+  "tvApp.openFullAppNote":
+    "Fare veya dokunma için tasarlandı, kumanda için değil",
+  "tvApp.shareAdded": "{{share}} eklendi",
+  "tvApp.shareRemoved": "{{share}} kaldırıldı",
+  "tvApp.shareRemoveNote":
+    "Kaldırıldığında Scryer paylaşımı kullanmayı bırakır ve hesabını unutur. Hiçbir dosya silinmez.",
+  "tvApp.shareGuestHint":
+    "Sunucu bu paylaşım için bir hesap istiyorsa bir hesapla oturum açın.",
+  "tvApp.more": "Diğer",
+  "tvApp.refreshTitle": "Bu içeriği yenile",
+  "tvApp.refreshStarted": "{{title}} yenileniyor",
+  "tvApp.searchEpisode": "Bu bölümü ara",
+  "tvApp.emptyHomeNote": "Telefondan veya bilgisayardan içerik ekleyin.",
 };
 
 export default tr;

@@ -339,6 +339,12 @@ export type FocusBox = {
   top: number;
   right: number;
   bottom: number;
+  /** The strip or grid it is part of; boxes with the same number share one. */
+  strip?: number;
+  /** An extra beside a strip's own items, such as its "See all". */
+  aside?: boolean;
+  /** Part of the menu down the side, which is entered from any height. */
+  edge?: boolean;
 };
 
 /** The stage every TV screen is drawn on, scaled to the window. */
@@ -385,11 +391,74 @@ const centre = (box: FocusBox) => ({
   y: (box.top + box.bottom) / 2,
 });
 
+const sharesColumn = (a: FocusBox, b: FocusBox) =>
+  a.left < b.right && a.right > b.left;
+const sharesRow = (a: FocusBox, b: FocusBox) =>
+  a.top < b.bottom && a.bottom > b.top;
+
 /**
- * The box the remote moves to from `from`: the nearest one that lies in the
- * pressed direction. A box in line with the start is taken before a diagonal
- * one, whose distance across the direction is counted double. Null when
- * nothing lies that way.
+ * How far to the side `box` is from `start`: nothing while they share a
+ * column. The second figure settles boxes that do: the nearest middle, or
+ * for a start as wide as all of them, the leftmost.
+ */
+function sidewaysGap(start: FocusBox, box: FocusBox): [number, number] {
+  const gap = Math.max(0, box.left - start.right, start.left - box.right);
+  const holds = start.left <= box.left && start.right >= box.right;
+  const off = holds
+    ? box.left - start.left
+    : Math.abs(centre(box).x - centre(start).x);
+  return [gap, off];
+}
+
+/**
+ * Up or down from `start`: into the nearest row, onto its item nearest to
+ * where the remote is. A strip's row counts wherever its items are, so a
+ * short row is never skipped; other boxes count only in the same column.
+ * Null when neither lies that way.
+ */
+function nextRowIndex(
+  boxes: readonly FocusBox[],
+  ahead: readonly number[],
+  start: FocusBox,
+  direction: "up" | "down",
+): number | null {
+  const gapTo = (box: FocusBox) =>
+    direction === "up" ? start.top - box.bottom : box.top - start.bottom;
+  const open = ahead.filter(
+    (index) =>
+      boxes[index].strip !== undefined || sharesColumn(boxes[index], start),
+  );
+  if (open.length === 0) return null;
+  const nearest = open.reduce((best, index) =>
+    gapTo(boxes[index]) < gapTo(boxes[best]) ? index : best,
+  );
+  const row = open.filter((index) => sharesRow(boxes[index], boxes[nearest]));
+  const own = row.filter((index) => !boxes[index].aside);
+  let best: number | null = null;
+  let bestRank: [number, number, number] | null = null;
+  for (const index of own.length > 0 ? own : row) {
+    const box = boxes[index];
+    const rank: [number, number, number] = [
+      ...sidewaysGap(start, box),
+      gapTo(box),
+    ];
+    const at = bestRank
+      ? rank.findIndex((figure, i) => figure !== bestRank?.[i])
+      : 0;
+    if (!bestRank || (at >= 0 && rank[at] < bestRank[at])) {
+      bestRank = rank;
+      best = index;
+    }
+  }
+  return best;
+}
+
+/**
+ * The box the remote moves to from `from`. Up and down go row by row (see
+ * `nextRowIndex`). Sideways, a strip is walked along itself and left only for
+ * what stands beside it or the side menu. Anywhere else the nearest box that
+ * way is taken, one in line before a diagonal one, whose distance across the
+ * direction is counted double. Null when nothing lies that way.
  */
 export function nextFocusIndex(
   boxes: readonly FocusBox[],
@@ -399,44 +468,43 @@ export function nextFocusIndex(
   const start = boxes[from];
   if (!start) return boxes.length > 0 ? 0 : null;
   const origin = centre(start);
+  const sideways = direction === "left" || direction === "right";
+  // Within a row or column the edges decide, so a wide neighbour counts.
+  const ahead: number[] = [];
+  boxes.forEach((box, index) => {
+    const target = centre(box);
+    const lies =
+      direction === "left"
+        ? target.x < origin.x && box.right <= start.left + 1
+        : direction === "right"
+          ? target.x > origin.x && box.left >= start.right - 1
+          : direction === "up"
+            ? target.y < origin.y && box.bottom <= start.top + 1
+            : target.y > origin.y && box.top >= start.bottom - 1;
+    if (index !== from && lies) ahead.push(index);
+  });
+  if (direction === "up" || direction === "down") {
+    const inRow = nextRowIndex(boxes, ahead, start, direction);
+    if (inRow != null) return inRow;
+  }
   let best: number | null = null;
   let bestCost = Infinity;
-  boxes.forEach((box, index) => {
-    if (index === from) return;
+  for (const index of ahead) {
+    const box = boxes[index];
     const target = centre(box);
-    const dx = target.x - origin.x;
-    const dy = target.y - origin.y;
-    const along =
-      direction === "left"
-        ? -dx
-        : direction === "right"
-          ? dx
-          : direction === "up"
-            ? -dy
-            : dy;
+    const dx = Math.abs(target.x - origin.x);
+    const dy = Math.abs(target.y - origin.y);
     // A box that lies squarely that way (it shares some of the start's width
     // or height) is in line however wide it is; only the rest count sideways.
-    const sideways = direction === "left" || direction === "right";
-    const inLine = sideways
-      ? box.top < start.bottom && box.bottom > start.top
-      : box.left < start.right && box.right > start.left;
-    const across = inLine ? 0 : sideways ? Math.abs(dy) : Math.abs(dx);
-    // Within a row or column the edges decide, so a wide neighbour counts.
-    const beyond =
-      direction === "left"
-        ? box.right <= start.left + 1
-        : direction === "right"
-          ? box.left >= start.right - 1
-          : direction === "up"
-            ? box.bottom <= start.top + 1
-            : box.top >= start.bottom - 1;
-    if (along <= 0 || !beyond) return;
-    const cost = along + across * 2;
+    const inLine = sideways ? sharesRow(box, start) : sharesColumn(box, start);
+    if (sideways && start.strip !== undefined && !inLine && !box.edge) continue;
+    const across = inLine ? 0 : sideways ? dy : dx;
+    const cost = (sideways ? dx : dy) + across * 2;
     if (cost < bestCost) {
       bestCost = cost;
       best = index;
     }
-  });
+  }
   return best;
 }
 

@@ -17228,15 +17228,9 @@ const sv: LocaleDictionary = {
   "tvApp.saveFailed": "Det gick inte att spara",
   "tvApp.loadFailed": "Det gick inte att läsa in",
   "tvApp.emptyHome": "Ditt bibliotek är tomt",
-  "tvApp.emptyHomeNote": "Lägg till titlar från en telefon eller dator, eller öppna hela appen här.",
-  "tvApp.openFullApp": "Öppna hela appen",
   "tvApp.emptyLibrary": "Inget här ännu",
   "tvApp.emptyLibraryNote": "Titlar du lägger till visas här.",
-  "tvApp.emptyFilter": "Inget matchar det här filtret",
   "tvApp.titleGone": "Den här titeln finns inte längre i biblioteket",
-  "tvApp.sortTitle": "Titel, A till Ö",
-  "tvApp.sortAdded": "Nyaste först",
-  "tvApp.sortYear": "År, nyaste först",
   "tvApp.titlesCount": "Titlar: {{count}}",
   "tvApp.onDisk": "På disk: {{size}}",
   "tvApp.noFile": "Ingen fil ännu",
@@ -17246,7 +17240,6 @@ const sv: LocaleDictionary = {
   "tvApp.specials": "Specialavsnitt",
   "tvApp.episodesHave": "Avsnitt: {{have}} av {{expected}}",
   "tvApp.activityEmpty": "Inget laddas ned",
-  "tvApp.activityEmptyNote": "Nedladdningar och importer visas här medan de pågår.",
   "tvApp.timeLeft": "{{time}} kvar",
   "tvApp.searchPrompt": "Hitta en titel i ditt bibliotek, eller en ny att lägga till",
   "tvApp.searchNew": "Inte i ditt bibliotek än",
@@ -17315,6 +17308,33 @@ const sv: LocaleDictionary = {
   "networkShares.connectedAs": "Ansluten som {{username}}.",
   "networkShares.useAccount": "Använd ett konto",
   "networkShares.typeShare": "Skriv namnet på den delade resursen",
+  "tvApp.comingUp": "Kommer snart",
+  "tvApp.recentlyFinished": "Nyligen avslutade",
+  "tvApp.recentSearches": "Senaste sökningar",
+  "tvApp.removeRecentSearch": "Ta bort ”{{text}}” från senaste sökningar",
+  "tvApp.downloadNoTitle":
+    "”{{name}}” är inte kopplat till någon titel i ditt bibliotek",
+  "tvApp.activityEmptyNote":
+    "Nedladdningar och importer visas här medan de pågår och när de är avslutade.",
+  "tvApp.moreOptions": "Fler alternativ",
+  "tvApp.phoneSetup": "Ställ in på telefonen eller datorn",
+  "tvApp.phoneSetupNote": "Allt i Scryer, med tangentbord",
+  "tvApp.phoneShareNote": "Skriv adressen och lösenordet där i stället",
+  "tvApp.serverNote": "Adress, version, filåtkomst och att stoppa servern",
+  "tvApp.openFullAppHere": "Öppna hela appen här",
+  "tvApp.openFullAppNote":
+    "Gjord för mus eller pekskärm, inte för en fjärrkontroll",
+  "tvApp.shareAdded": "Lade till {{share}}",
+  "tvApp.shareRemoved": "Tog bort {{share}}",
+  "tvApp.shareRemoveNote":
+    "När den tas bort slutar Scryer använda den delade resursen och glömmer dess konto. Inga filer raderas.",
+  "tvApp.shareGuestHint":
+    "Om servern kräver ett konto för den här delade resursen loggar du in med ett.",
+  "tvApp.more": "Mer",
+  "tvApp.refreshTitle": "Uppdatera den här titeln",
+  "tvApp.refreshStarted": "Uppdaterar {{title}}",
+  "tvApp.searchEpisode": "Sök efter det här avsnittet",
+  "tvApp.emptyHomeNote": "Lägg till titlar från en telefon eller dator.",
 };
 
 export default sv;

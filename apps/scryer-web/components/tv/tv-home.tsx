@@ -1,38 +1,61 @@
 import * as React from "react";
-import { Info, Play, Search } from "lucide-react";
-import { useNavigate } from "react-router";
+import { ArrowRight, Info, Play, Search } from "lucide-react";
+import { useNavigate, useNavigationType } from "react-router";
 import { useClient, useQuery } from "urql";
 
 import { Choice, TvButton, useLanding } from "@/components/setup/tv/tv-kit";
 import { formatRuntimeFromMinutes } from "@/components/views/series-overview/helpers";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { facetById, type FacetDefinition } from "@/lib/facets/registry";
 import { useCatalogFacets } from "@/lib/facets/use-facets";
+import { resolveFacetId } from "@/lib/facets/visibility";
 import {
+  tvCalendarQuery,
   tvDownloadsQuery,
   tvTitleQuery,
   tvTitlesQuery,
 } from "@/lib/graphql/queries";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import { formatUiDate } from "@/lib/utils/date-format";
 import {
   newestTitle,
+  TV_ACTIVITY_PATH,
   TV_ROW_SIZE,
   tvBadges,
   tvLibraryPath,
   tvLibrarySortInput,
   tvTitlePath,
 } from "@/lib/utils/tv-app";
+import {
+  TV_CALENDAR_PATH,
+  tvCalendarDayName,
+  tvCalendarRange,
+  tvEpisodeCode,
+  type TvCalendarRange,
+} from "@/lib/utils/tv-calendar";
+import { tvComingUp, type TvComingUp } from "@/lib/utils/tv-home";
 import { watchAddress } from "@/lib/utils/tv-setup";
 
+import "./tv-browse.css";
+import {
+  tvEntryArt,
+  tvEntryFacet,
+  useOpenEntry,
+  type TvCalendarData,
+  type TvCalendarItem,
+} from "./tv-episode";
 import {
   Backdrop,
   Meta,
   Poster,
   PosterGhosts,
   ScreenState,
+  TvStill,
   type TvPosterTitle,
   type TvTitlesPage,
 } from "./tv-parts";
+import { TvCardRow, TvRows } from "./tv-rows";
 import type { TvTitle, TvTitleData } from "./tv-title";
 
 type HomeRow = { facet: FacetDefinition; titles: TvPosterTitle[] };
@@ -57,7 +80,10 @@ type TvDownloadsData = {
 /** How often the downloads row is read again while the screen is in view. */
 const DOWNLOADS_MS = 10_000;
 const DOWNLOADS_SHOWN = 8;
-const DOWNLOAD_FILTERS = ["DOWNLOADING", "QUEUED", "POST_PROCESSING"];
+const DOWNLOADS_VARIABLES = {
+  limit: DOWNLOADS_SHOWN,
+  filters: ["DOWNLOADING", "QUEUED", "POST_PROCESSING"],
+};
 
 function useHomeRows(facets: FacetDefinition[]): [HomeRows, () => void] {
   const client = useClient();
@@ -116,12 +142,11 @@ function useHomeRows(facets: FacetDefinition[]): [HomeRows, () => void] {
   return [rows, retry];
 }
 
-function Downloads() {
-  const t = useTranslate();
-  const navigate = useNavigate();
+/** The downloads in hand; a viewer who may not see them has none. */
+function useDownloads() {
   const [result, reload] = useQuery<TvDownloadsData>({
     query: tvDownloadsQuery,
-    variables: { limit: DOWNLOADS_SHOWN, filters: DOWNLOAD_FILTERS },
+    variables: DOWNLOADS_VARIABLES,
     requestPolicy: "cache-and-network",
   });
   // Quiet while the screen is not in view; once more when it comes back.
@@ -138,12 +163,126 @@ function Downloads() {
       document.removeEventListener("visibilitychange", again);
     };
   }, [reload]);
+  return result.data?.downloadQueuePage ?? null;
+}
 
-  // A viewer who may not see downloads simply has no such row.
-  const page = result.data?.downloadQueuePage;
-  if (!page || page.items.length === 0) return null;
+/** What comes out next; null until the calendar has answered. */
+function useComingUp(
+  range: TvCalendarRange,
+  hidden: ReadonlySet<string>,
+): TvComingUp<TvCalendarItem>[] | null {
+  const variables = React.useMemo(
+    () => ({ startDate: range.startDate, endDate: range.endDate }),
+    [range],
+  );
+  const [result] = useQuery<TvCalendarData>({
+    query: tvCalendarQuery,
+    variables,
+    requestPolicy: "cache-and-network",
+  });
+  const entries = result.data?.calendarEpisodes;
+  const cards = React.useMemo(
+    () =>
+      tvComingUp(entries ?? [], range, (value) => {
+        const facet = resolveFacetId(value);
+        return facet !== null && !hidden.has(facet);
+      }),
+    [entries, range, hidden],
+  );
+  // A calendar that cannot be read is a home screen without this row.
+  return result.data || result.error ? cards : null;
+}
+
+/**
+ * The card the remote was on when Home was left, so BACK returns to it. It
+ * is used only on the way back; opening Home starts at its top.
+ */
+let keptCard: string | null = null;
+
+type CardPlace = { first: boolean; onFocus: () => void };
+
+/** The last card of a row: everything the row is a part of. */
+function SeeAll({ shape, onClick }: { shape: string; onClick: () => void }) {
+  const t = useTranslate();
   return (
-    <section>
+    <Choice
+      className={`tva-poster tva-more tva-focus${shape}`}
+      data-tvf-aside=""
+      onClick={onClick}
+    >
+      <ArrowRight size={40} strokeWidth={1.8} aria-hidden="true" />
+      {t("tvApp.seeAll")}
+    </Choice>
+  );
+}
+
+function ComingUp({
+  cards,
+  range,
+  place,
+}: {
+  cards: TvComingUp<TvCalendarItem>[];
+  range: TvCalendarRange;
+  place: (id: string) => CardPlace;
+}) {
+  const t = useTranslate();
+  const navigate = useNavigate();
+  const open = useOpenEntry();
+  const dateTimeFormat = useUiDateTimeFormat();
+  const dayText = (day: string) => {
+    const name = tvCalendarDayName(day, range);
+    if (name === "today") return t("calendar.today");
+    if (name === "tomorrow") return t("tvApp.tomorrow");
+    return formatUiDate(day, dateTimeFormat);
+  };
+  return (
+    <TvCardRow>
+      <div className="tva-row-head">
+        <h2>{t("tvApp.comingUp")}</h2>
+      </div>
+      <div className="tva-strip" data-tvf-scroll="">
+        {cards.map(({ day, entry }) => {
+          const { facet, film } = tvEntryFacet(entry);
+          return (
+            <Choice
+              key={entry.id}
+              {...place(`soon:${entry.id}`)}
+              className="tva-soon tva-focus"
+              onClick={() => open(entry)}
+            >
+              <TvStill
+                className="tva-soon-art"
+                sources={tvEntryArt(entry, film)}
+                icon={facet?.icon}
+              />
+              <span className="tva-soon-text">
+                <span className="tva-soon-name">{entry.titleName}</span>
+                <span className="tva-soon-when">
+                  {[dayText(day), film ? null : tvEpisodeCode(entry)]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </span>
+            </Choice>
+          );
+        })}
+        <SeeAll shape=" is-wide" onClick={() => navigate(TV_CALENDAR_PATH)} />
+      </div>
+    </TvCardRow>
+  );
+}
+
+function Downloads({
+  page,
+  place,
+}: {
+  page: { items: TvDownload[]; totalCount: number };
+  place: (id: string) => CardPlace;
+}) {
+  const t = useTranslate();
+  const navigate = useNavigate();
+  return (
+    <TvCardRow>
       <div className="tva-row-head">
         <h2>{t("tvApp.downloading")}</h2>
         {page.totalCount > page.items.length ? (
@@ -153,17 +292,18 @@ function Downloads() {
       <div className="tva-strip" data-tvf-scroll="">
         {page.items.map((item) => {
           const facet = item.facet ? facetById(item.facet) : undefined;
-          const titleId = item.titleId;
-          const opens = facet != null && titleId != null;
           return (
             <Choice
               key={item.id}
-              className="tva-card"
-              unavailable={!opens}
-              onClick={
-                opens
-                  ? () => navigate(tvTitlePath(facet.viewId, titleId))
-                  : undefined
+              {...place(`run:${item.id}`)}
+              className="tva-card tva-focus"
+              onClick={() =>
+                // Activity says more about a download without a title.
+                navigate(
+                  facet && item.titleId
+                    ? tvTitlePath(facet.viewId, item.titleId)
+                    : TV_ACTIVITY_PATH,
+                )
               }
             >
               <span className="tva-card-name">{item.titleName}</span>
@@ -176,8 +316,9 @@ function Downloads() {
             </Choice>
           );
         })}
+        <SeeAll shape=" is-low" onClick={() => navigate(TV_ACTIVITY_PATH)} />
       </div>
-    </section>
+    </TvCardRow>
   );
 }
 
@@ -185,14 +326,21 @@ function Hero({
   title,
   view,
   detail,
+  first,
 }: {
   title: TvPosterTitle;
   view: string;
   detail: TvTitle | null;
+  /** Whether the remote starts here. */
+  first: boolean;
 }) {
   const t = useTranslate();
   const navigate = useNavigate();
-  const watch = detail?.playbackLinks ?? [];
+  // One press plays; a second server is a choice for the title's own screen.
+  const watch = detail?.playbackLinks[0];
+  const leave = () => {
+    keptCard = null;
+  };
   return (
     <div className="tva-hero">
       <div className="tva-tags">
@@ -217,21 +365,24 @@ function Hero({
         <p className="tva-overview">{detail.overview}</p>
       ) : null}
       <div className="tva-actions">
-        {watch.map((link, index) => (
+        {watch ? (
           <TvButton
-            key={link.connectionId}
+            className="tva-focus"
             icon={Play}
-            first={index === 0}
+            first={first}
+            onFocus={leave}
             onClick={() =>
-              window.location.assign(watchAddress(link, navigator.userAgent))
+              window.location.assign(watchAddress(watch, navigator.userAgent))
             }
           >
-            {t("tvApp.watchIn", { server: link.displayName })}
+            {t("tvApp.watchIn", { server: watch.displayName })}
           </TvButton>
-        ))}
+        ) : null}
         <TvButton
+          className="tva-focus"
           icon={Info}
-          first={watch.length === 0}
+          first={first && !watch}
+          onFocus={leave}
           onClick={() => navigate(tvTitlePath(view, title.id))}
         >
           {t("episode.details")}
@@ -242,10 +393,8 @@ function Hero({
 }
 
 export function TvHome({
-  onOpenFullApp,
   onSearch,
 }: {
-  onOpenFullApp: () => void;
   /** Opens Search, for someone who may add titles. */
   onSearch?: () => void;
 }) {
@@ -266,7 +415,27 @@ export function TvHome({
   });
   const heroSettled =
     !hero || heroResult.data != null || heroResult.error != null;
-  const opened = rows.state !== "loading" && heroSettled;
+  const [range] = React.useState(() => tvCalendarRange(new Date()));
+  const soon = useComingUp(range, facets.hidden);
+  const downloads = useDownloads();
+  const opened = rows.state !== "loading" && heroSettled && soon != null;
+
+  const returning = useNavigationType() === "POP";
+  const [wanted] = React.useState(() => (returning ? keptCard : null));
+  const cards = [
+    ...(soon ?? []).map(({ entry }) => `soon:${entry.id}`),
+    ...(rows.state === "ready"
+      ? rows.rows.flatMap((row) => row.titles.map((title) => title.id))
+      : []),
+    ...(downloads?.items ?? []).map((item) => `run:${item.id}`),
+  ];
+  const landing = wanted !== null && cards.includes(wanted) ? wanted : null;
+  const place = (id: string): CardPlace => ({
+    first: id === landing,
+    onFocus: () => {
+      keptCard = id;
+    },
+  });
   useLanding(`${rows.state}:${opened}`);
 
   if (rows.state === "loading" || !opened) {
@@ -296,63 +465,60 @@ export function TvHome({
         title={t("tvApp.emptyHome")}
         note={t(onSearch ? "tvApp.emptyHomeSearchNote" : "tvApp.emptyHomeNote")}
       >
-        <div className="tva-state-actions">
-          {onSearch ? (
+        {onSearch ? (
+          <div className="tva-state-actions">
             <TvButton kind="primary" icon={Search} first onClick={onSearch}>
               {t("label.search")}
             </TvButton>
-          ) : null}
-          <TvButton
-            kind={onSearch ? "plain" : "primary"}
-            first={!onSearch}
-            onClick={onOpenFullApp}
-          >
-            {t("tvApp.openFullApp")}
-          </TvButton>
-        </div>
+          </div>
+        ) : null}
       </ScreenState>
     );
   }
 
   const heroRow = rows.rows.find((row) => hero && row.titles.includes(hero));
   return (
-    <>
+    <TvRows className="tva-scroll tva-home">
       <Backdrop url={hero?.backgroundUrl} />
-      <div className="tva-scroll" data-tvf-scroll="">
-        {hero && heroRow ? (
-          <Hero
-            title={hero}
-            view={heroRow.facet.viewId}
-            detail={heroResult.data?.title ?? null}
-          />
-        ) : null}
-        {rows.rows.map((row) => (
-          <section key={row.facet.id}>
-            <div className="tva-row-head">
-              <h2>{t(row.facet.navLabelKey)}</h2>
-              <span>{t("tvApp.recentlyAdded")}</span>
-            </div>
-            <div className="tva-strip" data-tvf-scroll="">
-              {row.titles.map((title) => (
-                <Poster
-                  key={title.id}
-                  title={title}
-                  onOpen={(opened) =>
-                    navigate(tvTitlePath(row.facet.viewId, opened.id))
-                  }
-                />
-              ))}
-              <TvButton
-                className="tva-poster-more"
-                onClick={() => navigate(tvLibraryPath(row.facet.viewId))}
-              >
-                {t("tvApp.seeAll")}
-              </TvButton>
-            </div>
-          </section>
-        ))}
-        <Downloads />
-      </div>
-    </>
+      {hero && heroRow ? (
+        <Hero
+          title={hero}
+          view={heroRow.facet.viewId}
+          detail={heroResult.data?.title ?? null}
+          first={landing === null}
+        />
+      ) : null}
+      {soon.length > 0 ? (
+        <ComingUp cards={soon} range={range} place={place} />
+      ) : null}
+      {rows.rows.map((row) => (
+        <TvCardRow key={row.facet.id}>
+          <div className="tva-row-head">
+            <h2>{t(row.facet.navLabelKey)}</h2>
+            <span>{t("tvApp.recentlyAdded")}</span>
+          </div>
+          <div className="tva-strip" data-tvf-scroll="">
+            {row.titles.map((title) => (
+              <Poster
+                key={title.id}
+                title={title}
+                icon={row.facet.icon}
+                {...place(title.id)}
+                onOpen={(opened) =>
+                  navigate(tvTitlePath(row.facet.viewId, opened.id))
+                }
+              />
+            ))}
+            <SeeAll
+              shape=""
+              onClick={() => navigate(tvLibraryPath(row.facet.viewId))}
+            />
+          </div>
+        </TvCardRow>
+      ))}
+      {downloads && downloads.items.length > 0 ? (
+        <Downloads page={downloads} place={place} />
+      ) : null}
+    </TvRows>
   );
 }

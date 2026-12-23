@@ -1,5 +1,12 @@
 import * as React from "react";
-import { FolderOpen, RefreshCw, Server, UserRound } from "lucide-react";
+import {
+  FolderOpen,
+  RefreshCw,
+  Server,
+  Smartphone,
+  UserRound,
+} from "lucide-react";
+import { useLocation, useNavigate } from "react-router";
 
 import {
   Bullet,
@@ -17,7 +24,19 @@ import {
   type NetworkShareSetup,
   type ShareSetupStep,
 } from "@/lib/hooks/use-network-share-setup";
-import { accountIsReady } from "@/lib/utils/network-share-setup";
+import {
+  accountIsReady,
+  parseServerAddress,
+} from "@/lib/utils/network-share-setup";
+import { TV_SHARE_PATH } from "@/lib/utils/tv-app";
+import {
+  TV_SETTINGS_PATH,
+  tvSettingsPanelState,
+  tvShareAddress,
+} from "@/lib/utils/tv-settings";
+import { setTvSettingsReturn } from "@/lib/utils/tv-settings-return";
+
+import { useTvToast } from "./tv-parts";
 
 const STEP_ORDER: Record<ShareSetupStep, number> = {
   server: 0,
@@ -73,26 +92,89 @@ function useBackThroughSteps(setup: NetworkShareSetup) {
 /**
  * Adds a network share with a remote: pick a server found on the network
  * or type one, sign in when it wants an account, pick a share. Drawn on the
- * television stage; the caller frames it.
+ * television stage; the caller frames it. On its own address it offers a
+ * phone first and ends on the settings, at the new share; anywhere else the
+ * caller says what follows.
  */
 export function TvShareSetup({
   onAdded,
 }: {
-  onAdded: (share: AddedShare) => void;
+  /** What follows when this is not on its own address. */
+  onAdded?: (share: AddedShare) => void;
 }) {
+  const t = useTranslate();
+  const toast = useTvToast();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const ownScreen = location.pathname === TV_SHARE_PATH;
+  const fromSettings = location.state?.tvFromSettings === true;
   const leave = React.useRef<(then: () => void) => void>((then) => then());
   const setup = useNetworkShareSetup((share) =>
-    leave.current(() => onAdded(share)),
+    leave.current(() => {
+      if (!ownScreen) {
+        onAdded?.(share);
+        return;
+      }
+      setTvSettingsReturn({ to: "share", id: share.id });
+      toast({ text: t("tvApp.shareAdded", { share: tvShareAddress(share) }) });
+      if (fromSettings) navigate(-1);
+      else navigate(TV_SETTINGS_PATH, { replace: true });
+    }),
   );
   const unwind = useBackThroughSteps(setup);
   React.useEffect(() => {
     leave.current = unwind;
   }, [unwind]);
+
+  // A share already chosen is added as soon as its account is accepted.
+  const chosen = React.useRef("");
+  const signIn = () => {
+    chosen.current = setup.share.trim();
+    setup.signIn();
+  };
+  const { add, busy, share, step } = setup;
+  const guest = setup.account.guest;
+  React.useEffect(() => {
+    if (step !== "share" || guest || busy !== null) return;
+    const name = chosen.current;
+    chosen.current = "";
+    if (name && name === share.trim()) void add(name);
+  }, [add, busy, guest, share, step]);
+
+  // Each refusal of a share to a guest takes the remote to the account.
+  const [shownError, setShownError] = React.useState(setup.error);
+  const [guestRefusals, setGuestRefusals] = React.useState(0);
+  if (shownError !== setup.error) {
+    setShownError(setup.error);
+    if (setup.error && guest && step === "share") {
+      setGuestRefusals((count) => count + 1);
+    }
+  }
+
   const found =
     setup.search.status === "done" ? setup.search.servers.length : -1;
-  useLanding(`${setup.step}:${found}`);
-  if (setup.step === "server") return <ServerStep setup={setup} />;
-  if (setup.step === "account") return <AccountStep setup={setup} />;
+  // With a phone on offer the remote stays there while servers turn up.
+  useLanding(
+    step === "server"
+      ? `server:${ownScreen ? "" : found}`
+      : `${step}:${guestRefusals}`,
+  );
+  if (step === "server") {
+    return (
+      <ServerStep
+        setup={setup}
+        onPhone={
+          ownScreen
+            ? () =>
+                navigate(TV_SETTINGS_PATH, {
+                  state: tvSettingsPanelState("phone"),
+                })
+            : undefined
+        }
+      />
+    );
+  }
+  if (step === "account") return <AccountStep setup={setup} signIn={signIn} />;
   return <ShareStep setup={setup} />;
 }
 
@@ -104,21 +186,47 @@ function Alert({ setup }: { setup: NetworkShareSetup }) {
   ) : null;
 }
 
-function ServerStep({ setup }: { setup: NetworkShareSetup }) {
+function ServerStep({
+  setup,
+  onPhone,
+}: {
+  setup: NetworkShareSetup;
+  /** Goes on from a phone or computer; absent where that is offered already. */
+  onPhone?: () => void;
+}) {
   const t = useTranslate();
   const [typed, setTyped] = React.useState("");
   const [unreadable, setUnreadable] = React.useState(false);
   const { search } = setup;
   const connecting = setup.busy === "connect";
+  const address = React.useRef<TvFieldHandle | null>(null);
   const servers = search.status === "done" ? search.servers : [];
   const connect = () => {
-    if (typed.trim()) setUnreadable(!setup.chooseTyped(typed));
+    if (connecting) return;
+    if (!typed.trim()) {
+      address.current?.edit();
+      return;
+    }
+    // A share the address names is kept for after signing in.
+    setup.setShare(parseServerAddress(typed)?.share ?? "");
+    setUnreadable(!setup.chooseTyped(typed));
   };
   return (
     <>
       <Title>{t("networkShares.chooseServer")}</Title>
       <div className="tvs-split">
         <div className="tvs-list">
+          {onPhone ? (
+            <TvRow
+              first
+              icon={Smartphone}
+              name={t("tvApp.phoneSetup")}
+              note={t("tvApp.phoneShareNote")}
+              end={t("tvSetup.recommended")}
+              endTone="ok"
+              onClick={onPhone}
+            />
+          ) : null}
           {search.status === "searching" ? (
             <p className="tvs-p" role="status">
               {t("networkShares.searching")}
@@ -135,18 +243,21 @@ function ServerStep({ setup }: { setup: NetworkShareSetup }) {
             <div
               className="tvs-list tvs-scroll"
               data-tvf-scroll=""
-              style={{ maxHeight: 596 }}
+              style={{ maxHeight: onPhone ? 470 : 596 }}
             >
               {servers.map((server, index) => (
                 <TvRow
                   key={`${server.address}:${server.port}`}
-                  first={index === 0}
+                  first={!onPhone && index === 0}
                   icon={Server}
                   name={server.name ?? t("networkShares.unnamedServer")}
                   note={server.address}
                   end={server.workgroup ?? server.domain ?? undefined}
                   unavailable={connecting}
-                  onClick={() => setup.chooseFound(server)}
+                  onClick={() => {
+                    setup.setShare("");
+                    setup.chooseFound(server);
+                  }}
                 />
               ))}
             </div>
@@ -155,8 +266,9 @@ function ServerStep({ setup }: { setup: NetworkShareSetup }) {
         </div>
         <aside className="tvs-card tvs-aside" style={{ height: 660 }}>
           <TvField
+            ref={address}
             label={t("networkShares.typeAddress")}
-            first={search.status === "done" && servers.length === 0}
+            first={!onPhone && search.status === "done" && servers.length === 0}
             value={typed}
             maxLength={400}
             placeholder="nas.local"
@@ -172,11 +284,7 @@ function ServerStep({ setup }: { setup: NetworkShareSetup }) {
               {t("networkShares.addressUnreadable")}
             </p>
           ) : null}
-          <TvButton
-            kind="primary"
-            unavailable={connecting || !typed.trim()}
-            onClick={connect}
-          >
+          <TvButton kind="primary" unavailable={connecting} onClick={connect}>
             {t(
               connecting ? "networkShares.connecting" : "networkShares.connect",
             )}
@@ -199,11 +307,24 @@ function ServerStep({ setup }: { setup: NetworkShareSetup }) {
   );
 }
 
-function AccountStep({ setup }: { setup: NetworkShareSetup }) {
+function AccountStep({
+  setup,
+  signIn,
+}: {
+  setup: NetworkShareSetup;
+  signIn: () => void;
+}) {
   const t = useTranslate();
   const { account } = setup;
   const busy = setup.busy != null;
+  const username = React.useRef<TvFieldHandle | null>(null);
   const password = React.useRef<TvFieldHandle | null>(null);
+  const domain = React.useRef<TvFieldHandle | null>(null);
+  // The keyboard's enter key goes field to field, and signs in from the last.
+  const finish = () => {
+    if (accountIsReady(account)) signIn();
+    else username.current?.edit();
+  };
   const update = (change: Partial<typeof account>) =>
     setup.setAccount({ ...account, ...change });
   return (
@@ -214,6 +335,7 @@ function AccountStep({ setup }: { setup: NetworkShareSetup }) {
         style={{ marginTop: 36, maxWidth: 980, flexGrow: 0, gap: 24 }}
       >
         <TvField
+          ref={username}
           first
           label={t("settings.username")}
           value={account.username}
@@ -230,23 +352,20 @@ function AccountStep({ setup }: { setup: NetworkShareSetup }) {
           maxLength={256}
           disabled={busy}
           onChange={(password) => update({ password })}
-          onEnter={setup.signIn}
+          onEnter={() => domain.current?.edit()}
         />
         <TvField
+          ref={domain}
           label={t("networkShares.domain")}
           value={account.domain}
           maxLength={256}
           disabled={busy}
           onChange={(domain) => update({ domain })}
-          onEnter={setup.signIn}
+          onEnter={finish}
         />
         <Alert setup={setup} />
         <div className="tvs-row-flex" style={{ marginTop: 8 }}>
-          <TvButton
-            kind="primary"
-            unavailable={busy || !accountIsReady(account)}
-            onClick={setup.signIn}
-          >
+          <TvButton kind="primary" unavailable={busy} onClick={finish}>
             {t(
               setup.busy === "connect"
                 ? "networkShares.connecting"
@@ -262,6 +381,12 @@ function AccountStep({ setup }: { setup: NetworkShareSetup }) {
 function ShareStep({ setup }: { setup: NetworkShareSetup }) {
   const t = useTranslate();
   const busy = setup.busy != null;
+  const shareName = React.useRef<TvFieldHandle | null>(null);
+  const addTyped = () => {
+    if (setup.share.trim()) void setup.add(setup.share);
+    else shareName.current?.edit();
+  };
+  const guestRefused = setup.account.guest && setup.error !== null;
   const add = (name: string) => {
     setup.setShare(name);
     void setup.add(name);
@@ -286,7 +411,7 @@ function ShareStep({ setup }: { setup: NetworkShareSetup }) {
               {setup.offered.map((name, index) => (
                 <TvRow
                   key={name}
-                  first={index === 0}
+                  first={!guestRefused && index === 0}
                   icon={FolderOpen}
                   name={name}
                   note={`//${setup.serverName}/${name}`}
@@ -302,6 +427,9 @@ function ShareStep({ setup }: { setup: NetworkShareSetup }) {
             </div>
           )}
           <Alert setup={setup} />
+          {guestRefused ? (
+            <p className="tvs-p">{t("tvApp.shareGuestHint")}</p>
+          ) : null}
         </div>
         <aside className="tvs-card tvs-aside" style={{ height: 660 }}>
           <div className="tvs-note">
@@ -312,19 +440,16 @@ function ShareStep({ setup }: { setup: NetworkShareSetup }) {
                 })}
           </div>
           <TvField
+            ref={shareName}
             label={t("networkShares.typeShare")}
-            first={setup.offered.length === 0}
+            first={!guestRefused && setup.offered.length === 0}
             value={setup.share}
             maxLength={80}
             disabled={busy}
             onChange={setup.setShare}
-            onEnter={() => void setup.add(setup.share)}
+            onEnter={addTyped}
           />
-          <TvButton
-            kind="primary"
-            unavailable={busy || !setup.share.trim()}
-            onClick={() => void setup.add(setup.share)}
-          >
+          <TvButton kind="primary" unavailable={busy} onClick={addTyped}>
             {t(
               setup.busy === "add"
                 ? "networkShares.checking"
@@ -334,7 +459,8 @@ function ShareStep({ setup }: { setup: NetworkShareSetup }) {
           <div className="tvs-grow" />
           {setup.account.guest ? (
             <TvButton
-              kind="solid"
+              kind={guestRefused ? "primary" : "solid"}
+              first={guestRefused}
               icon={UserRound}
               unavailable={busy}
               onClick={setup.useAccount}

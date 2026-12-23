@@ -258,24 +258,32 @@
   opacity: 0.5;
 }
 
-/* What the remote is on: a white surface with a ring, the same everywhere. */
-.tvs-stage .tvs-btn:focus,
-.tvs-stage .tvs-row:focus,
-.tvs-stage .tvs-dir:focus,
-.tvs-stage .tvs-quality:focus {
-  background: var(--tvs-hi);
-  color: var(--tvs-bg);
-  outline: 4px solid var(--tvs-hi);
-  outline-offset: 5px;
+/*
+ * What the remote is on, in setup and in the app: a thick white ring set off
+ * from the item by a dark gap, and the item's own surface lifted. Text keeps
+ * its colour. This is the only place that says what focus looks like; other
+ * :focus rules only keep an item's own text and fill readable under it.
+ */
+.tvs-root .tvs-stage [data-tvf]:focus,
+.tvs-root .tvs-stage .tva-focus:focus {
+  background-color: #2b3a70;
+  color: var(--tvs-hi);
+  outline: 6px solid #ffffff;
+  outline-offset: 3px;
+  box-shadow:
+    0 0 0 3px var(--tvs-bg),
+    0 20px 44px rgba(0, 0, 0, 0.6);
 }
 
-.tvs-stage .tvs-btn:focus,
-.tvs-stage .tvs-row:focus,
-.tvs-stage .tvs-quality:focus {
-  font-weight: 700;
-  box-shadow:
-    0 30px 70px rgba(0, 0, 0, 0.65),
-    0 8px 20px rgba(0, 0, 0, 0.5);
+/* The main choice stays recognisable under the ring. */
+.tvs-root .tvs-stage .tvs-btn.is-primary:focus {
+  background-color: var(--tvs-acc);
+}
+
+/* The ring is never dimmed; the text says that OK does nothing here now. */
+.tvs-root .tvs-stage .tvs-btn[aria-disabled="true"]:focus {
+  opacity: 1;
+  color: var(--tvs-mute);
 }
 
 /* ── Cards and rows ───────────────────────────────────────── */
@@ -348,7 +356,7 @@
 }
 
 .tvs-row:focus .tvs-row-icon {
-  background: rgba(7, 13, 28, 0.1);
+  background: rgba(219, 229, 255, 0.14);
 }
 
 .tvs-row-text {
@@ -392,8 +400,8 @@
   color: var(--tvs-ok);
 }
 
-.tvs-row:focus .tvs-row-end {
-  color: var(--tvs-bg);
+.tvs-row:focus .tvs-row-end:not(.is-warn, .is-ok) {
+  color: var(--tvs-txt);
 }
 
 .tvs-tree {
@@ -702,15 +710,6 @@
   border: 1px solid var(--tvs-line);
 }
 
-.tvs-stage .tvs-facet:focus {
-  background: var(--tvs-surf2);
-  outline: 4px solid var(--tvs-hi);
-  outline-offset: 5px;
-  box-shadow:
-    0 30px 70px rgba(0, 0, 0, 0.65),
-    0 8px 20px rgba(0, 0, 0, 0.5);
-}
-
 .tvs-fan {
   position: relative;
   width: 100%;
@@ -937,11 +936,7 @@
 
 .tvs-quality:focus .tvs-quality-line,
 .tvs-quality:focus .tvs-quality-facts small {
-  color: rgba(7, 13, 28, 0.66);
-}
-
-.tvs-quality:focus .tvs-quality-facts {
-  border-top-color: rgba(7, 13, 28, 0.14);
+  color: var(--tvs-txt);
 }
 
 /* ── Downloader ───────────────────────────────────────────── */
@@ -1182,6 +1177,54 @@
   }
 }
 
+/* One message, low and in the middle; it moves up off what is in focus. */
+.tva-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 56px;
+  z-index: 8;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  width: max-content;
+  max-width: 1300px;
+  min-height: 92px;
+  padding: 22px 36px;
+  border-radius: 24px;
+  border: 2px solid rgba(219, 229, 255, 0.24);
+  font-size: 32px;
+  line-height: 1.3;
+  font-weight: 600;
+  background: var(--tvs-surf2);
+  color: var(--tvs-hi);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  transition: bottom 160ms ease-out;
+}
+
+.tva-toast svg {
+  flex-shrink: 0;
+  color: var(--tvs-ok);
+}
+
+.tva-toast span {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tva-toast.is-bad {
+  background: #3a1220;
+  border-color: rgba(252, 165, 165, 0.4);
+}
+
+.tva-toast.is-bad svg {
+  color: var(--tvs-bad);
+}
+
 /* ── Text fields ──────────────────────────────────────────── */
 .tvs-field {
   display: flex;
@@ -1219,13 +1262,6 @@
 .tvs-stage .tvs-field-rest > span {
   color: var(--tvs-mute);
   opacity: 0.7;
-}
-
-.tvs-stage .tvs-field input:focus,
-.tvs-stage .tvs-field-rest:focus {
-  outline: 4px solid var(--tvs-hi);
-  outline-offset: 5px;
-  background: rgba(219, 229, 255, 0.18);
 }
 
 /* A list longer than the screen scrolls inside its own box. */

@@ -102,3 +102,46 @@ export function tvOwnershipQuestion(
   }
   return { smg: [...smg], tvdb: [...tvdb] };
 }
+
+/** Searches kept on the device, newest first. */
+export const TV_RECENT_SEARCHES = 8;
+/** Longer than any title anyone types; a stored line past it is dropped. */
+const RECENT_LETTERS = 120;
+
+/** Each viewer of a shared TV has searches of their own. */
+export function tvRecentSearchesKey(userId: string): string {
+  return `scryer:tv-recent-searches:${userId}`;
+}
+
+/** The stored searches; anything that is not a short list of text is dropped. */
+export function parseTvRecentSearches(stored: string | null): string[] {
+  if (!stored) return [];
+  let value: unknown;
+  try {
+    value = JSON.parse(stored);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (text): text is string =>
+        typeof text === "string" &&
+        text.length <= RECENT_LETTERS &&
+        tvSearchText(text) === text,
+    )
+    .slice(0, TV_RECENT_SEARCHES);
+}
+
+/** The searches with `text` newest; the same words in other letters move up. */
+export function withTvRecentSearch(
+  recent: readonly string[],
+  text: string,
+): string[] {
+  if (text.length > RECENT_LETTERS) return [...recent];
+  const same = text.toLocaleLowerCase();
+  return [
+    text,
+    ...recent.filter((held) => held.toLocaleLowerCase() !== same),
+  ].slice(0, TV_RECENT_SEARCHES);
+}

@@ -1,72 +1,43 @@
 import * as React from "react";
+import { Search } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useQuery } from "urql";
 
-import { Choice, useLanding } from "@/components/setup/tv/tv-kit";
+import { Choice, TvButton, useLanding } from "@/components/setup/tv/tv-kit";
 import { useTranslate } from "@/lib/context/translate-context";
-import { facetById } from "@/lib/facets/registry";
 import { useCatalogFacets } from "@/lib/facets/use-facets";
 import { resolveFacetId } from "@/lib/facets/visibility";
 import { tvCalendarQuery } from "@/lib/graphql/queries";
-import {
-  episodeNumberLabel,
-  type WithRun,
-} from "@/lib/utils/calendar-episode-runs";
+import type { WithRun } from "@/lib/utils/calendar-episode-runs";
 import { episodeTitleOrTba } from "@/lib/utils/episode-title";
-import {
-  selectMediaImageVariantUrl,
-  selectPosterVariantUrl,
-} from "@/lib/utils/poster-images";
-import { tvTitlePath } from "@/lib/utils/tv-app";
 import {
   tvCalendarDayName,
   tvCalendarDays,
   tvCalendarRange,
   tvCalendarReady,
   tvDayDate,
-  type TvCalendarEntry,
+  tvEpisodeCode,
 } from "@/lib/utils/tv-calendar";
+import { TV_SEARCH_PATH } from "@/lib/utils/tv-search";
 
-import { ScreenState } from "./tv-parts";
-
-type TvCalendarItem = TvCalendarEntry & {
-  imageUrl: string | null;
-  titleBackgroundUrl: string | null;
-  mediaAvailability: { state: string };
-};
-
-type TvCalendarData = { calendarEpisodes?: TvCalendarItem[] | null };
+import "./tv-browse.css";
+import {
+  tvEntryArt,
+  tvEntryFacet,
+  useOpenEntry,
+  type TvCalendarData,
+  type TvCalendarItem,
+} from "./tv-episode";
+import { ScreenState, TvStill } from "./tv-parts";
 
 /** The row the remote was on, so coming back from a title returns to it. */
 let keptRow: string | null = null;
-
-function Art({ item, film }: { item: TvCalendarItem; film: boolean }) {
-  const src = film
-    ? selectPosterVariantUrl(item.imageUrl, "w250")
-    : selectMediaImageVariantUrl(
-        item.imageUrl ?? item.titleBackgroundUrl,
-        "w300",
-      );
-  const [failed, setFailed] = React.useState(false);
-  return (
-    <span className="tva-cal-art" aria-hidden="true">
-      {src && !failed ? (
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(true)}
-        />
-      ) : null}
-    </span>
-  );
-}
 
 /** What comes out over the next two weeks, a day at a time. */
 export function TvCalendar({ language }: { language: string }) {
   const t = useTranslate();
   const navigate = useNavigate();
+  const open = useOpenEntry();
   const facets = useCatalogFacets();
   const [range, setRange] = React.useState(() => tvCalendarRange(new Date()));
   // A TV left on overnight moves to the new day when it is looked at again.
@@ -127,17 +98,8 @@ export function TvCalendar({ language }: { language: string }) {
   }
 
   const row = (item: WithRun<TvCalendarItem>) => {
-    const facetId = resolveFacetId(item.titleFacet);
-    const facet = facetId ? facetById(facetId) : undefined;
-    const film = facet != null && !facet.hasEpisodes;
-    const number = episodeNumberLabel(item);
-    const code = film
-      ? null
-      : item.seasonNumber && number
-        ? `S${item.seasonNumber}E${number}`
-        : number
-          ? `E${number}`
-          : null;
+    const { facet, film } = tvEntryFacet(item);
+    const code = tvEpisodeCode(item);
     const detail = film
       ? facet
         ? t(facet.searchLabelKey)
@@ -154,18 +116,17 @@ export function TvCalendar({ language }: { language: string }) {
       <Choice
         key={item.id}
         first={item.id === landing}
-        className={`tva-act tva-cal-row${ready ? " is-done" : ""}`}
-        unavailable={!facet}
+        className={`tva-act tva-cal-row tva-focus${ready ? " is-done" : ""}`}
         onFocus={() => {
           keptRow = item.id;
         }}
-        onClick={
-          facet
-            ? () => navigate(tvTitlePath(facet.viewId, item.titleId))
-            : undefined
-        }
+        onClick={() => open(item)}
       >
-        <Art item={item} film={film} />
+        <TvStill
+          className="tva-cal-art"
+          sources={tvEntryArt(item, film)}
+          icon={facet?.icon}
+        />
         <span className="tva-act-text">
           <span className="tva-act-name">{item.titleName}</span>
           {detail ? <span className="tva-act-sub">{detail}</span> : null}
@@ -194,7 +155,16 @@ export function TvCalendar({ language }: { language: string }) {
         <ScreenState
           title={t("tvApp.calendarEmpty")}
           note={t("tvApp.calendarEmptyNote")}
-        />
+        >
+          <TvButton
+            className="tva-focus"
+            icon={Search}
+            first
+            onClick={() => navigate(TV_SEARCH_PATH)}
+          >
+            {t("label.search")}
+          </TvButton>
+        </ScreenState>
       ) : (
         <div className="tva-act-list tva-cal-list" data-tvf-scroll="">
           {days.map((day) => {

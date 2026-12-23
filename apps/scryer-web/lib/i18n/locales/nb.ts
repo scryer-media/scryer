@@ -17205,15 +17205,9 @@ const nb: LocaleDictionary = {
   "tvApp.saveFailed": "Det kunne ikke lagres",
   "tvApp.loadFailed": "Dette kunne ikke lastes inn",
   "tvApp.emptyHome": "Biblioteket ditt er tomt",
-  "tvApp.emptyHomeNote": "Legg til titler fra en telefon eller en datamaskin, eller åpne hele appen her.",
-  "tvApp.openFullApp": "Åpne hele appen",
   "tvApp.emptyLibrary": "Ingenting her ennå",
   "tvApp.emptyLibraryNote": "Titler du legger til, vises her.",
-  "tvApp.emptyFilter": "Ingenting samsvarer med dette filteret",
   "tvApp.titleGone": "Denne tittelen er ikke lenger i biblioteket",
-  "tvApp.sortTitle": "Tittel, A til Å",
-  "tvApp.sortAdded": "Nyeste først",
-  "tvApp.sortYear": "År, nyeste først",
   "tvApp.titlesCount": "Titler: {{count}}",
   "tvApp.onDisk": "På disk: {{size}}",
   "tvApp.noFile": "Ingen fil ennå",
@@ -17223,7 +17217,6 @@ const nb: LocaleDictionary = {
   "tvApp.specials": "Spesialepisoder",
   "tvApp.episodesHave": "Episoder: {{have}} av {{expected}}",
   "tvApp.activityEmpty": "Ingenting lastes ned",
-  "tvApp.activityEmptyNote": "Nedlastinger og importer vises her mens de kjører.",
   "tvApp.timeLeft": "{{time}} igjen",
   "tvApp.searchPrompt": "Finn en tittel i biblioteket ditt, eller en ny å legge til",
   "tvApp.searchNew": "Ikke i biblioteket ditt ennå",
@@ -17292,6 +17285,33 @@ const nb: LocaleDictionary = {
   "networkShares.connectedAs": "Tilkoblet som {{username}}.",
   "networkShares.useAccount": "Bruk en konto",
   "networkShares.typeShare": "Skriv inn navnet på den delte ressursen",
+  "tvApp.comingUp": "Kommer snart",
+  "tvApp.recentlyFinished": "Nylig fullført",
+  "tvApp.recentSearches": "Nylige søk",
+  "tvApp.removeRecentSearch": "Fjern «{{text}}» fra nylige søk",
+  "tvApp.downloadNoTitle":
+    "«{{name}}» er ikke knyttet til en tittel i biblioteket ditt",
+  "tvApp.activityEmptyNote":
+    "Nedlastinger og importer vises her mens de kjører og etter at de er fullført.",
+  "tvApp.moreOptions": "Flere alternativer",
+  "tvApp.phoneSetup": "Sett opp på telefonen eller datamaskinen",
+  "tvApp.phoneSetupNote": "Alt i Scryer, med tastatur",
+  "tvApp.phoneShareNote": "Skriv inn adressen og passordet der i stedet",
+  "tvApp.serverNote": "Adresse, versjon, filtilgang og stopp av serveren",
+  "tvApp.openFullAppHere": "Åpne hele appen her",
+  "tvApp.openFullAppNote":
+    "Laget for mus eller berøring, ikke en fjernkontroll",
+  "tvApp.shareAdded": "La til {{share}}",
+  "tvApp.shareRemoved": "Fjernet {{share}}",
+  "tvApp.shareRemoveNote":
+    "Når den fjernes, slutter Scryer å bruke den delte ressursen og glemmer kontoen. Ingen filer slettes.",
+  "tvApp.shareGuestHint":
+    "Hvis serveren krever en konto for denne delte ressursen, logger du på med en.",
+  "tvApp.more": "Mer",
+  "tvApp.refreshTitle": "Oppdater denne tittelen",
+  "tvApp.refreshStarted": "Oppdaterer {{title}}",
+  "tvApp.searchEpisode": "Søk etter denne episoden",
+  "tvApp.emptyHomeNote": "Legg til titler fra en telefon eller en datamaskin.",
 };
 
 export default nb;

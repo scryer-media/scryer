@@ -1,14 +1,17 @@
 import * as React from "react";
-import { ArrowLeft, Check, Plus, SlidersHorizontal } from "lucide-react";
+import { Check, Plus, SlidersHorizontal } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useClient, useQuery } from "urql";
 
 import { Choice, TvButton } from "@/components/setup/tv/tv-kit";
 import { useStorageName } from "@/components/setup/tv/tv-setup-library";
+import { useListTitleMetadata } from "@/components/views/lists/use-list-title-metadata";
 import { formatRuntimeFromMinutes } from "@/components/views/series-overview/helpers";
 import {
   audioLanguageOptions,
+  canonicalAudioLanguageCode,
   formatAudioLanguageLabels,
+  ORIGINAL_AUDIO_LANGUAGE_CODE,
 } from "@/lib/constants/audio-languages";
 import { useTranslate } from "@/lib/context/translate-context";
 import { defaultMonitorTypeForFacet } from "@/lib/facets/helpers";
@@ -25,12 +28,14 @@ import {
 } from "@/lib/graphql/queries";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import { getGraphqlLanguage } from "@/lib/graphql/urql-client";
+import { metadataLanguageForUi } from "@/lib/i18n";
 import type { AuthUser } from "@/lib/hooks/use-auth";
 import type {
   MetadataCatalogAddOptions,
   MetadataCatalogMonitorType,
 } from "@/lib/hooks/use-global-search";
 import type { Facet } from "@/lib/types";
+import type { ViewCategoryId } from "@/lib/types/quality-profiles";
 import {
   MOVIE_AVAILABILITY_VALUES,
   isMovieAvailabilityValue,
@@ -86,7 +91,9 @@ import {
 } from "@/lib/utils/series-monitor-choices";
 import {
   tvDefaultQualityProfileId,
+  tvLikelyFirst,
   tvPreferredAudioTicked,
+  tvRatingOfTen,
   tvRequiredAudioTicked,
   tvToggled,
   type TvAddStep,
@@ -95,7 +102,8 @@ import { TV_SEARCH_PATH } from "@/lib/utils/tv-search";
 import { storageLocations } from "@/lib/utils/tv-setup";
 import { tvStoragePlace } from "@/lib/utils/tv-settings";
 
-import { Meta, ScreenState } from "./tv-parts";
+import { Backdrop, Meta, ScreenState } from "./tv-parts";
+import "./tv-add.css";
 
 type TvAddLibrary = Pick<
   LibraryRecord,
@@ -114,7 +122,7 @@ type TvAddConfigData = {
     globalProfileId?: string | null;
     profiles?: Array<{ id: string; name: string }> | null;
     categorySelections?: Array<{
-      scope: string;
+      scope: ViewCategoryId;
       effectiveProfileId?: string | null;
     }> | null;
   } | null;
@@ -139,24 +147,27 @@ type Picked = {
   monitorSelection?: MonitorSelectionDraft;
 };
 
-/** One option, or one choice of an option. */
+/**
+ * One option, or one choice of an option. One with nothing to press is a
+ * fact: it is drawn in its place, and the remote passes over it.
+ */
 function Opt({
   name,
   note,
   value,
   ticked,
-  ...rest
+  first,
+  onClick,
 }: {
   name: string;
   note?: string | null;
   value?: string | null;
   ticked?: boolean;
   first?: boolean;
-  unavailable?: boolean;
   onClick?: () => void;
 }) {
-  return (
-    <Choice className="tva-act tva-opt" aria-pressed={ticked} {...rest}>
+  const content = (
+    <>
       <span className="tva-act-text">
         <span className="tva-act-name">{name}</span>
         {note ? <span className="tva-act-sub">{note}</span> : null}
@@ -165,13 +176,25 @@ function Opt({
         {value ? <span className="tva-act-state">{value}</span> : null}
         {ticked ? <Check size={34} aria-hidden="true" /> : null}
       </span>
+    </>
+  );
+  return onClick ? (
+    <Choice
+      className="tva-act tva-opt tva-focus"
+      aria-pressed={ticked}
+      first={first}
+      onClick={onClick}
+    >
+      {content}
     </Choice>
+  ) : (
+    <div className="tva-act tva-opt tva-opt-fact">{content}</div>
   );
 }
 
 /**
  * A found title and everything about adding it. Add alone adds it the way
- * its library would; Options holds every choice the full app offers.
+ * its library would; More options holds every choice the full app offers.
  */
 export function TvAdd({
   pickId,
@@ -218,6 +241,20 @@ export function TvAdd({
   const open = (next: TvAddStep) =>
     navigate(TV_SEARCH_PATH, { state: { tvPick: pickId, tvAdd: next } });
   const back = () => navigate(-1);
+
+  // The languages ticked when a language list opened lead it, and stay put
+  // while more are ticked, so no row moves under the remote.
+  const tickedAudio = (at: TvAddStep | null) =>
+    at === "requiredAudio"
+      ? audio.required
+      : at === "preferredAudio"
+        ? audio.preferred
+        : [];
+  const [audioTop, setAudioTop] = React.useState<{
+    step: TvAddStep | null;
+    codes: readonly string[];
+  }>(() => ({ step, codes: tickedAudio(step) }));
+  if (audioTop.step !== step) setAudioTop({ step, codes: tickedAudio(step) });
 
   // ── What there is to choose from ──────────────────────────
   const mayConfigure = canViewQualityProfiles(user);
@@ -380,6 +417,17 @@ export function TvAdd({
   const tvdbId = metadataResultTvdbId(item);
   const smgId = item.smgId != null && item.smgId > 0 ? item.smgId : null;
   const seriesKey = seriesMonitorIdentityKey(smgId, tvdbId);
+
+  // Artwork and a rating, which a search does not bring.
+  const [described, describe] = useListTitleMetadata(
+    smgId !== null
+      ? { movie: film, input: { smgId } }
+      : Number(tvdbId) > 0
+        ? { movie: film, input: { tvdbId } }
+        : null,
+  );
+  // Asked once however often this runs.
+  React.useEffect(describe);
   const [seasons, setSeasons] = React.useState<{
     key: string;
     choices: SeriesMonitorChoices | null;
@@ -448,7 +496,12 @@ export function TvAdd({
     (!seriesKey || seasonsLoading || isMonitorSelectionEmpty(selection));
 
   const add = () => {
-    if (busy || advancedBlocksAdd) return;
+    if (busy || seasonsLoading) return;
+    if (advancedBlocksAdd) {
+      // Picking seasons by hand with none picked: that comes first.
+      open(seriesKey ? "seasons" : "monitor");
+      return;
+    }
     if (!configured || !library) {
       // Nothing to choose from could be read: the server's own defaults.
       onAdd({
@@ -480,7 +533,12 @@ export function TvAdd({
     library: library?.name ?? (definition ? t(definition.navLabelKey) : facet),
   });
   const originalLabel = t("title.originalAudioLanguagePerTitle");
-  const languages = audioLanguageOptions(originalLabel);
+  const languages = tvLikelyFirst(audioLanguageOptions(originalLabel), [
+    ...audioTop.codes,
+    ORIGINAL_AUDIO_LANGUAGE_CODE,
+    canonicalAudioLanguageCode(metadataLanguageForUi(getGraphqlLanguage())),
+    "eng",
+  ]);
   const formatLanguages = (codes: string[]) =>
     formatAudioLanguageLabels(codes, originalLabel);
   const inheritLabel = t("search.addConfigInheritLibrary");
@@ -521,61 +579,80 @@ export function TvAdd({
   ];
 
   // ── The title itself ──────────────────────────────────────
+  const poster =
+    selectPosterVariantUrl(item.posterUrl ?? described?.posterUrl, "w250") ??
+    null;
+  const art = (
+    <div className="tva-find-art">
+      {poster ? <img src={poster} alt="" /> : <span>{item.name}</span>}
+    </div>
+  );
+  const waiting = busy || seasonsLoading;
   if (step == null) {
-    const poster = selectPosterVariantUrl(item.posterUrl, "w250") ?? null;
+    const overview = item.overview || described?.overview;
     return (
-      <div className="tva-find-pick">
-        <div className="tva-find-art">
-          {poster ? <img src={poster} alt="" /> : <span>{item.name}</span>}
-        </div>
-        <div className="tva-find-text">
-          <h1 className={`tva-name${item.name.length > 28 ? " is-long" : ""}`}>
-            {item.name}
-          </h1>
-          <Meta
-            facts={[
-              item.year ? String(item.year) : null,
-              formatRuntimeFromMinutes(item.runtimeMinutes),
-            ]}
-          />
-          {item.overview ? (
-            <p className="tva-overview">{item.overview}</p>
-          ) : null}
-          {trackedIn.length > 0 ? (
-            <p className="tva-add-note" role="status">
-              {t("title.sameFilmBeforeAdd", {
-                titles: trackedIn.map((place) => place.name).join(", "),
-              })}
-            </p>
-          ) : null}
-          <div className="tva-actions">
-            <TvButton
-              kind="primary"
-              icon={Plus}
-              first={cameFrom !== "options"}
-              unavailable={busy || advancedBlocksAdd}
-              onClick={add}
+      <>
+        <Backdrop url={item.backgroundUrl ?? described?.backgroundUrl} />
+        <div className="tva-find-pick tva-add-pick">
+          {art}
+          <div className="tva-find-text">
+            <h1
+              className={`tva-name${item.name.length > 28 ? " is-long" : ""}`}
             >
-              {addLabel}
-            </TvButton>
-            {configured ? (
-              <TvButton
-                icon={SlidersHorizontal}
-                first={cameFrom === "options"}
-                onClick={() => open("options")}
-              >
-                {t("tvApp.addOptions")}
-              </TvButton>
+              {item.name}
+            </h1>
+            <Meta
+              facts={[
+                item.year ? String(item.year) : null,
+                formatRuntimeFromMinutes(
+                  item.runtimeMinutes ?? described?.runtimeMinutes ?? null,
+                ),
+              ]}
+              rating={
+                item.rating ?? tvRatingOfTen(described?.externalRatings ?? [])
+              }
+            />
+            {described && described.genresAndThemes.length > 0 ? (
+              <p className="tva-add-genres">
+                {described.genresAndThemes.slice(0, 4).join(" · ")}
+              </p>
             ) : null}
-            <TvButton icon={ArrowLeft} onClick={back}>
-              {t("label.back")}
-            </TvButton>
+            {overview ? <p className="tva-overview">{overview}</p> : null}
+            {trackedIn.length > 0 ? (
+              <p className="tva-add-note" role="status">
+                {t("title.sameFilmBeforeAdd", {
+                  titles: trackedIn.map((place) => place.name).join(", "),
+                })}
+              </p>
+            ) : null}
+            <div className="tva-actions">
+              <TvButton
+                kind="primary"
+                className="tva-focus"
+                icon={Plus}
+                first={cameFrom == null}
+                unavailable={waiting}
+                onClick={add}
+              >
+                {addLabel}
+              </TvButton>
+              {configured ? (
+                <TvButton
+                  className="tva-focus"
+                  icon={SlidersHorizontal}
+                  first={cameFrom != null}
+                  onClick={() => open("options")}
+                >
+                  {t("tvApp.moreOptions")}
+                </TvButton>
+              ) : null}
+            </div>
+            {advancedBlocksAdd ? (
+              <p className="tva-add-note">{t("monitorSelection.emptyHint")}</p>
+            ) : null}
           </div>
-          {advancedBlocksAdd ? (
-            <p className="tva-add-note">{t("monitorSelection.emptyHint")}</p>
-          ) : null}
         </div>
-      </div>
+      </>
     );
   }
 
@@ -616,155 +693,166 @@ export function TvAdd({
             <h1>{t("tvApp.addOptions")}</h1>
             <span>{item.name}</span>
           </div>
-          <div className="tva-act-list tva-add-list" data-tvf-scroll="">
-            <div className="tva-actions tva-add-actions">
+          <div className="tva-add-split">
+            <div
+              className="tva-act-list tva-add-list tva-add-options"
+              data-tvf-scroll=""
+            >
+              <Opt
+                name={t("search.addConfigLibrary")}
+                value={library.name}
+                first={cameFrom === "library" || cameFrom == null}
+                onClick={
+                  libraries.length > 1 ? () => open("library") : undefined
+                }
+              />
+              <Opt
+                name={t("search.addConfigQualityProfile")}
+                value={
+                  pickedProfileId
+                    ? (mainProfileName ?? pickedProfileId)
+                    : inheritedProfileLabel
+                }
+                first={
+                  cameFrom === "profile" ||
+                  (cameFrom == null && libraries.length < 2)
+                }
+                onClick={() => open("profile")}
+              />
+              {extraProfiles.length > 0 ? (
+                <Opt
+                  name={t("qualityProfiles.newTitle.heading")}
+                  value={`${1 + extraProfiles.length - offKeys.length} / ${1 + extraProfiles.length}`}
+                  first={cameFrom === "extraProfiles"}
+                  onClick={() => open("extraProfiles")}
+                />
+              ) : null}
+              {roots.length > 0 ? (
+                <Opt
+                  name={t("search.addConfigRootFolder")}
+                  value={folderName(rootPath)}
+                  first={cameFrom === "folder"}
+                  onClick={roots.length > 1 ? () => open("folder") : undefined}
+                />
+              ) : null}
+              {shareCandidates.length > 0 ? (
+                <Opt
+                  name={t("title.filmLink.addHeading")}
+                  value={
+                    shareWith
+                      ? shareWith.seriesTitleName
+                      : t("title.filmLink.addNone")
+                  }
+                  first={cameFrom === "fileShare"}
+                  onClick={() => open("fileShare")}
+                />
+              ) : null}
+              {film ? (
+                <>
+                  <Opt
+                    name={t("settings.minAvailabilityLabel")}
+                    value={availabilityLabel}
+                    note={
+                      !item.year && availabilityValue !== "announced"
+                        ? t("search.addConfigMinAvailabilityNoReleaseDate")
+                        : null
+                    }
+                    first={cameFrom === "availability"}
+                    onClick={() => open("availability")}
+                  />
+                  <Opt
+                    name={t("title.monitored")}
+                    value={t(
+                      monitorType === "MONITORED" ? "label.yes" : "label.no",
+                    )}
+                    onClick={() =>
+                      setPicked((held) => ({
+                        ...held,
+                        monitorType:
+                          monitorType === "MONITORED"
+                            ? "UNMONITORED"
+                            : "MONITORED",
+                      }))
+                    }
+                  />
+                </>
+              ) : (
+                <>
+                  <Opt
+                    name={t("search.addConfigSeasonFolder")}
+                    value={t(
+                      seasonFolder
+                        ? "search.seasonFolder.enabled"
+                        : "search.seasonFolder.disabled",
+                    )}
+                    onClick={() =>
+                      setPicked((held) => ({
+                        ...held,
+                        seasonFolder: !seasonFolder,
+                      }))
+                    }
+                  />
+                  <Opt
+                    name={t("search.addConfigMonitorType")}
+                    value={t(MONITOR_TYPE_LABEL_KEYS[monitorType])}
+                    first={cameFrom === "monitor"}
+                    onClick={() => open("monitor")}
+                  />
+                  {advanced ? (
+                    <Opt
+                      name={t("monitorSelection.seasons")}
+                      note={
+                        !seriesKey
+                          ? t("monitorSelection.unavailable")
+                          : isMonitorSelectionEmpty(selection) &&
+                              !seasonsLoading
+                            ? t("monitorSelection.emptyHint")
+                            : null
+                      }
+                      value={
+                        seasonsLoading
+                          ? t("label.loading")
+                          : String(
+                              selection.seasonNumbers.length +
+                                selection.seriesMovies.length,
+                            )
+                      }
+                      first={cameFrom === "seasons"}
+                      onClick={seriesKey ? () => open("seasons") : undefined}
+                    />
+                  ) : null}
+                </>
+              )}
+              <Opt
+                name={t("search.addConfigRequiredAudio")}
+                value={requiredLabel}
+                first={cameFrom === "requiredAudio"}
+                onClick={() => open("requiredAudio")}
+              />
+              <Opt
+                name={t("search.addConfigPreferredAudio")}
+                value={preferredLabel}
+                first={cameFrom === "preferredAudio"}
+                onClick={() => open("preferredAudio")}
+              />
+            </div>
+            <aside className="tva-add-aside">
+              {art}
               <TvButton
                 kind="primary"
+                className="tva-focus"
                 icon={Plus}
-                first={cameFrom == null}
-                unavailable={busy || advancedBlocksAdd}
+                unavailable={waiting}
                 onClick={add}
               >
                 {addLabel}
               </TvButton>
-              <TvButton icon={ArrowLeft} onClick={back}>
-                {t("label.back")}
-              </TvButton>
-            </div>
-            <Opt
-              name={t("search.addConfigLibrary")}
-              value={library.name}
-              first={cameFrom === "library"}
-              unavailable={libraries.length < 2}
-              onClick={() => open("library")}
-            />
-            <Opt
-              name={t("search.addConfigQualityProfile")}
-              value={
-                pickedProfileId
-                  ? (mainProfileName ?? pickedProfileId)
-                  : inheritedProfileLabel
-              }
-              first={cameFrom === "profile"}
-              onClick={() => open("profile")}
-            />
-            {extraProfiles.length > 0 ? (
-              <Opt
-                name={t("qualityProfiles.newTitle.heading")}
-                value={`${1 + extraProfiles.length - offKeys.length} / ${1 + extraProfiles.length}`}
-                first={cameFrom === "extraProfiles"}
-                onClick={() => open("extraProfiles")}
-              />
-            ) : null}
-            {roots.length > 0 ? (
-              <Opt
-                name={t("search.addConfigRootFolder")}
-                value={folderName(rootPath)}
-                first={cameFrom === "folder"}
-                unavailable={roots.length < 2}
-                onClick={() => open("folder")}
-              />
-            ) : null}
-            {shareCandidates.length > 0 ? (
-              <Opt
-                name={t("title.filmLink.addHeading")}
-                value={
-                  shareWith
-                    ? shareWith.seriesTitleName
-                    : t("title.filmLink.addNone")
-                }
-                first={cameFrom === "fileShare"}
-                onClick={() => open("fileShare")}
-              />
-            ) : null}
-            {film ? (
-              <>
-                <Opt
-                  name={t("settings.minAvailabilityLabel")}
-                  value={availabilityLabel}
-                  note={
-                    !item.year && availabilityValue !== "announced"
-                      ? t("search.addConfigMinAvailabilityNoReleaseDate")
-                      : null
-                  }
-                  first={cameFrom === "availability"}
-                  onClick={() => open("availability")}
-                />
-                <Opt
-                  name={t("title.monitored")}
-                  value={t(
-                    monitorType === "MONITORED" ? "label.yes" : "label.no",
-                  )}
-                  onClick={() =>
-                    setPicked((held) => ({
-                      ...held,
-                      monitorType:
-                        monitorType === "MONITORED"
-                          ? "UNMONITORED"
-                          : "MONITORED",
-                    }))
-                  }
-                />
-              </>
-            ) : (
-              <>
-                <Opt
-                  name={t("search.addConfigSeasonFolder")}
-                  value={t(
-                    seasonFolder
-                      ? "search.seasonFolder.enabled"
-                      : "search.seasonFolder.disabled",
-                  )}
-                  onClick={() =>
-                    setPicked((held) => ({
-                      ...held,
-                      seasonFolder: !seasonFolder,
-                    }))
-                  }
-                />
-                <Opt
-                  name={t("search.addConfigMonitorType")}
-                  value={t(MONITOR_TYPE_LABEL_KEYS[monitorType])}
-                  first={cameFrom === "monitor"}
-                  onClick={() => open("monitor")}
-                />
-                {advanced ? (
-                  <Opt
-                    name={t("monitorSelection.seasons")}
-                    note={
-                      !seriesKey
-                        ? t("monitorSelection.unavailable")
-                        : isMonitorSelectionEmpty(selection) && !seasonsLoading
-                          ? t("monitorSelection.emptyHint")
-                          : null
-                    }
-                    value={
-                      seasonsLoading
-                        ? t("label.loading")
-                        : String(
-                            selection.seasonNumbers.length +
-                              selection.seriesMovies.length,
-                          )
-                    }
-                    first={cameFrom === "seasons"}
-                    unavailable={!seriesKey}
-                    onClick={() => open("seasons")}
-                  />
-                ) : null}
-              </>
-            )}
-            <Opt
-              name={t("search.addConfigRequiredAudio")}
-              value={requiredLabel}
-              first={cameFrom === "requiredAudio"}
-              onClick={() => open("requiredAudio")}
-            />
-            <Opt
-              name={t("search.addConfigPreferredAudio")}
-              value={preferredLabel}
-              first={cameFrom === "preferredAudio"}
-              onClick={() => open("preferredAudio")}
-            />
+              {advancedBlocksAdd ? (
+                <p className="tva-add-note">
+                  {t("monitorSelection.emptyHint")}
+                </p>
+              ) : null}
+            </aside>
           </div>
         </>
       );
@@ -826,7 +914,6 @@ export function TvAdd({
             note={t("qualityProfiles.mainBadge")}
             value={t("qualityProfiles.newTitle.mainAlwaysOn")}
             ticked
-            unavailable
           />
           {extraProfiles.map((row, index) => (
             <Opt
@@ -893,11 +980,14 @@ export function TvAdd({
               first={
                 candidate.seriesMovieLinkId === shareWith?.seriesMovieLinkId
               }
-              unavailable={!candidate.sharesVolume}
-              onClick={() => {
-                setLinkSameFilm(candidate.seriesMovieLinkId);
-                back();
-              }}
+              onClick={
+                candidate.sharesVolume
+                  ? () => {
+                      setLinkSameFilm(candidate.seriesMovieLinkId);
+                      back();
+                    }
+                  : undefined
+              }
             />
           ))}
         </>,

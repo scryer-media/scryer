@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowUp, Eye, EyeOff, Play, Search } from "lucide-react";
+import { ArrowUp, Ellipsis, Eye, Play, RefreshCw, Search } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import { useClient, useQuery } from "urql";
 
@@ -16,6 +16,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import type { FacetDefinition } from "@/lib/facets/registry";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import {
+  scanTitleLibraryMutation,
   setTitleMonitoredMutation,
   triggerAcquisitionSearchMutation,
 } from "@/lib/graphql/mutations";
@@ -30,11 +31,19 @@ import {
   tvBadges,
   tvSeasonNumber,
   tvSeasons,
-  type TvSeason,
 } from "@/lib/utils/tv-app";
+import {
+  tvPrimaryAction,
+  tvSeasonCount,
+  tvShowCount,
+  tvWantedCount,
+  type TvSeasonCard,
+} from "@/lib/utils/tv-title";
 
+import { TvMenu, type TvMenuItem } from "./tv-menu";
 import { Backdrop, Meta, ScreenState, useTvToast } from "./tv-parts";
 import { TvSeasonScreen } from "./tv-season";
+import "./tv-title.css";
 
 type TvMediaFile = {
   id: string;
@@ -54,7 +63,6 @@ export type TvTitle = {
   name: string;
   facet: FacetDefinition["id"];
   libraryId: string;
-  libraryName: string | null;
   year: number | null;
   overview: string | null;
   posterUrl: string | null;
@@ -62,13 +70,9 @@ export type TvTitle = {
   runtimeMinutes: number | null;
   monitored: boolean;
   certificationLabel: string | null;
-  createdAt: string;
-  sizeBytes: number | string | null;
   mediaResolution: string | null;
   mediaHdr: string | null;
   mediaAudioCodec: string | null;
-  episodesOnDisk: number | null;
-  episodesExpected: number | null;
   ratings: { rating: number | null };
   playbackLinks: Array<{
     connectionId: string;
@@ -77,10 +81,17 @@ export type TvTitle = {
     appHref: string | null;
   }>;
   mediaFiles?: TvMediaFile[];
-  collections?: TvSeason[];
+  collections?: TvSeasonCard[];
 };
 
 export type TvTitleData = { title?: TvTitle | null };
+type TvTitleScanData = {
+  scanTitleLibrary?: {
+    imported: number;
+    skipped: number;
+    unmatched: number;
+  } | null;
+};
 
 /** Sent when a title's own record changes, a new title's details arriving included. */
 const TITLE_UPDATED_KIND = "title_updated";
@@ -93,23 +104,10 @@ const TITLE_REFRESH_KINDS: ReadonlySet<string> = new Set([
   TITLE_OVERVIEW_HYDRATION_COMPLETED_KIND,
 ]);
 
-/** The season last opened, so coming back to its show lands on its card. */
-let keptSeason: { titleId: string; seasonId: string } | null = null;
-
 function Spec({ name, value }: { name: string; value: string | null }) {
   if (!value) return null;
   return (
     <div className="tva-spec">
-      <span>{name}</span>
-      <strong>{value}</strong>
-    </div>
-  );
-}
-
-function Fact({ name, value }: { name: string; value: string | null }) {
-  if (!value) return null;
-  return (
-    <div className="tva-fact">
       <span>{name}</span>
       <strong>{value}</strong>
     </div>
@@ -196,6 +194,10 @@ export function TvTitleScreen({
     requestPolicy: "cache-and-network",
   });
   const [busy, setBusy] = React.useState(false);
+  const [refreshing, setRefreshing] = React.useState(false);
+  const [more, setMore] = React.useState(false);
+  // The season last opened: Back from it returns the remote to its card.
+  const [lastSeason, setLastSeason] = React.useState(seasonId);
   const title = result.data?.title ?? null;
   const settled = !result.fetching || title != null;
   useLanding(`${id}:${seasonId ?? ""}:${settled}`);
@@ -233,7 +235,7 @@ export function TvTitleScreen({
   const seasons = tvSeasons(title.collections ?? []);
   const hasFile = files.length > 0;
 
-  const search = async (season: TvSeason | null) => {
+  const search = async (season: TvSeasonCard | null) => {
     if (busy) return;
     const seasonNumber = season ? tvSeasonNumber(season) : null;
     if (season && seasonNumber == null) return;
@@ -285,14 +287,38 @@ export function TvTitleScreen({
     reload({ requestPolicy: "network-only" });
   };
 
-  const added = new Date(title.createdAt);
-  const addedOn = Number.isNaN(added.getTime())
-    ? null
-    : new Intl.DateTimeFormat(language.replace("_", "-"), {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      }).format(added);
+  const refresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    toast({ text: t("tvApp.refreshStarted", { title: title.name }) });
+    const { data, error } = await client
+      .mutation<TvTitleScanData>(scanTitleLibraryMutation, {
+        titleId: title.id,
+      })
+      .toPromise();
+    setRefreshing(false);
+    const scan = data?.scanTitleLibrary;
+    if (error || !scan) {
+      toast({
+        bad: true,
+        text: userFacingGraphQlErrorMessage(
+          error,
+          t("settings.libraryScanFailed"),
+          t,
+        ),
+      });
+      return;
+    }
+    toast({
+      text: t("status.titleScanSuccess", {
+        imported: scan.imported,
+        skipped: scan.skipped,
+        unmatched: scan.unmatched,
+      }),
+    });
+    reload({ requestPolicy: "network-only" });
+  };
+
   const watch = title.playbackLinks;
   const openSeason = seasons.find((season) => season.id === seasonId);
   if (openSeason) {
@@ -302,17 +328,61 @@ export function TvTitleScreen({
         titleName={title.name}
         season={openSeason}
         language={language}
-        canSearch={canManage}
+        canManage={canManage}
         busy={busy}
         onSearch={() => void search(openSeason)}
+        onChanged={() => reload({ requestPolicy: "network-only" })}
       />
     );
   }
-  // Back from a season, the remote returns to that season's card.
-  const backTo =
-    keptSeason?.titleId === title.id
-      ? (seasons.find((season) => season.id === keptSeason?.seasonId) ?? null)
-      : null;
+  const backTo = seasons.find((season) => season.id === lastSeason) ?? null;
+
+  const count = tvShowCount(seasons);
+  const onDisk = facet.hasEpisodes ? count.have : files.length;
+  const wanted = facet.hasEpisodes ? tvWantedCount(seasons) : 0;
+  const primary = tvPrimaryAction({
+    links: watch.length,
+    canManage,
+    onDisk,
+    wanted,
+  });
+  const searchName = facet.hasEpisodes
+    ? t("tvApp.searchEpisodes")
+    : hasFile
+      ? t("tvApp.searchBetter")
+      : t("tvApp.searchTitle");
+  // A show with every episode here has nothing to search for; a film can
+  // always look for a better release.
+  const canSearch =
+    primary !== "search" && (!facet.hasEpisodes || onDisk === 0 || wanted > 0);
+  const moreItems: TvMenuItem[] = [
+    ...(canSearch
+      ? [
+          {
+            key: "search",
+            name: searchName,
+            icon: hasFile ? ArrowUp : Search,
+            busy,
+            onSelect: () => void search(null),
+          },
+        ]
+      : []),
+    {
+      key: "monitored",
+      name: t("title.monitored"),
+      icon: Eye,
+      checked: title.monitored,
+      busy,
+      onSelect: () => void toggleMonitored(),
+    },
+    {
+      key: "refresh",
+      name: t("tvApp.refreshTitle"),
+      icon: RefreshCw,
+      busy: refreshing,
+      onSelect: () => void refresh(),
+    },
+  ];
 
   return (
     <>
@@ -342,6 +412,8 @@ export function TvTitleScreen({
             {watch.map((link, index) => (
               <TvButton
                 key={link.connectionId}
+                className="tva-focus"
+                kind={index === 0 ? "primary" : "plain"}
                 icon={Play}
                 first={index === 0 && !backTo}
                 onClick={() =>
@@ -353,31 +425,29 @@ export function TvTitleScreen({
                 {t("tvApp.watchIn", { server: link.displayName })}
               </TvButton>
             ))}
+            {primary === "search" ? (
+              <TvButton
+                className="tva-focus"
+                kind="primary"
+                icon={Search}
+                first={!backTo}
+                unavailable={busy}
+                onClick={() => void search(null)}
+              >
+                {searchName}
+              </TvButton>
+            ) : null}
             {canManage ? (
-              <>
-                <TvButton
-                  icon={hasFile ? ArrowUp : Search}
-                  first={watch.length === 0 && !backTo}
-                  unavailable={busy}
-                  onClick={() => void search(null)}
-                >
-                  {facet.hasEpisodes
-                    ? t("tvApp.searchEpisodes")
-                    : hasFile
-                      ? t("tvApp.searchBetter")
-                      : t("tvApp.searchTitle")}
-                </TvButton>
-                <TvButton
-                  icon={title.monitored ? Eye : EyeOff}
-                  aria-pressed={title.monitored}
-                  unavailable={busy}
-                  onClick={() => void toggleMonitored()}
-                >
-                  {title.monitored
-                    ? t("title.monitored")
-                    : t("title.unmonitored")}
-                </TvButton>
-              </>
+              <TvButton
+                className="tva-focus"
+                icon={Ellipsis}
+                first={primary === "none" && !backTo}
+                aria-haspopup="menu"
+                aria-expanded={more}
+                onClick={() => setMore(true)}
+              >
+                {t("tvApp.more")}
+              </TvButton>
             ) : null}
           </div>
         </div>
@@ -386,11 +456,11 @@ export function TvTitleScreen({
           <section>
             <div className="tva-row-head">
               <h2>{t("monitorSelection.seasons")}</h2>
-              {title.episodesExpected ? (
+              {count.aired > 0 ? (
                 <span>
                   {t("tvApp.episodesHave", {
-                    have: title.episodesOnDisk ?? 0,
-                    expected: title.episodesExpected,
+                    have: count.have,
+                    expected: count.aired,
                   })}
                 </span>
               ) : null}
@@ -398,13 +468,18 @@ export function TvTitleScreen({
             <div className="tva-strip" data-tvf-scroll="">
               {seasons.map((season) => {
                 const number = tvSeasonNumber(season);
-                const have = season.episodesOnDisk ?? 0;
-                const expected = season.episodesExpected ?? 0;
-                const full = expected > 0 && have >= expected;
+                const { have, aired } = tvSeasonCount(season);
+                const full = aired > 0 && have >= aired;
+                const note = [
+                  aired > 0 ? null : t("episode.notAired"),
+                  season.monitored ? null : t("title.unmonitored"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
                 return (
                   <Choice
                     key={season.id}
-                    className={`tva-season${full ? " is-full" : ""}`}
+                    className={`tva-focus tva-season${full ? " is-full" : ""}`}
                     first={
                       backTo
                         ? season === backTo
@@ -413,7 +488,7 @@ export function TvTitleScreen({
                           season === seasons[0]
                     }
                     onClick={() => {
-                      keptSeason = { titleId: title.id, seasonId: season.id };
+                      setLastSeason(season.id);
                       navigate(location.pathname, {
                         state: { tvSeason: season.id },
                       });
@@ -428,20 +503,18 @@ export function TvTitleScreen({
                         {number != null
                           ? t("title.seasonNumber", { number })
                           : season.label?.trim() || t("tvApp.specials")}
-                        {season.monitored ? null : (
-                          <EyeOff size={26} aria-hidden="true" />
-                        )}
                       </span>
-                      <span className="tva-bar">
-                        <i>
-                          <b
-                            style={{
-                              width: `${expected > 0 ? Math.min(100, (have / expected) * 100) : 0}%`,
-                            }}
-                          />
-                        </i>
-                        {expected > 0 ? `${have} / ${expected}` : null}
-                      </span>
+                      {note ? (
+                        <span className="tva-season-note">{note}</span>
+                      ) : null}
+                      {aired > 0 ? (
+                        <span className="tva-bar">
+                          <i>
+                            <b style={{ width: `${(have / aired) * 100}%` }} />
+                          </i>
+                          {`${have} / ${aired}`}
+                        </span>
+                      ) : null}
                     </span>
                   </Choice>
                 );
@@ -450,33 +523,30 @@ export function TvTitleScreen({
           </section>
         ) : null}
 
-        <div className="tva-panels">
-          {facet.hasEpisodes ? null : hasFile ? (
-            <FilePanel file={files[0]} />
-          ) : (
-            <div className="tva-panel is-file">
-              <h2>{t("tvApp.noFile")}</h2>
-              <p className="tvs-p" style={{ marginTop: 12 }}>
-                {title.monitored
-                  ? t("tvApp.noFileWatching")
-                  : t("tvApp.noFileNotWatching")}
-              </p>
-            </div>
-          )}
-          <div className="tva-panel is-facts">
-            <Fact name={t("nav.library")} value={title.libraryName} />
-            <Fact name={t("title.contextAdded")} value={addedOn} />
-            <Fact
-              name={t("title.table.size")}
-              value={
-                Number(title.sizeBytes) > 0
-                  ? formatBytes(title.sizeBytes)
-                  : null
-              }
-            />
+        {facet.hasEpisodes ? null : (
+          <div className="tva-panels">
+            {hasFile ? (
+              <FilePanel file={files[0]} />
+            ) : (
+              <div className="tva-panel is-file">
+                <h2>{t("tvApp.noFile")}</h2>
+                <p className="tvs-p" style={{ marginTop: 12 }}>
+                  {title.monitored
+                    ? t("tvApp.noFileWatching")
+                    : t("tvApp.noFileNotWatching")}
+                </p>
+              </div>
+            )}
           </div>
-        </div>
+        )}
       </div>
+      {more && canManage ? (
+        <TvMenu
+          title={title.name}
+          items={moreItems}
+          onClose={() => setMore(false)}
+        />
+      ) : null}
     </>
   );
 }

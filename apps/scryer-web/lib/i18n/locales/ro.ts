@@ -17513,15 +17513,9 @@ const ro: LocaleDictionary = {
   "tvApp.saveFailed": "Nu s-a putut salva",
   "tvApp.loadFailed": "Nu s-a putut încărca",
   "tvApp.emptyHome": "Biblioteca ta este goală",
-  "tvApp.emptyHomeNote": "Adaugă titluri de pe un telefon sau un computer ori deschide aici aplicația completă.",
-  "tvApp.openFullApp": "Deschide aplicația completă",
   "tvApp.emptyLibrary": "Încă nimic aici",
   "tvApp.emptyLibraryNote": "Titlurile pe care le adaugi apar aici.",
-  "tvApp.emptyFilter": "Nimic nu corespunde acestui filtru",
   "tvApp.titleGone": "Acest titlu nu mai este în bibliotecă",
-  "tvApp.sortTitle": "Titlu, de la A la Z",
-  "tvApp.sortAdded": "Cele mai noi întâi",
-  "tvApp.sortYear": "An, cele mai noi întâi",
   "tvApp.titlesCount": "Titluri: {{count}}",
   "tvApp.onDisk": "Pe disc: {{size}}",
   "tvApp.noFile": "Încă niciun fișier",
@@ -17531,7 +17525,6 @@ const ro: LocaleDictionary = {
   "tvApp.specials": "Episoade speciale",
   "tvApp.episodesHave": "Episoade: {{have}} din {{expected}}",
   "tvApp.activityEmpty": "Nu se descarcă nimic",
-  "tvApp.activityEmptyNote": "Descărcările și importurile apar aici cât timp rulează.",
   "tvApp.timeLeft": "{{time}} rămase",
   "tvApp.searchPrompt": "Găsește un titlu în biblioteca ta sau unul nou de adăugat",
   "tvApp.searchNew": "Încă nu este în biblioteca ta",
@@ -17600,6 +17593,34 @@ const ro: LocaleDictionary = {
   "networkShares.connectedAs": "Conectat ca {{username}}.",
   "networkShares.useAccount": "Folosește un cont",
   "networkShares.typeShare": "Introduceți numele partajării",
+  "tvApp.comingUp": "În curând",
+  "tvApp.recentlyFinished": "Finalizate recent",
+  "tvApp.recentSearches": "Căutări recente",
+  "tvApp.removeRecentSearch": "Elimină „{{text}}” din căutările recente",
+  "tvApp.downloadNoTitle":
+    "„{{name}}” nu este asociat cu un titlu din biblioteca ta",
+  "tvApp.activityEmptyNote":
+    "Descărcările și importurile apar aici cât timp rulează și după ce se termină.",
+  "tvApp.moreOptions": "Mai multe opțiuni",
+  "tvApp.phoneSetup": "Configurează de pe telefon sau calculator",
+  "tvApp.phoneSetupNote": "Tot ce oferă Scryer, cu tastatură",
+  "tvApp.phoneShareNote": "Scrie acolo adresa și parola",
+  "tvApp.serverNote":
+    "Adresă, versiune, acces la fișiere și oprirea serverului",
+  "tvApp.openFullAppHere": "Deschide aplicația completă aici",
+  "tvApp.openFullAppNote":
+    "Făcută pentru mouse sau atingere, nu pentru telecomandă",
+  "tvApp.shareAdded": "S-a adăugat {{share}}",
+  "tvApp.shareRemoved": "S-a eliminat {{share}}",
+  "tvApp.shareRemoveNote":
+    "După eliminare, Scryer nu mai folosește partajarea și îi uită contul. Niciun fișier nu este șters.",
+  "tvApp.shareGuestHint":
+    "Dacă serverul cere un cont pentru această partajare, conectează-te cu unul.",
+  "tvApp.more": "Mai mult",
+  "tvApp.refreshTitle": "Reîmprospătează acest titlu",
+  "tvApp.refreshStarted": "Se reîmprospătează {{title}}",
+  "tvApp.searchEpisode": "Caută acest episod",
+  "tvApp.emptyHomeNote": "Adaugă titluri de pe un telefon sau un computer.",
 };
 
 export default ro;

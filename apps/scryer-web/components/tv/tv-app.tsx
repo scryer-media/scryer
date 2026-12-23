@@ -3,6 +3,7 @@ import {
   CalendarDays,
   Download,
   Home,
+  Image,
   Search,
   SlidersHorizontal,
   type LucideIcon,
@@ -11,6 +12,8 @@ import { Navigate, useLocation, useNavigate } from "react-router";
 
 import {
   Choice,
+  focusFirst,
+  nudge,
   TvStageProvider,
   useRemoteFocus,
   useStageFit,
@@ -31,6 +34,7 @@ import {
 import { TV_CALENDAR_PATH } from "@/lib/utils/tv-calendar";
 import { TV_SEARCH_PATH } from "@/lib/utils/tv-search";
 import { TV_SETTINGS_PATH } from "@/lib/utils/tv-settings";
+import type { FocusDirection } from "@/lib/utils/tv-setup";
 
 import { TvActivity } from "./tv-activity";
 import { TvCalendar } from "./tv-calendar";
@@ -38,13 +42,16 @@ import { TvHome } from "./tv-home";
 import { TvLibrary } from "./tv-library";
 import { TvSearch } from "./tv-search";
 import { TvSettings } from "./tv-settings";
-import { TvToastProvider, type TvToast } from "./tv-parts";
+import {
+  TvArtIconProvider,
+  TvToastProvider,
+  TvToastView,
+  type TvToast,
+} from "./tv-parts";
 import { TvShareSetup } from "./tv-share-setup";
 import { TvTitleScreen } from "./tv-title";
 import "./tv-app.css";
 
-/** How long a line at the bottom of the screen stays. */
-const TOAST_MS = 4500;
 /** The full app's settings; the TV has no screens of its own for them yet. */
 const FULL_APP_PATH = "/settings";
 
@@ -78,7 +85,7 @@ function RailItem({
 }) {
   return (
     <Choice
-      className="tva-rail-item"
+      className="tva-rail-item tva-focus"
       aria-current={current ? "page" : undefined}
       aria-label={name}
       onClick={onClick}
@@ -89,13 +96,26 @@ function RailItem({
   );
 }
 
+/** What the arrows do while the remote is on the rail. */
+const RAIL_KEYS: Readonly<Record<string, FocusDirection | undefined>> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+};
+
 /** The app as a television shows it: a rail, and one screen beside it. */
 export function TvApp({
   user,
   language,
+  error,
+  onErrorShown,
 }: {
   user: AuthUser;
   language: string;
+  /** A failure from outside the app, shown once as its message. */
+  error: string | null;
+  onErrorShown: () => void;
 }) {
   const t = useTranslate();
   const location = useLocation();
@@ -118,7 +138,10 @@ export function TvApp({
     if (!root) return;
     const onScroll = (event: Event) => {
       const target = event.target;
-      if (target instanceof HTMLElement && target.matches(".tva-scroll")) {
+      if (
+        target instanceof HTMLElement &&
+        target.matches(".tva-scroll, .tva-lib")
+      ) {
         setScrolled(target.scrollTop > 60);
       }
     };
@@ -127,29 +150,62 @@ export function TvApp({
   }, []);
   React.useEffect(() => setScrolled(false), [location.pathname]);
 
-  // Inside the rail the arrows walk its own list; only RIGHT leaves it.
+  // The rail opens when the remote goes to it, not when a screen with
+  // nothing to choose leaves the remote there: that screen stays readable.
   const rail = React.useRef<HTMLElement | null>(null);
-  const onRailKey = (event: React.KeyboardEvent<HTMLElement>) => {
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-      return;
+  const screen = React.useRef<HTMLElement | null>(null);
+  const [railOpen, setRailOpen] = React.useState(false);
+  const lastOnScreen = React.useRef<HTMLElement | null>(null);
+  React.useEffect(() => setRailOpen(false), [location.key]);
+
+  /** Back to the screen, where the remote was; false when it has no place. */
+  const leaveRail = () => {
+    setRailOpen(false);
+    const last = lastOnScreen.current;
+    if (last && screen.current?.contains(last)) {
+      last.focus({ preventScroll: true });
     }
+    if (rail.current?.contains(document.activeElement)) {
+      focusFirst(stage.current, true);
+    }
+    return !rail.current?.contains(document.activeElement);
+  };
+  // Inside the rail the arrows walk its own list; only RIGHT leaves it.
+  const onRailKey = (event: React.KeyboardEvent<HTMLElement>) => {
+    const direction = RAIL_KEYS[event.key];
+    if (!direction) return;
     event.preventDefault();
     event.stopPropagation();
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement)) return;
+    if (direction === "right") {
+      if (!leaveRail() && !railOpen && !event.repeat) nudge(active, "right");
+      return;
+    }
+    if (direction === "left") {
+      if (!railOpen) setRailOpen(true);
+      else if (!event.repeat) nudge(active, "left");
+      return;
+    }
+    setRailOpen(true);
     const items = Array.from(
       rail.current?.querySelectorAll<HTMLElement>("button[data-tvf]") ?? [],
     );
-    const at = items.indexOf(document.activeElement as HTMLElement);
-    const next = items[at + (event.key === "ArrowDown" ? 1 : -1)];
-    next?.focus({ preventScroll: true });
+    const next =
+      items[
+        items.findIndex((item) => item === active) +
+          (direction === "down" ? 1 : -1)
+      ];
+    if (next) next.focus({ preventScroll: true });
+    else if (!event.repeat) nudge(active, direction);
   };
   // Coming in from a screen, the rail opens on the place you are.
   const onRailFocus = (event: React.FocusEvent<HTMLElement>) => {
     const from = event.relatedTarget;
     if (from instanceof Node && rail.current?.contains(from)) return;
+    if (from instanceof Node && screen.current?.contains(from)) {
+      setRailOpen(true);
+    }
     const current = rail.current?.querySelector<HTMLElement>(
       'button[aria-current="page"]',
     );
@@ -157,13 +213,33 @@ export function TvApp({
       current.focus({ preventScroll: true });
     }
   };
+  const onRailBlur = (event: React.FocusEvent<HTMLElement>) => {
+    const to = event.relatedTarget;
+    if (!(to instanceof Node && rail.current?.contains(to))) setRailOpen(false);
+  };
+  const onScreenFocus = (event: React.FocusEvent<HTMLElement>) => {
+    if (event.target instanceof HTMLElement) {
+      lastOnScreen.current = event.target;
+    }
+  };
+  /** Open a place from the rail; choosing the one in view goes back to it. */
+  const go = (path: string) => {
+    if (location.pathname !== path || location.state != null) {
+      navigate(path);
+    } else if (railOpen) {
+      leaveRail();
+    } else {
+      setRailOpen(true);
+    }
+  };
 
   const [toast, setToast] = React.useState<TvToast | null>(null);
+  const clearToast = React.useCallback(() => setToast(null), []);
   React.useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), TOAST_MS);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
+    if (error === null) return;
+    setToast({ text: error, bad: true });
+    onErrorShown();
+  }, [error, onErrorShown]);
 
   const openFullApp = React.useCallback(
     () => navigate(FULL_APP_PATH),
@@ -188,6 +264,7 @@ export function TvApp({
     route.kind === "title" ? facetForView(route.view) : undefined;
   const libraryFacet =
     route.kind === "library" ? facetForView(route.view) : undefined;
+  const artIcon = (titleFacet ?? libraryFacet)?.icon ?? Image;
   const currentView =
     route.kind === "library" || route.kind === "title" ? route.view : null;
 
@@ -200,53 +277,54 @@ export function TvApp({
       >
         <TvStageProvider value={stage}>
           <TvToastProvider value={setToast}>
-            <main className="tva-screen">
-              {route.kind === "home" ? (
-                <TvHome
-                  onOpenFullApp={openFullApp}
-                  onSearch={
-                    hasAnyPrivilegedLibraryAccess(user)
-                      ? () => navigate(TV_SEARCH_PATH)
-                      : undefined
-                  }
-                />
-              ) : route.kind === "library" && libraryFacet ? (
-                <TvLibrary key={libraryFacet.id} facet={libraryFacet} />
-              ) : route.kind === "title" && titleFacet ? (
-                <TvTitleScreen
-                  key={route.id}
-                  id={route.id}
-                  facet={titleFacet}
-                  user={user}
-                  language={language}
-                />
-              ) : route.kind === "activity" ? (
-                <TvActivity />
-              ) : route.kind === "settings" ? (
-                <TvSettings user={user} onOpenFullApp={openFullApp} />
-              ) : route.kind === "calendar" ? (
-                <TvCalendar language={language} />
-              ) : route.kind === "search" ? (
-                <TvSearch user={user} language={language} />
-              ) : route.kind === "share" ? (
-                <div className="tva-share">
-                  <TvShareSetup
-                    onAdded={(share) => {
-                      setToast({ text: `//${share.host}/${share.share}` });
-                      navigate(TV_APP_ROOT, { replace: true });
-                    }}
+            <main ref={screen} className="tva-screen" onFocus={onScreenFocus}>
+              <TvArtIconProvider value={artIcon}>
+                {route.kind === "home" ? (
+                  <TvHome
+                    onSearch={
+                      hasAnyPrivilegedLibraryAccess(user)
+                        ? () => navigate(TV_SEARCH_PATH)
+                        : undefined
+                    }
                   />
-                </div>
-              ) : null}
+                ) : route.kind === "library" && libraryFacet ? (
+                  <TvLibrary key={libraryFacet.id} facet={libraryFacet} />
+                ) : route.kind === "title" && titleFacet ? (
+                  <TvTitleScreen
+                    key={route.id}
+                    id={route.id}
+                    facet={titleFacet}
+                    user={user}
+                    language={language}
+                  />
+                ) : route.kind === "activity" ? (
+                  <TvActivity />
+                ) : route.kind === "settings" ? (
+                  <TvSettings user={user} onOpenFullApp={openFullApp} />
+                ) : route.kind === "calendar" ? (
+                  <TvCalendar language={language} />
+                ) : route.kind === "search" ? (
+                  <TvSearch user={user} language={language} />
+                ) : route.kind === "share" ? (
+                  <div className="tva-share">
+                    <TvShareSetup />
+                  </div>
+                ) : null}
+              </TvArtIconProvider>
             </main>
             <Clock language={language} />
+            <div
+              className={`tva-rail-scrim${railOpen ? " is-shown" : ""}`}
+              aria-hidden="true"
+            />
             <nav
               ref={rail}
-              className="tva-rail"
+              className={`tva-rail${railOpen ? " is-open" : ""}`}
               data-tvf-edge=""
               aria-label={t("tvApp.rail")}
               onKeyDown={onRailKey}
               onFocus={onRailFocus}
+              onBlur={onRailBlur}
             >
               <img
                 className="tva-rail-mark"
@@ -257,13 +335,13 @@ export function TvApp({
                 icon={Home}
                 name={t("uiText.home")}
                 current={route.kind === "home"}
-                onClick={() => navigate(TV_APP_ROOT)}
+                onClick={() => go(TV_APP_ROOT)}
               />
               <RailItem
                 icon={Search}
                 name={t("label.search")}
                 current={route.kind === "search"}
-                onClick={() => navigate(TV_SEARCH_PATH)}
+                onClick={() => go(TV_SEARCH_PATH)}
               />
               {facets.facets.map((facet) => (
                 <RailItem
@@ -271,36 +349,31 @@ export function TvApp({
                   icon={facet.icon}
                   name={t(facet.navLabelKey)}
                   current={currentView === facet.viewId}
-                  onClick={() => navigate(tvLibraryPath(facet.viewId))}
+                  onClick={() => go(tvLibraryPath(facet.viewId))}
                 />
               ))}
               <RailItem
                 icon={CalendarDays}
                 name={t("nav.calendar")}
                 current={route.kind === "calendar"}
-                onClick={() => navigate(TV_CALENDAR_PATH)}
+                onClick={() => go(TV_CALENDAR_PATH)}
               />
               <RailItem
                 icon={Download}
                 name={t("nav.activity")}
                 current={route.kind === "activity"}
-                onClick={() => navigate(TV_ACTIVITY_PATH)}
+                onClick={() => go(TV_ACTIVITY_PATH)}
               />
               <div className="tva-rail-grow" />
               <RailItem
                 icon={SlidersHorizontal}
                 name={t("nav.settings")}
                 current={route.kind === "settings"}
-                onClick={() => navigate(TV_SETTINGS_PATH)}
+                onClick={() => go(TV_SETTINGS_PATH)}
               />
             </nav>
             {toast ? (
-              <div
-                className={`tva-toast${toast.bad ? " is-bad" : ""}`}
-                role="status"
-              >
-                {toast.text}
-              </div>
+              <TvToastView toast={toast} stage={stage} onDone={clearToast} />
             ) : null}
           </TvToastProvider>
         </TvStageProvider>
