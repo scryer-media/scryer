@@ -1569,3 +1569,31 @@ async fn completed_lookup_reads_only_the_clients_the_snapshot_did_not_cover() {
     assert_eq!(calls[0].0, vec!["nzbget-client".to_string()]);
     assert!(calls[0].1.is_empty());
 }
+
+/// A tracked download that knows no title and no facet says nothing about
+/// them: the parameters the client reported are kept as they are.
+#[test]
+fn a_download_without_a_facet_is_given_none() {
+    let mut tracked = build_tracked_download("title-1", "series", "Lantern.Harbor.S01E01");
+    let reported = vec![("*scryer_facet".to_string(), "anime".to_string())];
+    let completed = |parameters: Vec<(String, String)>| CompletedDownload {
+        parameters,
+        ..build_completed_download("Lantern.Harbor.S01E01", "/downloads/lantern", None)
+    };
+
+    let stamped = with_tracked_metadata(&tracked, completed(reported.clone())).parameters;
+    assert!(stamped.contains(&("*scryer_facet".to_string(), "series".to_string())));
+    assert!(stamped.contains(&("*scryer_title_id".to_string(), "title-1".to_string())));
+
+    tracked.title_id = None;
+    tracked.facet = None;
+    assert_eq!(
+        with_tracked_metadata(&tracked, completed(reported.clone())).parameters,
+        reported
+    );
+    assert!(
+        with_tracked_metadata(&tracked, completed(Vec::new()))
+            .parameters
+            .is_empty()
+    );
+}

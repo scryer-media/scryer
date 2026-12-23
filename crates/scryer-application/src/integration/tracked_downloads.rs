@@ -2054,7 +2054,7 @@ impl TrackedDownloadService {
             && !sub.title_id.is_empty()
         {
             td.title_id = Some(sub.title_id.clone());
-            td.facet = Some(sub.facet.clone());
+            td.facet = sub.recorded_facet().map(str::to_string);
             td.source_title = sub.source_title.clone();
             td.match_type = TitleMatchType::Submission;
             if can_clear_stale_unmatched_state {
@@ -2101,7 +2101,10 @@ impl TrackedDownloadService {
                     download_id: scryer_domain::download_identity::DownloadId::new(),
                     title_id: String::new(),
                     purpose: crate::DownloadSubmissionPurpose::Standard,
-                    facet: td.facet.clone().unwrap_or_default(),
+                    facet: td
+                        .facet
+                        .clone()
+                        .unwrap_or_else(|| DownloadSubmission::NO_FACET.to_string()),
                     download_client_id: Some(td.client_id.clone())
                         .filter(|value| !value.is_empty()),
                     download_client_type: td.client_type.clone(),

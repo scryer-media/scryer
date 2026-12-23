@@ -947,16 +947,14 @@ pub(super) fn with_tracked_metadata(
     td: &TrackedDownload,
     mut completed: CompletedDownload,
 ) -> CompletedDownload {
-    upsert_parameter(
-        &mut completed.parameters,
-        "*scryer_title_id",
-        td.title_id.clone().unwrap_or_default(),
-    );
-    upsert_parameter(
-        &mut completed.parameters,
-        "*scryer_facet",
-        td.facet.clone().unwrap_or_default(),
-    );
+    // A fact the tracked download does not have is not written: the download
+    // keeps whatever the client reported, or none.
+    if let Some(title_id) = td.title_id.clone() {
+        upsert_parameter(&mut completed.parameters, "*scryer_title_id", title_id);
+    }
+    if let Some(facet) = td.facet.clone() {
+        upsert_parameter(&mut completed.parameters, "*scryer_facet", facet);
+    }
     completed
 }
 

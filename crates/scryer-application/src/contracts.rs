@@ -271,6 +271,14 @@ impl DownloadSubmission {
             && self.release_listing_json.is_none()
             && self.request_signature.is_none()
     }
+
+    /// The `facet` of a submission recorded without one.
+    pub const NO_FACET: &'static str = "";
+
+    /// The facet this submission was recorded with, `None` when it has none.
+    pub fn recorded_facet(&self) -> Option<&str> {
+        Some(self.facet.as_str()).filter(|facet| !facet.trim().is_empty())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2531,6 +2539,14 @@ mod tests {
             scope: super::SubmissionScope::Orphan,
             profile_slot: scryer_domain::ProfileSlot::main(),
         }
+    }
+
+    #[test]
+    fn a_submission_recorded_without_a_facet_names_none() {
+        let mut submission = orphan_stub_submission();
+        assert_eq!(submission.recorded_facet(), None);
+        submission.facet = "series".to_string();
+        assert_eq!(submission.recorded_facet(), Some("series"));
     }
 
     #[test]
