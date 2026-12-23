@@ -39,7 +39,7 @@ scryer-media-types = { path = "../scryer-media-types" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-disk = { path = "../scryer-disk" }
 # Checks a joined file's copied tracks against the source bytes served.
-scryer-matroska-join = { path = "../scryer-matroska-join" }
+scryer-matroska-join = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "2ba20fb54a52d276f491819d2e9db6e6a7a0df94" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
 # The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
 # capability probe.
@@ -121,7 +121,7 @@ scryer-tunnel = { workspace = true, features = ["test-support"] }
 # silenced roots.
 scryer-disk = { path = "../scryer-disk", features = ["test-support"] }
 # Synthetic Matroska sources.
-scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
+scryer-matroska-join = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "2ba20fb54a52d276f491819d2e9db6e6a7a0df94", features = ["test-support"] }
 # Local HTTP/3 CONNECT fixture, using the same approved transport and crypto.
 bytes = "1"
 http = "1"

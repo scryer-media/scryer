@@ -104,7 +104,7 @@ async-trait = { workspace = true }
 # SSH. Scryer itself installs the worker's release and does not link it.
 scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "2ba20fb54a52d276f491819d2e9db6e6a7a0df94" }
 # Synthetic Matroska pieces a test worker uploads for the join.
-scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
+scryer-matroska-join = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "2ba20fb54a52d276f491819d2e9db6e6a7a0df94", features = ["test-support"] }
 # The in-process SSH server the worker is started through.
 scryer-tunnel = { workspace = true, features = ["test-support"] }
 scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow", features = ["test-support"] }
