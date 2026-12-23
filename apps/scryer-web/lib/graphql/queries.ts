@@ -4893,6 +4893,7 @@ export const dashboardDiscReadingQuery = `query DashboardDiscReading($first: Int
       readerReadBytes
       readerTotalBytes
       readerPhase
+      discPlace
       titleId
       titleName
       progress { state stageCounts { stage count } }

@@ -84,6 +84,14 @@ impl TranscodeWaitingFor {
             return match reason {
                 refusal::JobReason::WaitingForDisc => Self::Disc,
                 refusal::JobReason::WaitingToReadAgain => Self::DiscReadRetry,
+                // The worker that holds the title's disc is the job's own.
+                refusal::JobReason::WaitingForDiscCopyWorker => Self::WorkerReturn,
+                // No entry of this list names a worker's own scratch yet.
+                refusal::JobReason::WaitingForWorkerScratch
+                // Reasons a job ends with, which no waiting job keeps.
+                | refusal::JobReason::DiscTitleChanged
+                | refusal::JobReason::DiscCopyGone
+                | refusal::JobReason::DiscCopyDamaged => Self::Unknown,
             };
         }
         match code {

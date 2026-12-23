@@ -22,6 +22,7 @@ const row = (over: Partial<DashboardDiscImport> = {}): DashboardDiscImport => ({
   readerReadBytes: null,
   readerTotalBytes: null,
   readerPhase: null,
+  discPlace: "SCRYER",
   titleId: "title-1",
   titleName: "Sample",
   progress: { state: "RUNNING", stageCounts: [] },

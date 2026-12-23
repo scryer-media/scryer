@@ -20,6 +20,7 @@ export type DashboardDiscImport = Pick<
   | "readerReadBytes"
   | "readerTotalBytes"
   | "readerPhase"
+  | "discPlace"
   | "titleId"
   | "titleName"
   | "progress"
