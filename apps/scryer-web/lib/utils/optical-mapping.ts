@@ -4,6 +4,8 @@
  * episodes; an episode belongs to one title.
  */
 
+import type { OpticalTitlePart } from "./optical-piece-types.ts";
+
 /** The episodes assigned to each disc title, by title id. */
 export type OpticalEpisodeAssignments = ReadonlyMap<string, readonly string[]>;
 
@@ -189,16 +191,21 @@ export function opticalAssignmentsFrom(
   );
 }
 
-/** A disc title the mapping lists, with the playlist it is an item of. */
+/** A disc title the mapping lists, with the title it is a part of. */
 export type OpticalMappingPart = {
   id: string;
-  partOf?: { titleId: string; item: number } | null;
+  partOf?: OpticalTitlePart | null;
 };
 
+/** A part's place in its title: its play item, or its first chapter. */
+function partPlace(part: OpticalTitlePart | null | undefined): number {
+  return part?.chapters?.first ?? part?.item ?? 0;
+}
+
 /**
- * `titles` with each title the disc reader made of a playlist's item right
- * after that playlist, in item order. A part whose playlist is not listed
- * stays where it is; every other title keeps its place.
+ * `titles` with each part of a title, a playlist's item or a run of
+ * chapters, right after that title, in playing order. A part whose title is
+ * not listed stays where it is; every other title keeps its place.
  */
 export function opticalTitlesGrouped<T extends OpticalMappingPart>(
   titles: readonly T[],
@@ -221,7 +228,7 @@ export function opticalTitlesGrouped<T extends OpticalMappingPart>(
     ordered.push(title);
     const own = parts.get(title.id);
     if (own && !title.partOf) {
-      own.sort((a, b) => (a.partOf?.item ?? 0) - (b.partOf?.item ?? 0));
+      own.sort((a, b) => partPlace(a.partOf) - partPlace(b.partOf));
       ordered.push(...own);
       parts.delete(title.id);
     }

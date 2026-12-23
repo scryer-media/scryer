@@ -17757,6 +17757,39 @@ const ro: LocaleDictionary = {
   "optical.mapping.discTitle": "Titlu de pe disc",
   "optical.mapping.episodes": "Episoade",
   "optical.mapping.overlap": "Episodul este și pe alt titlu",
+  "optical.split.chaptersOf": "{{title}}, capitolele {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, capitolul {{chapters}}",
+  "optical.split.open": "Împarte pe capitole",
+  "optical.split.heading": "Împarte {{title}} pe capitole",
+  "optical.split.intro":
+    "Bifează fiecare capitol la care începe un episod. Fiecare episod devine un fișier separat.",
+  "optical.split.chapterAt": "Capitolul {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Început curat",
+  "optical.split.cutInside":
+    "Un episod poate începe aici, dar tăietura este mai puțin curată.",
+  "optical.split.cutNotPossible":
+    "Un episod nu poate începe aici: discul nu are un punct sigur de tăiere la acest capitol.",
+  "optical.split.lastChapter": "Ultimul capitol folosit",
+  "optical.split.useWhole": "Folosește titlul întreg",
+  "optical.split.followMenu": "Împarte ca în meniul discului",
+  "optical.split.listing": "Se actualizează titlurile…",
+  "optical.split.unused": "Capitole nefolosite: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Împărțit pe capitole. Atribuie episoadele părților de mai jos.",
+  "optical.split.cleared":
+    "Nu mai sunt asociate, deoarece titlul lor a fost împărțit altfel sau nu mai este în listă: {{episodes}}",
+  "optical.split.noMenu":
+    "Neîmpărțit: discul nu are un meniu care să arate unde încep episoadele.",
+  "optical.split.menuNotRead":
+    "Încă neîmpărțit: meniul discului nu a fost citit.",
+  "optical.split.noChapterButtons":
+    "Neîmpărțit: niciun buton din meniul discului nu duce la un capitol al acestui titlu.",
+  "optical.split.startsUnclear":
+    "Neîmpărțit: meniul discului nu arată clar unde începe fiecare episod.",
+  "optical.split.separateTitles":
+    "Neîmpărțit: discul are episoadele ca titluri separate.",
+  "optical.split.notSplittable":
+    "Acest titlu nu poate fi împărțit pe capitole.",
   "optical.mapping.partOf": "Elementul {{number}} din {{title}}",
   "optical.mapping.playsParts": "Redă pe rând cele {{count}} elemente ale sale",
   "optical.mapping.playAllNotOffered":
@@ -17888,6 +17921,16 @@ const ro: LocaleDictionary = {
     "Versiunea acestui titlu din MakeMKV redă alte fișiere video.",
   "optical.refusal.titleUndescribed":
     "MakeMKV oferă prea puține informații despre acest titlu pentru a-l citi separat.",
+  "optical.refusal.pieceRangeInvalid":
+    "Aceste capitole nu sunt în acest titlu.",
+  "optical.refusal.piecesOverlap":
+    "Două părți alese ale titlului au un capitol comun. Fiecare capitol poate fi într-o singură parte.",
+  "optical.refusal.pieceMultiAngle":
+    "Acest titlu are mai multe unghiuri de filmare și nu poate fi împărțit.",
+  "optical.refusal.pieceCutInsideClip":
+    "Discul nu are un punct sigur de tăiere la unul dintre aceste capitole. Începe episodul la alt capitol.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer nu poate stabili unde începe pe disc unul dintre aceste capitole. Alege alt capitol.",
   "optical.refusal.titlePartOfClip":
     "Acest titlu redă doar o parte dintr-un fișier video, pe care MakeMKV nu o poate citi separat.",
   "optical.refusal.titleReadError":

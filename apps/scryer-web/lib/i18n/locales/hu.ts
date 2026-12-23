@@ -17456,6 +17456,37 @@ const hu: LocaleDictionary = {
   "optical.mapping.discTitle": "Lemezcím",
   "optical.mapping.episodes": "Epizódok",
   "optical.mapping.overlap": "Az epizód egy másik címnél is szerepel",
+  "optical.split.chaptersOf": "{{title}}, {{chapters}}. fejezet",
+  "optical.split.chapterOf": "{{title}}, {{chapters}}. fejezet",
+  "optical.split.open": "Felosztás fejezetek szerint",
+  "optical.split.heading": "{{title}} felosztása fejezetek szerint",
+  "optical.split.intro":
+    "Jelöljön be minden fejezetet, amelynél epizód kezdődik. Minden epizód külön fájl lesz.",
+  "optical.split.chapterAt": "{{chapter}}. fejezet · {{time}}",
+  "optical.split.cutClean": "Tiszta kezdet",
+  "optical.split.cutInside": "Itt kezdődhet epizód, de a vágás kevésbé tiszta.",
+  "optical.split.cutNotPossible":
+    "Itt nem kezdődhet epizód: a lemezen ennél a fejezetnél nincs biztonságos vágási pont.",
+  "optical.split.lastChapter": "Utolsó felhasznált fejezet",
+  "optical.split.useWhole": "A teljes cím használata",
+  "optical.split.followMenu": "Felosztás a lemez menüje szerint",
+  "optical.split.listing": "Címek frissítése…",
+  "optical.split.unused": "Nem használt fejezetek: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Fejezetek szerint felosztva. Az epizódokat az alábbi részekhez rendelje.",
+  "optical.split.cleared":
+    "Már nincs hozzárendelve, mert a címük másképp lett felosztva vagy már nem szerepel a listában: {{episodes}}",
+  "optical.split.noMenu":
+    "Nincs felosztva: a lemeznek nincs olyan menüje, amely mutatná, hol kezdődnek az epizódok.",
+  "optical.split.menuNotRead":
+    "Még nincs felosztva: a lemez menüje még nincs beolvasva.",
+  "optical.split.noChapterButtons":
+    "Nincs felosztva: a lemez menüjének egyik gombja sem vezet ennek a címnek egy fejezetéhez.",
+  "optical.split.startsUnclear":
+    "Nincs felosztva: a lemez menüje nem mutatja egyértelműen, hol kezdődnek az egyes epizódok.",
+  "optical.split.separateTitles":
+    "Nincs felosztva: a lemezen az epizódok külön címként szerepelnek.",
+  "optical.split.notSplittable": "Ez a cím nem osztható fel fejezetek szerint.",
   "optical.mapping.partOf": "{{title}} {{number}}. eleme",
   "optical.mapping.playsParts": "Egymás után lejátssza {{count}} elemét",
   "optical.mapping.playAllNotOffered":
@@ -17587,6 +17618,16 @@ const hu: LocaleDictionary = {
     "A cím MakeMKV szerinti változata más videofájlokat játszik le.",
   "optical.refusal.titleUndescribed":
     "A MakeMKV túl keveset közöl erről a címről ahhoz, hogy önállóan be lehessen olvasni.",
+  "optical.refusal.pieceRangeInvalid":
+    "Ezek a fejezetek nincsenek ezen a címen.",
+  "optical.refusal.piecesOverlap":
+    "A cím két kiválasztott részének van közös fejezete. Minden fejezet csak egy részben lehet.",
+  "optical.refusal.pieceMultiAngle":
+    "Ennek a címnek több kameraállása van, ezért nem osztható fel.",
+  "optical.refusal.pieceCutInsideClip":
+    "A lemezen az egyik fejezetnél nincs biztonságos vágási pont. Kezdje az epizódot másik fejezetnél.",
+  "optical.refusal.pieceStartUnclear":
+    "A Scryer nem tudja megállapítani, hol kezdődik a lemezen az egyik fejezet. Válasszon másik fejezetet.",
   "optical.refusal.titlePartOfClip":
     "Ez a cím egy videofájlnak csak egy részét játssza le, amelyet a MakeMKV önállóan nem tud beolvasni.",
   "optical.refusal.titleReadError":

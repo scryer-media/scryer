@@ -1,3 +1,5 @@
+import { OPTICAL_TITLE_PIECE_FIELDS } from "../utils/optical-piece-types.ts";
+
 /** Where the files a disc's read copied are kept for its titles. */
 export type OpticalDiscPlace = "SCRYER" | "WORKER";
 
@@ -550,8 +552,8 @@ export const opticalImportQuery = `query OpticalImport($id: ID!) {
   }
 }`;
 
-export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $first: Int, $after: String, $ids: [String!], $titleId: ID) {
-  opticalDiscTitles(importId: $importId, first: $first, after: $after, ids: $ids, titleId: $titleId) {
+export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $first: Int, $after: String, $ids: [String!], $titleId: ID, $pieces: [OpticalTitlePiecesInput!]) {
+  opticalDiscTitles(importId: $importId, first: $first, after: $after, ids: $ids, titleId: $titleId, pieces: $pieces) {
     holdReasonCode
     automaticTitleId
     titleCount
@@ -565,8 +567,7 @@ export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $
       subtitleTracks { language }
       dolbyVision
       sameClipsAs
-      sameClipsCopiedTitleId
-      partOf { titleId item }
+      sameClipsCopiedTitleId${OPTICAL_TITLE_PIECE_FIELDS}
       partCount
       playAll
       possiblePlayAll

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Eye, Sparkles, Undo2, Unlink } from "lucide-react";
+import { Check, Eye, Scissors, Sparkles, Undo2, Unlink } from "lucide-react";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,10 @@ import {
   OpticalPreviewsUnavailable,
   OpticalTitlePreviews,
 } from "@/components/views/optical/optical-title-previews";
+import {
+  OpticalTitleSplit,
+  type OpticalSplitting,
+} from "@/components/views/optical/optical-title-split";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
 import { formatDiscDuration } from "@/lib/utils/disc-review";
@@ -72,6 +76,19 @@ import {
   undoSuggestions,
 } from "@/lib/utils/optical-episode-suggestions";
 import type { OpticalPreviewAvailability } from "@/lib/graphql/optical";
+import type { OpticalChapterRange } from "@/lib/utils/optical-piece-types";
+import {
+  type SplitTitle,
+  chapterRanges,
+  discTitleName,
+  listedPieces,
+  menuOnPieces,
+  onlyWholeTitle,
+  shownSplit,
+  splitAway,
+  splitStatusKey,
+  titleCanBeSplit,
+} from "@/lib/utils/optical-pieces";
 import {
   titlePreviewsUnavailable,
   type PreviewsUnavailable,
@@ -87,18 +104,19 @@ import {
 } from "@/lib/utils/optical-mapping";
 
 /** One disc title in the mapping table. */
-export type OpticalMappingTitle = DiscMenuTitle & {
-  durationSeconds: number | null;
-  /** The playlist and play item, from 0, the disc reader made it of. */
-  partOf?: { titleId: string; item: number } | null;
-  /** How many titles the disc reader made of its play items. */
-  partCount?: number;
-  /** A play-all: it plays listed titles one after another, not offered. */
-  playAll?: boolean;
-  /** It plays two listed titles: a play-all of two episodes, or one long
+export type OpticalMappingTitle = DiscMenuTitle &
+  SplitTitle & {
+    durationSeconds: number | null;
+    /** The chapters no listed run plays, for a split title. */
+    unusedChapters?: readonly OpticalChapterRange[];
+    /** How many titles the disc reader made of its play items. */
+    partCount?: number;
+    /** A play-all: it plays listed titles one after another, not offered. */
+    playAll?: boolean;
+    /** It plays two listed titles: a play-all of two episodes, or one long
       episode the disc also lists in halves. */
-  possiblePlayAll?: boolean;
-};
+    possiblePlayAll?: boolean;
+  };
 
 /** An episode of the series, with the season it belongs to. */
 export type OpticalMappingEpisode = {
@@ -158,6 +176,7 @@ export function OpticalMappingTable({
   suggested = null,
   origins,
   followed = null,
+  splitting = null,
   onAcceptSuggestion,
   onAssignmentsChange,
 }: {
@@ -195,6 +214,8 @@ export function OpticalMappingTable({
    * the line's room, so linking never shortens the page under the menu.
    */
   followed?: ReadonlyMap<string, string> | null;
+  /** Splitting titles by their chapters; null where it is not offered. */
+  splitting?: OpticalSplitting | null;
   /** Link a title's suggested episode, as the operator accepted it. */
   onAcceptSuggestion?: (titleId: string, episodeId: string) => void;
   onAssignmentsChange: (next: OpticalEpisodeAssignments) => void;
@@ -207,8 +228,12 @@ export function OpticalMappingTable({
     if (locked) setPlaying(null);
   }, [locked]);
   const columns = locked ? 3 : 4;
-  // Each title the disc reader made of a playlist's items is listed under
-  // that playlist, in item order.
+  // The title whose chapters are open.
+  const [splitOpen, setSplitOpen] = useState<string | null>(null);
+  const pieces = useMemo(() => listedPieces(titles), [titles]);
+  const wholeTitle = useMemo(() => onlyWholeTitle(titles), [titles]);
+  // A title's parts, a playlist's items or runs of chapters, are listed
+  // under it, in playing order.
   const rows = useMemo(() => opticalTitlesGrouped(titles), [titles]);
   const labels = useMemo(
     () => new Map(titles.map((title) => [title.id, title.label])),
@@ -319,6 +344,20 @@ export function OpticalMappingTable({
           const suggestion =
             open ?? (locked ? undefined : followed?.get(title.id));
           const origin = origins?.get(title.id);
+          const isSplit = pieces.has(title.id);
+          const splittable =
+            splitting !== null && !locked && titleCanBeSplit(title);
+          const isSplitOpen = splittable && splitOpen === title.id;
+          // Said in the list when no title is split and this is the only
+          // one; the chapters say it for any title.
+          const statusKey =
+            splitting !== null &&
+            !locked &&
+            !isSplitOpen &&
+            title.id === wholeTitle &&
+            title.splitStatus
+              ? splitStatusKey(title.splitStatus)
+              : null;
           return (
             <Fragment key={title.id}>
               <TableRow
@@ -341,15 +380,13 @@ export function OpticalMappingTable({
                   <div className="font-medium whitespace-nowrap text-[var(--scry-ink2)]">
                     {title.label}
                   </div>
-                  {title.partOf ? (
+                  {title.partOf && title.partOf.item !== null ? (
                     <div className="text-xs text-muted-foreground">
                       {t("optical.mapping.partOf", {
                         number: title.partOf.item + 1,
                         title:
                           labels.get(title.partOf.titleId) ??
-                          t("mediaFile.discTitleIdentity", {
-                            id: title.partOf.titleId,
-                          }),
+                          discTitleName(title.partOf.titleId, t),
                       })}
                     </div>
                   ) : null}
@@ -368,13 +405,59 @@ export function OpticalMappingTable({
                       {t("optical.mapping.possiblePlayAll")}
                     </div>
                   ) : null}
+                  {isSplit && (title.unusedChapters ?? []).length > 0 ? (
+                    <div
+                      id={selectorId(rowId, "unused-chapters")}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {t("optical.split.unused", {
+                        chapters: chapterRanges(title.unusedChapters ?? []),
+                      })}
+                    </div>
+                  ) : null}
+                  {statusKey ? (
+                    <div
+                      id={selectorId(rowId, "split-status")}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {t(statusKey)}
+                    </div>
+                  ) : null}
+                  {splittable ? (
+                    <Button
+                      id={selectorId(rowId, "split")}
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="mt-1 -ml-2"
+                      aria-expanded={isSplitOpen}
+                      aria-label={t("optical.split.heading", {
+                        title: title.label,
+                      })}
+                      onClick={() =>
+                        setSplitOpen((current) =>
+                          current === title.id ? null : title.id,
+                        )
+                      }
+                    >
+                      <Scissors aria-hidden="true" />
+                      {t("optical.split.open")}
+                    </Button>
+                  ) : null}
                 </TableCell>
                 <TableCell className="align-top whitespace-nowrap tabular-nums max-sm:p-0 max-sm:text-right">
                   {formatDiscDuration(title.durationSeconds) ??
                     t("label.unknown")}
                 </TableCell>
                 <TableCell className="align-top max-sm:min-w-0 max-sm:p-0 sm:w-full sm:max-w-0 sm:min-w-[11rem]">
-                  {title.playAll ? (
+                  {isSplit ? (
+                    <div
+                      id={selectorId(rowId, "split-into")}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {t("optical.split.parentNotOffered")}
+                    </div>
+                  ) : title.playAll ? (
                     <div
                       id={selectorId(rowId, "play-all")}
                       className="text-xs text-muted-foreground"
@@ -556,6 +639,37 @@ export function OpticalMappingTable({
                   </TableCell>
                 </TableRow>
               ) : null}
+              {isSplitOpen && splitting ? (
+                <TableRow className="max-sm:block">
+                  <TableCell
+                    colSpan={columns}
+                    className="max-sm:block sm:max-w-0"
+                  >
+                    <OpticalTitleSplit
+                      id={selectorId(rowId, "split", "chapters")}
+                      title={title}
+                      split={
+                        splitting.splits.get(title.id) ??
+                        shownSplit(title, pieces)
+                      }
+                      listing={splitting.listing}
+                      refusal={
+                        splitting.refusal &&
+                        splitting.refusal.titleId === title.id
+                          ? splitting.refusal.message
+                          : null
+                      }
+                      onSplit={(split) => splitting.onSplit(title.id, split)}
+                      onFollowMenu={
+                        splitting.menuAvailable &&
+                        splitting.splits.has(title.id)
+                          ? () => splitting.onFollowMenu(title.id)
+                          : undefined
+                      }
+                    />
+                  </TableCell>
+                </TableRow>
+              ) : null}
               {isPlaying ? (
                 <TableRow
                   id={selectorId(rowId, "previews")}
@@ -629,7 +743,7 @@ type SuggestionNotice =
 export function OpticalSeriesMapping({
   id = "optical-series-mapping",
   showMenu = true,
-  menu,
+  menu: discMenu,
   menuDrawing = false,
   menuStopped = null,
   previews,
@@ -643,6 +757,7 @@ export function OpticalSeriesMapping({
   onChangeConfirmed,
   onTitleWanted,
   suggestions = null,
+  splitting = null,
   onAssignmentsChange,
 }: {
   id?: string;
@@ -679,9 +794,16 @@ export function OpticalSeriesMapping({
   onTitleWanted?: (titleId: string) => Promise<TitleListing>;
   /** TheDiscDB's suggestions; null when none are asked for. */
   suggestions?: OpticalSuggestionsView | null;
+  /** Splitting titles by their chapters; null where it is not offered. */
+  splitting?: OpticalSplitting | null;
   onAssignmentsChange: (next: OpticalEpisodeAssignments) => void;
 }) {
   const t = useTranslate();
+  // Each button leads to the listed run that holds its chapter.
+  const menu = useMemo(
+    () => (discMenu ? menuOnPieces(discMenu, titles) : null),
+    [discMenu, titles],
+  );
   const buttons = useMemo(
     () => (menu?.status === "AVAILABLE" ? titleButtons(menu) : null),
     [menu],
@@ -744,8 +866,17 @@ export function OpticalSeriesMapping({
     () => applySuggestions(assignments, open, listedIds),
     [assignments, open, listedIds],
   );
-  const [suggestionNotice, setSuggestionNotice] =
+  const [lastSuggestionNotice, setSuggestionNotice] =
     useState<SuggestionNotice | null>(null);
+  // A link to a title split differently since is neither told nor undone.
+  const linkGone = (outcome: MenuLinkOutcome) =>
+    ("titleId" in outcome && splitAway(outcome.titleId, titles)) ||
+    (outcome.kind === "MOVED" && splitAway(outcome.fromTitleId, titles));
+  const suggestionNotice =
+    lastSuggestionNotice?.kind === "ACCEPTED" &&
+    linkGone(lastSuggestionNotice.outcome)
+      ? null
+      : lastSuggestionNotice;
 
   // The episode the next menu click links: the one picked here while it is
   // offered, else the first unlinked one.
@@ -762,11 +893,14 @@ export function OpticalSeriesMapping({
       ? picked
       : nextUnlinkedEpisode(episodes, assignments, null, season);
   const linkingTitle = linking !== null ? (holders.get(linking) ?? null) : null;
-  const [notice, setNotice] = useState<LinkNotice | null>(null);
+  const [lastNotice, setNotice] = useState<LinkNotice | null>(null);
+  const notice =
+    lastNotice?.kind === "LINK" && linkGone(lastNotice.outcome)
+      ? null
+      : lastNotice;
 
   const titleName = (titleId: string) =>
-    titleLabels.get(titleId) ??
-    t("mediaFile.discTitleIdentity", { id: titleId });
+    titleLabels.get(titleId) ?? discTitleName(titleId, t);
   const episodeName = (episodeId: string) =>
     episodeLabels.get(episodeId) ?? t("label.unknown");
 
@@ -809,7 +943,10 @@ export function OpticalSeriesMapping({
   // A listed play-all takes no episode, as a menu's play-all button does
   // not.
   const titleChoice = (titleId: string): MenuButtonChoice =>
-    titles.some((title) => title.id === titleId && title.playAll)
+    titles.some((title) => title.id === titleId && title.playAll) ||
+    titles.some(
+      (title) => title.partOf?.chapters && title.partOf.titleId === titleId,
+    )
       ? { kind: "PLAY_ALL", titleIds: [titleId] }
       : { kind: "TITLE", titleId, chapter: null };
 
@@ -1353,6 +1490,23 @@ export function OpticalSeriesMapping({
             </div>
           </div>
         ) : null}
+        {/* Always there, so what it says is announced. */}
+        <p
+          id={selectorId(id, "split", "cleared")}
+          role="status"
+          aria-live="polite"
+          className={
+            splitting && splitting.cleared.length > 0
+              ? "text-xs text-[var(--scry-warning-text)]"
+              : "sr-only"
+          }
+        >
+          {splitting && splitting.cleared.length > 0
+            ? t("optical.split.cleared", {
+                episodes: splitting.cleared.map(episodeName).join(", "),
+              })
+            : null}
+        </p>
         <OpticalMappingTable
           id={selectorId(id, "titles")}
           titles={titles}
@@ -1369,6 +1523,7 @@ export function OpticalSeriesMapping({
           suggested={open}
           origins={suggestions?.origins}
           followed={suggestions?.byTitle}
+          splitting={splitting}
           onAcceptSuggestion={acceptSuggestion}
           onAssignmentsChange={onAssignmentsChange}
         />

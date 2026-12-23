@@ -17008,6 +17008,38 @@ const ko: LocaleDictionary = {
   "optical.mapping.discTitle": "디스크 타이틀",
   "optical.mapping.episodes": "에피소드",
   "optical.mapping.overlap": "다른 타이틀에도 있는 에피소드",
+  "optical.split.chaptersOf": "{{title}}, 챕터 {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, 챕터 {{chapters}}",
+  "optical.split.open": "챕터로 나누기",
+  "optical.split.heading": "{{title}}을(를) 챕터로 나누기",
+  "optical.split.intro":
+    "에피소드가 시작되는 챕터를 모두 선택하세요. 에피소드마다 별도의 파일이 됩니다.",
+  "optical.split.chapterAt": "챕터 {{chapter}} · {{time}}",
+  "optical.split.cutClean": "깔끔한 시작",
+  "optical.split.cutInside":
+    "여기서 에피소드를 시작할 수 있지만 잘리는 지점이 덜 깔끔합니다.",
+  "optical.split.cutNotPossible":
+    "여기서는 에피소드를 시작할 수 없습니다. 디스크의 이 챕터에는 안전하게 자를 지점이 없습니다.",
+  "optical.split.lastChapter": "사용할 마지막 챕터",
+  "optical.split.useWhole": "타이틀 전체 사용",
+  "optical.split.followMenu": "디스크 메뉴대로 나누기",
+  "optical.split.listing": "타이틀을 업데이트하는 중…",
+  "optical.split.unused": "사용하지 않는 챕터: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "챕터로 나누었습니다. 에피소드는 아래 각 부분에 지정하세요.",
+  "optical.split.cleared":
+    "타이틀이 다르게 나뉘었거나 더 이상 목록에 없어 연결이 해제됨: {{episodes}}",
+  "optical.split.noMenu":
+    "나누지 않음: 디스크에 에피소드 시작 위치를 보여 주는 메뉴가 없습니다.",
+  "optical.split.menuNotRead":
+    "아직 나누지 않음: 디스크 메뉴를 읽지 않았습니다.",
+  "optical.split.noChapterButtons":
+    "나누지 않음: 디스크 메뉴에 이 타이틀의 챕터로 이동하는 버튼이 없습니다.",
+  "optical.split.startsUnclear":
+    "나누지 않음: 디스크 메뉴에서 각 에피소드가 시작되는 위치가 분명하지 않습니다.",
+  "optical.split.separateTitles":
+    "나누지 않음: 디스크에 에피소드가 각각 별도의 타이틀로 있습니다.",
+  "optical.split.notSplittable": "이 타이틀은 챕터로 나눌 수 없습니다.",
   "optical.mapping.partOf": "{{title}}의 항목 {{number}}",
   "optical.mapping.playsParts": "{{count}}개 항목을 차례로 재생합니다",
   "optical.mapping.playAllNotOffered":
@@ -17137,6 +17169,15 @@ const ko: LocaleDictionary = {
     "MakeMKV의 이 타이틀은 다른 비디오 파일을 재생합니다.",
   "optical.refusal.titleUndescribed":
     "MakeMKV가 이 타이틀에 대해 제공하는 정보가 너무 적어 단독으로 읽을 수 없습니다.",
+  "optical.refusal.pieceRangeInvalid": "이 챕터는 이 타이틀에 없습니다.",
+  "optical.refusal.piecesOverlap":
+    "선택한 타이틀의 두 부분에 같은 챕터가 있습니다. 각 챕터는 한 부분에만 들어갈 수 있습니다.",
+  "optical.refusal.pieceMultiAngle":
+    "이 타이틀에는 카메라 앵글이 여러 개 있어 나눌 수 없습니다.",
+  "optical.refusal.pieceCutInsideClip":
+    "이 챕터 중 하나에는 디스크에서 안전하게 자를 지점이 없습니다. 다른 챕터에서 에피소드를 시작하세요.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer가 이 챕터 중 하나가 디스크의 어디에서 시작되는지 알 수 없습니다. 다른 챕터를 선택하세요.",
   "optical.refusal.titlePartOfClip":
     "이 타이틀은 비디오 파일의 일부만 재생하며, MakeMKV는 그 부분만 읽을 수 없습니다.",
   "optical.refusal.titleReadError":

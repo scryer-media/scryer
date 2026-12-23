@@ -17451,6 +17451,38 @@ const uk: LocaleDictionary = {
   "optical.mapping.discTitle": "Назва на диску",
   "optical.mapping.episodes": "Епізоди",
   "optical.mapping.overlap": "Епізод є й в іншої назви",
+  "optical.split.chaptersOf": "{{title}}, розділи {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, розділ {{chapters}}",
+  "optical.split.open": "Поділити за розділами",
+  "optical.split.heading": "Поділити за розділами: {{title}}",
+  "optical.split.intro":
+    "Позначте кожен розділ, з якого починається епізод. Кожен епізод стане окремим файлом.",
+  "optical.split.chapterAt": "Розділ {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Чистий початок",
+  "optical.split.cutInside":
+    "Епізод може починатися тут, але розріз менш чистий.",
+  "optical.split.cutNotPossible":
+    "Епізод не може починатися тут: на диску немає безпечного місця розрізу біля цього розділу.",
+  "optical.split.lastChapter": "Останній використаний розділ",
+  "optical.split.useWhole": "Використати весь заголовок",
+  "optical.split.followMenu": "Поділити як у меню диска",
+  "optical.split.listing": "Оновлення заголовків…",
+  "optical.split.unused": "Невикористані розділи: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Поділено за розділами. Призначте епізоди частинам нижче.",
+  "optical.split.cleared":
+    "Більше не пов'язані, бо їхній заголовок поділено інакше або його вже немає у списку: {{episodes}}",
+  "optical.split.noMenu":
+    "Не поділено: на диску немає меню, яке показує, де починаються епізоди.",
+  "optical.split.menuNotRead": "Ще не поділено: меню диска не прочитано.",
+  "optical.split.noChapterButtons":
+    "Не поділено: жодна кнопка меню диска не веде до розділу цього заголовка.",
+  "optical.split.startsUnclear":
+    "Не поділено: з меню диска неясно, де починається кожен епізод.",
+  "optical.split.separateTitles":
+    "Не поділено: епізоди на диску є окремими заголовками.",
+  "optical.split.notSplittable":
+    "Цей заголовок не можна поділити за розділами.",
   "optical.mapping.partOf": "Елемент {{number}} з {{title}}",
   "optical.mapping.playsParts": "Відтворює свої елементи по черзі: {{count}}",
   "optical.mapping.playAllNotOffered":
@@ -17581,6 +17613,15 @@ const uk: LocaleDictionary = {
     "Версія цього заголовка в MakeMKV відтворює інші відеофайли.",
   "optical.refusal.titleUndescribed":
     "MakeMKV повідомляє про цей заголовок замало, щоб прочитати його окремо.",
+  "optical.refusal.pieceRangeInvalid": "Цих розділів немає в цьому заголовку.",
+  "optical.refusal.piecesOverlap":
+    "Дві вибрані частини заголовка мають спільний розділ. Кожен розділ може бути лише в одній частині.",
+  "optical.refusal.pieceMultiAngle":
+    "Цей заголовок має кілька ракурсів камери, його не можна поділити.",
+  "optical.refusal.pieceCutInsideClip":
+    "На диску немає безпечного місця розрізу біля одного з цих розділів. Почніть епізод з іншого розділу.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer не може визначити, де на диску починається один із цих розділів. Виберіть інший розділ.",
   "optical.refusal.titlePartOfClip":
     "Цей заголовок відтворює лише частину відеофайлу, яку MakeMKV не може прочитати окремо.",
   "optical.refusal.titleReadError":

@@ -17385,6 +17385,37 @@ const fi: LocaleDictionary = {
   "optical.mapping.discTitle": "Levyn nimike",
   "optical.mapping.episodes": "Jaksot",
   "optical.mapping.overlap": "Jakso on myös toisella nimikkeellä",
+  "optical.split.chaptersOf": "{{title}}, luvut {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, luku {{chapters}}",
+  "optical.split.open": "Jaa lukujen mukaan",
+  "optical.split.heading": "Jaa {{title}} lukujen mukaan",
+  "optical.split.intro":
+    "Valitse jokainen luku, josta jakso alkaa. Jokaisesta jaksosta tulee oma tiedostonsa.",
+  "optical.split.chapterAt": "Luku {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Siisti alku",
+  "optical.split.cutInside":
+    "Jakso voi alkaa tästä, mutta leikkaus ei ole yhtä siisti.",
+  "optical.split.cutNotPossible":
+    "Jakso ei voi alkaa tästä: levyllä ei ole turvallista leikkauskohtaa tämän luvun kohdalla.",
+  "optical.split.lastChapter": "Viimeinen käytettävä luku",
+  "optical.split.useWhole": "Käytä koko nimikettä",
+  "optical.split.followMenu": "Jaa kuten levyn valikossa",
+  "optical.split.listing": "Päivitetään nimikkeitä…",
+  "optical.split.unused": "Käyttämättömät luvut: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Jaettu lukujen mukaan. Anna jaksot alla oleville osille.",
+  "optical.split.cleared":
+    "Ei enää linkitetty, koska nimike jaettiin toisin tai se ei ole enää luettelossa: {{episodes}}",
+  "optical.split.noMenu":
+    "Ei jaettu: levyllä ei ole valikkoa, joka näyttäisi jaksojen alkukohdat.",
+  "optical.split.menuNotRead": "Ei vielä jaettu: levyn valikkoa ei ole luettu.",
+  "optical.split.noChapterButtons":
+    "Ei jaettu: mikään levyn valikon painike ei johda tämän nimikkeen lukuun.",
+  "optical.split.startsUnclear":
+    "Ei jaettu: levyn valikosta ei näy selvästi, mistä kukin jakso alkaa.",
+  "optical.split.separateTitles":
+    "Ei jaettu: levyllä jaksot ovat omina nimikkeinään.",
+  "optical.split.notSplittable": "Tätä nimikettä ei voi jakaa lukujen mukaan.",
   "optical.mapping.partOf": "Kohde {{number}} nimikkeestä {{title}}",
   "optical.mapping.playsParts": "Toistaa {{count}} kohdettaan peräkkäin",
   "optical.mapping.playAllNotOffered":
@@ -17513,6 +17544,15 @@ const fi: LocaleDictionary = {
     "MakeMKV:n versio tästä nimikkeestä toistaa eri videotiedostot.",
   "optical.refusal.titleUndescribed":
     "MakeMKV kertoo tästä nimikkeestä liian vähän, jotta sen voisi lukea erikseen.",
+  "optical.refusal.pieceRangeInvalid": "Näitä lukuja ei ole tässä nimikkeessä.",
+  "optical.refusal.piecesOverlap":
+    "Kahdella valitulla nimikkeen osalla on yhteinen luku. Kukin luku voi olla vain yhdessä osassa.",
+  "optical.refusal.pieceMultiAngle":
+    "Tässä nimikkeessä on useita kamerakulmia, eikä sitä voi jakaa.",
+  "optical.refusal.pieceCutInsideClip":
+    "Levyllä ei ole turvallista leikkauskohtaa yhden näistä luvuista kohdalla. Aloita jakso toisesta luvusta.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer ei pysty päättelemään, mistä yksi näistä luvuista alkaa levyllä. Valitse toinen luku.",
   "optical.refusal.titlePartOfClip":
     "Tämä nimike toistaa vain osan videotiedostosta, eikä MakeMKV voi lukea sitä erikseen.",
   "optical.refusal.titleReadError":

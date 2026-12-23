@@ -17587,6 +17587,38 @@ const ru: LocaleDictionary = {
   "optical.mapping.discTitle": "Название на диске",
   "optical.mapping.episodes": "Эпизоды",
   "optical.mapping.overlap": "Эпизод есть и у другого названия",
+  "optical.split.chaptersOf": "{{title}}, главы {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, глава {{chapters}}",
+  "optical.split.open": "Разделить по главам",
+  "optical.split.heading": "Разделить по главам: {{title}}",
+  "optical.split.intro":
+    "Отметьте каждую главу, с которой начинается эпизод. Каждый эпизод станет отдельным файлом.",
+  "optical.split.chapterAt": "Глава {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Чистое начало",
+  "optical.split.cutInside":
+    "Эпизод может начинаться здесь, но разрез менее чистый.",
+  "optical.split.cutNotPossible":
+    "Эпизод не может начинаться здесь: на диске нет безопасного места разреза у этой главы.",
+  "optical.split.lastChapter": "Последняя используемая глава",
+  "optical.split.useWhole": "Использовать тайтл целиком",
+  "optical.split.followMenu": "Разделить как в меню диска",
+  "optical.split.listing": "Обновление тайтлов…",
+  "optical.split.unused": "Неиспользуемые главы: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Разделено по главам. Назначьте эпизоды частям ниже.",
+  "optical.split.cleared":
+    "Больше не связаны, так как их тайтл разделён иначе или его больше нет в списке: {{episodes}}",
+  "optical.split.noMenu":
+    "Не разделено: на диске нет меню, показывающего, где начинаются эпизоды.",
+  "optical.split.menuNotRead":
+    "Пока не разделено: меню диска ещё не прочитано.",
+  "optical.split.noChapterButtons":
+    "Не разделено: ни одна кнопка меню диска не ведёт к главе этого тайтла.",
+  "optical.split.startsUnclear":
+    "Не разделено: по меню диска неясно, где начинается каждый эпизод.",
+  "optical.split.separateTitles":
+    "Не разделено: эпизоды на диске идут отдельными тайтлами.",
+  "optical.split.notSplittable": "Этот тайтл нельзя разделить по главам.",
   "optical.mapping.partOf": "Элемент {{number}} из {{title}}",
   "optical.mapping.playsParts":
     "Воспроизводит свои элементы по очереди: {{count}}",
@@ -17717,6 +17749,15 @@ const ru: LocaleDictionary = {
     "Версия этого заголовка в MakeMKV воспроизводит другие видеофайлы.",
   "optical.refusal.titleUndescribed":
     "MakeMKV сообщает об этом заголовке слишком мало, чтобы прочитать его отдельно.",
+  "optical.refusal.pieceRangeInvalid": "Этих глав нет в этом тайтле.",
+  "optical.refusal.piecesOverlap":
+    "У двух выбранных частей тайтла есть общая глава. Каждая глава может быть только в одной части.",
+  "optical.refusal.pieceMultiAngle":
+    "В этом тайтле несколько ракурсов камеры, его нельзя разделить.",
+  "optical.refusal.pieceCutInsideClip":
+    "На диске нет безопасного места разреза у одной из этих глав. Начните эпизод с другой главы.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer не может определить, где на диске начинается одна из этих глав. Выберите другую главу.",
   "optical.refusal.titlePartOfClip":
     "Этот заголовок воспроизводит только часть видеофайла, которую MakeMKV не может прочитать отдельно.",
   "optical.refusal.titleReadError":

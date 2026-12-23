@@ -17422,6 +17422,38 @@ const sr: LocaleDictionary = {
   "optical.mapping.discTitle": "Наслов на диску",
   "optical.mapping.episodes": "Епизоде",
   "optical.mapping.overlap": "Епизода је и на другом наслову",
+  "optical.split.chaptersOf": "{{title}}, поглавља {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, поглавље {{chapters}}",
+  "optical.split.open": "Подели по поглављима",
+  "optical.split.heading": "Подели {{title}} по поглављима",
+  "optical.split.intro":
+    "Означите свако поглавље којим почиње епизода. Свака епизода постаје засебна датотека.",
+  "optical.split.chapterAt": "Поглавље {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Чист почетак",
+  "optical.split.cutInside":
+    "Епизода може да почне овде, али је рез мање чист.",
+  "optical.split.cutNotPossible":
+    "Епизода не може да почне овде: диск нема безбедно место реза код овог поглавља.",
+  "optical.split.lastChapter": "Последње коришћено поглавље",
+  "optical.split.useWhole": "Користи цео наслов",
+  "optical.split.followMenu": "Подели као мени диска",
+  "optical.split.listing": "Ажурирање наслова…",
+  "optical.split.unused": "Некоришћена поглавља: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Подељено по поглављима. Доделите епизоде деловима испод.",
+  "optical.split.cleared":
+    "Више нису повезане, јер је њихов наслов подељен другачије или више није на листи: {{episodes}}",
+  "optical.split.noMenu":
+    "Није подељено: диск нема мени који показује где почињу епизоде.",
+  "optical.split.menuNotRead": "Још није подељено: мени диска није прочитан.",
+  "optical.split.noChapterButtons":
+    "Није подељено: ниједно дугме менија диска не води до поглавља овог наслова.",
+  "optical.split.startsUnclear":
+    "Није подељено: мени диска не показује јасно где почиње свака епизода.",
+  "optical.split.separateTitles":
+    "Није подељено: диск има епизоде као засебне наслове.",
+  "optical.split.notSplittable":
+    "Овај наслов не може да се подели по поглављима.",
   "optical.mapping.partOf": "Ставка {{number}} наслова {{title}}",
   "optical.mapping.playsParts": "Пушта своје ставке редом: {{count}}",
   "optical.mapping.playAllNotOffered":
@@ -17551,6 +17583,15 @@ const sr: LocaleDictionary = {
     "Верзија овог наслова у програму MakeMKV пушта друге видео датотеке.",
   "optical.refusal.titleUndescribed":
     "MakeMKV даје премало података о овом наслову да би се прочитао засебно.",
+  "optical.refusal.pieceRangeInvalid": "Ова поглавља нису на овом наслову.",
+  "optical.refusal.piecesOverlap":
+    "Два изабрана дела наслова имају заједничко поглавље. Свако поглавље може бити само у једном делу.",
+  "optical.refusal.pieceMultiAngle":
+    "Овај наслов има више углова камере и не може да се подели.",
+  "optical.refusal.pieceCutInsideClip":
+    "Диск нема безбедно место реза код једног од ових поглавља. Почните епизоду другим поглављем.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer не може да утврди где на диску почиње једно од ових поглавља. Изаберите друго поглавље.",
   "optical.refusal.titlePartOfClip":
     "Овај наслов пушта само део видео датотеке, који MakeMKV не може да прочита засебно.",
   "optical.refusal.titleReadError":

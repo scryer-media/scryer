@@ -17458,6 +17458,38 @@ const sv: LocaleDictionary = {
   "optical.mapping.discTitle": "Skivtitel",
   "optical.mapping.episodes": "Avsnitt",
   "optical.mapping.overlap": "Avsnittet finns även på en annan titel",
+  "optical.split.chaptersOf": "{{title}}, kapitel {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, kapitel {{chapters}}",
+  "optical.split.open": "Dela upp efter kapitel",
+  "optical.split.heading": "Dela upp {{title}} efter kapitel",
+  "optical.split.intro":
+    "Markera varje kapitel där ett avsnitt börjar. Varje avsnitt blir en egen fil.",
+  "optical.split.chapterAt": "Kapitel {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Ren start",
+  "optical.split.cutInside":
+    "Ett avsnitt kan börja här, men klippet är mindre rent.",
+  "optical.split.cutNotPossible":
+    "Ett avsnitt kan inte börja här: skivan har ingen säker klippunkt vid det här kapitlet.",
+  "optical.split.lastChapter": "Sista kapitlet som används",
+  "optical.split.useWhole": "Använd hela titeln",
+  "optical.split.followMenu": "Dela upp som skivans meny",
+  "optical.split.listing": "Uppdaterar titlarna…",
+  "optical.split.unused": "Kapitel som inte används: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Uppdelad efter kapitel. Ge avsnitten till delarna nedan.",
+  "optical.split.cleared":
+    "Inte längre länkade, eftersom deras titel har delats upp på annat sätt eller inte längre finns i listan: {{episodes}}",
+  "optical.split.noMenu":
+    "Inte uppdelad: skivan har ingen meny som visar var avsnitt börjar.",
+  "optical.split.menuNotRead": "Inte uppdelad än: skivans meny har inte lästs.",
+  "optical.split.noChapterButtons":
+    "Inte uppdelad: ingen knapp i skivans meny leder till ett kapitel i den här titeln.",
+  "optical.split.startsUnclear":
+    "Inte uppdelad: skivans meny visar inte tydligt var varje avsnitt börjar.",
+  "optical.split.separateTitles":
+    "Inte uppdelad: skivan har avsnitten som egna titlar.",
+  "optical.split.notSplittable":
+    "Den här titeln kan inte delas upp efter kapitel.",
   "optical.mapping.partOf": "Objekt {{number}} av {{title}}",
   "optical.mapping.playsParts":
     "Spelar upp sina {{count}} objekt i tur och ordning",
@@ -17587,6 +17619,16 @@ const sv: LocaleDictionary = {
     "MakeMKV:s version av den här titeln spelar upp andra videofiler.",
   "optical.refusal.titleUndescribed":
     "MakeMKV uppger för lite om den här titeln för att läsa den för sig.",
+  "optical.refusal.pieceRangeInvalid":
+    "De här kapitlen finns inte i den här titeln.",
+  "optical.refusal.piecesOverlap":
+    "Två valda delar av titeln har ett gemensamt kapitel. Varje kapitel kan bara vara i en del.",
+  "optical.refusal.pieceMultiAngle":
+    "Den här titeln har flera kameravinklar och kan inte delas upp.",
+  "optical.refusal.pieceCutInsideClip":
+    "Skivan har ingen säker klippunkt vid ett av de här kapitlen. Låt avsnittet börja vid ett annat kapitel.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer kan inte avgöra var ett av de här kapitlen börjar på skivan. Välj ett annat kapitel.",
   "optical.refusal.titlePartOfClip":
     "Den här titeln spelar bara upp en del av en videofil, som MakeMKV inte kan läsa för sig.",
   "optical.refusal.titleReadError":

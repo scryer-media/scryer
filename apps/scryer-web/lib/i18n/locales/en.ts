@@ -17097,6 +17097,38 @@ const en: LocaleDictionary = {
   "optical.mapping.discTitle": "Disc title",
   "optical.mapping.episodes": "Episodes",
   "optical.mapping.overlap": "Episode also on another title",
+  "optical.split.chaptersOf": "{{title}}, chapters {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, chapter {{chapters}}",
+  "optical.split.open": "Split by chapters",
+  "optical.split.heading": "Split {{title}} by chapters",
+  "optical.split.intro":
+    "Tick each chapter where an episode starts. Each episode becomes a file of its own.",
+  "optical.split.chapterAt": "Chapter {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Clean start",
+  "optical.split.cutInside":
+    "An episode can start here, but the cut is less clean.",
+  "optical.split.cutNotPossible":
+    "An episode cannot start here: the disc has no safe cut at this chapter.",
+  "optical.split.lastChapter": "Last chapter used",
+  "optical.split.useWhole": "Use the whole title",
+  "optical.split.followMenu": "Split as the disc's menu does",
+  "optical.split.listing": "Updating the titles…",
+  "optical.split.unused": "Chapters not used: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Split by chapters. Give the episodes to the parts below.",
+  "optical.split.cleared":
+    "No longer linked, as their title was split differently or is no longer listed: {{episodes}}",
+  "optical.split.noMenu":
+    "Not split: the disc has no menu that shows where episodes start.",
+  "optical.split.menuNotRead":
+    "Not split yet: the disc's menu has not been read.",
+  "optical.split.noChapterButtons":
+    "Not split: no button in the disc's menu leads to a chapter of this title.",
+  "optical.split.startsUnclear":
+    "Not split: the disc's menu does not show clearly where each episode starts.",
+  "optical.split.separateTitles":
+    "Not split: the disc lists its episodes as titles of their own.",
+  "optical.split.notSplittable": "This title cannot be split by chapters.",
   "optical.mapping.partOf": "Item {{number}} of {{title}}",
   "optical.mapping.playsParts": "Plays its {{count}} items in turn",
   "optical.mapping.playAllNotOffered":
@@ -17224,6 +17256,15 @@ const en: LocaleDictionary = {
     "MakeMKV's version of this title plays different video files.",
   "optical.refusal.titleUndescribed":
     "MakeMKV says too little about this title to read it on its own.",
+  "optical.refusal.pieceRangeInvalid": "These chapters are not on this title.",
+  "optical.refusal.piecesOverlap":
+    "Two chosen parts of the title share a chapter. Each chapter can be in one part only.",
+  "optical.refusal.pieceMultiAngle":
+    "This title has several camera angles and cannot be split.",
+  "optical.refusal.pieceCutInsideClip":
+    "The disc has no safe cut at one of these chapters. Start the episode at another chapter.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer cannot tell where one of these chapters starts on the disc. Choose another chapter.",
   "optical.refusal.titlePartOfClip":
     "This title plays only part of a video file, which MakeMKV cannot read on its own.",
   "optical.refusal.titleReadError":

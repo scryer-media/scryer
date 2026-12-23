@@ -96,6 +96,12 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_EJECT_FAILED: "optical.refusal.ejectFailed",
   OPTICAL_WORKER_DISABLED: "optical.refusal.workerDisabled",
   OPTICAL_KEY_FILE_NAME_INVALID: "optical.refusal.keyFileNameInvalid",
+  // `OpticalPieceReason` in `crates/scryer-domain/src/optical.rs`.
+  OPTICAL_PIECE_RANGE_INVALID: "optical.refusal.pieceRangeInvalid",
+  OPTICAL_PIECES_OVERLAP: "optical.refusal.piecesOverlap",
+  OPTICAL_PIECE_MULTI_ANGLE: "optical.refusal.pieceMultiAngle",
+  OPTICAL_PIECE_CUT_INSIDE_CLIP: "optical.refusal.pieceCutInsideClip",
+  OPTICAL_PIECE_START_UNCLEAR: "optical.refusal.pieceStartUnclear",
   OPTICAL_WORKER_COPY_GONE: "optical.refusal.workerCopyGone",
   OPTICAL_WORKER_COPY_DAMAGED: "optical.refusal.workerCopyDamaged",
   OPTICAL_KEY_FILE_EMPTY: "optical.refusal.keyFileEmpty",

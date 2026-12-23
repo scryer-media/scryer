@@ -17508,6 +17508,39 @@ const nl: LocaleDictionary = {
   "optical.mapping.discTitle": "Schijftitel",
   "optical.mapping.episodes": "Afleveringen",
   "optical.mapping.overlap": "Aflevering ook bij een andere titel",
+  "optical.split.chaptersOf": "{{title}}, hoofdstukken {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, hoofdstuk {{chapters}}",
+  "optical.split.open": "Splitsen op hoofdstukken",
+  "optical.split.heading": "{{title}} splitsen op hoofdstukken",
+  "optical.split.intro":
+    "Vink elk hoofdstuk aan waar een aflevering begint. Elke aflevering wordt een eigen bestand.",
+  "optical.split.chapterAt": "Hoofdstuk {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Schoon begin",
+  "optical.split.cutInside":
+    "Een aflevering kan hier beginnen, maar de knip is minder schoon.",
+  "optical.split.cutNotPossible":
+    "Een aflevering kan hier niet beginnen: de schijf heeft bij dit hoofdstuk geen veilige knip.",
+  "optical.split.lastChapter": "Laatste gebruikte hoofdstuk",
+  "optical.split.useWhole": "De hele titel gebruiken",
+  "optical.split.followMenu": "Splitsen zoals het schijfmenu",
+  "optical.split.listing": "Titels worden bijgewerkt…",
+  "optical.split.unused": "Niet-gebruikte hoofdstukken: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Gesplitst op hoofdstukken. Geef de afleveringen aan de delen hieronder.",
+  "optical.split.cleared":
+    "Niet meer gekoppeld, omdat hun titel anders is gesplitst of niet meer in de lijst staat: {{episodes}}",
+  "optical.split.noMenu":
+    "Niet gesplitst: de schijf heeft geen menu dat laat zien waar afleveringen beginnen.",
+  "optical.split.menuNotRead":
+    "Nog niet gesplitst: het menu van de schijf is niet gelezen.",
+  "optical.split.noChapterButtons":
+    "Niet gesplitst: geen knop in het menu van de schijf leidt naar een hoofdstuk van deze titel.",
+  "optical.split.startsUnclear":
+    "Niet gesplitst: het menu van de schijf laat niet duidelijk zien waar elke aflevering begint.",
+  "optical.split.separateTitles":
+    "Niet gesplitst: de schijf heeft de afleveringen als eigen titels.",
+  "optical.split.notSplittable":
+    "Deze titel kan niet op hoofdstukken worden gesplitst.",
   "optical.mapping.partOf": "Onderdeel {{number}} van {{title}}",
   "optical.mapping.playsParts": "Speelt zijn {{count}} onderdelen na elkaar af",
   "optical.mapping.playAllNotOffered":
@@ -17636,6 +17669,16 @@ const nl: LocaleDictionary = {
     "De versie van deze titel in MakeMKV speelt andere videobestanden af.",
   "optical.refusal.titleUndescribed":
     "MakeMKV geeft te weinig over deze titel op om hem afzonderlijk te lezen.",
+  "optical.refusal.pieceRangeInvalid":
+    "Deze hoofdstukken staan niet op deze titel.",
+  "optical.refusal.piecesOverlap":
+    "Twee gekozen delen van de titel hebben een hoofdstuk gemeen. Elk hoofdstuk kan maar in één deel zitten.",
+  "optical.refusal.pieceMultiAngle":
+    "Deze titel heeft meerdere camerahoeken en kan niet worden gesplitst.",
+  "optical.refusal.pieceCutInsideClip":
+    "De schijf heeft bij een van deze hoofdstukken geen veilige knip. Laat de aflevering bij een ander hoofdstuk beginnen.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer kan niet bepalen waar een van deze hoofdstukken op de schijf begint. Kies een ander hoofdstuk.",
   "optical.refusal.titlePartOfClip":
     "Deze titel speelt maar een deel van een videobestand af, dat MakeMKV niet afzonderlijk kan lezen.",
   "optical.refusal.titleReadError":

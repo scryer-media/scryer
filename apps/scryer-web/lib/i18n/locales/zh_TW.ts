@@ -15724,6 +15724,33 @@ const zh_TW: LocaleDictionary = {
   "optical.mapping.discTitle": "光碟標題",
   "optical.mapping.episodes": "集數",
   "optical.mapping.overlap": "此集也在另一個標題上",
+  "optical.split.chaptersOf": "{{title}}，第 {{chapters}} 章",
+  "optical.split.chapterOf": "{{title}}，第 {{chapters}} 章",
+  "optical.split.open": "依章節分割",
+  "optical.split.heading": "依章節分割{{title}}",
+  "optical.split.intro": "勾選每個單集開始的章節。每個單集會成為獨立的檔案。",
+  "optical.split.chapterAt": "第 {{chapter}} 章 · {{time}}",
+  "optical.split.cutClean": "乾淨的起點",
+  "optical.split.cutInside": "單集可以從這裡開始，但切點不夠乾淨。",
+  "optical.split.cutNotPossible":
+    "單集不能從這裡開始：光碟在此章節沒有安全的切點。",
+  "optical.split.lastChapter": "使用的最後一章",
+  "optical.split.useWhole": "使用整個標題",
+  "optical.split.followMenu": "依光碟選單分割",
+  "optical.split.listing": "正在更新標題…",
+  "optical.split.unused": "未使用的章節：{{chapters}}",
+  "optical.split.parentNotOffered":
+    "已依章節分割。請將單集指派給下方的各部分。",
+  "optical.split.cleared":
+    "已取消連結，因為其標題的分割方式已變更或不再列出：{{episodes}}",
+  "optical.split.noMenu": "未分割：光碟沒有可顯示單集起點的選單。",
+  "optical.split.menuNotRead": "尚未分割：光碟選單尚未讀取。",
+  "optical.split.noChapterButtons":
+    "未分割：光碟選單中沒有按鈕通往此標題的章節。",
+  "optical.split.startsUnclear":
+    "未分割：光碟選單沒有清楚顯示每個單集從哪裡開始。",
+  "optical.split.separateTitles": "未分割：光碟已將各單集列為獨立的標題。",
+  "optical.split.notSplittable": "此標題無法依章節分割。",
   "optical.mapping.partOf": "{{title}} 的第 {{number}} 項",
   "optical.mapping.playsParts": "依序播放其 {{count}} 個項目",
   "optical.mapping.playAllNotOffered":
@@ -15845,6 +15872,14 @@ const zh_TW: LocaleDictionary = {
     "MakeMKV 中的此標題播放的是其他影片檔案。",
   "optical.refusal.titleUndescribed":
     "MakeMKV 提供的此標題資訊過少，無法單獨讀取。",
+  "optical.refusal.pieceRangeInvalid": "此標題沒有這些章節。",
+  "optical.refusal.piecesOverlap":
+    "所選的兩個部分包含同一章節。每個章節只能屬於一個部分。",
+  "optical.refusal.pieceMultiAngle": "此標題有多個攝影機角度，無法分割。",
+  "optical.refusal.pieceCutInsideClip":
+    "光碟在其中一個章節沒有安全的切點。請讓單集從其他章節開始。",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer 無法判斷其中一個章節在光碟上的起點。請選擇其他章節。",
   "optical.refusal.titlePartOfClip":
     "此標題僅播放影片檔案的一部分，MakeMKV 無法單獨讀取該部分。",
   "optical.refusal.titleReadError":

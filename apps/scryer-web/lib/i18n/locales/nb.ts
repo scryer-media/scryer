@@ -17438,6 +17438,38 @@ const nb: LocaleDictionary = {
   "optical.mapping.discTitle": "Platetittel",
   "optical.mapping.episodes": "Episoder",
   "optical.mapping.overlap": "Episoden er også på en annen tittel",
+  "optical.split.chaptersOf": "{{title}}, kapittel {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, kapittel {{chapters}}",
+  "optical.split.open": "Del opp etter kapitler",
+  "optical.split.heading": "Del opp {{title}} etter kapitler",
+  "optical.split.intro":
+    "Kryss av hvert kapittel der en episode begynner. Hver episode blir en egen fil.",
+  "optical.split.chapterAt": "Kapittel {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Ren start",
+  "optical.split.cutInside":
+    "En episode kan begynne her, men klippet er mindre rent.",
+  "optical.split.cutNotPossible":
+    "En episode kan ikke begynne her: platen har ikke noe trygt klippepunkt ved dette kapittelet.",
+  "optical.split.lastChapter": "Siste kapittel som brukes",
+  "optical.split.useWhole": "Bruk hele tittelen",
+  "optical.split.followMenu": "Del opp slik platens meny gjør",
+  "optical.split.listing": "Oppdaterer titlene…",
+  "optical.split.unused": "Kapitler som ikke brukes: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Delt opp etter kapitler. Gi episodene til delene nedenfor.",
+  "optical.split.cleared":
+    "Ikke lenger koblet, fordi tittelen er delt opp annerledes eller ikke lenger er på listen: {{episodes}}",
+  "optical.split.noMenu":
+    "Ikke delt opp: platen har ingen meny som viser hvor episoder begynner.",
+  "optical.split.menuNotRead": "Ikke delt opp ennå: platens meny er ikke lest.",
+  "optical.split.noChapterButtons":
+    "Ikke delt opp: ingen knapp i platens meny fører til et kapittel i denne tittelen.",
+  "optical.split.startsUnclear":
+    "Ikke delt opp: platens meny viser ikke tydelig hvor hver episode begynner.",
+  "optical.split.separateTitles":
+    "Ikke delt opp: platen har episodene som egne titler.",
+  "optical.split.notSplittable":
+    "Denne tittelen kan ikke deles opp etter kapitler.",
   "optical.mapping.partOf": "Element {{number}} av {{title}}",
   "optical.mapping.playsParts":
     "Spiller av sine {{count}} elementer etter hverandre",
@@ -17567,6 +17599,16 @@ const nb: LocaleDictionary = {
     "MakeMKVs versjon av denne tittelen spiller av andre videofiler.",
   "optical.refusal.titleUndescribed":
     "MakeMKV oppgir for lite om denne tittelen til å lese den for seg selv.",
+  "optical.refusal.pieceRangeInvalid":
+    "Disse kapitlene finnes ikke i denne tittelen.",
+  "optical.refusal.piecesOverlap":
+    "To valgte deler av tittelen har et kapittel felles. Hvert kapittel kan bare være i én del.",
+  "optical.refusal.pieceMultiAngle":
+    "Denne tittelen har flere kameravinkler og kan ikke deles opp.",
+  "optical.refusal.pieceCutInsideClip":
+    "Platen har ikke noe trygt klippepunkt ved et av disse kapitlene. La episoden begynne ved et annet kapittel.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer kan ikke avgjøre hvor et av disse kapitlene begynner på platen. Velg et annet kapittel.",
   "optical.refusal.titlePartOfClip":
     "Denne tittelen spiller bare av en del av en videofil, som MakeMKV ikke kan lese for seg selv.",
   "optical.refusal.titleReadError":

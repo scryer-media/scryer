@@ -17156,6 +17156,37 @@ const tr: LocaleDictionary = {
   "optical.mapping.discTitle": "Disk başlığı",
   "optical.mapping.episodes": "Bölümler",
   "optical.mapping.overlap": "Bölüm başka bir başlıkta da var",
+  "optical.split.chaptersOf": "{{title}}, disk bölümleri {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, disk bölümü {{chapters}}",
+  "optical.split.open": "Disk bölümlerine göre ayır",
+  "optical.split.heading": "{{title}} başlığını disk bölümlerine göre ayır",
+  "optical.split.intro":
+    "Bir dizi bölümünün başladığı her disk bölümünü işaretleyin. Her dizi bölümü ayrı bir dosya olur.",
+  "optical.split.chapterAt": "Disk bölümü {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Temiz başlangıç",
+  "optical.split.cutInside":
+    "Bir dizi bölümü burada başlayabilir ama kesim daha az temiz olur.",
+  "optical.split.cutNotPossible":
+    "Bir dizi bölümü burada başlayamaz: diskte bu disk bölümünde güvenli bir kesim noktası yok.",
+  "optical.split.lastChapter": "Kullanılan son disk bölümü",
+  "optical.split.useWhole": "Başlığın tamamını kullan",
+  "optical.split.followMenu": "Disk menüsündeki gibi ayır",
+  "optical.split.listing": "Başlıklar güncelleniyor…",
+  "optical.split.unused": "Kullanılmayan disk bölümleri: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Disk bölümlerine göre ayrıldı. Dizi bölümlerini aşağıdaki parçalara atayın.",
+  "optical.split.cleared":
+    "Başlıkları farklı ayrıldığı veya artık listede olmadığı için bağlantısı kaldırılanlar: {{episodes}}",
+  "optical.split.noMenu":
+    "Ayrılmadı: diskte dizi bölümlerinin nerede başladığını gösteren bir menü yok.",
+  "optical.split.menuNotRead": "Henüz ayrılmadı: disk menüsü okunmadı.",
+  "optical.split.noChapterButtons":
+    "Ayrılmadı: disk menüsündeki hiçbir düğme bu başlığın bir disk bölümüne gitmiyor.",
+  "optical.split.startsUnclear":
+    "Ayrılmadı: disk menüsü her dizi bölümünün nerede başladığını açıkça göstermiyor.",
+  "optical.split.separateTitles":
+    "Ayrılmadı: disk, dizi bölümlerini ayrı başlıklar olarak listeliyor.",
+  "optical.split.notSplittable": "Bu başlık disk bölümlerine göre ayrılamaz.",
   "optical.mapping.partOf": "{{title}} öğesinin {{number}}. parçası",
   "optical.mapping.playsParts": "{{count}} parçasını sırayla oynatır",
   "optical.mapping.playAllNotOffered":
@@ -17285,6 +17316,15 @@ const tr: LocaleDictionary = {
     "Bu başlığın MakeMKV'deki sürümü farklı video dosyaları oynatıyor.",
   "optical.refusal.titleUndescribed":
     "MakeMKV bu başlık hakkında tek başına okunamayacak kadar az bilgi veriyor.",
+  "optical.refusal.pieceRangeInvalid": "Bu disk bölümleri bu başlıkta yok.",
+  "optical.refusal.piecesOverlap":
+    "Başlığın seçilen iki parçasında aynı disk bölümü var. Her disk bölümü yalnızca bir parçada olabilir.",
+  "optical.refusal.pieceMultiAngle":
+    "Bu başlıkta birden fazla kamera açısı var ve ayrılamaz.",
+  "optical.refusal.pieceCutInsideClip":
+    "Diskte bu disk bölümlerinden birinde güvenli bir kesim noktası yok. Dizi bölümünü başka bir disk bölümünden başlatın.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer, bu disk bölümlerinden birinin diskte nerede başladığını belirleyemiyor. Başka bir disk bölümü seçin.",
   "optical.refusal.titlePartOfClip":
     "Bu başlık bir video dosyasının yalnızca bir bölümünü oynatıyor; MakeMKV bunu tek başına okuyamaz.",
   "optical.refusal.titleReadError":

@@ -2,6 +2,13 @@ import type {
   MediaDiscMetadata,
   MediaProbeWarning,
 } from "../types/media-analysis";
+import type {
+  OpticalChapterRange,
+  OpticalPieceOrigin,
+  OpticalSplitStatus,
+  OpticalTitleChapter,
+  OpticalTitlePart,
+} from "./optical-piece-types.ts";
 
 export type ManualDiscSelection = {
   titleId: string | null;
@@ -47,10 +54,18 @@ export type ManualDiscFolderTitle = {
   sameClipsAs: string[];
   sameClipsCopiedTitleId: string | null;
   /**
-   * The playlist and play item, from 0, this title is, when the disc reader
-   * made it of one play item; asked for only where it is shown.
+   * The title this one is a play item or a run of chapters of; asked for
+   * only where it is shown.
    */
-  partOf?: { titleId: string; item: number } | null;
+  partOf?: OpticalTitlePart | null;
+  /** Who split its title there, for a run of chapters. */
+  pieceOrigin?: OpticalPieceOrigin | null;
+  /** The chapters no listed run plays, for a split title. */
+  unusedChapters?: OpticalChapterRange[];
+  /** The chapters it can be split at; asked for only where it can be. */
+  chapters?: OpticalTitleChapter[];
+  /** What the disc's menu says about splitting it. */
+  splitStatus?: OpticalSplitStatus | null;
   /** How many titles the disc reader made of this title's play items. */
   partCount?: number;
   /**

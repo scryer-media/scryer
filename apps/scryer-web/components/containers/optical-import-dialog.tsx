@@ -123,6 +123,18 @@ import {
   type OpticalMappingRefusal,
 } from "@/lib/utils/optical-mapping";
 import { menuDrawing } from "@/lib/utils/optical-menu";
+import {
+  type SplitTitle,
+  type TitleSplit,
+  assignmentsAfterListing,
+  discTitleName,
+  parseDiscTitleId,
+  splitAwaitsMenu,
+  splitsInput,
+  splitsOfIds,
+  splitsToList,
+} from "@/lib/utils/optical-pieces";
+import type { OpticalTitlePiecesInput } from "@/lib/utils/optical-piece-types";
 import type { TitleListing } from "@/lib/utils/optical-menu-assign";
 import {
   type OpticalEpisodeSuggestion,
@@ -189,6 +201,7 @@ async function readDiscTitles(
   importId: string,
   titleId: string | null,
   want: number,
+  pieces: readonly OpticalTitlePiecesInput[] | null,
 ): Promise<DiscTitlesPage | null> {
   let merged: DiscTitlesPage | null = null;
   let after: string | null = null;
@@ -202,6 +215,7 @@ async function readDiscTitles(
           titleId,
           first: Math.min(Math.max(remaining, 1), DISC_TITLES_MAX_PAGE),
           after,
+          pieces,
         },
         { requestPolicy: "network-only" },
       )
@@ -222,6 +236,27 @@ async function readDiscTitles(
     after = page.endCursor;
   }
 }
+
+/** The splits chosen for one list of titles, by title id. */
+type SplitChoice = {
+  /** The import and library title listed; it holds for no other list. */
+  key: string;
+  splits: ReadonlyMap<string, TitleSplit>;
+  /**
+   * The title whose split the operator changed last, and the splits before,
+   * to return to when the server refuses the change.
+   */
+  changed: {
+    titleId: string;
+    before: ReadonlyMap<string, TitleSplit>;
+  } | null;
+};
+const NO_SPLITS: ReadonlyMap<string, TitleSplit> = new Map();
+const NO_SPLIT_CHOICE: SplitChoice = {
+  key: "",
+  splits: NO_SPLITS,
+  changed: null,
+};
 
 type SuggestionsResult = {
   opticalEpisodeSuggestions?: {
@@ -425,6 +460,21 @@ export function OpticalImportDialog({
   } | null>(null);
   const [assignments, setAssignmentsState] =
     useState<OpticalEpisodeAssignments>(() => new Map());
+  // Titles split by their chapters: what was chosen here, what the titles on
+  // screen were listed with, and what the last change came to.
+  const [splitChoice, setSplitChoice] = useState<SplitChoice>(NO_SPLIT_CHOICE);
+  const [listedSplits, setListedSplits] =
+    useState<ReadonlyMap<string, TitleSplit>>(NO_SPLITS);
+  const [splitListing, setSplitListing] = useState(false);
+  const [splitRefusal, setSplitRefusal] = useState<{
+    titleId: string;
+    message: string;
+  } | null>(null);
+  const [splitCleared, setSplitCleared] = useState<readonly string[]>([]);
+  // The list whose confirmed chapter runs were asked for already.
+  const runsRestoredFor = useRef<string | null>(null);
+  // A title to split as the menu does, whatever it holds, in the next list.
+  const followsMenu = useRef<string | null>(null);
   // The last confirmation's refusal, on the rows it concerns until the
   // mapping changes.
   const [mappingRefusal, setMappingRefusal] =
@@ -436,6 +486,7 @@ export function OpticalImportDialog({
         | ((current: OpticalEpisodeAssignments) => OpticalEpisodeAssignments),
     ) => {
       setMappingRefusal(null);
+      setSplitCleared([]);
       setAssignmentsState(next);
     },
     [],
@@ -587,6 +638,11 @@ export function OpticalImportDialog({
       setChosenProfileId(null);
       setChangingMapping(false);
       setTitlesPage({ endCursor: null, hasNextPage: false });
+      setSplitChoice(NO_SPLIT_CHOICE);
+      setListedSplits(NO_SPLITS);
+      setSplitRefusal(null);
+      followsMenu.current = null;
+      runsRestoredFor.current = null;
     }
   }, [importId, setAssignments]);
 
@@ -668,31 +724,83 @@ export function OpticalImportDialog({
       };
     }
   }, [folder, titlesImportId]);
+  // What a new listing goes by, as it stands when it is asked for.
+  const listingBasis = useRef<{
+    titles: readonly SplitTitle[];
+    assignments: OpticalEpisodeAssignments;
+    importTitles: readonly OpticalImportTitle[];
+  }>({ titles: [], assignments: new Map(), importTitles: [] });
+  useEffect(() => {
+    listingBasis.current = {
+      titles: folder?.titles ?? [],
+      assignments,
+      importTitles,
+    };
+  }, [folder, assignments, importTitles]);
+  // What was known of the menu when the titles were listed last.
+  const menuKnown = useRef("");
+  const listedWithMenu = useRef("");
   useEffect(() => {
     if (!titlesImportId) return;
     const generation = ++titlesGeneration.current;
     // A film's list is never shown for a series, nor the other way round:
     // the old one goes at once, not when the new one arrives.
     const key = `${titlesImportId}:${listedFor}`;
-    if (shownFor.current !== null && shownFor.current !== key) setFolder(null);
+    const sameList = shownFor.current === key;
+    if (shownFor.current !== null && !sameList) setFolder(null);
     shownFor.current = key;
+    const basis = listingBasis.current;
+    const splits = splitsToList(
+      splitChoice.key === key ? splitChoice.splits : NO_SPLITS,
+      sameList ? basis.titles : [],
+      sameList ? basis.assignments : new Map(),
+      followsMenu.current,
+    );
+    followsMenu.current = null;
+    listedWithMenu.current = menuKnown.current;
+    setSplitListing(true);
     const want =
       listedTitles.current.importId === titlesImportId
         ? Math.max(DISC_TITLES_PAGE, listedTitles.current.count)
         : DISC_TITLES_PAGE;
-    void readDiscTitles(client, titlesImportId, targetId, want)
+    void readDiscTitles(
+      client,
+      titlesImportId,
+      targetId,
+      want,
+      splitsInput(splits),
+    )
       .then((page) => {
         if (generation !== titlesGeneration.current) return;
         setFolder(page);
+        setListedSplits(splits);
+        setSplitListing(false);
         // With every title listed, episodes held by a title the disc no
         // longer lists are dropped; otherwise they hold the confirmation
-        // until their title is listed again.
-        if (page && !page.hasNextPage) {
-          const listed = new Set(page.titles.map((title) => title.id));
-          setAssignmentsState((current) =>
-            [...current.keys()].every((id) => listed.has(id))
-              ? current
-              : new Map([...current].filter(([id]) => listed.has(id))),
+        // until their title is listed again. Confirmed chapter runs stay
+        // until they were asked for.
+        if (page) {
+          const listing = {
+            titles: page.titles,
+            hasNextPage: page.hasNextPage,
+            splits,
+          };
+          const kept = new Set(
+            runsRestoredFor.current === key
+              ? []
+              : listingBasis.current.importTitles
+                  .map((title) => title.discTitleId)
+                  .filter((id) => parseDiscTitleId(id).kind === "CHAPTERS"),
+          );
+          setSplitCleared(
+            assignmentsAfterListing(
+              listingBasis.current.assignments,
+              listing,
+              kept,
+            ).cleared,
+          );
+          setAssignmentsState(
+            (current) => assignmentsAfterListing(current, listing, kept).next,
           );
         }
         setTitlesPage({
@@ -702,10 +810,16 @@ export function OpticalImportDialog({
       })
       .catch((error: unknown) => {
         if (generation !== titlesGeneration.current) return;
-        setGlobalStatus(
-          opticalErrorMessage(error, t, t("status.failedToLoad")),
-          { level: "ERROR" },
-        );
+        setSplitListing(false);
+        const message = opticalErrorMessage(error, t, t("status.failedToLoad"));
+        const changed = splitChoice.key === key ? splitChoice.changed : null;
+        if (changed) {
+          // Said beside the chapters, which return to the split before.
+          setSplitRefusal({ titleId: changed.titleId, message });
+          setSplitChoice({ key, splits: changed.before, changed: null });
+          return;
+        }
+        setGlobalStatus(message, { level: "ERROR" });
       });
   }, [
     client,
@@ -713,6 +827,7 @@ export function OpticalImportDialog({
     titlesFromRead,
     targetId,
     listedFor,
+    splitChoice,
     setGlobalStatus,
     t,
   ]);
@@ -731,6 +846,7 @@ export function OpticalImportDialog({
             titleId: targetId,
             first: DISC_TITLES_PAGE,
             after: titlesPage.endCursor,
+            pieces: splitsInput(listedSplits),
           },
           { requestPolicy: "network-only" },
         )
@@ -777,7 +893,12 @@ export function OpticalImportDialog({
       const { data, error } = await client
         .query<TitlesResult>(
           opticalDiscTitlesQuery,
-          { importId: titlesImportId, titleId: targetId, ids: [discTitleId] },
+          {
+            importId: titlesImportId,
+            titleId: targetId,
+            ids: [discTitleId],
+            pieces: splitsInput(listedSplits),
+          },
           { requestPolicy: "network-only" },
         )
         .toPromise();
@@ -931,6 +1052,27 @@ export function OpticalImportDialog({
     // Before a read it may be fetched ahead of it.
     row?.readPhase === "NONE" ? importChanges : arrivals,
   );
+  // The disc's menu, and the text of its buttons, may say where a title is
+  // split: titles listed before either was read are listed again.
+  const menuNow =
+    mapsEpisodes && menu && menu.status !== "NOT_READY"
+      ? `${menu.status}:${menu.origin ?? ""}:${
+          suggestionAnswer?.importId === suggestionsFor &&
+          suggestionAnswer.menuText === "READ"
+        }`
+      : "";
+  useEffect(() => {
+    menuKnown.current = menuNow;
+    if (
+      menuNow !== "" &&
+      menuNow !== listedWithMenu.current &&
+      folder?.titles.some(
+        (title) => title.splitStatus && splitAwaitsMenu(title.splitStatus),
+      )
+    ) {
+      setSplitChoice((current) => ({ ...current, changed: null }));
+    }
+  }, [menuNow, folder]);
   // A menu is only drawn, and its text read, for a whole disc; it may be
   // here before the disc is read.
   const menuTextAwaited =
@@ -1054,6 +1196,54 @@ export function OpticalImportDialog({
     // importTitles is read through confirmedKey.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapsEpisodes, confirmedKey]);
+  // A confirmed run of chapters the menu does not give is asked for by its
+  // id, once: its title was split here.
+  const listKey = `${titlesImportId ?? ""}:${listedFor}`;
+  useEffect(() => {
+    if (!mapsEpisodes || confirmedKey === "" || !folder) return;
+    if (runsRestoredFor.current === listKey) return;
+    runsRestoredFor.current = listKey;
+    const listed = new Set(folder.titles.map((title) => title.id));
+    const splits = splitsOfIds(importTitles.map((title) => title.discTitleId));
+    for (const titleId of splits.keys()) {
+      const whole = importTitles.every(({ discTitleId }) => {
+        const parsed = parseDiscTitleId(discTitleId);
+        return (
+          parsed.kind !== "CHAPTERS" ||
+          parsed.titleId !== titleId ||
+          listed.has(discTitleId)
+        );
+      });
+      if (whole) splits.delete(titleId);
+    }
+    if (splits.size === 0) return;
+    setSplitChoice((current) => ({
+      key: listKey,
+      splits: new Map([
+        ...(current.key === listKey ? current.splits : NO_SPLITS),
+        ...splits,
+      ]),
+      changed: null,
+    }));
+  }, [mapsEpisodes, confirmedKey, folder, listKey, importTitles]);
+
+  const changeSplit = (titleId: string, split: TitleSplit | null) => {
+    const before =
+      splitChoice.key === listKey && splitListing
+        ? splitChoice.splits
+        : listedSplits;
+    const splits = new Map(before);
+    if (split) splits.set(titleId, split);
+    else splits.delete(titleId);
+    followsMenu.current = split ? null : titleId;
+    setSplitRefusal(null);
+    setSplitCleared([]);
+    setSplitChoice({
+      key: listKey,
+      splits,
+      changed: { titleId, before: listedSplits },
+    });
+  };
 
   // The title confirmed earlier is the one shown chosen, else the title the
   // application marks as its automatic pick. The web never guesses one.
@@ -1168,7 +1358,11 @@ export function OpticalImportDialog({
   const labelOf = useCallback(
     (discTitleId: string) => {
       const title = folder?.titles.find((each) => each.id === discTitleId);
-      return title && folder ? discFolderTitleLabel(title, folder, t) : null;
+      if (title && folder) return discFolderTitleLabel(title, folder, t);
+      // A run of chapters is named by its id, listed or not.
+      return parseDiscTitleId(discTitleId).kind === "CHAPTERS"
+        ? discTitleName(discTitleId, t)
+        : null;
     },
     [folder, t],
   );
@@ -1417,6 +1611,9 @@ export function OpticalImportDialog({
             label: discFolderTitleName(title, shown, t),
             durationSeconds: title.durationSeconds,
             partOf: title.partOf ?? null,
+            chapters: title.chapters ?? [],
+            unusedChapters: title.unusedChapters ?? [],
+            splitStatus: title.splitStatus ?? null,
             partCount: title.partCount ?? 0,
             playAll: title.playAll ?? false,
             possiblePlayAll: title.possiblePlayAll ?? false,
@@ -1714,6 +1911,26 @@ export function OpticalImportDialog({
                   }
                   onTitleWanted={listTitle}
                   suggestions={suggestions}
+                  splitting={
+                    // MakeMKV reads whole titles only.
+                    titlesMode
+                      ? null
+                      : {
+                          splits:
+                            splitListing && splitChoice.key === listKey
+                              ? new Map([
+                                  ...listedSplits,
+                                  ...splitChoice.splits,
+                                ])
+                              : listedSplits,
+                          listing: splitListing,
+                          refusal: splitRefusal,
+                          menuAvailable: menu?.status === "AVAILABLE",
+                          cleared: splitCleared,
+                          onSplit: changeSplit,
+                          onFollowMenu: (titleId) => changeSplit(titleId, null),
+                        }
+                  }
                   onAssignmentsChange={setAssignments}
                 />
               ) : null}

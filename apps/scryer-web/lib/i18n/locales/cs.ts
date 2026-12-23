@@ -17205,6 +17205,38 @@ const cs: LocaleDictionary = {
   "optical.mapping.discTitle": "Titul disku",
   "optical.mapping.episodes": "Epizody",
   "optical.mapping.overlap": "Epizoda je i u jiného titulu",
+  "optical.split.chaptersOf": "{{title}}, kapitoly {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, kapitola {{chapters}}",
+  "optical.split.open": "Rozdělit podle kapitol",
+  "optical.split.heading": "Rozdělit {{title}} podle kapitol",
+  "optical.split.intro":
+    "Zaškrtněte každou kapitolu, kterou začíná epizoda. Z každé epizody bude samostatný soubor.",
+  "optical.split.chapterAt": "Kapitola {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Čistý začátek",
+  "optical.split.cutInside":
+    "Epizoda zde může začínat, ale střih je méně čistý.",
+  "optical.split.cutNotPossible":
+    "Epizoda zde začínat nemůže: disk nemá u této kapitoly bezpečné místo střihu.",
+  "optical.split.lastChapter": "Poslední použitá kapitola",
+  "optical.split.useWhole": "Použít celý titul",
+  "optical.split.followMenu": "Rozdělit podle nabídky disku",
+  "optical.split.listing": "Aktualizují se tituly…",
+  "optical.split.unused": "Nepoužité kapitoly: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Rozděleno podle kapitol. Epizody přiřaďte částem níže.",
+  "optical.split.cleared":
+    "Již nepropojeno, protože jejich titul byl rozdělen jinak nebo už není v seznamu: {{episodes}}",
+  "optical.split.noMenu":
+    "Nerozděleno: disk nemá nabídku, která by ukazovala začátky epizod.",
+  "optical.split.menuNotRead":
+    "Zatím nerozděleno: nabídka disku ještě nebyla načtena.",
+  "optical.split.noChapterButtons":
+    "Nerozděleno: žádné tlačítko nabídky disku nevede na kapitolu tohoto titulu.",
+  "optical.split.startsUnclear":
+    "Nerozděleno: z nabídky disku není jasné, kde která epizoda začíná.",
+  "optical.split.separateTitles":
+    "Nerozděleno: disk uvádí epizody jako samostatné tituly.",
+  "optical.split.notSplittable": "Tento titul nelze rozdělit podle kapitol.",
   "optical.mapping.partOf": "Položka {{number}} titulu {{title}}",
   "optical.mapping.playsParts": "Přehraje postupně svých {{count}} položek",
   "optical.mapping.playAllNotOffered":
@@ -17334,6 +17366,15 @@ const cs: LocaleDictionary = {
     "Verze tohoto titulu v MakeMKV přehrává jiné videosoubory.",
   "optical.refusal.titleUndescribed":
     "MakeMKV o tomto titulu uvádí příliš málo, než aby ho šlo přečíst samostatně.",
+  "optical.refusal.pieceRangeInvalid": "Tyto kapitoly na tomto titulu nejsou.",
+  "optical.refusal.piecesOverlap":
+    "Dvě vybrané části titulu mají společnou kapitolu. Každá kapitola může být jen v jedné části.",
+  "optical.refusal.pieceMultiAngle":
+    "Tento titul má více úhlů kamery a nelze ho rozdělit.",
+  "optical.refusal.pieceCutInsideClip":
+    "Disk nemá u jedné z těchto kapitol bezpečné místo střihu. Začněte epizodu jinou kapitolou.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer nedokáže určit, kde na disku jedna z těchto kapitol začíná. Vyberte jinou kapitolu.",
   "optical.refusal.titlePartOfClip":
     "Tento titul přehrává jen část videosouboru, kterou MakeMKV samostatně přečíst neumí.",
   "optical.refusal.titleReadError":

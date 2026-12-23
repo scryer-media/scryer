@@ -17714,6 +17714,39 @@ const es: LocaleDictionary = {
   "optical.mapping.discTitle": "Título del disco",
   "optical.mapping.episodes": "Episodios",
   "optical.mapping.overlap": "Episodio también en otro título",
+  "optical.split.chaptersOf": "{{title}}, capítulos {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, capítulo {{chapters}}",
+  "optical.split.open": "Dividir por capítulos",
+  "optical.split.heading": "Dividir {{title}} por capítulos",
+  "optical.split.intro":
+    "Marca cada capítulo en el que empieza un episodio. Cada episodio será un archivo propio.",
+  "optical.split.chapterAt": "Capítulo {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Inicio limpio",
+  "optical.split.cutInside":
+    "Un episodio puede empezar aquí, pero el corte es menos limpio.",
+  "optical.split.cutNotPossible":
+    "Un episodio no puede empezar aquí: el disco no tiene un corte seguro en este capítulo.",
+  "optical.split.lastChapter": "Último capítulo usado",
+  "optical.split.useWhole": "Usar el título completo",
+  "optical.split.followMenu": "Dividir como el menú del disco",
+  "optical.split.listing": "Actualizando los títulos…",
+  "optical.split.unused": "Capítulos sin usar: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Dividido por capítulos. Asigna los episodios a las partes de abajo.",
+  "optical.split.cleared":
+    "Ya no están vinculados, porque su título se dividió de otra forma o ya no aparece en la lista: {{episodes}}",
+  "optical.split.noMenu":
+    "Sin dividir: el disco no tiene un menú que muestre dónde empiezan los episodios.",
+  "optical.split.menuNotRead":
+    "Aún sin dividir: el menú del disco no se ha leído.",
+  "optical.split.noChapterButtons":
+    "Sin dividir: ningún botón del menú del disco lleva a un capítulo de este título.",
+  "optical.split.startsUnclear":
+    "Sin dividir: el menú del disco no muestra con claridad dónde empieza cada episodio.",
+  "optical.split.separateTitles":
+    "Sin dividir: el disco tiene sus episodios como títulos propios.",
+  "optical.split.notSplittable":
+    "Este título no se puede dividir por capítulos.",
   "optical.mapping.partOf": "Elemento {{number}} de {{title}}",
   "optical.mapping.playsParts":
     "Reproduce sus {{count}} elementos uno tras otro",
@@ -17843,6 +17876,16 @@ const es: LocaleDictionary = {
     "La versión de este título en MakeMKV reproduce otros archivos de vídeo.",
   "optical.refusal.titleUndescribed":
     "MakeMKV da muy poca información sobre este título para leerlo por separado.",
+  "optical.refusal.pieceRangeInvalid":
+    "Estos capítulos no están en este título.",
+  "optical.refusal.piecesOverlap":
+    "Dos partes elegidas del título comparten un capítulo. Cada capítulo solo puede estar en una parte.",
+  "optical.refusal.pieceMultiAngle":
+    "Este título tiene varios ángulos de cámara y no se puede dividir.",
+  "optical.refusal.pieceCutInsideClip":
+    "El disco no tiene un corte seguro en uno de estos capítulos. Empieza el episodio en otro capítulo.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer no puede saber dónde empieza en el disco uno de estos capítulos. Elige otro capítulo.",
   "optical.refusal.titlePartOfClip":
     "Este título reproduce solo una parte de un archivo de vídeo, que MakeMKV no puede leer por separado.",
   "optical.refusal.titleReadError":

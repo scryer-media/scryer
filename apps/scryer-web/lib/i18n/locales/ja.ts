@@ -17427,6 +17427,38 @@ const ja: LocaleDictionary = {
   "optical.mapping.discTitle": "ディスクのタイトル",
   "optical.mapping.episodes": "エピソード",
   "optical.mapping.overlap": "エピソードが別のタイトルにもあります",
+  "optical.split.chaptersOf": "{{title}}、チャプター{{chapters}}",
+  "optical.split.chapterOf": "{{title}}、チャプター{{chapters}}",
+  "optical.split.open": "チャプターで分割",
+  "optical.split.heading": "{{title}}をチャプターで分割",
+  "optical.split.intro":
+    "エピソードが始まるチャプターにチェックを入れてください。エピソードごとに1つのファイルになります。",
+  "optical.split.chapterAt": "チャプター{{chapter}} · {{time}}",
+  "optical.split.cutClean": "きれいに始められます",
+  "optical.split.cutInside":
+    "ここからエピソードを始められますが、切れ目はあまりきれいではありません。",
+  "optical.split.cutNotPossible":
+    "ここからエピソードは始められません。このチャプターにはディスク上に安全な切れ目がありません。",
+  "optical.split.lastChapter": "使用する最後のチャプター",
+  "optical.split.useWhole": "タイトル全体を使用",
+  "optical.split.followMenu": "ディスクのメニューどおりに分割",
+  "optical.split.listing": "タイトルを更新しています…",
+  "optical.split.unused": "使用しないチャプター: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "チャプターで分割済みです。エピソードは下の各部分に割り当ててください。",
+  "optical.split.cleared":
+    "タイトルの分割が変わったか一覧からなくなったため、関連付けが解除されました: {{episodes}}",
+  "optical.split.noMenu":
+    "未分割: エピソードの開始位置を示すメニューがディスクにありません。",
+  "optical.split.menuNotRead":
+    "まだ分割していません: ディスクのメニューが読み取られていません。",
+  "optical.split.noChapterButtons":
+    "未分割: ディスクのメニューに、このタイトルのチャプターへ進むボタンがありません。",
+  "optical.split.startsUnclear":
+    "未分割: ディスクのメニューからは各エピソードの開始位置がはっきりわかりません。",
+  "optical.split.separateTitles":
+    "未分割: ディスクではエピソードがそれぞれ独立したタイトルになっています。",
+  "optical.split.notSplittable": "このタイトルはチャプターで分割できません。",
   "optical.mapping.partOf": "{{title}} の項目 {{number}}",
   "optical.mapping.playsParts": "{{count}} 個の項目を順に再生します",
   "optical.mapping.playAllNotOffered":
@@ -17557,6 +17589,16 @@ const ja: LocaleDictionary = {
     "MakeMKV 側のこのタイトルは、別の動画ファイルを再生します。",
   "optical.refusal.titleUndescribed":
     "MakeMKV から得られるこのタイトルの情報が少なすぎるため、単独では読み取れません。",
+  "optical.refusal.pieceRangeInvalid":
+    "これらのチャプターはこのタイトルにありません。",
+  "optical.refusal.piecesOverlap":
+    "選択したタイトルの2つの部分に同じチャプターが含まれています。各チャプターは1つの部分にしか入れられません。",
+  "optical.refusal.pieceMultiAngle":
+    "このタイトルには複数のカメラアングルがあるため、分割できません。",
+  "optical.refusal.pieceCutInsideClip":
+    "これらのチャプターのいずれかには、ディスク上に安全な切れ目がありません。別のチャプターからエピソードを始めてください。",
+  "optical.refusal.pieceStartUnclear":
+    "これらのチャプターのいずれかがディスクのどこから始まるのか、Scryerには判断できません。別のチャプターを選んでください。",
   "optical.refusal.titlePartOfClip":
     "このタイトルは動画ファイルの一部だけを再生するため、MakeMKV では単独で読み取れません。",
   "optical.refusal.titleReadError":

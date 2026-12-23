@@ -17812,6 +17812,39 @@ const el: LocaleDictionary = {
   "optical.mapping.discTitle": "Τίτλος δίσκου",
   "optical.mapping.episodes": "Επεισόδια",
   "optical.mapping.overlap": "Το επεισόδιο υπάρχει και σε άλλο τίτλο",
+  "optical.split.chaptersOf": "{{title}}, κεφάλαια {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, κεφάλαιο {{chapters}}",
+  "optical.split.open": "Διαχωρισμός ανά κεφάλαια",
+  "optical.split.heading": "Διαχωρισμός: {{title}} ανά κεφάλαια",
+  "optical.split.intro":
+    "Επιλέξτε κάθε κεφάλαιο όπου ξεκινά επεισόδιο. Κάθε επεισόδιο γίνεται ξεχωριστό αρχείο.",
+  "optical.split.chapterAt": "Κεφάλαιο {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Καθαρή αρχή",
+  "optical.split.cutInside":
+    "Ένα επεισόδιο μπορεί να ξεκινά εδώ, αλλά η κοπή είναι λιγότερο καθαρή.",
+  "optical.split.cutNotPossible":
+    "Ένα επεισόδιο δεν μπορεί να ξεκινά εδώ: ο δίσκος δεν έχει ασφαλές σημείο κοπής σε αυτό το κεφάλαιο.",
+  "optical.split.lastChapter": "Τελευταίο κεφάλαιο που χρησιμοποιείται",
+  "optical.split.useWhole": "Χρήση ολόκληρου του τίτλου",
+  "optical.split.followMenu": "Διαχωρισμός όπως στο μενού του δίσκου",
+  "optical.split.listing": "Ενημέρωση των τίτλων…",
+  "optical.split.unused": "Κεφάλαια που δεν χρησιμοποιούνται: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Διαχωρίστηκε ανά κεφάλαια. Αντιστοιχίστε τα επεισόδια στα παρακάτω μέρη.",
+  "optical.split.cleared":
+    "Δεν είναι πλέον συνδεδεμένα, επειδή ο τίτλος τους διαχωρίστηκε αλλιώς ή δεν εμφανίζεται πια: {{episodes}}",
+  "optical.split.noMenu":
+    "Δεν διαχωρίστηκε: ο δίσκος δεν έχει μενού που να δείχνει πού ξεκινούν τα επεισόδια.",
+  "optical.split.menuNotRead":
+    "Δεν διαχωρίστηκε ακόμη: το μενού του δίσκου δεν έχει διαβαστεί.",
+  "optical.split.noChapterButtons":
+    "Δεν διαχωρίστηκε: κανένα κουμπί στο μενού του δίσκου δεν οδηγεί σε κεφάλαιο αυτού του τίτλου.",
+  "optical.split.startsUnclear":
+    "Δεν διαχωρίστηκε: το μενού του δίσκου δεν δείχνει καθαρά πού ξεκινά κάθε επεισόδιο.",
+  "optical.split.separateTitles":
+    "Δεν διαχωρίστηκε: ο δίσκος έχει τα επεισόδια ως ξεχωριστούς τίτλους.",
+  "optical.split.notSplittable":
+    "Αυτός ο τίτλος δεν μπορεί να διαχωριστεί ανά κεφάλαια.",
   "optical.mapping.partOf": "Στοιχείο {{number}} του {{title}}",
   "optical.mapping.playsParts":
     "Αναπαράγει τα {{count}} στοιχεία του διαδοχικά",
@@ -17943,6 +17976,16 @@ const el: LocaleDictionary = {
     "Η εκδοχή αυτού του τίτλου στο MakeMKV αναπαράγει διαφορετικά αρχεία βίντεο.",
   "optical.refusal.titleUndescribed":
     "Το MakeMKV δίνει πολύ λίγα στοιχεία για αυτόν τον τίτλο ώστε να διαβαστεί ξεχωριστά.",
+  "optical.refusal.pieceRangeInvalid":
+    "Αυτά τα κεφάλαια δεν υπάρχουν σε αυτόν τον τίτλο.",
+  "optical.refusal.piecesOverlap":
+    "Δύο επιλεγμένα μέρη του τίτλου έχουν κοινό κεφάλαιο. Κάθε κεφάλαιο μπορεί να ανήκει σε ένα μόνο μέρος.",
+  "optical.refusal.pieceMultiAngle":
+    "Αυτός ο τίτλος έχει πολλές γωνίες κάμερας και δεν μπορεί να διαχωριστεί.",
+  "optical.refusal.pieceCutInsideClip":
+    "Ο δίσκος δεν έχει ασφαλές σημείο κοπής σε ένα από αυτά τα κεφάλαια. Ξεκινήστε το επεισόδιο από άλλο κεφάλαιο.",
+  "optical.refusal.pieceStartUnclear":
+    "Το Scryer δεν μπορεί να βρει πού ξεκινά στον δίσκο ένα από αυτά τα κεφάλαια. Επιλέξτε άλλο κεφάλαιο.",
   "optical.refusal.titlePartOfClip":
     "Αυτός ο τίτλος αναπαράγει μόνο μέρος ενός αρχείου βίντεο, το οποίο το MakeMKV δεν μπορεί να διαβάσει ξεχωριστά.",
   "optical.refusal.titleReadError":

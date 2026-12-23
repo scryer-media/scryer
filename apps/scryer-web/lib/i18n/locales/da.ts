@@ -17410,6 +17410,37 @@ const da: LocaleDictionary = {
   "optical.mapping.discTitle": "Disktitel",
   "optical.mapping.episodes": "Afsnit",
   "optical.mapping.overlap": "Afsnittet er også på en anden titel",
+  "optical.split.chaptersOf": "{{title}}, kapitel {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, kapitel {{chapters}}",
+  "optical.split.open": "Opdel efter kapitler",
+  "optical.split.heading": "Opdel {{title}} efter kapitler",
+  "optical.split.intro":
+    "Markér hvert kapitel, hvor et afsnit begynder. Hvert afsnit bliver sin egen fil.",
+  "optical.split.chapterAt": "Kapitel {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Ren start",
+  "optical.split.cutInside":
+    "Et afsnit kan begynde her, men klippet er mindre rent.",
+  "optical.split.cutNotPossible":
+    "Et afsnit kan ikke begynde her: disken har intet sikkert klippested ved dette kapitel.",
+  "optical.split.lastChapter": "Sidste kapitel, der bruges",
+  "optical.split.useWhole": "Brug hele titlen",
+  "optical.split.followMenu": "Opdel som diskens menu",
+  "optical.split.listing": "Opdaterer titlerne…",
+  "optical.split.unused": "Kapitler, der ikke bruges: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Opdelt efter kapitler. Giv afsnittene til delene herunder.",
+  "optical.split.cleared":
+    "Ikke længere tilknyttet, da deres titel er opdelt anderledes eller ikke længere er på listen: {{episodes}}",
+  "optical.split.noMenu":
+    "Ikke opdelt: disken har ingen menu, der viser, hvor afsnit begynder.",
+  "optical.split.menuNotRead": "Endnu ikke opdelt: diskens menu er ikke læst.",
+  "optical.split.noChapterButtons":
+    "Ikke opdelt: ingen knap i diskens menu fører til et kapitel i denne titel.",
+  "optical.split.startsUnclear":
+    "Ikke opdelt: diskens menu viser ikke tydeligt, hvor hvert afsnit begynder.",
+  "optical.split.separateTitles":
+    "Ikke opdelt: disken har afsnittene som selvstændige titler.",
+  "optical.split.notSplittable": "Denne titel kan ikke opdeles efter kapitler.",
   "optical.mapping.partOf": "Element {{number}} af {{title}}",
   "optical.mapping.playsParts":
     "Afspiller sine {{count}} elementer efter hinanden",
@@ -17538,6 +17569,16 @@ const da: LocaleDictionary = {
     "MakeMKV's udgave af denne titel afspiller andre videofiler.",
   "optical.refusal.titleUndescribed":
     "MakeMKV oplyser for lidt om denne titel til at læse den for sig.",
+  "optical.refusal.pieceRangeInvalid":
+    "Disse kapitler findes ikke i denne titel.",
+  "optical.refusal.piecesOverlap":
+    "To valgte dele af titlen har et kapitel til fælles. Hvert kapitel kan kun være i én del.",
+  "optical.refusal.pieceMultiAngle":
+    "Denne titel har flere kameravinkler og kan ikke opdeles.",
+  "optical.refusal.pieceCutInsideClip":
+    "Disken har intet sikkert klippested ved et af disse kapitler. Lad afsnittet begynde ved et andet kapitel.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer kan ikke afgøre, hvor et af disse kapitler begynder på disken. Vælg et andet kapitel.",
   "optical.refusal.titlePartOfClip":
     "Denne titel afspiller kun en del af en videofil, som MakeMKV ikke kan læse for sig.",
   "optical.refusal.titleReadError":

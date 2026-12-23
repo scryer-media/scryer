@@ -9,6 +9,7 @@ import { useOpticalFileUrl } from "@/lib/hooks/use-optical-file-url";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { formatLanguage } from "@/lib/utils/media-info-format";
+import { discTitleName, parseDiscTitleId } from "@/lib/utils/optical-pieces";
 import { opticalFileGone } from "@/lib/utils/optical-previews";
 import {
   type DiscMenu,
@@ -66,12 +67,14 @@ function describeChoice(
   switch (choice.kind) {
     case "TITLE": {
       const title =
-        labels.get(choice.titleId) ??
-        t("mediaFile.discTitleIdentity", { id: choice.titleId });
+        labels.get(choice.titleId) ?? discTitleName(choice.titleId, t);
+      // A run of chapters is named by its title's own chapter numbers.
+      const run = parseDiscTitleId(choice.titleId);
+      const before = run.kind === "CHAPTERS" ? run.first - 1 : 0;
       return choice.chapter !== null
         ? t("optical.menu.selectsTitleChapter", {
             title,
-            chapter: choice.chapter,
+            chapter: before + choice.chapter,
           })
         : t("optical.menu.selectsTitle", { title });
     }
@@ -80,9 +83,7 @@ function describeChoice(
       const only = choice.titleIds.length === 1 ? choice.titleIds[0] : null;
       return only !== null
         ? t("optical.menu.playAllAs", {
-            title:
-              labels.get(only) ??
-              t("mediaFile.discTitleIdentity", { id: only }),
+            title: labels.get(only) ?? discTitleName(only, t),
           })
         : t("optical.menu.playAll", { count: choice.titleIds.length });
     }

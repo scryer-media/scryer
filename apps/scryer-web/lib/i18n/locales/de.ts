@@ -17666,6 +17666,39 @@ const de: LocaleDictionary = {
   "optical.mapping.discTitle": "Disc-Titel",
   "optical.mapping.episodes": "Episoden",
   "optical.mapping.overlap": "Episode auch bei einem anderen Titel",
+  "optical.split.chaptersOf": "{{title}}, Kapitel {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, Kapitel {{chapters}}",
+  "optical.split.open": "Nach Kapiteln aufteilen",
+  "optical.split.heading": "{{title}} nach Kapiteln aufteilen",
+  "optical.split.intro":
+    "Markieren Sie jedes Kapitel, mit dem eine Episode beginnt. Jede Episode wird eine eigene Datei.",
+  "optical.split.chapterAt": "Kapitel {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Sauberer Anfang",
+  "optical.split.cutInside":
+    "Hier kann eine Episode beginnen, der Schnitt ist aber weniger sauber.",
+  "optical.split.cutNotPossible":
+    "Hier kann keine Episode beginnen: Die Disc hat bei diesem Kapitel keine sichere Schnittstelle.",
+  "optical.split.lastChapter": "Letztes verwendetes Kapitel",
+  "optical.split.useWhole": "Ganzen Titel verwenden",
+  "optical.split.followMenu": "Wie das Disc-Menü aufteilen",
+  "optical.split.listing": "Titel werden aktualisiert…",
+  "optical.split.unused": "Nicht verwendete Kapitel: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Nach Kapiteln aufgeteilt. Ordnen Sie die Episoden den Teilen darunter zu.",
+  "optical.split.cleared":
+    "Nicht mehr verknüpft, da ihr Titel anders aufgeteilt wurde oder nicht mehr aufgeführt ist: {{episodes}}",
+  "optical.split.noMenu":
+    "Nicht aufgeteilt: Die Disc hat kein Menü, das zeigt, wo Episoden beginnen.",
+  "optical.split.menuNotRead":
+    "Noch nicht aufgeteilt: Das Disc-Menü wurde noch nicht gelesen.",
+  "optical.split.noChapterButtons":
+    "Nicht aufgeteilt: Keine Schaltfläche im Disc-Menü führt zu einem Kapitel dieses Titels.",
+  "optical.split.startsUnclear":
+    "Nicht aufgeteilt: Das Disc-Menü zeigt nicht eindeutig, wo jede Episode beginnt.",
+  "optical.split.separateTitles":
+    "Nicht aufgeteilt: Die Disc führt ihre Episoden als eigene Titel.",
+  "optical.split.notSplittable":
+    "Dieser Titel lässt sich nicht nach Kapiteln aufteilen.",
   "optical.mapping.partOf": "Element {{number}} von {{title}}",
   "optical.mapping.playsParts":
     "Spielt seine {{count}} Elemente nacheinander ab",
@@ -17798,6 +17831,16 @@ const de: LocaleDictionary = {
     "Die Version dieses Titels in MakeMKV spielt andere Videodateien ab.",
   "optical.refusal.titleUndescribed":
     "MakeMKV gibt zu wenig über diesen Titel an, um ihn einzeln zu lesen.",
+  "optical.refusal.pieceRangeInvalid":
+    "Diese Kapitel gibt es in diesem Titel nicht.",
+  "optical.refusal.piecesOverlap":
+    "Zwei gewählte Teile des Titels haben ein Kapitel gemeinsam. Jedes Kapitel kann nur in einem Teil sein.",
+  "optical.refusal.pieceMultiAngle":
+    "Dieser Titel hat mehrere Kameraperspektiven und lässt sich nicht aufteilen.",
+  "optical.refusal.pieceCutInsideClip":
+    "Die Disc hat bei einem dieser Kapitel keine sichere Schnittstelle. Lassen Sie die Episode mit einem anderen Kapitel beginnen.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer kann nicht feststellen, wo eines dieser Kapitel auf der Disc beginnt. Wählen Sie ein anderes Kapitel.",
   "optical.refusal.titlePartOfClip":
     "Dieser Titel spielt nur einen Teil einer Videodatei ab, den MakeMKV nicht einzeln lesen kann.",
   "optical.refusal.titleReadError":
