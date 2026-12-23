@@ -23,6 +23,16 @@ fn default_activity_channels() -> Vec<ActivityChannel> {
     vec![ActivityChannel::WebUi]
 }
 
+/// The activity an imported file is shown as: an episode's for a title that
+/// has episodes, a movie's for one that has none.
+fn imported_activity_kind(facet: &MediaFacet) -> ActivityKind {
+    if crate::facet_definition(facet).has_episodes {
+        ActivityKind::SeriesEpisodeImported
+    } else {
+        ActivityKind::MovieDownloaded
+    }
+}
+
 pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<ActivityEvent> {
     let (kind, severity, message) = match &event.payload {
         DomainEventPayload::TitleAdded(data) => (
@@ -165,11 +175,7 @@ pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<Ac
                 .unwrap_or_else(|| "Ignored a download.".to_string()),
         ),
         DomainEventPayload::ImportCompleted(data) => (
-            if data.title.facet == MediaFacet::Movie {
-                ActivityKind::MovieDownloaded
-            } else {
-                ActivityKind::SeriesEpisodeImported
-            },
+            imported_activity_kind(&data.title.facet),
             ActivitySeverity::Success,
             format!(
                 "Imported {} file{} for '{}'.",
@@ -184,11 +190,7 @@ pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<Ac
             import_rejected_message(data),
         ),
         DomainEventPayload::MediaFileImported(data) => (
-            if data.title.facet == MediaFacet::Movie {
-                ActivityKind::MovieDownloaded
-            } else {
-                ActivityKind::SeriesEpisodeImported
-            },
+            imported_activity_kind(&data.title.facet),
             ActivitySeverity::Success,
             format!("Imported media file for '{}'.", data.title.title_name),
         ),
@@ -1983,6 +1985,19 @@ mod tests {
         assert_eq!(history.source_hint.as_deref(), Some("Configured Indexer"));
         let data_json = history.data_json.expect("history event data");
         assert!(data_json.contains("indexer.example"));
+    }
+
+    #[test]
+    fn an_import_is_shown_as_a_movie_or_an_episode_by_its_facet() {
+        assert_eq!(
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+                .map(|facet| imported_activity_kind(&facet)),
+            [
+                ActivityKind::MovieDownloaded,
+                ActivityKind::SeriesEpisodeImported,
+                ActivityKind::SeriesEpisodeImported,
+            ]
+        );
     }
 
     #[test]

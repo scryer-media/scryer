@@ -1945,9 +1945,10 @@ fn notification_release_date(title: &Title) -> Option<String> {
     fn present(value: Option<&str>) -> Option<&str> {
         value.map(str::trim).filter(|value| !value.is_empty())
     }
-    let digital = match title.facet {
-        scryer_domain::MediaFacet::Movie => present(title.digital_release_date.as_deref()),
-        _ => None,
+    let digital = if crate::facet_definition(&title.facet).has_release_windows {
+        present(title.digital_release_date.as_deref())
+    } else {
+        None
     };
     digital
         .or_else(|| present(title.first_aired.as_deref()))
@@ -2341,6 +2342,11 @@ mod tests {
         let payload = title_payload_from_title(&title);
         // A series premieres on its first-aired date.
         assert_eq!(payload.release_date.as_deref(), Some("2024-04-01"));
+        title.facet = MediaFacet::Anime;
+        assert_eq!(
+            title_payload_from_title(&title).release_date.as_deref(),
+            Some("2024-04-01")
+        );
         assert_eq!(payload.runtime_minutes, Some(24));
         assert_eq!(payload.studio.as_deref(), Some("Studio"));
         assert_eq!(payload.network.as_deref(), Some("Network"));
