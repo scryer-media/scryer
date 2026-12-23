@@ -13,6 +13,9 @@ import {
 
 /** What a remote can land on. Everything the flow offers is one of these. */
 const FOCUSABLE = "button[data-tvf], input[data-tvf]";
+/** The choice a screen marks as where the remote starts. */
+const LANDING =
+  "button[data-tvf][data-tvf-auto], input[data-tvf][data-tvf-auto]";
 
 const DIRECTIONS: Readonly<Record<string, FocusDirection>> = {
   ArrowUp: "up",
@@ -43,7 +46,7 @@ export function focusFirst(stage: HTMLElement | null, fresh = false) {
     if (active.matches(FOCUSABLE)) return;
   }
   const target =
-    stage.querySelector<HTMLElement>(`${FOCUSABLE}[data-tvf-auto]`) ??
+    stage.querySelector<HTMLElement>(LANDING) ??
     stage.querySelector<HTMLElement>(FOCUSABLE);
   if (target) land(target);
 }
