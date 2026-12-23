@@ -692,7 +692,7 @@ function LogViewer() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("uiAttr.Filter_log_text")}
-              className="h-9 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] pl-9 text-[13px] text-[var(--scry-body)] shadow-none"
+              className="h-9 pointer-coarse:h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] pl-9 text-[13px] text-[var(--scry-body)] shadow-none"
             />
           </div>
         </div>

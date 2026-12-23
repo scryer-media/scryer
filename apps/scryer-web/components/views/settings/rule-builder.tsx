@@ -376,7 +376,7 @@ function ConditionRow({
         )}
         <Input
           id={valueId}
-          className="h-8 text-sm"
+          className="h-8 pointer-coarse:h-10 text-sm"
           value={condition.value}
           readOnly={readOnly}
           placeholder={
@@ -546,7 +546,7 @@ function OutputValuePicker({
 }) {
   const t = useTranslate();
   const id = selectorId(`${schema.idPrefix}-action-value`, output.id);
-  const inputClass = compact ? "h-8 text-sm" : undefined;
+  const inputClass = compact ? "h-8 pointer-coarse:h-10 text-sm" : undefined;
   const selectSize = compact ? "compact" : undefined;
   const spec = output.value;
   const catalog =
