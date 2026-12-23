@@ -390,3 +390,110 @@ fn a_lift_never_brings_a_card_past_the_evidence_floor() {
         Vec::from_fn(10, |index| format!("backed-{index}"))
     );
 }
+
+/// The hero of one personalized rail holding `items`, beside a public rail.
+fn hero(
+    items: &[DiscoveryItemRecord],
+    preference: Option<&DiscoveryHeroPreference<'_>>,
+) -> Option<String> {
+    let section = |id: &str, surface: &str, items: Vec<DiscoveryItemRecord>| {
+        section_result(
+            id.to_string(),
+            "TEST".to_string(),
+            id.to_string(),
+            surface.to_string(),
+            items,
+            usize::MAX,
+        )
+        .expect("a section with items")
+    };
+    let mut public = with_backdrop(card("public", 1.0, &[]));
+    public.source_run_kind = "public_feed".to_string();
+    select_discovery_home_hero_with_candidates(
+        &[section("popular", "public", vec![public])],
+        &[section("for_you", "personalized", items.to_vec())],
+        &HashMap::new(),
+        18,
+        preference,
+    )
+    .map(|item| item.id)
+}
+
+fn with_backdrop(mut item: DiscoveryItemRecord) -> DiscoveryItemRecord {
+    item.source_run_kind = "library_context".to_string();
+    item.background_url = Some("https://example.invalid/backdrop.jpg".to_string());
+    item
+}
+
+#[test]
+fn the_hero_follows_a_watched_rail_then_relevance_then_falls_back_to_public() {
+    let seed = DiscoveryWatchedSeed {
+        title_id: "a".to_string(),
+        title: "Example a".to_string(),
+        facet: MediaFacet::Movie,
+        subject_keys: HashSet::from([subject_key("a")]),
+    };
+    let mut no_backdrop = card("no-backdrop", 20.0, &["a"]);
+    no_backdrop.source_run_kind = "library_context".to_string();
+    let items = [
+        no_backdrop,
+        with_backdrop(card("relevant", 9.0, &["b"])),
+        with_backdrop(card("popular-match", 3.0, &["b", "c", "d"])),
+        with_backdrop(card("seeded-weak", 4.0, &["a"])),
+        with_backdrop(card("seeded", 5.0, &["a"])),
+    ];
+    let viewer = DiscoveryViewerTaste::default();
+    let language_profile = DiscoveryLibraryLanguageProfile::default();
+    let preference = |shown_seeds| DiscoveryHeroPreference {
+        shown_seeds,
+        viewer: &viewer,
+        evidence_gate: true,
+        median_base_rank: None,
+        language_profile: &language_profile,
+    };
+    assert_eq!(
+        hero(&items, Some(&preference(vec![&seed]))).as_deref(),
+        Some("seeded")
+    );
+    assert_eq!(
+        hero(&items, Some(&preference(Vec::new()))).as_deref(),
+        Some("relevant")
+    );
+    // Switched off, the title matching the most library titles leads.
+    assert_eq!(hero(&items, None).as_deref(), Some("popular-match"));
+
+    // Nothing vouches for the only match, so the public title is featured.
+    let mut bare = with_backdrop(card("bare", 9.0, &["a"]));
+    bare.rank_score = Some(1.0);
+    bare.base_rank = None;
+    assert_eq!(
+        hero(&[bare], Some(&preference(vec![&seed]))).as_deref(),
+        Some("public")
+    );
+}
+
+#[test]
+fn only_seeds_that_name_a_shown_rail_guide_the_hero() {
+    let seeds = ["a", "b"].map(|id| DiscoveryWatchedSeed {
+        title_id: id.to_string(),
+        title: format!("Example {id}"),
+        facet: MediaFacet::Movie,
+        subject_keys: HashSet::from([subject_key(id)]),
+    });
+    let mut section = section_result(
+        "because_you_watched_b".to_string(),
+        "BECAUSE_YOU_WATCHED".to_string(),
+        "Because you watched Example b".to_string(),
+        "personalized".to_string(),
+        vec![card("1", 5.0, &["b"])],
+        18,
+    )
+    .expect("a section with items");
+    section.seed = Some(crate::ports::DiscoverySectionSeed {
+        title_id: "b".to_string(),
+        title: "Example b".to_string(),
+        facet: MediaFacet::Movie,
+    });
+    assert_eq!(shown_watched_seeds(&seeds, &[section]), [&seeds[1]]);
+    assert!(shown_watched_seeds(&seeds, &[]).is_empty());
+}

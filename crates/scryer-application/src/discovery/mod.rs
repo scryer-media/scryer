@@ -748,6 +748,9 @@ impl AppUseCase {
         };
 
         let mut personalized_sections = Vec::new();
+        let mut viewer_taste = DiscoveryViewerTaste::default();
+        let mut watched_seeds = Vec::new();
+        let mut median_base_rank = None;
         let mut complete_collection = None;
         let mut facets = Vec::new();
         if can_view_personalized
@@ -812,7 +815,7 @@ impl AppUseCase {
             let viewer_history = self
                 .discovery_viewer_history(actor, &home_submitted_subjects, now)
                 .await;
-            let viewer_taste = DiscoveryViewerTaste::for_items(
+            viewer_taste = DiscoveryViewerTaste::for_items(
                 personalized_items.iter().chain(&complete_collection_items),
                 &self
                     .discovery_viewer_taste_inputs(
@@ -835,7 +838,8 @@ impl AppUseCase {
                 limit,
                 &viewer_taste,
             );
-            let watched_seeds = self
+            median_base_rank = rail_context.median_base_rank;
+            watched_seeds = self
                 .discovery_watched_seeds(&viewer_history, &home_submitted_subjects, now)
                 .await?;
             personalized_sections = personalized_section_results_in_context(
@@ -960,11 +964,21 @@ impl AppUseCase {
         }
 
         let hero_item = if projection.hero {
+            let hero_preference = rail_settings
+                .viewer_weighting
+                .then(|| DiscoveryHeroPreference {
+                    shown_seeds: shown_watched_seeds(&watched_seeds, &personalized_sections),
+                    viewer: &viewer_taste,
+                    evidence_gate: rail_settings.evidence_gate,
+                    median_base_rank,
+                    language_profile: &library_profile.language_profile,
+                });
             select_discovery_home_hero_with_candidates(
                 &public_sections,
                 &personalized_sections,
                 &candidates_by_id,
                 limit,
+                hero_preference.as_ref(),
             )
         } else {
             None

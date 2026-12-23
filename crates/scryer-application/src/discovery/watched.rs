@@ -190,6 +190,22 @@ fn submitted_title_name<'a>(subjects: &[&'a DiscoverySubmittedSubjectRecord]) ->
     })
 }
 
+/// The `seeds` that name one of the `sections` a home shows.
+pub(super) fn shown_watched_seeds<'a>(
+    seeds: &'a [DiscoveryWatchedSeed],
+    sections: &[DiscoverySectionResult],
+) -> Vec<&'a DiscoveryWatchedSeed> {
+    seeds
+        .iter()
+        .filter(|seed| {
+            sections
+                .iter()
+                .filter_map(|section| section.seed.as_ref())
+                .any(|shown| shown.title_id == seed.title_id)
+        })
+        .collect()
+}
+
 /// The seeds in `history` (latest play first): titles played lately enough
 /// that the context submitted from a library the viewer may read, with a
 /// name, in a facet that is switched on.

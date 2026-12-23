@@ -275,6 +275,7 @@ pub(super) fn select_discovery_home_hero(
         personalized_sections,
         &HashMap::new(),
         usize::MAX,
+        None,
     )
 }
 
@@ -285,14 +286,16 @@ pub(super) fn select_discovery_home_hero_with_candidates(
     personalized_sections: &[DiscoverySectionResult],
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
     public_window: usize,
+    preference: Option<&DiscoveryHeroPreference<'_>>,
 ) -> Option<DiscoveryItemRecord> {
-    select_personalized_discovery_home_hero(personalized_sections, candidates_by_id).or_else(|| {
-        select_public_discovery_home_hero_with_candidates(
-            public_sections,
-            candidates_by_id,
-            public_window,
-        )
-    })
+    select_personalized_discovery_home_hero(personalized_sections, candidates_by_id, preference)
+        .or_else(|| {
+            select_public_discovery_home_hero_with_candidates(
+                public_sections,
+                candidates_by_id,
+                public_window,
+            )
+        })
 }
 
 #[cfg(test)]
@@ -367,9 +370,58 @@ pub(super) fn discovery_home_item_is_personalized(item: &DiscoveryItemRecord) ->
         .eq_ignore_ascii_case("public_feed")
 }
 
+/// What the viewer watched, as far as it decides which personalized title the
+/// home features.
+pub(super) struct DiscoveryHeroPreference<'a> {
+    /// The watched titles that name a rail on this home.
+    pub(super) shown_seeds: Vec<&'a DiscoveryWatchedSeed>,
+    pub(super) viewer: &'a DiscoveryViewerTaste,
+    pub(super) evidence_gate: bool,
+    pub(super) median_base_rank: Option<f64>,
+    pub(super) language_profile: &'a DiscoveryLibraryLanguageProfile,
+}
+
+impl DiscoveryHeroPreference<'_> {
+    /// The hero is held to the same evidence floor as the rails.
+    fn admits(
+        &self,
+        item: &DiscoveryItemRecord,
+        candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
+    ) -> bool {
+        !self.evidence_gate
+            || discovery_home_item_passes_evidence_floor(
+                item,
+                candidates_by_id,
+                self.median_base_rank,
+                self.language_profile,
+            )
+    }
+
+    fn matches_shown_seed(&self, item: &DiscoveryItemRecord) -> bool {
+        self.shown_seeds.iter().any(|seed| seed.matches(item))
+    }
+
+    /// A title related to one of the home's watched rails first, then the
+    /// order the rails themselves use.
+    fn compare(
+        &self,
+        left: &DiscoveryItemRecord,
+        right: &DiscoveryItemRecord,
+        candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
+    ) -> Ordering {
+        self.matches_shown_seed(right)
+            .cmp(&self.matches_shown_seed(left))
+            .then_with(|| {
+                compare_discovery_home_relevance_items(left, right, candidates_by_id, self.viewer)
+            })
+    }
+}
+
+/// `preference` is absent while viewer weighting is switched off.
 pub(super) fn select_personalized_discovery_home_hero(
     sections: &[DiscoverySectionResult],
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
+    preference: Option<&DiscoveryHeroPreference<'_>>,
 ) -> Option<DiscoveryItemRecord> {
     let mut candidates = sections
         .iter()
@@ -377,10 +429,14 @@ pub(super) fn select_personalized_discovery_home_hero(
         .filter(|item| discovery_home_item_is_personalized(item))
         .filter(|item| !item.owned_in_input)
         .filter(|item| discovery_home_item_has_hero_backdrop(item, candidates_by_id))
+        .filter(|item| {
+            preference.is_none_or(|preference| preference.admits(item, candidates_by_id))
+        })
         .cloned()
         .collect::<Vec<_>>();
-    candidates.sort_by(|left, right| {
-        compare_personalized_discovery_home_hero_items(left, right, candidates_by_id)
+    candidates.sort_by(|left, right| match preference {
+        Some(preference) => preference.compare(left, right, candidates_by_id),
+        None => compare_personalized_discovery_home_hero_items(left, right, candidates_by_id),
     });
     candidates.into_iter().next()
 }
@@ -1069,10 +1125,9 @@ fn sort_personalized_discovery_items(
 /// `recommendation_score` is the only field that means "SMG thinks this is
 /// relevant to your library", so it leads, scaled by what the viewer watched:
 /// scores are fine-grained enough that anything after them almost never
-/// decides. `rank_score` is the strength of a
-/// single edge, not relevance and not popularity, which is why it sits near the
-/// bottom — ordering by it is what put four tag-inflated titles above three
-/// well-evidenced ones. Title is the very last tiebreak: a rail that falls into
+/// decides. `rank_score` is the strength of a single edge, not relevance and
+/// not popularity, which is why it sits near the bottom — ordering by it is
+/// what put four tag-inflated titles above three well-evidenced ones. Title is the very last tiebreak: a rail that falls into
 /// alphabetical order has told the user it has nothing to say.
 pub(super) fn compare_discovery_home_relevance_items(
     left: &DiscoveryItemRecord,

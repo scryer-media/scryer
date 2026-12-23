@@ -4338,6 +4338,7 @@ fn public_hero_comes_from_the_titles_a_rail_leads_with() {
             &[],
             &HashMap::new(),
             window,
+            None,
         )
         .map(|item| item.target_key)
     };
