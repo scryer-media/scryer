@@ -2627,15 +2627,16 @@ fn import_blocked_fallback_message(td: &TrackedDownload) -> String {
     // text in lower case.
     let facet =
         crate::RecordedFacet::from_stored(td.facet.as_stored().map(str::to_ascii_lowercase));
-    match facet {
-        crate::RecordedFacet::Known(
-            scryer_domain::MediaFacet::Series | scryer_domain::MediaFacet::Anime,
-        ) => "Automatic import could not determine a unique season and episode mapping. Open Manual Import and assign the correct season and episode."
-            .to_string(),
-        crate::RecordedFacet::Known(scryer_domain::MediaFacet::Movie)
-        | crate::RecordedFacet::Missing
-        | crate::RecordedFacet::Unreadable(_) => "Automatic import needs operator review. Open Manual Import and confirm the file mapping to continue."
-            .to_string(),
+    let has_episodes = match facet {
+        crate::RecordedFacet::Known(facet) => crate::facet_definition(&facet).has_episodes,
+        crate::RecordedFacet::Missing | crate::RecordedFacet::Unreadable(_) => false,
+    };
+    if has_episodes {
+        "Automatic import could not determine a unique season and episode mapping. Open Manual Import and assign the correct season and episode."
+            .to_string()
+    } else {
+        "Automatic import needs operator review. Open Manual Import and confirm the file mapping to continue."
+            .to_string()
     }
 }
 

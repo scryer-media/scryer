@@ -51,28 +51,29 @@ const BASELINE: &[(&str, usize)] = &[
     ("scryer", 3),
     ("scryer-application/acquisition", 47),
     ("scryer-application/catalog", 56),
+    ("scryer-application/contracts", 2),
     ("scryer-application/discovery", 23),
     ("scryer-application/health", 4),
-    ("scryer-application/import", 58),
+    ("scryer-application/import", 53),
     ("scryer-application/indexer_requests", 1),
-    ("scryer-application/integration", 5),
+    ("scryer-application/integration", 4),
     ("scryer-application/library", 61),
     ("scryer-application/lifecycle_rules", 35),
     ("scryer-application/lists", 20),
     ("scryer-application/media", 4),
-    ("scryer-application/overlays", 6),
+    ("scryer-application/overlays", 7),
     ("scryer-application/ports", 3),
     ("scryer-application/quality", 8),
     ("scryer-application/rules", 6),
     ("scryer-application/security", 1),
     ("scryer-application/settings", 2),
-    ("scryer-application/subtitles", 7),
+    ("scryer-application/subtitles", 6),
     ("scryer-application/transcoding", 1),
     ("scryer-application/types", 7),
     ("scryer-domain", 7),
     ("scryer-infrastructure-acquisition", 3),
     ("scryer-infrastructure-library", 14),
-    ("scryer-infrastructure-library-search", 5),
+    ("scryer-infrastructure-library-search", 2),
     ("scryer-interface", 6),
     ("scryer-interface-import", 1),
     ("scryer-interface-media", 12),
@@ -606,9 +607,9 @@ impl Scan<'_> {
         loop {
             if self.is(at, "&") || self.is(at, "*") {
                 at += 1;
-            } else if self.is_word(at, "Some") && self.is(at + 1, "(") {
-                at += 2;
-            } else if self.is(at + 1, "::") && !self.is_variant(at + 2) {
+            } else if (self.is_word(at, "Some") && self.is(at + 1, "("))
+                || (self.is(at + 1, "::") && !self.is_variant(at + 2))
+            {
                 at += 2;
             } else {
                 break;
