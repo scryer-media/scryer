@@ -350,17 +350,15 @@ impl AppUseCase {
             }
             None => None,
         };
-        if title.facet == MediaFacet::Movie && episode.is_some() {
+        let has_episodes = crate::facet_definition(&title.facet).has_episodes;
+        if !has_episodes && episode.is_some() {
             return Err(AppError::validation_refused(
                 crate::error_reasons::rules::EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE,
                 "an episode cannot be selected when testing a movie rule",
             ));
         }
         // A stored file bound to no episode is scored over the whole file.
-        if matches!(title.facet, MediaFacet::Series | MediaFacet::Anime)
-            && episode.is_none()
-            && stored_file.is_none()
-        {
+        if has_episodes && episode.is_none() && stored_file.is_none() {
             return Err(AppError::validation_refused(
                 crate::error_reasons::rules::EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE,
                 "an episode is required when testing a series or anime rule",

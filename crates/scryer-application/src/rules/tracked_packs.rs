@@ -880,8 +880,9 @@ fn normalized_tag_filter(tags: &[String]) -> Option<Vec<String>> {
 
 /// The stored form of a facet scope: each facet once, in a fixed order.
 fn normalized_facet_scope(facets: &[MediaFacet]) -> StoredFacets {
-    [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
-        .into_iter()
+    crate::facet_definitions()
+        .iter()
+        .map(|definition| definition.facet.clone())
         .filter(|facet| facets.contains(facet))
         .collect()
 }
