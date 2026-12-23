@@ -865,7 +865,7 @@ export function MoveTitlesDialog({
                 {t("move.retryInstructions")}
               </Button>
             )}
-            <Table>
+            <Table stacked>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("label.title")}</TableHead>
@@ -884,10 +884,14 @@ export function MoveTitlesDialog({
                       <React.Fragment key={id}>
                         <TableRow>
                           <TableCell>{titleName(id) ?? id}</TableCell>
-                          <TableCell className="break-all">
+                          <TableCell
+                            data-label={t("move.manualSource")}
+                            className="break-all"
+                          >
                             {folders?.source ?? entry?.sourceFolderPath ?? "—"}
                           </TableCell>
                           <TableCell
+                            data-label={t("move.manualDestination")}
                             id={selectorId(
                               "move-titles-manual-destination",
                               id,

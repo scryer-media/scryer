@@ -48,8 +48,9 @@ export function RequestQueueCard({
         className="absolute inset-0 bg-[linear-gradient(0deg,rgba(4,7,16,0.76)_0%,rgba(4,7,16,0.22)_58%,rgba(255,255,255,0.04)_100%)]"
       />
       <div className="relative z-10 flex flex-col sm:flex-row">
-        <div className="flex w-full shrink-0 items-center justify-center p-4 sm:w-[236px] sm:pr-0">
-          <div className="aspect-[2/3] w-[200px] shrink-0 overflow-hidden rounded-[9px] border border-[#2a3556] bg-[var(--scry-inset)] shadow-[0_8px_22px_rgba(0,0,0,0.5)]">
+        {/* On phones the poster is a thumbnail beside the heading block. */}
+        <div className="flex w-full shrink-0 items-center justify-center p-4 max-sm:absolute max-sm:start-3 max-sm:top-3 max-sm:w-auto max-sm:p-0 sm:w-[236px] sm:pr-0">
+          <div className="aspect-[2/3] w-[200px] shrink-0 max-sm:w-20 overflow-hidden rounded-[9px] border border-[#2a3556] bg-[var(--scry-inset)] shadow-[0_8px_22px_rgba(0,0,0,0.5)]">
             {posterUrl ? (
               <TitlePoster
                 src={posterUrl}
@@ -64,7 +65,7 @@ export function RequestQueueCard({
             )}
           </div>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 max-sm:gap-3 max-sm:p-3 max-sm:[&>:first-child]:min-h-[120px] max-sm:[&>:first-child]:ps-[92px] sm:p-5">
           {children}
         </div>
       </div>
@@ -125,7 +126,7 @@ export function RequestQueueStatus({
 
 export function RequestQueueFacts({ children }: { children: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 gap-2 text-xs text-[var(--scry-muted3)] sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 text-xs text-[var(--scry-muted3)] xl:grid-cols-4">
       {children}
     </div>
   );
@@ -146,7 +147,9 @@ export function RequestQueueFact({
         <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         {label}
       </div>
-      <div className="break-words text-[var(--scry-ink2)]">{children}</div>
+      <div className="break-words text-[var(--scry-ink2)] max-sm:[overflow-wrap:anywhere]">
+        {children}
+      </div>
     </div>
   );
 }

@@ -61,7 +61,11 @@ import { PlexCollectionSetting } from "./plex-collection-setting";
 import { ProviderTile } from "./provider-tile";
 import { SimklAttribution } from "./simkl-attribution";
 import type { ListDetailState } from "./lists-view";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { cn } from "@/lib/utils";
+import {
+  STACKED_LEAD_CELL_CLASS,
+  TABLE_FRAME_CLASS,
+} from "@/lib/utils/panel-styles";
 
 type ListDetailPanelProps = {
   detail: ListDetailState | null;
@@ -147,7 +151,7 @@ export function ListDetailPanel({
           <div className="flex flex-wrap items-center gap-3">
             <ProviderTile provider={provider} />
             <div className="min-w-[8rem] flex-1">
-              <SheetTitle className="truncate font-display text-[19px] text-[var(--scry-ink)]">
+              <SheetTitle className="truncate max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] font-display text-[19px] text-[var(--scry-ink)]">
                 {subscription?.name ?? t("label.loading")}
               </SheetTitle>
               <SheetDescription className="truncate">
@@ -340,6 +344,7 @@ export function ListDetailPanel({
               {memberships && memberships.items.length > 0 ? (
                 <>
                   <Table
+                    stacked
                     id="list-detail-memberships"
                     density="dense"
                     wrapperClassName={TABLE_FRAME_CLASS}
@@ -372,7 +377,12 @@ export function ListDetailPanel({
                           data-membership-state={membership.state}
                           className={TITLE_TABLE_ROW_CLASS}
                         >
-                          <TableCodeCell className="text-center text-[12px] text-[var(--scry-muted)]">
+                          <TableCodeCell
+                            className={cn(
+                              "text-center text-[12px] text-[var(--scry-muted)]",
+                              STACKED_LEAD_CELL_CLASS,
+                            )}
+                          >
                             {membership.rank ?? "—"}
                           </TableCodeCell>
                           <TableCell>
@@ -389,7 +399,7 @@ export function ListDetailPanel({
                               <SimklAttribution itemKey={membership.itemKey} />
                             ) : null}
                           </TableCell>
-                          <TableCell>
+                          <TableCell data-label={t("lists.detail.state")}>
                             <MembershipStateBadge membership={membership} />
                           </TableCell>
                         </TableRow>

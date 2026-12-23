@@ -42,7 +42,10 @@ import {
 import { ListCoverageBar } from "./list-coverage-bar";
 import { ProviderTile } from "./provider-tile";
 import { SortableHead } from "./sortable-head";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import {
+  STACKED_CONTROLS_HEADER_CLASS,
+  TABLE_FRAME_CLASS,
+} from "@/lib/utils/panel-styles";
 
 /** The menu is a list's; the header keeps the browser's. */
 const LIST_MENU_ITEMS = { items: "[data-list-subscription-id]" };
@@ -169,11 +172,12 @@ export function ListTable({
 
   return (
     <Table
+      stacked
       id="lists-table"
       wrapperClassName={TABLE_FRAME_CLASS}
       {...(onOpenItemMenu ? menuGesture : undefined)}
     >
-      <TableHeader>
+      <TableHeader className={STACKED_CONTROLS_HEADER_CLASS}>
         <TableRow>
           {sortableHead("name", t("lists.table.list"))}
           {accounts ? sortableHead("account", t("label.account")) : null}
@@ -222,7 +226,7 @@ export function ListTable({
                     <button
                       id={`list-open-${subscription.id}`}
                       type="button"
-                      className="touch-target block max-w-full truncate text-left text-[14px] font-semibold text-[var(--scry-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
+                      className="touch-target block max-w-full truncate text-left max-sm:[overflow-wrap:anywhere] max-sm:whitespace-normal text-[14px] font-semibold text-[var(--scry-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
                       onClick={(event) => {
                         event.stopPropagation();
                         onOpen(subscription);
@@ -247,24 +251,35 @@ export function ListTable({
               </TableCell>
               {accounts ? (
                 <TableCell
+                  data-label={t("label.account")}
                   data-ui="list-subscription-account"
-                  className="text-[13px] text-[var(--scry-ink2)]"
+                  className={cn(
+                    "text-[13px] text-[var(--scry-ink2)]",
+                    !subscription.accountId && "max-sm:hidden",
+                  )}
                 >
                   {(subscription.accountId
                     ? accountLabels.get(subscription.accountId)
                     : null) ?? null}
                 </TableCell>
               ) : null}
-              <TableCell className="hidden w-36 md:table-cell">
+              <TableCell
+                data-label={t("lists.table.coverage")}
+                className="hidden w-36 md:table-cell"
+              >
                 <ListCoverageBar counts={subscription.counts} legend="hover" />
               </TableCell>
-              <TableCell className="hidden sm:table-cell">
+              <TableCell
+                data-label={t("lists.table.mode")}
+                className="hidden sm:table-cell"
+              >
                 <span className="text-[13px] text-[var(--scry-ink2)]">
                   {t(listModeLabelKey(subscription.mode))}
                 </span>
               </TableCell>
               {canManageLists ? (
                 <TableCell
+                  data-label={t("label.enabled")}
                   className="text-center"
                   onClick={(event) => event.stopPropagation()}
                 >
@@ -280,7 +295,7 @@ export function ListTable({
                   />
                 </TableCell>
               ) : null}
-              <TableCell>
+              <TableCell data-label={t("lists.table.lastSync")}>
                 <div className="flex flex-col items-start gap-1">
                   <Badge tone={listSyncStateTone(state)}>
                     {t(listSyncStateLabelKey(state, subscription.sync.lastAt))}
@@ -294,7 +309,7 @@ export function ListTable({
                       : t("lists.table.neverSynced")}
                   </span>
                   {state === "FAIL" && subscription.sync.errorMessage ? (
-                    <span className="max-w-[260px] text-[11.5px] text-[var(--scry-danger-text)]">
+                    <span className="max-w-[260px] text-[11.5px] max-sm:max-w-full text-[var(--scry-danger-text)]">
                       {subscription.sync.errorMessage}
                     </span>
                   ) : null}

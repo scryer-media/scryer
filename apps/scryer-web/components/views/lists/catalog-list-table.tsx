@@ -27,7 +27,10 @@ import { listIntervalParts, listKindLabelKey } from "@/lib/utils/lists";
 import { ListPreviewPoster } from "./list-preview-summary";
 import { SimklAttribution } from "./simkl-attribution";
 import { SortableHead } from "./sortable-head";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import {
+  STACKED_CONTROLS_HEADER_CLASS,
+  TABLE_FRAME_CLASS,
+} from "@/lib/utils/panel-styles";
 
 /** The menu is an offered list's; its preview and the header keep the browser's. */
 const CATALOG_MENU_ITEMS = { items: "[data-list-catalog-key]" };
@@ -198,13 +201,14 @@ export function CatalogListTable({
 
   return (
     <Table
+      stacked
       id={id}
       data-ui="list-catalog-table"
       density="dense"
       wrapperClassName={TABLE_FRAME_CLASS}
       {...(onOpenItemMenu ? menuGesture : undefined)}
     >
-      <TableHeader>
+      <TableHeader className={STACKED_CONTROLS_HEADER_CLASS}>
         <TableRow>
           {sortableHead("name", t("lists.table.list"))}
           {showAccount
@@ -260,13 +264,23 @@ export function CatalogListTable({
                 </TableCell>
                 {showAccount ? (
                   <TableCell
+                    data-label={t("label.account")}
                     data-ui="list-catalog-account"
-                    className="whitespace-nowrap text-[13px] text-[var(--scry-ink2)]"
+                    className={cn(
+                      "whitespace-nowrap text-[13px] text-[var(--scry-ink2)]",
+                      !row.account && "max-sm:hidden",
+                    )}
                   >
                     {row.account}
                   </TableCell>
                 ) : null}
-                <TableCell className="hidden sm:table-cell">
+                <TableCell
+                  data-label={t("label.type")}
+                  className={cn(
+                    "hidden sm:table-cell",
+                    row.kinds.length === 0 && "max-sm:hidden",
+                  )}
+                >
                   {row.kinds.length > 0 ? (
                     <FacetTags
                       values={row.kinds}
@@ -276,7 +290,13 @@ export function CatalogListTable({
                   ) : null}
                 </TableCell>
                 {showSchedule ? (
-                  <TableCell className="hidden whitespace-nowrap text-[12px] text-[var(--scry-muted)] md:table-cell">
+                  <TableCell
+                    data-label={t("lists.detail.interval")}
+                    className={cn(
+                      "hidden whitespace-nowrap text-[12px] text-[var(--scry-muted)] md:table-cell",
+                      !interval && "max-sm:hidden",
+                    )}
+                  >
                     {interval
                       ? t("lists.catalog.every", {
                           interval: t(interval.key, { count: interval.count }),
@@ -292,7 +312,9 @@ export function CatalogListTable({
                         type="button"
                         size="xs"
                         variant={preview ? "secondary" : "outline"}
-                        className={canPreview ? undefined : "invisible"}
+                        className={
+                          canPreview ? undefined : "invisible max-sm:hidden"
+                        }
                         disabled={!canPreview}
                         aria-expanded={Boolean(preview)}
                         aria-controls={preview ? previewId : undefined}

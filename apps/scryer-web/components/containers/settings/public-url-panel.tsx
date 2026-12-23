@@ -21,7 +21,16 @@ import type {
   PublicUrlErrorCode,
   ServiceSettings,
 } from "@/lib/types/settings";
-import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import { cn } from "@/lib/utils";
+import {
+  PANEL_INSET_CLASS,
+  STACKED_BODY_CLASS,
+  STACKED_CELL_CLASS,
+  STACKED_HEADER_CLASS,
+  STACKED_ROW_CLASS,
+  STACKED_SPAN_CELL_CLASS,
+  STACKED_TABLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 const SOURCE_KEYS: Record<ConfigValueSource, string> = {
   ENVIRONMENT: "settings.publicUrlSourceEnvironment",
@@ -351,8 +360,12 @@ export function PublicUrlPanel() {
           <h4 className="mb-2 text-sm font-semibold">
             {t("settings.publicUrlEffectiveValues")}
           </h4>
-          <table className="w-full text-left text-sm">
-            <thead className="text-[var(--scry-muted)]">
+          <table
+            className={cn("w-full text-left text-sm", STACKED_TABLE_CLASS)}
+          >
+            <thead
+              className={cn("text-[var(--scry-muted)]", STACKED_HEADER_CLASS)}
+            >
               <tr>
                 <th className="py-1 pr-4 font-normal">
                   {t("settings.publicUrlColumnSetting")}
@@ -365,15 +378,33 @@ export function PublicUrlPanel() {
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className={STACKED_BODY_CLASS}>
               {rows.map(([label, value, source]) => (
                 <tr
                   key={label}
-                  className="border-t border-[var(--scry-border)]"
+                  className={cn(
+                    "border-t border-[var(--scry-border)]",
+                    STACKED_ROW_CLASS,
+                  )}
                 >
-                  <td className="py-1 pr-4">{label}</td>
-                  <td className="py-1 pr-4 font-mono break-all">{value}</td>
-                  <td className="py-1">{source}</td>
+                  <td className={cn("py-1 pr-4", STACKED_SPAN_CELL_CLASS)}>
+                    {label}
+                  </td>
+                  <td
+                    data-label={t("settings.publicUrlColumnValue")}
+                    className={cn(
+                      "py-1 pr-4 font-mono break-all max-sm:before:font-sans",
+                      STACKED_CELL_CLASS,
+                    )}
+                  >
+                    {value}
+                  </td>
+                  <td
+                    data-label={t("settings.publicUrlColumnSource")}
+                    className={cn("py-1", STACKED_CELL_CLASS)}
+                  >
+                    {source}
+                  </td>
                 </tr>
               ))}
             </tbody>

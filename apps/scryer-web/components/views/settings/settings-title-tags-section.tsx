@@ -183,6 +183,7 @@ export function SettingsTitleTagsSection({
           ) : (
             <div className="overflow-hidden">
               <Table
+                stacked
                 overflow="clip"
                 layout="fixed"
                 density="dense"
@@ -232,13 +233,22 @@ export function SettingsTitleTagsSection({
                       <TableCell className="truncate font-medium text-[var(--scry-ink2)]">
                         {definition.label}
                       </TableCell>
-                      <TableCell className={`truncate ${TAG_MUTED_TEXT_CLASS}`}>
+                      <TableCell
+                        data-label={t("settings.titleTagDescriptionLabel")}
+                        className={`truncate ${TAG_MUTED_TEXT_CLASS}`}
+                      >
                         {definition.description?.trim() || "—"}
                       </TableCell>
-                      <TableCell className="text-center tabular-nums text-[var(--scry-ink2)]">
+                      <TableCell
+                        data-label={t("settings.titleTagTitleCount")}
+                        className="text-center tabular-nums text-[var(--scry-ink2)]"
+                      >
                         {definition.titleCount}
                       </TableCell>
-                      <TableCell className="text-center tabular-nums text-[var(--scry-ink2)]">
+                      <TableCell
+                        data-label={t("settings.titleTagSeriesMovieCount")}
+                        className="text-center tabular-nums text-[var(--scry-ink2)]"
+                      >
                         {definition.seriesMovieCount}
                       </TableCell>
                       {canManageCatalogSettings ? (

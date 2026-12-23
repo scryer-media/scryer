@@ -54,6 +54,12 @@ export const TABLE_FRAME_CLASS = `rounded-[14px] border border-[var(--scry-borde
  */
 export const STACKED_TABLE_CLASS = "max-sm:block max-sm:min-w-0";
 export const STACKED_HEADER_CLASS = "max-sm:hidden";
+/**
+ * A stacked table's header row that keeps its sort and select-all controls on
+ * phones, as one strip above the rows. Columns without a control are left out.
+ */
+export const STACKED_CONTROLS_HEADER_CLASS =
+  "max-sm:block max-sm:bg-muted max-sm:[&_tr]:flex max-sm:[&_tr]:flex-wrap max-sm:[&_tr]:items-center max-sm:[&_tr]:gap-x-4 max-sm:[&_tr]:px-3 max-sm:[&_tr]:py-1 max-sm:[&_th]:h-auto max-sm:[&_th]:w-auto max-sm:[&_th]:border-0 max-sm:[&_th]:bg-transparent max-sm:[&_th]:bg-none! max-sm:[&_th]:shadow-none! max-sm:[&_th]:p-0 max-sm:[&_th]:py-1 max-sm:[&_th:not(:has(button))]:hidden";
 export const STACKED_BODY_CLASS = "max-sm:block";
 export const STACKED_ROW_CLASS = "max-sm:block max-sm:py-2";
 export const STACKED_CELL_CLASS =

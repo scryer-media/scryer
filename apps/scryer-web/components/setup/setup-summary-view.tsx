@@ -219,7 +219,7 @@ export function SetupSummaryView({
         subtitle={t("setup.summaryDescription")}
       />
       <Card className="mx-auto w-full max-w-md">
-        <CardContent className="flex flex-col gap-3 p-5">
+        <CardContent className="flex flex-col gap-3 p-5 max-sm:p-0">
           {items.map((item) => (
             <div key={item.label} className="flex items-start gap-3">
               <Check className="mt-0.5 h-4 w-4 flex-none text-[var(--scry-success-text-soft)]" />
@@ -241,7 +241,7 @@ export function SetupSummaryView({
       </Card>
       {showWarmupCard ? (
         <Card className="mx-auto w-full max-w-md border-[var(--scry-success-border)]">
-          <CardContent className="flex flex-col gap-3 p-5">
+          <CardContent className="flex flex-col gap-3 p-5 max-sm:p-0">
             <div className="space-y-1">
               <p className="text-sm font-medium">
                 {t("setup.monitorWarmupTitle")}

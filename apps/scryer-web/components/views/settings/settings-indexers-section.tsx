@@ -1188,6 +1188,7 @@ function IndexerRoutingDisclosure({
 
   return (
     <Table
+      stacked
       overflow="clip"
       layout="fixed"
       density="dense"
@@ -1224,7 +1225,10 @@ function IndexerRoutingDisclosure({
                 data-subtable-row="indexer-routing"
               >
                 <TableCell className="font-medium">{facetLabel}</TableCell>
-                <TableCell>
+                <TableCell
+                  stack="wide"
+                  data-label={t("settings.indexerRoutingCategories")}
+                >
                   <div className="w-full max-w-md">
                     <IndexerCategoryPicker
                       triggerId={selectorId(
@@ -1253,7 +1257,10 @@ function IndexerRoutingDisclosure({
                     />
                   </div>
                 </TableCell>
-                <TableCell className="text-center">
+                <TableCell
+                  data-label={t("settings.indexerRoutingEnabled")}
+                  className="text-center"
+                >
                   <Checkbox
                     id={enabledId}
                     size="large"

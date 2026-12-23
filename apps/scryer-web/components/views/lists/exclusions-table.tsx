@@ -250,6 +250,7 @@ export function ExclusionsTable({
         </p>
       ) : (
         <Table
+          stacked
           id="list-exclusions-table"
           wrapperClassName={TABLE_FRAME_CLASS}
           {...(onOpenItemMenu ? menuGesture : undefined)}
@@ -293,14 +294,17 @@ export function ExclusionsTable({
                     className="mt-1"
                   />
                 </TableCell>
-                <TableCell className="hidden sm:table-cell">
+                <TableCell
+                  data-label={t("lists.exclusions.idsLabel")}
+                  className="hidden sm:table-cell"
+                >
                   <span className="font-[family-name:var(--font-code)] text-[12px] text-[var(--scry-muted)]">
                     {exclusion.externalIds
                       .map((id) => `${id.source}:${id.value}`)
                       .join(", ")}
                   </span>
                 </TableCell>
-                <TableCell>
+                <TableCell data-label={t("lists.exclusions.scopeLabel")}>
                   {exclusion.scope === "ALL_LISTS" ? (
                     <Badge tone="neutral">
                       {t("lists.exclusions.scopeAll")}
@@ -316,7 +320,10 @@ export function ExclusionsTable({
                     </Badge>
                   )}
                 </TableCell>
-                <TableCell className="hidden text-[12px] text-[var(--scry-muted)] md:table-cell">
+                <TableCell
+                  data-label={t("lists.exclusions.created")}
+                  className="hidden text-[12px] text-[var(--scry-muted)] md:table-cell"
+                >
                   {formatUiDateTime(exclusion.createdAt, dateTimeFormat)}
                 </TableCell>
                 <TableCell className="text-right">

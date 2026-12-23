@@ -119,8 +119,8 @@ export const QueueRowItem = memo(function QueueRowItem({
         ITEM_MENU_HOLD_CLASS,
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
+      <div className="flex items-start justify-between gap-3 max-sm:flex-col max-sm:gap-2">
+        <div className="flex min-w-0 flex-1 items-start gap-3 max-sm:w-full">
           {activeTab === "import" ? (
             <Checkbox
               checked={isImportSelected}

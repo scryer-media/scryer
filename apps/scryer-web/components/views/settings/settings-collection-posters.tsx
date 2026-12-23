@@ -434,7 +434,7 @@ export function SettingsCollectionPosters() {
           {t("settings.collectionPosters.empty")}
         </p>
       ) : (
-        <Table id="settings-collection-posters-table" {...menuGesture}>
+        <Table stacked id="settings-collection-posters-table" {...menuGesture}>
           <TableHeader>
             <TableRow>
               <TableHead>{t("settings.collectionPosters.list")}</TableHead>
@@ -489,19 +489,24 @@ export function SettingsCollectionPosters() {
                           }}
                           size="sm"
                         />
-                        <span className="truncate text-[14px] font-semibold text-[var(--scry-ink)]">
+                        <span className="truncate max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] text-[14px] font-semibold text-[var(--scry-ink)]">
                           {list.name}
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell
+                      data-label={t("settings.collectionPosters.poster")}
+                    >
                       <Badge tone={list.posterEnabled ? "positive" : "neutral"}>
                         {list.posterEnabled
                           ? t("settings.collectionPosters.on")
                           : t("settings.collectionPosters.off")}
                       </Badge>
                     </TableCell>
-                    <TableCell className="hidden sm:table-cell">
+                    <TableCell
+                      data-label={t("settings.collectionPosters.background")}
+                      className="hidden sm:table-cell"
+                    >
                       <span className="flex items-center gap-2">
                         <span
                           aria-hidden="true"
@@ -513,7 +518,10 @@ export function SettingsCollectionPosters() {
                         </span>
                       </span>
                     </TableCell>
-                    <TableCell className="hidden truncate text-[13px] text-[var(--scry-ink2)] md:table-cell">
+                    <TableCell
+                      data-label={t("settings.collectionPosters.label")}
+                      className="hidden truncate text-[13px] text-[var(--scry-ink2)] md:table-cell"
+                    >
                       {list.posterText ?? list.name}
                     </TableCell>
                   </TableRow>

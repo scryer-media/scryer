@@ -247,7 +247,7 @@ export default function SetupImportSourcesView({
                         </Badge>
                       ) : null}
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p className="truncate text-xs text-muted-foreground max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]">
                       {downloadClientSubtitle(dc)}
                     </p>
                     {merged ? (
@@ -357,7 +357,7 @@ export default function SetupImportSourcesView({
                         </Badge>
                       ) : null}
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p className="truncate text-xs text-muted-foreground max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]">
                       {indexerSubtitle(idx)}
                     </p>
                     {merged ? (
