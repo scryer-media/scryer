@@ -11,6 +11,7 @@ import {
   TV_ACTIVITY_PATH,
   TV_DOWNLOAD_STATES,
   TV_DOWNLOAD_STATE_KEYS,
+  TV_SHARE_PATH,
   tvDownloadState,
   tvDownloadTone,
   tvBadges,
@@ -174,4 +175,11 @@ test("every download state has a label and a tone; an unknown one has neither", 
   assert.equal(tvDownloadTone("WARNING"), "warn");
   assert.equal(tvDownloadTone("FAILED"), "bad");
   assert.equal(tvDownloadTone("IMPORTING"), "active");
+});
+
+test("the address where a share is added is its own screen", () => {
+  assert.deepEqual(
+    parseTvRoute(TV_SHARE_PATH, ["movies"], (view) => view === "movies"),
+    { kind: "share" },
+  );
 });

@@ -29,6 +29,7 @@ import { TvActivity } from "./tv-activity";
 import { TvHome } from "./tv-home";
 import { TvLibrary } from "./tv-library";
 import { TvToastProvider, type TvToast } from "./tv-parts";
+import { TvShareSetup } from "./tv-share-setup";
 import { TvTitleScreen } from "./tv-title";
 import "./tv-app.css";
 
@@ -221,6 +222,15 @@ export function TvApp({
                 />
               ) : route.kind === "activity" ? (
                 <TvActivity />
+              ) : route.kind === "share" ? (
+                <div className="tva-share">
+                  <TvShareSetup
+                    onAdded={(share) => {
+                      setToast({ text: `//${share.host}/${share.share}` });
+                      navigate(TV_APP_ROOT, { replace: true });
+                    }}
+                  />
+                </div>
               ) : null}
             </main>
             <Clock language={language} />

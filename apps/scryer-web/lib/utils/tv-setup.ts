@@ -19,6 +19,7 @@ export const TV_SETUP_STEPS = [
   "phone",
   "collect",
   "storage",
+  "share",
   "folders",
   "quality",
   "downloader",
@@ -67,6 +68,7 @@ export function tvSetupProgressIndex(step: TvSetupStep): number | null {
     case "collect":
       return 0;
     case "storage":
+    case "share":
     case "folders":
       return 1;
     case "quality":
@@ -88,6 +90,7 @@ export const STORAGE_LOCATION_KINDS = [
   "OWN_FOLDER",
   "INTERNAL",
   "ATTACHED",
+  "NETWORK_SHARE",
 ] as const;
 export type StorageLocationKind = (typeof STORAGE_LOCATION_KINDS)[number];
 

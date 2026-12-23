@@ -147,9 +147,22 @@ fn browse_path_entries(
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        return Ok(android_storage::starting_points(roots, mounted)
+        // The shares Scryer connects to itself are starting points too: they
+        // are mounted nowhere on the device, so no volume above names them.
+        // Read from the mounts in memory; no share is contacted to list them.
+        let volumes = android_storage::starting_points(roots, mounted)
             .into_iter()
             .map(|root| {
+                let kind = storage_kind_value(android_storage::kind_of(&root));
+                (root, kind)
+            });
+        let shares = Disk::process()
+            .network_share_roots()
+            .into_iter()
+            .map(|root| (root, StorageLocationKindValue::NetworkShare));
+        return Ok(volumes
+            .chain(shares)
+            .map(|(root, kind)| {
                 // One capacity call per volume, and only when the figures
                 // were asked for; a device mounts a handful of volumes.
                 let space = with_space
@@ -160,7 +173,7 @@ fn browse_path_entries(
                     name: shown.clone(),
                     path: shown,
                     is_directory: true,
-                    storage_kind: Some(storage_kind_value(android_storage::kind_of(&root))),
+                    storage_kind: Some(kind),
                     available_bytes: space.map(|(available, _)| available),
                     total_bytes: space.map(|(_, total)| total),
                 }

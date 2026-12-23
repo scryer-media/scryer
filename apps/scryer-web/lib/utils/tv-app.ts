@@ -12,6 +12,7 @@ export type TvRoute =
   | { kind: "library"; view: string }
   | { kind: "title"; view: string; id: string }
   | { kind: "activity" }
+  | { kind: "share" }
   | { kind: "unknown" };
 
 /**
@@ -28,6 +29,9 @@ export function parseTvRoute(
   const parts = pathname.split("/").filter(Boolean);
   if (parts[0] !== TV_APP_ROOT.slice(1)) return { kind: "unknown" };
   if (parts.length === 1) return { kind: "home" };
+  if (parts.length === 3 && parts[1] === "shares" && parts[2] === "new") {
+    return { kind: "share" };
+  }
   const view = parts[1].toLowerCase();
   if (parts.length === 2 && view === TV_ACTIVITY_SEGMENT) {
     return { kind: "activity" };
@@ -42,6 +46,9 @@ export function parseTvRoute(
   }
   return { kind: "unknown" };
 }
+
+/** Where a network share is added. */
+export const TV_SHARE_PATH = `${TV_APP_ROOT}/shares/new`;
 
 const TV_ACTIVITY_SEGMENT = "activity";
 

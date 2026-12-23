@@ -350,6 +350,8 @@ pub enum StorageLocationKindValue {
     Internal,
     /// A volume attached to the device, such as a USB drive or a mounted share.
     Attached,
+    /// A share on a file server that Scryer connects to itself.
+    NetworkShare,
 }
 
 #[derive(SimpleObject, Clone)]

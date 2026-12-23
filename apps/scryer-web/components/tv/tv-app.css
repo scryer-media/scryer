@@ -855,3 +855,12 @@
   background: var(--tvs-surf2);
   color: var(--tvs-hi);
 }
+
+/* ── Adding a network share ───────────────────────────────── */
+.tva-share {
+  position: absolute;
+  inset: 0;
+  padding: 56px 96px 72px 72px;
+  display: flex;
+  flex-direction: column;
+}

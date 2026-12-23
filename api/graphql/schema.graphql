@@ -39636,6 +39636,10 @@ enum StorageLocationKindValue {
 	A volume attached to the device, such as a USB drive or a mounted share.
 	"""
 	ATTACHED
+	"""
+	A share on a file server that Scryer connects to itself.
+	"""
+	NETWORK_SHARE
 }
 
 """

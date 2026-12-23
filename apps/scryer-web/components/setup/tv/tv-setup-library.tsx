@@ -6,6 +6,8 @@ import {
   Folder,
   FolderPlus,
   HardDrive,
+  Network,
+  Plus,
   Server,
   Smartphone,
   Usb,
@@ -283,6 +285,7 @@ const STORAGE_ICONS: Record<StorageLocation["kind"], LucideIcon> = {
   OWN_FOLDER: Folder,
   INTERNAL: Cpu,
   ATTACHED: Usb,
+  NETWORK_SHARE: Network,
 };
 
 /** What a location is called on screen. */
@@ -297,6 +300,8 @@ export function useStorageName() {
           return t("tvSetup.storageInternal");
         case "ATTACHED":
           return pathTrail(location.path.replace(/^\/storage\//, "/"));
+        case "NETWORK_SHARE":
+          return pathTrail(location.path.replace(/^\/smb\//, "/"));
       }
     },
     [t],
@@ -321,6 +326,8 @@ export function StorageScreen({
   error,
   onUse,
   onChooseFolders,
+  onAddShare,
+  leadPath,
 }: {
   locations: StorageLocation[] | null;
   fields: readonly SetupMediaPathField[];
@@ -328,6 +335,9 @@ export function StorageScreen({
   error: string | null;
   onUse: (location: StorageLocation) => void;
   onChooseFolders: () => void;
+  onAddShare: () => void;
+  /** A location to point at in place of the recommended one. */
+  leadPath?: string | null;
 }) {
   const t = useTranslate();
   const nameOf = useStorageName();
@@ -336,11 +346,14 @@ export function StorageScreen({
     () => (locations ? recommendedStorage(locations) : null),
     [locations],
   );
+  const lead =
+    locations?.find((location) => location.path === leadPath) ?? recommended;
   const [selectedPath, setSelectedPath] = React.useState<string | null>(null);
   const selected =
-    locations?.find((location) => location.path === selectedPath) ??
-    recommended;
-  useLanding(locations == null ? "storage-loading" : "storage");
+    locations?.find((location) => location.path === selectedPath) ?? lead;
+  useLanding(
+    locations == null ? "storage-loading" : `storage:${lead?.path ?? ""}`,
+  );
 
   const fits = selected ? filmsThatFit(selected.availableBytes, "1080p") : null;
   const used =
@@ -372,7 +385,7 @@ export function StorageScreen({
             return (
               <TvRow
                 key={location.path}
-                first={location.path === recommended?.path}
+                first={location.path === lead?.path}
                 icon={STORAGE_ICONS[location.kind]}
                 name={nameOf(location)}
                 note={roomOf(location)}
@@ -393,6 +406,15 @@ export function StorageScreen({
           })}
           {locations?.length === 0 ? (
             <p className="tvs-p">{t("tvSetup.storageNone")}</p>
+          ) : null}
+          {locations ? (
+            <TvRow
+              icon={Plus}
+              name={t("networkShares.add")}
+              note={t("networkShares.title")}
+              unavailable={busy}
+              onClick={onAddShare}
+            />
           ) : null}
           {error ? (
             <p className="tvs-alert" role="alert">
@@ -430,13 +452,16 @@ export function StorageScreen({
                 </div>
               ) : null}
               <Bullet>{t("tvSetup.storageKeepsTo")}</Bullet>
-              <Bullet>
-                {t(
-                  selected.kind === "OWN_FOLDER"
-                    ? "tvSetup.storageOwnPrivate"
-                    : "tvSetup.storageShared",
-                )}
-              </Bullet>
+              {/* A share is read from the server it is on, not from this TV. */}
+              {selected.kind === "NETWORK_SHARE" ? null : (
+                <Bullet>
+                  {t(
+                    selected.kind === "OWN_FOLDER"
+                      ? "tvSetup.storageOwnPrivate"
+                      : "tvSetup.storageShared",
+                  )}
+                </Bullet>
+              )}
             </>
           ) : null}
           <div className="tvs-grow" />

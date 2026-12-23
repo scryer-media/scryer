@@ -68,7 +68,8 @@ import {
   weaverLinkRefusalKey,
 } from "@/lib/utils/weaver-link";
 
-import { TvStageProvider, useRemoteFocus } from "./tv-kit";
+import { TvShareSetup } from "@/components/tv/tv-share-setup";
+import { Frame, TvStageProvider, useRemoteFocus } from "./tv-kit";
 import {
   DownloaderScreen,
   ReadyScreen,
@@ -266,27 +267,37 @@ export function TvSetupContainer({ language }: { language: string }) {
     return rows;
   }, [client]);
 
+  const loadLocations = React.useCallback(
+    () =>
+      client
+        .query<{
+          browsePath: Parameters<typeof storageLocations>[0];
+        }>(
+          storageLocationsQuery,
+          { path: "/" },
+          { requestPolicy: "network-only" },
+        )
+        .toPromise()
+        .then(({ data }) => storageLocations(data?.browsePath ?? [])),
+    [client],
+  );
+  /** The share added a moment ago, which the storage step points at. */
+  const [addedSharePath, setAddedSharePath] = React.useState<string | null>(
+    null,
+  );
+
   React.useEffect(() => {
     let cancelled = false;
-    void client
-      .query<{
-        browsePath: Parameters<typeof storageLocations>[0];
-      }>(
-        storageLocationsQuery,
-        { path: "/" },
-        { requestPolicy: "network-only" },
-      )
-      .toPromise()
-      .then(({ data }) => {
-        if (!cancelled) setLocations(storageLocations(data?.browsePath ?? []));
-      });
+    void loadLocations().then((found) => {
+      if (!cancelled) setLocations(found);
+    });
     void loadLibraries().catch(() => {
       // Shown when a step tries to save.
     });
     return () => {
       cancelled = true;
     };
-  }, [client, loadLibraries]);
+  }, [loadLocations, loadLibraries]);
 
   /** The folder each media type files into, once someone has chosen one. */
   const chosenPaths = React.useMemo(() => {
@@ -829,7 +840,29 @@ export function TvSetupContainer({ language }: { language: string }) {
           error={error}
           onUse={(location) => void libraryOn(location)}
           onChooseFolders={() => go("folders")}
+          onAddShare={() => go("share")}
+          leadPath={addedSharePath}
         />
+      );
+      break;
+    case "share":
+      screen = (
+        <Frame
+          progress={1}
+          hints={[
+            { keys: "ok", does: t("tvSetup.hintChoose") },
+            { keys: "updown", does: t("tvSetup.hintMove") },
+            { keys: "back", does: t("tvSetup.hintBack") },
+          ]}
+        >
+          <TvShareSetup
+            onAdded={(share) => {
+              setAddedSharePath(share.root);
+              void loadLocations().then(setLocations);
+              back();
+            }}
+          />
+        </Frame>
       );
       break;
     case "folders":
