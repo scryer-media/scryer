@@ -3921,3 +3921,31 @@ async fn a_full_sweep_takes_overlay_files_without_a_master() {
         .into()
     );
 }
+
+#[tokio::test]
+async fn a_preview_never_shows_an_episode_of_a_title_with_an_unreadable_facet() {
+    let (_dir, datastore) = services().await;
+    let store = seed(&datastore).await;
+    store
+        .save_episode_master_fetches(&[ready("ep-ready", "series-a")])
+        .await
+        .unwrap();
+    let shown = |pinned: Option<&'static str>| {
+        let store = store.clone();
+        async move {
+            store
+                .preview_episode_masters(None, pinned, 8)
+                .await
+                .unwrap()
+                .len()
+        }
+    };
+    assert_eq!((shown(None).await, shown(Some("ep-ready")).await), (1, 1));
+    exec(
+        &datastore,
+        "UPDATE titles SET facet = 'synthetic-facet' WHERE id = {}",
+        vec![SqlArg::Text("series-a".into())],
+    )
+    .await;
+    assert_eq!((shown(None).await, shown(Some("ep-ready")).await), (0, 0));
+}

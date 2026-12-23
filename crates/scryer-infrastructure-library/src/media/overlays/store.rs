@@ -118,6 +118,9 @@ fn bind_placeholders(count: usize) -> String {
         .join(", ")
 }
 
+/// A title a preview may show: one whose stored facet this build can read.
+const READABLE_TITLE_FACET_SQL: &str = "LOWER(t.facet) IN ('anime', 'movie', 'series')";
+
 /// ` AND t.facet NOT IN (...)` for `excluded_facets`, or nothing.
 fn excluded_facet_filter(excluded_facets: &[String]) -> String {
     if excluded_facets.is_empty() {
@@ -1382,10 +1385,13 @@ impl PosterOverlayRepository for PosterOverlayStore {
             let pinned = decode(
                 SqlRuntime::fetch_all(
                     self.read(),
-                    "SELECT t.id, t.name
-                       FROM titles t
-                       JOIN poster_overlay_state s ON s.title_id = t.id
-                      WHERE t.id = {} AND s.original_path IS NOT NULL",
+                    &format!(
+                        "SELECT t.id, t.name
+                           FROM titles t
+                           JOIN poster_overlay_state s ON s.title_id = t.id
+                          WHERE t.id = {{}} AND s.original_path IS NOT NULL
+                            AND {READABLE_TITLE_FACET_SQL}"
+                    ),
                     &[SqlArg::Text(title_id.to_string())],
                 )
                 .await?,
@@ -1413,6 +1419,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                   WHERE s.title_id {side} {{}}
                     AND s.original_path IS NOT NULL
                     AND ({{}} = '' OR t.facet = {{}})
+                    AND {READABLE_TITLE_FACET_SQL}
                   ORDER BY s.title_id
                   LIMIT {{}}"
             );
@@ -1465,7 +1472,10 @@ impl PosterOverlayRepository for PosterOverlayStore {
             let pinned = decode(
                 SqlRuntime::fetch_all(
                     self.read(),
-                    &format!("SELECT {columns} {joins} WHERE em.episode_id = {{}} AND {ready}"),
+                    &format!(
+                        "SELECT {columns} {joins} WHERE em.episode_id = {{}} AND {ready}
+                                AND {READABLE_TITLE_FACET_SQL}"
+                    ),
                     &[SqlArg::Text(episode_id.to_string())],
                 )
                 .await?,
@@ -1487,6 +1497,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 "SELECT {columns} {joins}
                   WHERE em.episode_id {side} {{}} AND {ready}
                     AND ({{}} = '' OR t.facet = {{}})
+                    AND {READABLE_TITLE_FACET_SQL}
                   ORDER BY em.episode_id
                   LIMIT {{}}"
             );
@@ -1536,11 +1547,14 @@ impl PosterOverlayRepository for PosterOverlayStore {
             let pinned = decode(
                 SqlRuntime::fetch_all(
                     self.read(),
-                    "SELECT t.id, t.name, t.poster_local_path, t.poster_url
-                       FROM titles t
-                      WHERE t.id = {}
-                        AND (t.poster_local_path IS NOT NULL
-                             OR COALESCE(t.poster_url, '') <> '')",
+                    &format!(
+                        "SELECT t.id, t.name, t.poster_local_path, t.poster_url
+                           FROM titles t
+                          WHERE t.id = {{}}
+                            AND (t.poster_local_path IS NOT NULL
+                                 OR COALESCE(t.poster_url, '') <> '')
+                            AND {READABLE_TITLE_FACET_SQL}"
+                    ),
                     &[SqlArg::Text(title_id.to_string())],
                 )
                 .await?,
@@ -1564,6 +1578,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     AND (t.poster_local_path IS NOT NULL
                          OR COALESCE(t.poster_url, '') <> '')
                     AND ({{}} = '' OR t.facet = {{}})
+                    AND {READABLE_TITLE_FACET_SQL}
                   ORDER BY t.id
                   LIMIT {{}}"
             );

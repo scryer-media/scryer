@@ -2295,10 +2295,14 @@ impl AppUseCase {
         };
         // A facet turned off for the instance is frozen: its overlays can be
         // switched off, but not on.
-        if enabled
-            && !library.enabled
-            && let Some(facet) = MediaFacet::parse(&library.facet)
-        {
+        if enabled && !library.enabled {
+            // Nothing is done for a library whose facet cannot be read.
+            let Some(facet) = MediaFacet::parse(&library.facet) else {
+                return Err(AppError::NotFoundReason {
+                    message: format!("library {library_id}"),
+                    reason: reasons::LIBRARY_NOT_FOUND,
+                });
+            };
             self.ensure_facet_enabled(&facet, "poster overlays").await?;
         }
         let episodes_enabled = episodes_enabled.unwrap_or(library.episodes_enabled);

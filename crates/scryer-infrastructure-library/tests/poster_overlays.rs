@@ -1115,6 +1115,27 @@ async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty(
         fixture,
         "an unusable pin falls back to a random poster"
     );
+    // A title whose facet cannot be read is in no preview, pinned or not.
+    let set_facet = |facet: &'static str| {
+        exec(
+            &datastore,
+            "UPDATE titles SET facet = {} WHERE id = {}",
+            vec![SqlArg::Text(facet.into()), SqlArg::Text(TITLE.into())],
+        )
+    };
+    set_facet("synthetic-facet").await;
+    assert!(pick(None, None).await.is_empty());
+    assert!(pick(None, Some(TITLE)).await.is_empty());
+    for pinned in [None, Some(TITLE)] {
+        assert!(
+            store
+                .preview_library_posters(None, pinned, 8)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
+    set_facet("movie").await;
 
     // The catalog reaches posters through the image proxy: register the
     // title's poster exactly as the GraphQL mapper does, then follow its

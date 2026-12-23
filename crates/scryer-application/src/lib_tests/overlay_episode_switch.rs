@@ -483,3 +483,31 @@ async fn turning_a_facet_off_asks_for_a_library_wide_overlay_pass() {
             .queued
     );
 }
+
+/// A library whose facet this version cannot read is worked on by nothing:
+/// its overlays can be switched off, but not on.
+#[tokio::test]
+async fn overlays_cannot_be_switched_on_for_a_library_with_an_unreadable_facet() {
+    let (app, user, store) = app_with_libraries().await;
+    let mut unreadable = library("ashen", MediaFacet::Movie);
+    unreadable.facet = "synthetic-facet".to_string();
+    store.libraries.lock().expect("libraries").push(unreadable);
+
+    let error = app
+        .set_poster_overlay_library(&user, "ashen", true, None, None, None)
+        .await
+        .expect_err("nothing new is done for it");
+    assert!(matches!(
+        error,
+        AppError::NotFoundReason { reason, .. } if reason == reasons::LIBRARY_NOT_FOUND
+    ));
+    assert!(!stored(&store, "ashen").enabled);
+
+    for library in store.libraries.lock().expect("libraries").iter_mut() {
+        library.enabled |= library.library_id == "ashen";
+    }
+    app.set_poster_overlay_library(&user, "ashen", false, None, None, None)
+        .await
+        .expect("off is always accepted");
+    assert!(!stored(&store, "ashen").enabled);
+}
