@@ -12431,6 +12431,15 @@ const es: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Enviada a revisión",
   "requests.decisionOutcomeDeny": "Denegada por regla",
   "requests.denyReason": "Denegada porque: {{reasons}}",
+  "requests.heldReason.titleDetails":
+    "los detalles del título no están disponibles",
+  "requests.heldReason.notCollected":
+    "aún no se ha recopilado para este título",
+  "requests.heldReason.libraryRecords":
+    "los registros de la biblioteca no están disponibles",
+  "requests.heldReason.watchlist": "la lista para ver no está actualizada",
+  "requests.heldReason.lists": "las listas no están disponibles",
+  "requests.heldReason.storage": "se desconoce el espacio libre",
   "requests.policyTagsLabel": "Se etiquetaría",
   "requests.voteApprove": "aprobar",
   "requests.voteDeny": "denegar",

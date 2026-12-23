@@ -12588,6 +12588,13 @@ const da: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Sendt til gennemgang",
   "requests.decisionOutcomeDeny": "Afvist af regel",
   "requests.denyReason": "Afvist, fordi: {{reasons}}",
+  "requests.heldReason.titleDetails": "titlens detaljer er ikke tilgængelige",
+  "requests.heldReason.notCollected": "endnu ikke hentet for denne titel",
+  "requests.heldReason.libraryRecords":
+    "bibliotekets poster er ikke tilgængelige",
+  "requests.heldReason.watchlist": "ønskelisten er ikke opdateret",
+  "requests.heldReason.lists": "listerne er ikke tilgængelige",
+  "requests.heldReason.storage": "ledig plads er ukendt",
   "requests.policyTagsLabel": "Ville få mærkerne",
   "requests.voteApprove": "godkend",
   "requests.voteDeny": "afvis",

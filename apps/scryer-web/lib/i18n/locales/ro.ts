@@ -12821,6 +12821,13 @@ const ro: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Trimisă la revizuire",
   "requests.decisionOutcomeDeny": "Respinsă de regulă",
   "requests.denyReason": "Respinsă pentru că: {{reasons}}",
+  "requests.heldReason.titleDetails": "detaliile titlului nu sunt disponibile",
+  "requests.heldReason.notCollected": "încă necolectat pentru acest titlu",
+  "requests.heldReason.libraryRecords":
+    "datele bibliotecii nu sunt disponibile",
+  "requests.heldReason.watchlist": "lista de vizionare nu este actualizată",
+  "requests.heldReason.lists": "listele nu sunt disponibile",
+  "requests.heldReason.storage": "spațiul liber este necunoscut",
   "requests.policyTagsLabel": "Ar fi etichetată",
   "requests.voteApprove": "aprobare",
   "requests.voteDeny": "respingere",

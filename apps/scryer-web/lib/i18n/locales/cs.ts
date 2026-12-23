@@ -9857,6 +9857,13 @@ const cs: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Odesláno k posouzení",
   "requests.decisionOutcomeDeny": "Zamítnuto pravidlem",
   "requests.denyReason": "Zamítnuto, protože: {{reasons}}",
+  "requests.heldReason.titleDetails": "podrobnosti titulu nejsou dostupné",
+  "requests.heldReason.notCollected":
+    "údaje pro tento titul ještě nebyly načteny",
+  "requests.heldReason.libraryRecords": "záznamy knihovny nejsou dostupné",
+  "requests.heldReason.watchlist": "seznam ke zhlédnutí není aktuální",
+  "requests.heldReason.lists": "seznamy nejsou dostupné",
+  "requests.heldReason.storage": "volné místo není známo",
   "requests.policyTagsLabel": "Bude označeno štítky",
   "requests.voteApprove": "schválit",
   "requests.voteDeny": "zamítnout",

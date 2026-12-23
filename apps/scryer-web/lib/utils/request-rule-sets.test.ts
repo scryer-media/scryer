@@ -7,15 +7,22 @@ import {
   approvalDisabledQualityProfileKeys,
   approvalSwitchedOffKeys,
   loadedApprovalProfileChoice,
+  REQUEST_FALLBACK_REASONS,
+  REQUEST_HELD_REASONS,
   REQUEST_STARTER_SOURCE,
   updatedApprovalProfileChoice,
   partitionRequestVotes,
   requestApprovalPrefill,
+  requestDecisionOutcomeText,
   requestFallbackReasonLabelKey,
+  requestHeldReasonLabelKey,
+  requestReasonsText,
+  requestVoteLabelKey,
   requestDeclaredActionEntries,
   requestRuleReadsRequester,
   requestShapingConflicts,
   requestShapingEntries,
+  titleClaimStateLabelKey,
 } from "./request-rule-sets.ts";
 
 test("a matcher reading requester fields raises the permission hint", () => {
@@ -276,6 +283,51 @@ test("every fallback a decision can carry is said in words", () => {
     assert.ok(translations[key], `${key} has English text`);
   }
   assert.equal(requestFallbackReasonLabelKey("something_newer"), null);
+});
+
+test("decision outcomes, votes and claim states read in words, newer ones as sent", () => {
+  const t = (key: string) => (en as Record<string, string>)[key] ?? key;
+  assert.equal(
+    requestDecisionOutcomeText("AUTO_APPROVE", t),
+    "Approved by rule",
+  );
+  assert.equal(
+    requestDecisionOutcomeText("MANUAL_REVIEW", t),
+    "Sent for review",
+  );
+  assert.equal(requestDecisionOutcomeText("DENY", t), "Denied by rule");
+  assert.equal(requestDecisionOutcomeText("ESCALATE", t), "ESCALATE");
+  assert.equal(requestDecisionOutcomeText("toString", t), "toString");
+  assert.equal(requestVoteLabelKey("MANUAL"), "requests.voteManual");
+  assert.equal(requestVoteLabelKey("NEWER"), null);
+  assert.equal(titleClaimStateLabelKey("ACTIVE"), "requests.claimStateActive");
+  assert.equal(titleClaimStateLabelKey("NEWER"), null);
+});
+
+test("every code Scryer holds a request for is said in words", () => {
+  const translations = en as Record<string, string>;
+  assert.equal(REQUEST_FALLBACK_REASONS.length, 8);
+  for (const code of REQUEST_HELD_REASONS) {
+    const key = requestHeldReasonLabelKey(code);
+    assert.ok(key && translations[key], code);
+  }
+  assert.equal(requestHeldReasonLabelKey("adult_content"), null);
+});
+
+test("a reasons line translates held codes once and keeps an author's code", () => {
+  const t = (key: string) => (en as Record<string, string>)[key] ?? key;
+  assert.equal(
+    requestReasonsText(
+      [
+        { code: "storage_not_sampled" },
+        { code: "adult_content" },
+        { code: "storage_sample_stale" },
+      ],
+      t,
+    ),
+    "free space unknown, adult_content",
+  );
+  assert.equal(requestReasonsText([], t), "");
 });
 
 test("votes sort approve, deny, review, then failed, each by name, with the rest apart", () => {

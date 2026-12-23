@@ -119,8 +119,10 @@ import {
   requestApprovalPrefill,
   type RequestApprovalPrefill,
   requestDecisionOutcomeBadgeTone,
-  requestDecisionOutcomeLabelKey,
+  requestDecisionOutcomeText,
   requestFallbackReasonLabelKey,
+  requestHeldReasonLabelKey,
+  requestReasonsText,
   requestLeaseBadge,
   requestLeaseBadgeTone,
   requestVoteBadgeTone,
@@ -568,7 +570,6 @@ function RequestDecisionChip({
   decision: RequestRuleDecisionRecord;
 }) {
   const t = useTranslate();
-  const outcomeKey = requestDecisionOutcomeLabelKey(decision.effectiveOutcome);
   const fallbackKey = decision.fallbackReason
     ? requestFallbackReasonLabelKey(decision.fallbackReason)
     : null;
@@ -587,7 +588,7 @@ function RequestDecisionChip({
             className="gap-1"
           >
             <ScrollText className="h-3 w-3" />
-            {outcomeKey ? t(outcomeKey) : decision.effectiveOutcome}
+            {requestDecisionOutcomeText(decision.effectiveOutcome, t)}
           </Badge>
         </button>
       </PopoverTrigger>
@@ -599,7 +600,7 @@ function RequestDecisionChip({
         {decision.policyOutcome !== decision.effectiveOutcome ? (
           <p className="text-muted-foreground">
             {t("requests.decisionPolicySaid", {
-              outcome: decision.policyOutcome,
+              outcome: requestDecisionOutcomeText(decision.policyOutcome, t),
             })}
           </p>
         ) : null}
@@ -610,11 +611,19 @@ function RequestDecisionChip({
         ) : null}
         {decision.reasons.length > 0 ? (
           <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">
-            {decision.reasons.map((reason) => (
-              <li key={`${reason.ruleName}:${reason.code}`}>
-                <code data-code-font>{reason.code}</code> — {reason.ruleName}
-              </li>
-            ))}
+            {decision.reasons.map((reason) => {
+              const heldKey = requestHeldReasonLabelKey(reason.code);
+              return (
+                <li key={`${reason.ruleName}:${reason.code}`}>
+                  {heldKey ? (
+                    t(heldKey)
+                  ) : (
+                    <code data-code-font>{reason.code}</code>
+                  )}{" "}
+                  — {reason.ruleName}
+                </li>
+              );
+            })}
           </ul>
         ) : null}
         {decision.votes.length > 0 ? (
@@ -1433,7 +1442,7 @@ export function RequestsView({
                 className="mt-2 text-xs text-[var(--scry-danger-text)]"
               >
                 {t("requests.denyReason", {
-                  reasons: denyReasons.map((reason) => reason.code).join(", "),
+                  reasons: requestReasonsText(denyReasons, t),
                 })}
               </p>
             ) : null}

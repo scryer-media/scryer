@@ -12473,6 +12473,13 @@ const fr: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Envoyée en examen",
   "requests.decisionOutcomeDeny": "Refusée par une règle",
   "requests.denyReason": "Refusée pour le motif suivant : {{reasons}}",
+  "requests.heldReason.titleDetails": "détails du titre indisponibles",
+  "requests.heldReason.notCollected": "pas encore collecté pour ce titre",
+  "requests.heldReason.libraryRecords":
+    "données de la bibliothèque indisponibles",
+  "requests.heldReason.watchlist": "liste à regarder pas à jour",
+  "requests.heldReason.lists": "listes indisponibles",
+  "requests.heldReason.storage": "espace libre inconnu",
   "requests.policyTagsLabel": "Recevrait les étiquettes",
   "requests.voteApprove": "approuver",
   "requests.voteDeny": "refuser",

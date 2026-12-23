@@ -12613,6 +12613,13 @@ const sv: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Skickad för granskning",
   "requests.decisionOutcomeDeny": "Nekad av regel",
   "requests.denyReason": "Nekad på grund av: {{reasons}}",
+  "requests.heldReason.titleDetails": "titelns uppgifter är inte tillgängliga",
+  "requests.heldReason.notCollected": "ännu inte hämtat för den här titeln",
+  "requests.heldReason.libraryRecords":
+    "bibliotekets uppgifter är inte tillgängliga",
+  "requests.heldReason.watchlist": "bevakningslistan är inte uppdaterad",
+  "requests.heldReason.lists": "listorna är inte tillgängliga",
+  "requests.heldReason.storage": "ledigt utrymme är okänt",
   "requests.policyTagsLabel": "Skulle taggas",
   "requests.voteApprove": "godkänn",
   "requests.voteDeny": "neka",

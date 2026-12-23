@@ -12596,6 +12596,14 @@ const nb: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Sendt til gjennomgang",
   "requests.decisionOutcomeDeny": "Avslått av regel",
   "requests.denyReason": "Avslått fordi: {{reasons}}",
+  "requests.heldReason.titleDetails":
+    "tittelens detaljer er ikke tilgjengelige",
+  "requests.heldReason.notCollected": "ikke hentet for denne tittelen ennå",
+  "requests.heldReason.libraryRecords":
+    "bibliotekets oppføringer er ikke tilgjengelige",
+  "requests.heldReason.watchlist": "ønskelisten er ikke oppdatert",
+  "requests.heldReason.lists": "listene er ikke tilgjengelige",
+  "requests.heldReason.storage": "ledig plass er ukjent",
   "requests.policyTagsLabel": "Ville fått etikettene",
   "requests.voteApprove": "godkjenn",
   "requests.voteDeny": "avslå",

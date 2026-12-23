@@ -45,6 +45,7 @@ import {
   clampRequestLeaseDays,
   requestFallbackReasonIsInformative,
   requestFallbackReasonLabelKey,
+  requestReasonsText,
 } from "@/lib/utils/request-rule-sets";
 import type { MonitorSelectionDraft } from "@/lib/types/titles";
 import {
@@ -98,7 +99,7 @@ function RequestPreflightBanner({
     return null;
   }
 
-  const reasonCodes = preflight.reasons.map((reason) => reason.code).join(", ");
+  const reasonCodes = requestReasonsText(preflight.reasons, t);
   // The server's own word for why the verdict fell back to needing approval.
   const fallbackReason = preflight.fallbackReason;
   const fallbackLabelKey = fallbackReason
