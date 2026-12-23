@@ -297,8 +297,8 @@ fn apply_tracked_download_queue_metadata(
     if item.title_id.is_none() && tracked.title_id.is_some() {
         item.title_id.clone_from(&tracked.title_id);
     }
-    if item.facet.is_none() && tracked.facet.is_some() {
-        item.facet.clone_from(&tracked.facet);
+    if item.facet.is_none() {
+        item.facet = tracked.facet.to_stored();
     }
     // Same rule the tracker itself uses when a refresh arrives without one: a
     // known observation is better than none, and a present one always wins.

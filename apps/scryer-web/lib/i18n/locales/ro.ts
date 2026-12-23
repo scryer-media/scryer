@@ -16085,6 +16085,8 @@ const ro: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Alegerea profilului de calitate nu a putut fi salvată.",
   "qualityProfiles.title.useLibrary": "Folosește setarea bibliotecii",
+  "rename.blocked.episodeTypeUnknown":
+    "Acest fișier conține un episod de un tip pe care această versiune de Scryer nu îl cunoaște, așa că își păstrează numele actual.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Numele profilurilor de calitate ale acestui titlu nu au putut fi citite, așa că fișierele sale își păstrează numele actuale.",
   "settings.renameFunctionQualityProfileTitle": "Profil de calitate",

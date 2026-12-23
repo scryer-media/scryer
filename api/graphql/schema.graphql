@@ -2615,6 +2615,10 @@ enum CollectionTypeValue {
 	A specials grouping.
 	"""
 	SPECIALS
+	"""
+	The stored type is not one this version knows.
+	"""
+	UNKNOWN
 }
 
 """
@@ -8052,6 +8056,10 @@ enum EpisodeTypeValue {
 	Alternate episode version.
 	"""
 	ALTERNATE
+	"""
+	The stored type is not one this version knows.
+	"""
+	UNKNOWN
 }
 
 """
@@ -13450,6 +13458,10 @@ enum LibraryScanModeValue {
 	Add newly discovered content without a full reconciliation.
 	"""
 	ADDITIVE
+	"""
+	The stored mode is one this version does not know.
+	"""
+	UNKNOWN
 }
 
 """
@@ -13564,6 +13576,10 @@ enum LibraryScanStatusValue {
 	Scan failed.
 	"""
 	FAILED
+	"""
+	Scan ended, and its stored outcome is one this version does not know.
+	"""
+	UNKNOWN
 }
 
 """

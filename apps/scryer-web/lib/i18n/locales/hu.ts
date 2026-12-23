@@ -15789,6 +15789,8 @@ const hu: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Nem sikerült menteni a minőségiprofil-választást.",
   "qualityProfiles.title.useLibrary": "Könyvtár beállításának használata",
+  "rename.blocked.episodeTypeUnknown":
+    "Ez a fájl olyan típusú epizódot tartalmaz, amelyet a Scryer ezen verziója nem ismer, így megtartja jelenlegi nevét.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "A cím minőségi profiljainak nevét nem sikerült beolvasni, így a fájljai megtartják jelenlegi nevüket.",
   "settings.renameFunctionQualityProfileTitle": "Minőségi profil",

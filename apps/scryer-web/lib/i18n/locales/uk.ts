@@ -15811,6 +15811,8 @@ const uk: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Не вдалося зберегти вибір профілю якості.",
   "qualityProfiles.title.useLibrary": "Використовувати налаштування бібліотеки",
+  "rename.blocked.episodeTypeUnknown":
+    "Цей файл містить епізод типу, невідомого цій версії Scryer, тож він зберігає поточну назву.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Не вдалося прочитати назви профілів якості цього тайтлу, тож його файли зберігають поточні назви.",
   "settings.renameFunctionQualityProfileTitle": "Профіль якості",

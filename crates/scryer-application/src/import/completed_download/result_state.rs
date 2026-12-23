@@ -669,7 +669,7 @@ pub(super) async fn apply_import_pass_result(
                 )
                 .await;
             let facet = resolved_facet
-                .or_else(|| crate::import_workflow::facet_from_tracked_label(td.facet.as_deref()));
+                .or_else(|| crate::import_workflow::facet_from_tracked_label(td.facet.as_stored()));
             let routing_key = if td.client_id.trim().is_empty() {
                 td.client_type.as_str()
             } else {

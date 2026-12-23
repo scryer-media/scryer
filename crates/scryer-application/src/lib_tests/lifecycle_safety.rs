@@ -287,7 +287,7 @@ async fn an_expired_import_frees_its_title_and_a_live_one_still_holds() {
                 client_type: item.client_type.clone(),
                 client_item: item,
                 title_id: None,
-                facet: None,
+                facet: crate::RecordedFacet::Missing,
                 source_title: None,
                 state: scryer_domain::TrackedDownloadState::ImportPending,
                 status: scryer_domain::TrackedDownloadStatus::Ok,

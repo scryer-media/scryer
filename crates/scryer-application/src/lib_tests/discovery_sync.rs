@@ -4017,7 +4017,7 @@ async fn discovery_sync_failed_canceled_or_empty_scan_does_not_accelerate_first_
         MediaFacet::Movie,
         DomainEventPayload::LibraryScanCanceled(LibraryScanCanceledEventData {
             session_id: "scan-canceled".to_string(),
-            status: "canceled".to_string(),
+            status: scryer_domain::LibraryScanStatus::Canceled,
             found_titles: 1,
             title_match_completed: 1,
             title_match_total_known: true,
@@ -5619,7 +5619,7 @@ async fn discovery_sync_defers_smg_work_for_projected_active_scan() {
         DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
             session_id: "scan-1".to_string(),
             library_id: Some("library".to_string()),
-            mode: "full".to_string(),
+            mode: scryer_domain::LibraryScanMode::Full,
         }),
     );
     event.occurred_at = scan_at;
@@ -8342,7 +8342,7 @@ fn test_library_scan_completed_event(
 ) -> LibraryScanCompletedEventData {
     LibraryScanCompletedEventData {
         session_id: session_id.to_string(),
-        status: "completed".to_string(),
+        status: scryer_domain::LibraryScanStatus::Completed,
         found_titles,
         title_match_completed: found_titles,
         title_match_total_known: true,
@@ -9025,7 +9025,7 @@ async fn discovery_sync_fails_an_abandoned_library_scan_session() {
         DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
             session_id: "scan-orphan".to_string(),
             library_id: Some("library".to_string()),
-            mode: "full".to_string(),
+            mode: scryer_domain::LibraryScanMode::Full,
         }),
     );
     started.occurred_at = abandoned_at;
@@ -9041,7 +9041,7 @@ async fn discovery_sync_fails_an_abandoned_library_scan_session() {
         DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
             session_id: "scan-done".to_string(),
             library_id: Some("library".to_string()),
-            mode: "full".to_string(),
+            mode: scryer_domain::LibraryScanMode::Full,
         }),
     );
     finished_start.occurred_at = abandoned_at;

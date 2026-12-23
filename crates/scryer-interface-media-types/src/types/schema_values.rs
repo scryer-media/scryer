@@ -2135,6 +2135,8 @@ pub enum CollectionTypeValue {
     Arc,
     /// A specials grouping.
     Specials,
+    /// The stored type is not one this version knows.
+    Unknown,
 }
 
 impl From<CollectionType> for CollectionTypeValue {
@@ -2144,6 +2146,7 @@ impl From<CollectionType> for CollectionTypeValue {
             CollectionType::Movie => Self::Movie,
             CollectionType::Arc => Self::Arc,
             CollectionType::Specials => Self::Specials,
+            CollectionType::Unknown => Self::Unknown,
         }
     }
 }
@@ -2164,6 +2167,8 @@ pub enum EpisodeTypeValue {
     Ona,
     /// Alternate episode version.
     Alternate,
+    /// The stored type is not one this version knows.
+    Unknown,
 }
 
 impl From<EpisodeType> for EpisodeTypeValue {
@@ -2175,6 +2180,7 @@ impl From<EpisodeType> for EpisodeTypeValue {
             EpisodeType::Ova => Self::Ova,
             EpisodeType::Ona => Self::Ona,
             EpisodeType::Alternate => Self::Alternate,
+            EpisodeType::Unknown => Self::Unknown,
         }
     }
 }

@@ -16119,6 +16119,8 @@ const el: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της επιλογής προφίλ ποιότητας.",
   "qualityProfiles.title.useLibrary": "Χρήση ρύθμισης βιβλιοθήκης",
+  "rename.blocked.episodeTypeUnknown":
+    "Αυτό το αρχείο περιέχει επεισόδιο τύπου που αυτή η έκδοση του Scryer δεν γνωρίζει, οπότε διατηρεί το τρέχον όνομά του.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Δεν ήταν δυνατή η ανάγνωση των ονομάτων των προφίλ ποιότητας αυτού του τίτλου, οπότε τα αρχεία του διατηρούν τα τρέχοντα ονόματά τους.",
   "settings.renameFunctionQualityProfileTitle": "Προφίλ ποιότητας",

@@ -2046,6 +2046,11 @@ impl AppUseCase {
                 continue;
             };
             seasons_with_episodes.insert(season_number);
+            // No monitor type names an episode of an unknown type either. Its
+            // season still has an episode.
+            if !episode.episode_type.is_known() {
+                continue;
+            }
             let desired = !skips.skips(episode)
                 && monitor_type.monitors_episode(
                     season_number,
@@ -2076,7 +2081,7 @@ impl AppUseCase {
                     Ok(number) => number,
                     Err(_) => continue,
                 },
-                _ => continue,
+                CollectionType::Movie | CollectionType::Arc | CollectionType::Unknown => continue,
             };
             // As at add time, an empty specials season is never monitored.
             let desired = (season_number != 0 || seasons_with_episodes.contains(&0))
@@ -2193,7 +2198,10 @@ impl AppUseCase {
                     continue;
                 };
                 seasons_with_episodes.insert(season_number);
+                // An episode of an unknown type counts as one its season has,
+                // and keeps its own state.
                 if added.monitors_season(season_number)
+                    && episode.episode_type.is_known()
                     && !episode.monitored
                     && !skips.skips(episode)
                 {
@@ -2209,7 +2217,9 @@ impl AppUseCase {
                             Err(_) => continue,
                         }
                     }
-                    _ => continue,
+                    CollectionType::Movie | CollectionType::Arc | CollectionType::Unknown => {
+                        continue;
+                    }
                 };
                 // As at add time, an empty specials season is never monitored.
                 if added.monitors_season(season_number)

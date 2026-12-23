@@ -318,6 +318,9 @@ export function JobRunProvider({
     const listedByJobKey = new Map<JobKey, JobRun[]>();
     await Promise.all(
       jobKeys.map(async (jobKey) => {
+        // No listing can be asked for; the run is let go like any other whose
+        // listing does not load.
+        if (jobKey === "UNKNOWN") return;
         try {
           const { data, error } = await client
             .query<{ jobRuns?: unknown[] }>(

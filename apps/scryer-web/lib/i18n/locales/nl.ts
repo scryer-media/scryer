@@ -15839,6 +15839,8 @@ const nl: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Kan de keuze van het kwaliteitsprofiel niet opslaan.",
   "qualityProfiles.title.useLibrary": "Instelling van de bibliotheek gebruiken",
+  "rename.blocked.episodeTypeUnknown":
+    "Dit bestand bevat een aflevering van een type dat deze versie van Scryer niet kent, dus het houdt zijn huidige naam.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "De namen van de kwaliteitsprofielen van deze titel konden niet worden gelezen, dus de bestanden houden hun huidige namen.",
   "settings.renameFunctionQualityProfileTitle": "Kwaliteitsprofiel",

@@ -25,7 +25,9 @@ fn hydration_source_for_scan_mode(
 ) -> crate::catalog_workflow::HydrationSource {
     match mode {
         LibraryScanMode::Full => crate::catalog_workflow::HydrationSource::LibraryScanFull,
-        LibraryScanMode::Additive => crate::catalog_workflow::HydrationSource::LibraryScanAdditive,
+        LibraryScanMode::Additive | LibraryScanMode::Unknown => {
+            crate::catalog_workflow::HydrationSource::LibraryScanAdditive
+        }
     }
 }
 

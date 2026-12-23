@@ -2641,16 +2641,37 @@ pub enum CollectionType {
     Movie,
     Arc,
     Specials,
+    /// The stored text names no type this version has. The row keeps its
+    /// stored text and is left alone: not a season, not a movie, not specials.
+    Unknown,
 }
 
 impl CollectionType {
+    /// Whether a collection of this type takes a place among a title's
+    /// seasons. One of an unknown type does: nothing acts on it, and the
+    /// seasons beside it keep the positions they have with it there.
+    pub fn takes_season_place(self) -> bool {
+        match self {
+            Self::Season | Self::Unknown => true,
+            Self::Movie | Self::Arc | Self::Specials => false,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Season => "season",
             Self::Movie => "movie",
             Self::Arc => "arc",
             Self::Specials => "specials",
+            Self::Unknown => "unknown",
         }
+    }
+
+    /// The type a stored text names, [`CollectionType::Unknown`] when it names
+    /// none. Input from a caller goes through [`CollectionType::parse`], which
+    /// refuses it instead.
+    pub fn from_stored(value: &str) -> Self {
+        Self::parse(value).unwrap_or(Self::Unknown)
     }
 
     pub fn parse(value: &str) -> Option<Self> {
@@ -2699,9 +2720,18 @@ pub enum EpisodeType {
     Ova,
     Ona,
     Alternate,
+    /// The stored text names no type this version has. The row keeps its
+    /// stored text and is left alone: not searched for, not renamed, never
+    /// deleted on its own. It still takes its place beside the others.
+    Unknown,
 }
 
 impl EpisodeType {
+    /// Every stored text that names a type, for a statement that must leave
+    /// out rows whose type is [`EpisodeType::Unknown`].
+    pub const STORED_NAMES: [&'static str; 6] =
+        ["standard", "special", "official", "ova", "ona", "alternate"];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Standard => "standard",
@@ -2710,6 +2740,37 @@ impl EpisodeType {
             Self::Ova => "ova",
             Self::Ona => "ona",
             Self::Alternate => "alternate",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The type a stored text names, [`EpisodeType::Unknown`] when it names
+    /// none. Input from a caller goes through [`EpisodeType::parse`], which
+    /// refuses it instead.
+    pub fn from_stored(value: &str) -> Self {
+        Self::parse(value).unwrap_or(Self::Unknown)
+    }
+
+    pub fn is_known(self) -> bool {
+        match self {
+            Self::Standard
+            | Self::Special
+            | Self::Official
+            | Self::Ova
+            | Self::Ona
+            | Self::Alternate => true,
+            Self::Unknown => false,
+        }
+    }
+
+    /// Whether an episode of this type takes a place among a season's regular
+    /// episodes. One of an unknown type does: nothing acts on it, and the
+    /// counts, shares and mappings of the episodes beside it stay as they are
+    /// with it there.
+    pub fn takes_regular_place(self) -> bool {
+        match self {
+            Self::Standard | Self::Unknown => true,
+            Self::Special | Self::Official | Self::Ova | Self::Ona | Self::Alternate => false,
         }
     }
 
@@ -6686,11 +6747,115 @@ pub struct SubtitleRemovedEventData {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(from = "String", into = "&'static str")]
+pub enum LibraryScanStatus {
+    Discovering,
+    Running,
+    Completed,
+    Canceled,
+    Warning,
+    Failed,
+    /// The scan ended and the outcome stored for it is one this version cannot
+    /// read. It is never taken for a scan that succeeded.
+    Unknown,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(from = "String", into = "&'static str")]
+pub enum LibraryScanMode {
+    Full,
+    Additive,
+    /// The stored mode is one this version cannot read. No scan is started
+    /// under it, and one read back under it is not taken for a full scan.
+    Unknown,
+}
+
+impl LibraryScanStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Discovering => "discovering",
+            Self::Running => "running",
+            Self::Completed => "completed",
+            Self::Canceled => "canceled",
+            Self::Warning => "warning",
+            Self::Failed => "failed",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The status a stored text names, [`LibraryScanStatus::Unknown`] when it
+    /// names none.
+    pub fn from_stored(value: &str) -> Self {
+        match value {
+            "discovering" => Self::Discovering,
+            "running" => Self::Running,
+            "completed" => Self::Completed,
+            "canceled" => Self::Canceled,
+            "warning" => Self::Warning,
+            "failed" => Self::Failed,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// Whether the scan has ended, however it ended.
+    pub fn is_terminal(&self) -> bool {
+        match self {
+            Self::Discovering | Self::Running => false,
+            Self::Completed | Self::Canceled | Self::Warning | Self::Failed | Self::Unknown => true,
+        }
+    }
+}
+
+impl LibraryScanMode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Additive => "additive",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The mode a stored text names, [`LibraryScanMode::Unknown`] when it
+    /// names none.
+    pub fn from_stored(value: &str) -> Self {
+        match value {
+            "full" => Self::Full,
+            "additive" => Self::Additive,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+impl From<String> for LibraryScanStatus {
+    fn from(value: String) -> Self {
+        Self::from_stored(&value)
+    }
+}
+
+impl From<LibraryScanStatus> for &'static str {
+    fn from(value: LibraryScanStatus) -> Self {
+        value.as_str()
+    }
+}
+
+impl From<String> for LibraryScanMode {
+    fn from(value: String) -> Self {
+        Self::from_stored(&value)
+    }
+}
+
+impl From<LibraryScanMode> for &'static str {
+    fn from(value: LibraryScanMode) -> Self {
+        value.as_str()
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanStartedEventData {
     pub session_id: String,
     #[serde(default)]
     pub library_id: Option<String>,
-    pub mode: String,
+    pub mode: LibraryScanMode,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -6737,7 +6902,7 @@ pub struct LibraryScanDeltaRecordedEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanProgressedEventData {
     pub session_id: String,
-    pub status: String,
+    pub status: LibraryScanStatus,
     pub found_titles: i64,
     #[serde(default)]
     pub title_match_completed: i64,
@@ -6771,7 +6936,7 @@ pub struct LibraryScanSummaryEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanCompletedEventData {
     pub session_id: String,
-    pub status: String,
+    pub status: LibraryScanStatus,
     pub found_titles: i64,
     #[serde(default)]
     pub title_match_completed: i64,
@@ -6790,7 +6955,7 @@ pub struct LibraryScanCompletedEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanCanceledEventData {
     pub session_id: String,
-    pub status: String,
+    pub status: LibraryScanStatus,
     pub found_titles: i64,
     #[serde(default)]
     pub title_match_completed: i64,
@@ -11070,3 +11235,40 @@ pub struct SubtitleBlocklistEntry {
 #[cfg(test)]
 #[path = "domain_tests.rs"]
 mod domain_tests;
+
+#[cfg(test)]
+mod stored_catalog_type_tests {
+    use super::{CollectionType, EpisodeType};
+
+    #[test]
+    fn a_stored_type_this_version_does_not_know_is_not_taken_for_a_season_or_an_episode() {
+        for text in ["volume", "", "Season", "unknown"] {
+            assert_eq!(CollectionType::from_stored(text), CollectionType::Unknown);
+            assert_eq!(CollectionType::parse(text), None);
+            assert_eq!(EpisodeType::from_stored(text), EpisodeType::Unknown);
+            assert_eq!(EpisodeType::parse(text), None);
+        }
+        assert!(!EpisodeType::Unknown.is_known());
+    }
+
+    #[test]
+    fn every_stored_type_name_reads_as_a_known_type() {
+        for known in [
+            CollectionType::Season,
+            CollectionType::Movie,
+            CollectionType::Arc,
+            CollectionType::Specials,
+        ] {
+            assert_eq!(CollectionType::from_stored(known.as_str()), known);
+        }
+        assert_ne!(
+            CollectionType::from_stored("interstitial"),
+            CollectionType::Unknown
+        );
+        for text in EpisodeType::STORED_NAMES {
+            let known = EpisodeType::from_stored(text);
+            assert!(known.is_known());
+            assert_eq!(known.as_str(), text);
+        }
+    }
+}

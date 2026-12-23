@@ -537,14 +537,15 @@ pub use contracts::{
     ObservationResolution, ObservedClientJob, PendingReleasePageSort, PendingReleasesPageQuery,
     PendingStagedNzb, PersistedSeedGoals, PreparedIndexerArtifact, ProwlarrSyncReport,
     ProxyConfigUpdate, ProxyTestResult, QueueDownloadOutcome, QueuedDownloadResult,
-    QueuedManualImport, QueuedReleaseSelection, ReleaseDecisionsQuery, ResolvedDownloadArtifact,
-    SearchMode, SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice, StandbyQueueOutcome,
-    StorageRootUsage, SubmissionConflictPolicy, SubmissionScope, SubmissionScopeConflict,
-    SubtitleCleanupInput, SubtitleCleanupOrigin, SubtitleCleanupOutput, SubtitleGenerationImage,
-    SubtitleGenerationInput, SubtitleProviderConfigUpdate, SubtitleProviderValidationResult,
-    SubtitleStreamDetail, SuccessfulGrabCommit, TerminalDownloadHistoryRow, TitleHistoryConditions,
-    TitleHistoryFilter, TitleHistoryOccurred, TitleHistoryPage, UnconfirmedDownloadSubmission,
-    UnmarkedMediaIssue, WantedSearchOutcome, indexer_search_eligibility,
+    QueuedManualImport, QueuedReleaseSelection, RecordedFacet, ReleaseDecisionsQuery,
+    ResolvedDownloadArtifact, SearchMode, SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice,
+    StandbyQueueOutcome, StorageRootUsage, SubmissionConflictPolicy, SubmissionScope,
+    SubmissionScopeConflict, SubtitleCleanupInput, SubtitleCleanupOrigin, SubtitleCleanupOutput,
+    SubtitleGenerationImage, SubtitleGenerationInput, SubtitleProviderConfigUpdate,
+    SubtitleProviderValidationResult, SubtitleStreamDetail, SuccessfulGrabCommit,
+    TerminalDownloadHistoryRow, TitleHistoryConditions, TitleHistoryFilter, TitleHistoryOccurred,
+    TitleHistoryPage, UnconfirmedDownloadSubmission, UnmarkedMediaIssue, WantedSearchOutcome,
+    indexer_search_eligibility,
 };
 pub use disk::capacity::{CapacityCaveat, sampled_available_bytes, start_storage_capacity_sampler};
 pub use domain_events::DomainEventActor;
@@ -600,7 +601,7 @@ pub use library::rename::{
     RENAME_COLLISION_WITH_OTHER_EPISODE, RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
     RenameApplyItemResult, RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy,
     RenameMissingMetadataPolicy, RenamePlan, RenamePlanItem, RenamePlanTitleFolder,
-    RenameWriteAction, build_rename_plan_fingerprint, render_rename_template,
+    RenameSkipReason, RenameWriteAction, build_rename_plan_fingerprint, render_rename_template,
     sanitize_filesystem_component,
 };
 pub(crate) use library::rename::{
@@ -777,10 +778,7 @@ pub use library_scan::{
     SeriesTitleBulkResult, SeriesTitleRef, TitleArtworkUrls, TitleExternalRef,
     TitleRecommendationsInput, TitleResolution,
 };
-pub use library_scan_progress::{
-    LibraryScanMode, LibraryScanPhaseProgress, LibraryScanSession, LibraryScanStatus,
-    LibraryScanTracker,
-};
+pub use library_scan_progress::{LibraryScanPhaseProgress, LibraryScanSession, LibraryScanTracker};
 pub use location::model::VerificationDepth;
 pub use media::analyzer::NativeMediaAnalyzer;
 pub use notifications::dispatcher::start_notification_dispatcher;
@@ -805,6 +803,7 @@ pub use null_repositories::{
     NullTitleImageProcessor, NullTitleImageRepository, NullUpstreamScheduler,
     NullWorkflowOperationRepository,
 };
+pub use scryer_domain::{LibraryScanMode, LibraryScanStatus};
 // ── Lifecycle safety probes ─────────────────────────────────────────────
 pub use null_repositories::NullMediaServerPlaybackProbe;
 // ── Media-server watch signals ──────────────────────────────────────────────

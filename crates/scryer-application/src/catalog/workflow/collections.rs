@@ -387,7 +387,9 @@ impl AppUseCase {
         // incoming metadata no longer names can be cleared after the sync.
         let existing_contiguous_episode_ids: Vec<String> = existing_episodes
             .iter()
-            .filter(|episode| episode.contiguous_absolute_number.is_some())
+            .filter(|episode| {
+                episode.contiguous_absolute_number.is_some() && episode.episode_type.is_known()
+            })
             .map(|episode| episode.id.clone())
             .collect();
         let mut existing_episode_lookup: std::collections::HashMap<(String, String), Episode> =
@@ -487,6 +489,14 @@ impl AppUseCase {
                         existing.label = Some(season.label.clone());
                     }
                 }
+                season_number_to_collection.insert(season.number, existing_id.clone());
+                continue;
+            }
+            // A collection of an unknown type at this number holds the
+            // season's place: it is not rewritten, and none is made beside it.
+            if let Some(existing_id) =
+                existing_collection_map.get(&(CollectionType::Unknown, collection_index.clone()))
+            {
                 season_number_to_collection.insert(season.number, existing_id.clone());
                 continue;
             }
@@ -710,6 +720,11 @@ impl AppUseCase {
                 .get(&(season_number_key.clone(), episode_number_key.clone()))
                 .cloned()
             {
+                // An episode of an unknown type holds its number, so none is
+                // made beside it, and is not rewritten.
+                if !existing.episode_type.is_known() {
+                    continue;
+                }
                 refreshed_episode_ids.insert(existing.id.clone());
                 let new_title = (!ep.name.trim().is_empty()).then(|| ep.name.clone());
                 let new_overview = (!ep.overview.trim().is_empty()).then(|| ep.overview.clone());

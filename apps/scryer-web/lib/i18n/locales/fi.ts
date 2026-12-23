@@ -15728,6 +15728,8 @@ const fi: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Laatuprofiilin valintaa ei voitu tallentaa.",
   "qualityProfiles.title.useLibrary": "Käytä kirjaston asetusta",
+  "rename.blocked.episodeTypeUnknown":
+    "Tämä tiedosto sisältää jakson, jonka tyyppiä tämä Scryer-versio ei tunne, joten se säilyttää nykyisen nimensä.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Tämän nimikkeen laatuprofiilien nimiä ei voitu lukea, joten sen tiedostot säilyttävät nykyiset nimensä.",
   "settings.renameFunctionQualityProfileTitle": "Laatuprofiili",

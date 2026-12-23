@@ -15766,6 +15766,8 @@ const da: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Kunne ikke gemme valget af kvalitetsprofil.",
   "qualityProfiles.title.useLibrary": "Brug bibliotekets indstilling",
+  "rename.blocked.episodeTypeUnknown":
+    "Denne fil indeholder et afsnit af en type, som denne version af Scryer ikke kender, så den beholder sit nuværende navn.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Navnene på denne titels kvalitetsprofiler kunne ikke læses, så dens filer beholder deres nuværende navne.",
   "settings.renameFunctionQualityProfileTitle": "Kvalitetsprofil",

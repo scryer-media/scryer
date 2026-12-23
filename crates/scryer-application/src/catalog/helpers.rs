@@ -25,9 +25,11 @@ pub(crate) fn default_download_client_routing_entry() -> DownloadClientRoutingEn
 }
 
 pub(crate) fn is_logical_specials_collection(collection: &Collection) -> bool {
-    collection.collection_type == CollectionType::Specials
-        || (collection.collection_type == CollectionType::Season
-            && collection.collection_index == "0")
+    match collection.collection_type {
+        CollectionType::Specials => true,
+        CollectionType::Season => collection.collection_index == "0",
+        CollectionType::Movie | CollectionType::Arc | CollectionType::Unknown => false,
+    }
 }
 
 fn routing_entry_enabled(config: &serde_json::Value) -> bool {

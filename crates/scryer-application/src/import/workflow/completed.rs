@@ -246,8 +246,8 @@ fn authoritative_scryer_origin_parameters(
             submission.title_id.clone(),
         ));
     }
-    if !submission.facet.trim().is_empty() {
-        resolved.push((SCRYER_FACET_PARAM.to_string(), submission.facet.clone()));
+    if let Some(facet) = submission.recorded_facet().to_stored() {
+        resolved.push((SCRYER_FACET_PARAM.to_string(), facet));
     }
     match &submission.scope {
         SubmissionScope::Collection { collection_id } => {
@@ -887,7 +887,7 @@ async fn reconcile_unclaimed_terminal_cleanup(
 ) -> TerminalDownloadCleanup {
     let (library_id, resolved_facet) =
         cleanup_routing_scope_for_title_id_cached(app, tracked.title_id.as_deref(), cache).await;
-    let facet = resolved_facet.or_else(|| facet_from_tracked_label(tracked.facet.as_deref()));
+    let facet = resolved_facet.or_else(|| facet_from_tracked_label(tracked.facet.as_stored()));
     let precomputed_should_remove = if rejected_torrent_goes_to_seeding_gate(app, tracked, state) {
         // The seeding gate decides, not "Remove failed".
         Some(true)
@@ -1230,7 +1230,7 @@ pub(crate) async fn run_claimed_download_cleanup(
             app, record.download_id, tracked_id, item,
         ).await;
         tracked.title_id = record.title_id.clone();
-        tracked.facet = record.facet.clone();
+        tracked.facet = crate::RecordedFacet::from_stored(record.facet.clone());
         tracked.source_title = record.source_title.clone();
         tracked.state = state;
         tracked.manual_failure_cleanup = manual_cleanup;

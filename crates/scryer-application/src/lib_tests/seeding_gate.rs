@@ -131,7 +131,7 @@ pub(super) fn tracked_for(
         status: scryer_domain::TrackedDownloadStatus::Ok,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some(title.name.clone()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -496,7 +496,7 @@ async fn record_host_job_ownership(
             download_id: tracked.download_id,
             title_id: tracked.title_id.clone().unwrap_or_default(),
             purpose: DownloadSubmissionPurpose::Standard,
-            facet: tracked.facet.clone().unwrap_or_default(),
+            facet: tracked.facet.to_stored().unwrap_or_default(),
             download_client_id: Some(tracked.client_id.clone()),
             download_client_type: tracked.client_type.clone(),
             download_client_item_id: tracked.client_item.download_client_item_id.clone(),
@@ -614,7 +614,7 @@ pub(super) fn cleanup_record_for(tracked: &TrackedDownload) -> crate::DownloadCl
         item_id: tracked.client_item.download_client_item_id.clone(),
         tracked_state: tracked.state.as_str().into(),
         title_id: tracked.title_id.clone(),
-        facet: tracked.facet.clone(),
+        facet: tracked.facet.to_stored(),
         source_title: tracked.source_title.clone(),
         attempts: 1,
         history_offset: 0,
@@ -1616,7 +1616,7 @@ async fn durable_ignored_orphan_cleanup_leaves_the_client_entry() {
         false,
     );
     tracked.title_id = None;
-    tracked.facet = None;
+    tracked.facet = crate::RecordedFacet::Missing;
     tracked.client_item.download_id = Some(tracked.download_id.to_wire());
     client
         .history_items
@@ -7829,7 +7829,7 @@ async fn record_mixed_job(
             download_id: tracked.download_id,
             title_id: tracked.title_id.clone().unwrap_or_default(),
             purpose: DownloadSubmissionPurpose::Standard,
-            facet: tracked.facet.clone().unwrap_or_default(),
+            facet: tracked.facet.to_stored().unwrap_or_default(),
             download_client_id: Some(tracked.client_id.clone()),
             download_client_type: tracked.client_type.clone(),
             download_client_item_id: tracked.client_item.download_client_item_id.clone(),

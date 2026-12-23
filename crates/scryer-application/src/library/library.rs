@@ -2010,11 +2010,21 @@ impl AppUseCase {
                 let projected_session =
                     wait_for_projected_library_scan_session(self, &session.session_id).await?;
 
-                if projected_session.status == LibraryScanStatus::Failed {
-                    return Err(AppError::Repository("library scan failed".into()));
+                match projected_session.status {
+                    LibraryScanStatus::Failed => {
+                        Err(AppError::Repository("library scan failed".into()))
+                    }
+                    LibraryScanStatus::Unknown => Err(AppError::Repository(
+                        "library scan ended with an outcome this version cannot read".into(),
+                    )),
+                    LibraryScanStatus::Discovering
+                    | LibraryScanStatus::Running
+                    | LibraryScanStatus::Completed
+                    | LibraryScanStatus::Canceled
+                    | LibraryScanStatus::Warning => {
+                        Ok(projected_session.summary.unwrap_or(summary))
+                    }
                 }
-
-                Ok(projected_session.summary.unwrap_or(summary))
             }
             Err(error) => Err(error),
         }
@@ -2324,6 +2334,11 @@ impl AppUseCase {
                                 cancel_token.clone(),
                             )
                             .await?
+                        }
+                        (LibraryScanMode::Unknown, _) => {
+                            return Err(AppError::Validation(
+                                "a library scan needs a known mode".into(),
+                            ));
                         }
                     })
                 },

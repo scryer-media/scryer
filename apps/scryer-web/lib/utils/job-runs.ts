@@ -23,7 +23,7 @@ function normalizeLibraryScanFacet(
 }
 
 function normalizeLibraryScanMode(value: unknown): LibraryScanMode {
-  return value === "ADDITIVE" ? "ADDITIVE" : "FULL";
+  return value === "ADDITIVE" || value === "UNKNOWN" ? value : "FULL";
 }
 
 function normalizeLibraryScanStatus(value: unknown): LibraryScanStatus {
@@ -35,8 +35,11 @@ function normalizeLibraryScanStatus(value: unknown): LibraryScanStatus {
     case "WARNING":
     case "FAILED":
       return value;
+    // `UNKNOWN`: the scan ended and its outcome cannot be read, so it is not
+    // shown as one that succeeded. A status this client does not know is shown
+    // the same way, not as a scan that is still running.
     default:
-      return "RUNNING";
+      return value == null ? "RUNNING" : "FAILED";
   }
 }
 
@@ -52,8 +55,9 @@ export function normalizeJobRunStatus(value: unknown): JobRunStatus {
     case "CANCELLING":
     case "CANCELLED":
       return value;
+    // A status this client does not know is not shown as work in progress.
     default:
-      return "RUNNING";
+      return value == null ? "RUNNING" : "FAILED";
   }
 }
 
@@ -61,8 +65,63 @@ function normalizeNumber(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-function normalizeJobKey(value: unknown): JobKey {
-  return typeof value === "string" ? (value as JobKey) : "RSS_SYNC";
+const KNOWN_JOB_KEYS: Readonly<Record<Exclude<JobKey, "UNKNOWN">, true>> = {
+  LIBRARY_SCAN_MOVIES: true,
+  LIBRARY_SCAN_SERIES: true,
+  LIBRARY_SCAN_ANIME: true,
+  BACKGROUND_LIBRARY_REFRESH_MOVIES: true,
+  BACKGROUND_LIBRARY_REFRESH_SERIES: true,
+  BACKGROUND_LIBRARY_REFRESH_ANIME: true,
+  RSS_SYNC: true,
+  SUBTITLE_SEARCH: true,
+  SUBTITLE_OCR_BACKLOG: true,
+  PLUGIN_REGISTRY_REFRESH: true,
+  HOUSEKEEPING: true,
+  HEALTH_CHECKS: true,
+  PENDING_RELEASE_PROCESSING: true,
+  STAGED_NZB_PRUNE: true,
+  FULL_HASH_BACKFILL: true,
+  MEDIA_SERVER_SIGNAL_SYNC: true,
+  TITLE_IMAGE_CACHE_REFRESH: true,
+  ARTWORK_ENCODING: true,
+  TITLE_DELETION: true,
+  LIBRARY_DELETION: true,
+  MEDIA_FILE_DELETION: true,
+  MEDIA_FILE_RESCORE: true,
+  RECYCLE_BIN_RESTORE: true,
+  RECYCLE_BIN_PURGE: true,
+  ACQUISITION_SEARCH: true,
+  RELEASE_GRAB: true,
+  AUTO_BACKUP: true,
+  PROWLARR_SYNC: true,
+  DISCOVERY_SYNC: true,
+  LIFECYCLE_RULE_EVALUATION: true,
+  LIST_SYNC: true,
+  TITLE_RENAME: true,
+  APPLICATION_UPGRADE: true,
+  LOCATION_OPERATION: true,
+  SOURCE_IMPORT: true,
+  EXTERNAL_RULE_IMPORT: true,
+  DOWNLOAD_IMPORT: true,
+  MANUAL_IMPORT: true,
+  WANTED_WALK: true,
+  POSTER_OVERLAY_RECONCILE: true,
+  MEDIA_SERVER_PLAYBACK_RECONCILE: true,
+  TITLE_HYDRATION: true,
+  BACKUP_RESTORE: true,
+  INTERACTIVE_RELEASE_SEARCH: true,
+  EXTERNAL_IMPORT_WARMUP: true,
+  TRANSCODE: true,
+  CUSTOM_JOB: true,
+};
+
+function isKnownJobKey(value: string): value is Exclude<JobKey, "UNKNOWN"> {
+  return Object.hasOwn(KNOWN_JOB_KEYS, value);
+}
+
+/** `UNKNOWN` for a key that is missing or that this client does not know. */
+export function normalizeJobKey(value: unknown): JobKey {
+  return typeof value === "string" && isKnownJobKey(value) ? value : "UNKNOWN";
 }
 
 export function normalizeCustomJobId(value: unknown): string | null {

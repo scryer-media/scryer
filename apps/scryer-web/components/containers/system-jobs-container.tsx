@@ -26,6 +26,7 @@ import {
   jobTargetOf,
   mergeLatestJobRun,
   normalizeCustomJobId,
+  normalizeJobKey,
   normalizeJobRun,
   preferJobRunSnapshot,
   runAwaitingScriptOutput,
@@ -34,7 +35,6 @@ import {
 import type {
   JobCategory,
   JobDefinition,
-  JobKey,
   JobRun,
   JobScheduleKind,
   JobSection,
@@ -44,10 +44,6 @@ import type {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function normalizeJobKey(value: unknown): JobKey {
-  return typeof value === "string" ? (value as JobKey) : "RSS_SYNC";
 }
 
 function normalizeCategory(value: unknown): JobCategory {
@@ -86,10 +82,16 @@ function normalizeJobDefinition(value: unknown): JobDefinition | null {
     return null;
   }
 
+  // A job this client does not know cannot be started or matched to its runs.
+  const key = normalizeJobKey(value.key);
+  if (key === "UNKNOWN") {
+    return null;
+  }
+
   const schedule = isRecord(value.schedule) ? value.schedule : {};
 
   return {
-    key: normalizeJobKey(value.key),
+    key,
     customJobId: normalizeCustomJobId(value.customJobId),
     displayName:
       typeof value.displayName === "string" ? value.displayName : value.key,
@@ -172,8 +174,7 @@ export const SystemJobsContainer = memo(function SystemJobsContainer() {
     useJobRunToasts();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedJobRunId = searchParams.get("jobRun")?.trim() || null;
-  const linkedJobKey = (searchParams.get("job")?.trim() ||
-    null) as JobKey | null;
+  const linkedJobKey = normalizeJobKey(searchParams.get("job")?.trim());
   const [jobs, setJobs] = useState<JobDefinition[]>([]);
   const [activeRunsById, setActiveRunsById] = useState<Record<string, JobRun>>(
     {},
@@ -274,8 +275,9 @@ export const SystemJobsContainer = memo(function SystemJobsContainer() {
       (candidate) => candidate.id === selectedJobRunId,
     );
     if (run) {
-      setSelectedJob(jobTargetOf(run));
-    } else if (linkedJobKey) {
+      // The history is listed by job key, so an unknown job has none to open.
+      if (run.jobKey !== "UNKNOWN") setSelectedJob(jobTargetOf(run));
+    } else if (linkedJobKey !== "UNKNOWN") {
       // The run is older than the recent ones; its job's history has it.
       setSelectedJob({ jobKey: linkedJobKey, customJobId: null });
     }

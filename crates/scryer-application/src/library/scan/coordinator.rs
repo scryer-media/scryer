@@ -80,7 +80,7 @@ impl LibraryScanCoordinator {
             DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
                 session_id: session.session_id.clone(),
                 library_id: session.library_id.clone(),
-                mode: session.mode.as_str().to_string(),
+                mode: session.mode.clone(),
             }),
         ));
         self.append_events(events).await;
@@ -777,7 +777,7 @@ fn library_scan_completed_event_data(
 ) -> LibraryScanCompletedEventData {
     LibraryScanCompletedEventData {
         session_id: session.session_id.clone(),
-        status: session.completion_status().as_str().to_string(),
+        status: session.completion_status(),
         found_titles: session.found_titles as i64,
         title_match_completed: session.title_match_progress.completed as i64,
         title_match_total_known: true,
@@ -796,7 +796,7 @@ fn library_scan_completed_event_data(
 fn library_scan_canceled_event_data(session: &LibraryScanSession) -> LibraryScanCanceledEventData {
     LibraryScanCanceledEventData {
         session_id: session.session_id.clone(),
-        status: session.status.as_str().to_string(),
+        status: session.status.clone(),
         found_titles: session.found_titles as i64,
         title_match_completed: session.title_match_progress.completed as i64,
         title_match_total_known: session.title_match_total_known,

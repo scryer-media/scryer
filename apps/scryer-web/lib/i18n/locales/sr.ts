@@ -15793,6 +15793,8 @@ const sr: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Избор профила квалитета није могао да се сачува.",
   "qualityProfiles.title.useLibrary": "Користи подешавање библиотеке",
+  "rename.blocked.episodeTypeUnknown":
+    "Ова датотека садржи епизоду типа који ова верзија Scryer-а не познаје, па задржава тренутно име.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Имена профила квалитета овог наслова нису могла да се прочитају, па његове датотеке задржавају тренутна имена.",
   "settings.renameFunctionQualityProfileTitle": "Профил квалитета",
