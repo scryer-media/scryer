@@ -1,3 +1,4 @@
+import { grabDecision } from "@/lib/utils/release-decision-code";
 import { isArchivePasswordFailure } from "@/lib/utils/archive-password-reason";
 import * as React from "react";
 import { Link } from "react-router";
@@ -122,12 +123,17 @@ function historyTypeLabel(
   event: TitleHistoryEvent,
   t: ReturnType<typeof useTranslate>,
 ): string {
-  if (event.scoring?.decisionCode === "upgrade") return t("history.upgrade");
-  if (event.scoring?.decisionCode === "manual_override")
-    return t("scoring.manualOverride");
-  return event.eventType === "file_upgraded"
-    ? t("history.upgrade")
-    : t("history.initial");
+  switch (grabDecision(event.scoring?.decisionCode)) {
+    case "upgrade":
+      return t("history.upgrade");
+    case "manual_override":
+      return t("scoring.manualOverride");
+    case "initial":
+    case null:
+      return event.eventType === "file_upgraded"
+        ? t("history.upgrade")
+        : t("history.initial");
+  }
 }
 
 // What the title column shows. An unlinked grab has no catalog title, so its

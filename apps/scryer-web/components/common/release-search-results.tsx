@@ -1,3 +1,4 @@
+import { releaseHoldDecision } from "@/lib/utils/release-decision-code";
 import * as React from "react";
 import { useQuery } from "urql";
 import { useActivityEventStream } from "@/lib/hooks/use-activity-event-stream";
@@ -361,7 +362,8 @@ function SearchResultRow({
   // A dead swarm blocks queueing for the same reason auto-search skipped it:
   // the grab cannot finish. The row still shows the release and its seeder
   // count so the operator can see why, rather than the release vanishing.
-  const belowMinimumSeeders = result.autoDecisionCode === "minimum_seeders";
+  const belowMinimumSeeders =
+    releaseHoldDecision(result.autoDecisionCode) === "minimum_seeders";
   // The code travels with the text so a reader (or a check) can tell the two
   // reasons apart without parsing the localized sentence.
   const queueUnavailableCode =
