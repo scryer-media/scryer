@@ -755,6 +755,7 @@ impl AppUseCase {
         let mut watched_seeds = Vec::new();
         let mut median_base_rank = None;
         let mut complete_collection = None;
+        let mut resolved_pool_items = Vec::new();
         let mut facets = Vec::new();
         if can_view_personalized
             && query.include_personalized
@@ -857,6 +858,7 @@ impl AppUseCase {
                 &rail_context,
                 &watchlist.claimed_item_keys,
             );
+            resolved_pool_items = personalized_items;
             if projection.facets {
                 facets = self
                     .services
@@ -927,6 +929,7 @@ impl AppUseCase {
             home_selection_items_from_candidates(top_rated_candidates, &mut candidates_by_id);
         top_rated_items
             .retain(|item| visibility.allows_item(item) && !owned_visibility.item_is_owned(item));
+        adopt_resolved_matched_subjects(&mut top_rated_items, &resolved_pool_items);
 
         debug!(
             operation = "discovery_home",

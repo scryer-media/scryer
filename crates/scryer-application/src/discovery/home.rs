@@ -237,6 +237,26 @@ pub(super) fn discovery_home_elapsed_ms(started_at: Instant) -> u128 {
     started_at.elapsed().as_millis()
 }
 
+/// Gives each of `items` the matched subjects its copy in the `resolved` pool
+/// carries. Top Rated reads its titles without their subjects, and whatever
+/// judges one by its evidence needs the ones the viewer may read.
+pub(super) fn adopt_resolved_matched_subjects(
+    items: &mut [DiscoveryItemRecord],
+    resolved: &[DiscoveryItemRecord],
+) {
+    let resolved_by_id = resolved
+        .iter()
+        .map(|item| (item.id.as_str(), item))
+        .collect::<HashMap<_, _>>();
+    for item in items {
+        if let Some(resolved) = resolved_by_id.get(item.id.as_str()) {
+            item.matched_subject_keys = resolved.matched_subject_keys.clone();
+            item.matched_subject_titles = resolved.matched_subject_titles.clone();
+            item.matched_subject_count = resolved.matched_subject_count;
+        }
+    }
+}
+
 /// Leaves in each section what the viewer may see and does not own, at the
 /// depth it was read. The rails are cut to size once each has claimed its
 /// titles, in [`fill_discovery_public_rails`].
