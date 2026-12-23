@@ -48461,6 +48461,14 @@ enum TranscodeWaitingFor {
 	"""
 	DISC_READ_RETRY
 	"""
+	The worker that holds its disc to connect and offer the copy.
+	"""
+	DISC_COPY_WORKER
+	"""
+	Room in the scratch folder of the worker that holds its disc.
+	"""
+	WORKER_SCRATCH
+	"""
 	Free space in the library folder its file goes to.
 	"""
 	PLACEMENT_SPACE

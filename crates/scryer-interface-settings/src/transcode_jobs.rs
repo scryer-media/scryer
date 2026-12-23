@@ -411,6 +411,10 @@ pub enum TranscodeWaitingForValue {
     Disc,
     /// The next attempt of a disc read that failed.
     DiscReadRetry,
+    /// The worker that holds its disc to connect and offer the copy.
+    DiscCopyWorker,
+    /// Room in the scratch folder of the worker that holds its disc.
+    WorkerScratch,
     /// Free space in the library folder its file goes to.
     PlacementSpace,
     /// The next try at placing its file in the library.
@@ -440,6 +444,8 @@ impl From<TranscodeWaitingFor> for TranscodeWaitingForValue {
             TranscodeWaitingFor::LostRunRetry => Self::LostRunRetry,
             TranscodeWaitingFor::Disc => Self::Disc,
             TranscodeWaitingFor::DiscReadRetry => Self::DiscReadRetry,
+            TranscodeWaitingFor::DiscCopyWorker => Self::DiscCopyWorker,
+            TranscodeWaitingFor::WorkerScratch => Self::WorkerScratch,
             TranscodeWaitingFor::PlacementSpace => Self::PlacementSpace,
             TranscodeWaitingFor::PlacementRetry => Self::PlacementRetry,
             TranscodeWaitingFor::TranscodingDisabled => Self::TranscodingDisabled,

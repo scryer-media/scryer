@@ -65,6 +65,10 @@ pub enum TranscodeWaitingFor {
     Disc,
     /// The next attempt of a disc read that failed.
     DiscReadRetry,
+    /// The worker that holds its disc to connect and offer the copy.
+    DiscCopyWorker,
+    /// Room in the scratch folder of the worker that holds its disc.
+    WorkerScratch,
     /// Free space in the library folder its file goes to.
     PlacementSpace,
     /// The next try at placing its file in the library.
@@ -84,12 +88,10 @@ impl TranscodeWaitingFor {
             return match reason {
                 refusal::JobReason::WaitingForDisc => Self::Disc,
                 refusal::JobReason::WaitingToReadAgain => Self::DiscReadRetry,
-                // The worker that holds the title's disc is the job's own.
-                refusal::JobReason::WaitingForDiscCopyWorker => Self::WorkerReturn,
-                // No entry of this list names a worker's own scratch yet.
-                refusal::JobReason::WaitingForWorkerScratch
+                refusal::JobReason::WaitingForDiscCopyWorker => Self::DiscCopyWorker,
+                refusal::JobReason::WaitingForWorkerScratch => Self::WorkerScratch,
                 // Reasons a job ends with, which no waiting job keeps.
-                | refusal::JobReason::DiscTitleChanged
+                refusal::JobReason::DiscTitleChanged
                 | refusal::JobReason::DiscCopyGone
                 | refusal::JobReason::DiscCopyDamaged => Self::Unknown,
             };

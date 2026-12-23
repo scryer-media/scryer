@@ -30,6 +30,8 @@ export type TranscodeWaitingFor =
   | "LOST_RUN_RETRY"
   | "DISC"
   | "DISC_READ_RETRY"
+  | "DISC_COPY_WORKER"
+  | "WORKER_SCRATCH"
   | "PLACEMENT_SPACE"
   | "PLACEMENT_RETRY"
   | "TRANSCODING_DISABLED"
@@ -58,6 +60,8 @@ export const TRANSCODE_WAITING_FOR_KEYS: Record<
   LOST_RUN_RETRY: "transcoding.job.reason.waitingAfterLostRun",
   DISC: "transcoding.job.reason.waitingForDisc",
   DISC_READ_RETRY: "transcoding.job.reason.waitingToReadAgain",
+  DISC_COPY_WORKER: "transcoding.job.reason.waitingForDiscCopyWorker",
+  WORKER_SCRATCH: "transcoding.job.reason.waitingForWorkerScratch",
   PLACEMENT_SPACE: "transcoding.job.reason.placementWaitingForSpace",
   PLACEMENT_RETRY: "transcoding.job.reason.placementWaiting",
   TRANSCODING_DISABLED: "transcoding.refusal.disabledByEnvironment",
