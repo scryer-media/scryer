@@ -1776,7 +1776,7 @@ impl AppUseCase {
                 // A movie has no seasons or episodes: only its title is a
                 // subject. A show's subjects come from one episode inventory,
                 // read once for every evaluation of the title.
-                let inventory = if title.facet == scryer_domain::MediaFacet::Movie {
+                let inventory = if !crate::facet_definition(&title.facet).has_episodes {
                     None
                 } else if let Some(inventory) = batch_cache
                     .inventories
@@ -3514,7 +3514,7 @@ impl AppUseCase {
     ) -> AppResult<HashMap<String, Vec<LifecycleSeriesMovieDoc>>> {
         let series_title_ids: Vec<String> = titles
             .iter()
-            .filter(|title| !matches!(title.facet, scryer_domain::MediaFacet::Movie))
+            .filter(|title| crate::facet_definition(&title.facet).has_episodes)
             .map(|title| title.id.clone())
             .collect();
         if series_title_ids.is_empty() {
@@ -3952,12 +3952,12 @@ impl AppUseCase {
     ) -> AppResult<HashMap<String, Vec<scryer_domain::UserMediaSignal>>> {
         let title_ids: Vec<String> = titles
             .iter()
-            .filter(|title| title.facet == scryer_domain::MediaFacet::Movie)
+            .filter(|title| !crate::facet_definition(&title.facet).has_episodes)
             .map(|title| title.id.clone())
             .collect();
         let series_ids: Vec<String> = titles
             .iter()
-            .filter(|title| title.facet != scryer_domain::MediaFacet::Movie)
+            .filter(|title| crate::facet_definition(&title.facet).has_episodes)
             .map(|title| title.id.clone())
             .collect();
         let mut signals = if title_ids.is_empty() {

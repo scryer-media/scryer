@@ -113,19 +113,15 @@ impl AppUseCase {
                 .map(|profile| profile.id.clone())
         };
         let mut by_facet = HashMap::new();
-        for facet in [
-            scryer_domain::MediaFacet::Movie,
-            scryer_domain::MediaFacet::Series,
-            scryer_domain::MediaFacet::Anime,
-        ] {
+        for definition in crate::facet_definitions() {
             if let Some(configured) = self
                 .read_setting_string_value_explicit(
                     crate::QUALITY_PROFILE_ID_KEY,
-                    Some(facet.as_str()),
+                    Some(definition.id),
                 )
                 .await?
             {
-                by_facet.insert(facet.as_str().to_string(), known(configured));
+                by_facet.insert(definition.id.to_string(), known(configured));
             }
         }
         let library_ids: Vec<String> = self
