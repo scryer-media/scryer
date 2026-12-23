@@ -2,8 +2,8 @@
 //! fake drive workers, driven from Scryer's side.
 
 use super::*;
-use scryer_application::optical::OpticalReaderKind;
 use scryer_application::optical::refusal as optical;
+use scryer_application::optical::{OpticalDiscPlace, OpticalReaderKind};
 use scryer_application::transcoding::jobs::OpticalReadFile;
 use scryer_transcode_command::PassKind;
 use scryer_transcode_link::checkin::{
@@ -21,6 +21,7 @@ pub(super) fn optical_inventory() -> Optical {
     Optical {
         menu_clips: false,
         resume_reads: false,
+        hold_reads: false,
         contract: OPTICAL_CONTRACT,
         readers: vec![],
         drives: vec![Drive {
@@ -68,6 +69,7 @@ pub(super) fn read_start(job: &str, run: u32, files: &[Vec<u8>]) -> OpticalReadS
             })
             .collect(),
         titles: Vec::new(),
+        place: OpticalDiscPlace::Scryer,
         keep: None,
     }
 }

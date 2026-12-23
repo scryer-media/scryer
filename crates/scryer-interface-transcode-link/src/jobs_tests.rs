@@ -1165,7 +1165,15 @@ fn pass_ends_map_to_what_the_queue_does() {
         PassEnd::PassRefused,
         PassEnd::PassNotHeld,
         PassEnd::PassCancelled,
+        PassEnd::PassKeptGone,
+        PassEnd::PassKeptDamaged,
     ];
+    for (end, lost) in [
+        (PassEnd::PassKeptGone, CopyLost::Gone),
+        (PassEnd::PassKeptDamaged, CopyLost::Damaged),
+    ] {
+        assert_eq!(outcome(end), TranscodePassOutcome::CopyLost(lost));
+    }
     let failed: Vec<PassEnd> = PassEnd::ALL
         .iter()
         .copied()

@@ -348,6 +348,7 @@ impl LinkJobs {
                         generation,
                         fingerprint: wanted.fingerprint(),
                     }),
+                    kept: None,
                 };
                 let pass = Push::Pass {
                     job: job.to_owned(),

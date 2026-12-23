@@ -1174,6 +1174,7 @@ mod tests {
             Some(scryer_transcode_link::checkin::Optical {
                 menu_clips: false,
                 resume_reads: false,
+                hold_reads: false,
                 contract: 1,
                 readers: vec![],
                 drives: vec![],
@@ -1511,6 +1512,7 @@ mod tests {
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
                 menu_clips: false,
                 resume_reads: false,
+                hold_reads: false,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![],
@@ -1596,6 +1598,7 @@ mod tests {
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
                 menu_clips: false,
                 resume_reads: false,
+                hold_reads: false,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![],
@@ -1672,6 +1675,7 @@ mod tests {
                 }],
                 drives: vec![],
                 resume_reads: false,
+                hold_reads: false,
             }),
         );
     }

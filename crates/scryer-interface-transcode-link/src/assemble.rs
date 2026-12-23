@@ -1611,6 +1611,7 @@ mod tests {
                 dolby_vision_layer: None,
                 dvd: None,
                 delivered: false,
+                worker_copy: None,
             }
         }
 

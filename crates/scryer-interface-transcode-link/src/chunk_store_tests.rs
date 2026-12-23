@@ -63,6 +63,7 @@ impl Lab {
                 readers: vec![],
                 drives: vec![],
                 resume_reads: true,
+                hold_reads: false,
             },
         ));
         Self {
@@ -152,6 +153,7 @@ fn start() -> scryer_application::transcoding::jobs::OpticalReadStart {
             length: SIZE,
         }],
         titles: Vec::new(),
+        place: scryer_application::optical::OpticalDiscPlace::Scryer,
         keep: None,
     }
 }

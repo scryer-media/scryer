@@ -14,6 +14,7 @@ fn ready(jobs: &LinkJobs, id: ConnectionId, generation: u64) {
         Some(Optical {
             menu_clips: false,
             resume_reads: false,
+            hold_reads: false,
             contract: OPTICAL_CONTRACT,
             readers: vec![],
             drives: vec![Drive {
@@ -206,6 +207,7 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
             Some(Optical {
                 menu_clips: false,
                 resume_reads: false,
+                hold_reads: false,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![Reader {
                     kind: scryer_transcode_command::ReaderKind::MakeMkv,
@@ -288,6 +290,7 @@ async fn menu_clips_answer_with_a_verified_frame_or_the_workers_fault() {
             Some(Optical {
                 menu_clips: true,
                 resume_reads: false,
+                hold_reads: false,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![Drive {

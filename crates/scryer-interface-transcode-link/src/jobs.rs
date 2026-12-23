@@ -45,6 +45,7 @@ use bytes::Bytes;
 use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
 use scryer_application::optical::OpticalPreviewStart;
 use scryer_application::optical::previews::{PREVIEW_RESOURCE, PREVIEW_RUN, is_preview_job};
+use scryer_application::optical::refusal::CopyLost;
 use scryer_application::optical::{
     OpticalFileDoubt, OpticalReadReport, OpticalReaderKind, OpticalReaderTried, OpticalTitleRead,
     OpticalUnreadableFile,
@@ -53,9 +54,10 @@ use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, Compare
 use scryer_application::transcoding::jobs::plan::{FieldTreatment, FoundFields};
 use scryer_application::transcoding::jobs::served_taps::ServedTaps;
 use scryer_application::transcoding::jobs::{
-    OpticalReadKept, OpticalReadStart, TranscodePassEnd, TranscodePassOutcome, TranscodePiece,
-    TranscodeRunAnswer, TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeStart,
-    TranscodeWorkerRefusal, decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
+    KeptDiscSource, OpticalReadKept, OpticalReadStart, TranscodePassEnd, TranscodePassOutcome,
+    TranscodePiece, TranscodeRunAnswer, TranscodeSource, TranscodeSourceMode, TranscodeSourceUse,
+    TranscodeStart, TranscodeWorkerRefusal, decode_link_json, encode_link_json,
+    inside_transcode_scratch, refusal,
 };
 use scryer_application::transcoding::record::{FieldsOutcome, ReportedFfmpeg, ReportedRun};
 use scryer_application::transcoding::storage_mappings::MappedSource;
@@ -67,6 +69,8 @@ use scryer_transcode_link::accept::{
     Commit, JobGrant, Leases, PassLease, Sealed, SourceLease, UploadLease, UploadLimits,
 };
 use scryer_transcode_link::api::{MAX_OUTPUT_BYTES, Target, UNIT};
+use scryer_transcode_link::chunks::parse_hash_header;
+use scryer_transcode_link::kept as link_kept;
 use scryer_transcode_link::mapped as link_mapped;
 use scryer_transcode_link::messages::{
     CrcAnswer, CrcQuery, DriveSource, JobRefusal, PassEnd, PassReport, Push, SourceMode,
@@ -895,6 +899,7 @@ fn source_handle_of(job_id: &str, source: &TranscodeSource) -> String {
     let extents = match source {
         TranscodeSource::File { path, size } => return source_handle(job_id, path, *size),
         TranscodeSource::Extents(extents) => extents,
+        TranscodeSource::Kept(kept) => return kept_handle(job_id, kept),
     };
     let mut hasher = blake3::Hasher::new();
     hasher.update(job_id.as_bytes());
@@ -908,6 +913,55 @@ fn source_handle_of(job_id: &str, source: &TranscodeSource) -> String {
     hasher.finalize().to_hex()[..32].to_string()
 }
 
+/// [`source_handle_of`] for ranges of files a worker holds: named by their
+/// contents, so another copy of the disc is another source.
+fn kept_handle(job_id: &str, kept: &KeptDiscSource) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(job_id.as_bytes());
+    hasher.update(&[2]);
+    hasher.update(kept.copy.read.as_bytes());
+    for extent in &kept.extents {
+        let file = kept.copy.files.get(extent.file);
+        hasher.update(&[0]);
+        hasher.update(file.map_or("", |file| file.blake3.as_str()).as_bytes());
+        hasher.update(&extent.offset.to_le_bytes());
+        hasher.update(&extent.length.to_le_bytes());
+    }
+    hasher.finalize().to_hex()[..32].to_string()
+}
+
+/// The ranges of a worker's own copy of a disc, as the link names them.
+/// `None` when they are not a source the link carries.
+fn kept_source(kept: &KeptDiscSource) -> Option<link_kept::KeptSource> {
+    let source = link_kept::KeptSource {
+        read: kept.copy.read.parse().ok()?,
+        files: kept
+            .copy
+            .files
+            .iter()
+            .map(|file| {
+                Some(link_kept::KeptSourceFile {
+                    index: file.index,
+                    size: file.size,
+                    blake3: parse_hash_header(file.blake3.as_bytes())?,
+                })
+            })
+            .collect::<Option<_>>()?,
+        extents: kept
+            .extents
+            .iter()
+            .map(|extent| {
+                Some(link_kept::KeptExtent {
+                    file: u32::try_from(extent.file).ok()?,
+                    offset: extent.offset,
+                    length: extent.length,
+                })
+            })
+            .collect::<Option<_>>()?,
+    };
+    source.size().is_some().then_some(source)
+}
+
 /// One stretch of a read: `length` bytes of `path` from `offset`.
 struct Stretch {
     path: PathBuf,
@@ -916,7 +970,8 @@ struct Stretch {
 }
 
 /// The stretches of the source's files that bytes `offset..offset +
-/// length` of the source are; `None` when the range is not inside it.
+/// length` of the source are; `None` when the range is not inside it, or
+/// its worker holds the source.
 fn stretches(source: &TranscodeSource, offset: u64, length: u64) -> Option<Vec<Stretch>> {
     let end = offset.checked_add(length)?;
     if end > source.size() {
@@ -924,7 +979,7 @@ fn stretches(source: &TranscodeSource, offset: u64, length: u64) -> Option<Vec<S
     }
     let mut out = Vec::new();
     let mut start = 0u64;
-    for extent in source.extents().iter() {
+    for extent in source.extents()?.iter() {
         let stop = start.checked_add(extent.length)?;
         if stop > offset && start < end {
             let from = offset.max(start);
@@ -947,7 +1002,7 @@ fn stretches(source: &TranscodeSource, offset: u64, length: u64) -> Option<Vec<S
 /// single file, the end of its furthest extent for extents.
 fn file_needs(source: &TranscodeSource) -> HashMap<PathBuf, u64> {
     let mut needs: HashMap<PathBuf, u64> = HashMap::new();
-    for extent in source.extents().iter() {
+    for extent in source.extents().iter().flat_map(|extents| extents.iter()) {
         let end = extent.offset.saturating_add(extent.length);
         let need = needs.entry(extent.path.clone()).or_default();
         *need = (*need).max(end);
@@ -1061,6 +1116,8 @@ fn optical_read_report(
                 .unwrap_or_default()
         },
         hashes_unverified: report.hashes_unverified,
+        // Told apart by where the read's files are to stay.
+        held: None,
         // The queue bounds and adds it, with the pass's end.
         detail: None,
         cause: cause(&report.read_cause),
@@ -1126,6 +1183,8 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         PassEnd::PassRefused => TranscodePassOutcome::Refused,
         PassEnd::PassNotHeld => TranscodePassOutcome::NotHeld,
         PassEnd::PassCancelled => TranscodePassOutcome::Cancelled,
+        PassEnd::PassKeptGone => TranscodePassOutcome::CopyLost(CopyLost::Gone),
+        PassEnd::PassKeptDamaged => TranscodePassOutcome::CopyLost(CopyLost::Damaged),
         PassEnd::PassSourceFailed if mapped_read_failed => TranscodePassOutcome::MappedReadFailed,
         PassEnd::PassSourceFailed
         | PassEnd::PassFfmpegFailed
@@ -1201,6 +1260,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
             mode: match source.mode {
                 SourceMode::Link => TranscodeSourceMode::Link,
                 SourceMode::Mapped => TranscodeSourceMode::Mapped,
+                SourceMode::Kept => TranscodeSourceMode::Kept,
                 SourceMode::Unknown => TranscodeSourceMode::Unknown,
             },
             fallback: source.fallback,
@@ -1393,6 +1453,21 @@ impl LinkJobs {
     ) -> Push {
         let handle = source_handle_of(job_id, source);
         let size = source.size();
+        let kept = match source {
+            TranscodeSource::File { .. } | TranscodeSource::Extents(_) => None,
+            TranscodeSource::Kept(kept) => {
+                let source = kept_source(kept);
+                if source.is_none() {
+                    // The worker asks here for bytes it is refused, and the
+                    // run ends by that.
+                    warn!(
+                        job_id,
+                        worker_id, "a worker's copy of a disc cannot be named to it"
+                    );
+                }
+                source
+            }
+        };
         self.leases.grant(
             worker_id,
             JobGrant {
@@ -1450,6 +1525,7 @@ impl LinkJobs {
             slice_units: None,
             drive: None,
             resource: None,
+            kept,
         }
     }
 
@@ -1672,6 +1748,7 @@ impl LinkJobs {
                     slice_units,
                     drive,
                     resource: _,
+                    kept,
                 } => Push::Job {
                     job,
                     handle,
@@ -1680,6 +1757,7 @@ impl LinkJobs {
                     slice_units,
                     drive,
                     resource: Some(PREVIEW_RESOURCE.to_owned()),
+                    kept,
                 },
                 other => other,
             };
@@ -1779,6 +1857,7 @@ impl LinkJobs {
                 generation: start.generation,
                 fingerprint: Some(start.fingerprint),
             }),
+            kept: None,
         }
     }
 
@@ -1939,6 +2018,8 @@ impl LinkJobs {
                 false,
                 file_needs(served).get(path).copied().unwrap_or_default(),
             ),
+            // Its worker holds it: there is no file of it here.
+            TranscodeSource::Kept(_) => return Err(unknown()),
         };
         let open_path = path.to_path_buf();
         let opened = self
@@ -2570,7 +2651,7 @@ impl LinkJobs {
             // there; the worker frees the drive only after its answer.
             self.registry
                 .drive_job_ended(worker_id, &start.drive_id, pass.job());
-            held_reads::read_ended(sink, worker_id, pass.job(), pass.run(), &start.files, report).await
+            held_reads::read_ended(sink, worker_id, &start, report).await
         } else {
             sink.pass_ended(worker_id, pass.job(), pass.run(), pass_end(report))
                 .await
