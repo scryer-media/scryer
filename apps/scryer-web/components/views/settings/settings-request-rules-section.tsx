@@ -31,7 +31,7 @@ import {
 } from "@/components/views/settings/rule-pane-section";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { formatUiDateTime } from "@/lib/utils/date-format";
-import { resolveFacetId } from "@/lib/facets/visibility";
+import { requestPreviewSearchFacet } from "@/lib/utils/request-rule-preview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -641,13 +641,13 @@ function RequestPreviewPanel({
 
   const selectedLibrary =
     libraries.find((library) => library.id === previewSample.libraryId) ?? null;
-  const facet = resolveFacetId(selectedLibrary?.facet);
+  const facet = requestPreviewSearchFacet(selectedLibrary);
 
   // The metadata search is a network call per keystroke otherwise, and the
   // author is typing a title rather than driving a live filter.
   React.useEffect(() => {
     const trimmed = titleQuery.trim();
-    // Without a library there is no kind of title to search for.
+    // A library of an unknown facet has no kind of title to search for.
     if (!facet || trimmed.length < TITLE_SEARCH_MIN_LENGTH) {
       setTitleResults([]);
       return;
