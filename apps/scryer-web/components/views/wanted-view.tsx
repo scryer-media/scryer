@@ -23,6 +23,11 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { Translate } from "@/components/root/types";
 import { buildViewPath } from "@/lib/utils/routing";
+import {
+  wantedDecisionText,
+  wantedDecisionTone,
+  type WantedDecisionTone,
+} from "@/lib/utils/wanted-decision-code";
 import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
@@ -188,34 +193,6 @@ function formatWantedStatus(status: WantedStatus, t: Translate) {
   return t(key[status]);
 }
 
-function formatWantedDecisionCode(code: string, t: Translate) {
-  const key = {
-    eligible: "wanted.decision.eligible",
-    title_mismatch: "wanted.decision.titleMismatch",
-    title_year_mismatch: "wanted.decision.titleYearMismatch",
-    episodic_release_for_movie: "wanted.decision.episodicReleaseForMovie",
-    episode_mismatch: "wanted.decision.episodeMismatch",
-    category_mismatch: "wanted.decision.categoryMismatch",
-    ambiguous_identity: "wanted.decision.ambiguousIdentity",
-    quality_blocked: "wanted.decision.qualityBlocked",
-    episode_availability_blocked: "wanted.decision.episodeAvailabilityBlocked",
-    minimum_seeders: "wanted.decision.minimumSeeders",
-    pack_below_missing_threshold: "wanted.decision.packBelowMissingThreshold",
-    pack_for_single_episode: "wanted.decision.packForSingleEpisode",
-    upgrade_rejected: "wanted.decision.upgradeRejected",
-    pending_delay: "wanted.decision.pendingDelay",
-    already_active: "wanted.decision.alreadyActive",
-    queued_item_blocks_upgrade: "wanted.decision.queuedItemBlocksUpgrade",
-    held_for_other_profile: "wanted.decision.heldForOtherProfile",
-    accept_initial: "wanted.decision.acceptInitial",
-    accept_upgrade: "wanted.decision.acceptUpgrade",
-    reject_insufficient_delta: "wanted.decision.rejectInsufficientDelta",
-    reject_cooldown: "wanted.decision.rejectCooldown",
-    reject_not_allowed: "wanted.decision.rejectNotAllowed",
-  }[code];
-  return key ? t(key) : code;
-}
-
 function wantedItemContext(item: WantedItem, t: Translate) {
   if (item.mediaType === "SERIES_MOVIE") {
     return t("wanted.context.seriesMovie");
@@ -314,50 +291,20 @@ function statusBadge(status: WantedStatus, t: Translate) {
   );
 }
 
+const DECISION_TONE_CLASSES: Record<WantedDecisionTone, string> = {
+  neutral: "bg-muted text-muted-foreground",
+  success: "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]",
+  warning: "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
+  danger:
+    "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
+};
+
 function decisionBadge(code: string, t: Translate) {
-  const colors: Record<string, string> = {
-    eligible:
-      "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]",
-    title_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    title_year_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    episodic_release_for_movie:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    episode_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    category_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    ambiguous_identity:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    quality_blocked:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    upgrade_rejected:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
-    pending_delay:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
-    already_active: "bg-muted text-muted-foreground",
-    held_for_other_profile: "bg-muted text-muted-foreground",
-    download_client_unavailable:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
-    repack_group_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    accept_initial:
-      "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]",
-    accept_upgrade:
-      "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]",
-    reject_insufficient_delta:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    reject_cooldown:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
-    reject_not_allowed:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-  };
   return (
     <span
-      className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${colors[code] ?? "bg-muted text-muted-foreground"}`}
+      className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${DECISION_TONE_CLASSES[wantedDecisionTone(code)]}`}
     >
-      {formatWantedDecisionCode(code, t)}
+      {wantedDecisionText(code, t)}
     </span>
   );
 }
@@ -1036,7 +983,7 @@ function WantedItemsCard({
                       </span>
                       <span className="text-foreground">
                         {item.latestReleaseDecision
-                          ? formatWantedDecisionCode(
+                          ? wantedDecisionText(
                               item.latestReleaseDecision.decisionCode,
                               t,
                             )
