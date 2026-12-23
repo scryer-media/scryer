@@ -34,6 +34,19 @@ test("Fix Match searches movies as movies, and series and anime as series", () =
   }
 });
 
+test("Fix Match does not search for a title whose facet is unknown", () => {
+  for (const facet of ["MUSIC", "", null, undefined]) {
+    assert.equal(
+      buildFixTitleMatchSearchVariables("Quiet Meridian", facet),
+      null,
+    );
+  }
+  assert.notEqual(
+    fixTitleMatchDialogIdentity({ id: "title-1", facet: "MUSIC" }),
+    fixTitleMatchDialogIdentity({ id: "title-1", facet: "SERIES" }),
+  );
+});
+
 test("Fix Match dialog identity is stable across equivalent title objects", () => {
   assert.equal(
     fixTitleMatchDialogIdentity({ id: "movie-1", facet: "MOVIE" }),

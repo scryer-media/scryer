@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { discoveryItemFacet } from "../utils/discovery-actions.ts";
 import {
+  catalogRedirectView,
   combineHiddenFacets,
   filterVisibleFacets,
   hiddenFacetsFromUiSettings,
@@ -10,6 +11,7 @@ import {
   hideUnusableCatalogFacets,
   isFacetVisible,
   NO_HIDDEN_FACETS,
+  resolveFacetId,
   visibleFacetOr,
   visibleFacets,
   visibleFacetValues,
@@ -159,4 +161,28 @@ test("catalog entries leave the facets the user has no use for", () => {
     ]).size,
     1,
   );
+});
+
+test("a value that names no known facet resolves to no facet", () => {
+  for (const [value, facet] of [
+    ["MOVIE", "MOVIE"],
+    ["movies", "MOVIE"],
+    ["series", "SERIES"],
+    [" Anime ", "ANIME"],
+  ] as const) {
+    assert.equal(resolveFacetId(value), facet);
+  }
+  for (const value of ["MUSIC", "constructor", "", " ", null, undefined]) {
+    assert.equal(resolveFacetId(value), null);
+  }
+});
+
+test("an unknown or hidden catalog opens the first visible one instead", () => {
+  const moviesHidden = hiddenFacetsFromUiSettings(["MOVIES"]);
+  for (const view of ["movies", "series", "anime"]) {
+    assert.equal(catalogRedirectView(view, NO_HIDDEN_FACETS), null);
+  }
+  assert.equal(catalogRedirectView("anime", ANIME_HIDDEN), "movies");
+  assert.equal(catalogRedirectView("music", NO_HIDDEN_FACETS), "movies");
+  assert.equal(catalogRedirectView("music", moviesHidden), "series");
 });
