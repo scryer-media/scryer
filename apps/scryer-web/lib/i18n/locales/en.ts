@@ -5054,6 +5054,8 @@ const en: LocaleDictionary = {
   "nav.group.overview": "Overview",
   "nav.group.catalogs": "Catalogs",
   "nav.group.discover": "Discover",
+  "discovery.requesterEmpty":
+    "There is nothing to browse here yet. Search for something to watch and request it.",
   "nav.group.requests": "Requests",
   "nav.group.automation": "Automation",
   "nav.group.integrations": "Integrations",
@@ -6831,6 +6833,11 @@ const en: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Movies: {{movies}}",
   "search.adding": "Adding…",
   "search.request": "Request",
+  "search.requesterPrompt": "Search for something to watch…",
+  "search.requesterHint":
+    "Type at least 2 characters of a title, then request what you want to watch.",
+  "search.requesterNoMatches":
+    "Can't find it? Check the spelling or try another title.",
   "search.requesting": "Requesting…",
   "search.facetMovie": "Movie",
   "search.facetSeries": "Series",
@@ -9999,6 +10006,9 @@ const en: LocaleDictionary = {
   "nav.requests": "Requests",
   "requests.empty": "No pending requests for this filter.",
   "requests.emptyMine": "No requests for this filter.",
+  "requests.requesterPreflightDeny": "This request would be declined.",
+  "requests.requesterEmpty":
+    "You have not requested anything yet. Find something you want to watch and request it.",
   "requests.mode.admin": "Queue",
   "requests.mode.mine": "Mine",
   "requests.approve": "Approve",
@@ -14950,15 +14960,21 @@ const en: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Welcome to Scryer",
   "tours.onboarding.welcome.body":
     "Scryer finds, downloads and organizes your movies, series and anime. Here is a quick look around; you can skip it at any time.",
+  "tours.onboarding.welcome.requesterBody":
+    "Find something to watch and request it. Here is a quick look around; you can skip it at any time.",
   "tours.onboarding.search.title": "Search everything",
   "tours.onboarding.search.body":
     "Find a title, a setting or an action from anywhere. Press ⌘K or Ctrl+K to open search from the keyboard.",
+  "tours.onboarding.search.requesterBody":
+    "Find a title from anywhere and request it. Press ⌘K or Ctrl+K to open search from the keyboard.",
   "tours.onboarding.libraries.title": "Your libraries",
   "tours.onboarding.libraries.body":
     "Movies, series and anime each have a library: what you have, what is missing and what is on its way.",
   "tours.onboarding.discover.title": "Discover and request",
   "tours.onboarding.discover.body":
     "Browse suggestions drawn from your libraries, request a title, and follow each request in Requests.",
+  "tours.onboarding.discover.requesterBody":
+    "Browse suggestions, request a title, and follow each request in My Requests.",
   "tours.onboarding.lists.title": "Lists",
   "tours.onboarding.lists.body":
     "Follow lists from providers such as Trakt or your Plex watchlist. Scryer keeps them in sync and adds or requests their titles for you.",

@@ -46,6 +46,38 @@ export type PermissionUser = {
   libraryPermissions: LibraryPermissionGrant[];
 };
 
+/** The library permissions a request-only user may hold. */
+const REQUESTER_LIBRARY_PERMISSIONS: ReadonlySet<LibraryPermission> = new Set([
+  LIBRARY_PERMISSIONS.request,
+  LIBRARY_PERMISSIONS.autoApproveRequests,
+]);
+
+/**
+ * Whether this user can request media and do nothing else: no app permission,
+ * a request grant (with or without auto-approval) on at least one library, and
+ * no other permission on any library.
+ *
+ * These users get the discovery-first interface. This chooses a presentation
+ * only. It grants and removes no access; every other permission check still
+ * applies on its own.
+ */
+export function isRequestOnlyUser(
+  user: PermissionUser | null | undefined,
+): boolean {
+  if (!user || user.appPermissions.length > 0) {
+    return false;
+  }
+  const permissions = user.libraryPermissions.flatMap(
+    (grant) => grant.permissions,
+  );
+  return (
+    permissions.length > 0 &&
+    permissions.every((permission) =>
+      REQUESTER_LIBRARY_PERMISSIONS.has(permission),
+    )
+  );
+}
+
 type RawLibraryPermissionGrant = {
   libraryId?: unknown;
   permissions?: readonly unknown[] | null;

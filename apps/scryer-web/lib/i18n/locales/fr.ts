@@ -4841,6 +4841,9 @@ const fr: LocaleDictionary = {
   "nav.requests": "Demandes",
   "requests.empty": "Aucune demande en attente pour ce filtre.",
   "requests.emptyMine": "Aucune demande pour ce filtre.",
+  "requests.requesterPreflightDeny": "Cette demande serait refusée.",
+  "requests.requesterEmpty":
+    "Vous n'avez encore rien demandé. Trouvez quelque chose à regarder et demandez-le.",
   "requests.mode.admin": "File d'attente",
   "requests.mode.mine": "Les miennes",
   "requests.approve": "Approuver",
@@ -4869,6 +4872,8 @@ const fr: LocaleDictionary = {
   "nav.group.overview": "Vue d’ensemble",
   "nav.group.catalogs": "Catalogues",
   "nav.group.discover": "Découvrir",
+  "discovery.requesterEmpty":
+    "Il n'y a encore rien à parcourir ici. Recherchez quelque chose à regarder et demandez-le.",
   "nav.group.requests": "Demandes",
   "nav.group.automation": "Automatisation",
   "nav.group.integrations": "Intégrations",
@@ -6799,6 +6804,11 @@ const fr: LocaleDictionary = {
   "search.unavailable": "Indisponible",
   "search.configureAdd": "Configurer les options d'ajout",
   "search.request": "Demander",
+  "search.requesterPrompt": "Rechercher quelque chose à regarder…",
+  "search.requesterHint":
+    "Saisissez au moins 2 caractères d'un titre, puis demandez ce que vous voulez regarder.",
+  "search.requesterNoMatches":
+    "Introuvable ? Vérifiez l'orthographe ou essayez un autre titre.",
   "search.requesting": "Demande en cours…",
   "search.addConfigLibrary": "Bibliothèque",
   "search.addConfigQualityProfile": "Profil de qualité",
@@ -15250,15 +15260,21 @@ const fr: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Bienvenue dans Scryer",
   "tours.onboarding.welcome.body":
     "Scryer trouve, télécharge et range vos films, séries et anime. Voici un petit tour d'horizon ; vous pouvez le passer à tout moment.",
+  "tours.onboarding.welcome.requesterBody":
+    "Trouvez quelque chose à regarder et demandez-le. Voici une visite rapide ; vous pouvez la passer à tout moment.",
   "tours.onboarding.search.title": "Rechercher partout",
   "tours.onboarding.search.body":
     "Trouvez un titre, un réglage ou une action depuis n'importe où. Appuyez sur ⌘K ou Ctrl+K pour ouvrir la recherche au clavier.",
+  "tours.onboarding.search.requesterBody":
+    "Trouvez un titre depuis n'importe où et demandez-le. Appuyez sur ⌘K ou Ctrl+K pour ouvrir la recherche au clavier.",
   "tours.onboarding.libraries.title": "Vos bibliothèques",
   "tours.onboarding.libraries.body":
     "Films, séries et anime ont chacun leur bibliothèque : ce que vous avez, ce qui manque et ce qui arrive.",
   "tours.onboarding.discover.title": "Découvrir et demander",
   "tours.onboarding.discover.body":
     "Parcourez des suggestions tirées de vos bibliothèques, demandez un titre et suivez chaque demande dans Demandes.",
+  "tours.onboarding.discover.requesterBody":
+    "Parcourez les suggestions, demandez un titre et suivez chaque demande dans Mes demandes.",
   "tours.onboarding.lists.title": "Listes",
   "tours.onboarding.lists.body":
     "Suivez des listes de fournisseurs comme Trakt ou votre watchlist Plex. Scryer les garde synchronisées et ajoute ou demande leurs titres pour vous.",

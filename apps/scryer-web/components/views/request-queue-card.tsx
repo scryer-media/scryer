@@ -101,9 +101,12 @@ const statusPresentation = {
 export function RequestQueueStatus({
   status,
   id,
+  labelKey,
 }: {
   status: MediaRequestRecord["status"];
   id?: string;
+  /** Replaces the status's own label. */
+  labelKey?: string;
 }) {
   const t = useTranslate();
   const presentation = statusPresentation[status];
@@ -118,7 +121,7 @@ export function RequestQueueStatus({
       )}
     >
       <Icon className="h-3 w-3" aria-hidden="true" />
-      {presentation ? t(presentation.label) : status}
+      {labelKey ? t(labelKey) : presentation ? t(presentation.label) : status}
     </span>
   );
 }

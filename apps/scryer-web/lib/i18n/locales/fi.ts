@@ -5105,6 +5105,8 @@ const fi: LocaleDictionary = {
   "nav.group.overview": "Yleiskatsaus",
   "nav.group.catalogs": "Luettelot",
   "nav.group.discover": "Löydä",
+  "discovery.requesterEmpty":
+    "Täällä ei ole vielä mitään selattavaa. Etsi katsottavaa ja pyydä sitä.",
   "nav.group.requests": "Pyynnöt",
   "nav.group.automation": "Automaatio",
   "nav.group.integrations": "Integraatiot",
@@ -6919,6 +6921,11 @@ const fi: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Elokuvat: {{movies}}",
   "search.adding": "Lisätään…",
   "search.request": "Pyydä",
+  "search.requesterPrompt": "Etsi katsottavaa…",
+  "search.requesterHint":
+    "Kirjoita vähintään 2 merkkiä nimestä ja pyydä sitten, mitä haluat katsoa.",
+  "search.requesterNoMatches":
+    "Etkö löydä sitä? Tarkista oikeinkirjoitus tai kokeile toista nimeä.",
   "search.requesting": "Pyydetään…",
   "search.facetMovie": "Elokuva",
   "search.facetSeries": "Sarja",
@@ -10162,6 +10169,9 @@ const fi: LocaleDictionary = {
   "nav.requests": "Pyynnöt",
   "requests.empty": "Tällä suodattimella ei ole odottavia pyyntöjä.",
   "requests.emptyMine": "Tällä suodattimella ei ole pyyntöjä.",
+  "requests.requesterPreflightDeny": "Tämä pyyntö hylättäisiin.",
+  "requests.requesterEmpty":
+    "Et ole vielä pyytänyt mitään. Etsi jotain, jonka haluat katsoa, ja pyydä sitä.",
   "requests.mode.admin": "Jono",
   "requests.mode.mine": "Omat",
   "requests.approve": "Hyväksy",
@@ -15203,15 +15213,21 @@ const fi: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Tervetuloa Scryeriin",
   "tours.onboarding.welcome.body":
     "Scryer löytää, lataa ja järjestää elokuvasi, sarjasi ja animesi. Tässä on nopea esittely; voit ohittaa sen milloin tahansa.",
+  "tours.onboarding.welcome.requesterBody":
+    "Etsi katsottavaa ja pyydä sitä. Tässä on lyhyt esittely; voit ohittaa sen milloin tahansa.",
   "tours.onboarding.search.title": "Hae kaikkea",
   "tours.onboarding.search.body":
     "Löydä nimike, asetus tai toiminto mistä tahansa. Avaa haku näppäimistöltä painamalla ⌘K tai Ctrl+K.",
+  "tours.onboarding.search.requesterBody":
+    "Etsi nimike mistä tahansa ja pyydä sitä. Avaa haku näppäimistöllä painamalla ⌘K tai Ctrl+K.",
   "tours.onboarding.libraries.title": "Kirjastosi",
   "tours.onboarding.libraries.body":
     "Elokuvilla, sarjoilla ja animella on kullakin oma kirjasto: mitä sinulla on, mitä puuttuu ja mitä on tulossa.",
   "tours.onboarding.discover.title": "Löydä ja pyydä",
   "tours.onboarding.discover.body":
     "Selaa kirjastoihisi perustuvia ehdotuksia, pyydä nimikettä ja seuraa jokaista pyyntöä Pyynnöt-näkymässä.",
+  "tours.onboarding.discover.requesterBody":
+    "Selaa ehdotuksia, pyydä nimikettä ja seuraa pyyntöjäsi kohdassa Omat pyynnöt.",
   "tours.onboarding.lists.title": "Listat",
   "tours.onboarding.lists.body":
     "Seuraa listoja esimerkiksi Traktista tai Plexin katselulistaltasi. Scryer pitää ne synkronoituina ja lisää tai pyytää niiden nimikkeet puolestasi.",

@@ -5099,6 +5099,8 @@ const uk: LocaleDictionary = {
   "nav.group.overview": "Огляд",
   "nav.group.catalogs": "Каталоги",
   "nav.group.discover": "Рекомендації",
+  "discovery.requesterEmpty":
+    "Тут поки нічого переглядати. Знайдіть, що подивитися, і надішліть запит.",
   "nav.group.requests": "Запити",
   "nav.group.automation": "Автоматизація",
   "nav.group.integrations": "Інтеграції",
@@ -6956,6 +6958,11 @@ const uk: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Фільми: {{movies}}",
   "search.adding": "Додавання…",
   "search.request": "Запитати",
+  "search.requesterPrompt": "Знайдіть, що подивитися…",
+  "search.requesterHint":
+    "Введіть щонайменше 2 символи назви, а потім надішліть запит на те, що хочете подивитися.",
+  "search.requesterNoMatches":
+    "Не знайшли? Перевірте написання або спробуйте іншу назву.",
   "search.requesting": "Надсилання запиту…",
   "search.facetMovie": "Фільм",
   "search.facetSeries": "Серіал",
@@ -10198,6 +10205,9 @@ const uk: LocaleDictionary = {
   "nav.requests": "Запити",
   "requests.empty": "Немає запитів в очікуванні для цього фільтра.",
   "requests.emptyMine": "Немає запитів для цього фільтра.",
+  "requests.requesterPreflightDeny": "Цей запит було б відхилено.",
+  "requests.requesterEmpty":
+    "Ви ще нічого не запитували. Знайдіть, що хочете подивитися, і надішліть запит.",
   "requests.mode.admin": "Черга",
   "requests.mode.mine": "Мої",
   "requests.approve": "Схвалити",
@@ -15286,15 +15296,21 @@ const uk: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Ласкаво просимо до Scryer",
   "tours.onboarding.welcome.body":
     "Scryer знаходить, завантажує й упорядковує ваші фільми, серіали та аніме. Ось короткий огляд; його можна пропустити будь-коли.",
+  "tours.onboarding.welcome.requesterBody":
+    "Знайдіть, що подивитися, і надішліть запит. Ось короткий огляд; його можна пропустити будь-коли.",
   "tours.onboarding.search.title": "Шукайте все",
   "tours.onboarding.search.body":
     "Знаходьте тайтл, налаштування чи дію звідусіль. Натисніть ⌘K або Ctrl+K, щоб відкрити пошук із клавіатури.",
+  "tours.onboarding.search.requesterBody":
+    "Знаходьте тайтли звідусіль і надсилайте запити. Натисніть ⌘K або Ctrl+K, щоб відкрити пошук із клавіатури.",
   "tours.onboarding.libraries.title": "Ваші бібліотеки",
   "tours.onboarding.libraries.body":
     "Фільми, серіали й аніме мають кожен свою бібліотеку: що у вас є, чого бракує і що вже в дорозі.",
   "tours.onboarding.discover.title": "Рекомендації й запити",
   "tours.onboarding.discover.body":
     "Переглядайте пропозиції на основі ваших бібліотек, запитуйте тайтли й стежте за кожним запитом у «Запитах».",
+  "tours.onboarding.discover.requesterBody":
+    "Переглядайте рекомендації, запитуйте тайтли та стежте за кожним запитом у розділі «Мої запити».",
   "tours.onboarding.lists.title": "Списки",
   "tours.onboarding.lists.body":
     "Стежте за списками від постачальників, як-от Trakt, або за своїм списком перегляду Plex. Scryer синхронізує їх і додає чи запитує їхні тайтли за вас.",

@@ -4601,6 +4601,8 @@ const zh_CN: LocaleDictionary = {
   "nav.requests": "请求",
   "requests.empty": "此筛选条件下没有待处理的请求。",
   "requests.emptyMine": "此筛选条件下没有您的请求。",
+  "requests.requesterPreflightDeny": "此请求将被拒绝。",
+  "requests.requesterEmpty": "你还没有请求任何内容。找到想看的内容并提交请求。",
   "requests.mode.admin": "队列",
   "requests.mode.mine": "我的请求",
   "requests.approve": "批准",
@@ -4629,6 +4631,8 @@ const zh_CN: LocaleDictionary = {
   "nav.group.overview": "概览",
   "nav.group.catalogs": "目录",
   "nav.group.discover": "探索",
+  "discovery.requesterEmpty":
+    "这里还没有可浏览的内容。搜索想看的内容并提交请求。",
   "nav.group.requests": "请求",
   "nav.group.automation": "自动化",
   "nav.group.integrations": "集成",
@@ -6311,6 +6315,9 @@ const zh_CN: LocaleDictionary = {
   "search.unavailable": "不可用",
   "search.configureAdd": "配置添加选项",
   "search.request": "请求",
+  "search.requesterPrompt": "搜索想看的内容…",
+  "search.requesterHint": "输入片名中的至少 2 个字符，然后请求你想看的内容。",
+  "search.requesterNoMatches": "找不到？请检查拼写或尝试其他片名。",
   "search.requesting": "请求中…",
   "search.addConfigLibrary": "媒体库",
   "search.addConfigQualityProfile": "质量配置",
@@ -13409,15 +13416,21 @@ const zh_CN: LocaleDictionary = {
   "tours.onboarding.welcome.title": "欢迎使用 Scryer",
   "tours.onboarding.welcome.body":
     "Scryer 会查找、下载并整理你的电影、剧集和动画。下面带你快速了解一下，随时可以跳过。",
+  "tours.onboarding.welcome.requesterBody":
+    "找到想看的内容并提交请求。下面带你快速了解一下，你可以随时跳过。",
   "tours.onboarding.search.title": "搜索一切",
   "tours.onboarding.search.body":
     "在任何地方查找影视、设置或操作。按 ⌘K 或 Ctrl+K 可用键盘打开搜索。",
+  "tours.onboarding.search.requesterBody":
+    "随时随地查找影片并提交请求。按 ⌘K 或 Ctrl+K 即可用键盘打开搜索。",
   "tours.onboarding.libraries.title": "你的媒体库",
   "tours.onboarding.libraries.body":
     "电影、剧集和动画各有一个媒体库：已有的、缺少的和正在获取的都在这里。",
   "tours.onboarding.discover.title": "发现与请求",
   "tours.onboarding.discover.body":
     "浏览基于你媒体库的推荐，请求影视，并在“请求”中跟踪每个请求。",
+  "tours.onboarding.discover.requesterBody":
+    "浏览推荐、请求影片，并在“我的请求”中跟踪每个请求。",
   "tours.onboarding.lists.title": "列表",
   "tours.onboarding.lists.body":
     "关注 Trakt 或你的 Plex 待看列表等来源的列表。Scryer 会保持同步，并为你添加或请求其中的影视。",

@@ -328,10 +328,12 @@ function TourTrail({
       className="flex flex-wrap items-center gap-x-1 text-xs font-medium text-muted-foreground"
       data-slot="tour-trail"
     >
-      <span>{t(`nav.group.${path.section}`)}</span>
+      {path.section ? <span>{t(`nav.group.${path.section}`)}</span> : null}
       {path.hops.map((hop, hopIndex) => (
         <React.Fragment key={hop.route}>
-          <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+          {path.section || hopIndex > 0 ? (
+            <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+          ) : null}
           <span className={cn(hopIndex === current && "text-primary")}>
             {t(hop.labelKey)}
           </span>

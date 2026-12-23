@@ -4750,6 +4750,9 @@ const ko: LocaleDictionary = {
   "nav.requests": "요청",
   "requests.empty": "이 필터에 해당하는 대기 중인 요청이 없습니다.",
   "requests.emptyMine": "이 필터에 해당하는 요청이 없습니다.",
+  "requests.requesterPreflightDeny": "이 요청은 거절됩니다.",
+  "requests.requesterEmpty":
+    "아직 요청한 항목이 없습니다. 보고 싶은 작품을 찾아 요청하세요.",
   "requests.mode.admin": "대기열",
   "requests.mode.mine": "내 요청",
   "requests.approve": "승인",
@@ -4778,6 +4781,8 @@ const ko: LocaleDictionary = {
   "nav.group.overview": "개요",
   "nav.group.catalogs": "카탈로그",
   "nav.group.discover": "둘러보기",
+  "discovery.requesterEmpty":
+    "아직 둘러볼 항목이 없습니다. 볼 만한 작품을 검색해 요청하세요.",
   "nav.group.requests": "요청",
   "nav.group.automation": "자동화",
   "nav.group.integrations": "연동",
@@ -6576,6 +6581,11 @@ const ko: LocaleDictionary = {
   "search.unavailable": "사용할 수 없음",
   "search.configureAdd": "추가 옵션 설정",
   "search.request": "요청",
+  "search.requesterPrompt": "볼 만한 작품 검색…",
+  "search.requesterHint":
+    "제목을 2자 이상 입력한 다음 보고 싶은 작품을 요청하세요.",
+  "search.requesterNoMatches":
+    "찾을 수 없나요? 철자를 확인하거나 다른 제목으로 검색해 보세요.",
   "search.requesting": "요청 중…",
   "search.addConfigLibrary": "라이브러리",
   "search.addConfigQualityProfile": "품질 프로필",
@@ -14551,15 +14561,21 @@ const ko: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Scryer에 오신 것을 환영합니다",
   "tours.onboarding.welcome.body":
     "Scryer는 영화, 시리즈, 애니메이션을 찾아 다운로드하고 정리합니다. 간단히 둘러보겠습니다. 언제든지 건너뛸 수 있습니다.",
+  "tours.onboarding.welcome.requesterBody":
+    "볼 만한 작품을 찾아 요청하세요. 간단히 둘러보겠습니다. 언제든지 건너뛸 수 있습니다.",
   "tours.onboarding.search.title": "무엇이든 검색",
   "tours.onboarding.search.body":
     "어디서든 타이틀, 설정, 작업을 찾을 수 있습니다. ⌘K 또는 Ctrl+K를 눌러 키보드로 검색을 여세요.",
+  "tours.onboarding.search.requesterBody":
+    "어디서나 작품을 찾아 요청하세요. ⌘K 또는 Ctrl+K를 누르면 키보드로 검색을 열 수 있습니다.",
   "tours.onboarding.libraries.title": "라이브러리",
   "tours.onboarding.libraries.body":
     "영화, 시리즈, 애니메이션마다 라이브러리가 있어 보유한 것, 없는 것, 받는 중인 것을 보여 줍니다.",
   "tours.onboarding.discover.title": "탐색과 요청",
   "tours.onboarding.discover.body":
     "라이브러리를 바탕으로 한 추천을 둘러보고 타이틀을 요청한 뒤, 각 요청은 요청 메뉴에서 확인하세요.",
+  "tours.onboarding.discover.requesterBody":
+    "추천 작품을 둘러보고 요청한 뒤 내 요청에서 진행 상황을 확인하세요.",
   "tours.onboarding.lists.title": "목록",
   "tours.onboarding.lists.body":
     "Trakt나 Plex 관심 목록 같은 제공자의 목록을 팔로우하세요. Scryer가 동기화를 유지하고 해당 타이틀을 추가하거나 요청합니다.",

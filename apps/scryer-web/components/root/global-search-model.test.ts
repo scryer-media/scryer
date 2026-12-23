@@ -447,6 +447,7 @@ test("buildMetadataSearchActionState preserves add, request, cataloged, and unav
     }),
     {
       isInCatalog: true,
+      isRequested: false,
       isUnavailable: false,
       opensRequestDialog: false,
       disabled: true,
@@ -1030,4 +1031,31 @@ test("a hidden facet gets no remote results and no remote section", () => {
     sections.map((facet) => facet.id),
     ["MOVIE", "SERIES"],
   );
+});
+
+test("a title the viewer already asked for shows how the request stands", () => {
+  const stateFor = (
+    overrides: Partial<Parameters<typeof buildMetadataSearchActionState>[0]>,
+  ) =>
+    buildMetadataSearchActionState({
+      isInCatalog: false,
+      canAdd: false,
+      canRequest: false,
+      resultName: "Example",
+      t,
+      ...overrides,
+    });
+
+  const asked = stateFor({ ownRequestState: "PENDING", requestOnly: true });
+  assert.equal(asked.isRequested, true);
+  assert.equal(asked.isUnavailable, false);
+  assert.equal(asked.disabled, true);
+
+  // Another library can still be asked.
+  const askable = stateFor({ ownRequestState: "PENDING", canRequest: true });
+  assert.equal(askable.isRequested, false);
+  assert.equal(askable.opensRequestDialog, true);
+  assert.equal(askable.disabled, false);
+
+  assert.equal(stateFor({}).isUnavailable, true);
 });

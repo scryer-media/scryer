@@ -5020,6 +5020,8 @@ const tr: LocaleDictionary = {
   "nav.group.overview": "Genel bakış",
   "nav.group.catalogs": "Kataloglar",
   "nav.group.discover": "Keşfet",
+  "discovery.requesterEmpty":
+    "Burada henüz göz atılacak bir şey yok. İzleyecek bir şey arayın ve isteyin.",
   "nav.group.requests": "İstekler",
   "nav.group.automation": "Otomasyon",
   "nav.group.integrations": "Entegrasyonlar",
@@ -6819,6 +6821,11 @@ const tr: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Filmler: {{movies}}",
   "search.adding": "Ekleniyor…",
   "search.request": "İste",
+  "search.requesterPrompt": "İzleyecek bir şey arayın…",
+  "search.requesterHint":
+    "Bir başlığın en az 2 karakterini yazın, ardından izlemek istediğinizi isteyin.",
+  "search.requesterNoMatches":
+    "Bulamadınız mı? Yazımı kontrol edin veya başka bir başlık deneyin.",
   "search.requesting": "İsteniyor…",
   "search.facetMovie": "Film",
   "search.facetSeries": "Dizi",
@@ -10026,6 +10033,9 @@ const tr: LocaleDictionary = {
   "nav.requests": "İstekler",
   "requests.empty": "Bu filtre için bekleyen istek yok.",
   "requests.emptyMine": "Bu filtre için istek yok.",
+  "requests.requesterPreflightDeny": "Bu istek reddedilirdi.",
+  "requests.requesterEmpty":
+    "Henüz bir şey istemediniz. İzlemek istediğiniz bir şey bulun ve isteyin.",
   "requests.mode.admin": "Kuyruk",
   "requests.mode.mine": "Benimkiler",
   "requests.approve": "Onayla",
@@ -15001,15 +15011,21 @@ const tr: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Scryer'a hoş geldiniz",
   "tours.onboarding.welcome.body":
     "Scryer filmlerinizi, dizilerinizi ve animelerinizi bulur, indirir ve düzenler. İşte kısa bir tur; istediğiniz zaman atlayabilirsiniz.",
+  "tours.onboarding.welcome.requesterBody":
+    "İzleyecek bir şey bulun ve isteyin. İşte kısa bir tur; istediğiniz zaman atlayabilirsiniz.",
   "tours.onboarding.search.title": "Her şeyde arayın",
   "tours.onboarding.search.body":
     "Her yerden bir yapım, ayar veya eylem bulun. Aramayı klavyeden açmak için ⌘K veya Ctrl+K tuşlarına basın.",
+  "tours.onboarding.search.requesterBody":
+    "Her yerden bir başlık bulun ve isteyin. Aramayı klavyeden açmak için ⌘K veya Ctrl+K tuşlarına basın.",
   "tours.onboarding.libraries.title": "Kitaplıklarınız",
   "tours.onboarding.libraries.body":
     "Filmlerin, dizilerin ve animelerin her birinin bir kitaplığı var: neyiniz olduğu, neyin eksik olduğu ve neyin yolda olduğu.",
   "tours.onboarding.discover.title": "Keşfedin ve isteyin",
   "tours.onboarding.discover.body":
     "Kitaplıklarınızdan çıkarılan önerilere göz atın, bir yapım isteyin ve her isteği İstekler'den takip edin.",
+  "tours.onboarding.discover.requesterBody":
+    "Önerilere göz atın, bir başlık isteyin ve her isteği İsteklerim bölümünden takip edin.",
   "tours.onboarding.lists.title": "Listeler",
   "tours.onboarding.lists.body":
     "Trakt gibi sağlayıcılardan veya Plex izleme listenizden listeleri takip edin. Scryer onları eşitli tutar ve yapımlarını sizin için ekler veya ister.",

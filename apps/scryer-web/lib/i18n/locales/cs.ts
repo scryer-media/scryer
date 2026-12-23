@@ -1971,6 +1971,8 @@ const cs: LocaleDictionary = {
   "nav.group.overview": "Přehled",
   "nav.group.catalogs": "Katalogy",
   "nav.group.discover": "Objevovat",
+  "discovery.requesterEmpty":
+    "Zatím tu není co procházet. Vyhledejte, na co se chcete podívat, a požádejte o to.",
   "nav.group.requests": "Žádosti",
   "nav.group.automation": "Automatizace",
   "nav.group.integrations": "Integrace",
@@ -3775,6 +3777,11 @@ const cs: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Filmy: {{movies}}",
   "search.adding": "Přidávání…",
   "search.request": "Požádat",
+  "search.requesterPrompt": "Hledejte, na co se podívat…",
+  "search.requesterHint":
+    "Zadejte alespoň 2 znaky názvu a pak požádejte o to, co chcete vidět.",
+  "search.requesterNoMatches":
+    "Nemůžete to najít? Zkontrolujte pravopis nebo zkuste jiný název.",
   "search.requesting": "Odesílání žádosti…",
   "search.facetMovie": "Film",
   "search.facetSeries": "Seriál",
@@ -6978,6 +6985,9 @@ const cs: LocaleDictionary = {
   "nav.requests": "Žádosti",
   "requests.empty": "Pro tento filtr nejsou žádné čekající žádosti.",
   "requests.emptyMine": "Pro tento filtr nejsou žádné žádosti.",
+  "requests.requesterPreflightDeny": "Tato žádost by byla zamítnuta.",
+  "requests.requesterEmpty":
+    "Zatím jste o nic nepožádali. Najděte, na co se chcete podívat, a požádejte o to.",
   "requests.mode.admin": "Fronta",
   "requests.mode.mine": "Moje",
   "requests.approve": "Schválit",
@@ -14689,15 +14699,21 @@ const cs: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Vítejte ve Scryeru",
   "tours.onboarding.welcome.body":
     "Scryer vyhledává, stahuje a třídí vaše filmy, seriály a anime. Tady je krátká prohlídka; kdykoli ji můžete přeskočit.",
+  "tours.onboarding.welcome.requesterBody":
+    "Najděte, na co se chcete podívat, a požádejte o to. Tady je rychlá prohlídka; kdykoli ji můžete přeskočit.",
   "tours.onboarding.search.title": "Hledejte cokoli",
   "tours.onboarding.search.body":
     "Najděte titul, nastavení nebo akci odkudkoli. Stisknutím ⌘K nebo Ctrl+K otevřete hledání z klávesnice.",
+  "tours.onboarding.search.requesterBody":
+    "Najděte titul odkudkoli a požádejte o něj. Hledání otevřete z klávesnice pomocí ⌘K nebo Ctrl+K.",
   "tours.onboarding.libraries.title": "Vaše knihovny",
   "tours.onboarding.libraries.body":
     "Filmy, seriály a anime mají každé svou knihovnu: co máte, co chybí a co je na cestě.",
   "tours.onboarding.discover.title": "Objevujte a žádejte",
   "tours.onboarding.discover.body":
     "Procházejte návrhy podle svých knihoven, požádejte o titul a sledujte každou žádost v Žádostech.",
+  "tours.onboarding.discover.requesterBody":
+    "Procházejte návrhy, požádejte o titul a sledujte každou žádost v části Moje požadavky.",
   "tours.onboarding.lists.title": "Seznamy",
   "tours.onboarding.lists.body":
     "Sledujte seznamy od poskytovatelů, jako je Trakt nebo váš seznam Plex Watchlist. Scryer je udržuje synchronizované a jejich tituly za vás přidá nebo o ně požádá.",

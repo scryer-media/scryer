@@ -1412,6 +1412,7 @@ function AuthenticatedHomePage({
     [t, facetVisibility.facets],
   );
   const {
+    requestOnly,
     canViewCatalog,
     canManageTitle,
     canRequestMedia,
@@ -1553,6 +1554,7 @@ function AuthenticatedHomePage({
       canManageSystemSettings,
       canManageCatalogSettings,
       canManageLibrarySettings,
+      requestOnly,
     );
     // The catalog a user lands on must be one they have not hidden.
     const facet = facetForView(route.view)?.id;
@@ -1569,6 +1571,7 @@ function AuthenticatedHomePage({
     canResolveImports,
     canRequestMedia,
     canViewCatalog,
+    requestOnly,
   ]);
 
   const navigateToAccessibleDefault = useCallback(() => {
@@ -1724,6 +1727,12 @@ function AuthenticatedHomePage({
   }, [canAccessLists, navigateToAccessibleDefault, routeIsCanonical, view]);
 
   useEffect(() => {
+    if (routeIsCanonical && view === "api-explorer" && requestOnly) {
+      navigateToAccessibleDefault();
+    }
+  }, [navigateToAccessibleDefault, requestOnly, routeIsCanonical, view]);
+
+  useEffect(() => {
     if (!routeIsCanonical || view !== "activity" || canAccessActivity) {
       return;
     }
@@ -1787,7 +1796,7 @@ function AuthenticatedHomePage({
       return;
     }
 
-    if (canRequestMedia) {
+    if (canRequestMedia && !requestOnly) {
       navigateTo("requests");
       return;
     }
@@ -1812,6 +1821,7 @@ function AuthenticatedHomePage({
     contentSettingsSection,
     navigateTo,
     navigateToAccessibleDefault,
+    requestOnly,
     routeIsCanonical,
     view,
   ]);
@@ -1852,6 +1862,11 @@ function AuthenticatedHomePage({
       return;
     }
 
+    if (requestOnly) {
+      navigateToAccessibleDefault();
+      return;
+    }
+
     navigateTo(
       "settings",
       defaultSettingsSection(
@@ -1867,6 +1882,8 @@ function AuthenticatedHomePage({
     canManageUserAccounts,
     canManageUsers,
     navigateTo,
+    navigateToAccessibleDefault,
+    requestOnly,
     routeIsCanonical,
     settingsSection,
     view,
@@ -1917,7 +1934,7 @@ function AuthenticatedHomePage({
                         uiLanguage={uiLanguage}
                       >
                         <TourProvider user={authenticatedUser}>
-                          {smgVersionCompatibilityNotice ? (
+                          {smgVersionCompatibilityNotice && !requestOnly ? (
                             <SmgUpgradeBanner
                               notice={smgVersionCompatibilityNotice}
                               t={t}
@@ -1925,6 +1942,7 @@ function AuthenticatedHomePage({
                           ) : null}
 
                           {showSmgScryerUpdateReminder &&
+                          !requestOnly &&
                           smgScryerUpdateNotice &&
                           updateNoticeMatchesRunningVersion ? (
                             <SmgScryerUpdateBanner

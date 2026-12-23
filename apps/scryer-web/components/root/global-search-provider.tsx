@@ -4,6 +4,7 @@ import { useGlobalSearch } from "@/lib/hooks/use-global-search";
 import type { Facet } from "@/lib/types";
 import type { LocaleCode } from "@/lib/i18n";
 import type { OverviewTitleTarget, ViewId } from "@/components/root/types";
+import { RequesterProvider } from "@/lib/context/requester-context";
 import { SearchContext } from "@/lib/context/search-context";
 import type { AuthUser } from "@/lib/hooks/use-auth";
 
@@ -42,8 +43,10 @@ export function GlobalSearchProvider({
 
   return (
     <SearchContext.Provider value={searchState}>
-      <GrabbedReleaseToastListener onOpenOverview={onOpenOverview} />
-      {children}
+      <RequesterProvider user={authenticatedUser}>
+        <GrabbedReleaseToastListener onOpenOverview={onOpenOverview} />
+        {children}
+      </RequesterProvider>
     </SearchContext.Provider>
   );
 }

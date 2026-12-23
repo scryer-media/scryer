@@ -1,4 +1,8 @@
 import { useFacets } from "@/lib/facets/use-facets";
+import { useGlobalSearchCopy } from "@/components/root/use-global-search-copy";
+import { useRequester } from "@/lib/context/requester-context";
+import { metadataResultExternalIds } from "@/lib/utils/metadata-result-external-ids";
+import { requestKeysForExternalIds } from "@/lib/utils/own-request-state";
 import * as React from "react";
 import { useAuthenticatedAvatarSource } from "@/components/common/authenticated-avatar";
 import {
@@ -202,27 +206,8 @@ export const RootHeader = React.memo(function RootHeader({
   const canEnableFormLogin =
     effectiveFormLoginEnabled === false &&
     hasAnyAppPermission(user, [APP_PERMISSIONS.manageUsers]);
-  const searchTriggerPlaceholder = canViewCatalog
-    ? t("search.globalPlaceholder")
-    : t("search.globalPlaceholderNoLibrary");
-  const searchOverlayPlaceholder = canViewCatalog
-    ? t("search.overlayPlaceholder")
-    : t("search.overlayPlaceholderNoLibrary");
-  const searchSubtitle = canViewCatalog
-    ? t("search.subtitle")
-    : t("search.subtitleNoLibrary");
-  const searchMinimumQueryHint = canViewCatalog
-    ? t("search.minimumQueryHint")
-    : t("search.minimumQueryHintNoLibrary");
-  const searchEmptyHint = canViewCatalog
-    ? t("search.emptyHint")
-    : t("search.emptyHintNoLibrary");
-  const searchTipTitles = canViewCatalog
-    ? t("search.tipTitles")
-    : t("search.tipTitlesNoLibrary");
-  const searchTipTabs = canViewCatalog
-    ? t("search.tipTabs")
-    : t("search.tipTabsNoLibrary");
+  const requester = useRequester();
+  const searchCopy = useGlobalSearchCopy(canViewCatalog);
   const trimmedGlobalSearch = globalSearch.trim();
   const hasMinimumGlobalSearchQuery = trimmedGlobalSearch.length >= 2;
   const searchShortcutHint = React.useMemo(() => {
@@ -420,10 +405,10 @@ export const RootHeader = React.memo(function RootHeader({
       (canViewCatalog && catalogSearchLoading) ||
       metadataSearchLoading;
     if (!trimmedGlobalSearch) {
-      return searchSubtitle;
+      return searchCopy.subtitle;
     }
     if (!hasMinimumGlobalSearchQuery && routeCommandResults.length === 0) {
-      return searchMinimumQueryHint;
+      return searchCopy.minimumQueryHint;
     }
     if (isLoading) {
       return t("search.statusLoading", { query: trimmedGlobalSearch });
@@ -448,8 +433,8 @@ export const RootHeader = React.memo(function RootHeader({
     hasMinimumGlobalSearchQuery,
     metadataResultCount,
     metadataSearchLoading,
-    searchMinimumQueryHint,
-    searchSubtitle,
+    searchCopy.minimumQueryHint,
+    searchCopy.subtitle,
     searching,
     routeCommandResults.length,
     t,
@@ -1333,10 +1318,18 @@ export const RootHeader = React.memo(function RootHeader({
           result,
           requestableLibrariesByFacet[facet],
         );
+        const ownRequest = requester.presentationFor(
+          requestKeysForExternalIds(
+            metadataResultExternalIds(result, facet),
+            facet,
+          ),
+          requestPresentation.requestableLibraries,
+        );
         const {
           actionTitle,
           disabled,
           isInCatalog,
+          isRequested,
           isUnavailable,
           opensRequestDialog,
         } = buildMetadataSearchActionState({
@@ -1347,7 +1340,9 @@ export const RootHeader = React.memo(function RootHeader({
               rootFoldersByFacet[facet].some((rootFolder) =>
                 Boolean(rootFolder.path.trim()),
               )),
-          canRequest: requestPresentation.requestableLibraries.length > 0,
+          canRequest: ownRequest.requestableLibraries.length > 0,
+          ownRequestState: ownRequest.state,
+          requestOnly: requester.requestOnly,
           resultName: result.name,
           t,
         });
@@ -1361,7 +1356,7 @@ export const RootHeader = React.memo(function RootHeader({
             handleOpenRequestDialog(
               result,
               facet,
-              requestPresentation.requestableLibraries,
+              ownRequest.requestableLibraries,
             );
             return;
           }
@@ -1370,11 +1365,13 @@ export const RootHeader = React.memo(function RootHeader({
         };
         const actionKind = isInCatalog
           ? "inCatalog"
-          : isUnavailable
-            ? "unavailable"
-            : opensRequestDialog
-              ? "request"
-              : "add";
+          : isRequested
+            ? "requested"
+            : isUnavailable
+              ? "unavailable"
+              : opensRequestDialog
+                ? "request"
+                : "add";
         return (
           <SearchMetadataPosterButton
             id={globalSearchMetadataResultId(facet, result)}
@@ -1384,6 +1381,13 @@ export const RootHeader = React.memo(function RootHeader({
             disabled={disabled}
             actionKind={actionKind}
             actionTitle={actionTitle}
+            ownTitleState={
+              !requester.requestOnly
+                ? null
+                : isInCatalog
+                  ? "IN_LIBRARY"
+                  : ownRequest.state
+            }
             facet={facet}
             imdbId={result.imdbId}
             name={result.name}
@@ -1401,6 +1405,7 @@ export const RootHeader = React.memo(function RootHeader({
       handleOpenAddDialog,
       handleOpenRequestDialog,
       handleSearchResultKeyDown,
+      requester,
       isMetadataSearchResultInCatalog,
       catalogQualityProfileOptions.length,
       librariesByFacet,
@@ -1463,7 +1468,7 @@ export const RootHeader = React.memo(function RootHeader({
                 >
                   <Search className="absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 shrink-0 text-primary" />
                   <span className="relative z-10 min-w-0 flex-1 truncate">
-                    {globalSearch.trim() || searchTriggerPlaceholder}
+                    {globalSearch.trim() || searchCopy.triggerPlaceholder}
                   </span>
                 </button>
               ) : (
@@ -1486,7 +1491,7 @@ export const RootHeader = React.memo(function RootHeader({
                 >
                   <Search className="absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 shrink-0 text-primary" />
                   <span className="relative z-10 min-w-0 flex-1 truncate">
-                    {globalSearch.trim() || searchTriggerPlaceholder}
+                    {globalSearch.trim() || searchCopy.triggerPlaceholder}
                   </span>
                   <kbd className="relative z-10 rounded-md border border-primary/45 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
                     {searchShortcutHint}
@@ -1538,8 +1543,8 @@ export const RootHeader = React.memo(function RootHeader({
                                 boxShadow: "none",
                                 outline: 0,
                               }}
-                              placeholder={searchOverlayPlaceholder}
-                              aria-label={searchOverlayPlaceholder}
+                              placeholder={searchCopy.overlayPlaceholder}
+                              aria-label={searchCopy.overlayPlaceholder}
                               aria-controls="global-search-results-panel"
                               aria-describedby="global-search-description global-search-status"
                               autoComplete="off"
@@ -1567,7 +1572,7 @@ export const RootHeader = React.memo(function RootHeader({
                               ? t("search.subtitleWithQuery", {
                                   query: globalSearch.trim(),
                                 })
-                              : searchSubtitle}
+                              : searchCopy.subtitle}
                           </p>
                           <p
                             id="global-search-status"
@@ -1679,7 +1684,7 @@ export const RootHeader = React.memo(function RootHeader({
                                   ) : visibleCatalogResults.length === 0 ? (
                                     <p className="rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-5 text-sm text-[var(--scry-muted3)]">
                                       {!hasMinimumGlobalSearchQuery
-                                        ? searchMinimumQueryHint
+                                        ? searchCopy.minimumQueryHint
                                         : t("search.noCatalogMatches")}
                                     </p>
                                   ) : (
@@ -1735,7 +1740,7 @@ export const RootHeader = React.memo(function RootHeader({
                                           />
                                         ) : items.length === 0 ? (
                                           <p className="rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-5 text-sm text-[var(--scry-muted3)]">
-                                            {t("search.noMetadataMatches")}
+                                            {searchCopy.noSectionMatches}
                                           </p>
                                         ) : desktopSearchFilters.includes(
                                             f.id,
@@ -1823,12 +1828,11 @@ export const RootHeader = React.memo(function RootHeader({
                               ) : null}
                               <SearchFooterTip
                                 canViewCatalog={canViewCatalog}
-                                footerTip={t("search.footerTip")}
+                                footerTip={searchCopy.footerTip}
                                 searchTipsLabel={t("search.searchTips")}
                                 surface="desktop"
                                 tipIndexers={t("search.tipIndexers")}
-                                tipTabs={searchTipTabs}
-                                tipTitles={searchTipTitles}
+                                tips={searchCopy.tips}
                               />
                             </div>
                           ) : searching ? (
@@ -1843,8 +1847,10 @@ export const RootHeader = React.memo(function RootHeader({
                               description={
                                 trimmedGlobalSearch &&
                                 !hasMinimumGlobalSearchQuery
-                                  ? searchMinimumQueryHint
-                                  : searchEmptyHint
+                                  ? searchCopy.minimumQueryHint
+                                  : trimmedGlobalSearch
+                                    ? searchCopy.noMatchesHint
+                                    : searchCopy.emptyHint
                               }
                               icon={
                                 hasMinimumGlobalSearchQuery
@@ -1858,7 +1864,7 @@ export const RootHeader = React.memo(function RootHeader({
                                     })
                                   : trimmedGlobalSearch
                                     ? t("search.minimumQueryTitle")
-                                    : searchOverlayPlaceholder
+                                    : searchCopy.overlayPlaceholder
                               }
                             />
                           )}

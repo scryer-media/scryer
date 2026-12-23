@@ -422,6 +422,8 @@ const ru: LocaleDictionary = {
   "nav.mobileTrigger": "Открыть навигацию",
   "nav.group.catalogs": "Каталоги",
   "nav.group.discover": "Обзор",
+  "discovery.requesterEmpty":
+    "Здесь пока нечего просматривать. Найдите, что посмотреть, и отправьте запрос.",
   "nav.group.requests": "Запросы",
   "nav.group.automation": "Автоматизация",
   "nav.group.integrations": "Интеграции",
@@ -1647,6 +1649,11 @@ const ru: LocaleDictionary = {
   "search.monitorType.none": "Нет",
   "search.adding": "Добавление…",
   "search.request": "Запрос",
+  "search.requesterPrompt": "Найдите, что посмотреть…",
+  "search.requesterHint":
+    "Введите не менее 2 символов названия, затем запросите то, что хотите посмотреть.",
+  "search.requesterNoMatches":
+    "Не нашли? Проверьте написание или попробуйте другое название.",
   "search.requesting": "Выполнение запроса…",
   "search.facetMovie": "Фильм",
   "search.facetSeries": "Сериал",
@@ -4013,6 +4020,9 @@ const ru: LocaleDictionary = {
   "nav.requests": "Запросы",
   "requests.empty": "Для этого фильтра нет ожидающих запросов.",
   "requests.emptyMine": "Для этого фильтра нет запросов.",
+  "requests.requesterPreflightDeny": "Этот запрос был бы отклонён.",
+  "requests.requesterEmpty":
+    "Вы ещё ничего не запрашивали. Найдите, что хотите посмотреть, и отправьте запрос.",
   "requests.mode.admin": "Очередь",
   "requests.mode.mine": "Мои",
   "requests.approve": "Одобрить",
@@ -15051,15 +15061,21 @@ const ru: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Добро пожаловать в Scryer",
   "tours.onboarding.welcome.body":
     "Scryer находит, скачивает и упорядочивает ваши фильмы, сериалы и аниме. Вот короткая экскурсия; её можно пропустить в любой момент.",
+  "tours.onboarding.welcome.requesterBody":
+    "Найдите, что посмотреть, и отправьте запрос. Вот краткий обзор; его можно пропустить в любой момент.",
   "tours.onboarding.search.title": "Ищите что угодно",
   "tours.onboarding.search.body":
     "Находите тайтл, настройку или действие откуда угодно. Нажмите ⌘K или Ctrl+K, чтобы открыть поиск с клавиатуры.",
+  "tours.onboarding.search.requesterBody":
+    "Находите и запрашивайте тайтлы откуда угодно. Нажмите ⌘K или Ctrl+K, чтобы открыть поиск с клавиатуры.",
   "tours.onboarding.libraries.title": "Ваши библиотеки",
   "tours.onboarding.libraries.body":
     "У фильмов, сериалов и аниме своя библиотека: что у вас есть, чего не хватает и что уже в пути.",
   "tours.onboarding.discover.title": "Находите и запрашивайте",
   "tours.onboarding.discover.body":
     "Смотрите рекомендации на основе ваших библиотек, запрашивайте тайтлы и следите за каждым запросом в разделе «Запросы».",
+  "tours.onboarding.discover.requesterBody":
+    "Просматривайте рекомендации, запрашивайте тайтлы и следите за каждым запросом в разделе «Мои запросы».",
   "tours.onboarding.lists.title": "Списки",
   "tours.onboarding.lists.body":
     "Подписывайтесь на списки из таких источников, как Trakt или ваш список Plex Watchlist. Scryer синхронизирует их и добавляет или запрашивает их тайтлы за вас.",

@@ -2,7 +2,7 @@ import * as React from "react";
 import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import type { CSSProperties } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   ArrowLeft,
   Building2,
@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useInstanceFeatures } from "@/lib/context/instance-features-context";
+import { useRequester } from "@/lib/context/requester-context";
 import { HorizontalRail } from "@/components/common/horizontal-scroll-fade";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -43,6 +44,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  OWN_REQUEST_BADGE_CARD_CLASS,
+  OwnRequestBadge,
+} from "@/components/common/own-request-badge";
 import { TitleCard } from "@/components/title-card";
 import { TitleRatingsStrip } from "@/components/views/title-ratings-strip";
 import { facetById } from "@/lib/facets/registry";
@@ -514,7 +519,7 @@ function DiscoveryRailCard({
   variant = "default",
   fillHeight = false,
   canManageTitle,
-  canRequestMedia,
+  canRequestMedia: mayRequestMedia,
   onAction,
   onDismiss,
   dismissLabel,
@@ -536,9 +541,15 @@ function DiscoveryRailCard({
   const upcoming = variant === "upcoming" && !compactSize;
   const owned = item.ownedInInput;
   const addable = !owned && canManageTitle;
-  const requestable = !owned && !canManageTitle && canRequestMedia;
   const itemFacet = useDiscoveryItemFacet();
   const facet = itemFacet(item);
+  const navigate = useNavigate();
+  const { state: ownState, canRequest: canRequestMedia } =
+    useRequester().discoveryTitle(item, facet, mayRequestMedia);
+  const requestable = !owned && !canManageTitle && canRequestMedia;
+  // Nothing left to ask for: the card leads to the request instead.
+  const requested =
+    (ownState === "PENDING" || ownState === "APPROVED") && !requestable;
   const subtitle = upcoming ? itemCalendarBadgeLabel(item) : item.year;
   const topReasonKey = discoveryTopReasonKey(item.topReason);
   const handleAction = React.useCallback(
@@ -556,7 +567,7 @@ function DiscoveryRailCard({
     <div
       data-discovery-item-key={hasMenu ? itemStableKey(item) : undefined}
       className={cn(
-        "flex-none",
+        "relative flex-none",
         hasMenu && ITEM_MENU_HOLD_CLASS,
         fillHeight
           ? "w-[152px] lg:aspect-[2/3] lg:h-full lg:w-auto"
@@ -575,6 +586,8 @@ function DiscoveryRailCard({
         isAdult={item.isAdult}
         addable={addable}
         requestable={requestable}
+        requested={requested}
+        onOpen={requested ? () => void navigate("/requests") : undefined}
         compact={!fillHeight}
         onDismiss={handleDismiss}
         dismissLabel={dismissLabel}
@@ -602,6 +615,12 @@ function DiscoveryRailCard({
           ) : null
         }
       />
+      {ownState ? (
+        <OwnRequestBadge
+          state={ownState}
+          className={OWN_REQUEST_BADGE_CARD_CLASS}
+        />
+      ) : null}
     </div>
   );
 }
@@ -969,8 +988,13 @@ function DiscoveryHero({
   }, [backdropUrl]);
   const displayedBackdropUrl =
     failedBackdropUrl === backdropUrl ? null : backdropUrl;
+  const { state: ownState, canRequest } = useRequester().discoveryTitle(
+    item,
+    facet,
+    canRequestMedia,
+  );
   const heroActionAvailable =
-    !item.ownedInInput && (canManageTitle || canRequestMedia);
+    !item.ownedInInput && (canManageTitle || canRequest);
   const HeroActionIcon = canManageTitle ? Plus : Send;
   const heroActionLabel = canManageTitle
     ? t("discovery.add")
@@ -1045,6 +1069,7 @@ function DiscoveryHero({
               ) : null}
               {itemTypeLabel(item, facet)}
             </span>
+            {ownState ? <OwnRequestBadge state={ownState} /> : null}
           </div>
           <h2
             id="discovery-hero-title"
@@ -1971,6 +1996,7 @@ export function DiscoveryView({
     onShowHidden: resetHidden,
   };
 
+  const { requestOnly, discoveryTitle } = useRequester();
   const itemMenu = useItemMenu();
   const openItemMenu = itemMenu.open;
   const showsGrid = sectionGrid !== null;
@@ -2004,7 +2030,11 @@ export function DiscoveryView({
         t,
         item,
         canManageTitle: facet !== null && manageableFacetSet.has(facet),
-        canRequestMedia: facet !== null && requestableFacetSet.has(facet),
+        canRequestMedia: discoveryTitle(
+          item,
+          facet,
+          facet !== null && requestableFacetSet.has(facet),
+        ).canRequest,
         onAction,
         onDismiss: featured ? undefined : hideItem,
       }),
@@ -2050,12 +2080,14 @@ export function DiscoveryView({
             // Always present below xl (holds the mobile filters button); on xl
             // only when the discovery data is waiting on an update.
             "flex max-xl:flex",
-            hasPendingDiscoveryChanges || filterRailCollapsed
+            (hasPendingDiscoveryChanges && !requestOnly) || filterRailCollapsed
               ? "xl:flex"
               : "xl:hidden",
           )}
         >
-          <DiscoveryPendingUpdateChip status={home?.status} />
+          {requestOnly ? null : (
+            <DiscoveryPendingUpdateChip status={home?.status} />
+          )}
           <button
             type="button"
             aria-label={t("discovery.openFilters")}
@@ -2092,7 +2124,7 @@ export function DiscoveryView({
           </div>
         ) : null}
 
-        {personalizedDiscoveryEnabled ? null : (
+        {personalizedDiscoveryEnabled || requestOnly ? null : (
           <p className="mb-5 text-sm text-muted-foreground">
             {t("discovery.personalizedDisabled")}
           </p>
@@ -2164,7 +2196,9 @@ export function DiscoveryView({
               {t("discovery.emptyTitle")}
             </h2>
             <p className="mx-auto max-w-md text-sm leading-6 text-[var(--scry-muted3)]">
-              {t("discovery.emptyDescription")}
+              {requestOnly
+                ? t("discovery.requesterEmpty")
+                : t("discovery.emptyDescription")}
             </p>
           </div>
         ) : null}

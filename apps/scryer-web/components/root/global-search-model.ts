@@ -19,6 +19,10 @@ import {
   LIBRARY_PERMISSIONS,
   type PermissionUser,
 } from "../../lib/utils/permissions.ts";
+import {
+  OWN_TITLE_STATE_LABEL_KEY,
+  type OwnRequestState,
+} from "../../lib/utils/own-request-state.ts";
 import type {
   Facet,
   LibraryRecord,
@@ -54,6 +58,8 @@ export type VisibleCatalogResult = {
 
 export type MetadataSearchActionState = {
   isInCatalog: boolean;
+  /** The viewer already asked for it everywhere they could. */
+  isRequested: boolean;
   isUnavailable: boolean;
   opensRequestDialog: boolean;
   disabled: boolean;
@@ -145,35 +151,55 @@ export function buildMetadataSearchActionState({
   isInCatalog,
   canAdd,
   canRequest,
+  ownRequestState = null,
+  requestOnly = false,
   resultName,
   t,
 }: {
   isInCatalog: boolean;
   canAdd: boolean;
   canRequest: boolean;
+  /** How the viewer's own request for the title stands. */
+  ownRequestState?: OwnRequestState | null;
+  /** Says "in library" to a viewer who has no catalog. */
+  requestOnly?: boolean;
   resultName: string;
   t: Translate;
 }): MetadataSearchActionState {
   const opensRequestDialog = !canAdd && canRequest;
-  const isUnavailable = !isInCatalog && !canAdd && !canRequest;
-  const disabled = isInCatalog || isUnavailable;
+  const nothingToOffer = !isInCatalog && !canAdd && !canRequest;
+  const settledRequestState = nothingToOffer ? ownRequestState : null;
+  const isRequested = settledRequestState !== null;
+  const isUnavailable = nothingToOffer && !isRequested;
+  const disabled = isInCatalog || nothingToOffer;
+  const inLibraryLabel = requestOnly
+    ? t(OWN_TITLE_STATE_LABEL_KEY.IN_LIBRARY)
+    : null;
+  const requestedLabel = settledRequestState
+    ? t(OWN_TITLE_STATE_LABEL_KEY[settledRequestState])
+    : null;
   const actionLabel = isInCatalog
-    ? t("search.alreadyCataloged")
-    : isUnavailable
-      ? t("search.unavailable")
-      : opensRequestDialog
-        ? t("search.request")
-        : t("search.configureAdd");
+    ? (inLibraryLabel ?? t("search.alreadyCataloged"))
+    : requestedLabel !== null
+      ? requestedLabel
+      : isUnavailable
+        ? t("search.unavailable")
+        : opensRequestDialog
+          ? t("search.request")
+          : t("search.configureAdd");
   const inlineActionLabel = isInCatalog
-    ? t("search.cataloged")
-    : isUnavailable
-      ? t("search.unavailable")
-      : opensRequestDialog
-        ? t("search.request")
-        : t("search.add");
+    ? (inLibraryLabel ?? t("search.cataloged"))
+    : requestedLabel !== null
+      ? requestedLabel
+      : isUnavailable
+        ? t("search.unavailable")
+        : opensRequestDialog
+          ? t("search.request")
+          : t("search.add");
 
   return {
     isInCatalog,
+    isRequested,
     isUnavailable,
     opensRequestDialog,
     disabled,
