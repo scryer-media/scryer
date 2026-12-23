@@ -1,9 +1,11 @@
-//! Conditions a client can act on when testing a rule or changing the settings
-//! of an installed rule pack.
+//! Conditions a client can act on when writing or testing a rule or changing
+//! the settings of an installed rule pack.
 
-use crate::AppError;
+use scryer_domain::{MediaFacet, RuleDisabledReason};
 
-/// Why a rule test or a rule pack settings change was refused.
+use crate::{AppError, AppResult};
+
+/// Why a rule change, a rule test or a rule pack settings change was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RuleRefusal {
     /// The tested listing's info hash is not a BitTorrent v1 hash.
@@ -12,6 +14,11 @@ pub enum RuleRefusal {
     PackFacetScopeTemplateDuplicated,
     /// A facet scope names a facet the pack's rule does not declare.
     PackFacetScopeOutsideDeclared,
+    /// A submitted facet list names a facet Scryer does not know.
+    FacetInvalid,
+    /// None of the rule's stored facets can be read, so it cannot run until
+    /// facets are chosen for it.
+    FacetsUnreadable,
 }
 
 impl RuleRefusal {
@@ -19,6 +26,8 @@ impl RuleRefusal {
         Self::TestInfoHashInvalid,
         Self::PackFacetScopeTemplateDuplicated,
         Self::PackFacetScopeOutsideDeclared,
+        Self::FacetInvalid,
+        Self::FacetsUnreadable,
     ];
 
     /// The stable code clients read.
@@ -29,6 +38,8 @@ impl RuleRefusal {
                 "RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED"
             }
             Self::PackFacetScopeOutsideDeclared => "RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED",
+            Self::FacetInvalid => "RULE_FACET_INVALID",
+            Self::FacetsUnreadable => RuleDisabledReason::FacetsUnreadable.code(),
         }
     }
 
@@ -49,12 +60,28 @@ impl RuleRefusal {
             Self::PackFacetScopeOutsideDeclared => {
                 "a rule can only be narrowed to facets it applies to"
             }
+            Self::FacetInvalid => "a rule's facets must be movie, series or anime",
+            Self::FacetsUnreadable => {
+                "none of the facets this rule is limited to can be read; choose its facets first"
+            }
         }
     }
 
     pub(crate) fn into_app_error(self) -> AppError {
         AppError::validation_refused(self.code(), self.message())
     }
+}
+
+/// Read the facets a client submitted for a rule. One it does not know refuses
+/// the whole list: dropping it could leave an empty list, which means every
+/// facet.
+pub fn parse_submitted_facets(values: &[String]) -> AppResult<Vec<MediaFacet>> {
+    values
+        .iter()
+        .map(|value| {
+            MediaFacet::parse(value).ok_or_else(|| RuleRefusal::FacetInvalid.into_app_error())
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -71,5 +98,36 @@ mod tests {
             assert_eq!(RuleRefusal::parse(refusal.code()), Some(*refusal));
         }
         assert_eq!(RuleRefusal::parse("RULE_SOMETHING_ELSE"), None);
+    }
+
+    #[test]
+    fn disabled_reason_codes_are_distinct_prefixed_and_read_back() {
+        let codes: BTreeSet<_> = RuleDisabledReason::ALL.iter().map(|it| it.code()).collect();
+        assert_eq!(codes.len(), RuleDisabledReason::ALL.len());
+        for reason in RuleDisabledReason::ALL {
+            assert!(reason.code().starts_with("RULE_"));
+            assert_eq!(RuleDisabledReason::parse(reason.code()), Some(*reason));
+        }
+        assert_eq!(RuleDisabledReason::parse("RULE_SOMETHING_ELSE"), None);
+        assert_eq!(
+            RuleDisabledReason::InputRetired.code(),
+            crate::error_reasons::rules::INPUT_RETIRED
+        );
+    }
+
+    #[test]
+    fn a_submitted_facet_list_is_read_whole_or_refused() {
+        let list = |values: &[&str]| {
+            parse_submitted_facets(&values.iter().map(|v| v.to_string()).collect::<Vec<_>>())
+        };
+        assert_eq!(list(&[]).unwrap(), []);
+        assert_eq!(
+            list(&["movie", "anime"]).unwrap(),
+            [MediaFacet::Movie, MediaFacet::Anime]
+        );
+        for refused in [&["unknown"][..], &["movie", "unknown"]] {
+            let error = list(refused).unwrap_err();
+            assert_eq!(error.reason(), Some("RULE_FACET_INVALID"));
+        }
     }
 }

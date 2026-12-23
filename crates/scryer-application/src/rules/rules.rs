@@ -514,6 +514,7 @@ impl AppUseCase {
         }
 
         let previous_source = rule_set.rego_source.clone();
+        let facets_unreadable = rule_set.facets_unreadable();
         let mut repaired_retired_source = false;
         if let Some(new_source) = &rego_source {
             // Rewrite the package declaration to match the existing rule ID.
@@ -561,6 +562,17 @@ impl AppUseCase {
             rule_set.priority = p;
         }
         if repaired_retired_source {
+            rule_set.disabled_reason = None;
+            rule_set.disabled_reason_code = None;
+        }
+        // An empty list is no answer for a rule whose facets were lost: it
+        // would read as every facet from here on.
+        if facets_unreadable && rule_set.applied_facets.is_empty() {
+            rule_set.mark_facets_unreadable();
+        } else if facets_unreadable
+            && rule_set.disabled_reason_code.as_deref()
+                == Some(scryer_domain::RuleDisabledReason::FacetsUnreadable.code())
+        {
             rule_set.disabled_reason = None;
             rule_set.disabled_reason_code = None;
         }
@@ -694,6 +706,10 @@ impl AppUseCase {
                 crate::error_reasons::rules::TRACKED_COMMUNITY_PACK,
                 "This rule is tracked by a community pack. Change its settings through the tracked pack so membership revisions remain atomic.",
             ));
+        }
+
+        if enabled && rule_set.facets_unreadable() {
+            return Err(crate::rule_refusal::RuleRefusal::FacetsUnreadable.into_app_error());
         }
 
         if enabled
@@ -875,7 +891,7 @@ impl AppUseCase {
                     &format!("Migrated: Prefer Multi-Audio ({})", profile.name),
                     "Auto-migrated from the deprecated multi-audio preference toggle.",
                     &generate_profile_prefer_multi_audio_rego(&profile.id),
-                    Vec::new(),
+                    None,
                 )
                 .await?;
             }
@@ -889,7 +905,7 @@ impl AppUseCase {
                         &format!("Migrated: Disable Atmos Persona Bias ({})", profile.name),
                         "Auto-migrated from the deprecated Atmos preference toggle.",
                         &generate_profile_cancel_atmos_rego(&profile.id, 150, 30),
-                        Vec::new(),
+                        None,
                     )
                     .await?;
                 }
@@ -902,7 +918,7 @@ impl AppUseCase {
                     &format!("Migrated: Prefer Atmos ({})", profile.name),
                     "Auto-migrated from the deprecated Atmos preference toggle.",
                     &generate_profile_prefer_atmos_rego(&profile.id, bonus, penalty),
-                    Vec::new(),
+                    None,
                 )
                 .await?;
             }
@@ -926,7 +942,7 @@ impl AppUseCase {
                 &format!("Migrated: {}", rule_set.name),
                 "Auto-migrated from the deprecated managed convenience rule.",
                 &generate_prefer_multi_audio_rego(&marker),
-                rule_set.applied_facets.clone(),
+                Some(rule_set),
             )
             .await?;
         }
@@ -958,7 +974,7 @@ impl AppUseCase {
         name: &str,
         description_prefix: &str,
         rego_source: &str,
-        applied_facets: Vec<MediaFacet>,
+        replaced: Option<&RuleSet>,
     ) -> AppResult<()> {
         if existing_rules.iter().any(|rule| {
             rule.description.contains(migration_key) || rule.rego_source.contains(migration_key)
@@ -969,7 +985,7 @@ impl AppUseCase {
         let now = Utc::now();
         let id = Id::new_rego_safe().0;
         let rewritten = scryer_rules::rewrite_package_declaration(rego_source, &id);
-        let rule_set = RuleSet {
+        let mut rule_set = RuleSet {
             id,
             name: name.to_string(),
             description: format!("{description_prefix} [scryer-migration:{migration_key}]"),
@@ -980,7 +996,7 @@ impl AppUseCase {
             exclusive_group: None,
             disabled_reason_code: None,
             disabled_reason: None,
-            applied_facets,
+            applied_facets: replaced.map_or_default(|rule| rule.applied_facets.clone()),
             created_at: now,
             updated_at: now,
             is_managed: false,
@@ -988,6 +1004,9 @@ impl AppUseCase {
             managed_tag_filter: None,
             facet_scope: Vec::new(),
         };
+        if replaced.is_some_and(RuleSet::facets_unreadable) {
+            rule_set.mark_facets_unreadable();
+        }
         self.services
             .customization
             .rule_sets
@@ -2078,6 +2097,32 @@ pub(crate) mod tests {
                 "legacy-convenience-prefer-dual-audio:convenience:prefer-dual-audio:anime"
             )
         );
+    }
+
+    #[tokio::test]
+    async fn migration_keeps_a_rule_with_unreadable_facets_disabled() {
+        let mut legacy = legacy_managed_rule(
+            "legacy-rule",
+            "convenience:prefer-dual-audio:anime",
+            "Prefer Dual Audio (Anime)",
+            "package ignored",
+        );
+        legacy.mark_facets_unreadable();
+        let app = build_test_app(vec![], vec![legacy]);
+
+        app.migrate_legacy_persona_preferences().await.unwrap();
+
+        let rules = app
+            .services
+            .customization
+            .rule_sets
+            .list_rule_sets()
+            .await
+            .unwrap();
+        assert_eq!(rules.len(), 1);
+        assert!(!rules[0].is_managed);
+        assert!(!rules[0].enabled);
+        assert!(rules[0].facets_unreadable());
     }
 
     #[test]

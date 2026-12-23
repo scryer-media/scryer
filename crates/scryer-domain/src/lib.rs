@@ -7378,6 +7378,37 @@ impl RuleEvaluationPhase {
     }
 }
 
+/// Why Scryer turned a rule off on its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuleDisabledReason {
+    /// The rule's source reads an input field that no longer exists.
+    InputRetired,
+    /// The rule was limited to facets and none of them can be read, so nobody
+    /// can say what it applies to.
+    FacetsUnreadable,
+}
+
+impl RuleDisabledReason {
+    pub const ALL: &'static [Self] = &[Self::InputRetired, Self::FacetsUnreadable];
+
+    /// The stable code stored with the rule.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::InputRetired => "RULE_INPUT_RETIRED",
+            Self::FacetsUnreadable => "RULE_FACETS_UNREADABLE",
+        }
+    }
+
+    /// The reason a stored code names, or `None` for a code this build does
+    /// not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|reason| reason.code() == code)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RuleSet {
     pub id: String,
@@ -7395,7 +7426,8 @@ pub struct RuleSet {
     /// Stable policy condition that disabled this rule.
     #[serde(default)]
     pub disabled_reason_code: Option<String>,
-    /// Facets this rule applies to. Empty = all facets.
+    /// Facets this rule applies to. Empty = all facets, unless
+    /// [`RuleSet::facets_unreadable`] says the list was lost.
     pub applied_facets: Vec<MediaFacet>,
     /// Facets the operator narrowed an installed pack's rule to. Empty = not
     /// narrowed. It never widens `applied_facets`; read both through
@@ -7457,8 +7489,41 @@ impl RuleFacetReach {
 }
 
 impl RuleSet {
+    const FACETS_UNREADABLE_REASON: &str = "none of the facets this rule is limited to can be read; choose its facets before enabling it";
+
     pub fn facet_reach(&self) -> RuleFacetReach {
+        if self.facets_unreadable() {
+            return RuleFacetReach::Nowhere;
+        }
         RuleFacetReach::of(&self.applied_facets, &self.facet_scope)
+    }
+
+    /// Whether the rule named facets that are all unknown now. Its empty facet
+    /// list then means "applies nowhere", not "every facet".
+    pub fn facets_unreadable(&self) -> bool {
+        self.applied_facets.is_empty()
+            && self
+                .disabled_reason_code
+                .as_deref()
+                .and_then(RuleDisabledReason::parse)
+                == Some(RuleDisabledReason::FacetsUnreadable)
+    }
+
+    /// Turn the rule off because none of its facets can be read. An earlier
+    /// reason keeps its sentence. Marking a marked rule changes no text.
+    pub fn mark_facets_unreadable(&mut self) {
+        self.enabled = false;
+        self.applied_facets.clear();
+        if self.facets_unreadable() {
+            return;
+        }
+        self.disabled_reason_code = Some(RuleDisabledReason::FacetsUnreadable.code().to_string());
+        self.disabled_reason = Some(match self.disabled_reason.take() {
+            Some(reason) if !reason.is_empty() => {
+                format!("{reason}; {}", Self::FACETS_UNREADABLE_REASON)
+            }
+            _ => Self::FACETS_UNREADABLE_REASON.to_string(),
+        });
     }
 }
 

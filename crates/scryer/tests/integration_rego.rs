@@ -1107,3 +1107,68 @@ async fn rego_toggle_nonexistent() {
         "toggling nonexistent rule should return error"
     );
 }
+
+#[tokio::test]
+async fn rego_an_unknown_facet_is_refused_and_changes_nothing() {
+    let ctx = TestContext::new().await;
+    let id = create_rule_with_facets(&ctx, "Movies only", SIMPLE_BONUS_REGO, &["movie"]).await;
+    let refused = |body: &Value| {
+        let extensions = &body["errors"][0]["extensions"];
+        assert_eq!(extensions["code"], "VALIDATION_ERROR", "{body}");
+        assert_eq!(extensions["reason"], "RULE_FACET_INVALID", "{body}");
+    };
+
+    for facets in [json!(["unknown"]), json!(["movie", "unknown"])] {
+        let created = gql(
+            &ctx,
+            "mutation($input: CreateRuleSetInput!) { createRuleSet(input: $input) { id } }",
+            json!({ "input": {
+                "name": "Refused",
+                "regoSource": SIMPLE_BONUS_REGO,
+                "appliedFacets": facets,
+            } }),
+        )
+        .await;
+        refused(&created);
+        let updated = gql(
+            &ctx,
+            "mutation($input: UpdateRuleSetInput!) { updateRuleSet(input: $input) { id } }",
+            json!({ "input": { "id": id, "appliedFacets": facets } }),
+        )
+        .await;
+        refused(&updated);
+        let tested = gql(
+            &ctx,
+            "mutation($input: TestRuleSetInput!) { testRuleSet(input: $input) { score } }",
+            json!({ "input": {
+                "draft": {
+                    "name": "Draft",
+                    "description": "",
+                    "regoSource": SIMPLE_BONUS_REGO,
+                    "enabled": true,
+                    "priority": 0,
+                    "appliedFacets": facets,
+                },
+                "titleId": "missing",
+            } }),
+        )
+        .await;
+        refused(&tested);
+    }
+
+    let listed = gql(&ctx, "{ ruleSets { name appliedFacets } }", json!({})).await;
+    assert_no_errors(&listed);
+    let named = |name: &str| {
+        listed["data"]["ruleSets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|rule| rule["name"] == name)
+            .cloned()
+    };
+    assert_eq!(named("Refused"), None);
+    assert_eq!(
+        named("Movies only").unwrap()["appliedFacets"],
+        json!(["movie"])
+    );
+}

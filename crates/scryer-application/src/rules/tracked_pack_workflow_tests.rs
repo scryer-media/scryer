@@ -1373,3 +1373,117 @@ async fn tracked_pack_custom_baseline_keeps_phase_and_exclusive_group() {
         .unwrap();
     assert_eq!(tracked_score(&app), 900);
 }
+
+/// A rule as the store hands it over when none of its facets can be read.
+fn unreadable_rule(id: &str) -> RuleSet {
+    let mut rule = engine_rebuild_rule(id, 7, None);
+    rule.mark_facets_unreadable();
+    rule
+}
+
+#[tokio::test]
+async fn a_rule_whose_facets_are_unreadable_applies_nowhere_until_facets_are_chosen() {
+    let mut rule = unreadable_rule("lost_facets");
+    // Even handed over as enabled it applies nowhere.
+    rule.enabled = true;
+    let (app, repo) = build_test_app_with_rule_repo(vec![], vec![rule.clone()]);
+    app.rebuild_user_rules_engine().await.unwrap();
+    assert_eq!(facet_scores(&app), [0, 0, 0]);
+
+    rule.enabled = false;
+    repo.update_rule_set(&rule).await.unwrap();
+    let actor = crate::identity::scryer_caller();
+    let update = async |source: Option<&str>, facets: Option<Vec<MediaFacet>>| {
+        app.update_rule_set(
+            &actor,
+            rule.id.clone(),
+            Some("Renamed".into()),
+            None,
+            source.map(str::to_string),
+            facets,
+            None,
+            None,
+        )
+        .await
+        .unwrap()
+    };
+    // Neither an unrelated edit, a new source nor an empty list says which
+    // facets were meant.
+    for (source, facets) in [
+        (None, None),
+        (None, Some(vec![])),
+        (Some("score_entry[\"edited\"] := 7"), None),
+    ] {
+        let saved = update(source, facets).await;
+        assert!(!saved.enabled);
+        assert!(saved.facets_unreadable());
+        let refused = app
+            .toggle_rule_set(&actor, &rule.id, true)
+            .await
+            .unwrap_err();
+        assert_eq!(refused.reason(), Some("RULE_FACETS_UNREADABLE"));
+        assert_eq!(facet_scores(&app), [0, 0, 0]);
+    }
+
+    let chosen = update(None, Some(vec![MediaFacet::Movie])).await;
+    assert!(!chosen.enabled, "choosing facets does not enable the rule");
+    assert_eq!(chosen.disabled_reason, None);
+    assert_eq!(chosen.disabled_reason_code, None);
+    app.toggle_rule_set(&actor, &rule.id, true).await.unwrap();
+    assert_eq!(facet_scores(&app), [7, 0, 0]);
+}
+
+#[tokio::test]
+async fn a_pack_rule_whose_facets_are_unreadable_is_not_enabled_or_copied_to_every_facet() {
+    let (app, repo, installed) = tracked_app().await;
+    let actor = crate::identity::scryer_caller();
+    let mut rule = repo.get_rule_set("tracked_fixture").await.unwrap().unwrap();
+    rule.mark_facets_unreadable();
+    repo.update_rule_set(&rule).await.unwrap();
+
+    let refused = app
+        .set_tracked_rule_pack_settings(
+            &actor,
+            &installed.pack_id,
+            &["a".into()],
+            &[],
+            &[],
+            &[],
+            false,
+            installed.revision,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.reason(), Some("RULE_FACETS_UNREADABLE"));
+
+    let copy = async |facets: Vec<MediaFacet>| {
+        app.copy_tracked_rule_pack_rule(
+            &actor,
+            &rule.id,
+            "Copy".into(),
+            String::new(),
+            rule.rego_source.clone(),
+            facets,
+            0,
+        )
+        .await
+    };
+    let refused = copy(vec![]).await.unwrap_err();
+    assert_eq!(refused.reason(), Some("RULE_FACETS_UNREADABLE"));
+    let copied = copy(vec![MediaFacet::Movie]).await.unwrap();
+    assert_eq!(copied.applied_facets, [MediaFacet::Movie]);
+    assert!(!copied.enabled);
+}
+
+#[tokio::test]
+async fn start_up_leaves_an_unreadable_rule_as_it_was_stored() {
+    let mut rule = unreadable_rule("lost_facets");
+    rule.rego_source = scryer_rules::rewrite_package_declaration(
+        "score_entry[\"legacy\"] := 7 if { \"x\" in input.release.guide_facts }",
+        &rule.id,
+    );
+    let (app, repo) = build_test_app_with_rule_repo(vec![], vec![rule.clone()]);
+    app.bootstrap_builtin_trash_rule_pack().await.unwrap();
+    app.bootstrap_builtin_trash_rule_pack().await.unwrap();
+    assert_eq!(repo.get_rule_set(&rule.id).await.unwrap(), Some(rule));
+}

@@ -1,7 +1,10 @@
 use super::*;
 use crate::plugins::plugins::VerifiedRulePack;
 use crate::rules::refusal::RuleRefusal;
-use scryer_domain::{AppPermission, Id, MediaFacet, RulePackInstallation, RulePackMember, RuleSet};
+use scryer_domain::{
+    AppPermission, Id, MediaFacet, RuleDisabledReason, RulePackInstallation, RulePackMember,
+    RuleSet,
+};
 use scryer_rules::validation::{retired_release_input_fields, validate_user_rule};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -401,6 +404,9 @@ impl AppUseCase {
             {
                 continue;
             }
+            if next_enabled && rule.facets_unreadable() {
+                return Err(RuleRefusal::FacetsUnreadable.into_app_error());
+            }
             rule.enabled = next_enabled;
             rule.priority = next_priority;
             rule.managed_tag_filter = next_tag_filter;
@@ -491,6 +497,11 @@ impl AppUseCase {
                     format!("rule set {rule_set_id}"),
                 )
             })?;
+        // The copy form shows the lost facets as an empty list, which would
+        // copy the rule to every facet.
+        if original.facets_unreadable() && facets.is_empty() {
+            return Err(RuleRefusal::FacetsUnreadable.into_app_error());
+        }
         let id = Id::new_rego_safe().0;
         let source = validate_pack_source(&source, &id)?;
         let now = Utc::now();
@@ -850,6 +861,9 @@ fn preserve_adopted_metadata(adopted: &mut RuleSet, legacy: &RuleSet) {
         adopted.is_managed = true;
         adopted.applied_facets = legacy.applied_facets.clone();
         adopted.managed_key = legacy.managed_key.clone();
+        if legacy.facets_unreadable() {
+            adopted.mark_facets_unreadable();
+        }
     }
 }
 
@@ -884,7 +898,14 @@ fn retired_rules(existing: &[RuleSet]) -> AppResult<Vec<RuleSet>> {
                 Err(_) if !rule.enabled => None,
                 Ok(_) => {
                     const REASON: &str = "uses retired input.release.guide_facts; update the rule source before enabling it";
-                    if !rule.enabled && rule.disabled_reason_code.as_deref() == Some(crate::error_reasons::rules::INPUT_RETIRED) {
+                    // A rule already off for a reason of its own is left as it is.
+                    if !rule.enabled
+                        && rule
+                            .disabled_reason_code
+                            .as_deref()
+                            .and_then(RuleDisabledReason::parse)
+                            .is_some()
+                    {
                         return None;
                     }
                     let mut retired = rule.clone();
@@ -1149,5 +1170,12 @@ mod builtin_trash_tests {
         assert_eq!(adopted.managed_key, legacy.managed_key);
         assert_eq!(adopted.managed_tag_filter, legacy.managed_tag_filter);
         assert_eq!(adopted.applied_facets, legacy.applied_facets);
+        assert!(adopted.enabled);
+
+        let mut unreadable = legacy.clone();
+        unreadable.mark_facets_unreadable();
+        preserve_adopted_metadata(&mut adopted, &unreadable);
+        assert!(!adopted.enabled);
+        assert!(adopted.facets_unreadable());
     }
 }

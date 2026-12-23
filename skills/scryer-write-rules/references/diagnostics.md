@@ -47,8 +47,17 @@ Saving runs the same validation. Failure is a GraphQL error:
   shape. `gql.sh` prints them as `line L col C <code>: <message>`.
 - `reason = "RULE_SOURCE_USES_RETIRED_FIELDS"` or `"RULE_INPUT_RETIRED"`:
   source uses a removed field. Rewrite with current fields.
+- `reason = "RULE_FACET_INVALID"`: `appliedFacets` names something other than
+  `movie`, `series` or `anime`. Fix the value. `testRuleSet` refuses it too.
 
 Nothing is saved when validation fails.
+
+## From toggleRuleSet
+
+- `reason = "RULE_FACETS_UNREADABLE"`: none of the facets stored for this rule
+  can be read, so Scryer disabled it. `updateRuleSet` with a non-empty
+  `appliedFacets`, then enable. An empty list does not clear it: name all three
+  facets for a rule that applies everywhere.
 
 ## From testRuleSet
 
