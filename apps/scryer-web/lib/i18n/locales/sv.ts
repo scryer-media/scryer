@@ -7887,6 +7887,10 @@ const sv: LocaleDictionary = {
   "queue.manualImportSelectedCount.one": "{{count}} vald",
   "queue.manualImportSkipSelected": "Hoppa över valda",
   "queue.manualImportAssignSelected": "Tilldela mål till valda…",
+  "queue.manualImportTargetFilterLabel": "Filtrera importmål",
+  "queue.manualImportTargetListLabel": "Importmål",
+  "queue.manualImportTargetNoMatches": "Inga matchande mål.",
+  "queue.manualImportTargetSelectPlaceholder": "Välj mål…",
   "queue.removeFailed": "Ta bort misslyckade",
   "queue.manualImportTooltip":
     "Manuell import är tillgänglig för köobjekt som behöver åtgärdas.",

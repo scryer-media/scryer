@@ -8054,6 +8054,10 @@ const el: LocaleDictionary = {
     "Μόνο οι επιλεγμένες γραμμές μπαίνουν στην ουρά",
   "queue.manualImportSkipSelected": "Παράλειψη επιλεγμένων",
   "queue.manualImportAssignSelected": "Ανάθεση προορισμού στα επιλεγμένα…",
+  "queue.manualImportTargetFilterLabel": "Φιλτράρισμα προορισμών εισαγωγής",
+  "queue.manualImportTargetListLabel": "Προορισμός εισαγωγής",
+  "queue.manualImportTargetNoMatches": "Δεν βρέθηκαν προορισμοί.",
+  "queue.manualImportTargetSelectPlaceholder": "Επιλέξτε προορισμό…",
   "queue.removeFailed": "Αφαίρεση αποτυχημένων",
   "queue.manualImportTooltip":
     "Η χειροκίνητη εισαγωγή είναι διαθέσιμη για στοιχεία ουράς που χρειάζονται προσοχή.",

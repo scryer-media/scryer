@@ -8035,6 +8035,10 @@ const ro: LocaleDictionary = {
     "Doar rândurile selectate sunt puse în coadă",
   "queue.manualImportSkipSelected": "Omite selectatele",
   "queue.manualImportAssignSelected": "Atribuie ținta celor selectate…",
+  "queue.manualImportTargetFilterLabel": "Filtrează țintele de import",
+  "queue.manualImportTargetListLabel": "Ținta importului",
+  "queue.manualImportTargetNoMatches": "Nicio țintă potrivită.",
+  "queue.manualImportTargetSelectPlaceholder": "Selectează o țintă…",
   "queue.removeFailed": "Elimină eșuatele",
   "queue.manualImportTooltip":
     "Importul manual este disponibil pentru elementele din coadă care necesită atenție.",

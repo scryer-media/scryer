@@ -7753,6 +7753,10 @@ const tr: LocaleDictionary = {
     "Yalnızca seçili satırlar kuyruğa alınır",
   "queue.manualImportSkipSelected": "Seçilileri atla",
   "queue.manualImportAssignSelected": "Seçililere hedef ata…",
+  "queue.manualImportTargetFilterLabel": "İçe aktarma hedeflerini filtrele",
+  "queue.manualImportTargetListLabel": "İçe aktarma hedefi",
+  "queue.manualImportTargetNoMatches": "Eşleşen hedef yok.",
+  "queue.manualImportTargetSelectPlaceholder": "Bir hedef seçin…",
   "queue.removeFailed": "Başarısız olanları kaldır",
   "queue.manualImportTooltip":
     "Elle içe aktarma, ilgi gerektiren kuyruk öğeleri için kullanılabilir.",

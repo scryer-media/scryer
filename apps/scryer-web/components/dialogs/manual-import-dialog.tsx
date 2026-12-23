@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/table";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
+import type { Translate } from "@/components/root/types";
 import {
   graphQlErrorExtension,
   hasGraphQlErrorCode,
@@ -67,6 +68,7 @@ import {
   episodeTargetLabel,
   episodeTargetValue,
   groupEpisodesBySeason,
+  seasonGroupNumber,
   seriesMovieTargetLabel,
   seriesMovieTargetValue,
 } from "@/lib/utils/episode-target";
@@ -218,18 +220,19 @@ const MOBILE_BAR_BUTTON_CLASS = "max-sm:grow max-sm:px-2 max-sm:text-xs";
 
 const UNASSIGNED = UNASSIGNED_TARGET;
 
-// The manual-import picker's copy and element ids are unchanged by the move
-// to the shared picker.
-const MANUAL_IMPORT_TARGET_LABELS: EpisodeTargetPickerLabels = {
-  unassigned: "Skip (unassigned)",
-  seriesMovies: "Series movies",
-  seasonGroup: (groupKey) => groupKey,
-  filterPlaceholder: "Filter episodes...",
-  filterLabel: "Filter import targets",
-  listLabel: "Import target",
-  noMatches: "No matching targets.",
-  selectPlaceholder: "Select target...",
-};
+function manualImportTargetLabels(t: Translate): EpisodeTargetPickerLabels {
+  return {
+    unassigned: t("mediaInfo.discSkip"),
+    seriesMovies: t("monitorSelection.seriesMovies"),
+    seasonGroup: (groupKey) =>
+      t("episodeAssign.seasonGroup", { season: seasonGroupNumber(groupKey) }),
+    filterPlaceholder: t("episodeAssign.filterPlaceholder"),
+    filterLabel: t("queue.manualImportTargetFilterLabel"),
+    listLabel: t("queue.manualImportTargetListLabel"),
+    noMatches: t("queue.manualImportTargetNoMatches"),
+    selectPlaceholder: t("queue.manualImportTargetSelectPlaceholder"),
+  };
+}
 
 type ManualImportTargetSelectProps = {
   candidateId: string;
@@ -237,6 +240,7 @@ type ManualImportTargetSelectProps = {
   groupedEpisodes: ReadonlyMap<string, AvailableEpisode[]>;
   seriesMovies: readonly AvailableSeriesMovie[];
   targetLabels: ReadonlyMap<string, string>;
+  labels: EpisodeTargetPickerLabels;
   onChange: (candidateId: string, value: string) => void;
 };
 
@@ -253,7 +257,6 @@ const ManualImportTargetSelect = React.memo(function ManualImportTargetSelect({
     <EpisodeTargetSelect
       triggerId={selectorId("activity-manual-import-assign", candidateId)}
       idPrefix="activity-manual-import"
-      labels={MANUAL_IMPORT_TARGET_LABELS}
       onChange={handleChange}
       {...rest}
     />
@@ -510,12 +513,22 @@ export function ManualImportDialog({
     void loadPreview();
   }, [loadPreview, open]);
 
+  const pickerLabels = React.useMemo(() => manualImportTargetLabels(t), [t]);
+  const bulkPickerLabels = React.useMemo(
+    () => ({
+      ...pickerLabels,
+      selectPlaceholder: t("queue.manualImportAssignSelected"),
+    }),
+    [pickerLabels, t],
+  );
   const groupedEpisodes = React.useMemo(
     () => groupEpisodesBySeason(episodes),
     [episodes],
   );
   const targetLabels = React.useMemo(() => {
-    const labels = new Map<string, string>([[UNASSIGNED, "Skip (unassigned)"]]);
+    const labels = new Map<string, string>([
+      [UNASSIGNED, t("mediaInfo.discSkip")],
+    ]);
     seriesMovies.forEach((movie) => {
       labels.set(
         seriesMovieTargetValue(movie.seriesMovieLinkId),
@@ -860,12 +873,7 @@ export function ManualImportDialog({
                           <EpisodeTargetSelect
                             triggerId="activity-manual-import-assign-selected"
                             idPrefix="activity-manual-import-bulk"
-                            labels={{
-                              ...MANUAL_IMPORT_TARGET_LABELS,
-                              selectPlaceholder: t(
-                                "queue.manualImportAssignSelected",
-                              ),
-                            }}
+                            labels={bulkPickerLabels}
                             value=""
                             groupedEpisodes={groupedEpisodes}
                             seriesMovies={seriesMovies}
@@ -1031,6 +1039,7 @@ export function ManualImportDialog({
                               groupedEpisodes={groupedEpisodes}
                               seriesMovies={seriesMovies}
                               targetLabels={targetLabels}
+                              labels={pickerLabels}
                               onChange={handleMappingChange}
                             />
                           )}

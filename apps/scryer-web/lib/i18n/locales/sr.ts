@@ -7889,6 +7889,10 @@ const sr: LocaleDictionary = {
     "У ред се стављају само изабрани редови",
   "queue.manualImportSkipSelected": "Прескочи изабрано",
   "queue.manualImportAssignSelected": "Додели циљ изабраним…",
+  "queue.manualImportTargetFilterLabel": "Филтрирај циљеве увоза",
+  "queue.manualImportTargetListLabel": "Циљ увоза",
+  "queue.manualImportTargetNoMatches": "Нема одговарајућих циљева.",
+  "queue.manualImportTargetSelectPlaceholder": "Изаберите циљ…",
   "queue.removeFailed": "Уклони неуспела",
   "queue.manualImportTooltip":
     "Ручни увоз је доступан за ставке реда које захтевају пажњу.",

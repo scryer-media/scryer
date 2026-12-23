@@ -7865,6 +7865,10 @@ const fi: LocaleDictionary = {
   "queue.manualImportSelectedOnlyHint": "Vain valitut rivit lisätään jonoon",
   "queue.manualImportSkipSelected": "Ohita valitut",
   "queue.manualImportAssignSelected": "Määritä kohde valituille…",
+  "queue.manualImportTargetFilterLabel": "Suodata tuontikohteita",
+  "queue.manualImportTargetListLabel": "Tuontikohde",
+  "queue.manualImportTargetNoMatches": "Ei vastaavia kohteita.",
+  "queue.manualImportTargetSelectPlaceholder": "Valitse kohde…",
   "queue.removeFailed": "Poista epäonnistuneet",
   "queue.manualImportTooltip":
     "Manuaalinen tuonti on käytettävissä huomiota vaativille jonon kohteille.",

@@ -7882,6 +7882,10 @@ const da: LocaleDictionary = {
   "queue.manualImportSelectedOnlyHint": "Kun valgte rækker sættes i kø",
   "queue.manualImportSkipSelected": "Spring valgte over",
   "queue.manualImportAssignSelected": "Tildel mål til valgte…",
+  "queue.manualImportTargetFilterLabel": "Filtrer importmål",
+  "queue.manualImportTargetListLabel": "Importmål",
+  "queue.manualImportTargetNoMatches": "Ingen matchende mål.",
+  "queue.manualImportTargetSelectPlaceholder": "Vælg mål…",
   "queue.removeFailed": "Fjern mislykkede",
   "queue.manualImportTooltip":
     "Manuel import er tilgængelig for køelementer, der kræver opmærksomhed.",

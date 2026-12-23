@@ -7888,6 +7888,10 @@ const nb: LocaleDictionary = {
   "queue.manualImportSelectedOnlyHint": "Bare valgte rader legges i kø",
   "queue.manualImportSkipSelected": "Hopp over valgte",
   "queue.manualImportAssignSelected": "Tildel mål til valgte…",
+  "queue.manualImportTargetFilterLabel": "Filtrer importmål",
+  "queue.manualImportTargetListLabel": "Importmål",
+  "queue.manualImportTargetNoMatches": "Ingen samsvarende mål.",
+  "queue.manualImportTargetSelectPlaceholder": "Velg mål…",
   "queue.removeFailed": "Fjern mislykkede",
   "queue.manualImportTooltip":
     "Manuell import er tilgjengelig for køelementer som krever oppmerksomhet.",

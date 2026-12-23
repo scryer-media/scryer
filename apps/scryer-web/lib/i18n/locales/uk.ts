@@ -7897,6 +7897,10 @@ const uk: LocaleDictionary = {
   "queue.manualImportSelectedOnlyHint": "У чергу ставляться лише вибрані рядки",
   "queue.manualImportSkipSelected": "Пропустити вибрані",
   "queue.manualImportAssignSelected": "Призначити ціль вибраним…",
+  "queue.manualImportTargetFilterLabel": "Фільтрувати цілі імпорту",
+  "queue.manualImportTargetListLabel": "Ціль імпорту",
+  "queue.manualImportTargetNoMatches": "Немає відповідних цілей.",
+  "queue.manualImportTargetSelectPlaceholder": "Виберіть ціль…",
   "queue.removeFailed": "Вилучити невдалі",
   "queue.manualImportTooltip":
     "Ручний імпорт доступний для елементів черги, що потребують уваги.",

@@ -7967,6 +7967,10 @@ const pl: LocaleDictionary = {
     "Do kolejki trafiają tylko zaznaczone wiersze",
   "queue.manualImportSkipSelected": "Pomiń zaznaczone",
   "queue.manualImportAssignSelected": "Przypisz cel do zaznaczonych…",
+  "queue.manualImportTargetFilterLabel": "Filtruj cele importu",
+  "queue.manualImportTargetListLabel": "Cel importu",
+  "queue.manualImportTargetNoMatches": "Brak pasujących celów.",
+  "queue.manualImportTargetSelectPlaceholder": "Wybierz cel…",
   "queue.removeFailed": "Usuń nieudane",
   "queue.manualImportTooltip":
     "Import ręczny jest dostępny dla elementów kolejki wymagających uwagi.",

@@ -7750,6 +7750,10 @@ const en: LocaleDictionary = {
   "queue.manualImportSelectedOnlyHint": "Only selected rows are queued",
   "queue.manualImportSkipSelected": "Skip selected",
   "queue.manualImportAssignSelected": "Assign target to selected…",
+  "queue.manualImportTargetFilterLabel": "Filter import targets",
+  "queue.manualImportTargetListLabel": "Import target",
+  "queue.manualImportTargetNoMatches": "No matching targets.",
+  "queue.manualImportTargetSelectPlaceholder": "Select target…",
   "queue.removeFailed": "Remove Failed",
   "queue.manualImportTooltip":
     "Manual import is available for attention-required queue items.",

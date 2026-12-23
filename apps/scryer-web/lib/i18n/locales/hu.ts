@@ -7916,6 +7916,10 @@ const hu: LocaleDictionary = {
   "queue.manualImportSelectedOnlyHint": "Csak a kijelölt sorok kerülnek sorba",
   "queue.manualImportSkipSelected": "Kijelöltek kihagyása",
   "queue.manualImportAssignSelected": "Cél hozzárendelése a kijelöltekhez…",
+  "queue.manualImportTargetFilterLabel": "Importálási célok szűrése",
+  "queue.manualImportTargetListLabel": "Importálási cél",
+  "queue.manualImportTargetNoMatches": "Nincs egyező cél.",
+  "queue.manualImportTargetSelectPlaceholder": "Válasszon célt…",
   "queue.removeFailed": "Sikertelenek eltávolítása",
   "queue.manualImportTooltip":
     "Kézi importálás a figyelmet igénylő sorelemeknél érhető el.",
