@@ -4306,6 +4306,94 @@ async fn apply_media_rename_removes_the_title_folder_but_not_the_directory_above
     );
 }
 
+/// A library root is never cleaned up, even one that sits inside the renamed
+/// title's folder and belongs to a library whose facet cannot be read.
+#[tokio::test]
+async fn apply_media_rename_keeps_an_emptied_folder_that_is_a_library_root() {
+    let mut ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    set_folder_template(&ctx, "MOVIE", "{title} ({year})").await;
+    ctx.app = ctx.app.with_test_overrides(|builder| {
+        builder.with_library_renamer(std::sync::Arc::new(FileSystemLibraryRenamer::new()))
+    });
+    let media_root = tempfile::tempdir().expect("media root tempdir");
+    configure_default_library_root(&ctx, MediaFacet::Movie, media_root.path()).await;
+
+    let title = create_catalog_title(
+        &ctx,
+        "Kestrel Hollow",
+        MediaFacet::Movie,
+        vec![ExternalId::new("tvdb".to_string(), "94109".to_string())],
+        vec![],
+        true,
+    )
+    .await;
+
+    let old_dir = media_root.path().join("Kestrel Hollow");
+    let nested_root = old_dir.join("Annex");
+    std::fs::create_dir_all(&nested_root).expect("create nested root");
+    set_title_folder_path(&ctx, &title.id, &old_dir).await;
+    let now = Utc::now().to_rfc3339();
+    sqlx::query(
+        "INSERT INTO libraries (id, facet, name, slug, is_default, created_at, updated_at) \
+         VALUES ('annex-library', 'synthetic-facet', 'Annex', 'annex', 0, ?, ?)",
+    )
+    .bind(&now)
+    .bind(&now)
+    .execute(ctx.db.pool())
+    .await
+    .expect("insert library");
+    let nested_path = nested_root.to_string_lossy().to_string();
+    sqlx::query(
+        "INSERT INTO library_roots (id, library_id, path, normalized_path, is_default, created_at, updated_at) \
+         VALUES ('annex-root', 'annex-library', ?, ?, 1, ?, ?)",
+    )
+    .bind(&nested_path)
+    .bind(&nested_path)
+    .bind(&now)
+    .bind(&now)
+    .execute(ctx.db.pool())
+    .await
+    .expect("insert root");
+    let source_path = nested_root.join("Kestrel.Hollow.2024.1080p.WEB-DL.mkv");
+    std::fs::write(&source_path, b"kestrel-hollow").expect("write movie file");
+    seed_movie_file(&ctx, &title, &source_path).await;
+
+    let actor = ctx
+        .app
+        .find_or_create_default_user()
+        .await
+        .expect("default user");
+    let preview = ctx
+        .app
+        .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
+        .await
+        .expect("preview rename plan");
+    let result = ctx
+        .app
+        .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &preview.fingerprint)
+        .await
+        .expect("apply rename");
+    assert_eq!(result.applied, 1);
+
+    let final_path = std::path::PathBuf::from(
+        result.items[0]
+            .final_path
+            .as_deref()
+            .expect("the item records its new path"),
+    );
+    assert!(final_path.is_file());
+    assert!(
+        !final_path.starts_with(&old_dir),
+        "the file left the old folder: {final_path:?}"
+    );
+    assert!(nested_root.is_dir(), "the emptied root is kept");
+    assert_eq!(
+        std::fs::read_dir(&nested_root).expect("read root").count(),
+        0
+    );
+}
+
 /// The one-time cleanup removes only a folder of empty season folders named
 /// `Name (Year)` after a title recorded in a sibling folder, and a second run
 /// finds nothing.

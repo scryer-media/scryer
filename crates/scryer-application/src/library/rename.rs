@@ -2223,8 +2223,9 @@ impl AppUseCase {
     /// A folder-renaming plan moves every tracked file out of the old title (or
     /// season) folder and leaves the husk behind (#224). Only directories that
     /// are genuinely empty and strictly *inside* a configured library root are
-    /// removed — never a root itself, and never a directory still holding
-    /// anything this rename did not move. Nothing in or under `kept_folders`
+    /// removed — never a root itself, that of a library whose facet cannot be
+    /// read included, and never a directory still holding anything this rename
+    /// did not move. Nothing in or under `kept_folders`
     /// is removed.
     async fn remove_emptied_rename_source_folders(
         &self,
@@ -2245,6 +2246,17 @@ impl AppUseCase {
         if roots.is_empty() {
             return;
         }
+        // Wider than the roots above, and only ever a reason to keep a folder.
+        let protected_roots = match self.all_library_root_paths().await {
+            Ok(paths) => paths
+                .iter()
+                .map(|path| crate::stored_paths::folder_path_identity_key(path))
+                .collect::<HashSet<_>>(),
+            Err(error) => {
+                warn!(error = %error, "skipping rename source-folder cleanup: protected roots unavailable");
+                return;
+            }
+        };
 
         let mut directories = BTreeSet::new();
         for item in items {
@@ -2273,6 +2285,12 @@ impl AppUseCase {
             let mut current = stored_path_to_path_buf(&directory);
             loop {
                 if !path_is_inside_any_library_root(&current, &roots) {
+                    break;
+                }
+                // One root can sit inside another, and so inside a title folder.
+                if protected_roots.contains(&crate::stored_paths::folder_path_identity_key(
+                    &path_to_stored_string(&current),
+                )) {
                     break;
                 }
                 // The climb stops at the title folder: an operator's empty
