@@ -7,6 +7,8 @@
 mod read_attempts;
 #[cfg(feature = "runtime-media-analysis")]
 mod resumed_reads;
+#[cfg(feature = "runtime-media-analysis")]
+mod worker_copies;
 mod worker_schedules;
 
 use std::sync::Mutex as StdMutex;
@@ -5517,6 +5519,7 @@ fn synthetic_disc(
         dolby_vision_layer: None,
         dvd: None,
         delivered: false,
+        worker_copy: None,
     }
 }
 
@@ -8465,6 +8468,7 @@ async fn queue_disc_read_as(
             optical: Some(Optical {
                 menu_clips: false,
                 resume_reads: false,
+                hold_reads: false,
                 contract: OPTICAL_CONTRACT,
                 readers: reports,
                 drives: vec![Drive {
@@ -8644,6 +8648,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                     detail: None,
                     cause: None,
                     titles: Vec::new(),
+                    held: None,
                 },
                 None,
             )
@@ -9018,6 +9023,7 @@ async fn a_last_drive_read_error_or_hash_mismatch_leaves_the_read_to_the_operato
                     detail: None,
                     cause: None,
                     titles: Vec::new(),
+                    held: None,
                 },
                 None,
             )
@@ -9106,6 +9112,7 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
             optical: Some(Optical {
                 menu_clips: false,
                 resume_reads: false,
+                hold_reads: false,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![
                     Reader {
@@ -10355,6 +10362,7 @@ async fn end_read_with_disc_gone(
                 detail: None,
                 cause: None,
                 titles: Vec::new(),
+                held: None,
             },
             None,
         )
@@ -10874,6 +10882,7 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
                 detail: None,
                 cause: None,
                 titles: Vec::new(),
+                held: None,
             },
             None,
         )
@@ -10903,6 +10912,15 @@ const RUNNING_READ: &str = "7d2f4b5a-9e60-4c1d-84f8-3bafe52c6d94";
 
 #[cfg(feature = "runtime-media-analysis")]
 async fn running_read(reader: scryer_domain::OpticalReaderKind) -> RunningRead {
+    running_read_leaving(reader, scryer_domain::OpticalDiscPlace::Scryer).await
+}
+
+/// [`running_read`] of a read that leaves its disc at `place`.
+#[cfg(feature = "runtime-media-analysis")]
+async fn running_read_leaving(
+    reader: scryer_domain::OpticalReaderKind,
+    place: scryer_domain::OpticalDiscPlace,
+) -> RunningRead {
     use scryer_domain::OpticalReadPhase;
     let mut f = fixture();
     let scratch = tempfile::tempdir().expect("scratch");
@@ -10927,6 +10945,7 @@ async fn running_read(reader: scryer_domain::OpticalReaderKind) -> RunningRead {
         row.read_phase = OpticalReadPhase::Queued;
         row.read_job_id = Some("read-job".into());
         row.reader_kind = None;
+        row.disc_place.place = place;
     }
     let path = "BDMV/STREAM/00001.m2ts";
     let (files, _) = crate::optical::titles::tests::disc();
@@ -10938,14 +10957,17 @@ async fn running_read(reader: scryer_domain::OpticalReaderKind) -> RunningRead {
         path: path.into(),
         length: clip.len() as u64,
     };
-    let worker = queue_disc_read_into(
-        &f,
-        vec![reader],
-        vec![],
-        "ab".repeat(32),
-        RUNNING_READ,
-        file,
-    )
+    let worker = queue_disc_read_as(&f, vec![], RUNNING_READ, |worker| {
+        let mut read = crate::transcoding::jobs::OpticalRead::new(
+            worker,
+            "drive-1".into(),
+            "ab".repeat(32),
+            vec![reader],
+            vec![file],
+        );
+        read.place = place;
+        read
+    })
     .await;
     f.pass().await;
     assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
@@ -11138,7 +11160,11 @@ async fn a_read_again_that_fails_leaves_the_earlier_read_acceptable() {
     let read = running_read(OpticalReaderKind::MakeMkv).await;
     read.imports.earlier_reads.lock().await.insert(
         RUNNING_READ.into(),
-        ("earlier-job".into(), OpticalCopyMode::WholeDisc),
+        (
+            "earlier-job".into(),
+            OpticalCopyMode::WholeDisc,
+            scryer_domain::OpticalPlace::default(),
+        ),
     );
     read.imports.optical_rows.lock().await[0].reader_kind = Some(OpticalReaderKind::MakeMkv);
     read.end(

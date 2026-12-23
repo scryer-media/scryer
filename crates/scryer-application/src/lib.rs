@@ -163,6 +163,7 @@ mod ports;
 pub use acquisition::anime_numbering::{ExactCourTitleMatch, exact_cour_title_match};
 pub use ports::ApprovalProfileChoices;
 pub use ports::ObservationTouch;
+pub use ports::ReadyOpticalImport;
 pub use ports::ReleaseDecisionCodeTally;
 pub use ports::UnfinishedLibraryScanSession;
 pub use ports::ensure_acquisition_scopes_grabbed_per_row;

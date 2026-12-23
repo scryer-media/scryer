@@ -47,6 +47,7 @@ pub(crate) use place::transcode_destination;
 #[cfg(all(test, unix))]
 pub(crate) use place::{PlacedTranscode, PlacementFailure, place_transcode_output};
 pub(crate) use place::{PlacementRequest, placement_error_may_pass};
+pub(crate) use plan::copies_disc_titles;
 pub use plan::{TranscodePass, TranscodePlan};
 #[cfg(test)]
 pub(crate) use queue::ProofGate;
@@ -209,6 +210,8 @@ pub enum TranscodeSourceMode {
     Link,
     /// The mapped file on the worker's own host.
     Mapped,
+    /// The worker's own copy of the disc the title is on.
+    Kept,
     /// A mode a newer worker reported that this build does not know.
     #[serde(other)]
     Unknown,
@@ -472,6 +475,14 @@ pub struct OpticalRead {
     /// whole disc.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub titles: Vec<scryer_transcode_command::TitleRequest>,
+    /// Whether the files are sent to Scryer, or stay on the worker that
+    /// reads them.
+    #[serde(default, skip_serializing_if = "sends_its_files")]
+    pub place: scryer_domain::OpticalDiscPlace,
+    /// What the worker said it holds, at the end of the last run of a read
+    /// whose files stay there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<scryer_domain::OpticalHeldCopy>,
     /// Set while the read waits for its disc: a run stopped because the
     /// disc left the drive or another took its place. No run starts until
     /// the disc in the drive is found to be the read's own.
@@ -530,6 +541,10 @@ pub enum OpticalPlacement {
     Moving,
     /// All are there.
     Moved,
+}
+
+fn sends_its_files(place: &scryer_domain::OpticalDiscPlace) -> bool {
+    *place == scryer_domain::OpticalDiscPlace::Scryer
 }
 
 fn is_no_bytes(bytes: &u64) -> bool {
@@ -595,6 +610,8 @@ pub struct OpticalReadStart {
     pub files: Vec<OpticalReadFile>,
     /// As the read's own `titles`.
     pub titles: Vec<scryer_transcode_command::TitleRequest>,
+    /// As the read's own `place`.
+    pub place: scryer_domain::OpticalDiscPlace,
     /// The import whose scratch folder keeps what the read sends across its
     /// runs; `None` keeps nothing past the run.
     pub keep: Option<OpticalReadKeep>,
@@ -669,6 +686,7 @@ impl OpticalRead {
             readers: self.readers.clone(),
             files: self.files.clone(),
             titles: self.titles.clone(),
+            place: self.place,
             keep: Some(OpticalReadKeep {
                 import_id: import_id.to_owned(),
                 expires_at: scryer_domain::optical_copy_expires_at(now),
@@ -763,6 +781,8 @@ impl OpticalRead {
             readers,
             files,
             titles: Vec::new(),
+            place: scryer_domain::OpticalDiscPlace::Scryer,
+            held: None,
             disc_hold: None,
             disc_returns: 0,
             refused_runs: 0,
@@ -813,6 +833,44 @@ impl OpticalRead {
     /// Whether only chosen titles of the disc are read.
     pub fn reads_titles(&self) -> bool {
         !self.titles.is_empty()
+    }
+
+    /// Whether the files stay on the worker that reads them.
+    pub fn stays_on_worker(&self) -> bool {
+        match self.place {
+            scryer_domain::OpticalDiscPlace::Worker => true,
+            scryer_domain::OpticalDiscPlace::Scryer => false,
+        }
+    }
+
+    /// Take what the worker says it holds, with its counts.
+    pub fn hold(&mut self, held: Option<scryer_domain::OpticalHeldCopy>) {
+        let files = held.as_ref().map_or(&[][..], |held| held.files.as_slice());
+        self.held_bytes = files
+            .iter()
+            .fold(0u64, |sum, file| sum.saturating_add(file.size))
+            .min(self.total_bytes());
+        self.held_files = u32::try_from(files.len().min(self.files.len())).unwrap_or(u32::MAX);
+        self.held = held;
+    }
+
+    /// Whether the worker said it holds every file of the read whole.
+    pub fn held_whole(&self) -> bool {
+        let Some(held) = self.held.as_ref() else {
+            return false;
+        };
+        let sizes: std::collections::HashMap<u32, (&str, u64)> = held
+            .files
+            .iter()
+            .map(|file| (file.index, (file.path.as_str(), file.size)))
+            .collect();
+        !self.files.is_empty()
+            && self.files.iter().enumerate().all(|(index, file)| {
+                u32::try_from(index)
+                    .ok()
+                    .and_then(|index| sizes.get(&index))
+                    == Some(&(file.path.as_str(), file.length))
+            })
     }
 
     /// Decode a stored read; the resource is derived from its drive.
@@ -1781,8 +1839,31 @@ pub struct SourceExtent {
 /// one source.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TranscodeSource {
-    File { path: PathBuf, size: u64 },
+    File {
+        path: PathBuf,
+        size: u64,
+    },
     Extents(Vec<SourceExtent>),
+    /// Extents of files the pass's own worker holds; Scryer has no byte of
+    /// them and serves none.
+    Kept(KeptDiscSource),
+}
+
+/// Extents of the copy of a disc its worker holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeptDiscSource {
+    /// The copy, with the files the extents are of.
+    pub copy: scryer_domain::OpticalHeldCopy,
+    pub extents: Vec<KeptDiscExtent>,
+}
+
+/// `length` bytes from `offset` of one file of a [`KeptDiscSource`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeptDiscExtent {
+    /// The file's place in the copy's `files`.
+    pub file: usize,
+    pub offset: u64,
+    pub length: u64,
 }
 
 impl TranscodeSource {
@@ -1795,18 +1876,24 @@ impl TranscodeSource {
             Self::Extents(extents) => extents
                 .iter()
                 .fold(0u64, |sum, extent| sum.saturating_add(extent.length)),
+            Self::Kept(source) => source
+                .extents
+                .iter()
+                .fold(0u64, |sum, extent| sum.saturating_add(extent.length)),
         }
     }
 
-    /// The source as extents: a file is the one extent that covers it.
-    pub fn extents(&self) -> std::borrow::Cow<'_, [SourceExtent]> {
+    /// The source as extents of Scryer's own files: a file is the one extent
+    /// that covers it. `None` for a source its worker holds.
+    pub fn extents(&self) -> Option<std::borrow::Cow<'_, [SourceExtent]>> {
         match self {
-            Self::File { path, size } => std::borrow::Cow::Owned(vec![SourceExtent {
+            Self::File { path, size } => Some(std::borrow::Cow::Owned(vec![SourceExtent {
                 path: path.clone(),
                 offset: 0,
                 length: *size,
-            }]),
-            Self::Extents(extents) => std::borrow::Cow::Borrowed(extents),
+            }])),
+            Self::Extents(extents) => Some(std::borrow::Cow::Borrowed(extents)),
+            Self::Kept(_) => None,
         }
     }
 }

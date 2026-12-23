@@ -241,6 +241,8 @@ pub const ALL: &[&str] = &[
     PREVIEW_TICKET_INVALID,
     PREVIEW_TICKET_EXPIRED,
     PreviewReason::CannotBeRemade.code(),
+    CopyLost::Gone.code(),
+    CopyLost::Damaged.code(),
 ];
 
 /// The codes a title is held with for the files it plays, named in
@@ -270,6 +272,37 @@ impl PreviewReason {
     pub const fn code(self) -> &'static str {
         match self {
             Self::CannotBeRemade => "OPTICAL_PREVIEW_CANNOT_BE_REMADE",
+        }
+    }
+
+    /// The reason a code names; `None` for any other code.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|reason| reason.code() == code)
+    }
+}
+
+/// Why a title is held whose disc stayed on the worker that read it: the
+/// worker can no longer make the title of its copy, and the disc is to be
+/// read again. Its wire form is the refusal code; [`CopyLost::code`] and
+/// [`CopyLost::parse`] are the one conversion each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CopyLost {
+    /// The worker holds no copy of the disc any more, or not the one it
+    /// read: `OPTICAL_WORKER_COPY_GONE`.
+    Gone,
+    /// The worker's disk damaged a file the title plays since the read:
+    /// `OPTICAL_WORKER_COPY_DAMAGED`.
+    Damaged,
+}
+
+impl CopyLost {
+    pub const ALL: [Self; 2] = [Self::Gone, Self::Damaged];
+
+    /// The refusal code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Gone => "OPTICAL_WORKER_COPY_GONE",
+            Self::Damaged => "OPTICAL_WORKER_COPY_DAMAGED",
         }
     }
 
@@ -568,13 +601,15 @@ impl PassReason {
                 Self::WorkerFailed
             }
             PassEnd::PassRefused => Self::WorkerRefused,
-            // A pass stopped on request, and ends only a transcode or a
-            // menu text pass has.
+            // A pass stopped on request, and ends only a transcode, a title
+            // made of a kept read, or a menu text pass has.
             PassEnd::PassCancelled
             | PassEnd::PassFfmpegFailed
             | PassEnd::PassSourceFailed
             | PassEnd::PassFieldScanTimedOut
             | PassEnd::PassMenuTextTimedOut
+            | PassEnd::PassKeptGone
+            | PassEnd::PassKeptDamaged
             | PassEnd::Unknown => Self::ReadIncomplete,
         })
     }
@@ -878,6 +913,8 @@ mod tests {
             ),
             (PassEnd::PassTitleNotMapped, Some(R::TitleNotMapped), false),
             (PassEnd::PassTitleTooLarge, Some(R::TitleTooLarge), false),
+            (PassEnd::PassKeptGone, Some(R::ReadIncomplete), false),
+            (PassEnd::PassKeptDamaged, Some(R::ReadIncomplete), false),
             (PassEnd::Unknown, Some(R::ReadIncomplete), false),
         ];
         assert_eq!(expected.len(), PassEnd::ALL.len(), "every end is listed");

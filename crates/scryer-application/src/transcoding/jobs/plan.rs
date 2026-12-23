@@ -1530,6 +1530,12 @@ impl FixNeeds {
     }
 }
 
+/// Whether a worker can copy a disc's titles into their own files: a copy
+/// uses no encoder, which a worker that takes hardware jobs only refuses.
+pub(crate) fn copies_disc_titles(check_in: &WorkerCheckIn) -> bool {
+    !check_in.hardware_only && reads_field(check_in, scryer_transcode_command::fields::REMUX)
+}
+
 pub(crate) fn reads_field(check_in: &WorkerCheckIn, field: &str) -> bool {
     check_in.pass_fields.iter().any(|read| read == field)
 }
@@ -4468,6 +4474,7 @@ mod tests {
             dolby_vision_layer: None,
             dvd: None,
             delivered: false,
+            worker_copy: None,
         };
         let profile = profile(
             intermediate_video(),

@@ -1092,7 +1092,8 @@ impl QueueState {
 }
 
 /// What a job's current pass reads: its source file, or for a disc job
-/// in its copy stage, the byte range of the play item it copies next.
+/// in its copy stage, the byte range of the play item it copies next, from
+/// Scryer's disc folder or from the copy its worker holds.
 pub(crate) fn transcode_source(job: &TranscodeJob) -> TranscodeSource {
     if let Some(disc) = job
         .disc
@@ -1100,7 +1101,10 @@ pub(crate) fn transcode_source(job: &TranscodeJob) -> TranscodeSource {
         .filter(|disc| disc.stage == DiscStage::Remux)
         && let Some(item) = disc.items.get(disc.next_item())
     {
-        return TranscodeSource::Extents(disc.extents(item));
+        return match disc.kept_extents(item) {
+            Some(kept) => TranscodeSource::Kept(kept),
+            None => TranscodeSource::Extents(disc.extents(item)),
+        };
     }
     TranscodeSource::File {
         path: crate::stored_paths::stored_path_to_path_buf(&job.source_path),
@@ -1158,6 +1162,16 @@ pub enum TranscodeRunAnswer {
     Drop { job_id: String },
 }
 
+/// Whether a worker lets Scryer make titles from the disc copy it holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DiscCopyOffer {
+    Offered,
+    /// It is not connected, or does not report that it does.
+    NotNow,
+    /// It was revoked and never comes back.
+    Never,
+}
+
 /// How a pass ended, as Scryer acts on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TranscodePassOutcome {
@@ -1171,6 +1185,9 @@ pub enum TranscodePassOutcome {
     /// The pass's read of its mapped source failed. The next run reads over
     /// the link; it is not counted against the job.
     MappedReadFailed,
+    /// The worker cannot make the title from its copy of the disc, as the
+    /// copy is gone or damaged; no other run or worker can.
+    CopyLost(crate::optical::refusal::CopyLost),
     /// Anything else; a new run may get past it.
     Failed,
 }
@@ -1621,6 +1638,31 @@ fn give_threads(
     }
 }
 
+/// The worker a job runs on and no other: the one that holds the copy of
+/// the disc its copy passes read. A title copied whole is encoded from
+/// Scryer's own file, by any worker.
+fn pinned_worker(job: &TranscodeJob) -> Option<&str> {
+    job.disc
+        .as_ref()
+        .filter(|disc| disc.stage == DiscStage::Remux)
+        .and_then(|disc| disc.worker_copy.as_ref())
+        .map(|copy| copy.worker_id.as_str())
+}
+
+/// Where a walk of the queue's order goes on after the job `ended`, which was
+/// at `next - 1`: at the job that took its place when it left the order.
+fn index_after(order: &[String], next: usize, ended: &str) -> usize {
+    let left = next
+        .checked_sub(1)
+        .filter(|at| order.get(*at).is_none_or(|id| id != ended));
+    left.unwrap_or(next)
+}
+
+/// Whether `worker_id` may run a job with `pinned` as its only worker.
+fn pin_allows(pinned: Option<&str>, worker_id: &str) -> bool {
+    pinned.is_none_or(|pinned| pinned == worker_id)
+}
+
 /// The workers able to run plans of one capability key.
 struct Capable {
     workers: Vec<(String, Option<PlannedEncoder>)>,
@@ -1638,10 +1680,12 @@ struct Capable {
 
 impl Capable {
     /// Whether workers can run the job and every one of them is outside its
-    /// window. `cannot_on` are the workers found unable to run this job.
+    /// window. `cannot_on` are the workers found unable to run this job, and
+    /// `pinned` the only one that may.
     fn all_closed(
         &self,
         cannot_on: Option<&HashSet<String>>,
+        pinned: Option<&str>,
         is_open: impl Fn(&str) -> bool,
     ) -> bool {
         let mut able = self
@@ -1649,6 +1693,7 @@ impl Capable {
             .iter()
             .map(|(worker, _)| worker.as_str())
             .filter(|worker| cannot_on.is_none_or(|on| !on.contains(*worker)))
+            .filter(|worker| pin_allows(pinned, worker))
             .peekable();
         able.peek().is_some() && !able.any(is_open)
     }
@@ -2353,9 +2398,10 @@ impl AppUseCase {
         let copies = delivered.is_none();
         let mut disc = import.disc;
         let recorded = tokio::task::spawn_blocking(move || {
-            // A title made by the read plays from its own file: no clip of
-            // the disc is read for it.
-            let result = if copies {
+            // A title made by the read plays from its own file, and one read
+            // from its worker's copy has its clips there: no clip in the
+            // disc's folder is read for it.
+            let result = if copies && disc.worker_copy.is_none() {
                 disc.record_clips_blocking(&crate::disk::Disk::process())
             } else {
                 Ok(())
@@ -4321,6 +4367,14 @@ impl AppUseCase {
                             info!(job_id = %job.id, worker_id = %view.worker.id, "an optical read's worker stayed away too long; it goes back to the queue");
                             queue.clear_worker_away(&job.id);
                             self.requeue_optical_read(&mut state, &job.id, true).await?;
+                        } else if away >= queue.worker_away_limit() && pinned_worker(&job).is_some()
+                        {
+                            // No other worker can take it, so waiting costs
+                            // it no run.
+                            info!(job_id = %job.id, worker_id = %view.worker.id, "the worker that holds a title's disc stayed away; the title waits for it in the queue");
+                            queue.clear_worker_away(&job.id);
+                            self.requeue_transcode_job(&mut state, &job.id, true)
+                                .await?;
                         } else if away >= queue.worker_away_limit() {
                             info!(job_id = %job.id, worker_id = %view.worker.id, "a transcode job's worker stayed away too long; it goes back to the queue");
                             queue.clear_worker_away(&job.id);
@@ -4353,7 +4407,7 @@ impl AppUseCase {
                     if capable_by_key
                         .entry(plan::CapabilityKey::of(&job.plan))
                         .or_insert_with(|| capable_workers(&job, &eligible, &depths_by_id))
-                        .all_closed(state.cannot_on.get(&job_id), is_open)
+                        .all_closed(state.cannot_on.get(&job_id), pinned_worker(&job), is_open)
                     {
                         continue;
                     }
@@ -4427,6 +4481,39 @@ impl AppUseCase {
                 self.recheck_dispatch_later(&job_id);
                 continue;
             }
+            let pinned = pinned_worker(job);
+            if let Some(worker_id) = pinned {
+                // What its worker reports from here on decides again.
+                queue.disc_waits().insert(worker_id.to_owned());
+                match self.disc_copy_offer(&views_by_id, worker_id) {
+                    DiscCopyOffer::Offered => {}
+                    DiscCopyOffer::NotNow => {
+                        // The jobs behind it go on.
+                        self.note_transcode_waiting(
+                            &mut state,
+                            &job_id,
+                            refusal::JobReason::WaitingForDiscCopyWorker.code(),
+                        )
+                        .await;
+                        continue;
+                    }
+                    DiscCopyOffer::Never => {
+                        self.end_transcode_job(
+                            &mut state,
+                            &job_id,
+                            TranscodeJobState::Failed,
+                            Some(refusal::JobReason::DiscCopyGone.code()),
+                            Vec::new(),
+                            None,
+                            "the worker that holds the title's disc was revoked",
+                        )
+                        .await?;
+                        // It left the order, and the job behind it moved up.
+                        index = index_after(&state.order, index, &job_id);
+                        continue;
+                    }
+                }
+            }
             let capable = capable_by_key
                 .entry(plan::CapabilityKey::of(&job.plan))
                 .or_insert_with(|| capable_workers(job, &eligible, &depths_by_id));
@@ -4445,6 +4532,7 @@ impl AppUseCase {
                     })
                     .filter(|(worker, _)| cannot_on.is_none_or(|on| !on.contains(worker)))
                     .filter(|(worker, _)| is_open(worker))
+                    .filter(|(worker, _)| pin_allows(pinned, worker))
                     .map(|(worker, encoder)| (worker.as_str(), *encoder))
             };
             // A job whose pass failed on a worker goes to another one when
@@ -4488,6 +4576,7 @@ impl AppUseCase {
                             taken.message,
                         )
                         .await?;
+                        index = index_after(&state.order, index, &job_id);
                         continue;
                     }
                 }
@@ -4533,7 +4622,7 @@ impl AppUseCase {
             }
             // Its workers' windows open later; the jobs behind it that other
             // workers can run go on.
-            if capable.all_closed(cannot_on, is_open) {
+            if capable.all_closed(cannot_on, pinned, is_open) {
                 self.note_transcode_waiting(&mut state, &job_id, refusal::WAITING_FOR_SCHEDULE)
                     .await;
                 continue;
@@ -5570,6 +5659,22 @@ impl AppUseCase {
             });
         }
         match end.outcome {
+            TranscodePassOutcome::CopyLost(lost) => {
+                self.note_transcode_failure(&mut state, job_id, &end);
+                self.end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Failed,
+                    Some(refusal::JobReason::of_lost_copy(lost).code()),
+                    end.facts.clone(),
+                    detail,
+                    "the worker can no longer make the title from its copy of the disc",
+                )
+                .await?;
+                Ok(TranscodeRunAnswer::Drop {
+                    job_id: job_id.to_string(),
+                })
+            }
             TranscodePassOutcome::Done if self.transcode_pieces_complete(&job) => {
                 queue.clear_failed_passes(worker_id);
                 let mut job = job;
@@ -5727,6 +5832,36 @@ impl AppUseCase {
         }
     }
 
+    /// Whether the worker `worker_id` offers the disc copy it holds.
+    fn disc_copy_offer(
+        &self,
+        views: &HashMap<&str, &TranscodeWorkerView>,
+        worker_id: &str,
+    ) -> DiscCopyOffer {
+        let Some(view) = views.get(worker_id) else {
+            // A worker Scryer starts is not listed while it is stopped.
+            return DiscCopyOffer::NotNow;
+        };
+        if view.worker.revoked_at.is_some() {
+            return DiscCopyOffer::Never;
+        }
+        let offers = view.connected
+            && self
+                .services
+                .config
+                .transcode_worker_connections
+                .optical_workers()
+                .into_iter()
+                .filter(|worker| worker.worker_id == worker_id)
+                .filter_map(|worker| worker.optical)
+                .any(|optical| optical.hold_reads);
+        if offers {
+            DiscCopyOffer::Offered
+        } else {
+            DiscCopyOffer::NotNow
+        }
+    }
+
     /// Whether a worker the job's passes have not failed on is free now and
     /// could run it, judged as the dispatcher judges it.
     async fn transcode_other_worker_free(
@@ -5752,6 +5887,7 @@ impl AppUseCase {
         };
         let failed_on = state.failed_on.get(job_id).filter(|_| free_now);
         let cannot_on = state.cannot_on.get(job_id);
+        let pinned = pinned_worker(job);
         let resource = job_resource(job);
         let busy: HashSet<&str> = state
             .active
@@ -5773,6 +5909,7 @@ impl AppUseCase {
             .filter(|view| {
                 let id = view.worker.id.as_str();
                 worker_eligible(view)
+                    && pin_allows(pinned, id)
                     && (!free_now || !state.held_elsewhere(id, resource))
                     && (!free_now || !busy.contains(id))
                     && (!free_now || !trialing.iter().any(|trial| trial == id))
@@ -7293,7 +7430,9 @@ fn source_read_of(used: &TranscodeSourceUse) -> Option<JobRunSourceRead> {
         TranscodeSourceMode::Link if used.fallback.is_none() => return None,
         TranscodeSourceMode::Link => JobRunSourceMode::Link,
         TranscodeSourceMode::Mapped => JobRunSourceMode::Mapped,
-        TranscodeSourceMode::Unknown => return None,
+        // The worker's own copy of a disc comes over no link and no
+        // mapping; the disc's import says where the disc is.
+        TranscodeSourceMode::Kept | TranscodeSourceMode::Unknown => return None,
     };
     Some(JobRunSourceRead {
         mode,
@@ -7304,8 +7443,9 @@ fn source_read_of(used: &TranscodeSourceUse) -> Option<JobRunSourceRead> {
 /// Whether a start of `job` on `worker_id` still needs its mapped-source
 /// choice taken.
 fn needs_proof(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> bool {
-    // A disc read has no source file to reach.
-    if local_ffmpeg::is_local(worker_id) || job.optical.is_some() {
+    // A disc read has no source file to reach, and a title made of its
+    // worker's own copy of the disc has it there already.
+    if local_ffmpeg::is_local(worker_id) || job.optical.is_some() || pinned_worker(job).is_some() {
         return false;
     }
     let kept = job
@@ -7568,6 +7708,17 @@ mod tests {
                 "{end:?} does not fail a job"
             );
         }
+    }
+
+    #[test]
+    fn a_job_that_leaves_the_order_hides_none_behind_it() {
+        let order = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+        // "a" was at 0 and left: "b" is there now.
+        assert_eq!(index_after(&order(&["b", "c"]), 1, "a"), 0);
+        // The last one left, and there is no other.
+        assert_eq!(index_after(&order(&[]), 1, "a"), 0);
+        // It is still there, so the one after it is next.
+        assert_eq!(index_after(&order(&["a", "b"]), 1, "a"), 1);
     }
 
     #[test]

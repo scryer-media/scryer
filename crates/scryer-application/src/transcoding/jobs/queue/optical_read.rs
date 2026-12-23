@@ -193,7 +193,27 @@ fn run_finished(job: &TranscodeJob) -> u32 {
 /// Whether every file of the job's current run was held before it, so no
 /// worker looked at the disc in the drive.
 fn found_all_held(job: &TranscodeJob, scratch: Option<&Path>, said: &OpticalPassEnd<'_>) -> bool {
-    said.kept.is_none() && every_file_accepted(job) && run_is_kept(job, scratch)
+    !stays_on_worker(job)
+        && said.kept.is_none()
+        && every_file_accepted(job)
+        && run_is_kept(job, scratch)
+}
+
+/// Whether the read leaves its files on the worker that reads them.
+fn stays_on_worker(job: &TranscodeJob) -> bool {
+    job.optical
+        .as_ref()
+        .is_some_and(OpticalRead::stays_on_worker)
+}
+
+/// What a read that leaves its files on its worker has done, of `total`: all
+/// of it once the reader has finished, as nothing is sent after.
+fn done_of_run(job: &TranscodeJob, reader: Option<OpticalReaderProgress>, total: u64) -> u64 {
+    if stays_on_worker(job) && reader.is_some_and(|reader| reader.finished()) {
+        total
+    } else {
+        run_received(job)
+    }
 }
 
 /// Whether what the job's current run sent is kept for its next one.
@@ -223,7 +243,11 @@ fn run_progress(
 /// The next run of a waiting read that has every byte of its files held, or
 /// may have: how long a chosen title is, only what is held of it says.
 fn whole_read_start(job: &TranscodeJob) -> Option<OpticalReadStart> {
-    let read = job.optical.as_ref()?;
+    // What a worker holds, only that worker can say.
+    let read = job
+        .optical
+        .as_ref()
+        .filter(|read| !read.stays_on_worker())?;
     let least = if read.reads_titles() {
         1
     } else {
@@ -532,6 +556,10 @@ impl AppUseCase {
     /// then ends without its worker, if nothing more is to be said of it.
     /// Of several counts of a read only the one begun last is told.
     pub(super) fn count_optical_held(&self, job: &TranscodeJob) {
+        // Scryer holds nothing of a read that stays on its worker.
+        if stays_on_worker(job) {
+            return;
+        }
         // Which generation is no part of what is held.
         let Some(start) = job.optical_start(0).filter(|start| start.keep.is_some()) else {
             return;
@@ -722,6 +750,7 @@ impl AppUseCase {
         read.retry_at = None;
         read.placement = None;
         read.title_ends.clear();
+        read.held = None;
         job.optical_start(generation)
     }
 
@@ -923,9 +952,13 @@ impl AppUseCase {
             .optical_noted
             .get(job_id)
             .and_then(|noted| noted.reader);
+        let done = state
+            .jobs
+            .get(job_id)
+            .filter(|job| stays_on_worker(job))
+            .map_or(received, |job| done_of_run(job, reader, total));
         if let Some(run) = state.runs.get_mut(job_id) {
-            run.set_progress(run_progress(reader, received, total))
-                .await;
+            run.set_progress(run_progress(reader, done, total)).await;
         }
         if due && let Some(job) = state.jobs.get(job_id) {
             self.change_optical_import_read(
@@ -965,6 +998,15 @@ impl AppUseCase {
                 .insert(job_id.clone(), worker_id.to_owned());
             self.optical_read_refused(state, &job_id).await?;
             return Ok(TranscodeRunAnswer::Drop { job_id });
+        }
+        if stays_on_worker(&job)
+            && let Some(said) = &said
+            && let Some(read) = job.optical.as_mut()
+        {
+            // Every report names all the worker holds, so the last one
+            // stands alone.
+            read.hold(said.report.held.clone());
+            state.jobs.insert(job_id.clone(), job.clone());
         }
         if said
             .as_ref()
@@ -1615,6 +1657,7 @@ impl AppUseCase {
                 }
             }
             read.title_ends.clear();
+            read.held = None;
             read.placement = Some(OpticalPlacement::Moved);
             // The files are the import's now; the job's ledger no longer
             // names them, so its end removes nothing of them.
@@ -1627,7 +1670,8 @@ impl AppUseCase {
 
     /// Move the accepted files of `job`'s run into its import's folder: the
     /// disc's into its `tree/`, or the chosen titles that arrived beside why
-    /// each other did not. Nothing removes the folder or draws from it
+    /// each other did not. Of a read that stays on its worker only what the
+    /// worker holds is noted. Nothing removes the folder or draws from it
     /// meanwhile. With `resuming`, a move cut short before goes on.
     async fn move_optical_files(
         &self,
@@ -1665,6 +1709,17 @@ impl AppUseCase {
                     resuming,
                 )
             })
+        } else if read.stays_on_worker() {
+            // Nothing moves: the files stay where they were read, and the
+            // import keeps what its worker said of them.
+            let held = read
+                .held
+                .clone()
+                .filter(|_| read.held_whole())
+                .ok_or(optical_refusal::READ_INCOMPLETE)?;
+            info!(job_id = %job.id, worker_id = %held.worker_id, files = held.files.len(), "a disc read stays on its worker");
+            let import = import.clone();
+            Box::new(move || crate::optical::held_copy::keep_blocking(&scratch, &import, &held))
         } else {
             let files = read.files.clone();
             let pieces: Vec<TranscodePiece> = job
@@ -1799,7 +1854,7 @@ impl AppUseCase {
             let (app, id) = (self.clone(), id.to_string());
             let (menu_app, menu_id) = (app.clone(), id.clone());
             let read = job.optical.clone();
-            if !reads_titles(job) {
+            if !reads_titles(job) && !stays_on_worker(job) {
                 self.transcode_queue().spawn_optical(async move {
                     menu_app.draw_optical_menu_after_read(&menu_id).await;
                 });
@@ -2093,10 +2148,14 @@ fn titles_of_run(job: &TranscodeJob, ends: &[OpticalTitleRead]) -> Option<Titles
     (!titles.arrived.is_empty()).then_some(titles)
 }
 
-/// Whether Scryer accepted every file of the read's current run.
+/// Whether Scryer accepted every file of the read's current run, or the
+/// worker the files stay on holds every one of them whole.
 fn every_file_accepted(job: &TranscodeJob) -> bool {
     let run = job.run;
     job.optical.as_ref().is_some_and(|read| {
+        if read.stays_on_worker() {
+            return read.held_whole();
+        }
         let pieces = job.ledger.pieces.iter().filter(|piece| piece.run == run);
         // A title's length is the most it may be.
         let fits: fn(u64, u64) -> bool = if read.reads_titles() {

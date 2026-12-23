@@ -64,6 +64,11 @@ pub struct DiscRemux {
     /// in the import's folder: the job never removes it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub delivered: bool,
+    /// The copy of the disc the title's worker holds, with the files the
+    /// title plays: the copy pass reads them there, and only that worker can
+    /// run it. `None` when the disc folder is Scryer's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker_copy: Option<scryer_domain::OpticalHeldCopy>,
 }
 
 /// A DVD title's picture size and subpicture palette, which its VobSub
@@ -150,6 +155,11 @@ impl DiscRemux {
         let Some(item) = self.items.get(item) else {
             return crate::disk::Fit::Unread(format!("the title has no play item {item}"));
         };
+        // Its worker read the clip from its own copy, against the hash the
+        // copy was recorded with, and ends the pass where one differs.
+        if self.worker_copy.is_some() {
+            return crate::disk::Fit::Fits;
+        }
         for (path, extent) in item.clip_paths().zip(self.extents(item)) {
             let Some(record) = self.clip_records.get(path) else {
                 return crate::disk::Fit::Unread(format!("no record was taken of clip {path}"));
@@ -230,6 +240,76 @@ impl DiscRemux {
                 length,
             })
             .collect()
+    }
+
+    /// The byte ranges of the worker's copy a play item reads, in play
+    /// order. `None` when the disc folder is Scryer's own, or when the
+    /// worker's copy lacks a file the item plays.
+    pub fn kept_extents(&self, item: &DiscItem) -> Option<super::KeptDiscSource> {
+        let copy = self.worker_copy.as_ref()?;
+        let extents = std::iter::once((&item.clip_path, item.offset, item.length))
+            .chain(
+                item.continued
+                    .iter()
+                    .map(|part| (&part.clip_path, part.offset, part.length)),
+            )
+            .map(|(path, offset, length)| {
+                let file = copy.files.iter().position(|file| file.path == *path)?;
+                Some(super::KeptDiscExtent {
+                    file,
+                    offset,
+                    length,
+                })
+            })
+            .collect::<Option<_>>()?;
+        Some(super::KeptDiscSource {
+            copy: copy.clone(),
+            extents,
+        })
+    }
+
+    /// Take the files the title plays from `copy`, which a worker holds, as
+    /// what its copy passes read. Gives back the first clip the copy lacks,
+    /// or holds shorter than the title plays it.
+    pub(crate) fn read_from_worker(
+        &mut self,
+        copy: &scryer_domain::OpticalHeldCopy,
+    ) -> Result<(), String> {
+        let held: std::collections::HashMap<String, &scryer_domain::OpticalHeldFile> = copy
+            .files
+            .iter()
+            .map(|file| (file.path.to_ascii_uppercase(), file))
+            .collect();
+        let mut played = std::collections::BTreeMap::new();
+        for item in &self.items {
+            let parts = std::iter::once((&item.clip_path, item.offset, item.length)).chain(
+                item.continued
+                    .iter()
+                    .map(|part| (&part.clip_path, part.offset, part.length)),
+            );
+            for (path, offset, length) in parts {
+                let file = held
+                    .get(&path.to_ascii_uppercase())
+                    .filter(|file| {
+                        offset
+                            .checked_add(length)
+                            .is_some_and(|end| end <= file.size)
+                    })
+                    .ok_or_else(|| path.clone())?;
+                played
+                    .entry(path.clone())
+                    .or_insert_with(|| scryer_domain::OpticalHeldFile {
+                        path: path.clone(),
+                        ..(*file).clone()
+                    });
+            }
+        }
+        self.worker_copy = Some(scryer_domain::OpticalHeldCopy {
+            worker_id: copy.worker_id.clone(),
+            read: copy.read.clone(),
+            files: played.into_values().collect(),
+        });
+        Ok(())
     }
 
     /// The bytes every play item reads, summed.

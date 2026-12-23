@@ -223,7 +223,8 @@ impl AppUseCase {
     }
 
     /// At start-up, check that every import a read left ready still holds
-    /// its stream files at their lengths; one that does not is marked
+    /// its stream files at their lengths, or the word of the worker that
+    /// holds them; one that does not is marked
     /// failed with [`refusal::READ_INCOMPLETE`], so it can be read again.
     /// Nothing is re-hashed.
     pub(crate) async fn reconcile_ready_optical_imports(&self) {
@@ -245,12 +246,21 @@ impl AppUseCase {
             tokio::task::spawn_blocking(move || {
                 ready
                     .into_iter()
-                    .filter(|(id, _, mode)| match mode {
-                        scryer_domain::OpticalCopyMode::WholeDisc => {
-                            !folder::tree_holds_streams_blocking(&scratch, id).unwrap_or(false)
+                    .filter(|row| match (row.copy_mode, row.disc_place) {
+                        (
+                            scryer_domain::OpticalCopyMode::WholeDisc,
+                            scryer_domain::OpticalDiscPlace::Scryer,
+                        ) => {
+                            !folder::tree_holds_streams_blocking(&scratch, &row.id).unwrap_or(false)
                         }
-                        scryer_domain::OpticalCopyMode::SelectedTitles => {
-                            super::chosen_titles::titles_read_blocking(&scratch, id)
+                        // The files are its worker's; what it said it holds
+                        // is all there is here.
+                        (
+                            scryer_domain::OpticalCopyMode::WholeDisc,
+                            scryer_domain::OpticalDiscPlace::Worker,
+                        ) => super::held_copy::read_blocking(&scratch, &row.id).is_err(),
+                        (scryer_domain::OpticalCopyMode::SelectedTitles, _) => {
+                            super::chosen_titles::titles_read_blocking(&scratch, &row.id)
                                 .map_or(true, |read| read.arrived.is_empty())
                         }
                     })
@@ -261,7 +271,12 @@ impl AppUseCase {
         let Ok(lost) = checked else {
             return;
         };
-        for (id, job_id, _) in lost {
+        for crate::ReadyOpticalImport {
+            id,
+            read_job_id: job_id,
+            ..
+        } in lost
+        {
             let change = scryer_domain::OpticalReadChange {
                 id: id.clone(),
                 job_id: job_id.unwrap_or_default(),

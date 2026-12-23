@@ -748,6 +748,7 @@ pub(crate) fn remux(
         dolby_vision_layer,
         dvd: None,
         delivered: false,
+        worker_copy: None,
     })
 }
 
@@ -844,6 +845,7 @@ pub(crate) fn delivered_title(
         dolby_vision_layer: dolby_vision_layer(disc, film).unwrap_or(Some(DOLBY_VISION_LAYER_PID)),
         dvd: None,
         delivered: true,
+        worker_copy: None,
     })
 }
 
@@ -1513,6 +1515,7 @@ fn dvd_remux(
         dolby_vision_layer: None,
         dvd: Some(dvd),
         delivered: false,
+        worker_copy: None,
     })
 }
 

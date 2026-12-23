@@ -98,6 +98,7 @@ mod with_the_reader {
                 optical: Some(Optical {
                     menu_clips: self.menu_clips,
                     resume_reads: false,
+                    hold_reads: false,
                     contract: OPTICAL_CONTRACT,
                     readers: vec![],
                     drives: vec![Drive {
