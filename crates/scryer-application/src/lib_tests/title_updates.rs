@@ -1148,6 +1148,63 @@ async fn set_episode_monitored_emits_one_title_updated_with_actor() {
     assert_eq!(events[0].actor_user_id.as_deref(), Some(user.id.as_str()));
 }
 
+/// Maintenance drops an expired source session's chunks for every facet and
+/// leaves the other sessions' alone.
+#[tokio::test]
+async fn source_session_maintenance_clears_the_chunks_of_every_facet() {
+    let (app, user) = bootstrap();
+    let snapshots = Arc::new(MockExternalImportMonitorSnapshotRepo::default());
+    let app = app.with_test_overrides(|services| {
+        services.with_external_import_monitor_snapshots(snapshots.clone())
+    });
+    // The first pass also drops whatever an earlier process left behind.
+    app.maintain_external_import_arr_source_sessions(&user)
+        .await
+        .expect("first maintenance pass");
+
+    let mut expired = crate::ExternalImportMonitorWarmupProgressSnapshot::new("expired".into());
+    expired.status = crate::ExternalImportMonitorWarmupStatus::Completed;
+    expired.updated_at = (Utc::now() - chrono::Duration::hours(3)).to_rfc3339();
+    app.runtime
+        .imports
+        .external_import_warmup_orchestrator
+        .begin(&user.id, "arr-source=synthetic", expired)
+        .await;
+    let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+    for session_id in ["expired", "current"] {
+        for facet in &facets {
+            snapshots
+                .chunks
+                .lock()
+                .await
+                .push(ExternalImportMonitorSnapshotChunk {
+                    session_id: session_id.to_string(),
+                    facet: facet.clone(),
+                    entry_kind: ExternalImportMonitorSnapshotEntryKind::Movie,
+                    chunk_index: 0,
+                    payload_ndjson: String::new(),
+                    created_at: Utc::now().to_rfc3339(),
+                });
+        }
+    }
+
+    app.maintain_external_import_arr_source_sessions(&user)
+        .await
+        .expect("maintenance pass");
+
+    let left = snapshots
+        .chunks
+        .lock()
+        .await
+        .iter()
+        .map(|chunk| (chunk.session_id.clone(), chunk.facet.clone()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        left,
+        facets.map(|facet| ("current".to_string(), facet)).to_vec()
+    );
+}
+
 #[tokio::test]
 async fn external_import_monitor_snapshots_are_scoped_and_consumed_per_library() {
     let (app, user) = bootstrap();
