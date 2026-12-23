@@ -232,7 +232,7 @@ fn validate_manual_queue_purpose(
     }
 
     match scope {
-        SubmissionScope::Title if title.facet == MediaFacet::Movie => Ok(()),
+        SubmissionScope::Title if crate::facet_definition(&title.facet).title_files == crate::TitleFiles::OnePrimary => Ok(()),
         SubmissionScope::Title => Err(AppError::validation_refused(crate::error_reasons::catalog::ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES, "additional-file title queueing supports only movie titles")),
         SubmissionScope::Episode { .. } => Ok(()),
         SubmissionScope::EpisodeSet { .. } => Err(AppError::validation_refused(crate::error_reasons::catalog::ADDITIONAL_FILE_QUEUEING_SUPPORTS_ONLY_TITLE_SINGLE_EPISODE_SCOPES, "additional-file queueing supports only title and single-episode scopes")),

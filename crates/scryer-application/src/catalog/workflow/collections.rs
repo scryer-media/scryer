@@ -419,7 +419,7 @@ impl AppUseCase {
         let mut monitor_specials: Option<bool> = None;
         let resolves_specials = !monitor_type.uses_selection();
 
-        let inter_season_movies = if title.facet == MediaFacet::Anime {
+        let inter_season_movies = if crate::facet_definition(&title.facet).has_filler_policies {
             if let Some(per_title) = title.options.inter_season_movies {
                 per_title
             } else {
@@ -443,7 +443,7 @@ impl AppUseCase {
             episodes.iter().map(|ep| ep.season_number).collect();
 
         let derived_anime_movies: Vec<&AnimeMovie> =
-            if title.facet == MediaFacet::Anime && inter_season_movies {
+            if crate::facet_definition(&title.facet).has_filler_policies && inter_season_movies {
                 anime_movies
                     .iter()
                     .filter(|movie| {
@@ -579,7 +579,7 @@ impl AppUseCase {
 
         let today = Utc::now().format("%Y-%m-%d").to_string();
 
-        let skip_filler = if title.facet == MediaFacet::Anime {
+        let skip_filler = if crate::facet_definition(&title.facet).has_filler_policies {
             let effective = match title.options.filler_policy {
                 Some(policy) => policy.code().to_string(),
                 None => self
@@ -596,7 +596,7 @@ impl AppUseCase {
         } else {
             false
         };
-        let skip_recap = if title.facet == MediaFacet::Anime {
+        let skip_recap = if crate::facet_definition(&title.facet).has_filler_policies {
             let effective = match title.options.recap_policy {
                 Some(policy) => policy.code().to_string(),
                 None => self
@@ -698,7 +698,7 @@ impl AppUseCase {
                 ) || (ep.season_number > 0 && opened_pilot_seasons.contains(&season_number_key))
             };
 
-            let anime_media_type = if title.facet == MediaFacet::Anime {
+            let anime_media_type = if crate::facet_definition(&title.facet).has_anime_entries {
                 anime_mappings
                     .iter()
                     .find(|m| m.thetvdb_season == Some(ep.season_number))
@@ -888,7 +888,7 @@ impl AppUseCase {
         )
         .await;
 
-        if title.facet == MediaFacet::Anime {
+        if crate::facet_definition(&title.facet).has_anime_entries {
             let episode_lookup_by_number: HashMap<(i32, i32), Episode> = existing_episode_lookup
                 .values()
                 .filter_map(|episode| {
@@ -1945,7 +1945,8 @@ impl AppUseCase {
         let mut events = episodes
             .into_iter()
             .filter(|episode| {
-                episode.title_facet != "movie"
+                crate::facet_definition_by_id(&episode.title_facet)
+                    .is_none_or(|definition| definition.has_episodes)
                     && visible_library_ids.contains(&episode.library_id)
                     && calendar_episode_is_visible(
                         episode.season_number.as_deref(),
@@ -2596,7 +2597,7 @@ pub(crate) fn movie_tmdb_id(title: &Title) -> Option<String> {
         }
         let is_movie = match id.normalized_kind().as_deref() {
             Some(kind) => kind == "movie",
-            None => title.facet == scryer_domain::MediaFacet::Movie,
+            None => crate::facet_definition(&title.facet).metadata_entity == crate::MetadataEntity::Movie,
         };
         let value = id.value.trim();
         (is_movie && !value.is_empty()).then(|| value.to_string())
