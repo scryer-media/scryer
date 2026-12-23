@@ -1821,7 +1821,7 @@ export function ActivityView({
                               {activeImportName(stream)}
                             </div>
                             <div
-                              className="truncate text-xs text-muted-foreground"
+                              className="truncate text-xs text-muted-foreground no-hover:break-all no-hover:whitespace-normal"
                               title={`${stream.sourcePath} → ${stream.destinationPath}`}
                             >
                               {stream.sourcePath} → {stream.destinationPath}

@@ -1,3 +1,4 @@
+import { Hint } from "@/components/common/hint";
 import * as React from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { PageTabStrip } from "@/components/common/page-tab-strip";
@@ -627,9 +628,10 @@ function RequestDecisionChip({
                     key={`${vote.ruleSetId}:${vote.revisionNumber}`}
                     tone={requestVoteBadgeTone(vote.vote)}
                     className="text-[10px]"
-                    title={vote.error ?? undefined}
                   >
-                    {vote.ruleSetName}: {labelKey ? t(labelKey) : vote.vote}
+                    <Hint hint={vote.error}>
+                      {vote.ruleSetName}: {labelKey ? t(labelKey) : vote.vote}
+                    </Hint>
                   </Badge>
                 );
               })}

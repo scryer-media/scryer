@@ -1,3 +1,4 @@
+import { Hint } from "@/components/common/hint";
 import {
   Fragment,
   useEffect,
@@ -1833,12 +1834,12 @@ function PendingReleasesCard({
                           <span className="block">
                             {t("pending.colDelayUntil")}
                           </span>
-                          <span
+                          <Hint
                             className="text-foreground"
-                            title={formatDate(item.delayUntil, dateTimeFormat)}
+                            hint={formatDate(item.delayUntil, dateTimeFormat)}
                           >
                             {formatTimeRemaining(item.delayUntil, t)}
-                          </span>
+                          </Hint>
                         </div>
                         <div>
                           <span className="block">

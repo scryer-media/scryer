@@ -1,7 +1,7 @@
+import { Hint } from "@/components/common/hint";
 import { ChevronDown, ChevronUp, Lock } from "lucide-react";
 import { Link } from "react-router";
 
-import { ActionTooltip } from "@/components/ui/tooltip";
 import type { DownloadQueueItem } from "@/lib/types";
 import {
   queueStateClasses,
@@ -139,18 +139,14 @@ export function ActivityQueueSeedingProgress({
       )}
     >
       {isPrivate ? (
-        <ActionTooltip
-          content={t("queue.seeding.privateTooltip")}
-          wrapperTabIndex={0}
+        <Hint
+          hint={t("queue.seeding.privateTooltip")}
+          data-ui="queue-seeding-private"
+          className="inline-flex items-center text-[var(--scry-accent-text)]"
+          aria-label={t("queue.seeding.private")}
         >
-          <span
-            data-ui="queue-seeding-private"
-            className="inline-flex items-center text-[var(--scry-accent-text)]"
-            aria-label={t("queue.seeding.private")}
-          >
-            <Lock className="h-3 w-3" aria-hidden="true" />
-          </span>
-        </ActionTooltip>
+          <Lock className="h-3 w-3" aria-hidden="true" />
+        </Hint>
       ) : null}
       {seeding ? (
         <span data-ui="queue-seeding-state" className={seeding.toneClass}>
