@@ -627,9 +627,8 @@ impl AppUseCase {
         let requested_libraries = title_ids
             .iter()
             .filter_map(|title_id| {
-                titles_by_id
-                    .get(title_id)
-                    .map(|title| (title.library_id.clone(), title.facet.clone()))
+                let title = titles_by_id.get(title_id)?;
+                Some((title.library_id.clone(), title.facet.clone().ok()?))
             })
             .collect::<HashSet<_>>();
         let mut root_folders_by_library = HashMap::new();
@@ -809,12 +808,17 @@ impl AppUseCase {
         root_folders_by_library: &HashMap<String, Result<Vec<RootFolderEntry>, String>>,
         tracked_title_folders: &[TrackedTitleFolder],
     ) -> AppResult<DeletePreview> {
-        let title = titles_by_id.get(title_id).cloned().ok_or_else(|| {
-            AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                format!("title {}", title_id),
-            )
-        })?;
+        // A title whose facet cannot be read is not found either: it is only
+        // listed so that its folder is protected.
+        let (title, facet) = titles_by_id
+            .get(title_id)
+            .and_then(|title| Some((title.clone(), title.facet.clone().ok()?)))
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    format!("title {}", title_id),
+                )
+            })?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -878,7 +882,7 @@ impl AppUseCase {
             .build_delete_manifest(UserDeleteContext::Title(TitleDeleteContext {
                 title_id: title.title_id,
                 title_name: title.title_name,
-                facet: title.facet,
+                facet,
                 folder_path,
                 root_folders,
                 other_titles,

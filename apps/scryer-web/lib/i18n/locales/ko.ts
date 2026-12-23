@@ -1706,6 +1706,8 @@ const ko: LocaleDictionary = {
     "그 폴더는 이미 이 라이브러리의 루트입니다. 다시 추가하지 말고 기존 루트를 유지하세요.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "라이브러리에는 루트 폴더가 하나 이상 필요합니다.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "이 라이브러리 또는 루트에 이 버전의 Scryer가 읽을 수 없는 미디어 유형의 타이틀이 있어 제거할 수 없습니다.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "제거하려는 루트 아래의 타이틀이 이동 또는 삭제 중입니다. 끝난 후 다시 시도하세요.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1786,6 +1788,8 @@ const ko: LocaleDictionary = {
     "비교 중에 대상이 변경되었습니다. 소스는 보존되었습니다. 파일 변경이 멈춘 후 다시 시도하세요.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "대상 사본의 내용이 이 이동에서 소스와 동일하다고 확인한 내용과 더 이상 같지 않습니다. 소스는 보존되었습니다. 다시 시도해 파일을 다시 비교하세요.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "대상 위치에 이 버전의 Scryer가 읽을 수 없는 미디어 유형의 타이틀이 있어 타이틀을 그곳으로 이동할 수 없습니다.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "대상에 이 파일을 넣을 여유 공간이 부족합니다. 소스는 보존되었습니다. 대상의 공간을 확보한 뒤 다시 시도하세요.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5533,6 +5537,8 @@ const ko: LocaleDictionary = {
     "다운로드 {{blocked}}개가 매번 압축 풀기에 실패했습니다. 다시 시도하려면 가져오기를 재시도하세요",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "라이브러리 루트의 .scry-ex 폴더에 있는 항목 {{unmarked}}개는 Scryer가 만든 것이 아니므로 그대로 두었습니다",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "이 버전의 Scryer가 읽을 수 없는 미디어 유형의 타이틀이 {{titles}}개, 라이브러리가 {{libraries}}개 있습니다. 이 항목에는 아무 작업도 하지 않으며 파일은 그대로 둡니다.",
   "jobs.triggerSource.manual": "수동",
   "jobs.triggerSource.scheduledStartup": "시작 시 예약",
   "jobs.triggerSource.scheduledInterval": "예약 간격",
@@ -11527,6 +11533,8 @@ const ko: LocaleDictionary = {
     "그 경로는 이미 다른 라이브러리의 루트로 설정되어 있습니다.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "그 경로는 사용자 지정 휴지통과 겹칩니다. 휴지통을 포함하거나 휴지통 안에 있는 경로는 사용할 수 없습니다.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "이 루트 중 하나에 이 버전의 Scryer가 읽을 수 없는 미디어 유형의 타이틀이 있어 루트를 변경할 수 없습니다.",
   "rootChange.refusal.root_change_mode_not_supported":
     "루트 변경은 항상 파일을 옮깁니다. '파일이 이미 있음'은 여기서 제공되지 않습니다.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

@@ -2540,9 +2540,7 @@ async fn run_host_payload_cleanup(
         ensure_payload_target_parents_are_not_symlinks(root, &target).await?;
     }
 
-    let libraries = app.services.catalog.libraries.list(None).await?;
-    let library_roots =
-        crate::catalog_workflow::library_root_folders_from_libraries(&libraries, None);
+    let library_roots = app.all_library_root_paths().await?;
     // Protection must fail closed when the configured recycle path cannot be
     // read. Display-oriented recycle configuration intentionally uses defaults
     // on read errors and is not suitable as deletion authority.
@@ -2555,7 +2553,7 @@ async fn run_host_payload_cleanup(
         .await?;
     let mut recycle_roots: Vec<std::path::PathBuf> = library_roots
         .iter()
-        .map(|root| std::path::Path::new(&root.path).join(".scryer-recycle"))
+        .map(|root| std::path::Path::new(root).join(".scryer-recycle"))
         .collect();
     if let Some(path) = custom_recycle
         .as_deref()
@@ -2569,7 +2567,7 @@ async fn run_host_payload_cleanup(
     }
     let protected_roots: Vec<String> = library_roots
         .iter()
-        .map(|root| root.path.clone())
+        .cloned()
         .chain(
             recycle_roots
                 .iter()
@@ -2596,7 +2594,7 @@ async fn run_host_payload_cleanup(
         }
         if library_roots
             .iter()
-            .any(|root| crate::catalog_workflow::library_root_paths_overlap(candidate, &root.path))
+            .any(|root| crate::catalog_workflow::library_root_paths_overlap(candidate, root))
         {
             return Err(AppError::validation_refused(
                 crate::error_reasons::import::CLEANUP_TARGET_OVERLAPS_LIBRARY_ROOT,

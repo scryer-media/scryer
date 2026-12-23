@@ -3661,7 +3661,7 @@ async fn library_default_tags_are_given_to_new_titles_and_follow_the_registry() 
 
 /// Every directory and file under `root`, sorted, with file bytes, so a test
 /// can prove a catalog edit left the disk exactly as it was.
-fn root_removal_disk_snapshot(root: &std::path::Path) -> Vec<(String, Option<Vec<u8>>)> {
+pub(super) fn root_removal_disk_snapshot(root: &std::path::Path) -> Vec<(String, Option<Vec<u8>>)> {
     fn walk(
         base: &std::path::Path,
         dir: &std::path::Path,
@@ -4768,4 +4768,120 @@ async fn each_facet_reads_only_the_settings_it_has() {
         assert_eq!(library.monitor_filler_movies.is_some(), anime);
         assert_eq!(library.movie_availability.is_some(), movie);
     }
+}
+
+/// A title whose facet cannot be read is in no title read, so a root that
+/// holds one cannot be dropped, and the refusal comes before the readable
+/// titles beside it are taken out of the catalog.
+#[tokio::test]
+async fn a_root_holding_an_unreadable_title_is_not_dropped_and_loses_no_title() {
+    let mut fixture = RootRemovalFixture::new().await;
+    let readable = fixture.app.clone();
+    let before = root_removal_disk_snapshot(fixture.temp.path());
+    fixture.app = with_unreadable_title(&readable, &fixture.library_id, &fixture.root_a_id).await;
+
+    let error = fixture
+        .app
+        .update_library_with_outcome(
+            &fixture.user,
+            &fixture.library_id,
+            None,
+            Some(fixture.only_root_b()),
+            Some(vec![fixture.root_a_id.clone()]),
+            None,
+        )
+        .await
+        .expect_err("the root still holds a title");
+    assert_eq!(
+        error.validation_reason(),
+        Some("LIBRARY_HOLDS_UNREADABLE_TITLES")
+    );
+    fixture.assert_nothing_removed(&before).await;
+
+    // One on the root that stays does not hold the other.
+    fixture.app = with_unreadable_title(&readable, &fixture.library_id, &fixture.root_b_id).await;
+    let updated = fixture
+        .app
+        .update_library_with_outcome(
+            &fixture.user,
+            &fixture.library_id,
+            None,
+            Some(fixture.only_root_b()),
+            Some(vec![fixture.root_a_id.clone()]),
+            None,
+        )
+        .await
+        .expect("root A holds no unreadable title");
+    assert_eq!(updated.removed_title_count, 2);
+    assert_eq!(root_removal_disk_snapshot(fixture.temp.path()), before);
+}
+
+#[tokio::test]
+async fn a_library_holding_an_unreadable_title_is_not_deleted() {
+    // The empty id is a title that names no root of the library.
+    for on_a_root in [true, false] {
+        let mut fixture = RootRemovalFixture::new().await;
+        let before = root_removal_disk_snapshot(fixture.temp.path());
+        let root_id = if on_a_root {
+            fixture.root_a_id.clone()
+        } else {
+            String::new()
+        };
+        fixture.app = with_unreadable_title(&fixture.app, &fixture.library_id, &root_id).await;
+
+        let error = fixture
+            .app
+            .start_delete_library_job(&fixture.user, &fixture.library_id)
+            .await
+            .expect_err("the library still holds a title");
+        assert_eq!(
+            error.validation_reason(),
+            Some("LIBRARY_HOLDS_UNREADABLE_TITLES")
+        );
+        fixture.assert_nothing_removed(&before).await;
+    }
+}
+
+#[tokio::test]
+async fn an_unreadable_librarys_default_tags_follow_the_registry() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let libraries = MockLibraryRepo::default();
+    libraries
+        .unreadable
+        .lock()
+        .await
+        .push(crate::UnreadableLibrary {
+            id: "ashen-library".to_string(),
+            name: "Ashen Library".to_string(),
+            root_paths: vec!["/srv/ashen/media".to_string()],
+        });
+    let (app, user) = bootstrap();
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_settings(settings.clone())
+            .with_libraries(Arc::new(libraries))
+    });
+    let key = (
+        crate::SETTINGS_SCOPE_SYSTEM.to_string(),
+        crate::DEFAULT_TITLE_TAGS_KEY.to_string(),
+        Some("ashen-library".to_string()),
+    );
+    settings
+        .values
+        .lock()
+        .await
+        .insert(key.clone(), r#"["night-shelf","ember-remux"]"#.to_string());
+    let tag = app
+        .create_title_tag_definition(&user, "ember-remux", None)
+        .await
+        .expect("define tag");
+
+    app.update_title_tag_definition(&user, &tag.id, Some("uhd-remux".into()), None)
+        .await
+        .expect("rename tag");
+
+    assert_eq!(
+        settings.values.lock().await.get(&key).map(String::as_str),
+        Some(r#"["night-shelf","uhd-remux"]"#)
+    );
 }

@@ -1729,6 +1729,8 @@ const pt_BR: LocaleDictionary = {
     "Essa pasta já é uma raiz desta biblioteca. Mantenha a raiz existente em vez de adicioná-la de novo.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "As bibliotecas exigem pelo menos uma pasta raiz.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Um título desta biblioteca ou raiz tem um tipo de mídia que esta versão do Scryer não consegue ler, por isso ela não pode ser removida.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Um título em uma raiz que está sendo removida está ocupado com uma movimentação ou exclusão. Tente novamente quando terminar.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1813,6 +1815,8 @@ const pt_BR: LocaleDictionary = {
     "O destino mudou durante a comparação. A origem foi preservada; tente novamente quando os arquivos não estiverem mais mudando.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "A cópia no destino não contém mais o conteúdo que esta movimentação comprovou ser idêntico à origem. A origem foi preservada; tente novamente para comparar os arquivos de novo.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Um título no destino tem um tipo de mídia que esta versão do Scryer não consegue ler, por isso não é possível mover títulos para lá.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "O destino não tem espaço livre suficiente para este arquivo. A origem foi preservada; libere espaço lá e tente novamente.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5649,6 +5653,8 @@ const pt_BR: LocaleDictionary = {
     "{{blocked}} download(s) falharam na extração em todas as tentativas; tente a importação deles novamente para tentar outra vez",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} item(ns) nas pastas .scry-ex das raízes da biblioteca não foram criados pelo Scryer e foram deixados no lugar",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Títulos: {{titles}}, bibliotecas: {{libraries}} com um tipo de mídia que esta versão do Scryer não consegue ler. Nada é feito para esses itens, e os arquivos deles são deixados no lugar.",
   "jobs.triggerSource.manual": "Manual",
   "jobs.triggerSource.scheduledStartup": "Inicialização agendada",
   "jobs.triggerSource.scheduledInterval": "Intervalo agendado",
@@ -11923,6 +11929,8 @@ const pt_BR: LocaleDictionary = {
     "Esse caminho já está configurado como raiz de outra biblioteca.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Esse caminho se sobrepõe à lixeira personalizada: ele não pode conter a lixeira nem ficar dentro dela.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Um título em uma destas raízes tem um tipo de mídia que esta versão do Scryer não consegue ler, por isso a raiz não pode ser alterada.",
   "rootChange.refusal.root_change_mode_not_supported":
     'Uma mudança de raiz sempre move os arquivos; "os arquivos já estão lá" não é oferecido aqui.',
   "rootChange.refusal.root_consolidation_path_not_absolute":

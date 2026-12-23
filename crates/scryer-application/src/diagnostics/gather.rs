@@ -811,9 +811,9 @@ impl AppUseCase {
                         .iter()
                         .map(|check| {
                             json!({
-                                "kind": check.source,
+                                "kind": check.source.as_str(),
                                 "severity": check.status.as_str(),
-                                "reason": check.reason,
+                                "reason": check.reason.map(|reason| reason.as_str()),
                                 "facts": check.facts.iter().copied().collect::<std::collections::BTreeMap<_, _>>(),
                             })
                         })

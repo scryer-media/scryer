@@ -23,6 +23,7 @@
 use super::*;
 use std::assert_matches;
 
+use super::libraries::root_removal_disk_snapshot;
 use crate::location::model::{
     LocationExecutionMode, LocationOperation, LocationOperationState, LocationOperationType,
     VerificationDepth,
@@ -1072,4 +1073,161 @@ async fn a_root_change_verifies_at_the_configured_depth() {
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].depth.applied, VerificationDepth::Full);
     assert!(!records[0].depth.fell_back);
+}
+
+// ── Titles this version cannot read ──────────────────────────────────────────
+
+fn assert_refused_over_unreadable_titles(error: &AppError) {
+    assert_matches!(
+        error,
+        AppError::LocationRootRefused { code, .. } if *code == "root_holds_unreadable_titles",
+        "got {error:?}"
+    );
+}
+
+/// FR-023: every title on the root is accounted for. One whose facet cannot be
+/// read is in no title read, so the change is refused before anything moves,
+/// at preview and again when a confirmed preview is started.
+#[tokio::test]
+async fn a_root_holding_an_unreadable_title_is_not_changed() {
+    let mut fixture = RootChangeFixture::new().await;
+    let title = fixture
+        .seed_title(
+            "Emberfall",
+            2016,
+            "Emberfall (2016)",
+            &[("Emberfall.mkv", 64)],
+        )
+        .await;
+    let confirmed = fixture.preview().await;
+    fixture.app = with_unreadable_title(&fixture.app, &fixture.library_id, &fixture.root_id).await;
+
+    assert_refused_over_unreadable_titles(
+        &fixture
+            .app
+            .preview_root_scope(&fixture.user, &fixture.request())
+            .await
+            .expect_err("the preview is refused"),
+    );
+    let started = fixture
+        .app
+        .start_root_scope(
+            &fixture.user,
+            StartRootScopeRequest {
+                call: fixture.request(),
+                confirmation: PlanConfirmationRequest {
+                    fingerprint: confirmed.plan.fingerprint.clone(),
+                    typed_confirmation: Some(LOCATION_TYPED_CONFIRMATION_PHRASE.to_string()),
+                },
+            },
+        )
+        .await;
+    assert_refused_over_unreadable_titles(&started.err().expect("the start is refused"));
+
+    assert!(!fixture.destination().exists());
+    assert_eq!(
+        fixture.root().await.path,
+        fixture.source().to_string_lossy()
+    );
+    for path in fixture.media_paths(&title.id).await {
+        assert!(Path::new(&path).starts_with(fixture.source()));
+        assert!(Path::new(&path).exists());
+    }
+}
+
+/// A fold is refused for either root: the source would be retired with the
+/// title still on it, and the destination's folder would read as free.
+#[tokio::test]
+async fn a_fold_is_refused_while_either_root_holds_an_unreadable_title() {
+    let fixture = RootChangeFixture::new().await;
+    fixture
+        .seed_title("Folded", 2015, "Folded (2015)", &[("Folded.mkv", 64)])
+        .await;
+    let call = RootScopeCall {
+        library_id: fixture.library_id.clone(),
+        root_id: fixture.root_id.clone(),
+        destination: RootScopeCallDestination::Path(
+            fixture.other_root().to_string_lossy().to_string(),
+        ),
+        mode: LocationExecutionMode::MoveWithScryer,
+    };
+    for root_id in [&fixture.root_id, &fixture.other_root_id] {
+        let app = with_unreadable_title(&fixture.app, &fixture.library_id, root_id).await;
+        assert_refused_over_unreadable_titles(
+            &app.preview_root_scope(&fixture.user, &call)
+                .await
+                .expect_err("the fold is refused"),
+        );
+    }
+    fixture
+        .app
+        .preview_root_scope(&fixture.user, &call)
+        .await
+        .expect("with every title readable the fold plans as before");
+}
+
+/// An interrupted change whose root has since come to hold a title this
+/// version cannot read stays interrupted where it stopped.
+#[tokio::test]
+async fn an_interrupted_root_change_is_not_resumed_over_an_unreadable_title() {
+    let mut fixture = RootChangeFixture::new().await;
+    fixture
+        .seed_title("Held One", 2013, "Held One (2013)", &[("One.mkv", 64)])
+        .await;
+    fixture
+        .seed_title("Held Two", 2014, "Held Two (2014)", &[("Two.mkv", 64)])
+        .await;
+    let preview = fixture.preview().await;
+    let operation_id = "operation-root-change-held";
+    let plan_json = serde_json::to_string(&preview.execution).expect("serialize plan");
+    fixture
+        .app
+        .services
+        .library
+        .location_operations
+        .create_location_operation(
+            &crate::location::test_support::queued_operation(
+                operation_id,
+                LocationOperationType::RootChange,
+                LocationExecutionMode::MoveWithScryer,
+                preview.plan.verification.depth,
+            ),
+            Some(&plan_json),
+        )
+        .await
+        .expect("persist the operation");
+    fixture
+        .operations
+        .crash_on_cancel_check(title_boundary_cancel_check(2, 1));
+    assert!(
+        fixture
+            .app
+            .run_root_move(operation_id, &preview.execution)
+            .await
+            .is_err()
+    );
+    let stopped = fixture
+        .app
+        .location_operation(operation_id)
+        .await
+        .expect("read the operation")
+        .expect("the operation is kept");
+    let on_disk = root_removal_disk_snapshot(fixture.temp.path());
+    fixture.app = with_unreadable_title(&fixture.app, &fixture.library_id, &fixture.root_id).await;
+
+    let resumed = fixture.app.resume_location_operation(operation_id).await;
+    assert_refused_over_unreadable_titles(&resumed.err().expect("the resume is refused"));
+
+    let operation = fixture
+        .app
+        .location_operation(operation_id)
+        .await
+        .expect("read the operation")
+        .expect("the operation is kept");
+    assert_eq!(operation, stopped);
+    assert_eq!(root_removal_disk_snapshot(fixture.temp.path()), on_disk);
+    assert_eq!(
+        fixture.root().await.path,
+        fixture.source().to_string_lossy()
+    );
 }

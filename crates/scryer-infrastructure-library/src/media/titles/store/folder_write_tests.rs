@@ -10,7 +10,7 @@ use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
 use super::TitleStore;
 
-async fn store_with_titles(ids: &[&str]) -> (TitleStore, sqlx::SqlitePool) {
+pub(super) async fn store_with_titles(ids: &[&str]) -> (TitleStore, sqlx::SqlitePool) {
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect("sqlite::memory:")
@@ -61,7 +61,7 @@ async fn folder_of(pool: &sqlx::SqlitePool, id: &str) -> (Option<String>, Option
         .unwrap()
 }
 
-fn reason(error: AppError) -> String {
+pub(super) fn reason(error: AppError) -> String {
     error
         .validation_reason()
         .map(str::to_string)

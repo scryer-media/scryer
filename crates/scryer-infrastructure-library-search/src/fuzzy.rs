@@ -50,6 +50,7 @@ use scryer_application::disk::{
     Disk, DiskError, EntryKind, Open, Parents, PathReading, PlaceRefusal, Remove, placement, reason,
 };
 use scryer_application::{AppError, AppResult};
+use scryer_domain::MediaFacet;
 use tantivy::collector::{DocSetCollector, TopDocs};
 use tantivy::directory::MmapDirectory;
 use tantivy::query::{BooleanQuery, FuzzyTermQuery, Occur, Query, QueryClone, TermQuery};
@@ -579,7 +580,12 @@ impl TitleFuzzyIndex {
                 writer.delete_term(Term::from_field_text(fields.title_id, title_id));
             }
             for chunk in terms.chunks(BATCH_TERMS) {
-                for term in chunk {
+                // Every read of the index names readable facets or none at
+                // all, so the names of an unreadable one stay out of it.
+                for term in chunk
+                    .iter()
+                    .filter(|term| MediaFacet::from_stored(&term.facet).is_ok())
+                {
                     writer
                         .add_document(document_for(&fields, term))
                         .map_err(|error| AppError::Repository(error.to_string()))?;

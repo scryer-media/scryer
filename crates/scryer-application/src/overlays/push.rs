@@ -47,7 +47,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
-use scryer_domain::{MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerProvider};
+use scryer_domain::{
+    MediaFacet, MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerProvider,
+};
 
 use super::fields::{
     OverlayMediaFacts, change_key_countdown, countdown_version, edition_token, input_hash,
@@ -323,7 +325,7 @@ fn edition_tokens(files: &[OverlayMediaFacts]) -> HashSet<String> {
 /// Whether Plex may show the title as several versions: a movie with files
 /// in two or more editions, counting "no edition" as one.
 pub(super) fn may_have_plex_versions(inputs: &PosterOverlayInputs) -> bool {
-    inputs.facet.as_deref() == Some("movie")
+    inputs.facet == Some(MediaFacet::Movie)
         && inputs.title_name.is_some()
         && inputs.tmdb_id.is_some()
         && edition_tokens(&inputs.files).len() >= 2
@@ -1825,7 +1827,7 @@ impl AppPosterOverlayServices {
     /// its records for a later pass. Each record is removed once restored.
     pub(crate) async fn restore_inactive_posters(
         &self,
-        frozen_facets: &[String],
+        frozen_facets: &[MediaFacet],
     ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
         let Some(media_servers) = self.media_servers.as_ref() else {

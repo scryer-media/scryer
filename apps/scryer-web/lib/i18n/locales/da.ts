@@ -2242,6 +2242,8 @@ const da: LocaleDictionary = {
     "Den mappe er allerede en rodmappe i dette bibliotek. Behold den eksisterende rodmappe i stedet for at tilføje den igen.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Biblioteker kræver mindst én rodmappe.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "En titel i dette bibliotek eller denne rodmappe har en medietype, som denne version af Scryer ikke kan læse, så det kan ikke fjernes.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "En titel under en rodmappe, der fjernes, er optaget af en flytning eller sletning. Prøv igen, når den er færdig.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2322,6 +2324,8 @@ const da: LocaleDictionary = {
     "Destinationen blev ændret under sammenligningen. Kilden blev bevaret; prøv igen, når filerne ikke længere ændres.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopien på destinationen har ikke længere det indhold, som denne flytning beviste var identisk med kilden. Kilden blev bevaret; prøv igen for at sammenligne filerne på ny.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "En titel på destinationen har en medietype, som denne version af Scryer ikke kan læse, så titler kan ikke flyttes dertil.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Destinationen har ikke nok ledig plads til denne fil. Kilden blev bevaret; frigør plads der, og prøv igen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5874,6 +5878,8 @@ const da: LocaleDictionary = {
     "Downloads, der ikke kunne udpakkes i noget forsøg: {{blocked}}; prøv deres import igen for at forsøge igen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementer i .scry-ex-mapperne i biblioteksrodmapper, som ikke er lavet af Scryer og bliver liggende: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titler: {{titles}}, biblioteker: {{libraries}} med en medietype, som denne version af Scryer ikke kan læse. Der gøres intet for dem, og deres filer bliver liggende.",
   "jobs.triggerSource.manual": "Manuel",
   "jobs.triggerSource.scheduledStartup": "Planlagt ved opstart",
   "jobs.triggerSource.scheduledInterval": "Planlagt interval",
@@ -13310,6 +13316,8 @@ const da: LocaleDictionary = {
     "Den sti er allerede konfigureret som rod i et andet bibliotek.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Den sti overlapper den brugerdefinerede papirkurv: den må hverken indeholde papirkurven eller ligge inden i den.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "En titel i en af disse rødder har en medietype, som denne version af Scryer ikke kan læse, så roden kan ikke ændres.",
   "rootChange.refusal.root_change_mode_not_supported":
     "En ændring af rod flytter altid filerne; »filerne er der allerede« tilbydes ikke her.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

@@ -642,7 +642,30 @@ impl AppUseCase {
                 .into_iter()
                 .collect::<HashSet<_>>()
         };
-        let current = repo.list_subtitle_missing_for_titles(title_ids).await?;
+        let mut current = repo.list_subtitle_missing_for_titles(title_ids).await?;
+        // A title missing from the read above is either gone, and its rows go
+        // with it, or still there with a facet that cannot be read. The rows of
+        // the second kind stay as they are.
+        let mut absent = current
+            .iter()
+            .map(|row| row.title_id.as_str())
+            .collect::<BTreeSet<_>>();
+        for title in &titles {
+            absent.remove(title.id.as_str());
+        }
+        if !absent.is_empty() {
+            let absent = absent.into_iter().map(String::from).collect::<Vec<_>>();
+            let unreadable = self
+                .services
+                .catalog
+                .titles
+                .list_library_ids_for_titles(&absent)
+                .await?
+                .into_iter()
+                .map(|(title_id, _)| title_id)
+                .collect::<HashSet<_>>();
+            current.retain(|row| !unreadable.contains(&row.title_id));
+        }
 
         let mut downloads_by_file: HashMap<&str, Vec<SubtitleDownload>> = HashMap::new();
         for download in &downloads {
@@ -1275,6 +1298,10 @@ pub fn rebuild_scope(library_id: Option<&str>) -> String {
     library_id.map_or_else(|| "all".to_string(), |id| format!("library:{id}"))
 }
 
+fn facet_readable(row: &SubtitleMissingRow) -> bool {
+    scryer_domain::MediaFacet::from_stored(&row.facet).is_ok()
+}
+
 #[async_trait]
 impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
     async fn list_subtitle_profiles(&self) -> AppResult<Vec<SubtitleLanguageProfile>> {
@@ -1491,7 +1518,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .missing
             .values()
             .filter(|row| row.monitored && library_ids.contains(&row.library_id))
-            .filter(|row| ocr.keeps(row.ocr_state))
+            .filter(|row| ocr.keeps(row.ocr_state) && facet_readable(row))
             .filter(|row| {
                 after.is_none_or(|after| {
                     key(row)
@@ -1539,7 +1566,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .missing
             .values()
             .filter(|row| row.monitored && library_ids.contains(&row.library_id))
-            .filter(|row| ocr.keeps(row.ocr_state))
+            .filter(|row| ocr.keeps(row.ocr_state) && facet_readable(row))
             .count() as i64)
     }
 
@@ -1567,7 +1594,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .state()
             .missing
             .values()
-            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state))
+            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state) && facet_readable(row))
             .filter(|row| !skip_facets.contains(&row.facet))
             .filter(|row| after.is_none_or(|after| row.media_file_id.as_str() > after))
             .cloned()
@@ -1585,7 +1612,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .state()
             .missing
             .values()
-            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state))
+            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state) && facet_readable(row))
             .count() as i64)
     }
 

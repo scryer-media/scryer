@@ -2219,6 +2219,8 @@ const en: LocaleDictionary = {
     "That folder is already a root of this library. Keep the existing root instead of adding it again.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Libraries require at least one root folder.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "A title in this library or root has a media type this version of Scryer cannot read, so it cannot be removed.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "A title under a root being removed is busy with a move or a deletion. Try again when it finishes.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2299,6 +2301,8 @@ const en: LocaleDictionary = {
     "The destination changed during comparison. The source was preserved; try again when the files are no longer changing.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "The destination copy no longer holds the content this move proved identical to the source. The source was preserved; retry to compare the files again.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "A title at the destination has a media type this version of Scryer cannot read, so titles cannot be moved there.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "The destination does not have enough free space for this file. The source was preserved; free space there and try again.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5815,6 +5819,8 @@ const en: LocaleDictionary = {
     "{{blocked}} download(s) failed to extract on every attempt; retry their import to try again",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} item(s) in the .scry-ex folders of library roots were not made by Scryer and are left in place",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titles: {{titles}}, libraries: {{libraries}} with a media type this version of Scryer cannot read. Nothing is done for them, and their files are left in place.",
   "jobs.triggerSource.manual": "Manual",
   "jobs.triggerSource.scheduledStartup": "Scheduled startup",
   "jobs.triggerSource.scheduledInterval": "Scheduled interval",
@@ -13063,6 +13069,8 @@ const en: LocaleDictionary = {
     "That path is already configured as a root of another library.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "That path overlaps the custom recycle bin: it must neither contain the recycle bin nor sit inside it.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "A title in one of these roots has a media type this version of Scryer cannot read, so the root cannot be changed.",
   "rootChange.refusal.root_change_mode_not_supported":
     'A root change always moves the files; "files are already there" is not offered here.',
   "rootChange.refusal.root_consolidation_path_not_absolute":

@@ -865,6 +865,16 @@ impl AppPosterOverlayServices {
             ItemBadges::Off => None,
             ItemBadges::On(source) => Some(source.clone()),
         };
+        // Nothing goes to or comes off a title whose facet cannot be read.
+        let title_ids = title_ids
+            .iter()
+            .filter(|id| {
+                !inputs
+                    .get(id.as_str())
+                    .is_some_and(|inputs| inputs.facet_unreadable)
+            })
+            .cloned()
+            .collect::<Vec<_>>();
         if title_ids.is_empty() {
             return counts;
         }
@@ -884,8 +894,8 @@ impl AppPosterOverlayServices {
         let excluded = |title_id: &str| {
             inputs
                 .get(title_id)
-                .and_then(|inputs| inputs.facet.as_deref())
-                .is_some_and(|facet| pass.excluded_facets.iter().any(|f| f == facet))
+                .and_then(|inputs| inputs.facet.as_ref())
+                .is_some_and(|facet| pass.excluded_facets.contains(facet))
         };
         let eligible = title_ids
             .iter()
@@ -893,7 +903,11 @@ impl AppPosterOverlayServices {
             .filter(|id| inputs.contains_key(id.as_str()) && !excluded(id))
             .cloned()
             .collect::<Vec<_>>();
-        let states = match self.repository.list_item_states_for_titles(title_ids).await {
+        let states = match self
+            .repository
+            .list_item_states_for_titles(&title_ids)
+            .await
+        {
             Ok(states) => states,
             Err(error) => {
                 tracing::warn!(%error, "could not read season and episode badges");
@@ -2195,8 +2209,8 @@ impl AppPosterOverlayServices {
             let frozen = |inputs: &PosterOverlayInputs| {
                 inputs
                     .facet
-                    .as_deref()
-                    .is_some_and(|facet| pass.excluded_facets.iter().any(|f| f == facet))
+                    .as_ref()
+                    .is_some_and(|facet| pass.excluded_facets.contains(facet))
             };
             let inactive = page
                 .into_iter()

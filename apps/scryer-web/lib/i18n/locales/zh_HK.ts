@@ -2340,6 +2340,8 @@ const zh_HK: LocaleDictionary = {
     "{{blocked}} 個下載每次嘗試都解壓縮失敗；請重試其導入以再試一次",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "媒體庫根目錄的 .scry-ex 資料夾中有 {{unmarked}} 個項目不是由 Scryer 建立，已保留原處",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "有 {{titles}} 個作品和 {{libraries}} 個媒體庫的媒體類型無法由此版本的 Scryer 讀取。Scryer 不會對其執行任何操作，其檔案保留原處。",
   "jobs.triggerSource.manual": "手動",
   "jobs.triggerSource.scheduledStartup": "計劃啓動",
   "jobs.triggerSource.scheduledInterval": "計劃間隔",
@@ -9598,6 +9600,8 @@ const zh_HK: LocaleDictionary = {
     "該路徑已被配置為另一個媒體庫的根目錄。",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "該路徑與自訂垃圾桶重疊：它既不能包含垃圾桶，也不能位於其中。",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "這些根目錄之一中有作品的媒體類型無法由此版本的 Scryer 讀取，因此無法更改根目錄。",
   "rootChange.refusal.root_change_mode_not_supported":
     "更改根目錄總是移動檔案；此處不提供“檔案已就位”。",
   "rootChange.refusal.root_consolidation_path_not_absolute": "請填寫絕對路徑。",
@@ -11516,6 +11520,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.LIBRARY_ROOT_ID_REQUIRED":
     "該資料夾已是此媒體庫的根目錄。請保留現有的根目錄，不要再次新增。",
   "error.reason.LIBRARY_ROOT_REQUIRED": "媒體庫至少需要一個根目錄。",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "此媒體庫或根目錄中有作品的媒體類型無法由此版本的 Scryer 讀取，因此無法移除。",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "要移除的根目錄下有作品正在移動或刪除。完成後請再試一次。",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING": "媒體庫掃描已在執行中。",
@@ -11586,6 +11592,8 @@ const zh_HK: LocaleDictionary = {
     "比較期間目的地已變更。已保留來源；請在檔案不再變動時再試一次。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "目的地副本已不再保有此次移動證實與來源相同的內容。已保留來源；請重試以再次比較檔案。",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "目的地中有作品的媒體類型無法由此版本的 Scryer 讀取，因此無法將作品移動到該處。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "目的地沒有足夠的可用空間存放此檔案。已保留來源；請釋出空間後再試一次。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

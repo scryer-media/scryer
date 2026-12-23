@@ -1044,6 +1044,12 @@ impl AppUseCase {
             return Ok(LocationResumeDecision::not_resumable(reason));
         }
 
+        // Nothing has been reopened or moved yet, so the operation stays as it
+        // was found and can be resumed by a version that reads every title.
+        if let Some(tail) = plan.root_change.as_ref() {
+            self.refuse_resume_over_unreadable_titles(tail).await?;
+        }
+
         // A retry reopens the terminal row now that every refusal is behind
         // it: the runner refuses a terminal operation before it does anything,
         // and Activity should show the reopened row as queued rather than as
@@ -2321,6 +2327,13 @@ impl AppUseCase {
                 .map(|root| root.id.clone()),
         };
 
+        self.refuse_unreadable_titles_at_destination(
+            &titles,
+            &destination_library.id,
+            request.destination.root_id.as_deref(),
+        )
+        .await?;
+
         // FR-055: what the destination library already holds, for the titles
         // that are crossing into it. Costs nothing for a same-library root
         // move — the usual US2 case — and one read of the destination library
@@ -2458,12 +2471,7 @@ impl AppUseCase {
             .await?;
         let depth = self.resolve_verification_depth().await;
         let probe = SystemVolumeProbe;
-        let all_root_paths = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
+        let all_root_paths = self.all_library_root_paths().await?;
 
         // The destination titles a merge lands in: their folder and root place
         // the merged files, and their names feed the folder naming.
@@ -3044,6 +3052,41 @@ impl AppUseCase {
                 .map(|path| path.to_string_lossy().to_string()),
             ..RootMoveTitleOutcome::settled(draft, downgraded)
         })
+    }
+
+    /// Refuses a title move whose destination holds a title whose facet cannot
+    /// be read. No title read returns it, so a transfer would not see that it
+    /// is the title being moved and would leave a duplicate beside it. A move
+    /// inside one library answers for its destination root only.
+    async fn refuse_unreadable_titles_at_destination(
+        &self,
+        titles: &[Title],
+        library_id: &str,
+        root_id: Option<&str>,
+    ) -> AppResult<()> {
+        let crosses = titles.iter().any(|title| title.library_id != library_id);
+        if !crosses && root_id.is_none() {
+            return Ok(());
+        }
+        let held = self
+            .services
+            .catalog
+            .libraries
+            .unreadable_title_counts_by_root(library_id)
+            .await?
+            .into_iter()
+            .filter(|(held_root_id, _)| crosses || root_id == Some(held_root_id.as_str()))
+            .map(|(_, count)| count)
+            .sum::<i64>();
+        if held == 0 {
+            return Ok(());
+        }
+        Err(AppError::validation_refused(
+            crate::error_reasons::location::HeldDestinationReason::UnreadableTitles.as_str(),
+            format!(
+                "{held} title(s) at the destination have a media type this version of Scryer cannot read, so titles cannot be moved there"
+            ),
+        ))
     }
 
     async fn detect_destination_titles_for(

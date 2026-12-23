@@ -2265,6 +2265,8 @@ const pl: LocaleDictionary = {
     "Ten folder jest już folderem głównym tej biblioteki. Zachowaj istniejący folder główny zamiast dodawać go ponownie.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Biblioteki wymagają co najmniej jednego folderu głównego.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Tytuł w tej bibliotece lub folderze głównym ma typ mediów, którego ta wersja Scryera nie potrafi odczytać, dlatego nie można go usunąć.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Tytuł w usuwanym folderze głównym jest zajęty przenoszeniem lub usuwaniem. Spróbuj ponownie po zakończeniu.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2347,6 +2349,8 @@ const pl: LocaleDictionary = {
     "Miejsce docelowe zmieniło się podczas porównywania. Źródło zostało zachowane; spróbuj ponownie, gdy pliki przestaną się zmieniać.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopia docelowa nie zawiera już treści, którą to przeniesienie uznało za identyczną ze źródłem. Źródło zostało zachowane; ponów, aby ponownie porównać pliki.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Tytuł w miejscu docelowym ma typ mediów, którego ta wersja Scryera nie potrafi odczytać, dlatego nie można przenieść tam tytułów.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "W miejscu docelowym brakuje wolnego miejsca na ten plik. Źródło zostało zachowane; zwolnij tam miejsce i spróbuj ponownie.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5951,6 +5955,8 @@ const pl: LocaleDictionary = {
     "Pobrania, których nie udało się rozpakować przy żadnej próbie: {{blocked}}; ponów ich import, aby spróbować ponownie",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementy w folderach .scry-ex folderów głównych biblioteki, których nie utworzył Scryer i które pozostają na miejscu: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Tytuły: {{titles}}, biblioteki: {{libraries}} z typem mediów, którego ta wersja Scryera nie potrafi odczytać. Nic nie jest dla nich wykonywane, a ich pliki pozostają na miejscu.",
   "jobs.triggerSource.manual": "Ręcznie",
   "jobs.triggerSource.scheduledStartup": "Zaplanowane przy starcie",
   "jobs.triggerSource.scheduledInterval": "Zaplanowane cyklicznie",
@@ -13432,6 +13438,8 @@ const pl: LocaleDictionary = {
     "Ta ścieżka jest już skonfigurowana jako folder główny innej biblioteki.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Ta ścieżka nakłada się na własny kosz: nie może ani zawierać kosza, ani znajdować się w nim.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Tytuł w jednym z tych folderów głównych ma typ mediów, którego ta wersja Scryera nie potrafi odczytać, dlatego nie można zmienić folderu głównego.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Zmiana folderu głównego zawsze przenosi pliki; opcja „pliki już tam są” nie jest tu dostępna.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

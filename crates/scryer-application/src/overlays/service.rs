@@ -62,7 +62,7 @@ pub struct OverlayPass {
     /// Facets turned off for the instance. Their titles are drawn and
     /// pushed nothing new and show no countdown: a countdown Scryer drew
     /// comes off once and pushed copies are restored.
-    pub excluded_facets: Vec<String>,
+    pub excluded_facets: Vec<MediaFacet>,
     /// Where countdown dates come from. `None` when no lifecycle rule shows
     /// dates on posters or lifecycle is off: no date is read and no title
     /// carries a countdown, so badges drawn earlier come off.
@@ -451,13 +451,19 @@ impl AppPosterOverlayServices {
         library_id: &str,
         pass: &OverlayPass,
     ) -> AppResult<PosterOverlayPassSummary> {
-        let enabled = self
+        let library = self
             .repository
             .list_library_configs()
             .await?
-            .iter()
-            .any(|library| library.library_id == library_id && library.enabled);
-        if !enabled {
+            .into_iter()
+            .find(|library| library.library_id == library_id);
+        if library
+            .as_ref()
+            .is_some_and(|library| library.facet.is_err())
+        {
+            return Ok(PosterOverlayPassSummary::default());
+        }
+        if !library.is_some_and(|library| library.enabled) {
             let mut summary = self
                 .process_without_overlays(Some(library_id), pass)
                 .await?;
@@ -1050,11 +1056,15 @@ impl AppPosterOverlayServices {
             engine.remove_master(title_id).await?;
             return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Removed));
         };
-        let frozen = inputs.facet.as_deref().is_some_and(|facet| {
-            page.excluded_facets
-                .iter()
-                .any(|excluded| excluded == facet)
-        });
+        if inputs.facet_unreadable {
+            // Nothing is known of what the title is: nothing is drawn or
+            // pushed for it, and what it shows stays as it is.
+            return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Skipped));
+        }
+        let frozen = inputs
+            .facet
+            .as_ref()
+            .is_some_and(|facet| page.excluded_facets.contains(facet));
         if !frozen {
             return self
                 .draw_title(
@@ -1743,7 +1753,7 @@ impl AppPosterOverlayServices {
 #[derive(Clone, Copy)]
 struct PageRender<'a> {
     /// The facets turned off for the instance.
-    excluded_facets: &'a [String],
+    excluded_facets: &'a [MediaFacet],
     /// Whether a poster drawn again is kept, fitted, for the push that
     /// follows.
     keep_push_base: bool,
@@ -1825,7 +1835,7 @@ pub(crate) enum PosterOverlayOutcome {
     },
     Unchanged,
     /// The title's library does not have overlays enabled, or its facet is
-    /// turned off.
+    /// turned off or cannot be read.
     Skipped,
     /// The title has no poster artwork to draw on yet.
     NoArtwork,
@@ -1981,11 +1991,6 @@ pub fn episode_overlays_offered(facet: &MediaFacet) -> bool {
     matches!(facet, MediaFacet::Series | MediaFacet::Anime)
 }
 
-/// Whether a library of the stored `facet` takes episode overlays.
-fn episode_overlays_offered_for(facet: &str) -> bool {
-    MediaFacet::parse(facet).is_some_and(|facet| episode_overlays_offered(&facet))
-}
-
 /// The refusal for a template chosen where a template of `wanted` shape
 /// belongs, or saved as a shape it does not have.
 fn shape_mismatch(template: &PosterOverlayTemplate, wanted: OverlayTemplateShape) -> AppError {
@@ -2090,13 +2095,8 @@ impl AppUseCase {
 
     /// Facets turned off for the instance, whose titles overlay passes leave
     /// alone. Read once per pass.
-    pub(crate) async fn overlay_excluded_facets(&self) -> AppResult<Vec<String>> {
-        Ok(self
-            .disabled_facets()
-            .await?
-            .iter()
-            .map(|facet| facet.as_str().to_string())
-            .collect())
+    pub(crate) async fn overlay_excluded_facets(&self) -> AppResult<Vec<MediaFacet>> {
+        Ok(self.disabled_facets().await?.iter().cloned().collect())
     }
 
     // ── Queries and mutations ──────────────────────────────────────────────
@@ -2295,16 +2295,23 @@ impl AppUseCase {
         };
         // A facet turned off for the instance is frozen: its overlays can be
         // switched off, but not on.
-        if enabled
-            && !library.enabled
-            && let Some(facet) = MediaFacet::parse(&library.facet)
-        {
-            self.ensure_facet_enabled(&facet, "poster overlays").await?;
+        if enabled && !library.enabled {
+            // Nothing is done for a library whose facet cannot be read.
+            let Ok(facet) = &library.facet else {
+                return Err(AppError::NotFoundReason {
+                    message: format!("library {library_id}"),
+                    reason: reasons::LIBRARY_NOT_FOUND,
+                });
+            };
+            self.ensure_facet_enabled(facet, "poster overlays").await?;
         }
         let episodes_enabled = episodes_enabled.unwrap_or(library.episodes_enabled);
         if episodes_enabled && !library.episodes_enabled {
-            let facet = MediaFacet::parse(&library.facet)
-                .filter(episode_overlays_offered)
+            let facet = library
+                .facet
+                .as_ref()
+                .ok()
+                .filter(|facet| episode_overlays_offered(facet))
                 .ok_or_else(|| {
                     AppError::validation_refused(
                         reasons::EPISODE_OVERLAYS_FACET_UNSUPPORTED,
@@ -2314,8 +2321,7 @@ impl AppUseCase {
                         ),
                     )
                 })?;
-            self.ensure_facet_enabled(&facet, "episode overlays")
-                .await?;
+            self.ensure_facet_enabled(facet, "episode overlays").await?;
         }
         // A default template is chosen by choosing none, so a library row
         // never names one.
@@ -2329,7 +2335,7 @@ impl AppUseCase {
             .map(|chosen| chosen.filter(|id| *id != super::DEFAULT_EPISODE_TEMPLATE_ID))
             .filter(|chosen| *chosen != library.episode_template_id.as_deref());
         if let Some(Some(chosen)) = episode_template_id {
-            if !episode_overlays_offered_for(&library.facet) {
+            if !library.facet.as_ref().is_ok_and(episode_overlays_offered) {
                 return Err(AppError::validation_refused(
                     reasons::EPISODE_OVERLAYS_FACET_UNSUPPORTED,
                     format!(
@@ -2809,10 +2815,7 @@ impl AppUseCase {
     pub(crate) async fn overlay_pass(&self) -> AppResult<OverlayPass> {
         let overlays = self.require_poster_overlays()?;
         let disabled_facets = self.disabled_facets().await?;
-        let excluded_facets = disabled_facets
-            .iter()
-            .map(|facet| facet.as_str().to_string())
-            .collect();
+        let excluded_facets = disabled_facets.iter().cloned().collect();
         let settings = overlays.repository.get_settings().await?;
         let shows_dates = self
             .settings_show_lifecycle_deletion_dates(&settings)

@@ -566,8 +566,13 @@ impl SpellingCandidates {
                     let (candidate_facet, key) = query_keys[position];
                     let anchor = &keys[key];
                     for row in fetched.get(position).into_iter().flatten() {
+                        // Each query names one readable facet, and only those
+                        // buckets are ever read.
+                        let Ok(facet) = &row.facet else {
+                            continue;
+                        };
                         index.insert(
-                            &row.facet,
+                            facet.as_str(),
                             &row.title_id,
                             SpellingName {
                                 key: row.literal_term.clone(),

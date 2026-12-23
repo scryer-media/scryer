@@ -16,7 +16,7 @@ use scryer_application::overlays::{
     PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget, TEMPLATE_FIELDS,
     TEMPLATE_SPEC_VERSION, episode_overlays_offered,
 };
-use scryer_domain::{MediaFacet, MediaServerProvider};
+use scryer_domain::MediaServerProvider;
 
 use super::{Long, MediaServerProviderValue};
 
@@ -138,19 +138,21 @@ pub struct OverlayLibraryPayload {
     pub episode_template_id: Option<ID>,
 }
 
-impl From<PosterOverlayLibraryConfig> for OverlayLibraryPayload {
-    fn from(value: PosterOverlayLibraryConfig) -> Self {
-        Self {
+impl OverlayLibraryPayload {
+    /// `None` for a library whose facet cannot be read, which no list of
+    /// libraries shows.
+    fn of(value: PosterOverlayLibraryConfig) -> Option<Self> {
+        let facet = value.facet.ok()?;
+        Some(Self {
             library_id: ID(value.library_id),
-            episodes_offered: MediaFacet::parse(&value.facet)
-                .is_some_and(|facet| episode_overlays_offered(&facet)),
+            episodes_offered: episode_overlays_offered(&facet),
             library_name: value.library_name,
-            facet: value.facet,
+            facet: facet.as_str().to_string(),
             enabled: value.enabled,
             episodes_enabled: value.episodes_enabled,
             template_id: value.template_id.map(ID),
             episode_template_id: value.episode_template_id.map(ID),
-        }
+        })
     }
 }
 
@@ -598,7 +600,11 @@ impl From<PosterOverlayOverview> for OverlayOverviewPayload {
     fn from(value: PosterOverlayOverview) -> Self {
         Self {
             settings: value.settings.into(),
-            libraries: value.libraries.into_iter().map(Into::into).collect(),
+            libraries: value
+                .libraries
+                .into_iter()
+                .filter_map(OverlayLibraryPayload::of)
+                .collect(),
             templates: value.templates.into_iter().map(Into::into).collect(),
             counts: value.counts.into(),
             countdown_styles: value

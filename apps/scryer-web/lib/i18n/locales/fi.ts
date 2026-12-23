@@ -2238,6 +2238,8 @@ const fi: LocaleDictionary = {
     "Kansio on jo tämän kirjaston juuri. Säilytä olemassa oleva juuri lisäämättä sitä uudelleen.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Kirjastoilla on oltava vähintään yksi juurikansio.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Tässä kirjastossa tai juuressa on nimike, jonka mediatyyppiä tämä Scryer-versio ei osaa lukea, joten sitä ei voi poistaa.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Poistettavan juuren alla oleva nimike on varattu siirron tai poiston vuoksi. Yritä uudelleen, kun se on valmis.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2318,6 +2320,8 @@ const fi: LocaleDictionary = {
     "Kohde muuttui vertailun aikana. Lähde säilytettiin; yritä uudelleen, kun tiedostot eivät enää muutu.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kohteen kopio ei enää sisällä sisältöä, jonka tämä siirto todensi lähteen kanssa identtiseksi. Lähde säilytettiin; yritä uudelleen verrataksesi tiedostot uudelleen.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Kohteessa on nimike, jonka mediatyyppiä tämä Scryer-versio ei osaa lukea, joten nimikkeitä ei voi siirtää sinne.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Kohteessa ei ole riittävästi vapaata tilaa tälle tiedostolle. Lähde säilytettiin; vapauta sieltä tilaa ja yritä uudelleen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5887,6 +5891,8 @@ const fi: LocaleDictionary = {
     "Latauksia, joiden purku epäonnistui joka yrityksellä: {{blocked}}; yritä niiden tuontia uudelleen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Kirjaston juurten .scry-ex-kansioissa on kohteita, joita Scryer ei tehnyt ({{unmarked}} kpl); ne jätetään paikalleen",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Nimikkeitä: {{titles}}, kirjastoja: {{libraries}}, joiden mediatyyppiä tämä Scryer-versio ei osaa lukea. Niille ei tehdä mitään, ja niiden tiedostot jätetään paikalleen.",
   "jobs.triggerSource.manual": "Manuaalinen",
   "jobs.triggerSource.scheduledStartup": "Ajastettu käynnistyksessä",
   "jobs.triggerSource.scheduledInterval": "Ajastettu välein",
@@ -13269,6 +13275,8 @@ const fi: LocaleDictionary = {
     "Tämä polku on jo määritetty toisen kirjaston juureksi.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Tämä polku menee päällekkäin mukautetun roskakorin kanssa: se ei saa sisältää roskakoria eikä olla sen sisällä.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Yhdessä näistä juurista on nimike, jonka mediatyyppiä tämä Scryer-versio ei osaa lukea, joten juurta ei voi vaihtaa.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Juuren vaihto siirtää aina tiedostot; ”tiedostot ovat jo siellä” ei ole tässä tarjolla.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

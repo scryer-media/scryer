@@ -2210,6 +2210,8 @@ const tr: LocaleDictionary = {
     "O klasör zaten bu kitaplığın bir kökü. Yeniden eklemek yerine mevcut kökü tutun.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Kitaplıklar en az bir kök klasör gerektirir.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Bu kitaplıktaki veya kökteki bir yapımın medya türünü bu Scryer sürümü okuyamıyor, bu nedenle kaldırılamaz.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Kaldırılan bir kökün altındaki bir yapım taşıma veya silmeyle meşgul. Bitince yeniden deneyin.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2290,6 +2292,8 @@ const tr: LocaleDictionary = {
     "Karşılaştırma sırasında hedef değişti. Kaynak korundu; dosyalar artık değişmediğinde yeniden deneyin.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Hedef kopya artık bu taşımanın kaynakla aynı olduğunu kanıtladığı içeriği tutmuyor. Kaynak korundu; dosyaları yeniden karşılaştırmak için yeniden deneyin.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Hedefteki bir yapımın medya türünü bu Scryer sürümü okuyamıyor, bu nedenle yapımlar oraya taşınamaz.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Hedefte bu dosya için yeterli boş alan yok. Kaynak korundu; orada yer açıp yeniden deneyin.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5791,6 +5795,8 @@ const tr: LocaleDictionary = {
     "{{blocked}} indirme her denemede çıkarılamadı; yeniden denemek için içe aktarmalarını tekrarlayın",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Kitaplık köklerinin .scry-ex klasörlerindeki {{unmarked}} öğe Scryer tarafından oluşturulmadı ve yerinde bırakıldı",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Bu Scryer sürümünün okuyamadığı medya türüne sahip {{titles}} yapım ve {{libraries}} kitaplık var. Bunlar için hiçbir işlem yapılmaz ve dosyaları yerinde bırakılır.",
   "jobs.triggerSource.manual": "Elle",
   "jobs.triggerSource.scheduledStartup": "Zamanlanmış başlangıç",
   "jobs.triggerSource.scheduledInterval": "Zamanlanmış aralık",
@@ -13096,6 +13102,8 @@ const tr: LocaleDictionary = {
     "Bu yol zaten başka bir kitaplığın kökü olarak yapılandırılmış.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Bu yol özel geri dönüşüm kutusuyla çakışıyor: geri dönüşüm kutusunu içermemeli ve onun içinde de olmamalıdır.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Bu köklerden birindeki bir yapımın medya türünü bu Scryer sürümü okuyamıyor, bu nedenle kök değiştirilemez.",
   "rootChange.refusal.root_change_mode_not_supported":
     'Kök değişikliği her zaman dosyaları taşır; "dosyalar zaten orada" seçeneği burada sunulmaz.',
   "rootChange.refusal.root_consolidation_path_not_absolute":

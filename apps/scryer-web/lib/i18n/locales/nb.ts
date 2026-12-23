@@ -2237,6 +2237,8 @@ const nb: LocaleDictionary = {
   "error.reason.LIBRARY_ROOT_ID_REQUIRED":
     "Den mappen er allerede en rot i dette biblioteket. Behold den eksisterende roten i stedet for å legge den til på nytt.",
   "error.reason.LIBRARY_ROOT_REQUIRED": "Biblioteker krever minst én rotmappe.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "En tittel i dette biblioteket eller denne roten har en medietype denne versjonen av Scryer ikke kan lese, så det kan ikke fjernes.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "En tittel under en rot som fjernes, er opptatt med en flytting eller sletting. Prøv igjen når den er ferdig.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2317,6 +2319,8 @@ const nb: LocaleDictionary = {
     "Målet ble endret under sammenligningen. Kilden ble bevart; prøv igjen når filene ikke lenger endres.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopien på målet har ikke lenger innholdet denne flyttingen bekreftet var identisk med kilden. Kilden ble bevart; prøv igjen for å sammenligne filene på nytt.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "En tittel på målet har en medietype denne versjonen av Scryer ikke kan lese, så titler kan ikke flyttes dit.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Målet har ikke nok ledig plass til denne filen. Kilden ble bevart; frigjør plass der og prøv igjen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5887,6 +5891,8 @@ const nb: LocaleDictionary = {
     "Nedlastinger som ikke kunne pakkes ut i noe forsøk: {{blocked}}; prøv importen på nytt for å forsøke igjen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementer i .scry-ex-mappene i bibliotekrøttene som ikke ble laget av Scryer og blir liggende: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titler: {{titles}}, biblioteker: {{libraries}} med en medietype denne versjonen av Scryer ikke kan lese. Ingenting gjøres for dem, og filene deres blir liggende.",
   "jobs.triggerSource.manual": "Manuell",
   "jobs.triggerSource.scheduledStartup": "Planlagt ved oppstart",
   "jobs.triggerSource.scheduledInterval": "Planlagt intervall",
@@ -13325,6 +13331,8 @@ const nb: LocaleDictionary = {
     "Den stien er allerede konfigurert som rot i et annet bibliotek.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Den stien overlapper den egendefinerte papirkurven: den kan verken inneholde papirkurven eller ligge inne i den.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "En tittel i en av disse røttene har en medietype denne versjonen av Scryer ikke kan lese, så roten kan ikke endres.",
   "rootChange.refusal.root_change_mode_not_supported":
     "En rotendring flytter alltid filene; «filene er allerede der» tilbys ikke her.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

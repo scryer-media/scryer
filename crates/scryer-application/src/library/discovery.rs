@@ -468,14 +468,10 @@ impl TitleFolderBoundaryPolicy {
             .filter(|path| Self::key_contains_folder(root_key, path))
             .collect();
         let mut other_roots: Vec<_> = app
-            .services
-            .catalog
-            .libraries
-            .list(None)
+            .all_library_root_paths()
             .await?
             .into_iter()
-            .flat_map(|library| library.roots)
-            .map(|root| stored_path_to_path_buf(&root.path))
+            .map(|root| stored_path_to_path_buf(&root))
             .filter(|path| Self::key_contains_folder(root_key, path))
             .collect();
         other_roots.extend(

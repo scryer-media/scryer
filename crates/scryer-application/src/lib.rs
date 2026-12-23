@@ -161,6 +161,7 @@ pub mod plugin_failure;
 pub(crate) mod present_or_null;
 pub mod reference_bundle;
 pub use download_submit_refusal::DownloadSubmitRefusal;
+pub use health::runtime::{HealthCheckReason, HealthCheckSource};
 pub use indexer_search_failure::IndexerSearchFailureReason;
 pub use plugin_failure::{PluginFailure, PluginFailureReason, plugin_codes};
 mod plugins;
@@ -327,7 +328,8 @@ pub use ports::{
     SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, SubtitleSyncAlignment,
     SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncRewrite, TitleArtworkUrlUpdate,
     TitleDeletePreviewInfo, TitleExternalIdLookup, TitleExternalIdLookupMatch,
-    TitleExternalIdPresence, TitleExternalIdPresenceLookup, UserUiSettingsRepository,
+    TitleExternalIdPresence, TitleExternalIdPresenceLookup, UnreadableLibrary,
+    UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -910,8 +912,8 @@ pub use ports::{
 pub use ports::{
     ConnectionPlaybackActivity, MediaServerPlaybackProbe, PlaybackActivitySnapshot,
     PlaybackProbeStatus, PlayingMedia, lookup_keys_claimed_by_others, name_candidates_in_bucket,
-    title_lookup_forms, titles_matching_external_id, titles_matching_lookup_key_shapes,
-    titles_matching_lookup_keys,
+    sort_library_scopes, title_lookup_forms, titles_matching_external_id,
+    titles_matching_lookup_key_shapes, titles_matching_lookup_keys,
 };
 pub use quality::release_parser::{
     AudioCodec, ExternalIdSource, ParsedEpisodeMetadata, ParsedEpisodeReleaseType,

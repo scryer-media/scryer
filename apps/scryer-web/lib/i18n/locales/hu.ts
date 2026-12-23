@@ -2255,6 +2255,8 @@ const hu: LocaleDictionary = {
     "Ez a mappa már gyökere ennek a könyvtárnak. Az újbóli hozzáadás helyett tartsa meg a meglévő gyökeret.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "A könyvtárakhoz legalább egy gyökérmappa szükséges.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Ebben a könyvtárban vagy gyökérben van egy cím, amelynek médiatípusát a Scryer ezen verziója nem tudja beolvasni, ezért nem távolítható el.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Az eltávolítandó gyökér alatt egy cím áthelyezés vagy törlés miatt foglalt. Próbálja újra, ha az befejeződött.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2334,6 +2336,8 @@ const hu: LocaleDictionary = {
     "A cél az összehasonlítás közben megváltozott. A forrás megmaradt; próbálja újra, amikor a fájlok már nem változnak.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "A célpéldány már nem azt a tartalmat tartalmazza, amelyről ez az áthelyezés igazolta, hogy azonos a forrással. A forrás megmaradt; próbálja újra a fájlok ismételt összehasonlításához.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "A célhelyen van egy cím, amelynek médiatípusát a Scryer ezen verziója nem tudja beolvasni, ezért oda nem helyezhetők át címek.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "A célhelyen nincs elég szabad hely ehhez a fájlhoz. A forrás megmaradt; szabadítson fel helyet, és próbálja újra.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5913,6 +5917,8 @@ const hu: LocaleDictionary = {
     "{{blocked}} letöltést egyik próbálkozásra sem sikerült kibontani; az újrapróbáláshoz indítsa újra az importálásukat",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "A könyvtárgyökerek .scry-ex mappáiban {{unmarked}} elemet nem a Scryer hozott létre; ezek a helyükön maradnak",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Címek: {{titles}}, könyvtárak: {{libraries}}, amelyek médiatípusát a Scryer ezen verziója nem tudja beolvasni. Ezekkel semmi sem történik, és a fájljaik a helyükön maradnak.",
   "jobs.triggerSource.manual": "Kézi",
   "jobs.triggerSource.scheduledStartup": "Ütemezett, indításkor",
   "jobs.triggerSource.scheduledInterval": "Ütemezett, időközönként",
@@ -13321,6 +13327,8 @@ const hu: LocaleDictionary = {
     "Ez az útvonal már egy másik könyvtár gyökereként van beállítva.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Ez az útvonal átfedésben van az egyéni lomtárral: sem nem tartalmazhatja a lomtárat, sem nem lehet azon belül.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "E gyökerek egyikében van egy cím, amelynek médiatípusát a Scryer ezen verziója nem tudja beolvasni, ezért a gyökér nem módosítható.",
   "rootChange.refusal.root_change_mode_not_supported":
     "A gyökérmódosítás mindig áthelyezi a fájlokat; a „fájlok már ott vannak” lehetőség itt nem érhető el.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

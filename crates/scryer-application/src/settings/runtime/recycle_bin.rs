@@ -15,15 +15,27 @@ impl AppUseCase {
         let (enabled, path, retention_days) = self.recycle_bin_config_values().await;
         let free_space = self.recycle_bin_free_space_clearing().await;
         let roots = self.all_library_root_folders().await?;
-        let visible_roots = roots
+        let mut visible_roots = roots
             .iter()
             .filter(|root| {
                 visible_library_ids.is_none_or(|visible| visible.contains(&root.library_id))
             })
             .map(|root| root.path.trim().to_string())
             .collect::<HashSet<_>>();
+        // The roots of a library whose facet cannot be read take part in the
+        // checks as any other root does. No library permission covers them, so
+        // only a view of everything names them.
+        let unreadable_roots = self.unreadable_library_root_paths().await?;
+        if visible_library_ids.is_none() {
+            visible_roots.extend(unreadable_roots.iter().map(|root| root.trim().to_string()));
+        }
         let mut configs = self
-            .recycle_bin_configs_for_media_roots(roots.into_iter().map(|root| root.path))
+            .recycle_bin_configs_for_media_roots(
+                roots
+                    .into_iter()
+                    .map(|root| root.path)
+                    .chain(unreadable_roots),
+            )
             .await;
         if configs.is_empty() && path.is_some() {
             configs.push((String::new(), self.recycle_bin_config_for_media_root(None).await));
@@ -315,12 +327,12 @@ impl AppUseCase {
         if custom_path.is_none() {
             return Ok(Vec::new());
         }
-        self.all_library_root_folders()
+        self.all_library_root_paths()
             .await
             .map(|roots| {
                 roots
                     .into_iter()
-                    .map(|root| Self::normalize_recycle_config_path(Path::new(root.path.trim())))
+                    .map(|root| Self::normalize_recycle_config_path(Path::new(root.trim())))
                     .filter(|root| !root.is_empty())
                     .collect()
             })
@@ -592,10 +604,10 @@ impl AppUseCase {
         let path = path.filter(|path| *path != stored_path);
         if let Some(Some(path)) = path.as_ref() {
             let configured_roots = self
-                .all_library_root_folders()
+                .all_library_root_paths()
                 .await?
                 .into_iter()
-                .map(|root| Self::normalize_recycle_config_path(Path::new(root.path.trim())))
+                .map(|root| Self::normalize_recycle_config_path(Path::new(root.trim())))
                 .filter(|root| !root.is_empty())
                 .collect::<Vec<_>>();
             if let Some(error) =
@@ -690,18 +702,19 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    /// Each library root with the bin its deleted media goes to under the
-    /// current settings. With no roots, only a custom bin is listed: the
+    /// Each library root, those of a library whose facet cannot be read
+    /// included, with the bin its deleted media goes to under the current
+    /// settings. With no roots, only a custom bin is listed: the
     /// rootless fallback is never a place to move entries to.
     async fn recycle_bin_bases_by_media_root(
         &self,
     ) -> AppResult<Vec<(Option<PathBuf>, crate::recycle_bin::RecycleBinConfig)>> {
         let (enabled, custom_path, retention_days) = self.recycle_bin_config_values().await;
         let roots = self
-            .all_library_root_folders()
+            .all_library_root_paths()
             .await?
             .into_iter()
-            .map(|root| root.path.trim().to_string())
+            .map(|root| root.trim().to_string())
             .filter(|root| !root.is_empty())
             .collect::<Vec<_>>();
         let configured_roots = roots

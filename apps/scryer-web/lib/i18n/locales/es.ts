@@ -1729,6 +1729,8 @@ const es: LocaleDictionary = {
     "Esa carpeta ya es una raíz de esta biblioteca. Conserva la raíz existente en lugar de volver a añadirla.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Las bibliotecas requieren al menos una carpeta raíz.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Un título de esta biblioteca o raíz tiene un tipo de medio que esta versión de Scryer no puede leer, así que no se puede quitar.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Un título de una raíz que se está quitando está ocupado con un traslado o una eliminación. Inténtalo de nuevo cuando termine.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1815,6 +1817,8 @@ const es: LocaleDictionary = {
     "El destino cambió durante la comparación. Se conservó el origen; inténtalo de nuevo cuando los archivos dejen de cambiar.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "La copia de destino ya no contiene el contenido que este traslado comprobó idéntico al origen. Se conservó el origen; reintenta para volver a comparar los archivos.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Un título del destino tiene un tipo de medio que esta versión de Scryer no puede leer, así que no se pueden mover títulos allí.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "El destino no tiene suficiente espacio libre para este archivo. Se conservó el origen; libera espacio allí e inténtalo de nuevo.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5664,6 +5668,8 @@ const es: LocaleDictionary = {
     "{{blocked}} descarga(s) no se pudieron extraer en ningún intento; reintenta su importación para volver a probar",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} elemento(s) de las carpetas .scry-ex de las raíces de biblioteca no los creó Scryer y se dejan en su sitio",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Títulos: {{titles}}, bibliotecas: {{libraries}} con un tipo de medio que esta versión de Scryer no puede leer. No se hace nada con ellos y sus archivos se dejan en su sitio.",
   "jobs.triggerSource.manual": "Manual",
   "jobs.triggerSource.scheduledStartup": "Inicio programado",
   "jobs.triggerSource.scheduledInterval": "Intervalo programado",
@@ -12003,6 +12009,8 @@ const es: LocaleDictionary = {
     "Esa ruta ya está configurada como raíz de otra biblioteca.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Esa ruta se superpone con la papelera de reciclaje personalizada: no puede contener la papelera ni estar dentro de ella.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Un título de una de estas raíces tiene un tipo de medio que esta versión de Scryer no puede leer, así que la raíz no se puede cambiar.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Un cambio de raíz siempre mueve los archivos; «los archivos ya están ahí» no se ofrece aquí.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

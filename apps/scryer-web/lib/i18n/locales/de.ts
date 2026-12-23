@@ -1726,6 +1726,8 @@ const de: LocaleDictionary = {
     "Dieser Ordner ist bereits ein Stammordner dieser Bibliothek. Behalte den vorhandenen Stammordner, statt ihn erneut hinzuzufügen.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Bibliotheken benötigen mindestens einen Stammordner.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Ein Titel in dieser Bibliothek oder diesem Stammordner hat einen Medientyp, den diese Scryer-Version nicht lesen kann, daher ist das Entfernen nicht möglich.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Ein Titel unter einem zu entfernenden Stammordner wird gerade verschoben oder gelöscht. Versuche es erneut, wenn das abgeschlossen ist.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1812,6 +1814,8 @@ const de: LocaleDictionary = {
     "Das Ziel hat sich während des Vergleichs geändert. Die Quelle wurde behalten; versuche es erneut, wenn sich die Dateien nicht mehr ändern.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Die Kopie am Ziel enthält nicht mehr den Inhalt, den diese Verschiebung als identisch mit der Quelle nachgewiesen hat. Die Quelle wurde behalten; versuche es erneut, um die Dateien neu zu vergleichen.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Ein Titel am Ziel hat einen Medientyp, den diese Scryer-Version nicht lesen kann, daher können keine Titel dorthin verschoben werden.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Am Ziel ist nicht genug freier Speicher für diese Datei. Die Quelle wurde behalten; schaffe dort Platz und versuche es erneut.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5654,6 +5658,8 @@ const de: LocaleDictionary = {
     "{{blocked}} Download(s) konnten bei keinem Versuch entpackt werden; wiederhole ihren Import, um es erneut zu versuchen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} Element(e) in den .scry-ex-Ordnern der Bibliotheks-Stammordner stammen nicht von Scryer und bleiben unangetastet",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titel: {{titles}}, Bibliotheken: {{libraries}} mit einem Medientyp, den diese Scryer-Version nicht lesen kann. Für sie wird nichts ausgeführt, und ihre Dateien bleiben unangetastet.",
   "jobs.triggerSource.manual": "Manuell",
   "jobs.triggerSource.scheduledStartup": "Geplanter Start",
   "jobs.triggerSource.scheduledInterval": "Geplantes Intervall",
@@ -11947,6 +11953,8 @@ const de: LocaleDictionary = {
     "Dieser Pfad ist bereits als Stammordner einer anderen Bibliothek konfiguriert.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Dieser Pfad überschneidet sich mit dem benutzerdefinierten Papierkorb: Er darf den Papierkorb weder enthalten noch darin liegen.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Ein Titel in einem dieser Stammordner hat einen Medientyp, den diese Scryer-Version nicht lesen kann, daher kann der Stammordner nicht geändert werden.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Bei einem Stammordnerwechsel werden die Dateien immer verschoben; „Dateien sind bereits dort“ wird hier nicht angeboten.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

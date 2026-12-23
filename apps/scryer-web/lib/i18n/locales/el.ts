@@ -2278,6 +2278,8 @@ const el: LocaleDictionary = {
     "Αυτός ο φάκελος είναι ήδη ριζικός φάκελος αυτής της βιβλιοθήκης. Κρατήστε τον υπάρχοντα αντί να τον προσθέσετε ξανά.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Οι βιβλιοθήκες απαιτούν τουλάχιστον έναν ριζικό φάκελο.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Ένας τίτλος σε αυτήν τη βιβλιοθήκη ή τον ριζικό φάκελο έχει τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει, οπότε η αφαίρεση δεν είναι δυνατή.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Ένας τίτλος κάτω από ριζικό φάκελο που αφαιρείται είναι απασχολημένος με μετακίνηση ή διαγραφή. Δοκιμάστε ξανά όταν ολοκληρωθεί.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2361,6 +2363,8 @@ const el: LocaleDictionary = {
     "Ο προορισμός άλλαξε κατά τη σύγκριση. Η πηγή διατηρήθηκε· δοκιμάστε ξανά όταν τα αρχεία δεν αλλάζουν πλέον.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Το αντίγραφο στον προορισμό δεν περιέχει πλέον το περιεχόμενο που αυτή η μετακίνηση επιβεβαίωσε ως πανομοιότυπο με την πηγή. Η πηγή διατηρήθηκε· δοκιμάστε ξανά για νέα σύγκριση των αρχείων.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Ένας τίτλος στον προορισμό έχει τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει, οπότε δεν μπορούν να μετακινηθούν τίτλοι εκεί.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Ο προορισμός δεν έχει αρκετό ελεύθερο χώρο για αυτό το αρχείο. Η πηγή διατηρήθηκε· ελευθερώστε χώρο εκεί και δοκιμάστε ξανά.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5997,6 +6001,8 @@ const el: LocaleDictionary = {
     "Λήψεις που απέτυχαν να εξαχθούν σε κάθε προσπάθεια: {{blocked}}· επαναλάβετε την εισαγωγή τους για νέα δοκιμή",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Στοιχεία στους φακέλους .scry-ex των ριζικών φακέλων βιβλιοθήκης που δεν δημιουργήθηκαν από το Scryer και παραμένουν στη θέση τους: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Τίτλοι: {{titles}}, βιβλιοθήκες: {{libraries}} με τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει. Δεν γίνεται καμία ενέργεια για αυτά και τα αρχεία τους παραμένουν στη θέση τους.",
   "jobs.triggerSource.manual": "Χειροκίνητα",
   "jobs.triggerSource.scheduledStartup": "Προγραμματισμένα κατά την εκκίνηση",
   "jobs.triggerSource.scheduledInterval": "Προγραμματισμένο διάστημα",
@@ -13605,6 +13611,8 @@ const el: LocaleDictionary = {
     "Αυτή η διαδρομή έχει ήδη ρυθμιστεί ως ριζικός φάκελος άλλης βιβλιοθήκης.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Αυτή η διαδρομή επικαλύπτεται με τον προσαρμοσμένο κάδο ανακύκλωσης: δεν πρέπει ούτε να τον περιέχει ούτε να βρίσκεται μέσα σε αυτόν.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Ένας τίτλος σε έναν από αυτούς τους ριζικούς φακέλους έχει τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει, οπότε ο ριζικός φάκελος δεν μπορεί να αλλάξει.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Μια αλλαγή ριζικού φακέλου μετακινεί πάντα τα αρχεία· το «τα αρχεία είναι ήδη εκεί» δεν προσφέρεται εδώ.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

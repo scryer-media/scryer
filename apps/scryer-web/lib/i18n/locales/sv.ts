@@ -2244,6 +2244,8 @@ const sv: LocaleDictionary = {
   "error.reason.LIBRARY_ROOT_ID_REQUIRED":
     "Den mappen är redan en rot i det här biblioteket. Behåll den befintliga roten i stället för att lägga till den igen.",
   "error.reason.LIBRARY_ROOT_REQUIRED": "Bibliotek kräver minst en rotmapp.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "En titel i det här biblioteket eller den här roten har en medietyp som den här versionen av Scryer inte kan läsa, så det går inte att ta bort.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "En titel under en rot som tas bort är upptagen med en flytt eller en radering. Försök igen när den är klar.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2321,6 +2323,8 @@ const sv: LocaleDictionary = {
     "Målet ändrades under jämförelsen. Källan bevarades; försök igen när filerna inte längre ändras.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopian vid målet innehåller inte längre det innehåll som flytten visade var identiskt med källan. Källan bevarades; försök igen för att jämföra filerna på nytt.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "En titel på målet har en medietyp som den här versionen av Scryer inte kan läsa, så titlar kan inte flyttas dit.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Målet har inte tillräckligt med ledigt utrymme för den här filen. Källan bevarades; frigör utrymme där och försök igen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5881,6 +5885,8 @@ const sv: LocaleDictionary = {
     "Nedladdningar som inte kunde packas upp vid något försök: {{blocked}}; gör om deras import för att försöka igen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Objekt i biblioteksrötternas .scry-ex-mappar som inte skapats av Scryer och lämnas kvar: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titlar: {{titles}}, bibliotek: {{libraries}} med en medietyp som den här versionen av Scryer inte kan läsa. Inget görs för dem och deras filer lämnas kvar.",
   "jobs.triggerSource.manual": "Manuell",
   "jobs.triggerSource.scheduledStartup": "Schemalagd vid start",
   "jobs.triggerSource.scheduledInterval": "Schemalagt intervall",
@@ -13346,6 +13352,8 @@ const sv: LocaleDictionary = {
     "Den sökvägen är redan konfigurerad som rot i ett annat bibliotek.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Den sökvägen överlappar den anpassade papperskorgen: den får varken innehålla papperskorgen eller ligga inuti den.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "En titel i en av de här rötterna har en medietyp som den här versionen av Scryer inte kan läsa, så roten kan inte bytas.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Ett rotbyte flyttar alltid filerna; ”filerna finns redan där” erbjuds inte här.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

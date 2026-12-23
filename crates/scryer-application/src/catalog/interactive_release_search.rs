@@ -2146,6 +2146,7 @@ impl AppUseCase {
             ..
         }) = guards.uncertain_claim(&claim_key)
         {
+            let facet = submitted_facet(&submission)?;
             self.services
                 .workflow
                 .download_submissions
@@ -2157,11 +2158,7 @@ impl AppUseCase {
                         submission.download_id
                     ))
                 })?;
-            let title = unlinked_grab_title(
-                &result.title,
-                MediaFacet::parse(&submission.facet).unwrap_or(MediaFacet::Movie),
-                self.runtime.environment.now(),
-            );
+            let title = unlinked_grab_title(&result.title, facet, self.runtime.environment.now());
             let release_facts = self
                 .unlinked_grab_release_facts(&result, source_kind, &client.name)
                 .await;
@@ -2851,6 +2848,17 @@ fn build_release_artifact_archive(
         .map_err(|error| AppError::Repository(format!("failed to finish archive: {error}")))?
         .finish()
         .map_err(|error| AppError::Repository(format!("failed to compress archive: {error}")))
+}
+
+/// The facet a submission was made under, refused when it cannot be read: a
+/// guessed one would file the grab under the wrong media type.
+fn submitted_facet(submission: &crate::DownloadSubmission) -> AppResult<MediaFacet> {
+    MediaFacet::from_stored(&submission.facet).map_err(|error| {
+        AppError::validation_refused(
+            crate::error_reasons::catalog::TITLE_FACET_UNSUPPORTED,
+            error.to_string(),
+        )
+    })
 }
 
 /// The facet a title-less release stands in as: a series when its name parses

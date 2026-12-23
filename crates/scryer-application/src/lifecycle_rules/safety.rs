@@ -894,15 +894,7 @@ impl AppUseCase {
                 Err(_) => evidence.incomplete = true,
             }
         }
-        evidence.library_roots = match self.services.catalog.libraries.list(None).await {
-            Ok(libraries) => Some(
-                libraries
-                    .into_iter()
-                    .flat_map(|library| library.roots.into_iter().map(|root| root.path))
-                    .collect(),
-            ),
-            Err(_) => None,
-        };
+        evidence.library_roots = self.all_library_root_paths().await.ok();
         evidence
     }
 

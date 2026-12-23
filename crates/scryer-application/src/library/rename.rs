@@ -33,6 +33,10 @@ use crate::{
     SPECIALS_FOLDER_TEMPLATE_KEY, TitleMediaFile, parse_release_metadata,
 };
 
+/// Every library root's path, read when a check first needs it and then shared
+/// by the checks of one plan.
+type ProtectedRoots = tokio::sync::OnceCell<Vec<String>>;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum RenameWriteAction {
@@ -2219,8 +2223,9 @@ impl AppUseCase {
     /// A folder-renaming plan moves every tracked file out of the old title (or
     /// season) folder and leaves the husk behind (#224). Only directories that
     /// are genuinely empty and strictly *inside* a configured library root are
-    /// removed — never a root itself, and never a directory still holding
-    /// anything this rename did not move. Nothing in or under `kept_folders`
+    /// removed — never a root itself, that of a library whose facet cannot be
+    /// read included, and never a directory still holding anything this rename
+    /// did not move. Nothing in or under `kept_folders`
     /// is removed.
     async fn remove_emptied_rename_source_folders(
         &self,
@@ -2241,6 +2246,17 @@ impl AppUseCase {
         if roots.is_empty() {
             return;
         }
+        // Wider than the roots above, and only ever a reason to keep a folder.
+        let protected_roots = match self.all_library_root_paths().await {
+            Ok(paths) => paths
+                .iter()
+                .map(|path| crate::stored_paths::folder_path_identity_key(path))
+                .collect::<HashSet<_>>(),
+            Err(error) => {
+                warn!(error = %error, "skipping rename source-folder cleanup: protected roots unavailable");
+                return;
+            }
+        };
 
         let mut directories = BTreeSet::new();
         for item in items {
@@ -2269,6 +2285,12 @@ impl AppUseCase {
             let mut current = stored_path_to_path_buf(&directory);
             loop {
                 if !path_is_inside_any_library_root(&current, &roots) {
+                    break;
+                }
+                // One root can sit inside another, and so inside a title folder.
+                if protected_roots.contains(&crate::stored_paths::folder_path_identity_key(
+                    &path_to_stored_string(&current),
+                )) {
                     break;
                 }
                 // The climb stops at the title folder: an operator's empty
@@ -2309,6 +2331,7 @@ impl AppUseCase {
     async fn preflight_rename_folder_ownership(&self, preview: &RenamePlan) -> AppResult<()> {
         self.preflight_rename_title_folder_overlap(preview).await?;
         let mut checked = HashSet::new();
+        let all_roots = ProtectedRoots::default();
         for item in &preview.items {
             if !matches!(
                 item.write_action,
@@ -2328,7 +2351,7 @@ impl AppUseCase {
                 continue;
             };
             if let Some(violation) = self
-                .rename_title_folder_root_violation(&title, folder_path)
+                .rename_title_folder_root_violation(&title, folder_path, &all_roots)
                 .await?
             {
                 return Err(AppError::validation_refused(
@@ -2381,14 +2404,9 @@ impl AppUseCase {
         // its titles.
         let context = rename_overlap::current_rename_overlap_context();
         let recorded = context.recorded_title_folders(self, &preview.facet).await?;
-        let roots = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
+        let roots = self.all_library_root_paths().await?;
         let spellings = context
-            .comparison_spellings(&preview.title_folders, &recorded, roots)
+            .comparison_spellings(&preview.title_folders, &recorded, roots.clone())
             .await;
         let recorded_folders = |include: &dyn Fn(&str) -> bool| {
             recorded
@@ -2449,6 +2467,7 @@ impl AppUseCase {
                         .rename_title_folder_root_violation_in_library(
                             library_id,
                             &claim.folder.folder_path,
+                            &roots,
                         )
                         .await?
                         .is_some()
@@ -2581,9 +2600,17 @@ impl AppUseCase {
         &self,
         title: &Title,
         folder_path: &str,
+        all_roots: &ProtectedRoots,
     ) -> AppResult<Option<crate::title_folder_rules::TitleFolderRootViolation>> {
-        self.rename_title_folder_root_violation_in_library(&title.library_id, folder_path)
-            .await
+        let all_roots = all_roots
+            .get_or_try_init(|| self.all_library_root_paths())
+            .await?;
+        self.rename_title_folder_root_violation_in_library(
+            &title.library_id,
+            folder_path,
+            all_roots,
+        )
+        .await
     }
 
     /// [`Self::rename_title_folder_root_violation`] for a title of the library
@@ -2592,13 +2619,8 @@ impl AppUseCase {
         &self,
         library_id: &str,
         folder_path: &str,
+        all_roots: &[String],
     ) -> AppResult<Option<crate::title_folder_rules::TitleFolderRootViolation>> {
-        let all_roots = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
         let mut library_roots = self
             .services
             .catalog
@@ -2624,7 +2646,7 @@ impl AppUseCase {
         Ok(crate::title_folder_rules::title_folder_root_violation(
             folder_path,
             &library_roots,
-            &all_roots,
+            all_roots,
         ))
     }
 
@@ -2710,7 +2732,10 @@ impl AppUseCase {
         else {
             return Ok(());
         };
-        if !self.rename_folder_repair_applies(&title, planned).await? {
+        if !self
+            .rename_folder_repair_applies(&title, planned, &ProtectedRoots::default())
+            .await?
+        {
             return Ok(());
         }
         if let Some(owner) =
@@ -2720,7 +2745,7 @@ impl AppUseCase {
             warn!(
                 title_id = %title.id,
                 folder_path = %planned.folder_path,
-                owner_title_id = %owner.id,
+                owner_title_id = %owner.title_id,
                 "not repairing the title's folder record: another title owns the planned folder"
             );
             return Ok(());
@@ -2791,7 +2816,7 @@ impl AppUseCase {
             return Ok(());
         }
         if let Some(violation) = self
-            .rename_title_folder_root_violation(&title, folder_path)
+            .rename_title_folder_root_violation(&title, folder_path, &ProtectedRoots::default())
             .await?
         {
             warn!(
@@ -2849,7 +2874,7 @@ impl AppUseCase {
                 crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
                 format!(
                     "the renamed folder {folder_path} is owned by title {}; the previous folder is kept",
-                    owner.id
+                    owner.title_id
                 ),
             ));
         }
@@ -3421,6 +3446,7 @@ impl AppUseCase {
         let mut items = Vec::new();
         let mut title_folders = Vec::new();
         let mut folder_repairs = Vec::new();
+        let repair_roots = ProtectedRoots::default();
         let mut layout_checks = Vec::new();
         // A failed read costs only the titles that hold an added quality
         // profile's file; the rest plan as they always have.
@@ -3474,7 +3500,9 @@ impl AppUseCase {
                 && title_items
                     .iter()
                     .all(|item| item.write_action == RenameWriteAction::Noop)
-                && self.rename_folder_repair_applies(title, planned).await?
+                && self
+                    .rename_folder_repair_applies(title, planned, &repair_roots)
+                    .await?
             {
                 folder_repairs.push(planned.clone());
             }
@@ -3569,6 +3597,7 @@ impl AppUseCase {
         &self,
         title: &Title,
         planned: &RenamePlanTitleFolder,
+        all_roots: &ProtectedRoots,
     ) -> AppResult<bool> {
         let Some(recorded) = title
             .folder_path
@@ -3584,14 +3613,14 @@ impl AppUseCase {
             return Ok(false);
         }
         if self
-            .rename_title_folder_root_violation(title, recorded)
+            .rename_title_folder_root_violation(title, recorded, all_roots)
             .await?
             .is_none()
         {
             return Ok(false);
         }
         if self
-            .rename_title_folder_root_violation(title, &planned.folder_path)
+            .rename_title_folder_root_violation(title, &planned.folder_path, all_roots)
             .await?
             .is_some()
         {

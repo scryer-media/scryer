@@ -29,7 +29,7 @@ use scryer_application::{
     ImageProxyRepository, TitleExternalRating, TitleRatingSummary,
 };
 use scryer_domain::{
-    AppPermissionMask, MediaServerConnection, MediaServerPlaybackEntityKind,
+    AppPermissionMask, MediaFacet, MediaServerConnection, MediaServerPlaybackEntityKind,
     MediaServerPlaybackItem, MediaServerProvider,
 };
 use scryer_infrastructure_datastore::postgres::PostgresServices;
@@ -1115,6 +1115,27 @@ async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty(
         fixture,
         "an unusable pin falls back to a random poster"
     );
+    // A title whose facet cannot be read is in no preview, pinned or not.
+    let set_facet = |facet: &'static str| {
+        exec(
+            &datastore,
+            "UPDATE titles SET facet = {} WHERE id = {}",
+            vec![SqlArg::Text(facet.into()), SqlArg::Text(TITLE.into())],
+        )
+    };
+    set_facet("synthetic-facet").await;
+    assert!(pick(None, None).await.is_empty());
+    assert!(pick(None, Some(TITLE)).await.is_empty());
+    for pinned in [None, Some(TITLE)] {
+        assert!(
+            store
+                .preview_library_posters(None, pinned, 8)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
+    set_facet("movie").await;
 
     // The catalog reaches posters through the image proxy: register the
     // title's poster exactly as the GraphQL mapper does, then follow its
@@ -4123,7 +4144,7 @@ async fn turning_the_date_switch_off_restores_overlays_off_libraries_only() {
 /// The dated pass with the fixture's facet turned off.
 fn frozen_pass(dates: &Arc<ScriptedDates>, now: DateTime<Utc>) -> OverlayPass {
     OverlayPass {
-        excluded_facets: vec!["movie".to_string()],
+        excluded_facets: vec![MediaFacet::Movie],
         ..dated_pass(dates, now)
     }
 }
@@ -4225,7 +4246,7 @@ async fn a_turned_off_facet_gets_back_an_undated_pushed_poster_too() {
 
     // The server gets the stored poster back; Scryer keeps its overlay.
     let frozen = OverlayPass {
-        excluded_facets: vec!["movie".to_string()],
+        excluded_facets: vec![MediaFacet::Movie],
         ..plain_pass()
     };
     let summary = f.overlays.reconcile_in(&frozen).await.unwrap();
@@ -4243,6 +4264,226 @@ async fn a_turned_off_facet_gets_back_an_undated_pushed_poster_too() {
     let summary = f.overlays.reconcile_in(&frozen).await.unwrap();
     assert_eq!(summary.push, Default::default(), "{summary:?}");
     assert_eq!(plex.snapshot().2, uploads);
+}
+
+/// Makes the facet of [`TITLE`], or of its library, one this build cannot
+/// read. `title-2` stays readable: in the second case it is moved to a
+/// library of its own first.
+async fn make_facet_unreadable(f: &KeptFixture, table: &str) {
+    if table == "libraries" {
+        exec(
+            &f.datastore,
+            "INSERT INTO libraries (id, facet, name, slug, created_at, updated_at)
+             VALUES ('library-2', 'movie', 'Beside', 'beside', {}, {})",
+            vec![SqlArg::Timestamp(Utc::now()), SqlArg::Timestamp(Utc::now())],
+        )
+        .await;
+        f.store
+            .set_library_config(&library_switches("library-2", true, false))
+            .await
+            .unwrap();
+        exec(
+            &f.datastore,
+            "UPDATE titles SET library_id = 'library-2' WHERE id = 'title-2'",
+            vec![],
+        )
+        .await;
+        exec(
+            &f.datastore,
+            "UPDATE libraries SET facet = 'synthetic-facet' WHERE id = {}",
+            vec![SqlArg::Text(LIBRARY.into())],
+        )
+        .await;
+    } else {
+        exec(
+            &f.datastore,
+            "UPDATE titles SET facet = 'synthetic-facet' WHERE id = {}",
+            vec![SqlArg::Text(TITLE.into())],
+        )
+        .await;
+    }
+}
+
+/// Encodes AVIF on the artwork pool.
+#[tokio::test]
+async fn a_title_whose_facet_cannot_be_read_is_left_alone_beside_one_that_can() {
+    for table in ["titles", "libraries"] {
+        let (f, server) = jellyfin_kept_fixture().await;
+        let now = local_noon();
+        let dates = Arc::new(ScriptedDates::default());
+        dates
+            .dates
+            .lock()
+            .unwrap()
+            .insert(TITLE.into(), now + Duration::days(3));
+        let summary = f
+            .overlays
+            .reconcile_in(&dated_pass(&dates, now))
+            .await
+            .unwrap();
+        assert_eq!(
+            (summary.rendered, summary.push.pushed),
+            (1, 1),
+            "{summary:?}"
+        );
+        let shown = server.snapshot();
+        let state = stored_state(&f, TITLE).await;
+        let pushes = format!("{:?}", push_records(&f.store, JELLYFIN_CONNECTION).await);
+        let copy = f
+            .overlays
+            .served_image(TITLE, "w250")
+            .await
+            .unwrap()
+            .expect("drawn")
+            .etag;
+
+        // Its picture would now change, twice over, and a title beside it
+        // has yet to be drawn.
+        seed_titles(&f.datastore, 1).await;
+        make_facet_unreadable(&f, table).await;
+        f.redraw(3840).await;
+        dates.dates.lock().unwrap().clear();
+        let summary = f
+            .overlays
+            .reconcile_in(&dated_pass(&dates, now))
+            .await
+            .unwrap();
+        assert_eq!(
+            (summary.rendered, summary.failed),
+            (1, 0),
+            "{table}: {summary:?}"
+        );
+        assert!(
+            f.store
+                .state_of("title-2")
+                .await
+                .unwrap()
+                .unwrap()
+                .output_hash
+                .is_some(),
+            "{table}: the title beside it is drawn"
+        );
+
+        // Asked for by name, dated, and on the day's rollover.
+        dates
+            .dates
+            .lock()
+            .unwrap()
+            .insert(TITLE.into(), now + Duration::days(2));
+        let pass = dated_pass(&dates, now + Duration::days(1));
+        let summary = f
+            .overlays
+            .process_titles_in(vec![TITLE.to_string()], &pass)
+            .await;
+        assert_eq!(
+            (summary.rendered, summary.failed, summary.push),
+            (0, 0, Default::default()),
+            "{table}: {summary:?}"
+        );
+        let summary = f
+            .overlays
+            .process_library_titles(LIBRARY, &pass)
+            .await
+            .unwrap();
+        assert_eq!(
+            (summary.rendered, summary.failed, summary.push),
+            (0, 0, Default::default()),
+            "{table}: {summary:?}"
+        );
+
+        // What was drawn, pushed and recorded before is as it was, and the
+        // copy is still served after a restart reads the switches again.
+        assert_eq!(server.snapshot(), shown, "{table}");
+        assert_eq!(stored_state(&f, TITLE).await, state, "{table}");
+        assert_eq!(
+            format!("{:?}", push_records(&f.store, JELLYFIN_CONNECTION).await),
+            pushes,
+            "{table}"
+        );
+        f.overlays.refresh_enabled_flag().await.unwrap();
+        assert_eq!(
+            f.overlays
+                .served_image(TITLE, "w250")
+                .await
+                .unwrap()
+                .expect("still served")
+                .etag,
+            copy,
+            "{table}"
+        );
+    }
+}
+
+/// Encodes AVIF on the artwork pool.
+#[tokio::test]
+async fn a_known_title_is_drawn_and_pushed_beside_one_whose_facet_cannot_be_read() {
+    let (f, server) = jellyfin_kept_fixture().await;
+    seed_titles(&f.datastore, 1).await;
+    exec(
+        &f.datastore,
+        "UPDATE titles SET facet = 'synthetic-facet' WHERE id = 'title-2'",
+        vec![],
+    )
+    .await;
+    assert!(f.store.has_unreadable_facets().await.unwrap());
+    let summary = f.overlays.reconcile_in(&plain_pass()).await.unwrap();
+    assert_eq!(
+        (summary.rendered, summary.failed, summary.push.pushed),
+        (1, 0, 1),
+        "{summary:?}"
+    );
+    assert!(marker_input_hash(&server.snapshot().0).is_some());
+    assert!(f.store.state_of("title-2").await.unwrap().is_none());
+}
+
+/// The check for an unreadable facet finds one in either table, below,
+/// between and above the readable ones, and none among those in any case.
+#[tokio::test]
+async fn an_unreadable_facet_is_found_in_titles_and_libraries() {
+    let (f, _server) = jellyfin_kept_fixture().await;
+    for table in ["titles", "libraries"] {
+        for (facet, unreadable) in [
+            ("anime", false),
+            ("series", false),
+            ("Movie", false),
+            ("aaa", true),
+            ("book", true),
+            ("music", true),
+            ("synthetic-facet", true),
+            ("movie", false),
+        ] {
+            exec(
+                &f.datastore,
+                &format!("UPDATE {table} SET facet = {{}}"),
+                vec![SqlArg::Text(facet.into())],
+            )
+            .await;
+            assert_eq!(
+                f.store.has_unreadable_facets().await.unwrap(),
+                unreadable,
+                "{table} {facet}"
+            );
+        }
+    }
+    let plan = SqlRuntime::fetch_all(
+        f.datastore.read_exec(),
+        &format!(
+            "EXPLAIN QUERY PLAN {}",
+            scryer_infrastructure_library::overlays::UNREADABLE_FACET_EXISTS_SQL
+        ),
+        &[],
+    )
+    .await
+    .unwrap()
+    .iter()
+    .map(|row| row.text("detail").unwrap())
+    .collect::<Vec<_>>();
+    assert!(
+        !plan
+            .iter()
+            .any(|step| step.starts_with("SCAN unreadable_title")),
+        "{plan:?}"
+    );
 }
 
 /// Encodes AVIF on the artwork pool.
@@ -4471,7 +4712,7 @@ async fn a_new_day_redraws_only_the_dated_copies_scryer_serves() {
     let first_etag = state.output_hash.clone().unwrap();
     let first_copy = served_copy(&f, TITLE);
     // The rollover walk lists the dated copies, and none of a frozen facet.
-    let walk = |excluded: Vec<String>| {
+    let walk = |excluded: Vec<MediaFacet>| {
         let store = f.store.clone();
         async move {
             store
@@ -4481,7 +4722,7 @@ async fn a_new_day_redraws_only_the_dated_copies_scryer_serves() {
         }
     };
     assert_eq!(walk(Vec::new()).await, dated);
-    assert!(walk(vec!["movie".to_string()]).await.is_empty());
+    assert!(walk(vec![MediaFacet::Movie]).await.is_empty());
     let mut undated_before = Vec::new();
     for title in &undated {
         undated_before.push((stored_state(&f, title).await, served_copy(&f, title)));
@@ -5138,7 +5379,7 @@ async fn store_walks_match_their_reference_statements() {
     const PAGE: usize = 7;
 
     // Titles of overlay-enabled libraries, in id order.
-    for excluded in [Vec::new(), vec!["series".to_string()]] {
+    for excluded in [Vec::new(), vec![MediaFacet::Series]] {
         let mut walked = Vec::new();
         let mut after: Option<String> = None;
         loop {
@@ -5159,7 +5400,7 @@ async fn store_walks_match_their_reference_statements() {
               ORDER BY t.id",
             vec![
                 SqlArg::Bool(true),
-                SqlArg::Text(excluded.first().cloned().unwrap_or_default()),
+                SqlArg::Text(excluded.first().map_or("", MediaFacet::as_str).to_string()),
             ],
         )
         .await

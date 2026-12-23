@@ -1713,6 +1713,8 @@ const nl: LocaleDictionary = {
     "Die map is al een hoofdmap van deze bibliotheek. Behoud de bestaande hoofdmap in plaats van hem opnieuw toe te voegen.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Bibliotheken hebben minstens één hoofdmap nodig.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Een titel in deze bibliotheek of hoofdmap heeft een mediatype dat deze versie van Scryer niet kan lezen, dus verwijderen is niet mogelijk.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Een titel in een hoofdmap die wordt verwijderd, is bezig met een verplaatsing of verwijdering. Probeer het opnieuw zodra die klaar is.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1797,6 +1799,8 @@ const nl: LocaleDictionary = {
     "De bestemming is tijdens het vergelijken gewijzigd. De bron is bewaard; probeer het opnieuw zodra de bestanden niet meer veranderen.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "De kopie op de bestemming bevat niet meer de inhoud die volgens deze verplaatsing identiek was aan de bron. De bron is bewaard; probeer opnieuw om de bestanden nogmaals te vergelijken.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Een titel op de bestemming heeft een mediatype dat deze versie van Scryer niet kan lezen, dus er kunnen geen titels naartoe worden verplaatst.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "De bestemming heeft niet genoeg vrije ruimte voor dit bestand. De bron is bewaard; maak daar ruimte vrij en probeer het opnieuw.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5606,6 +5610,8 @@ const nl: LocaleDictionary = {
     "{{blocked}} download(s) konden bij elke poging niet worden uitgepakt; probeer hun import opnieuw om het nog eens te proberen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} item(s) in de .scry-ex-mappen van bibliotheekhoofdmappen zijn niet door Scryer gemaakt en blijven staan",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titels: {{titles}}, bibliotheken: {{libraries}} met een mediatype dat deze versie van Scryer niet kan lezen. Er wordt niets voor gedaan en de bestanden blijven staan.",
   "jobs.triggerSource.manual": "Handmatig",
   "jobs.triggerSource.scheduledStartup": "Gepland bij opstarten",
   "jobs.triggerSource.scheduledInterval": "Gepland interval",
@@ -13775,6 +13781,8 @@ const nl: LocaleDictionary = {
     "Voegt de tag needs-review toe aan alles wat meer dan een jaar geleden is geïmporteerd, zodat een persoon kan beslissen wat ermee moet. Er wordt niets verwijderd.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Dat pad overlapt met de aangepaste prullenbak: het mag de prullenbak niet bevatten en er ook niet in liggen.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Een titel in een van deze hoofdmappen heeft een mediatype dat deze versie van Scryer niet kan lezen, dus de hoofdmap kan niet worden gewijzigd.",
   "rootChange.refusal.root_change_mode_not_supported":
     'Een hoofdmapwijziging verplaatst altijd de bestanden; "bestanden staan er al" wordt hier niet aangeboden.',
   "rootChange.refusal.root_consolidation_path_not_absolute":

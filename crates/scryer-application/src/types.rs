@@ -5781,11 +5781,11 @@ impl HealthCheckStatus {
 
 #[derive(Clone, Debug)]
 pub struct HealthCheckResult {
-    pub source: String,
+    pub source: crate::HealthCheckSource,
     pub status: HealthCheckStatus,
     pub message: String,
     /// The condition, as a stable code, for a check that reports one.
-    pub reason: Option<&'static str>,
+    pub reason: Option<crate::HealthCheckReason>,
     /// Counts the reason names, beside the sentence.
     pub facts: Vec<(&'static str, u64)>,
 }

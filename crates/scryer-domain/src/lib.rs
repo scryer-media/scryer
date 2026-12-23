@@ -82,7 +82,27 @@ impl MediaFacet {
             _ => None,
         }
     }
+
+    /// Reads a stored facet. A value this build does not know is an error the
+    /// caller must answer: it is never read as one of the known facets.
+    pub fn from_stored(value: &str) -> Result<Self, UnreadableFacet> {
+        Self::parse(value).ok_or(UnreadableFacet)
+    }
 }
+
+/// A stored facet this build cannot read, as a newer build may have written.
+/// Workflow reads leave such a row out; reads that protect folders and files
+/// keep it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct UnreadableFacet;
+
+impl std::fmt::Display for UnreadableFacet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the stored facet is not one this version can read")
+    }
+}
+
+impl std::error::Error for UnreadableFacet {}
 
 pub fn default_library_id_for_facet(facet: &MediaFacet) -> String {
     format!("{}_default_library", facet.as_str())

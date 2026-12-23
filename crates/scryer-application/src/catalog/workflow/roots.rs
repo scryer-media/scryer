@@ -483,9 +483,32 @@ impl AppUseCase {
 }
 impl AppUseCase {
     /// Return every configured library root across all facets and libraries.
+    ///
+    /// These are the roots workflows run on. A check that keeps files out of a
+    /// library, or a folder from being deleted, reads
+    /// [`Self::all_library_root_paths`] instead.
     pub(crate) async fn all_library_root_folders(&self) -> AppResult<Vec<LibraryRootFolder>> {
         let libraries = self.services.catalog.libraries.list(None).await?;
         Ok(library_root_folders_from_libraries(&libraries, None))
+    }
+
+    /// The path of every library root that must stay protected: the roots
+    /// workflows run on, and those of libraries whose facet cannot be read.
+    pub(crate) async fn all_library_root_paths(&self) -> AppResult<Vec<String>> {
+        self.services.catalog.libraries.list_root_paths().await
+    }
+
+    /// The roots of the libraries whose stored facet cannot be read.
+    pub(crate) async fn unreadable_library_root_paths(&self) -> AppResult<Vec<String>> {
+        Ok(self
+            .services
+            .catalog
+            .libraries
+            .list_unreadable()
+            .await?
+            .into_iter()
+            .flat_map(|library| library.root_paths)
+            .collect())
     }
 }
 impl AppUseCase {

@@ -1729,6 +1729,8 @@ const ja: LocaleDictionary = {
     "そのフォルダーはすでにこのライブラリのルートです。再度追加せず、既存のルートをそのまま使用してください。",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "ライブラリには少なくとも 1 つのルートフォルダーが必要です。",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "このライブラリまたはルートには、このバージョンの Scryer では読み取れないメディアタイプのタイトルがあるため、削除できません。",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "削除するルートの下にあるタイトルが移動中または削除中です。完了してから再試行してください。",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1814,6 +1816,8 @@ const ja: LocaleDictionary = {
     "比較中に移動先が変更されました。ソースは保持されています。ファイルが変更されなくなってから再試行してください。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "移動先のコピーに、この移動でソースと同一であると確認した内容がなくなりました。ソースは保持されています。再試行してファイルを再度比較してください。",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "移動先に、このバージョンの Scryer では読み取れないメディアタイプのタイトルがあるため、タイトルを移動できません。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "移動先にこのファイルを保存する空き容量が不足しています。ソースは保持されています。移動先の空き容量を確保して再試行してください。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5632,6 +5636,8 @@ const ja: LocaleDictionary = {
     "{{blocked}} 件のダウンロードは毎回展開に失敗しました。もう一度試すにはインポートを再試行してください",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "ライブラリのルートの .scry-ex フォルダーにある {{unmarked}} 個の項目は Scryer が作成したものではないため、そのまま残しています",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "このバージョンの Scryer では読み取れないメディアタイプのタイトルが {{titles}} 件、ライブラリが {{libraries}} 件あります。これらには何も処理を行わず、ファイルはそのまま残しています。",
   "jobs.triggerSource.manual": "手動",
   "jobs.triggerSource.scheduledStartup": "起動時スケジュール",
   "jobs.triggerSource.scheduledInterval": "定期実行",
@@ -11816,6 +11822,8 @@ const ja: LocaleDictionary = {
     "そのパスは既に別のライブラリのルートとして設定されています。",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "そのパスはカスタムのごみ箱と重なっています。ごみ箱を含むパスや、ごみ箱の内側にあるパスは使用できません。",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "これらのルートのいずれかに、このバージョンの Scryer では読み取れないメディアタイプのタイトルがあるため、ルートを変更できません。",
   "rootChange.refusal.root_change_mode_not_supported":
     "ルートの変更では常にファイルを移動します。「ファイルはすでにそこにある」はここでは選べません。",
   "rootChange.refusal.root_consolidation_path_not_absolute":

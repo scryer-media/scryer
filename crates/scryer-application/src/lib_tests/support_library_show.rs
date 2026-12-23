@@ -4,8 +4,14 @@ pub(super) struct MockLibraryRepo {
     pub(super) libraries: Arc<Mutex<Vec<Library>>>,
     /// How many `get_by_id` reads reached the store.
     pub(super) get_by_id_reads: AtomicUsize,
+    /// How many `list` reads reached the store.
+    pub(super) list_reads: AtomicUsize,
     /// While set, `get_by_id` fails as an unreadable store would.
     pub(super) get_by_id_fails: std::sync::atomic::AtomicBool,
+    /// Stored libraries whose facet cannot be read.
+    pub(super) unreadable: Arc<Mutex<Vec<crate::UnreadableLibrary>>>,
+    /// Stored titles whose facet cannot be read: library id and root id.
+    pub(super) unreadable_titles: Arc<Mutex<Vec<(String, String)>>>,
 }
 
 impl MockLibraryRepo {
@@ -13,13 +19,40 @@ impl MockLibraryRepo {
         Self {
             libraries: Arc::new(Mutex::new(libraries)),
             get_by_id_reads: AtomicUsize::new(0),
+            list_reads: AtomicUsize::new(0),
             get_by_id_fails: std::sync::atomic::AtomicBool::new(false),
+            unreadable: Arc::default(),
+            unreadable_titles: Arc::default(),
         }
     }
 
     pub(super) fn empty() -> Self {
         Self::with_libraries(Vec::new())
     }
+}
+
+/// `app` with the same libraries, and one title of `library_id` under
+/// `root_id` whose facet cannot be read.
+pub(super) async fn with_unreadable_title(
+    app: &AppUseCase,
+    library_id: &str,
+    root_id: &str,
+) -> AppUseCase {
+    let libraries = MockLibraryRepo::with_libraries(
+        app.services
+            .catalog
+            .libraries
+            .list(None)
+            .await
+            .expect("list libraries"),
+    );
+    libraries
+        .unreadable_titles
+        .lock()
+        .await
+        .push((library_id.to_string(), root_id.to_string()));
+    app.clone()
+        .with_test_overrides(|services| services.with_libraries(Arc::new(libraries)))
 }
 
 impl Default for MockLibraryRepo {
@@ -82,6 +115,7 @@ pub(super) fn mock_library_roots(
 #[async_trait]
 impl LibraryRepository for MockLibraryRepo {
     async fn list(&self, facet: Option<MediaFacet>) -> AppResult<Vec<Library>> {
+        self.list_reads.fetch_add(1, Ordering::SeqCst);
         Ok(self
             .libraries
             .lock()
@@ -90,6 +124,10 @@ impl LibraryRepository for MockLibraryRepo {
             .filter(|library| facet.as_ref().is_none_or(|facet| &library.facet == facet))
             .cloned()
             .collect())
+    }
+
+    async fn list_unreadable(&self) -> AppResult<Vec<crate::UnreadableLibrary>> {
+        Ok(self.unreadable.lock().await.clone())
     }
 
     async fn get_by_id(&self, id: &str) -> AppResult<Option<Library>> {
@@ -237,6 +275,19 @@ impl LibraryRepository for MockLibraryRepo {
 
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
         Ok(std::collections::HashMap::new())
+    }
+
+    async fn unreadable_title_counts_by_root(
+        &self,
+        library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
+        let mut counts = std::collections::HashMap::new();
+        for (title_library_id, root_id) in self.unreadable_titles.lock().await.iter() {
+            if title_library_id == library_id {
+                *counts.entry(root_id.clone()).or_insert(0) += 1;
+            }
+        }
+        Ok(counts)
     }
 }
 

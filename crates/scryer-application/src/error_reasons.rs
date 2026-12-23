@@ -404,8 +404,36 @@ pub mod library {
     /// The file name template puts the quality profile token, or the optional group holding it, directly after a dot.
     pub const TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT: &str =
         "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT";
+    /// What a library or root still holds that keeps it from being removed.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum HeldLibraryReason {
+        /// A title of the library, or of the root being removed, has a stored
+        /// media type this version cannot read.
+        UnreadableTitles,
+    }
+
+    impl HeldLibraryReason {
+        pub const ALL: &[Self] = &[Self::UnreadableTitles];
+
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::UnreadableTitles => "LIBRARY_HOLDS_UNREADABLE_TITLES",
+            }
+        }
+
+        /// The reason a wire string names, or `None` for one this version does
+        /// not know.
+        pub fn parse(value: &str) -> Option<Self> {
+            Self::ALL
+                .iter()
+                .copied()
+                .find(|reason| reason.as_str() == value)
+        }
+    }
+
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        HeldLibraryReason::UnreadableTitles.as_str(),
         TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED,
         TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT,
         SCAN_ALREADY_RUNNING,
@@ -2693,8 +2721,38 @@ pub mod location {
     /// The merge would move files kept for a quality profile the destination title's library does not add.
     pub const MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION: &str =
         "LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION";
+    /// What the destination of a title move holds that keeps the move from
+    /// being planned.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum HeldDestinationReason {
+        /// A title of the destination library, or of the destination root of a
+        /// move inside one library, has a stored media type this version
+        /// cannot read, so it cannot be compared with the titles moved.
+        UnreadableTitles,
+    }
+
+    impl HeldDestinationReason {
+        pub const ALL: &[Self] = &[Self::UnreadableTitles];
+
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::UnreadableTitles => "LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES",
+            }
+        }
+
+        /// The reason a wire string names, or `None` for one this version does
+        /// not know.
+        pub fn parse(value: &str) -> Option<Self> {
+            Self::ALL
+                .iter()
+                .copied()
+                .find(|reason| reason.as_str() == value)
+        }
+    }
+
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        HeldDestinationReason::UnreadableTitles.as_str(),
         MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION,
         STALE_PLAN,
         MERGE_UNAVAILABLE,
@@ -6130,37 +6188,6 @@ pub mod admission {
     ];
 }
 
-/// What the archive workspace health check reports. Each result carries its
-/// counts as facts beside the sentence.
-pub mod archive_workspace_health {
-    /// Downloads' extraction workspaces hold scratch on disk; facts
-    /// `workspaces` and `bytes`.
-    pub const SCRATCH_IN_USE: &str = "ARCHIVE_WORKSPACE_SCRATCH_IN_USE";
-    /// Downloads whose extraction failed on every attempt and waits for an
-    /// operator retry; fact `blocked`.
-    pub const EXTRACTIONS_BLOCKED: &str = "ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED";
-    /// Entries in a library root's extraction folder that Scryer cannot
-    /// prove it made, found by the last sweep and left in place; fact
-    /// `unmarked`.
-    pub const UNMARKED_ENTRIES: &str = "ARCHIVE_WORKSPACE_UNMARKED_ENTRIES";
-    pub const ALL: &[&str] = &[SCRATCH_IN_USE, EXTRACTIONS_BLOCKED, UNMARKED_ENTRIES];
-
-    #[cfg(test)]
-    #[test]
-    fn reasons_are_distinct_and_area_prefixed() {
-        let mut seen = std::collections::HashSet::new();
-        for reason in ALL {
-            assert!(reason.starts_with("ARCHIVE_WORKSPACE_"));
-            assert!(
-                reason
-                    .bytes()
-                    .all(|byte| byte.is_ascii_uppercase() || byte == b'_')
-            );
-            assert!(seen.insert(reason));
-        }
-    }
-}
-
 pub mod import {
     /// Cannot safely upgrade this file because no configured media root could be resolved.
     pub const MEDIA_ROOT_REQUIRED: &str = "IMPORT_MEDIA_ROOT_REQUIRED";
@@ -7539,7 +7566,6 @@ mod tests {
             ("DOWNLOAD_FAILURE_", download_failure::ALL),
             ("BLOCKLIST_", blocklist::ALL),
             ("ADMISSION_", admission::ALL),
-            ("ARCHIVE_WORKSPACE_", archive_workspace_health::ALL),
             ("NOTIFICATION_", notifications::ALL),
             ("SERVICES_", services::ALL),
             ("MEDIA_", media::ALL),

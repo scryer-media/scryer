@@ -946,6 +946,8 @@ const ru: LocaleDictionary = {
     "Загрузок, архивы которых не удалось распаковать ни с одной попытки: {{blocked}}; повторите их импорт",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Объектов в папках .scry-ex корней библиотек, созданных не Scryer и оставленных на месте: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Тайтлов: {{titles}}, библиотек: {{libraries}} с типом медиа, который эта версия Scryer не может прочитать. Для них ничего не выполняется, а их файлы остаются на месте.",
   "jobs.triggerSource.manual": "Вручную",
   "jobs.triggerSource.scheduledStartup": "Запуск по расписанию при старте",
   "jobs.triggerSource.scheduledInterval": "Запуск по интервалу",
@@ -6597,6 +6599,8 @@ const ru: LocaleDictionary = {
     "Этот путь уже настроен как корень другой библиотеки.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Этот путь пересекается с пользовательской корзиной: он не должен содержать корзину или находиться внутри неё.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "У тайтла в одном из этих корней тип медиа, который эта версия Scryer не может прочитать, поэтому корень нельзя сменить.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Смена корня всегда перемещает файлы; вариант «файлы уже на месте» здесь не предлагается.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -9459,6 +9463,8 @@ const ru: LocaleDictionary = {
     "Эта папка уже является корневой папкой библиотеки. Оставьте существующую корневую папку вместо повторного добавления.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Для библиотеки требуется хотя бы одна корневая папка.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "У тайтла в этой библиотеке или корневой папке тип медиа, который эта версия Scryer не может прочитать, поэтому удаление невозможно.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Тайтл в удаляемой корневой папке занят перемещением или удалением. Повторите попытку после его завершения.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -9539,6 +9545,8 @@ const ru: LocaleDictionary = {
     "Файл назначения изменился во время сравнения. Источник сохранён; повторите попытку, когда файлы перестанут изменяться.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Копия в месте назначения больше не содержит данные, тождественность которых источнику была подтверждена при этом перемещении. Источник сохранён; повторите попытку, чтобы сравнить файлы заново.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "У тайтла в месте назначения тип медиа, который эта версия Scryer не может прочитать, поэтому переместить туда тайтлы нельзя.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "В месте назначения недостаточно свободного места для этого файла. Источник сохранён; освободите место и повторите попытку.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

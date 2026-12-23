@@ -3598,11 +3598,7 @@ impl AppUseCase {
         // part in the cycle, so none of its titles can match a feed item.
         let disabled_facets = self.disabled_facets().await?;
         if !disabled_facets.is_empty() {
-            library_scopes.retain(|(_, scope)| {
-                !disabled_facets
-                    .iter()
-                    .any(|facet| facet.as_str() == scope.as_str())
-            });
+            library_scopes.retain(|(_, facet)| !disabled_facets.contains(facet));
         }
 
         // Union each monitored library's effective routing. Its overrides have
@@ -3616,16 +3612,16 @@ impl AppUseCase {
         // which feeds to fetch, and a feed item may then only match titles
         // whose own library routing allows the indexer it came from.
         let mut rss_plans = Vec::new();
-        let mut rss_covered_scopes: HashMap<(String, String), Option<IndexerRoutingPlan>> =
+        let mut rss_covered_scopes: HashMap<(String, MediaFacet), Option<IndexerRoutingPlan>> =
             HashMap::new();
-        for (library_id, scope) in &library_scopes {
+        for (library_id, facet) in &library_scopes {
             let plan = self
-                .resolve_indexer_routing(Some(library_id), Some(scope))
+                .resolve_indexer_routing(Some(library_id), Some(facet.as_str()))
                 .await;
             if scope_polls_any_rss_indexer(plan.as_ref(), &known_indexers) {
-                rss_covered_scopes.insert((library_id.clone(), scope.clone()), plan.clone());
+                rss_covered_scopes.insert((library_id.clone(), facet.clone()), plan.clone());
             }
-            rss_plans.push((scope.as_str(), plan));
+            rss_plans.push((facet.as_str(), plan));
         }
         let rss_routing = merge_rss_indexer_routing(rss_plans);
         let covered = Arc::new(rss_covered_scopes);
@@ -3644,13 +3640,13 @@ impl AppUseCase {
             )
             .with_reference_names(self.services.library.reference_bundle.clone()),
             move |title: &Title| {
-                covered.contains_key(&(title.library_id.clone(), title.facet.as_str().to_string()))
+                covered.contains_key(&(title.library_id.clone(), title.facet.clone()))
             },
         )
         .with_indexer_admission(
             move |title: &Title, indexer_id: &str, categories: &[String]| {
                 covered_for_indexer
-                    .get(&(title.library_id.clone(), title.facet.as_str().to_string()))
+                    .get(&(title.library_id.clone(), title.facet.clone()))
                     .is_some_and(|plan| {
                         library_routing_admits_indexer(plan.as_ref(), indexer_id, categories)
                     })

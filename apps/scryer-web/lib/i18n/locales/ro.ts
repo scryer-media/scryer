@@ -2271,6 +2271,8 @@ const ro: LocaleDictionary = {
     "Acel folder este deja o rădăcină a acestei biblioteci. Păstrați rădăcina existentă în loc să o adăugați din nou.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Bibliotecile necesită cel puțin un folder rădăcină.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Un titlu din această bibliotecă sau rădăcină are un tip media pe care această versiune de Scryer nu îl poate citi, așa că nu poate fi eliminată.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Un titlu de sub o rădăcină care este eliminată este ocupat cu o mutare sau o ștergere. Încercați din nou după ce se termină.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2354,6 +2356,8 @@ const ro: LocaleDictionary = {
     "Destinația s-a schimbat în timpul comparației. Sursa a fost păstrată; încercați din nou când fișierele nu se mai schimbă.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Copia de la destinație nu mai conține conținutul pe care această mutare l-a dovedit identic cu sursa. Sursa a fost păstrată; reîncercați pentru a compara din nou fișierele.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Un titlu de la destinație are un tip media pe care această versiune de Scryer nu îl poate citi, așa că titlurile nu pot fi mutate acolo.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Destinația nu are suficient spațiu liber pentru acest fișier. Sursa a fost păstrată; eliberați spațiu acolo și încercați din nou.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5986,6 +5990,8 @@ const ro: LocaleDictionary = {
     "Descărcări a căror extragere a eșuat la fiecare încercare: {{blocked}}; reîncercați importul lor pentru a încerca din nou",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elemente din folderele .scry-ex ale rădăcinilor bibliotecii care nu au fost create de Scryer și sunt lăsate pe loc: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titluri: {{titles}}, biblioteci: {{libraries}} cu un tip media pe care această versiune de Scryer nu îl poate citi. Nu se face nimic pentru ele, iar fișierele lor sunt lăsate pe loc.",
   "jobs.triggerSource.manual": "Manual",
   "jobs.triggerSource.scheduledStartup": "Programat la pornire",
   "jobs.triggerSource.scheduledInterval": "Programat la interval",
@@ -13560,6 +13566,8 @@ const ro: LocaleDictionary = {
     "Acea cale este deja configurată ca rădăcină a altei biblioteci.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Acea cale se suprapune cu coșul de reciclare personalizat: nu trebuie nici să conțină coșul de reciclare, nici să se afle în el.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Un titlu dintr-una dintre aceste rădăcini are un tip media pe care această versiune de Scryer nu îl poate citi, așa că rădăcina nu poate fi schimbată.",
   "rootChange.refusal.root_change_mode_not_supported":
     "O schimbare de rădăcină mută întotdeauna fișierele; „fișierele sunt deja acolo” nu este oferit aici.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

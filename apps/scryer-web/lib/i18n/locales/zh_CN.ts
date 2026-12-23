@@ -1554,6 +1554,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LIBRARY_ROOT_ID_REQUIRED":
     "该文件夹已是此媒体库的根目录。请保留现有的根目录，不要再次添加。",
   "error.reason.LIBRARY_ROOT_REQUIRED": "媒体库至少需要一个根目录。",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "此媒体库或根目录中有作品的媒体类型无法被此版本的 Scryer 读取，因此无法移除。",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "要移除的根目录下有作品正在移动或删除。完成后请再试一次。",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING": "媒体库扫描已在执行中。",
@@ -1623,6 +1625,8 @@ const zh_CN: LocaleDictionary = {
     "比较期间目的地已变更。已保留来源；请在文件不再变动时再试一次。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "目的地副本已不再保有此次移动证实与来源相同的内容。已保留来源；请重试以再次比较文件。",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "目的地中有作品的媒体类型无法被此版本的 Scryer 读取，因此无法将作品移动到那里。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "目的地没有足够的可用空间存放此文件。已保留来源；请释出空间后再试一次。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5344,6 +5348,8 @@ const zh_CN: LocaleDictionary = {
     "{{blocked}} 个下载每次尝试都解压缩失败；请重试其导入以再试一次",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "媒体库根目录的 .scry-ex 文件夹中有 {{unmarked}} 个项目不是由 Scryer 创建，已保留原处",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "有 {{titles}} 个作品和 {{libraries}} 个媒体库的媒体类型无法被此版本的 Scryer 读取。Scryer 不会对其执行任何操作，其文件保留原处。",
   "jobs.triggerSource.manual": "手动",
   "jobs.triggerSource.scheduledStartup": "计划启动",
   "jobs.triggerSource.scheduledInterval": "计划间隔",
@@ -10560,6 +10566,8 @@ const zh_CN: LocaleDictionary = {
     "该路径已被配置为另一个媒体库的根目录。",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "该路径与自定义回收站重叠：它既不能包含回收站，也不能位于回收站之内。",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "这些根目录之一中有作品的媒体类型无法被此版本的 Scryer 读取，因此无法更改根目录。",
   "rootChange.refusal.root_change_mode_not_supported":
     "更改根目录总是移动文件；此处不提供“文件已就位”。",
   "rootChange.refusal.root_consolidation_path_not_absolute": "请填写绝对路径。",

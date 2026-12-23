@@ -1725,6 +1725,8 @@ const it: LocaleDictionary = {
     "Questa cartella è già una radice di questa libreria. Mantieni la radice esistente invece di aggiungerla di nuovo.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Le librerie richiedono almeno una cartella radice.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Un titolo in questa libreria o radice ha un tipo di media che questa versione di Scryer non riesce a leggere, quindi non è possibile rimuoverla.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Un titolo sotto una radice in rimozione è occupato da uno spostamento o da un'eliminazione. Riprova al termine.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1809,6 +1811,8 @@ const it: LocaleDictionary = {
     "La destinazione è cambiata durante il confronto. L'origine è stata conservata; riprova quando i file non cambiano più.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "La copia nella destinazione non contiene più il contenuto che questo spostamento aveva verificato identico all'origine. L'origine è stata conservata; riprova per confrontare di nuovo i file.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Un titolo nella destinazione ha un tipo di media che questa versione di Scryer non riesce a leggere, quindi non è possibile spostarvi titoli.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "La destinazione non ha spazio libero sufficiente per questo file. L'origine è stata conservata; libera spazio e riprova.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5640,6 +5644,8 @@ const it: LocaleDictionary = {
     "{{blocked}} download non sono stati estratti in nessun tentativo; riprova la loro importazione per tentare di nuovo",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} elementi nelle cartelle .scry-ex delle radici della libreria non sono stati creati da Scryer e vengono lasciati al loro posto",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titoli: {{titles}}, librerie: {{libraries}} con un tipo di media che questa versione di Scryer non riesce a leggere. Non viene eseguita alcuna operazione e i loro file vengono lasciati al loro posto.",
   "jobs.triggerSource.manual": "Manuale",
   "jobs.triggerSource.scheduledStartup": "Avvio pianificato",
   "jobs.triggerSource.scheduledInterval": "Intervallo pianificato",
@@ -11951,6 +11957,8 @@ const it: LocaleDictionary = {
     "Quel percorso è già configurato come radice di un'altra libreria.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Quel percorso si sovrappone al cestino personalizzato: non deve contenere il cestino né trovarsi al suo interno.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Un titolo in una di queste radici ha un tipo di media che questa versione di Scryer non riesce a leggere, quindi la radice non può essere cambiata.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Un cambio di radice sposta sempre i file; «i file sono già lì» non è disponibile qui.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

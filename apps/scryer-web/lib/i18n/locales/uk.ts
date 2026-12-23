@@ -2240,6 +2240,8 @@ const uk: LocaleDictionary = {
     "Ця папка вже є кореневою для цієї бібліотеки. Залиште наявну кореневу папку, замість додавати її знову.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Бібліотеки потребують принаймні однієї кореневої папки.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Тайтл у цій бібліотеці або кореневій папці має тип медіа, який ця версія Scryer не може прочитати, тому вилучення неможливе.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Тайтл у кореневій папці, що вилучається, зайнятий переміщенням або видаленням. Спробуйте знову після завершення.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2319,6 +2321,8 @@ const uk: LocaleDictionary = {
     "Місце призначення змінилося під час порівняння. Джерело збережено; спробуйте знову, коли файли перестануть змінюватися.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Копія в місці призначення більше не містить вмісту, ідентичність якого джерелу довело це переміщення. Джерело збережено; повторіть, щоб порівняти файли знову.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Тайтл у місці призначення має тип медіа, який ця версія Scryer не може прочитати, тому перемістити туди тайтли не можна.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "У місці призначення недостатньо вільного місця для цього файлу. Джерело збережено; звільніть там місце й спробуйте ще раз.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -5901,6 +5905,8 @@ const uk: LocaleDictionary = {
     "Завантажень, які не вдалося розпакувати за жодної спроби: {{blocked}}; повторіть їхній імпорт, щоб спробувати знову",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Елементів у папках .scry-ex кореневих папок бібліотек, створених не Scryer: {{unmarked}}; їх залишено на місці",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Тайтлів: {{titles}}, бібліотек: {{libraries}} із типом медіа, який ця версія Scryer не може прочитати. Для них нічого не виконується, а їхні файли залишаються на місці.",
   "jobs.triggerSource.manual": "Вручну",
   "jobs.triggerSource.scheduledStartup": "За розкладом під час запуску",
   "jobs.triggerSource.scheduledInterval": "За розкладом з інтервалом",
@@ -13337,6 +13343,8 @@ const uk: LocaleDictionary = {
     "Цей шлях уже налаштовано як кореневу папку іншої бібліотеки.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Цей шлях перетинається з власним кошиком: він не повинен ні містити кошик, ні бути всередині нього.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Тайтл в одній із цих кореневих папок має тип медіа, який ця версія Scryer не може прочитати, тому кореневу папку не можна змінити.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Зміна кореневої папки завжди переміщує файли; варіант «файли вже там» тут не пропонується.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

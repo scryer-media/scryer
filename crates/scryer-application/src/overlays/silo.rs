@@ -4,13 +4,15 @@
 //! found in Silo by building the ids from its own TMDB, TVDB and IMDb ids in
 //! Silo's order and asking which of them Silo has.
 
+use scryer_domain::MediaFacet;
+
 use super::ports::PosterOverlayInputs;
 
 /// Silo content IDs the title can have, most likely first: TMDB, IMDb, TVDB
 /// for a movie; TVDB, TMDB, IMDb for a series. This mirrors Silo's own anchor
 /// order, and the rest cover a title Silo matched through another provider.
 pub fn silo_content_ids(inputs: &PosterOverlayInputs) -> Vec<String> {
-    let movie = inputs.facet.as_deref() == Some("movie");
+    let movie = inputs.facet == Some(MediaFacet::Movie);
     let tmdb = digits(inputs.tmdb_id.as_deref()).map(|id| ("tmdb", id));
     let tvdb = digits(inputs.tvdb_id.as_deref()).map(|id| ("tvdb", id));
     let imdb = inputs
@@ -61,13 +63,13 @@ mod tests {
     use super::*;
 
     fn inputs(
-        facet: &str,
+        facet: MediaFacet,
         tmdb: Option<&str>,
         tvdb: Option<&str>,
         imdb: Option<&str>,
     ) -> PosterOverlayInputs {
         PosterOverlayInputs {
-            facet: Some(facet.to_string()),
+            facet: Some(facet),
             tmdb_id: tmdb.map(str::to_string),
             tvdb_id: tvdb.map(str::to_string),
             imdb_id: imdb.map(str::to_string),
@@ -79,7 +81,7 @@ mod tests {
     fn content_ids_follow_silos_anchor_order() {
         assert_eq!(
             silo_content_ids(&inputs(
-                "movie",
+                MediaFacet::Movie,
                 Some("1001"),
                 Some("2002"),
                 Some("tt1000001")
@@ -87,12 +89,17 @@ mod tests {
             ["movie-tmdb-1001", "movie-imdb-tt1000001", "movie-tvdb-2002"]
         );
         assert_eq!(
-            silo_content_ids(&inputs("series", Some("3003"), Some("4004"), None)),
+            silo_content_ids(&inputs(
+                MediaFacet::Series,
+                Some("3003"),
+                Some("4004"),
+                None
+            )),
             ["series-tvdb-4004", "series-tmdb-3003"]
         );
         // Anime is a series to Silo.
         assert_eq!(
-            silo_content_ids(&inputs("anime", None, Some("5005"), None)),
+            silo_content_ids(&inputs(MediaFacet::Anime, None, Some("5005"), None)),
             ["series-tvdb-5005"]
         );
     }
@@ -100,10 +107,16 @@ mod tests {
     #[test]
     fn malformed_ids_are_skipped() {
         assert!(
-            silo_content_ids(&inputs("movie", Some("abc"), Some(" "), Some("nm123"))).is_empty()
+            silo_content_ids(&inputs(
+                MediaFacet::Movie,
+                Some("abc"),
+                Some(" "),
+                Some("nm123")
+            ))
+            .is_empty()
         );
         assert_eq!(
-            silo_content_ids(&inputs("movie", None, None, Some(" TT2000002 "))),
+            silo_content_ids(&inputs(MediaFacet::Movie, None, None, Some(" TT2000002 "))),
             ["movie-imdb-tt2000002"]
         );
     }
