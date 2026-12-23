@@ -8082,6 +8082,12 @@ const sr: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Припрема дијагностике…",
   "system.diagnosticsBundle.helper":
     "Дневници, метрике и сажетак подешавања у једној датотеци за одржаваоца. Пакет се чисти колико је могуће и безбедно га је поделити у Discord тикету, али се не препоручује дељење у GitHub пријавама или јавним Discord каналима.",
+  "system.logLevel.all": "Сви нивои",
+  "system.logLevel.warn": "Упозорење",
+  "system.logLevel.info": "Информације",
+  "system.logLevel.debug": "Отклањање грешака",
+  "system.logLevel.trace": "Праћење",
+  "system.copyEventJson": "Копирај JSON догађаја",
   "system.diagnosticsBundle.failed":
     "Дијагностички пакет није могао да се преузме.",
   "system.diagnosticsBundle.refusal.authenticationRequired":

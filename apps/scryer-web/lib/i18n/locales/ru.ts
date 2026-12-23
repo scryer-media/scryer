@@ -2715,6 +2715,12 @@ const ru: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Подготовка диагностики…",
   "system.diagnosticsBundle.helper":
     "Журналы, метрики и сводка настроек в одном файле для разработчика. Пакет очищается по мере возможности, и его можно безопасно отправить в тикете Discord, но публиковать его в issues на GitHub или в публичных каналах Discord не рекомендуется.",
+  "system.logLevel.all": "Все уровни",
+  "system.logLevel.warn": "Предупреждение",
+  "system.logLevel.info": "Информация",
+  "system.logLevel.debug": "Отладка",
+  "system.logLevel.trace": "Трассировка",
+  "system.copyEventJson": "Копировать JSON события",
   "system.diagnosticsBundle.failed":
     "Не удалось скачать диагностический пакет.",
   "system.diagnosticsBundle.refusal.authenticationRequired":

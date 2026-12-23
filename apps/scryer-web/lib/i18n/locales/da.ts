@@ -8082,6 +8082,12 @@ const da: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Forbereder diagnosticering…",
   "system.diagnosticsBundle.helper":
     "Logfiler, målinger og et resumé af indstillinger i én fil til vedligeholderen. Pakken renses efter bedste evne og er sikker at dele i en Discord-sag, men det frarådes at dele den i GitHub-issues eller offentlige Discord-kanaler.",
+  "system.logLevel.all": "Alle niveauer",
+  "system.logLevel.warn": "Advarsel",
+  "system.logLevel.info": "Info",
+  "system.logLevel.debug": "Fejlsøgning",
+  "system.logLevel.trace": "Sporing",
+  "system.copyEventJson": "Kopiér hændelsens JSON",
   "system.diagnosticsBundle.failed": "Kunne ikke hente diagnosticeringspakken.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
     "Log ind igen for at hente diagnosticering.",

@@ -8305,6 +8305,12 @@ const nl: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Diagnose voorbereiden…",
   "system.diagnosticsBundle.helper":
     "Logboeken, metrics en een overzicht van de instellingen in één bestand voor de beheerder. De bundel wordt zo goed mogelijk opgeschoond en kan veilig in een Discord-ticket worden gedeeld, maar delen in GitHub-issues of openbare Discord-kanalen wordt afgeraden.",
+  "system.logLevel.all": "Alle niveaus",
+  "system.logLevel.warn": "Waarschuwing",
+  "system.logLevel.info": "Info",
+  "system.logLevel.debug": "Debug",
+  "system.logLevel.trace": "Trace",
+  "system.copyEventJson": "JSON van gebeurtenis kopiëren",
   "system.diagnosticsBundle.failed": "Kan de diagnosebundel niet downloaden.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
     "Meld je opnieuw aan om de diagnose te downloaden.",

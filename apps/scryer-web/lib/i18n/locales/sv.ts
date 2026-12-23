@@ -8096,6 +8096,12 @@ const sv: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Förbereder diagnostik…",
   "system.diagnosticsBundle.helper":
     "Loggar, mätvärden och en sammanfattning av inställningarna i en fil för utvecklaren. Paketet rensas så gott det går och är säkert att dela i ett Discord-ärende, men att dela det i GitHub-ärenden eller offentliga Discord-kanaler rekommenderas inte.",
+  "system.logLevel.all": "Alla nivåer",
+  "system.logLevel.warn": "Varning",
+  "system.logLevel.info": "Information",
+  "system.logLevel.debug": "Felsökning",
+  "system.logLevel.trace": "Spårning",
+  "system.copyEventJson": "Kopiera händelsens JSON",
   "system.diagnosticsBundle.failed":
     "Det gick inte att ladda ner diagnostikpaketet.",
   "system.diagnosticsBundle.refusal.authenticationRequired":

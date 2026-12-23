@@ -8091,6 +8091,12 @@ const uk: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Підготовка діагностики…",
   "system.diagnosticsBundle.helper":
     "Журнали, метрики й зведення налаштувань в одному файлі для супровідника. Пакет по змозі очищується від чутливих даних, і ним безпечно ділитися в тікеті Discord, але не рекомендується викладати його в GitHub issues чи публічних каналах Discord.",
+  "system.logLevel.all": "Усі рівні",
+  "system.logLevel.warn": "Попередження",
+  "system.logLevel.info": "Інформація",
+  "system.logLevel.debug": "Налагодження",
+  "system.logLevel.trace": "Трасування",
+  "system.copyEventJson": "Копіювати JSON події",
   "system.diagnosticsBundle.failed":
     "Не вдалося завантажити діагностичний пакет.",
   "system.diagnosticsBundle.refusal.authenticationRequired":

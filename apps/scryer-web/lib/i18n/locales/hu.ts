@@ -8118,6 +8118,12 @@ const hu: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Diagnosztika előkészítése…",
   "system.diagnosticsBundle.helper":
     "Naplók, mérőszámok és a beállítások összefoglalója egy fájlban a karbantartónak. A Scryer a csomagot a lehetőségekhez mérten megtisztítja, így biztonságosan megosztható egy Discord-jegyben, de GitHub-issue-ban vagy nyilvános Discord-csatornán való megosztása nem ajánlott.",
+  "system.logLevel.all": "Minden szint",
+  "system.logLevel.warn": "Figyelmeztetés",
+  "system.logLevel.info": "Információ",
+  "system.logLevel.debug": "Hibakeresés",
+  "system.logLevel.trace": "Nyomkövetés",
+  "system.copyEventJson": "Esemény JSON másolása",
   "system.diagnosticsBundle.failed":
     "Nem sikerült letölteni a diagnosztikai csomagot.",
   "system.diagnosticsBundle.refusal.authenticationRequired":

@@ -8504,6 +8504,12 @@ const fr: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Préparation du diagnostic…",
   "system.diagnosticsBundle.helper":
     "Journaux, métriques et un résumé des paramètres dans un seul fichier pour le mainteneur. Le paquet est nettoyé au mieux et peut être partagé sans risque dans un ticket Discord, mais il est déconseillé de le partager dans des issues GitHub ou des salons Discord publics.",
+  "system.logLevel.all": "Tous les niveaux",
+  "system.logLevel.warn": "Avertissement",
+  "system.logLevel.info": "Informations",
+  "system.logLevel.debug": "Débogage",
+  "system.logLevel.trace": "Trace",
+  "system.copyEventJson": "Copier le JSON de l'événement",
   "system.diagnosticsBundle.failed":
     "Impossible de télécharger le paquet de diagnostic.",
   "system.diagnosticsBundle.refusal.authenticationRequired":

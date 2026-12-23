@@ -8090,6 +8090,12 @@ const nb: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Klargjør diagnostikk…",
   "system.diagnosticsBundle.helper":
     "Logger, måledata og et sammendrag av innstillingene i én fil til vedlikeholderen. Pakken renses etter beste evne og er trygg å dele i en Discord-sak, men det anbefales ikke å dele den i GitHub-saker eller offentlige Discord-kanaler.",
+  "system.logLevel.all": "Alle nivåer",
+  "system.logLevel.warn": "Advarsel",
+  "system.logLevel.info": "Info",
+  "system.logLevel.debug": "Feilsøking",
+  "system.logLevel.trace": "Sporing",
+  "system.copyEventJson": "Kopier hendelsens JSON",
   "system.diagnosticsBundle.failed": "Kunne ikke laste ned diagnosepakken.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
     "Logg på igjen for å laste ned diagnostikk.",

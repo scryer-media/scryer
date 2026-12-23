@@ -8370,6 +8370,12 @@ const ja: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "診断を準備しています…",
   "system.diagnosticsBundle.helper":
     "ログ、メトリクス、設定の概要をメンテナー向けに1つのファイルにまとめます。バンドルは可能な限りサニタイズされており、Discord のチケットでは安全に共有できますが、GitHub の Issue や Discord の公開チャンネルでの共有はおすすめしません。",
+  "system.logLevel.all": "すべてのレベル",
+  "system.logLevel.warn": "警告",
+  "system.logLevel.info": "情報",
+  "system.logLevel.debug": "デバッグ",
+  "system.logLevel.trace": "トレース",
+  "system.copyEventJson": "イベントの JSON をコピー",
   "system.diagnosticsBundle.failed":
     "診断バンドルをダウンロードできませんでした。",
   "system.diagnosticsBundle.refusal.authenticationRequired":

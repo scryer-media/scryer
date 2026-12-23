@@ -8235,6 +8235,12 @@ const ro: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Se pregătește diagnosticarea…",
   "system.diagnosticsBundle.helper":
     "Jurnale, metrici și un rezumat al setărilor într-un singur fișier pentru dezvoltator. Pachetul este curățat de date sensibile în măsura posibilului și poate fi partajat într-un tichet Discord, dar nu este recomandat să îl partajați în issue-uri GitHub sau în canale Discord publice.",
+  "system.logLevel.all": "Toate nivelurile",
+  "system.logLevel.warn": "Avertisment",
+  "system.logLevel.info": "Informații",
+  "system.logLevel.debug": "Depanare",
+  "system.logLevel.trace": "Urmărire",
+  "system.copyEventJson": "Copiază JSON-ul evenimentului",
   "system.diagnosticsBundle.failed":
     "Pachetul de diagnosticare nu a putut fi descărcat.",
   "system.diagnosticsBundle.refusal.authenticationRequired":

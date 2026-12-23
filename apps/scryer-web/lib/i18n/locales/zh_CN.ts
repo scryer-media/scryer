@@ -7824,6 +7824,12 @@ const zh_CN: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "正在准备诊断…",
   "system.diagnosticsBundle.helper":
     "将日志、指标和设置摘要打包成一个文件发给维护者。诊断包已尽力脱敏，可以安全地在 Discord 工单中分享，但不建议在 GitHub issue 或 Discord 公开频道中分享。",
+  "system.logLevel.all": "所有层级",
+  "system.logLevel.warn": "警告",
+  "system.logLevel.info": "信息",
+  "system.logLevel.debug": "调试",
+  "system.logLevel.trace": "跟踪",
+  "system.copyEventJson": "复制事件 JSON",
   "system.diagnosticsBundle.failed": "无法下载诊断包。",
   "system.diagnosticsBundle.refusal.authenticationRequired":
     "请重新登录后下载诊断。",

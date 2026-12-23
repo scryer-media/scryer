@@ -8061,6 +8061,12 @@ const fi: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Valmistellaan diagnostiikkaa…",
   "system.diagnosticsBundle.helper":
     "Lokit, mittarit ja yhteenveto asetuksista yhdessä tiedostossa ylläpitäjälle. Paketti siistitään parhaan kyvyn mukaan, ja sen voi turvallisesti jakaa Discord-tiketissä, mutta sen jakamista GitHub-issueissa tai julkisilla Discord-kanavilla ei suositella.",
+  "system.logLevel.all": "Kaikki tasot",
+  "system.logLevel.warn": "Varoitus",
+  "system.logLevel.info": "Tiedot",
+  "system.logLevel.debug": "Virheenkorjaus",
+  "system.logLevel.trace": "Jäljitys",
+  "system.copyEventJson": "Kopioi tapahtuman JSON",
   "system.diagnosticsBundle.failed": "Diagnostiikkapakettia ei voitu ladata.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
     "Kirjaudu uudelleen ladataksesi diagnostiikan.",

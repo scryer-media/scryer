@@ -8441,6 +8441,12 @@ const de: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Diagnose wird vorbereitet…",
   "system.diagnosticsBundle.helper":
     "Protokolle, Metriken und eine Einstellungsübersicht in einer Datei für den Maintainer. Das Paket wird nach bestem Bemühen bereinigt und kann sicher in einem Discord-Ticket geteilt werden; in GitHub-Issues oder öffentlichen Discord-Kanälen wird das Teilen jedoch nicht empfohlen.",
+  "system.logLevel.all": "Alle Stufen",
+  "system.logLevel.warn": "Warnung",
+  "system.logLevel.info": "Info",
+  "system.logLevel.debug": "Debug",
+  "system.logLevel.trace": "Trace",
+  "system.copyEventJson": "Ereignis-JSON kopieren",
   "system.diagnosticsBundle.failed":
     "Das Diagnosepaket konnte nicht heruntergeladen werden.",
   "system.diagnosticsBundle.refusal.authenticationRequired":

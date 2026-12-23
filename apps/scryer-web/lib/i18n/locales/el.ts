@@ -8253,6 +8253,12 @@ const el: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Προετοιμασία διαγνωστικών…",
   "system.diagnosticsBundle.helper":
     "Αρχεία καταγραφής, μετρήσεις και σύνοψη ρυθμίσεων σε ένα αρχείο για τον συντηρητή. Το πακέτο καθαρίζεται από ευαίσθητα στοιχεία στο μέτρο του δυνατού και είναι ασφαλές να κοινοποιηθεί σε ticket του Discord, αλλά δεν συνιστάται η κοινοποίησή του σε issues του GitHub ή σε δημόσια κανάλια του Discord.",
+  "system.logLevel.all": "Όλα τα επίπεδα",
+  "system.logLevel.warn": "Προειδοποίηση",
+  "system.logLevel.info": "Πληροφορίες",
+  "system.logLevel.debug": "Αποσφαλμάτωση",
+  "system.logLevel.trace": "Ίχνος",
+  "system.copyEventJson": "Αντιγραφή JSON συμβάντος",
   "system.diagnosticsBundle.failed":
     "Δεν ήταν δυνατή η λήψη του πακέτου διαγνωστικών.",
   "system.diagnosticsBundle.refusal.authenticationRequired":

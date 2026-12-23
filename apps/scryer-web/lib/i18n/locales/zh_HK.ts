@@ -4850,6 +4850,12 @@ const zh_HK: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "正在準備診斷…",
   "system.diagnosticsBundle.helper":
     "將日誌、指標和設定摘要打包成一個檔案給維護者。診斷套件已盡力去識別化，可以安全地在 Discord 工單中分享，但不建議在 GitHub issue 或 Discord 公開頻道中分享。",
+  "system.logLevel.all": "所有層級",
+  "system.logLevel.warn": "警告",
+  "system.logLevel.info": "資訊",
+  "system.logLevel.debug": "除錯",
+  "system.logLevel.trace": "追蹤",
+  "system.copyEventJson": "複製事件 JSON",
   "system.diagnosticsBundle.failed": "無法下載診斷套件。",
   "system.diagnosticsBundle.refusal.authenticationRequired":
     "請重新登入後下載診斷。",

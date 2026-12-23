@@ -7950,6 +7950,12 @@ const tr: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Tanılama hazırlanıyor…",
   "system.diagnosticsBundle.helper":
     "Geliştirici için günlükler, ölçümler ve ayar özeti tek bir dosyada. Paket elden gelen en iyi şekilde temizlenir ve bir Discord destek kaydında paylaşmak güvenlidir, ancak GitHub sorunlarında veya herkese açık Discord kanallarında paylaşılması önerilmez.",
+  "system.logLevel.all": "Tüm düzeyler",
+  "system.logLevel.warn": "Uyarı",
+  "system.logLevel.info": "Bilgi",
+  "system.logLevel.debug": "Hata ayıklama",
+  "system.logLevel.trace": "İzleme",
+  "system.copyEventJson": "Olay JSON'unu kopyala",
   "system.diagnosticsBundle.failed": "Tanılama paketi indirilemedi.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
     "Tanılamayı indirmek için yeniden oturum açın.",
