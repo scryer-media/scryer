@@ -683,7 +683,7 @@ export function SettingsOverviewSection({
                 </span>
                 <Badge
                   tone="warning"
-                  className="rounded-full text-[10px] font-semibold uppercase tracking-wide"
+                  className="rounded-full text-[10px] max-sm:text-[11px] font-semibold uppercase tracking-wide"
                 >
                   {t("settings.pluginHttpTrustAdvancedLabel")}
                 </Badge>

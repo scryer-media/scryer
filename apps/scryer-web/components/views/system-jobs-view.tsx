@@ -580,7 +580,7 @@ function CustomJobCapturedOutput({
         {showStdout ? (
           <div>
             {showStreamLabels ? (
-              <p className="mb-0.5 text-[10px] font-medium text-muted-foreground">
+              <p className="mb-0.5 text-[10px] max-sm:text-[11px] font-medium text-muted-foreground">
                 {t("script.output.stream.stdout")}
               </p>
             ) : null}
@@ -596,7 +596,7 @@ function CustomJobCapturedOutput({
         {showStderr ? (
           <div>
             {showStreamLabels ? (
-              <p className="mb-0.5 text-[10px] font-medium text-muted-foreground">
+              <p className="mb-0.5 text-[10px] max-sm:text-[11px] font-medium text-muted-foreground">
                 {t("script.output.stream.stderr")}
               </p>
             ) : null}

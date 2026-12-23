@@ -93,7 +93,7 @@ function WeekChart({
     >
       {SCHEDULE_WEEKDAYS.map((day) => (
         <div key={day} className="flex items-center gap-2">
-          <span className="w-8 shrink-0 text-[10px] leading-none text-muted-foreground">
+          <span className="w-8 shrink-0 text-[10px] max-sm:text-[11px] leading-none text-muted-foreground">
             {t(`script.schedule.day.${day.toLowerCase()}`)}
           </span>
           <div className="relative h-[10px] min-w-0 flex-1 rounded-[3px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] bg-[linear-gradient(to_right,rgba(123,140,255,0.10)_1px,transparent_1px)] bg-[length:calc(100%/24)_100%]">
@@ -117,7 +117,7 @@ function WeekChart({
           </div>
         </div>
       ))}
-      <div className="flex justify-between pl-10 text-[10px] leading-none text-muted-foreground">
+      <div className="flex justify-between pl-10 text-[10px] max-sm:text-[11px] leading-none text-muted-foreground">
         {AXIS_HOURS.map((hour) => (
           <span key={hour}>{axisLabel(hour, format)}</span>
         ))}

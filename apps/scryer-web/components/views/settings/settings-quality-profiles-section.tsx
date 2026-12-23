@@ -979,7 +979,7 @@ export function SettingsQualityProfilesSection({
                             return tiers.map((tier) => (
                               <span
                                 key={`${profile.id}-${tier}`}
-                                className="rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[10px] text-[var(--scry-ink2)]"
+                                className="rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[10px] max-sm:text-[11px] text-[var(--scry-ink2)]"
                               >
                                 {getQualityTierLabel(tier)}
                               </span>
@@ -995,7 +995,7 @@ export function SettingsQualityProfilesSection({
                             profile.id,
                           ) as QualityProfileCriteriaPayload | undefined;
                           return (
-                            <span className="inline-flex rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[10px] text-[var(--scry-ink2)]">
+                            <span className="inline-flex rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[10px] max-sm:text-[11px] text-[var(--scry-ink2)]">
                               {typeof criteria?.archival_quality === "string" &&
                               criteria.archival_quality.trim().length
                                 ? getQualityTierLabel(criteria.archival_quality)

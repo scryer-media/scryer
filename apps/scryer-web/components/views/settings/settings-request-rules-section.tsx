@@ -378,7 +378,7 @@ function RequestTemplateCard({
       </p>
       {template.personTargeted ? (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <Badge tone="warning" className="text-[10px]">
+          <Badge tone="warning" className="text-[10px] max-sm:text-[11px]">
             {t("settings.requestTemplatePersonTargetedBadge")}
           </Badge>
         </div>
@@ -434,7 +434,7 @@ function DecisionVoteItem({
       <span className="text-[var(--scry-ink2)]">{vote.ruleSetName}</span>{" "}
       <Badge
         tone={failed ? "negative" : requestVoteBadgeTone(vote.vote)}
-        className="text-[10px]"
+        className="text-[10px] max-sm:text-[11px]"
         title={vote.error ?? undefined}
       >
         {labelKey ? t(labelKey) : (vote.vote ?? "—")}
@@ -928,7 +928,11 @@ function RequestPreviewPanel({
             {decision.tags.length > 0 ? (
               <div className="flex flex-wrap gap-1">
                 {decision.tags.map((tag) => (
-                  <Badge key={tag} tone="info" className="text-[10px]">
+                  <Badge
+                    key={tag}
+                    tone="info"
+                    className="text-[10px] max-sm:text-[11px]"
+                  >
                     {tag}
                   </Badge>
                 ))}
@@ -941,7 +945,11 @@ function RequestPreviewPanel({
               >
                 <div className="flex flex-wrap gap-1">
                   {previewResult.undefinedTags.map((tag) => (
-                    <Badge key={tag} tone="warning" className="text-[10px]">
+                    <Badge
+                      key={tag}
+                      tone="warning"
+                      className="text-[10px] max-sm:text-[11px]"
+                    >
                       {tag}
                     </Badge>
                   ))}

@@ -245,7 +245,7 @@ export function QualityDecisionOrderEditor({
                   {t("qualityProfile.decisionGateScoreDescription")}
                 </span>
               </span>
-              <span className="shrink-0 rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[10px] text-[var(--scry-muted3)]">
+              <span className="shrink-0 rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[10px] max-sm:text-[11px] text-[var(--scry-muted3)]">
                 {t("qualityProfile.decisionScoreLocked")}
               </span>
             </li>

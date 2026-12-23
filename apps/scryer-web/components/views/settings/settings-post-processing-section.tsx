@@ -410,7 +410,7 @@ function EnvVarsReference() {
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((prev) => !prev)}
-          className="flex items-center gap-2 text-left"
+          className="touch-target flex items-center gap-2 text-left"
         >
           <Terminal className="h-4 w-4" />
           {t("settings.pp.envHeading")}

@@ -2267,6 +2267,7 @@ body {
       [data-slot="button"],
       [data-slot="add-new-button"],
       [data-slot="checkbox"],
+      [data-slot="radio-group-item"],
       [data-slot="switch"],
       [data-slot="select-trigger"],
       [data-slot="popover-trigger"],
@@ -2283,7 +2284,11 @@ body {
     [data-slot="popover-trigger"] {
       --touch-spread: 4px;
     }
-    :is([data-slot="checkbox"], [data-slot="switch"]),
+    :is(
+      [data-slot="checkbox"],
+      [data-slot="radio-group-item"],
+      [data-slot="switch"]
+    ),
     :is(
       [data-slot="button"],
       [data-slot="popover-trigger"],
@@ -2297,6 +2302,7 @@ body {
       [data-slot="button"],
       [data-slot="add-new-button"],
       [data-slot="checkbox"],
+      [data-slot="radio-group-item"],
       [data-slot="switch"],
       [data-slot="select-trigger"],
       [data-slot="popover-trigger"],

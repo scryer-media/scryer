@@ -468,7 +468,10 @@ function managedRuleLabel(key: string): string {
 
 function ManagedBadge({ managedKey }: { managedKey: string }) {
   return (
-    <Badge tone="info" className="ml-2 rounded-full text-[10px]">
+    <Badge
+      tone="info"
+      className="ml-2 rounded-full text-[10px] max-sm:text-[11px]"
+    >
       {managedRuleLabel(managedKey)}
     </Badge>
   );
@@ -678,13 +681,17 @@ function TemplateGrid({
             {t(`rules.template.${tpl.id}.description`)}
           </p>
           <div className="mt-2 flex items-center gap-2">
-            <Badge tone="neutral" className="text-[10px]">
+            <Badge tone="neutral" className="text-[10px] max-sm:text-[11px]">
               {t(`rules.category.${tpl.category}`)}
             </Badge>
             {tpl.appliedFacets
               ?.filter((f) => f.toLowerCase() !== tpl.category.toLowerCase())
               .map((f) => (
-                <Badge key={f} tone="info" className="text-[10px]">
+                <Badge
+                  key={f}
+                  tone="info"
+                  className="text-[10px] max-sm:text-[11px]"
+                >
                   {f}
                 </Badge>
               ))}

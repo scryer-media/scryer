@@ -1197,7 +1197,7 @@ export function SystemView({
                 href={source.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 font-semibold text-[var(--scry-accent-text)] hover:underline"
+                className="touch-target inline-flex items-center gap-2 font-semibold text-[var(--scry-accent-text)] hover:underline"
               >
                 {t(source.nameKey)}
                 <ExternalLink className="h-3.5 w-3.5" />

@@ -406,16 +406,20 @@ function LifecycleTemplateCard({
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {heads.map((head) => (
-          <Badge key={head} tone="neutral" className="text-[10px]">
+          <Badge
+            key={head}
+            tone="neutral"
+            className="text-[10px] max-sm:text-[11px]"
+          >
             {ruleOutputHeadLabel(t, descriptors, head)}
           </Badge>
         ))}
         {template.requiresTargetQualityProfile ? (
-          <Badge tone="warning" className="text-[10px]">
+          <Badge tone="warning" className="text-[10px] max-sm:text-[11px]">
             {t("settings.lifecycleTemplateNeedsProfileBadge")}
           </Badge>
         ) : null}
-        <Badge tone="neutral" className="text-[10px]">
+        <Badge tone="neutral" className="text-[10px] max-sm:text-[11px]">
           {template.graceDays > 0
             ? t("settings.lifecycleTemplateGraceBadge", {
                 count: template.graceDays,
@@ -423,7 +427,11 @@ function LifecycleTemplateCard({
             : t("settings.lifecycleTemplateNoGraceBadge")}
         </Badge>
         {template.subjectFacets.map((facet) => (
-          <Badge key={facet} tone="info" className="text-[10px]">
+          <Badge
+            key={facet}
+            tone="info"
+            className="text-[10px] max-sm:text-[11px]"
+          >
             {t(lifecycleTemplateFacetLabelKey(facet))}
           </Badge>
         ))}
@@ -1109,7 +1117,10 @@ export function SettingsLifecycleRulesSection({
                           {record.name}
                         </span>
                         {record.systemOwned ? (
-                          <Badge tone="neutral" className="ml-2 text-[10px]">
+                          <Badge
+                            tone="neutral"
+                            className="ml-2 text-[10px] max-sm:text-[11px]"
+                          >
                             {t("settings.lifecycleRuleSystemOwned")}
                           </Badge>
                         ) : null}
