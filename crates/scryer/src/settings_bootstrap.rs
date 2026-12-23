@@ -1866,10 +1866,20 @@ pub(crate) async fn seed_service_settings_from_environment(
         .map_err(|error| format!("failed to batch persist env settings: {error}"))
 }
 
+/// The scopes a per-facet setting is stored under: the whole instance first,
+/// then every facet.
+fn instance_and_facet_scopes() -> impl Iterator<Item = Option<&'static str>> {
+    std::iter::once(None).chain(
+        scryer_application::facet_definitions()
+            .iter()
+            .map(|definition| Some(definition.id)),
+    )
+}
+
 pub(crate) async fn migrate_legacy_download_client_routing_settings(
     database: Arc<SettingsStore>,
 ) -> Result<(), String> {
-    for scope_id in [None, Some("movie"), Some("series"), Some("anime")] {
+    for scope_id in instance_and_facet_scopes() {
         let scope_id_string = scope_id.map(str::to_string);
         let current = database
             .get_setting_with_defaults(
@@ -1935,7 +1945,7 @@ pub(crate) async fn migrate_legacy_download_client_routing_settings(
 pub(crate) async fn migrate_legacy_download_client_default_category_settings(
     database: Arc<SettingsStore>,
 ) -> Result<(), String> {
-    for scope_id in [None, Some("movie"), Some("series"), Some("anime")] {
+    for scope_id in instance_and_facet_scopes() {
         let scope_id_string = scope_id.map(str::to_string);
         let current = database
             .get_setting_with_defaults(
@@ -2475,6 +2485,14 @@ mod tests {
     use super::*;
     use scryer_application::SettingsRepository;
     use scryer_infrastructure_datastore::{MigrationMode, SqliteServices};
+
+    #[test]
+    fn per_facet_settings_are_read_for_the_instance_and_then_each_facet() {
+        assert_eq!(
+            instance_and_facet_scopes().collect::<Vec<_>>(),
+            [None, Some("movie"), Some("series"), Some("anime")]
+        );
+    }
 
     async fn bootstrap_settings_store() -> (tempfile::TempDir, Arc<SettingsStore>) {
         let temp = tempfile::tempdir().expect("tempdir");

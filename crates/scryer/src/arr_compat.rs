@@ -10,7 +10,7 @@ use futures_util::stream;
 use scryer_application::arr_compat::{ARR_COMPAT_TITLE_PROJECTION, ArrTitleView};
 use scryer_application::{
     AppError, ExternalReleaseInput, ExternalReleaseProtocol, ExternalReleaseStatus,
-    IndexerResponseAttributes,
+    IndexerResponseAttributes, MetadataEntity, facet_definition, facet_definitions,
 };
 use scryer_domain::{Library, MediaFacet, User};
 use serde::Deserialize;
@@ -106,11 +106,24 @@ pub(crate) fn router(auth: AuthState) -> Router {
 }
 
 impl Flavor {
-    fn facets(self) -> &'static [MediaFacet] {
+    /// The kind of entity the emulated application manages.
+    fn metadata_entity(self) -> MetadataEntity {
         match self {
-            Self::Sonarr => &[MediaFacet::Series, MediaFacet::Anime],
-            Self::Radarr => &[MediaFacet::Movie],
+            Self::Sonarr => MetadataEntity::Series,
+            Self::Radarr => MetadataEntity::Movie,
         }
+    }
+
+    fn serves(self, facet: &MediaFacet) -> bool {
+        facet_definition(facet).metadata_entity == self.metadata_entity()
+    }
+
+    fn facets(self) -> Vec<MediaFacet> {
+        facet_definitions()
+            .iter()
+            .filter(|definition| definition.metadata_entity == self.metadata_entity())
+            .map(|definition| definition.facet.clone())
+            .collect()
     }
 }
 
@@ -158,7 +171,7 @@ async fn scoped_libraries(
         .await
         .map_err(map_app_error)?
         .into_iter()
-        .filter(|library| state.flavor.facets().contains(&library.facet))
+        .filter(|library| state.flavor.serves(&library.facet))
         .filter(|library| id.as_ref().is_none_or(|id| *id == library.id))
         .collect();
     if id.is_some() && libraries.is_empty() {
@@ -605,7 +618,7 @@ async fn push(
         Ok(id) => id,
         Err(error) => return *error,
     };
-    match state.auth.app.submit_arr_compat_release(&actor, input, state.flavor.facets(), library_id.as_deref()).await {
+    match state.auth.app.submit_arr_compat_release(&actor, input, &state.flavor.facets(), library_id.as_deref()).await {
         Ok(outcome) => Json(json!([{
             "approved": outcome.status == ExternalReleaseStatus::Queued,
             "rejected": matches!(outcome.status, ExternalReleaseStatus::Rejected | ExternalReleaseStatus::Duplicate),
@@ -704,7 +717,7 @@ async fn titles(
             let items = page
                 .items
                 .into_iter()
-                .filter(|title| state.flavor.facets().contains(&title.facet))
+                .filter(|title| state.flavor.serves(&title.facet))
                 .collect();
             let views = state
                 .auth
@@ -1271,5 +1284,22 @@ mod tests {
         })
         .await
         .expect("bounded series fixture");
+    }
+
+    #[test]
+    fn each_flavor_serves_the_facets_its_application_manages() {
+        assert_eq!(Flavor::Radarr.facets(), [MediaFacet::Movie]);
+        assert_eq!(
+            Flavor::Sonarr.facets(),
+            [MediaFacet::Series, MediaFacet::Anime]
+        );
+        for (facet, radarr, sonarr) in [
+            (MediaFacet::Movie, true, false),
+            (MediaFacet::Series, false, true),
+            (MediaFacet::Anime, false, true),
+        ] {
+            assert_eq!(Flavor::Radarr.serves(&facet), radarr);
+            assert_eq!(Flavor::Sonarr.serves(&facet), sonarr);
+        }
     }
 }

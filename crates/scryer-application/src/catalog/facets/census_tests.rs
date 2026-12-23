@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 /// top-level module of `scryer-application`. Code that asks the facet's
 /// definition instead lowers a count; nothing may raise one.
 const BASELINE: &[(&str, usize)] = &[
-    ("scryer", 6),
+    ("scryer", 3),
     ("scryer-application/acquisition", 47),
     ("scryer-application/catalog", 56),
     ("scryer-application/discovery", 23),

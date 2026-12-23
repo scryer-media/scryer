@@ -147,7 +147,7 @@ pub(super) async fn read_scope(
         .map_err(|error| *error)?;
     let scope = ArrCompatScope {
         library_ids: libraries.iter().map(|library| library.id.clone()).collect(),
-        facets: state.flavor.facets().to_vec(),
+        facets: state.flavor.facets(),
     };
     Ok((actor, libraries, scope))
 }
