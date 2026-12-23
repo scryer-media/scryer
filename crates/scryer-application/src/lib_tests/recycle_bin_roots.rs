@@ -3924,3 +3924,58 @@ async fn a_replacement_reopens_a_whole_title_scope_for_a_movie_only() {
         assert_eq!(outcome, expected, "{facet:?}");
     }
 }
+
+/// Only an item of a title with episodes is linked to the episode it held.
+#[tokio::test]
+async fn a_recycled_item_names_its_episode_only_when_its_title_has_episodes() {
+    use crate::domain_events::{new_title_domain_event, title_context_snapshot};
+
+    for (facet, expected) in [
+        (MediaFacet::Movie, None),
+        (MediaFacet::Series, Some("episode-1")),
+        (MediaFacet::Anime, Some("episode-1")),
+    ] {
+        let harness = bootstrap_media_request_app();
+        let title = make_due_hydration_title("title-recycled", facet.clone(), 9080);
+        harness
+            .app
+            .append_domain_event(new_title_domain_event(
+                &harness.manager,
+                &title,
+                DomainEventPayload::MediaFileDeleted(scryer_domain::MediaFileDeletedEventData {
+                    title: title_context_snapshot(&title),
+                    media_updates: Vec::new(),
+                    file_id: Some("synthetic-file".to_string()),
+                    reason: scryer_domain::MediaFileDeletedReason::UpgradeCleanup,
+                    episode_ids: vec!["episode-1".to_string()],
+                    profile_slot: scryer_domain::ProfileSlot::main(),
+                }),
+            ))
+            .await
+            .expect("append event");
+        let mut items = [crate::RecycledItem {
+            id: "synthetic-item".to_string(),
+            original_path: "/synthetic/file.mkv".to_string(),
+            file_name: "file.mkv".to_string(),
+            size_bytes: 1,
+            title_id: Some(title.id.clone()),
+            title_name: Some(title.name.clone()),
+            title_facet: Some(facet.clone()),
+            episode_id: None,
+            original_file_id: Some("synthetic-file".to_string()),
+            replacement_file_id: None,
+            reason: "deleted".to_string(),
+            recycled_at: Utc::now().to_rfc3339(),
+            scheduled_deletion_at: Utc::now().to_rfc3339(),
+            media_root: "/synthetic".to_string(),
+            library_id: title.library_id.clone(),
+            library_name: "Synthetic".to_string(),
+        }];
+        harness
+            .app
+            .populate_recycled_item_episode_ids(&harness.manager, &mut items)
+            .await
+            .expect("episode ids");
+        assert_eq!(items[0].episode_id.as_deref(), expected, "{facet:?}");
+    }
+}

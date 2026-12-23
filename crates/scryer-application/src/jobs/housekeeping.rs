@@ -1028,7 +1028,7 @@ impl AppUseCase {
         let facet = facet.ok_or_else(|| {
             "replacement media file row is missing and the title is gone".to_string()
         })?;
-        if facet == scryer_domain::MediaFacet::Movie {
+        if crate::facet_definition(&facet).title_files == crate::TitleFiles::OnePrimary {
             return self
                 .newest_live_movie_file(upgrades, title_id, original_file_id, media_root_path)
                 .await;

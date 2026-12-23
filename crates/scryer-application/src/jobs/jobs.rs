@@ -3168,9 +3168,9 @@ impl AppUseCase {
             .is_some_and(|snapshot| snapshot.committed)
         {
             // Every facet, so one left with no owned titles drops its graph.
-            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+            crate::facet_definitions()
                 .iter()
-                .map(|facet| facet.as_str().to_string())
+                .map(|definition| definition.id.to_string())
                 .chain(owned_graph_facets.iter().cloned())
                 .collect::<BTreeSet<_>>()
         } else if context_incremental

@@ -27,7 +27,6 @@ use std::path::{Path, PathBuf};
 const BASELINE: &[(&str, usize)] = &[
     ("scryer", 6),
     ("scryer-application/acquisition", 47),
-    ("scryer-application/arr_compat", 1),
     ("scryer-application/catalog", 56),
     ("scryer-application/diagnostics", 1),
     ("scryer-application/discovery", 23),
@@ -38,7 +37,6 @@ const BASELINE: &[(&str, usize)] = &[
     ("scryer-application/indexer_category", 6),
     ("scryer-application/indexer_requests", 1),
     ("scryer-application/integration", 5),
-    ("scryer-application/jobs", 3),
     ("scryer-application/library", 61),
     ("scryer-application/lifecycle_rules", 35),
     ("scryer-application/lists", 20),
