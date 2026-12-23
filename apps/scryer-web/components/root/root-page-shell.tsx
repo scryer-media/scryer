@@ -420,13 +420,25 @@ const ApiExplorerContainer = lazy(
   () => import("@/components/containers/api-explorer-container"),
 );
 
-/** Sends a view that is not a catalog to the first visible catalog. */
+const TitleCollectionEmptyState = lazy(() =>
+  import("@/components/views/media-content/title-table-shared").then((m) => ({
+    default: m.TitleCollectionEmptyState,
+  })),
+);
+
+/**
+ * Sends a view that is not a catalog to the first visible catalog, or says
+ * there is nothing to show when no catalog is visible.
+ */
 function CatalogRedirect({ view }: { view: string }) {
+  const t = useTranslate();
   const target = useCatalogFacets().redirectFor(view);
   return target ? (
     <Navigate replace to={buildViewPath(target as ViewId)} />
   ) : (
-    <ViewLoadingFallback />
+    <div className="flex min-h-[18rem] items-center justify-center px-6 py-12">
+      <TitleCollectionEmptyState t={t} />
+    </div>
   );
 }
 
