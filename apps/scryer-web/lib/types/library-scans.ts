@@ -11,7 +11,7 @@ export const libraryScanStatusValues = [
 
 export type LibraryScanStatus = (typeof libraryScanStatusValues)[number];
 
-export const libraryScanModeValues = ["FULL", "ADDITIVE"] as const;
+export const libraryScanModeValues = ["FULL", "ADDITIVE", "UNKNOWN"] as const;
 export type LibraryScanMode = (typeof libraryScanModeValues)[number];
 
 export type LibraryScanPhaseProgress = {

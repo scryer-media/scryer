@@ -83,14 +83,7 @@ impl JobExecutionPrincipal {
 
 fn apply_library_scan_session_to_job_run(run: &mut JobRun, session: LibraryScanSession) {
     run.library_scan_progress = Some(session.clone());
-    run.status = match session.status {
-        LibraryScanStatus::Discovering => JobRunStatus::Discovering,
-        LibraryScanStatus::Running => JobRunStatus::Running,
-        LibraryScanStatus::Completed => JobRunStatus::Completed,
-        LibraryScanStatus::Canceled => JobRunStatus::Warning,
-        LibraryScanStatus::Warning => JobRunStatus::Warning,
-        LibraryScanStatus::Failed => JobRunStatus::Failed,
-    };
+    run.status = JobRunStatus::of_library_scan(&session.status);
     if run.status.is_terminal() {
         run.completed_at = Some(session.updated_at);
     }
@@ -4390,12 +4383,10 @@ impl AppUseCase {
         run.status = status_override.unwrap_or_else(|| {
             match library_scan_progress
                 .as_ref()
-                .map(|session| &session.status)
+                .map(|session| JobRunStatus::of_library_scan(&session.status))
             {
-                Some(LibraryScanStatus::Warning) => JobRunStatus::Warning,
-                Some(LibraryScanStatus::Canceled) => JobRunStatus::Warning,
-                Some(LibraryScanStatus::Failed) => JobRunStatus::Failed,
-                _ => JobRunStatus::Completed,
+                Some(status) if status.is_terminal() => status,
+                Some(_) | None => JobRunStatus::Completed,
             }
         });
         run.progress_json = Some(json!({ "status": run.status.as_str() }).to_string());

@@ -5,7 +5,7 @@ use crate::library_scan_progress::{
 use crate::url_redaction::REDACTED_SECRET as REDACTED_HISTORY_SECRET;
 use crate::{
     ActivityChannel, ActivityEvent, ActivityKind, ActivitySeverity, DownloadQueueItem, JobKey,
-    JobRun, JobRunStatus, JobTriggerSource, LibraryScanSession, LibraryScanStatus,
+    JobRun, JobRunStatus, JobTriggerSource, LibraryScanSession,
 };
 use chrono::{DateTime, Utc};
 use regex::Regex;
@@ -1512,14 +1512,7 @@ fn apply_job_run_event(
 ) -> Option<JobRun> {
     fn merge_scan_status(run: &mut JobRun, session: LibraryScanSession) {
         run.library_scan_progress = Some(session.clone());
-        run.status = match session.status {
-            LibraryScanStatus::Discovering => JobRunStatus::Discovering,
-            LibraryScanStatus::Running => JobRunStatus::Running,
-            LibraryScanStatus::Completed => JobRunStatus::Completed,
-            LibraryScanStatus::Canceled => JobRunStatus::Warning,
-            LibraryScanStatus::Warning => JobRunStatus::Warning,
-            LibraryScanStatus::Failed => JobRunStatus::Failed,
-        };
+        run.status = JobRunStatus::of_library_scan(&session.status);
         if run.status.is_terminal() {
             run.completed_at = Some(session.updated_at);
         }
@@ -1776,6 +1769,7 @@ fn queue_state_sort_rank(state: &DownloadQueueState) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::LibraryScanStatus;
     use chrono::{Duration, Utc};
     use scryer_domain::{
         DomainEventStream, DomainExternalIds, DownloadFailedEventData, DownloadQueueCommandAction,

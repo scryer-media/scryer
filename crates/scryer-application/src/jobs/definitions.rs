@@ -154,6 +154,18 @@ pub enum JobRunStatus {
 }
 
 impl JobRunStatus {
+    /// The status of a run whose library scan stands at `status`. A scan whose
+    /// outcome cannot be read has not succeeded.
+    pub(crate) fn of_library_scan(status: &LibraryScanStatus) -> Self {
+        match status {
+            LibraryScanStatus::Discovering => Self::Discovering,
+            LibraryScanStatus::Running => Self::Running,
+            LibraryScanStatus::Completed => Self::Completed,
+            LibraryScanStatus::Canceled | LibraryScanStatus::Warning => Self::Warning,
+            LibraryScanStatus::Failed | LibraryScanStatus::Unknown => Self::Failed,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Queued => "queued",
@@ -1237,14 +1249,7 @@ impl JobRun {
         library_scan_progress: Option<LibraryScanSession>,
     ) -> Self {
         let status = if let Some(session) = library_scan_progress.as_ref() {
-            match session.status {
-                LibraryScanStatus::Discovering => JobRunStatus::Discovering,
-                LibraryScanStatus::Running => JobRunStatus::Running,
-                LibraryScanStatus::Completed => JobRunStatus::Completed,
-                LibraryScanStatus::Canceled => JobRunStatus::Warning,
-                LibraryScanStatus::Warning => JobRunStatus::Warning,
-                LibraryScanStatus::Failed => JobRunStatus::Failed,
-            }
+            JobRunStatus::of_library_scan(&session.status)
         } else {
             record.status
         };
@@ -1640,14 +1645,7 @@ impl JobRunTracker {
             };
             run.library_scan_progress = Some(session.clone());
             let held = run.status.is_control_held().then_some(run.status);
-            run.status = match session.status {
-                LibraryScanStatus::Discovering => JobRunStatus::Discovering,
-                LibraryScanStatus::Running => JobRunStatus::Running,
-                LibraryScanStatus::Completed => JobRunStatus::Completed,
-                LibraryScanStatus::Canceled => JobRunStatus::Warning,
-                LibraryScanStatus::Warning => JobRunStatus::Warning,
-                LibraryScanStatus::Failed => JobRunStatus::Failed,
-            };
+            run.status = JobRunStatus::of_library_scan(&session.status);
             if run.status.is_terminal() {
                 run.completed_at = Some(session.updated_at);
             } else if let Some(held) = held {

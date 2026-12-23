@@ -426,6 +426,8 @@ pub enum LibraryScanModeValue {
     Full,
     /// Add newly discovered content without a full reconciliation.
     Additive,
+    /// The stored mode is one this version does not know.
+    Unknown,
 }
 
 /// Lifecycle state of a library scan.
@@ -444,6 +446,8 @@ pub enum LibraryScanStatusValue {
     Warning,
     /// Scan failed.
     Failed,
+    /// Scan ended, and its stored outcome is one this version does not know.
+    Unknown,
 }
 
 /// Counts for one phase of a library scan.

@@ -22,7 +22,7 @@ function normalizeLibraryScanFacet(
 }
 
 function normalizeLibraryScanMode(value: unknown): LibraryScanMode {
-  return value === "ADDITIVE" ? "ADDITIVE" : "FULL";
+  return value === "ADDITIVE" || value === "UNKNOWN" ? value : "FULL";
 }
 
 function normalizeLibraryScanStatus(value: unknown): LibraryScanStatus {
@@ -34,6 +34,10 @@ function normalizeLibraryScanStatus(value: unknown): LibraryScanStatus {
     case "WARNING":
     case "FAILED":
       return value;
+    // The scan ended and its outcome cannot be read, so it is not shown as one
+    // that succeeded.
+    case "UNKNOWN":
+      return "FAILED";
     default:
       return "RUNNING";
   }

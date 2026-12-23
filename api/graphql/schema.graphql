@@ -13458,6 +13458,10 @@ enum LibraryScanModeValue {
 	Add newly discovered content without a full reconciliation.
 	"""
 	ADDITIVE
+	"""
+	The stored mode is one this version does not know.
+	"""
+	UNKNOWN
 }
 
 """
@@ -13572,6 +13576,10 @@ enum LibraryScanStatusValue {
 	Scan failed.
 	"""
 	FAILED
+	"""
+	Scan ended, and its stored outcome is one this version does not know.
+	"""
+	UNKNOWN
 }
 
 """

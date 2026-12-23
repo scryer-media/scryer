@@ -211,7 +211,7 @@ jq -n --arg l "$LIB" '{input: {libraryId: $l, importWarmupSessionId: "external-i
 gql "$O/ScanLibrary.graphql" sc.json > scan.json
 jq -n --arg s "$(jq -r '.data.scanLibrary.sessionId' scan.json)" '{sessionId: $s}' > ss.json
 poll "$O/LibraryScanSession.graphql" ss.json \
-  '.data.libraryScanSession.status | IN("COMPLETED","WARNING","FAILED","CANCELED")' 15 > sdone.json
+  '.data.libraryScanSession.status | IN("COMPLETED","WARNING","FAILED","CANCELED","UNKNOWN")' 15 > sdone.json
 jq -c '.data.libraryScanSession | {status, summary}' sdone.json
 ```
 

@@ -23,12 +23,18 @@ pub enum LibraryScanStatus {
     Canceled,
     Warning,
     Failed,
+    /// The scan ended and the outcome stored for it is one this version cannot
+    /// read. It is never taken for a scan that succeeded.
+    Unknown,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LibraryScanMode {
     Full,
     Additive,
+    /// The stored mode is one this version cannot read. No scan is started
+    /// under it, and one read back under it is not taken for a full scan.
+    Unknown,
 }
 
 impl LibraryScanStatus {
@@ -40,14 +46,30 @@ impl LibraryScanStatus {
             Self::Canceled => "canceled",
             Self::Warning => "warning",
             Self::Failed => "failed",
+            Self::Unknown => "unknown",
         }
     }
 
+    /// The status a stored text names, [`LibraryScanStatus::Unknown`] when it
+    /// names none.
+    fn from_stored(value: &str) -> Self {
+        match value {
+            "discovering" => Self::Discovering,
+            "running" => Self::Running,
+            "completed" => Self::Completed,
+            "canceled" => Self::Canceled,
+            "warning" => Self::Warning,
+            "failed" => Self::Failed,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// Whether the scan has ended, however it ended.
     pub fn is_terminal(&self) -> bool {
-        matches!(
-            self,
-            Self::Completed | Self::Canceled | Self::Warning | Self::Failed
-        )
+        match self {
+            Self::Discovering | Self::Running => false,
+            Self::Completed | Self::Canceled | Self::Warning | Self::Failed | Self::Unknown => true,
+        }
     }
 }
 
@@ -56,6 +78,17 @@ impl LibraryScanMode {
         match self {
             Self::Full => "full",
             Self::Additive => "additive",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The mode a stored text names, [`LibraryScanMode::Unknown`] when it
+    /// names none.
+    fn from_stored(value: &str) -> Self {
+        match value {
+            "full" => Self::Full,
+            "additive" => Self::Additive,
+            _ => Self::Unknown,
         }
     }
 }
@@ -1253,7 +1286,7 @@ fn library_scan_session_from_started(
         session_id: data.session_id.clone(),
         facet,
         library_id: data.library_id.clone(),
-        mode: parse_library_scan_mode(&data.mode),
+        mode: LibraryScanMode::from_stored(&data.mode),
         status: LibraryScanStatus::Discovering,
         started_at: event.occurred_at,
         updated_at: event.occurred_at,
@@ -1303,7 +1336,7 @@ fn library_scan_session_from_progressed(
         facet,
         library_id: None,
         mode: LibraryScanMode::Full,
-        status: parse_library_scan_status(&data.status),
+        status: LibraryScanStatus::Running,
         started_at: event.occurred_at,
         updated_at: event.occurred_at,
         found_titles: 0,
@@ -1330,7 +1363,7 @@ fn library_scan_session_from_completed(
         facet,
         library_id: None,
         mode: LibraryScanMode::Full,
-        status: parse_library_scan_status(&data.status),
+        status: LibraryScanStatus::from_stored(&data.status),
         started_at: event.occurred_at,
         updated_at: event.occurred_at,
         found_titles: data.found_titles.max(0) as usize,
@@ -1405,7 +1438,12 @@ fn apply_library_scan_progress(
     event: &DomainEvent,
 ) {
     session.updated_at = event.occurred_at;
-    session.status = parse_library_scan_status(&data.status);
+    match LibraryScanStatus::from_stored(&data.status) {
+        // Progress does not end a scan, so a status that cannot be read
+        // leaves the session where it was.
+        LibraryScanStatus::Unknown => {}
+        status => session.status = status,
+    }
     session.found_titles = data.found_titles.max(0) as usize;
     session.title_match_progress.total = data.found_titles.max(0) as usize;
     session.title_match_total_known = data.title_match_total_known;
@@ -1572,7 +1610,7 @@ fn apply_library_scan_completed(
     event: &DomainEvent,
 ) {
     session.updated_at = event.occurred_at;
-    session.status = parse_library_scan_status(&data.status);
+    session.status = LibraryScanStatus::from_stored(&data.status);
     session.found_titles = data.found_titles.max(0) as usize;
     session.title_match_total_known = true;
     session.title_match_progress.total = data.found_titles.max(0) as usize;
@@ -1734,24 +1772,6 @@ fn title_match_completed_from_event(
     title_match_completed.max(0) as usize
 }
 
-fn parse_library_scan_status(value: &str) -> LibraryScanStatus {
-    match value {
-        "discovering" => LibraryScanStatus::Discovering,
-        "running" => LibraryScanStatus::Running,
-        "canceled" => LibraryScanStatus::Canceled,
-        "warning" => LibraryScanStatus::Warning,
-        "failed" => LibraryScanStatus::Failed,
-        _ => LibraryScanStatus::Completed,
-    }
-}
-
-fn parse_library_scan_mode(value: &str) -> LibraryScanMode {
-    match value {
-        "additive" => LibraryScanMode::Additive,
-        _ => LibraryScanMode::Full,
-    }
-}
-
 fn non_negative_usize(value: i64) -> usize {
     value.max(0) as usize
 }
@@ -1842,6 +1862,86 @@ mod tests {
                 MediaFacet::Anime
             );
         }
+    }
+
+    #[test]
+    fn a_stored_scan_status_or_mode_reads_back_as_itself_or_as_unknown() {
+        for status in [
+            LibraryScanStatus::Discovering,
+            LibraryScanStatus::Running,
+            LibraryScanStatus::Completed,
+            LibraryScanStatus::Canceled,
+            LibraryScanStatus::Warning,
+            LibraryScanStatus::Failed,
+        ] {
+            assert_eq!(LibraryScanStatus::from_stored(status.as_str()), status);
+        }
+        for mode in [LibraryScanMode::Full, LibraryScanMode::Additive] {
+            assert_eq!(LibraryScanMode::from_stored(mode.as_str()), mode);
+        }
+        for text in ["", "Completed", "partial", "unknown"] {
+            assert_eq!(
+                LibraryScanStatus::from_stored(text),
+                LibraryScanStatus::Unknown
+            );
+            assert_eq!(LibraryScanMode::from_stored(text), LibraryScanMode::Unknown);
+        }
+    }
+
+    /// Progress whose status cannot be read leaves the scan running; an end
+    /// whose outcome cannot be read ends it without calling it completed.
+    #[test]
+    fn an_unreadable_scan_status_is_not_a_finished_scan() {
+        let session_id = "scan-lantern".to_string();
+        let progressed =
+            DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
+                session_id: session_id.clone(),
+                status: "partial".to_string(),
+                found_titles: 1,
+                title_match_completed: 1,
+                title_match_total_known: true,
+                titles_completed: 1,
+                titles_total: Some(1),
+                files_completed: 1,
+                files_total: Some(1),
+                warning_message: None,
+            });
+        let completed = DomainEventPayload::LibraryScanCompleted(LibraryScanCompletedEventData {
+            session_id: session_id.clone(),
+            status: "partial".to_string(),
+            found_titles: 1,
+            title_match_completed: 1,
+            title_match_total_known: true,
+            titles_completed: 1,
+            titles_total: Some(1),
+            files_completed: 1,
+            files_total: Some(1),
+            summary: None,
+            warning_message: None,
+        });
+        let mut sessions = HashMap::new();
+        let mut apply = |sequence, payload| {
+            reduce_library_scan_projection_event(
+                &mut sessions,
+                &test_library_scan_event(sequence, &session_id, MediaFacet::Series, payload),
+            )
+            .expect("the event applies to a session")
+        };
+        // Opened by the progress event itself, then moved by it again.
+        for sequence in 1..=2 {
+            assert_eq!(
+                apply(sequence, progressed.clone()).status,
+                LibraryScanStatus::Running
+            );
+        }
+        let ended = apply(3, completed);
+        assert_eq!(ended.status, LibraryScanStatus::Unknown);
+        assert!(ended.status.is_terminal());
+        assert_eq!(
+            crate::JobRunStatus::of_library_scan(&ended.status),
+            crate::JobRunStatus::Failed
+        );
+        assert!(sessions.is_empty());
     }
 
     /// A session already open keeps its facet through an event without one.

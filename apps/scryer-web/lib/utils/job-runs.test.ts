@@ -8,6 +8,7 @@ import {
   longRunningJobs,
   mergeLatestJobRun,
   normalizeJobRun,
+  normalizeLibraryScanProgress,
   preferJobRunSnapshot,
   parseFullHashBackfillFailures,
   runAwaitingScriptOutput,
@@ -479,4 +480,13 @@ test("library deletion runs report their pass while running and their reason whe
     libraryDeletionFailureReason({ ...failed, summaryJson: { reason: null } }),
     null,
   );
+});
+
+test("a scan whose outcome or mode is unknown reads as ended without success", () => {
+  const scan = (status: string, mode: string) =>
+    normalizeLibraryScanProgress({ sessionId: "scan-1", status, mode });
+  assert.equal(scan("UNKNOWN", "UNKNOWN")?.status, "FAILED");
+  assert.equal(scan("UNKNOWN", "UNKNOWN")?.mode, "UNKNOWN");
+  assert.equal(scan("COMPLETED", "FULL")?.status, "COMPLETED");
+  assert.equal(scan("COMPLETED", "FULL")?.mode, "FULL");
 });
