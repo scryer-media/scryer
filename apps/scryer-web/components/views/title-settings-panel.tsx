@@ -161,7 +161,10 @@ export function TitleSettingsPanel({
   };
 
   return (
-    <div id={id} className="p-4">
+    <div
+      id={id}
+      className="panel-body p-4 max-sm:p-0 max-sm:[--panel-gutter:0px]"
+    >
       <TitleOptionsSettingsGrid
         title={{ ...title, movieAvailability }}
         qualityProfiles={qualityProfiles}
