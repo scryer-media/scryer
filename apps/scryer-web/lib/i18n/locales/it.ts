@@ -6582,6 +6582,12 @@ const it: LocaleDictionary = {
   "discovery.section.hideRequested": "Nascondi richiesti",
   "discovery.section.empty": "Nessun titolo corrisponde a questi filtri.",
   "discovery.section.loadMore": "Carica altri",
+  "discovery.panel.inLibrary": "Nella tua libreria",
+  "discovery.panel.watchTrailer": "Guarda il trailer",
+  "discovery.panel.becauseOf": "Suggerito per via di {{titles}}",
+  "discovery.panel.partOfCollection": "Parte di {{collection}}",
+  "discovery.panel.detailFailed": "Impossibile caricare altre informazioni su questo titolo.",
+  "discovery.panel.seasonCount": "{{count}} stagioni",
   "discovery.section.preferenceSaveFailed":
     "Impossibile salvare la preferenza della griglia.",
   "discovery.section.becauseYouWatched": "Perché hai guardato {{title}}",

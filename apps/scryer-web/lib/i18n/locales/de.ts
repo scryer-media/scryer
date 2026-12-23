@@ -6593,6 +6593,12 @@ const de: LocaleDictionary = {
   "discovery.section.hideRequested": "Angefragte ausblenden",
   "discovery.section.empty": "Keine Titel passen zu diesen Filtern.",
   "discovery.section.loadMore": "Mehr laden",
+  "discovery.panel.inLibrary": "In deiner Bibliothek",
+  "discovery.panel.watchTrailer": "Trailer ansehen",
+  "discovery.panel.becauseOf": "Vorgeschlagen wegen {{titles}}",
+  "discovery.panel.partOfCollection": "Teil von {{collection}}",
+  "discovery.panel.detailFailed": "Weitere Informationen zu diesem Titel konnten nicht geladen werden.",
+  "discovery.panel.seasonCount": "{{count}} Staffeln",
   "discovery.section.preferenceSaveFailed":
     "Die Rastereinstellung konnte nicht gespeichert werden.",
   "discovery.section.becauseYouWatched": "Weil Sie {{title}} gesehen haben",

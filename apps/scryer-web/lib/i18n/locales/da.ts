@@ -6743,6 +6743,12 @@ const da: LocaleDictionary = {
   "discovery.section.hideRequested": "Skjul anmodede",
   "discovery.section.empty": "Ingen titler passer til disse filtre.",
   "discovery.section.loadMore": "Indlæs flere",
+  "discovery.panel.inLibrary": "I dit bibliotek",
+  "discovery.panel.watchTrailer": "Se trailer",
+  "discovery.panel.becauseOf": "Foreslået på grund af {{titles}}",
+  "discovery.panel.partOfCollection": "En del af {{collection}}",
+  "discovery.panel.detailFailed": "Kunne ikke indlæse mere om denne titel.",
+  "discovery.panel.seasonCount": "{{count}} sæsoner",
   "discovery.section.preferenceSaveFailed":
     "Gitterpræferencen kunne ikke gemmes.",
   "discovery.rail.becauseYouLike.action": "Fordi du kan lide action",

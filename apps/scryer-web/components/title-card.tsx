@@ -117,6 +117,11 @@ export type TitleCardProps = {
   menuControl?: React.ReactNode;
   /** Click the card body (opens overview/detail). When omitted, the body is inert. */
   onOpen?: () => void;
+  /**
+   * The card body opens the detail even when the card has exactly one action;
+   * that action then keeps its own button. Needs `onOpen`.
+   */
+  openOnClick?: boolean;
   onAdd?: () => void;
   onRequest?: () => void;
   selected?: boolean;
@@ -171,6 +176,7 @@ function TitleCardImpl({
   selectionControlShown,
   menuControl,
   onOpen,
+  openOnClick = false,
   onAdd,
   onRequest,
   selected = false,
@@ -189,7 +195,7 @@ function TitleCardImpl({
 
   // Exactly one action available → the whole card triggers it.
   const actionCount = requested ? 0 : Number(addable) + Number(requestable);
-  const wholeCardActs = actionCount === 1;
+  const wholeCardActs = actionCount === 1 && !(openOnClick && onOpen);
   const wholeCardHandler = wholeCardActs
     ? addable
       ? onAdd
@@ -214,7 +220,8 @@ function TitleCardImpl({
     "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100",
     // With one action a tap anywhere on the card runs it, so the cue stays
     // hidden on touch. With two, the buttons are the only way to reach them.
-    actionCount > 1 && "no-hover:opacity-100",
+    (actionCount > 1 || (actionCount === 1 && !wholeCardActs)) &&
+      "no-hover:opacity-100",
     selected && "opacity-100",
   );
   const actionBaseClass = cn(
@@ -450,28 +457,32 @@ function TitleCardImpl({
             </span>
           ) : (
             <>
-              <ActionTooltip content={t("discovery.add")}>
-                <button
-                  type="button"
-                  onClick={onAdd}
-                  className={actionButtonClass}
-                  style={ACCENT_ACTION_STYLE}
-                  aria-label={`${t("discovery.add")}: ${title}`}
-                >
-                  <Plus className={plusIconClass} />
-                </button>
-              </ActionTooltip>
-              <ActionTooltip content={t("discovery.request")}>
-                <button
-                  type="button"
-                  onClick={onRequest}
-                  className={actionButtonClass}
-                  style={ACCENT_ACTION_STYLE}
-                  aria-label={`${t("discovery.request")}: ${title}`}
-                >
-                  <Send className={sendIconClass} />
-                </button>
-              </ActionTooltip>
+              {addable ? (
+                <ActionTooltip content={t("discovery.add")}>
+                  <button
+                    type="button"
+                    onClick={onAdd}
+                    className={actionButtonClass}
+                    style={ACCENT_ACTION_STYLE}
+                    aria-label={`${t("discovery.add")}: ${title}`}
+                  >
+                    <Plus className={plusIconClass} />
+                  </button>
+                </ActionTooltip>
+              ) : null}
+              {requestable ? (
+                <ActionTooltip content={t("discovery.request")}>
+                  <button
+                    type="button"
+                    onClick={onRequest}
+                    className={actionButtonClass}
+                    style={ACCENT_ACTION_STYLE}
+                    aria-label={`${t("discovery.request")}: ${title}`}
+                  >
+                    <Send className={sendIconClass} />
+                  </button>
+                </ActionTooltip>
+              ) : null}
             </>
           )}
         </div>

@@ -6843,6 +6843,12 @@ const pl: LocaleDictionary = {
   "discovery.section.hideRequested": "Ukryj te, o które poproszono",
   "discovery.section.empty": "Żaden tytuł nie pasuje do tych filtrów.",
   "discovery.section.loadMore": "Wczytaj więcej",
+  "discovery.panel.inLibrary": "W Twojej bibliotece",
+  "discovery.panel.watchTrailer": "Obejrzyj zwiastun",
+  "discovery.panel.becauseOf": "Sugerowane ze względu na: {{titles}}",
+  "discovery.panel.partOfCollection": "Część kolekcji {{collection}}",
+  "discovery.panel.detailFailed": "Nie udało się wczytać więcej informacji o tym tytule.",
+  "discovery.panel.seasonCount": "Sezony: {{count}}",
   "discovery.section.preferenceSaveFailed":
     "Nie udało się zapisać preferencji siatki.",
   "discovery.rail.becauseYouLike.action": "Bo lubisz kino akcji",

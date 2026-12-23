@@ -6794,6 +6794,12 @@ const hu: LocaleDictionary = {
   "discovery.section.hideRequested": "Kért címek elrejtése",
   "discovery.section.empty": "Egyetlen cím sem felel meg ezeknek a szűrőknek.",
   "discovery.section.loadMore": "Továbbiak betöltése",
+  "discovery.panel.inLibrary": "A könyvtáradban",
+  "discovery.panel.watchTrailer": "Előzetes megtekintése",
+  "discovery.panel.becauseOf": "Ajánlva ezek alapján: {{titles}}",
+  "discovery.panel.partOfCollection": "A(z) {{collection}} része",
+  "discovery.panel.detailFailed": "Nem sikerült további adatokat betölteni erről a címről.",
+  "discovery.panel.seasonCount": "{{count}} évad",
   "discovery.section.preferenceSaveFailed":
     "Nem sikerült menteni a rácsbeállítást.",
   "discovery.rail.becauseYouLike.action": "Mert szereti az akciófilmeket",

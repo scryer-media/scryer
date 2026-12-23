@@ -6564,6 +6564,12 @@ const ja: LocaleDictionary = {
   "discovery.section.empty":
     "これらのフィルターに一致するタイトルはありません。",
   "discovery.section.loadMore": "さらに読み込む",
+  "discovery.panel.inLibrary": "ライブラリにあります",
+  "discovery.panel.watchTrailer": "予告編を見る",
+  "discovery.panel.becauseOf": "{{titles}} に基づくおすすめ",
+  "discovery.panel.partOfCollection": "{{collection}} の一部",
+  "discovery.panel.detailFailed": "このタイトルの詳細を読み込めませんでした。",
+  "discovery.panel.seasonCount": "{{count}} シーズン",
   "discovery.section.preferenceSaveFailed":
     "グリッドの設定を保存できませんでした。",
   "discovery.section.becauseYouWatched": "「{{title}}」を視聴したあなたへ",

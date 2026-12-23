@@ -6756,6 +6756,12 @@ const nb: LocaleDictionary = {
   "discovery.section.hideRequested": "Skjul forespurte",
   "discovery.section.empty": "Ingen titler samsvarer med disse filtrene.",
   "discovery.section.loadMore": "Last inn flere",
+  "discovery.panel.inLibrary": "I biblioteket ditt",
+  "discovery.panel.watchTrailer": "Se trailer",
+  "discovery.panel.becauseOf": "Foreslått på grunn av {{titles}}",
+  "discovery.panel.partOfCollection": "Del av {{collection}}",
+  "discovery.panel.detailFailed": "Kunne ikke laste inn mer om denne tittelen.",
+  "discovery.panel.seasonCount": "{{count}} sesonger",
   "discovery.section.preferenceSaveFailed":
     "Kunne ikke lagre rutenettinnstillingen.",
   "discovery.rail.becauseYouLike.action": "Fordi du liker action",

@@ -6473,6 +6473,12 @@ const nl: LocaleDictionary = {
   "discovery.section.hideRequested": "Aangevraagd verbergen",
   "discovery.section.empty": "Geen titels voldoen aan deze filters.",
   "discovery.section.loadMore": "Meer laden",
+  "discovery.panel.inLibrary": "In je bibliotheek",
+  "discovery.panel.watchTrailer": "Trailer bekijken",
+  "discovery.panel.becauseOf": "Voorgesteld vanwege {{titles}}",
+  "discovery.panel.partOfCollection": "Onderdeel van {{collection}}",
+  "discovery.panel.detailFailed": "Kan niet meer over deze titel laden.",
+  "discovery.panel.seasonCount": "{{count}} seizoenen",
   "discovery.section.preferenceSaveFailed":
     "De rastervoorkeur kon niet worden opgeslagen.",
   "settings.keepHistoryForever": "Geschiedenis altijd bewaren",

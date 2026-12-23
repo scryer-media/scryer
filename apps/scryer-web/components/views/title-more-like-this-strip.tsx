@@ -24,6 +24,11 @@ export type TitleMoreLikeThisStripActions = {
   canAddItem?: (item: CatalogDiscoveryItem) => boolean;
   canRequestItem?: (item: CatalogDiscoveryItem) => boolean;
   onOpenResolved?: (item: CatalogDiscoveryItem) => void;
+  /**
+   * Opens any card's details, owned or not. When given, clicking a card opens
+   * it and its add or request action keeps its own button.
+   */
+  onOpenItem?: (item: CatalogDiscoveryItem) => void;
   onAction?: (item: CatalogDiscoveryItem) => void;
 };
 
@@ -41,6 +46,7 @@ export function TitleMoreLikeThisStrip({
   canAddItem,
   canRequestItem,
   onOpenResolved,
+  onOpenItem,
   onAction,
 }: Props) {
   const t = useTranslate();
@@ -59,8 +65,9 @@ export function TitleMoreLikeThisStrip({
       addable,
       requestable,
       onAct: addable || requestable ? () => onAction?.(item) : undefined,
-      onOpen:
-        item.resolvedTitleId && onOpenResolved
+      onOpen: onOpenItem
+        ? () => onOpenItem(item)
+        : item.resolvedTitleId && onOpenResolved
           ? () => onOpenResolved(item)
           : undefined,
     };
@@ -78,7 +85,8 @@ export function TitleMoreLikeThisStrip({
         icon: addable ? Plus : Send,
         onSelect: onAct,
       });
-    } else if (onOpen) {
+    }
+    if (onOpen && (!onAct || onOpenItem)) {
       entries.push({
         kind: "action",
         id: "open",
@@ -140,6 +148,7 @@ export function TitleMoreLikeThisStrip({
                   onAdd={addable ? onAct : undefined}
                   onRequest={requestable ? onAct : undefined}
                   onOpen={onOpen}
+                  openOnClick={onOpenItem !== undefined}
                   menuControl={
                     onAct ? (
                       <ItemMenuButton

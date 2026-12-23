@@ -6896,6 +6896,12 @@ const ro: LocaleDictionary = {
   "discovery.section.hideRequested": "Ascunde solicitate",
   "discovery.section.empty": "Niciun titlu nu corespunde acestor filtre.",
   "discovery.section.loadMore": "Încarcă mai multe",
+  "discovery.panel.inLibrary": "În biblioteca ta",
+  "discovery.panel.watchTrailer": "Vezi trailerul",
+  "discovery.panel.becauseOf": "Sugerat datorită: {{titles}}",
+  "discovery.panel.partOfCollection": "Parte din {{collection}}",
+  "discovery.panel.detailFailed": "Nu s-au putut încărca mai multe informații despre acest titlu.",
+  "discovery.panel.seasonCount": "Sezoane: {{count}}",
   "discovery.section.preferenceSaveFailed":
     "Preferința pentru grilă nu a putut fi salvată.",
   "discovery.rail.becauseYouLike.action": "Pentru că vă place acțiunea",

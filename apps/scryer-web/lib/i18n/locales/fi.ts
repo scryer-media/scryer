@@ -6759,6 +6759,12 @@ const fi: LocaleDictionary = {
   "discovery.section.hideRequested": "Piilota pyydetyt",
   "discovery.section.empty": "Mikään nimike ei vastaa näitä suodattimia.",
   "discovery.section.loadMore": "Lataa lisää",
+  "discovery.panel.inLibrary": "Kirjastossasi",
+  "discovery.panel.watchTrailer": "Katso traileri",
+  "discovery.panel.becauseOf": "Ehdotettu, koska kirjastossasi on {{titles}}",
+  "discovery.panel.partOfCollection": "Osa kokoelmaa {{collection}}",
+  "discovery.panel.detailFailed": "Lisätietoja tästä nimikkeestä ei voitu ladata.",
+  "discovery.panel.seasonCount": "{{count}} kautta",
   "discovery.section.preferenceSaveFailed":
     "Ruudukkovalintaa ei voitu tallentaa.",
   "discovery.rail.becauseYouLike.action": "Koska pidät toiminnasta",

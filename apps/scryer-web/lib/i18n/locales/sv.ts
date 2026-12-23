@@ -6760,6 +6760,12 @@ const sv: LocaleDictionary = {
   "discovery.section.hideRequested": "Dölj begärda",
   "discovery.section.empty": "Inga titlar matchar de här filtren.",
   "discovery.section.loadMore": "Läs in fler",
+  "discovery.panel.inLibrary": "I ditt bibliotek",
+  "discovery.panel.watchTrailer": "Se trailer",
+  "discovery.panel.becauseOf": "Föreslås på grund av {{titles}}",
+  "discovery.panel.partOfCollection": "Del av {{collection}}",
+  "discovery.panel.detailFailed": "Det gick inte att läsa in mer om den här titeln.",
+  "discovery.panel.seasonCount": "{{count}} säsonger",
   "discovery.section.preferenceSaveFailed":
     "Det gick inte att spara inställningen för rutnätet.",
   "discovery.rail.becauseYouLike.action": "Eftersom du gillar action",

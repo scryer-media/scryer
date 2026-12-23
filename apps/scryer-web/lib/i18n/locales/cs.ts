@@ -3607,6 +3607,12 @@ const cs: LocaleDictionary = {
   "discovery.section.hideRequested": "Skrýt požadované",
   "discovery.section.empty": "Těmto filtrům neodpovídají žádné tituly.",
   "discovery.section.loadMore": "Načíst další",
+  "discovery.panel.inLibrary": "Ve vaší knihovně",
+  "discovery.panel.watchTrailer": "Přehrát trailer",
+  "discovery.panel.becauseOf": "Doporučeno kvůli: {{titles}}",
+  "discovery.panel.partOfCollection": "Součást kolekce {{collection}}",
+  "discovery.panel.detailFailed": "Další informace o tomto titulu se nepodařilo načíst.",
+  "discovery.panel.seasonCount": "Počet řad: {{count}}",
   "discovery.section.preferenceSaveFailed":
     "Předvolbu mřížky se nepodařilo uložit.",
   "discovery.rail.becauseYouLike.action": "Protože máte rádi akci",

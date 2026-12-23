@@ -6619,6 +6619,12 @@ const fr: LocaleDictionary = {
   "discovery.section.hideRequested": "Masquer ceux demandés",
   "discovery.section.empty": "Aucun titre ne correspond à ces filtres.",
   "discovery.section.loadMore": "Charger plus",
+  "discovery.panel.inLibrary": "Dans votre bibliothèque",
+  "discovery.panel.watchTrailer": "Voir la bande-annonce",
+  "discovery.panel.becauseOf": "Suggéré en raison de {{titles}}",
+  "discovery.panel.partOfCollection": "Fait partie de {{collection}}",
+  "discovery.panel.detailFailed": "Impossible de charger plus d'informations sur ce titre.",
+  "discovery.panel.seasonCount": "{{count}} saisons",
   "discovery.section.preferenceSaveFailed":
     "Impossible d'enregistrer la préférence de grille.",
   "discovery.section.becauseYouWatched": "Parce que vous avez regardé {{title}}",

@@ -6775,6 +6775,12 @@ const uk: LocaleDictionary = {
   "discovery.section.hideRequested": "Сховати запитані",
   "discovery.section.empty": "Жоден тайтл не відповідає цим фільтрам.",
   "discovery.section.loadMore": "Завантажити ще",
+  "discovery.panel.inLibrary": "У вашій бібліотеці",
+  "discovery.panel.watchTrailer": "Дивитися трейлер",
+  "discovery.panel.becauseOf": "Рекомендовано через: {{titles}}",
+  "discovery.panel.partOfCollection": "Входить до колекції «{{collection}}»",
+  "discovery.panel.detailFailed": "Не вдалося завантажити додаткові відомості про цей тайтл.",
+  "discovery.panel.seasonCount": "Сезонів: {{count}}",
   "discovery.section.preferenceSaveFailed":
     "Не вдалося зберегти параметр сітки.",
   "discovery.rail.becauseYouLike.action": "Бо вам подобаються бойовики",

@@ -6775,6 +6775,12 @@ const sr: LocaleDictionary = {
   "discovery.section.hideRequested": "Сакриј затражено",
   "discovery.section.empty": "Ниједан наслов не одговара овим филтерима.",
   "discovery.section.loadMore": "Учитај још",
+  "discovery.panel.inLibrary": "У вашој библиотеци",
+  "discovery.panel.watchTrailer": "Погледај трејлер",
+  "discovery.panel.becauseOf": "Предложено због: {{titles}}",
+  "discovery.panel.partOfCollection": "Део колекције {{collection}}",
+  "discovery.panel.detailFailed": "Није могуће учитати више о овом наслову.",
+  "discovery.panel.seasonCount": "Сезона: {{count}}",
   "discovery.section.preferenceSaveFailed":
     "Преференција мреже није могла да се сачува.",
   "discovery.rail.becauseYouLike.action": "Зато што волите акцију",

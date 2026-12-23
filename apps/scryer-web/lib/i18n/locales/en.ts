@@ -6667,6 +6667,12 @@ const en: LocaleDictionary = {
   "discovery.section.hideRequested": "Hide requested",
   "discovery.section.empty": "No titles match these filters.",
   "discovery.section.loadMore": "Load more",
+  "discovery.panel.inLibrary": "In your library",
+  "discovery.panel.watchTrailer": "Watch trailer",
+  "discovery.panel.becauseOf": "Suggested because of {{titles}}",
+  "discovery.panel.partOfCollection": "Part of {{collection}}",
+  "discovery.panel.detailFailed": "Couldn't load more about this title.",
+  "discovery.panel.seasonCount": "{{count}} seasons",
   "discovery.section.preferenceSaveFailed":
     "Could not save the grid preference.",
   "discovery.rail.becauseYouLike.action": "Because you like action",

@@ -6431,6 +6431,12 @@ const ko: LocaleDictionary = {
   "discovery.section.hideRequested": "요청한 항목 숨기기",
   "discovery.section.empty": "이 필터와 일치하는 타이틀이 없습니다.",
   "discovery.section.loadMore": "더 불러오기",
+  "discovery.panel.inLibrary": "라이브러리에 있음",
+  "discovery.panel.watchTrailer": "예고편 보기",
+  "discovery.panel.becauseOf": "{{titles}} 기반 추천",
+  "discovery.panel.partOfCollection": "{{collection}}의 일부",
+  "discovery.panel.detailFailed": "이 타이틀의 추가 정보를 불러오지 못했습니다.",
+  "discovery.panel.seasonCount": "시즌 {{count}}개",
   "discovery.section.preferenceSaveFailed":
     "그리드 기본 설정을 저장할 수 없습니다.",
   "discovery.section.becauseYouWatched": "{{title}} 작품을 시청한 분께",

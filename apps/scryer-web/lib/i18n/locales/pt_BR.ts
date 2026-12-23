@@ -6594,6 +6594,12 @@ const pt_BR: LocaleDictionary = {
   "discovery.section.hideRequested": "Ocultar solicitados",
   "discovery.section.empty": "Nenhum título corresponde a estes filtros.",
   "discovery.section.loadMore": "Carregar mais",
+  "discovery.panel.inLibrary": "Na sua biblioteca",
+  "discovery.panel.watchTrailer": "Assistir ao trailer",
+  "discovery.panel.becauseOf": "Sugerido por causa de {{titles}}",
+  "discovery.panel.partOfCollection": "Parte de {{collection}}",
+  "discovery.panel.detailFailed": "Não foi possível carregar mais informações sobre este título.",
+  "discovery.panel.seasonCount": "{{count}} temporadas",
   "discovery.section.preferenceSaveFailed":
     "Não foi possível salvar a preferência de grade.",
   "discovery.section.becauseYouWatched": "Porque você assistiu a {{title}}",

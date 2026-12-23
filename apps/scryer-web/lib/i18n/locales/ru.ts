@@ -15059,6 +15059,12 @@ const ru: LocaleDictionary = {
   "discovery.section.hideRequested": "Скрыть запрошенные",
   "discovery.section.empty": "Нет тайтлов, подходящих под эти фильтры.",
   "discovery.section.loadMore": "Загрузить ещё",
+  "discovery.panel.inLibrary": "В вашей библиотеке",
+  "discovery.panel.watchTrailer": "Смотреть трейлер",
+  "discovery.panel.becauseOf": "Рекомендовано из-за: {{titles}}",
+  "discovery.panel.partOfCollection": "Входит в коллекцию «{{collection}}»",
+  "discovery.panel.detailFailed": "Не удалось загрузить дополнительные сведения об этом тайтле.",
+  "discovery.panel.seasonCount": "Сезонов: {{count}}",
   "discovery.section.preferenceSaveFailed":
     "Не удалось сохранить настройку сетки.",
   "title.contextReleaseSearchUnroutable.noUsenetClient":

@@ -2409,6 +2409,30 @@ ${DISCOVERY_ITEM_DETAIL_FIELDS}
   }
 }`;
 
+/** The cards of an anchor's related titles, for a strip that shows posters only. */
+export const discoveryNeighborCardsQuery = `query DiscoveryNeighborCards($input: DiscoveryNeighborsInput!) {
+  discoveryNeighbors(input: $input) {
+    items {
+      id
+      targetKey
+      targetKind
+      resolved
+      resolvedTitleId
+      displayTitle
+      originalTitle
+      sortTitle
+      year
+      posterUrl
+      contentType
+      isAdult
+      statusTags
+      sourceTags
+      rankScore
+      ownedInInput
+    }
+  }
+}`;
+
 export const libraryGraphTitleDetailsQuery = `query LibraryGraphTitleDetails($id: ID!) {
   title(id: $id) {
     id
@@ -5860,6 +5884,83 @@ export const metadataSeriesSummaryQuery = `query MetadataSeriesSummary($input: M
       url
     }
     genresAndThemes
+  }
+}`;
+
+/** The facts and cast the discovery title panel adds to a movie's item. */
+export const metadataMoviePanelQuery = `query MetadataMoviePanel($input: MetadataMovieInput!) {
+  metadataMovie(input: $input) {
+    slug
+    status
+    runtimeMinutes
+    studio
+    tmdbReleaseDate
+    credits {
+      kind
+      personName
+      personOriginalName
+      personImageUrl
+      character
+      language
+      billingOrder
+      episodeCount
+    }
+  }
+}`;
+
+/** The same for a series, with its season numbers and no episodes. */
+export const metadataSeriesPanelQuery = `query MetadataSeriesPanel($input: MetadataSeriesInput!) {
+  metadataSeries(input: $input) {
+    slug
+    status
+    runtimeMinutes
+    network
+    firstAired
+    seasons {
+      number
+    }
+    credits {
+      kind
+      personName
+      personOriginalName
+      personImageUrl
+      character
+      language
+      billingOrder
+      episodeCount
+    }
+  }
+}`;
+
+/**
+ * A movie's trailers, asked apart from the panel's facts so that a trailer
+ * failure leaves the rest of the panel standing.
+ */
+export const metadataMovieTrailersQuery = `query MetadataMovieTrailers($input: MetadataMovieInput!) {
+  metadataMovie(input: $input) {
+    trailers {
+      site
+      key
+      url
+      language
+      name
+      kind
+      official
+    }
+  }
+}`;
+
+export const metadataSeriesTrailersQuery = `query MetadataSeriesTrailers($input: MetadataSeriesInput!) {
+  metadataSeries(input: $input) {
+    trailers {
+      site
+      key
+      url
+      language
+      name
+      kind
+      official
+    }
   }
 }`;
 

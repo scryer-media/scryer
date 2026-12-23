@@ -6900,6 +6900,12 @@ const el: LocaleDictionary = {
   "discovery.section.hideRequested": "Απόκρυψη όσων ζητήθηκαν",
   "discovery.section.empty": "Κανένας τίτλος δεν ταιριάζει με αυτά τα φίλτρα.",
   "discovery.section.loadMore": "Φόρτωση περισσότερων",
+  "discovery.panel.inLibrary": "Στη βιβλιοθήκη σας",
+  "discovery.panel.watchTrailer": "Προβολή τρέιλερ",
+  "discovery.panel.becauseOf": "Προτείνεται λόγω: {{titles}}",
+  "discovery.panel.partOfCollection": "Μέρος της συλλογής {{collection}}",
+  "discovery.panel.detailFailed": "Δεν ήταν δυνατή η φόρτωση περισσότερων στοιχείων για αυτόν τον τίτλο.",
+  "discovery.panel.seasonCount": "Σεζόν: {{count}}",
   "discovery.section.preferenceSaveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της προτίμησης πλέγματος.",
   "discovery.rail.becauseYouLike.action": "Επειδή σας αρέσει η δράση",
