@@ -1168,7 +1168,7 @@ enum DiscCopyOffer {
     Offered,
     /// It is not connected, or does not report that it does.
     NotNow,
-    /// It was revoked and never comes back.
+    /// It was revoked or removed and never comes back.
     Never,
 }
 
@@ -4505,7 +4505,7 @@ impl AppUseCase {
                             Some(refusal::JobReason::DiscCopyGone.code()),
                             Vec::new(),
                             None,
-                            "the worker that holds the title's disc was revoked",
+                            "the worker that holds the title's disc was revoked or removed",
                         )
                         .await?;
                         // It left the order, and the job behind it moved up.
@@ -5839,8 +5839,13 @@ impl AppUseCase {
         worker_id: &str,
     ) -> DiscCopyOffer {
         let Some(view) = views.get(worker_id) else {
-            // A worker Scryer starts is not listed while it is stopped.
-            return DiscCopyOffer::NotNow;
+            // A worker Scryer starts is not listed while it is stopped; any
+            // other is listed for as long as it has a record.
+            return if crate::transcoding::started_workers::is_started_worker_id(worker_id) {
+                DiscCopyOffer::NotNow
+            } else {
+                DiscCopyOffer::Never
+            };
         };
         if view.worker.revoked_at.is_some() {
             return DiscCopyOffer::Never;

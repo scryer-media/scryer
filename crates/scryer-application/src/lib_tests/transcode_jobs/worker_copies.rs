@@ -337,6 +337,59 @@ async fn a_lost_copy_holds_the_title_until_its_disc_is_read_again() {
     assert!(held.f.started().is_empty());
 }
 
+/// Its worker is revoked or removed while it makes a title: that title and the
+/// one that waits are held for their disc, and no other worker is given either.
+#[tokio::test]
+async fn a_worker_revoked_or_removed_during_a_title_holds_the_imports_titles() {
+    for removed in [false, true] {
+        let held = held_disc().await;
+        held.f.pass().await;
+        let running = held.f.started()[0].job_id.clone();
+        let mut jobs = Vec::new();
+        for title in TITLES {
+            jobs.push(held.job_of(title).await.id);
+        }
+        assert!(jobs.contains(&running));
+        let app = &held.f.app;
+        if removed {
+            app.remove_transcode_worker(&held.f.admin, &held.holder)
+                .await
+                .expect("removed");
+        } else {
+            app.revoke_transcode_worker(&held.f.admin, &held.holder)
+                .await
+                .expect("revoked");
+        }
+        held.f.pass().await;
+        held.f.pass().await;
+        for id in jobs {
+            let job = held.f.job(&id).await;
+            assert_eq!(
+                (job.state, job.reason.as_deref(), job.failed_runs),
+                (
+                    TranscodeJobState::Failed,
+                    Some(JobReason::DiscCopyGone.code()),
+                    0
+                ),
+                "removed: {removed}"
+            );
+        }
+        let lost = (
+            DiscImportTitleState::Held,
+            Some(CopyLost::Gone.code().to_string()),
+        );
+        assert_eq!(held.titles().await, [lost.clone(), lost]);
+        assert_eq!(held.f.started().len(), 1, "no other worker was asked");
+        let row = held
+            .imports
+            .optical_import_summary(ID)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(row.unreadable_pending, "the disc is wanted again");
+    }
+}
+
 /// A read that leaves its disc on its worker is whole once the worker says
 /// that it holds every file. Scryer keeps what it said, and no byte of the
 /// disc.
