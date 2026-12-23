@@ -1,18 +1,36 @@
-//! Counts the code that still compares facets by hand instead of asking
-//! [`facet_definition`](super::definition::facet_definition), and keeps every
-//! count from rising.
+//! Finds the code that still compares facets by hand instead of asking
+//! [`facet_definition`](super::definition::facet_definition), and keeps more
+//! from being written.
 //!
 //! A site is one of these, outside tests and migrations:
 //!
 //! - `==` or `!=` against a `MediaFacet` variant, or `.contains(..)` of one;
 //! - a `matches!` that names a variant;
 //! - a match arm, or a `let` pattern, that names a variant;
-//! - a list of two or more variants, or of two or more facet names;
+//! - a list of variants, or of two or more facet names;
 //! - any of the first three with a facet's stored name (`"movie"`,
 //!   `"series"`, `"anime"`) in place of the variant.
 //!
+//! A variant is `MediaFacet::Movie`, `Movie` where a `use` brings it in from
+//! `MediaFacet`, or `Self::Movie` in an `impl` for a type whose name has the
+//! word `Facet` in it.
+//!
+//! Two records are kept. [`BASELINE`] holds how many sites each part of the
+//! source has. `census_sites.txt` holds each site as its file and the text of
+//! the comparison, so a new comparison is seen even when another one went away
+//! in the same change. A site may move within its file.
+//!
 //! The source is read as tokens, so comments and the inside of other strings
-//! never count.
+//! never count. Nothing here knows types, so these are not seen:
+//!
+//! - other enums that mirror a facet, such as `MediaFacetValue::Movie` or
+//!   `ContentType::Anime`, outside an `impl` for a type named after a facet;
+//! - a variant behind a renamed import, a constant, a function or a macro;
+//! - a name searched for in text, such as `.contains("movie")`, or with
+//!   `starts_with`, and a facet looked up in a map keyed by its name;
+//! - other spellings, such as `"movies"`, `"tv"` or `"Movie"`;
+//! - a list with a single facet name;
+//! - a comparison that replaces one with the same text in the same file.
 
 // disk-guard: test, example and build-script code may call the filesystem directly.
 #![allow(clippy::disallowed_methods)]
@@ -20,6 +38,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+
+/// Each remaining site as `file: comparison`, one line for each, in order.
+/// Code that asks the facet's definition instead removes a line; nothing may
+/// add one.
+const SITES: &str = include_str!("census_sites.txt");
 
 /// How many sites each part of the source still has. A part is a crate, or a
 /// top-level module of `scryer-application`. Code that asks the facet's
@@ -30,7 +53,7 @@ const BASELINE: &[(&str, usize)] = &[
     ("scryer-application/catalog", 56),
     ("scryer-application/discovery", 23),
     ("scryer-application/health", 4),
-    ("scryer-application/import", 57),
+    ("scryer-application/import", 58),
     ("scryer-application/indexer_requests", 1),
     ("scryer-application/integration", 5),
     ("scryer-application/library", 61),
@@ -41,6 +64,7 @@ const BASELINE: &[(&str, usize)] = &[
     ("scryer-application/ports", 3),
     ("scryer-application/quality", 8),
     ("scryer-application/rules", 6),
+    ("scryer-application/security", 1),
     ("scryer-application/settings", 2),
     ("scryer-application/subtitles", 7),
     ("scryer-application/transcoding", 1),
@@ -91,8 +115,63 @@ const ALLOWED: &[(&str, Option<&str>, &str)] = &[
         "reads words in release names, which are not facets",
     ),
     (
-        "scryer-infrastructure-identity/src/",
-        None,
+        "scryer-infrastructure-identity/src/external_identity.rs",
+        Some("fn is_video_library"),
+        "reads item kinds as media servers name them, which are not facets",
+    ),
+    (
+        "scryer-infrastructure-identity/src/external_identity.rs",
+        Some("fn plex_catalog_kind"),
+        "reads item kinds as media servers name them, which are not facets",
+    ),
+    (
+        "scryer-infrastructure-identity/src/media_server_posters.rs",
+        Some("fn find_movie_versions"),
+        "reads item kinds as media servers name them, which are not facets",
+    ),
+    (
+        "scryer-infrastructure-identity/src/media_server_posters.rs",
+        Some("fn set_poster_locked"),
+        "reads item kinds as media servers name them, which are not facets",
+    ),
+    (
+        "scryer-infrastructure-identity/src/media_server_posters.rs",
+        Some("fn find_collections"),
+        "reads item kinds as media servers name them, which are not facets",
+    ),
+    (
+        "scryer-infrastructure-identity/src/media_server_posters.rs",
+        Some("fn item_edit_url"),
+        "reads item kinds as media servers name them, which are not facets",
+    ),
+    (
+        "scryer-infrastructure-identity/src/media_server_signals.rs",
+        Some("fn fetch_plex_watched_set"),
+        "reads item kinds as media servers name them, which are not facets",
+    ),
+    (
+        "scryer-infrastructure-identity/src/media_server_signals.rs",
+        Some("fn fetch_plex_history_plays"),
+        "reads item kinds as media servers name them, which are not facets",
+    ),
+    (
+        "scryer-infrastructure-identity/src/media_server_signals.rs",
+        Some("fn normalize_jellyfin_item"),
+        "reads item kinds as media servers name them, which are not facets",
+    ),
+    (
+        "scryer-infrastructure-identity/src/media_server_signals.rs",
+        Some("fn normalize_jellyfin_favorite"),
+        "reads item kinds as media servers name them, which are not facets",
+    ),
+    (
+        "scryer-infrastructure-identity/src/media_server_signals.rs",
+        Some("fn normalize_plex_item"),
+        "reads item kinds as media servers name them, which are not facets",
+    ),
+    (
+        "scryer-infrastructure-identity/src/media_server_signals.rs",
+        Some("fn fold_plex_history_into"),
         "reads item kinds as media servers name them, which are not facets",
     ),
     (
@@ -278,11 +357,29 @@ struct File {
     test_modules: Vec<(String, Option<String>)>,
 }
 
-/// Whether the attribute in `tokens` compiles its item only for tests.
+/// Whether the attribute in `tokens` compiles its item only for tests:
+/// `cfg(test)`, or `cfg(all(..))` with `test` among its terms. An item that a
+/// feature or a platform can turn on as well is product code.
 fn is_test_cfg(tokens: &[Token]) -> bool {
-    tokens.first().is_some_and(|token| token.is_word("cfg"))
-        && tokens.iter().any(|token| token.is_word("test"))
-        && !tokens.iter().any(|token| token.is_word("not"))
+    let partner = partners(tokens);
+    let mut at = 2;
+    if !tokens.first().is_some_and(|token| token.is_word("cfg")) {
+        return false;
+    }
+    if tokens.get(at).is_some_and(|token| token.is_word("all")) {
+        at += 2;
+    }
+    while let Some(token) = tokens.get(at) {
+        if token.is_word("test") {
+            return true;
+        }
+        // The next term, past whatever is inside this one.
+        while tokens.get(at).is_some_and(|token| !token.is(",")) {
+            at = partner[at].max(at) + 1;
+        }
+        at += 1;
+    }
+    false
 }
 
 /// The file's tokens without the items compiled only for tests.
@@ -386,11 +483,96 @@ fn test_module_paths(relative: &str, modules: &[(String, Option<String>)]) -> Ve
 struct Site {
     line: usize,
     what: &'static str,
+    /// The comparison itself, spaced the same however the source is laid out.
+    text: String,
 }
 
 struct Scan<'a> {
     tokens: &'a [Token],
     partner: Vec<usize>,
+    /// Whether each token names a `MediaFacet` variant.
+    variants: Vec<bool>,
+}
+
+/// The source text of `tokens` on one line, with one space between tokens.
+fn text_of(tokens: &[Token]) -> String {
+    let words = tokens.iter().map(|token| match &token.kind {
+        Kind::Ident(word) => word.clone(),
+        Kind::Text(text) => format!("{text:?}"),
+        Kind::Sign(sign) => (*sign).to_string(),
+        Kind::Other => "?".to_string(),
+    });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+fn is_variant_name(token: &Token) -> bool {
+    VARIANTS.iter().any(|variant| token.is_word(variant))
+}
+
+/// Which tokens name a `MediaFacet` variant: after the enum, by themselves
+/// where a `use` brings them in, and after `Self` in an `impl` for a type
+/// named after a facet.
+fn variants(tokens: &[Token], partner: &[usize]) -> Vec<bool> {
+    let after =
+        |at: usize, name: &str| at >= 2 && tokens[at - 1].is("::") && tokens[at - 2].is_word(name);
+    let mut found = (0..tokens.len())
+        .map(|at| is_variant_name(&tokens[at]) && after(at, "MediaFacet"))
+        .collect::<Vec<_>>();
+    for start in 0..tokens.len() {
+        if tokens[start].is_word("use") {
+            let end = (start..tokens.len())
+                .find(|at| tokens[*at].is(";"))
+                .unwrap_or(tokens.len());
+            let Some(names) = (start + 2..end).find(|at| after(*at, "MediaFacet")) else {
+                continue;
+            };
+            let names = &tokens[names..end];
+            // The names hold from the start of the block around the `use` to
+            // its end.
+            let mut open = start;
+            while open > 0 && !tokens[open - 1].is_open() {
+                open = if tokens[open - 1].is_close() {
+                    partner[open - 1].min(open - 1)
+                } else {
+                    open - 1
+                };
+            }
+            let close = open.checked_sub(1).map_or(tokens.len(), |at| partner[at]);
+            for at in (open..start).chain(end..close) {
+                let Kind::Ident(name) = &tokens[at].kind else {
+                    continue;
+                };
+                let brought_in = names[0].is("*") || names.iter().any(|token| token.is_word(name));
+                let is_path_or_field =
+                    at > 0 && (tokens[at - 1].is("::") || tokens[at - 1].is("."));
+                let names_another = tokens
+                    .get(at + 1)
+                    .is_some_and(|next| next.is("::") || next.is("(") || next.is(":"));
+                if brought_in && is_variant_name(&tokens[at]) && !is_path_or_field && !names_another
+                {
+                    found[at] = true;
+                }
+            }
+        } else if tokens[start].is_word("impl") {
+            let Some(open) = (start..tokens.len()).find(|at| tokens[*at].is("{")) else {
+                continue;
+            };
+            let header = &tokens[start..open];
+            let header = header
+                .iter()
+                .position(|token| token.is_word("for"))
+                .map_or(header, |at| &header[at..]);
+            let is_facet_type = header
+                .iter()
+                .any(|token| matches!(&token.kind, Kind::Ident(name) if name.contains("Facet")));
+            if is_facet_type {
+                for at in open..partner[open] {
+                    found[at] |= is_variant_name(&tokens[at]) && after(at, "Self");
+                }
+            }
+        }
+    }
+    found
 }
 
 impl Scan<'_> {
@@ -402,12 +584,8 @@ impl Scan<'_> {
         self.tokens.get(at).is_some_and(|token| token.is_word(word))
     }
 
-    /// Whether the token is the name of a `MediaFacet` variant after its enum.
     fn is_variant(&self, at: usize) -> bool {
-        at >= 2
-            && self.is(at - 1, "::")
-            && self.is_word(at - 2, "MediaFacet")
-            && VARIANTS.iter().any(|variant| self.is_word(at, variant))
+        self.variants.get(at).copied().unwrap_or_default()
     }
 
     fn is_name(&self, at: usize) -> bool {
@@ -436,18 +614,32 @@ impl Scan<'_> {
                 break;
             }
         }
-        if self.is_variant(at + 2) {
+        if self.is_variant(at) || self.is_variant(at + 2) {
             Some("comparison")
         } else {
             self.is_name(at).then_some("comparison with a name")
         }
     }
 
-    /// What the value ending just before `at` is, past the end of a `Some(..)`.
+    /// What the value ending just before `at` is, past conversions such as
+    /// `.as_str()` and the end of a `Some(..)`.
     fn value_before(&self, at: usize) -> Option<&'static str> {
-        let mut last = at.checked_sub(1)?;
+        const CONVERSIONS: [&str; 6] =
+            ["as_ref", "as_str", "clone", "into", "to_owned", "to_string"];
+        let past_conversions = |mut last: usize| {
+            while last >= 4
+                && self.is(last, ")")
+                && self.is(last - 1, "(")
+                && self.is(last - 3, ".")
+                && CONVERSIONS.iter().any(|name| self.is_word(last - 2, name))
+            {
+                last -= 4;
+            }
+            last
+        };
+        let mut last = past_conversions(at.checked_sub(1)?);
         if self.is(last, ")") {
-            last = last.checked_sub(1)?;
+            last = past_conversions(last.checked_sub(1)?);
         }
         if self.is_variant(last) {
             Some("comparison")
@@ -478,6 +670,86 @@ impl Scan<'_> {
             .find(|at| self.is_word(*at, "if"))
             .unwrap_or(arrow);
         start..end
+    }
+
+    /// Where the value that ends just before `end` starts.
+    fn value_start(&self, end: usize) -> usize {
+        const KEYWORDS: [&str; 7] = ["else", "if", "in", "let", "match", "return", "while"];
+        let mut at = end;
+        loop {
+            while at > 0 && (self.is(at - 1, ")") || self.is(at - 1, "]")) {
+                at = self.partner[at - 1].min(at - 1);
+            }
+            let is_word = at > 0
+                && !matches!(self.tokens[at - 1].kind, Kind::Sign(_))
+                && !KEYWORDS.iter().any(|word| self.is_word(at - 1, word));
+            at -= usize::from(is_word);
+            if at > 0 && (self.is(at - 1, ".") || self.is(at - 1, "::")) {
+                at -= 1;
+            } else {
+                return at;
+            }
+        }
+    }
+
+    /// Where the value that starts at `at` ends.
+    fn value_end(&self, mut at: usize) -> usize {
+        while self.is(at, "&") || self.is(at, "*") {
+            at += 1;
+        }
+        loop {
+            at += 1;
+            while self.is(at, "(") || self.is(at, "[") {
+                at = self.partner[at].max(at) + 1;
+            }
+            if self.is(at, ".") || self.is(at, "::") {
+                at += 1;
+            } else {
+                return at.min(self.tokens.len());
+            }
+        }
+    }
+
+    /// The `match` and its subject around the arm whose pattern starts at `at`.
+    fn match_around(&self, mut at: usize) -> Range<usize> {
+        while at > 0 && !self.tokens[at - 1].is_open() {
+            at = if self.tokens[at - 1].is_close() {
+                self.partner[at - 1].min(at - 1)
+            } else {
+                at - 1
+            };
+        }
+        let end = at.saturating_sub(1);
+        let mut start = end;
+        while start > 0 && !self.is_word(start, "match") {
+            let before = &self.tokens[start - 1];
+            if before.is(";") || before.is_open() || before.is("}") {
+                return end..end;
+            }
+            start = self.partner[start - 1].min(start - 1);
+        }
+        start..end
+    }
+
+    /// The text of the comparison found at `at`.
+    fn text_at(&self, at: usize) -> String {
+        if self.is(at, "=>") {
+            let pattern = self.arm_pattern(at);
+            let subject = text_of(&self.tokens[self.match_around(pattern.start)]);
+            return format!("{subject} {{ {} }}", text_of(&self.tokens[pattern]));
+        }
+        let range = if self.is(at, "==") || self.is(at, "!=") {
+            self.value_start(at)..self.value_end(at + 1)
+        } else if self.is(at, "[") {
+            at..self.partner[at] + 1
+        } else if self.is_word(at, "let") {
+            at..self.let_end(at)
+        } else if self.is_word(at, "matches") {
+            at..self.partner[at + 2] + 1
+        } else {
+            self.value_start(at + 1)..self.partner[at + 1] + 1
+        };
+        text_of(&self.tokens[range])
     }
 
     fn sites(&self) -> Vec<Site> {
@@ -517,6 +789,7 @@ impl Scan<'_> {
                 found.push(Site {
                     line: self.tokens[at].line,
                     what,
+                    text: self.text_at(at),
                 });
             }
         }
@@ -531,7 +804,8 @@ impl Scan<'_> {
         }
     }
 
-    fn let_pattern(&self, at: usize) -> Option<&'static str> {
+    /// Where the pattern of the `let` at `at` ends.
+    fn let_end(&self, at: usize) -> usize {
         let mut end = at + 1;
         while end < self.tokens.len()
             && !self.is(end, "=")
@@ -540,7 +814,11 @@ impl Scan<'_> {
         {
             end = self.partner[end].max(end) + 1;
         }
-        self.pattern_of(at + 1..end)
+        end.min(self.tokens.len())
+    }
+
+    fn let_pattern(&self, at: usize) -> Option<&'static str> {
+        self.pattern_of(at + 1..self.let_end(at))
     }
 
     fn list_at(&self, at: usize) -> Option<&'static str> {
@@ -550,7 +828,11 @@ impl Scan<'_> {
             return None;
         }
         let count = |test: &dyn Fn(usize) -> bool| (at..end).filter(|at| test(*at)).count();
-        if count(&|at| self.is_variant(at)) >= 2 {
+        // One variant is a list when nothing else is in it.
+        let only_variant = self.value_end(at + 1) == end
+            && (at + 1..end).all(|at| !self.is(at, "("))
+            && self.is_variant(end - 1);
+        if only_variant || count(&|at| self.is_variant(at)) >= 2 {
             Some("list")
         } else {
             (count(&|at| self.is_name(at)) >= 2).then_some("list of names")
@@ -559,9 +841,11 @@ impl Scan<'_> {
 }
 
 fn sites(tokens: &[Token]) -> Vec<Site> {
+    let partner = partners(tokens);
     Scan {
         tokens,
-        partner: partners(tokens),
+        variants: variants(tokens, &partner),
+        partner,
     }
     .sites()
 }
@@ -582,7 +866,7 @@ fn without_block(tokens: &[Token], header: &str) -> Option<Vec<Token>> {
         .find(|at| tokens[*at].is("{") || tokens[*at].is("=") || tokens[*at].is(";"))?;
     let open = (value..tokens.len()).find(|at| tokens[*at].is("{") || tokens[*at].is("["))?;
     let end = partner[open];
-    Some([&tokens[..start], &tokens[end..]].concat())
+    Some([&tokens[..start], &tokens[end + 1..]].concat())
 }
 
 fn crates_dir() -> PathBuf {
@@ -624,8 +908,15 @@ fn part_of(relative: &str) -> String {
     format!("{name}/{}", module.trim_end_matches(".rs"))
 }
 
-/// Every site by part, as `file:line: what`.
-fn census() -> BTreeMap<String, Vec<String>> {
+struct Found {
+    /// `file:line: what`.
+    place: String,
+    /// `file: comparison`, as `census_sites.txt` holds it.
+    site: String,
+}
+
+/// Every site by part.
+fn census() -> BTreeMap<String, Vec<Found>> {
     let crates = crates_dir();
     let mut paths = Vec::new();
     for entry in std::fs::read_dir(&crates).expect("read crates").flatten() {
@@ -669,16 +960,34 @@ fn census() -> BTreeMap<String, Vec<String>> {
             }
         }
     }
-    let mut found = BTreeMap::<String, Vec<String>>::new();
+    let mut found = BTreeMap::<String, Vec<Found>>::new();
     for (relative, tokens) in &files {
         for site in sites(tokens) {
-            found
-                .entry(part_of(relative))
-                .or_default()
-                .push(format!("{relative}:{}: {}", site.line, site.what));
+            found.entry(part_of(relative)).or_default().push(Found {
+                place: format!("{relative}:{}: {}", site.line, site.what),
+                site: format!("{relative}: {}", site.text),
+            });
         }
     }
     found
+}
+
+/// What is in `left` more often than in `right`.
+fn surplus<'a>(
+    left: impl Iterator<Item = &'a str>,
+    right: impl Iterator<Item = &'a str>,
+) -> Vec<&'a str> {
+    let mut counts = BTreeMap::<&str, isize>::new();
+    for site in left {
+        *counts.entry(site).or_default() += 1;
+    }
+    for site in right {
+        *counts.entry(site).or_default() -= 1;
+    }
+    counts
+        .into_iter()
+        .flat_map(|(site, count)| (0..count).map(move |_| site))
+        .collect()
 }
 
 #[test]
@@ -691,22 +1000,42 @@ fn facets_are_compared_by_hand_no_more_than_before() {
         .chain(found.keys().map(String::as_str))
         .collect::<BTreeSet<_>>();
     let mut problems = Vec::new();
+
+    let sites = || found.values().flatten().map(|found| found.site.as_str());
+    let added = surplus(sites(), SITES.lines());
+    if !added.is_empty() {
+        let places = found
+            .values()
+            .flatten()
+            .filter(|found| added.contains(&found.site.as_str()))
+            .map(|found| found.place.as_str())
+            .collect::<Vec<_>>();
+        problems.push(format!(
+            "These comparisons are not in census_sites.txt. Ask facet_definition(..) instead; add \
+             a field there if no question fits:\n{}\nThey are among:\n  {}",
+            added.join("\n"),
+            places.join("\n  ")
+        ));
+    }
+    let removed = surplus(SITES.lines(), sites());
+    if !removed.is_empty() {
+        problems.push(format!(
+            "These comparisons are gone. Remove their lines from census_sites.txt so they cannot \
+             come back:\n{}",
+            removed.join("\n")
+        ));
+    }
     for part in parts {
-        let sites = found.get(part).map_or(&[][..], Vec::as_slice);
+        let count = found.get(part).map_or(0, Vec::len);
         let allowed = baseline.get(part).copied().unwrap_or_default();
-        if sites.len() > allowed {
+        if count > allowed {
             problems.push(format!(
-                "{part} compares facets by hand in {} places, {allowed} before. Ask \
-                 facet_definition(..) instead; add a field there if no question fits:\n  {}",
-                sites.len(),
-                sites.join("\n  ")
+                "{part} compares facets by hand in {count} places, {allowed} before."
             ));
-        } else if sites.len() < allowed {
+        } else if count < allowed {
             problems.push(format!(
-                "{part} is down to {} places from {allowed}. Lower its BASELINE to {} so the \
-                 count cannot rise again.",
-                sites.len(),
-                sites.len()
+                "{part} is down to {count} places from {allowed}. Lower its BASELINE to {count}, \
+                 or remove its line at 0."
             ));
         }
     }
@@ -756,6 +1085,33 @@ fn the_census_sees_each_way_to_compare_a_facet() {
             "pattern on a name",
         ),
         ("[\"movie\", \"series\"]", "list of names"),
+        ("MediaFacet::Movie.as_str() == x", "comparison"),
+        (
+            "Some(MediaFacet::Movie.as_str().to_string()) != x",
+            "comparison",
+        ),
+        ("&[MediaFacet::Anime]", "list"),
+        ("use a::MediaFacet::*; fn b() { f == Movie }", "comparison"),
+        (
+            "fn b() { use MediaFacet::{Anime, Series}; match f { Anime => 1, _ => 2 } }",
+            "pattern",
+        ),
+        (
+            "use MediaFacet::Movie; fn b() { if Some(Movie) == f {} }",
+            "comparison",
+        ),
+        (
+            "impl MediaFacet { fn a(&self) { *self == Self::Movie } }",
+            "comparison",
+        ),
+        (
+            "impl Named for OtherFacet { fn a(self) { matches!(self, Self::Anime) } }",
+            "matches!",
+        ),
+        (
+            "#[cfg(any(test, feature = \"x\"))] fn a() { f == MediaFacet::Movie }",
+            "comparison",
+        ),
     ] {
         assert_eq!(kinds(source), [expected], "{source}");
     }
@@ -774,7 +1130,14 @@ fn the_census_counts_only_product_code_that_decides_on_a_facet() {
         "let quote = '\"'; let name = \"movie\";",
         "#[cfg(test)] mod tests { fn a() { f == MediaFacet::Movie } }",
         "#[cfg(test)] #[allow(unused)] fn a() -> bool { f == MediaFacet::Movie }",
-        "#[cfg(any(test, feature = \"x\"))] use a::b; ",
+        "#[cfg(all(unix, test))] fn a() { f == MediaFacet::Movie }",
+        "fn b() { use MediaFacet::*; } fn c() { f == Movie }",
+        "use MediaFacet::*; let title = Title { facet: Movie, kind: Kind::Movie };",
+        "use MediaFacet::Movie; f == Anime",
+        "impl Kind { fn a(self) { self == Self::Movie } }",
+        "impl From<MediaFacet> for Kind { fn from(f: MediaFacet) { matches!(k, Self::Movie) } }",
+        "vec![Title { facet: MediaFacet::Movie }]",
+        "vec![title(MediaFacet::Movie)]",
         "#![cfg(test)] fn a() { f == MediaFacet::Movie }",
     ] {
         assert_eq!(kinds(source), Vec::<&str>::new(), "{source}");
@@ -786,6 +1149,63 @@ fn the_census_counts_only_product_code_that_decides_on_a_facet() {
     assert_eq!(
         kinds("#[cfg(test)] fn a() {} fn b() { f == MediaFacet::Movie }"),
         ["comparison"]
+    );
+}
+
+#[test]
+fn the_census_tells_one_comparison_from_another() {
+    let text = |source: &str| {
+        sites(&product_code(source).tokens)
+            .into_iter()
+            .map(|site| site.text)
+            .collect::<Vec<_>>()
+    };
+    for (source, expected) in [
+        (
+            "if a && title.facet() == MediaFacet::Movie || b {}",
+            "title . facet ( ) == MediaFacet :: Movie",
+        ),
+        (
+            "if x\n    .as_deref()\n    != Some(\"anime\") {}",
+            "x . as_deref ( ) != Some ( \"anime\" )",
+        ),
+        (
+            "let a = MediaFacet::Series.as_str() == b;",
+            "MediaFacet :: Series . as_str ( ) == b",
+        ),
+        (
+            "kinds(a).contains(&MediaFacet::Anime)",
+            "kinds ( a ) . contains ( & MediaFacet :: Anime )",
+        ),
+        (
+            "if !matches!(f, MediaFacet::Anime) {}",
+            "matches ! ( f , MediaFacet :: Anime )",
+        ),
+        (
+            "match a.b(c) { X => { 1 } MediaFacet::Movie if d => 2, _ => 3 }",
+            "match a . b ( c ) { MediaFacet :: Movie }",
+        ),
+        (
+            "if let Some(MediaFacet::Movie) = f {}",
+            "let Some ( MediaFacet :: Movie )",
+        ),
+        ("for f in [MediaFacet::Movie] {}", "[ MediaFacet :: Movie ]"),
+    ] {
+        assert_eq!(text(source), [expected], "{source}");
+    }
+}
+
+#[test]
+fn a_new_comparison_is_seen_behind_a_removed_one() {
+    let recorded = ["a.rs: x", "a.rs: x", "a.rs: y"];
+    let found = ["a.rs: x", "a.rs: y", "a.rs: z"];
+    assert_eq!(
+        surplus(found.into_iter(), recorded.into_iter()),
+        ["a.rs: z"]
+    );
+    assert_eq!(
+        surplus(recorded.into_iter(), found.into_iter()),
+        ["a.rs: x"]
     );
 }
 
