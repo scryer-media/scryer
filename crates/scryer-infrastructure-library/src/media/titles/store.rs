@@ -2352,7 +2352,7 @@ impl TitleRepository for TitleStore {
         self.titles_for_matching_by_ids(&ids).await
     }
 
-    async fn monitored_library_scopes(&self) -> AppResult<Vec<(String, String)>> {
+    async fn monitored_library_scopes(&self) -> AppResult<Vec<(String, MediaFacet)>> {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             "SELECT DISTINCT library_id, facet FROM titles WHERE monitored = TRUE \
@@ -2370,9 +2370,9 @@ impl TitleRepository for TitleStore {
             let library_id = row
                 .opt_text("library_id")?
                 .unwrap_or_else(|| scryer_domain::default_library_id_for_facet(&facet));
-            scopes.push((library_id, facet.as_str().to_string()));
+            scopes.push((library_id, facet));
         }
-        scopes.sort();
+        scryer_application::sort_library_scopes(&mut scopes);
         scopes.dedup();
         Ok(scopes)
     }

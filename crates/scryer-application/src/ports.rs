@@ -1973,6 +1973,11 @@ pub fn title_name_candidates(title: &Title) -> Vec<TitleNameCandidate> {
         .collect()
 }
 
+/// Orders library scopes by library id, then by the facet's stored name.
+pub fn sort_library_scopes(scopes: &mut [(String, MediaFacet)]) {
+    scopes.sort_by(|a, b| (a.0.as_str(), a.1.as_str()).cmp(&(b.0.as_str(), b.1.as_str())));
+}
+
 /// The in-memory half of the candidate-discovery port.
 ///
 /// Repositories with no projection behind them — the null repository, the test
@@ -3029,15 +3034,15 @@ pub trait TitleRepository: Send + Sync {
     /// The distinct (library, facet) scopes that hold at least one monitored
     /// title. The RSS cycle resolves indexer routing per scope, and used to
     /// derive them by reading every title row in the catalog.
-    async fn monitored_library_scopes(&self) -> AppResult<Vec<(String, String)>> {
+    async fn monitored_library_scopes(&self) -> AppResult<Vec<(String, MediaFacet)>> {
         let mut scopes = self
             .list_for_matching(None, None)
             .await?
             .into_iter()
             .filter(|title| title.monitored)
-            .map(|title| (title.library_id.clone(), title.facet.as_str().to_string()))
+            .map(|title| (title.library_id, title.facet))
             .collect::<Vec<_>>();
-        scopes.sort();
+        sort_library_scopes(&mut scopes);
         scopes.dedup();
         Ok(scopes)
     }

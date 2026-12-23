@@ -908,8 +908,8 @@ pub use ports::{
 pub use ports::{
     ConnectionPlaybackActivity, MediaServerPlaybackProbe, PlaybackActivitySnapshot,
     PlaybackProbeStatus, PlayingMedia, lookup_keys_claimed_by_others, name_candidates_in_bucket,
-    title_lookup_forms, titles_matching_external_id, titles_matching_lookup_key_shapes,
-    titles_matching_lookup_keys,
+    sort_library_scopes, title_lookup_forms, titles_matching_external_id,
+    titles_matching_lookup_key_shapes, titles_matching_lookup_keys,
 };
 pub use quality::release_parser::{
     AudioCodec, ExternalIdSource, ParsedEpisodeMetadata, ParsedEpisodeReleaseType,

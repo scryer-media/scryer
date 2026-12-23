@@ -327,7 +327,11 @@ async fn assert_title_matching_port(catalog: &TitleStore) -> AppResult<()> {
     }
 
     // --- monitored scopes -------------------------------------------------
-    let scopes = TitleRepository::monitored_library_scopes(catalog).await?;
+    let scopes = TitleRepository::monitored_library_scopes(catalog)
+        .await?
+        .into_iter()
+        .map(|(library_id, facet)| (library_id, facet.as_str().to_string()))
+        .collect::<Vec<_>>();
     assert!(
         scopes.contains(&(
             scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
