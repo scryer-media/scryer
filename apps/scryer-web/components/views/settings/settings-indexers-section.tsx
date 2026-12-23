@@ -62,6 +62,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatUiRelativeTime } from "@/lib/utils/date-format";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useSubsystemOffered } from "@/lib/subsystems/use-subsystems";
 import { visibleIndexerConfigFields } from "@/lib/types";
@@ -521,32 +522,6 @@ function ManagedIndexerRateLimitsForm({
   );
 }
 
-function formatRelativeTime(isoDate: string): string {
-  const date = new Date(isoDate);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const absDiffMs = Math.abs(diffMs);
-  const isFuture = diffMs < 0;
-
-  const minutes = Math.floor(absDiffMs / 60_000);
-  const hours = Math.floor(absDiffMs / 3_600_000);
-  const days = Math.floor(absDiffMs / 86_400_000);
-
-  let relative: string;
-  if (minutes < 1) relative = "just now";
-  else if (minutes < 60) relative = `${minutes}m ago`;
-  else if (hours < 24) relative = `${hours}h ago`;
-  else relative = `${days}d ago`;
-
-  if (isFuture) {
-    if (minutes < 60) relative = `in ${minutes}m`;
-    else if (hours < 24) relative = `in ${hours}h`;
-    else relative = `in ${days}d`;
-  }
-
-  return relative;
-}
-
 function IndexerStatusCell({
   indexer,
   onOpenErrorHistory,
@@ -568,7 +543,7 @@ function IndexerStatusCell({
           title={indexer.disabledUntil}
         >
           {t("settings.indexerDisabledUntil", {
-            time: formatRelativeTime(indexer.disabledUntil),
+            time: formatUiRelativeTime(indexer.disabledUntil),
           })}
         </span>
       );
@@ -587,7 +562,7 @@ function IndexerStatusCell({
         title={t("settings.indexerCoolingDownHelp")}
       >
         {t("settings.indexerCoolingDownUntil", {
-          time: formatRelativeTime(indexer.rateLimitedUntil),
+          time: formatUiRelativeTime(indexer.rateLimitedUntil),
         })}
       </span>
     );
@@ -595,7 +570,7 @@ function IndexerStatusCell({
 
   if (indexer.lastErrorAt) {
     const content = t("settings.indexerLastError", {
-      time: formatRelativeTime(indexer.lastErrorAt),
+      time: formatUiRelativeTime(indexer.lastErrorAt),
     });
     if (onOpenErrorHistory) {
       return (
@@ -631,7 +606,7 @@ function IndexerStatusCell({
     return (
       <span className="text-muted-foreground" title={indexer.lastQueryAt}>
         {t("settings.indexerLastSearched", {
-          time: formatRelativeTime(indexer.lastQueryAt),
+          time: formatUiRelativeTime(indexer.lastQueryAt),
         })}
       </span>
     );

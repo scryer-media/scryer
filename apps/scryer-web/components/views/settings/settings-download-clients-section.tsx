@@ -65,6 +65,7 @@ import {
   recordMenuItem,
   useRecordMenuGesture,
 } from "@/components/views/settings/record-menu";
+import { formatUiRelativeTime } from "@/lib/utils/date-format";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   DownloadClientRecord,
@@ -108,22 +109,6 @@ function DownloadClientActionButton({
   );
 }
 
-function formatRelativeTime(isoDate: string): string {
-  const date = new Date(isoDate);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const isFuture = diffMs < 0;
-  const absMs = Math.abs(diffMs);
-  const minutes = Math.max(1, Math.floor(absMs / 60000));
-  const hours = Math.floor(absMs / 3600000);
-  const days = Math.floor(absMs / 86400000);
-
-  const amount =
-    minutes < 60 ? `${minutes}m` : hours < 24 ? `${hours}h` : `${days}d`;
-
-  return isFuture ? `in ${amount}` : `${amount} ago`;
-}
-
 function DownloadClientStatusCell({
   client,
 }: {
@@ -153,7 +138,7 @@ function DownloadClientStatusCell({
     return (
       <span title={client.lastSeenAt}>
         {t("settings.downloadClientLastSeen", {
-          time: formatRelativeTime(client.lastSeenAt),
+          time: formatUiRelativeTime(client.lastSeenAt),
         })}
       </span>
     );
