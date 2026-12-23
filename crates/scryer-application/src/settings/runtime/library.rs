@@ -871,15 +871,22 @@ impl AppUseCase {
         label: &str,
         replacement: Option<&str>,
     ) -> AppResult<u64> {
-        let library_ids = self
-            .services
-            .catalog
-            .libraries
+        let libraries = &self.services.catalog.libraries;
+        let mut library_ids = libraries
             .list(None)
             .await?
             .into_iter()
             .map(|library| library.id)
             .collect::<Vec<_>>();
+        // A library whose facet cannot be read keeps its settings, so its tags
+        // follow the registry too.
+        library_ids.extend(
+            libraries
+                .list_unreadable()
+                .await?
+                .into_iter()
+                .map(|library| library.id),
+        );
         if library_ids.is_empty() {
             return Ok(0);
         }

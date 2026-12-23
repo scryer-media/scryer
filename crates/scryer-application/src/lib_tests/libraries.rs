@@ -4686,3 +4686,47 @@ async fn a_library_holding_an_unreadable_title_is_not_deleted() {
         fixture.assert_nothing_removed(&before).await;
     }
 }
+
+#[tokio::test]
+async fn an_unreadable_librarys_default_tags_follow_the_registry() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let libraries = MockLibraryRepo::default();
+    libraries
+        .unreadable
+        .lock()
+        .await
+        .push(crate::UnreadableLibrary {
+            id: "ashen-library".to_string(),
+            name: "Ashen Library".to_string(),
+            root_paths: vec!["/srv/ashen/media".to_string()],
+        });
+    let (app, user) = bootstrap();
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_settings(settings.clone())
+            .with_libraries(Arc::new(libraries))
+    });
+    let key = (
+        crate::SETTINGS_SCOPE_SYSTEM.to_string(),
+        crate::DEFAULT_TITLE_TAGS_KEY.to_string(),
+        Some("ashen-library".to_string()),
+    );
+    settings
+        .values
+        .lock()
+        .await
+        .insert(key.clone(), r#"["night-shelf","ember-remux"]"#.to_string());
+    let tag = app
+        .create_title_tag_definition(&user, "ember-remux", None)
+        .await
+        .expect("define tag");
+
+    app.update_title_tag_definition(&user, &tag.id, Some("uhd-remux".into()), None)
+        .await
+        .expect("rename tag");
+
+    assert_eq!(
+        settings.values.lock().await.get(&key).map(String::as_str),
+        Some(r#"["night-shelf","uhd-remux"]"#)
+    );
+}
