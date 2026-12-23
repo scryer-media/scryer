@@ -20,6 +20,19 @@ use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreData
 
 /// Ids one `IN (...)` statement binds when the whole list does not fit.
 const ID_CHUNK: usize = 900;
+/// The rows whose stored facet this build can read. The few others are found
+/// once, by the gaps between the known facets in the due index, so a count of
+/// a library still reads only its own index.
+const READABLE_FACET_SQL: &str = "media_file_id NOT IN (SELECT unreadable.media_file_id \
+     FROM subtitle_missing unreadable \
+     WHERE unreadable.monitored = TRUE \
+       AND (unreadable.facet < 'anime' \
+        OR (unreadable.facet > 'anime' AND unreadable.facet < 'movie') \
+        OR (unreadable.facet > 'movie' AND unreadable.facet < 'series') \
+        OR unreadable.facet > 'series') \
+       AND LOWER(unreadable.facet) NOT IN ('anime', 'movie', 'series'))";
+/// The same condition for the OCR reads, which read each row they consider.
+const READABLE_OCR_FACET_SQL: &str = "LOWER(facet) IN ('anime', 'movie', 'series')";
 /// Marks one `DELETE` clears: two binds each.
 const MARK_CHUNK: usize = 400;
 
@@ -513,6 +526,7 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                    LEFT JOIN titles t ON t.id = m.title_id
                    LEFT JOIN media_files f ON f.id = m.media_file_id
                   WHERE m.library_id = {{}} AND m.monitored = {{}} {ocr} {keyset}
+                    AND m.{READABLE_FACET_SQL}
                   ORDER BY m.sort_title, m.media_file_id
                   LIMIT {{}}"
             );
@@ -562,7 +576,8 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
             args.push(SqlArg::Bool(true));
             let sql = format!(
                 "SELECT COUNT(*) AS total FROM subtitle_missing
-                  WHERE library_id IN ({}) AND monitored = {{}} {ocr}",
+                  WHERE library_id IN ({}) AND monitored = {{}} {ocr}
+                    AND {READABLE_FACET_SQL}",
                 placeholders(chunk.len())
             );
             total += SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &args)
@@ -617,6 +632,7 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
             "SELECT {MISSING_COLUMNS}
                FROM subtitle_missing
               WHERE ocr_state = '{state}' AND monitored = {{}} {skip} {keyset}
+                AND {READABLE_OCR_FACET_SQL}
               ORDER BY ocr_state, media_file_id
               LIMIT {{}}"
         );
@@ -631,7 +647,8 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
         let state = state.as_str();
         let sql = format!(
             "SELECT COUNT(*) AS total FROM subtitle_missing
-              WHERE ocr_state = '{state}' AND monitored = {{}}"
+              WHERE ocr_state = '{state}' AND monitored = {{}}
+                AND {READABLE_OCR_FACET_SQL}"
         );
         SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &[SqlArg::Bool(true)])
             .await?

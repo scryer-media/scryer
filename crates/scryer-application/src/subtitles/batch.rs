@@ -23,7 +23,7 @@ enum SubtitleBatchPlan {
 }
 
 /// One file a batch searches, and its title.
-struct BatchFile {
+pub(crate) struct BatchFile {
     title_id: String,
     media_file_id: String,
 }
@@ -520,7 +520,7 @@ impl AppUseCase {
     /// The first files of the Wanted list in these libraries that `ocr`
     /// keeps, in list order, at most one batch's worth. A facet turned off
     /// for the instance is left out.
-    async fn missing_batch_files(
+    pub(crate) async fn missing_batch_files(
         &self,
         library_ids: &[String],
         ocr: crate::subtitles::missing::SubtitleMissingOcrFilter,
@@ -549,7 +549,7 @@ impl AppUseCase {
                 page.into_iter()
                     .filter(|entry| {
                         scryer_domain::MediaFacet::parse(&entry.row.facet)
-                            .is_none_or(|facet| !disabled.contains(&facet))
+                            .is_some_and(|facet| !disabled.contains(&facet))
                     })
                     .map(|entry| BatchFile {
                         title_id: entry.row.title_id,

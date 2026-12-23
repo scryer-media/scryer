@@ -1275,6 +1275,10 @@ pub fn rebuild_scope(library_id: Option<&str>) -> String {
     library_id.map_or_else(|| "all".to_string(), |id| format!("library:{id}"))
 }
 
+fn facet_readable(row: &SubtitleMissingRow) -> bool {
+    scryer_domain::MediaFacet::from_stored(&row.facet).is_ok()
+}
+
 #[async_trait]
 impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
     async fn list_subtitle_profiles(&self) -> AppResult<Vec<SubtitleLanguageProfile>> {
@@ -1491,7 +1495,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .missing
             .values()
             .filter(|row| row.monitored && library_ids.contains(&row.library_id))
-            .filter(|row| ocr.keeps(row.ocr_state))
+            .filter(|row| ocr.keeps(row.ocr_state) && facet_readable(row))
             .filter(|row| {
                 after.is_none_or(|after| {
                     key(row)
@@ -1539,7 +1543,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .missing
             .values()
             .filter(|row| row.monitored && library_ids.contains(&row.library_id))
-            .filter(|row| ocr.keeps(row.ocr_state))
+            .filter(|row| ocr.keeps(row.ocr_state) && facet_readable(row))
             .count() as i64)
     }
 
@@ -1567,7 +1571,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .state()
             .missing
             .values()
-            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state))
+            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state) && facet_readable(row))
             .filter(|row| !skip_facets.contains(&row.facet))
             .filter(|row| after.is_none_or(|after| row.media_file_id.as_str() > after))
             .cloned()
@@ -1585,7 +1589,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .state()
             .missing
             .values()
-            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state))
+            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state) && facet_readable(row))
             .count() as i64)
     }
 

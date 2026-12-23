@@ -1884,6 +1884,52 @@ async fn subtitle_missing_batch_asks_for_the_episode_a_series_file_is_linked_to(
     );
 }
 
+/// A stored row whose facet cannot be read is not searched for.
+#[tokio::test]
+async fn subtitle_missing_batch_leaves_out_a_row_with_an_unreadable_facet() {
+    let (fixture, title_id, _) = seed_subtitle_batch_linking(1).await;
+    let title = fixture
+        .app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&title_id)
+        .await
+        .unwrap()
+        .unwrap();
+    fixture
+        .app
+        .services
+        .workflow
+        .subtitle_wanted
+        .apply_subtitle_missing_changes(
+            &[crate::subtitles::missing::SubtitleMissingRow {
+                media_file_id: fixture.series_media_file_id.clone(),
+                title_id: title_id.clone(),
+                library_id: title.library_id.clone(),
+                facet: "synthetic-facet".to_string(),
+                monitored: true,
+                sort_title: title.name.clone(),
+                missing: vec![wanted("swe")],
+                due_at: crate::subtitles::missing::due_now(),
+                ocr_state: None,
+                ocr_failure_reason: None,
+            }],
+            &[],
+        )
+        .await
+        .unwrap();
+    let files = fixture
+        .app
+        .missing_batch_files(
+            std::slice::from_ref(&title.library_id),
+            crate::subtitles::missing::SubtitleMissingOcrFilter::Any,
+        )
+        .await
+        .unwrap();
+    assert!(files.is_empty());
+}
+
 /// A file linked to two episodes is for no single one: the batch asks for
 /// none and leaves the episode to the release name.
 #[tokio::test]
