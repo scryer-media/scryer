@@ -107,7 +107,8 @@ test("a browse title resolves from its key and leaves unknown keys to the caller
   assert.equal(discoveryBrowseLabelTitle("time-travel", t), "Time Travel");
   assert.equal(discoveryBrowseLabelTitle("not-a-rail-label", t), null);
   assert.equal(discoveryBrowseLabelTitle(undefined, t), null);
-  assert.equal(discoverySectionIsBrowse({ sectionType: "browse_genre" }), true);
-  assert.equal(discoverySectionIsBrowse({ sectionType: "BROWSE_THEME" }), true);
-  assert.equal(discoverySectionIsBrowse({ sectionType: "FOR_YOU" }), false);
+  assert.equal(discoverySectionIsBrowse({ kind: "BROWSE_GENRE" }), true);
+  assert.equal(discoverySectionIsBrowse({ kind: "BROWSE_THEME" }), true);
+  assert.equal(discoverySectionIsBrowse({ kind: "FOR_YOU" }), false);
+  assert.equal(discoverySectionIsBrowse({ kind: null }), false);
 });

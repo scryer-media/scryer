@@ -313,6 +313,84 @@ pub struct DiscoveryHomeCardsPayload {
     pub can_view_personalized: bool,
 }
 
+/// What a discovery section shows.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum DiscoverySectionKindValue {
+    /// Trending across the metadata sources.
+    TrendingNow,
+    /// Popular at the moment.
+    PopularRightNow,
+    /// Popular titles close to the library.
+    PopularForYou,
+    /// Popular movies.
+    PopularMovies,
+    /// Popular series.
+    PopularSeries,
+    /// Movies that are not out yet.
+    UpcomingMovies,
+    /// Series that are not out yet.
+    UpcomingSeries,
+    /// Anime of the next season.
+    UpcomingNextSeason,
+    /// Talked-about titles close to the library.
+    HypeFromYourLibrary,
+    /// Titles that are not out yet and are close to the library.
+    UpcomingYouMayLike,
+    /// Titles related to the library.
+    BecauseOfYourLibrary,
+    /// Titles missing from collections the library has begun.
+    CompleteTheCollection,
+    /// Popular with anime viewers.
+    PopularWithAnimeFans,
+    /// Anime popular this week.
+    AnimeThisWeek,
+    /// The current season's leading anime.
+    AnimeSeasonStandouts,
+    /// The most awaited anime.
+    MostAnticipatedAnime,
+    /// Popular over the years.
+    EvergreenPopular,
+    /// Highly rated titles close to the library.
+    TopRatedForYou,
+    /// Recently released on streaming services.
+    NewOnStreaming,
+    /// Recently released on disc.
+    NewOnPhysical,
+    /// Picked by editors.
+    Curated,
+    /// The viewer's own watchlist.
+    FromYourWatchlist,
+    /// Titles sharing a theme the library favours.
+    BecauseYouLikeTag,
+    /// Titles sharing a genre the library favours.
+    BecauseYouLikeGenre,
+    /// The week's leading movies.
+    TopMoviesThisWeek,
+    /// The week's leading series.
+    TopSeriesThisWeek,
+    /// The week's leading anime.
+    TopAnimeThisWeek,
+    /// Highly rated titles.
+    TopRated,
+    /// Recommendations without a more specific reason.
+    ForYou,
+    /// Every title of one genre.
+    BrowseGenre,
+    /// Every title of one theme.
+    BrowseTheme,
+    /// Every title.
+    BrowseAll,
+    /// Retired: titles related to one library title.
+    BecauseYouHave,
+    /// Retired: recommended movies.
+    MoviesForYou,
+    /// Retired: recommended series.
+    SeriesForYou,
+    /// Retired: recommended anime.
+    AnimeForYou,
+}
+
 #[derive(SimpleObject, Clone)]
 /// A titled discovery home section with its source surface, total count, and bounded items.
 pub struct DiscoveryHomeSectionPayload {
@@ -320,6 +398,9 @@ pub struct DiscoveryHomeSectionPayload {
     pub section_id: String,
     /// Section classification value.
     pub section_type: String,
+    /// `sectionType` as a closed set, or null for a type this version does not
+    /// know.
+    pub kind: Option<DiscoverySectionKindValue>,
     /// Human-readable section title.
     pub title: String,
     /// Whether this section is public, personalized, or mixed.
@@ -538,6 +619,9 @@ pub struct DiscoverySectionPayload {
     pub section_id: String,
     /// Section classification value.
     pub section_type: String,
+    /// `sectionType` as a closed set, or null for a type this version does not
+    /// know.
+    pub kind: Option<DiscoverySectionKindValue>,
     /// Human-readable section title.
     pub title: String,
     /// Surface label for this section.

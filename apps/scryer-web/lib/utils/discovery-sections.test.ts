@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import sectionOrder from "../contracts/discovery-section-order.json" with { type: "json" };
+import { DISCOVERY_SECTION_KINDS } from "../types/discovery.ts";
 import {
   FROM_YOUR_WATCHLIST_SECTION_TYPE,
   UPCOMING_DISCOVERY_SECTION_TYPES,
@@ -15,19 +17,20 @@ function item(key: string, targetKind = "MOVIE"): OrderableDiscoveryItem {
 }
 
 function section(
-  sectionType: string,
+  // Its kind when that is one the server knows, else a newer type's name.
+  name: string,
   // Three distinct items by default: the thin-rail floor hides public rails
   // under MIN_PUBLIC_RAIL_ITEMS, and per-section keys keep the cross-rail
   // dedupe from eating fixture rails unless a test overlaps them on purpose.
   items: readonly OrderableDiscoveryItem[] = [
-    item(`${sectionType}-1`),
-    item(`${sectionType}-2`),
-    item(`${sectionType}-3`),
+    item(`${name}-1`),
+    item(`${name}-2`),
+    item(`${name}-3`),
   ],
 ): OrderableDiscoverySection {
   return {
-    sectionId: sectionType.toLowerCase(),
-    sectionType,
+    sectionId: name.toLowerCase(),
+    kind: DISCOVERY_SECTION_KINDS.find((kind) => kind === name) ?? null,
     totalCount: items.length,
     items,
   };
@@ -46,7 +49,7 @@ function order(input: {
 }
 
 function orderedTypes(input: Parameters<typeof order>[0]) {
-  return order(input).map((ordered) => ordered.sectionType);
+  return order(input).map((ordered) => ordered.sectionId.toUpperCase());
 }
 
 function itemKeys(sections: readonly OrderableDiscoverySection[]) {
@@ -273,7 +276,7 @@ test("a thin watchlist rail still renders and keeps its titles first", () => {
     ],
   });
   assert.deepEqual(
-    ordered.map((entry) => [entry.sectionType, itemKeys([entry])]),
+    ordered.map((entry) => [entry.sectionId.toUpperCase(), itemKeys([entry])]),
     [
       [FROM_YOUR_WATCHLIST_SECTION_TYPE, ["MOVIE:shared-title"]],
       ["BECAUSE_YOU_LIKE_TAG", ["MOVIE:tag-only"]],
@@ -298,23 +301,15 @@ test("retired rails in older payloads never render and never count as context", 
   );
 });
 
-test("legacy section types are recognised regardless of case and whitespace", () => {
+test("every retired section kind stays recognised and never renders", () => {
   assert.deepEqual(
     orderedTypes({
       personalizedSections: [
-        section("  because_you_have  "),
-        section("Movies_For_You"),
+        ...sectionOrder.suppressedLegacy.map((name) => section(name)),
         section("FOR_YOU"),
       ],
     }),
     ["FOR_YOU"],
-  );
-  // ...and so are live types.
-  assert.deepEqual(
-    orderedTypes({
-      publicSections: [section(" curated "), section("popular_right_now")],
-    }),
-    ["popular_right_now", " curated "],
   );
 });
 
@@ -360,7 +355,7 @@ test("merge: TRENDING_NOW folds into POPULAR_RIGHT_NOW, target items first", () 
   const ordered = order({ publicSections: [trending, rightNow] });
 
   assert.deepEqual(
-    ordered.map((entry) => entry.sectionType),
+    ordered.map((entry) => entry.sectionId.toUpperCase()),
     ["POPULAR_RIGHT_NOW"],
   );
   assert.deepEqual(itemKeys(ordered), ["MOVIE:r1", "MOVIE:t1", "MOVIE:t2"]);
@@ -378,7 +373,7 @@ test("merge: POPULAR_WITH_ANIME_FANS folds into ANIME_THIS_WEEK", () => {
   });
 
   assert.deepEqual(
-    ordered.map((entry) => entry.sectionType),
+    ordered.map((entry) => entry.sectionId.toUpperCase()),
     ["ANIME_THIS_WEEK", "ANIME_SEASON_STANDOUTS"],
   );
   assert.deepEqual(itemKeys([ordered[0]!]), [
@@ -398,7 +393,7 @@ test("merge: a source whose target is absent renders itself in the target's slot
   });
   // TRENDING_NOW takes POPULAR_RIGHT_NOW's slot: ahead of POPULAR_MOVIES.
   assert.deepEqual(
-    ordered.map((entry) => entry.sectionType),
+    ordered.map((entry) => entry.sectionId.toUpperCase()),
     ["TRENDING_NOW", "POPULAR_MOVIES", "EVERGREEN_POPULAR"],
   );
   assert.deepEqual(itemKeys(ordered).includes("MOVIE:t1"), true);
@@ -454,7 +449,9 @@ test("presentation invariant: every unique title renders exactly once", () => {
   const expected = itemKeys([
     ...publicSections,
     // FOR_YOU is a no-context fallback and is legitimately withheld here.
-    ...personalizedSections.filter((entry) => entry.sectionType !== "FOR_YOU"),
+    ...personalizedSections.filter(
+      (entry) => entry.sectionId.toUpperCase() !== "FOR_YOU",
+    ),
     completeCollection,
   ]);
   for (const key of expected) {
@@ -474,7 +471,7 @@ test("thin-rail floor: a public rail under 3 unique items hides; personalized ra
     personalizedSections: [section("BECAUSE_YOU_LIKE_TAG", [item("thin-tag")])],
   });
   assert.deepEqual(
-    ordered.map((entry) => entry.sectionType),
+    ordered.map((entry) => entry.sectionId.toUpperCase()),
     ["BECAUSE_YOU_LIKE_TAG", "POPULAR_RIGHT_NOW"],
   );
 });
@@ -521,13 +518,9 @@ test("a hero sourced from TRENDING_NOW stays visible in the rendered rails", () 
 });
 
 test("a rail is upcoming by its type, never by its title or id", () => {
-  for (const sectionType of UPCOMING_DISCOVERY_SECTION_TYPES) {
-    assert.equal(discoverySectionIsUpcoming({ sectionType }), true);
+  for (const kind of UPCOMING_DISCOVERY_SECTION_TYPES) {
+    assert.equal(discoverySectionIsUpcoming({ kind }), true);
   }
-  assert.equal(
-    discoverySectionIsUpcoming({ sectionType: " upcoming_movies " }),
-    true,
-  );
   for (const sectionType of [
     "MOST_ANTICIPATED_ANIME",
     "TRENDING_NOW",
@@ -540,4 +533,28 @@ test("a rail is upcoming by its type, never by its title or id", () => {
     };
     assert.equal(discoverySectionIsUpcoming(named), false, sectionType);
   }
+});
+
+test("the reading order names only known kinds", () => {
+  const { minPublicRailItems: _, ...lists } = sectionOrder;
+  for (const name of Object.values(lists).flat(2)) {
+    assert.ok(
+      DISCOVERY_SECTION_KINDS.some((kind) => kind === name),
+      name,
+    );
+  }
+});
+
+test("sections of unknown kinds keep apart and render after the known ones", () => {
+  assert.deepEqual(
+    orderedTypes({
+      publicSections: [
+        section("NEWER_ONE"),
+        section("CURATED"),
+        section("NEWER_TWO"),
+        section("POPULAR_MOVIES"),
+      ],
+    }),
+    ["POPULAR_MOVIES", "NEWER_ONE", "NEWER_TWO", "CURATED"],
+  );
 });

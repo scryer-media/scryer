@@ -529,12 +529,74 @@ fn from_catalog_discovery_surface(
     }
 }
 
+/// The typed form of a stored section type, unknown ones left out.
+fn discovery_section_kind(section_type: &str) -> Option<DiscoverySectionKindValue> {
+    use scryer_application::DiscoverySectionKind as Kind;
+    let kind = Kind::parse(section_type)?;
+    Some(match kind {
+        Kind::TrendingNow => DiscoverySectionKindValue::TrendingNow,
+        Kind::PopularRightNow => DiscoverySectionKindValue::PopularRightNow,
+        Kind::PopularForYou => DiscoverySectionKindValue::PopularForYou,
+        Kind::PopularMovies => DiscoverySectionKindValue::PopularMovies,
+        Kind::PopularSeries => DiscoverySectionKindValue::PopularSeries,
+        Kind::UpcomingMovies => DiscoverySectionKindValue::UpcomingMovies,
+        Kind::UpcomingSeries => DiscoverySectionKindValue::UpcomingSeries,
+        Kind::UpcomingNextSeason => DiscoverySectionKindValue::UpcomingNextSeason,
+        Kind::HypeFromYourLibrary => DiscoverySectionKindValue::HypeFromYourLibrary,
+        Kind::UpcomingYouMayLike => DiscoverySectionKindValue::UpcomingYouMayLike,
+        Kind::BecauseOfYourLibrary => DiscoverySectionKindValue::BecauseOfYourLibrary,
+        Kind::CompleteTheCollection => DiscoverySectionKindValue::CompleteTheCollection,
+        Kind::PopularWithAnimeFans => DiscoverySectionKindValue::PopularWithAnimeFans,
+        Kind::AnimeThisWeek => DiscoverySectionKindValue::AnimeThisWeek,
+        Kind::AnimeSeasonStandouts => DiscoverySectionKindValue::AnimeSeasonStandouts,
+        Kind::MostAnticipatedAnime => DiscoverySectionKindValue::MostAnticipatedAnime,
+        Kind::EvergreenPopular => DiscoverySectionKindValue::EvergreenPopular,
+        Kind::TopRatedForYou => DiscoverySectionKindValue::TopRatedForYou,
+        Kind::NewOnStreaming => DiscoverySectionKindValue::NewOnStreaming,
+        Kind::NewOnPhysical => DiscoverySectionKindValue::NewOnPhysical,
+        Kind::Curated => DiscoverySectionKindValue::Curated,
+        Kind::FromYourWatchlist => DiscoverySectionKindValue::FromYourWatchlist,
+        Kind::BecauseYouLikeTag => DiscoverySectionKindValue::BecauseYouLikeTag,
+        Kind::BecauseYouLikeGenre => DiscoverySectionKindValue::BecauseYouLikeGenre,
+        Kind::TopMoviesThisWeek => DiscoverySectionKindValue::TopMoviesThisWeek,
+        Kind::TopSeriesThisWeek => DiscoverySectionKindValue::TopSeriesThisWeek,
+        Kind::TopAnimeThisWeek => DiscoverySectionKindValue::TopAnimeThisWeek,
+        Kind::TopRated => DiscoverySectionKindValue::TopRated,
+        Kind::ForYou => DiscoverySectionKindValue::ForYou,
+        Kind::BrowseGenre => DiscoverySectionKindValue::BrowseGenre,
+        Kind::BrowseTheme => DiscoverySectionKindValue::BrowseTheme,
+        Kind::BrowseAll => DiscoverySectionKindValue::BrowseAll,
+        Kind::BecauseYouHave => DiscoverySectionKindValue::BecauseYouHave,
+        Kind::MoviesForYou => DiscoverySectionKindValue::MoviesForYou,
+        Kind::SeriesForYou => DiscoverySectionKindValue::SeriesForYou,
+        Kind::AnimeForYou => DiscoverySectionKindValue::AnimeForYou,
+    })
+}
+
+#[cfg(test)]
+mod section_kind_tests {
+    use super::*;
+
+    #[test]
+    fn a_section_kind_is_the_stored_type_or_null() {
+        for kind in scryer_application::DiscoverySectionKind::ALL {
+            let value = discovery_section_kind(kind.as_str()).expect("a known section type");
+            assert_eq!(
+                async_graphql::resolver_utils::enum_value(value),
+                async_graphql::Value::Enum(async_graphql::Name::new(kind.as_str()))
+            );
+        }
+        assert_eq!(discovery_section_kind("SOMETHING_NEWER"), None);
+    }
+}
+
 pub fn from_discovery_section(
     app: &AppUseCase,
     section: DiscoverySectionResult,
 ) -> DiscoverySectionPayload {
     DiscoverySectionPayload {
         section_id: section.section_id,
+        kind: discovery_section_kind(&section.section_type),
         section_type: section.section_type,
         title: section.title,
         surface: section.surface,
@@ -573,6 +635,7 @@ fn from_discovery_home_section(
 
     Ok(DiscoveryHomeSectionPayload {
         section_id: section.section_id,
+        kind: discovery_section_kind(&section.section_type),
         section_type: section.section_type,
         title: section.title,
         surface,
