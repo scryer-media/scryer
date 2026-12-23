@@ -191,10 +191,12 @@ export default function TourOverlay({
               goBack();
             }
           }}
+          // Centered by auto margins, never by a translate: iOS Safari can
+          // draw a translated scrolling panel's contents shifted a second time.
           className={cn(
-            "fixed left-1/2 z-[91] flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-card p-6 text-card-foreground shadow-2xl outline-none",
+            "fixed inset-x-0 z-[91] mx-auto flex w-[min(28rem,calc(100vw-2rem))] flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-card p-6 text-card-foreground shadow-2xl outline-none",
             DIALOG_MAX_HEIGHT_CLASS,
-            !docked && "top-1/2 -translate-y-1/2",
+            !docked && "inset-y-0 my-auto h-fit",
           )}
           style={docked ? { bottom: TOUR_DOCK_MARGIN } : undefined}
         >
