@@ -441,9 +441,10 @@ pub use scryer_domain::{
 
 use crate::quality_profile::resolve_profile_id_for_title;
 pub use acquisition::delay_profile::{
-    DELAY_PROFILE_CATALOG_KEY, DelayDecision, DelayProfile, DelayProfileRefusal, PreferredProtocol,
-    is_usenet_source, normalize_delay_profile, parse_delay_profile_catalog, resolve_delay_decision,
-    resolve_delay_profile, validate_delay_profile_catalog,
+    DELAY_PROFILE_CATALOG_KEY, DelayDecision, DelayProfile, DelayProfileCatalogError,
+    DelayProfileRefusal, PreferredProtocol, is_usenet_source, normalize_delay_profile,
+    parse_delay_profile_catalog, resolve_delay_decision, resolve_delay_profile,
+    validate_delay_profile_catalog,
 };
 pub use acquisition::grab_job::{GrabJobOutcome, GrabJobReport};
 pub use acquisition::policy::AcquisitionThresholds;

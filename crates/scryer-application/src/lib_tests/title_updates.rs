@@ -1,5 +1,5 @@
 use super::*;
-use scryer_domain::MonitorType;
+use scryer_domain::{MonitorType, StoredFacets};
 
 #[path = "title_tag_recovery_tests.rs"]
 mod title_tag_recovery_tests;
@@ -2522,7 +2522,7 @@ fn tagged_delay_profile(tags: Vec<String>) -> crate::DelayProfile {
         enable_usenet: true,
         enable_torrent: true,
         bypass_if_highest_quality: false,
-        applies_to_facets: Vec::new(),
+        applies_to_facets: StoredFacets::default(),
         tags,
         library_ids: Vec::new(),
         priority: 0,
@@ -2535,7 +2535,7 @@ async fn a_delay_profile_naming_an_unknown_facet_is_refused() {
     let (app, user) = bootstrap();
     for facets in [vec!["unknown"], vec!["movie", "unknown"], vec![""]] {
         let mut profile = tagged_delay_profile(Vec::new());
-        profile.applies_to_facets = facets.into_iter().map(str::to_string).collect();
+        profile.applies_to_facets = StoredFacets::read(facets);
         assert_refused(
             app.upsert_delay_profile(&user, profile).await,
             crate::DelayProfileRefusal::FacetInvalid,
@@ -2548,7 +2548,7 @@ async fn a_delay_profile_naming_an_unknown_facet_is_refused() {
 async fn editing_a_delay_profile_with_unreadable_facets_never_applies_it_to_every_facet() {
     let (app, user) = bootstrap();
     let mut unreadable = tagged_delay_profile(Vec::new());
-    unreadable.applies_to_facets = vec!["unknown".to_string()];
+    unreadable.applies_to_facets = StoredFacets::read(["unknown"]);
     app.services
         .config
         .delay_profiles
@@ -2581,17 +2581,23 @@ async fn editing_a_delay_profile_with_unreadable_facets_never_applies_it_to_ever
         .expect("the profile can be edited while off");
     let kept = stored("profile-one").await;
     assert_eq!(kept.name, "Renamed");
-    assert_eq!(kept.applies_to_facets, vec!["unknown".to_string()]);
+    assert_eq!(
+        kept.applies_to_facets.to_strings(),
+        vec!["unknown".to_string()]
+    );
 
     // Choosing facets makes it a normal profile again.
     edit.enabled = true;
-    edit.applies_to_facets = vec!["movie".to_string()];
+    edit.applies_to_facets = StoredFacets::read(["movie"]);
     app.upsert_delay_profile(&user, edit)
         .await
         .expect("a profile with chosen facets saves");
     let chosen = stored("profile-one").await;
     assert!(chosen.enabled);
-    assert_eq!(chosen.applies_to_facets, vec!["movie".to_string()]);
+    assert_eq!(
+        chosen.applies_to_facets.to_strings(),
+        vec!["movie".to_string()]
+    );
 }
 
 fn assert_refused(

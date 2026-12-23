@@ -1014,11 +1014,7 @@ impl AppUseCase {
 
         // Dropping an unknown facet could leave an empty list, which means
         // every facet.
-        if profile
-            .applies_to_facets
-            .iter()
-            .any(|facet| scryer_domain::MediaFacet::parse(facet).is_none())
-        {
+        if profile.applies_to_facets.has_unreadable() {
             return Err(crate::DelayProfileRefusal::FacetInvalid.into_app_error());
         }
         let mut profile = crate::normalize_delay_profile(profile);
@@ -1047,7 +1043,7 @@ impl AppUseCase {
             profiles.push(profile.clone());
         }
 
-        crate::validate_delay_profile_catalog(&profiles).map_err(|message| AppError::validation_refused(crate::error_reasons::settings::DELAY_PROFILE_CATALOG_INVALID, message))?;
+        crate::validate_delay_profile_catalog(&profiles).map_err(|error| AppError::validation_refused(crate::error_reasons::settings::DELAY_PROFILE_CATALOG_INVALID, error.to_string()))?;
         self.validate_delay_profile_libraries(&profile).await?;
         self.services
             .config

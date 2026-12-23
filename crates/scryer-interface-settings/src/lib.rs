@@ -1051,8 +1051,9 @@ fn from_delay_profile(profile: scryer_application::DelayProfile) -> DelayProfile
         bypass_if_highest_quality: profile.bypass_if_highest_quality,
         applies_to_facets: profile
             .applies_to_facets
-            .into_iter()
-            .filter_map(|facet| MediaFacetValue::parse(&facet))
+            .known()
+            .cloned()
+            .map(MediaFacetValue::from_domain)
             .collect(),
         tags: profile.tags,
         library_ids: profile.library_ids.into_iter().map(ID::from).collect(),

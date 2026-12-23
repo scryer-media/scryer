@@ -22,6 +22,8 @@ pub use profile_slot::{
 };
 mod season_numbering;
 pub use season_numbering::season_ordinal_from_title;
+mod stored_facets;
+pub use stored_facets::{StoredFacet, StoredFacets};
 pub mod title_options;
 pub use title_options::{
     AnimeFacts, AnimeMediaType, AnimeStatus, FillerPolicy, MonitorType, ParsedTitleTagBag,
