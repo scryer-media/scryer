@@ -26,7 +26,7 @@ pub use render::{
     MARKER_PREFIX, MAX_COLLECTION_LOGO_DIMENSION, OverlayRenderer, POSTER_SHIPPED_TEMPLATE,
     PREVIEW_HEIGHT, PREVIEW_WIDTH, add_marker, has_marker, marker_exif, marker_input_hash,
 };
-pub use store::PosterOverlayStore;
+pub use store::{PosterOverlayStore, UNREADABLE_FACET_EXISTS_SQL};
 #[cfg(feature = "image-processing")]
 pub use template::{
     EPISODE_SHIPPED_TEMPLATE, LOGO_ID_PREFIX, LOGOS, TEMPLATE_FIELDS, evaluate_condition,

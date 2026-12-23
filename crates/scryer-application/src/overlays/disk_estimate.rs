@@ -3,7 +3,7 @@
 //! fixed average per item, baked into the binary, times the library's size;
 //! nothing on the instance is measured.
 
-use scryer_domain::{MediaFacet, User};
+use scryer_domain::User;
 
 use super::service::episode_overlays_offered;
 use crate::{AppError, AppResult, AppUseCase};
@@ -67,7 +67,7 @@ impl AppUseCase {
             .list_library_configs()
             .await?
             .into_iter()
-            .find(|library| library.library_id == library_id)
+            .find(|library| library.library_id == library_id && library.facet.is_ok())
             .ok_or_else(|| AppError::NotFoundReason {
                 message: format!("library {library_id}"),
                 reason: super::reasons::LIBRARY_NOT_FOUND,
@@ -79,9 +79,7 @@ impl AppUseCase {
             ),
             false => OverlayDiskUsage::default(),
         };
-        let offered = MediaFacet::parse(&library.facet)
-            .as_ref()
-            .is_some_and(episode_overlays_offered);
+        let offered = library.facet.as_ref().is_ok_and(episode_overlays_offered);
         let episodes = match parts.episodes && offered {
             true => Some(OverlayDiskUsage::of(
                 repository

@@ -25,6 +25,7 @@ use scryer_application::overlays::{
     template_digest,
 };
 use scryer_application::{AppError, AppResult};
+use scryer_domain::MediaFacet;
 use scryer_infrastructure_datastore::SqliteServices;
 use scryer_infrastructure_library::overlays::{
     EpisodeMasterEngine, HttpOverlaySourceFetch, OverlayEngine, OverlaySourceFetch,
@@ -326,7 +327,7 @@ async fn only_titles_of_libraries_with_episode_overlays_on_are_paged() {
     assert_eq!(next, vec!["series-a"]);
 
     let without_anime = store
-        .list_episode_master_title_ids(None, 10, &["anime".to_string()], None)
+        .list_episode_master_title_ids(None, 10, &[MediaFacet::Anime], None)
         .await
         .unwrap();
     assert_eq!(without_anime, vec!["series-a"]);
@@ -412,7 +413,7 @@ async fn due_retries_are_read_in_due_order_where_masters_are_still_wanted() {
 
     // A facet turned off for the instance is left out.
     let without_anime = store
-        .list_due_episode_master_retries(None, &["anime".to_string()], now, 10)
+        .list_due_episode_master_retries(None, &[MediaFacet::Anime], now, 10)
         .await
         .unwrap();
     assert_eq!(due_ids(&without_anime), vec!["ep-wanted"]);
@@ -558,17 +559,12 @@ async fn candidates_have_a_file_a_still_and_no_usable_master() {
         .unwrap();
     assert!(plain.is_empty());
     let without_anime = store
-        .list_episode_master_candidates(&titles, &["anime".to_string()], now, 10)
+        .list_episode_master_candidates(&titles, &[MediaFacet::Anime], now, 10)
         .await
         .unwrap();
     assert_eq!(ids(&without_anime), vec!["ep-additional-only"]);
     let without_anime = store
-        .list_episode_master_candidates(
-            &titles,
-            &["anime".to_string()],
-            now + Duration::hours(2),
-            10,
-        )
+        .list_episode_master_candidates(&titles, &[MediaFacet::Anime], now + Duration::hours(2), 10)
         .await
         .unwrap();
     assert_eq!(ids(&without_anime), vec!["ep-additional-only", "ep-wanted"]);
@@ -1363,7 +1359,7 @@ async fn named_titles_and_facets_are_honoured() {
 
     // A facet turned off for the instance is left alone.
     let counts = overlays
-        .fetch_episode_masters(EpisodeMasterScope::All, &["anime".to_string()])
+        .fetch_episode_masters(EpisodeMasterScope::All, &[MediaFacet::Anime])
         .await
         .unwrap();
     assert_eq!(counts.fetched, 3);
@@ -2018,7 +2014,7 @@ async fn a_frozen_facet_keeps_its_masters_through_a_cleanup() {
     )
     .await;
     overlays
-        .run_episode_master_request(&cleanup(&["anime-a"]), &["anime".to_string()])
+        .run_episode_master_request(&cleanup(&["anime-a"]), &[MediaFacet::Anime])
         .await
         .unwrap();
     assert!(master_state(&datastore, "ep-anime").await.is_some());
@@ -2458,7 +2454,7 @@ async fn a_full_sweep_keeps_frozen_masters_and_files_whose_row_stays() {
     let before = tree(dir.path());
     assert!(
         overlays
-            .run_episode_master_request(&sweep_all(), &["anime".to_string()])
+            .run_episode_master_request(&sweep_all(), &[MediaFacet::Anime])
             .await
             .is_err()
     );
@@ -2468,7 +2464,7 @@ async fn a_full_sweep_keeps_frozen_masters_and_files_whose_row_stays() {
 
     allow_master_deletes(&datastore).await;
     overlays
-        .run_episode_master_request(&sweep_all(), &["anime".to_string()])
+        .run_episode_master_request(&sweep_all(), &[MediaFacet::Anime])
         .await
         .unwrap();
     assert_eq!(master_state(&datastore, "ep-ready").await, None);
@@ -3250,14 +3246,14 @@ async fn a_dated_episode_is_drawn_with_its_countdown_and_drawn_again_without_it(
     // A frozen facet's titles are left off the walk.
     assert!(
         PosterOverlayStore::new(datastore.clone())
-            .list_countdown_episode_title_ids(SERIES_LIBRARY, None, 10, &["series".to_string()])
+            .list_countdown_episode_title_ids(SERIES_LIBRARY, None, 10, &[MediaFacet::Series])
             .await
             .unwrap()
             .is_empty()
     );
     assert_eq!(
         PosterOverlayStore::new(datastore.clone())
-            .list_countdown_episode_title_ids(SERIES_LIBRARY, None, 10, &["anime".to_string()])
+            .list_countdown_episode_title_ids(SERIES_LIBRARY, None, 10, &[MediaFacet::Anime])
             .await
             .unwrap(),
         vec!["series-a"]
@@ -3344,7 +3340,7 @@ async fn a_turned_off_facet_draws_its_episode_countdown_off_once() {
     // The facet goes off with the date still standing: the stored overlay
     // is drawn once without the countdown, from the same master.
     let frozen = scryer_application::overlays::OverlayPass {
-        excluded_facets: vec!["series".to_string()],
+        excluded_facets: vec![MediaFacet::Series],
         ..episode_dated_pass(&source)
     };
     overlays.reconcile_in(&frozen).await.unwrap();

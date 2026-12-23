@@ -16,7 +16,7 @@ fn library(id: &str, facet: MediaFacet) -> PosterOverlayLibraryConfig {
     PosterOverlayLibraryConfig {
         library_id: id.to_string(),
         library_name: format!("Fixture {id}"),
-        facet: facet.as_str().to_string(),
+        facet: Ok(facet),
         enabled: false,
         episodes_enabled: false,
         template_id: None,
@@ -490,7 +490,7 @@ async fn turning_a_facet_off_asks_for_a_library_wide_overlay_pass() {
 async fn overlays_cannot_be_switched_on_for_a_library_with_an_unreadable_facet() {
     let (app, user, store) = app_with_libraries().await;
     let mut unreadable = library("ashen", MediaFacet::Movie);
-    unreadable.facet = "synthetic-facet".to_string();
+    unreadable.facet = Err(scryer_domain::UnreadableFacet);
     store.libraries.lock().expect("libraries").push(unreadable);
 
     let error = app

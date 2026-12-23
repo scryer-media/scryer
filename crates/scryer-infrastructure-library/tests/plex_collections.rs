@@ -23,7 +23,7 @@ use scryer_application::overlays::{
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
-    AppPermissionMask, MediaServerConnection, MediaServerPlaybackEntityKind,
+    AppPermissionMask, MediaFacet, MediaServerConnection, MediaServerPlaybackEntityKind,
     MediaServerPlaybackItem, MediaServerProvider,
 };
 use scryer_infrastructure_datastore::postgres::PostgresServices;
@@ -677,7 +677,7 @@ async fn a_turned_off_facet_freezes_its_collection_items(
     .with_plex(Arc::new(FakeConnections), plex.clone());
     store.set_plex_collection_list(LIST, true).await.unwrap();
     let name = "IMDB Top 250 Movies";
-    let movies_off = ["movie".to_string()];
+    let movies_off = [MediaFacet::Movie];
     let counts = overlays
         .sync_plex_collections(&[source(name, &[MAPPED_TITLE])], &[])
         .await;
@@ -738,6 +738,68 @@ async fn a_turned_off_facet_freezes_its_collection_items(
     overlays.sync_plex_collections(&[], &movies_off).await;
     assert_eq!(plex.of(MAPPED_ITEM), vec![OWN_COLLECTION.to_string()]);
     assert!(stored_members(&store).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_title_whose_facet_cannot_be_read_keeps_its_place_in_collections() {
+    for table in ["titles", "libraries"] {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+            .await
+            .expect("sqlite services");
+        let datastore = services.datastore();
+        seed(&datastore).await;
+        let plex = Arc::new(FakePlex::with_items());
+        let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+        let overlays = AppPosterOverlayServices::new(
+            store.clone(),
+            Arc::new(OverlayEngine::new(dir.path(), Arc::new(NoFetch)).unwrap()),
+        )
+        .with_plex(Arc::new(FakeConnections), plex.clone());
+        store.set_plex_collection_list(LIST, true).await.unwrap();
+        let name = "IMDB Top 250 Movies";
+        let counts = overlays
+            .sync_plex_collections(&[source(name, &[MAPPED_TITLE])], &[])
+            .await;
+        assert_eq!((counts.added, counts.failed), (1, 0), "{counts:?}");
+        let edits = plex.edits.load(Ordering::SeqCst);
+
+        // The mapped title's facet goes unreadable, and it leaves the list
+        // while another title joins it. It stays in; the other is added only
+        // where it can be read.
+        exec(
+            &datastore,
+            if table == "titles" {
+                "UPDATE titles SET facet = 'synthetic-facet' WHERE id = 'title-mapped'"
+            } else {
+                "UPDATE libraries SET facet = 'synthetic-facet'"
+            },
+            vec![],
+        )
+        .await;
+        let counts = overlays
+            .sync_plex_collections(&[source(name, &[VERSIONED_TITLE])], &[])
+            .await;
+        assert_eq!(
+            (counts.removed, counts.failed),
+            (0, 0),
+            "{table}: {counts:?}"
+        );
+        assert_eq!(
+            plex.of(MAPPED_ITEM),
+            vec![name.to_string(), OWN_COLLECTION.to_string()],
+            "{table}"
+        );
+        if table == "titles" {
+            assert!(counts.added > 0, "{counts:?}");
+            for item in VERSION_ITEMS {
+                assert_eq!(plex.of(item), vec![name.to_string()], "{item}");
+            }
+        } else {
+            assert_eq!(counts.added, 0, "{counts:?}");
+            assert_eq!(plex.edits.load(Ordering::SeqCst), edits);
+        }
+    }
 }
 
 #[tokio::test]
