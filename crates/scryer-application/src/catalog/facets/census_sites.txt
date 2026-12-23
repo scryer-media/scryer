@@ -1,108 +1,16 @@
-scryer-application/src/acquisition/anime_numbering.rs: title . facet != scryer_domain :: MediaFacet :: Anime
 scryer-application/src/acquisition/external.rs: ? . contains ( & MediaFacet :: Movie )
-scryer-application/src/acquisition/match_facts.rs: facet != MediaFacet :: Anime
-scryer-application/src/acquisition/match_facts.rs: facet == MediaFacet :: Movie
-scryer-application/src/acquisition/match_facts.rs: matches ! ( aside . as_str ( ) , "movie" | "film" | "the movie" )
-scryer-application/src/acquisition/match_facts.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/acquisition/match_facts.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/acquisition/release_search.rs: evidence . spelling_identity . facet != MediaFacet :: Movie . as_str ( )
-scryer-application/src/acquisition/release_search.rs: evidence . spelling_identity . facet != MediaFacet :: Movie . as_str ( )
-scryer-application/src/acquisition/release_search.rs: evidence . spelling_identity . facet == MediaFacet :: Movie . as_str ( )
-scryer-application/src/acquisition/release_search.rs: evidence . spelling_identity . facet == MediaFacet :: Movie . as_str ( )
-scryer-application/src/acquisition/release_search.rs: evidence . spelling_identity . facet == MediaFacet :: Movie . as_str ( )
-scryer-application/src/acquisition/release_search.rs: facet == MediaFacet :: Movie
-scryer-application/src/acquisition/release_search.rs: match facet { MediaFacet :: Anime }
-scryer-application/src/acquisition/release_search.rs: match facet { MediaFacet :: Movie }
-scryer-application/src/acquisition/release_search.rs: match facet { MediaFacet :: Series }
 scryer-application/src/acquisition/release_search.rs: match item . media_type . as_str ( ) { "movie" }
-scryer-application/src/acquisition/release_search.rs: match value . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "anime" }
-scryer-application/src/acquisition/release_search.rs: match value . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "movie" }
-scryer-application/src/acquisition/release_search.rs: match value . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "series" }
 scryer-application/src/acquisition/release_search.rs: matches ! ( lower . as_str ( ) , "season" | "part" | "pt" | "cour" | "series" | "vol" | "volume" | "episode" | "ep" )
-scryer-application/src/acquisition/release_search.rs: matches ! ( owner_facet , MediaFacet :: Anime )
-scryer-application/src/acquisition/release_search.rs: subject . owner_facet == MediaFacet :: Movie
-scryer-application/src/acquisition/release_search.rs: subject . search_facet == MediaFacet :: Movie
-scryer-application/src/acquisition/release_search.rs: title . facet != MediaFacet :: Anime
-scryer-application/src/acquisition/release_search.rs: title . facet == MediaFacet :: Anime
-scryer-application/src/acquisition/release_search.rs: title . facet == MediaFacet :: Anime
-scryer-application/src/acquisition/release_search.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/acquisition/release_search.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/acquisition/release_search.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/acquisition/release_search.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/acquisition/rss.rs: candidate . evidence . spelling_identity . facet != scryer_domain :: MediaFacet :: Movie . as_str ( )
-scryer-application/src/acquisition/rss.rs: candidate . evidence . spelling_identity . facet == scryer_domain :: MediaFacet :: Movie . as_str ( )
 scryer-application/src/acquisition/rss.rs: disabled_facets . contains ( & MediaFacet :: Movie )
-scryer-application/src/acquisition/rss.rs: title . facet != scryer_domain :: MediaFacet :: Movie
-scryer-application/src/acquisition/rss.rs: title . facet != scryer_domain :: MediaFacet :: Movie
-scryer-application/src/acquisition/rss.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/acquisition/rss.rs: title . facet == scryer_domain :: MediaFacet :: Anime
 scryer-application/src/acquisition/search_queries.rs: match item . media_type . as_str ( ) { "movie" | "series_movie" }
-scryer-application/src/acquisition/search_queries.rs: title . facet == scryer_domain :: MediaFacet :: Anime
-scryer-application/src/acquisition/search_queries.rs: title . facet == scryer_domain :: MediaFacet :: Anime
-scryer-application/src/acquisition/search_queries.rs: title . facet == scryer_domain :: MediaFacet :: Anime
 scryer-application/src/acquisition/target_cache.rs: match target . media_type . as_str ( ) { "movie" }
 scryer-application/src/acquisition/targets.rs: ? . contains ( & MediaFacet :: Movie )
-scryer-application/src/acquisition/targets.rs: title . facet != MediaFacet :: Movie
 scryer-application/src/acquisition/wanted_views.rs: match view . media_type . as_str ( ) { "movie" }
-scryer-application/src/acquisition/workflow/task_runner.rs: title . facet != MediaFacet :: Movie
 scryer-application/src/catalog/helpers.rs: mapping . global_media_type == "movie"
-scryer-application/src/catalog/interactive_release_search.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/catalog/release_search.rs: match normalized . as_str ( ) { "anime" }
-scryer-application/src/catalog/release_search.rs: match normalized . as_str ( ) { "movie" }
-scryer-application/src/catalog/release_search.rs: match normalized . as_str ( ) { "series" }
-scryer-application/src/catalog/release_search.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/catalog/title_hydration.rs: match due_title . title . facet { MediaFacet :: Movie }
-scryer-application/src/catalog/title_hydration.rs: match due_title . title . facet { MediaFacet :: Series | MediaFacet :: Anime }
 scryer-application/src/catalog/title_hydration.rs: skipped_facets . contains ( & MediaFacet :: Movie )
 scryer-application/src/catalog/title_hydration.rs: skipped_facets . contains ( & MediaFacet :: Movie )
 scryer-application/src/catalog/title_hydration.rs: skipped_facets . contains ( & MediaFacet :: Movie )
-scryer-application/src/catalog/workflow/collections.rs: episode . title_facet != "movie"
 scryer-application/src/catalog/workflow/collections.rs: kind == "movie"
-scryer-application/src/catalog/workflow/collections.rs: title . facet == MediaFacet :: Anime
-scryer-application/src/catalog/workflow/collections.rs: title . facet == MediaFacet :: Anime
-scryer-application/src/catalog/workflow/collections.rs: title . facet == MediaFacet :: Anime
-scryer-application/src/catalog/workflow/collections.rs: title . facet == MediaFacet :: Anime
-scryer-application/src/catalog/workflow/collections.rs: title . facet == MediaFacet :: Anime
-scryer-application/src/catalog/workflow/collections.rs: title . facet == MediaFacet :: Anime
-scryer-application/src/catalog/workflow/collections.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/catalog/workflow/delete.rs: match title . facet { MediaFacet :: Movie }
-scryer-application/src/catalog/workflow/delete.rs: match title . facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/catalog/workflow/episode_file_reassign.rs: matches ! ( title . facet , MediaFacet :: Series | MediaFacet :: Anime )
-scryer-application/src/catalog/workflow/hydration.rs: match target . title . facet { MediaFacet :: Movie }
-scryer-application/src/catalog/workflow/hydration.rs: match target . title . facet { MediaFacet :: Movie }
-scryer-application/src/catalog/workflow/hydration.rs: match target . title . facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/catalog/workflow/hydration.rs: match target . title . facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/catalog/workflow/hydration.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/catalog/workflow/hydration.rs: updated . facet == MediaFacet :: Movie
-scryer-application/src/catalog/workflow/metadata.rs: match existing_title . facet { MediaFacet :: Movie }
-scryer-application/src/catalog/workflow/metadata.rs: match existing_title . facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/catalog/workflow/metadata.rs: matches ! ( title . facet , MediaFacet :: Series | MediaFacet :: Anime )
-scryer-application/src/catalog/workflow/metadata.rs: reset_title . facet != MediaFacet :: Movie
-scryer-application/src/catalog/workflow/metadata.rs: title . facet != MediaFacet :: Anime
-scryer-application/src/catalog/workflow/metadata.rs: title . facet != MediaFacet :: Anime
-scryer-application/src/catalog/workflow/metadata.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/catalog/workflow/metadata.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/catalog/workflow/metadata.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/catalog/workflow/metadata.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/catalog/workflow/metadata.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/catalog/workflow/metadata.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/catalog/workflow/metadata.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/catalog/workflow/monitoring.rs: facet == MediaFacet :: Movie
-scryer-application/src/catalog/workflow/monitoring.rs: facet == MediaFacet :: Movie
-scryer-application/src/catalog/workflow/monitoring.rs: title . facet != MediaFacet :: Anime
-scryer-application/src/catalog/workflow/monitoring.rs: title . facet != MediaFacet :: Anime
-scryer-application/src/catalog/workflow/monitoring.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/catalog/workflow/monitoring.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/catalog/workflow/queueing.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/catalog/workflow/titles.rs: [ MediaFacet :: Movie , MediaFacet :: Series , MediaFacet :: Anime ]
-scryer-application/src/catalog/workflow/titles.rs: [ MediaFacet :: Movie , MediaFacet :: Series , MediaFacet :: Anime ]
-scryer-application/src/catalog/workflow/titles.rs: [ MediaFacet :: Movie , MediaFacet :: Series , MediaFacet :: Anime ]
-scryer-application/src/catalog/workflow/titles.rs: [ MediaFacet :: Movie , MediaFacet :: Series , MediaFacet :: Anime ]
-scryer-application/src/catalog/workflow/titles.rs: [ MediaFacet :: Movie . as_str ( ) . to_string ( ) , MediaFacet :: Series . as_str ( ) . to_string ( ) , MediaFacet :: Anime . as_str ( ) . to_string ( ) , ]
-scryer-application/src/catalog/workflow/titles.rs: matches ! ( created . title . facet , MediaFacet :: Movie )
-scryer-application/src/catalog/workflow/titles.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/contracts.rs: match self { Self :: Known ( MediaFacet :: Movie ) }
-scryer-application/src/contracts.rs: match self { Self :: Known ( MediaFacet :: Series | MediaFacet :: Anime ) | Self :: Missing | Self :: Unreadable ( _ ) }
 scryer-application/src/discovery/catalog.rs: discovery_item_media_kind ( item ) == Some ( "movie" )
 scryer-application/src/discovery/catalog.rs: media_kind == "anime"
 scryer-application/src/discovery/catalog.rs: media_kind == "anime"
@@ -113,7 +21,6 @@ scryer-application/src/discovery/language.rs: match discovery_item_media_kind ( 
 scryer-application/src/discovery/language.rs: match discovery_item_media_kind ( item ) ? { "series" }
 scryer-application/src/discovery/language.rs: match facet { MediaFacet :: Anime }
 scryer-application/src/discovery/language.rs: match facet { MediaFacet :: Series }
-scryer-application/src/discovery/medium.rs: facet == MediaFacet :: Anime
 scryer-application/src/discovery/medium.rs: match normalize_discovery_affinity_key ( genre ) . as_str ( ) { "anime" }
 scryer-application/src/discovery/mod.rs: kind == "movie"
 scryer-application/src/discovery/mod.rs: media_kind == "anime"
@@ -126,164 +33,16 @@ scryer-application/src/discovery/neighbors.rs: matches ! ( facet , MediaFacet ::
 scryer-application/src/discovery/records.rs: match kind { "movie" }
 scryer-application/src/discovery/records.rs: match kind { "movie" }
 scryer-application/src/discovery/section.rs: discovery_item_media_kind ( item ) == Some ( "anime" )
-scryer-application/src/health/health.rs: [ MediaFacet :: Movie , MediaFacet :: Series , MediaFacet :: Anime ]
-scryer-application/src/health/health.rs: match facet { MediaFacet :: Anime }
-scryer-application/src/health/health.rs: match facet { MediaFacet :: Movie }
-scryer-application/src/health/health.rs: match facet { MediaFacet :: Series }
-scryer-application/src/import/arr_file_snapshot.rs: facet == MediaFacet :: Movie
-scryer-application/src/import/arr_file_snapshot.rs: match ( self , & title . facet ) { ( Self :: Movie { tmdb_id , imdb_id } , MediaFacet :: Movie ) }
-scryer-application/src/import/arr_file_snapshot.rs: match ( self , & title . facet ) { ( Self :: Series { tvdb_id , . . } , MediaFacet :: Series | MediaFacet :: Anime ) }
-scryer-application/src/import/coverage_validation.rs: title . facet == MediaFacet :: Anime
-scryer-application/src/import/external_monitoring.rs: [ MediaFacet :: Movie , MediaFacet :: Series , MediaFacet :: Anime ]
-scryer-application/src/import/post_download_gate.rs: facet == MediaFacet :: Movie
-scryer-application/src/import/post_download_gate.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/import/title_resolution.rs: facet == MediaFacet :: Anime
-scryer-application/src/import/title_resolution.rs: facet == MediaFacet :: Series
-scryer-application/src/import/title_resolution.rs: hint == "anime"
-scryer-application/src/import/title_resolution.rs: match hint . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "anime" }
-scryer-application/src/import/title_resolution.rs: match hint . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "movie" }
-scryer-application/src/import/title_resolution.rs: match hint . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "series" | "tv" }
-scryer-application/src/import/title_resolution.rs: matches ! ( facet , MediaFacet :: Series | MediaFacet :: Anime )
-scryer-application/src/import/title_resolution.rs: matches ! ( hint . as_str ( ) , "series" | "tv" )
-scryer-application/src/import/title_resolution.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/import/title_resolution.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/import/title_resolution.rs: title . facet == scryer_domain :: MediaFacet :: Movie
 scryer-application/src/import/workflow/film_link.rs: disabled . contains ( & MediaFacet :: Movie )
-scryer-application/src/import/workflow/film_link.rs: pair . movie . facet == MediaFacet :: Movie
-scryer-application/src/import/workflow/film_link.rs: pair . series . facet != MediaFacet :: Movie
-scryer-application/src/import/workflow/film_link.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/import/workflow/film_link.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/import/workflow/manual.rs: facet == MediaFacet :: Movie
-scryer-application/src/import/workflow/manual.rs: matches ! ( facet , MediaFacet :: Movie )
-scryer-application/src/import/workflow/manual.rs: matches ! ( facet , MediaFacet :: Movie )
-scryer-application/src/import/workflow/manual.rs: matches ! ( facet , MediaFacet :: Movie )
-scryer-application/src/import/workflow/manual.rs: matches ! ( facet , MediaFacet :: Series | MediaFacet :: Anime )
-scryer-application/src/import/workflow/manual.rs: source . title . facet != MediaFacet :: Movie
-scryer-application/src/import/workflow/manual.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/import/workflow/manual.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/import/workflow/manual.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/import/workflow/manual.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/import/workflow/manual_verdict.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/import/workflow/series.rs: match extract_parameter ( & completed . parameters , "*scryer_facet" ) . as_deref ( ) . map ( str :: trim ) . map ( | value | value . to_ascii_lowercase ( ) ) . as_deref ( ) { Some ( "anime" ) }
-scryer-application/src/import/workflow/series.rs: match extract_parameter ( & completed . parameters , "*scryer_facet" ) . as_deref ( ) . map ( str :: trim ) . map ( | value | value . to_ascii_lowercase ( ) ) . as_deref ( ) { Some ( "movie" ) }
-scryer-application/src/import/workflow/series.rs: match extract_parameter ( & completed . parameters , "*scryer_facet" ) . as_deref ( ) . map ( str :: trim ) . map ( | value | value . to_ascii_lowercase ( ) ) . as_deref ( ) { Some ( "series" ) }
-scryer-application/src/import/workflow/series.rs: match title . facet { MediaFacet :: Anime }
-scryer-application/src/import/workflow/series.rs: match title . facet { MediaFacet :: Movie }
-scryer-application/src/import/workflow/series.rs: match title . facet { MediaFacet :: Series }
-scryer-application/src/import/workflow/series.rs: match value . map ( str :: trim ) . filter ( | value | ! value . is_empty ( ) ) . map ( | value | value . to_ascii_lowercase ( ) ) . as_deref ( ) { Some ( "anime" ) }
-scryer-application/src/import/workflow/series.rs: match value . map ( str :: trim ) . filter ( | value | ! value . is_empty ( ) ) . map ( | value | value . to_ascii_lowercase ( ) ) . as_deref ( ) { Some ( "movie" ) }
-scryer-application/src/import/workflow/series.rs: match value . map ( str :: trim ) . filter ( | value | ! value . is_empty ( ) ) . map ( | value | value . to_ascii_lowercase ( ) ) . as_deref ( ) { Some ( "series" ) }
-scryer-application/src/import/workflow/series.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/import/workflow/series.rs: title . facet == scryer_domain :: MediaFacet :: Anime
-scryer-application/src/import/workflow/series_movie.rs: match value . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "anime" }
-scryer-application/src/import/workflow/series_movie.rs: match value . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "movie" | "movies" }
-scryer-application/src/import/workflow/series_movie.rs: match value . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "series" | "show" | "shows" | "tv" }
-scryer-application/src/import/workflow/series_movie.rs: matches ! ( facet , MediaFacet :: Series | MediaFacet :: Anime )
-scryer-application/src/import/workflow/series_movie.rs: matches ! ( facet , MediaFacet :: Series | MediaFacet :: Anime )
-scryer-application/src/import/workflow/series_movie.rs: matches ! ( title . facet , MediaFacet :: Movie | MediaFacet :: Series | MediaFacet :: Anime )
-scryer-application/src/import/workflow/series_movie.rs: matches ! ( title . facet , MediaFacet :: Series | MediaFacet :: Anime )
-scryer-application/src/import/workflow/series_plan.rs: title . facet == scryer_domain :: MediaFacet :: Anime
 scryer-application/src/indexer_requests.rs: match value . to_ascii_lowercase ( ) . as_str ( ) { "movie" }
-scryer-application/src/integration/workflow/managed_indexers.rs: [ "movie" , "series" , "anime" ]
-scryer-application/src/integration/workflow/queue_projection.rs: facet == "movie"
-scryer-application/src/integration/workflow/queue_projection.rs: matches ! ( facet . as_str ( ) , "series" | "anime" )
-scryer-application/src/integration/workflow/seeding_profiles.rs: [ "movie" , "series" , "anime" ]
-scryer-application/src/library/discovery.rs: facet != MediaFacet :: Movie
-scryer-application/src/library/discovery.rs: facet != MediaFacet :: Movie
-scryer-application/src/library/discovery.rs: facet == MediaFacet :: Movie
-scryer-application/src/library/discovery.rs: policy . facet != MediaFacet :: Movie
-scryer-application/src/library/filename_parser.rs: matches ! ( parsed . episode . as_ref ( ) , Some ( ep ) if ! ep . episode_numbers . is_empty ( ) | | ep . air_date . is_some ( ) | | ! ep . special_absolute_episode_numbers . is_empty ( ) | | ( facet == Some ( & MediaFacet :: Anime ) & & ( ep . absolute_episode . is_some ( ) | | ! ep . absolute_episode_numbers . is_empty ( ) ) ) )
-scryer-application/src/library/library.rs: match ( mode . clone ( ) , facet ) { ( LibraryScanMode :: Additive , MediaFacet :: Movie ) }
-scryer-application/src/library/library.rs: match ( mode . clone ( ) , facet ) { ( LibraryScanMode :: Additive , MediaFacet :: Series | MediaFacet :: Anime ) }
-scryer-application/src/library/library.rs: match ( mode . clone ( ) , facet ) { ( LibraryScanMode :: Full , MediaFacet :: Movie ) }
-scryer-application/src/library/library.rs: match ( mode . clone ( ) , facet ) { ( LibraryScanMode :: Full , MediaFacet :: Series | MediaFacet :: Anime ) }
-scryer-application/src/library/nfo.rs: match title . facet { scryer_domain :: MediaFacet :: Movie }
 scryer-application/src/library/nfo.rs: name . eq_ignore_ascii_case ( "movie" )
-scryer-application/src/library/pending_imports.rs: [ MediaFacet :: Movie , MediaFacet :: Series , MediaFacet :: Anime ]
-scryer-application/src/library/pending_imports.rs: item . facet != MediaFacet :: Movie
-scryer-application/src/library/pending_imports.rs: item . facet == MediaFacet :: Movie
-scryer-application/src/library/pending_imports.rs: item . facet == MediaFacet :: Movie
-scryer-application/src/library/pending_imports.rs: item . facet == MediaFacet :: Movie
 scryer-application/src/library/pending_imports.rs: match facet { MediaFacet :: Anime }
 scryer-application/src/library/pending_imports.rs: match facet { MediaFacet :: Anime }
 scryer-application/src/library/pending_imports.rs: match facet { MediaFacet :: Movie }
 scryer-application/src/library/pending_imports.rs: match facet { MediaFacet :: Movie }
-scryer-application/src/library/pending_imports.rs: match facet { MediaFacet :: Movie }
-scryer-application/src/library/pending_imports.rs: match facet { MediaFacet :: Series | MediaFacet :: Anime }
 scryer-application/src/library/pending_imports.rs: match facet { MediaFacet :: Series }
 scryer-application/src/library/pending_imports.rs: match facet { MediaFacet :: Series }
-scryer-application/src/library/pending_imports.rs: match item . facet { MediaFacet :: Movie }
-scryer-application/src/library/pending_imports.rs: match item . facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/library/pending_imports.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/library/rename.rs: facet == MediaFacet :: Movie
-scryer-application/src/library/rename.rs: match facet { MediaFacet :: Movie }
-scryer-application/src/library/rename.rs: match facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/library/rename.rs: match facet_settings . scope_id { "anime" }
-scryer-application/src/library/rename.rs: match facet_settings . scope_id { "movie" }
-scryer-application/src/library/rename.rs: match facet_settings . scope_id { "series" }
-scryer-application/src/library/rename.rs: match title . facet . clone ( ) { MediaFacet :: Movie }
-scryer-application/src/library/rename.rs: match title . facet . clone ( ) { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/library/rename.rs: match title . facet { MediaFacet :: Movie }
-scryer-application/src/library/rename.rs: match title . facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/library/rename.rs: plan . facet != MediaFacet :: Movie
-scryer-application/src/library/rename.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/library/rename.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/library/rename.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/library/scan/metadata.rs: match facet { MediaFacet :: Movie }
-scryer-application/src/library/scan/metadata.rs: match facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/library/scan/metadata_refresh.rs: match title . facet { MediaFacet :: Movie }
-scryer-application/src/library/scan/metadata_refresh.rs: match title . facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/library/scan/scanner.rs: kind . eq_ignore_ascii_case ( "series" )
-scryer-application/src/library/scan/scanner.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/library/scan/scanner.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/library/scan/title_finalize.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/library/scan/title_scan.rs: facet != MediaFacet :: Anime
-scryer-application/src/library/scan/title_scan.rs: match facet { MediaFacet :: Movie }
-scryer-application/src/library/scan/title_scan.rs: match facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/library/scan/title_scan.rs: match title . facet { MediaFacet :: Movie }
-scryer-application/src/library/scan/title_scan.rs: match title . facet { MediaFacet :: Movie }
-scryer-application/src/library/scan/title_scan.rs: match title . facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/library/scan/title_scan.rs: match title . facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/library/scan/title_scan.rs: matches ! ( title . facet , MediaFacet :: Series | MediaFacet :: Anime )
-scryer-application/src/library/title_matching/relaxed.rs: [ "movie" , "series" , "anime" ]
-scryer-application/src/library/title_matching/relaxed.rs: [ "movie" , "series" , "anime" ]
-scryer-application/src/library/user_delete.rs: facet == MediaFacet :: Movie
-scryer-application/src/library/user_delete.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/action_execution.rs: candidate . facet == scryer_domain :: MediaFacet :: Movie . as_str ( )
-scryer-application/src/lifecycle_rules/action_execution.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/evaluation.rs: matches ! ( title . facet , scryer_domain :: MediaFacet :: Movie )
-scryer-application/src/lifecycle_rules/evaluation.rs: title . facet != scryer_domain :: MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/evaluation.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/evaluation.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/facts.rs: match facet { MediaFacet :: Movie }
-scryer-application/src/lifecycle_rules/facts.rs: match facet { MediaFacet :: Movie }
-scryer-application/src/lifecycle_rules/facts.rs: match facet { MediaFacet :: Movie }
-scryer-application/src/lifecycle_rules/facts.rs: match facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/lifecycle_rules/facts.rs: match facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/lifecycle_rules/facts.rs: match facet { MediaFacet :: Series | MediaFacet :: Anime }
-scryer-application/src/lifecycle_rules/facts.rs: matches ! ( facet , MediaFacet :: Movie )
-scryer-application/src/lifecycle_rules/facts.rs: matches ! ( title . facet , MediaFacet :: Movie )
-scryer-application/src/lifecycle_rules/facts.rs: matches ! ( title . facet , MediaFacet :: Movie )
-scryer-application/src/lifecycle_rules/facts.rs: matches ! ( title . facet , MediaFacet :: Movie )
-scryer-application/src/lifecycle_rules/facts.rs: matches ! ( title . facet , MediaFacet :: Movie )
-scryer-application/src/lifecycle_rules/facts.rs: matches ! ( title . facet , MediaFacet :: Movie )
-scryer-application/src/lifecycle_rules/facts.rs: matches ! ( title . facet , MediaFacet :: Movie )
-scryer-application/src/lifecycle_rules/facts.rs: matches ! ( title . facet , MediaFacet :: Series | MediaFacet :: Anime )
-scryer-application/src/lifecycle_rules/list_facts.rs: matches ! ( title . facet , MediaFacet :: Movie )
 scryer-application/src/lifecycle_rules/maintainerr/decode.rs: match text . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "movie" | "1" }
-scryer-application/src/lifecycle_rules/profile_evaluations.rs: [ scryer_domain :: MediaFacet :: Movie , scryer_domain :: MediaFacet :: Series , scryer_domain :: MediaFacet :: Anime , ]
-scryer-application/src/lifecycle_rules/scoped_deletion.rs: title . facet != scryer_domain :: MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/scoped_deletion.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/service.rs: title . facet != MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/service.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/subjects.rs: title . facet != scryer_domain :: MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/subjects.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/subjects.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/subjects.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/subjects.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/subjects.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/subjects.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/lifecycle_rules/watch_recheck.rs: facet == MediaFacet :: Movie
 scryer-application/src/lists/catalog.rs: matches ! ( option . as_str ( ) , "all" | "movie" | "movies" | "series" | "shows" | "anime" )
 scryer-application/src/lists/fetch.rs: kinds . contains ( & MediaFacet :: Anime )
 scryer-application/src/lists/fetch.rs: kinds . contains ( & MediaFacet :: Anime )
@@ -306,15 +65,6 @@ scryer-application/src/lists/resolve.rs: subscription . kinds . contains ( & Med
 scryer-application/src/lists/runtime.rs: [ ExternalId { source : "smg" . into ( ) , kind : Some ( "series" . into ( ) ) , value : target . parent_smg_id . to_string ( ) , } , ExternalId { source : "tvdb" . into ( ) , kind : Some ( "series" . into ( ) ) , value : target . parent_tvdb_id . to_string ( ) , } , ]
 scryer-application/src/media/audio_requirements.rs: tag . eq_ignore_ascii_case ( "anime" )
 scryer-application/src/media/audio_requirements.rs: value . eq_ignore_ascii_case ( "anime" )
-scryer-application/src/media/discs.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/media/discs.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/overlays/fields.rs: match facet { Some ( MediaFacet :: Movie ) | None }
-scryer-application/src/overlays/fields.rs: match facet { Some ( MediaFacet :: Series | MediaFacet :: Anime ) }
-scryer-application/src/overlays/push.rs: inputs . facet == Some ( MediaFacet :: Movie )
-scryer-application/src/overlays/service.rs: matches ! ( facet , "movie" | "series" | "anime" )
-scryer-application/src/overlays/service.rs: matches ! ( facet , "series" | "anime" )
-scryer-application/src/overlays/service.rs: matches ! ( facet , MediaFacet :: Series | MediaFacet :: Anime )
-scryer-application/src/overlays/silo.rs: inputs . facet == Some ( MediaFacet :: Movie )
 scryer-application/src/ports.rs: match title . facet { MediaFacet :: Anime }
 scryer-application/src/ports.rs: match title . facet { MediaFacet :: Movie }
 scryer-application/src/ports.rs: match title . facet { MediaFacet :: Series }
@@ -326,20 +76,8 @@ scryer-application/src/quality/release_parser.rs: match facet { MediaFacet :: Se
 scryer-application/src/quality/release_parser.rs: value . eq_ignore_ascii_case ( "anime" )
 scryer-application/src/quality/release_parser.rs: value . eq_ignore_ascii_case ( "movie" )
 scryer-application/src/quality/release_parser.rs: value . eq_ignore_ascii_case ( "series" )
-scryer-application/src/rules/arr_custom_format/mod.rs: [ "series" , "anime" ]
-scryer-application/src/rules/arr_custom_format/translate.rs: [ "movie" , "series" , "anime" ]
-scryer-application/src/rules/arr_custom_format/translate.rs: [ "series" , "anime" ]
-scryer-application/src/rules/preview.rs: matches ! ( title . facet , MediaFacet :: Series | MediaFacet :: Anime )
-scryer-application/src/rules/preview.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/rules/tracked_packs.rs: [ MediaFacet :: Movie , MediaFacet :: Series , MediaFacet :: Anime ]
 scryer-application/src/security/backup_bundle.rs: [ scryer_domain :: MediaFacet :: Anime ]
-scryer-application/src/settings/runtime/general.rs: [ MediaFacet :: Movie , MediaFacet :: Series , MediaFacet :: Anime ]
-scryer-application/src/settings/runtime/general.rs: matches ! ( facet , MediaFacet :: Series | MediaFacet :: Anime )
 scryer-application/src/subtitles/configs.rs: [ MediaFacet :: Movie , MediaFacet :: Series ]
-scryer-application/src/subtitles/missing.rs: [ scryer_domain :: MediaFacet :: Movie , scryer_domain :: MediaFacet :: Series , scryer_domain :: MediaFacet :: Anime , ]
-scryer-application/src/subtitles/orchestration.rs: [ scryer_domain :: MediaFacet :: Movie , scryer_domain :: MediaFacet :: Series , scryer_domain :: MediaFacet :: Anime , ]
-scryer-application/src/subtitles/orchestration.rs: title . facet == scryer_domain :: MediaFacet :: Anime
-scryer-application/src/subtitles/orchestration.rs: title . facet == scryer_domain :: MediaFacet :: Series
 scryer-application/src/subtitles/scoring.rs: match key { "series" }
 scryer-application/src/transcoding/content.rs: signals . facet == MediaFacet :: Anime
 scryer-application/src/types.rs: match facet { scryer_domain :: MediaFacet :: Anime }
@@ -359,44 +97,22 @@ scryer-domain/src/lib.rs: match value { "series" }
 scryer-infrastructure-acquisition/src/indexers/search_client.rs: match facet { "anime" }
 scryer-infrastructure-acquisition/src/indexers/search_client.rs: matches ! ( query_facet , "series" | "anime" )
 scryer-infrastructure-acquisition/src/indexers/search_client.rs: search_kind == "movie"
-scryer-infrastructure-library-search/src/lib.rs: [ MediaFacet :: Movie , MediaFacet :: Series , MediaFacet :: Anime ]
-scryer-infrastructure-library-search/src/lib.rs: matches ! ( self , Self :: Known ( MediaFacet :: Series | MediaFacet :: Anime ) )
-scryer-infrastructure-library/src/media/libraries/scan_unmatched_store.rs: [ MediaFacet :: Movie , MediaFacet :: Series , MediaFacet :: Anime ]
 scryer-infrastructure-library/src/media/requests.rs: match MediaFacet :: parse ( & facet_raw ) { Some ( MediaFacet :: Anime ) }
 scryer-infrastructure-library/src/media/requests.rs: match MediaFacet :: parse ( & facet_raw ) { Some ( MediaFacet :: Anime ) }
 scryer-infrastructure-library/src/media/requests.rs: match MediaFacet :: parse ( & facet_raw ) { Some ( MediaFacet :: Movie ) }
 scryer-infrastructure-library/src/media/requests.rs: match MediaFacet :: parse ( & facet_raw ) { Some ( MediaFacet :: Movie ) }
 scryer-infrastructure-library/src/media/requests.rs: match MediaFacet :: parse ( & facet_raw ) { Some ( MediaFacet :: Series ) }
 scryer-infrastructure-library/src/media/requests.rs: match MediaFacet :: parse ( & facet_raw ) { Some ( MediaFacet :: Series ) }
-scryer-infrastructure-library/src/media/search/library_media_file_page.rs: request . scope . facet == MediaFacet :: Movie
-scryer-infrastructure-library/src/media/titles/store.rs: facet == & MediaFacet :: Movie
-scryer-infrastructure-library/src/media/titles/store.rs: kind . eq_ignore_ascii_case ( "series" )
 scryer-infrastructure-library/src/media/titles/store.rs: match MediaFacet :: from_stored ( & row . text ( "facet" ) ? ) { Ok ( MediaFacet :: Anime ) }
 scryer-infrastructure-library/src/media/titles/store.rs: match MediaFacet :: from_stored ( & row . text ( "facet" ) ? ) { Ok ( MediaFacet :: Movie ) }
 scryer-infrastructure-library/src/media/titles/store.rs: match MediaFacet :: from_stored ( & row . text ( "facet" ) ? ) { Ok ( MediaFacet :: Series ) }
-scryer-infrastructure-library/src/media/titles/store.rs: title . facet == MediaFacet :: Movie
 scryer-interface-import/src/lib.rs: kind . eq_ignore_ascii_case ( "anime" )
 scryer-interface-media-types/src/types/schema_values.rs: match value . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "movie" }
 scryer-interface-media/src/mappers/configuration.rs: match facet { MediaFacet :: Anime }
 scryer-interface-media/src/mappers/configuration.rs: match facet { MediaFacet :: Movie }
 scryer-interface-media/src/mappers/configuration.rs: match facet { MediaFacet :: Series }
-scryer-interface-media/src/mappers/library.rs: ep . title_facet == "movie"
-scryer-interface-media/src/mappers/library.rs: match value . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "anime" }
-scryer-interface-media/src/mappers/library.rs: match value . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "movie" }
-scryer-interface-media/src/mappers/library.rs: match value . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "series" }
-scryer-interface-media/src/mappers/library.rs: title . facet == MediaFacet :: Movie
-scryer-interface-media/src/mappers/library.rs: title . facet == MediaFacet :: Movie
-scryer-interface-media/src/mappers/lists.rs: facet == MediaFacet :: Movie
-scryer-interface-media/src/mappers/lists.rs: match ( input . kind , facet . clone ( ) , selected [ 0 ] . as_str ( ) ) { ( ListFilterKindValue :: FillerPolicy , MediaFacet :: Anime , "DOWNLOAD_ALL" | "SKIP_FILLER" , ) }
-scryer-interface-media/src/mappers/lists.rs: match ( input . kind , facet . clone ( ) , selected [ 0 ] . as_str ( ) ) { ( ListFilterKindValue :: RecapPolicy , MediaFacet :: Anime , "DOWNLOAD_ALL" | "SKIP_RECAP" , ) }
 scryer-interface-metadata/src/lib.rs: [ "movies" , "series" , "anime" ]
 scryer-interface-metadata/src/lib.rs: [ ( scryer_domain :: MediaFacet :: Movie , result . movies ) , ( scryer_domain :: MediaFacet :: Series , result . series ) , ( scryer_domain :: MediaFacet :: Anime , result . anime ) , ]
-scryer-interface/src/mutation/library.rs: facet == scryer_domain :: MediaFacet :: Movie
-scryer-interface/src/mutation/titles.rs: facet != & MediaFacet :: Movie
-scryer-interface/src/mutation/titles.rs: facet == MediaFacet :: Movie
-scryer-interface/src/mutation/titles.rs: facet == MediaFacet :: Movie
-scryer-interface/src/mutation/titles.rs: facet == MediaFacet :: Movie
-scryer-interface/src/mutation/titles.rs: facet == MediaFacet :: Movie
 scryer-nab/src/context.rs: match facet { "anime" }
 scryer-nab/src/context.rs: match facet { "movie" }
 scryer-nab/src/context.rs: match facet { "series" }
