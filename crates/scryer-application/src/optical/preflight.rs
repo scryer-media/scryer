@@ -7,7 +7,7 @@ use std::collections::HashSet;
 
 use chrono::{DateTime, Utc};
 use scryer_domain::{
-    MediaFacet, OpticalDiscType, OpticalExistingFiles, OpticalImport, OpticalReaderKind,
+    OpticalDiscType, OpticalExistingFiles, OpticalImport, OpticalReaderKind,
     OpticalReaderRegistration, OpticalSelectedTitle, Title, User,
 };
 use scryer_transcode_link::checkin::{Reader, ReaderMissing};
@@ -271,7 +271,7 @@ impl AppUseCase {
         titles: &[OpticalSelectedTitle],
     ) -> AppResult<Vec<String>> {
         let files = &self.services.library.media_files;
-        if title.facet == MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             let has_file = files
                 .list_film_files_for_title(&title.id, None)
                 .await?

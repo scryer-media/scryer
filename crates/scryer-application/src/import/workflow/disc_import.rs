@@ -1716,7 +1716,7 @@ async fn complete_optical_title(
         .await?;
     let actor = crate::identity::scryer_caller();
     let started_at = Utc::now();
-    let result = if title.facet == scryer_domain::MediaFacet::Movie {
+    let result = if !crate::facet_definition(&title.facet).has_episodes {
         let video = ImportVideoFile::working_file(
             output.to_path_buf(),
             Some(format!("{release_name}.mkv")),

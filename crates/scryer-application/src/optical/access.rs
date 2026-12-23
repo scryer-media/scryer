@@ -452,7 +452,7 @@ impl AppUseCase {
         };
         if let Some(series) = title
             .as_ref()
-            .filter(|title| title.facet != scryer_domain::MediaFacet::Movie)
+            .filter(|title| crate::facet_definition(&title.facet).has_episodes)
         {
             // Titles named by id are listed whatever their length; the
             // floor still says which titles the play-alls are judged among.

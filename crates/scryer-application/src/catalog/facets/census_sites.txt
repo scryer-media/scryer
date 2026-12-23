@@ -30,14 +30,10 @@ scryer-application/src/discovery/neighbors.rs: match kind . as_str ( ) { "movie"
 scryer-application/src/discovery/neighbors.rs: match kind . as_str ( ) { "series" }
 scryer-application/src/discovery/neighbors.rs: matches ! ( facet , MediaFacet :: Movie | MediaFacet :: Anime )
 scryer-application/src/discovery/neighbors.rs: matches ! ( facet , MediaFacet :: Series | MediaFacet :: Anime )
-scryer-application/src/discovery/presentation.rs: [ MediaFacet :: Movie , MediaFacet :: Series , MediaFacet :: Anime ]
-scryer-application/src/discovery/presentation.rs: facet == MediaFacet :: Anime
-scryer-application/src/discovery/presentation.rs: normalized_discovery_media_kind ( & item . target_kind ) . and_then ( discovery_facet_for_media_kind ) == Some ( MediaFacet :: Movie )
 scryer-application/src/discovery/public_rails.rs: item . target_kind . trim ( ) . eq_ignore_ascii_case ( "movie" )
 scryer-application/src/discovery/records.rs: match kind { "movie" }
 scryer-application/src/discovery/records.rs: match kind { "movie" }
 scryer-application/src/discovery/section.rs: discovery_item_media_kind ( item ) == Some ( "anime" )
-scryer-application/src/import/workflow/disc_import.rs: title . facet == scryer_domain :: MediaFacet :: Movie
 scryer-application/src/import/workflow/film_link.rs: disabled . contains ( & MediaFacet :: Movie )
 scryer-application/src/indexer_requests.rs: match value . to_ascii_lowercase ( ) . as_str ( ) { "movie" }
 scryer-application/src/library/nfo.rs: name . eq_ignore_ascii_case ( "movie" )
@@ -72,12 +68,6 @@ scryer-application/src/media/audio_requirements.rs: tag . eq_ignore_ascii_case (
 scryer-application/src/media/audio_requirements.rs: value . eq_ignore_ascii_case ( "anime" )
 scryer-application/src/media_server_signals/watched_identities.rs: match value { "movie" }
 scryer-application/src/media_server_signals/watched_identities.rs: match value { "series" }
-scryer-application/src/optical/access.rs: title . facet != scryer_domain :: MediaFacet :: Movie
-scryer-application/src/optical/placement.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/optical/placement.rs: title . facet == scryer_domain :: MediaFacet :: Movie
-scryer-application/src/optical/preflight.rs: title . facet == MediaFacet :: Movie
-scryer-application/src/optical/suggestions.rs: title . facet != scryer_domain :: MediaFacet :: Movie
-scryer-application/src/optical/title_pieces.rs: title . facet != MediaFacet :: Movie
 scryer-application/src/ports.rs: match title . facet { MediaFacet :: Anime }
 scryer-application/src/ports.rs: match title . facet { MediaFacet :: Movie }
 scryer-application/src/ports.rs: match title . facet { MediaFacet :: Series }

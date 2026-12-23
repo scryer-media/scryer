@@ -189,7 +189,7 @@ impl AppUseCase {
             Some(title_id) => self.services.catalog.titles.get_by_id(title_id).await?,
             None => None,
         };
-        let Some(title) = title.filter(|title| title.facet != scryer_domain::MediaFacet::Movie)
+        let Some(title) = title.filter(|title| crate::facet_definition(&title.facet).has_episodes)
         else {
             return Ok(Suggested {
                 status: lookup.map_or(Status::Off, |_| Status::NotSeries),

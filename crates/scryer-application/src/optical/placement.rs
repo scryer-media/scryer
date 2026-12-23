@@ -394,7 +394,7 @@ impl AppUseCase {
             .get_by_id(title_id)
             .await?
             .ok_or_else(|| title_not_found(title_id))?;
-        if title.facet == scryer_domain::MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             return episodes::check_film_assignment(titles);
         }
         let chosen: HashSet<&str> = titles
@@ -878,7 +878,7 @@ impl AppUseCase {
         // A film's runtime checks its title; an episode's title is the one
         // the operator assigned, and no runtime judges it.
         let evidence = DiscEvidence {
-            runtime_seconds: (title.facet == scryer_domain::MediaFacet::Movie)
+            runtime_seconds: (!crate::facet_definition(&title.facet).has_episodes)
                 .then(|| crate::import::workflow::disc_import::title_runtime_seconds(title))
                 .flatten(),
             lookup: None,

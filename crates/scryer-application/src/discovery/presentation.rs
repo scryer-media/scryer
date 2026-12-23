@@ -11,9 +11,6 @@
 use super::*;
 use crate::UiSettingsFacet;
 
-const DISCOVERY_FACETS: [MediaFacet; 3] =
-    [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
-
 fn facet_for_ui_settings(facet: UiSettingsFacet) -> MediaFacet {
     match facet {
         UiSettingsFacet::Movies => MediaFacet::Movie,
@@ -34,8 +31,9 @@ impl DiscoveryPresentation {
     /// would, only the instance's stand.
     pub(super) fn new(disabled: &[MediaFacet], hidden_by_viewer: &[UiSettingsFacet]) -> Self {
         let hidden = |by_viewer: bool| {
-            DISCOVERY_FACETS
-                .into_iter()
+            crate::facet_definitions()
+                .iter()
+                .map(|definition| definition.facet.clone())
                 .filter(|facet| {
                     disabled.contains(facet)
                         || (by_viewer
@@ -47,7 +45,7 @@ impl DiscoveryPresentation {
         };
         let combined = hidden(true);
         Self {
-            hidden_facets: if combined.len() < DISCOVERY_FACETS.len() {
+            hidden_facets: if combined.len() < crate::facet_definitions().len() {
                 combined
             } else {
                 hidden(false)
@@ -67,11 +65,11 @@ impl DiscoveryPresentation {
     /// The facet `item` is listed under, whether or not that facet is shown.
     pub(super) fn item_facet(&self, item: &DiscoveryItemRecord) -> Option<MediaFacet> {
         let facet = discovery_item_media_kind(item).and_then(discovery_facet_for_media_kind)?;
-        if facet == MediaFacet::Anime
+        if crate::facet_definition(&facet).has_anime_entries
             && self.anime_films_as_movies()
             && normalized_discovery_media_kind(&item.target_kind)
                 .and_then(discovery_facet_for_media_kind)
-                == Some(MediaFacet::Movie)
+                .is_some_and(|kind| !crate::facet_definition(&kind).has_episodes)
         {
             return Some(MediaFacet::Movie);
         }
