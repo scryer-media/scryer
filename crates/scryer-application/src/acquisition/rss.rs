@@ -2070,7 +2070,12 @@ fn decide_release_match(
         let anime_mark = [" ova ", " oad ", " at x ", " bs11 "]
             .iter()
             .any(|mark| release_words.contains(mark));
-        let anime = scryer_domain::MediaFacet::Anime.as_str();
+        let anime = |id: &str| {
+            facet_of
+                .get(id)
+                .and_then(|facet| crate::facet_definition_by_id(facet))
+                .is_some_and(|facet| facet.has_anime_entries)
+        };
         for (key, ids) in &titles_per_matched_key {
             let mains: Vec<&str> = ids
                 .iter()
@@ -2079,10 +2084,9 @@ fn decide_release_match(
                 .collect();
             if anime_mark
                 && mains.len() == 1
-                && facet_of.get(mains[0]).is_some_and(|facet| *facet != anime)
-                && ids.iter().any(|id| {
-                    *id != mains[0] && facet_of.get(id).is_some_and(|facet| *facet == anime)
-                })
+                && facet_of.contains_key(mains[0])
+                && !anime(mains[0])
+                && ids.iter().any(|id| *id != mains[0] && anime(id))
             {
                 continue;
             }
@@ -2263,11 +2267,14 @@ fn decide_release_match(
                     // vale 1978` against `copper vale`) does not: the bare name
                     // goes to the bare entry, as the scene names it.
                     let open = |id: &str| facts.season_fit(id, &seasons, top);
-                    let movie = MediaFacet::Movie.as_str();
                     fitting.extend(
                         candidates
                             .iter()
-                            .filter(|candidate| candidate.evidence.spelling_identity.facet != movie)
+                            .filter(|candidate| {
+                                crate::acquisition_release_search::evidence_has_episodes(
+                                    &candidate.evidence,
+                                )
+                            })
                             .filter(|candidate| {
                                 colliding_titles.contains(candidate.info.title_id.as_str())
                                     || (compact(
