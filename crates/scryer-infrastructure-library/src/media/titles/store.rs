@@ -10589,6 +10589,26 @@ mod tests {
         .execute(&pool)
         .await
         .expect("monitor_selections table should be created");
+        // Title delete cancels the title's disc import titles that have not
+        // ended, found through its imports and its transcode jobs, so those
+        // three tables have to exist here too.
+        for table in [
+            "CREATE TABLE optical_imports (id TEXT PRIMARY KEY, title_id TEXT, import_id TEXT)",
+            "CREATE TABLE transcode_jobs (id TEXT PRIMARY KEY, title_id TEXT, import_id TEXT)",
+            "CREATE TABLE disc_import_titles (
+                import_id TEXT NOT NULL,
+                disc_title_id TEXT NOT NULL,
+                state TEXT NOT NULL,
+                reason_code TEXT,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (import_id, disc_title_id)
+            )",
+        ] {
+            sqlx::query(table)
+                .execute(&pool)
+                .await
+                .expect("the disc import tables should be created");
+        }
 
         let store = TitleStore::new(StoreDatastore::Sqlite {
             pool: pool.clone(),
