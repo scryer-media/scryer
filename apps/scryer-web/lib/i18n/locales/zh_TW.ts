@@ -1750,6 +1750,20 @@ const zh_TW: LocaleDictionary = {
   "dashboard.recycleBinWindow": "未來 72 小時",
   "dashboard.recycleBinDueNow": "現在到期",
   "dashboard.recycleBinDueIn": "{{hours}} 小時後",
+  "dashboard.panel.transcodingDescription":
+    "正在轉碼的檔案、等待或失敗的數量，以及上線的工作節點數量。",
+  "dashboard.transcodingEmpty": "沒有正在轉碼或等待的項目。",
+  "dashboard.transcodingOff": "轉碼已關閉。",
+  "dashboard.transcodingWorkers": "上線的工作節點：{{online}} / {{total}}",
+  "dashboard.moreRows": "還有 {{count}} 個",
+  "dashboard.discReading": "光碟讀取",
+  "dashboard.panel.discReadingDescription":
+    "正在讀取和匯入的光碟、需要你處理的光碟，以及等待檢查的光碟。",
+  "dashboard.discReadingEmpty": "沒有正在讀取或匯入的光碟。",
+  "dashboard.discReadingMore": "更多匯入列在「光碟」中。",
+  "dashboard.discReadingWaiting": "等待檢查",
+  "dashboard.discReadingStart": "開始匯入",
+  "dashboard.discReadingInsert": "請放回光碟",
   "dashboard.lifecycleUpcoming": "即將執行的生命週期動作",
   "dashboard.panel.lifecycleUpcomingDescription":
     "已啟用的生命週期規則即將執行的動作，最近的在前。可多次新增以追蹤不同的動作。",

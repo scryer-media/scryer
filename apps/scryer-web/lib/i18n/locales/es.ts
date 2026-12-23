@@ -4993,6 +4993,21 @@ const es: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Próximas 72 horas",
   "dashboard.recycleBinDueNow": "Vence ahora",
   "dashboard.recycleBinDueIn": "En {{hours}} h",
+  "dashboard.panel.transcodingDescription":
+    "Archivos que se están transcodificando, cuántos esperan o fallaron y cuántos workers están en línea.",
+  "dashboard.transcodingEmpty": "No hay nada transcodificándose ni en espera.",
+  "dashboard.transcodingOff": "La transcodificación está desactivada.",
+  "dashboard.transcodingWorkers": "Workers en línea: {{online}} de {{total}}",
+  "dashboard.moreRows": "Y {{count}} más",
+  "dashboard.discReading": "Lectura de discos",
+  "dashboard.panel.discReadingDescription":
+    "Discos que se leen e importan, los que te necesitan y los que esperan ser inspeccionados.",
+  "dashboard.discReadingEmpty":
+    "No se está leyendo ni importando ningún disco.",
+  "dashboard.discReadingMore": "Hay más importaciones en Discos ópticos.",
+  "dashboard.discReadingWaiting": "Esperando inspección",
+  "dashboard.discReadingStart": "Iniciar importación",
+  "dashboard.discReadingInsert": "Vuelve a poner el disco",
   "dashboard.lifecycleUpcoming": "Próximas acciones del ciclo de vida",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Acciones que las reglas del ciclo de vida activadas están a punto de realizar, las más próximas primero. Añádelo más de una vez para seguir acciones distintas.",

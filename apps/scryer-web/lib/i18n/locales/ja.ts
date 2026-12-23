@@ -4978,6 +4978,24 @@ const ja: LocaleDictionary = {
   "dashboard.recycleBinWindow": "今後 72 時間",
   "dashboard.recycleBinDueNow": "期限到来",
   "dashboard.recycleBinDueIn": "{{hours}} 時間後",
+  "dashboard.panel.transcodingDescription":
+    "トランスコード中のファイル、待機中や失敗の件数、オンラインのワーカー数を表示します。",
+  "dashboard.transcodingEmpty":
+    "トランスコード中または待機中のものはありません。",
+  "dashboard.transcodingOff": "トランスコードはオフです。",
+  "dashboard.transcodingWorkers":
+    "オンラインのワーカー: {{online}} / {{total}}",
+  "dashboard.moreRows": "ほか {{count}} 件",
+  "dashboard.discReading": "ディスクの読み取り",
+  "dashboard.panel.discReadingDescription":
+    "読み取り中・インポート中のディスク、対応が必要なディスク、検査待ちのディスクを表示します。",
+  "dashboard.discReadingEmpty":
+    "読み取り中またはインポート中のディスクはありません。",
+  "dashboard.discReadingMore":
+    "ほかのインポートは「光ディスク」に表示されます。",
+  "dashboard.discReadingWaiting": "検査待ち",
+  "dashboard.discReadingStart": "インポートを開始",
+  "dashboard.discReadingInsert": "ディスクを戻してください",
   "dashboard.lifecycleUpcoming": "予定されているライフサイクルアクション",
   "dashboard.panel.lifecycleUpcomingDescription":
     "有効なライフサイクルルールがまもなく実行するアクションです。近い順に表示します。別のアクションを追跡するには、このパネルを複数追加してください。",

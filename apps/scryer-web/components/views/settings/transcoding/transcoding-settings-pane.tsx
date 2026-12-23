@@ -25,6 +25,7 @@ import {
   sameWeekWindows,
   windowsAfterSave,
 } from "@/lib/utils/transcode-schedule-week";
+import { transcodeScheduleStatusText } from "@/lib/utils/transcode-schedule-status";
 
 type SettingsResult = { transcodeSettings?: TranscodeSettings | null };
 type UpdateResult = { updateTranscodeSettings?: TranscodeSettings | null };
@@ -148,15 +149,7 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
   const changesAtLabel = changesAt
     ? formatUiDateTime(changesAt, dateTimeFormat)
     : null;
-  const status = settings.allowedNow
-    ? changesAtLabel
-      ? t("transcoding.settings.allowedUntil", { time: changesAtLabel })
-      : t("transcoding.settings.allowedAlways")
-    : settings.blockedBy === "PAUSED"
-      ? t("transcoding.settings.blockedPaused")
-      : changesAtLabel
-        ? t("transcoding.settings.blockedUntil", { time: changesAtLabel })
-        : t("transcoding.settings.blockedOutsideWindow");
+  const status = transcodeScheduleStatusText(settings, changesAtLabel, t);
 
   return (
     <TranscodeSectionCard

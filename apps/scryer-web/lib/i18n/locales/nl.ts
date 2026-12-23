@@ -4882,6 +4882,21 @@ const nl: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Komende 72 uur",
   "dashboard.recycleBinDueNow": "Nu aan de beurt",
   "dashboard.recycleBinDueIn": "Over {{hours}} u",
+  "dashboard.panel.transcodingDescription":
+    "Bestanden die worden getranscodeerd, hoeveel er wachten of mislukt zijn en hoeveel workers online zijn.",
+  "dashboard.transcodingEmpty":
+    "Er wordt niets getranscodeerd en er wacht niets.",
+  "dashboard.transcodingOff": "Transcoderen is uitgeschakeld.",
+  "dashboard.transcodingWorkers": "Workers online: {{online}} van {{total}}",
+  "dashboard.moreRows": "En nog {{count}}",
+  "dashboard.discReading": "Schijven lezen",
+  "dashboard.panel.discReadingDescription":
+    "Schijven die worden gelezen en geïmporteerd, schijven die je nodig hebben en schijven die op inspectie wachten.",
+  "dashboard.discReadingEmpty": "Er wordt geen schijf gelezen of geïmporteerd.",
+  "dashboard.discReadingMore": "Meer imports staan onder Optische schijven.",
+  "dashboard.discReadingWaiting": "Wacht op inspectie",
+  "dashboard.discReadingStart": "Import starten",
+  "dashboard.discReadingInsert": "Plaats de schijf terug",
   "dashboard.lifecycleUpcoming": "Komende levenscyclusacties",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Acties die ingeschakelde levenscyclusregels binnenkort uitvoeren, eerstvolgende eerst. Voeg dit paneel meer dan eens toe om verschillende acties te volgen.",

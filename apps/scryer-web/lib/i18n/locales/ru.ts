@@ -14720,6 +14720,21 @@ const ru: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Ближайшие 72 часа",
   "dashboard.recycleBinDueNow": "Уже пора",
   "dashboard.recycleBinDueIn": "Через {{hours}} ч",
+  "dashboard.panel.transcodingDescription":
+    "Перекодируемые файлы, сколько ожидает или завершилось ошибкой и сколько обработчиков в сети.",
+  "dashboard.transcodingEmpty": "Ничего не перекодируется и не ожидает.",
+  "dashboard.transcodingOff": "Перекодирование отключено.",
+  "dashboard.transcodingWorkers": "Обработчики в сети: {{online}} из {{total}}",
+  "dashboard.moreRows": "И ещё {{count}}",
+  "dashboard.discReading": "Чтение дисков",
+  "dashboard.panel.discReadingDescription":
+    "Диски, которые читаются и импортируются, те, что требуют вашего внимания, и диски, ожидающие проверки.",
+  "dashboard.discReadingEmpty": "Ни один диск не читается и не импортируется.",
+  "dashboard.discReadingMore":
+    "Остальные импорты показаны в разделе «Оптические диски».",
+  "dashboard.discReadingWaiting": "Ожидает проверки",
+  "dashboard.discReadingStart": "Начать импорт",
+  "dashboard.discReadingInsert": "Верните диск в привод",
   "dashboard.lifecycleUpcoming": "Предстоящие действия жизненного цикла",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Действия, которые включённые правила жизненного цикла скоро выполнят, начиная с ближайших. Добавьте блок несколько раз, чтобы следить за разными действиями.",

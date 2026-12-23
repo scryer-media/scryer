@@ -2104,6 +2104,20 @@ const cs: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Příštích 72 hodin",
   "dashboard.recycleBinDueNow": "Nyní",
   "dashboard.recycleBinDueIn": "Za {{hours}} h",
+  "dashboard.panel.transcodingDescription":
+    "Právě překódovávané soubory, kolik jich čeká nebo selhalo a kolik workerů je online.",
+  "dashboard.transcodingEmpty": "Nic se nepřekódovává ani nečeká.",
+  "dashboard.transcodingOff": "Překódování je vypnuté.",
+  "dashboard.transcodingWorkers": "Workery online: {{online}} z {{total}}",
+  "dashboard.moreRows": "A další: {{count}}",
+  "dashboard.discReading": "Čtení disků",
+  "dashboard.panel.discReadingDescription":
+    "Disky, které se čtou a importují, ty, které čekají na vás, a disky čekající na prozkoumání.",
+  "dashboard.discReadingEmpty": "Žádný disk se nečte ani neimportuje.",
+  "dashboard.discReadingMore": "Další importy najdete v části Optické disky.",
+  "dashboard.discReadingWaiting": "Čeká na prozkoumání",
+  "dashboard.discReadingStart": "Spustit import",
+  "dashboard.discReadingInsert": "Vraťte disk zpět",
   "dashboard.lifecycleUpcoming": "Nadcházející akce životního cyklu",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Akce, které se zapnutá pravidla životního cyklu chystají provést, od nejbližší. Přidejte panel vícekrát, chcete-li sledovat různé akce.",

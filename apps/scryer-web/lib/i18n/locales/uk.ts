@@ -5232,6 +5232,21 @@ const uk: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Наступні 72 години",
   "dashboard.recycleBinDueNow": "Зараз",
   "dashboard.recycleBinDueIn": "Через {{hours}} год",
+  "dashboard.panel.transcodingDescription":
+    "Файли, що перекодовуються, скільки очікує або завершилося помилкою та скільки обробників у мережі.",
+  "dashboard.transcodingEmpty": "Нічого не перекодовується й не очікує.",
+  "dashboard.transcodingOff": "Перекодування вимкнено.",
+  "dashboard.transcodingWorkers": "Обробники в мережі: {{online}} з {{total}}",
+  "dashboard.moreRows": "І ще {{count}}",
+  "dashboard.discReading": "Читання дисків",
+  "dashboard.panel.discReadingDescription":
+    "Диски, які читаються та імпортуються, ті, що потребують вашої уваги, і диски, що очікують перевірки.",
+  "dashboard.discReadingEmpty": "Жоден диск не читається й не імпортується.",
+  "dashboard.discReadingMore":
+    "Інші імпорти показано в розділі «Оптичні диски».",
+  "dashboard.discReadingWaiting": "Очікує перевірки",
+  "dashboard.discReadingStart": "Почати імпорт",
+  "dashboard.discReadingInsert": "Поверніть диск у привід",
   "dashboard.lifecycleUpcoming": "Найближчі дії життєвого циклу",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Дії, які невдовзі виконають увімкнені правила життєвого циклу, від найближчих. Додайте блок кілька разів, щоб стежити за різними діями.",

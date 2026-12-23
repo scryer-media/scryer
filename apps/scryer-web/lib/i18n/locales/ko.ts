@@ -4899,6 +4899,21 @@ const ko: LocaleDictionary = {
   "dashboard.recycleBinWindow": "앞으로 72시간",
   "dashboard.recycleBinDueNow": "지금 삭제",
   "dashboard.recycleBinDueIn": "{{hours}}시간 후",
+  "dashboard.panel.transcodingDescription":
+    "트랜스코딩 중인 파일, 대기 중이거나 실패한 수, 온라인 워커 수를 표시합니다.",
+  "dashboard.transcodingEmpty":
+    "트랜스코딩 중이거나 대기 중인 항목이 없습니다.",
+  "dashboard.transcodingOff": "트랜스코딩이 꺼져 있습니다.",
+  "dashboard.transcodingWorkers": "온라인 워커: {{total}}개 중 {{online}}개",
+  "dashboard.moreRows": "외 {{count}}개",
+  "dashboard.discReading": "디스크 읽기",
+  "dashboard.panel.discReadingDescription":
+    "읽고 가져오는 중인 디스크, 조치가 필요한 디스크, 검사를 기다리는 디스크를 표시합니다.",
+  "dashboard.discReadingEmpty": "읽거나 가져오는 중인 디스크가 없습니다.",
+  "dashboard.discReadingMore": "더 많은 가져오기는 광 디스크에 있습니다.",
+  "dashboard.discReadingWaiting": "검사 대기 중",
+  "dashboard.discReadingStart": "가져오기 시작",
+  "dashboard.discReadingInsert": "디스크를 다시 넣으세요",
   "dashboard.lifecycleUpcoming": "예정된 수명 주기 작업",
   "dashboard.panel.lifecycleUpcomingDescription":
     "활성화된 수명 주기 규칙이 곧 실행할 작업이며 가까운 순으로 표시됩니다. 서로 다른 작업을 따라가려면 여러 번 추가하세요.",

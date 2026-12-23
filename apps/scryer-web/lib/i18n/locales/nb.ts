@@ -5232,6 +5232,21 @@ const nb: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Neste 72 timer",
   "dashboard.recycleBinDueNow": "Forfaller nå",
   "dashboard.recycleBinDueIn": "Om {{hours}} t",
+  "dashboard.panel.transcodingDescription":
+    "Filer som omkodes, hvor mange som venter eller mislyktes, og hvor mange arbeidere som er tilkoblet.",
+  "dashboard.transcodingEmpty": "Ingenting omkodes eller venter.",
+  "dashboard.transcodingOff": "Omkoding er slått av.",
+  "dashboard.transcodingWorkers":
+    "Arbeidere tilkoblet: {{online}} av {{total}}",
+  "dashboard.moreRows": "Og {{count}} til",
+  "dashboard.discReading": "Platelesing",
+  "dashboard.panel.discReadingDescription":
+    "Plater som leses og importeres, de som trenger deg, og plater som venter på å bli undersøkt.",
+  "dashboard.discReadingEmpty": "Ingen plate leses eller importeres.",
+  "dashboard.discReadingMore": "Flere importer vises under Optiske plater.",
+  "dashboard.discReadingWaiting": "Venter på å bli undersøkt",
+  "dashboard.discReadingStart": "Start import",
+  "dashboard.discReadingInsert": "Legg platen inn igjen",
   "dashboard.lifecycleUpcoming": "Kommende livssyklushandlinger",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Handlinger som aktiverte livssyklusregler snart skal utføre, de nærmeste først. Legg til panelet flere ganger for å følge ulike handlinger.",

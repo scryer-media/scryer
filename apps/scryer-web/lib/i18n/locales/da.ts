@@ -5224,6 +5224,20 @@ const da: LocaleDictionary = {
   "dashboard.recycleBinWindow": "De næste 72 timer",
   "dashboard.recycleBinDueNow": "Forfalden nu",
   "dashboard.recycleBinDueIn": "Om {{hours}} t",
+  "dashboard.panel.transcodingDescription":
+    "Filer, der transkodes, hvor mange der venter eller mislykkedes, og hvor mange arbejdere der er online.",
+  "dashboard.transcodingEmpty": "Intet transkodes eller venter.",
+  "dashboard.transcodingOff": "Transkodning er slået fra.",
+  "dashboard.transcodingWorkers": "Arbejdere online: {{online}} af {{total}}",
+  "dashboard.moreRows": "Og {{count}} mere",
+  "dashboard.discReading": "Disklæsning",
+  "dashboard.panel.discReadingDescription":
+    "Diske, der læses og importeres, dem, der har brug for dig, og diske, der venter på at blive undersøgt.",
+  "dashboard.discReadingEmpty": "Ingen disk læses eller importeres.",
+  "dashboard.discReadingMore": "Flere importer vises under Optiske diske.",
+  "dashboard.discReadingWaiting": "Venter på at blive undersøgt",
+  "dashboard.discReadingStart": "Start import",
+  "dashboard.discReadingInsert": "Læg disken i igen",
   "dashboard.lifecycleUpcoming": "Kommende livscyklushandlinger",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Handlinger, som aktiverede livscyklusregler snart udfører, de nærmeste først. Tilføj panelet mere end én gang for at følge forskellige handlinger.",

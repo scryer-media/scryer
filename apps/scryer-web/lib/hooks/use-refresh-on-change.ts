@@ -8,11 +8,23 @@ function pageVisible(): boolean {
   );
 }
 
+/** Whether the tab is shown, followed as it changes. */
+export function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(pageVisible);
+  useEffect(() => {
+    const onVisibility = () => setVisible(pageVisible());
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+  return visible;
+}
+
 /**
  * Reads once at the start, again each time the server says the data changed,
  * and once on return to the tab. A hidden tab holds no subscription and reads
  * nothing. Changes that arrive during a read are answered by one more read
- * after it, so reads never overlap and the last one is the newest.
+ * after it, so reads never overlap and the last one is the newest. Returns
+ * the read, for a caller with another reason to read: it joins the same line.
  */
 export function useRefreshOnChange({
   subscription,
@@ -26,8 +38,8 @@ export function useRefreshOnChange({
   refresh: () => Promise<void>;
   /** When given, a ring it does not accept reads nothing. */
   concerns?: (result: unknown) => boolean;
-}) {
-  const [visible, setVisible] = useState(pageVisible);
+}): () => Promise<void> {
+  const visible = usePageVisible();
   const refreshRef = useRef(refresh);
   const concernsRef = useRef(concerns);
   const readingRef = useRef(false);
@@ -37,12 +49,6 @@ export function useRefreshOnChange({
     refreshRef.current = refresh;
     concernsRef.current = concerns;
   });
-
-  useEffect(() => {
-    const onVisibility = () => setVisible(pageVisible());
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, []);
 
   const read = useCallback(async () => {
     if (readingRef.current) {
@@ -74,4 +80,6 @@ export function useRefreshOnChange({
       console.error(`[${requestKey}] subscription error:`, error);
     },
   });
+
+  return read;
 }

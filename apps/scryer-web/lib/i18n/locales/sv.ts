@@ -5225,6 +5225,20 @@ const sv: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Närmaste 72 timmarna",
   "dashboard.recycleBinDueNow": "Nu",
   "dashboard.recycleBinDueIn": "Om {{hours}} h",
+  "dashboard.panel.transcodingDescription":
+    "Filer som omkodas, hur många som väntar eller misslyckades och hur många arbetare som är online.",
+  "dashboard.transcodingEmpty": "Inget omkodas och inget väntar.",
+  "dashboard.transcodingOff": "Omkodning är avstängd.",
+  "dashboard.transcodingWorkers": "Arbetare online: {{online}} av {{total}}",
+  "dashboard.moreRows": "Och {{count}} till",
+  "dashboard.discReading": "Skivläsning",
+  "dashboard.panel.discReadingDescription":
+    "Skivor som läses och importeras, de som behöver dig och skivor som väntar på att undersökas.",
+  "dashboard.discReadingEmpty": "Ingen skiva läses eller importeras.",
+  "dashboard.discReadingMore": "Fler importer visas under Optiska skivor.",
+  "dashboard.discReadingWaiting": "Väntar på att undersökas",
+  "dashboard.discReadingStart": "Starta import",
+  "dashboard.discReadingInsert": "Sätt tillbaka skivan",
   "dashboard.lifecycleUpcoming": "Kommande livscykelåtgärder",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Åtgärder som aktiverade livscykelregler snart utför, närmaste först. Lägg till panelen flera gånger för att följa olika åtgärder.",

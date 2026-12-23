@@ -5143,6 +5143,22 @@ const tr: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Önümüzdeki 72 saat",
   "dashboard.recycleBinDueNow": "Şimdi",
   "dashboard.recycleBinDueIn": "{{hours}} sa içinde",
+  "dashboard.panel.transcodingDescription":
+    "Dönüştürülen dosyalar, kaçının beklediği veya başarısız olduğu ve kaç çalışanın çevrimiçi olduğu.",
+  "dashboard.transcodingEmpty": "Dönüştürülen veya bekleyen bir şey yok.",
+  "dashboard.transcodingOff": "Dönüştürme kapalı.",
+  "dashboard.transcodingWorkers":
+    "Çevrimiçi çalışanlar: {{online}} / {{total}}",
+  "dashboard.moreRows": "Ve {{count}} tane daha",
+  "dashboard.discReading": "Disk okuma",
+  "dashboard.panel.discReadingDescription":
+    "Okunan ve içe aktarılan diskler, sizi bekleyenler ve incelenmeyi bekleyen diskler.",
+  "dashboard.discReadingEmpty": "Okunan veya içe aktarılan disk yok.",
+  "dashboard.discReadingMore":
+    "Diğer içe aktarmalar Optik diskler altında listelenir.",
+  "dashboard.discReadingWaiting": "İncelenmeyi bekliyor",
+  "dashboard.discReadingStart": "İçe aktarmayı başlat",
+  "dashboard.discReadingInsert": "Diski geri takın",
   "dashboard.lifecycleUpcoming": "Yaklaşan yaşam döngüsü eylemleri",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Etkin yaşam döngüsü kurallarının yakında yapacağı eylemler, en yakını önce. Farklı eylemleri izlemek için bunu birden fazla kez ekleyin.",

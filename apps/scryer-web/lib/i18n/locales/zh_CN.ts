@@ -4735,6 +4735,20 @@ const zh_CN: LocaleDictionary = {
   "dashboard.recycleBinWindow": "未来 72 小时",
   "dashboard.recycleBinDueNow": "现在到期",
   "dashboard.recycleBinDueIn": "{{hours}} 小时后",
+  "dashboard.panel.transcodingDescription":
+    "正在转码的文件、等待或失败的数量，以及在线的工作节点数量。",
+  "dashboard.transcodingEmpty": "没有正在转码或等待的内容。",
+  "dashboard.transcodingOff": "转码已关闭。",
+  "dashboard.transcodingWorkers": "在线工作节点：{{online}} / {{total}}",
+  "dashboard.moreRows": "还有 {{count}} 项",
+  "dashboard.discReading": "光盘读取",
+  "dashboard.panel.discReadingDescription":
+    "正在读取和导入的光盘、需要你处理的光盘，以及等待检查的光盘。",
+  "dashboard.discReadingEmpty": "没有正在读取或导入的光盘。",
+  "dashboard.discReadingMore": "更多导入列在“光盘”中。",
+  "dashboard.discReadingWaiting": "等待检查",
+  "dashboard.discReadingStart": "开始导入",
+  "dashboard.discReadingInsert": "请放回光盘",
   "dashboard.lifecycleUpcoming": "即将执行的生命周期动作",
   "dashboard.panel.lifecycleUpcomingDescription":
     "已启用的生命周期规则即将执行的动作，最近的在前。可多次添加以追踪不同的动作。",

@@ -5231,6 +5231,21 @@ const sr: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Наредна 72 сата",
   "dashboard.recycleBinDueNow": "Сада",
   "dashboard.recycleBinDueIn": "За {{hours}} ч",
+  "dashboard.panel.transcodingDescription":
+    "Датотеке које се транскодирају, колико их чека или није успело и колико је радника на мрежи.",
+  "dashboard.transcodingEmpty": "Ништа се не транскодира и ништа не чека.",
+  "dashboard.transcodingOff": "Транскодирање је искључено.",
+  "dashboard.transcodingWorkers": "Радници на мрежи: {{online}} од {{total}}",
+  "dashboard.moreRows": "И још {{count}}",
+  "dashboard.discReading": "Читање дискова",
+  "dashboard.panel.discReadingDescription":
+    "Дискови који се читају и увозе, они којима сте потребни и дискови који чекају преглед.",
+  "dashboard.discReadingEmpty": "Ниједан диск се не чита нити увози.",
+  "dashboard.discReadingMore":
+    "Још увоза је наведено у одељку Оптички дискови.",
+  "dashboard.discReadingWaiting": "Чека преглед",
+  "dashboard.discReadingStart": "Покрени увоз",
+  "dashboard.discReadingInsert": "Вратите диск",
   "dashboard.lifecycleUpcoming": "Предстојеће радње животног циклуса",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Радње које укључена правила животног циклуса ускоро предузимају, најближе прве. Додајте панел више пута да бисте пратили различите радње.",

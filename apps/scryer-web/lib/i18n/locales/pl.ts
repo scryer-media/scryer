@@ -5281,6 +5281,23 @@ const pl: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Najbliższe 72 godziny",
   "dashboard.recycleBinDueNow": "Teraz",
   "dashboard.recycleBinDueIn": "Za {{hours}} h",
+  "dashboard.panel.transcodingDescription":
+    "Transkodowane pliki, ile z nich czeka lub się nie powiodło oraz ile procesów roboczych jest online.",
+  "dashboard.transcodingEmpty": "Nic nie jest transkodowane ani nie czeka.",
+  "dashboard.transcodingOff": "Transkodowanie jest wyłączone.",
+  "dashboard.transcodingWorkers":
+    "Procesy robocze online: {{online}} z {{total}}",
+  "dashboard.moreRows": "I jeszcze {{count}}",
+  "dashboard.discReading": "Odczyt płyt",
+  "dashboard.panel.discReadingDescription":
+    "Płyty odczytywane i importowane, te, które wymagają Twojej uwagi, oraz płyty czekające na sprawdzenie.",
+  "dashboard.discReadingEmpty":
+    "Żadna płyta nie jest odczytywana ani importowana.",
+  "dashboard.discReadingMore":
+    "Więcej importów znajdziesz w sekcji Dyski optyczne.",
+  "dashboard.discReadingWaiting": "Czeka na sprawdzenie",
+  "dashboard.discReadingStart": "Rozpocznij import",
+  "dashboard.discReadingInsert": "Włóż płytę ponownie",
   "dashboard.lifecycleUpcoming": "Nadchodzące akcje cyklu życia",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Akcje, które włączone reguły cyklu życia wkrótce wykonają, od najbliższych. Dodaj ten panel więcej niż raz, aby śledzić różne akcje.",
