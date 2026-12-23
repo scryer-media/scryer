@@ -3216,7 +3216,8 @@ impl AppUseCase {
         let crossing: Vec<String> = titles
             .iter()
             .filter(|title| {
-                title.library_id != destination_library.id && title.facet != MediaFacet::Movie
+                title.library_id != destination_library.id
+                    && crate::facet_definition(&title.facet).has_episodes
             })
             .map(|title| title.id.clone())
             .collect();
@@ -3276,14 +3277,11 @@ impl AppUseCase {
         let raw = self
             .read_setting_string_value(crate::FOLDER_TEMPLATE_KEY, Some(facet.as_str()))
             .await?;
-        let default_template = match facet {
-            MediaFacet::Movie => crate::DEFAULT_FOLDER_TEMPLATE_MOVIE,
-            MediaFacet::Series => crate::DEFAULT_FOLDER_TEMPLATE_SERIES,
-            MediaFacet::Anime => crate::DEFAULT_FOLDER_TEMPLATE_ANIME,
-        };
         Ok(crate::normalize_title_folder_template_or_default(
             raw,
-            default_template,
+            crate::facet_definition(facet)
+                .settings
+                .default_folder_template,
             facet.as_str(),
         ))
     }
