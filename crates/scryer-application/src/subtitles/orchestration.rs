@@ -30,9 +30,9 @@ use crate::{
     SubtitleSettings as AppSubtitleSettings, TitleMediaFile, parse_release_metadata,
 };
 use scryer_domain::{
-    AnimeNumberingBridge, ExternalSubtitleSourceKind, NumberingBridgeSource,
-    SubtitleBlocklistEntry, SubtitleDownload, SubtitleDownloadedEventData, SubtitleProviderConfig,
-    SubtitleSearchFailedEventData, Title, User,
+    AnimeNumberingBridge, ExternalSubtitleSourceKind, MediaFacet, NumberingBridgeSource,
+    StoredFacets, SubtitleBlocklistEntry, SubtitleDownload, SubtitleDownloadedEventData,
+    SubtitleProviderConfig, SubtitleSearchFailedEventData, Title, User,
 };
 use scryer_outbound_http::{DestinationKey, HostKey};
 use scryer_plugin_sdk::{
@@ -136,7 +136,7 @@ struct PluginSubtitleProviderAdapter {
     client: Arc<dyn SubtitleProviderClient>,
     config_id: String,
     provider_name: String,
-    enabled_facets: Vec<String>,
+    enabled_facets: StoredFacets,
     host_key: HostKey,
     destination_key: DestinationKey,
 }
@@ -1037,10 +1037,7 @@ fn provider_enabled_for_query_facet(
     let Some(query_facet) = query_facet.map(str::trim).filter(|value| !value.is_empty()) else {
         return true;
     };
-    provider
-        .enabled_facets
-        .iter()
-        .any(|facet| facet.eq_ignore_ascii_case(query_facet))
+    MediaFacet::parse(query_facet).is_some_and(|facet| provider.enabled_facets.names(&facet))
 }
 
 fn subtitle_provider_search_concurrency_limit() -> usize {

@@ -802,7 +802,7 @@ pub struct SubtitleProviderConfigUpdate {
     pub name: Option<String>,
     pub provider_type: Option<String>,
     pub config_json: Option<String>,
-    pub enabled_facets: Option<Vec<String>>,
+    pub enabled_facets: Option<scryer_domain::StoredFacets>,
     pub is_enabled: Option<bool>,
     pub last_health_status: Option<String>,
     pub last_error: Option<Option<String>>,

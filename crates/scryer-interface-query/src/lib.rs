@@ -6034,7 +6034,9 @@ impl AcquisitionQueries {
                     .subtitle_provider_name(&provider_type)
                     .unwrap_or_else(|| provider_type.clone());
                 let fields = app.subtitle_provider_config_fields(&provider_type);
-                let recommended_facets = app.subtitle_provider_recommended_facets(&provider_type);
+                let recommended_facets = app
+                    .subtitle_provider_recommended_facets(&provider_type)
+                    .to_strings();
                 from_provider_type(
                     provider_type,
                     name,

@@ -678,11 +678,7 @@ fn stub_provider_config() -> SubtitleProviderConfig {
         name: "Stub subtitles".to_string(),
         provider_type: STUB_PROVIDER_TYPE.to_string(),
         config_json: "{}".to_string(),
-        enabled_facets: vec![
-            "movie".to_string(),
-            "series".to_string(),
-            "anime".to_string(),
-        ],
+        enabled_facets: scryer_domain::StoredFacets::read(["movie", "series", "anime"]),
         is_enabled: true,
         last_health_status: None,
         last_error: None,
@@ -2644,7 +2640,7 @@ async fn subtitle_batch_reloads_provider_facets_between_files() {
     })
     .await
     .expect("first file should finish");
-    configs.configs.lock().await[0].enabled_facets = vec!["movie".into()];
+    configs.configs.lock().await[0].enabled_facets = scryer_domain::StoredFacets::read(["movie"]);
     drop(guard);
     let done = wait_subtitle_batch(&mut events, &run.id).await;
     let summary: serde_json::Value =

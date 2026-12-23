@@ -3484,7 +3484,8 @@ pub struct SubtitleProviderConfig {
     pub provider_type: String,
     pub config_json: String,
     #[serde(default)]
-    pub enabled_facets: Vec<String>,
+    /// Empty means no facet.
+    pub enabled_facets: StoredFacets,
     pub is_enabled: bool,
     pub last_health_status: Option<String>,
     pub last_error: Option<String>,
@@ -3500,7 +3501,8 @@ pub struct NewSubtitleProviderConfig {
     pub provider_type: String,
     pub config_json: String,
     #[serde(default)]
-    pub enabled_facets: Vec<String>,
+    /// Empty means no facet.
+    pub enabled_facets: StoredFacets,
     pub is_enabled: bool,
 }
 

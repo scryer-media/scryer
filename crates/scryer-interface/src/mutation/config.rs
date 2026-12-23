@@ -939,7 +939,7 @@ impl ConfigMutations {
                 input.enabled_facets.map(|facets| {
                     facets
                         .into_iter()
-                        .map(|facet| facet.as_scope_id().to_string())
+                        .map(MediaFacetValue::into_domain)
                         .collect()
                 }),
                 input.is_enabled.unwrap_or(true),
@@ -978,7 +978,7 @@ impl ConfigMutations {
                     enabled_facets: input.enabled_facets.map(|facets| {
                         facets
                             .into_iter()
-                            .map(|facet| facet.as_scope_id().to_string())
+                            .map(MediaFacetValue::into_domain)
                             .collect()
                     }),
                     is_enabled: input.is_enabled,
