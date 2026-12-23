@@ -26,10 +26,14 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableCheckboxCell,
+  TableCheckboxHead,
+  TableCodeCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { Translate } from "@/components/root/types";
@@ -215,7 +219,7 @@ function suggestedTargetValue(file: FilePreview): string {
 // stacks beside its checkbox: name, then size and quality on one line, then
 // the target picker.
 const MOBILE_ROW_CLASS =
-  "max-sm:grid max-sm:grid-cols-[1.25rem_auto_minmax(0,1fr)] max-sm:items-center max-sm:gap-x-2.5 max-sm:gap-y-2 max-sm:py-3";
+  "data-[state=selected]:bg-[var(--scry-rowHover)] max-sm:grid max-sm:grid-cols-[1.25rem_auto_minmax(0,1fr)] max-sm:items-center max-sm:gap-x-2.5 max-sm:gap-y-2 max-sm:py-3";
 const MOBILE_BAR_BUTTON_CLASS = "max-sm:grow max-sm:px-2 max-sm:text-xs";
 
 const UNASSIGNED = UNASSIGNED_TARGET;
@@ -888,11 +892,15 @@ export function ManualImportDialog({
                 </div>
                 <Table
                   id="activity-manual-import-table"
-                  className="table-fixed max-sm:block"
+                  layout="fixed"
+                  density="dense"
+                  overflow="clip"
+                  wrapperClassName={`overflow-hidden ${TABLE_FRAME_CLASS} max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent`}
+                  className="max-sm:block"
                 >
                   <TableHeader className="max-sm:hidden">
                     <TableRow>
-                      <TableHead className="w-10">
+                      <TableCheckboxHead scope="col">
                         <Checkbox
                           id="activity-manual-import-select-all-rows"
                           size="table"
@@ -912,15 +920,17 @@ export function ManualImportDialog({
                             )
                           }
                         />
+                      </TableCheckboxHead>
+                      <TableHead scope="col">
+                        {t("move.transferFilePath")}
                       </TableHead>
-                      <TableHead>{t("move.transferFilePath")}</TableHead>
-                      <TableHead className="w-24 text-right">
+                      <TableHead scope="col" className="w-24 text-right">
                         {t("title.table.size")}
                       </TableHead>
-                      <TableHead className="w-24 text-center">
+                      <TableHead scope="col" className="w-24 text-center">
                         {t("facetSettings.quality")}
                       </TableHead>
-                      <TableHead className="w-[280px]">
+                      <TableHead scope="col" className="w-[280px]">
                         {t("system.auditTarget")}
                       </TableHead>
                     </TableRow>
@@ -929,13 +939,18 @@ export function ManualImportDialog({
                     {files.map((file) => (
                       <TableRow
                         key={file.candidateId}
+                        data-state={
+                          selectedRows.has(file.candidateId)
+                            ? "selected"
+                            : undefined
+                        }
                         className={MOBILE_ROW_CLASS}
                         id={selectorId(
                           "activity-manual-import-file-row",
                           file.candidateId,
                         )}
                       >
-                        <TableCell className="max-sm:self-start max-sm:p-0 max-sm:pt-0.5">
+                        <TableCheckboxCell className="max-sm:w-auto max-sm:self-start max-sm:p-0 max-sm:pt-0.5 max-sm:text-left">
                           <Checkbox
                             id={selectorId(
                               "activity-manual-import-row-select",
@@ -946,7 +961,7 @@ export function ManualImportDialog({
                             checked={selectedRows.has(file.candidateId)}
                             onCheckedChange={() => toggleRow(file.candidateId)}
                           />
-                        </TableCell>
+                        </TableCheckboxCell>
                         <TableCell className="max-sm:col-span-2 max-sm:p-0">
                           <div className="flex items-start gap-2">
                             <FileVideo className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/60 max-sm:hidden" />
@@ -967,13 +982,13 @@ export function ManualImportDialog({
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-right font-[family-name:var(--font-code)] text-xs text-muted-foreground max-sm:col-start-2 max-sm:p-0 max-sm:text-left">
+                        <TableCodeCell className="text-right text-xs text-muted-foreground max-sm:col-start-2 max-sm:p-0 max-sm:text-left">
                           {file.sizeBytes > 0
                             ? formatByteCount(file.sizeBytes, {
                                 fractionDigits: 1,
                               })
                             : "—"}
-                        </TableCell>
+                        </TableCodeCell>
                         <TableCell className="text-center max-sm:p-0 max-sm:text-left">
                           {file.quality ? (
                             <Badge tone="info" className="px-1.5 text-[10px]">
