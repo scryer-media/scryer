@@ -1294,7 +1294,7 @@ function WantedItemsCard({
                         <button
                           type="button"
                           data-wanted-item-open
-                          className="block min-w-0 max-w-full text-left hover:text-foreground"
+                          className="block min-w-0 max-w-full text-left hover:text-foreground pointer-coarse:min-h-10"
                           onClick={() => openWantedItemOverview(item)}
                         >
                           <div className="whitespace-normal break-words font-medium hover:underline">
