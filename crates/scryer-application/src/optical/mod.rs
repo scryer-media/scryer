@@ -30,6 +30,7 @@ mod preflight;
 mod preview_availability;
 pub mod preview_tickets;
 pub mod previews;
+mod progress;
 mod read;
 mod read_cause;
 mod records;
@@ -66,6 +67,9 @@ pub use preview_tickets::{MAX_PREVIEW_TICKETS, OpticalPreviewTicket, PREVIEW_TIC
 pub use previews::{
     OpticalPreview, OpticalPreviewFile, OpticalPreviewRequest, OpticalPreviewStart,
     OpticalPreviewState, is_preview_job,
+};
+pub use progress::{
+    OpticalImportOverall, OpticalImportProgress, OpticalTitleProgress, OpticalTitleStage,
 };
 pub use read::{OpticalAnswersInput, OpticalReadChoice};
 pub use read_cause::read_cause;

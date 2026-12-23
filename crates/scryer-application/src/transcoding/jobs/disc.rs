@@ -187,6 +187,20 @@ impl DiscRemux {
             .count()
     }
 
+    /// How much of the title the items copied before the next one play, in
+    /// microseconds: each item is copied by a run that counts from its own
+    /// start.
+    pub fn copied_us(&self) -> u64 {
+        self.items
+            .iter()
+            .take(self.next_item())
+            .fold(0u64, |sum, item| {
+                sum.saturating_add(u64::from(item.out_45k.saturating_sub(item.in_45k)))
+            })
+            .saturating_mul(1_000_000)
+            / 45_000
+    }
+
     /// Whether every play item of a DVD title has its piece kept, so the
     /// pieces are appended together.
     pub fn every_item_copied(&self) -> bool {

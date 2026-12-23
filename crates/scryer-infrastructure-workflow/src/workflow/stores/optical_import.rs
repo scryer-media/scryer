@@ -1320,6 +1320,31 @@ pub(super) async fn summary(db: &StoreDatastore, id: &str) -> AppResult<Option<O
         .transpose()
 }
 
+/// The optical import whose import record is `import_id`, as its changes are
+/// announced.
+pub(super) async fn of_record(
+    db: &StoreDatastore,
+    import_id: &str,
+) -> AppResult<Option<scryer_application::optical::OpticalImportChanged>> {
+    SqlRuntime::fetch_optional(
+        db.read_exec(),
+        OF_RECORD,
+        &[SqlArg::Text(import_id.to_owned())],
+    )
+    .await?
+    .map(|row| {
+        Ok(scryer_application::optical::OpticalImportChanged {
+            id: row.text("id")?,
+            library_id: row.opt_text("library_id")?,
+            created_by: row.text("created_by")?,
+        })
+    })
+    .transpose()
+}
+
+const OF_RECORD: &str =
+    "SELECT id, library_id, created_by FROM optical_imports WHERE import_id = {}";
+
 fn decode_titled(row: SqlRow) -> AppResult<OpticalImport> {
     let title_name = row.opt_text("title_name")?;
     let title_facet = row.opt_text("title_facet")?;

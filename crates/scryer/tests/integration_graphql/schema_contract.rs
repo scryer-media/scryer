@@ -974,26 +974,23 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `opticalWorkers` and `opticalImportTitles`: 280->282.
     assert!(query_field_names.contains(&"opticalWorkers"));
     assert!(query_field_names.contains(&"opticalImportTitles"));
-    // How far each copying title of an import has come adds
-    // `opticalImportTitleProgress`: 282->283.
-    assert!(query_field_names.contains(&"opticalImportTitleProgress"));
     // TheDiscDB's episode suggestions for a disc add
-    // `opticalEpisodeSuggestions`: 283->284.
+    // `opticalEpisodeSuggestions`: 282->283.
     assert!(query_field_names.contains(&"opticalEpisodeSuggestions"));
-    // The managed transcode worker adds `transcodeManagedWorker`: 284->285.
+    // The managed transcode worker adds `transcodeManagedWorker`: 283->284.
     assert!(query_field_names.contains(&"transcodeManagedWorker"));
     // Reading chosen disc titles adds `opticalCopyChoices` and
-    // `opticalTitlesNotOffered`: 285->287.
+    // `opticalTitlesNotOffered`: 284->286.
     assert!(query_field_names.contains(&"opticalCopyChoices"));
     assert!(query_field_names.contains(&"opticalTitlesNotOffered"));
     // Whether each disc title can be previewed yet adds
-    // `opticalPreviewAvailability`: 287->288.
+    // `opticalPreviewAvailability`: 286->287.
     assert!(query_field_names.contains(&"opticalPreviewAvailability"));
     // What a start of an optical import would meet adds `opticalStartCheck`:
-    // 288->289.
+    // 287->288.
     assert!(query_field_names.contains(&"opticalStartCheck"));
     assert_eq!(
-        query_field_count, 289,
+        query_field_count, 288,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2258,10 +2255,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // before a disc is read, the check of its start and the counts of its
     // titles add four objects, one input and two enums (listed with the
     // counts below): 1474. A disc read tried again adds OpticalReadAttempts
-    // and OpticalReadFailure: 1476.
+    // and OpticalReadFailure: 1476. How far a disc import has come adds
+    // OpticalImportProgress, OpticalImportStageCount,
+    // OpticalImportProgressState and OpticalTitleStage, and
+    // OpticalImportTitleCount is gone: 1479.
     assert_eq!(
         public_types.len(),
-        1476,
+        1479,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2459,11 +2459,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalTitlePreviewAvailability: 759->760.
     // TranscodeWorkerSchedule: 760->761.
     assert!(public_type_names.contains(&"TranscodeWorkerSchedule"));
-    // OpticalImportAnswers, OpticalImportTitleCount, OpticalStartWarning and
-    // OpticalStartCheck: 761->765.
-    // OpticalReadAttempts: 765->766.
+    // OpticalImportAnswers, OpticalStartWarning and OpticalStartCheck:
+    // 761->764.
+    // OpticalReadAttempts: 764->765.
     assert!(public_type_names.contains(&"OpticalReadAttempts"));
-    assert_eq!(kind_count("OBJECT"), 766);
+    // OpticalImportProgress and OpticalImportStageCount: 765->767.
+    assert!(public_type_names.contains(&"OpticalImportProgress"));
+    assert_eq!(kind_count("OBJECT"), 767);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2627,7 +2629,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalExistingFiles and OpticalStartWarningKind: 360->362.
     // OpticalReadFailure: 362->363.
     assert!(public_type_names.contains(&"OpticalReadFailure"));
-    assert_eq!(kind_count("ENUM"), 363);
+    // OpticalImportProgressState and OpticalTitleStage: 363->365.
+    assert!(public_type_names.contains(&"OpticalTitleStage"));
+    assert_eq!(kind_count("ENUM"), 365);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

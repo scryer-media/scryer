@@ -6,8 +6,9 @@ use async_graphql::{ComplexObject, Context, Enum, ID, Json, Result as GqlResult,
 use chrono::{DateTime, Utc};
 use scryer_application::optical::{
     OpticalCopyChoices, OpticalDiscTitlePage, OpticalEpisodeSuggestionPage,
-    OpticalEpisodeSuggestionSource, OpticalEpisodeSuggestionStatus, OpticalImportPage,
-    OpticalImportViewer, OpticalMenuTextStatus, OpticalStartCheck, OpticalStartWarning,
+    OpticalEpisodeSuggestionSource, OpticalEpisodeSuggestionStatus, OpticalImportOverall,
+    OpticalImportPage, OpticalImportProgress, OpticalImportViewer, OpticalMenuTextStatus,
+    OpticalStartCheck, OpticalStartWarning, OpticalTitleProgress, OpticalTitleStage,
     optical_attention_facts, optical_readers_tried,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
@@ -19,7 +20,10 @@ use scryer_domain::{
     OpticalTitleScan,
 };
 use scryer_interface_core::app_from_ctx;
-use scryer_interface_media::types::{Long, ManualImportDiscFolderTitlePayload, MediaFacetValue};
+use scryer_interface_media::mappers::from_job_run_progress;
+use scryer_interface_media::types::{
+    JobRunProgressPayload, Long, ManualImportDiscFolderTitlePayload, MediaFacetValue,
+};
 use std::collections::HashMap;
 
 /// Whether an optical import is still live.
@@ -574,16 +578,6 @@ impl OpticalImportAnswersPayload {
     }
 }
 
-/// How many of an import's chosen titles stand in one state.
-#[derive(SimpleObject)]
-#[graphql(name = "OpticalImportTitleCount")]
-pub struct OpticalImportTitleCountPayload {
-    /// The state.
-    state: OpticalImportTitleStateValue,
-    /// How many titles are in it, never 0.
-    count: i32,
-}
-
 /// What does not stop a start, and makes its encodes wait.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(
@@ -660,8 +654,126 @@ impl From<OpticalStartCheck> for OpticalStartCheckPayload {
     }
 }
 
-/// The counts of the imports of one answer, by import id.
-pub type OpticalTitleCounts = HashMap<String, Vec<(DiscImportTitleState, u64)>>;
+/// Where one chosen title stands on its way from the disc to the library.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalTitleStage", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalTitleStageValue {
+    /// What it plays is not read from the disc yet.
+    WaitingForDisc,
+    /// Its disc is read and it waits for its turn.
+    Queued,
+    /// Its copy is paused and goes on when it is resumed.
+    Paused,
+    /// Its streams are copied out of the disc into one file.
+    Copying,
+    /// Its file is encoded as the quality profile says.
+    Encoding,
+    /// Its finished parts are joined and checked.
+    Joining,
+    /// Its file is verified and moved into the library.
+    Placing,
+    /// It is in the library.
+    Placed,
+    /// It waits for the operator; the title's `reasonCode` says why.
+    Held,
+    /// It ended without its file; the title's `reasonCode` says why.
+    Failed,
+    /// Its copy was cancelled.
+    Cancelled,
+}
+
+impl From<OpticalTitleStage> for OpticalTitleStageValue {
+    fn from(value: OpticalTitleStage) -> Self {
+        match value {
+            OpticalTitleStage::WaitingForDisc => Self::WaitingForDisc,
+            OpticalTitleStage::Queued => Self::Queued,
+            OpticalTitleStage::Paused => Self::Paused,
+            OpticalTitleStage::Copying => Self::Copying,
+            OpticalTitleStage::Encoding => Self::Encoding,
+            OpticalTitleStage::Joining => Self::Joining,
+            OpticalTitleStage::Placing => Self::Placing,
+            OpticalTitleStage::Placed => Self::Placed,
+            OpticalTitleStage::Held => Self::Held,
+            OpticalTitleStage::Failed => Self::Failed,
+            OpticalTitleStage::Cancelled => Self::Cancelled,
+        }
+    }
+}
+
+/// Where an optical import stands as a whole.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(
+    name = "OpticalImportProgressState",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum OpticalImportProgressStateValue {
+    /// It goes on by itself.
+    Running,
+    /// Some of it goes no further until the operator does something, though
+    /// other titles may still go on.
+    NeedsYou,
+    /// Every chosen title is in the library, but for those the operator
+    /// cancelled.
+    Done,
+    /// It was cancelled, expired or failed, or every chosen title was
+    /// cancelled.
+    Ended,
+}
+
+impl From<OpticalImportOverall> for OpticalImportProgressStateValue {
+    fn from(value: OpticalImportOverall) -> Self {
+        match value {
+            OpticalImportOverall::Running => Self::Running,
+            OpticalImportOverall::NeedsYou => Self::NeedsYou,
+            OpticalImportOverall::Done => Self::Done,
+            OpticalImportOverall::Ended => Self::Ended,
+        }
+    }
+}
+
+/// How many of an import's chosen titles stand at one stage.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "OpticalImportStageCount")]
+pub struct OpticalImportStageCountPayload {
+    /// The stage.
+    stage: OpticalTitleStageValue,
+    /// How many titles are at it, never 0.
+    count: i32,
+}
+
+/// How far an optical import has come, from its disc to the library.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "OpticalImportProgress")]
+pub struct OpticalImportProgressPayload {
+    /// Where the import stands as a whole.
+    state: OpticalImportProgressStateValue,
+    /// How many chosen titles stand at each stage, in the order a title goes
+    /// through them, one entry for each stage a title is at; empty before
+    /// titles are confirmed.
+    stage_counts: Vec<OpticalImportStageCountPayload>,
+}
+
+impl From<OpticalImportProgress> for OpticalImportProgressPayload {
+    fn from(value: OpticalImportProgress) -> Self {
+        Self {
+            state: value.overall.into(),
+            stage_counts: value
+                .stages
+                .into_iter()
+                .map(|(stage, count)| OpticalImportStageCountPayload {
+                    stage: stage.into(),
+                    count: i32::try_from(count).unwrap_or(i32::MAX),
+                })
+                .collect(),
+        }
+    }
+}
+
+fn progress_not_loaded() -> async_graphql::Error {
+    scryer_interface_core::to_gql_error(scryer_application::AppError::Repository(
+        "the progress was not loaded".into(),
+    ))
+}
 
 /// One reader a read tried, and how it ended.
 #[derive(SimpleObject)]
@@ -686,7 +798,7 @@ pub struct OpticalReaderTriedPayload {
 /// An optical import: a disc inspected in a drive, its read, and where it
 /// stands. Carries no selection.
 #[derive(SimpleObject)]
-#[graphql(name = "OpticalImport")]
+#[graphql(name = "OpticalImport", complex)]
 pub struct OpticalImportPayload {
     /// Identifies the import to the queries and mutations; not for display.
     id: ID,
@@ -780,9 +892,6 @@ pub struct OpticalImportPayload {
     /// What the operator answered ahead. Cleared when the titles go back to
     /// be chosen again.
     answers: OpticalImportAnswersPayload,
-    /// How many chosen titles stand in each state, one entry for each state
-    /// a title is in; empty before titles are confirmed.
-    title_counts: Vec<OpticalImportTitleCountPayload>,
     /// When the disc's copy is removed if nothing changes.
     expires_at: DateTime<Utc>,
     /// When the disc was first inspected.
@@ -793,6 +902,17 @@ pub struct OpticalImportPayload {
     /// administrator. `cancelOpticalImport` refuses anyone else with
     /// `ACTION_PERMISSION_DENIED`.
     viewer_can_cancel: bool,
+    #[graphql(skip)]
+    progress: Option<OpticalImportProgressPayload>,
+}
+
+#[ComplexObject]
+impl OpticalImportPayload {
+    /// How far the import has come, from its disc to the library.
+    /// `opticalImportChanged` tells when to read it again.
+    async fn progress(&self) -> GqlResult<OpticalImportProgressPayload> {
+        self.progress.clone().ok_or_else(progress_not_loaded)
+    }
 }
 
 fn facts_json(facts: Vec<RefusalFact>) -> Option<Json<serde_json::Value>> {
@@ -820,22 +940,14 @@ fn long(value: u64) -> Long {
 
 impl OpticalImportPayload {
     /// The import as `viewer` sees it; `viewer` is `None` only when the
-    /// query does not select `viewerCanCancel`, and `counts` lacks the
-    /// import when it has no titles or the query does not select them.
+    /// query does not select `viewerCanCancel`, and `progress` is empty
+    /// only when it does not select `progress`.
     pub fn new(
         row: OpticalImport,
         viewer: Option<&OpticalImportViewer>,
-        counts: &OpticalTitleCounts,
+        progress: &mut HashMap<String, OpticalImportProgress>,
     ) -> Self {
-        let title_counts = counts
-            .get(&row.id)
-            .into_iter()
-            .flatten()
-            .map(|&(state, count)| OpticalImportTitleCountPayload {
-                state: state.into(),
-                count: i32::try_from(count).unwrap_or(i32::MAX),
-            })
-            .collect();
+        let progress = progress.remove(&row.id).map(Into::into);
         let viewer_can_cancel = viewer.is_some_and(|viewer| viewer.may_cancel(&row));
         let attention_facts = facts_json(optical_attention_facts(&row));
         let disc_release = row.disc_release().into();
@@ -902,11 +1014,11 @@ impl OpticalImportPayload {
             quality_profile_id: row.quality_profile_id.map(ID),
             quality_profile_name: row.quality_profile_name,
             answers,
-            title_counts,
             expires_at: row.expires_at,
             created_at: row.created_at,
             updated_at: row.updated_at,
             viewer_can_cancel,
+            progress,
         }
     }
 }
@@ -929,13 +1041,13 @@ impl OpticalImportConnectionPayload {
     pub fn new(
         page: OpticalImportPage,
         viewer: Option<&OpticalImportViewer>,
-        counts: &OpticalTitleCounts,
+        progress: &mut HashMap<String, OpticalImportProgress>,
     ) -> Self {
         Self {
             items: page
                 .items
                 .into_iter()
-                .map(|row| OpticalImportPayload::new(row, viewer, counts))
+                .map(|row| OpticalImportPayload::new(row, viewer, progress))
                 .collect(),
             end_cursor: page.end_cursor,
             has_next_page: page.has_next_page,
@@ -1161,7 +1273,7 @@ impl From<DiscImportTitleState> for OpticalImportTitleStateValue {
 
 /// One title chosen from a read disc. Each is copied and placed on its own.
 #[derive(SimpleObject)]
-#[graphql(name = "OpticalImportTitle")]
+#[graphql(name = "OpticalImportTitle", complex)]
 pub struct OpticalImportTitlePayload {
     /// The disc title, as `opticalDiscTitles` names it.
     disc_title_id: ID,
@@ -1185,10 +1297,36 @@ pub struct OpticalImportTitlePayload {
     unreadable_accepted: bool,
     /// When it last changed.
     updated_at: DateTime<Utc>,
+    #[graphql(skip)]
+    progress: Option<OpticalTitleProgress>,
 }
 
-impl From<DiscImportTitle> for OpticalImportTitlePayload {
-    fn from(title: DiscImportTitle) -> Self {
+/// Where one chosen title stands, and how far that stage has come.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalImportTitleProgress")]
+pub struct OpticalImportTitleProgressPayload {
+    /// The stage it is at.
+    stage: OpticalTitleStageValue,
+    /// What its copy last reported, kept in memory; null while no copy of
+    /// it runs.
+    copy: Option<JobRunProgressPayload>,
+}
+
+#[ComplexObject]
+impl OpticalImportTitlePayload {
+    /// Where it stands now. `opticalImportChanged` tells when to read it
+    /// again.
+    async fn progress(&self) -> GqlResult<OpticalImportTitleProgressPayload> {
+        let progress = self.progress.clone().ok_or_else(progress_not_loaded)?;
+        Ok(OpticalImportTitleProgressPayload {
+            stage: progress.stage.into(),
+            copy: progress.copy.map(from_job_run_progress),
+        })
+    }
+}
+
+impl From<(DiscImportTitle, Option<OpticalTitleProgress>)> for OpticalImportTitlePayload {
+    fn from((title, progress): (DiscImportTitle, Option<OpticalTitleProgress>)) -> Self {
         let reason_facts = facts_json(scryer_application::optical::disc_title_reason_facts(&title));
         Self {
             disc_title_id: ID(title.disc_title_id),
@@ -1198,6 +1336,7 @@ impl From<DiscImportTitle> for OpticalImportTitlePayload {
             unreadable_accepted: title.unreadable_accepted,
             reason_code: title.reason_code,
             updated_at: title.updated_at,
+            progress,
         }
     }
 }

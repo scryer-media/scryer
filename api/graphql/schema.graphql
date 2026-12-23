@@ -28211,11 +28211,6 @@ type OpticalImport {
 	"""
 	answers: OpticalImportAnswers!
 	"""
-	How many chosen titles stand in each state, one entry for each state
-	a title is in; empty before titles are confirmed.
-	"""
-	titleCounts: [OpticalImportTitleCount!]!
-	"""
 	When the disc's copy is removed if nothing changes.
 	"""
 	expiresAt: DateTime!
@@ -28233,6 +28228,11 @@ type OpticalImport {
 	`ACTION_PERMISSION_DENIED`.
 	"""
 	viewerCanCancel: Boolean!
+	"""
+	How far the import has come, from its disc to the library.
+	`opticalImportChanged` tells when to read it again.
+	"""
+	progress: OpticalImportProgress!
 }
 
 """
@@ -28304,6 +28304,61 @@ type OpticalImportConnection {
 }
 
 """
+How far an optical import has come, from its disc to the library.
+"""
+type OpticalImportProgress {
+	"""
+	Where the import stands as a whole.
+	"""
+	state: OpticalImportProgressState!
+	"""
+	How many chosen titles stand at each stage, in the order a title goes
+	through them, one entry for each stage a title is at; empty before
+	titles are confirmed.
+	"""
+	stageCounts: [OpticalImportStageCount!]!
+}
+
+"""
+Where an optical import stands as a whole.
+"""
+enum OpticalImportProgressState {
+	"""
+	It goes on by itself.
+	"""
+	RUNNING
+	"""
+	Some of it goes no further until the operator does something, though
+	other titles may still go on.
+	"""
+	NEEDS_YOU
+	"""
+	Every chosen title is in the library, but for those the operator
+	cancelled.
+	"""
+	DONE
+	"""
+	It was cancelled, expired or failed, or every chosen title was
+	cancelled.
+	"""
+	ENDED
+}
+
+"""
+How many of an import's chosen titles stand at one stage.
+"""
+type OpticalImportStageCount {
+	"""
+	The stage.
+	"""
+	stage: OpticalTitleStage!
+	"""
+	How many titles are at it, never 0.
+	"""
+	count: Int!
+}
+
+"""
 Whether an optical import is still live.
 """
 enum OpticalImportState {
@@ -28369,34 +28424,26 @@ type OpticalImportTitle {
 	When it last changed.
 	"""
 	updatedAt: DateTime!
+	"""
+	Where it stands now. `opticalImportChanged` tells when to read it
+	again.
+	"""
+	progress: OpticalImportTitleProgress!
 }
 
 """
-How many of an import's chosen titles stand in one state.
-"""
-type OpticalImportTitleCount {
-	"""
-	The state.
-	"""
-	state: OpticalImportTitleState!
-	"""
-	How many titles are in it, never 0.
-	"""
-	count: Int!
-}
-
-"""
-How far one chosen disc title's copy has come.
+Where one chosen title stands, and how far that stage has come.
 """
 type OpticalImportTitleProgress {
 	"""
-	The disc title, as `opticalImportTitles` names it.
+	The stage it is at.
 	"""
-	discTitleId: ID!
+	stage: OpticalTitleStage!
 	"""
-	Its copy's progress, as the copy last reported it.
+	What its copy last reported, kept in memory; null while no copy of
+	it runs.
 	"""
-	progress: JobRunProgressPayload!
+	copy: JobRunProgressPayload
 }
 
 """
@@ -29758,6 +29805,56 @@ enum OpticalTitleScan {
 	The scan failed, for the reason in `titleScanCode`.
 	"""
 	FAILED
+}
+
+"""
+Where one chosen title stands on its way from the disc to the library.
+"""
+enum OpticalTitleStage {
+	"""
+	What it plays is not read from the disc yet.
+	"""
+	WAITING_FOR_DISC
+	"""
+	Its disc is read and it waits for its turn.
+	"""
+	QUEUED
+	"""
+	Its copy is paused and goes on when it is resumed.
+	"""
+	PAUSED
+	"""
+	Its streams are copied out of the disc into one file.
+	"""
+	COPYING
+	"""
+	Its file is encoded as the quality profile says.
+	"""
+	ENCODING
+	"""
+	Its finished parts are joined and checked.
+	"""
+	JOINING
+	"""
+	Its file is verified and moved into the library.
+	"""
+	PLACING
+	"""
+	It is in the library.
+	"""
+	PLACED
+	"""
+	It waits for the operator; the title's `reasonCode` says why.
+	"""
+	HELD
+	"""
+	It ended without its file; the title's `reasonCode` says why.
+	"""
+	FAILED
+	"""
+	Its copy was cancelled.
+	"""
+	CANCELLED
 }
 
 """
@@ -35329,18 +35426,6 @@ type QueryRoot {
 		"""
 		importId: ID!
 	): [OpticalTitleNotOffered!]
-	"""
-	How far each copying title of an import has come, as its copy last
-	reported it; a title not copying now is not listed. Kept in memory,
-	so it is cheap to read while a title copies. Visible to whoever may
-	see the import.
-	"""
-	opticalImportTitleProgress(
-		"""
-		The optical import.
-		"""
-		importId: ID!
-	): [OpticalImportTitleProgress!]!
 	"""
 	An import's disc menu: its pages, their buttons with hot zones and
 	pictures, and what each button leads to. Drawn when the read ends,

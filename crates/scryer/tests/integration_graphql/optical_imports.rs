@@ -94,6 +94,82 @@ async fn an_optical_import_says_whether_its_viewer_may_cancel_it() {
     );
 }
 
+/// An import says how far it has come and each of its titles where it
+/// stands, with their counts by stage, to whoever may see it.
+#[tokio::test]
+async fn an_optical_import_says_how_far_it_and_its_titles_have_come() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    seed_import(&ctx, &admin).await;
+    let progress =
+        |state: &str, stages: serde_json::Value| json!({ "state": state, "stageCounts": stages });
+    let one = format!(
+        r#"{{ opticalImport(id: "{IMPORT_ID}") {{ progress {{ state stageCounts {{ stage count }} }} }} }}"#
+    );
+    let body = schema_exec(&ctx, &one, Some(admin.clone())).await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["opticalImport"]["progress"],
+        progress("RUNNING", json!([])),
+        "its disc is inspected"
+    );
+
+    for statement in [
+        "INSERT INTO imports (id, source_system, source_ref, import_type, status, payload_json,
+             created_at, updated_at)
+         VALUES ('import-synthetic', 'optical', 'optical-synthetic', 'optical_disc', 'running',
+             '{}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        "UPDATE optical_imports SET import_id = 'import-synthetic', read_phase = 'reading',
+             selection_phase = 'confirmed'",
+        "INSERT INTO disc_import_titles (import_id, disc_title_id, episode_ids_json, state,
+             reason_code, created_at, updated_at)
+         VALUES ('import-synthetic', '00800', '[]', 'pending', NULL,
+                 '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+                ('import-synthetic', '00801', '[]', 'held', 'OPTICAL_READ_UNVOUCHED',
+                 '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+    ] {
+        sqlx::query(statement)
+            .execute(ctx.db.pool())
+            .await
+            .expect("seed the titles");
+    }
+    let expected = progress(
+        "NEEDS_YOU",
+        json!([
+            { "stage": "WAITING_FOR_DISC", "count": 1 },
+            { "stage": "HELD", "count": 1 }
+        ]),
+    );
+    let member = member(&admin);
+    let body = schema_exec(&ctx, &one, Some(member.clone())).await;
+    assert_no_errors(&body);
+    assert_eq!(body["data"]["opticalImport"]["progress"], expected);
+    let listing = r#"{ opticalImports { items {
+        progress { state stageCounts { stage count } } } } }"#;
+    let body = schema_exec(&ctx, listing, Some(member.clone())).await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["opticalImports"]["items"],
+        json!([{
+            "progress": expected
+        }])
+    );
+    let titles = format!(
+        r#"{{ opticalImportTitles(importId: "{IMPORT_ID}") {{ discTitleId reasonCode progress {{ stage copy {{ done }} }} }} }}"#
+    );
+    let body = schema_exec(&ctx, &titles, Some(member)).await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["opticalImportTitles"],
+        json!([
+            { "discTitleId": "00800", "reasonCode": null,
+              "progress": { "stage": "WAITING_FOR_DISC", "copy": null } },
+            { "discTitleId": "00801", "reasonCode": "OPTICAL_READ_UNVOUCHED",
+              "progress": { "stage": "HELD", "copy": null } }
+        ])
+    );
+}
+
 /// Answering an import ahead takes the right to resolve imports in its
 /// library: a member with it answers and is named, one without it and one of
 /// another library are refused, and a refusal changes nothing.
@@ -110,7 +186,7 @@ async fn an_import_is_answered_only_by_who_resolves_imports_in_its_library() {
     };
     let answer = |accept: bool, files: &str| {
         format!(
-            r#"mutation {{ answerOpticalImport(importId: "{IMPORT_ID}", answers: {{ acceptUnvouched: {accept}, existingFiles: {files} }}) {{ answers {{ acceptUnvouched acceptedBy existingFiles }} titleCounts {{ state count }} }} }}"#
+            r#"mutation {{ answerOpticalImport(importId: "{IMPORT_ID}", answers: {{ acceptUnvouched: {accept}, existingFiles: {files} }}) {{ answers {{ acceptUnvouched acceptedBy existingFiles }} progress {{ state stageCounts {{ stage }} }} }} }}"#
         )
     };
     let answers = format!(
@@ -152,7 +228,7 @@ async fn an_import_is_answered_only_by_who_resolves_imports_in_its_library() {
         body["data"]["answerOpticalImport"],
         json!({
             "answers": { "acceptUnvouched": false, "acceptedBy": null, "existingFiles": "KEEP" },
-            "titleCounts": []
+            "progress": { "state": "RUNNING", "stageCounts": [] }
         })
     );
     let body = schema_exec(&ctx, &answer(true, "REPLACE"), Some(admin.clone())).await;

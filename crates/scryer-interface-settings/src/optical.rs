@@ -4,23 +4,23 @@ use async_graphql::{
 use chrono::{DateTime, Utc};
 use scryer_application::AppUseCase;
 use scryer_application::optical::{
-    OpticalAnswersInput, OpticalImportViewer, OpticalKeyFileView, OpticalReadChoice,
-    OpticalWorkerReading, OpticalWorkerView, inventory::OpticalDrive,
+    OpticalAnswersInput, OpticalImportProgress, OpticalImportViewer, OpticalKeyFileView,
+    OpticalReadChoice, OpticalWorkerReading, OpticalWorkerView, inventory::OpticalDrive,
     makemkv_key::reader_registration, settings::OpticalSettings,
 };
 use scryer_domain::{OpticalImport, OpticalReaderRegistration, User};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
-use scryer_interface_media::mappers::from_job_run_progress;
-use scryer_interface_media::types::{JobRunProgressPayload, Long};
+use scryer_interface_media::types::Long;
 use scryer_transcode_link::checkin::{DiscFormat, DriveState, Reader, ReaderMissing};
 use scryer_transcode_link::messages::ReaderKind;
+use std::collections::HashMap;
 
 use crate::optical_imports::{
     OpticalCopyChoicesPayload, OpticalCopyModeValue, OpticalDiscTitleConnectionPayload,
     OpticalEpisodeSuggestionConnectionPayload, OpticalExistingFilesValue,
     OpticalImportConnectionPayload, OpticalImportPayload, OpticalImportStateValue,
     OpticalImportTitlePayload, OpticalReaderKindValue, OpticalStartCheckPayload,
-    OpticalTitleCounts, OpticalTitleNotOfferedPayload,
+    OpticalTitleNotOfferedPayload,
 };
 use crate::optical_menus::{
     OpticalDiscMenuPayload, OpticalPreviewPayload, OpticalPreviewRequestInput,
@@ -51,24 +51,26 @@ async fn import_viewer(
         .map_err(to_gql_error)
 }
 
-/// How many titles of `rows` stand in each state, read once for all and
-/// only when the query selects `titleCounts`, as [`import_viewer`].
-async fn title_counts(
+/// How far each of `rows` has come, read once for all, or nothing when the
+/// query does not select `progress`, as [`import_viewer`].
+async fn import_progress(
     ctx: &Context<'_>,
     app: &AppUseCase,
     rows: &[OpticalImport],
     in_items: bool,
-) -> GqlResult<OpticalTitleCounts> {
+) -> GqlResult<HashMap<String, OpticalImportProgress>> {
     let selection = ctx.look_ahead();
     let selection = if in_items {
         selection.field("items")
     } else {
         selection
     };
-    if !selection.field("titleCounts").exists() {
-        return Ok(OpticalTitleCounts::new());
+    if !selection.field("progress").exists() {
+        return Ok(HashMap::new());
     }
-    app.optical_title_counts(rows).await.map_err(to_gql_error)
+    app.optical_import_progress(rows)
+        .await
+        .map_err(to_gql_error)
 }
 
 /// The import a field answers with.
@@ -78,8 +80,8 @@ async fn import_payload(
     row: OpticalImport,
     viewer: Option<&OpticalImportViewer>,
 ) -> GqlResult<OpticalImportPayload> {
-    let counts = title_counts(ctx, app, std::slice::from_ref(&row), false).await?;
-    Ok(OpticalImportPayload::new(row, viewer, &counts))
+    let mut progress = import_progress(ctx, app, std::slice::from_ref(&row), false).await?;
+    Ok(OpticalImportPayload::new(row, viewer, &mut progress))
 }
 
 /// Optical import settings. A reader's own files and paths are the
@@ -282,16 +284,6 @@ fn read_choice(
             .collect(),
         answers: answers.map(Into::into),
     }
-}
-
-/// How far one chosen disc title's copy has come.
-#[derive(SimpleObject)]
-#[graphql(name = "OpticalImportTitleProgress")]
-pub struct OpticalImportTitleProgressPayload {
-    /// The disc title, as `opticalImportTitles` names it.
-    disc_title_id: ID,
-    /// Its copy's progress, as the copy last reported it.
-    progress: JobRunProgressPayload,
 }
 
 /// One worker's disc reading.
@@ -655,11 +647,11 @@ impl OpticalQueries {
             )
             .await
             .map_err(to_gql_error)?;
-        let counts = title_counts(ctx, &app, &page.items, true).await?;
+        let mut progress = import_progress(ctx, &app, &page.items, true).await?;
         Ok(OpticalImportConnectionPayload::new(
             page,
             viewer.as_ref(),
-            &counts,
+            &mut progress,
         ))
     }
 
@@ -742,7 +734,8 @@ impl OpticalQueries {
     ) -> GqlResult<Vec<OpticalImportTitlePayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        app.optical_import_titles(&actor, import_id.as_str())
+        let with_progress = ctx.look_ahead().field("progress").exists();
+        app.optical_import_titles(&actor, import_id.as_str(), with_progress)
             .await
             .map(|titles| titles.into_iter().map(Into::into).collect())
             .map_err(to_gql_error)
@@ -776,33 +769,6 @@ impl OpticalQueries {
         app.optical_titles_not_offered(&actor, import_id.as_str())
             .await
             .map(|titles| titles.map(|titles| titles.into_iter().map(Into::into).collect()))
-            .map_err(to_gql_error)
-    }
-
-    /// How far each copying title of an import has come, as its copy last
-    /// reported it; a title not copying now is not listed. Kept in memory,
-    /// so it is cheap to read while a title copies. Visible to whoever may
-    /// see the import.
-    async fn optical_import_title_progress(
-        &self,
-        ctx: &Context<'_>,
-        #[graphql(desc = "The optical import.")] import_id: ID,
-    ) -> GqlResult<Vec<OpticalImportTitleProgressPayload>> {
-        let app = app_from_ctx(ctx)?;
-        let actor = actor_from_ctx(ctx)?;
-        app.optical_import_title_progress(&actor, import_id.as_str())
-            .await
-            .map(|titles| {
-                titles
-                    .into_iter()
-                    .map(
-                        |(disc_title_id, progress)| OpticalImportTitleProgressPayload {
-                            disc_title_id: ID(disc_title_id),
-                            progress: from_job_run_progress(progress),
-                        },
-                    )
-                    .collect()
-            })
             .map_err(to_gql_error)
     }
 

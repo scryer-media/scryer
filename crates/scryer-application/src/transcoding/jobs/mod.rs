@@ -949,6 +949,57 @@ pub struct TranscodeJobFilter {
     pub media_file_id: Option<String>,
 }
 
+/// What an open job does now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TranscodeJobStage {
+    /// It waits for a worker.
+    Queued,
+    /// It waits to be resumed.
+    Paused,
+    /// A disc title's streams are copied out of the disc and added to its
+    /// file.
+    Copying,
+    /// A worker encodes its source.
+    Encoding,
+    /// Scryer joins its finished parts and checks the file.
+    Joining,
+    /// Its joined file is verified and placed, or waits to be tried again.
+    Placing,
+}
+
+impl TranscodeJobStage {
+    /// What `job` does; `None` for a job that has ended.
+    pub(crate) fn of(job: &TranscodeJob) -> Option<Self> {
+        let copies = job
+            .disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == disc::DiscStage::Remux);
+        match job.state {
+            TranscodeJobState::Queued => Some(Self::Queued),
+            TranscodeJobState::Paused => Some(Self::Paused),
+            TranscodeJobState::Running if copies => Some(Self::Copying),
+            TranscodeJobState::Running => Some(Self::Encoding),
+            TranscodeJobState::Assembling if job.output_blake3.is_some() => Some(Self::Placing),
+            // Each copied item is added to the title's file before the next
+            // one is copied.
+            TranscodeJobState::Assembling if copies => Some(Self::Copying),
+            TranscodeJobState::Assembling => Some(Self::Joining),
+            TranscodeJobState::Placed
+            | TranscodeJobState::Failed
+            | TranscodeJobState::Refused
+            | TranscodeJobState::Cancelled => None,
+        }
+    }
+}
+
+/// What an open job does now, and what its run last reported of it.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct TranscodeJobStanding {
+    pub(crate) stage: TranscodeJobStage,
+    /// `None` before the job's first run.
+    pub(crate) progress: Option<crate::JobRunProgress>,
+}
+
 /// The title and episode a job transcodes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TranscodeJobSubjectIds {

@@ -9,5 +9,14 @@ query OpticalImportTitles($importId: ID!) {
     reasonFacts
     unreadableAccepted
     updatedAt
+    progress {
+      stage
+      copy {
+        done
+        total
+        unit
+        estimatedFinishAt
+      }
+    }
   }
 }

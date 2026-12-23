@@ -82,9 +82,12 @@ query OpticalImport($id: ID!) {
       acceptedAt
       existingFiles
     }
-    titleCounts {
+    progress {
       state
-      count
+      stageCounts {
+        stage
+        count
+      }
     }
     expiresAt
     viewerCanCancel
