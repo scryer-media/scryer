@@ -517,17 +517,13 @@ impl AppUseCase {
                 plugin_provider.supports_catalog_search_for_provider(&config.provider_type)
             })
             .collect::<Vec<_>>();
-        for facet in [
-            scryer_domain::MediaFacet::Movie,
-            scryer_domain::MediaFacet::Series,
-            scryer_domain::MediaFacet::Anime,
-        ] {
+        for definition in crate::facet_definitions() {
             keys.insert(
-                facet.as_str().to_string(),
+                definition.id.to_string(),
                 super::search_backoff::enabled_providers_key(
                     configs
                         .iter()
-                        .filter(|config| config.enabled_facets.names(&facet))
+                        .filter(|config| config.enabled_facets.names(&definition.facet))
                         .map(|config| config.id.as_str()),
                 ),
             );
