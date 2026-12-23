@@ -78,12 +78,15 @@ impl PrimaryIdSource {
     }
 }
 
-/// What makes a video of a finished download count as a sample.
+/// How the samples among a finished download's videos are told apart. When the
+/// videos are listed, both rules drop one only for its name; a small one stays.
+/// They differ in what the gate after the download checks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SampleRule {
-    /// Only its name. A small film is still a film.
+    /// The gate never weighs the size. A small film is still a film.
     Name,
-    /// Its name or its size.
+    /// The gate also judges a short episode by its runtime, and a video with
+    /// no known runtime to compare with by its bitrate.
     NameOrSize,
 }
 

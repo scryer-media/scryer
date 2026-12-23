@@ -680,9 +680,10 @@ fn media_facet_from_archive_hint(value: &str) -> Option<MediaFacet> {
 }
 
 /// The sample rule the automatic import scan applies to a facet's download,
-/// which archive planning must share: series and anime drop sample-named and
-/// sample-sized videos, while the movie scan has no size heuristic, so only a
-/// sample-named video leaves a movie download still needing its archives.
+/// which archive planning must share. For every facet only a sample-named
+/// video leaves a download still needing its archives. The series and anime
+/// rule also logs a small video but keeps it: the post-download gate judges
+/// it by its runtime and bitrate.
 fn automatic_scan_sample_rule(facet: &MediaFacet) -> fn(&Path) -> bool {
     match crate::facet_definition(facet).sample_rule {
         crate::SampleRule::NameOrSize => is_sample_file,
@@ -920,8 +921,8 @@ async fn try_match_titleless_archive_from_inner_video(
     // The titleless-archive probe predates filename recovery and is untouched
     // by it: SAB and NZBGet unpack before Scryer sees the download, so the
     // gated clients never reach this path.
-    for candidate in title_evidence_candidates_from_video_files(&video_files) {
     let title_matcher = app.new_title_matcher();
+    for candidate in title_evidence_candidates_from_video_files(&video_files) {
         if let Some(title) = resolve_title_from_release_candidate_via_port(
             &title_matcher,
             &candidate,
@@ -1081,8 +1082,8 @@ async fn resolve_completed_import_target(
         title = app.services.catalog.titles.get_by_id(title_id).await?;
     }
 
-    if title.is_none() {
     let title_matcher = app.new_title_matcher();
+    if title.is_none() {
         // Without a client-reported release name the largest non-sample video
         // (never an arbitrary first file) is the release claim.
         let release_title = release_evidence.release_title(None).or_else(|| {
