@@ -211,6 +211,24 @@ test("following a link inside a layer: one back returns to the page", () => {
   assert.deepEqual(tab.seenByRouter, ["/a", "/b"]);
 });
 
+test("a layer that opens pages while it stays up closes on back where it is", () => {
+  const tab = openTab();
+  const closed: string[] = [];
+  openLayer(tab, closed, "tour");
+  tab.navigate("/b");
+  tab.settle();
+
+  tab.back();
+  assert.deepEqual(closed, ["tour"]);
+  assert.equal(tab.href, "/b");
+  assert.deepEqual(tab.seenByRouter, []);
+
+  tab.back();
+  assert.equal(tab.href, "/a");
+  assert.equal(tab.entriesBelow, 0);
+  assert.deepEqual(tab.seenByRouter, ["/a"]);
+});
+
 test("a page opened while a closed layer's entry is coming off stays open", () => {
   const tab = openTab();
   const remove = openLayer(tab, [], "dialog");

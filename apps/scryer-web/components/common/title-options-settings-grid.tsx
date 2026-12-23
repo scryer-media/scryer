@@ -792,25 +792,27 @@ export function TitleOptionsSettingsGrid({
                 : t("label.loading")
             }
           >
-            <Input
-              key={searchAliases.join("\n")}
-              defaultValue={searchAliases.join("; ")}
-              id={selectorId(idPrefix, "search-aliases")}
-              className="ml-auto block h-9 w-full max-w-72"
-              disabled={saving || !searchAliasesLoaded}
-              aria-label={t("settings.searchAliases")}
-              placeholder={t("settings.searchAliasesHelp")}
-              onBlur={(event) => {
-                if (!searchAliasesLoaded) return;
-                const aliases = event.target.value
-                  .split(";")
-                  .map((value) => value.trim())
-                  .filter(Boolean);
-                if (aliases.join("\n") !== searchAliases.join("\n")) {
-                  void saveTitleOptions({ searchAliases: aliases });
-                }
-              }}
-            />
+            <label className="touch-target ml-auto block w-full max-w-72">
+              <Input
+                key={searchAliases.join("\n")}
+                defaultValue={searchAliases.join("; ")}
+                id={selectorId(idPrefix, "search-aliases")}
+                className="block h-9 w-full"
+                disabled={saving || !searchAliasesLoaded}
+                aria-label={t("settings.searchAliases")}
+                placeholder={t("settings.searchAliasesHelp")}
+                onBlur={(event) => {
+                  if (!searchAliasesLoaded) return;
+                  const aliases = event.target.value
+                    .split(";")
+                    .map((value) => value.trim())
+                    .filter(Boolean);
+                  if (aliases.join("\n") !== searchAliases.join("\n")) {
+                    void saveTitleOptions({ searchAliases: aliases });
+                  }
+                }}
+              />
+            </label>
           </SettingsRow>
 
           <SettingsRow

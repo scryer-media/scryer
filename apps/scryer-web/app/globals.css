@@ -2280,7 +2280,7 @@ body {
     ) {
       position: relative;
       --touch-spread: 6px;
-      --touch-reach: 10px;
+      --touch-reach: 12px;
     }
     [data-slot="popover-trigger"] {
       --touch-spread: 4px;
@@ -2289,6 +2289,13 @@ body {
     :is([data-slot="table-cell"], [data-slot="table-head"])
       [data-slot="checkbox"] {
       --touch-reach: 14px;
+    }
+    [data-slot="radio-group-item"] {
+      --touch-reach: 13px;
+    }
+    /* Switches stack in rows 40px apart. */
+    [data-slot="switch"] {
+      --touch-reach: 9px;
     }
     :is(
       [data-slot="checkbox"],
@@ -2323,6 +2330,30 @@ body {
       position: absolute;
       inset-block: clamp(-1 * var(--touch-reach), (100% - 44px) / 2, 0px);
       inset-inline: clamp(-1 * var(--touch-spread), (100% - 44px) / 2, 0px);
+    }
+    /* An info icon stands after its label and usually right above a field, so
+       its box leans up, off the field. In a switch's row it stays level. */
+    [data-slot="info-help"]::after {
+      inset: -18px -12px -4px -10px;
+    }
+    div:has(> [data-slot="switch"]) [data-slot="info-help"]::after {
+      inset-block: -11px;
+    }
+    /* A text field shows no `::after`, so the label around it takes the taps
+       beside it and leaves those on it alone. */
+    .touch-target > [data-slot="input"] {
+      position: relative;
+      z-index: 1;
+    }
+  }
+}
+
+/* Truncating hides overflow, which would cut the touch box down to the text.
+   Clipping sideways alone keeps the ellipsis and the box's full height. */
+@layer utilities {
+  @media (pointer: coarse) {
+    .touch-target.truncate {
+      overflow: clip visible;
     }
   }
 }

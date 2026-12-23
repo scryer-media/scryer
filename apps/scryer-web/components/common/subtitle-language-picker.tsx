@@ -182,7 +182,7 @@ export const SubtitleLanguagePicker = React.memo(
       >
         {/* Search input */}
         <div className="border-b border-border p-2">
-          <div className="flex items-center gap-2 rounded-md border border-input bg-field px-2 py-1">
+          <label className="flex items-center gap-2 rounded-md border border-input bg-field px-2 py-1 pointer-coarse:min-h-10">
             <Search className="h-3.5 w-3.5 text-muted-foreground" />
             <input
               id={searchInputId}
@@ -195,7 +195,7 @@ export const SubtitleLanguagePicker = React.memo(
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
             />
-          </div>
+          </label>
         </div>
 
         {/* Language list */}
@@ -214,7 +214,7 @@ export const SubtitleLanguagePicker = React.memo(
                       ? `${optionIdPrefix}-${lang.code}`
                       : undefined
                   }
-                  className="flex items-center gap-3 rounded-md px-2 py-1.5 text-sm text-foreground hover:bg-accent/60"
+                  className="flex items-center gap-3 rounded-md px-2 py-1.5 text-sm text-foreground hover:bg-accent/60 pointer-coarse:min-h-10"
                 >
                   <Checkbox
                     checked={selectedSet.has(lang.code)}
