@@ -46,7 +46,7 @@ const BASELINE: &[(&str, usize)] = &[
     ("scryer-application/transcoding", 1),
     ("scryer-application/types", 7),
     ("scryer-domain", 7),
-    ("scryer-infrastructure-acquisition", 15),
+    ("scryer-infrastructure-acquisition", 3),
     ("scryer-infrastructure-library", 14),
     ("scryer-infrastructure-library-search", 5),
     ("scryer-interface", 6),
