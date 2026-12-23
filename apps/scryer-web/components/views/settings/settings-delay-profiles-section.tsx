@@ -308,13 +308,17 @@ export function SettingsDelayProfilesSection({
                         data-label={t("settings.delayProfileUsenetDelay")}
                         className={`text-center ${DELAY_MUTED_TEXT_CLASS}`}
                       >
-                        {profile.usenet_delay_minutes}m
+                        {t("wanted.timeMinutes", {
+                          minutes: profile.usenet_delay_minutes,
+                        })}
                       </TableCell>
                       <TableCell
                         data-label={t("settings.delayProfileTorrentDelay")}
                         className={`text-center ${DELAY_MUTED_TEXT_CLASS}`}
                       >
-                        {profile.torrent_delay_minutes}m
+                        {t("wanted.timeMinutes", {
+                          minutes: profile.torrent_delay_minutes,
+                        })}
                       </TableCell>
                       <TableCell
                         data-label={t("settings.delayProfileProtocolModeLabel")}
@@ -331,7 +335,9 @@ export function SettingsDelayProfilesSection({
                         className="text-center"
                       >
                         {profile.min_age_minutes > 0
-                          ? `${profile.min_age_minutes}m`
+                          ? t("wanted.timeMinutes", {
+                              minutes: profile.min_age_minutes,
+                            })
                           : "—"}
                       </TableCell>
                       <TableCell
