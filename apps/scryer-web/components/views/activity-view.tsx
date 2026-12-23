@@ -29,7 +29,7 @@ import { useNavigate } from "react-router";
 
 import { DownloadClientTypeLogo } from "@/components/common/download-client-type-logo";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
 import { PopoverOrSheet } from "@/components/ui/bottom-sheet";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -91,6 +91,11 @@ import {
 } from "@/lib/utils/activity-utils";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { importTitleHref } from "@/lib/utils/import-row";
+import {
+  selectAllState,
+  toggleAllVisible,
+  type SelectedKeys,
+} from "@/lib/utils/visible-selection";
 import { PAGE_GUTTER_CLASS, TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 /**
@@ -390,6 +395,8 @@ export function ActivityView({
 }) {
   const t = useTranslate();
   const navigate = useNavigate();
+  // The one rule that picks cards or the table, for every list on the page. A
+  // breakpoint class on one of them would leave widths that show neither.
   const isMobile = useIsMobile();
   const itemMenu = useItemMenu();
   const {
@@ -455,9 +462,8 @@ export function ActivityView({
   const [expandedItemIds, setExpandedItemIds] = useState<Record<string, true>>(
     {},
   );
-  const [selectedImportItemKeys, setSelectedImportItemKeys] = useState<
-    Record<string, true>
-  >({});
+  const [selectedImportItemKeys, setSelectedImportItemKeys] =
+    useState<SelectedKeys>({});
   const rowActionBusyRef = useRef<Record<string, true>>({});
   const resultsScrollRef = useRef<HTMLDivElement>(null);
   const [queueScrollMargin, setQueueScrollMargin] = useState(0);
@@ -1005,12 +1011,10 @@ export function ActivityView({
     () => visibleImportItems.map(downloadQueueItemIdentityKey),
     [visibleImportItems],
   );
-  const allVisibleImportItemsSelected =
-    visibleImportKeys.length > 0 &&
-    visibleImportKeys.every((key) => selectedImportItemKeys[key]);
-  const someVisibleImportItemsSelected =
-    !allVisibleImportItemsSelected &&
-    visibleImportKeys.some((key) => selectedImportItemKeys[key]);
+  const importSelectAllState = selectAllState(
+    selectedImportItemKeys,
+    visibleImportKeys,
+  );
   const selectedIgnoreItems = useMemo(
     () =>
       selectedImportItems.filter((item) => {
@@ -1068,25 +1072,9 @@ export function ActivityView({
   }, []);
 
   const toggleAllVisibleImportItemsSelected = useCallback(() => {
-    setSelectedImportItemKeys((current) => {
-      if (visibleImportKeys.length === 0) {
-        return current;
-      }
-
-      const allSelected = visibleImportKeys.every((key) => current[key]);
-      if (allSelected) {
-        const visibleKeySet = new Set(visibleImportKeys);
-        return Object.fromEntries(
-          Object.entries(current).filter(([key]) => !visibleKeySet.has(key)),
-        );
-      }
-
-      const next = { ...current };
-      for (const key of visibleImportKeys) {
-        next[key] = true;
-      }
-      return next;
-    });
+    setSelectedImportItemKeys((current) =>
+      toggleAllVisible(current, visibleImportKeys),
+    );
   }, [visibleImportKeys]);
 
   const renderFilterPopoverContent = useCallback(() => {
@@ -1625,6 +1613,53 @@ export function ActivityView({
   const activeActivityLabel =
     activeTab === "import" ? t("activity.import") : t("activity.activity");
 
+  const importBulkBar =
+    activeTab === "import" && selectedImportCount > 0 ? (
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-card/60 px-3 py-2">
+        <span className="text-sm text-muted-foreground">
+          {t("activity.selectedImportCount", {
+            count: selectedImportCount,
+          })}
+        </span>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={
+            bulkActionInProgress !== null || selectedIgnoreItems.length === 0
+          }
+          onClick={() => {
+            void handleBulkIgnore(selectedIgnoreItems);
+          }}
+        >
+          {bulkActionInProgress === "ignore" ? (
+            <LoadingMark className="mr-2 h-4 w-4" />
+          ) : (
+            <CircleOff className="mr-2 h-4 w-4" />
+          )}
+          {t("queue.ignore")}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="destructive"
+          disabled={
+            bulkActionInProgress !== null || selectedDeleteItems.length === 0
+          }
+          onClick={() => {
+            setBulkDeleteConfirmItems(selectedDeleteItems);
+          }}
+        >
+          {bulkActionInProgress === "delete" ? (
+            <LoadingMark className="mr-2 h-4 w-4" />
+          ) : (
+            <ListX className="mr-2 h-4 w-4" />
+          )}
+          {t("queue.removeFromDownloader")}
+        </Button>
+      </div>
+    ) : null;
+
   return (
     <>
       {itemMenu.element}
@@ -1732,58 +1767,27 @@ export function ActivityView({
               ) : null}
               <div
                 className={cn(
-                  "flex flex-col gap-3 sm:flex-row sm:items-center",
+                  "flex gap-3",
+                  isMobile && activeTab === "import"
+                    ? "items-center"
+                    : "flex-col sm:flex-row sm:items-center",
                   activeTab === "import" && selectedImportCount > 0
                     ? "sm:justify-between"
                     : "sm:justify-end",
                 )}
               >
-                {activeTab === "import" && selectedImportCount > 0 ? (
-                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-card/60 px-3 py-2">
-                    <span className="text-sm text-muted-foreground">
-                      {t("activity.selectedImportCount", {
-                        count: selectedImportCount,
-                      })}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      disabled={
-                        bulkActionInProgress !== null ||
-                        selectedIgnoreItems.length === 0
-                      }
-                      onClick={() => {
-                        void handleBulkIgnore(selectedIgnoreItems);
-                      }}
-                    >
-                      {bulkActionInProgress === "ignore" ? (
-                        <LoadingMark className="mr-2 h-4 w-4" />
-                      ) : (
-                        <CircleOff className="mr-2 h-4 w-4" />
-                      )}
-                      {t("queue.ignore")}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      disabled={
-                        bulkActionInProgress !== null ||
-                        selectedDeleteItems.length === 0
-                      }
-                      onClick={() => {
-                        setBulkDeleteConfirmItems(selectedDeleteItems);
-                      }}
-                    >
-                      {bulkActionInProgress === "delete" ? (
-                        <LoadingMark className="mr-2 h-4 w-4" />
-                      ) : (
-                        <ListX className="mr-2 h-4 w-4" />
-                      )}
-                      {t("queue.removeFromDownloader")}
-                    </Button>
-                  </div>
+                {isMobile ? null : importBulkBar}
+                {isMobile && activeTab === "import" ? (
+                  // Cards have no header row to carry this.
+                  <CheckboxField
+                    id="activity-import-select-all"
+                    label={t("activity.selectAllImportItems")}
+                    checked={importSelectAllState}
+                    disabled={visibleImportKeys.length === 0}
+                    onCheckedChange={toggleAllVisibleImportItemsSelected}
+                    className="flex-1 px-3"
+                    checkboxClassName="mt-0"
+                  />
                 ) : null}
                 <PopoverOrSheet
                   title={t("label.filters")}
@@ -1806,9 +1810,12 @@ export function ActivityView({
                   {renderFilterPopoverContent()}
                 </PopoverOrSheet>
               </div>
+              {isMobile ? importBulkBar : null}
 
-              {activeTab === "activity" && activeImportStreams.length > 0 ? (
-                <div className="space-y-2 sm:hidden">
+              {isMobile &&
+              activeTab === "activity" &&
+              activeImportStreams.length > 0 ? (
+                <div className="space-y-2">
                   {visibleActiveImportStreams.map((stream) => {
                     const progress =
                       stream.totalBytes > 0
@@ -1986,13 +1993,7 @@ export function ActivityView({
                         {activeTab === "import" ? (
                           <TableCheckboxHead>
                             <Checkbox
-                              checked={
-                                allVisibleImportItemsSelected
-                                  ? true
-                                  : someVisibleImportItemsSelected
-                                    ? "indeterminate"
-                                    : false
-                              }
+                              checked={importSelectAllState}
                               disabled={visibleImportKeys.length === 0}
                               aria-label={t("activity.selectAllImportItems")}
                               onCheckedChange={
