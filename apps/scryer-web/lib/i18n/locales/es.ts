@@ -14573,6 +14573,8 @@ const es: LocaleDictionary = {
   "uiText.line": "Línea",
   "uiText.streamLive": "En directo",
   "uiText.streamDisconnected": "Desconectado",
+  "uiText.liveTailNotice":
+    "El modo en directo muestra las últimas {{shown}} líneas de {{buffered}} entradas en búfer. Pausa o filtra para consultar más historial.",
   "uiText.shown": "mostradas ·",
   "uiText.matching": "coincidentes",
   "uiText.noLogsAvailableYet": "Aún no hay registros disponibles.",

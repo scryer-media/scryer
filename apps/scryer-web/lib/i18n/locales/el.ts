@@ -15042,6 +15042,8 @@ const el: LocaleDictionary = {
   "uiText.line": "Γραμμή",
   "uiText.streamLive": "Ζωντανά",
   "uiText.streamDisconnected": "Αποσυνδέθηκε",
+  "uiText.liveTailNotice":
+    "Η ζωντανή λειτουργία εμφανίζει τις τελευταίες {{shown}} γραμμές από {{buffered}} καταχωρίσεις στην προσωρινή μνήμη. Κάντε παύση ή φιλτράρετε για να δείτε παλαιότερο ιστορικό.",
   "uiText.shown": "εμφανίζονται ·",
   "uiText.matching": "ταιριάζουν",
   "uiText.noLogsAvailableYet":

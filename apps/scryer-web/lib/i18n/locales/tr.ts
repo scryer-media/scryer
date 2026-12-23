@@ -14477,6 +14477,8 @@ const tr: LocaleDictionary = {
   "uiText.line": "Satır",
   "uiText.streamLive": "Canlı",
   "uiText.streamDisconnected": "Bağlantı kesildi",
+  "uiText.liveTailNotice":
+    "Canlı mod, arabellekteki {{buffered}} kayıttan son {{shown}} satırı gösteriyor. Daha fazla geçmişi incelemek için duraklatın veya filtreleyin.",
   "uiText.shown": "gösteriliyor ·",
   "uiText.matching": "eşleşiyor",
   "uiText.noLogsAvailableYet": "Henüz günlük yok.",

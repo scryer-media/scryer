@@ -13207,6 +13207,8 @@ const zh_HK: LocaleDictionary = {
   "uiText.line": "行",
   "uiText.streamLive": "即時",
   "uiText.streamDisconnected": "已中斷連線",
+  "uiText.liveTailNotice":
+    "即時模式正在顯示 {{buffered}} 筆已緩衝記錄中的最新 {{shown}} 行。暫停或篩選即可查看更多歷史記錄。",
   "uiText.shown": "已顯示 ·",
   "uiText.matching": "符合",
   "uiText.noLogsAvailableYet": "尚無可用的記錄。",

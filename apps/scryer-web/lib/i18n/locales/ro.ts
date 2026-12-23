@@ -15017,6 +15017,8 @@ const ro: LocaleDictionary = {
   "uiText.line": "Linie",
   "uiText.streamLive": "În direct",
   "uiText.streamDisconnected": "Deconectat",
+  "uiText.liveTailNotice":
+    "Modul în direct afișează ultimele {{shown}} linii din {{buffered}} intrări în buffer. Întrerupe sau filtrează pentru a vedea mai mult istoric.",
   "uiText.shown": "afișate ·",
   "uiText.matching": "potrivite",
   "uiText.noLogsAvailableYet": "Încă nu există jurnale disponibile.",

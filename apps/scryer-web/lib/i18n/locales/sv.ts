@@ -14777,6 +14777,8 @@ const sv: LocaleDictionary = {
   "uiText.line": "Rad",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Frånkopplad",
+  "uiText.liveTailNotice":
+    "Liveläget visar de senaste {{shown}} raderna av {{buffered}} poster i bufferten. Pausa eller filtrera för att se mer historik.",
   "uiText.shown": "visas ·",
   "uiText.matching": "matchar",
   "uiText.noLogsAvailableYet": "Inga loggar tillgängliga än.",

@@ -14318,6 +14318,8 @@ const ja: LocaleDictionary = {
   "uiText.line": "行",
   "uiText.streamLive": "ライブ",
   "uiText.streamDisconnected": "切断",
+  "uiText.liveTailNotice":
+    "ライブモードでは、バッファー済みの {{buffered}} 件のうち最新の {{shown}} 行を表示しています。さらに履歴を確認するには、一時停止するか絞り込んでください。",
   "uiText.shown": "件を表示 ·",
   "uiText.matching": "件が一致",
   "uiText.noLogsAvailableYet": "ログはまだありません。",

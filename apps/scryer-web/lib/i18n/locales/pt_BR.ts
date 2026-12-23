@@ -14484,6 +14484,8 @@ const pt_BR: LocaleDictionary = {
   "uiText.line": "Linha",
   "uiText.streamLive": "Ao vivo",
   "uiText.streamDisconnected": "Desconectado",
+  "uiText.liveTailNotice":
+    "O modo ao vivo mostra as últimas {{shown}} linhas de {{buffered}} entradas em buffer. Pause ou filtre para ver mais do histórico.",
   "uiText.shown": "exibidas ·",
   "uiText.matching": "correspondentes",
   "uiText.noLogsAvailableYet": "Nenhum log disponível ainda.",

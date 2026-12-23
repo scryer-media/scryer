@@ -14741,6 +14741,8 @@ const nb: LocaleDictionary = {
   "uiText.line": "Linje",
   "uiText.streamLive": "Direkte",
   "uiText.streamDisconnected": "Frakoblet",
+  "uiText.liveTailNotice":
+    "Direktemodus viser de siste {{shown}} linjene av {{buffered}} oppføringer i bufferen. Sett på pause eller filtrer for å se mer av historikken.",
   "uiText.shown": "vist ·",
   "uiText.matching": "samsvarende",
   "uiText.noLogsAvailableYet": "Ingen logger tilgjengelig ennå.",

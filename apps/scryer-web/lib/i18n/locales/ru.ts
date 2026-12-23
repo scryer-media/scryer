@@ -14166,6 +14166,8 @@ const ru: LocaleDictionary = {
   "uiText.line": "Строка",
   "uiText.streamLive": "В реальном времени",
   "uiText.streamDisconnected": "Отключено",
+  "uiText.liveTailNotice":
+    "В режиме реального времени показаны последние строки ({{shown}}) из записей в буфере ({{buffered}}). Приостановите вывод или примените фильтр, чтобы просмотреть более раннюю историю.",
   "uiText.shown": "показано ·",
   "uiText.matching": "соответствует фильтру",
   "uiText.noLogsAvailableYet": "Журналы пока недоступны.",

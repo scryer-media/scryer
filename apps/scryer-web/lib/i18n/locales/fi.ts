@@ -14676,6 +14676,8 @@ const fi: LocaleDictionary = {
   "uiText.line": "Rivi",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Yhteys katkennut",
+  "uiText.liveTailNotice":
+    "Live-tila näyttää viimeisimmät {{shown}} riviä {{buffered}} puskuroidusta merkinnästä. Keskeytä tai suodata nähdäksesi enemmän historiaa.",
   "uiText.shown": "näytetty ·",
   "uiText.matching": "vastaavaa",
   "uiText.noLogsAvailableYet": "Lokeja ei ole vielä saatavilla.",

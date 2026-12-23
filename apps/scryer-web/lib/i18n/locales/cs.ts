@@ -14514,6 +14514,8 @@ const cs: LocaleDictionary = {
   "uiText.line": "Řádek",
   "uiText.streamLive": "Živě",
   "uiText.streamDisconnected": "Odpojeno",
+  "uiText.liveTailNotice":
+    "Živý režim zobrazuje posledních {{shown}} řádků z {{buffered}} záznamů ve vyrovnávací paměti. Chcete-li vidět starší historii, pozastavte výpis nebo použijte filtr.",
   "uiText.shown": "zobrazeno ·",
   "uiText.matching": "odpovídajících",
   "uiText.noLogsAvailableYet": "Zatím nejsou k dispozici žádné protokoly.",

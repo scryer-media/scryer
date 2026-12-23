@@ -14750,6 +14750,8 @@ const uk: LocaleDictionary = {
   "uiText.line": "Рядок",
   "uiText.streamLive": "Наживо",
   "uiText.streamDisconnected": "Відключено",
+  "uiText.liveTailNotice":
+    "У режимі наживо показано останні рядки ({{shown}}) із записів у буфері ({{buffered}}). Призупиніть або застосуйте фільтр, щоб переглянути більше історії.",
   "uiText.shown": "показано ·",
   "uiText.matching": "збігаються",
   "uiText.noLogsAvailableYet": "Журналів ще немає.",

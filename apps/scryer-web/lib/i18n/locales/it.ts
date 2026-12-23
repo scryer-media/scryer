@@ -14513,6 +14513,8 @@ const it: LocaleDictionary = {
   "uiText.line": "Riga",
   "uiText.streamLive": "In diretta",
   "uiText.streamDisconnected": "Disconnesso",
+  "uiText.liveTailNotice":
+    "La modalità in diretta mostra le ultime {{shown}} righe di {{buffered}} voci nel buffer. Metti in pausa o filtra per consultare altra cronologia.",
   "uiText.shown": "mostrate ·",
   "uiText.matching": "corrispondenti",
   "uiText.noLogsAvailableYet": "Ancora nessun log disponibile.",

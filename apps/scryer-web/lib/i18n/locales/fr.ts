@@ -14626,6 +14626,8 @@ const fr: LocaleDictionary = {
   "uiText.line": "Ligne",
   "uiText.streamLive": "En direct",
   "uiText.streamDisconnected": "Déconnecté",
+  "uiText.liveTailNotice":
+    "Le mode en direct affiche les {{shown}} dernières lignes sur {{buffered}} entrées en mémoire tampon. Mettez en pause ou filtrez pour consulter plus d'historique.",
   "uiText.shown": "affichées ·",
   "uiText.matching": "correspondantes",
   "uiText.noLogsAvailableYet": "Aucun journal disponible pour le moment.",

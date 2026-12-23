@@ -14518,6 +14518,8 @@ const de: LocaleDictionary = {
   "uiText.line": "Zeile",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Getrennt",
+  "uiText.liveTailNotice":
+    "Der Live-Modus zeigt die letzten {{shown}} Zeilen von {{buffered}} gepufferten Einträgen. Zum Ansehen älterer Einträge pausieren oder filtern.",
   "uiText.shown": "angezeigt ·",
   "uiText.matching": "passend",
   "uiText.noLogsAvailableYet": "Noch keine Logs verfügbar.",

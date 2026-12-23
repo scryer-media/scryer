@@ -14727,6 +14727,8 @@ const hu: LocaleDictionary = {
   "uiText.line": "Sor",
   "uiText.streamLive": "Élő",
   "uiText.streamDisconnected": "Kapcsolat megszakadt",
+  "uiText.liveTailNotice":
+    "Az élő mód a pufferelt {{buffered}} bejegyzésből a legutóbbi {{shown}} sort mutatja. További előzményekhez szüneteltesse vagy szűrje a naplót.",
   "uiText.shown": "látható ·",
   "uiText.matching": "egyező",
   "uiText.noLogsAvailableYet": "Még nincsenek naplók.",

@@ -14740,6 +14740,8 @@ const sr: LocaleDictionary = {
   "uiText.line": "Ред",
   "uiText.streamLive": "Уживо",
   "uiText.streamDisconnected": "Веза прекинута",
+  "uiText.liveTailNotice":
+    "Режим уживо приказује последње редове ({{shown}}) од уноса у баферу ({{buffered}}). Паузирајте или филтрирајте да бисте видели више историје.",
   "uiText.shown": "приказано ·",
   "uiText.matching": "подудара се",
   "uiText.noLogsAvailableYet": "Још нема доступних дневника.",

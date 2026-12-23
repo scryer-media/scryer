@@ -13960,6 +13960,8 @@ const ko: LocaleDictionary = {
   "uiText.line": "줄",
   "uiText.streamLive": "실시간",
   "uiText.streamDisconnected": "연결 끊김",
+  "uiText.liveTailNotice":
+    "실시간 모드에서는 버퍼된 항목 {{buffered}}개 중 최근 {{shown}}줄을 표시합니다. 더 많은 기록을 보려면 일시 중지하거나 필터링하세요.",
   "uiText.shown": "표시됨 ·",
   "uiText.matching": "일치",
   "uiText.noLogsAvailableYet": "아직 로그가 없습니다.",

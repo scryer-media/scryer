@@ -12855,6 +12855,8 @@ const zh_CN: LocaleDictionary = {
   "uiText.line": "行",
   "uiText.streamLive": "实时",
   "uiText.streamDisconnected": "已断开",
+  "uiText.liveTailNotice":
+    "实时模式正在显示 {{buffered}} 条已缓冲记录中的最新 {{shown}} 行。暂停或筛选即可查看更多历史记录。",
   "uiText.shown": "已显示 ·",
   "uiText.matching": "符合",
   "uiText.noLogsAvailableYet": "尚无可用的记录。",

@@ -14717,6 +14717,8 @@ const da: LocaleDictionary = {
   "uiText.line": "Linje",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Afbrudt",
+  "uiText.liveTailNotice":
+    "Livetilstand viser de seneste {{shown}} linjer ud af {{buffered}} poster i bufferen. Sæt på pause eller filtrer for at se mere af historikken.",
   "uiText.shown": "vist ·",
   "uiText.matching": "matchende",
   "uiText.noLogsAvailableYet": "Ingen logfiler endnu.",

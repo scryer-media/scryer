@@ -14846,6 +14846,8 @@ const pl: LocaleDictionary = {
   "uiText.line": "Wiersz",
   "uiText.streamLive": "Na żywo",
   "uiText.streamDisconnected": "Rozłączono",
+  "uiText.liveTailNotice":
+    "Tryb na żywo pokazuje ostatnie wiersze ({{shown}}) spośród wpisów w buforze ({{buffered}}). Wstrzymaj lub użyj filtra, aby przejrzeć więcej historii.",
   "uiText.shown": "wyświetlanych ·",
   "uiText.matching": "pasujących",
   "uiText.noLogsAvailableYet": "Brak dostępnych dzienników.",

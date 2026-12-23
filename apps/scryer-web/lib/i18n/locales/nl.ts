@@ -14345,6 +14345,8 @@ const nl: LocaleDictionary = {
   "uiText.line": "Regel",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Verbinding verbroken",
+  "uiText.liveTailNotice":
+    "De livemodus toont de laatste {{shown}} regels van {{buffered}} gebufferde vermeldingen. Pauzeer of filter om meer geschiedenis te bekijken.",
   "uiText.shown": "getoond ·",
   "uiText.matching": "overeenkomend",
   "uiText.noLogsAvailableYet": "Nog geen logs beschikbaar.",
