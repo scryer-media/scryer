@@ -769,16 +769,9 @@ impl MonitoredTitleMatcher {
             .collect_name_matches(parsed, None, |title| title.facet == MediaFacet::Movie)
             .await?;
 
-        if year_matches.len() == 1 {
+        if let Some(title) = year_matches.only().or_else(|| any_matches.only()) {
             return Ok(Some(ResolvedMonitoredTitle {
-                title: year_matches.into_iter().next().expect("one match"),
-                match_type: TitleMatchType::TitleParse,
-            }));
-        }
-
-        if any_matches.len() == 1 {
-            return Ok(Some(ResolvedMonitoredTitle {
-                title: any_matches.into_iter().next().expect("one match"),
+                title: title.clone(),
                 match_type: TitleMatchType::TitleParse,
             }));
         }
@@ -788,18 +781,19 @@ impl MonitoredTitleMatcher {
         } else {
             &year_matches
         };
-        Ok(
-            contextual_candidate_bank_match(
-                &pool.iter().collect::<Vec<_>>(),
-                parsed,
-                Some("movie"),
-            )
-            .cloned()
-            .map(|title| ResolvedMonitoredTitle {
-                title,
-                match_type: TitleMatchType::TitleParse,
-            }),
+        if pool.unreadable {
+            return Ok(None);
+        }
+        Ok(contextual_candidate_bank_match(
+            &pool.titles.iter().collect::<Vec<_>>(),
+            parsed,
+            Some("movie"),
         )
+        .cloned()
+        .map(|title| ResolvedMonitoredTitle {
+            title,
+            match_type: TitleMatchType::TitleParse,
+        }))
     }
 
     pub(crate) async fn resolve_episode(
@@ -840,17 +834,13 @@ impl MonitoredTitleMatcher {
             })
             .await?;
 
-        if year_matches.len() == 1 {
-            return Ok(Some(ResolvedMonitoredTitle {
-                title: year_matches.into_iter().next().expect("one match"),
+        Ok(year_matches
+            .only()
+            .or_else(|| any_matches.only())
+            .map(|title| ResolvedMonitoredTitle {
+                title: title.clone(),
                 match_type: TitleMatchType::TitleParse,
-            }));
-        }
-
-        Ok((any_matches.len() == 1).then(|| ResolvedMonitoredTitle {
-            title: any_matches.into_iter().next().expect("one match"),
-            match_type: TitleMatchType::TitleParse,
-        }))
+            }))
     }
 
     /// The exact lane, then the guarded spelling lane when it finds nothing.
@@ -860,17 +850,17 @@ impl MonitoredTitleMatcher {
         parsed: &ParsedReleaseMetadata,
         facet_hint: Option<&str>,
         filter: F,
-    ) -> crate::AppResult<(Vec<Title>, Vec<Title>)>
+    ) -> crate::AppResult<(NameMatches, NameMatches)>
     where
         F: Fn(&Title) -> bool,
     {
         let candidates = normalized_release_title_candidates(parsed);
         if candidates.is_empty() {
-            return Ok((Vec::new(), Vec::new()));
+            return Ok(Default::default());
         }
 
-        let mut year_matches = Vec::<Title>::new();
-        let mut any_matches = Vec::<Title>::new();
+        let mut year_matches = NameMatches::default();
+        let mut any_matches = NameMatches::default();
         let mut seen = HashSet::<String>::new();
 
         let by_key = match &self.titles {
@@ -917,12 +907,45 @@ impl MonitoredTitleMatcher {
             .is_some()
             {
                 if parsed.year.is_some() && parsed.year == title.year {
-                    year_matches.push(title.clone());
+                    year_matches.titles.push(title.clone());
                 }
-                any_matches.push(title);
+                any_matches.titles.push(title);
             }
         }
+        // A title whose facet cannot be read is never a match, but one that
+        // answers to the same name still stands beside the matches found.
+        if !any_matches.titles.is_empty()
+            && let TitleSource::Repository(titles) = &self.titles
+        {
+            let years = titles
+                .unreadable_title_years_by_lookup_keys(&candidates)
+                .await?;
+            any_matches.unreadable = !years.is_empty();
+            year_matches.unreadable = parsed.year.is_some() && years.contains(&parsed.year);
+        }
         Ok((year_matches, any_matches))
+    }
+}
+
+/// The titles a release's name reaches.
+#[derive(Default)]
+struct NameMatches {
+    titles: Vec<Title>,
+    /// Whether a title of an unreadable facet answers to the name too.
+    unreadable: bool,
+}
+
+impl NameMatches {
+    /// The match, when nothing else answers to the name.
+    fn only(&self) -> Option<&Title> {
+        match self.titles.as_slice() {
+            [title] if !self.unreadable => Some(title),
+            _ => None,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.titles.is_empty() && !self.unreadable
     }
 }
 

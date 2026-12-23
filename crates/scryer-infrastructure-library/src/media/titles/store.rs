@@ -2324,6 +2324,33 @@ impl TitleRepository for TitleStore {
         self.titles_for_matching_by_ids(&ids).await
     }
 
+    /// The name index is read first, by its (kind, literal) key; only the
+    /// titles it finds are looked up.
+    async fn unreadable_title_years_by_lookup_keys(
+        &self,
+        keys: &[String],
+    ) -> AppResult<Vec<Option<i32>>> {
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let sql = format!(
+            "SELECT id, year FROM titles \
+             WHERE monitored = {{}} \
+             AND id IN (SELECT title_id FROM title_search_terms \
+                        WHERE term_kind IN ('name', 'alias', 'tagged_alias') \
+                        AND literal_term IN ({}) \
+                        AND facet NOT IN ('anime', 'movie', 'series'))",
+            sql_placeholders(keys.len())
+        );
+        let mut args = vec![SqlArg::Bool(true)];
+        args.extend(keys.iter().cloned().map(SqlArg::Text));
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.opt_i32("year"))
+            .collect()
+    }
+
     async fn find_titles_by_lookup_key_shapes(&self, keys: &[String]) -> AppResult<Vec<Title>> {
         if keys.is_empty() {
             return Ok(Vec::new());

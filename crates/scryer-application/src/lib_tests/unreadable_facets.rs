@@ -191,3 +191,48 @@ async fn a_folder_check_reads_the_library_roots_once() {
     .expect("a record at the root owns no folder");
     assert_eq!(libraries.list_reads.load(Ordering::SeqCst), 1);
 }
+
+/// A release that a title of an unreadable facet could be is not settled on
+/// the one readable title that shares its name.
+#[tokio::test]
+async fn a_release_an_unreadable_title_shares_a_name_with_stays_ambiguous() {
+    let (app, user, titles) = bootstrap_with_title_repo();
+    let known = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Emberfall".to_string(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                year: Some(2031),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .id;
+    let release =
+        crate::release_parser::parse_release_metadata("Emberfall.2031.1080p.WEB-DL.H264-Group");
+    // The year of the title of an unreadable facet, and the match left.
+    for (unreadable_year, expected) in [
+        (None, Some(known.as_str())),
+        (Some(Some(1994)), Some(known.as_str())),
+        (Some(Some(2031)), None),
+    ] {
+        let mut years = titles.unreadable_title_years.lock().await;
+        years.clear();
+        if let Some(year) = unreadable_year {
+            years.insert("emberfall".to_string(), year);
+        }
+        drop(years);
+        let resolved = app
+            .monitored_title_matcher()
+            .await
+            .unwrap()
+            .resolve_movie(&release)
+            .await
+            .unwrap()
+            .map(|resolved| resolved.title.id);
+        assert_eq!(resolved.as_deref(), expected, "{unreadable_year:?}");
+    }
+}

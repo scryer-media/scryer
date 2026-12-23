@@ -211,10 +211,50 @@ pub struct TitleSearchTerm {
     pub derived: bool,
 }
 
+/// The facet a title's names are filed under.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProjectedFacet {
+    Known(MediaFacet),
+    /// A facet this build cannot read, exactly as the title stores it. Its
+    /// names are kept, so a release that could be this title stays ambiguous,
+    /// but the search index leaves them out.
+    Unreadable(String),
+}
+
+impl ProjectedFacet {
+    fn from_stored(stored: String) -> Self {
+        match MediaFacet::from_stored(&stored) {
+            Ok(facet) => Self::Known(facet),
+            Err(_) => Self::Unreadable(stored),
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Known(facet) => facet.as_str(),
+            Self::Unreadable(stored) => stored,
+        }
+    }
+
+    /// Whether the reference bundle's scene names are for this title.
+    fn has_scene_names(&self) -> bool {
+        matches!(self, Self::Known(MediaFacet::Series | MediaFacet::Anime))
+    }
+
+    /// The facet whose written forms the title's names take. An unreadable one
+    /// takes a film's, the widest set, so every name it might answer to counts.
+    fn written_as(&self) -> &MediaFacet {
+        match self {
+            Self::Known(facet) => facet,
+            Self::Unreadable(_) => &MediaFacet::Movie,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct TitleSearchProjectionSource {
     pub title_id: String,
-    pub facet: MediaFacet,
+    pub facet: ProjectedFacet,
     pub name: String,
     pub sort_title: Option<String>,
     pub slug: Option<String>,
@@ -241,7 +281,7 @@ impl From<&Title> for TitleSearchProjectionSource {
         let title = title.with_custom_search_aliases();
         Self {
             title_id: title.id.clone(),
-            facet: title.facet.clone(),
+            facet: ProjectedFacet::Known(title.facet.clone()),
             name: title.name.clone(),
             sort_title: title.sort_title.clone(),
             slug: title.slug.clone(),
@@ -804,7 +844,7 @@ async fn derived_names(
     let own = own_names(source);
     let own_refs = own.iter().map(String::as_str).collect::<Vec<_>>();
     let mut added = Vec::new();
-    if let Some(tvdb_id) = source.tvdb_id.filter(|_| source.facet != MediaFacet::Movie) {
+    if let Some(tvdb_id) = source.tvdb_id.filter(|_| source.facet.has_scene_names()) {
         let rows = sqlx::query(
             "SELECT name, scene_season FROM scene_numbering_names
               WHERE tvdb_id = ? ORDER BY ordinal",
@@ -840,7 +880,7 @@ async fn derived_names(
     let heads = scryer_application::aside_heads(&names);
     let held = held_elsewhere(&mut *connection, &source.title_id, "literal_term", &heads).await?;
     added.extend(scryer_application::written_forms_for_title(
-        &source.facet,
+        source.facet.written_as(),
         &names,
         &own_name_languages(source),
         |head| held.contains(head),
@@ -856,7 +896,7 @@ async fn derived_names_pg(
     let own = own_names(source);
     let own_refs = own.iter().map(String::as_str).collect::<Vec<_>>();
     let mut added = Vec::new();
-    if let Some(tvdb_id) = source.tvdb_id.filter(|_| source.facet != MediaFacet::Movie) {
+    if let Some(tvdb_id) = source.tvdb_id.filter(|_| source.facet.has_scene_names()) {
         let rows = sqlx::query(
             "SELECT name, scene_season FROM scene_numbering_names
               WHERE tvdb_id = $1 ORDER BY ordinal",
@@ -894,7 +934,7 @@ async fn derived_names_pg(
     let held =
         held_elsewhere_pg(&mut *connection, &source.title_id, "literal_term", &heads).await?;
     added.extend(scryer_application::written_forms_for_title(
-        &source.facet,
+        source.facet.written_as(),
         &names,
         &own_name_languages(source),
         |head| held.contains(head),
@@ -1073,9 +1113,7 @@ impl<'a> PageDerivation<'a> {
         let shows = sources
             .iter()
             .map(|source| {
-                let tvdb_id = source
-                    .tvdb_id
-                    .filter(|_| source.facet != MediaFacet::Movie)?;
+                let tvdb_id = source.tvdb_id.filter(|_| source.facet.has_scene_names())?;
                 let rows = scene_rows.get(&tvdb_id).cloned().unwrap_or_default();
                 let show = scene_show(tvdb_id, rows.into_iter());
                 (!show.names.is_empty()).then_some(show)
@@ -1092,7 +1130,7 @@ impl<'a> PageDerivation<'a> {
     fn tvdb_ids(sources: &[TitleSearchProjectionSource]) -> Vec<i64> {
         let mut ids = sources
             .iter()
-            .filter(|source| source.facet != MediaFacet::Movie)
+            .filter(|source| source.facet.has_scene_names())
             .filter_map(|source| source.tvdb_id)
             .collect::<Vec<_>>();
         ids.sort_unstable();
@@ -1145,7 +1183,7 @@ impl<'a> PageDerivation<'a> {
             let names = self.names(index, own_names(source));
             let refs = names.iter().map(String::as_str).collect::<Vec<_>>();
             let forms = scryer_application::written_forms_for_title(
-                &source.facet,
+                source.facet.written_as(),
                 &refs,
                 &own_name_languages(source),
                 |head| held_by_other(literal_owners, &source.title_id, head),
@@ -2078,12 +2116,11 @@ pub async fn rebuild_title_search_projection_on_connection(
     // against or delete: insert straight through.
     let mut after_id = String::new();
     loop {
-        let RebuildPage { last_id, sources } =
-            rebuild_page(&mut *connection, &after_id, false).await?;
-        let Some(last_id) = last_id else {
+        let sources = rebuild_page(&mut *connection, &after_id, false).await?;
+        let Some(last) = sources.last() else {
             break;
         };
-        after_id = last_id;
+        after_id = last.title_id.clone();
         let mut cours = page_bridge_cour_aliases(&mut *connection, &sources).await?;
         let scene_rows =
             page_scene_rows(&mut *connection, &PageDerivation::tvdb_ids(&sources)).await?;
@@ -2134,12 +2171,11 @@ pub async fn rebuild_title_search_projection_on_connection(
     // Pass 2: the titles set aside, each with its derived names.
     let mut after_id = String::new();
     loop {
-        let RebuildPage { last_id, sources } =
-            rebuild_page(&mut *connection, &after_id, true).await?;
-        let Some(last_id) = last_id else {
+        let sources = rebuild_page(&mut *connection, &after_id, true).await?;
+        let Some(last) = sources.last() else {
             break;
         };
-        after_id = last_id;
+        after_id = last.title_id.clone();
         let mut cours = page_bridge_cour_aliases(&mut *connection, &sources).await?;
         let derived = page_derived_names(&mut *connection, &sources, true).await?;
         for (source, names) in sources.iter().zip(derived) {
@@ -2164,22 +2200,13 @@ pub async fn rebuild_title_search_projection_on_connection(
     stamp_collation_version_sqlite(connection).await
 }
 
-/// One page of the rebuild's catalog read.
-struct RebuildPage {
-    /// The last row read, readable or not; `None` past the end of the catalog.
-    /// The next page starts after it.
-    last_id: Option<String>,
-    /// The rows a projection can be made of.
-    sources: Vec<TitleSearchProjectionSource>,
-}
-
 /// One page of the catalog after `after_id`; with `derived_only`, only the
 /// titles the rebuild set derived names aside for.
 async fn rebuild_page(
     connection: &mut sqlx::SqliteConnection,
     after_id: &str,
     derived_only: bool,
-) -> AppResult<RebuildPage> {
+) -> AppResult<Vec<TitleSearchProjectionSource>> {
     let rows = sqlx::query(if derived_only {
         rebuild_title_select!(
             "WHERE id > ? AND id IN (SELECT title_id FROM rebuild_pending_titles)
@@ -2193,17 +2220,7 @@ async fn rebuild_page(
     .fetch_all(&mut *connection)
     .await
     .map_err(|err| AppError::Repository(err.to_string()))?;
-    Ok(RebuildPage {
-        last_id: rows
-            .last()
-            .map(|row| row.try_get("id"))
-            .transpose()
-            .map_err(|err| AppError::Repository(err.to_string()))?,
-        sources: rows
-            .iter()
-            .filter_map(|row| projection_source_from_row(row).transpose())
-            .collect::<AppResult<_>>()?,
-    })
+    rows.iter().map(projection_source_from_row).collect()
 }
 
 /// PostgreSQL half of [`rebuild_page`].
@@ -2211,7 +2228,7 @@ async fn rebuild_page_pg(
     connection: &mut sqlx::PgConnection,
     after_id: &str,
     derived_only: bool,
-) -> AppResult<RebuildPage> {
+) -> AppResult<Vec<TitleSearchProjectionSource>> {
     let rows = sqlx::query(if derived_only {
         rebuild_title_select!(
             "WHERE id > $1 AND id IN (SELECT title_id FROM rebuild_pending_titles)
@@ -2225,17 +2242,7 @@ async fn rebuild_page_pg(
     .fetch_all(&mut *connection)
     .await
     .map_err(|err| AppError::Repository(err.to_string()))?;
-    Ok(RebuildPage {
-        last_id: rows
-            .last()
-            .map(|row| row.try_get("id"))
-            .transpose()
-            .map_err(|err| AppError::Repository(err.to_string()))?,
-        sources: rows
-            .iter()
-            .filter_map(|row| projection_source_from_pg_row(row).transpose())
-            .collect::<AppResult<_>>()?,
-    })
+    rows.iter().map(projection_source_from_pg_row).collect()
 }
 
 /// PostgreSQL half of [`rebuild_title_search_projection_on_connection`].
@@ -2272,12 +2279,11 @@ pub async fn rebuild_title_search_projection_pg_on_connection(
 
     let mut after_id = String::new();
     loop {
-        let RebuildPage { last_id, sources } =
-            rebuild_page_pg(&mut *connection, &after_id, false).await?;
-        let Some(last_id) = last_id else {
+        let sources = rebuild_page_pg(&mut *connection, &after_id, false).await?;
+        let Some(last) = sources.last() else {
             break;
         };
-        after_id = last_id;
+        after_id = last.title_id.clone();
         let mut cours = page_bridge_cour_aliases_pg(&mut *connection, &sources).await?;
         let scene_rows =
             page_scene_rows_pg(&mut *connection, &PageDerivation::tvdb_ids(&sources)).await?;
@@ -2324,12 +2330,11 @@ pub async fn rebuild_title_search_projection_pg_on_connection(
 
     let mut after_id = String::new();
     loop {
-        let RebuildPage { last_id, sources } =
-            rebuild_page_pg(&mut *connection, &after_id, true).await?;
-        let Some(last_id) = last_id else {
+        let sources = rebuild_page_pg(&mut *connection, &after_id, true).await?;
+        let Some(last) = sources.last() else {
             break;
         };
-        after_id = last_id;
+        after_id = last.title_id.clone();
         let mut cours = page_bridge_cour_aliases_pg(&mut *connection, &sources).await?;
         let derived = page_derived_names_pg(&mut *connection, &sources, true).await?;
         for (source, names) in sources.iter().zip(derived) {
@@ -2499,7 +2504,7 @@ pub async fn replace_title_search_projections_tx(
             .map_err(|err| AppError::Repository(err.to_string()))?;
         let sources = rows
             .iter()
-            .filter_map(|row| projection_source_from_row(row).transpose())
+            .map(projection_source_from_row)
             .collect::<AppResult<Vec<_>>>()?;
         let mut cours = page_bridge_cour_aliases(&mut *connection, &sources).await?;
         let derived = page_derived_names(&mut *connection, &sources, false).await?;
@@ -2530,7 +2535,7 @@ pub async fn replace_title_search_projections_pg_tx(
             .map_err(|err| AppError::Repository(err.to_string()))?;
         let sources = rows
             .iter()
-            .filter_map(|row| projection_source_from_pg_row(row).transpose())
+            .map(projection_source_from_pg_row)
             .collect::<AppResult<Vec<_>>>()?;
         let mut cours = page_bridge_cour_aliases_pg(&mut *connection, &sources).await?;
         let derived = page_derived_names_pg(&mut *connection, &sources, false).await?;
@@ -2632,27 +2637,22 @@ fn aliases_with_search_aliases(
     aliases
 }
 
-/// `None` for a title whose stored facet this build cannot read: search never
-/// offers it.
 fn projection_source_from_row(
     row: &sqlx::sqlite::SqliteRow,
-) -> AppResult<Option<TitleSearchProjectionSource>> {
+) -> AppResult<TitleSearchProjectionSource> {
     let facet_raw: String = row
         .try_get("facet")
         .map_err(|err| AppError::Repository(err.to_string()))?;
-    let Ok(facet) = MediaFacet::from_stored(&facet_raw) else {
-        return Ok(None);
-    };
     let aliases_json: String = row.try_get("aliases").unwrap_or_else(|_| "[]".to_string());
     let tagged_aliases_json: String = row
         .try_get("tagged_aliases_json")
         .unwrap_or_else(|_| "[]".to_string());
 
-    Ok(Some(TitleSearchProjectionSource {
+    Ok(TitleSearchProjectionSource {
         title_id: row
             .try_get("id")
             .map_err(|err| AppError::Repository(err.to_string()))?,
-        facet,
+        facet: ProjectedFacet::from_stored(facet_raw),
         name: row
             .try_get("name")
             .map_err(|err| AppError::Repository(err.to_string()))?,
@@ -2678,7 +2678,7 @@ fn projection_source_from_row(
             )
             .unwrap_or_default(),
         ),
-    }))
+    })
 }
 
 /// PostgreSQL keeps `aliases` and `tagged_aliases_json` as `jsonb`, so they
@@ -2697,22 +2697,18 @@ fn pg_json_column<T: serde::de::DeserializeOwned + Default>(
     .map_err(|err| AppError::Repository(err.to_string()))
 }
 
-/// PostgreSQL half of [`projection_source_from_row`].
 fn projection_source_from_pg_row(
     row: &sqlx::postgres::PgRow,
-) -> AppResult<Option<TitleSearchProjectionSource>> {
+) -> AppResult<TitleSearchProjectionSource> {
     let facet_raw: String = row
         .try_get("facet")
         .map_err(|err| AppError::Repository(err.to_string()))?;
-    let Ok(facet) = MediaFacet::from_stored(&facet_raw) else {
-        return Ok(None);
-    };
 
-    Ok(Some(TitleSearchProjectionSource {
+    Ok(TitleSearchProjectionSource {
         title_id: row
             .try_get("id")
             .map_err(|err| AppError::Repository(err.to_string()))?,
-        facet,
+        facet: ProjectedFacet::from_stored(facet_raw),
         name: row
             .try_get("name")
             .map_err(|err| AppError::Repository(err.to_string()))?,
@@ -2729,7 +2725,7 @@ fn projection_source_from_pg_row(
             &pg_json_column::<Vec<scryer_domain::ExternalId>>(row, "external_ids")
                 .unwrap_or_default(),
         ),
-    }))
+    })
 }
 
 #[cfg(test)]
@@ -2740,7 +2736,7 @@ mod tests {
     fn linguistic_projection_preserves_spelling_and_language_provenance() {
         let source = TitleSearchProjectionSource {
             title_id: "local-show".into(),
-            facet: MediaFacet::Series,
+            facet: ProjectedFacet::Known(MediaFacet::Series),
             name: "Over the Atlantic".into(),
             sort_title: None,
             slug: None,

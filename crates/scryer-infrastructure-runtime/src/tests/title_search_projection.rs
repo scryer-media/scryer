@@ -701,41 +701,57 @@ async fn rebuild_gives_the_same_names_whatever_the_title_order() -> AppResult<()
     Ok(())
 }
 
-/// More unreadable titles than one rebuild page holds, sorted first: the
-/// rebuild projects none of them and still reaches the title after them.
+/// A title whose facet this build cannot read still answers with its names, so
+/// a release that could be it stays ambiguous, but no search offers it.
 #[tokio::test]
-async fn rebuild_skips_titles_with_an_unreadable_facet_and_reads_on() -> AppResult<()> {
+async fn an_unreadable_title_keeps_its_names_and_stays_out_of_search() -> AppResult<()> {
     let db = std::env::temp_dir().join(format!(
         "scryer_title_search_unreadable_facet_{}.db",
         Id::new().0
     ));
     let services = SqliteServices::new(db.to_string_lossy()).await?;
-    let catalog = TitleStore::new(services.datastore());
-    let title = multilingual_title("z-readable", "Emberfall", Some("eng"), None, &[], &[]);
-    TitleRepository::create(&catalog, title).await?;
-    sqlx::query(
-        "WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 501)
-         INSERT INTO titles
-             (id, library_id, root_folder_id, name, facet, monitored, created_at)
-         SELECT printf('a-unreadable-%04d', seq.n), readable.library_id,
-                readable.root_folder_id, printf('Cinderwake %d', seq.n),
-                'synthetic-facet', 1, '2026-01-01T00:00:00Z'
-           FROM seq, titles readable
-          WHERE readable.id = 'z-readable'",
-    )
-    .execute(services.pool())
-    .await
-    .map_err(|error| AppError::Repository(error.to_string()))?;
-
+    let (catalog, _index_dir) = super::title_store_with_fuzzy_index(&services).await;
+    for (id, name) in [("known", "Emberfall"), ("unreadable", "Emberfall")] {
+        let title = multilingual_title(id, name, Some("eng"), None, &[], &[]);
+        TitleRepository::create(&catalog, title).await?;
+    }
+    sqlx::query("UPDATE titles SET facet = 'synthetic-facet', year = 2031 WHERE id = 'unreadable'")
+        .execute(services.pool())
+        .await
+        .map_err(|error| AppError::Repository(error.to_string()))?;
     scryer_infrastructure_library_search::rebuild_title_search_projection(services.pool()).await?;
 
-    let projected: Vec<String> =
-        sqlx::query_scalar("SELECT DISTINCT title_id FROM title_search_terms")
-            .fetch_all(services.pool())
-            .await
-            .map_err(|error| AppError::Repository(error.to_string()))?;
+    let facets: Vec<String> = sqlx::query_scalar(
+        "SELECT facet FROM title_search_terms
+          WHERE title_id = 'unreadable' AND term_kind = 'name'",
+    )
+    .fetch_all(services.pool())
+    .await
+    .map_err(|error| AppError::Repository(error.to_string()))?;
+    assert_eq!(facets, ["synthetic-facet"]);
+
+    let keys = vec!["emberfall".to_string()];
+    let ids = |titles: Vec<Title>| titles.into_iter().map(|title| title.id).collect::<Vec<_>>();
+    assert_eq!(
+        ids(TitleRepository::find_titles_by_lookup_keys(&catalog, &keys).await?),
+        ["known"]
+    );
+    assert_eq!(
+        TitleRepository::lookup_keys_claimed_by_other_titles(&catalog, "known", &keys).await?,
+        keys
+    );
+    assert_eq!(
+        TitleRepository::unreadable_title_years_by_lookup_keys(&catalog, &keys).await?,
+        [Some(2031)]
+    );
+    for query in ["Emberfall", "Embrefall"] {
+        assert_eq!(
+            ids(TitleRepository::list(&catalog, None, Some(query.into())).await?),
+            ["known"],
+            "{query}"
+        );
+    }
     services.pool().close().await;
     let _ = std::fs::remove_file(&db);
-    assert_eq!(projected, ["z-readable"]);
     Ok(())
 }

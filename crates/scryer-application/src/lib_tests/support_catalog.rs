@@ -80,6 +80,9 @@ pub(crate) struct MockTitleRepo {
     /// `title_search_terms` only, so they are kept apart here too: a read of
     /// the row never returns them, and only the index reads below do.
     pub(super) index_only_names: Arc<Mutex<HashMap<String, Vec<scryer_domain::TaggedAlias>>>>,
+    /// Lookup keys that a title of an unreadable facet answers to, with that
+    /// title's year.
+    pub(super) unreadable_title_years: Arc<Mutex<HashMap<String, Option<i32>>>>,
     /// The library store the fixture's libraries live in, so folder writes
     /// are checked against the configured roots the way the real store
     /// checks them.
@@ -1009,6 +1012,17 @@ impl TitleRepository for MockTitleRepo {
             keys,
         );
         self.rows_of(found).await
+    }
+
+    async fn unreadable_title_years_by_lookup_keys(
+        &self,
+        keys: &[String],
+    ) -> AppResult<Vec<Option<i32>>> {
+        let years = self.unreadable_title_years.lock().await;
+        Ok(keys
+            .iter()
+            .filter_map(|key| years.get(key).copied())
+            .collect())
     }
 
     async fn find_titles_by_lookup_key_shapes(&self, keys: &[String]) -> AppResult<Vec<Title>> {

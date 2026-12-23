@@ -3002,6 +3002,19 @@ pub trait TitleRepository: Send + Sync {
         ))
     }
 
+    /// The catalog year of every monitored title that answers to any of `keys`
+    /// but whose facet this build cannot read, one entry per title.
+    ///
+    /// [`Self::find_titles_by_lookup_keys`] leaves such a title out, so this is
+    /// how a release that could be it stays ambiguous. The default is for
+    /// repositories that hold decoded titles only, which are all readable.
+    async fn unreadable_title_years_by_lookup_keys(
+        &self,
+        _keys: &[String],
+    ) -> AppResult<Vec<Option<i32>>> {
+        Ok(Vec::new())
+    }
+
     /// Titles answering to any of `keys` on either their lookup form or its
     /// year-stripped shape. The RSS cycle's anchor probe: a release named
     /// `Tide Chart` has to reach a catalog title named `Tide Chart 2023`.
