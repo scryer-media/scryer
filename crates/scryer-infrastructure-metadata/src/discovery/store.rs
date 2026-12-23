@@ -9,10 +9,10 @@ use scryer_application::{
     DiscoveryItemRecord, DiscoveryItemTargetRecord, DiscoveryItemsPageRecord,
     DiscoveryItemsStorageQuery, DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord,
     DiscoveryPendingContextChangeRecord, DiscoveryPruneReport, DiscoveryPublicFeedCommit,
-    DiscoveryRankComponentRecord, DiscoveryRelatedGroup, DiscoveryRepository,
-    DiscoverySectionRecord, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
-    DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoveryValueField, LibraryGraphRunRecord,
-    LibraryGraphSnapshotRecord, TitleRatingSummary,
+    DiscoveryRankComponentRecord, DiscoveryRelatedGroup, DiscoveryRelationKind,
+    DiscoveryRepository, DiscoverySectionRecord, DiscoverySourceTagRecord,
+    DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
+    DiscoveryValueField, LibraryGraphRunRecord, LibraryGraphSnapshotRecord, TitleRatingSummary,
 };
 use scryer_infrastructure_sql::json::{decode_compressed_json, encode_compressed_json};
 use serde_json::Value as JsonValue;
@@ -4515,12 +4515,24 @@ fn home_candidate_from_row(row: &SqlRow) -> AppResult<DiscoveryHomeCandidate> {
         discovery_title_id: row.text("discovery_title_id")?,
         matched_subject_keys: Vec::new(),
         affinity_terms: Vec::new(),
+        relation_kinds: Vec::new(),
         has_hero_backdrop: row.bool("has_hero_backdrop")?,
         rating_source_count: 0,
         best_external_rating: None,
         best_external_rating_votes: 0,
     })
 }
+
+/// The terms selection reads for a pool: facet terms for affinity, relation
+/// types for what continues a watched title. One title and term kind at a
+/// time, in the order `idx_discovery_title_terms_title` keeps them.
+const HOME_CANDIDATE_SELECTION_TERMS_SQL: &str =
+    "SELECT discovery_title_id, term_value, sort_index,
+            (term_kind = 'relation_type') AS is_relation
+     FROM discovery_title_terms
+     WHERE discovery_title_id IN ({})
+       AND term_kind IN ('facet_term', 'relation_type')
+     ORDER BY discovery_title_id ASC, term_kind ASC, sort_index ASC, term_value ASC";
 
 async fn hydrate_discovery_home_candidate_selection(
     datastore: &StoreDatastore,
@@ -4547,24 +4559,23 @@ async fn hydrate_discovery_home_candidate_selection(
     let mut item_ids = item_indexes.keys().cloned().collect::<Vec<_>>();
     item_ids.sort();
 
-    let affinity_rows = fetch_child_rows(
-        datastore,
-        "SELECT discovery_title_id, term_value, sort_index
-             FROM discovery_title_terms
-             WHERE discovery_title_id IN ({})
-               AND term_kind = 'facet_term'
-             ORDER BY discovery_title_id ASC, sort_index ASC, term_value ASC",
-        &title_ids,
-    )
-    .await?;
-    for row in affinity_rows {
+    let term_rows =
+        fetch_child_rows(datastore, HOME_CANDIDATE_SELECTION_TERMS_SQL, &title_ids).await?;
+    for row in term_rows {
         let title_id = row.text("discovery_title_id")?;
         let Some(indexes) = title_indexes.get(&title_id) else {
             continue;
         };
         let term_value = row.text("term_value")?;
-        for index in indexes {
-            candidates[*index].affinity_terms.push(term_value.clone());
+        if row.bool("is_relation")? {
+            let relation_kind = DiscoveryRelationKind::from_wire(&term_value);
+            for index in indexes {
+                candidates[*index].relation_kinds.push(relation_kind);
+            }
+        } else {
+            for index in indexes {
+                candidates[*index].affinity_terms.push(term_value.clone());
+            }
         }
     }
 
@@ -12044,6 +12055,7 @@ mod tests {
                 discovery_title_id,
                 matched_subject_keys: Vec::new(),
                 affinity_terms: Vec::new(),
+                relation_kinds: Vec::new(),
                 has_hero_backdrop: false,
                 rating_source_count: 0,
                 best_external_rating: None,
@@ -12098,6 +12110,7 @@ mod tests {
         item.target_key = "tmdb:movie:10".to_string();
         item.poster_url = Some("https://example.com/poster.jpg".to_string());
         item.facet_terms = vec!["canonical:genre:drama".to_string()];
+        item.relation_types = vec!["sequel".to_string(), "co_watch".to_string()];
         item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
             subject_key: "tmdb:movie:10".to_string(),
             title_id: Some("library-title-10".to_string()),
@@ -12126,6 +12139,35 @@ mod tests {
         assert_eq!(
             candidates[0].affinity_terms,
             vec!["canonical:genre:drama".to_string()]
+        );
+        assert_eq!(
+            candidates[0].relation_kinds,
+            vec![
+                DiscoveryRelationKind::Sequel,
+                DiscoveryRelationKind::Unknown
+            ]
+        );
+        // One index range per title and term kind, not a scan of the terms.
+        let plan = SqlRuntime::fetch_all(
+            store.datastore.read_exec(),
+            &format!(
+                "EXPLAIN QUERY PLAN {}",
+                HOME_CANDIDATE_SELECTION_TERMS_SQL.replace("{}", "{}, {}")
+            ),
+            &[
+                SqlArg::Text("title-1".to_string()),
+                SqlArg::Text("title-2".to_string()),
+            ],
+        )
+        .await
+        .expect("query plan")
+        .iter()
+        .map(|row| row.text("detail").expect("plan detail"))
+        .collect::<Vec<_>>();
+        assert!(
+            plan.iter()
+                .any(|step| step.contains("(discovery_title_id=? AND term_kind=?")),
+            "{plan:?}"
         );
 
         let _ = std::fs::remove_file(db);

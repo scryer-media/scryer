@@ -156,12 +156,16 @@ fn other_matched_titles_add_little_and_only_up_to_a_cap() {
 
 #[test]
 fn a_factor_never_leaves_its_bounds() {
-    assert_eq!(viewer_factor(0.0, 0.0), 1.0);
-    assert_close(viewer_factor(1.0, 0.0), 1.0 + 0.25 / 1.5);
-    assert_close(viewer_factor(1.5, 0.0), 1.25);
-    assert_close(viewer_factor(40.0, 0.0), 1.25);
-    assert_close(viewer_factor(0.0, 0.1), 0.9);
-    assert_close(viewer_factor(0.0, 4.0), 0.75);
+    assert_eq!(viewer_factor(0.0, 0.0, 0.0), 1.0);
+    assert_close(viewer_factor(1.0, 0.0, 0.0), 1.0 + 0.25 / 1.5);
+    assert_close(viewer_factor(1.5, 0.0, 0.0), 1.25);
+    assert_close(viewer_factor(40.0, 0.0, 0.0), 1.25);
+    assert_close(viewer_factor(0.0, 0.0, 0.1), 0.9);
+    assert_close(viewer_factor(0.0, 0.0, 4.0), 0.75);
+    // Only a continuation passes the first bound, and it has its own.
+    assert_close(viewer_factor(0.0, 0.1, 0.0), 1.1);
+    assert_close(viewer_factor(1.5, 0.1, 0.0), 1.35);
+    assert_close(viewer_factor(40.0, 0.25, 0.0), 1.4);
 }
 
 #[test]
@@ -182,7 +186,7 @@ fn a_viewer_with_no_history_sees_the_order_they_saw_before() {
         // Watched, but nothing this context submitted.
         watched(&[movie("elsewhere", 1)], &[], &["a", "b", "c"]),
     ] {
-        let viewer = DiscoveryViewerTaste::for_items(&items, &inputs);
+        let viewer = DiscoveryViewerTaste::for_items(&items, &HashMap::new(), &inputs);
         assert!(viewer.cards.is_empty());
         assert!(items.iter().all(|item| {
             viewer.weighted_score(item).map(f64::to_bits)
@@ -214,7 +218,7 @@ fn recent_beats_old_favourite_beats_plain_and_a_left_series_is_lifted_least() {
     items.push(unrelated);
     items.reverse();
 
-    let viewer = DiscoveryViewerTaste::for_items(&items, &inputs);
+    let viewer = DiscoveryViewerTaste::for_items(&items, &HashMap::new(), &inputs);
     assert_eq!(
         ranked(&items, &viewer),
         [
@@ -243,7 +247,7 @@ fn a_strong_unrelated_card_still_outranks_a_weak_related_one() {
         card("strong-unrelated", 8.0, &["b"]),
         card("near-related", 7.0, &["a"]),
     ];
-    let viewer = DiscoveryViewerTaste::for_items(&items, &inputs);
+    let viewer = DiscoveryViewerTaste::for_items(&items, &HashMap::new(), &inputs);
     assert_eq!(
         ranked(&items, &viewer),
         ["near-related", "strong-unrelated", "weak-related"]
@@ -262,7 +266,7 @@ fn a_card_without_a_positive_score_keeps_it() {
     ] {
         let mut item = card("item", 1.0, &["a"]);
         item.recommendation_score = score;
-        let viewer = DiscoveryViewerTaste::for_items([&item], &inputs);
+        let viewer = DiscoveryViewerTaste::for_items([&item], &HashMap::new(), &inputs);
         assert_eq!(
             viewer.weighted_score(&item).map(f64::to_bits),
             score.map(f64::to_bits)
@@ -281,7 +285,7 @@ fn a_partly_watched_series_outside_the_library_is_lowered_and_still_listed() {
         partly_watched_series: HashSet::from([discovery_item_identity_key(&items[0]).to_string()]),
         ..DiscoveryViewerTasteInputs::default()
     };
-    let viewer = DiscoveryViewerTaste::for_items(&items, &inputs);
+    let viewer = DiscoveryViewerTaste::for_items(&items, &HashMap::new(), &inputs);
     assert_close(viewer.factor(&items[0]), 0.85);
     assert_eq!(ranked(&items, &viewer), ["other", "partly", "weak"]);
 }
@@ -333,7 +337,7 @@ fn cards_like_dismissed_titles_are_lowered_by_what_repeats_inside_a_facet() {
         ],
         ..DiscoveryViewerTasteInputs::default()
     };
-    let viewer = DiscoveryViewerTaste::for_items(&items, &inputs);
+    let viewer = DiscoveryViewerTaste::for_items(&items, &HashMap::new(), &inputs);
     for (item, expected) in items.iter().zip([0.75, 0.9, 0.95, 1.0, 1.0]) {
         assert_close(viewer.factor(item), expected);
     }
@@ -343,7 +347,7 @@ fn cards_like_dismissed_titles_are_lowered_by_what_repeats_inside_a_facet() {
         ..DiscoveryViewerTasteInputs::default()
     };
     assert!(
-        DiscoveryViewerTaste::for_items(&items, &one_dismissal)
+        DiscoveryViewerTaste::for_items(&items, &HashMap::new(), &one_dismissal)
             .cards
             .is_empty(),
         "one dismissed drama says nothing about dramas"
@@ -360,7 +364,7 @@ fn a_lift_never_brings_a_card_past_the_evidence_floor() {
     bare.base_rank = None;
     items.push(bare);
     let inputs = watched(&[favorite(movie("a", 1))], &[], &["a"]);
-    let viewer = DiscoveryViewerTaste::for_items(&items, &inputs);
+    let viewer = DiscoveryViewerTaste::for_items(&items, &HashMap::new(), &inputs);
     assert_eq!(ranked(&items, &viewer)[0], "bare", "it is lifted");
 
     let profile = affinity_profile(&[], &[], library_mix(60, 0, 0));
@@ -388,6 +392,180 @@ fn a_lift_never_brings_a_card_past_the_evidence_floor() {
             .map(|item| item.id.clone())
             .collect::<Vec<_>>(),
         Vec::from_fn(10, |index| format!("backed-{index}"))
+    );
+}
+
+/// A candidate for `item` that the gateway related to its matches this way.
+fn related(item: &DiscoveryItemRecord, relations: &[&str]) -> (String, DiscoveryHomeCandidate) {
+    (
+        item.id.clone(),
+        DiscoveryHomeCandidate {
+            item: item.clone(),
+            discovery_title_id: item.id.clone(),
+            matched_subject_keys: item.matched_subject_keys.clone(),
+            affinity_terms: Vec::new(),
+            relation_kinds: relations
+                .iter()
+                .map(|value| DiscoveryRelationKind::from_wire(value))
+                .collect(),
+            has_hero_backdrop: false,
+            rating_source_count: 0,
+            best_external_rating: None,
+            best_external_rating_votes: 0,
+        },
+    )
+}
+
+fn in_collection(mut item: DiscoveryItemRecord) -> DiscoveryItemRecord {
+    item.tmdb_collection_id = Some("77".to_string());
+    item
+}
+
+#[test]
+fn a_card_is_lifted_for_continuing_a_watched_title_as_far_as_that_is_certain() {
+    let watched_lift = 1.0 + 0.25 / 1.5;
+    let cases: [(&str, DiscoveryItemRecord, &[&str], f64); 11] = [
+        ("sequel", card("1", 5.0, &["a"]), &["sequel"], 1.4),
+        (
+            "next in the collection",
+            in_collection(card("2", 5.0, &["a"])),
+            &["collection"],
+            1.4,
+        ),
+        // The relation may belong to the other library title.
+        (
+            "ambiguous",
+            card("3", 5.0, &["a", "unwatched"]),
+            &["sequel"],
+            watched_lift + 0.1,
+        ),
+        (
+            "prequel",
+            card("4", 5.0, &["a"]),
+            &["prequel"],
+            watched_lift,
+        ),
+        (
+            "sequel and prequel",
+            card("5", 5.0, &["a"]),
+            &["sequel", "prequel"],
+            watched_lift,
+        ),
+        (
+            "unknown relation",
+            card("6", 5.0, &["a"]),
+            &["sequel_of_sorts", "recommendation"],
+            watched_lift,
+        ),
+        // In some collection, but not known to be the watched title's.
+        (
+            "another collection",
+            in_collection(card("7", 5.0, &["a"])),
+            &["recommendation"],
+            watched_lift,
+        ),
+        (
+            "collection without an id",
+            card("8", 5.0, &["a"]),
+            &["collection"],
+            watched_lift,
+        ),
+        (
+            "nothing watched",
+            in_collection(card("9", 5.0, &["unwatched"])),
+            &["collection", "sequel"],
+            1.0,
+        ),
+        // Marked a favourite, never seen playing.
+        (
+            "favourite only",
+            card("10", 5.0, &["favorite"]),
+            &["sequel"],
+            1.0 + 0.25 * 0.375 / 1.5,
+        ),
+        (
+            "old play",
+            card("11", 5.0, &["old"]),
+            &["sequel"],
+            1.0 + 0.25 * 0.25 / 1.5 + 0.25 * 0.25,
+        ),
+    ];
+    let history = [
+        movie("a", 1),
+        movie("old", 365),
+        ViewerTitleHistory {
+            last_played_at: None,
+            ..favorite(movie("favorite", 0))
+        },
+    ];
+    let inputs = watched(&history, &[], &["a", "old", "favorite", "unwatched"]);
+    for (name, item, relations, expected) in cases {
+        let candidates_by_id = HashMap::from([related(&item, relations)]);
+        let viewer = DiscoveryViewerTaste::for_items([&item], &candidates_by_id, &inputs);
+        let factor = viewer.factor(&item);
+        assert!(
+            (factor - expected).abs() < 1e-9,
+            "{name}: {factor} is not {expected}"
+        );
+    }
+}
+
+#[test]
+fn a_sequel_has_no_place_of_its_own() {
+    let items = [
+        card("sequel", 5.0, &["a"]),
+        card("strong", 9.0, &["unwatched"]),
+        card("middling", 6.0, &["unwatched"]),
+    ];
+    let candidates_by_id = HashMap::from([related(&items[0], &["sequel"])]);
+    let viewer = DiscoveryViewerTaste::for_items(
+        &items,
+        &candidates_by_id,
+        &watched(&[movie("a", 1)], &[], &["a"]),
+    );
+    assert_eq!(ranked(&items, &viewer), ["strong", "sequel", "middling"]);
+}
+
+#[test]
+fn complete_the_collection_starts_with_what_the_viewer_watched() {
+    let items = ["1", "2", "3", "4"].map(|id| {
+        let matched = match id {
+            "3" => "old",
+            "4" => "recent",
+            _ => "unwatched",
+        };
+        in_collection(card(id, 5.0, &[matched]))
+    });
+    let listed = |viewer: &DiscoveryViewerTaste| {
+        complete_collection_section(&items, true, usize::MAX, viewer)
+            .expect("four collection titles")
+            .items
+            .into_iter()
+            .map(|item| item.id)
+            .collect::<Vec<_>>()
+    };
+    let before = listed(&DiscoveryViewerTaste::default());
+    assert_eq!(before.len(), 4);
+
+    let viewer = DiscoveryViewerTaste::for_items(
+        &items,
+        &HashMap::new(),
+        &watched(
+            &[movie("recent", 1), movie("old", 300)],
+            &[],
+            &["recent", "old"],
+        ),
+    );
+    let rest = before
+        .iter()
+        .filter(|id| !["3", "4"].contains(&id.as_str()))
+        .cloned();
+    assert_eq!(
+        listed(&viewer),
+        ["4".to_string(), "3".to_string()]
+            .into_iter()
+            .chain(rest)
+            .collect::<Vec<_>>()
     );
 }
 

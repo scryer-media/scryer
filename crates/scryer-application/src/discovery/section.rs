@@ -1215,6 +1215,7 @@ impl AppUseCase {
         DiscoveryHomeResult,
         Option<CatalogOwnedVisibility>,
         Option<Vec<scryer_domain::MediaRequest>>,
+        DiscoveryViewerTaste,
     )> {
         let started_at = std::time::Instant::now();
         let personalized_discovery_enabled = self.personalized_discovery_enabled().await?;
@@ -1227,7 +1228,7 @@ impl AppUseCase {
             self.load_discovery_sync_status_for_visibility(home_can_view_personalized)
                 .await?
         };
-        let (home, owned_visibility, pending_requests) = self
+        let (home, owned_visibility, pending_requests, viewer_taste) = self
             .discovery_home_projected_for(
                 actor,
                 DiscoveryHomeQuery {
@@ -1255,6 +1256,7 @@ impl AppUseCase {
             home,
             reuses_status.then_some(owned_visibility),
             pending_requests,
+            viewer_taste,
         ))
     }
 
@@ -1376,6 +1378,7 @@ impl AppUseCase {
                     .await?;
                 let viewer_taste = DiscoveryViewerTaste::for_items(
                     &items,
+                    &candidates_by_id,
                     &self
                         .discovery_viewer_taste_inputs(
                             &viewer_history,
@@ -1462,7 +1465,7 @@ impl AppUseCase {
                 )
             }
             DiscoverySectionTarget::TopRated => {
-                let (home, home_owned_visibility, home_pending_requests) = self
+                let (home, home_owned_visibility, home_pending_requests, _) = self
                     .discovery_section_home(
                         actor,
                         visibility,
@@ -1527,7 +1530,9 @@ impl AppUseCase {
                 let Some(context_run_id) = context_run_id else {
                     return Ok(DiscoverySectionMembers::default());
                 };
-                let (home, _, home_pending_requests) = self
+                // The taste comes with the home: its pool holds the same
+                // collection titles this page lists.
+                let (home, _, home_pending_requests, viewer_taste) = self
                     .discovery_section_home(
                         actor,
                         visibility,
@@ -1566,7 +1571,12 @@ impl AppUseCase {
                 resolve_discovery_matched_subjects(&mut items, &submitted_subjects)?;
                 continue_discovery_rendered_window(
                     window,
-                    complete_collection_section(&items, include_unresolved, usize::MAX),
+                    complete_collection_section(
+                        &items,
+                        include_unresolved,
+                        usize::MAX,
+                        &viewer_taste,
+                    ),
                 )
             }
             DiscoverySectionTarget::Public => {
@@ -1583,7 +1593,7 @@ impl AppUseCase {
                 if source_ids.is_empty() {
                     return Ok(DiscoverySectionMembers::default());
                 }
-                let (home, home_owned_visibility, home_pending_requests) = self
+                let (home, home_owned_visibility, home_pending_requests, _) = self
                     .discovery_section_home(
                         actor,
                         visibility,
@@ -1855,6 +1865,7 @@ mod cache_tests {
             discovery_title_id: "title-1".to_string(),
             matched_subject_keys: Vec::new(),
             affinity_terms: Vec::new(),
+            relation_kinds: Vec::new(),
             has_hero_backdrop: false,
             rating_source_count: 0,
             best_external_rating: None,

@@ -13,9 +13,10 @@ use crate::ports::{
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemDetailQuery,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemTargetRecord,
     DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
-    DiscoveryPendingContextChangeRecord, DiscoveryRankComponentRecord, DiscoverySectionItemsRecord,
-    DiscoverySectionRecord, DiscoverySectionResult, DiscoverySourceTagRecord,
-    DiscoverySubmittedSubjectRecord, DiscoverySyncStatus, TitleExternalIdLookup,
+    DiscoveryPendingContextChangeRecord, DiscoveryRankComponentRecord, DiscoveryRelationKind,
+    DiscoverySectionItemsRecord, DiscoverySectionRecord, DiscoverySectionResult,
+    DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord, DiscoverySyncStatus,
+    TitleExternalIdLookup,
 };
 use crate::settings::keys::{
     DISCOVERY_GENRE_RAIL_CORROBORATION_KEY, DISCOVERY_GENRE_RAIL_CREDIBILITY_GATE_KEY,
@@ -621,13 +622,14 @@ impl AppUseCase {
             discovery_home_started_at,
         )
         .await
-        .map(|(result, _, _)| result)
+        .map(|(result, _, _, _)| result)
     }
 
     /// The home for a viewer whose visibility, personalized switch and sync
     /// status the caller already read for this request, with the owned
     /// visibility it computed for the viewer's owned libraries and that status,
-    /// and the pending requests its watchlist read (`None` when it read none).
+    /// the pending requests its watchlist read (`None` when it read none), and
+    /// the viewer's taste its rails were ordered by.
     #[allow(clippy::too_many_arguments)]
     async fn discovery_home_projected_for(
         &self,
@@ -642,6 +644,7 @@ impl AppUseCase {
         DiscoveryHomeResult,
         CatalogOwnedVisibility,
         Option<Vec<scryer_domain::MediaRequest>>,
+        DiscoveryViewerTaste,
     )> {
         let readable_library_ids = &visibility.readable_library_ids;
         let can_view_personalized =
@@ -817,6 +820,7 @@ impl AppUseCase {
                 .await;
             viewer_taste = DiscoveryViewerTaste::for_items(
                 personalized_items.iter().chain(&complete_collection_items),
+                &candidates_by_id,
                 &self
                     .discovery_viewer_taste_inputs(
                         &viewer_history,
@@ -826,8 +830,12 @@ impl AppUseCase {
                     )
                     .await,
             );
-            complete_collection =
-                complete_collection_section(&complete_collection_items, include_unresolved, limit);
+            complete_collection = complete_collection_section(
+                &complete_collection_items,
+                include_unresolved,
+                limit,
+                &viewer_taste,
+            );
             let visible_items =
                 discovery_home_visible_items(&personalized_items, include_unresolved);
             let rail_context = DiscoveryRailContext::new(
@@ -1058,7 +1066,12 @@ impl AppUseCase {
             elapsed_ms = discovery_home_elapsed_ms(discovery_home_started_at),
             "discovery home loaded"
         );
-        Ok((result, owned_visibility, watchlist.pending_requests))
+        Ok((
+            result,
+            owned_visibility,
+            watchlist.pending_requests,
+            viewer_taste,
+        ))
     }
 
     async fn hydrate_discovery_home_result(

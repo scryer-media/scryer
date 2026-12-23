@@ -984,6 +984,7 @@ pub(super) fn complete_collection_section(
     items: &[DiscoveryItemRecord],
     include_unresolved: bool,
     limit: usize,
+    viewer: &DiscoveryViewerTaste,
 ) -> Option<DiscoverySectionResult> {
     let mut items = items
         .iter()
@@ -996,6 +997,12 @@ pub(super) fn complete_collection_section(
         .cloned()
         .collect::<Vec<_>>();
     dedupe_and_sort_discovery_items(&mut items);
+    // Stable, so titles nothing watched leads to keep the order they had.
+    items.sort_by(|left, right| {
+        viewer
+            .watched_strength(right)
+            .total_cmp(&viewer.watched_strength(left))
+    });
     section_result(
         "complete_the_collection".to_string(),
         "COMPLETE_THE_COLLECTION".to_string(),
@@ -1020,10 +1027,10 @@ pub(super) fn discovery_item_has_collection_signal(item: &DiscoveryItemRecord) -
         .iter()
         .chain(item.relation_subtypes.iter())
         .any(|value| {
-            let value = value.trim().to_ascii_lowercase();
-            value == "tmdb.collection"
-                || value.contains("collection")
-                || value.contains("franchise")
+            matches!(
+                DiscoveryRelationKind::from_wire(value),
+                DiscoveryRelationKind::Collection | DiscoveryRelationKind::Franchise
+            )
         })
 }
 

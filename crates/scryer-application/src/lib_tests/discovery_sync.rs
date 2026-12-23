@@ -8,7 +8,7 @@ use crate::ports::{
     CatalogDiscoveryCandidatesRecord, CatalogDiscoverySectionCandidatesRecord,
     DiscoveryHomeCandidate, DiscoveryHomeSectionCandidatesRecord,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemsPageRecord, DiscoveryItemsStorageQuery,
-    DiscoverySourceTagRecord,
+    DiscoveryRelationKind, DiscoverySourceTagRecord,
 };
 use crate::settings::keys::{
     DISCOVERY_PERSONALIZED_ENABLED_KEY, DISCOVERY_REGION_KEY, METADATA_LANGUAGE_KEY,
@@ -7886,6 +7886,11 @@ fn recording_home_candidate(item: DiscoveryItemRecord) -> DiscoveryHomeCandidate
         discovery_title_id: format!("recording:{}", item.id),
         matched_subject_keys: item.matched_subject_keys.clone(),
         affinity_terms: item.facet_terms.clone(),
+        relation_kinds: item
+            .relation_types
+            .iter()
+            .map(|value| DiscoveryRelationKind::from_wire(value))
+            .collect(),
         has_hero_backdrop,
         rating_source_count,
         best_external_rating,

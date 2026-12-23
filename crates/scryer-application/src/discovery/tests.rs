@@ -2946,6 +2946,7 @@ fn lgbtq_rail_composes_from_gateway_shaped_pool_items() {
 #[test]
 fn a_label_that_cannot_name_a_rail_never_spends_the_label_budget() {
     let candidates = HashMap::new();
+    let viewer = DiscoveryViewerTaste::default();
     let context = DiscoveryRailContext {
         candidates_by_id: &candidates,
         settings: DiscoveryRailCompositionSettings::default(),
@@ -2953,6 +2954,7 @@ fn a_label_that_cannot_name_a_rail_never_spends_the_label_budget() {
         language_profile: &DiscoveryLibraryLanguageProfile::default(),
         median_base_rank: None,
         limit: 10,
+        viewer: &viewer,
     };
     let items = extend_with_fillers(
         vec![affinity_test_item(

@@ -48,9 +48,17 @@ const DISCOVERY_TASTE_DISMISSED_THEME_DROP: f64 = 0.1;
 const DISCOVERY_TASTE_DISMISSED_GENRE_DROP: f64 = 0.05;
 const DISCOVERY_TASTE_REPEATED_TERM_TITLES: usize = 2;
 
-/// The bounds of every factor.
+/// A card that continues a title the viewer played, on top of the watched
+/// lift. The stored relation does not say which matched title it belongs to,
+/// so it is certain only when a card matched that one title and nothing else.
+const DISCOVERY_TASTE_CONTINUES_LIFT: f64 = 0.25;
+const DISCOVERY_TASTE_MAY_CONTINUE_LIFT: f64 = 0.1;
+
+/// The bounds of every factor. Only a continuation may pass the first upper
+/// bound, and only up to the second.
 const DISCOVERY_TASTE_FACTOR_MIN: f64 = 0.75;
 const DISCOVERY_TASTE_FACTOR_MAX: f64 = 1.25;
+const DISCOVERY_TASTE_CONTINUES_FACTOR_MAX: f64 = 1.4;
 
 /// Series whose aired episodes are counted, the latest played first.
 const DISCOVERY_TASTE_SERIES_LOOKBACK: usize = 60;
@@ -61,6 +69,8 @@ pub(super) struct DiscoveryWatchedTitle {
     /// The keys the context submitted the title under.
     pub(super) subject_keys: HashSet<String>,
     pub(super) weight: f64,
+    /// Played inside the window, rather than only marked a favourite.
+    pub(super) was_played: bool,
 }
 
 /// A title the viewer said they are not interested in.
@@ -108,11 +118,14 @@ pub(super) struct DiscoveryViewerTaste {
 #[derive(Clone, Debug, PartialEq)]
 struct DiscoveryCardTaste {
     factor: f64,
+    /// Strength of the watched titles the card matched, 0 for none.
+    watched_strength: f64,
 }
 
 impl DiscoveryViewerTaste {
     pub(super) fn for_items<'a>(
         items: impl IntoIterator<Item = &'a DiscoveryItemRecord>,
+        candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
         inputs: &DiscoveryViewerTasteInputs,
     ) -> Self {
         if inputs.is_empty() {
@@ -137,12 +150,17 @@ impl DiscoveryViewerTaste {
                     .filter_map(|key| watched_by_subject_key.get(key.as_str()))
                     .flatten()
                     .copied()
-                    .collect::<BTreeSet<_>>();
-                let strength = watched_strength(
-                    matched
-                        .iter()
-                        .filter_map(|index| inputs.watched.get(*index))
-                        .map(|title| title.weight),
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .filter_map(|index| inputs.watched.get(index))
+                    .collect::<Vec<_>>();
+                let strength = watched_strength(matched.iter().map(|title| title.weight));
+                let continues = continuation_lift(
+                    item,
+                    candidates_by_id
+                        .get(&item.id)
+                        .map_or(&[], |candidate| candidate.relation_kinds.as_slice()),
+                    &matched,
                 );
                 let mut drop = dismissed.drop_for(item);
                 if inputs
@@ -152,9 +170,10 @@ impl DiscoveryViewerTaste {
                     drop += DISCOVERY_TASTE_PARTLY_WATCHED_DROP;
                 }
                 let card = DiscoveryCardTaste {
-                    factor: viewer_factor(strength, drop),
+                    factor: viewer_factor(strength, continues, drop),
+                    watched_strength: strength,
                 };
-                (card.factor != 1.0).then(|| (item.id.clone(), card))
+                (card.factor != 1.0 || card.watched_strength > 0.0).then(|| (item.id.clone(), card))
             })
             .collect();
         Self { cards }
@@ -162,6 +181,14 @@ impl DiscoveryViewerTaste {
 
     fn factor(&self, item: &DiscoveryItemRecord) -> f64 {
         self.cards.get(&item.id).map_or(1.0, |card| card.factor)
+    }
+
+    /// How strongly the titles the viewer watched lead to the card, 0 when
+    /// none does.
+    pub(super) fn watched_strength(&self, item: &DiscoveryItemRecord) -> f64 {
+        self.cards
+            .get(&item.id)
+            .map_or(0.0, |card| card.watched_strength)
     }
 
     /// The relevance score the viewer's rails order by. A card without a
@@ -234,12 +261,54 @@ fn watched_strength(weights: impl Iterator<Item = f64>) -> f64 {
             .min(DISCOVERY_TASTE_OTHER_TITLES_CAP)
 }
 
+/// What a card gains for continuing one of the watched titles it `matched`:
+/// the next film of a collection, or a sequel. A card that is also a prequel
+/// of something it matched may come before the watched title, so it gains
+/// nothing. Sharing a collection id alone proves no link to a matched title.
+fn continuation_lift(
+    item: &DiscoveryItemRecord,
+    relation_kinds: &[DiscoveryRelationKind],
+    matched: &[&DiscoveryWatchedTitle],
+) -> f64 {
+    let has = |kind| relation_kinds.contains(&kind);
+    let in_collection = has(DiscoveryRelationKind::Collection)
+        && item
+            .tmdb_collection_id
+            .as_deref()
+            .is_some_and(|id| !id.trim().is_empty());
+    if has(DiscoveryRelationKind::Prequel) || !(in_collection || has(DiscoveryRelationKind::Sequel))
+    {
+        return 0.0;
+    }
+    matched
+        .iter()
+        .filter(|title| title.was_played)
+        .map(|title| {
+            let is_only_match = item
+                .matched_subject_keys
+                .iter()
+                .all(|key| title.subject_keys.contains(key));
+            let lift = if is_only_match {
+                DISCOVERY_TASTE_CONTINUES_LIFT
+            } else {
+                DISCOVERY_TASTE_MAY_CONTINUE_LIFT
+            };
+            lift * title.weight.min(1.0)
+        })
+        .fold(0.0, f64::max)
+}
+
 /// What a card's relevance is multiplied by: exactly 1.0 when nothing is
 /// known about it, and never outside the bounds.
-fn viewer_factor(watched_strength: f64, drop: f64) -> f64 {
+fn viewer_factor(watched_strength: f64, continues: f64, drop: f64) -> f64 {
     let lift =
         DISCOVERY_TASTE_WATCHED_LIFT * (watched_strength / DISCOVERY_TASTE_FULL_STRENGTH).min(1.0);
-    (1.0 + lift - drop).clamp(DISCOVERY_TASTE_FACTOR_MIN, DISCOVERY_TASTE_FACTOR_MAX)
+    let max = if continues > 0.0 {
+        DISCOVERY_TASTE_CONTINUES_FACTOR_MAX
+    } else {
+        DISCOVERY_TASTE_FACTOR_MAX
+    };
+    (1.0 + lift + continues - drop).clamp(DISCOVERY_TASTE_FACTOR_MIN, max)
 }
 
 /// A theme or genre inside one facet: affinity tags mean different things in
@@ -359,6 +428,7 @@ fn weighted_watched_titles(
                     aired_episodes.get(&title.title_id).copied(),
                     now,
                 ),
+                was_played: title.last_played_at.is_some(),
             })
         })
         .collect()

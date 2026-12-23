@@ -1110,10 +1110,49 @@ pub struct DiscoveryHomeCandidate {
     pub discovery_title_id: String,
     pub matched_subject_keys: Vec<String>,
     pub affinity_terms: Vec<String>,
+    /// How the gateway related this title to the titles it matched, merged
+    /// over all of them: which relation belongs to which title is not known.
+    pub relation_kinds: Vec<DiscoveryRelationKind>,
     pub has_hero_backdrop: bool,
     pub rating_source_count: i32,
     pub best_external_rating: Option<f64>,
     pub best_external_rating_votes: i32,
+}
+
+/// How a recommended title relates to a library title, seen from the
+/// recommended one: a `Sequel` follows the library title.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryRelationKind {
+    /// Both belong to one movie collection.
+    Collection,
+    Franchise,
+    Sequel,
+    Prequel,
+    SideStory,
+    SpinOff,
+    Adaptation,
+    SharedUniverse,
+    Alternative,
+    /// Any other relation, including ones that only say the titles are alike.
+    Unknown,
+}
+
+impl DiscoveryRelationKind {
+    /// The kind a stored relation type or subtype names.
+    pub fn from_wire(value: &str) -> Self {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "collection" | "tmdb.collection" => Self::Collection,
+            "franchise" => Self::Franchise,
+            "sequel" => Self::Sequel,
+            "prequel" => Self::Prequel,
+            "side_story" => Self::SideStory,
+            "spin_off" => Self::SpinOff,
+            "adaptation" => Self::Adaptation,
+            "shared_universe" => Self::SharedUniverse,
+            "alternative" => Self::Alternative,
+            _ => Self::Unknown,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
