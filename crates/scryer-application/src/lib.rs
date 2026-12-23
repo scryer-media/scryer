@@ -531,14 +531,15 @@ pub use contracts::{
     ObservationResolution, ObservedClientJob, PendingReleasePageSort, PendingReleasesPageQuery,
     PendingStagedNzb, PersistedSeedGoals, PreparedIndexerArtifact, ProwlarrSyncReport,
     ProxyConfigUpdate, ProxyTestResult, QueueDownloadOutcome, QueuedDownloadResult,
-    QueuedManualImport, QueuedReleaseSelection, ReleaseDecisionsQuery, ResolvedDownloadArtifact,
-    SearchMode, SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice, StandbyQueueOutcome,
-    StorageRootUsage, SubmissionConflictPolicy, SubmissionScope, SubmissionScopeConflict,
-    SubtitleCleanupInput, SubtitleCleanupOrigin, SubtitleCleanupOutput, SubtitleGenerationImage,
-    SubtitleGenerationInput, SubtitleProviderConfigUpdate, SubtitleProviderValidationResult,
-    SubtitleStreamDetail, SuccessfulGrabCommit, TerminalDownloadHistoryRow, TitleHistoryConditions,
-    TitleHistoryFilter, TitleHistoryOccurred, TitleHistoryPage, UnconfirmedDownloadSubmission,
-    UnmarkedMediaIssue, WantedSearchOutcome, indexer_search_eligibility,
+    QueuedManualImport, QueuedReleaseSelection, RecordedFacet, ReleaseDecisionsQuery,
+    ResolvedDownloadArtifact, SearchMode, SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice,
+    StandbyQueueOutcome, StorageRootUsage, SubmissionConflictPolicy, SubmissionScope,
+    SubmissionScopeConflict, SubtitleCleanupInput, SubtitleCleanupOrigin, SubtitleCleanupOutput,
+    SubtitleGenerationImage, SubtitleGenerationInput, SubtitleProviderConfigUpdate,
+    SubtitleProviderValidationResult, SubtitleStreamDetail, SuccessfulGrabCommit,
+    TerminalDownloadHistoryRow, TitleHistoryConditions, TitleHistoryFilter, TitleHistoryOccurred,
+    TitleHistoryPage, UnconfirmedDownloadSubmission, UnmarkedMediaIssue, WantedSearchOutcome,
+    indexer_search_eligibility,
 };
 pub use disk::capacity::{CapacityCaveat, sampled_available_bytes, start_storage_capacity_sampler};
 pub use domain_events::DomainEventActor;

@@ -1586,7 +1586,7 @@ fn a_download_without_a_facet_is_given_none() {
     assert!(stamped.contains(&("*scryer_title_id".to_string(), "title-1".to_string())));
 
     tracked.title_id = None;
-    tracked.facet = None;
+    tracked.facet = crate::RecordedFacet::Missing;
     assert_eq!(
         with_tracked_metadata(&tracked, completed(reported.clone())).parameters,
         reported

@@ -461,7 +461,7 @@ async fn compute_history_retry_state(
     if let Some(title_id) = td.title_id.as_deref()
         && let Some(title) = app.services.catalog.titles.get_by_id(title_id).await?
     {
-        td.facet = Some(title.facet.as_str().to_string());
+        td.facet = crate::RecordedFacet::from(&title.facet);
     }
     // Blocked the way the automatic import blocks the same refusal.
     if result.needs_reconciliation {

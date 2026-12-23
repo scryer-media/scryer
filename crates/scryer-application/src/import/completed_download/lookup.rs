@@ -890,7 +890,7 @@ pub(super) async fn maybe_resolve_title_from_completed_download(
             matcher
                 .resolve_episode(
                     &parsed,
-                    td.client_item.facet.as_deref().or(td.facet.as_deref()),
+                    td.client_item.facet.as_deref().or(td.facet.as_stored()),
                 )
                 .await
         } else {
@@ -923,7 +923,7 @@ pub(super) async fn maybe_resolve_title_from_completed_download(
 
             clear_id_only_conflict(td);
             td.title_id = Some(resolved.title.id.clone());
-            td.facet = Some(resolved.title.facet.as_str().to_string());
+            td.facet = crate::RecordedFacet::from(&resolved.title.facet);
             td.source_title = Some(release_title);
             if td.match_type != TitleMatchType::IdOnly {
                 td.match_type = resolved.match_type;
@@ -952,7 +952,7 @@ pub(super) fn with_tracked_metadata(
     if let Some(title_id) = td.title_id.clone() {
         upsert_parameter(&mut completed.parameters, "*scryer_title_id", title_id);
     }
-    if let Some(facet) = td.facet.clone() {
+    if let Some(facet) = td.facet.to_stored() {
         upsert_parameter(&mut completed.parameters, "*scryer_facet", facet);
     }
     completed

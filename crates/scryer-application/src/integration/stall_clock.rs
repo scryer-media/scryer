@@ -162,7 +162,7 @@ fn stall_phase(
     // its titles, and a failure would search for a replacement.
     let facet_disabled = td
         .facet
-        .as_deref()
+        .as_stored()
         .and_then(MediaFacet::parse)
         .is_some_and(|facet| disabled_facets.contains(&facet));
     if !td.client_item.is_scryer_origin

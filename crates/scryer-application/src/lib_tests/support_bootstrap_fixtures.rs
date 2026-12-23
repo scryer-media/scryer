@@ -2231,7 +2231,7 @@ pub(super) async fn insert_tracked_download_snapshot(
                 client_id: "primary".to_string(),
                 client_type: "nzbget".to_string(),
                 title_id,
-                facet,
+                facet: crate::RecordedFacet::from_stored(facet),
                 source_title,
                 state,
                 status: scryer_domain::TrackedDownloadStatus::Warning,

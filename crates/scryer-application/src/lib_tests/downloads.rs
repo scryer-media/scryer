@@ -3444,7 +3444,7 @@ async fn tracked_title_assignment_fixture() -> TrackedTitleAssignmentFixture {
         status: scryer_domain::TrackedDownloadStatus::Warning,
         status_messages: vec!["title required".to_string().into()],
         title_id: None,
-        facet: None,
+        facet: crate::RecordedFacet::Missing,
         source_title: Some("Observed.Download".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -3538,7 +3538,7 @@ async fn assign_tracked_download_title_serializes_submission_and_runtime_assignm
         .find(&fixture.tracked_id)
         .expect("tracked download remains available");
     assert_eq!(tracked.title_id.as_deref(), Some(fixture.title.id.as_str()));
-    assert_eq!(tracked.facet.as_deref(), Some("movie"));
+    assert_eq!(tracked.facet.as_stored(), Some("movie"));
     assert_eq!(
         tracked.match_type,
         scryer_domain::TitleMatchType::Submission
@@ -3933,7 +3933,7 @@ async fn list_download_import_page_uses_runtime_tracked_snapshot_cache() {
                 client_id: "primary".to_string(),
                 client_type: "nzbget".to_string(),
                 title_id: Some("title-1".to_string()),
-                facet: Some("series".to_string()),
+                facet: crate::RecordedFacet::Known(MediaFacet::Series),
                 source_title: Some("Cached Release".to_string()),
                 state: TrackedDownloadState::ImportBlocked,
                 status: scryer_domain::TrackedDownloadStatus::Warning,
@@ -4082,7 +4082,7 @@ async fn download_import_page_renders_importing_state_from_runtime_snapshot() {
                 client_id: "primary".to_string(),
                 client_type: "nzbget".to_string(),
                 title_id: Some("title-1".to_string()),
-                facet: Some("movie".to_string()),
+                facet: crate::RecordedFacet::Known(MediaFacet::Movie),
                 source_title: Some("Fixture blocked-worker-1".to_string()),
                 state: TrackedDownloadState::Importing,
                 status: scryer_domain::TrackedDownloadStatus::Ok,
@@ -6077,7 +6077,7 @@ async fn run_unclaimed_failed_tracked_cleanup(
         status: scryer_domain::TrackedDownloadStatus::Ok,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some(title.name.clone()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -16636,7 +16636,7 @@ async fn list_download_history_page_includes_tracked_terminal_rows_when_client_h
                 client_id: "primary".to_string(),
                 client_type: "nzbget".to_string(),
                 title_id: Some(title.id.clone()),
-                facet: Some("movie".to_string()),
+                facet: crate::RecordedFacet::Known(MediaFacet::Movie),
                 source_title: Some("Paper.Lantern.2012.720p.WEB-DL.AV1.AAC2.0-NTb".to_string()),
                 state: TrackedDownloadState::Imported,
                 status: scryer_domain::TrackedDownloadStatus::Ok,
@@ -18734,7 +18734,7 @@ impl DispositionFixture {
             status: scryer_domain::TrackedDownloadStatus::Ok,
             status_messages: Vec::new(),
             title_id: Some(self.title.id.clone()),
-            facet: Some("movie".to_string()),
+            facet: crate::RecordedFacet::Known(MediaFacet::Movie),
             source_title: Some(self.completed.name.clone()),
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -24417,7 +24417,7 @@ fn import_blocked_tracked_download(
         status: scryer_domain::TrackedDownloadStatus::Warning,
         status_messages: vec!["import blocked".to_string().into()],
         title_id: Some(fixture.title_id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some("Fixture.Blocked.2026.1080p.WEB-DL".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,

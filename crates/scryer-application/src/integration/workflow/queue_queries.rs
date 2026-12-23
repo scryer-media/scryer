@@ -1244,7 +1244,7 @@ impl AppUseCase {
     }
 }
 fn password_retry_recovery_queue_item(submission: DownloadSubmission) -> DownloadQueueItem {
-    let facet = submission.recorded_facet().map(str::to_string);
+    let facet = submission.recorded_facet().to_stored();
     DownloadQueueItem { client_job_protocol: None, downloaded_bytes: None,
         supports_pause: true,
         supports_resume: true,

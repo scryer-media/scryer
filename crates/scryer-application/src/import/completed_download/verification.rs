@@ -335,7 +335,7 @@ async fn verify_import_outcome_with_mode(
         return Ok(NotProven);
     }
 
-    if td.facet.as_deref() == Some("movie") {
+    if td.facet.is_movie() {
         return Ok(if successful_units.is_empty() {
             NotProven
         } else {
@@ -655,7 +655,8 @@ async fn expected_episode_units_with_release_evidence(
     let Some(release_title) = expected_episode_release_title(td, release_evidence) else {
         return ExpectedEpisodeResolution::NotApplicable;
     };
-    let parse_context = crate::build_release_parse_context(&title, None, None, td.facet.as_deref());
+    let parse_context =
+        crate::build_release_parse_context(&title, None, None, td.facet.as_stored());
     let parsed = crate::parse_release_metadata_for_target(&release_title, &parse_context);
     let Some(ep_meta) = parsed.episode.as_ref() else {
         return ExpectedEpisodeResolution::NotApplicable;
@@ -770,7 +771,7 @@ pub(super) async fn current_visible_video_file_count(
     };
 
     let path = std::path::Path::new(&completed.dest_dir);
-    let filter_samples = td.facet.as_deref() != Some("movie");
+    let filter_samples = !td.facet.is_movie();
     crate::import_workflow::find_video_files(path, filter_samples)
         .map_or_default(|files| files.len())
 }
@@ -790,7 +791,7 @@ pub(super) async fn visible_source_files_have_terminal_dispositions(
         completed,
         skip_unrecorded_episode_sources,
         false,
-        td.facet.as_deref() == Some("movie"),
+        td.facet.is_movie(),
     )
     .await
 }
@@ -803,7 +804,7 @@ async fn imports_largest_video_only(
     td: &TrackedDownload,
     release_evidence: Option<&crate::import_workflow::ReleaseEvidence>,
 ) -> bool {
-    if td.facet.as_deref() == Some("movie") {
+    if td.facet.is_movie() {
         return true;
     }
     match release_evidence.and_then(crate::import_workflow::ReleaseEvidence::scope) {
@@ -840,7 +841,7 @@ async fn visible_source_files_have_terminal_dispositions_in_scope(
             &completed_lookup
         }
     };
-    let is_movie = td.facet.as_deref() == Some("movie");
+    let is_movie = td.facet.is_movie();
     let filter_samples = !is_movie;
     let mut files = crate::import_workflow::find_video_files(
         std::path::Path::new(&completed.dest_dir),
@@ -960,7 +961,7 @@ pub(super) async fn visible_source_episode_units(
     };
 
     let path = std::path::Path::new(&completed.dest_dir);
-    let filter_samples = td.facet.as_deref() != Some("movie");
+    let filter_samples = !td.facet.is_movie();
     let files = match crate::import_workflow::find_video_files(path, filter_samples) {
         Ok(files) => files,
         Err(_) => {
@@ -973,7 +974,8 @@ pub(super) async fn visible_source_episode_units(
             .unwrap_or(SourceVideoEpisodeResolution::NoVisibleVideos);
     }
 
-    let parse_context = crate::build_release_parse_context(&title, None, None, td.facet.as_deref());
+    let parse_context =
+        crate::build_release_parse_context(&title, None, None, td.facet.as_stored());
     let mut visible_file_name_counts: HashMap<String, usize> = HashMap::new();
     for file in &files {
         *visible_file_name_counts
@@ -1466,7 +1468,7 @@ mod expected_episode_release_title_tests {
             status: TrackedDownloadStatus::Ok,
             status_messages: vec![],
             title_id: Some("title-1".to_string()),
-            facet: Some("series".to_string()),
+            facet: crate::RecordedFacet::Known(scryer_domain::MediaFacet::Series),
             source_title: source_title.map(str::to_string),
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
