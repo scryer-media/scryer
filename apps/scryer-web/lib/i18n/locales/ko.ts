@@ -2580,6 +2580,8 @@ const ko: LocaleDictionary = {
     "이 플러그인은 이 Scryer 버전에서 차단되어 테스트할 수 없습니다.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "이 대상에는 플러그인 brotli 압축 해제 기능이 컴파일되어 있지 않습니다.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "이 플러그인은 Scryer에 내장되어 있으며 Scryer와 함께 업데이트됩니다.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "기본 포함 플러그인입니다. 로컬 빌드를 업로드하기 전에 다운로드한 대체 버전을 제거하세요.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

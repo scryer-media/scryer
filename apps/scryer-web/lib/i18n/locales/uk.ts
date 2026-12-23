@@ -3111,6 +3111,8 @@ const uk: LocaleDictionary = {
     "Цей плагін заблоковано для цієї версії Scryer, тож його не можна перевірити.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Розпакування brotli для плагінів не скомпільовано в цю ціль.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Цей плагін вбудовано в Scryer, і він оновлюється разом із ним.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Це вбудований плагін; видаліть будь-яке завантажене перевизначення, перш ніж надсилати локальну збірку.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

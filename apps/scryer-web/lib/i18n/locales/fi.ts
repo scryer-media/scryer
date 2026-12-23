@@ -3111,6 +3111,8 @@ const fi: LocaleDictionary = {
     "Tämä liitännäinen on estetty tässä Scryerin versiossa, joten sitä ei voi testata.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Liitännäisten brotli-purkua ei ole käännetty tähän kohteeseen.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Tämä liitännäinen on sisäänrakennettu Scryeriin ja päivittyy sen mukana.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Tämä on mukana toimitettu liitännäinen; poista ladattu korvaava versio ennen paikallisen käännöksen lähettämistä.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

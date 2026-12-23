@@ -13554,6 +13554,8 @@ const cs: LocaleDictionary = {
     "Tento plugin je v této verzi Scryeru zablokován, takže ho nelze otestovat.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Dekomprese brotli pro pluginy není v tomto cíli zkompilována.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Tento plugin je vestavěný do aplikace Scryer a aktualizuje se spolu s ní.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Toto je přibalený plugin; před nahráním místního sestavení odinstalujte případnou staženou náhradu.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

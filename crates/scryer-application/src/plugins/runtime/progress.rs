@@ -441,6 +441,7 @@ impl AppUseCase {
         installation: PluginInstallation,
         reporter: &PluginInstallProgressReporter,
     ) -> AppResult<PluginInstallation> {
+        self.ensure_catalog_plugin_update_allowed(&installation)?;
         let selected_version = semver::Version::parse(
             resolved.release.version.trim_start_matches('v'),
         )

@@ -3121,6 +3121,8 @@ const da: LocaleDictionary = {
     "Dette plugin er blokeret på denne version af Scryer, så det kan ikke testes.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Brotli-dekomprimering af plugins er ikke kompileret ind i dette mål.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Dette plugin er indbygget i Scryer og opdateres sammen med det.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Dette er et medfølgende plugin; afinstaller eventuelle downloadede tilsidesættelser, før du uploader et lokalt build.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

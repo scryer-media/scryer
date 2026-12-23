@@ -2604,6 +2604,8 @@ const nl: LocaleDictionary = {
     "Deze plugin is geblokkeerd op deze versie van Scryer en kan dus niet worden getest.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Brotli-decompressie voor plugins is niet in dit doel meegecompileerd.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Deze plugin is ingebouwd in Scryer en wordt samen met Scryer bijgewerkt.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Dit is een meegeleverde plugin; verwijder een eventuele gedownloade vervanging voordat je een lokale build uploadt.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

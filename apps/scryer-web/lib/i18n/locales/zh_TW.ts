@@ -12326,6 +12326,8 @@ const zh_TW: LocaleDictionary = {
     "此外掛在此版本的 Scryer 上已被封鎖，因此無法測試。",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "此目標未編譯外掛 brotli 解壓縮功能。",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "此外掛內建於 Scryer，並隨 Scryer 一起更新。",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "這是內建的外掛；上傳本機建置前，請先解除安裝任何已下載的覆寫版本。",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

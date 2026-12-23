@@ -3087,6 +3087,8 @@ const en: LocaleDictionary = {
     "This plugin is blocked on this version of Scryer, so it cannot be tested.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Plugin brotli decompression is not compiled into this target.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "This plugin is built into Scryer and is updated with it.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "This is a bundled plugin; uninstall any downloaded override before uploading a local build.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":

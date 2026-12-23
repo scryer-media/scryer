@@ -3151,6 +3151,8 @@ const pl: LocaleDictionary = {
     "Ta wtyczka jest zablokowana w tej wersji Scryera, więc nie można jej przetestować.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Dekompresja brotli wtyczek nie jest wkompilowana w tę platformę docelową.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Ta wtyczka jest wbudowana w Scryer i jest aktualizowana razem z nim.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "To jest wtyczka dołączona; przed przesłaniem lokalnej kompilacji odinstaluj pobrane nadpisanie.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
