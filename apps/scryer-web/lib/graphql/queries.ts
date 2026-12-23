@@ -7566,3 +7566,40 @@ export const tvActivityQuery = `query TvActivity($limit: Int!, $filters: [Downlo
     totalCount
   }
 }`;
+
+/** Library titles matching what was typed, as the TV's posters read them. */
+export const tvSearchTitlesQuery = `query TvSearchTitles($query: String!, $limit: Int!) {
+  titles(query: $query, limit: $limit) {
+    items {
+      id
+      name
+      facet
+      year
+      posterUrl
+      backgroundUrl
+      createdAt
+      runtimeMinutes
+      mediaResolution
+      mediaHdr
+      sizeBytes
+    }
+  }
+}`;
+
+/** Which of a search's found titles the library already holds. */
+export const tvOwnedTitlesQuery = `query TvOwnedTitles($smg: [String!]!, $tvdb: [String!]!) {
+  bySmg: titlesByExternalIds(source: "smg", values: $smg) {
+    id
+    externalIds {
+      source
+      value
+    }
+  }
+  byTvdb: titlesByExternalIds(source: "tvdb", values: $tvdb) {
+    id
+    externalIds {
+      source
+      value
+    }
+  }
+}`;

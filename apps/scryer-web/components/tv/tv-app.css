@@ -864,3 +864,67 @@
   display: flex;
   flex-direction: column;
 }
+
+/* ── Search ───────────────────────────────────────────────── */
+.tva-find-field {
+  width: 1100px;
+  margin-top: 8px;
+  flex-shrink: 0;
+}
+
+.tva-find-rows {
+  margin: 18px -96px 0 -24px;
+  padding: 0 96px 60px 24px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.tva-find-rows::-webkit-scrollbar {
+  display: none;
+}
+
+.tva-find-pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 64px;
+  margin-top: 40px;
+}
+
+.tva-find-art {
+  width: 320px;
+  height: 480px;
+  flex-shrink: 0;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--tvs-surf);
+  border: 1px solid var(--tvs-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.tva-find-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tva-find-art span {
+  padding: 24px;
+  font-size: 30px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--tvs-mute);
+}
+
+.tva-find-text {
+  min-width: 0;
+  max-width: 1100px;
+}
+
+/* A row's heading stays in view with its posters. */
+.tva-find-rows .tva-poster {
+  scroll-margin-top: 78px;
+  scroll-margin-bottom: 36px;
+}

@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   Download,
   Home,
+  Search,
   SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
@@ -24,10 +25,12 @@ import {
   TV_APP_ROOT,
   tvLibraryPath,
 } from "@/lib/utils/tv-app";
+import { TV_SEARCH_PATH } from "@/lib/utils/tv-search";
 
 import { TvActivity } from "./tv-activity";
 import { TvHome } from "./tv-home";
 import { TvLibrary } from "./tv-library";
+import { TvSearch } from "./tv-search";
 import { TvToastProvider, type TvToast } from "./tv-parts";
 import { TvShareSetup } from "./tv-share-setup";
 import { TvTitleScreen } from "./tv-title";
@@ -222,6 +225,8 @@ export function TvApp({
                 />
               ) : route.kind === "activity" ? (
                 <TvActivity />
+              ) : route.kind === "search" ? (
+                <TvSearch user={user} language={language} />
               ) : route.kind === "share" ? (
                 <div className="tva-share">
                   <TvShareSetup
@@ -251,6 +256,12 @@ export function TvApp({
                 name={t("uiText.home")}
                 current={route.kind === "home"}
                 onClick={() => navigate(TV_APP_ROOT)}
+              />
+              <RailItem
+                icon={Search}
+                name={t("label.search")}
+                current={route.kind === "search"}
+                onClick={() => navigate(TV_SEARCH_PATH)}
               />
               {facets.facets.map((facet) => (
                 <RailItem

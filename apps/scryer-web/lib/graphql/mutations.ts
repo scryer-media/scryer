@@ -4146,3 +4146,15 @@ export const removePairedDeviceMutation = `mutation RemovePairedDevice($id: ID!)
     removed
   }
 }`;
+
+/** Adds a found title from the TV; it reads only where to go next. */
+export const tvAddTitleMutation = `mutation TvAddTitle($input: AddTitleInput!) {
+  addTitle(input: $input) {
+    title {
+      id
+      name
+      facet
+    }
+    reusedExistingTitle
+  }
+}`;
