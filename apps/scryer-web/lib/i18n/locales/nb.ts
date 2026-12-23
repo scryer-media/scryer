@@ -2319,6 +2319,8 @@ const nb: LocaleDictionary = {
     "Målet ble endret under sammenligningen. Kilden ble bevart; prøv igjen når filene ikke lenger endres.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopien på målet har ikke lenger innholdet denne flyttingen bekreftet var identisk med kilden. Kilden ble bevart; prøv igjen for å sammenligne filene på nytt.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "En tittel på målet har en medietype denne versjonen av Scryer ikke kan lese, så titler kan ikke flyttes dit.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Målet har ikke nok ledig plass til denne filen. Kilden ble bevart; frigjør plass der og prøv igjen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

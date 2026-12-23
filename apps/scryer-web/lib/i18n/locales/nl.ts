@@ -1799,6 +1799,8 @@ const nl: LocaleDictionary = {
     "De bestemming is tijdens het vergelijken gewijzigd. De bron is bewaard; probeer het opnieuw zodra de bestanden niet meer veranderen.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "De kopie op de bestemming bevat niet meer de inhoud die volgens deze verplaatsing identiek was aan de bron. De bron is bewaard; probeer opnieuw om de bestanden nogmaals te vergelijken.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Een titel op de bestemming heeft een mediatype dat deze versie van Scryer niet kan lezen, dus er kunnen geen titels naartoe worden verplaatst.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "De bestemming heeft niet genoeg vrije ruimte voor dit bestand. De bron is bewaard; maak daar ruimte vrij en probeer het opnieuw.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

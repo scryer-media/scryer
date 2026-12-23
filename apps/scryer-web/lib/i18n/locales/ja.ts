@@ -1816,6 +1816,8 @@ const ja: LocaleDictionary = {
     "比較中に移動先が変更されました。ソースは保持されています。ファイルが変更されなくなってから再試行してください。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "移動先のコピーに、この移動でソースと同一であると確認した内容がなくなりました。ソースは保持されています。再試行してファイルを再度比較してください。",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "移動先に、このバージョンの Scryer では読み取れないメディアタイプのタイトルがあるため、タイトルを移動できません。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "移動先にこのファイルを保存する空き容量が不足しています。ソースは保持されています。移動先の空き容量を確保して再試行してください。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

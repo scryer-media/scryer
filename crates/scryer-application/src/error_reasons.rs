@@ -2721,8 +2721,38 @@ pub mod location {
     /// The merge would move files kept for a quality profile the destination title's library does not add.
     pub const MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION: &str =
         "LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION";
+    /// What the destination of a title move holds that keeps the move from
+    /// being planned.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum HeldDestinationReason {
+        /// A title of the destination library, or of the destination root of a
+        /// move inside one library, has a stored media type this version
+        /// cannot read, so it cannot be compared with the titles moved.
+        UnreadableTitles,
+    }
+
+    impl HeldDestinationReason {
+        pub const ALL: &[Self] = &[Self::UnreadableTitles];
+
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::UnreadableTitles => "LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES",
+            }
+        }
+
+        /// The reason a wire string names, or `None` for one this version does
+        /// not know.
+        pub fn parse(value: &str) -> Option<Self> {
+            Self::ALL
+                .iter()
+                .copied()
+                .find(|reason| reason.as_str() == value)
+        }
+    }
+
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        HeldDestinationReason::UnreadableTitles.as_str(),
         MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION,
         STALE_PLAN,
         MERGE_UNAVAILABLE,

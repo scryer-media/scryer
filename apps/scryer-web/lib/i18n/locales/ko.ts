@@ -1788,6 +1788,8 @@ const ko: LocaleDictionary = {
     "비교 중에 대상이 변경되었습니다. 소스는 보존되었습니다. 파일 변경이 멈춘 후 다시 시도하세요.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "대상 사본의 내용이 이 이동에서 소스와 동일하다고 확인한 내용과 더 이상 같지 않습니다. 소스는 보존되었습니다. 다시 시도해 파일을 다시 비교하세요.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "대상 위치에 이 버전의 Scryer가 읽을 수 없는 미디어 유형의 타이틀이 있어 타이틀을 그곳으로 이동할 수 없습니다.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "대상에 이 파일을 넣을 여유 공간이 부족합니다. 소스는 보존되었습니다. 대상의 공간을 확보한 뒤 다시 시도하세요.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

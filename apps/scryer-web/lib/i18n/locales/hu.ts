@@ -2336,6 +2336,8 @@ const hu: LocaleDictionary = {
     "A cél az összehasonlítás közben megváltozott. A forrás megmaradt; próbálja újra, amikor a fájlok már nem változnak.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "A célpéldány már nem azt a tartalmat tartalmazza, amelyről ez az áthelyezés igazolta, hogy azonos a forrással. A forrás megmaradt; próbálja újra a fájlok ismételt összehasonlításához.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "A célhelyen van egy cím, amelynek médiatípusát a Scryer ezen verziója nem tudja beolvasni, ezért oda nem helyezhetők át címek.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "A célhelyen nincs elég szabad hely ehhez a fájlhoz. A forrás megmaradt; szabadítson fel helyet, és próbálja újra.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

@@ -12745,6 +12745,8 @@ const cs: LocaleDictionary = {
     "Cíl se během porovnávání změnil. Zdroj byl zachován; zkuste to znovu, až se soubory přestanou měnit.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopie v cíli už neobsahuje obsah, u kterého tento přesun prokázal shodu se zdrojem. Zdroj byl zachován; zkuste to znovu, aby se soubory znovu porovnaly.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Titul v cílovém umístění má typ média, který tato verze Scryeru nedokáže přečíst, proto tam tituly nelze přesunout.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "V cíli není pro tento soubor dost volného místa. Zdroj byl zachován; uvolněte tam místo a zkuste to znovu.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

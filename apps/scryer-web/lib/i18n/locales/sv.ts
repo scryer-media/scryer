@@ -2323,6 +2323,8 @@ const sv: LocaleDictionary = {
     "Målet ändrades under jämförelsen. Källan bevarades; försök igen när filerna inte längre ändras.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopian vid målet innehåller inte längre det innehåll som flytten visade var identiskt med källan. Källan bevarades; försök igen för att jämföra filerna på nytt.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "En titel på målet har en medietyp som den här versionen av Scryer inte kan läsa, så titlar kan inte flyttas dit.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Målet har inte tillräckligt med ledigt utrymme för den här filen. Källan bevarades; frigör utrymme där och försök igen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

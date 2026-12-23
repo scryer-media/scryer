@@ -2292,6 +2292,8 @@ const tr: LocaleDictionary = {
     "Karşılaştırma sırasında hedef değişti. Kaynak korundu; dosyalar artık değişmediğinde yeniden deneyin.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Hedef kopya artık bu taşımanın kaynakla aynı olduğunu kanıtladığı içeriği tutmuyor. Kaynak korundu; dosyaları yeniden karşılaştırmak için yeniden deneyin.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Hedefteki bir yapımın medya türünü bu Scryer sürümü okuyamıyor, bu nedenle yapımlar oraya taşınamaz.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Hedefte bu dosya için yeterli boş alan yok. Kaynak korundu; orada yer açıp yeniden deneyin.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

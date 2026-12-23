@@ -1815,6 +1815,8 @@ const pt_BR: LocaleDictionary = {
     "O destino mudou durante a comparação. A origem foi preservada; tente novamente quando os arquivos não estiverem mais mudando.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "A cópia no destino não contém mais o conteúdo que esta movimentação comprovou ser idêntico à origem. A origem foi preservada; tente novamente para comparar os arquivos de novo.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Um título no destino tem um tipo de mídia que esta versão do Scryer não consegue ler, por isso não é possível mover títulos para lá.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "O destino não tem espaço livre suficiente para este arquivo. A origem foi preservada; libere espaço lá e tente novamente.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":

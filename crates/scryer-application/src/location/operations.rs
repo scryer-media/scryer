@@ -2327,6 +2327,13 @@ impl AppUseCase {
                 .map(|root| root.id.clone()),
         };
 
+        self.refuse_unreadable_titles_at_destination(
+            &titles,
+            &destination_library.id,
+            request.destination.root_id.as_deref(),
+        )
+        .await?;
+
         // FR-055: what the destination library already holds, for the titles
         // that are crossing into it. Costs nothing for a same-library root
         // move — the usual US2 case — and one read of the destination library
@@ -3045,6 +3052,41 @@ impl AppUseCase {
                 .map(|path| path.to_string_lossy().to_string()),
             ..RootMoveTitleOutcome::settled(draft, downgraded)
         })
+    }
+
+    /// Refuses a title move whose destination holds a title whose facet cannot
+    /// be read. No title read returns it, so a transfer would not see that it
+    /// is the title being moved and would leave a duplicate beside it. A move
+    /// inside one library answers for its destination root only.
+    async fn refuse_unreadable_titles_at_destination(
+        &self,
+        titles: &[Title],
+        library_id: &str,
+        root_id: Option<&str>,
+    ) -> AppResult<()> {
+        let crosses = titles.iter().any(|title| title.library_id != library_id);
+        if !crosses && root_id.is_none() {
+            return Ok(());
+        }
+        let held = self
+            .services
+            .catalog
+            .libraries
+            .unreadable_title_counts_by_root(library_id)
+            .await?
+            .into_iter()
+            .filter(|(held_root_id, _)| crosses || root_id == Some(held_root_id.as_str()))
+            .map(|(_, count)| count)
+            .sum::<i64>();
+        if held == 0 {
+            return Ok(());
+        }
+        Err(AppError::validation_refused(
+            crate::error_reasons::location::HeldDestinationReason::UnreadableTitles.as_str(),
+            format!(
+                "{held} title(s) at the destination have a media type this version of Scryer cannot read, so titles cannot be moved there"
+            ),
+        ))
     }
 
     async fn detect_destination_titles_for(
