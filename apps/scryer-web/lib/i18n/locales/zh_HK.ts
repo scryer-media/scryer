@@ -8833,6 +8833,9 @@ const zh_HK: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "找不到該集。",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "測試劇集或動漫規則時必須選取集數。",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "無法讀取此規則所限定的媒體類型。請先選擇其媒體類型，再啟用規則。",
+  "error.reason.RULE_FACET_INVALID": "請僅為此規則選擇 Scryer 支援的媒體類型。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "無法建立規則引擎。",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
     "索引器語言過多，無法進行評分預覽。",
@@ -8907,6 +8910,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票數不能為負數。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "資訊雜湊必須是 40 位十六進位數字或 32 個 base32 字元。",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "請僅為此腳本選擇 Scryer 支援的媒體類型。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "指令碼排程無效。",
   "settings.requestRulesDefault":
     "沒有啟用任何規則時，擁有自動批准權限的成員所提出的請求會被批准，其他請求則等待審查。",

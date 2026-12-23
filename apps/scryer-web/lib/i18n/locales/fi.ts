@@ -3486,6 +3486,10 @@ const fi: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Jaksoa ei löytynyt.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Sarja- tai animesääntöä testattaessa vaaditaan jakso.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Mediatyyppejä, joihin tämä sääntö on rajattu, ei voi lukea. Valitse säännön mediatyypit ennen kuin otat sen käyttöön.",
+  "error.reason.RULE_FACET_INVALID":
+    "Valitse tälle säännölle vain mediatyyppejä, jotka Scryer tuntee.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Sääntömoottorin rakentaminen epäonnistui.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3574,6 +3578,8 @@ const fi: LocaleDictionary = {
     "Äänet eivät voi olla negatiivisia.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Infohashin on oltava 40 heksadesimaalimerkkiä tai 32 base32-merkkiä.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Valitse tälle skriptille vain mediatyyppejä, jotka Scryer tuntee.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Skriptin aikataulu on virheellinen.",
   "error.reason.STANDBY_NOT_FOUND":

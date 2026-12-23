@@ -3487,6 +3487,10 @@ const nb: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Episoden ble ikke funnet.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "En episode kreves når en serie- eller animeregel testes.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Medietypene denne regelen er begrenset til, kan ikke leses. Velg medietypene før du aktiverer regelen.",
+  "error.reason.RULE_FACET_INVALID":
+    "Velg bare medietyper Scryer kjenner til, for denne regelen.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Kunne ikke bygge regelmotoren.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3576,6 +3580,8 @@ const nb: LocaleDictionary = {
     "Antall stemmer kan ikke være negativt.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Infohash må være 40 heksadesimale sifre eller 32 base32-tegn.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Velg bare medietyper Scryer kjenner til, for dette skriptet.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Tidsplanen for skriptet er ugyldig.",
   "error.reason.STANDBY_NOT_FOUND":

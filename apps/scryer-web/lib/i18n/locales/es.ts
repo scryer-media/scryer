@@ -3004,6 +3004,10 @@ const es: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "No se encontró el episodio.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Se requiere un episodio al probar una regla de series o anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "No se pueden leer los tipos de contenido a los que se limita esta regla. Elige sus tipos de contenido antes de activarla.",
+  "error.reason.RULE_FACET_INVALID":
+    "Elige para esta regla solo tipos de contenido que Scryer conozca.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "No se pudo construir el motor de reglas.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3095,6 +3099,8 @@ const es: LocaleDictionary = {
     "Los votos no pueden ser negativos.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "El info hash debe tener 40 dígitos hexadecimales o 32 caracteres base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Elige para este script solo tipos de contenido que Scryer conozca.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "La programación del script no es válida.",
   "error.reason.STANDBY_NOT_FOUND": "Este candidato guardado ya no existe.",

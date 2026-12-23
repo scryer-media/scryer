@@ -10708,6 +10708,10 @@ const ru: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Эпизод не найден.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Для проверки правила сериала или аниме необходимо указать эпизод.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Не удаётся прочитать типы медиа, которыми ограничено это правило. Выберите его типы медиа, прежде чем включать правило.",
+  "error.reason.RULE_FACET_INVALID":
+    "Выберите для этого правила только типы медиа, известные Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Не удалось создать движок правил.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -10799,6 +10803,8 @@ const ru: LocaleDictionary = {
     "Количество голосов не может быть отрицательным.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Инфохеш должен состоять из 40 шестнадцатеричных цифр или 32 символов base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Выберите для этого скрипта только типы медиа, известные Scryer.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Недопустимое расписание скрипта.",
   "error.reason.SECURITY_ACCOUNT_NO_PASSWORD_SET":
     "Для учётной записи не установлен пароль.",

@@ -3436,6 +3436,10 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Bölüm bulunamadı.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Bir dizi veya anime kuralı test edilirken bölüm gerekli.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Bu kuralın sınırlandırıldığı medya türleri okunamıyor. Kuralı etkinleştirmeden önce medya türlerini seçin.",
+  "error.reason.RULE_FACET_INVALID":
+    "Bu kural için yalnızca Scryer'ın tanıdığı medya türlerini seçin.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "Kural motoru oluşturulamadı.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
     "İndeksleyici dilleri bir puanlama önizlemesi için çok büyük.",
@@ -3522,6 +3526,8 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Oy sayısı negatif olamaz.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Bilgi karması 40 onaltılık basamak veya 32 base32 karakteri olmalıdır.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Bu betik için yalnızca Scryer'ın tanıdığı medya türlerini seçin.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Betik zamanlaması geçersiz.",
   "error.reason.STANDBY_NOT_FOUND": "Bu kayıtlı aday artık yok.",
   "error.reason.STANDBY_NOT_AVAILABLE":

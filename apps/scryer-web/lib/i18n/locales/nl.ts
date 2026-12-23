@@ -2984,6 +2984,10 @@ const nl: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "De aflevering is niet gevonden.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Bij het testen van een serie- of animeregel is een aflevering vereist.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "De mediatypen waartoe deze regel is beperkt, kunnen niet worden gelezen. Kies de mediatypen voordat je de regel inschakelt.",
+  "error.reason.RULE_FACET_INVALID":
+    "Kies voor deze regel alleen mediatypen die Scryer kent.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Kon de regelengine niet opbouwen.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3074,6 +3078,8 @@ const nl: LocaleDictionary = {
     "Stemmen kunnen niet negatief zijn.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "De infohash moet uit 40 hexadecimale cijfers of 32 base32-tekens bestaan.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Kies voor dit script alleen mediatypen die Scryer kent.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Het schema van het script is ongeldig.",
   "error.reason.STANDBY_NOT_FOUND":

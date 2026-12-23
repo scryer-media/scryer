@@ -3008,6 +3008,10 @@ const de: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Die Folge wurde nicht gefunden.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Beim Testen einer Serien- oder Anime-Regel ist eine Folge erforderlich.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Die Medientypen, auf die diese Regel beschränkt ist, können nicht gelesen werden. Wähle ihre Medientypen, bevor du sie aktivierst.",
+  "error.reason.RULE_FACET_INVALID":
+    "Wähle für diese Regel nur Medientypen, die Scryer kennt.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Die Regel-Engine konnte nicht erstellt werden.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3097,6 +3101,8 @@ const de: LocaleDictionary = {
     "Stimmen dürfen nicht negativ sein.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Der Info-Hash muss aus 40 Hexadezimalziffern oder 32 Base32-Zeichen bestehen.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Wähle für dieses Skript nur Medientypen, die Scryer kennt.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Der Zeitplan des Skripts ist ungültig.",
   "error.reason.STANDBY_NOT_FOUND":

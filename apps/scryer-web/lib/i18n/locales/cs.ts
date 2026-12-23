@@ -9719,6 +9719,10 @@ const cs: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Epizoda nebyla nalezena.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Při testování pravidla pro seriály nebo anime je nutná epizoda.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Typy médií, na které je toto pravidlo omezeno, nelze přečíst. Před zapnutím pravidla zvolte jeho typy médií.",
+  "error.reason.RULE_FACET_INVALID":
+    "Pro toto pravidlo zvolte jen typy médií, které Scryer zná.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Modul pravidel se nepodařilo sestavit.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -9805,6 +9809,8 @@ const cs: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Počet hlasů nesmí být záporný.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Info hash musí mít 40 hexadecimálních číslic nebo 32 znaků base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Pro tento skript zvolte jen typy médií, které Scryer zná.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Plán skriptu je neplatný.",
   "requests.preflightReason": "Důvod: {{reason}}.",
   "requests.preflightMetadataPartial":

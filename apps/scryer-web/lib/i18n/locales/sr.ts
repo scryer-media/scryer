@@ -3482,6 +3482,10 @@ const sr: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Епизода није пронађена.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "При тестирању правила за серију или аниме потребна је епизода.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Врсте медија на које је ово правило ограничено не могу да се прочитају. Изаберите врсте медија пре него што омогућите правило.",
+  "error.reason.RULE_FACET_INVALID":
+    "За ово правило изаберите само врсте медија које Scryer познаје.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Прављење механизма правила није успело.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3570,6 +3574,8 @@ const sr: LocaleDictionary = {
     "Број гласова не може бити негативан.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Инфо хеш мора имати 40 хексадецималних цифара или 32 base32 знака.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "За ову скрипту изаберите само врсте медија које Scryer познаје.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Распоред скрипте није важећи.",
   "error.reason.STANDBY_NOT_FOUND": "Овај сачувани кандидат више не постоји.",
   "error.reason.STANDBY_NOT_AVAILABLE":

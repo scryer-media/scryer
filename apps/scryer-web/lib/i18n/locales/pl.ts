@@ -3524,6 +3524,10 @@ const pl: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Nie znaleziono odcinka.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Podczas testowania reguły serialu lub anime wymagany jest odcinek.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Nie można odczytać typów mediów, do których ograniczono tę regułę. Wybierz jej typy mediów przed włączeniem.",
+  "error.reason.RULE_FACET_INVALID":
+    "Wybierz dla tej reguły tylko typy mediów znane Scryerowi.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Nie udało się zbudować silnika reguł.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3613,6 +3617,8 @@ const pl: LocaleDictionary = {
     "Liczba głosów nie może być ujemna.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Info hash musi mieć 40 cyfr szesnastkowych lub 32 znaki base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Wybierz dla tego skryptu tylko typy mediów znane Scryerowi.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Harmonogram skryptu jest nieprawidłowy.",
   "error.reason.STANDBY_NOT_FOUND": "Ten zapisany kandydat już nie istnieje.",

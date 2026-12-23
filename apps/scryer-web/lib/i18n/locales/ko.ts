@@ -2957,6 +2957,10 @@ const ko: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "에피소드를 찾을 수 없습니다.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "시리즈나 애니메이션 규칙을 테스트할 때는 에피소드가 필요합니다.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "이 규칙이 제한된 미디어 유형을 읽을 수 없습니다. 활성화하기 전에 미디어 유형을 선택하세요.",
+  "error.reason.RULE_FACET_INVALID":
+    "이 규칙에는 Scryer가 인식하는 미디어 유형만 선택하세요.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "규칙 엔진을 빌드하지 못했습니다.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3042,6 +3046,8 @@ const ko: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "투표 수는 음수일 수 없습니다.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "인포 해시는 16진수 40자리 또는 base32 문자 32자여야 합니다.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "이 스크립트에는 Scryer가 인식하는 미디어 유형만 선택하세요.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "스크립트 일정이 올바르지 않습니다.",
   "error.reason.STANDBY_NOT_FOUND":
     "이 저장된 후보는 더 이상 존재하지 않습니다.",

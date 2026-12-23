@@ -3002,6 +3002,10 @@ const fr: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "L'épisode est introuvable.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Un épisode est requis pour tester une règle de série ou d'anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Les types de médias auxquels cette règle est limitée sont illisibles. Choisissez ses types de médias avant de l'activer.",
+  "error.reason.RULE_FACET_INVALID":
+    "Choisissez pour cette règle uniquement des types de médias connus de Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Impossible de construire le moteur de règles.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3091,6 +3095,8 @@ const fr: LocaleDictionary = {
     "Le nombre de votes ne peut pas être négatif.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "L'info hash doit comporter 40 chiffres hexadécimaux ou 32 caractères base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Choisissez pour ce script uniquement des types de médias connus de Scryer.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "La planification du script n'est pas valide.",
   "error.reason.STANDBY_NOT_FOUND": "Ce candidat enregistré n'existe plus.",

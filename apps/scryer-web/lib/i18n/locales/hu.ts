@@ -3505,6 +3505,10 @@ const hu: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Az epizód nem található.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Sorozat- vagy animeszabály tesztelésekor epizód megadása kötelező.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Nem olvashatók azok a médiatípusok, amelyekre ez a szabály korlátozódik. Engedélyezés előtt válassza ki a szabály médiatípusait.",
+  "error.reason.RULE_FACET_INVALID":
+    "Ehhez a szabályhoz csak olyan médiatípusokat válasszon, amelyeket a Scryer ismer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Nem sikerült felépíteni a szabálymotort.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3594,6 +3598,8 @@ const hu: LocaleDictionary = {
     "A szavazatok száma nem lehet negatív.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Az info hash 40 hexadecimális számjegyből vagy 32 base32 karakterből kell álljon.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Ehhez a szkripthez csak olyan médiatípusokat válasszon, amelyeket a Scryer ismer.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "A szkript ütemezése érvénytelen.",
   "error.reason.STANDBY_NOT_FOUND": "Ez a mentett jelölt már nem létezik.",
   "error.reason.STANDBY_NOT_AVAILABLE":

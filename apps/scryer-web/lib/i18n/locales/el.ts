@@ -3548,6 +3548,10 @@ const el: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Δεν βρέθηκε το επεισόδιο.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Απαιτείται επεισόδιο κατά τη δοκιμή κανόνα σειράς ή anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των τύπων πολυμέσων στους οποίους περιορίζεται αυτός ο κανόνας. Επιλέξτε τους τύπους πολυμέσων του πριν τον ενεργοποιήσετε.",
+  "error.reason.RULE_FACET_INVALID":
+    "Επιλέξτε για αυτόν τον κανόνα μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Η δημιουργία της μηχανής κανόνων απέτυχε.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3640,6 +3644,8 @@ const el: LocaleDictionary = {
     "Οι ψήφοι δεν μπορούν να είναι αρνητικοί.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Επιλέξτε για αυτό το σενάριο μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Το χρονοδιάγραμμα του σεναρίου δεν είναι έγκυρο.",
   "error.reason.STANDBY_NOT_FOUND":

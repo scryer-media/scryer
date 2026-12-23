@@ -3483,6 +3483,10 @@ const uk: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Епізод не знайдено.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Під час перевірки правила для серіалів чи аніме потрібен епізод.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Не вдається прочитати типи медіа, якими обмежено це правило. Виберіть його типи медіа, перш ніж вмикати правило.",
+  "error.reason.RULE_FACET_INVALID":
+    "Виберіть для цього правила лише типи медіа, відомі Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Не вдалося побудувати рушій правил.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3571,6 +3575,8 @@ const uk: LocaleDictionary = {
     "Кількість голосів не може бути від'ємною.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Інфохеш має складатися з 40 шістнадцяткових цифр або 32 символів base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Виберіть для цього скрипту лише типи медіа, відомі Scryer.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Розклад скрипту недійсний.",
   "error.reason.STANDBY_NOT_FOUND":
     "Цього збереженого кандидата більше не існує.",

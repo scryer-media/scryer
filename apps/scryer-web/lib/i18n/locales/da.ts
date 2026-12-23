@@ -3492,6 +3492,10 @@ const da: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Afsnittet blev ikke fundet.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Et afsnit er påkrævet, når en serie- eller animeregel testes.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "De medietyper, som reglen er begrænset til, kan ikke læses. Vælg reglens medietyper, før du aktiverer den.",
+  "error.reason.RULE_FACET_INVALID":
+    "Vælg kun medietyper, som Scryer kender, til denne regel.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Kunne ikke bygge regelmotoren.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3578,6 +3582,8 @@ const da: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Stemmer kan ikke være negative.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Infohash skal være 40 hexcifre eller 32 base32-tegn.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Vælg kun medietyper, som Scryer kender, til dette script.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Scriptets tidsplan er ugyldig.",
   "error.reason.STANDBY_NOT_FOUND": "Denne gemte kandidat findes ikke længere.",
   "error.reason.STANDBY_NOT_AVAILABLE":

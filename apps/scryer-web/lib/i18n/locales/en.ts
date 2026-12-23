@@ -3454,6 +3454,10 @@ const en: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Episode was not found.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "An episode is required when testing a series or anime rule.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "The media types this rule is limited to cannot be read. Choose its media types before enabling it.",
+  "error.reason.RULE_FACET_INVALID":
+    "Choose only media types Scryer knows for this rule.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Failed to build rules engine.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3539,6 +3543,8 @@ const en: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Votes cannot be negative.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Info hash must be 40 hexadecimal digits or 32 base32 characters.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Choose only media types Scryer knows for this script.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "The script schedule is invalid.",
   "error.reason.STANDBY_NOT_FOUND": "This saved candidate no longer exists.",
   "error.reason.STANDBY_NOT_AVAILABLE":

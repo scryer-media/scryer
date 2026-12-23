@@ -3536,6 +3536,10 @@ const ro: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Episodul nu a fost găsit.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Este necesar un episod când se testează o regulă de serial sau anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Tipurile media la care este limitată această regulă nu pot fi citite. Alegeți tipurile ei media înainte de a o activa.",
+  "error.reason.RULE_FACET_INVALID":
+    "Alegeți pentru această regulă doar tipuri media cunoscute de Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Motorul de reguli nu a putut fi construit.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3625,6 +3629,8 @@ const ro: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Voturile nu pot fi negative.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Info hash-ul trebuie să aibă 40 de cifre hexazecimale sau 32 de caractere base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Alegeți pentru acest script doar tipuri media cunoscute de Scryer.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Programul scriptului nu este valid.",
   "error.reason.STANDBY_NOT_FOUND": "Acest candidat salvat nu mai există.",

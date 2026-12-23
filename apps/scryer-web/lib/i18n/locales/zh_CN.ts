@@ -2652,6 +2652,9 @@ const zh_CN: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "找不到该集。",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "测试剧集或动漫规则时必须选择集数。",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "无法读取此规则所限定的媒体类型。请先选择其媒体类型，再启用规则。",
+  "error.reason.RULE_FACET_INVALID": "请仅为此规则选择 Scryer 支持的媒体类型。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "无法创建规则引擎。",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
     "索引器语言过多，无法进行评分预览。",
@@ -2726,6 +2729,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票数不能为负数。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "信息哈希必须是 40 位十六进制数字或 32 个 base32 字符。",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "请仅为此脚本选择 Scryer 支持的媒体类型。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "脚本计划无效。",
   "error.reason.STANDBY_NOT_FOUND": "此已保存的候选版本已不存在。",
   "error.reason.STANDBY_NOT_AVAILABLE":
