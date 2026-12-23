@@ -157,7 +157,7 @@ function IndexerHttpResponseDetail({
               return (
                 <div
                   key={`${header.name}-${index}`}
-                  className="grid gap-1 border-b border-border/50 px-3 py-2 text-xs last:border-b-0 sm:grid-cols-[minmax(10rem,14rem)_1fr]"
+                  className="grid grid-cols-1 gap-1 border-b border-border/50 px-3 py-2 text-xs last:border-b-0 sm:grid-cols-[minmax(10rem,14rem)_1fr]"
                 >
                   <span className="break-all font-mono font-medium text-foreground">
                     {header.name}

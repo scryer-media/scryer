@@ -112,7 +112,10 @@ export function AddTitleForm({
           <CardTitle>{t("title.addAndQueue")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <form className="grid gap-4 lg:grid-cols-5" onSubmit={onAddSubmit}>
+          <form
+            className="grid grid-cols-1 gap-4 lg:grid-cols-5"
+            onSubmit={onAddSubmit}
+          >
             <label className="lg:col-span-3">
               <Label className="mb-2 block">{t("title.name")}</Label>
               <Input

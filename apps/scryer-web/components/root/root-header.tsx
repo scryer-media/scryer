@@ -1684,7 +1684,7 @@ export const RootHeader = React.memo(function RootHeader({
                                     </p>
                                   ) : (
                                     <div
-                                      className="grid gap-3 xl:grid-cols-2"
+                                      className="grid grid-cols-1 gap-3 xl:grid-cols-2"
                                       {...catalogMenuGesture}
                                     >
                                       {visibleCatalogResults.flatMap(
@@ -1811,7 +1811,7 @@ export const RootHeader = React.memo(function RootHeader({
                                             {group.groupLabel}
                                           </p>
                                         ) : null}
-                                        <div className="grid gap-2 sm:grid-cols-2">
+                                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                           {group.items.map(
                                             renderRouteCommandItem,
                                           )}

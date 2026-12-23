@@ -527,7 +527,7 @@ function LifecyclePreviewPanel({
       help={t("settings.lifecyclePreviewSubtitle")}
     >
       <div className={FORM_SHELL}>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-1.5">
             <label
               htmlFor="settings-lifecycle-preview-rule"
@@ -1297,7 +1297,7 @@ export function SettingsLifecycleRulesSection({
                   disabled={editingSystemOwned}
                   className="min-w-0 space-y-3"
                 >
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <label>
                       <Label className="mb-2 block">{t("label.name")}</Label>
                       <Input
@@ -1397,7 +1397,7 @@ export function SettingsLifecycleRulesSection({
                     warnings={validationResult?.warnings ?? []}
                   />
 
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <label className="block">
                       <Label className="mb-2 block">
                         <HelpLabel
@@ -1481,7 +1481,7 @@ export function SettingsLifecycleRulesSection({
                   </div>
                 </fieldset>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {editingSystemOwned ? null : editingRuleSetId ? (
                     <Button
                       id="settings-lifecycle-rule-save"

@@ -775,7 +775,7 @@ function RenameTokenReferenceList({
       <h3 className="text-xs font-semibold uppercase text-muted-foreground">
         {t("settings.renameReferenceTokens")}
       </h3>
-      <div className="grid gap-1.5 2xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-1.5 2xl:grid-cols-2">
         {tokens.map((item) => (
           <div
             key={item.token}
@@ -866,7 +866,7 @@ function RenameFunctionReference({ t }: { t: Translate }) {
           <p className="mt-1 text-xs leading-snug text-muted-foreground">
             {t("settings.renameFunctionWhitespaceDescription")}
           </p>
-          <div className="mt-2 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+          <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
             {RENAME_SPACE_FILTER_REFERENCES.map((item) => (
               <div
                 key={item.code}
@@ -883,7 +883,7 @@ function RenameFunctionReference({ t }: { t: Translate }) {
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
           <div className="rounded-md border border-border/70 bg-muted/40 px-3 py-2.5">
             <p className="text-sm font-medium text-card-foreground">
               {t("settings.renameFunctionPaddingTitle")}

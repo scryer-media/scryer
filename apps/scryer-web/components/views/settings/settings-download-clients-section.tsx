@@ -1180,7 +1180,7 @@ export function SettingsDownloadClientsSection({
               className="space-y-3"
               onSubmit={handleSubmitDownloadClient}
             >
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <div>
                   <Label
                     className="mb-2 block"
@@ -1342,7 +1342,7 @@ export function SettingsDownloadClientsSection({
                     </label>
                   </div>
                 )}
-                <div className="grid gap-3 md:col-span-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:col-span-3 md:grid-cols-2">
                   {isHostless ? null : (
                     <label>
                       <Label className="mb-2 block">
@@ -1587,7 +1587,7 @@ export function SettingsDownloadClientsSection({
                   </div>
                 </details>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   id="settings-download-client-save"
                   type="submit"

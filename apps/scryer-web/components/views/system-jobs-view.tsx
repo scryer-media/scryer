@@ -1312,7 +1312,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                 </span>
               </div>
 
-              <div className="grid gap-3 max-sm:grid-cols-2 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 max-sm:grid-cols-2 sm:grid-cols-3">
                 <div className="space-y-1 max-sm:col-span-2">
                   <p
                     className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}
@@ -1427,7 +1427,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             </span>
           </div>
 
-          <div className="grid gap-3 max-sm:grid-cols-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 max-sm:grid-cols-2 sm:grid-cols-3">
             <div className="space-y-1 max-sm:col-span-2">
               <p
                 className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}

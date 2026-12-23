@@ -543,7 +543,7 @@ export function SetupRestoreView({
                 </span>
               </div>
 
-              <div className="grid gap-3 text-sm sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-3">
                   <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
                     {t("setup.restoreCreatedAt")}

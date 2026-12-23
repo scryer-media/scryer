@@ -14,7 +14,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
 
 const CHIP_CLASS =
-  "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium leading-none transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] disabled:cursor-not-allowed disabled:opacity-50";
+  "touch-target inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium leading-none transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] disabled:cursor-not-allowed disabled:opacity-50";
 
 const UNCHECKED_CHIP_CLASS =
   "border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-muted2)] hover:border-[var(--scry-border2)] hover:text-[var(--scry-ink2)]";

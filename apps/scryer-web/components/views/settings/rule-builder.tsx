@@ -61,6 +61,14 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
+/// On phones a row is a small form: the first control beside the remove
+/// button, then the comparison and the value on lines of their own.
+const PHONE_ROW_CLASS =
+  "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:py-1";
+const PHONE_LINE_CLASS = "max-sm:not-first:col-span-2 max-sm:empty:hidden";
+const PHONE_REMOVE_CLASS =
+  "max-sm:col-start-2 max-sm:row-start-1 max-sm:w-auto";
+
 /// Values for the builder's pickers, by the option source a schema names.
 /// Null while a catalog is still loading.
 export type RuleBuilderOptions = Readonly<
@@ -386,8 +394,8 @@ function ConditionRow({
   // The column headers are said once, in the table's head; each cell keeps
   // its label for assistive technology.
   return (
-    <tr id={selectorId(idBase, ...keys)}>
-      <td className={cn(TABLE_CELL_CLASS, "min-w-56")}>
+    <tr id={selectorId(idBase, ...keys)} className={PHONE_ROW_CLASS}>
+      <td className={cn(TABLE_CELL_CLASS, PHONE_LINE_CLASS, "sm:min-w-56")}>
         <label htmlFor={factId} className="sr-only">
           {t("settings.ruleBuilderFact")}
         </label>
@@ -438,7 +446,7 @@ function ConditionRow({
           problems={rowProblems}
         />
       </td>
-      <td className={cn(TABLE_CELL_CLASS, "min-w-36")}>
+      <td className={cn(TABLE_CELL_CLASS, PHONE_LINE_CLASS, "sm:min-w-36")}>
         <SingleSelectField
           id={selectorId(`${idBase}-operator`, ...keys)}
           size="compact"
@@ -469,11 +477,11 @@ function ConditionRow({
           problems={operatorProblems}
         />
       </td>
-      <td className={cn(TABLE_CELL_CLASS, "min-w-56")}>
+      <td className={cn(TABLE_CELL_CLASS, PHONE_LINE_CLASS, "sm:min-w-56")}>
         {valueControl}
         {valueControl ? valueProblemText : null}
       </td>
-      <td className={cn(TABLE_CELL_CLASS, "w-0")}>
+      <td className={cn(TABLE_CELL_CLASS, PHONE_REMOVE_CLASS, "w-0")}>
         <IconButton
           id={selectorId(`${idBase}-remove`, ...keys)}
           label={t("label.remove")}
@@ -689,7 +697,7 @@ function OutputValuePicker({
       const parts =
         typeof value === "object" && !Array.isArray(value) ? value : {};
       return (
-        <div className="grid gap-2 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {spec.parts.map((part) => (
             <label key={part.id}>
               <Label className="mb-2 block">{t(part.labelKey)}</Label>
@@ -757,7 +765,12 @@ function OutputRow({
   const showValue = chosen && output.value.kind !== "flag";
 
   return (
-    <tr className={cn(chosen && "bg-[var(--scry-surfC)]")}>
+    <tr
+      className={cn(
+        "max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:items-center",
+        chosen && "bg-[var(--scry-surfC)]",
+      )}
+    >
       <td className="w-9 py-1.5 pr-1 pl-3 align-middle">
         <Checkbox
           id={checkboxId}
@@ -768,7 +781,7 @@ function OutputRow({
       </td>
       <td
         className={cn(
-          "w-52 py-1.5 pr-3 align-middle text-sm whitespace-nowrap",
+          "py-1.5 pr-3 align-middle text-sm sm:w-52 sm:whitespace-nowrap",
           blocked && "text-muted-foreground",
         )}
       >
@@ -776,7 +789,7 @@ function OutputRow({
           {help ? <HelpLabel label={label} help={help} /> : label}
         </label>
       </td>
-      <td className="py-1 pr-3 align-middle">
+      <td className="py-1 pr-3 align-middle max-sm:col-span-2 max-sm:pl-3 max-sm:empty:hidden">
         {!inVariant ? (
           <p
             id={selectorId(`${prefix}-action-scope`, output.id)}
@@ -886,8 +899,8 @@ function OutputChoiceRow({
   };
 
   return (
-    <tr className={cn(chosen && "bg-[var(--scry-surfC)]")}>
-      <td colSpan={3} className="py-1.5 pr-3 pl-3 align-middle">
+    <tr className={cn("max-sm:block", chosen && "bg-[var(--scry-surfC)]")}>
+      <td colSpan={3} className="py-1.5 pr-3 pl-3 align-middle max-sm:block">
         <div
           role="group"
           aria-label={members
@@ -996,10 +1009,10 @@ function ConditionList({
       <div className={BUILDER_TABLE_FRAME_CLASS}>
         <table
           id={selectorId(`${idBase}-table`, ...keys)}
-          className="w-full border-collapse"
+          className="w-full border-collapse max-sm:block"
         >
           {conditions.length > 0 ? (
-            <thead className="border-b border-[var(--scry-border3)]">
+            <thead className="border-b border-[var(--scry-border3)] max-sm:hidden">
               <tr>
                 <th className={TABLE_HEAD_CLASS}>
                   {t("settings.ruleBuilderFact")}
@@ -1016,7 +1029,7 @@ function ConditionList({
               </tr>
             </thead>
           ) : null}
-          <tbody className="divide-y divide-[var(--scry-border3)]">
+          <tbody className="divide-y divide-[var(--scry-border3)] max-sm:block">
             {conditions.map((condition, index) => (
               <ConditionRow
                 key={index}
@@ -1044,8 +1057,8 @@ function ConditionList({
                 }
               />
             ))}
-            <tr>
-              <td colSpan={4} className="px-1 py-1">
+            <tr className="max-sm:block">
+              <td colSpan={4} className="px-1 py-1 max-sm:block">
                 <Button
                   id={selectorId(`${idBase}-add`, ...keys)}
                   type="button"
@@ -1109,10 +1122,10 @@ function ActionRow({
   return (
     <tbody
       id={selectorId(`${prefix}-action-row`, index)}
-      className="border-b border-[var(--scry-border3)] last:border-b-0"
+      className="border-b border-[var(--scry-border3)] last:border-b-0 max-sm:block"
     >
-      <tr>
-        <td className={cn(TABLE_CELL_CLASS, "min-w-40")}>
+      <tr className={PHONE_ROW_CLASS}>
+        <td className={cn(TABLE_CELL_CLASS, "sm:min-w-40")}>
           <SingleSelectField
             id={selectorId(`${prefix}-action-subject`, index)}
             size="compact"
@@ -1129,7 +1142,7 @@ function ActionRow({
             }))}
           />
         </td>
-        <td className={cn(TABLE_CELL_CLASS, "min-w-52")}>
+        <td className={cn(TABLE_CELL_CLASS, PHONE_LINE_CLASS, "sm:min-w-52")}>
           <SingleSelectField
             id={selectorId(`${prefix}-action-output`, index)}
             size="compact"
@@ -1182,7 +1195,7 @@ function ActionRow({
             problems={rowProblems}
           />
         </td>
-        <td className={cn(TABLE_CELL_CLASS, "min-w-56")}>
+        <td className={cn(TABLE_CELL_CLASS, PHONE_LINE_CLASS, "sm:min-w-56")}>
           {output && output.value.kind !== "flag" ? (
             <OutputValuePicker
               schema={schema}
@@ -1203,7 +1216,7 @@ function ActionRow({
             />
           ) : null}
         </td>
-        <td className={cn(TABLE_CELL_CLASS, "w-0")}>
+        <td className={cn(TABLE_CELL_CLASS, PHONE_REMOVE_CLASS, "w-0")}>
           <IconButton
             id={selectorId(`${prefix}-action-remove`, index)}
             label={t("label.remove")}
@@ -1216,9 +1229,9 @@ function ActionRow({
           </IconButton>
         </td>
       </tr>
-      <tr>
+      <tr className="max-sm:block">
         {/* Indented under its action: these narrow this action alone. */}
-        <td colSpan={4} className="px-2 pb-2 pl-8">
+        <td colSpan={4} className="px-2 pb-2 pl-8 max-sm:block max-sm:pl-3">
           {row.conditions.length > 0 ? (
             <ConditionList
               schema={schema}
@@ -1349,8 +1362,11 @@ export function RuleBuilder({
         </Label>
         {hasSubjects ? (
           <div className={BUILDER_TABLE_FRAME_CLASS}>
-            <table id={`${prefix}-actions`} className="w-full border-collapse">
-              <thead className="border-b border-[var(--scry-border3)]">
+            <table
+              id={`${prefix}-actions`}
+              className="w-full border-collapse max-sm:block"
+            >
+              <thead className="border-b border-[var(--scry-border3)] max-sm:hidden">
                 <tr>
                   <th className={TABLE_HEAD_CLASS}>
                     {t("settings.ruleBuilderActionSubject")}
@@ -1382,9 +1398,9 @@ export function RuleBuilder({
                   onChange={onChange}
                 />
               ))}
-              <tfoot className="border-t border-[var(--scry-border3)]">
-                <tr>
-                  <td colSpan={4} className="px-1 py-1">
+              <tfoot className="border-t border-[var(--scry-border3)] max-sm:block">
+                <tr className="max-sm:block">
+                  <td colSpan={4} className="px-1 py-1 max-sm:block">
                     <Button
                       id={`${prefix}-action-add`}
                       type="button"
@@ -1403,8 +1419,11 @@ export function RuleBuilder({
           </div>
         ) : (
           <div className={cn(BUILDER_TABLE_FRAME_CLASS, "max-w-3xl")}>
-            <table id={`${prefix}-outputs`} className="w-full border-collapse">
-              <tbody className="divide-y divide-[var(--scry-border3)]">
+            <table
+              id={`${prefix}-outputs`}
+              className="w-full border-collapse max-sm:block"
+            >
+              <tbody className="divide-y divide-[var(--scry-border3)] max-sm:block">
                 {outputTableRows(schema).map((row) =>
                   row.kind === "choice" ? (
                     <OutputChoiceRow

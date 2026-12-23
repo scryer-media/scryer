@@ -257,7 +257,7 @@ export function FacetSettingsSection({
                 )}
               >
                 {contentWidth === "reference" ? (
-                  <div className="grid gap-5 xl:grid-cols-[minmax(0,920px)_minmax(28rem,1fr)] 2xl:grid-cols-[minmax(0,920px)_minmax(42rem,1fr)] xl:items-start">
+                  <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,920px)_minmax(28rem,1fr)] 2xl:grid-cols-[minmax(0,920px)_minmax(42rem,1fr)] xl:items-start">
                     <div className="min-w-0">{pageContent}</div>
                     <aside
                       id={FACET_REFERENCE_SLOT_ID}

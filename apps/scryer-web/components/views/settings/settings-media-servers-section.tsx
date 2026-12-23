@@ -695,7 +695,7 @@ export function SettingsMediaServersSection({
               className="space-y-4"
               onSubmit={submitConnection}
             >
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <label>
                   <Label
                     className="mb-2 block"
@@ -979,7 +979,7 @@ export function SettingsMediaServersSection({
                               "uiText.theSelectedEmbyConnectUserMustBeALocalAdministratorForSetup",
                             )}
                           </p>
-                          <div className="grid gap-3 md:grid-cols-2">
+                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                             <label>
                               <Label
                                 className="mb-2 block"
@@ -1151,7 +1151,7 @@ export function SettingsMediaServersSection({
                       </ToggleGroupItem>
                     </ToggleGroup>
                   ) : null}
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     {(draft.provider === "JELLYFIN" &&
                       draft.jellyfinCredentialMode === "apiKey") ||
                     (draft.provider === "EMBY" &&
@@ -1335,7 +1335,7 @@ export function SettingsMediaServersSection({
                   <div className="font-medium">
                     {t("settings.mediaServerAuthCapabilities")}
                   </div>
-                  <div className="grid gap-3 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <label
                       className={cn(
                         "flex items-center gap-3",
@@ -1495,7 +1495,7 @@ export function SettingsMediaServersSection({
                 </div>
               ) : null}
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   id="settings-media-server-save"
                   type="submit"

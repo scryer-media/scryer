@@ -145,7 +145,7 @@ export function QualityDecisionOrderEditor({
         </span>
       </summary>
       <div className={`${SECTION_BODY_CLASS} space-y-4`}>
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
           <ol className={LIST_CLASS} data-reorder-list={PIPELINE_LIST}>
             {pipeline.map((gate, index) => {
               const label = decisionGateLabel(gate, t);

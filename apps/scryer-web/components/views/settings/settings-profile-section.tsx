@@ -813,7 +813,7 @@ export function SettingsProfileSection({
             </div>
           ) : totpStatus?.enabled ? (
             <div className={`${PANEL_INSET_CLASS} space-y-3 p-4`}>
-              <div className="grid gap-2 text-sm text-[var(--scry-muted3)] sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 text-sm text-[var(--scry-muted3)] sm:grid-cols-3">
                 <div>
                   <span className="text-[var(--scry-ink2)]">
                     {t("profile.totpEnabledAt")}:{" "}
@@ -839,7 +839,7 @@ export function SettingsProfileSection({
                   <div className="mb-2 text-sm font-medium">
                     {t("profile.totpRecoveryCodes")}
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {totpRecoveryCodes.map((code) => (
                       <code
                         id={selectorId(
@@ -1199,7 +1199,7 @@ export function SettingsProfileSection({
                 </div>
               )}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="profile-link-jellyfin-username">
                   {t("profile.linkAccountUsername")}
@@ -1341,7 +1341,7 @@ export function SettingsProfileSection({
                 </Button>
               </div>
             ) : null}
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="profile-link-emby-username">
                   {linkAccountEmbyMode === "CONNECT"

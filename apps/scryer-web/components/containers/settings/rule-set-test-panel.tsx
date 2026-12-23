@@ -524,7 +524,7 @@ export function RuleSetTestPanel({
               />
             </div>
           )}
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div>
               <Label className="mb-1 block">{t("uiText.libraryTitle")}</Label>
               <TitleAutocompletePicker
@@ -632,7 +632,7 @@ export function RuleSetTestPanel({
                   <p className="text-xs text-muted-foreground">
                     {t("settings.ruleTestListingFactsHelp")}
                   </p>
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div>
                       <p
                         id="settings-rule-test-listing-protocol"
@@ -790,7 +790,7 @@ export function RuleSetTestPanel({
             className="mt-3 space-y-3 rounded border border-border p-3"
             aria-live="polite"
           >
-            <div className="grid items-start gap-4 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-6">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-6">
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   {[

@@ -502,7 +502,7 @@ export function CatalogFiltersPanel({
           </div>
         ) : null}
 
-        <div className="grid gap-x-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
           <div className="mb-4 min-w-0">
             <FilterLabel
               icon={

@@ -163,7 +163,7 @@ export function TranscodeWorkerDetail({
         </ul>
       ) : null}
       {checkIn ? (
-        <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
           <Fact
             label={t("transcoding.workers.runtime")}
             value={t(`transcoding.workers.runtime.${checkIn.runtime}`)}

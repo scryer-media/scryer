@@ -290,7 +290,10 @@ export function LifecycleInstanceSwitches({
     );
   }
   return (
-    <div id="settings-lifecycle-switches" className="grid gap-3 md:grid-cols-2">
+    <div
+      id="settings-lifecycle-switches"
+      className="grid grid-cols-1 gap-3 md:grid-cols-2"
+    >
       {INSTANCE_SWITCHES.map(({ key, label, help }) => (
         <div
           key={key}
@@ -415,7 +418,7 @@ function candidateHasDetail(candidate: LifecycleCandidate): boolean {
 function CandidateDetail({ candidate }: { candidate: LifecycleCandidate }) {
   const t = useTranslate();
   return (
-    <div className="grid gap-4 py-1 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 py-1 md:grid-cols-2">
       <div className="space-y-1.5">
         <p className="text-xs font-medium text-[var(--scry-muted)]">
           {t("settings.lifecyclePreviewColReasons")}

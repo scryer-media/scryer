@@ -689,7 +689,7 @@ function RequestPreviewPanel({
       help={t("settings.requestPreviewSubtitle")}
     >
       <div className={FORM_SHELL}>
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-1.5">
             <label
               htmlFor="settings-request-preview-rule"
@@ -725,7 +725,7 @@ function RequestPreviewPanel({
           />
         </div>
 
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <LibrarySingleSelect
             id="settings-request-preview-library"
             label={t("settings.requestPreviewLibrary")}
@@ -763,7 +763,7 @@ function RequestPreviewPanel({
           />
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <SingleSelectField
             id="settings-request-preview-lease-mode"
             label={t("settings.requestPreviewLease")}
@@ -1509,7 +1509,7 @@ export function SettingsRequestRulesSection({
                 className="space-y-3"
                 onSubmit={submitRuleSet}
               >
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <label>
                     <Label className="mb-2 block">{t("label.name")}</Label>
                     <Input
@@ -1614,7 +1614,7 @@ export function SettingsRequestRulesSection({
                   </p>
                 ) : null}
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     id="settings-request-rule-save"
                     type="submit"

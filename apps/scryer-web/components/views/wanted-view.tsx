@@ -2082,7 +2082,7 @@ function PendingReleasesCard({
                               colSpan={12}
                               className="bg-background/30 p-4"
                             >
-                              <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                              <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
                                 <div>
                                   <span className="block text-muted-foreground">
                                     {t(

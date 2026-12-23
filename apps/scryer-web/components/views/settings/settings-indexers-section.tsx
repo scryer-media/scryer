@@ -499,7 +499,7 @@ function ManagedIndexerRateLimitsForm({
           placeholder={t("form.indexerMaxQueriesPerMinutePlaceholder")}
         />
       </label>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"
           variant="outline"
@@ -686,7 +686,7 @@ export function ProviderConfigFieldGroup({
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {fields
           .filter((field) => field.fieldType !== "BOOL")
           .map((field) => {
@@ -2189,7 +2189,7 @@ export function SettingsIndexersSection({
                       className="space-y-3"
                       onSubmit={submitIndexer}
                     >
-                      <div className="grid gap-3 md:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <label>
                           <Label
                             className="mb-2 block"
@@ -2435,7 +2435,7 @@ export function SettingsIndexersSection({
                         ) : null}
                       </div>
 
-                      <div className="grid gap-3 md:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         {!isManagedSyncProvider ? (
                           <ProxyAssignmentSelect
                             selectId="settings-indexer-proxy-select"
@@ -2623,7 +2623,7 @@ export function SettingsIndexersSection({
                           </label>
                         </div>
                       ) : null}
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button
                           id="settings-indexer-save"
                           type="submit"

@@ -2518,7 +2518,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                 title={t("settings.audioLanguagePreferences")}
                 description={t("settings.libraryAudioLanguagePreferencesHelp")}
               >
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label>{t("settings.audioPreferredLanguages")}</Label>
                     <PreferredAudioLanguageList

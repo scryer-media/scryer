@@ -949,7 +949,7 @@ export function SettingsNotificationsSection({
                 className="space-y-3"
                 onSubmit={submitChannel}
               >
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <label>
                     <Label
                       className="mb-2 block"
@@ -1031,7 +1031,7 @@ export function SettingsNotificationsSection({
 
                 {selectedProviderFields.length > 0 ? (
                   <div className="space-y-3">
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       {selectedProviderFields
                         .filter((f) => f.fieldType !== "BOOL")
                         .map((field) => (
@@ -1086,7 +1086,7 @@ export function SettingsNotificationsSection({
                   <span className="text-sm">{t("label.enabled")}</span>
                 </label>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     id="settings-notification-channel-save"
                     type="submit"
@@ -1334,7 +1334,7 @@ export function SettingsNotificationsSection({
                 className="space-y-3"
                 onSubmit={submitSubscription}
               >
-                <div className="grid gap-3 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <label>
                     <Label className="mb-2 block">
                       {t("settings.notificationEventType")}
@@ -1521,7 +1521,7 @@ export function SettingsNotificationsSection({
                   <span className="text-sm">{t("label.enabled")}</span>
                 </label>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     id="settings-notification-subscription-save"
                     type="submit"

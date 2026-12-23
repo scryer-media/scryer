@@ -462,7 +462,7 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
           <Plus className="h-4 w-4" />
           {t("transcoding.settings.addWindow")}
         </Button>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {dirty ? (
             <Button
               id="settings-transcoding-reset-schedule"

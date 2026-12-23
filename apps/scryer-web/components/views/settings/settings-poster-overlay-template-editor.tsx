@@ -350,7 +350,7 @@ export function SettingsPosterOverlayTemplateEditor({
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,340px)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,340px)]">
         <div className="min-w-0 space-y-4">
           {elements ? (
             <>
@@ -1272,7 +1272,7 @@ function BadgeConditionFields({
   if (!condition) {
     return (
       <div className="space-y-1.5">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor={id("show")}>
               {t("settings.overlays.showWhen")}
@@ -1415,7 +1415,7 @@ function BadgeConditionFields({
       </div>
 
       {condition.field && options ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor={id("show")}>
               {t("settings.overlays.showWhen")}
@@ -1471,7 +1471,7 @@ function BadgeConditionFields({
       ) : null}
 
       {valueToken ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <EditionValuesField
             toToken={valueToken}
             id={id("show")}

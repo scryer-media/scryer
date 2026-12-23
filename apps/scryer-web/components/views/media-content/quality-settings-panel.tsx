@@ -251,7 +251,7 @@ export function QualitySettingsPanel({
                 ariaLabel={t("facetSettings.scoringBehavior")}
               />
             </Label>
-            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {traits.map((traitKey) => (
                 <li
                   key={traitKey}

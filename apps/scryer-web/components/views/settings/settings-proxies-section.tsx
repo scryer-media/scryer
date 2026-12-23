@@ -546,7 +546,7 @@ export function SettingsProxiesSection({
               className="flex flex-col gap-3"
               onSubmit={submitProxy}
             >
-              <div className="grid gap-3 md:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1.4fr)_10rem_auto]">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1.4fr)_10rem_auto]">
                 <label>
                   <Label
                     className="mb-2 h-5"
@@ -794,7 +794,7 @@ export function SettingsProxiesSection({
               {acceptsCredentials || acceptsRemoteDns ? (
                 <div
                   id="settings-indexer-proxy-transport-fields"
-                  className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                  className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
                 >
                   {acceptsCredentials ? (
                     <>
@@ -997,7 +997,7 @@ export function SettingsProxiesSection({
                   </label>
                   {/* Every tunnel requires a key. Paste a replacement to rotate it. */}
                   {showPassphrase ? (
-                    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                       <label>
                         <Label
                           className="mb-2 block"
@@ -1032,7 +1032,7 @@ export function SettingsProxiesSection({
                   ) : null}
                   {acceptsWireguardFields ? (
                     <>
-                      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                         <label>
                           <Label
                             className="mb-2 block"
@@ -1123,7 +1123,7 @@ export function SettingsProxiesSection({
                           ) : null}
                         </div>
                       </div>
-                      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                         <label>
                           <Label
                             className="mb-2 block"
@@ -1182,7 +1182,7 @@ export function SettingsProxiesSection({
                           />
                         </label>
                       </div>
-                      <div className="grid gap-3 md:grid-cols-[10rem_10rem_minmax(0,1fr)]">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-[10rem_10rem_minmax(0,1fr)]">
                         <label>
                           <Label
                             className="mb-2 block"

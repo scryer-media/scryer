@@ -261,7 +261,7 @@ export function CatalogActionDialogSummary({
           />
         </>
       ) : null}
-      <div className="grid gap-5 sm:grid-cols-[minmax(120px,180px)_1fr] sm:gap-7">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-[minmax(120px,180px)_1fr] sm:gap-7">
         <div className="mx-auto aspect-[2/3] w-36 overflow-hidden rounded-xl border border-border/80 bg-muted shadow-2xl sm:mx-0 sm:w-full">
           {posterUrl ? (
             <TitlePoster

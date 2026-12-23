@@ -616,7 +616,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
             : "rounded-lg bg-card/55 px-4 py-4",
         )}
       >
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div className="min-w-0 space-y-3">
             {/* The path wraps, so the icon sits beside its first line. */}
             <div className="flex items-start gap-2.5">

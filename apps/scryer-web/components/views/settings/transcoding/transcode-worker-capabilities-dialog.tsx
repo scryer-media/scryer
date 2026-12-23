@@ -343,7 +343,7 @@ function TranscodeCapabilitiesDialog<Result>({
               <span className={TERM_CLASS}>
                 {t("transcoding.capabilities.libraries")}
               </span>
-              <ul className="grid gap-x-4 text-xs sm:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-x-4 text-xs sm:grid-cols-2">
                 {build.libraries.map((library) => {
                   const built = libVersion(library.built);
                   const linked = libVersion(library.linked);

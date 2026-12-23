@@ -1153,7 +1153,7 @@ export function SettingsQualityProfilesSection({
                 <div
                   className={`${QUALITY_EDITOR_SECTION_BODY_CLASS} space-y-4`}
                 >
-                  <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
                     <div>
                       <Label className="mb-2 block text-[var(--scry-ink2)]">
                         {t("qualityProfile.qualityPreference")}
@@ -1639,7 +1639,7 @@ export function SettingsQualityProfilesSection({
                   </details>
 
                   {/* Pack thresholds */}
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <label className="space-y-2">
                       <Label className="inline-flex items-center gap-2">
                         {t("qualityProfile.minMissingEpisodesForPack")}
@@ -1734,7 +1734,7 @@ export function SettingsQualityProfilesSection({
                         />
                       </span>
                     </label>
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       <label className="space-y-2">
                         <Label className="inline-flex items-center gap-2">
                           {t("qualityProfile.cutoffTier")}
@@ -2105,7 +2105,7 @@ export function SettingsQualityProfilesSection({
                   <Label className="text-[var(--scry-ink2)]">
                     {qualityCategoryLabels[scopeId]}
                   </Label>
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <Select
                       value={categoryQualityProfileDrafts[scopeId]}
                       onValueChange={(v) =>

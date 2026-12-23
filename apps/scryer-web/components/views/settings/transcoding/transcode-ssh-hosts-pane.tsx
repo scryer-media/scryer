@@ -874,7 +874,7 @@ export function TranscodeSshHostsPane({
             }
             help={t("transcoding.sshHosts.dialogHelp")}
           >
-            <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+            <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
               <div className="min-w-0 space-y-2">
                 <Label htmlFor="settings-transcoding-ssh-host-name">
                   {t("label.name")}

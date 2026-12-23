@@ -861,8 +861,8 @@ export function SystemView({
         title={t("uiText.serviceHealth")}
         description={scryerVersion ? `Scryer v${scryerVersion}` : "\u00a0"}
       >
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <div className={`${PANEL_INSET_CLASS} sm:min-h-[138px] p-4`}>
               <div className="mb-3 flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
@@ -1033,7 +1033,7 @@ export function SystemView({
         </p>
         {indexerStats === null ? (
           <div
-            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
             aria-hidden="true"
           >
             {[0, 1, 2].map((item) => (
@@ -1190,7 +1190,7 @@ export function SystemView({
         <p className={`mb-3 text-sm ${SYSTEM_MUTED_TEXT_CLASS}`}>
           {t("system.sourcesSupport")}
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {DATA_SOURCES.map((source) => (
             <div key={source.href} className={`${PANEL_INSET_CLASS} p-4`}>
               <a

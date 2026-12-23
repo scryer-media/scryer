@@ -736,7 +736,7 @@ export function SettingsSubtitleProvidersSection({
               }
               bodyClassName="space-y-4"
             >
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <label>
                   <Label className="mb-2 block text-[var(--scry-ink2)]">
                     {t("settings.subtitleProviderType")}
@@ -857,7 +857,7 @@ export function SettingsSubtitleProvidersSection({
               </div>
 
               {selectedProviderFields.length > 0 ? (
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {selectedProviderFields.map((field) => (
                     <DynamicSubtitleConfigField
                       key={`${normalizedProviderType}:${field.key}`}

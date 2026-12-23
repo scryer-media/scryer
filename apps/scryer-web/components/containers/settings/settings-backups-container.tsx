@@ -966,7 +966,7 @@ export function SettingsBackupsContainer() {
           }
           bodyClassName="space-y-4"
         >
-          <div className="grid gap-4 md:grid-cols-2 md:items-stretch xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-stretch xl:grid-cols-3">
             <div className={`flex h-full flex-col p-4 ${PANEL_INSET_CLASS}`}>
               <Label
                 htmlFor="auto-backups-time"
