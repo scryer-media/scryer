@@ -1011,43 +1011,26 @@ impl AppUseCase {
                     "{unavailable} is not available right now, so this operation stays interrupted and can be resumed once it is back"
                 )
             };
-            // The one refusal that changes the row: the reason goes onto it,
-            // with the `root_unavailable` code, so Activity can say why the
-            // operation is sitting there instead of "Moving" with nothing
-            // moving. The state is untouched — it stays interrupted — and a
-            // write failure is logged rather than raised, because the decline
-            // itself is the answer this caller needs.
-            if !operation.state.is_terminal()
-                && let Err(error) = self
-                    .services
-                    .library
-                    .location_operations
-                    .update_location_operation_progress(&LocationOperationProgress {
-                        operation_id: operation.id.clone(),
-                        state: operation.state,
-                        counters: operation.counters,
-                        verification_fallback_count: operation.verification_fallback_count,
-                        detail: Some(reason.clone()),
-                        clear_detail: false,
-                        reason_code: Some(LocationReasonCode::RootUnavailable),
-                        started_at: operation.started_at,
-                        completed_at: None,
-                    })
-                    .await
-            {
-                tracing::warn!(
-                    operation_id = %operation_id,
-                    error = %error,
-                    "could not record why an interrupted location operation was not resumed"
-                );
-            }
+            self.record_resume_refusal(&operation, &reason, LocationReasonCode::RootUnavailable)
+                .await;
             return Ok(LocationResumeDecision::not_resumable(reason));
         }
 
         // Nothing has been reopened or moved yet, so the operation stays as it
         // was found and can be resumed by a version that reads every title.
-        if let Some(tail) = plan.root_change.as_ref() {
-            self.refuse_resume_over_unreadable_titles(tail).await?;
+        if let Some(tail) = plan.root_change.as_ref()
+            && let Some(held) = self.unreadable_titles_holding_resume(tail).await?
+        {
+            let reason = if operation.state.is_terminal() {
+                format!("{held}, so this operation cannot be retried by this version")
+            } else {
+                format!(
+                    "{held}, so this operation stays interrupted and can be resumed by a version that reads them"
+                )
+            };
+            self.record_resume_refusal(&operation, &reason, LocationReasonCode::UnreadableTitles)
+                .await;
+            return Ok(LocationResumeDecision::not_resumable(reason));
         }
 
         // A retry reopens the terminal row now that every refusal is behind
@@ -1087,6 +1070,45 @@ impl AppUseCase {
             .await?;
 
         Ok(LocationResumeDecision::Resume(Box::new(plan)))
+    }
+
+    /// Put the reason an interrupted operation was not resumed onto its row,
+    /// so Activity can say why the operation is sitting there instead of
+    /// "Moving" with nothing moving. The state is untouched, a terminal row
+    /// keeps the explanation it stopped with, and a write failure is logged
+    /// rather than raised: the decline itself is the answer the caller needs.
+    async fn record_resume_refusal(
+        &self,
+        operation: &LocationOperation,
+        reason: &str,
+        reason_code: LocationReasonCode,
+    ) {
+        if operation.state.is_terminal() {
+            return;
+        }
+        if let Err(error) = self
+            .services
+            .library
+            .location_operations
+            .update_location_operation_progress(&LocationOperationProgress {
+                operation_id: operation.id.clone(),
+                state: operation.state,
+                counters: operation.counters,
+                verification_fallback_count: operation.verification_fallback_count,
+                detail: Some(reason.to_string()),
+                clear_detail: false,
+                reason_code: Some(reason_code),
+                started_at: operation.started_at,
+                completed_at: None,
+            })
+            .await
+        {
+            tracing::warn!(
+                operation_id = %operation.id,
+                error = %error,
+                "could not record why an interrupted location operation was not resumed"
+            );
+        }
     }
 
     /// Boot hook, first half: let go of ownership claims whose operation has

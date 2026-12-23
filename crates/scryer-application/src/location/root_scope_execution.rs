@@ -861,6 +861,25 @@ impl AppUseCase {
         library_id: &str,
         root_ids: impl Iterator<Item = &str>,
     ) -> AppResult<()> {
+        match self
+            .unreadable_titles_on_roots(library_id, root_ids)
+            .await?
+        {
+            None => Ok(()),
+            Some(held) => Err(AppError::LocationRootRefused {
+                message: format!("{held}, so the root cannot be changed"),
+                code: crate::location::root_scope::RootScopeTitleRefusal::UnreadableTitles.as_str(),
+            }),
+        }
+    }
+
+    /// How many titles on these roots have a facet that cannot be read, in
+    /// words, or `None` when there are none.
+    async fn unreadable_titles_on_roots(
+        &self,
+        library_id: &str,
+        root_ids: impl Iterator<Item = &str>,
+    ) -> AppResult<Option<String>> {
         let counts = self
             .services
             .catalog
@@ -870,24 +889,20 @@ impl AppUseCase {
         let held = root_ids
             .filter_map(|root_id| counts.get(root_id))
             .sum::<i64>();
-        if held == 0 {
-            return Ok(());
-        }
-        Err(AppError::LocationRootRefused {
-            message: format!(
-                "{held} title(s) under this root have a media type this version of Scryer cannot read, so the root cannot be changed"
-            ),
-            code: crate::location::root_scope::RootScopeTitleRefusal::UnreadableTitles.as_str(),
-        })
+        Ok((held != 0).then(|| {
+            format!(
+                "{held} title(s) under this root have a media type this version of Scryer cannot read"
+            )
+        }))
     }
 
-    /// The same refusal for an operation that is about to be resumed: the
+    /// The same question for an operation that is about to be resumed: the
     /// titles its stored plan names may have become unreadable since.
-    pub(super) async fn refuse_resume_over_unreadable_titles(
+    pub(super) async fn unreadable_titles_holding_resume(
         &self,
         tail: &RootScopeTail,
-    ) -> AppResult<()> {
-        self.refuse_unreadable_titles_on_roots(
+    ) -> AppResult<Option<String>> {
+        self.unreadable_titles_on_roots(
             &tail.library_id,
             std::iter::once(tail.root_id.as_str()).chain(
                 tail.consolidation

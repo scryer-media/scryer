@@ -1215,8 +1215,23 @@ async fn an_interrupted_root_change_is_not_resumed_over_an_unreadable_title() {
     let on_disk = root_removal_disk_snapshot(fixture.temp.path());
     fixture.app = with_unreadable_title(&fixture.app, &fixture.library_id, &fixture.root_id).await;
 
-    let resumed = fixture.app.resume_location_operation(operation_id).await;
-    assert_refused_over_unreadable_titles(&resumed.expect_err("the resume is refused"));
+    let resumed = fixture
+        .app
+        .resume_location_operation(operation_id)
+        .await
+        .expect("a held root is a decision, not an error");
+    assert_matches!(
+        resumed,
+        crate::location::operations::LocationResumeDecision::NotResumable(_)
+    );
+    assert_eq!(
+        fixture
+            .app
+            .resume_interrupted_location_operations()
+            .await
+            .expect("boot resume"),
+        0
+    );
 
     let operation = fixture
         .app
@@ -1224,10 +1239,25 @@ async fn an_interrupted_root_change_is_not_resumed_over_an_unreadable_title() {
         .await
         .expect("read the operation")
         .expect("the operation is kept");
-    assert_eq!(operation, stopped);
+    assert_eq!(operation.state, stopped.state);
+    assert_eq!(operation.counters, stopped.counters);
+    assert_eq!(operation.job_run_id, stopped.job_run_id);
+    assert_eq!(
+        operation.reason_code,
+        Some(crate::location::model::LocationReasonCode::UnreadableTitles)
+    );
+    assert!(operation.detail.is_some(), "the row says why it waits");
     assert_eq!(root_removal_disk_snapshot(fixture.temp.path()), on_disk);
     assert_eq!(
         fixture.root().await.path,
         fixture.source().to_string_lossy()
+    );
+    assert_eq!(
+        fixture
+            .app
+            .abandon_location_operation(&fixture.user, operation_id)
+            .await
+            .expect("abandon is a decision, not an error"),
+        crate::location::operations::LocationAbandonDecision::Abandoned
     );
 }
