@@ -8052,6 +8052,7 @@ mod tests {
             item.target_key = target_key.to_string();
             item.target_kind = target_kind.to_string();
             item.content_type = Some(content_type.to_string());
+            item.poster_url = Some("https://example.invalid/poster.jpg".to_string());
             item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
                 subject_key: "tmdb:movie:1".to_string(),
                 title_id: Some("library-title-1".to_string()),

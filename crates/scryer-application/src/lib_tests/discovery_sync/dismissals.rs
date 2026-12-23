@@ -375,10 +375,25 @@ async fn more_like_this_and_neighbours_leave_out_dismissed_titles_for_that_viewe
     source.library_id = library_id.clone();
     titles.store.lock().await.push(source);
     let related = ["tmdb:movie:605", "tmdb:movie:606"];
+    let name = |key: &str| match key {
+        "tmdb:movie:605" => "Synthetic Related Movie",
+        _ => "Synthetic Other Movie",
+    };
+    // Grouped, so the answer is cached at once.
     *gateway.title_recommendation_results.lock().await = related
         .iter()
-        .map(|key| neighbor_discovery_title(key, key))
+        .map(|key| DiscoveryTitle {
+            group_id: Some(0),
+            ..neighbor_discovery_title(key, name(key))
+        })
         .collect();
+    *gateway.title_recommendation_groups.lock().await = vec![crate::DiscoveryRelatedGroup {
+        id: 0,
+        label_key: None,
+        label: "Drama".to_string(),
+        medoid: related[0].to_string(),
+        size: 2,
+    }];
     let mut stored = related
         .iter()
         .map(|key| {
@@ -387,7 +402,7 @@ async fn more_like_this_and_neighbours_leave_out_dismissed_titles_for_that_viewe
                 "related-run",
                 None,
                 key,
-                key,
+                name(key),
                 "movie",
                 90.0,
                 &["Drama"],
