@@ -124,7 +124,7 @@ export function ConfirmDialog({
                   {children}
                 </div>
               ) : null}
-              <div className="flex shrink-0 flex-wrap justify-end gap-2">
+              <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
                 <Button
                   id={cancelButtonId}
                   type="button"
