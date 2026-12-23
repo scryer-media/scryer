@@ -111,7 +111,7 @@ pub use links::{
 };
 pub use mark::{Drift, EntryAlias, Holding, Mark, Pair, Sameness, Witness};
 pub use network::{
-    DEFAULT_SHARE_PORT, NETWORK_ROOT, NetworkShare, ShareAddressRefused, ShareProblem,
+    DEFAULT_SHARE_PORT, FoundServer, NETWORK_ROOT, NetworkShare, ShareAddressRefused, ShareProblem,
 };
 pub use place::{
     CannotLink, Done, Doubt, Fallback, FreeNameMove, Leftover, LinkAfter, LinkProof, LinkProven,

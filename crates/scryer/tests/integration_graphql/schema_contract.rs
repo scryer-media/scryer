@@ -967,8 +967,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // The stored network shares: 274->275.
     assert!(query_field_names.contains(&"networkShares"));
+    // The file servers found on the local network: 275->276.
+    assert!(query_field_names.contains(&"localNetworkServers"));
     assert_eq!(
-        query_field_count, 275,
+        query_field_count, 276,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2200,9 +2202,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // The search for file servers adds `LocalNetworkServer`: 1411->1412.
+    assert!(public_type_names.contains(&"LocalNetworkServer"));
     assert_eq!(
         public_types.len(),
-        1411,
+        1412,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2373,7 +2377,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"InteractiveReleaseSearchProfileResultsPayload"));
     // The media file page and the chosen files delete: 729->736.
     // Network shares add three: 736->739.
-    assert_eq!(kind_count("OBJECT"), 739);
+    // LocalNetworkServer: 739->740.
+    assert_eq!(kind_count("OBJECT"), 740);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

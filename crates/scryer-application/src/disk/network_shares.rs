@@ -23,6 +23,9 @@ pub const NETWORK_SHARE_LIMIT: usize = 64;
 /// The most share names a server's listing is read to.
 const SERVER_SHARE_LIMIT: usize = 512;
 
+/// How long one search of the local network listens for servers.
+const SERVER_SEARCH: std::time::Duration = std::time::Duration::from_secs(3);
+
 /// A stored share. The password is held in the clear in memory and
 /// encrypted at rest.
 #[derive(Clone, PartialEq, Eq)]
@@ -304,6 +307,21 @@ pub struct NetworkShareSpace {
     pub available_bytes: u64,
 }
 
+/// An SMB server that answered a search of the local network. Any machine
+/// can claim any name, so it is shown and dialled only when chosen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FoundNetworkServer {
+    /// The name the server gave, when it gave a usable one.
+    pub name: Option<String>,
+    /// The address to dial it at: the first it was heard from.
+    pub address: String,
+    /// Every address it was heard from, at most eight.
+    pub addresses: Vec<String>,
+    pub port: u16,
+    pub workgroup: Option<String>,
+    pub domain: Option<String>,
+}
+
 /// Where stored shares are kept.
 #[async_trait]
 pub trait NetworkShareRepository: Send + Sync {
@@ -417,6 +435,29 @@ impl AppUseCase {
             .await?;
         let record = self.stored_network_share(id).await?;
         check(record.described().map_err(refuse)?).await
+    }
+
+    /// The SMB servers that answer on the local network, named ones first.
+    /// One search takes about three seconds and dials nothing.
+    pub async fn find_network_servers(&self, actor: &User) -> AppResult<Vec<FoundNetworkServer>> {
+        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await?;
+        let found = ask(|| Disk::find_network_servers(SERVER_SEARCH)).await?;
+        Ok(found
+            .into_iter()
+            .filter_map(|server| {
+                let addresses: Vec<String> =
+                    server.addresses.iter().map(ToString::to_string).collect();
+                Some(FoundNetworkServer {
+                    name: server.name,
+                    address: addresses.first()?.clone(),
+                    addresses,
+                    port: server.port,
+                    workgroup: server.workgroup,
+                    domain: server.domain,
+                })
+            })
+            .collect())
     }
 
     /// The names of the shares a server offers the account.

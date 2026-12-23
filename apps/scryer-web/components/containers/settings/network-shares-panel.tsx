@@ -8,14 +8,13 @@ import { Label } from "@/components/ui/label";
 import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import {
-  addNetworkShareMutation,
   checkStoredNetworkShareMutation,
-  listNetworkServerSharesMutation,
   networkSharesQuery,
   removeNetworkShareMutation,
   updateNetworkShareAccountMutation,
 } from "@/lib/graphql/network-shares";
 import { useAuth } from "@/lib/hooks/use-auth";
+import { NetworkShareSetup } from "./network-share-setup";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 import { APP_PERMISSIONS, hasAppPermission } from "@/lib/utils/permissions";
@@ -37,7 +36,7 @@ type ShareSpace = {
 };
 
 type Draft = {
-  /** The stored share whose account is being changed; null when adding. */
+  /** The stored share whose account is being changed. */
   id: string | null;
   host: string;
   port: string;
@@ -59,18 +58,6 @@ const EMPTY_DRAFT: Draft = {
   requireEncryption: false,
 };
 
-function shareInput(draft: Draft) {
-  return {
-    host: draft.host.trim(),
-    port: draft.port ? Number(draft.port) : null,
-    share: draft.share.trim(),
-    username: draft.username,
-    password: draft.password,
-    domain: draft.domain,
-    requireEncryption: draft.requireEncryption,
-  };
-}
-
 /**
  * The shares on other computers that Scryer connects to itself. A share's
  * files appear under its path, where a library or download folder may be put.
@@ -84,7 +71,7 @@ export function NetworkSharesPanel() {
     hasAppPermission(user, APP_PERMISSIONS.manageSystemSettings);
   const [shares, setShares] = React.useState<NetworkShare[] | null>(null);
   const [draft, setDraft] = React.useState<Draft | null>(null);
-  const [offered, setOffered] = React.useState<string[] | null>(null);
+  const [adding, setAdding] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [space, setSpace] = React.useState<Record<string, ShareSpace>>({});
   const [error, setError] = React.useState<string | null>(null);
@@ -136,55 +123,29 @@ export function NetworkSharesPanel() {
     setDraft((current) => (current ? { ...current, [key]: value } : current));
   }
 
-  const findShares = (current: Draft) =>
-    run("find", async () => {
+  const save = (current: Draft) =>
+    run("save", async () => {
+      if (!current.id) return;
       const result = await client
-        .mutation<{ listNetworkServerShares: string[] }>(
-          listNetworkServerSharesMutation,
-          { input: shareInput(current) },
+        .mutation<{ updateNetworkShareAccount: NetworkShare }>(
+          updateNetworkShareAccountMutation,
+          {
+            id: current.id,
+            input: {
+              username: current.username,
+              password: current.password || null,
+              domain: current.domain,
+              requireEncryption: current.requireEncryption,
+            },
+          },
         )
         .toPromise();
       if (result.error || !result.data) throw result.error;
-      setOffered(result.data.listNetworkServerShares);
-    });
-
-  const save = (current: Draft) =>
-    run("save", async () => {
-      if (current.id) {
-        const result = await client
-          .mutation<{ updateNetworkShareAccount: NetworkShare }>(
-            updateNetworkShareAccountMutation,
-            {
-              id: current.id,
-              input: {
-                username: current.username,
-                password: current.password || null,
-                domain: current.domain,
-                requireEncryption: current.requireEncryption,
-              },
-            },
-          )
-          .toPromise();
-        if (result.error || !result.data) throw result.error;
-        const changed = result.data.updateNetworkShareAccount;
-        setShares((list) =>
-          (list ?? []).map((share) =>
-            share.id === changed.id ? changed : share,
-          ),
-        );
-      } else {
-        const result = await client
-          .mutation<{ addNetworkShare: NetworkShare }>(
-            addNetworkShareMutation,
-            { input: shareInput(current) },
-          )
-          .toPromise();
-        if (result.error || !result.data) throw result.error;
-        const added = result.data.addNetworkShare;
-        setShares((list) => [...(list ?? []), added]);
-      }
+      const changed = result.data.updateNetworkShareAccount;
+      setShares((list) =>
+        (list ?? []).map((share) => (share.id === changed.id ? changed : share)),
+      );
       setDraft(null);
-      setOffered(null);
     });
 
   const check = (share: NetworkShare) =>
@@ -213,20 +174,19 @@ export function NetworkSharesPanel() {
     });
 
   if (!allowed) return null;
-  const editing = draft?.id != null;
   return (
     <Panel
       aria-labelledby={`${formId}-title`}
       title={<span id={`${formId}-title`}>{t("networkShares.title")}</span>}
       description={t("networkShares.help")}
       actions={
-        draft ? null : (
+        draft || adding ? null : (
           <Button
             size="sm"
             disabled={busy != null}
             onClick={() => {
               setError(null);
-              setDraft(EMPTY_DRAFT);
+              setAdding(true);
             }}
           >
             {t("networkShares.add")}
@@ -288,7 +248,7 @@ export function NetworkSharesPanel() {
                     disabled={busy != null}
                     onClick={() => {
                       setError(null);
-                      setOffered(null);
+                      setAdding(false);
                       setDraft({
                         ...EMPTY_DRAFT,
                         id: share.id,
@@ -335,7 +295,7 @@ export function NetworkSharesPanel() {
                 required
                 autoCapitalize="none"
                 spellCheck={false}
-                disabled={editing || busy != null}
+                disabled
                 onChange={(event) => update("host", event.target.value)}
               />
             </div>
@@ -347,7 +307,7 @@ export function NetworkSharesPanel() {
                 placeholder="445"
                 inputMode="numeric"
                 maxLength={5}
-                disabled={editing || busy != null}
+                disabled
                 onChange={(event) =>
                   update("port", event.target.value.replace(/\D+/g, ""))
                 }
@@ -377,7 +337,7 @@ export function NetworkSharesPanel() {
                 type="password"
                 value={draft.password}
                 maxLength={256}
-                placeholder={editing ? t("networkShares.passwordKeep") : ""}
+                placeholder={t("networkShares.passwordKeep")}
                 ignorePasswordManagers
                 disabled={busy != null}
                 onChange={(event) => update("password", event.target.value)}
@@ -409,47 +369,12 @@ export function NetworkSharesPanel() {
                   required
                   autoCapitalize="none"
                   spellCheck={false}
-                  disabled={editing || busy != null}
+                  disabled
                   onChange={(event) => update("share", event.target.value)}
                 />
-                {editing ? null : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy != null || !draft.host.trim()}
-                    onClick={() => void findShares(draft)}
-                  >
-                    {t(
-                      busy === "find"
-                        ? "networkShares.checking"
-                        : "networkShares.findShares",
-                    )}
-                  </Button>
-                )}
               </div>
             </div>
           </div>
-          {offered == null ? null : offered.length === 0 ? (
-            <p role="status" className="text-sm text-[var(--scry-muted)]">
-              {t("networkShares.noSharesFound")}
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {offered.map((name) => (
-                <Button
-                  key={name}
-                  type="button"
-                  size="sm"
-                  variant={name === draft.share ? "default" : "outline"}
-                  aria-pressed={name === draft.share}
-                  disabled={busy != null}
-                  onClick={() => update("share", name)}
-                >
-                  {name}
-                </Button>
-              ))}
-            </div>
-          )}
           <CheckboxField
             id={`${formId}-encryption`}
             label={t("networkShares.requireEncryption")}
@@ -464,9 +389,7 @@ export function NetworkSharesPanel() {
               {t(
                 busy === "save"
                   ? "networkShares.checking"
-                  : editing
-                    ? "label.save"
-                    : "networkShares.add",
+                  : "label.save",
               )}
             </Button>
             <Button
@@ -475,7 +398,6 @@ export function NetworkSharesPanel() {
               disabled={busy != null}
               onClick={() => {
                 setDraft(null);
-                setOffered(null);
                 setError(null);
               }}
             >
@@ -483,6 +405,15 @@ export function NetworkSharesPanel() {
             </Button>
           </div>
         </form>
+      ) : null}
+      {adding ? (
+        <NetworkShareSetup
+          onAdded={(share) => {
+            setShares((list) => [...(list ?? []), share]);
+            setAdding(false);
+          }}
+          onCancel={() => setAdding(false)}
+        />
       ) : null}
       {error ? (
         <p role="alert" className="text-sm text-red-400">

@@ -16769,6 +16769,38 @@ type ListUrlPatternPayload {
 }
 
 """
+An SMB server that answered a search of the local network. Any machine
+on the network can claim any name: show it, and send an account only to
+one the operator chose.
+"""
+type LocalNetworkServer {
+	"""
+	The name the server gave; null when it gave none.
+	"""
+	name: String
+	"""
+	The address to reach it at, as a network share's `host`.
+	"""
+	address: String!
+	"""
+	Every address it answered from. At most 8.
+	"""
+	addresses: [String!]!
+	"""
+	The port it serves shares on.
+	"""
+	port: Int!
+	"""
+	The workgroup it says it is in; null when it names none.
+	"""
+	workgroup: String
+	"""
+	The domain it says it is joined to; null when it names none.
+	"""
+	domain: String
+}
+
+"""
 One destination title an ambiguous identity points at, with what it shares.
 
 The ids alone cannot be chosen between; the name is what the user reads and
@@ -33066,6 +33098,14 @@ type QueryRoot {
 	Every network share, oldest first. At most 64.
 	"""
 	networkShares: [NetworkShare!]!
+	"""
+	The file servers that answer on the instance's local network, named
+	ones first. One search takes about three seconds, connects to none
+	of them, and finds nothing where the instance cannot reach the
+	network's multicast (a container on a bridge network, for one). At
+	most 256.
+	"""
+	localNetworkServers: [LocalNetworkServer!]!
 	"""
 	Whether the sign-in page offers single sign-on, and under which name. Null when it is not set up or turned off.
 	"""

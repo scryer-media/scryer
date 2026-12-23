@@ -132,6 +132,16 @@ async fn network_shares_need_the_system_settings_permission() {
     let listed = gql_with_token(&ctx, LIST, json!({}), &token).await;
     assert_graphql_field_denied(&listed, "networkShares");
 
+    // Searching the network is refused before any search starts.
+    let searched = gql_with_token(
+        &ctx,
+        "query { localNetworkServers { name address } }",
+        json!({}),
+        &token,
+    )
+    .await;
+    assert_graphql_field_denied(&searched, "localNetworkServers");
+
     let added = gql_with_token(
         &ctx,
         ADD,

@@ -24,6 +24,7 @@
 mod driver;
 mod failure;
 mod file;
+mod finding;
 mod mounting;
 
 use std::ffi::OsString;
@@ -39,6 +40,7 @@ pub(crate) use self::driver::Link;
 pub(crate) use self::failure::ShareFailure;
 use self::failure::{ShareUnsupported, UnusablePath};
 use self::failure::{failed, unsupported};
+pub(crate) use self::finding::find_servers;
 pub(crate) use self::mounting::{check, list_shares, problem_of};
 use super::backend::{
     ClaimedRenameFailed, DirEntries, DiskBackend, Extra, FolderHold, FolderOpen, HeldFolder,

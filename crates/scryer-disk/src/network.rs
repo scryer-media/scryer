@@ -12,7 +12,9 @@
 use std::fmt;
 use std::hint::black_box;
 use std::io;
+use std::net::IpAddr;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use super::Disk;
 use super::capacity::FilesystemSpace;
@@ -182,6 +184,22 @@ impl Drop for Secret {
     }
 }
 
+/// An SMB server that answered a search of the local network. Nothing
+/// about it is proven: it is shown, and dialled only when chosen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundServer {
+    /// The name the server gave, when it gave a usable one.
+    pub name: Option<String>,
+    /// One to eight addresses, in the order they were learned.
+    pub addresses: Vec<IpAddr>,
+    /// The port it serves SMB on.
+    pub port: u16,
+    /// The workgroup it says it is in.
+    pub workgroup: Option<String>,
+    /// The domain it says it is joined to.
+    pub domain: Option<String>,
+}
+
 /// Why a share cannot be used, as far as its operator can act on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, thiserror::Error)]
 pub enum ShareProblem {
@@ -333,6 +351,23 @@ impl Disk {
         #[cfg(not(feature = "smb"))]
         {
             let _ = share;
+            Err(ShareProblem::NotBuiltIn)
+        }
+    }
+
+    /// The SMB servers that answer on the local network within `listen`,
+    /// named ones first. Asked by mDNS and WS-Discovery over IPv4 on the
+    /// interface multicast leaves by; a machine with no such network finds
+    /// none. Blocking for about `listen`. Nothing is dialled, and what is
+    /// found is a suggestion: any machine can claim any name.
+    pub fn find_network_servers(listen: Duration) -> Result<Vec<FoundServer>, ShareProblem> {
+        #[cfg(feature = "smb")]
+        {
+            super::share::find_servers(listen)
+        }
+        #[cfg(not(feature = "smb"))]
+        {
+            let _ = listen;
             Err(ShareProblem::NotBuiltIn)
         }
     }

@@ -39,3 +39,13 @@ export const checkStoredNetworkShareMutation = `mutation CheckStoredNetworkShare
 export const listNetworkServerSharesMutation = `mutation ListNetworkServerShares($input: NetworkShareInput!) {
   listNetworkServerShares(input: $input)
 }`;
+
+export const localNetworkServersQuery = `query LocalNetworkServers {
+  localNetworkServers {
+    name
+    address
+    port
+    workgroup
+    domain
+  }
+}`;

@@ -1,7 +1,8 @@
 use async_graphql::{Context, ID, InputObject, Object, Result as GqlResult, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_application::disk::network_shares::{
-    NetworkShareAccount, NetworkShareDescription, NetworkShareRecord, NetworkShareSpace,
+    FoundNetworkServer, NetworkShareAccount, NetworkShareDescription, NetworkShareRecord,
+    NetworkShareSpace,
 };
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::Long;
@@ -131,6 +132,39 @@ pub struct RemoveNetworkSharePayload {
     id: ID,
 }
 
+/// An SMB server that answered a search of the local network. Any machine
+/// on the network can claim any name: show it, and send an account only to
+/// one the operator chose.
+#[derive(SimpleObject)]
+#[graphql(name = "LocalNetworkServer")]
+pub struct LocalNetworkServerPayload {
+    /// The name the server gave; null when it gave none.
+    name: Option<String>,
+    /// The address to reach it at, as a network share's `host`.
+    address: String,
+    /// Every address it answered from. At most 8.
+    addresses: Vec<String>,
+    /// The port it serves shares on.
+    port: i32,
+    /// The workgroup it says it is in; null when it names none.
+    workgroup: Option<String>,
+    /// The domain it says it is joined to; null when it names none.
+    domain: Option<String>,
+}
+
+impl From<FoundNetworkServer> for LocalNetworkServerPayload {
+    fn from(server: FoundNetworkServer) -> Self {
+        Self {
+            name: server.name,
+            address: server.address,
+            addresses: server.addresses,
+            port: i32::from(server.port),
+            workgroup: server.workgroup,
+            domain: server.domain,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct NetworkShareQueries;
 
@@ -146,6 +180,26 @@ impl NetworkShareQueries {
             .into_iter()
             .map(payload)
             .collect()
+    }
+
+    /// The file servers that answer on the instance's local network, named
+    /// ones first. One search takes about three seconds, connects to none
+    /// of them, and finds nothing where the instance cannot reach the
+    /// network's multicast (a container on a bridge network, for one). At
+    /// most 256.
+    async fn local_network_servers(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<LocalNetworkServerPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        Ok(app
+            .find_network_servers(&actor)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
     }
 }
 
