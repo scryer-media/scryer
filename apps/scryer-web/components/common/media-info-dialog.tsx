@@ -30,7 +30,14 @@ import {
   type MediaInfoFileDetails,
   type MediaInfoSection,
 } from "@/lib/utils/media-info-format";
-import { cn } from "@/lib/utils";
+import {
+  STACKED_BODY_CLASS,
+  STACKED_CELL_CLASS,
+  STACKED_HEADER_CLASS,
+  STACKED_NAME_CELL_CLASS,
+  STACKED_ROW_CLASS,
+  STACKED_TABLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 type Translate = (
   key: string,
@@ -89,21 +96,6 @@ const FILE_ROLE_KEYS: Record<string, string> = {
   primary: "mediaFile.primary",
   additional: "mediaFile.additional",
 };
-
-/**
- * Below `sm` a track table drops its header row and each row becomes a block
- * of lines, every cell showing its column's name beside the value.
- */
-const STACKED_TABLE_CLASS = "max-sm:block";
-const STACKED_HEADER_CLASS = "max-sm:hidden";
-const STACKED_BODY_CLASS = "max-sm:block";
-const STACKED_ROW_CLASS = "max-sm:block max-sm:py-2";
-const STACKED_CELL_CLASS =
-  "max-sm:[overflow-wrap:anywhere] max-sm:grid max-sm:grid-cols-[7rem_minmax(0,1fr)] max-sm:gap-3 max-sm:py-1 max-sm:before:font-medium max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]";
-const STACKED_NAME_CELL_CLASS = cn(
-  STACKED_CELL_CLASS,
-  "[overflow-wrap:anywhere] sm:min-w-32",
-);
 
 export function MediaInfoDialog({
   open,

@@ -54,7 +54,16 @@ import { permissionSources } from "@/lib/utils/permission-sources";
 import { userAccountBadges } from "@/lib/utils/user-account-origin";
 import { externalAccountProviderLabel } from "@/lib/constants/integration-providers";
 import { LoadingMark } from "@/components/common/loading-mark";
-import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import {
+  PANEL_INSET_CLASS,
+  STACKED_BODY_CLASS,
+  STACKED_CELL_CLASS,
+  STACKED_HEADER_CLASS,
+  STACKED_ROW_CLASS,
+  STACKED_SPAN_CELL_CLASS,
+  STACKED_TABLE_CLASS,
+  STACKED_WIDE_CELL_CLASS,
+} from "@/lib/utils/panel-styles";
 
 const USERS_INSET_CLASS = `${PANEL_INSET_CLASS} p-3`;
 /** Whether the element scrolls sideways, kept current as it resizes. */
@@ -521,9 +530,12 @@ export function SettingsUsersSection({
               id="settings-users-table"
               {...menuGesture}
               overflow="visible"
-              className="min-w-[1180px] table-fixed"
+              className={cn(
+                STACKED_TABLE_CLASS,
+                "table-fixed sm:min-w-[1180px]",
+              )}
             >
-              <TableHeader>
+              <TableHeader className={STACKED_HEADER_CLASS}>
                 <TableRow className={USERS_TABLE_HEADER_ROW_CLASS}>
                   <TableHead
                     className={cn("w-44", USERS_TABLE_HEADER_CELL_CLASS)}
@@ -561,12 +573,15 @@ export function SettingsUsersSection({
                   </TableActionsHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className={STACKED_BODY_CLASS}>
                 {settingsUsers.length === 0 ? (
-                  <TableRow>
+                  <TableRow className={STACKED_ROW_CLASS}>
                     <TableCell
                       colSpan={6}
-                      className="py-5 text-[var(--scry-muted3)]"
+                      className={cn(
+                        STACKED_SPAN_CELL_CLASS,
+                        "py-5 text-[var(--scry-muted3)]",
+                      )}
                     >
                       {t("settings.noUsers")}
                     </TableCell>
@@ -594,9 +609,12 @@ export function SettingsUsersSection({
                         id={selectorId("settings-user-row", user.username)}
                         data-ui="settings-user-table-row"
                         {...recordMenuItem(user.id)}
-                        className={RECORD_MENU_CLASS}
+                        className={cn(STACKED_ROW_CLASS, RECORD_MENU_CLASS)}
                       >
-                        <TableCell className="align-middle">
+                        <TableCell
+                          data-label={t("settings.username")}
+                          className={cn(STACKED_CELL_CLASS, "align-middle")}
+                        >
                           <div className="text-lg font-semibold text-[var(--scry-ink2)]">
                             {user.username}
                           </div>
@@ -626,7 +644,13 @@ export function SettingsUsersSection({
                             </div>
                           ) : null}
                         </TableCell>
-                        <TableCell className="align-middle">
+                        <TableCell
+                          data-label={t("settings.permissions")}
+                          className={cn(
+                            STACKED_WIDE_CELL_CLASS,
+                            "align-middle",
+                          )}
+                        >
                           <CollapsiblePermissionSection
                             id={selectorId(
                               "settings-user-permissions",
@@ -687,13 +711,25 @@ export function SettingsUsersSection({
                             />
                           </CollapsiblePermissionSection>
                         </TableCell>
-                        <TableCell className="align-middle">
+                        <TableCell
+                          data-label={t("settings.mfa")}
+                          className={cn(STACKED_CELL_CLASS, "align-middle")}
+                        >
                           <AuthFactorStatusBadge enabled={user.hasMfa} />
                         </TableCell>
-                        <TableCell className="align-middle">
+                        <TableCell
+                          data-label={t("settings.passkey")}
+                          className={cn(STACKED_CELL_CLASS, "align-middle")}
+                        >
                           <AuthFactorStatusBadge enabled={user.hasPasskey} />
                         </TableCell>
-                        <TableCell className="align-middle">
+                        <TableCell
+                          data-label={t("settings.temporaryPassword")}
+                          className={cn(
+                            STACKED_WIDE_CELL_CLASS,
+                            "align-middle",
+                          )}
+                        >
                           {canSetPassword && !isOwnUser ? (
                             passwordResetEditorUserId === user.id ? (
                               <div className="flex items-center gap-2">
@@ -806,10 +842,14 @@ export function SettingsUsersSection({
                           )}
                         </TableCell>
                         <TableActionsCell
+                          data-label={t("label.actions")}
                           data-ui="settings-user-actions-cell"
-                          className="w-44 align-middle text-right"
+                          className={cn(
+                            STACKED_CELL_CLASS,
+                            "w-44 align-middle text-right",
+                          )}
                         >
-                          <div className="flex justify-end gap-2">
+                          <div className="flex gap-2 sm:justify-end">
                             {!isOwnUser && (user.hasMfa || user.hasPasskey) ? (
                               <IconButton
                                 id={selectorId(

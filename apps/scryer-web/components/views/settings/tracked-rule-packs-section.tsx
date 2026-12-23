@@ -46,7 +46,15 @@ import {
   toggledPackFacetScopes,
   type FacetScopeChange,
 } from "@/lib/utils/rule-pack-facet-scope";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import {
+  STACKED_BODY_CLASS,
+  STACKED_CELL_CLASS,
+  STACKED_HEADER_CLASS,
+  STACKED_ROW_CLASS,
+  STACKED_SPAN_CELL_CLASS,
+  STACKED_TABLE_CLASS,
+  TABLE_FRAME_CLASS,
+} from "@/lib/utils/panel-styles";
 
 export type TrackedRulePackMember = {
   templateId: string;
@@ -465,11 +473,11 @@ export function TrackedRulePacksSection({
       <div className={`overflow-x-auto ${TABLE_FRAME_CLASS}`}>
         <Table
           layout="fixed"
-          className="min-w-[1080px]"
+          className={cn(STACKED_TABLE_CLASS, "sm:min-w-[1080px]")}
           aria-label={t("uiAttr.Installed_rule_packs")}
           {...menuGesture}
         >
-          <TableHeader>
+          <TableHeader className={STACKED_HEADER_CLASS}>
             <TableRow>
               <TableHead>{t("uiText.pack")}</TableHead>
               <TableHead className="w-40">{t("label.version")}</TableHead>
@@ -485,7 +493,7 @@ export function TrackedRulePacksSection({
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className={STACKED_BODY_CLASS}>
             {packs.map((pack) => {
               const busy = mutatingPackId === pack.packId;
               const customizable = pack.customizable !== false;
@@ -505,17 +513,21 @@ export function TrackedRulePacksSection({
                     {...recordMenuItem(packRecordId(pack.packId))}
                     className={cn(
                       "hover:bg-[var(--scry-rowHover)]",
+                      STACKED_ROW_CLASS,
                       RECORD_MENU_CLASS,
                     )}
                   >
-                    <TableCell className="py-0">
+                    <TableCell
+                      data-label={t("uiText.pack")}
+                      className={cn(STACKED_CELL_CLASS, "py-0")}
+                    >
                       <button
                         id={selectorId(
                           "settings-tracked-rule-pack-disclosure",
                           pack.packId,
                         )}
                         type="button"
-                        className="flex w-full items-center gap-2 py-3 text-left"
+                        className="flex w-full items-center gap-2 text-left sm:py-3"
                         aria-expanded={expanded}
                         aria-controls={detailId}
                         onClick={() => togglePack(pack.packId)}
@@ -538,7 +550,13 @@ export function TrackedRulePacksSection({
                         </span>
                       </button>
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
+                    <TableCell
+                      data-label={t("label.version")}
+                      className={cn(
+                        STACKED_CELL_CLASS,
+                        "text-sm text-muted-foreground",
+                      )}
+                    >
                       <span className="block text-foreground">
                         {pack.version}
                       </span>
@@ -554,10 +572,22 @@ export function TrackedRulePacksSection({
                         </span>
                       ) : null}
                     </TableCell>
-                    <TableCell className="text-center tabular-nums text-muted-foreground">
+                    <TableCell
+                      data-label={t("nav.rules")}
+                      className={cn(
+                        STACKED_CELL_CLASS,
+                        "text-center tabular-nums text-muted-foreground",
+                      )}
+                    >
                       {pack.members.length}
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
+                    <TableCell
+                      data-label={t("uiText.lastUpdated")}
+                      className={cn(
+                        STACKED_CELL_CLASS,
+                        "text-sm text-muted-foreground",
+                      )}
+                    >
                       {pack.lastUpdated ? (
                         <time dateTime={pack.lastUpdated}>
                           {formatUiDateTime(pack.lastUpdated, dateTimeFormat, {
@@ -568,7 +598,10 @@ export function TrackedRulePacksSection({
                         "—"
                       )}
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      data-label={t("uiText.autoUpdate")}
+                      className={cn(STACKED_CELL_CLASS, "text-center")}
+                    >
                       {canManage ? (
                         <div className="inline-flex items-center">
                           <Checkbox
@@ -590,9 +623,12 @@ export function TrackedRulePacksSection({
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell
+                      data-label={t("label.actions")}
+                      className={cn(STACKED_CELL_CLASS, "text-right")}
+                    >
                       {canManage ? (
-                        <div className="flex justify-end gap-2">
+                        <div className="flex gap-2 sm:justify-end">
                           <TextActionButton
                             id={selectorId(
                               "settings-tracked-rule-pack-update",
@@ -622,8 +658,18 @@ export function TrackedRulePacksSection({
                     </TableCell>
                   </TableRow>
                   {expanded ? (
-                    <TableRow id={detailId} data-ui="settings-table-row">
-                      <TableCell colSpan={6} className="p-4">
+                    <TableRow
+                      id={detailId}
+                      data-ui="settings-table-row"
+                      className={STACKED_ROW_CLASS}
+                    >
+                      <TableCell
+                        colSpan={6}
+                        className={cn(
+                          STACKED_SPAN_CELL_CLASS,
+                          "p-4 max-sm:p-2",
+                        )}
+                      >
                         {pack.lastError ? (
                           <p className="mb-3 text-xs text-[var(--scry-danger-text)]">
                             {pack.lastError}
@@ -642,9 +688,10 @@ export function TrackedRulePacksSection({
                           layout="fixed"
                           density="dense"
                           aria-label={`${pack.name} rules`}
+                          className={STACKED_TABLE_CLASS}
                           wrapperClassName={TABLE_FRAME_CLASS}
                         >
-                          <TableHeader>
+                          <TableHeader className={STACKED_HEADER_CLASS}>
                             <TableRow>
                               <TableHead className="w-[28%]">
                                 {t("settings.lifecyclePreviewRuleSelect")}
@@ -666,7 +713,7 @@ export function TrackedRulePacksSection({
                               </TableHead>
                             </TableRow>
                           </TableHeader>
-                          <TableBody>
+                          <TableBody className={STACKED_BODY_CLASS}>
                             {pack.members.map((member) => {
                               const memberBusy =
                                 busy || mutatingRuleSetId === member.ruleSetId;
@@ -682,9 +729,20 @@ export function TrackedRulePacksSection({
                                         member.templateId,
                                       ),
                                     )}
-                                    className={RECORD_MENU_CLASS}
+                                    className={cn(
+                                      STACKED_ROW_CLASS,
+                                      RECORD_MENU_CLASS,
+                                    )}
                                   >
-                                    <TableCell className="font-medium">
+                                    <TableCell
+                                      data-label={t(
+                                        "settings.lifecyclePreviewRuleSelect",
+                                      )}
+                                      className={cn(
+                                        STACKED_CELL_CLASS,
+                                        "font-medium",
+                                      )}
+                                    >
                                       {member.name ?? member.templateId}
                                       {member.removed ? (
                                         <Badge tone="neutral" className="ml-2">
@@ -692,10 +750,19 @@ export function TrackedRulePacksSection({
                                         </Badge>
                                       ) : null}
                                     </TableCell>
-                                    <TableCell className="text-muted-foreground">
+                                    <TableCell
+                                      data-label={t("settings.ruleDescription")}
+                                      className={cn(
+                                        STACKED_CELL_CLASS,
+                                        "text-muted-foreground",
+                                      )}
+                                    >
                                       {member.description || "—"}
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell
+                                      data-label={t("system.facetLabel")}
+                                      className={STACKED_CELL_CLASS}
+                                    >
                                       <MemberFacets
                                         member={member}
                                         editable={
@@ -718,7 +785,12 @@ export function TrackedRulePacksSection({
                                         }
                                       />
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell
+                                      data-label={t(
+                                        "settings.rulePackTagFilter",
+                                      )}
+                                      className={STACKED_CELL_CLASS}
+                                    >
                                       {member.tagFilterSupported &&
                                       !member.removed &&
                                       !missingRule ? (
@@ -749,7 +821,13 @@ export function TrackedRulePacksSection({
                                         </span>
                                       )}
                                     </TableCell>
-                                    <TableCell className="text-center">
+                                    <TableCell
+                                      data-label={t("label.enabled")}
+                                      className={cn(
+                                        STACKED_CELL_CLASS,
+                                        "text-center",
+                                      )}
+                                    >
                                       <Checkbox
                                         aria-label={`Enabled: ${member.name ?? member.templateId}`}
                                         checked={member.enabled ?? false}
@@ -764,8 +842,14 @@ export function TrackedRulePacksSection({
                                         }
                                       />
                                     </TableCell>
-                                    <TableCell className="text-right">
-                                      <div className="flex justify-end gap-1">
+                                    <TableCell
+                                      data-label={t("label.actions")}
+                                      className={cn(
+                                        STACKED_CELL_CLASS,
+                                        "text-right",
+                                      )}
+                                    >
+                                      <div className="flex gap-1 sm:justify-end">
                                         <Button
                                           id={selectorId(
                                             "settings-tracked-rule-pack-test",
@@ -804,10 +888,16 @@ export function TrackedRulePacksSection({
                                     </TableCell>
                                   </TableRow>
                                   {testing ? (
-                                    <TableRow data-ui="settings-table-row">
+                                    <TableRow
+                                      data-ui="settings-table-row"
+                                      className={STACKED_ROW_CLASS}
+                                    >
                                       <TableCell
                                         colSpan={6}
-                                        className="bg-muted/20 p-3"
+                                        className={cn(
+                                          STACKED_SPAN_CELL_CLASS,
+                                          "bg-muted/20 p-3",
+                                        )}
                                       >
                                         <RuleSetTestPanel
                                           key={member.ruleSetId}

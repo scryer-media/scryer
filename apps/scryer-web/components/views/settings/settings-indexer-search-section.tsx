@@ -55,6 +55,10 @@ import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { InteractiveSearchIndexerProgress } from "@/lib/graphql/release-search";
 import type { Release } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import {
+  STACKED_CELL_CLASS,
+  STACKED_HEADER_CLASS,
+} from "@/lib/utils/panel-styles";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { indexerCapsDiagnostic } from "@/lib/utils/indexer-caps-diagnostic";
 import { indexerSkipReasonText } from "@/lib/utils/indexer-skip-reason";
@@ -191,7 +195,12 @@ const RAIL_HEADING_CLASS =
   "mb-1.5 px-2 text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]";
 
 const RESULT_GRID_CLASS =
-  "grid grid-cols-[34px_minmax(0,1fr)_140px_92px_80px_112px_112px] items-center gap-2.5 px-4";
+  "grid grid-cols-[34px_minmax(0,1fr)] items-center gap-2.5 px-4 sm:grid-cols-[34px_minmax(0,1fr)_140px_92px_80px_112px_112px]";
+/** Below `sm` a result's values stack under its title, each beside its name. */
+const RESULT_VALUE_CELL_CLASS = cn(
+  STACKED_CELL_CLASS,
+  "max-sm:col-start-2 max-sm:py-0",
+);
 
 /** At most three badges per row; the rest live in the expanded detail. */
 const MAX_ROW_BADGES = 3;
@@ -1120,25 +1129,41 @@ function ReleaseRow({
         </div>
         <div
           role="cell"
-          className="min-w-0 truncate text-[12.5px] text-[var(--scry-text2)]"
+          data-label={t("indexerSearch.column.indexer")}
+          className={cn(
+            RESULT_VALUE_CELL_CLASS,
+            "min-w-0 text-[12.5px] text-[var(--scry-text2)] sm:truncate",
+          )}
         >
           {release.source ?? "—"}
         </div>
         <span
           role="cell"
-          className="text-right text-[13px] font-semibold tabular-nums text-[var(--scry-ink3)]"
+          data-label={t("indexerSearch.column.size")}
+          className={cn(
+            RESULT_VALUE_CELL_CLASS,
+            "text-right text-[13px] font-semibold tabular-nums text-[var(--scry-ink3)]",
+          )}
         >
           {formatReleaseSize(release.sizeBytes)}
         </span>
         <span
           role="cell"
-          className="text-right text-[12.5px] tabular-nums text-[var(--scry-muted2)]"
+          data-label={t("indexerSearch.column.age")}
+          className={cn(
+            RESULT_VALUE_CELL_CLASS,
+            "text-right text-[12.5px] tabular-nums text-[var(--scry-muted2)]",
+          )}
         >
           {age ? t(age.unitKey, { count: age.value }) : "—"}
         </span>
         <span
           role="cell"
-          className="text-right text-[12.5px] tabular-nums text-[var(--scry-muted2)]"
+          data-label={t("indexerSearch.column.peers")}
+          className={cn(
+            RESULT_VALUE_CELL_CLASS,
+            "text-right text-[12.5px] tabular-nums text-[var(--scry-muted2)]",
+          )}
           title={
             release.seeders != null && release.leechers != null
               ? t("indexerSearch.row.swarm", {
@@ -1151,12 +1176,15 @@ function ReleaseRow({
         >
           {peers}
         </span>
-        <div role="cell" className="flex justify-end gap-1.5">
+        <div
+          role="cell"
+          className="flex gap-1.5 max-sm:col-start-2 sm:justify-end"
+        >
           <IconButton
             id={indexerSearchResultGrabId(release)}
             label={t("indexerSearch.row.grab")}
             tone="enabled"
-            className="h-[29px] w-[29px]"
+            className="h-10 w-10 sm:h-[29px] sm:w-[29px]"
             onClick={() => onGrab([release])}
           >
             <Download className="h-3.5 w-3.5" />
@@ -1170,7 +1198,7 @@ function ReleaseRow({
                 : t("indexerSearch.download.unavailable")
             }
             tone="neutral"
-            className="h-[29px] w-[29px]"
+            className="h-10 w-10 sm:h-[29px] sm:w-[29px]"
             disabled={!downloadable || downloading}
             onClick={() => onDownload([release])}
           >
@@ -1185,7 +1213,7 @@ function ReleaseRow({
             }
             tone="neutral"
             aria-expanded={expanded}
-            className="h-[29px] w-[29px]"
+            className="h-10 w-10 sm:h-[29px] sm:w-[29px]"
             onClick={() => onToggleExpanded(release)}
           >
             <ChevronDown
@@ -1388,11 +1416,12 @@ export function SettingsIndexerSearchSection(
           </div>
 
           <div className="w-full min-w-0 max-w-full overflow-x-auto">
-            <div role="table" className="min-w-[1020px]" {...menuGesture}>
+            <div role="table" className="sm:min-w-[1020px]" {...menuGesture}>
               <div
                 role="row"
                 className={cn(
                   RESULT_GRID_CLASS,
+                  STACKED_HEADER_CLASS,
                   "border-b border-[var(--scry-border)] py-2.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]",
                 )}
               >
