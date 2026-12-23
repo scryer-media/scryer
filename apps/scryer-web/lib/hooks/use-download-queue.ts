@@ -11,6 +11,7 @@ import {
   GlobalStatusContext,
   type SetGlobalStatus,
 } from "@/lib/context/global-status-context";
+import { useTranslate } from "@/lib/context/translate-context";
 import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
 import {
   mergeAuthoritativeQueueItems,
@@ -52,6 +53,9 @@ export function useDownloadQueue({
 }: UseDownloadQueueArgs): UseDownloadQueueResult {
   const contextGlobalStatus = useContext(GlobalStatusContext);
   const client = useClient();
+  const t = useTranslate();
+  // Read through a ref so a language change does not reload the queue.
+  const tRef = useRef(t);
   const [queueItems, setQueueItems] = useState<DownloadQueueItem[]>([]);
   const [queueLoading, setQueueLoading] = useState(false);
   const [queueError, setQueueError] = useState<string | null>(null);
@@ -65,6 +69,10 @@ export function useDownloadQueue({
   // doesn't race with it and overwrite the authoritative query data.
   const [initialFetchDone, setInitialFetchDone] = useState(false);
   const initialFetchDoneRef = useRef(false);
+
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   useEffect(() => {
     activeScopeKeyRef.current = scopeKey;
@@ -164,7 +172,8 @@ export function useDownloadQueue({
       }
       const message = userFacingGraphQlErrorMessage(
         error,
-        "Failed to load queue.",
+        tRef.current("error.fallback.failedToLoadQueue"),
+        tRef.current,
       );
       setQueueError(message);
       if (lastReportedErrorRef.current !== message) {

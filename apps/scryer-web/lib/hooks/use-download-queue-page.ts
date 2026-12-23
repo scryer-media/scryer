@@ -261,7 +261,7 @@ export function useDownloadQueuePage({
           typeof payload.ready !== "boolean" ||
           typeof payload.stale !== "boolean"
         ) {
-          throw new Error("Failed to load queue page.");
+          throw new Error(t("error.fallback.failedToLoadQueue"));
         }
         if (
           !shouldApplyDownloadQueuePageResponse(
