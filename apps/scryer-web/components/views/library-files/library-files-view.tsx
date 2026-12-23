@@ -1,5 +1,5 @@
 import * as React from "react";
-import { HardDrive, Trash2, X } from "lucide-react";
+import { ArrowUpRight, HardDrive, Trash2, X } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
@@ -72,6 +72,8 @@ type LibraryFilesViewProps = {
   canDeleteFiles: boolean;
   canDeleteFile: (file: LibraryMediaFile) => boolean;
   canViewPath: (file: LibraryMediaFile) => boolean;
+  /** Whether the viewer may see release groups in any library shown here. */
+  canViewReleaseGroup: boolean;
   selectedIds: ReadonlySet<string>;
   onSelectedIdsChange: (ids: ReadonlySet<string>) => void;
   /** Deletes one file, from its own menu. */
@@ -97,6 +99,7 @@ export function LibraryFilesView({
   canDeleteFiles,
   canDeleteFile,
   canViewPath,
+  canViewReleaseGroup,
   selectedIds,
   onSelectedIdsChange,
   onDeleteFile,
@@ -116,6 +119,7 @@ export function LibraryFilesView({
   const columnContext = {
     hasEpisodes: facet.hasEpisodes,
     selectable: canDeleteFiles,
+    showReleaseGroup: canViewReleaseGroup,
   };
   const hiddenColumns = hiddenLibraryFileColumns(
     columnChoices,
@@ -150,6 +154,7 @@ export function LibraryFilesView({
         kind: "action",
         id: "open-title",
         label: t("libraryFiles.openTitle"),
+        icon: ArrowUpRight,
         onSelect: () => onOpenTitle(file),
       },
     ];
@@ -227,10 +232,12 @@ export function LibraryFilesView({
             description={
               page ? (
                 <span id="library-files-totals" className="tabular-nums">
-                  {t("pendingImports.conflict.filesBytes", {
-                    count: page.totalCount,
-                    bytes: formatMediaFileSize(page.totalSizeBytes),
-                  })}
+                  {page.totalCount === 0
+                    ? t("settings.recycleBinFileCountOther", { count: 0 })
+                    : t("pendingImports.conflict.filesBytes", {
+                        count: page.totalCount,
+                        bytes: formatMediaFileSize(page.totalSizeBytes),
+                      })}
                 </span>
               ) : (
                 "\u00a0"
@@ -259,6 +266,7 @@ export function LibraryFilesView({
               options={options}
               libraries={libraries}
               hasEpisodes={facet.hasEpisodes}
+              showReleaseGroup={canViewReleaseGroup}
               titleName={titleName}
               seasons={seasons}
             />
@@ -352,6 +360,7 @@ export function LibraryFilesView({
               ) : (
                 <LibraryFilesTable
                   {...list}
+                  showReleaseGroup={canViewReleaseGroup}
                   hiddenColumns={hiddenColumns}
                   width={tableWidth}
                   sort={state.sort}

@@ -288,6 +288,108 @@ fn episode_scope_view(
     }
 }
 
+/// The two batch deletes a file delete ends with take every wanted row of what
+/// they name and no other, and only the named films of a series change.
+#[tokio::test]
+async fn batch_unmonitoring_removes_only_the_named_wanted_rows() {
+    let (services, db) = temp_services("scryer_batch_scope_deletes").await;
+    let (catalog, workflow, _index_dir) = super::search_stores(&services).await;
+    let shows = super::show_store(&services);
+    for id in ["film-one", "film-two", "film-kept", "series"] {
+        TitleRepository::create(&catalog, make_test_title(id, None))
+            .await
+            .expect("title should insert");
+    }
+    for id in ["link-one", "link-two", "link-kept"] {
+        let mut link = super::title_tags::series_movie_link(id, "series");
+        // The store takes films of one name and year for the same film.
+        link.movie.title = format!("Film {id}");
+        ShowRepository::upsert_series_movie_link(&shows, link)
+            .await
+            .expect("series movie should insert");
+    }
+    let scope = |title_id: &str, id: &str, link_id: Option<&str>| AcquisitionScopeState {
+        episode_id: None,
+        collection_id: None,
+        season_number: None,
+        series_movie_link_id: link_id.map(str::to_string),
+        media_type: "movie".to_string(),
+        ..episode_scope_view(title_id, id, "", "")
+    };
+    for state in [
+        scope("film-one", "wanted-one", None),
+        scope("film-two", "wanted-two", None),
+        scope("film-kept", "wanted-kept", None),
+        scope("series", "wanted-link-one", Some("link-one")),
+        scope("series", "wanted-link-two", Some("link-two")),
+        scope("series", "wanted-link-kept", Some("link-kept")),
+    ] {
+        workflow
+            .ensure_acquisition_scope_state(&state)
+            .await
+            .expect("wanted row should insert");
+    }
+    let rows = || async {
+        sqlx::query_scalar::<_, String>("SELECT id FROM wanted_items ORDER BY id")
+            .fetch_all(services.pool())
+            .await
+            .expect("list wanted rows")
+    };
+    let before = rows().await;
+    assert_eq!(before.len(), 6, "{before:?}");
+
+    workflow
+        .delete_acquisition_scope_states_for_titles(&["film-one".into(), "film-two".into()])
+        .await
+        .expect("delete the films' rows");
+    assert_eq!(
+        rows().await,
+        [
+            "wanted-kept",
+            "wanted-link-kept",
+            "wanted-link-one",
+            "wanted-link-two"
+        ]
+    );
+
+    let link_ids = ["link-one".to_string(), "link-two".to_string()];
+    ShowRepository::set_series_movie_links_monitored(&shows, &link_ids, false)
+        .await
+        .expect("unmonitor the series movies");
+    workflow
+        .delete_acquisition_scope_states_for_series_movie_links(&link_ids)
+        .await
+        .expect("delete the series movies' rows");
+    assert_eq!(rows().await, ["wanted-kept", "wanted-link-kept"]);
+    let mut links = ShowRepository::list_series_movie_links_for_titles(&shows, &["series".into()])
+        .await
+        .expect("list the series movies")
+        .into_iter()
+        .map(|link| (link.id, link.monitored, link.monitoring_override))
+        .collect::<Vec<_>>();
+    links.sort();
+    assert_eq!(
+        links,
+        [
+            ("link-kept".to_string(), true, None),
+            ("link-one".to_string(), false, Some(false)),
+            ("link-two".to_string(), false, Some(false)),
+        ]
+    );
+
+    workflow
+        .delete_acquisition_scope_states_for_titles(&[])
+        .await
+        .expect("no titles");
+    workflow
+        .delete_acquisition_scope_states_for_series_movie_links(&[])
+        .await
+        .expect("no series movies");
+    assert_eq!(rows().await, ["wanted-kept", "wanted-link-kept"]);
+
+    let _ = std::fs::remove_file(db);
+}
+
 #[tokio::test]
 async fn episode_scopes_of_one_collection_get_their_own_state_rows() {
     let (services, db) = temp_services("scryer_episode_scope_rows").await;

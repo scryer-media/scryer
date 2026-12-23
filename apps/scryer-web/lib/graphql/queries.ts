@@ -1420,6 +1420,7 @@ ${fields}
 export const deleteMediaFilePreviewQuery = `query DeleteMediaFilePreview($fileId: ID!) {
   deleteMediaFilePreview(fileId: $fileId) {${DELETE_PREVIEW_FIELDS}${LINKED_FILM_PREVIEW_FIELDS}
     recycleBinEnabled
+    stopMonitoringDefault
   }
 }`;
 
@@ -1453,6 +1454,7 @@ export const deleteEpisodeFilesPreviewQuery = `query DeleteEpisodeFilesPreview($
     }
     fileCount
     failedCount
+    stopMonitoringDefault
   }
 }`;
 
@@ -2116,6 +2118,8 @@ export const librarySettingsQuery = `query LibrarySettings($libraryId: ID!) {
     plexmatchWriteOnImport
     importModeOverride
     importMode
+    afterFileDeleteOverride
+    afterFileDelete
     setPermissionsLinuxOverride
     setPermissionsLinux
     fileChmodOverride
@@ -3498,6 +3502,7 @@ const mediaSettingsFieldSelection = `
     nfoWriteOnImport
     plexmatchWriteOnImport
     importMode
+    afterFileDelete
     setPermissionsLinux
     fileChmod
     folderChmod

@@ -3,6 +3,7 @@ import { useClient } from "urql";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { DeletePreviewSummary } from "@/components/common/delete-preview-summary";
+import { StopMonitoringField } from "@/components/common/stop-monitoring-field";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { deleteErrorMessage } from "@/lib/utils/delete-error-message";
@@ -17,9 +18,11 @@ import { useTrackedJobRuns } from "@/lib/hooks/use-tracked-job-runs";
 import {
   linkedFilmDeleteInput,
   mediaFileDisposalChoices,
+  stopMonitoringInput,
   type DeletePreview,
   type LinkedFilmChoice,
   type MediaFileDisposal,
+  type StopMonitoringDefault,
 } from "@/lib/types/delete-preview";
 import type { JobRun } from "@/lib/types/jobs";
 import type {
@@ -62,6 +65,9 @@ function MediaFileDeletionDialog({
   typedConfirmation,
   onTypedConfirmationChange,
   linkedFilm,
+  stopMonitoringDefault,
+  stopMonitoring,
+  onStopMonitoringChange,
   children,
   onConfirm,
   onCancel,
@@ -79,6 +85,10 @@ function MediaFileDeletionDialog({
   typedConfirmation: string;
   onTypedConfirmationChange: (value: string) => void;
   linkedFilm?: React.ComponentProps<typeof DeletePreviewSummary>["linkedFilm"];
+  /** Null until a preview that can be confirmed has loaded. */
+  stopMonitoringDefault: StopMonitoringDefault | null;
+  stopMonitoring: boolean | null;
+  onStopMonitoringChange: (choice: boolean) => void;
   /** Shown under the preview. */
   children?: React.ReactNode;
   onConfirm: (disposal: MediaFileDisposal) => Promise<void> | void;
@@ -135,6 +145,17 @@ function MediaFileDeletionDialog({
         onTypedConfirmationChange={onTypedConfirmationChange}
         linkedFilm={linkedFilm}
       />
+      {stopMonitoringDefault && !previewLoading ? (
+        <div className="mt-3">
+          <StopMonitoringField
+            id="media-file-delete-stop-monitoring"
+            settingsDefault={stopMonitoringDefault}
+            choice={stopMonitoring}
+            onChoiceChange={onStopMonitoringChange}
+            disabled={busy}
+          />
+        </div>
+      ) : null}
       {children}
     </ConfirmDialog>
   );
@@ -179,6 +200,9 @@ export function useMediaFileDeletion<
   const trackJobRun = useTrackedJobRuns();
   const [target, setTarget] = React.useState<TFile | null>(null);
   const [typedConfirmation, setTypedConfirmation] = React.useState("");
+  const [stopMonitoring, setStopMonitoring] = React.useState<boolean | null>(
+    null,
+  );
   const [linkedFilmChoice, setLinkedFilmChoice] =
     React.useState<LinkedFilmChoice | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -222,6 +246,7 @@ export function useMediaFileDeletion<
       setTarget(file);
       setTypedConfirmation("");
       setLinkedFilmChoice(null);
+      setStopMonitoring(null);
     },
     [deletingFileIds],
   );
@@ -254,6 +279,7 @@ export function useMediaFileDeletion<
                 previewFingerprint: preview.fingerprint,
                 typedConfirmation: typedConfirmation.trim() || undefined,
                 disposal,
+                ...stopMonitoringInput(stopMonitoring),
                 ...linkedFilmDeleteInput(
                   preview.linkedFilm,
                   linkedFilmChoice,
@@ -320,6 +346,7 @@ export function useMediaFileDeletion<
       linkedFilmChoice,
       preview,
       setGlobalStatus,
+      stopMonitoring,
       t,
       target,
       trackJobRun,
@@ -344,6 +371,9 @@ export function useMediaFileDeletion<
         choice: linkedFilmChoice,
         onChoiceChange: setLinkedFilmChoice,
       }}
+      stopMonitoringDefault={preview?.stopMonitoringDefault ?? null}
+      stopMonitoring={stopMonitoring}
+      onStopMonitoringChange={setStopMonitoring}
       onConfirm={confirm}
       onCancel={cancel}
     />
@@ -381,6 +411,9 @@ export function useMediaFilesDeletion<
   const trackJobRun = useTrackedJobRuns();
   const [targets, setTargets] = React.useState<readonly TFile[]>([]);
   const [typedConfirmation, setTypedConfirmation] = React.useState("");
+  const [stopMonitoring, setStopMonitoring] = React.useState<boolean | null>(
+    null,
+  );
   const [loading, setLoading] = React.useState(false);
   const [deletingFileIds, setDeletingFileIds] = React.useState<
     ReadonlySet<string>
@@ -419,6 +452,7 @@ export function useMediaFilesDeletion<
     (files: readonly TFile[]) => {
       setTargets(files.filter((file) => !deletingFileIds.has(file.id)));
       setTypedConfirmation("");
+      setStopMonitoring(null);
     },
     [deletingFileIds],
   );
@@ -448,6 +482,7 @@ export function useMediaFilesDeletion<
               previewFingerprint: preview.fingerprint,
               typedConfirmation: typedConfirmation.trim() || undefined,
               disposal,
+              ...stopMonitoringInput(stopMonitoring),
             },
           })
           .toPromise();
@@ -522,6 +557,7 @@ export function useMediaFilesDeletion<
       included,
       preview,
       setGlobalStatus,
+      stopMonitoring,
       t,
       targets,
       trackJobRun,
@@ -559,6 +595,11 @@ export function useMediaFilesDeletion<
       previewError={previewError}
       typedConfirmation={typedConfirmation}
       onTypedConfirmationChange={setTypedConfirmation}
+      stopMonitoringDefault={
+        payload && included.length > 0 ? payload.stopMonitoringDefault : null
+      }
+      stopMonitoring={stopMonitoring}
+      onStopMonitoringChange={setStopMonitoring}
       onConfirm={confirm}
       onCancel={cancel}
     >

@@ -60,6 +60,8 @@ mod media_rename;
 mod metadata_search;
 #[path = "integration_graphql/misc_smoke.rs"]
 mod misc_smoke;
+#[path = "integration_graphql/network_shares.rs"]
+mod network_shares;
 #[path = "integration_graphql/oidc_sign_in.rs"]
 mod oidc_sign_in;
 #[path = "integration_graphql/permission_groups.rs"]
@@ -1486,6 +1488,15 @@ async fn seed_library_settings_definitions(ctx: &TestContext) {
 async fn seed_typed_settings_definitions(ctx: &TestContext) {
     ctx.settings_store
         .batch_ensure_setting_definitions(vec![
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "system".into(),
+                key_name: "media.after_file_delete".into(),
+                data_type: "string".into(),
+                default_value_json: "\"stop_monitoring\"".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
             SettingDefinitionSeed {
                 category: "subtitles".into(),
                 scope: "system".into(),

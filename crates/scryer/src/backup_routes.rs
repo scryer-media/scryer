@@ -361,8 +361,8 @@ pub(crate) async fn download_backup_handler(
             ));
         }
     };
-    let content_length = match file.metadata().await {
-        Ok(metadata) => metadata.len(),
+    let content_length = match file.len().await {
+        Ok(len) => len,
         Err(error) => {
             return map_app_error(AppError::Repository(format!(
                 "failed to stat backup bundle: {error}"

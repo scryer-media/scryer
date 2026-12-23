@@ -974,8 +974,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // three ENUM) and the folder browser's StorageLocationKindValue (ENUM)
     // take public types 1410->1418.
     assert!(query_field_names.contains(&"pairedDevices"));
+    // The stored network shares: 274->275.
+    assert!(query_field_names.contains(&"networkShares"));
+    // The file servers found on the local network: 275->276.
+    assert!(query_field_names.contains(&"localNetworkServers"));
     assert_eq!(
-        query_field_count, 277,
+        query_field_count, 279,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1272,8 +1276,24 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `unlinkWeaver`: 405->407.
     assert!(mutation_field_names.contains(&"startWeaverLink"));
     assert!(mutation_field_names.contains(&"unlinkWeaver"));
+    // Network shares add `checkNetworkShare`, `checkStoredNetworkShare`,
+    // `listNetworkServerShares`, `addNetworkShare`,
+    // `updateNetworkShareAccount` and `removeNetworkShare`: 411->417.
+    for name in [
+        "checkNetworkShare",
+        "checkStoredNetworkShare",
+        "listNetworkServerShares",
+        "addNetworkShare",
+        "updateNetworkShareAccount",
+        "removeNetworkShare",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 411,
+        mutation_field_count, 417,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2164,6 +2184,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // InteractiveReleaseSearchProfileResultsPayload: 1391.
     // The media file page and the delete of chosen files add seven objects,
     // two inputs and three enums: 1403.
+    // What a file delete does to monitoring adds two enums: 1405.
     for name in [
         "LibraryMediaFileConnectionPayload",
         "LibraryMediaFileRowPayload",
@@ -2177,6 +2198,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "MediaFileRoleValue",
         "LibraryMediaFileSortValue",
         "MediaFileDeletionExclusionValue",
+        "AfterFileDeleteValue",
+        "StopMonitoringDefaultValue",
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
@@ -2184,9 +2207,23 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Linking a Weaver download client adds four payload objects (the link,
     // its problem, a started connection and a removed link) and the
     // availability and scope enums: 1404->1410.
+    // Network shares add `NetworkShare`, `NetworkShareCheck`,
+    // `NetworkShareInput`, `NetworkShareAccountInput` and
+    // `RemoveNetworkSharePayload`: 1420->1425.
+    for name in [
+        "NetworkShare",
+        "NetworkShareCheck",
+        "NetworkShareInput",
+        "NetworkShareAccountInput",
+        "RemoveNetworkSharePayload",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // The search for file servers adds `LocalNetworkServer`: 1425->1426.
+    assert!(public_type_names.contains(&"LocalNetworkServer"));
     assert_eq!(
         public_types.len(),
-        1418,
+        1426,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2356,7 +2393,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // InteractiveReleaseSearchProfileResultsPayload: 728->729.
     assert!(public_type_names.contains(&"InteractiveReleaseSearchProfileResultsPayload"));
     // The media file page and the chosen files delete: 729->736.
-    assert_eq!(kind_count("OBJECT"), 743);
+    // Network shares add three and the search for file servers one:
+    // 743->747.
+    assert_eq!(kind_count("OBJECT"), 747);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2406,7 +2445,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The chosen files delete and its preview: 327->329.
     // TrackedRulePackFacetScopeInput: 329->330.
     assert!(public_type_names.contains(&"TrackedRulePackFacetScopeInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 331);
+    // Network shares add NetworkShareInput and NetworkShareAccountInput:
+    // 331->333.
+    assert_eq!(kind_count("INPUT_OBJECT"), 333);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2495,7 +2536,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // MediaFileDisposalValue: 322->323.
     // The media file page's role and sort, and why a file is left out of a
     // delete: 323->326.
-    assert_eq!(kind_count("ENUM"), 332);
+    // What a file delete does to monitoring adds two: 332->334.
+    assert_eq!(kind_count("ENUM"), 334);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
@@ -5269,7 +5311,8 @@ async fn graphql_introspection_media_file_delete_uses_payload_result() {
             "typedConfirmation",
             "linkedFilmChoice",
             "linkedFilmOthers",
-            "disposal"
+            "disposal",
+            "stopMonitoring"
         ]
     );
 

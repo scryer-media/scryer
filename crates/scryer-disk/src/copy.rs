@@ -67,7 +67,8 @@ use super::place::{Fail, Job, Leftover, Refused, Side};
 use super::reading::reason;
 use super::sample::{ContentSample, SampleStep, StreamedSample, sample_reader};
 use super::{
-    Disk, DiskError, DiskVerb, Mark, Open, PathReading, Remove, Replace, Sameness, SyncOutcome,
+    Disk, DiskError, DiskFile, DiskVerb, Mark, Open, PathReading, Remove, Replace, Sameness,
+    SyncOutcome,
 };
 
 /// Bytes moved per copy iteration, and per read-back iteration.
@@ -227,9 +228,9 @@ enum SampleShort {
 /// has no bytes to sample, and a filesystem that gives a folder no length
 /// would otherwise sample it as an empty file. The refusal carries
 /// [`super::backend::Refused::NotAFile`]. No probe.
-pub(crate) fn regular_file(metadata: std::fs::Metadata) -> io::Result<std::fs::Metadata> {
-    match metadata.is_file() {
-        true => Ok(metadata),
+pub(crate) fn regular(stat: super::backend::RawStat) -> io::Result<super::backend::RawStat> {
+    match stat.kind == super::EntryKind::File {
+        true => Ok(stat),
         false => Err(super::backend::Refused::NotAFile.into()),
     }
 }
@@ -488,7 +489,7 @@ fn wait_parked<T>(turn: impl std::future::Future<Output = T>) -> T {
 #[doc(hidden)]
 pub enum ReadBackHandle {
     Ready {
-        file: File,
+        file: DiskFile,
         bypass: CacheBypass,
     },
     /// The read-back cannot run here; the proof falls back to the quick one
@@ -528,14 +529,14 @@ pub fn open_cache_bypassed(path: &Path) -> ReadBackHandle {
 // already resident from the write may still be served, so it is a strong hint
 // rather than a guarantee of a device read.
 #[cfg(target_os = "macos")]
-fn engage_cache_bypass(file: File) -> ReadBackHandle {
+fn engage_os_cache_bypass(file: File) -> ReadBackHandle {
     use std::os::unix::io::AsRawFd;
 
     // SAFETY: `file` owns the descriptor for the duration of the call.
     let code = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_NOCACHE, 1) };
     if code == -1 {
         return ReadBackHandle::Ready {
-            file,
+            file: file.into(),
             bypass: CacheBypass::Rejected(format!(
                 "F_NOCACHE was rejected for this file: {}",
                 io::Error::last_os_error()
@@ -543,7 +544,7 @@ fn engage_cache_bypass(file: File) -> ReadBackHandle {
         };
     }
     ReadBackHandle::Ready {
-        file,
+        file: file.into(),
         bypass: CacheBypass::Engaged,
     }
 }
@@ -554,7 +555,7 @@ fn engage_cache_bypass(file: File) -> ReadBackHandle {
 // buffers and offsets and is unsupported on several filesystems media
 // libraries live on, which would turn most full proofs into quick ones.
 #[cfg(any(target_os = "linux", target_os = "android"))]
-fn engage_cache_bypass(file: File) -> ReadBackHandle {
+fn engage_os_cache_bypass(file: File) -> ReadBackHandle {
     use std::os::unix::io::AsRawFd;
 
     // SAFETY: `file` owns the descriptor for the duration of the call. A
@@ -563,7 +564,7 @@ fn engage_cache_bypass(file: File) -> ReadBackHandle {
     // posix_fadvise reports errors by return value, not errno.
     if code != 0 {
         return ReadBackHandle::Ready {
-            file,
+            file: file.into(),
             bypass: CacheBypass::Rejected(format!(
                 "POSIX_FADV_DONTNEED was rejected for this file: {}",
                 io::Error::from_raw_os_error(code)
@@ -571,16 +572,29 @@ fn engage_cache_bypass(file: File) -> ReadBackHandle {
         };
     }
     ReadBackHandle::Ready {
-        file,
+        file: file.into(),
         bypass: CacheBypass::Engaged,
     }
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
-fn engage_cache_bypass(file: File) -> ReadBackHandle {
+fn engage_os_cache_bypass(file: File) -> ReadBackHandle {
     ReadBackHandle::Ready {
-        file,
+        file: file.into(),
         bypass: CacheBypass::NotAvailableOnPlatform,
+    }
+}
+
+/// Asks that the read-back of `file` come from the device, not from memory.
+/// Only the operating system keeps such a cache: a file of another backend
+/// is read back as it is.
+fn engage_cache_bypass(file: DiskFile) -> ReadBackHandle {
+    match file.into_os_file() {
+        Ok(file) => engage_os_cache_bypass(file),
+        Err(file) => ReadBackHandle::Ready {
+            file,
+            bypass: CacheBypass::NotAvailableOnPlatform,
+        },
     }
 }
 
@@ -721,14 +735,14 @@ pub(crate) fn write_copy(
         .map_err(|error| fail(Step::OpenSource, Cause::Disk(error), false))?;
     // The source as its handle reads it when the copy begins: held to the
     // caller's read, and to the handle's read once every byte has passed.
-    let opened_metadata = input.metadata();
-    let source_opened = opened_metadata.as_ref().ok().map(Mark::of);
+    let opened_stat = input.stat();
+    let source_opened = opened_stat.as_ref().ok().map(Mark::of_handle);
     if let Some(seen) = writing.seen {
         let opened =
-            opened_metadata.map_err(|error| fail(Step::SourceHandle, Cause::Io(error), false))?;
-        if !fits_seen(seen, &Mark::of(&opened)) {
+            opened_stat.map_err(|error| fail(Step::SourceHandle, Cause::Io(error), false))?;
+        if !fits_seen(seen, &Mark::of_handle(&opened)) {
             let changed = io::Error::other("the source changed before the copy");
-            let step = match opened.is_file() {
+            let step = match opened.kind == super::EntryKind::File {
                 true => Step::SourceChanged,
                 false => Step::SourceNotFile,
             };
@@ -801,8 +815,8 @@ pub(crate) fn write_copy(
     // source's full hash, kept as a whole read's would be.
     if let (Some(hashes), Some(opened)) = (&hashes, &source_opened)
         && input
-            .metadata()
-            .is_ok_and(|closing| opened.compare(&Mark::of(&closing)).is_untouched())
+            .stat()
+            .is_ok_and(|closing| opened.compare(&Mark::of_handle(&closing)).is_untouched())
     {
         disk.keep_streamed_hash(source, hashes, opened);
     }
@@ -1180,7 +1194,7 @@ impl Disk {
             return Err((StagedStep::SourceBefore, StagedCause::Cancelled));
         }
         let still = |step, streamed: Option<(&ContentHashes, &ContentSample)>| {
-            let read = self.call("lstat", || self.inner.backend.lstat(source));
+            let read = self.call("lstat", || self.backend(source).lstat(source));
             #[cfg(test)]
             let read = self.fault(crate::CopyFault::SourceName).map_or(read, Err);
             #[cfg(test)]
@@ -1252,7 +1266,7 @@ impl Disk {
         still(StagedStep::SourceAfter, Some(streamed))?;
         #[cfg(test)]
         let faulted = self.fault(crate::CopyFault::Promote).map(|error| {
-            let _ = self.inner.backend.open(dest, crate::Open::create_new());
+            let _ = self.backend(dest).open(dest, crate::Open::create_new());
             let left = Leftover::AtReservedName { at: dest.into() };
             DiskError::new(crate::DiskVerb::Move, how.staged, error).leaving(Some(left))
         });
@@ -1474,7 +1488,7 @@ impl Disk {
             }
             ReadBackHandle::Ready { mut file, bypass } => {
                 self.note_whole_read(destination);
-                let opened = file.metadata().ok().map(|metadata| Mark::of(&metadata));
+                let opened = file.stat().ok().map(|stat| Mark::of_handle(&stat));
                 match full_read_back(&mut file, hashes, progress) {
                     Ok((verdict, detail)) => {
                         // A destination read back whole and matched holds the
@@ -1482,8 +1496,8 @@ impl Disk {
                         // read's would be, while its handle read one file.
                         if verdict == Verdict::Verified
                             && let Some(opened) = &opened
-                            && file.metadata().is_ok_and(|closing| {
-                                opened.compare(&Mark::of(&closing)).is_untouched()
+                            && file.stat().is_ok_and(|closing| {
+                                opened.compare(&Mark::of_handle(&closing)).is_untouched()
                             })
                         {
                             self.keep_streamed_hash(destination, hashes, opened);
@@ -1760,9 +1774,9 @@ impl Disk {
         let mut file = self
             .open_blocking(path, Open::read())
             .map_err(|error| failed("open", error.into()))?;
-        let mark = |file: &std::fs::File| {
-            self.call("handle_stat", || file.metadata().and_then(regular_file))
-                .map(|metadata| (metadata.len(), Mark::of(&metadata)))
+        let mark = |file: &DiskFile| {
+            self.call("handle_stat", || file.stat().and_then(regular))
+                .map(|stat| (stat.len, Mark::of_handle(&stat)))
                 .map_err(|error| failed("stat", error))
         };
         let (size_bytes, opened) = mark(&file)?;
@@ -1790,10 +1804,10 @@ impl Disk {
             .open_blocking(path, Open::read())
             .map_err(|error| failed("open", error.into()))?;
         let size_bytes = file
-            .metadata()
-            .and_then(regular_file)
+            .stat()
+            .and_then(regular)
             .map_err(|error| failed("stat", error))?
-            .len();
+            .len;
         sample_reader(&mut file, size_bytes).map_err(|(step, error)| match step {
             SampleStep::Seek => failed("seek", error),
             SampleStep::Read => failed("read", error),
@@ -1950,7 +1964,7 @@ fn volume_prefix(path: &Path) -> Option<String> {
 /// streamed. `Err` means the read-back could not be completed, which is the
 /// trigger for the quick fallback, not a verdict on the content.
 fn full_read_back(
-    file: &mut File,
+    file: &mut DiskFile,
     hashes: &ContentHashes,
     progress: &Progress,
 ) -> Result<(Verdict, Option<String>), String> {

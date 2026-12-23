@@ -56,6 +56,7 @@ import type { AuthUser } from "@/lib/hooks/use-auth";
 import {
   authorizationCacheSignature,
   APP_PERMISSIONS,
+  canViewQualityProfiles,
   hasAnyLibraryPermission,
   hasAppPermission,
   LIBRARY_PERMISSIONS,
@@ -599,6 +600,7 @@ export function useGlobalSearch({
     authenticatedUser,
     APP_PERMISSIONS.manageCatalogSettings,
   );
+  const canReadQualityProfiles = canViewQualityProfiles(authenticatedUser);
   const canViewCatalog = hasAnyLibraryPermission(
     authenticatedUser,
     LIBRARY_PERMISSIONS.view,
@@ -769,6 +771,15 @@ export function useGlobalSearch({
   );
 
   const refreshCatalogQualityProfileState = useCallback(async () => {
+    // Without the quality profiles there is no library to add or request to
+    // either, so there is nothing to load and the server would refuse to.
+    if (!canReadQualityProfiles) {
+      setCatalogQualityProfileOptions([]);
+      catalogConfigLoadedRef.current = true;
+      setCatalogConfigAuthorizationSignature(catalogAuthorizationSignature);
+      return;
+    }
+
     const accessMode: CatalogConfigAccessMode = canManageTitle
       ? "manager"
       : "requester";
@@ -966,6 +977,7 @@ export function useGlobalSearch({
   }, [
     canManageTitle,
     canReadCatalogSettings,
+    canReadQualityProfiles,
     catalogAuthorizationSignature,
     client,
     setGlobalStatus,

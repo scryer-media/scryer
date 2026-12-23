@@ -1027,8 +1027,10 @@ impl PairFixture {
                     typed_confirmation: None,
                 }),
                 linked,
+                None,
             )
             .await
+            .map(|_| ())
     }
 
     async fn title_exists(&self, title: &Title) -> bool {
@@ -1040,6 +1042,52 @@ impl PairFixture {
             .await
             .expect("load title")
             .is_some()
+    }
+}
+
+/// Two titles name the film; each follows its own name under the Stop default.
+#[tokio::test]
+async fn deleting_one_name_of_a_shared_film_stops_monitoring_that_side_only() {
+    for (series_side, both) in [(true, false), (false, false), (true, true), (false, true)] {
+        let case = format!("series side: {series_side}, both names: {both}");
+        let fixture = PairFixture::new().await;
+        let (series_id, _, movie_id, _) = linked_pair(&fixture).await;
+        let (chosen, other) = if series_side {
+            (&series_id, &movie_id)
+        } else {
+            (&movie_id, &series_id)
+        };
+        let choice = if both {
+            both_names(other, fixture.file_fingerprint(other).await)
+        } else {
+            this_name_only()
+        };
+        fixture
+            .delete_file(chosen, choice)
+            .await
+            .expect("delete the name");
+
+        let link = fixture
+            .app
+            .services
+            .catalog
+            .shows
+            .get_series_movie_link_by_id(&fixture.link.id)
+            .await
+            .expect("read the series movie")
+            .expect("the series movie stays");
+        assert_eq!(link.monitored, !(series_side || both), "{case}");
+        assert_eq!(
+            title_by_id(&fixture.app, &fixture.movie.id).await.monitored,
+            series_side && !both,
+            "{case}"
+        );
+        assert!(
+            title_by_id(&fixture.app, &fixture.series.id)
+                .await
+                .monitored,
+            "{case}"
+        );
     }
 }
 
@@ -1231,6 +1279,10 @@ async fn deleting_the_series_with_both_names_removes_only_the_movie_titles_film_
     assert_eq!(
         std::fs::read(&extra_path).expect("read the extra"),
         b"Featurettes/Synthetic.Featurette.mkv"
+    );
+    assert!(
+        title_by_id(&fixture.app, &fixture.movie.id).await.monitored,
+        "deleting a whole title leaves the other title's monitoring alone"
     );
     assert!(fixture.record().await.is_none(), "the pair is cleared");
 }
@@ -1766,7 +1818,7 @@ async fn a_batch_file_delete_refuses_a_shared_film_file_and_removes_nothing() {
 
     let error = fixture
         .app
-        .delete_preapproved_media_file(&fixture.user, &series_id, true)
+        .delete_preapproved_media_file(&fixture.user, &series_id, &[], true)
         .await
         .expect_err("a batch carries no shared-film choice");
     assert_eq!(refusal_code(&error), Some(reason::DELETE_CHOICE_REQUIRED));
@@ -1826,6 +1878,7 @@ async fn a_bulk_delete_of_chosen_files_leaves_a_shared_film_file_alone() {
                 typed_confirmation: None,
             }),
             crate::MediaFileDisposal::Permanent,
+            None,
         )
         .await
         .expect("the other file is accepted");
@@ -1846,6 +1899,7 @@ async fn a_bulk_delete_of_chosen_files_leaves_a_shared_film_file_alone() {
                 false,
                 None,
                 crate::MediaFileDisposal::Permanent,
+                None,
             )
             .await
             .expect_err("only the shared film is named");

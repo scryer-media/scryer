@@ -35,7 +35,7 @@ async fn stored_tags(catalog: &TitleStore, title_id: &str) -> Vec<String> {
 
 /// A series-movie link on `series_title_id`, with just the columns the tag
 /// bag rides on filled in.
-fn series_movie_link(id: &str, series_title_id: &str) -> scryer_domain::SeriesMovieLink {
+pub(super) fn series_movie_link(id: &str, series_title_id: &str) -> scryer_domain::SeriesMovieLink {
     let now = Utc::now();
     scryer_domain::SeriesMovieLink {
         id: id.to_string(),

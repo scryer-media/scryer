@@ -22,6 +22,7 @@ pub struct MediaSettings {
     pub nfo_write_on_import: bool,
     pub plexmatch_write_on_import: Option<bool>,
     pub import_mode: ImportMode,
+    pub after_file_delete: AfterFileDelete,
     pub set_permissions_linux: bool,
     pub file_chmod: Option<String>,
     pub folder_chmod: Option<String>,
@@ -249,6 +250,7 @@ pub struct UpdateMediaSettings {
     pub nfo_write_on_import: Option<bool>,
     pub plexmatch_write_on_import: Option<bool>,
     pub import_mode: Option<ImportMode>,
+    pub after_file_delete: Option<AfterFileDelete>,
     pub set_permissions_linux: Option<bool>,
     pub file_chmod: Option<String>,
     pub folder_chmod: Option<String>,
@@ -1432,6 +1434,7 @@ impl AppUseCase {
                 None => None,
             },
             import_mode: self.resolve_import_mode(None, &facet).await?,
+            after_file_delete: self.facet_after_file_delete(&facet).await?,
             set_permissions_linux: import_permissions.set_permissions_linux,
             file_chmod: import_permissions.file_chmod,
             folder_chmod: import_permissions.folder_chmod,
@@ -1794,6 +1797,22 @@ impl AppUseCase {
                 )
                 .await?;
             changed_keys.push(IMPORT_MODE_KEY.to_string());
+        }
+
+        if let Some(value) = input.after_file_delete {
+            self.services
+                .config
+                .settings
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    AFTER_FILE_DELETE_KEY,
+                    Some(facet.as_str().to_string()),
+                    encode_setting_json(&value.as_stored())?,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            changed_keys.push(AFTER_FILE_DELETE_KEY.to_string());
         }
 
         if let Some(value) = input.set_permissions_linux {

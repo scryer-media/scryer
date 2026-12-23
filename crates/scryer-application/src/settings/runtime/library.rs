@@ -1416,6 +1416,9 @@ impl AppUseCase {
         let import_mode = self
             .resolve_import_mode(Some(&library.id), &library.facet)
             .await?;
+        let (after_file_delete_override, after_file_delete) = self
+            .library_after_file_delete(&library.id, &library.facet)
+            .await?;
         let set_permissions_linux_override = self
             .read_setting_bool_value_explicit(SET_PERMISSIONS_LINUX_KEY, Some(&library.id))
             .await?;
@@ -1502,6 +1505,8 @@ impl AppUseCase {
             plexmatch_write_on_import,
             import_mode_override,
             import_mode,
+            after_file_delete_override,
+            after_file_delete,
             set_permissions_linux_override,
             set_permissions_linux: import_permissions.set_permissions_linux,
             file_chmod_override,
@@ -2304,6 +2309,19 @@ impl AppUseCase {
                 .await?;
         }
 
+        if let Some(value) = settings.after_file_delete {
+            self.upsert_scoped_system_setting_json(
+                AFTER_FILE_DELETE_KEY,
+                &library.id,
+                &value.as_stored(),
+                Some(actor.id.clone()),
+            )
+            .await?;
+        } else {
+            self.delete_scoped_system_setting(AFTER_FILE_DELETE_KEY, &library.id)
+                .await?;
+        }
+
         if let Some(value) = settings.set_permissions_linux {
             self.upsert_scoped_system_setting_json(
                 SET_PERMISSIONS_LINUX_KEY,
@@ -2437,6 +2455,7 @@ impl AppUseCase {
             ANIME_MONITOR_FILLER_MOVIES_KEY.to_string(),
             nfo_write_on_import_key(&library.facet).to_string(),
             IMPORT_MODE_KEY.to_string(),
+            AFTER_FILE_DELETE_KEY.to_string(),
             INDEXER_ROUTING_SETTINGS_KEY.to_string(),
             DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY.to_string(),
         ];

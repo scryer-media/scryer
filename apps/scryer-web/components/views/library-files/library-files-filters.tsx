@@ -204,6 +204,7 @@ export function LibraryFilesFilterRow({
   options,
   libraries,
   hasEpisodes,
+  showReleaseGroup,
   titleName,
   seasons,
 }: {
@@ -212,6 +213,8 @@ export function LibraryFilesFilterRow({
   options: LibraryMediaFileFilterOptions;
   libraries: LibraryRecord[];
   hasEpisodes: boolean;
+  /** Whether to offer release groups; one already chosen can still be undone. */
+  showReleaseGroup: boolean;
   /** The title the page is narrowed to, or null when it shows them all. */
   titleName: string | null;
   seasons: readonly number[];
@@ -285,13 +288,15 @@ export function LibraryFilesFilterRow({
         selected={state.qualityLabels}
         onChange={(qualityLabels) => onChange({ qualityLabels })}
       />
-      <ValueFilter
-        id="library-files-release-group"
-        name={t("mediaInfo.releaseGroup")}
-        options={options.releaseGroups}
-        selected={state.releaseGroups}
-        onChange={(releaseGroups) => onChange({ releaseGroups })}
-      />
+      {showReleaseGroup || state.releaseGroups.length > 0 ? (
+        <ValueFilter
+          id="library-files-release-group"
+          name={t("mediaInfo.releaseGroup")}
+          options={options.releaseGroups}
+          selected={state.releaseGroups}
+          onChange={(releaseGroups) => onChange({ releaseGroups })}
+        />
+      ) : null}
       <MultiSelectDropdown
         id="library-files-version"
         options={roleOptions}

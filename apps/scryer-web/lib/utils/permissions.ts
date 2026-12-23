@@ -293,6 +293,24 @@ export function hasAnyLibraryPermission(
 }
 
 /**
+ * Mirror the server's rule for reading the quality profiles: whoever sets them
+ * up, picks one for a title, library or list, or asks for one with a request.
+ */
+export function canViewQualityProfiles(
+  user: PermissionUser | null | undefined,
+): boolean {
+  return (
+    hasAnyAppPermission(user, [
+      APP_PERMISSIONS.manageCatalogSettings,
+      APP_PERMISSIONS.manageLists,
+    ]) ||
+    hasAnyLibraryPermission(user, LIBRARY_PERMISSIONS.manageTitles) ||
+    hasAnyLibraryPermission(user, LIBRARY_PERMISSIONS.manageLibrary) ||
+    hasAnyLibraryPermission(user, LIBRARY_PERMISSIONS.request)
+  );
+}
+
+/**
  * A facet's catalog settings pages (general, quality, renaming, routing): the
  * server saves them only for Manage Catalog Settings, so System Settings
  * alone does not open them.

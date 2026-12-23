@@ -55,6 +55,7 @@ fn operator_stderr() -> std::io::Result<std::fs::File> {
             std::path::Path::new("/dev/null"),
             scryer_application::disk::Open::read(),
         )
+        && let Ok(null) = null.into_local()
         && let Ok(null) = null.metadata()
         && metadata.rdev() == null.rdev()
     {

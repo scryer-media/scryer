@@ -14,7 +14,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use scryer_application::disk::{Disk, EntryKind, Open, OwnerOnly, Parents, PathReading, Remove};
+use scryer_application::disk::{
+    Disk, DiskFile, EntryKind, Open, OwnerOnly, Parents, PathReading, Remove,
+};
 use wasmtime::{Cache, CacheConfig, Config, Engine};
 
 /// Epoch tick interval. Per-invocation deadlines are expressed as a whole
@@ -206,7 +208,7 @@ fn probe_cache_directory(cache_dir: &Path) -> Result<(), String> {
     finish_cache_probe(file, &probe)
 }
 
-fn finish_cache_probe(mut file: std::fs::File, probe: &Path) -> Result<(), String> {
+fn finish_cache_probe(mut file: DiskFile, probe: &Path) -> Result<(), String> {
     // Another process's Wasmtime cleanup can unlink this unrecognized file.
     // Read through the original handle rather than reopening its path.
     let mut contents = Vec::new();
@@ -422,7 +424,7 @@ mod tests {
         file.sync_all().unwrap();
         // Deterministically reproduce another process's cache cleanup.
         fs::remove_file(&probe).unwrap();
-        finish_cache_probe(file, &probe).expect("unlinked open probe remains readable");
+        finish_cache_probe(file.into(), &probe).expect("unlinked open probe remains readable");
         assert_eq!(fs::read(&unrelated).unwrap(), b"keep");
         assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 1);
     }
@@ -437,7 +439,7 @@ mod tests {
             .open(&probe)
             .unwrap();
         file.write_all(b"keep").unwrap();
-        let error = finish_cache_probe(file, &probe).unwrap_err();
+        let error = finish_cache_probe(file.into(), &probe).unwrap_err();
         assert!(error.contains("failed to read Wasmtime cache probe"));
         assert_eq!(fs::read(&probe).unwrap(), b"keep");
     }
@@ -448,7 +450,7 @@ mod tests {
         let unrelated = temp.path().join("unrelated");
         fs::write(&unrelated, b"keep").unwrap();
         let file = tempfile::tempfile().unwrap();
-        let error = finish_cache_probe(file, temp.path()).unwrap_err();
+        let error = finish_cache_probe(file.into(), temp.path()).unwrap_err();
         assert!(error.contains("failed to remove Wasmtime cache probe"));
         assert_eq!(fs::read(&unrelated).unwrap(), b"keep");
     }

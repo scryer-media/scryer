@@ -346,6 +346,16 @@ async fn a_reported_file_is_recycled_or_deleted_outright_by_the_recycle_bin_sett
             std::fs::read(&neighbour).expect("neighbour kept"),
             b"synthetic neighbour"
         );
+        // A replacement is wanted, so the setting that stops monitoring after
+        // a delete, on by default, does not apply here.
+        assert!(
+            ctx.shows
+                .get_episode_by_id(&fixture.episodes[index].id)
+                .await
+                .expect("read the episode")
+                .expect("the episode stays")
+                .monitored
+        );
     }
 }
 

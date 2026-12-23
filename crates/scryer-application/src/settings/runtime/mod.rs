@@ -12,7 +12,7 @@ use crate::subtitles::{
     wanted::{SubtitleHearingImpaired, SubtitleLanguagePref},
 };
 use crate::{
-    AUDIO_PERSONA_MIGRATION_SENTINEL_KEY, AUTO_BACKUP_DAILY_TIME_LOCAL_KEY,
+    AFTER_FILE_DELETE_KEY, AUDIO_PERSONA_MIGRATION_SENTINEL_KEY, AUTO_BACKUP_DAILY_TIME_LOCAL_KEY,
     AUTO_BACKUP_DISABLED_MISSING_KEY_NOTICE_KEY, AUTO_BACKUP_ENABLED_KEY, AUTO_BACKUP_KEY_KEY,
     BACKUP_PATH_KEY, DEFAULT_AUTO_BACKUP_DAILY_TIME_LOCAL, DEFAULT_MONITOR_TYPE_KEY,
     DEFAULT_TITLE_TAGS_KEY, DISABLED_FACETS_KEY, DISCOVERY_PERSONALIZED_ENABLED_KEY,
@@ -29,7 +29,7 @@ use crate::{
 use aws_lc_rs::digest as aws_lc_digest;
 use regex::Regex;
 use rustls_pki_types::{CertificateDer, pem::PemObject};
-use scryer_domain::RootFolderEntry;
+use scryer_domain::{AfterFileDelete, RootFolderEntry};
 use serde::{Serialize, de::DeserializeOwned};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -47,6 +47,7 @@ include!("recycle_bin.rs");
 include!("verification.rs");
 include!("library.rs");
 include!("media.rs");
+include!("after_file_delete.rs");
 include!("movie_availability.rs");
 include!("quality_profiles.rs");
 include!("routing.rs");

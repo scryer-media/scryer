@@ -91,7 +91,11 @@ import type {
   ScoringPersonaId,
 } from "@/lib/types";
 import {
+  AFTER_FILE_DELETE_LABEL_KEYS,
+  AFTER_FILE_DELETE_VALUES,
   MOVIE_AVAILABILITY_VALUES,
+  isAfterFileDelete,
+  type AfterFileDelete,
   type ImportMode,
 } from "@/lib/types/settings";
 import type {
@@ -465,6 +469,9 @@ export const MediaLibrarySettingsPanel = React.memo(
     const [draftPlexmatchWriteOnImport, setDraftPlexmatchWriteOnImport] =
       React.useState(INHERIT_VALUE);
     const [draftImportMode, setDraftImportMode] = React.useState(INHERIT_VALUE);
+    const [draftAfterFileDelete, setDraftAfterFileDelete] = React.useState<
+      AfterFileDelete | typeof INHERIT_VALUE
+    >(INHERIT_VALUE);
     const [draftSetPermissionsLinux, setDraftSetPermissionsLinux] =
       React.useState(INHERIT_VALUE);
     const [draftMovieAvailability, setDraftMovieAvailability] =
@@ -624,6 +631,9 @@ export const MediaLibrarySettingsPanel = React.memo(
           booleanOverrideSelectValue(settings?.plexmatchWriteOnImportOverride),
         );
         setDraftImportMode(settings?.importModeOverride ?? INHERIT_VALUE);
+        setDraftAfterFileDelete(
+          settings?.afterFileDeleteOverride ?? INHERIT_VALUE,
+        );
         setDraftSetPermissionsLinux(
           booleanOverrideSelectValue(settings?.setPermissionsLinuxOverride),
         );
@@ -691,6 +701,7 @@ export const MediaLibrarySettingsPanel = React.memo(
         setDraftNfoWriteOnImport(INHERIT_VALUE);
         setDraftPlexmatchWriteOnImport(INHERIT_VALUE);
         setDraftImportMode(INHERIT_VALUE);
+        setDraftAfterFileDelete(INHERIT_VALUE);
         setDraftSetPermissionsLinux(INHERIT_VALUE);
         setDraftFileChmod("");
         setDraftFolderChmod("");
@@ -1016,6 +1027,8 @@ export const MediaLibrarySettingsPanel = React.memo(
           draftImportMode === INHERIT_VALUE
             ? null
             : (draftImportMode as ImportMode),
+        afterFileDelete:
+          draftAfterFileDelete === INHERIT_VALUE ? null : draftAfterFileDelete,
         setPermissionsLinux: booleanOverrideFromSelectValue(
           draftSetPermissionsLinux,
         ),
@@ -1062,6 +1075,7 @@ export const MediaLibrarySettingsPanel = React.memo(
       draftChownGroup,
       draftFileChmod,
       draftFolderChmod,
+      draftAfterFileDelete,
       draftImportMode,
       draftInterSeasonMovies,
       draftMonitorFillerMovies,
@@ -1122,6 +1136,8 @@ export const MediaLibrarySettingsPanel = React.memo(
           settingsDraft.plexmatchWriteOnImport !==
             savedSettings.plexmatchWriteOnImportOverride ||
           settingsDraft.importMode !== savedSettings.importModeOverride ||
+          settingsDraft.afterFileDelete !==
+            savedSettings.afterFileDeleteOverride ||
           settingsDraft.setPermissionsLinux !==
             savedSettings.setPermissionsLinuxOverride ||
           settingsDraft.fileChmod !== savedSettings.fileChmodOverride ||
@@ -1235,6 +1251,7 @@ export const MediaLibrarySettingsPanel = React.memo(
           setDraftNfoWriteOnImport(INHERIT_VALUE);
           setDraftPlexmatchWriteOnImport(INHERIT_VALUE);
           setDraftImportMode(INHERIT_VALUE);
+          setDraftAfterFileDelete(INHERIT_VALUE);
           setDraftSetPermissionsLinux(INHERIT_VALUE);
           setDraftFileChmod("");
           setDraftFolderChmod("");
@@ -2277,6 +2294,45 @@ export const MediaLibrarySettingsPanel = React.memo(
                   <p className="text-xs text-muted-foreground">
                     {t("settings.defaultMonitorTypeHelp")}
                   </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="library-after-file-delete">
+                    {t("settings.afterFileDelete")}
+                  </Label>
+                  <Select
+                    value={draftAfterFileDelete}
+                    onValueChange={(value) =>
+                      setDraftAfterFileDelete(
+                        isAfterFileDelete(value) ? value : INHERIT_VALUE,
+                      )
+                    }
+                    disabled={settingsBusy}
+                  >
+                    <SelectTrigger id="library-after-file-delete">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={INHERIT_VALUE}>
+                        {t("settings.libraryInheritFacet")}
+                      </SelectItem>
+                      {AFTER_FILE_DELETE_VALUES.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {t(AFTER_FILE_DELETE_LABEL_KEYS[value])}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {savedSettings ? (
+                    <EffectiveChip>
+                      {t("settings.libraryEffectiveProfile", {
+                        value: t(
+                          AFTER_FILE_DELETE_LABEL_KEYS[
+                            savedSettings.afterFileDelete
+                          ],
+                        ),
+                      })}
+                    </EffectiveChip>
+                  ) : null}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="library-default-title-tags-add">

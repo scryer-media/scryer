@@ -244,6 +244,10 @@ pub const NFO_WRITE_ON_IMPORT_ANIME_KEY: &str = "nfo.write_on_import.anime";
 pub const PLEXMATCH_WRITE_ON_IMPORT_SERIES_KEY: &str = "plexmatch.write_on_import.series";
 pub const PLEXMATCH_WRITE_ON_IMPORT_ANIME_KEY: &str = "plexmatch.write_on_import.anime";
 pub const IMPORT_MODE_KEY: &str = "import.mode";
+/// What deleting a library file does to monitoring
+/// ([`scryer_domain::AfterFileDelete`]), saved per library or per facet
+/// (`scope_id = <library id>` or `<facet>`). There is no global value.
+pub const AFTER_FILE_DELETE_KEY: &str = "media.after_file_delete";
 pub const SET_PERMISSIONS_LINUX_KEY: &str = "permissions.set_linux";
 pub const FILE_CHMOD_KEY: &str = "permissions.file_chmod";
 pub const FOLDER_CHMOD_KEY: &str = "permissions.folder_chmod";

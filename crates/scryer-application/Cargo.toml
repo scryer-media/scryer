@@ -36,7 +36,7 @@ application-updater = { git = "https://github.com/scryer-media/application-updat
 artifact-trust = { git = "https://github.com/scryer-media/artifact-trust.git", tag = "v0.1.4", default-features = false }
 scryer-media-types = { path = "../scryer-media-types" }
 scryer-domain = { path = "../scryer-domain" }
-scryer-disk = { path = "../scryer-disk" }
+scryer-disk = { path = "../scryer-disk", features = ["smb"] }
 # Checks a joined file's copied tracks against the source bytes served.
 scryer-matroska-join = { path = "../scryer-matroska-join" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
@@ -116,7 +116,7 @@ metrics-util = { version = "0.21", default-features = false, features = ["debugg
 scryer-tunnel = { workspace = true, features = ["test-support"] }
 # The disk service's test seams: a hand-moved clock and installed or
 # silenced roots.
-scryer-disk = { path = "../scryer-disk", features = ["test-support"] }
+scryer-disk = { path = "../scryer-disk", features = ["smb", "test-support"] }
 # Synthetic Matroska sources.
 scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
 # Local HTTP/3 CONNECT fixture, using the same approved transport and crypto.

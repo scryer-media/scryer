@@ -1774,6 +1774,7 @@ const mediaSettingsFieldSelection = `
     nfoWriteOnImport
     plexmatchWriteOnImport
     importMode
+    afterFileDelete
     setPermissionsLinux
     fileChmod
     folderChmod

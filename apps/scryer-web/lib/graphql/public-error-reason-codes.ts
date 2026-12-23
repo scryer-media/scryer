@@ -3,6 +3,7 @@ import { FILM_LINK_REFUSAL_KEYS } from "../utils/film-link-error-message.ts";
 import { GROUP_REFUSAL_CODES } from "../utils/group-refusal-keys.ts";
 import { MEDIA_REFUSAL_KEYS } from "../utils/media-error-message.ts";
 import { MEDIA_FILES_REFUSAL_KEYS } from "../utils/media-files-refusal-keys.ts";
+import { NETWORK_SHARE_REFUSAL_CODES } from "../utils/network-share-refusal-keys.ts";
 import { OIDC_REFUSAL_CODES } from "../utils/oidc-refusal-keys.ts";
 import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
 import { TORBOX_REFUSAL_CODES } from "../utils/torbox-error-message.ts";
@@ -76,6 +77,10 @@ const GROUPS: readonly {
     reasons: Object.keys(WEAVER_LINK_REFUSAL_KEYS),
   },
   ...Object.entries(OIDC_REFUSAL_CODES).map(([reason, code]) => ({
+    codes: [code],
+    reasons: [reason],
+  })),
+  ...Object.entries(NETWORK_SHARE_REFUSAL_CODES).map(([reason, code]) => ({
     codes: [code],
     reasons: [reason],
   })),

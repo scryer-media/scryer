@@ -71,6 +71,7 @@ export const libraryMediaFileFilterOptionsQuery = `query LibraryMediaFileFilterO
 export const libraryFilesTitleQuery = `query LibraryFilesTitle($id: ID!) {
   title(id: $id) {
     id
+    libraryId
     name
     year
     collections {
@@ -90,6 +91,7 @@ export const deleteMediaFilesPreviewQuery = `query DeleteMediaFilesPreview($inpu
     }
     fileCount
     failedCount
+    stopMonitoringDefault
   }
 }`;
 

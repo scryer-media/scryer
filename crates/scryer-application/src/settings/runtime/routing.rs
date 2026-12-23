@@ -40,6 +40,8 @@ pub struct LibrarySettingsOverrideDraft {
     pub nfo_write_on_import: Option<bool>,
     pub plexmatch_write_on_import: Option<bool>,
     pub import_mode: Option<ImportMode>,
+    /// What deleting a file does to monitoring; `None` inherits the facet's.
+    pub after_file_delete: Option<AfterFileDelete>,
     pub set_permissions_linux: Option<bool>,
     pub file_chmod: Option<String>,
     pub folder_chmod: Option<String>,
@@ -122,6 +124,8 @@ pub struct LibrarySettings {
     pub plexmatch_write_on_import: Option<bool>,
     pub import_mode_override: Option<ImportMode>,
     pub import_mode: ImportMode,
+    pub after_file_delete_override: Option<AfterFileDelete>,
+    pub after_file_delete: AfterFileDelete,
     pub set_permissions_linux_override: Option<bool>,
     pub set_permissions_linux: bool,
     pub file_chmod_override: Option<String>,

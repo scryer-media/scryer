@@ -1111,6 +1111,214 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    /// [`Self::set_title_monitored`] to `false` for many film titles, with the
+    /// same permission and ownership checks, wanted-row cleanup and title
+    /// events, each done once for the batch. Returns the ids it unmonitored; a
+    /// film another operation holds is logged and left as it is.
+    ///
+    /// Only for films: a series also has films of its own to reconcile.
+    async fn stop_monitoring_films(
+        &self,
+        actor: &User,
+        films: Vec<Title>,
+    ) -> AppResult<Vec<String>> {
+        if films.is_empty() {
+            return Ok(Vec::new());
+        }
+        let permissions = self.library_permission_context(actor, None).await?;
+        if films.iter().any(|film| {
+            !permissions.allows(
+                &film.library_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+        }) {
+            return Err(AppError::unauthorized_reason(
+                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                "You do not have access to this library".to_string(),
+            ));
+        }
+
+        let film_ids = films.iter().map(|film| film.id.clone()).collect::<Vec<_>>();
+        let admissions = self
+            .acquire_location_title_mutations(
+                &crate::location::ownership_guard::TITLE_MONITOR_EDIT_ENTRY,
+                &film_ids,
+            )
+            .await;
+        let mut location_guards = Vec::with_capacity(films.len());
+        let mut admitted = Vec::with_capacity(films.len());
+        for (mut film, admission) in films.into_iter().zip(admissions) {
+            match admission {
+                Ok(guard) => {
+                    location_guards.push(guard);
+                    film.monitored = false;
+                    admitted.push(film);
+                }
+                Err(error) => warn!(
+                    title_id = %film.id,
+                    error = %error,
+                    "could not unmonitor a film another operation holds"
+                ),
+            }
+        }
+        if admitted.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let film_ids = admitted
+            .iter()
+            .map(|film| film.id.clone())
+            .collect::<Vec<_>>();
+        self.services
+            .catalog
+            .titles
+            .set_titles_monitored(&film_ids, false)
+            .await?;
+        for film_id in &film_ids {
+            self.runtime.acquisition.target_cache.mark_title(film_id);
+        }
+        self.invalidate_monitored_title_matcher().await;
+        if let Err(error) = self
+            .services
+            .workflow
+            .acquisition_scope_states
+            .delete_acquisition_scope_states_for_titles(&film_ids)
+            .await
+        {
+            warn!(
+                title_count = film_ids.len(),
+                error = %error,
+                "failed to delete wanted items after disabling monitoring"
+            );
+        }
+        let events = admitted
+            .iter()
+            .map(|film| crate::events::activity_api::title_updated_domain_event(actor, film))
+            .collect::<Vec<_>>();
+        if let Err(error) = self.append_domain_events(events).await {
+            warn!(
+                title_count = film_ids.len(),
+                error = %error,
+                "failed to append title updated domain events"
+            );
+        }
+        Ok(film_ids)
+    }
+
+    /// [`Self::set_series_movie_monitored`] to `false` for the series movies
+    /// `link_ids` names by series title, with the same permission and
+    /// ownership checks, wanted-row cleanup and title events, each done once
+    /// for the batch. `series` are the titles. Returns the ids it unmonitored;
+    /// one that was not monitored is left as it is, and one of a series
+    /// another operation holds is logged and left.
+    async fn stop_monitoring_series_movies(
+        &self,
+        actor: &User,
+        series: Vec<Title>,
+        link_ids: &std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+    ) -> AppResult<Vec<String>> {
+        if series.is_empty() {
+            return Ok(Vec::new());
+        }
+        let permissions = self.library_permission_context(actor, None).await?;
+        if series.iter().any(|title| {
+            !permissions.allows(
+                &title.library_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+        }) {
+            return Err(AppError::unauthorized_reason(
+                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                "You do not have access to this library".to_string(),
+            ));
+        }
+
+        let title_ids = series
+            .iter()
+            .map(|title| title.id.clone())
+            .collect::<Vec<_>>();
+        let admissions = self
+            .acquire_location_title_mutations(
+                &crate::location::ownership_guard::SERIES_MOVIE_MONITOR_EDIT_ENTRY,
+                &title_ids,
+            )
+            .await;
+        let mut location_guards = Vec::with_capacity(series.len());
+        let mut admitted_ids = Vec::with_capacity(series.len());
+        for (title_id, admission) in title_ids.into_iter().zip(admissions) {
+            match admission {
+                Ok(guard) => {
+                    location_guards.push(guard);
+                    admitted_ids.push(title_id);
+                }
+                Err(error) => warn!(
+                    title_id = %title_id,
+                    error = %error,
+                    "could not unmonitor the films of a series another operation holds"
+                ),
+            }
+        }
+        if admitted_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut unmonitored_ids = Vec::new();
+        let mut changed_title_ids = std::collections::BTreeSet::new();
+        for link in self
+            .services
+            .catalog
+            .shows
+            .list_series_movie_links_for_titles(&admitted_ids)
+            .await?
+        {
+            let named = link_ids
+                .get(&link.series_title_id)
+                .is_some_and(|ids| ids.contains(&link.id));
+            if named && link.monitored {
+                changed_title_ids.insert(link.series_title_id);
+                unmonitored_ids.push(link.id);
+            }
+        }
+        if unmonitored_ids.is_empty() {
+            return Ok(unmonitored_ids);
+        }
+        self.services
+            .catalog
+            .shows
+            .set_series_movie_links_monitored(&unmonitored_ids, false)
+            .await?;
+        for title_id in &changed_title_ids {
+            self.runtime.acquisition.target_cache.mark_title(title_id);
+        }
+        if let Err(error) = self
+            .services
+            .workflow
+            .acquisition_scope_states
+            .delete_acquisition_scope_states_for_series_movie_links(&unmonitored_ids)
+            .await
+        {
+            warn!(
+                series_movie_link_ids = ?unmonitored_ids,
+                error = %error,
+                "failed to delete wanted items after disabling series movie monitoring"
+            );
+        }
+        let events = series
+            .iter()
+            .filter(|title| changed_title_ids.contains(&title.id))
+            .map(|title| crate::events::activity_api::title_updated_domain_event(actor, title))
+            .collect::<Vec<_>>();
+        if let Err(error) = self.append_domain_events(events).await {
+            warn!(
+                title_ids = ?changed_title_ids,
+                error = %error,
+                "failed to append title updated domain events"
+            );
+        }
+        Ok(unmonitored_ids)
+    }
+}
+impl AppUseCase {
     /// Sets the season's flag and, with it, every episode of the season,
     /// except the ones `skips` names, which keep their flag. A person's
     /// season toggle passes [`scryer_domain::EpisodeSkipPolicy::NONE`].

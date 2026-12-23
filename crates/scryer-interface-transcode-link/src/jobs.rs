@@ -26,14 +26,13 @@
 //! checked, once per job.
 
 use std::collections::{HashMap, HashSet};
-use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
+use scryer_application::disk::{Disk, DiskFile, Open, Parents, ReadAt, Remove};
 use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, CompareStart};
 use scryer_application::transcoding::jobs::served_taps::ServedTaps;
 use scryer_application::transcoding::jobs::{
@@ -188,7 +187,7 @@ impl ServedUnits {
 #[derive(Clone)]
 struct Part {
     path: PathBuf,
-    file: Arc<File>,
+    file: Arc<DiskFile>,
 }
 
 /// A job leased to a worker.
@@ -197,7 +196,7 @@ struct Served {
     handle: String,
     source: TranscodeSource,
     /// The source's files, each opened once and its length checked.
-    files: HashMap<PathBuf, Arc<File>>,
+    files: HashMap<PathBuf, Arc<DiskFile>>,
     units: ServedUnits,
     parts: HashMap<Target, Part>,
     /// Upload files this job created and has not yet renamed into a piece.
@@ -787,7 +786,7 @@ impl LinkJobs {
         &self,
         worker_id: &str,
         source: &SourceLease,
-    ) -> Result<(TranscodeSource, HashMap<PathBuf, Arc<File>>), LinkError> {
+    ) -> Result<(TranscodeSource, HashMap<PathBuf, Arc<DiskFile>>), LinkError> {
         let inner = self.lock();
         let served = inner
             .jobs
@@ -808,7 +807,7 @@ impl LinkJobs {
         source: &SourceLease,
         served: &TranscodeSource,
         path: &Path,
-    ) -> Result<Arc<File>, LinkError> {
+    ) -> Result<Arc<DiskFile>, LinkError> {
         let (exact, need) = match served {
             TranscodeSource::File { size, .. } => (true, *size),
             TranscodeSource::Extents(_) => (
@@ -824,9 +823,8 @@ impl LinkJobs {
                     .map_err(|error| io_error("open the source", &error.into()))?;
                 // The size is read from the file already open, not by path.
                 let len = file
-                    .metadata()
-                    .map_err(|error| io_error("read the source's size", &error))?
-                    .len();
+                    .len()
+                    .map_err(|error| io_error("read the source's size", &error))?;
                 let holds = if exact { len == need } else { len >= need };
                 Ok(if holds { Ok(Arc::new(file)) } else { Err(len) })
             })

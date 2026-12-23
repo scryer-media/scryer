@@ -16,6 +16,7 @@ import {
   CHOWN_GROUP_KEY,
   FILE_CHMOD_KEY,
   FOLDER_CHMOD_KEY,
+  AFTER_FILE_DELETE_KEY,
   IMPORT_MODE_KEY,
   NFO_WRITE_ON_IMPORT_ANIME_KEY,
   NFO_WRITE_ON_IMPORT_MOVIE_KEY,
@@ -65,6 +66,7 @@ import type {
 } from "@/lib/types/quality-profiles";
 import type {
   AudioLanguagePreferences,
+  AfterFileDelete,
   ImportMode,
   MediaSettings,
 } from "@/lib/types/settings";
@@ -78,6 +80,8 @@ import {
 type UseMediaSettingsArgs = {
   activeQualityScopeId: ViewCategoryId;
   view: ViewId;
+  /** Whether the viewer may read the settings, which only they reload for. */
+  canReadSettings: boolean;
 };
 
 export type UseMediaSettingsResult = {
@@ -169,6 +173,10 @@ export type UseMediaSettingsResult = {
   plexmatchWriteOnImport: Record<ViewCategoryId, string>;
   setPlexmatchWriteOnImport: React.Dispatch<
     React.SetStateAction<Record<ViewCategoryId, string>>
+  >;
+  afterFileDelete: Record<ViewCategoryId, AfterFileDelete>;
+  setAfterFileDelete: React.Dispatch<
+    React.SetStateAction<Record<ViewCategoryId, AfterFileDelete>>
   >;
   importMode: Record<ViewCategoryId, ImportMode>;
   setImportMode: React.Dispatch<
@@ -264,6 +272,7 @@ function buildMediaSettingsInitVariables(activeQualityScopeId: ViewCategoryId) {
 export function useMediaSettings({
   activeQualityScopeId,
   view,
+  canReadSettings,
 }: UseMediaSettingsArgs): UseMediaSettingsResult {
   const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
@@ -407,6 +416,13 @@ export function useMediaSettings({
     SERIES: "false",
     ANIME: "false",
   });
+  const [afterFileDelete, setAfterFileDelete] = React.useState<
+    Record<ViewCategoryId, AfterFileDelete>
+  >({
+    MOVIE: "STOP_MONITORING",
+    SERIES: "STOP_MONITORING",
+    ANIME: "STOP_MONITORING",
+  });
   const [importMode, setImportMode] = React.useState<
     Record<ViewCategoryId, ImportMode>
   >({
@@ -519,6 +535,12 @@ export function useMediaSettings({
             renameEnabled: boolValue,
           };
           break;
+        case AFTER_FILE_DELETE_KEY:
+          input = {
+            scope: (_scopeId ?? activeQualityScopeId) as ViewCategoryId,
+            afterFileDelete: value,
+          };
+          break;
         case IMPORT_MODE_KEY:
           input = {
             scope: (_scopeId ?? activeQualityScopeId) as ViewCategoryId,
@@ -616,6 +638,14 @@ export function useMediaSettings({
               updateFacetScopedStringRecord(prev, scope, next),
             ),
         ],
+        afterFileDelete: [
+          afterFileDelete[scope],
+          (next) =>
+            setAfterFileDelete((prev) => ({
+              ...prev,
+              [scope]: next as AfterFileDelete,
+            })),
+        ],
         importMode: [
           importMode[scope],
           (next) =>
@@ -695,6 +725,7 @@ export function useMediaSettings({
       plexmatchWriteOnImport,
       categoryRenameEnabled,
       importMode,
+      afterFileDelete,
       setPermissionsLinux,
       fileChmod,
       folderChmod,
@@ -984,6 +1015,15 @@ export function useMediaSettings({
             );
           });
         }
+
+        setAfterFileDelete((previous) =>
+          previous[mediaSettingsScopeId] === mediaSettings.afterFileDelete
+            ? previous
+            : {
+                ...previous,
+                [mediaSettingsScopeId]: mediaSettings.afterFileDelete,
+              },
+        );
 
         setImportMode((previous) => {
           const nextMode: ImportMode =
@@ -1573,6 +1613,7 @@ export function useMediaSettings({
         PLEXMATCH_WRITE_ON_IMPORT_SERIES_KEY,
         PLEXMATCH_WRITE_ON_IMPORT_ANIME_KEY,
         IMPORT_MODE_KEY,
+        AFTER_FILE_DELETE_KEY,
         SET_PERMISSIONS_LINUX_KEY,
         FILE_CHMOD_KEY,
         FOLDER_CHMOD_KEY,
@@ -1592,6 +1633,7 @@ export function useMediaSettings({
       },
       [mediaSettingsKeys, refreshMediaSettings],
     ),
+    { enabled: canReadSettings },
   );
 
   return {
@@ -1644,6 +1686,8 @@ export function useMediaSettings({
     setNfoWriteOnImport,
     plexmatchWriteOnImport,
     setPlexmatchWriteOnImport,
+    afterFileDelete,
+    setAfterFileDelete,
     importMode,
     setImportMode,
     setPermissionsLinux,

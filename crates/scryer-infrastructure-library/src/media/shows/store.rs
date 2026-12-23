@@ -292,6 +292,28 @@ impl ShowRepository for ShowStore {
         .await
     }
 
+    async fn set_series_movie_links_monitored(
+        &self,
+        link_ids: &[String],
+        monitored: bool,
+    ) -> AppResult<()> {
+        if link_ids.is_empty() {
+            return Ok(());
+        }
+        let link_ids = link_ids.to_vec();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "set_series_movie_links_monitored",
+            move |tx| {
+                let link_ids = link_ids.clone();
+                Box::pin(async move {
+                    set_series_movie_links_monitored_tx(tx, &link_ids, monitored).await
+                })
+            },
+        )
+        .await
+    }
+
     async fn delete_stale_series_movie_links(
         &self,
         title_id: &str,
@@ -2563,6 +2585,34 @@ async fn set_monitored_by_ids_tx(
         let placeholders = bind_placeholders(chunk.len());
         let sql = format!("UPDATE {table} SET monitored = {{}} WHERE id IN ({placeholders})");
         let mut args = vec![SqlArg::Bool(monitored)];
+        args.extend(chunk.iter().cloned().map(SqlArg::Text));
+        tx.execute(&sql, &args).await?;
+    }
+    Ok(())
+}
+
+/// Sets the flag and the operator's override of every link in `link_ids`, in
+/// the caller's transaction.
+async fn set_series_movie_links_monitored_tx(
+    tx: &mut SqlTx<'_>,
+    link_ids: &[String],
+    monitored: bool,
+) -> AppResult<()> {
+    let limit = crate::media::id_list_statements::max_binds(&SqlExec::Tx(&mut *tx));
+    let (link_ids, per_statement) = id_list_statements(link_ids, 1, 3, limit, SQL_BIND_CHUNK);
+    let now = Utc::now();
+    for chunk in link_ids.chunks(per_statement) {
+        let placeholders = bind_placeholders(chunk.len());
+        let sql = format!(
+            "UPDATE series_movie_links
+             SET monitored = {{}}, monitoring_override = {{}}, updated_at = {{}}
+             WHERE id IN ({placeholders})"
+        );
+        let mut args = vec![
+            SqlArg::Bool(monitored),
+            SqlArg::OptBool(Some(monitored)),
+            SqlArg::Timestamp(now),
+        ];
         args.extend(chunk.iter().cloned().map(SqlArg::Text));
         tx.execute(&sql, &args).await?;
     }

@@ -91,6 +91,7 @@ impl EpisodeDeleteFixture {
                     typed_confirmation: typed_confirmation.map(str::to_string),
                 }),
                 disposal,
+                None,
             )
             .await
     }
@@ -252,6 +253,7 @@ async fn a_changed_choice_or_set_of_paths_refuses_the_whole_delete() {
             true,
             None,
             MediaFileDisposal::Permanent,
+            None,
         )
         .await
         .expect_err("a delete from disk needs its confirmation");
@@ -490,6 +492,7 @@ async fn a_caller_needs_to_manage_the_library_of_every_file_that_goes() {
                     typed_confirmation: None,
                 }),
                 MediaFileDisposal::Permanent,
+                None,
             )
             .await
             .expect_err("a viewer must not delete");
@@ -518,6 +521,7 @@ async fn a_caller_needs_to_manage_the_library_of_every_file_that_goes() {
             false,
             None,
             MediaFileDisposal::Permanent,
+            None,
         )
         .await
         .expect_err("nothing of theirs to delete");
@@ -544,6 +548,7 @@ async fn a_caller_needs_to_manage_the_library_of_every_file_that_goes() {
                 typed_confirmation: None,
             }),
             MediaFileDisposal::Permanent,
+            None,
         )
         .await
         .expect("a manager may delete");
@@ -597,6 +602,7 @@ async fn a_choice_is_bounded_and_keeps_to_one_facet() {
                 false,
                 None,
                 MediaFileDisposal::Permanent,
+                None,
             )
             .await
             .expect_err("the delete is refused");
@@ -620,6 +626,7 @@ async fn a_catalog_only_delete_leaves_every_file_on_disk() {
             false,
             None,
             MediaFileDisposal::Permanent,
+            None,
         )
         .await
         .expect("removing records needs no confirmation");

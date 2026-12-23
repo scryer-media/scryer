@@ -5087,3 +5087,20 @@ kind = "sql"
 file = "postgres/migrations/0402_paired_devices.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 403
+description = "network shares"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0403_network_shares.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0403_network_shares.sql"
+engine = "postgres"
+scope = "all"
