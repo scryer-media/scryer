@@ -1852,7 +1852,9 @@ pub struct TitleCounts {
 #[derive(Clone, Debug)]
 pub struct TitleNameCandidate {
     pub title_id: String,
-    pub facet: String,
+    /// The title's stored facet. A title whose facet cannot be read still
+    /// answers with its names, so a release that could be it stays ambiguous.
+    pub facet: Result<MediaFacet, scryer_domain::UnreadableFacet>,
     /// The name as the catalog wrote it. Only the numbers guard reads this:
     /// the Roman-numeral rule decides `Rocky II` from letter case, which the
     /// forms below have lowercased away.
@@ -1960,7 +1962,7 @@ pub fn title_name_candidates(title: &Title) -> Vec<TitleNameCandidate> {
                 scryer_domain::title_spelling::title_match_form(name, &title.name, title.year);
             (!match_term.is_empty()).then(|| TitleNameCandidate {
                 title_id: title.id.clone(),
-                facet: title.facet.as_str().to_string(),
+                facet: Ok(title.facet.clone()),
                 raw_term: name.to_string(),
                 literal_term,
                 match_term,

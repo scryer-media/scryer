@@ -897,7 +897,7 @@ fn title_name_candidate_from_row(
 ) -> AppResult<scryer_application::TitleNameCandidate> {
     Ok(scryer_application::TitleNameCandidate {
         title_id: row.text("title_id")?,
-        facet: row.text("facet")?,
+        facet: MediaFacet::from_stored(&row.text("facet")?),
         raw_term: row.text("raw_term")?,
         literal_term: row.text("literal_term")?,
         match_term: row.text("match_term")?,
@@ -2599,7 +2599,7 @@ impl TitleRepository for TitleStore {
         for row in &rows {
             let name = scryer_application::TitleNameCandidate {
                 title_id: row.text("title_id")?,
-                facet: row.text("facet")?,
+                facet: MediaFacet::from_stored(&row.text("facet")?),
                 raw_term: row.text("raw_term")?,
                 literal_term: row.text("literal_term")?,
                 match_term: row.text("match_term")?,

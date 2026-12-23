@@ -698,7 +698,7 @@ async fn assert_title_matching_port(catalog: &TitleStore) -> AppResult<()> {
     assert!(
         series_only
             .iter()
-            .all(|candidate| candidate.facet == "series"),
+            .all(|candidate| candidate.facet == Ok(scryer_domain::MediaFacet::Series)),
         "{series_only:?}"
     );
     let every_facet = TitleRepository::find_title_name_candidates(
