@@ -696,6 +696,7 @@ export const opticalDiscMenuQuery = `query OpticalDiscMenu($importId: ID!) {
         number
         autoAction
         rect { x y width height }
+        backgroundArea { x y width height }
         pictures { ${opticalMenuPictureFields} }
         targets {
           kind

@@ -153,6 +153,7 @@ import {
 import {
   opticalImportAwaitsStart,
   opticalImportMapsEpisodes,
+  opticalImportTargetId,
   opticalImportCanCancel,
   opticalImportChangeConcerns,
   opticalImportFacts,
@@ -396,17 +397,20 @@ function MoreDiscTitles({
  * for, and the disc's titles: one chosen for a film, or each mapped to its
  * episodes for a series. Before the read the titles are chosen and what the
  * import will need is answered, then one start does the rest. With
- * `startForTitleId` that is the library title, else it is picked here.
+ * `startForTitleId` that is the library title, else it is picked here, with
+ * `suggestedTitleId` chosen until the operator clears it or picks another.
  */
 export function OpticalImportDialog({
   importId,
   startForTitleId = null,
+  suggestedTitleId = null,
   cancelling,
   onCancel,
   onClose,
 }: {
   importId: string | null;
   startForTitleId?: string | null;
+  suggestedTitleId?: string | null;
   cancelling: boolean;
   onCancel: (row: OpticalImport) => void;
   onClose: () => void;
@@ -499,7 +503,10 @@ export function OpticalImportDialog({
   }>({ endCursor: null, hasNextPage: false });
   const [loadingMoreTitles, setLoadingMoreTitles] = useState(false);
   // The library title chosen here for an import opened without one.
-  const [pickedTitle, setPickedTitle] = useState<TitleRecord | null>(null);
+  // The library title picked here; null until the operator picks or clears.
+  const [picked, setPicked] = useState<{ title: TitleRecord | null } | null>(
+    null,
+  );
   // A confirmed series mapping is opened for a change on request.
   const [changingMapping, setChangingMapping] = useState(false);
 
@@ -632,7 +639,7 @@ export function OpticalImportDialog({
       setEpisodes([]);
       setSuggestionAnswer(null);
       setAssignments(new Map());
-      setPickedTitle(null);
+      setPicked(null);
       setDraftAnswers(null);
       setChangingAnswers(false);
       setChosenProfileId(null);
@@ -700,7 +707,12 @@ export function OpticalImportDialog({
   const titleId = row?.titleId ?? null;
   // The library title the import is for: its own once linked, else the one
   // the dialog was opened for or the operator picked.
-  const targetId = titleId ?? startForTitleId ?? pickedTitle?.id ?? null;
+  const targetId = opticalImportTargetId({
+    titleId,
+    startForTitleId,
+    suggestedTitleId,
+    picked,
+  });
   // The server lists a film's titles or a series' by the library title, so
   // the list is read again when that changes.
   const listedFor = targetId ?? "";
@@ -1042,6 +1054,10 @@ export function OpticalImportDialog({
         });
       });
   }, [client, suggestionsImportId, suggestionsFor, targetId]);
+  const menuTextRead =
+    suggestionAnswer !== null &&
+    suggestionAnswer.importId === suggestionsFor &&
+    suggestionAnswer.menuText === "READ";
   const {
     menu,
     drawing: menuBeingDrawn,
@@ -1051,15 +1067,13 @@ export function OpticalImportDialog({
     titlesFromRead,
     // Before a read it may be fetched ahead of it.
     row?.readPhase === "NONE" ? importChanges : arrivals,
+    menuTextRead,
   );
   // The disc's menu, and the text of its buttons, may say where a title is
   // split: titles listed before either was read are listed again.
   const menuNow =
     mapsEpisodes && menu && menu.status !== "NOT_READY"
-      ? `${menu.status}:${menu.origin ?? ""}:${
-          suggestionAnswer?.importId === suggestionsFor &&
-          suggestionAnswer.menuText === "READ"
-        }`
+      ? `${menu.status}:${menu.origin ?? ""}:${menuTextRead}`
       : "";
   useEffect(() => {
     menuKnown.current = menuNow;
@@ -1780,9 +1794,10 @@ export function OpticalImportDialog({
                 <section id="optical-import-choose-title" className="space-y-2">
                   <OpticalTitlePicker
                     id="optical-import-title-search"
-                    value={pickedTitle}
+                    value={picked?.title ?? null}
+                    valueId={targetId}
                     onChange={(title) => {
-                      setPickedTitle(title);
+                      setPicked({ title });
                       setStartRefusal(null);
                       // Another title's episodes and pick are not its own.
                       setAssignments(new Map());

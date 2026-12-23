@@ -442,6 +442,27 @@ export function opticalImportAwaitsStart(
 }
 
 /**
+ * The library title an import is for: its own once linked, then the one its
+ * dialog was opened to start it for, then what the operator picked there.
+ * Until something is picked or cleared, `suggestedTitleId` stands picked.
+ */
+export function opticalImportTargetId({
+  titleId,
+  startForTitleId,
+  suggestedTitleId,
+  picked,
+}: {
+  titleId: string | null;
+  startForTitleId: string | null;
+  suggestedTitleId: string | null;
+  /** The operator's choice: a title, or none; null before any. */
+  picked: { title: { id: string } | null } | null;
+}): string | null {
+  const chosen = picked ? (picked.title?.id ?? null) : suggestedTitleId;
+  return titleId ?? startForTitleId ?? chosen;
+}
+
+/**
  * Whether the disc's titles are mapped to episodes: a series or anime
  * title's. A film's disc gives one title to the film.
  */

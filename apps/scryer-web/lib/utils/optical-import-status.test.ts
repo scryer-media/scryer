@@ -15,6 +15,7 @@ import {
   opticalImportFacts,
   opticalImportPresentation,
   opticalImportMapsEpisodes,
+  opticalImportTargetId,
   opticalDiscReleaseMessage,
   opticalReadProgress,
   opticalReadProgressLabel,
@@ -636,6 +637,30 @@ test("a failed read says how much of it had arrived, when any had", () => {
   );
   assert.equal(
     opticalReadStoppedAt({ ...failed, readPhase: "READING" }, say),
+    null,
+  );
+});
+
+test("the title an import is viewed from stands picked until it is cleared", () => {
+  const from = {
+    titleId: null,
+    startForTitleId: null,
+    suggestedTitleId: "page",
+    picked: null,
+  };
+  assert.equal(opticalImportTargetId(from), "page");
+  assert.equal(
+    opticalImportTargetId({ ...from, picked: { title: null } }),
+    null,
+  );
+  assert.equal(
+    opticalImportTargetId({ ...from, picked: { title: { id: "other" } } }),
+    "other",
+  );
+  // An import that has its title keeps it, wherever it is viewed from.
+  assert.equal(opticalImportTargetId({ ...from, titleId: "own" }), "own");
+  assert.equal(
+    opticalImportTargetId({ ...from, suggestedTitleId: null }),
     null,
   );
 });

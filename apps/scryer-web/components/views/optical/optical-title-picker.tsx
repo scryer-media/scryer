@@ -16,11 +16,14 @@ import {
 export function OpticalTitlePicker({
   id,
   value,
+  valueId = value?.id ?? null,
   onChange,
   disabled,
 }: {
   id: string;
   value: TitleRecord | null;
+  /** The chosen title when only its id is known: the picker reads the rest. */
+  valueId?: string | null;
   onChange: (title: TitleRecord | null) => void;
   disabled: boolean;
 }) {
@@ -31,7 +34,7 @@ export function OpticalTitlePicker({
     <TitleAutocompletePicker
       id={id}
       selectedTitle={value}
-      selectedTitleId={value?.id ?? null}
+      selectedTitleId={valueId}
       onSelectedTitleChange={onChange}
       placeholder={t("optical.discImport.titlePlaceholder")}
       ariaLabel={t("optical.discImport.titleHeading")}

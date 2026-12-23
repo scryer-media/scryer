@@ -49,6 +49,7 @@ function button(
     number,
     autoAction,
     rect: RECT,
+    backgroundArea: null,
     pictures: [
       { state: "NORMAL", rect: RECT, url: `/b${number}/normal` },
       { state: "SELECTED", rect: RECT, url: `/b${number}/selected` },

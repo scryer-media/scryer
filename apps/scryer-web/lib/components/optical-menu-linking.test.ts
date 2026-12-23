@@ -40,6 +40,7 @@ const button = (
   number,
   autoAction: false,
   rect: { x, y: 900, width: 200, height: 40 },
+  backgroundArea: null,
   pictures: [],
   targets: [
     {
@@ -308,4 +309,44 @@ test("a confirmed mapping offers no previews until it is opened again", () => {
     assert.ok(!html.includes("previews-unavailable"));
     assert.ok(!html.includes("preview-not-yet"));
   }
+});
+
+test("a button painted into its page is shown by that part of the background", () => {
+  const box = {
+    state: "NORMAL",
+    rect: { x: 0, y: 0, width: 200, height: 40 },
+    url: "/box.png",
+  };
+  const area = { x: 0, y: 900, width: 1000, height: 40 };
+  const painted = {
+    ...menu,
+    pages: [
+      {
+        ...page,
+        buttons: page.buttons.map((button, index) => ({
+          ...button,
+          pictures: [box],
+          backgroundArea: index === 0 ? area : null,
+        })),
+      },
+    ],
+  };
+  const shown = (backgroundPath: () => string | null) => {
+    const html = renderMapping([], {
+      menu: painted,
+      previews: { ...noneAsked, backgroundPath },
+    });
+    return [0, 1].map((index) =>
+      html.includes(`id="map-titles-title-${index}-button"`)
+        ? element(html, `map-titles-title-${index}-button`, "div")
+        : null,
+    );
+  };
+  // Its own picture is a plain box, so nothing shows it until the page's
+  // background is made; the other's picture does.
+  const [waiting, own] = shown(() => null);
+  assert.equal(waiting, null);
+  assert.match(own ?? "", /aspect-ratio:200 \/ 40/);
+  const [cut] = shown(() => "/background.png");
+  assert.match(cut ?? "", /aspect-ratio:1000 \/ 40/);
 });

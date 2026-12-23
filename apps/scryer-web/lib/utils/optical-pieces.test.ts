@@ -342,6 +342,7 @@ const menuOf = (targets: MenuResolvedTarget[]): DiscMenu => ({
         number: index + 1,
         autoAction: false,
         rect: { x: index * 50, y: 0, width: 40, height: 20 },
+        backgroundArea: null,
         pictures: [],
         targets: [
           {

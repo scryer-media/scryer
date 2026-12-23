@@ -227,6 +227,15 @@ export function OpticalMappingTable({
   useEffect(() => {
     if (locked) setPlaying(null);
   }, [locked]);
+  // Buttons whose words the disc painted into their page are shown by its
+  // background.
+  const { requestBackground } = previews;
+  useEffect(() => {
+    if (locked || !buttons) return;
+    for (const { page, button } of buttons.values()) {
+      if (button.backgroundArea) requestBackground(page);
+    }
+  }, [locked, buttons, requestBackground]);
   const columns = locked ? 3 : 4;
   // The title whose chapters are open.
   const [splitOpen, setSplitOpen] = useState<string | null>(null);
@@ -339,7 +348,9 @@ export function OpticalMappingTable({
           );
           const button = buttons?.get(title.id);
           const thumbnail =
-            button && hasMenuButtonThumbnail(button) ? button : undefined;
+            button && hasMenuButtonThumbnail(button, previews.backgroundPath)
+              ? button
+              : undefined;
           const open = locked ? undefined : suggested?.get(title.id);
           const suggestion =
             open ?? (locked ? undefined : followed?.get(title.id));
@@ -632,6 +643,10 @@ export function OpticalMappingTable({
                     <MenuButtonThumbnail
                       id={selectorId(rowId, "button")}
                       place={thumbnail}
+                      backgroundPath={previews.backgroundPath}
+                      onBackgroundGone={
+                        locked ? undefined : previews.backgroundGone
+                      }
                       label={t("optical.mapping.menuButton", {
                         title: title.label,
                       })}

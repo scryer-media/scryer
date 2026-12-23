@@ -123,6 +123,7 @@ const menu: DiscMenu = {
           number: 1,
           autoAction: false,
           rect: { x: 100, y: 100, width: 200, height: 40 },
+          backgroundArea: null,
           pictures: [],
           targets: [
             {

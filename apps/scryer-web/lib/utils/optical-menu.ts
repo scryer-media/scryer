@@ -44,6 +44,11 @@ export type MenuButton = {
   number: number;
   autoAction: boolean;
   rect: MenuRect;
+  /**
+   * The part of the page's background that shows the button, when its own
+   * pictures show no words; null when they do.
+   */
+  backgroundArea: MenuRect | null;
   pictures: readonly MenuPicture[];
   targets: readonly MenuTarget[];
 };

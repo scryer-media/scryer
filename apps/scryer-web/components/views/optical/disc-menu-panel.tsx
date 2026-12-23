@@ -20,6 +20,7 @@ import {
   type MenuButtonPlace,
   type MenuNavState,
   type MenuPage,
+  type MenuRect,
   type MenuRectPercent,
   choicePages,
   menuButtonChoice,
@@ -167,40 +168,57 @@ function MenuImage({
   );
 }
 
-/** Whether a button has a picture of its own to show beside its title. */
-export function hasMenuButtonThumbnail({ page, button }: MenuButtonPlace) {
-  return (
-    button.rect.width > 0 &&
-    button.rect.height > 0 &&
-    buttonPicture(
-      button,
-      page,
-      "NORMAL",
-      menuRectPercent(button.rect, page),
-    ) !== null
-  );
+/**
+ * What shows a button beside its title: its own picture, or, when that has no
+ * words on it, the part of the page's background they were painted into; null
+ * while there is neither.
+ */
+function thumbnailPicture(
+  { page, button }: MenuButtonPlace,
+  backgroundPath: (page: MenuPage) => string | null,
+): (ButtonPicture & { rect: MenuRect }) | null {
+  const rect = button.backgroundArea ?? button.rect;
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  const place = menuRectPercent(rect, page);
+  if (button.backgroundArea) {
+    const path = backgroundPath(page);
+    return path ? { path, crop: place, rect } : null;
+  }
+  const picture = buttonPicture(button, page, "NORMAL", place);
+  return picture ? { ...picture, rect } : null;
+}
+
+/** Whether there is a picture of a button to show beside its title. */
+export function hasMenuButtonThumbnail(
+  place: MenuButtonPlace,
+  backgroundPath: (page: MenuPage) => string | null,
+) {
+  return thumbnailPicture(place, backgroundPath) !== null;
 }
 
 /**
  * The picture of the menu button that leads to a title, as small as a table
- * row; nothing when the disc draws the button into the page's video.
+ * row; nothing while the page's background it is a part of is not made yet.
  */
 export function MenuButtonThumbnail({
   id,
   place,
   label,
+  backgroundPath,
+  onBackgroundGone,
 }: {
   id: string;
   place: MenuButtonPlace;
   /** What the picture shows, for assistive technology. */
   label: string;
+  /** A page's background still, once its preview is ready. */
+  backgroundPath: (page: MenuPage) => string | null;
+  /** The background still is no longer kept. */
+  onBackgroundGone?: (page: MenuPage) => void;
 }) {
-  const { page, button } = place;
-  const rect = menuRectPercent(button.rect, page);
-  const picture = buttonPicture(button, page, "NORMAL", rect);
-  if (!picture || button.rect.width <= 0 || button.rect.height <= 0) {
-    return null;
-  }
+  const picture = thumbnailPicture(place, backgroundPath);
+  if (!picture) return null;
+  const { rect } = picture;
   return (
     <div
       id={id}
@@ -208,11 +226,19 @@ export function MenuButtonThumbnail({
       aria-label={label}
       className="relative max-w-full overflow-hidden rounded-[2px] bg-black/80"
       style={{
-        aspectRatio: `${button.rect.width} / ${button.rect.height}`,
-        width: `${(2 * button.rect.width) / button.rect.height}rem`,
+        aspectRatio: `${rect.width} / ${rect.height}`,
+        width: `${(2 * rect.width) / rect.height}rem`,
       }}
     >
-      <MenuImage path={picture.path} crop={picture.crop} />
+      <MenuImage
+        path={picture.path}
+        crop={picture.crop}
+        onGone={
+          place.button.backgroundArea && onBackgroundGone
+            ? () => onBackgroundGone(place.page)
+            : undefined
+        }
+      />
     </div>
   );
 }

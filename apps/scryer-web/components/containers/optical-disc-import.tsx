@@ -97,8 +97,11 @@ export function useOpticalImportForTitle(): {
     drive: Pick<OpticalDrive, "id">,
     target: OpticalImportTarget,
   ) => Promise<void>;
-  /** Open an import already started on a drive. */
-  view: (importId: string) => void;
+  /**
+   * Open an import already started on a drive; one with no library title yet
+   * starts with `suggestedTitleId` chosen.
+   */
+  view: (importId: string, suggestedTitleId: string) => void;
   dialog: ReactNode;
 } {
   const t = useTranslate();
@@ -110,6 +113,7 @@ export function useOpticalImportForTitle(): {
   const [viewing, setViewing] = useState<{
     importId: string;
     startForTitleId: string | null;
+    suggestedTitleId: string | null;
   } | null>(null);
 
   const inspect = useCallback(
@@ -127,6 +131,7 @@ export function useOpticalImportForTitle(): {
           setViewing({
             importId: data.inspectOpticalDisc,
             startForTitleId: target.id,
+            suggestedTitleId: null,
           });
         }
       } catch (error) {
@@ -160,8 +165,8 @@ export function useOpticalImportForTitle(): {
     }
   };
 
-  const view = useCallback((importId: string) => {
-    setViewing({ importId, startForTitleId: null });
+  const view = useCallback((importId: string, suggestedTitleId: string) => {
+    setViewing({ importId, startForTitleId: null, suggestedTitleId });
   }, []);
 
   return {
@@ -173,6 +178,7 @@ export function useOpticalImportForTitle(): {
         <OpticalImportDialog
           importId={viewing?.importId ?? null}
           startForTitleId={viewing?.startForTitleId ?? null}
+          suggestedTitleId={viewing?.suggestedTitleId ?? null}
           cancelling={cancelling}
           onCancel={(row) => setCancelAsked(row.id)}
           onClose={() => setViewing(null)}
@@ -264,7 +270,7 @@ export function useTitleDiscImport(
             }
             onView={(importId) => {
               setChoosing(false);
-              flow.view(importId);
+              flow.view(importId, title.id);
             }}
             onClose={() => setChoosing(false)}
             description={t("optical.discImport.chooseDrive")}
