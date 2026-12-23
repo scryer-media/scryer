@@ -1690,12 +1690,39 @@ async fn complete_optical_title(
             return Ok(DiscImportPlacement::NotPlaced(Box::new(failed)));
         }
     };
-    if result.decision != ImportDecision::Imported {
+    if result.decision != ImportDecision::Imported
+        && !library_already_holds(app, &title.id, &result).await?
+    {
         return Ok(DiscImportPlacement::NotPlaced(Box::new(result)));
     }
     note_title_placed(app, import_id, disc_title_id, &result).await;
     finish_optical_import(app, import_id).await;
     Ok(DiscImportPlacement::Placed { released: false })
+}
+
+/// Whether the import left the library as it is because the title `title_id`
+/// already holds this copy: the result names the file, and the catalog lists
+/// it for the title. Nothing is left to place, so the disc's title is done.
+async fn library_already_holds(
+    app: &AppUseCase,
+    title_id: &str,
+    result: &ImportResult,
+) -> AppResult<bool> {
+    let (
+        ImportDecision::Skipped,
+        Some(scryer_domain::ImportSkipReason::AlreadyImported),
+        Some(held),
+    ) = (&result.decision, &result.skip_reason, &result.dest_path)
+    else {
+        return Ok(false);
+    };
+    Ok(app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_path(held)
+        .await?
+        .is_some_and(|file| file.title_id == title_id))
 }
 
 /// Place the copied title `disc_title_id` of a series disc as the episodes
@@ -1882,11 +1909,14 @@ async fn place_optical_episodes(
             reason_code,
             skip_reason,
             episode_ids,
+            already_present_destination,
             declared_extent,
             ..
         } => ImportResult {
             decision: ImportDecision::Skipped,
             skip_reason,
+            // The library file that already covers every assigned episode.
+            dest_path: already_present_destination.map(|(path, _)| path),
             error_message: Some(message),
             reason_code,
             episode_ids,
