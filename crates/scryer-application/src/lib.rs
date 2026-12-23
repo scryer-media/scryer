@@ -485,7 +485,7 @@ pub(crate) use audio_requirements::{
 };
 pub use catalog::facets::definition::{
     FacetDefinition, FacetSettings, MediaClass, MetadataEntity, NamingFamily, PrimaryIdSource,
-    SampleRule, TitleFiles, facet_definition, facet_definitions,
+    SampleRule, TitleFiles, facet_definition, facet_definition_by_id, facet_definitions,
 };
 pub use catalog::facets::handler::{
     FacetHandler, HydrationResult, movie_to_hydration_result, series_to_hydration_result,

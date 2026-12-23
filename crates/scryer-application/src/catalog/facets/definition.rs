@@ -290,6 +290,15 @@ pub fn facet_definition(facet: &MediaFacet) -> &'static FacetDefinition {
     }
 }
 
+/// The definition of the facet stored as `id`, or `None` when no facet is
+/// stored that way. The spelling must match exactly.
+pub fn facet_definition_by_id(id: &str) -> Option<&'static FacetDefinition> {
+    facet_definitions()
+        .iter()
+        .find(|definition| definition.id == id)
+        .copied()
+}
+
 /// Every definition, in the order facets are listed.
 pub fn facet_definitions() -> &'static [&'static FacetDefinition] {
     static DEFINITIONS: [&FacetDefinition; 3] = [&MOVIE, &SERIES, &ANIME];
@@ -321,6 +330,16 @@ mod tests {
             facet_definitions().iter().map(|d| d.id).collect::<Vec<_>>(),
             ["movie", "series", "anime"]
         );
+    }
+
+    #[test]
+    fn a_definition_is_found_only_by_the_exact_stored_name() {
+        for definition in facet_definitions() {
+            assert_eq!(facet_definition_by_id(definition.id), Some(*definition));
+        }
+        for other in ["", "Movie", " movie", "movies", "tv", "special"] {
+            assert_eq!(facet_definition_by_id(other), None);
+        }
     }
 
     #[test]
