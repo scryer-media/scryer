@@ -9230,6 +9230,7 @@ mod tests {
                 &[],
                 &["movie".to_string()],
                 true,
+                &[],
                 &DiscoveryHomeFilters::default(),
                 10,
             )
@@ -13073,6 +13074,7 @@ mod tests {
                     &readable,
                     &["movie".to_string()],
                     true,
+                    &[],
                     &DiscoveryHomeFilters::default(),
                     18,
                 )

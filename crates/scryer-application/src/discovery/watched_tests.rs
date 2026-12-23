@@ -395,10 +395,15 @@ fn seeds_come_from_the_thirty_latest_titles_played_in_the_last_ninety_days() {
         )
     });
     let seed_ids = |history: &[ViewerTitleHistory]| {
-        watched_seeds_from_history(history, &subjects, &[], now())
-            .into_iter()
-            .map(|seed| seed.title_id)
-            .collect::<Vec<_>>()
+        watched_seeds_from_history(
+            history,
+            &subjects,
+            &DiscoveryPresentation::new(&[], &[]),
+            now(),
+        )
+        .into_iter()
+        .map(|seed| seed.title_id)
+        .collect::<Vec<_>>()
     };
     let played = Vec::from_fn(40, |index| play(&format!("title-{index}")));
     assert_eq!(

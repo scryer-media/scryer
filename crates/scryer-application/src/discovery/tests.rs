@@ -313,7 +313,7 @@ fn a_discovery_subject_sends_ids_kind_and_facet_and_no_watch_data() {
     } = &subject;
 
     let sent = serde_json::to_value(&subject).expect("subject serializes");
-    let field_names = |value: &JsonValue| {
+    let field_names = |value: &serde_json::Value| {
         value
             .as_object()
             .expect("a JSON object")
