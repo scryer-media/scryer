@@ -311,8 +311,11 @@ export function TvSearch({
         { name: added.title.name },
       ),
     });
-    // The results no longer hold it; the next visit searches again.
-    kept = { typed, search: { state: "idle" }, focusId: null };
+    // The search is done with: the next visit starts with an empty field.
+    setTyped("");
+    setSearch({ state: "idle" });
+    setFocusId(null);
+    kept = { typed: "", search: { state: "idle" }, focusId: null };
     const view = facetById(added.title.facet)?.viewId;
     if (view) {
       navigate(tvTitlePath(view, added.title.id), { replace: true });
