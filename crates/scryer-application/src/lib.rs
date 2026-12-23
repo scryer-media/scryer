@@ -161,7 +161,7 @@ pub mod plugin_failure;
 pub(crate) mod present_or_null;
 pub mod reference_bundle;
 pub use download_submit_refusal::DownloadSubmitRefusal;
-pub use health::runtime::CatalogHealthReason;
+pub use health::runtime::{HealthCheckReason, HealthCheckSource};
 pub use indexer_search_failure::IndexerSearchFailureReason;
 pub use plugin_failure::{PluginFailure, PluginFailureReason, plugin_codes};
 mod plugins;

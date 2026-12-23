@@ -74,7 +74,7 @@ async fn the_health_check_counts_unreadable_libraries() {
         .run_health_checks()
         .await
         .into_iter()
-        .find(|result| result.source == "UnreadableFacets")
+        .find(|result| result.source == crate::HealthCheckSource::UnreadableFacets)
         .expect("a warning");
     assert_eq!(result.facts, vec![("titles", 0), ("libraries", 1)]);
 
@@ -84,7 +84,7 @@ async fn the_health_check_counts_unreadable_libraries() {
             .run_health_checks()
             .await
             .iter()
-            .all(|result| result.source != "UnreadableFacets")
+            .all(|result| result.source != crate::HealthCheckSource::UnreadableFacets)
     );
 }
 

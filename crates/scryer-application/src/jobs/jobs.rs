@@ -2327,10 +2327,10 @@ impl AppUseCase {
                         checks: results
                             .iter()
                             .map(|result| HealthCheckSummaryItem {
-                                source: result.source.clone(),
+                                source: result.source.as_str().to_string(),
                                 status: result.status.as_str().to_string(),
                                 message: result.message.clone(),
-                                reason: result.reason,
+                                reason: result.reason.map(|reason| reason.as_str()),
                                 facts: result.facts.iter().copied().collect(),
                             })
                             .collect(),
@@ -4631,7 +4631,7 @@ fn health_conditions(
             (
                 result.source.as_str(),
                 result.status.as_str(),
-                result.reason,
+                result.reason.map(|reason| reason.as_str()),
             )
         })
         .collect()
