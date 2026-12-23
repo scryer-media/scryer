@@ -938,7 +938,10 @@ async fn manual_import_source_was_already_imported(
         .as_deref()
         .and_then(TrackedDownloadState::from_str_opt)
         .is_some_and(TrackedDownloadState::counts_as_imported);
-    if !tracked_imported && source.title.facet != MediaFacet::Movie {
+    if !tracked_imported
+        && crate::facet_definition(&source.title.facet).title_files
+            != crate::TitleFiles::OnePrimary
+    {
         return Ok(false);
     }
 
@@ -1367,7 +1370,7 @@ async fn preview_manual_import(
     // size-filter either, and a legitimately small movie must stay importable
     // by hand.
     let mut video_files = discover_manual_import_video_candidates(source_dir).await?;
-    if *facet == MediaFacet::Movie {
+    if crate::facet_definition(facet).title_files == crate::TitleFiles::OnePrimary {
         video_files.retain(|candidate| !is_sample_named_file(&candidate.source_entry_path));
     }
     let mut grabbed_episode_ids = match release_evidence.scope() {
@@ -1509,7 +1512,7 @@ async fn preview_manual_import(
     // Foreign downloads have no grabbed sub-target. Use the catalog's full movie
     // names before allowing their numeric title tokens to suggest an episode.
     let series_movie_links = if release_evidence.scope().is_none()
-        && matches!(facet, MediaFacet::Series | MediaFacet::Anime)
+        && crate::facet_definition(facet).has_episodes
     {
         app.services
             .catalog
@@ -2203,7 +2206,7 @@ pub(crate) async fn manual_import_disc_folder_titles(
     title: &scryer_domain::Title,
     clips: &[(PathBuf, i64)],
 ) -> HashMap<usize, crate::DiscFolderTitles> {
-    if title.facet != MediaFacet::Movie {
+    if crate::facet_definition(&title.facet).title_files != crate::TitleFiles::OnePrimary {
         return HashMap::new();
     }
     #[cfg(feature = "runtime-media-analysis")]
@@ -2704,6 +2707,9 @@ fn manual_import_mapping_target<'a>(
     let episode_ids = manual_import_mapping_episode_ids(mapping);
     let series_movie_link_id =
         normalize_manual_import_target(mapping.series_movie_link_id.as_deref());
+    // A title with one primary file is addressed by the title alone.
+    let one_primary =
+        crate::facet_definition(facet).title_files == crate::TitleFiles::OnePrimary;
 
     if let Some(selection) = &mapping.disc_selection {
         if !episode_ids.is_empty() || series_movie_link_id.is_some() {
@@ -2730,10 +2736,10 @@ fn manual_import_mapping_target<'a>(
                 return Err(AppError::validation_refused(crate::error_reasons::import::DISC_TITLES_REQUIRE_DISTINCT_EXPLICIT_SINGLE_EPISODE_MAPPINGS, "disc titles require distinct, explicit single-episode mappings"));
             }
         }
-        if matches!(facet, MediaFacet::Movie) && selection.episode_mappings.is_empty() {
+        if one_primary && selection.episode_mappings.is_empty() {
             return Ok(ManualImportMappingTarget::Movie);
         }
-        if !matches!(facet, MediaFacet::Movie)
+        if !one_primary
             && let Some(first) = selection.episode_mappings.first()
         {
             return Ok(ManualImportMappingTarget::Episode(vec![
@@ -2749,7 +2755,7 @@ fn manual_import_mapping_target<'a>(
         (true, Some(series_movie_link_id)) => {
             Ok(ManualImportMappingTarget::SeriesMovie(series_movie_link_id))
         }
-        (true, None) if matches!(facet, MediaFacet::Movie) => Ok(ManualImportMappingTarget::Movie),
+        (true, None) if one_primary => Ok(ManualImportMappingTarget::Movie),
         (true, None) => Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID, "manual import mapping requires episode_id or series_movie_link_id".to_string())),
         (false, Some(_)) => Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID, "manual import mapping cannot include both episode_id and series_movie_link_id"
                 .to_string())),
@@ -4348,7 +4354,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                 crate::archive_extractor::replaced_archive_sources(&trusted_source_root)?;
             for root in &subtitle_roots {
                 subtitle_videos.extend(
-                    find_video_files(root, title.facet != MediaFacet::Movie)?
+                    find_video_files(root, listing_leaves_out_samples(&title.facet))?
                         .into_iter()
                         .filter(|video| !replaced_sources.contains(video))
                         .map(|video| (video.clone(), video)),
@@ -4405,7 +4411,8 @@ async fn execute_manual_import_with_release_evidence_inner(
     // Added quality profiles a mapping names, resolved once each.
     let mut added_quality_profiles: HashMap<scryer_domain::ProfileSlot, crate::QualityProfile> =
         HashMap::new();
-    let movie_primary_index = (title.facet == MediaFacet::Movie)
+    let movie_primary_index = (crate::facet_definition(&title.facet).title_files
+        == crate::TitleFiles::OnePrimary)
         .then(|| {
             std::iter::once(&trusted_source_root)
                 .chain(download_root.iter())
@@ -5033,7 +5040,7 @@ async fn execute_manual_import_with_release_evidence_inner(
     // import can be the first — or only — file a series ever receives, so it
     // owes them exactly as the automatic path does. Movies have no series
     // document; the movie sidecar is the per-file one already written above.
-    if success_count > 0 && title.facet != MediaFacet::Movie {
+    if success_count > 0 && crate::facet_definition(&title.facet).has_episodes {
         let nfo_enabled = match app
             .resolve_nfo_write_on_import(Some(&title.library_id), &title.facet)
             .await

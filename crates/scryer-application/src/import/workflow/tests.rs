@@ -2526,3 +2526,69 @@ mod manual_import_layout_tests {
         assert_eq!(matched(file(2, &[2])).as_deref(), Some("ep-14"));
     }
 }
+
+#[cfg(test)]
+mod facet_question_tests {
+    use super::*;
+
+    const FACETS: [MediaFacet; 3] = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+
+    #[test]
+    fn only_a_movie_download_lists_a_video_named_a_sample() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let small = dir.path().join("Lantern Harbor.mkv");
+        std::fs::write(&small, b"small").expect("small video");
+        let named = dir.path().join("Lantern Harbor-sample.mkv");
+        std::fs::write(&named, b"small").expect("sample video");
+
+        assert_eq!(
+            FACETS.map(|facet| automatic_scan_sample_rule(&facet)(&small)),
+            [false, false, false]
+        );
+        assert_eq!(
+            FACETS.map(|facet| automatic_scan_sample_rule(&facet)(&named)),
+            [true, true, true]
+        );
+        assert_eq!(
+            FACETS.map(|facet| {
+                find_video_files(dir.path(), listing_leaves_out_samples(&facet))
+                    .expect("listed videos")
+                    .len()
+            }),
+            [2, 1, 1]
+        );
+    }
+
+    #[test]
+    fn a_stored_facet_label_is_read_in_any_case_and_with_spaces_around_it() {
+        for (label, facet) in [
+            (" Movie ", Some(MediaFacet::Movie)),
+            ("SERIES", Some(MediaFacet::Series)),
+            ("anime\n", Some(MediaFacet::Anime)),
+            ("", None),
+            ("  ", None),
+            ("tv", None),
+            ("movies", None),
+        ] {
+            assert_eq!(facet_from_tracked_label(Some(label)), facet, "{label:?}");
+        }
+        assert_eq!(facet_from_tracked_label(None), None);
+    }
+
+    #[test]
+    fn an_archive_hint_also_takes_the_usual_category_words() {
+        for (hint, facet) in [
+            ("movie", Some(MediaFacet::Movie)),
+            (" Movies ", Some(MediaFacet::Movie)),
+            ("series", Some(MediaFacet::Series)),
+            ("Show", Some(MediaFacet::Series)),
+            ("shows", Some(MediaFacet::Series)),
+            ("TV", Some(MediaFacet::Series)),
+            ("Anime", Some(MediaFacet::Anime)),
+            ("", None),
+            ("music", None),
+        ] {
+            assert_eq!(media_facet_from_archive_hint(hint), facet, "{hint:?}");
+        }
+    }
+}

@@ -673,10 +673,9 @@ fn archive_probe_facet_from_completed(completed: &CompletedDownload) -> Option<M
 
 fn media_facet_from_archive_hint(value: &str) -> Option<MediaFacet> {
     match value.trim().to_ascii_lowercase().as_str() {
-        "movie" | "movies" => Some(MediaFacet::Movie),
-        "series" | "show" | "shows" | "tv" => Some(MediaFacet::Series),
-        "anime" => Some(MediaFacet::Anime),
-        _ => None,
+        "movies" => Some(MediaFacet::Movie),
+        "show" | "shows" | "tv" => Some(MediaFacet::Series),
+        id => MediaFacet::parse(id),
     }
 }
 
@@ -685,11 +684,16 @@ fn media_facet_from_archive_hint(value: &str) -> Option<MediaFacet> {
 /// sample-sized videos, while the movie scan has no size heuristic, so only a
 /// sample-named video leaves a movie download still needing its archives.
 fn automatic_scan_sample_rule(facet: &MediaFacet) -> fn(&Path) -> bool {
-    if matches!(facet, MediaFacet::Series | MediaFacet::Anime) {
-        is_sample_file
-    } else {
-        is_sample_named_file
+    match crate::facet_definition(facet).sample_rule {
+        crate::SampleRule::NameOrSize => is_sample_file,
+        crate::SampleRule::Name => is_sample_named_file,
     }
+}
+
+/// Whether listing the videos of a facet's download already leaves out its
+/// samples. A movie's stay in the list, for the caller to judge.
+fn listing_leaves_out_samples(facet: &MediaFacet) -> bool {
+    crate::facet_definition(facet).sample_rule == crate::SampleRule::NameOrSize
 }
 
 /// The sample rule for a download whose title is not known yet: the facet
@@ -887,12 +891,12 @@ async fn try_match_titleless_archive_from_inner_video(
 
     let mut workspace_reference = crate::archive_extractor::ArchiveWorkspaceReference::default();
     workspace_reference.track(Some(&extracted_dir));
-    let is_series = matches!(facet, MediaFacet::Series | MediaFacet::Anime);
+    let filter_samples = listing_leaves_out_samples(&facet);
     let video_files = match (|| {
-        let mut files = discover_video_files(&extracted_dir, is_series)?;
+        let mut files = discover_video_files(&extracted_dir, filter_samples)?;
         let replaced = crate::archive_extractor::replaced_archive_sources(&extracted_dir)?;
         files.extend(
-            discover_video_files(dest_dir, is_series)?
+            discover_video_files(dest_dir, filter_samples)?
                 .into_iter()
                 .filter(|file| {
                     Disk::process()
@@ -1206,10 +1210,7 @@ async fn resolve_completed_import_target(
     authorize_resolved_import_title(app, resolved_title_authorization, &title).await?;
 
     // Validate supported facets
-    if !matches!(
-        title.facet,
-        MediaFacet::Movie | MediaFacet::Series | MediaFacet::Anime
-    ) {
+    if crate::facet_definition(&title.facet).media_class != crate::MediaClass::Video {
         let result = ImportResult {
             decision: ImportDecision::Skipped,
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
@@ -1229,10 +1230,11 @@ async fn resolve_completed_import_target(
     }
 
     // 3. FIND VIDEO FILES (extract archives first if needed)
-    let is_series = matches!(title.facet, MediaFacet::Series | MediaFacet::Anime);
+    let is_series = crate::facet_definition(&title.facet).has_episodes;
+    let filter_samples = listing_leaves_out_samples(&title.facet);
     if extracted_dir.is_none() {
         let loose_video_available =
-            find_video_files(dest_dir, is_series).is_ok_and(|files| !files.is_empty());
+            find_video_files(dest_dir, filter_samples).is_ok_and(|files| !files.is_empty());
         let archive_provider = app
             .services
             .integrations
@@ -1375,11 +1377,11 @@ async fn resolve_completed_import_target(
     }
     let effective_dir = extracted_dir.as_deref().unwrap_or(dest_dir);
     let video_files = match (|| {
-        let mut files = discover_video_files(effective_dir, is_series)?;
+        let mut files = discover_video_files(effective_dir, filter_samples)?;
         if extracted_dir.is_some() {
             let replaced = crate::archive_extractor::replaced_archive_sources(effective_dir)?;
             files.extend(
-                discover_video_files(dest_dir, is_series)?
+                discover_video_files(dest_dir, filter_samples)?
                     .into_iter()
                     .filter(|file| {
                         Disk::process()

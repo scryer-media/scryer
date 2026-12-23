@@ -141,6 +141,16 @@ pub struct FacetDefinition {
     pub sample_rule: SampleRule,
     pub metadata_entity: MetadataEntity,
     pub primary_id_source: PrimaryIdSource,
+    /// Whether a file said to hold many episodes is refused when it runs much
+    /// shorter than they do together.
+    pub checks_episode_runtime_coverage: bool,
+    /// Whether releases may number episodes by the community's own seasons, so
+    /// that a season in a file name can be trusted only with a numbering
+    /// bridge to the catalog's.
+    pub has_community_numbering: bool,
+    /// Whether the `title` naming token leaves out a year the title's name
+    /// ends in, because the facet's templates write the year themselves.
+    pub title_token_drops_year: bool,
     /// The kind list plugins file the facet's titles under.
     pub list_media_kind: ListMediaKind,
     /// The word the metadata gateway's lists and discovery use for the facet.
@@ -183,6 +193,9 @@ static MOVIE: FacetDefinition = FacetDefinition {
     sample_rule: SampleRule::Name,
     metadata_entity: MetadataEntity::Movie,
     primary_id_source: PrimaryIdSource::Tmdb,
+    checks_episode_runtime_coverage: true,
+    has_community_numbering: false,
+    title_token_drops_year: true,
     list_media_kind: ListMediaKind::Movie,
     gateway_kind: "movie",
     converts_to: &[],
@@ -221,6 +234,9 @@ static SERIES: FacetDefinition = FacetDefinition {
     sample_rule: SampleRule::NameOrSize,
     metadata_entity: MetadataEntity::Series,
     primary_id_source: PrimaryIdSource::Tvdb,
+    checks_episode_runtime_coverage: true,
+    has_community_numbering: false,
+    title_token_drops_year: false,
     list_media_kind: ListMediaKind::Series,
     gateway_kind: "series",
     converts_to: &[MediaFacet::Anime],
@@ -259,6 +275,9 @@ static ANIME: FacetDefinition = FacetDefinition {
     sample_rule: SampleRule::NameOrSize,
     metadata_entity: MetadataEntity::Series,
     primary_id_source: PrimaryIdSource::Tvdb,
+    checks_episode_runtime_coverage: false,
+    has_community_numbering: true,
+    title_token_drops_year: false,
     list_media_kind: ListMediaKind::Anime,
     gateway_kind: "anime",
     converts_to: &[MediaFacet::Series],
@@ -392,6 +411,12 @@ mod tests {
                 ListMediaKind::Anime
             ]
         );
+        assert_eq!(
+            answers(|d| d.checks_episode_runtime_coverage),
+            [true, true, false]
+        );
+        assert_eq!(answers(|d| d.has_community_numbering), [false, false, true]);
+        assert_eq!(answers(|d| d.title_token_drops_year), [true, false, false]);
         assert_eq!(answers(|d| d.gateway_kind), ["movie", "series", "anime"]);
         assert_eq!(
             answers(|d| d.indexer_category_family),
