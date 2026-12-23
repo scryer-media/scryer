@@ -11,6 +11,11 @@ export function sectionLabelForFacet(t: Translate, facetId: Facet): string {
   return def ? t(def.searchLabelKey) : facetId;
 }
 
+/** i18n key of a title's facet badge; a generic one for an unknown facet. */
+export function facetBadgeLabelKey(facet: Facet): string {
+  return facetById(facet)?.searchLabelKey ?? "label.unknown";
+}
+
 /**
  * The catalog view of a facet in any spelling. Null for a facet this build
  * does not know: there is no page to open for it.

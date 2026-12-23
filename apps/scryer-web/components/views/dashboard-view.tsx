@@ -2216,18 +2216,15 @@ function QueueRow({
 function FacetChip({ facet }: { facet: Facet }) {
   const t = useTranslate();
   const definition = facetById(facet);
-  if (!definition) {
-    return null;
-  }
-  const Icon = definition.icon;
+  const Icon = definition?.icon;
 
   return (
     <span
       className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1 py-px text-[10px]"
       style={facetPillStyle(facet)}
     >
-      <Icon className="h-2.5 w-2.5" aria-hidden="true" />
-      {t(definition.navLabelKey)}
+      {Icon ? <Icon className="h-2.5 w-2.5" aria-hidden="true" /> : null}
+      {t(definition?.navLabelKey ?? "label.unknown")}
     </span>
   );
 }

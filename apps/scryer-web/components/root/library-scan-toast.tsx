@@ -369,7 +369,7 @@ export function LibraryScanToast({
     (library) => library.id === session.libraryId,
   )?.name;
   const facet = session.facet
-    ? FACET_CONFIG[session.facet]
+    ? (FACET_CONFIG[session.facet] ?? NEUTRAL_FACET_CONFIG)
     : NEUTRAL_FACET_CONFIG;
   const FacetIcon = facet.Icon;
   const terminal = isTerminal(session.status);

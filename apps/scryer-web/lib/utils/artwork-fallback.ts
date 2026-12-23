@@ -35,7 +35,8 @@ export function artworkFallbackStyle(
   const digest = blake3(
     ARTWORK_FALLBACK_TEXT_ENCODER.encode(seed.trim().toLocaleLowerCase()),
   );
-  const toneConfig = ARTWORK_FALLBACK_TONES[tone];
+  const toneConfig =
+    ARTWORK_FALLBACK_TONES[tone] ?? ARTWORK_FALLBACK_TONES.neutral;
   const hue = toneConfig.hue + signedFromByte(digest[0], toneConfig.spread);
   const accentHue = hue + signedFromByte(digest[1], 46);
   const shadowHue = hue + signedFromByte(digest[2], 24);
