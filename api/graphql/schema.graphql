@@ -5341,11 +5341,6 @@ type DiscoveryHomeSectionPayload {
 	"""
 	sectionType: String!
 	"""
-	`sectionType` as a closed set, or null for a type this version does not
-	know.
-	"""
-	kind: DiscoverySectionKindValue
-	"""
 	Human-readable section title.
 	"""
 	title: String!
@@ -5947,156 +5942,6 @@ enum DiscoveryRankComponentSourceValue {
 }
 
 """
-What a discovery section shows.
-"""
-enum DiscoverySectionKindValue {
-	"""
-	Trending across the metadata sources.
-	"""
-	TRENDING_NOW
-	"""
-	Popular at the moment.
-	"""
-	POPULAR_RIGHT_NOW
-	"""
-	Popular titles close to the library.
-	"""
-	POPULAR_FOR_YOU
-	"""
-	Popular movies.
-	"""
-	POPULAR_MOVIES
-	"""
-	Popular series.
-	"""
-	POPULAR_SERIES
-	"""
-	Movies that are not out yet.
-	"""
-	UPCOMING_MOVIES
-	"""
-	Series that are not out yet.
-	"""
-	UPCOMING_SERIES
-	"""
-	Anime of the next season.
-	"""
-	UPCOMING_NEXT_SEASON
-	"""
-	Talked-about titles close to the library.
-	"""
-	HYPE_FROM_YOUR_LIBRARY
-	"""
-	Titles that are not out yet and are close to the library.
-	"""
-	UPCOMING_YOU_MAY_LIKE
-	"""
-	Titles related to the library.
-	"""
-	BECAUSE_OF_YOUR_LIBRARY
-	"""
-	Titles missing from collections the library has begun.
-	"""
-	COMPLETE_THE_COLLECTION
-	"""
-	Popular with anime viewers.
-	"""
-	POPULAR_WITH_ANIME_FANS
-	"""
-	Anime popular this week.
-	"""
-	ANIME_THIS_WEEK
-	"""
-	The current season's leading anime.
-	"""
-	ANIME_SEASON_STANDOUTS
-	"""
-	The most awaited anime.
-	"""
-	MOST_ANTICIPATED_ANIME
-	"""
-	Popular over the years.
-	"""
-	EVERGREEN_POPULAR
-	"""
-	Highly rated titles close to the library.
-	"""
-	TOP_RATED_FOR_YOU
-	"""
-	Recently released on streaming services.
-	"""
-	NEW_ON_STREAMING
-	"""
-	Recently released on disc.
-	"""
-	NEW_ON_PHYSICAL
-	"""
-	Picked by editors.
-	"""
-	CURATED
-	"""
-	The viewer's own watchlist.
-	"""
-	FROM_YOUR_WATCHLIST
-	"""
-	Titles sharing a theme the library favours.
-	"""
-	BECAUSE_YOU_LIKE_TAG
-	"""
-	Titles sharing a genre the library favours.
-	"""
-	BECAUSE_YOU_LIKE_GENRE
-	"""
-	The week's leading movies.
-	"""
-	TOP_MOVIES_THIS_WEEK
-	"""
-	The week's leading series.
-	"""
-	TOP_SERIES_THIS_WEEK
-	"""
-	The week's leading anime.
-	"""
-	TOP_ANIME_THIS_WEEK
-	"""
-	Highly rated titles.
-	"""
-	TOP_RATED
-	"""
-	Recommendations without a more specific reason.
-	"""
-	FOR_YOU
-	"""
-	Every title of one genre.
-	"""
-	BROWSE_GENRE
-	"""
-	Every title of one theme.
-	"""
-	BROWSE_THEME
-	"""
-	Every title.
-	"""
-	BROWSE_ALL
-	"""
-	Retired: titles related to one library title.
-	"""
-	BECAUSE_YOU_HAVE
-	"""
-	Retired: recommended movies.
-	"""
-	MOVIES_FOR_YOU
-	"""
-	Retired: recommended series.
-	"""
-	SERIES_FOR_YOU
-	"""
-	Retired: recommended anime.
-	"""
-	ANIME_FOR_YOU
-}
-
-"""
 A discovery section containing a title, origin surface, count, and items.
 """
 type DiscoverySectionPayload {
@@ -6108,11 +5953,6 @@ type DiscoverySectionPayload {
 	Section classification value.
 	"""
 	sectionType: String!
-	"""
-	`sectionType` as a closed set, or null for a type this version does not
-	know.
-	"""
-	kind: DiscoverySectionKindValue
 	"""
 	Human-readable section title.
 	"""

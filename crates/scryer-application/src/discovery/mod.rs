@@ -250,8 +250,6 @@ mod neighbors;
 mod rail_labels;
 mod records;
 mod section;
-mod section_kind;
-pub use section_kind::DiscoverySectionKind;
 mod watchlist;
 pub(crate) use watchlist::discovery_watchlist_source_matches;
 

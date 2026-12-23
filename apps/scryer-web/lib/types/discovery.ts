@@ -176,51 +176,9 @@ export type DiscoveryNeighbors = {
   groups: DiscoveryNeighborGroup[];
 };
 
-/** What a discovery section shows. */
-export const DISCOVERY_SECTION_KINDS = [
-  "TRENDING_NOW",
-  "POPULAR_RIGHT_NOW",
-  "POPULAR_FOR_YOU",
-  "POPULAR_MOVIES",
-  "POPULAR_SERIES",
-  "UPCOMING_MOVIES",
-  "UPCOMING_SERIES",
-  "UPCOMING_NEXT_SEASON",
-  "HYPE_FROM_YOUR_LIBRARY",
-  "UPCOMING_YOU_MAY_LIKE",
-  "BECAUSE_OF_YOUR_LIBRARY",
-  "COMPLETE_THE_COLLECTION",
-  "POPULAR_WITH_ANIME_FANS",
-  "ANIME_THIS_WEEK",
-  "ANIME_SEASON_STANDOUTS",
-  "MOST_ANTICIPATED_ANIME",
-  "EVERGREEN_POPULAR",
-  "TOP_RATED_FOR_YOU",
-  "NEW_ON_STREAMING",
-  "NEW_ON_PHYSICAL",
-  "CURATED",
-  "FROM_YOUR_WATCHLIST",
-  "BECAUSE_YOU_LIKE_TAG",
-  "BECAUSE_YOU_LIKE_GENRE",
-  "TOP_MOVIES_THIS_WEEK",
-  "TOP_SERIES_THIS_WEEK",
-  "TOP_ANIME_THIS_WEEK",
-  "TOP_RATED",
-  "FOR_YOU",
-  "BROWSE_GENRE",
-  "BROWSE_THEME",
-  "BROWSE_ALL",
-  "BECAUSE_YOU_HAVE",
-  "MOVIES_FOR_YOU",
-  "SERIES_FOR_YOU",
-  "ANIME_FOR_YOU",
-] as const;
-export type DiscoverySectionKind = (typeof DISCOVERY_SECTION_KINDS)[number];
-
 export type DiscoverySection = {
   sectionId: string;
-  /** Null for a kind the server does not know; the section still renders. */
-  kind: DiscoverySectionKind | null;
+  sectionType: string;
   title: string;
   /** Rail-label key of a "because you like" section; null for the rest. */
   labelKey?: string | null;
@@ -303,8 +261,7 @@ export type DiscoveryHomeHero = DiscoveryHomeCard & {
 
 export type DiscoveryHomeSection = {
   sectionId: string;
-  /** Null for a kind the server does not know; the section still renders. */
-  kind: DiscoverySectionKind | null;
+  sectionType: string;
   title: string;
   /** Rail-label key of a "because you like" section; null for the rest. */
   labelKey?: string | null;

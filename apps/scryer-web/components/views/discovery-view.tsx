@@ -65,6 +65,7 @@ import {
   discoveryRailLabelTitle,
   discoverySectionIsBrowse,
   discoverySectionIsUpcoming,
+  discoverySectionType,
   orderDiscoveryHomeSectionsDetailed,
   sectionIsPublicPromotion,
 } from "@/lib/utils/discovery-sections";
@@ -97,7 +98,6 @@ import type {
   DiscoveryHomeFilters,
   DiscoveryHomeHero,
   DiscoveryHomeSection,
-  DiscoverySectionKind,
   DiscoveryHomeStatus,
   DiscoverySectionSort,
   Facet,
@@ -307,7 +307,7 @@ function itemMatchScore(item: DiscoveryHomeHero) {
 // SMG's feed does not keep anime out of the general rails, so the dashboard
 // narrows them (ANIME_ONLY_PUBLIC_SECTION_TYPES / ANIME_EXCLUDING_...). Section
 // identity is deliberately left intact - the display name is owned by
-// SECTION_DISPLAY_NAME_KEYS, so there is no need to rewrite the kind here.
+// SECTION_DISPLAY_NAME_KEYS, so there is no need to rewrite the sectionType here.
 
 function normalizedPublicHomeSections(
   home: DiscoveryHomePayload | null,
@@ -315,10 +315,11 @@ function normalizedPublicHomeSections(
 ) {
   const publicSections = home?.publicSections ?? [];
   return publicSections.flatMap((section) => {
-    const keepsOnlyAnime = ANIME_ONLY_PUBLIC_SECTION_TYPES.has(section.kind);
+    const sectionType = discoverySectionType(section);
+    const keepsOnlyAnime = ANIME_ONLY_PUBLIC_SECTION_TYPES.has(sectionType);
     if (
       !keepsOnlyAnime &&
-      !ANIME_EXCLUDING_PUBLIC_SECTION_TYPES.has(section.kind)
+      !ANIME_EXCLUDING_PUBLIC_SECTION_TYPES.has(sectionType)
     ) {
       return [section];
     }
@@ -333,40 +334,39 @@ function normalizedPublicHomeSections(
   });
 }
 
-// Section kind -> i18n key. Preferred over SMG's raw section.title so product can
+// sectionType -> i18n key. Preferred over SMG's raw section.title so product can
 // re-word a rail purely in locale files. Unmapped types fall back to the raw title.
 // This is also how provider names are kept off the dashboard: EVERGREEN_POPULAR
 // arrives from SMG titled "Netflix Most Watched", and Scryer is an unbiased entry
 // point, so the rail is renamed rather than pitched.
-const SECTION_DISPLAY_NAME_KEYS: Partial<Record<DiscoverySectionKind, string>> =
-  {
-    [NEW_ON_STREAMING_SECTION_TYPE]: "discovery.section.newOnStreaming",
-    [NEW_ON_PHYSICAL_SECTION_TYPE]: "discovery.section.newOnPhysical",
-    EVERGREEN_POPULAR: "discovery.section.allTimeFavorites",
-    // Merged into a single rail; the surviving half carries the same name whichever
-    // one the gateway sent.
-    POPULAR_RIGHT_NOW: "discovery.section.rightNow",
-    TRENDING_NOW: "discovery.section.rightNow",
-    BROWSE_ALL: "nav.discovery",
-    FOR_YOU: "discovery.section.fromYourTaste",
-    [FROM_YOUR_WATCHLIST_SECTION_TYPE]: "discovery.section.fromYourWatchlist",
-    COMPLETE_THE_COLLECTION: "discovery.section.almostComplete",
-    // Sourced from MAL/AniList, so the generic SMG title lies about the content.
-    UPCOMING_NEXT_SEASON: "discovery.section.nextAnimeSeason",
-    // ANIME_THIS_WEEK is the *weekly* rail (animecorner weekly / MAL top airing)
-    // and absorbs the anime-fan-poll rail; ANIME_SEASON_STANDOUTS is the seasonal
-    // one. Naming them the other way round mislabels both.
-    ANIME_THIS_WEEK: "discovery.section.popularInAnime",
-    POPULAR_WITH_ANIME_FANS: "discovery.section.popularInAnime",
-    ANIME_SEASON_STANDOUTS: "discovery.section.thisSeasonInAnime",
-    UPCOMING_MOVIES: "discovery.section.comingSoonMovies",
-    UPCOMING_SERIES: "discovery.section.comingSoonSeries",
-    TOP_RATED_FOR_YOU: "discovery.section.topRatedForYou",
-    // Emitted by Scryer's own composer with a hardcoded English title.
-    TOP_RATED: "discovery.section.topRated",
-  };
+const SECTION_DISPLAY_NAME_KEYS: Record<string, string> = {
+  [NEW_ON_STREAMING_SECTION_TYPE]: "discovery.section.newOnStreaming",
+  [NEW_ON_PHYSICAL_SECTION_TYPE]: "discovery.section.newOnPhysical",
+  EVERGREEN_POPULAR: "discovery.section.allTimeFavorites",
+  // Merged into a single rail; the surviving half carries the same name whichever
+  // one the gateway sent.
+  POPULAR_RIGHT_NOW: "discovery.section.rightNow",
+  TRENDING_NOW: "discovery.section.rightNow",
+  BROWSE_ALL: "nav.discovery",
+  FOR_YOU: "discovery.section.fromYourTaste",
+  [FROM_YOUR_WATCHLIST_SECTION_TYPE]: "discovery.section.fromYourWatchlist",
+  COMPLETE_THE_COLLECTION: "discovery.section.almostComplete",
+  // Sourced from MAL/AniList, so the generic SMG title lies about the content.
+  UPCOMING_NEXT_SEASON: "discovery.section.nextAnimeSeason",
+  // ANIME_THIS_WEEK is the *weekly* rail (animecorner weekly / MAL top airing)
+  // and absorbs the anime-fan-poll rail; ANIME_SEASON_STANDOUTS is the seasonal
+  // one. Naming them the other way round mislabels both.
+  ANIME_THIS_WEEK: "discovery.section.popularInAnime",
+  POPULAR_WITH_ANIME_FANS: "discovery.section.popularInAnime",
+  ANIME_SEASON_STANDOUTS: "discovery.section.thisSeasonInAnime",
+  UPCOMING_MOVIES: "discovery.section.comingSoonMovies",
+  UPCOMING_SERIES: "discovery.section.comingSoonSeries",
+  TOP_RATED_FOR_YOU: "discovery.section.topRatedForYou",
+  // Emitted by Scryer's own composer with a hardcoded English title.
+  TOP_RATED: "discovery.section.topRated",
+};
 
-const SECTION_ICONS: Partial<Record<DiscoverySectionKind, LucideIcon>> = {
+const SECTION_ICONS: Record<string, LucideIcon> = {
   [NEW_ON_STREAMING_SECTION_TYPE]: MonitorPlay,
   [NEW_ON_PHYSICAL_SECTION_TYPE]: Disc3,
 };
@@ -392,7 +392,7 @@ function sectionDisplayTitle(
       t("discovery.section.recommended")
     );
   }
-  const key = section.kind && SECTION_DISPLAY_NAME_KEYS[section.kind];
+  const key = SECTION_DISPLAY_NAME_KEYS[discoverySectionType(section)];
   if (key) {
     const label = t(key);
     if (label && label !== key) {
@@ -404,12 +404,12 @@ function sectionDisplayTitle(
 }
 
 function sectionIcon(section: DiscoveryHomeSection): LucideIcon | null {
-  return (section.kind && SECTION_ICONS[section.kind]) ?? null;
+  return SECTION_ICONS[discoverySectionType(section)] ?? null;
 }
 
 function sectionIsCompleteCollection(section: DiscoveryHomeSection) {
   return (
-    section.kind === "COMPLETE_THE_COLLECTION" ||
+    discoverySectionType(section) === "COMPLETE_THE_COLLECTION" ||
     section.sectionId === "complete_the_collection"
   );
 }
@@ -492,7 +492,8 @@ function findHeroRailSection(sections: DiscoveryHomeSection[]) {
   // happens to be titled "Trending in ...".
   return (
     eligible.find(
-      (section) => section.kind === HERO_RAIL_PREFERRED_SECTION_TYPE,
+      (section) =>
+        discoverySectionType(section) === HERO_RAIL_PREFERRED_SECTION_TYPE,
     ) ??
     eligible[0] ??
     null

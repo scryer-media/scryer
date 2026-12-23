@@ -26,9 +26,9 @@ pub mod disk;
 pub use discovery::{
     CatalogOwnershipDecisions, DISCOVERY_CREDIBLE_RATING_MIN_VOTES,
     DISCOVERY_MIN_CREDIBLE_RATING_SOURCE_COUNT, DISCOVERY_NEIGHBORS_DEFAULT_LIMIT,
-    DiscoveryNeighborsQuery, DiscoveryNeighborsView, DiscoverySectionKind, LibraryGraphCluster,
-    LibraryGraphEdge, LibraryGraphNode, LibraryGraphQuery, LibraryGraphView,
-    catalog_owned_probe_for_targets, catalog_ownership_decisions,
+    DiscoveryNeighborsQuery, DiscoveryNeighborsView, LibraryGraphCluster, LibraryGraphEdge,
+    LibraryGraphNode, LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
+    catalog_ownership_decisions,
 };
 #[cfg(test)]
 pub(crate) use discovery::{

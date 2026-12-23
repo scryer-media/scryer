@@ -13,7 +13,6 @@
 // the server reproduces this reading order to page a rail in full, and a test
 // there pins its copy to that file.
 
-import type { DiscoverySectionKind } from "../types/discovery.ts";
 import sectionOrder from "../contracts/discovery-section-order.json" with { type: "json" };
 
 // Only the fields the ordering actually inspects, so tests can use plain
@@ -23,18 +22,15 @@ export type OrderableDiscoveryItem = {
   targetKey: string;
 };
 
-type SectionWithKind = { kind: DiscoverySectionKind | null };
-
 export type OrderableDiscoverySection = {
   sectionId: string;
-  kind: DiscoverySectionKind | null;
+  sectionType: string;
   totalCount: number;
   items: readonly OrderableDiscoveryItem[];
 };
 
-// The kinds a contract list names; a test holds the file to the known kinds.
-function kindsOf(names: readonly string[]) {
-  return names as readonly DiscoverySectionKind[];
+export function discoverySectionType(section: { sectionType: string }) {
+  return section.sectionType.trim().toUpperCase();
 }
 
 // A "because you like" rail carries the allowlisted label it is named after
@@ -65,12 +61,12 @@ export const DISCOVERY_BROWSE_SECTION_TYPES = [
   "BROWSE_GENRE",
   "BROWSE_THEME",
 ] as const;
-const DISCOVERY_BROWSE_SECTION_TYPE_SET = new Set<DiscoverySectionKind | null>(
+const DISCOVERY_BROWSE_SECTION_TYPE_SET = new Set<string>(
   DISCOVERY_BROWSE_SECTION_TYPES,
 );
 
-export function discoverySectionIsBrowse(section: SectionWithKind) {
-  return DISCOVERY_BROWSE_SECTION_TYPE_SET.has(section.kind);
+export function discoverySectionIsBrowse(section: { sectionType: string }) {
+  return DISCOVERY_BROWSE_SECTION_TYPE_SET.has(discoverySectionType(section));
 }
 
 export function discoveryBrowseLabelTitleKey(labelKey: string) {
@@ -102,14 +98,14 @@ function discoveryItemKey(item: OrderableDiscoveryItem) {
 // the world shelf.
 export const NEW_ON_STREAMING_SECTION_TYPE = "NEW_ON_STREAMING";
 export const NEW_ON_PHYSICAL_SECTION_TYPE = "NEW_ON_PHYSICAL";
-export const PUBLIC_PROMOTION_SECTION_TYPES: readonly DiscoverySectionKind[] =
-  kindsOf(sectionOrder.publicPromotion);
-const PUBLIC_PROMOTION_SECTION_TYPE_SET = new Set<DiscoverySectionKind | null>(
+export const PUBLIC_PROMOTION_SECTION_TYPES: readonly string[] =
+  sectionOrder.publicPromotion;
+const PUBLIC_PROMOTION_SECTION_TYPE_SET = new Set<string>(
   PUBLIC_PROMOTION_SECTION_TYPES,
 );
 
-export function sectionIsPublicPromotion(section: SectionWithKind) {
-  return PUBLIC_PROMOTION_SECTION_TYPE_SET.has(section.kind);
+export function sectionIsPublicPromotion(section: { sectionType: string }) {
+  return PUBLIC_PROMOTION_SECTION_TYPE_SET.has(discoverySectionType(section));
 }
 
 // Rails of titles that are not out yet. They render after every other rail.
@@ -119,11 +115,12 @@ export const UPCOMING_DISCOVERY_SECTION_TYPES = [
   "UPCOMING_NEXT_SEASON",
   "UPCOMING_YOU_MAY_LIKE",
 ] as const;
-const UPCOMING_DISCOVERY_SECTION_TYPE_SET =
-  new Set<DiscoverySectionKind | null>(UPCOMING_DISCOVERY_SECTION_TYPES);
+const UPCOMING_DISCOVERY_SECTION_TYPE_SET = new Set<string>(
+  UPCOMING_DISCOVERY_SECTION_TYPES,
+);
 
-export function discoverySectionIsUpcoming(section: SectionWithKind) {
-  return UPCOMING_DISCOVERY_SECTION_TYPE_SET.has(section.kind);
+export function discoverySectionIsUpcoming(section: { sectionType: string }) {
+  return UPCOMING_DISCOVERY_SECTION_TYPE_SET.has(discoverySectionType(section));
 }
 
 // The rail we prefer to seed the hero side-rail from, by explicit type rather
@@ -140,21 +137,18 @@ export const HERO_RAIL_PREFERRED_SECTION_TYPE = "POPULAR_RIGHT_NOW";
 // titles outright rather than remove duplicates - and would strand the
 // server-chosen hero, which is usually a TRENDING_NOW member. So we fold the
 // source rail's items into its target rail instead of dropping either.
-const MERGED_SECTION_TARGETS = new Map<
-  DiscoverySectionKind | null,
-  DiscoverySectionKind
->(
-  sectionOrder.mergedSectionTargets as [
-    DiscoverySectionKind,
-    DiscoverySectionKind,
-  ][],
+const MERGED_SECTION_TARGETS = new Map<string, string>(
+  sectionOrder.mergedSectionTargets.map(
+    ([source, target]) => [source, target] as [string, string],
+  ),
 );
 
 // The slot a section occupies in the world shelf. A merge source that found no
 // target still renders - in its target's slot - so content never vanishes and the
 // reading order stays stable whichever half the gateway happened to send.
-function worldShelfSlotType(section: SectionWithKind) {
-  return MERGED_SECTION_TARGETS.get(section.kind) ?? section.kind;
+function worldShelfSlotType(section: { sectionType: string }) {
+  const sectionType = discoverySectionType(section);
+  return MERGED_SECTION_TARGETS.get(sectionType) ?? sectionType;
 }
 
 // The viewer's own watchlist, minus what the library has or someone already
@@ -173,76 +167,73 @@ export const FROM_YOUR_WATCHLIST_SECTION_TYPE = "FROM_YOUR_WATCHLIST";
 // the personalized array only when at least one of its items is personalized -
 // otherwise it arrives on the public surface, which is why it also holds a
 // world-shelf slot below.
-const PERSONALIZED_SHELF_SECTION_ORDER: readonly DiscoverySectionKind[] =
-  kindsOf(sectionOrder.personalizedShelf);
+const PERSONALIZED_SHELF_SECTION_ORDER: readonly string[] =
+  sectionOrder.personalizedShelf;
 
 // FOR_YOU is a generic "we have no better reason" rail, so it renders only when
 // there is no library context at all to build reason-based rails from.
-const GENERIC_FOR_YOU_FALLBACK_SECTION_TYPES =
-  new Set<DiscoverySectionKind | null>(
-    kindsOf(sectionOrder.genericForYouFallback),
-  );
+const GENERIC_FOR_YOU_FALLBACK_SECTION_TYPES = new Set<string>(
+  sectionOrder.genericForYouFallback,
+);
 
 // Rails that say nothing about the library, so they never stand in for the
 // library context FOR_YOU falls back on.
-const NON_LIBRARY_PERSONALIZED_SECTION_TYPES =
-  new Set<DiscoverySectionKind | null>(
-    kindsOf(sectionOrder.nonLibraryPersonalized),
-  );
+const NON_LIBRARY_PERSONALIZED_SECTION_TYPES = new Set<string>(
+  sectionOrder.nonLibraryPersonalized,
+);
 
 // World shelf (gateway public feed) in a fixed reading order, regardless of the
 // order the gateway happened to emit. Anything added later that is not listed
 // here still renders, just after these, in feed order.
-const WORLD_SHELF_SECTION_ORDER: readonly DiscoverySectionKind[] = kindsOf(
-  sectionOrder.worldShelf,
-);
+const WORLD_SHELF_SECTION_ORDER: readonly string[] = sectionOrder.worldShelf;
 
 // Editor's Picks closes the page, always - after even unrecognised feed rails.
-const CURATED_SECTION_TYPES = new Set<DiscoverySectionKind | null>(
-  kindsOf(sectionOrder.curated),
-);
+const CURATED_SECTION_TYPES = new Set<string>(sectionOrder.curated);
 
 // Retired rail identities that older persisted payloads and snapshots can still
 // contain. They stay *recognised* (rather than forgotten) so a stale snapshot
 // never renders a ghost rail: medium is chip-owned, not a rail identity, and
 // BECAUSE_YOU_HAVE duplicated the title page's More Like This shelf. These are
 // the only sections whose items are allowed to disappear from the page.
-const SUPPRESSED_LEGACY_SECTION_TYPES = new Set<DiscoverySectionKind | null>(
-  kindsOf(sectionOrder.suppressedLegacy),
+const SUPPRESSED_LEGACY_SECTION_TYPES = new Set<string>(
+  sectionOrder.suppressedLegacy,
 );
 
 // Animation is a medium, anime is a tradition, and the two must not comingle
 // inside one reason-based rail. The anime rails are narrowed to anime and the
 // general rails drop it; TRENDING_NOW and POPULAR_RIGHT_NOW merge into one
 // rail, so both halves anime-exclude identically.
-export const ANIME_ONLY_PUBLIC_SECTION_TYPES =
-  new Set<DiscoverySectionKind | null>(kindsOf(sectionOrder.animeOnlyPublic));
-export const ANIME_EXCLUDING_PUBLIC_SECTION_TYPES =
-  new Set<DiscoverySectionKind | null>(
-    kindsOf(sectionOrder.animeExcludingPublic),
-  );
+export const ANIME_ONLY_PUBLIC_SECTION_TYPES = new Set<string>(
+  sectionOrder.animeOnlyPublic,
+);
+export const ANIME_EXCLUDING_PUBLIC_SECTION_TYPES = new Set<string>(
+  sectionOrder.animeExcludingPublic,
+);
 
 function sectionIsRenderable(section: OrderableDiscoverySection) {
   return (
     section.items.length > 0 &&
-    !SUPPRESSED_LEGACY_SECTION_TYPES.has(section.kind)
+    !SUPPRESSED_LEGACY_SECTION_TYPES.has(discoverySectionType(section))
   );
 }
 
 function mergeRedundantPublicSections<
   TSection extends OrderableDiscoverySection,
 >(sections: readonly TSection[]): TSection[] {
-  const targetsByType = new Map<DiscoverySectionKind | null, TSection>();
+  const targetsByType = new Map<string, TSection>();
   for (const section of sections) {
-    if (!targetsByType.has(section.kind)) {
-      targetsByType.set(section.kind, section);
+    const sectionType = discoverySectionType(section);
+    if (!targetsByType.has(sectionType)) {
+      targetsByType.set(sectionType, section);
     }
   }
 
   const mergedItemsByTarget = new Map<TSection, OrderableDiscoveryItem[]>();
   const mergedAway = new Set<TSection>();
   for (const section of sections) {
-    const targetType = MERGED_SECTION_TARGETS.get(section.kind);
+    const targetType = MERGED_SECTION_TARGETS.get(
+      discoverySectionType(section),
+    );
     if (!targetType) {
       continue;
     }
@@ -300,9 +291,9 @@ function orderDiscoveryHomeSectionsInternal<
       : null;
 
   const usedPersonalizedSections = new Set<TSection>();
-  const takePersonalizedSections = (kind: DiscoverySectionKind) =>
+  const takePersonalizedSections = (sectionType: string) =>
     personalizedSections.filter((section) => {
-      if (section.kind !== kind) {
+      if (discoverySectionType(section) !== sectionType) {
         return false;
       }
       usedPersonalizedSections.add(section);
@@ -315,22 +306,32 @@ function orderDiscoveryHomeSectionsInternal<
   const unknownPersonalizedSections = personalizedSections.filter(
     (section) =>
       !usedPersonalizedSections.has(section) &&
-      !GENERIC_FOR_YOU_FALLBACK_SECTION_TYPES.has(section.kind),
+      !GENERIC_FOR_YOU_FALLBACK_SECTION_TYPES.has(
+        discoverySectionType(section),
+      ),
   );
   const hasLibrarySections =
     personalizedShelf.some(
-      (section) => !NON_LIBRARY_PERSONALIZED_SECTION_TYPES.has(section.kind),
+      (section) =>
+        !NON_LIBRARY_PERSONALIZED_SECTION_TYPES.has(
+          discoverySectionType(section),
+        ),
     ) ||
     completeCollection !== null ||
     unknownPersonalizedSections.length > 0;
   const fallbackSections = hasLibrarySections
     ? []
     : personalizedSections.filter((section) =>
-        GENERIC_FOR_YOU_FALLBACK_SECTION_TYPES.has(section.kind),
+        GENERIC_FOR_YOU_FALLBACK_SECTION_TYPES.has(
+          discoverySectionType(section),
+        ),
       );
 
   const publicPromotionSections = PUBLIC_PROMOTION_SECTION_TYPES.flatMap(
-    (kind) => publicSections.filter((section) => section.kind === kind),
+    (sectionType) =>
+      publicSections.filter(
+        (section) => discoverySectionType(section) === sectionType,
+      ),
   );
   const worldShelfSections = WORLD_SHELF_SECTION_ORDER.flatMap((slotType) =>
     publicSections.filter(
@@ -338,7 +339,7 @@ function orderDiscoveryHomeSectionsInternal<
     ),
   );
   const curatedSections = publicSections.filter((section) =>
-    CURATED_SECTION_TYPES.has(section.kind),
+    CURATED_SECTION_TYPES.has(discoverySectionType(section)),
   );
   const placedPublicSections = new Set<TSection>([
     ...publicPromotionSections,
