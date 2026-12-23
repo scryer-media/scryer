@@ -2,6 +2,7 @@ import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-messag
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   SettingsRecycleBinSection,
   type RecycledItem,
@@ -640,15 +641,14 @@ export function SettingsRecycleBinContainer() {
                 { count: pendingAction.badFileCount },
               )}
             </p>
-            <label className="flex cursor-pointer items-start gap-2">
-              <input
+            <label className="flex cursor-pointer items-start gap-2 pointer-coarse:py-2.5">
+              <Checkbox
                 id="settings-recycle-bin-clear-bad-files"
-                type="checkbox"
                 checked={pendingAction.clearBadFiles}
-                onChange={(event) =>
+                onCheckedChange={(checked) =>
                   setPendingAction({
                     ...pendingAction,
-                    clearBadFiles: event.target.checked,
+                    clearBadFiles: checked === true,
                   })
                 }
               />

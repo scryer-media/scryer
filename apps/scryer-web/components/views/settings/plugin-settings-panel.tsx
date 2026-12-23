@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { useMutation, useQuery } from "urql";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -215,13 +216,12 @@ export function PluginSettingsPanel({ pluginId }: { pluginId: string }) {
                     ))}
                   </select>
                 ) : definition.field_type === "bool" ? (
-                  <input
+                  <Checkbox
                     id={id}
-                    type="checkbox"
                     checked={current === "true"}
                     disabled={saving.fetching}
-                    onChange={(event) =>
-                      update(definition.key, String(event.target.checked))
+                    onCheckedChange={(checked) =>
+                      update(definition.key, String(checked === true))
                     }
                   />
                 ) : (
