@@ -30,11 +30,7 @@ import { useNavigate } from "react-router";
 import { DownloadClientTypeLogo } from "@/components/common/download-client-type-logo";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { PopoverOrSheet } from "@/components/ui/bottom-sheet";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   ITEM_MENU_HOLD_CLASS,
@@ -442,7 +438,6 @@ export function ActivityView({
   const [selectedImportItemKeys, setSelectedImportItemKeys] = useState<
     Record<string, true>
   >({});
-  const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
   const rowActionBusyRef = useRef<Record<string, true>>({});
   const resultsScrollRef = useRef<HTMLDivElement>(null);
   const [queueScrollMargin, setQueueScrollMargin] = useState(0);
@@ -1774,11 +1769,11 @@ export function ActivityView({
                     </Button>
                   </div>
                 ) : null}
-                <Popover
-                  open={filterPopoverOpen}
-                  onOpenChange={setFilterPopoverOpen}
-                >
-                  <PopoverTrigger asChild>
+                <PopoverOrSheet
+                  title={t("label.filters")}
+                  align="end"
+                  className="w-72 p-4"
+                  trigger={
                     <Button
                       id={selectorId("activity", activeTab, "filter-button")}
                       type="button"
@@ -1790,11 +1785,10 @@ export function ActivityView({
                       <SlidersHorizontal className="h-4 w-4" />
                       <span>{t("label.filters")}</span>
                     </Button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="w-72 p-4">
-                    {renderFilterPopoverContent()}
-                  </PopoverContent>
-                </Popover>
+                  }
+                >
+                  {renderFilterPopoverContent()}
+                </PopoverOrSheet>
               </div>
 
               {activeTab === "activity" && activeImportStreams.length > 0 ? (

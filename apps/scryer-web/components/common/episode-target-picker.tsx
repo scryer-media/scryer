@@ -8,9 +8,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Sheet } from "@/components/ui/sheet";
+import {
+  BottomSheetContent,
+  useOpensAsSheet,
+} from "@/components/ui/bottom-sheet";
 import { useTranslate } from "@/lib/context/translate-context";
-import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
@@ -54,9 +57,6 @@ type EpisodeTargetPickerContentProps = {
   sheet: boolean;
   onClose: () => void;
 };
-
-/** Tailwind's `sm` breakpoint; below it the picker opens as a bottom sheet. */
-const SHEET_BREAKPOINT = 640;
 
 function EpisodeTargetPickerContent({
   idPrefix,
@@ -233,18 +233,7 @@ function EpisodeTargetPickerContent({
           if (!next) onClose();
         }}
       >
-        <SheetContent
-          side="bottom"
-          aria-describedby={undefined}
-          overlayClassName="z-[90]"
-          className="z-[90] max-h-[80dvh] gap-0 rounded-t-xl p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-          onOpenAutoFocus={(event) => event.preventDefault()}
-        >
-          <SheetTitle className="mb-2 px-1 pr-8 text-sm">
-            {labels.listLabel}
-          </SheetTitle>
-          {body}
-        </SheetContent>
+        <BottomSheetContent title={labels.listLabel}>{body}</BottomSheetContent>
       </Sheet>
     );
   }
@@ -302,7 +291,7 @@ export const EpisodeTargetSelect = React.memo(function EpisodeTargetSelect({
     if (selectedEpisodeIds.length > 1) setMultiple(true);
   }, [selectedEpisodeIds.length]);
 
-  const sheet = useIsMobile(SHEET_BREAKPOINT);
+  const sheet = useOpensAsSheet();
 
   return (
     <Popover modal={!sheet} open={open} onOpenChange={setOpen}>
