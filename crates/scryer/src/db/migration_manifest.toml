@@ -5087,3 +5087,20 @@ kind = "sql"
 file = "postgres/migrations/0402_recently_played_titles_index.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 405
+description = "viewer title history index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0405_viewer_title_history_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0405_viewer_title_history_index.sql"
+engine = "postgres"
+scope = "all"

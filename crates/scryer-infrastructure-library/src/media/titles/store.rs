@@ -2936,6 +2936,14 @@ impl TitleRepository for TitleStore {
         load_title_episode_shapes(&self.datastore, title_ids, today).await
     }
 
+    async fn list_title_aired_episode_counts(
+        &self,
+        title_ids: &[String],
+        today: chrono::NaiveDate,
+    ) -> AppResult<Vec<(String, i64)>> {
+        load_title_aired_episode_counts(&self.datastore, title_ids, today).await
+    }
+
     async fn list_title_match_episodes(
         &self,
         title_ids: &[String],
@@ -8504,6 +8512,48 @@ async fn load_title_match_episodes(
     Ok(episodes)
 }
 
+/// The grouped read behind [`TitleRepository::list_title_aired_episode_counts`]:
+/// the aired count of [`load_title_episode_shapes`] over the same episodes,
+/// served by the same two keys, without its file probes.
+async fn load_title_aired_episode_counts(
+    datastore: &StoreDatastore,
+    title_ids: &[String],
+    today: chrono::NaiveDate,
+) -> AppResult<Vec<(String, i64)>> {
+    if title_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let today = today.format("%Y-%m-%d").to_string();
+    let (ids, per_statement) = id_list_statements(
+        title_ids,
+        1,
+        1,
+        max_binds(&datastore.read_exec()),
+        TITLE_ID_LIST_BIND_CHUNK,
+    );
+    let aired = episode_aired_by_sql("e", "{}");
+    let mut counts = Vec::new();
+    for chunk in ids.chunks(per_statement) {
+        let placeholders = vec!["{}"; chunk.len()].join(", ");
+        let sql = format!(
+            "SELECT e.title_id,
+                    COUNT(CASE WHEN {aired} THEN 1 END) AS aired_episode_count
+               FROM episodes e
+              INNER JOIN collections c ON c.id = e.collection_id
+              WHERE e.title_id IN ({placeholders})
+                AND c.collection_type <> 'specials'
+                AND c.collection_index <> '0'
+              GROUP BY e.title_id"
+        );
+        let mut args = vec![SqlArg::Text(today.clone())];
+        args.extend(chunk.iter().cloned().map(SqlArg::Text));
+        for row in &SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await? {
+            counts.push((row.text("title_id")?, row.i64("aired_episode_count")?));
+        }
+    }
+    Ok(counts)
+}
+
 /// The grouped read behind [`TitleRepository::list_title_episode_shapes`].
 ///
 /// One statement per bounded chunk of title ids, grouped by title. The id
@@ -10843,6 +10893,20 @@ mod tests {
                 latest_aired_episode_date: Some("2023-06-01".to_string()),
                 next_episode_air_date: None,
             }
+        );
+
+        let aired: std::collections::HashMap<_, _> = store
+            .list_title_aired_episode_counts(&ids, today)
+            .await
+            .expect("aired episode counts load")
+            .into_iter()
+            .collect();
+        assert_eq!(
+            aired,
+            std::collections::HashMap::from([
+                ("show-ember".to_string(), 5),
+                ("show-ash".to_string(), 1),
+            ])
         );
     }
 

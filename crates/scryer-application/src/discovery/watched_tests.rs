@@ -1,6 +1,5 @@
 use super::super::tests::{affinity_profile, affinity_test_item, library_mix, medium_items};
 use super::*;
-use crate::ports::RecentlyPlayedTitle;
 use chrono::TimeZone;
 
 fn seed(title_id: &str) -> DiscoveryWatchedSeed {
@@ -286,10 +285,17 @@ fn a_page_still_opens_once_newer_plays_push_its_title_off_the_home() {
     assert!(shelf(&seeds[3]).is_empty());
 }
 
-fn play(title_id: &str) -> RecentlyPlayedTitle {
-    RecentlyPlayedTitle {
+fn now() -> DateTime<Utc> {
+    Utc.with_ymd_and_hms(2026, 6, 1, 12, 0, 0).unwrap()
+}
+
+fn play(title_id: &str) -> ViewerTitleHistory {
+    ViewerTitleHistory {
         title_id: title_id.to_string(),
-        last_played_at: Utc.timestamp_opt(1_000, 0).unwrap(),
+        last_played_at: Some(now() - chrono::Duration::days(1)),
+        finished_episodes: 0,
+        movie_play_count: 1,
+        is_favorite: false,
     }
 }
 
@@ -348,7 +354,7 @@ fn seeds_are_played_titles_the_context_submitted_with_a_name_and_an_enabled_face
     .collect::<Vec<_>>();
 
     assert_eq!(
-        watched_seeds_from_plays(played, &subjects, &[MediaFacet::Anime]),
+        watched_seeds_from_history(&played, &subjects, &[MediaFacet::Anime], now()),
         vec![
             DiscoveryWatchedSeed {
                 title_id: "series".to_string(),
@@ -366,6 +372,43 @@ fn seeds_are_played_titles_the_context_submitted_with_a_name_and_an_enabled_face
                 subject_keys: HashSet::from(["key-movie".to_string()]),
             },
         ]
+    );
+}
+
+#[test]
+fn seeds_come_from_the_thirty_latest_titles_played_in_the_last_ninety_days() {
+    let subjects = Vec::from_fn(40, |index| {
+        subject(
+            &format!("title-{index}"),
+            &format!("key-{index}"),
+            Some("movie"),
+            Some("Example"),
+        )
+    });
+    let seed_ids = |history: &[ViewerTitleHistory]| {
+        watched_seeds_from_history(history, &subjects, &[], now())
+            .into_iter()
+            .map(|seed| seed.title_id)
+            .collect::<Vec<_>>()
+    };
+    let played = Vec::from_fn(40, |index| play(&format!("title-{index}")));
+    assert_eq!(
+        seed_ids(&played),
+        Vec::from_fn(30, |index| format!("title-{index}"))
+    );
+
+    let aged = |title_id: &str, days: i64| ViewerTitleHistory {
+        last_played_at: Some(now() - chrono::Duration::days(days)),
+        ..play(title_id)
+    };
+    let favorite = ViewerTitleHistory {
+        last_played_at: None,
+        is_favorite: true,
+        ..play("title-3")
+    };
+    assert_eq!(
+        seed_ids(&[aged("title-1", 90), aged("title-2", 91), favorite]),
+        ["title-1"]
     );
 }
 

@@ -8,7 +8,7 @@
 //! asked of the metadata gateway, and no watch data is ever sent to it.
 
 use super::*;
-use crate::ports::DiscoverySectionSeed;
+use crate::ports::{DiscoverySectionSeed, ViewerTitleHistory};
 
 const DISCOVERY_WATCHED_SECTION_ID_PREFIX: &str = "because_you_watched_";
 const DISCOVERY_WATCHED_SECTION_TYPE: &str = "BECAUSE_YOU_WATCHED";
@@ -19,6 +19,10 @@ const DISCOVERY_WATCHED_RAIL_MAX: usize = 2;
 const DISCOVERY_WATCHED_SEED_LOOKBACK: usize = 30;
 /// A title last played longer ago than this no longer names a rail.
 const DISCOVERY_WATCHED_SEED_MAX_AGE_DAYS: i64 = 90;
+/// How far back the viewer's history is read.
+const DISCOVERY_VIEWER_HISTORY_DAYS: i64 = 365;
+/// Most played titles one history holds, the latest played kept.
+const DISCOVERY_VIEWER_HISTORY_TITLES: usize = 200;
 
 /// One rail of the personalized shelf that is composed from the context pool.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -160,14 +164,11 @@ pub(super) fn watched_section_page_shelf(
         .collect()
 }
 
-/// The seeds among `played` (latest first): titles the context submitted from
-/// a library the viewer may read, with a name, in a facet that is switched on.
-pub(super) fn watched_seeds_from_plays(
-    played: Vec<crate::ports::RecentlyPlayedTitle>,
+/// The subjects the context submitted for each library title.
+fn submitted_subjects_by_title_id(
     submitted_subjects: &[DiscoverySubmittedSubjectRecord],
-    disabled_facets: &[MediaFacet],
-) -> Vec<DiscoveryWatchedSeed> {
-    let mut subjects_by_title_id = HashMap::<&str, Vec<&DiscoverySubmittedSubjectRecord>>::new();
+) -> HashMap<&str, Vec<&DiscoverySubmittedSubjectRecord>> {
+    let mut subjects_by_title_id = HashMap::<&str, Vec<_>>::new();
     for subject in submitted_subjects {
         if let Some(title_id) = subject.title_id.as_deref() {
             subjects_by_title_id
@@ -176,17 +177,41 @@ pub(super) fn watched_seeds_from_plays(
                 .push(subject);
         }
     }
-    played
-        .into_iter()
+    subjects_by_title_id
+}
+
+fn submitted_title_name<'a>(subjects: &[&'a DiscoverySubmittedSubjectRecord]) -> Option<&'a str> {
+    subjects.iter().find_map(|subject| {
+        subject
+            .display_title
+            .as_deref()
+            .map(str::trim)
+            .filter(|title| !title.is_empty())
+    })
+}
+
+/// The seeds in `history` (latest play first): titles played lately enough
+/// that the context submitted from a library the viewer may read, with a
+/// name, in a facet that is switched on.
+pub(super) fn watched_seeds_from_history(
+    history: &[ViewerTitleHistory],
+    submitted_subjects: &[DiscoverySubmittedSubjectRecord],
+    disabled_facets: &[MediaFacet],
+    now: DateTime<Utc>,
+) -> Vec<DiscoveryWatchedSeed> {
+    let Some(since) =
+        now.checked_sub_signed(chrono::Duration::days(DISCOVERY_WATCHED_SEED_MAX_AGE_DAYS))
+    else {
+        return Vec::new();
+    };
+    let subjects_by_title_id = submitted_subjects_by_title_id(submitted_subjects);
+    history
+        .iter()
+        .filter(|title| title.last_played_at.is_some_and(|played| played >= since))
+        .take(DISCOVERY_WATCHED_SEED_LOOKBACK)
         .filter_map(|play| {
             let subjects = subjects_by_title_id.get(play.title_id.as_str())?;
-            let title = subjects.iter().find_map(|subject| {
-                subject
-                    .display_title
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|title| !title.is_empty())
-            })?;
+            let title = submitted_title_name(subjects)?;
             let facet = subjects
                 .iter()
                 .find_map(|subject| MediaFacet::parse(subject.library_facet.as_deref()?))
@@ -198,54 +223,67 @@ pub(super) fn watched_seeds_from_plays(
                     .iter()
                     .map(|subject| subject.subject_key.clone())
                     .collect(),
-                title_id: play.title_id,
+                title_id: play.title_id.clone(),
             })
         })
         .collect()
 }
 
 impl AppUseCase {
-    /// The titles `actor` watched lately that the context can recommend from,
-    /// latest play first. `submitted_subjects` must already be limited to the
-    /// libraries the viewer may read.
+    /// What `actor` watched over the last year and marked as a favourite,
+    /// latest play first. One read serves everything the shelf derives from
+    /// the viewer's own history. It is skipped when the context submitted
+    /// nothing the viewer may read, since no title could then be matched.
     ///
-    /// The rail is optional, so an unreadable watch history leaves it out and
-    /// never fails the page around it.
-    pub(super) async fn discovery_watched_seeds(
+    /// The history only improves the shelf, so an unreadable one counts as
+    /// empty and never fails the page around it.
+    pub(super) async fn discovery_viewer_history(
         &self,
         actor: &User,
         submitted_subjects: &[DiscoverySubmittedSubjectRecord],
         now: DateTime<Utc>,
-    ) -> AppResult<Vec<DiscoveryWatchedSeed>> {
+    ) -> Vec<ViewerTitleHistory> {
         let Some(since) =
-            now.checked_sub_signed(chrono::Duration::days(DISCOVERY_WATCHED_SEED_MAX_AGE_DAYS))
+            now.checked_sub_signed(chrono::Duration::days(DISCOVERY_VIEWER_HISTORY_DAYS))
         else {
-            return Ok(Vec::new());
+            return Vec::new();
         };
         if submitted_subjects.is_empty() {
-            return Ok(Vec::new());
+            return Vec::new();
         }
-        let played = match self
+        match self
             .services
             .integrations
             .media_server_signals
-            .recently_played_titles(&actor.id, since, DISCOVERY_WATCHED_SEED_LOOKBACK)
+            .viewer_title_history(&actor.id, since, DISCOVERY_VIEWER_HISTORY_TITLES)
             .await
         {
-            Ok(played) => played,
+            Ok(history) => history,
             Err(error) => {
-                warn!(%error, "watch history unreadable, discovery leaves out its watched rails");
-                return Ok(Vec::new());
+                warn!(%error, "watch history unreadable, discovery is composed without it");
+                Vec::new()
             }
-        };
-        if played.is_empty() {
+        }
+    }
+
+    /// The titles in the viewer's `history` that the context can recommend
+    /// from, latest play first. `submitted_subjects` must already be limited
+    /// to the libraries the viewer may read.
+    pub(super) async fn discovery_watched_seeds(
+        &self,
+        history: &[ViewerTitleHistory],
+        submitted_subjects: &[DiscoverySubmittedSubjectRecord],
+        now: DateTime<Utc>,
+    ) -> AppResult<Vec<DiscoveryWatchedSeed>> {
+        if history.is_empty() {
             return Ok(Vec::new());
         }
         let disabled_facets = self.disabled_facets().await?;
-        Ok(watched_seeds_from_plays(
-            played,
+        Ok(watched_seeds_from_history(
+            history,
             submitted_subjects,
             &disabled_facets,
+            now,
         ))
     }
 }

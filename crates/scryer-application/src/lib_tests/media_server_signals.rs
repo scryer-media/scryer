@@ -752,44 +752,13 @@ impl MediaServerSignalRepository for InMemorySignalRepo {
         ))
     }
 
-    async fn recently_played_titles(
+    async fn viewer_title_history(
         &self,
-        scryer_user_id: &str,
-        since: chrono::DateTime<Utc>,
-        limit: usize,
-    ) -> AppResult<Vec<crate::ports::RecentlyPlayedTitle>> {
-        let mut latest: HashMap<String, chrono::DateTime<Utc>> = HashMap::new();
-        for row in self.rows.lock().await.iter() {
-            let (Some(title_id), Some(played_at)) = (&row.scryer_title_id, row.last_played_at)
-            else {
-                continue;
-            };
-            if row.scryer_user_id.as_deref() != Some(scryer_user_id)
-                || !row.played
-                || played_at < since
-            {
-                continue;
-            }
-            let newest = latest.entry(title_id.clone()).or_insert(played_at);
-            *newest = (*newest).max(played_at);
-        }
-        let mut titles = latest
-            .into_iter()
-            .map(
-                |(title_id, last_played_at)| crate::ports::RecentlyPlayedTitle {
-                    title_id,
-                    last_played_at,
-                },
-            )
-            .collect::<Vec<_>>();
-        titles.sort_by(|left, right| {
-            right
-                .last_played_at
-                .cmp(&left.last_played_at)
-                .then_with(|| left.title_id.cmp(&right.title_id))
-        });
-        titles.truncate(limit);
-        Ok(titles)
+        _: &str,
+        _: chrono::DateTime<Utc>,
+        _: usize,
+    ) -> AppResult<Vec<crate::ports::ViewerTitleHistory>> {
+        Err(AppError::Repository("not used here".into()))
     }
 
     async fn favorite_signals_for_titles(

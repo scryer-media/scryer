@@ -817,8 +817,12 @@ impl AppUseCase {
                 &visible_items,
                 limit,
             );
+            let now = Utc::now();
+            let viewer_history = self
+                .discovery_viewer_history(actor, &home_submitted_subjects, now)
+                .await;
             let watched_seeds = self
-                .discovery_watched_seeds(actor, &home_submitted_subjects, Utc::now())
+                .discovery_watched_seeds(&viewer_history, &home_submitted_subjects, now)
                 .await?;
             personalized_sections = personalized_section_results_in_context(
                 visible_items,

@@ -1359,8 +1359,12 @@ impl AppUseCase {
                     )
                     .await?;
                 resolve_discovery_matched_subjects(&mut items, &submitted_subjects)?;
+                let now = chrono::Utc::now();
+                let viewer_history = self
+                    .discovery_viewer_history(actor, &submitted_subjects, now)
+                    .await;
                 let watched_seeds = self
-                    .discovery_watched_seeds(actor, &submitted_subjects, chrono::Utc::now())
+                    .discovery_watched_seeds(&viewer_history, &submitted_subjects, now)
                     .await?;
                 let rail_settings = self.discovery_rail_composition_settings().await;
                 let library_profile = self

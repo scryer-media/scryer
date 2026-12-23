@@ -3243,6 +3243,19 @@ pub trait TitleRepository: Send + Sync {
             "this store does not read episode shapes".into(),
         ))
     }
+    /// How many regular episodes of each listed show have aired as of `today`,
+    /// counted as [`TitleEpisodeShape::aired_episode_count`] counts them but
+    /// without looking at files. A title with no regular episode is left out.
+    /// A store that cannot answer it refuses.
+    async fn list_title_aired_episode_counts(
+        &self,
+        _title_ids: &[String],
+        _today: chrono::NaiveDate,
+    ) -> AppResult<Vec<(String, i64)>> {
+        Err(AppError::Repository(
+            "this store does not count aired episodes".into(),
+        ))
+    }
     /// Every episode of each listed title as the RSS title decision reads it
     /// (season, episode, air date, episode title), in one statement per
     /// bounded chunk of ids. A store without episodes answers none.
@@ -18203,11 +18216,20 @@ pub struct ProviderItemRecheck {
     pub parent_item_ids: Vec<String>,
 }
 
-/// One title a user played, with the latest play of it or of its episodes.
+/// What one user's own watch signals say about one title.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RecentlyPlayedTitle {
+pub struct ViewerTitleHistory {
     pub title_id: String,
-    pub last_played_at: DateTime<Utc>,
+    /// The latest play of the title or of one of its episodes inside the
+    /// window asked for. `None` for a favourite with no play in it.
+    pub last_played_at: Option<DateTime<Utc>>,
+    /// Distinct episodes finished, whenever that was.
+    pub finished_episodes: i64,
+    /// How often the title was watched as a movie: the highest count one
+    /// media server reports, so one viewing two servers know of counts once.
+    pub movie_play_count: i64,
+    /// The user marked the title, or a part of it, as a favourite.
+    pub is_favorite: bool,
 }
 
 /// Durable storage for normalized media-server watch signals.
@@ -18276,14 +18298,15 @@ pub trait MediaServerSignalRepository: Send + Sync {
     ) -> AppResult<HashMap<String, Vec<scryer_domain::UserMediaSignal>>>;
 
     /// The titles this user played at or after `since`, latest play first and
-    /// at most `limit` of them. An episode counts as a play of its series.
-    /// Only the given user's own signals are read.
-    async fn recently_played_titles(
+    /// at most `limit` of them, then a bounded number of the user's favourites
+    /// with no play since. An episode counts as a play of its series. Only the
+    /// given user's own signals are read.
+    async fn viewer_title_history(
         &self,
         scryer_user_id: &str,
         since: DateTime<Utc>,
         limit: usize,
-    ) -> AppResult<Vec<RecentlyPlayedTitle>>;
+    ) -> AppResult<Vec<ViewerTitleHistory>>;
 
     /// Every favourite row (`is_favorite`, any kind: movie, series, season or
     /// episode) grouped by the owning title id. A title nobody favourited is

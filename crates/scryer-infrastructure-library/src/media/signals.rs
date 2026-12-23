@@ -37,7 +37,7 @@ use async_trait::async_trait;
 use scryer_application::{
     AppError, AppResult, AudienceFavorite, AudienceFavoriteAccount, AudienceFavoriteAccountRead,
     AudienceFavoriteRead, AudiencePlay, AudienceRead, MediaServerSignalRepository,
-    RecentlyPlayedTitle, SignalRosterEntry, SignalRosterLink,
+    SignalRosterEntry, SignalRosterLink, ViewerTitleHistory,
 };
 use scryer_domain::{
     MediaServerProvider, MediaServerSignalKind, MediaServerSignalSyncState, NewUserMediaSignal,
@@ -69,6 +69,42 @@ const RECENTLY_PLAYED_TITLES_SQL: &str =
       GROUP BY scryer_title_id
       ORDER BY MAX(last_played_at) DESC, scryer_title_id
       LIMIT {}";
+
+/// Most favourites with no recent play one history adds.
+const VIEWER_FAVORITE_ROWS: i64 = 200;
+
+/// The titles one user marked as a favourite, played or not. The user's few
+/// roster rows lead into the favourites by the prefix of their primary key, so
+/// only that user's own accounts are read.
+const VIEWER_FAVORITE_TITLES_SQL: &str = "SELECT DISTINCT favorite.scryer_title_id
+       FROM media_server_signal_roster roster
+       JOIN media_server_audience_favorites favorite
+         ON favorite.connection_id = roster.connection_id
+        AND favorite.external_account_id = roster.external_user_id
+      WHERE roster.scryer_user_id = {}
+        AND favorite.scryer_title_id IS NOT NULL
+      ORDER BY favorite.scryer_title_id
+      LIMIT {}";
+
+/// One user's totals for the given titles, read from
+/// `idx_media_server_signals_viewer_title` without touching the table.
+fn viewer_title_totals_sql(title_count: usize) -> String {
+    let placeholders = vec!["{}"; title_count].join(", ");
+    let movie = MediaServerSignalKind::Movie.as_storage_str();
+    let episode = MediaServerSignalKind::Episode.as_storage_str();
+    format!(
+        "SELECT scryer_title_id,
+                COUNT(DISTINCT CASE WHEN kind = '{episode}' AND played
+                                    THEN scryer_episode_id END) AS finished_episodes,
+                COALESCE(MAX(CASE WHEN kind = '{movie}' AND played
+                                  THEN play_count END), 0) AS movie_play_count,
+                COUNT(CASE WHEN is_favorite THEN 1 END) AS favorite_items
+           FROM media_server_user_media_signals
+          WHERE scryer_user_id = {{}}
+            AND scryer_title_id IN ({placeholders})
+          GROUP BY scryer_title_id"
+    )
+}
 
 #[derive(Clone)]
 pub struct MediaServerSignalStore {
@@ -364,19 +400,19 @@ impl MediaServerSignalRepository for MediaServerSignalStore {
             .await
     }
 
-    async fn recently_played_titles(
+    async fn viewer_title_history(
         &self,
         scryer_user_id: &str,
         since: chrono::DateTime<chrono::Utc>,
         limit: usize,
-    ) -> AppResult<Vec<RecentlyPlayedTitle>> {
+    ) -> AppResult<Vec<ViewerTitleHistory>> {
         if limit == 0 {
             return Ok(Vec::new());
         }
         let limit = i64::try_from(limit)
             .unwrap_or(RECENT_PLAY_ROWS)
             .min(RECENT_PLAY_ROWS);
-        SqlRuntime::fetch_all(
+        let mut history = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             RECENTLY_PLAYED_TITLES_SQL,
             &[
@@ -390,12 +426,84 @@ impl MediaServerSignalRepository for MediaServerSignalStore {
         .await?
         .iter()
         .map(|row| {
-            Ok(RecentlyPlayedTitle {
+            Ok(ViewerTitleHistory {
                 title_id: row.text("scryer_title_id")?,
-                last_played_at: row.timestamp("last_played_at")?,
+                last_played_at: Some(row.timestamp("last_played_at")?),
+                finished_episodes: 0,
+                movie_play_count: 0,
+                is_favorite: false,
             })
         })
-        .collect()
+        .collect::<AppResult<Vec<_>>>()?;
+        let mut position_by_title = history
+            .iter()
+            .enumerate()
+            .map(|(position, title)| (title.title_id.clone(), position))
+            .collect::<HashMap<_, _>>();
+
+        for row in SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            VIEWER_FAVORITE_TITLES_SQL,
+            &[
+                SqlArg::Text(scryer_user_id.to_string()),
+                SqlArg::I64(VIEWER_FAVORITE_ROWS),
+            ],
+        )
+        .await?
+        .iter()
+        {
+            let title_id = row.text("scryer_title_id")?;
+            if let Some(title) = position_by_title
+                .get(&title_id)
+                .and_then(|position| history.get_mut(*position))
+            {
+                title.is_favorite = true;
+                continue;
+            }
+            position_by_title.insert(title_id.clone(), history.len());
+            history.push(ViewerTitleHistory {
+                title_id,
+                last_played_at: None,
+                finished_episodes: 0,
+                movie_play_count: 0,
+                is_favorite: true,
+            });
+        }
+        if history.is_empty() {
+            return Ok(history);
+        }
+
+        let title_ids = history
+            .iter()
+            .map(|title| title.title_id.clone())
+            .collect::<Vec<_>>();
+        let (ids, per_statement) = id_list_statements(
+            &title_ids,
+            1,
+            1,
+            max_binds(&self.datastore.read_exec()),
+            SIGNAL_TITLE_ID_CHUNK,
+        );
+        for chunk in ids.chunks(per_statement) {
+            let mut args = vec![SqlArg::Text(scryer_user_id.to_string())];
+            args.extend(chunk.iter().cloned().map(SqlArg::Text));
+            let sql = viewer_title_totals_sql(chunk.len());
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+                .await?
+                .iter()
+            {
+                let Some(title) = position_by_title
+                    .get(&row.text("scryer_title_id")?)
+                    .and_then(|position| history.get_mut(*position))
+                else {
+                    continue;
+                };
+                title.finished_episodes = row.i64("finished_episodes")?;
+                title.movie_play_count = row.i64("movie_play_count")?;
+                title.is_favorite |= row.i64("favorite_items")? > 0;
+            }
+        }
+        Ok(history)
     }
 
     async fn favorite_signals_for_titles(
@@ -1201,4 +1309,4 @@ fn row_to_sync_state(row: &SqlRow) -> AppResult<MediaServerSignalSyncState> {
 }
 
 #[cfg(test)]
-mod recently_played_tests;
+mod viewer_history_tests;

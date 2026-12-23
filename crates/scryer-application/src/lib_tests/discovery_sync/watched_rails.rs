@@ -2,7 +2,7 @@
 //! use cases the API calls.
 
 use super::*;
-use crate::ports::{MediaServerSignalRepository, RecentlyPlayedTitle, SignalRosterLink};
+use crate::ports::{MediaServerSignalRepository, SignalRosterLink, ViewerTitleHistory};
 use scryer_domain::{
     LibraryPermission, MediaServerSignalSyncState, NewUserMediaSignal, User, UserMediaSignal,
 };
@@ -61,12 +61,12 @@ impl MediaServerSignalRepository for WatchHistory {
         Err(AppError::Repository("not used here".into()))
     }
 
-    async fn recently_played_titles(
+    async fn viewer_title_history(
         &self,
         scryer_user_id: &str,
         since: DateTime<Utc>,
         limit: usize,
-    ) -> AppResult<Vec<RecentlyPlayedTitle>> {
+    ) -> AppResult<Vec<ViewerTitleHistory>> {
         self.reads.fetch_add(1, Ordering::SeqCst);
         if self.unreadable.load(Ordering::SeqCst) {
             return Err(AppError::Repository("synthetic store failure".into()));
@@ -77,9 +77,12 @@ impl MediaServerSignalRepository for WatchHistory {
             .await
             .iter()
             .filter(|play| play.user_id == scryer_user_id && play.played_at >= since)
-            .map(|play| RecentlyPlayedTitle {
+            .map(|play| ViewerTitleHistory {
                 title_id: play.title_id.clone(),
-                last_played_at: play.played_at,
+                last_played_at: Some(play.played_at),
+                finished_episodes: 0,
+                movie_play_count: 1,
+                is_favorite: false,
             })
             .collect::<Vec<_>>();
         titles.sort_by_key(|title| std::cmp::Reverse(title.last_played_at));
