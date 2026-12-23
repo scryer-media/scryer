@@ -14,6 +14,7 @@ fn long_season() -> Vec<SeasonMetadata> {
         number: 1,
         label: "Season 1".into(),
         episode_type: "official".into(),
+        poster_url: None,
     }]
 }
 

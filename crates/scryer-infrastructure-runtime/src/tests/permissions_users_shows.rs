@@ -447,6 +447,44 @@ async fn sqlite_show_queries_roundtrip() {
     ShowRepository::create_collection(&shows, collection.clone())
         .await
         .expect("insert collection");
+
+    // A season has no poster until one is stored; storing the same address
+    // again changes nothing.
+    let title_ids = [title.id.clone()];
+    assert!(
+        ShowRepository::list_collection_poster_urls(&shows, &title_ids)
+            .await
+            .expect("read season posters")
+            .is_empty()
+    );
+    let poster = scryer_application::CollectionPosterUrlUpdate {
+        collection_id: collection.id.clone(),
+        poster_url: "https://image.example/season-one.jpg".into(),
+    };
+    let posters = std::slice::from_ref(&poster);
+    assert_eq!(
+        ShowRepository::update_collection_poster_urls(&shows, posters)
+            .await
+            .expect("store season poster"),
+        1
+    );
+    assert_eq!(
+        ShowRepository::update_collection_poster_urls(&shows, posters)
+            .await
+            .expect("store the same season poster"),
+        0
+    );
+    assert_eq!(
+        ShowRepository::list_collection_poster_urls(&shows, &title_ids)
+            .await
+            .expect("read stored season posters"),
+        vec![scryer_application::CollectionPosterUrl {
+            title_id: title.id.clone(),
+            collection_id: collection.id.clone(),
+            poster_url: poster.poster_url.clone(),
+        }]
+    );
+
     let movie_link = ShowRepository::upsert_series_movie_link(
         &shows,
         scryer_domain::SeriesMovieLink {

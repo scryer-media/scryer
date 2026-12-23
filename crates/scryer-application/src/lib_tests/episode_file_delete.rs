@@ -2309,6 +2309,7 @@ async fn lifecycle_scope_newly_discovered_future_episodes_inherit_unmonitored_se
         number: 1,
         label: "Season 1".into(),
         episode_type: "official".into(),
+        poster_url: None,
     }];
     let episodes = vec![EpisodeMetadata {
         tvdb_id: 10103,

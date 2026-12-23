@@ -1,5 +1,7 @@
 use async_graphql::{ComplexObject, Context, ID, Result as GqlResult};
-use scryer_application::{AcquisitionScopeStatesQuery, ReleaseDecisionsQuery};
+use scryer_application::{
+    AcquisitionScopeStatesQuery, ImageProxyKind, ImageProxyOwnerType, ReleaseDecisionsQuery,
+};
 use scryer_interface_core::{
     actor_from_ctx, app_from_ctx, loaders::loaders_from_ctx, to_gql_error,
 };
@@ -1615,6 +1617,37 @@ impl CollectionPayload {
                 .map(|summary| Long::from(summary.total_size_bytes)))
         })
         .await
+    }
+
+    /// The season's poster, served by Scryer's image proxy; null when the
+    /// season has none. Read only when selected.
+    async fn poster_url(&self, ctx: &Context<'_>) -> GqlResult<Option<String>> {
+        let app = app_from_ctx(ctx)?;
+        let title_id = self.title_id.to_string();
+        let collection_id = self.id.to_string();
+        let upstream = if let Some(loaders) = loaders_from_ctx(ctx) {
+            loaders
+                .collection_poster_url
+                .load_one((title_id, collection_id.clone()))
+                .await?
+        } else {
+            let actor = actor_from_ctx(ctx)?;
+            app.list_collection_poster_urls(&actor, std::slice::from_ref(&title_id))
+                .await
+                .map_err(to_gql_error)?
+                .into_iter()
+                .find(|poster| poster.collection_id == collection_id)
+                .map(|poster| poster.poster_url)
+        };
+        Ok(upstream.and_then(|upstream| {
+            app.media_image_url(
+                Some(&upstream),
+                Some(ImageProxyOwnerType::Season),
+                Some(&collection_id),
+                ImageProxyKind::Poster,
+                "w250",
+            )
+        }))
     }
 
     /// Size in bytes of the media file associated with this collection, or null when unavailable.

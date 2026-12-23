@@ -2489,6 +2489,11 @@ type CollectionPayload {
 	"""
 	sizeBytes: Long
 	"""
+	The season's poster, served by Scryer's image proxy; null when the
+	season has none. Read only when selected.
+	"""
+	posterUrl: String
+	"""
 	Size in bytes of the media file associated with this collection, or null when unavailable.
 	"""
 	fileSizeBytes: Long

@@ -11,6 +11,7 @@ fn season(number: i32, tvdb_id: i64, tmdb_id: Option<i64>) -> SeasonMetadata {
         number,
         label: format!("Season {number}"),
         episode_type: "default".to_string(),
+        poster_url: None,
     }
 }
 

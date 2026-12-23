@@ -5104,3 +5104,20 @@ kind = "sql"
 file = "postgres/migrations/0403_network_shares.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 404
+description = "collection poster url"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0404_collection_poster_url.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0404_collection_poster_url.sql"
+engine = "postgres"
+scope = "all"

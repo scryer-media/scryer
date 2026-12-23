@@ -393,6 +393,26 @@ loader!(
 );
 
 loader!(
+    CollectionPosterUrlLoader,
+    (String, String),
+    String,
+    |ctx, keys| {
+        let title_ids = dedup_first(keys);
+        let posters = ctx
+            .app
+            .list_collection_poster_urls(&ctx.actor, &title_ids)
+            .await
+            .map_err(to_gql_error)?;
+        let wanted: std::collections::HashSet<&(String, String)> = keys.iter().collect();
+        Ok(posters
+            .into_iter()
+            .map(|poster| ((poster.title_id, poster.collection_id), poster.poster_url))
+            .filter(|(key, _)| wanted.contains(key))
+            .collect::<HashMap<_, _>>())
+    }
+);
+
+loader!(
     EpisodeMediaSizeSummaryLoader,
     (String, String),
     EpisodeMediaSizeSummary,
@@ -772,6 +792,7 @@ pub struct RequestLoaders {
     pub primary_collection_summary: DataLoader<PrimaryCollectionSummaryLoader>,
     pub media_size_summary: DataLoader<MediaSizeSummaryLoader>,
     pub collection_media_size_summary: DataLoader<CollectionMediaSizeSummaryLoader>,
+    pub collection_poster_url: DataLoader<CollectionPosterUrlLoader>,
     pub episode_media_size_summary: DataLoader<EpisodeMediaSizeSummaryLoader>,
     pub quality_summary: DataLoader<QualitySummaryLoader>,
     pub effective_quality_summary: DataLoader<EffectiveQualitySummaryLoader>,
@@ -836,6 +857,7 @@ impl RequestLoaders {
             primary_collection_summary: dl!(PrimaryCollectionSummaryLoader),
             media_size_summary: dl!(MediaSizeSummaryLoader),
             collection_media_size_summary: dl!(CollectionMediaSizeSummaryLoader),
+            collection_poster_url: dl!(CollectionPosterUrlLoader),
             episode_media_size_summary: dl!(EpisodeMediaSizeSummaryLoader),
             quality_summary: dl!(QualitySummaryLoader),
             effective_quality_summary: dl!(EffectiveQualitySummaryLoader),

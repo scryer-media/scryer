@@ -964,6 +964,8 @@ pub struct SeasonMetadata {
     pub number: i32,
     pub label: String,
     pub episode_type: String,
+    /// The season's poster address; `None` when the gateway has none.
+    pub poster_url: Option<String>,
 }
 
 #[derive(Debug, Clone)]

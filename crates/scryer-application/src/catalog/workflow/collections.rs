@@ -546,6 +546,9 @@ impl AppUseCase {
             }
         }
 
+        self.store_season_posters(title, &best_season_by_number, &season_number_to_collection)
+            .await;
+
         // Build last-aired date per regular season from the episode data so
         // we can determine where each series movie falls narratively.
         let mut season_last_aired: std::collections::BTreeMap<i32, String> =
@@ -944,6 +947,64 @@ enum HydrationEpisodeWrite {
 }
 
 impl AppUseCase {
+    /// Stores the posters the gateway gave for a title's seasons. One read of
+    /// the stored addresses, then one write holding only the seasons whose
+    /// address differs; a season the gateway gave no poster keeps its own.
+    async fn store_season_posters(
+        &self,
+        title: &Title,
+        seasons: &std::collections::HashMap<i32, &SeasonMetadata>,
+        season_collections: &std::collections::HashMap<i32, String>,
+    ) {
+        let incoming: Vec<(&String, &String)> = seasons
+            .iter()
+            .filter_map(|(number, season)| {
+                Some((season_collections.get(number)?, season.poster_url.as_ref()?))
+            })
+            .collect();
+        if incoming.is_empty() {
+            return;
+        }
+        let shows = &self.services.catalog.shows;
+        let stored: std::collections::HashMap<String, String> = match shows
+            .list_collection_poster_urls(std::slice::from_ref(&title.id))
+            .await
+        {
+            Ok(posters) => posters
+                .into_iter()
+                .map(|poster| (poster.collection_id, poster.poster_url))
+                .collect(),
+            Err(error) => {
+                warn!(title_id = %title.id, error = %error, "failed to read season posters");
+                return;
+            }
+        };
+        let updates = season_poster_updates(&incoming, &stored);
+        if updates.is_empty() {
+            return;
+        }
+        if let Err(error) = shows.update_collection_poster_urls(&updates).await {
+            warn!(title_id = %title.id, error = %error, "failed to store season posters");
+        }
+    }
+}
+
+/// The seasons whose incoming poster address differs from the stored one.
+fn season_poster_updates(
+    incoming: &[(&String, &String)],
+    stored: &std::collections::HashMap<String, String>,
+) -> Vec<crate::CollectionPosterUrlUpdate> {
+    incoming
+        .iter()
+        .filter(|(collection_id, poster_url)| stored.get(*collection_id) != Some(*poster_url))
+        .map(|(collection_id, poster_url)| crate::CollectionPosterUrlUpdate {
+            collection_id: (*collection_id).clone(),
+            poster_url: (*poster_url).clone(),
+        })
+        .collect()
+}
+
+impl AppUseCase {
     /// Applies the queued episode writes of a metadata refresh and gives each
     /// outcome the handling it had when every write was its own call: a
     /// created episode joins `episode_lookup`, a skip-policy unmonitor runs
@@ -1084,6 +1145,26 @@ impl AppUseCase {
             .library
             .media_files
             .list_collection_media_size_summaries(&title_ids)
+            .await
+    }
+
+    /// The poster addresses of the seasons of the titles the actor may view.
+    pub async fn list_collection_poster_urls(
+        &self,
+        actor: &User,
+        title_ids: &[String],
+    ) -> AppResult<Vec<crate::CollectionPosterUrl>> {
+        let title_ids = self
+            .filter_title_ids_for_permission(
+                actor,
+                title_ids,
+                scryer_domain::LibraryPermission::View,
+            )
+            .await?;
+        self.services
+            .catalog
+            .shows
+            .list_collection_poster_urls(&title_ids)
             .await
     }
 
@@ -2590,4 +2671,36 @@ pub(crate) fn movie_tmdb_id(title: &Title) -> Option<String> {
         let value = id.value.trim();
         (is_movie && !value.is_empty()).then(|| value.to_string())
     })
+}
+
+#[cfg(test)]
+mod season_poster_tests {
+    use super::season_poster_updates;
+    use std::collections::HashMap;
+
+    #[test]
+    fn only_seasons_whose_poster_differs_are_written() {
+        let (one, two, three) = ("season-1".to_string(), "season-2".to_string(), "season-3".to_string());
+        let (kept, changed, new) = (
+            "https://image.example/kept.jpg".to_string(),
+            "https://image.example/changed.jpg".to_string(),
+            "https://image.example/new.jpg".to_string(),
+        );
+        let stored = HashMap::from([
+            (one.clone(), kept.clone()),
+            (two.clone(), "https://image.example/old.jpg".to_string()),
+        ]);
+
+        let updates =
+            season_poster_updates(&[(&one, &kept), (&two, &changed), (&three, &new)], &stored);
+
+        let written: Vec<(&str, &str)> = updates
+            .iter()
+            .map(|update| (update.collection_id.as_str(), update.poster_url.as_str()))
+            .collect();
+        assert_eq!(
+            written,
+            vec![("season-2", changed.as_str()), ("season-3", new.as_str())]
+        );
+    }
 }

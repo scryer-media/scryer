@@ -92,6 +92,7 @@ async fn series_hydration_persists_and_clears_episode_image_url() {
         number: 1,
         label: "Season 1".into(),
         episode_type: "official".into(),
+        poster_url: None,
     }];
     let mut episodes = vec![EpisodeMetadata {
         tvdb_id: 880_101,
@@ -182,6 +183,7 @@ async fn a_first_still_from_hydration_asks_for_the_titles_masters() {
         number: 1,
         label: "Season 1".into(),
         episode_type: "official".into(),
+        poster_url: None,
     }];
     let mut episodes = vec![EpisodeMetadata {
         tvdb_id: 880_711,
@@ -253,6 +255,7 @@ async fn series_hydration_refreshes_episode_air_dates_and_clears_one_upstream_dr
         number: 1,
         label: "Season 1".into(),
         episode_type: "official".into(),
+        poster_url: None,
     }];
     let episode = |number: i32, aired: &str| EpisodeMetadata {
         tvdb_id: 880_300 + i64::from(number),
@@ -380,6 +383,7 @@ async fn series_hydration_clears_the_contiguous_number_of_episodes_it_no_longer_
         number: 1,
         label: "Season 1".into(),
         episode_type: "official".into(),
+        poster_url: None,
     }];
     let episode = |number: i32, contiguous: Option<i32>| EpisodeMetadata {
         tvdb_id: 880_200 + i64::from(number),
@@ -509,6 +513,7 @@ async fn series_hydration_refreshes_an_episode_the_same_response_names_twice() {
         number: 1,
         label: "Season 1".into(),
         episode_type: "official".into(),
+        poster_url: None,
     }];
     let episode = |number: i32, name: &str| EpisodeMetadata {
         tvdb_id: 880_400 + i64::from(number),
@@ -627,6 +632,7 @@ async fn anime_hybrid_movie_mapping_creates_series_movie_link() {
             number: 0,
             label: "Specials".into(),
             episode_type: "special".into(),
+            poster_url: None,
         },
         SeasonMetadata {
             tvdb_id: 11,
@@ -634,6 +640,7 @@ async fn anime_hybrid_movie_mapping_creates_series_movie_link() {
             number: 1,
             label: "Season 1".into(),
             episode_type: "official".into(),
+            poster_url: None,
         },
     ];
     let episodes = vec![
@@ -806,6 +813,7 @@ async fn series_season_zero_creates_canonical_specials_collection() {
             number: 0,
             label: "Specials".into(),
             episode_type: "special".into(),
+            poster_url: None,
         },
         SeasonMetadata {
             tvdb_id: 81,
@@ -813,6 +821,7 @@ async fn series_season_zero_creates_canonical_specials_collection() {
             number: 1,
             label: "Season 1".into(),
             episode_type: "official".into(),
+            poster_url: None,
         },
     ];
     let episodes = vec![
@@ -893,6 +902,7 @@ async fn new_regular_season_without_episodes_is_monitored_when_title_is_monitore
         number: 2,
         label: "Season 2".into(),
         episode_type: "official".into(),
+        poster_url: None,
     }];
 
     app.create_series_seasons_and_episodes(&title, &seasons, &[], &[], &[])
@@ -941,6 +951,7 @@ async fn new_regular_season_without_episodes_is_not_monitored_when_monitor_type_
         number: 2,
         label: "Season 2".into(),
         episode_type: "official".into(),
+        poster_url: None,
     }];
 
     app.create_series_seasons_and_episodes(&title, &seasons, &[], &[], &[])
@@ -1009,6 +1020,7 @@ async fn rehydrating_existing_regular_season_preserves_manual_unmonitored_state(
         number: 2,
         label: "Season 2".into(),
         episode_type: "official".into(),
+        poster_url: None,
     }];
 
     app.create_series_seasons_and_episodes(&title, &seasons, &[], &[], &[])
@@ -1072,6 +1084,7 @@ async fn series_rollout_reuses_legacy_season_zero_specials_collection() {
         number: 0,
         label: "Specials".into(),
         episode_type: "special".into(),
+        poster_url: None,
     }];
     let episodes = vec![EpisodeMetadata {
         tvdb_id: 9001,
@@ -1141,6 +1154,7 @@ async fn anime_mapping_without_movie_link_does_not_create_series_movie_link() {
             number: 0,
             label: "Specials".into(),
             episode_type: "special".into(),
+            poster_url: None,
         },
         SeasonMetadata {
             tvdb_id: 21,
@@ -1148,6 +1162,7 @@ async fn anime_mapping_without_movie_link_does_not_create_series_movie_link() {
             number: 1,
             label: "Season 1".into(),
             episode_type: "official".into(),
+            poster_url: None,
         },
     ];
     let episodes = vec![
@@ -1251,6 +1266,7 @@ async fn anime_hydration_persists_scoped_anibridge_ids_for_episode_and_full_seas
         number: 2,
         label: "Season 2".into(),
         episode_type: "official".into(),
+        poster_url: None,
     }];
     let episodes = (1..=24)
         .map(|episode_number| EpisodeMetadata {
@@ -1388,6 +1404,7 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
             number: 0,
             label: "Specials".into(),
             episode_type: "special".into(),
+            poster_url: None,
         },
         SeasonMetadata {
             tvdb_id: 51,
@@ -1395,6 +1412,7 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
             number: 1,
             label: "Season 1".into(),
             episode_type: "official".into(),
+            poster_url: None,
         },
         SeasonMetadata {
             tvdb_id: 52,
@@ -1402,6 +1420,7 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
             number: 2,
             label: "Season 2".into(),
             episode_type: "official".into(),
+            poster_url: None,
         },
     ];
     let episodes = vec![
@@ -1630,6 +1649,7 @@ async fn anime_series_movie_refresh_updates_localized_movie_entity_metadata() {
             number: 0,
             label: "Specials".into(),
             episode_type: "special".into(),
+            poster_url: None,
         },
         SeasonMetadata {
             tvdb_id: 11,
@@ -1637,6 +1657,7 @@ async fn anime_series_movie_refresh_updates_localized_movie_entity_metadata() {
             number: 1,
             label: "Season 1".into(),
             episode_type: "official".into(),
+            poster_url: None,
         },
     ];
     let episodes = vec![
@@ -1791,6 +1812,7 @@ async fn anime_specials_refresh_updates_localized_series_movie_metadata() {
             number: 0,
             label: "Specials".into(),
             episode_type: "special".into(),
+            poster_url: None,
         },
         SeasonMetadata {
             tvdb_id: 11,
@@ -1798,6 +1820,7 @@ async fn anime_specials_refresh_updates_localized_series_movie_metadata() {
             number: 1,
             label: "Season 1".into(),
             episode_type: "official".into(),
+            poster_url: None,
         },
     ];
     let episodes = vec![EpisodeMetadata {
@@ -2288,6 +2311,7 @@ async fn advanced_monitoring_only_monitors_selected_seasons_and_their_episodes()
             number: 1,
             label: "Season 1".into(),
             episode_type: "official".into(),
+            poster_url: None,
         },
         SeasonMetadata {
             tvdb_id: 102,
@@ -2295,6 +2319,7 @@ async fn advanced_monitoring_only_monitors_selected_seasons_and_their_episodes()
             number: 2,
             label: "Season 2".into(),
             episode_type: "official".into(),
+            poster_url: None,
         },
     ];
     let episodes = vec![
@@ -2388,6 +2413,7 @@ async fn advanced_monitoring_monitors_only_the_selected_series_movies() {
         number: 1,
         label: "Season 1".into(),
         episode_type: "official".into(),
+        poster_url: None,
     }];
     let episodes = vec![EpisodeMetadata {
         tvdb_id: 20101,
@@ -2506,6 +2532,7 @@ async fn pilot_monitoring_after_add(monitor_type: &str) -> Vec<(String, bool, Ve
             number,
             label: format!("Season {number}"),
             episode_type: "official".into(),
+            poster_url: None,
         })
         .collect::<Vec<_>>();
     let episodes = (1..=2)
@@ -2586,6 +2613,7 @@ async fn pilot_refresh_adds_an_episode(
             number,
             label: format!("Season {number}"),
             episode_type: "official".into(),
+            poster_url: None,
         })
         .collect::<Vec<_>>();
     let episode = |season: i32, number: i32| EpisodeMetadata {
@@ -2777,6 +2805,7 @@ async fn a_first_season_refresh_monitors_a_new_episode_of_an_opened_season() {
             number,
             label: format!("Season {number}"),
             episode_type: "official".into(),
+            poster_url: None,
         })
         .collect::<Vec<_>>();
     let episodes = |count: i32| {
