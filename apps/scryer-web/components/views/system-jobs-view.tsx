@@ -500,7 +500,7 @@ function CustomJobCapturedOutput({
 
   return (
     <div className="space-y-3">
-      <Table>
+      <Table stacked>
         <TableHeader>
           <TableRow className="border-[var(--scry-border3)]">
             <TableHead>{t("jobs.custom.started")}</TableHead>
@@ -535,15 +535,24 @@ function CustomJobCapturedOutput({
                 <TableCell className="text-xs">
                   {formatDate(run.startedAt, t, dateTimeFormat)}
                 </TableCell>
-                <TableCell>
+                <TableCell
+                  data-label={t("jobs.column.status")}
+                  className="max-sm:text-xs"
+                >
                   <span className={`text-xs ${runStatusTone(run.status)}`}>
                     {runStatusLabel(run.status, t)}
                   </span>
                 </TableCell>
-                <TableCell className="text-xs">
+                <TableCell
+                  data-label={t("jobs.custom.duration")}
+                  className="text-xs"
+                >
                   {formatScriptRunDuration(scriptRun?.durationMs ?? null)}
                 </TableCell>
-                <TableCell className="text-xs">
+                <TableCell
+                  data-label={t("jobs.custom.exitCode")}
+                  className="text-xs"
+                >
                   {scriptRun?.exitCode ?? "--"}
                 </TableCell>
               </TableRow>
