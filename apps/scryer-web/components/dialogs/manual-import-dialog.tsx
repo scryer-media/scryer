@@ -214,7 +214,7 @@ function suggestedTargetValue(file: FilePreview): string {
 // the target picker.
 const MOBILE_ROW_CLASS =
   "max-sm:grid max-sm:grid-cols-[1.25rem_auto_minmax(0,1fr)] max-sm:items-center max-sm:gap-x-2.5 max-sm:gap-y-2 max-sm:py-3";
-const MOBILE_BAR_BUTTON_CLASS = "max-sm:grow";
+const MOBILE_BAR_BUTTON_CLASS = "max-sm:grow max-sm:px-2 max-sm:text-xs";
 
 const UNASSIGNED = UNASSIGNED_TARGET;
 
@@ -687,11 +687,11 @@ export function ManualImportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="activity-manual-import-dialog"
-        className="sm:max-w-[67.2rem] max-h-[85vh] overflow-y-auto max-sm:gap-3 max-sm:p-4"
+        className="sm:max-w-[67.2rem] max-h-[85vh] overflow-y-auto max-sm:max-h-[92dvh] max-sm:gap-3 max-sm:p-4"
       >
         <DialogHeader>
           <DialogTitle>{t("queue.manualImport")}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="max-sm:line-clamp-2 max-sm:text-xs">
             {t("uiText.matchFilesToEpisodesOrSeriesMoviesFor")} {titleName}
           </DialogDescription>
         </DialogHeader>
@@ -759,7 +759,7 @@ export function ManualImportDialog({
               <>
                 <div
                   id="activity-manual-import-selection-bar"
-                  className="flex flex-wrap items-center gap-2"
+                  className="flex flex-wrap items-center gap-2 max-sm:gap-1.5"
                 >
                   <Button
                     id="activity-manual-import-select-all"
