@@ -13,6 +13,7 @@ export type TvRoute =
   | { kind: "title"; view: string; id: string }
   | { kind: "activity" }
   | { kind: "search" }
+  | { kind: "calendar" }
   | { kind: "share" }
   | { kind: "unknown" };
 
@@ -40,6 +41,9 @@ export function parseTvRoute(
   if (parts.length === 2 && view === TV_SEARCH_SEGMENT) {
     return { kind: "search" };
   }
+  if (parts.length === 2 && view === TV_CALENDAR_SEGMENT) {
+    return { kind: "calendar" };
+  }
   if (parts.length === 2) {
     return views.includes(view)
       ? { kind: "library", view }
@@ -57,6 +61,8 @@ export const TV_SHARE_PATH = `${TV_APP_ROOT}/shares/new`;
 const TV_ACTIVITY_SEGMENT = "activity";
 /** The search screen's place under the root; `tv-search.ts` builds its path. */
 export const TV_SEARCH_SEGMENT = "search";
+/** The calendar's place under the root; `tv-calendar.ts` builds its path. */
+export const TV_CALENDAR_SEGMENT = "calendar";
 
 /** Where the downloads in hand are listed. */
 export const TV_ACTIVITY_PATH = `${TV_APP_ROOT}/${TV_ACTIVITY_SEGMENT}`;

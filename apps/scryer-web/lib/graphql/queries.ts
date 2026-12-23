@@ -7603,3 +7603,25 @@ export const tvOwnedTitlesQuery = `query TvOwnedTitles($smg: [String!]!, $tvdb: 
     }
   }
 }`;
+
+/** The TV calendar: only what one row shows and what opens its title. */
+export const tvCalendarQuery = `query TvCalendar($startDate: Date!, $endDate: Date!) {
+  calendarEpisodes(startDate: $startDate, endDate: $endDate) {
+    id
+    titleId
+    libraryId
+    titleName
+    titleFacet
+    seasonNumber
+    episodeNumber
+    episodeTitle
+    imageUrl
+    titleBackgroundUrl
+    airDate
+    airDateEstimated
+    monitored
+    mediaAvailability {
+      state
+    }
+  }
+}`;

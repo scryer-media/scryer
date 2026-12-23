@@ -1,5 +1,6 @@
 import * as React from "react";
 import {
+  CalendarDays,
   Download,
   Home,
   Search,
@@ -25,9 +26,11 @@ import {
   TV_APP_ROOT,
   tvLibraryPath,
 } from "@/lib/utils/tv-app";
+import { TV_CALENDAR_PATH } from "@/lib/utils/tv-calendar";
 import { TV_SEARCH_PATH } from "@/lib/utils/tv-search";
 
 import { TvActivity } from "./tv-activity";
+import { TvCalendar } from "./tv-calendar";
 import { TvHome } from "./tv-home";
 import { TvLibrary } from "./tv-library";
 import { TvSearch } from "./tv-search";
@@ -225,6 +228,8 @@ export function TvApp({
                 />
               ) : route.kind === "activity" ? (
                 <TvActivity />
+              ) : route.kind === "calendar" ? (
+                <TvCalendar language={language} />
               ) : route.kind === "search" ? (
                 <TvSearch user={user} language={language} />
               ) : route.kind === "share" ? (
@@ -272,6 +277,12 @@ export function TvApp({
                   onClick={() => navigate(tvLibraryPath(facet.viewId))}
                 />
               ))}
+              <RailItem
+                icon={CalendarDays}
+                name={t("nav.calendar")}
+                current={route.kind === "calendar"}
+                onClick={() => navigate(TV_CALENDAR_PATH)}
+              />
               <RailItem
                 icon={Download}
                 name={t("nav.activity")}

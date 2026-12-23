@@ -928,3 +928,58 @@
   scroll-margin-top: 78px;
   scroll-margin-bottom: 36px;
 }
+
+/* ── Calendar ─────────────────────────────────────────────── */
+.tva-cal-list {
+  gap: 34px;
+}
+
+.tva-cal-day {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.tva-cal-day h2 {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--tvs-hi);
+  text-transform: capitalize;
+}
+
+.tva-cal-day h2 span {
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--tvs-mute);
+  text-transform: none;
+}
+
+/* A day's heading stays in view with the row under it. */
+.tva-stage .tva-cal-row {
+  padding-left: 16px;
+  gap: 30px;
+  scroll-margin-top: 74px;
+  scroll-margin-bottom: 40px;
+}
+
+.tva-cal-art {
+  flex-shrink: 0;
+  width: 172px;
+  height: 97px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--tvs-surf2);
+}
+
+.tva-cal-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+}
