@@ -182,3 +182,7 @@ impl DiscoveryDismissalRepository for DiscoveryStore {
         .collect()
     }
 }
+
+#[cfg(test)]
+#[path = "dismissals_tests.rs"]
+mod tests;
