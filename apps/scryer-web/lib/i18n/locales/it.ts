@@ -6588,6 +6588,11 @@ const it: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Parte di {{collection}}",
   "discovery.panel.detailFailed": "Impossibile caricare altre informazioni su questo titolo.",
   "discovery.panel.seasonCount": "{{count}} stagioni",
+  "discovery.panel.whereToWatch": "Dove guardare",
+  "discovery.panel.watchStream": "Streaming",
+  "discovery.panel.watchRent": "Noleggio",
+  "discovery.panel.watchBuy": "Acquisto",
+  "discovery.panel.watchAttribution": "Dati sulla disponibilità forniti da JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Impossibile salvare la preferenza della griglia.",
   "discovery.section.becauseYouWatched": "Perché hai guardato {{title}}",

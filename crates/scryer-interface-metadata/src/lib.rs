@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use scryer_application::{
     AppError, AppUseCase, ImageProxyKind, ImageProxyOwnerType, MovieTitleRef, SeriesTitleRef,
-    TitleTrailerKind, TitleTrailerSite,
+    TitleTrailerKind, TitleTrailerSite, TitleWatchAccess,
 };
 use scryer_domain::{MediaServerPlaybackEntityKind, User};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
@@ -308,12 +308,21 @@ impl MetadataQueries {
         let selection = ctx.look_ahead();
         let wants_credits = selection.field("credits").exists();
         let wants_trailers = selection.field("trailers").exists();
+        let wants_watch_providers = selection.field("watchProviders").exists();
         let movie = app
             .get_metadata_movie_by_ref(&actor, &movie_ref, &language)
             .await
             .map_err(to_gql_error)?;
         let trailers =
             title_trailers_payload(&app, &actor, wants_trailers, movie.smg_id, &language).await?;
+        let watch_providers = title_watch_providers_payload(
+            &app,
+            &actor,
+            wants_watch_providers,
+            movie.smg_id,
+            &language,
+        )
+        .await?;
         let tvdb_id = movie.tvdb_id.map_or_default(|id| id.to_string());
         let owner_id = movie
             .smg_id
@@ -349,6 +358,7 @@ impl MetadataQueries {
         Ok(MetadataMoviePayload {
             credits,
             trailers,
+            watch_providers,
             background_url,
             external_ratings: external_ratings_payload(movie.ratings.external_ratings),
             genres_and_themes: canonical_tag_names(movie.canonical_tags),
@@ -418,12 +428,21 @@ impl MetadataQueries {
         let selection = ctx.look_ahead();
         let wants_credits = selection.field("credits").exists();
         let wants_trailers = selection.field("trailers").exists();
+        let wants_watch_providers = selection.field("watchProviders").exists();
         let series = app
             .get_metadata_series_by_ref(&actor, &series_ref, &language, include_episodes)
             .await
             .map_err(to_gql_error)?;
         let trailers =
             title_trailers_payload(&app, &actor, wants_trailers, series.smg_id, &language).await?;
+        let watch_providers = title_watch_providers_payload(
+            &app,
+            &actor,
+            wants_watch_providers,
+            series.smg_id,
+            &language,
+        )
+        .await?;
         let series_tvdb_id = (series.tvdb_id > 0).then_some(series.tvdb_id);
         let series_owner_id = series
             .smg_id
@@ -497,6 +516,7 @@ impl MetadataQueries {
         Ok(MetadataSeriesPayload {
             credits,
             trailers,
+            watch_providers,
             background_url,
             external_ratings: external_ratings_payload(series.ratings.external_ratings),
             genres_and_themes: canonical_tag_names(series.canonical_tags),
@@ -718,6 +738,36 @@ fn metadata_anime_movie_external_ids(
         })
     })
     .collect()
+}
+
+/// Where a title can be watched, read from the gateway only when the
+/// operation selects it. A title with no gateway id has nothing to ask for.
+async fn title_watch_providers_payload(
+    app: &AppUseCase,
+    actor: &User,
+    wanted: bool,
+    smg_title_id: Option<i64>,
+    language: &str,
+) -> GqlResult<Vec<TitleWatchProviderPayload>> {
+    let Some(smg_title_id) = smg_title_id.filter(|_| wanted) else {
+        return Ok(Vec::new());
+    };
+    let providers = app
+        .get_metadata_title_watch_providers(actor, smg_title_id, language)
+        .await
+        .map_err(to_gql_error)?;
+    Ok(providers
+        .into_iter()
+        .map(|provider| TitleWatchProviderPayload {
+            provider_id: provider.provider_id,
+            name: provider.name,
+            access: match provider.access {
+                TitleWatchAccess::Stream => TitleWatchAccessValue::Stream,
+                TitleWatchAccess::Rent => TitleWatchAccessValue::Rent,
+                TitleWatchAccess::Buy => TitleWatchAccessValue::Buy,
+            },
+        })
+        .collect())
 }
 
 /// The trailers of a title outside or inside the library, read from the

@@ -6673,6 +6673,11 @@ const en: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Part of {{collection}}",
   "discovery.panel.detailFailed": "Couldn't load more about this title.",
   "discovery.panel.seasonCount": "{{count}} seasons",
+  "discovery.panel.whereToWatch": "Where to watch",
+  "discovery.panel.watchStream": "Stream",
+  "discovery.panel.watchRent": "Rent",
+  "discovery.panel.watchBuy": "Buy",
+  "discovery.panel.watchAttribution": "Availability data from JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Could not save the grid preference.",
   "discovery.rail.becauseYouLike.action": "Because you like action",

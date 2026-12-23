@@ -6800,6 +6800,11 @@ const hu: LocaleDictionary = {
   "discovery.panel.partOfCollection": "A(z) {{collection}} része",
   "discovery.panel.detailFailed": "Nem sikerült további adatokat betölteni erről a címről.",
   "discovery.panel.seasonCount": "{{count}} évad",
+  "discovery.panel.whereToWatch": "Hol nézhető",
+  "discovery.panel.watchStream": "Streaming",
+  "discovery.panel.watchRent": "Kölcsönzés",
+  "discovery.panel.watchBuy": "Vásárlás",
+  "discovery.panel.watchAttribution": "Az elérhetőségi adatok forrása: JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Nem sikerült menteni a rácsbeállítást.",
   "discovery.rail.becauseYouLike.action": "Mert szereti az akciófilmeket",

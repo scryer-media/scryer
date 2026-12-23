@@ -6781,6 +6781,11 @@ const uk: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Входить до колекції «{{collection}}»",
   "discovery.panel.detailFailed": "Не вдалося завантажити додаткові відомості про цей тайтл.",
   "discovery.panel.seasonCount": "Сезонів: {{count}}",
+  "discovery.panel.whereToWatch": "Де дивитися",
+  "discovery.panel.watchStream": "За підпискою",
+  "discovery.panel.watchRent": "Оренда",
+  "discovery.panel.watchBuy": "Купівля",
+  "discovery.panel.watchAttribution": "Дані про доступність надано JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Не вдалося зберегти параметр сітки.",
   "discovery.rail.becauseYouLike.action": "Бо вам подобаються бойовики",

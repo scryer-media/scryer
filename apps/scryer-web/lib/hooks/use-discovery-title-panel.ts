@@ -6,8 +6,10 @@ import {
   discoveryNeighborCardsQuery,
   metadataMoviePanelQuery,
   metadataMovieTrailersQuery,
+  metadataMovieWatchProvidersQuery,
   metadataSeriesPanelQuery,
   metadataSeriesTrailersQuery,
+  metadataSeriesWatchProvidersQuery,
 } from "@/lib/graphql/queries";
 import type {
   CatalogDiscoveryItem,
@@ -55,6 +57,16 @@ export type TitleTrailer = {
   official: boolean | null;
 };
 
+/** GraphQL `TitleWatchAccessValue`. */
+export type TitleWatchAccess = "STREAM" | "RENT" | "BUY";
+
+/** One service offering the title in the instance's discovery country. */
+export type TitleWatchProvider = {
+  providerId: number;
+  name: string;
+  access: TitleWatchAccess;
+};
+
 /** What the metadata lookup adds to a discovery item. */
 export type DiscoveryPanelFacts = {
   slug: string | null;
@@ -77,6 +89,8 @@ export type DiscoveryTitlePanelData = {
   facts: DiscoveryPanelFacts | null;
   /** The trailer to offer, or null when there is none worth offering. */
   trailer: TitleTrailer | null;
+  /** Where the title can be watched; empty when unknown or nowhere. */
+  watchProviders: TitleWatchProvider[];
   /** Related titles; null while they load. */
   related: CatalogDiscoveryItem[] | null;
   retry: () => void;
@@ -144,6 +158,7 @@ const EMPTY = {
   detailFailed: false,
   facts: null,
   trailer: null,
+  watchProviders: [],
   related: null,
 } satisfies Omit<DiscoveryTitlePanelData, "retry">;
 
@@ -251,6 +266,23 @@ export function useDiscoveryTitlePanel(
               ? trailerData?.metadataMovie
               : trailerData?.metadataSeries;
             apply({ trailer: pickDiscoveryTrailer(found?.trailers ?? []) });
+          });
+
+        // Its own request: a gateway that cannot answer it leaves the rest
+        // of the panel as it is.
+        void client
+          .query(
+            movie
+              ? metadataMovieWatchProvidersQuery
+              : metadataSeriesWatchProvidersQuery,
+            { input: movie ? input : { ...input, includeEpisodes: false } },
+          )
+          .toPromise()
+          .then(({ data: watchData }) => {
+            const found = movie
+              ? watchData?.metadataMovie
+              : watchData?.metadataSeries;
+            apply({ watchProviders: found?.watchProviders ?? [] });
           });
       });
 

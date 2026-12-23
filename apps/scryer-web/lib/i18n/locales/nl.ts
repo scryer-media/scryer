@@ -6479,6 +6479,11 @@ const nl: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Onderdeel van {{collection}}",
   "discovery.panel.detailFailed": "Kan niet meer over deze titel laden.",
   "discovery.panel.seasonCount": "{{count}} seizoenen",
+  "discovery.panel.whereToWatch": "Waar te kijken",
+  "discovery.panel.watchStream": "Streamen",
+  "discovery.panel.watchRent": "Huren",
+  "discovery.panel.watchBuy": "Kopen",
+  "discovery.panel.watchAttribution": "Beschikbaarheidsgegevens van JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "De rastervoorkeur kon niet worden opgeslagen.",
   "settings.keepHistoryForever": "Geschiedenis altijd bewaren",

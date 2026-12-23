@@ -6620,6 +6620,11 @@ const es: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Parte de {{collection}}",
   "discovery.panel.detailFailed": "No se pudo cargar más información sobre este título.",
   "discovery.panel.seasonCount": "{{count}} temporadas",
+  "discovery.panel.whereToWatch": "Dónde ver",
+  "discovery.panel.watchStream": "Streaming",
+  "discovery.panel.watchRent": "Alquilar",
+  "discovery.panel.watchBuy": "Comprar",
+  "discovery.panel.watchAttribution": "Datos de disponibilidad de JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "No se pudo guardar la preferencia de cuadrícula.",
   "discovery.section.becauseYouWatched": "Porque viste {{title}}",

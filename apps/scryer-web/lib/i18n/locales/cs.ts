@@ -3613,6 +3613,11 @@ const cs: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Součást kolekce {{collection}}",
   "discovery.panel.detailFailed": "Další informace o tomto titulu se nepodařilo načíst.",
   "discovery.panel.seasonCount": "Počet řad: {{count}}",
+  "discovery.panel.whereToWatch": "Kde sledovat",
+  "discovery.panel.watchStream": "Streamování",
+  "discovery.panel.watchRent": "Půjčení",
+  "discovery.panel.watchBuy": "Koupě",
+  "discovery.panel.watchAttribution": "Údaje o dostupnosti poskytuje JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Předvolbu mřížky se nepodařilo uložit.",
   "discovery.rail.becauseYouLike.action": "Protože máte rádi akci",

@@ -6906,6 +6906,11 @@ const el: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Μέρος της συλλογής {{collection}}",
   "discovery.panel.detailFailed": "Δεν ήταν δυνατή η φόρτωση περισσότερων στοιχείων για αυτόν τον τίτλο.",
   "discovery.panel.seasonCount": "Σεζόν: {{count}}",
+  "discovery.panel.whereToWatch": "Πού να το δείτε",
+  "discovery.panel.watchStream": "Ροή",
+  "discovery.panel.watchRent": "Ενοικίαση",
+  "discovery.panel.watchBuy": "Αγορά",
+  "discovery.panel.watchAttribution": "Δεδομένα διαθεσιμότητας από το JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της προτίμησης πλέγματος.",
   "discovery.rail.becauseYouLike.action": "Επειδή σας αρέσει η δράση",

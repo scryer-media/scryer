@@ -6437,6 +6437,11 @@ const ko: LocaleDictionary = {
   "discovery.panel.partOfCollection": "{{collection}}의 일부",
   "discovery.panel.detailFailed": "이 타이틀의 추가 정보를 불러오지 못했습니다.",
   "discovery.panel.seasonCount": "시즌 {{count}}개",
+  "discovery.panel.whereToWatch": "시청 가능한 곳",
+  "discovery.panel.watchStream": "스트리밍",
+  "discovery.panel.watchRent": "대여",
+  "discovery.panel.watchBuy": "구매",
+  "discovery.panel.watchAttribution": "제공 정보 출처: JustWatch",
   "discovery.section.preferenceSaveFailed":
     "그리드 기본 설정을 저장할 수 없습니다.",
   "discovery.section.becauseYouWatched": "{{title}} 작품을 시청한 분께",

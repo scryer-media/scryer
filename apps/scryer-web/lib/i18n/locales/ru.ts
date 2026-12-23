@@ -15065,6 +15065,11 @@ const ru: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Входит в коллекцию «{{collection}}»",
   "discovery.panel.detailFailed": "Не удалось загрузить дополнительные сведения об этом тайтле.",
   "discovery.panel.seasonCount": "Сезонов: {{count}}",
+  "discovery.panel.whereToWatch": "Где смотреть",
+  "discovery.panel.watchStream": "По подписке",
+  "discovery.panel.watchRent": "Аренда",
+  "discovery.panel.watchBuy": "Покупка",
+  "discovery.panel.watchAttribution": "Данные о доступности предоставлены JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Не удалось сохранить настройку сетки.",
   "title.contextReleaseSearchUnroutable.noUsenetClient":

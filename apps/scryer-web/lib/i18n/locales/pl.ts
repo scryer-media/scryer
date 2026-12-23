@@ -6849,6 +6849,11 @@ const pl: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Część kolekcji {{collection}}",
   "discovery.panel.detailFailed": "Nie udało się wczytać więcej informacji o tym tytule.",
   "discovery.panel.seasonCount": "Sezony: {{count}}",
+  "discovery.panel.whereToWatch": "Gdzie obejrzeć",
+  "discovery.panel.watchStream": "Streaming",
+  "discovery.panel.watchRent": "Wypożyczenie",
+  "discovery.panel.watchBuy": "Zakup",
+  "discovery.panel.watchAttribution": "Dane o dostępności: JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Nie udało się zapisać preferencji siatki.",
   "discovery.rail.becauseYouLike.action": "Bo lubisz kino akcji",

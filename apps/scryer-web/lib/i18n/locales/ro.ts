@@ -6902,6 +6902,11 @@ const ro: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Parte din {{collection}}",
   "discovery.panel.detailFailed": "Nu s-au putut încărca mai multe informații despre acest titlu.",
   "discovery.panel.seasonCount": "Sezoane: {{count}}",
+  "discovery.panel.whereToWatch": "Unde poți viziona",
+  "discovery.panel.watchStream": "Streaming",
+  "discovery.panel.watchRent": "Închiriere",
+  "discovery.panel.watchBuy": "Cumpărare",
+  "discovery.panel.watchAttribution": "Date despre disponibilitate furnizate de JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Preferința pentru grilă nu a putut fi salvată.",
   "discovery.rail.becauseYouLike.action": "Pentru că vă place acțiunea",

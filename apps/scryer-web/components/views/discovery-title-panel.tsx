@@ -8,6 +8,7 @@ import {
   Play,
   Plus,
   Send,
+  Tv,
 } from "lucide-react";
 
 import {
@@ -38,6 +39,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import {
   useDiscoveryTitlePanel,
   type DiscoveryPanelSubject,
+  type TitleWatchAccess,
 } from "@/lib/hooks/use-discovery-title-panel";
 import type { CatalogDiscoveryItem } from "@/lib/types/discovery";
 import {
@@ -52,6 +54,19 @@ import { cn } from "@/lib/utils";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { formatRuntimeLabel } from "@/lib/utils/runtime-label";
 import { titleCastOriginalCredits } from "@/lib/utils/title-cast";
+
+/** The order offers are listed in: what a subscription covers comes first. */
+const WATCH_ACCESS_ORDER: readonly TitleWatchAccess[] = [
+  "STREAM",
+  "RENT",
+  "BUY",
+];
+
+const WATCH_ACCESS_LABEL_KEY: Record<TitleWatchAccess, string> = {
+  STREAM: "discovery.panel.watchStream",
+  RENT: "discovery.panel.watchRent",
+  BUY: "discovery.panel.watchBuy",
+};
 
 type Props = {
   /** The card the panel is open on. */
@@ -102,6 +117,7 @@ export function DiscoveryTitlePanel({
     detailFailed,
     facts,
     trailer,
+    watchProviders,
     related,
     retry,
   } = useDiscoveryTitlePanel(subject);
@@ -363,6 +379,42 @@ export function DiscoveryTitlePanel({
         </div>
 
         <div className="mt-3 space-y-3">
+          {watchProviders.length > 0 ? (
+            <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
+              <TitleWorkspaceSectionHeader
+                icon={Tv}
+                title={t("discovery.panel.whereToWatch")}
+              />
+              <dl className="m-0 space-y-2.5">
+                {WATCH_ACCESS_ORDER.map((access) => {
+                  const offered = watchProviders.filter(
+                    (provider) => provider.access === access,
+                  );
+                  if (offered.length === 0) return null;
+                  return (
+                    <div key={access} className="flex items-start gap-3">
+                      <dt className="w-16 shrink-0 pt-1 text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--scry-muted2)]">
+                        {t(WATCH_ACCESS_LABEL_KEY[access])}
+                      </dt>
+                      <dd className="m-0 flex min-w-0 flex-wrap gap-1.5">
+                        {offered.map((provider) => (
+                          <span
+                            key={provider.providerId}
+                            className="rounded-[8px] border border-[var(--scry-border2)] bg-white/[0.04] px-2.5 py-1 text-xs text-[var(--scry-text2)]"
+                          >
+                            {provider.name}
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+              <p className="m-0 mt-3 text-[11px] text-[var(--scry-faint2)]">
+                {t("discovery.panel.watchAttribution")}
+              </p>
+            </TitleWorkspaceSectionCard>
+          ) : null}
           {related === null ? (
             <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
               <TitleWorkspaceSectionHeader

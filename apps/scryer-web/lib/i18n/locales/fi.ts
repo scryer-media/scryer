@@ -6765,6 +6765,11 @@ const fi: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Osa kokoelmaa {{collection}}",
   "discovery.panel.detailFailed": "Lisätietoja tästä nimikkeestä ei voitu ladata.",
   "discovery.panel.seasonCount": "{{count}} kautta",
+  "discovery.panel.whereToWatch": "Missä katsoa",
+  "discovery.panel.watchStream": "Suoratoisto",
+  "discovery.panel.watchRent": "Vuokraus",
+  "discovery.panel.watchBuy": "Osto",
+  "discovery.panel.watchAttribution": "Saatavuustiedot: JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Ruudukkovalintaa ei voitu tallentaa.",
   "discovery.rail.becauseYouLike.action": "Koska pidät toiminnasta",

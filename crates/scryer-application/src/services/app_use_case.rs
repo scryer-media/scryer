@@ -1216,6 +1216,30 @@ impl AppUseCase {
             .await
     }
 
+    /// Where one title can be watched, by its gateway title id, in the country
+    /// discovery is read for. Read only when a caller shows it.
+    pub async fn get_metadata_title_watch_providers(
+        &self,
+        actor: &User,
+        smg_title_id: i64,
+        language: &str,
+    ) -> AppResult<Vec<crate::TitleWatchProvider>> {
+        self.require_any_library_permission_for_service(actor, Self::METADATA_SEARCH_PERMISSIONS)
+            .await?;
+        if smg_title_id <= 0 {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::services::TITLE_IDS_OUT_OF_RANGE,
+                "title ids must be positive",
+            ));
+        }
+        let region = crate::discovery::DiscoveryContextDefaults::default().region;
+        self.services
+            .library
+            .metadata_gateway
+            .title_watch_providers(smg_title_id, language, &region)
+            .await
+    }
+
     /// Fetch one series by whichever identity the caller holds, in the order
     /// SMG title id, TVDB id, TMDB id, IMDb id. SMG's title surface answers
     /// every series, including a TMDB-primary one with no TVDB id; provider ids

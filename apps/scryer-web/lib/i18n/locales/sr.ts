@@ -6781,6 +6781,11 @@ const sr: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Део колекције {{collection}}",
   "discovery.panel.detailFailed": "Није могуће учитати више о овом наслову.",
   "discovery.panel.seasonCount": "Сезона: {{count}}",
+  "discovery.panel.whereToWatch": "Где гледати",
+  "discovery.panel.watchStream": "Стриминг",
+  "discovery.panel.watchRent": "Изнајмљивање",
+  "discovery.panel.watchBuy": "Куповина",
+  "discovery.panel.watchAttribution": "Подаци о доступности: JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Преференција мреже није могла да се сачува.",
   "discovery.rail.becauseYouLike.action": "Зато што волите акцију",

@@ -2611,6 +2611,37 @@ pub struct TitleTrailer {
     pub official: Option<bool>,
 }
 
+/// How a service offers a title.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleWatchAccess {
+    /// Included in a subscription to the service.
+    Stream,
+    Rent,
+    Buy,
+}
+
+impl TitleWatchAccess {
+    /// The one conversion from the gateway's wire value; a value this build
+    /// does not know is not an offer it can describe.
+    pub fn from_gateway(value: &str) -> Option<Self> {
+        match value {
+            "flatrate" => Some(Self::Stream),
+            "rent" => Some(Self::Rent),
+            "buy" => Some(Self::Buy),
+            _ => None,
+        }
+    }
+}
+
+/// One service offering a title in one country, in the gateway's order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleWatchProvider {
+    /// The service's id at the gateway's source for it.
+    pub provider_id: i32,
+    pub name: String,
+    pub access: TitleWatchAccess,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct MovieEntity {
     pub id: String,

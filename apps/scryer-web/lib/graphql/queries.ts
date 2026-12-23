@@ -5953,6 +5953,23 @@ export const metadataSeriesPanelQuery = `query MetadataSeriesPanel($input: Metad
  * A movie's trailers, asked apart from the panel's facts so that a trailer
  * failure leaves the rest of the panel standing.
  */
+const TITLE_WATCH_PROVIDER_FIELDS = `
+    watchProviders {
+      providerId
+      name
+      access
+    }`;
+
+export const metadataMovieWatchProvidersQuery = `query MetadataMovieWatchProviders($input: MetadataMovieInput!) {
+  metadataMovie(input: $input) {${TITLE_WATCH_PROVIDER_FIELDS}
+  }
+}`;
+
+export const metadataSeriesWatchProvidersQuery = `query MetadataSeriesWatchProviders($input: MetadataSeriesInput!) {
+  metadataSeries(input: $input) {${TITLE_WATCH_PROVIDER_FIELDS}
+  }
+}`;
+
 export const metadataMovieTrailersQuery = `query MetadataMovieTrailers($input: MetadataMovieInput!) {
   metadataMovie(input: $input) {
     trailers {

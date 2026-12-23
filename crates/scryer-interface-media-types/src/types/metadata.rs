@@ -146,6 +146,29 @@ pub enum TitleTrailerKindValue {
     Teaser,
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// How a service offers a title.
+pub enum TitleWatchAccessValue {
+    /// Included in a subscription to the service.
+    Stream,
+    /// Available to rent.
+    Rent,
+    /// Available to buy.
+    Buy,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One service offering a title in the instance's discovery country.
+pub struct TitleWatchProviderPayload {
+    /// The service's id at the gateway's source for it; stable per service.
+    pub provider_id: i32,
+    /// The service's name.
+    pub name: String,
+    /// How the service offers the title.
+    pub access: TitleWatchAccessValue,
+}
+
 #[derive(SimpleObject, Clone)]
 /// One trailer or teaser of a title.
 pub struct TitleTrailerPayload {
@@ -210,6 +233,10 @@ pub struct MetadataMoviePayload {
     /// Trailers and teasers in the gateway's order. Fetched only when
     /// selected; empty when the gateway has none.
     pub trailers: Vec<TitleTrailerPayload>,
+    /// Services offering the title in the instance's discovery country:
+    /// streaming first, then rental, then purchase. Fetched only when
+    /// selected; empty when the gateway lists none.
+    pub watch_providers: Vec<TitleWatchProviderPayload>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -263,6 +290,10 @@ pub struct MetadataSeriesPayload {
     /// Trailers and teasers in the gateway's order. Fetched only when
     /// selected; empty when the gateway has none.
     pub trailers: Vec<TitleTrailerPayload>,
+    /// Services offering the title in the instance's discovery country:
+    /// streaming first, then rental, then purchase. Fetched only when
+    /// selected; empty when the gateway lists none.
+    pub watch_providers: Vec<TitleWatchProviderPayload>,
 }
 
 #[derive(SimpleObject, Clone)]

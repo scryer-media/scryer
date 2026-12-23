@@ -6749,6 +6749,11 @@ const da: LocaleDictionary = {
   "discovery.panel.partOfCollection": "En del af {{collection}}",
   "discovery.panel.detailFailed": "Kunne ikke indlæse mere om denne titel.",
   "discovery.panel.seasonCount": "{{count}} sæsoner",
+  "discovery.panel.whereToWatch": "Hvor kan den ses",
+  "discovery.panel.watchStream": "Streaming",
+  "discovery.panel.watchRent": "Leje",
+  "discovery.panel.watchBuy": "Køb",
+  "discovery.panel.watchAttribution": "Tilgængelighedsdata fra JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Gitterpræferencen kunne ikke gemmes.",
   "discovery.rail.becauseYouLike.action": "Fordi du kan lide action",

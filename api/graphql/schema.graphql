@@ -23239,6 +23239,12 @@ type MetadataMoviePayload {
 	selected; empty when the gateway has none.
 	"""
 	trailers: [TitleTrailerPayload!]!
+	"""
+	Services offering the title in the instance's discovery country:
+	streaming first, then rental, then purchase. Fetched only when
+	selected; empty when the gateway lists none.
+	"""
+	watchProviders: [TitleWatchProviderPayload!]!
 }
 
 """
@@ -23505,6 +23511,12 @@ type MetadataSeriesPayload {
 	selected; empty when the gateway has none.
 	"""
 	trailers: [TitleTrailerPayload!]!
+	"""
+	Services offering the title in the instance's discovery country:
+	streaming first, then rental, then purchase. Fetched only when
+	selected; empty when the gateway lists none.
+	"""
+	watchProviders: [TitleWatchProviderPayload!]!
 }
 
 """
@@ -47646,6 +47658,42 @@ enum TitleTrailerSiteValue {
 	Hosted elsewhere; `key` is empty and only `url` is usable.
 	"""
 	OTHER
+}
+
+"""
+How a service offers a title.
+"""
+enum TitleWatchAccessValue {
+	"""
+	Included in a subscription to the service.
+	"""
+	STREAM
+	"""
+	Available to rent.
+	"""
+	RENT
+	"""
+	Available to buy.
+	"""
+	BUY
+}
+
+"""
+One service offering a title in the instance's discovery country.
+"""
+type TitleWatchProviderPayload {
+	"""
+	The service's id at the gateway's source for it; stable per service.
+	"""
+	providerId: Int!
+	"""
+	The service's name.
+	"""
+	name: String!
+	"""
+	How the service offers the title.
+	"""
+	access: TitleWatchAccessValue!
 }
 
 """

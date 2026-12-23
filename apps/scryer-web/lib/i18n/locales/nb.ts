@@ -6762,6 +6762,11 @@ const nb: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Del av {{collection}}",
   "discovery.panel.detailFailed": "Kunne ikke laste inn mer om denne tittelen.",
   "discovery.panel.seasonCount": "{{count}} sesonger",
+  "discovery.panel.whereToWatch": "Hvor du kan se",
+  "discovery.panel.watchStream": "Strømming",
+  "discovery.panel.watchRent": "Leie",
+  "discovery.panel.watchBuy": "Kjøp",
+  "discovery.panel.watchAttribution": "Tilgjengelighetsdata fra JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Kunne ikke lagre rutenettinnstillingen.",
   "discovery.rail.becauseYouLike.action": "Fordi du liker action",

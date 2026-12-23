@@ -6570,6 +6570,11 @@ const ja: LocaleDictionary = {
   "discovery.panel.partOfCollection": "{{collection}} の一部",
   "discovery.panel.detailFailed": "このタイトルの詳細を読み込めませんでした。",
   "discovery.panel.seasonCount": "{{count}} シーズン",
+  "discovery.panel.whereToWatch": "視聴できるサービス",
+  "discovery.panel.watchStream": "見放題",
+  "discovery.panel.watchRent": "レンタル",
+  "discovery.panel.watchBuy": "購入",
+  "discovery.panel.watchAttribution": "配信情報の提供: JustWatch",
   "discovery.section.preferenceSaveFailed":
     "グリッドの設定を保存できませんでした。",
   "discovery.section.becauseYouWatched": "「{{title}}」を視聴したあなたへ",

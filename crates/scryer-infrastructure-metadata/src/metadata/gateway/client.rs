@@ -20,7 +20,8 @@ use scryer_application::{
     SeasonMetadata, SeriesArtworkUrls, SeriesMetadata, SeriesTitleBulkResult, SeriesTitleRef,
     SettingsRepository, SmgScryerUpdateNotice, TitleArtworkUrls, TitleAward, TitleCredit,
     TitleExternalRating, TitleExternalRef, TitleRatingSummary, TitleRecommendationsInput,
-    TitleResolution, TitleTrailer, TitleTrailerKind, TitleTrailerSite,
+    TitleResolution, TitleTrailer, TitleTrailerKind, TitleTrailerSite, TitleWatchAccess,
+    TitleWatchProvider,
 };
 use scryer_domain::{
     AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, CanonicalMediaTag,
@@ -143,6 +144,7 @@ const OP_SEARCH_TITLES_MULTI: &str = "SearchTitlesMulti";
 const OP_SEARCH_TITLES_BATCH: &str = "SearchTitlesBatch";
 const OP_TITLE_RECOMMENDATIONS: &str = "TitleRecommendations";
 const OP_TITLE_TRAILERS: &str = "TitleTrailers";
+const OP_TITLE_WATCH_PROVIDERS: &str = "TitleWatchProviders";
 const OP_DISCOVER_PUBLIC_FEED: &str = "DiscoverPublicFeed";
 const OP_SUBMIT_DISCOVERY_CONTEXT_SNAPSHOT: &str = "SubmitDiscoveryContextSnapshot";
 const OP_LIBRARY_GRAPH: &str = "LibraryGraph";
@@ -542,6 +544,7 @@ pub struct MetadataGatewayClient {
     discover_public_feed_hash: String,
     title_recommendations_hash: String,
     title_trailers_hash: String,
+    title_watch_providers_hash: String,
     submit_discovery_context_snapshot_hash: String,
     library_graph_hash: String,
     discovery_context_snapshot_status_hash: String,
@@ -568,6 +571,7 @@ impl MetadataGatewayClient {
         let discover_public_feed_hash = apq_hash(graphql_docs::DISCOVER_PUBLIC_FEED_QUERY);
         let title_recommendations_hash = apq_hash(graphql_docs::TITLE_RECOMMENDATIONS_QUERY);
         let title_trailers_hash = apq_hash(graphql_docs::TITLE_TRAILERS_QUERY);
+        let title_watch_providers_hash = apq_hash(graphql_docs::TITLE_WATCH_PROVIDERS_QUERY);
         let submit_discovery_context_snapshot_hash =
             apq_hash(graphql_docs::SUBMIT_DISCOVERY_CONTEXT_SNAPSHOT_QUERY);
         let library_graph_hash = apq_hash(graphql_docs::LIBRARY_GRAPH_QUERY);
@@ -633,6 +637,7 @@ impl MetadataGatewayClient {
             discover_public_feed_hash,
             title_recommendations_hash,
             title_trailers_hash,
+            title_watch_providers_hash,
             submit_discovery_context_snapshot_hash,
             library_graph_hash,
             discovery_context_snapshot_status_hash,
@@ -664,6 +669,7 @@ impl MetadataGatewayClient {
         let discover_public_feed_hash = apq_hash(graphql_docs::DISCOVER_PUBLIC_FEED_QUERY);
         let title_recommendations_hash = apq_hash(graphql_docs::TITLE_RECOMMENDATIONS_QUERY);
         let title_trailers_hash = apq_hash(graphql_docs::TITLE_TRAILERS_QUERY);
+        let title_watch_providers_hash = apq_hash(graphql_docs::TITLE_WATCH_PROVIDERS_QUERY);
         let submit_discovery_context_snapshot_hash =
             apq_hash(graphql_docs::SUBMIT_DISCOVERY_CONTEXT_SNAPSHOT_QUERY);
         let library_graph_hash = apq_hash(graphql_docs::LIBRARY_GRAPH_QUERY);
@@ -709,6 +715,7 @@ impl MetadataGatewayClient {
             discover_public_feed_hash,
             title_recommendations_hash,
             title_trailers_hash,
+            title_watch_providers_hash,
             submit_discovery_context_snapshot_hash,
             library_graph_hash,
             discovery_context_snapshot_status_hash,
@@ -3036,7 +3043,7 @@ mod tests {
         AppError, DiscoveryContextChangeType, DiscoveryContextChangedSubjectInput,
         DiscoveryContextChangesInput, DiscoveryContextMediumMixInput, DiscoveryPublicFeedInput,
         DiscoverySubjectInput, MetadataGateway, TitleCredit, TitleTrailer, TitleTrailerKind,
-        TitleTrailerSite,
+        TitleTrailerSite, TitleWatchAccess, TitleWatchProvider,
     };
     use serde_json::json;
     use std::assert_matches;
@@ -3206,6 +3213,11 @@ mod tests {
                 "title_trailers",
                 super::OP_TITLE_TRAILERS,
                 graphql_docs::TITLE_TRAILERS_QUERY,
+            ),
+            (
+                "title_watch_providers",
+                super::OP_TITLE_WATCH_PROVIDERS,
+                graphql_docs::TITLE_WATCH_PROVIDERS_QUERY,
             ),
             (
                 "submit_discovery_context_snapshot",
@@ -4413,6 +4425,59 @@ mod tests {
             .expect("movie request should succeed without credits");
 
         assert!(movie.credits.is_empty());
+    }
+
+    #[tokio::test]
+    async fn title_watch_providers_reads_the_asked_title_for_the_asked_country() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/graphql"))
+            .and(query_param(
+                "operationName",
+                super::OP_TITLE_WATCH_PROVIDERS,
+            ))
+            .and(wiremock::matchers::query_param_contains("variables", "\"watchRegion\":\"DE\""))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "titles": {
+                    "movies": [
+                        { "id": 7, "watch_providers": [
+                            { "provider_id": 1, "name": "Other Title", "access_type": "flatrate" }
+                        ] },
+                        { "id": 42, "watch_providers": [
+                            { "provider_id": 8, "name": "Fixture Stream", "access_type": "flatrate" },
+                            { "provider_id": 2, "name": "Fixture Rentals", "access_type": "rent" },
+                            { "provider_id": 2, "name": "Fixture Rentals", "access_type": "buy" },
+                            { "provider_id": 3, "name": "Fixture Ads", "access_type": "ads" },
+                            { "provider_id": 4, "name": " ", "access_type": "buy" }
+                        ] }
+                    ],
+                    "series": []
+                } }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
+
+        let providers = client
+            .title_watch_providers(42, "eng", "DE")
+            .await
+            .expect("watch providers request should succeed");
+
+        let provider = |provider_id, name: &str, access| TitleWatchProvider {
+            provider_id,
+            name: name.into(),
+            access,
+        };
+        assert_eq!(
+            providers,
+            vec![
+                provider(8, "Fixture Stream", TitleWatchAccess::Stream),
+                provider(2, "Fixture Rentals", TitleWatchAccess::Rent),
+                provider(2, "Fixture Rentals", TitleWatchAccess::Buy),
+            ],
+            "the asked title's offers, in order, without the unknown kind and the unnamed one"
+        );
     }
 
     #[tokio::test]
@@ -6795,6 +6860,71 @@ struct TitleTrailerItem {
     official: Option<bool>,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TitleWatchProvidersVariables<'a> {
+    ids: [i64; 1],
+    language: &'a str,
+    watch_region: &'a str,
+}
+
+#[derive(Deserialize)]
+struct TitleWatchProvidersResponse {
+    titles: TitleWatchProvidersTitles,
+}
+
+#[derive(Deserialize)]
+struct TitleWatchProvidersTitles {
+    #[serde(default)]
+    movies: Vec<TitleWatchProvidersTitle>,
+    #[serde(default)]
+    series: Vec<TitleWatchProvidersTitle>,
+}
+
+#[derive(Deserialize)]
+struct TitleWatchProvidersTitle {
+    id: i64,
+    #[serde(default)]
+    watch_providers: Vec<TitleWatchProviderItem>,
+}
+
+#[derive(Deserialize)]
+struct TitleWatchProviderItem {
+    #[serde(default)]
+    provider_id: i32,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    access_type: String,
+}
+
+/// The offers of the asked title, in the gateway's order. An offer of a kind
+/// this build does not know, or from a service with no name, cannot be shown
+/// and is left out.
+fn title_watch_providers_from_gateway(
+    titles: TitleWatchProvidersTitles,
+    smg_title_id: i64,
+) -> Vec<TitleWatchProvider> {
+    titles
+        .movies
+        .into_iter()
+        .chain(titles.series)
+        .find(|title| title.id == smg_title_id)
+        .map(|title| title.watch_providers)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|item| {
+            let access = TitleWatchAccess::from_gateway(&item.access_type)?;
+            let name = item.name.trim();
+            (!name.is_empty()).then(|| TitleWatchProvider {
+                provider_id: item.provider_id,
+                name: name.to_string(),
+                access,
+            })
+        })
+        .collect()
+}
+
 /// The trailers of the asked title, in the gateway's order. A trailer with no
 /// link cannot be opened and is left out.
 fn title_trailers_from_gateway(
@@ -8936,6 +9066,30 @@ impl MetadataGateway for MetadataGatewayClient {
             )
             .await?;
         Ok(title_trailers_from_gateway(data.titles, smg_title_id))
+    }
+
+    async fn title_watch_providers(
+        &self,
+        smg_title_id: i64,
+        language: &str,
+        region: &str,
+    ) -> AppResult<Vec<TitleWatchProvider>> {
+        let data: TitleWatchProvidersResponse = self
+            .execute_graphql_apq(
+                OP_TITLE_WATCH_PROVIDERS,
+                graphql_docs::TITLE_WATCH_PROVIDERS_QUERY,
+                &self.title_watch_providers_hash,
+                &TitleWatchProvidersVariables {
+                    ids: [smg_title_id],
+                    language,
+                    watch_region: region,
+                },
+            )
+            .await?;
+        Ok(title_watch_providers_from_gateway(
+            data.titles,
+            smg_title_id,
+        ))
     }
 
     async fn library_graph(

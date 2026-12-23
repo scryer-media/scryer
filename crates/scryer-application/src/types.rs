@@ -8,7 +8,7 @@ use scryer_domain::{
 };
 pub use scryer_domain::{
     TitleCredit, TitleExternalRating, TitleRatingSummary, TitleTrailer, TitleTrailerKind,
-    TitleTrailerSite,
+    TitleTrailerSite, TitleWatchAccess, TitleWatchProvider,
 };
 use serde::{Deserialize, Serialize};
 

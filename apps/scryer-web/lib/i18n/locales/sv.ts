@@ -6766,6 +6766,11 @@ const sv: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Del av {{collection}}",
   "discovery.panel.detailFailed": "Det gick inte att läsa in mer om den här titeln.",
   "discovery.panel.seasonCount": "{{count}} säsonger",
+  "discovery.panel.whereToWatch": "Var du kan titta",
+  "discovery.panel.watchStream": "Streaming",
+  "discovery.panel.watchRent": "Hyra",
+  "discovery.panel.watchBuy": "Köpa",
+  "discovery.panel.watchAttribution": "Tillgänglighetsdata från JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Det gick inte att spara inställningen för rutnätet.",
   "discovery.rail.becauseYouLike.action": "Eftersom du gillar action",

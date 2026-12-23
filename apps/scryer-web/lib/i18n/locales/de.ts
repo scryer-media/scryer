@@ -6599,6 +6599,11 @@ const de: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Teil von {{collection}}",
   "discovery.panel.detailFailed": "Weitere Informationen zu diesem Titel konnten nicht geladen werden.",
   "discovery.panel.seasonCount": "{{count}} Staffeln",
+  "discovery.panel.whereToWatch": "Wo ansehen",
+  "discovery.panel.watchStream": "Streamen",
+  "discovery.panel.watchRent": "Leihen",
+  "discovery.panel.watchBuy": "Kaufen",
+  "discovery.panel.watchAttribution": "Verfügbarkeitsdaten von JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Die Rastereinstellung konnte nicht gespeichert werden.",
   "discovery.section.becauseYouWatched": "Weil Sie {{title}} gesehen haben",

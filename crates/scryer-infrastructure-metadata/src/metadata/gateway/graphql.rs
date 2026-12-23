@@ -39,6 +39,8 @@ pub const DISCOVER_PUBLIC_FEED_QUERY: &str =
 pub const TITLE_RECOMMENDATIONS_QUERY: &str =
     include_str!("metadata_gateway/title_recommendations.graphql");
 pub const TITLE_TRAILERS_QUERY: &str = include_str!("metadata_gateway/title_trailers.graphql");
+pub const TITLE_WATCH_PROVIDERS_QUERY: &str =
+    include_str!("metadata_gateway/title_watch_providers.graphql");
 pub const LIBRARY_GRAPH_QUERY: &str = include_str!("metadata_gateway/library_graph.graphql");
 pub const SUBMIT_DISCOVERY_CONTEXT_SNAPSHOT_QUERY: &str =
     include_str!("metadata_gateway/submit_discovery_context_snapshot.graphql");
