@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useBackLayer } from "@/lib/hooks/use-back-layer";
 import { cn } from "@/lib/utils";
 import { DIALOG_MAX_HEIGHT_CLASS } from "@/lib/utils/panel-styles";
 import {
@@ -78,8 +79,8 @@ export type TourOverlayProps = {
  * A tour: the page dimmed behind a spotlight on the step's target, and a card
  * that says what it is. The card keeps one size and one place for the whole
  * tour, so a viewer can click through it without moving the pointer. Escape
- * skips the tour; the arrow keys step through it. The page underneath is not
- * interactive while a tour is open.
+ * and the phone's back button skip the tour; the arrow keys step through it. The
+ * page underneath is not interactive while a tour is open.
  */
 export default function TourOverlay({
   steps,
@@ -94,6 +95,7 @@ export default function TourOverlay({
   onSkip,
 }: TourOverlayProps) {
   const t = useTranslate();
+  useBackLayer(true, onSkip);
   const viewport = useViewportSize();
   // A callback ref: the portal mounts the card after this component does.
   const [card, setCard] = React.useState<HTMLDivElement | null>(null);
