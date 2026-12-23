@@ -989,8 +989,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // What a start of an optical import would meet adds `opticalStartCheck`:
     // 287->288.
     assert!(query_field_names.contains(&"opticalStartCheck"));
+    // The transcode queue at a glance adds `transcodeSummary`: 288->289.
+    assert!(query_field_names.contains(&"transcodeSummary"));
     assert_eq!(
-        query_field_count, 288,
+        query_field_count, 289,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2258,10 +2260,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // and OpticalReadFailure: 1476. How far a disc import has come adds
     // OpticalImportProgress, OpticalImportStageCount,
     // OpticalImportProgressState and OpticalTitleStage, and
-    // OpticalImportTitleCount is gone: 1479.
+    // OpticalImportTitleCount is gone: 1479. The transcode queue at a glance
+    // adds five objects, TranscodeJobStage and TranscodeWaitingFor (listed
+    // with the counts below): 1486.
     assert_eq!(
         public_types.len(),
-        1479,
+        1486,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2465,7 +2469,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalReadAttempts"));
     // OpticalImportProgress and OpticalImportStageCount: 765->767.
     assert!(public_type_names.contains(&"OpticalImportProgress"));
-    assert_eq!(kind_count("OBJECT"), 767);
+    // TranscodeSummary, TranscodeJobCounts, TranscodeWaitingCount,
+    // RunningTranscodeJob and TranscodeWorkerCounts: 767->772.
+    assert!(public_type_names.contains(&"TranscodeSummary"));
+    assert_eq!(kind_count("OBJECT"), 772);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2631,7 +2638,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalReadFailure"));
     // OpticalImportProgressState and OpticalTitleStage: 363->365.
     assert!(public_type_names.contains(&"OpticalTitleStage"));
-    assert_eq!(kind_count("ENUM"), 365);
+    // TranscodeJobStage and TranscodeWaitingFor: 365->367.
+    assert!(public_type_names.contains(&"TranscodeJobStage"));
+    assert!(public_type_names.contains(&"TranscodeWaitingFor"));
+    assert_eq!(kind_count("ENUM"), 367);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

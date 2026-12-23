@@ -9724,6 +9724,14 @@ pub trait JobRunRepository: Send + Sync {
         limit: usize,
     ) -> AppResult<Vec<JobRunRecord>>;
 
+    /// How many runs [`Self::list_undismissed_failed_job_runs`] lists with
+    /// no limit.
+    async fn count_undismissed_failed_job_runs(
+        &self,
+        job_keys: &[JobKey],
+        actor_user_id: Option<&str>,
+    ) -> AppResult<u64>;
+
     /// Dismiss the failed runs among `run_ids`, and only those
     /// `actor_user_id` started when given. Returns how many were dismissed;
     /// an id that is not an undismissed failed run changes nothing.

@@ -7,6 +7,7 @@
 mod read_attempts;
 #[cfg(feature = "runtime-media-analysis")]
 mod resumed_reads;
+mod summary;
 mod worker_schedules;
 
 use std::sync::Mutex as StdMutex;

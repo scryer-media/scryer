@@ -198,6 +198,13 @@ pub struct TranscodeWorkers {
     pub latest_release: LatestWorkerRelease,
 }
 
+/// How many enrolled workers have a connection now, and how many do not.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TranscodeWorkerCounts {
+    pub online: u64,
+    pub offline: u64,
+}
+
 /// A newly registered worker and its enrolment token. The token is returned
 /// here once and never again.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -965,19 +972,16 @@ impl AppUseCase {
         let latest = self.services.config.transcode_worker_releases.latest();
         let live = self.services.config.transcode_worker_connections.live();
         let queue = self.transcode_queue();
-        // A worker Scryer starts is offered only while Scryer keeps it
-        // running: once stopped (its host turned off, removed or changed),
-        // its running job goes back at the next pass without a loss.
-        let kept: std::collections::HashSet<String> = queue.started.ids().into_iter().collect();
+        let offered = self.offered_transcode_workers();
         let now = Utc::now();
-        let mut views: Vec<TranscodeWorkerView> = self
+        let views: Vec<TranscodeWorkerView> = self
             .services
             .config
             .transcode_workers
             .list()
             .await?
             .into_iter()
-            .filter(|worker| !is_started_worker_id(&worker.id) || kept.contains(&worker.id))
+            .filter(|worker| offered(&worker.id))
             .map(|worker| {
                 let parked_jobs = parked.get(&worker.id).copied().unwrap_or(0);
                 let parked_for_failures = queue.worker_parked_for_failures(&worker.id);
@@ -988,12 +992,45 @@ impl AppUseCase {
                 view
             })
             .collect();
-        // The local worker's record is an executor only while the worker is
-        // wanted; while it is not, a job it ran goes back to the queue.
-        if !self.transcode_queue().local.worker.is_wanted() {
-            views.retain(|view| !local_ffmpeg::is_local(&view.worker.id));
-        }
         Ok(views)
+    }
+
+    /// Which worker ids name an executor now. A worker Scryer starts is one
+    /// only while Scryer keeps it running: once stopped (its host turned
+    /// off, removed or changed), its running job goes back at the next pass
+    /// without a loss. The local worker's record is one only while the
+    /// worker is wanted; while it is not, a job it ran goes back to the
+    /// queue.
+    fn offered_transcode_workers(&self) -> impl Fn(&str) -> bool + use<> {
+        let queue = self.transcode_queue();
+        let kept: std::collections::HashSet<String> = queue.started.ids().into_iter().collect();
+        let local = queue.local.worker.is_wanted();
+        move |id| {
+            (!is_started_worker_id(id) || kept.contains(id))
+                && (local || !local_ffmpeg::is_local(id))
+        }
+    }
+
+    /// How many enrolled workers have a connection now and how many do not,
+    /// those Scryer starts itself included while it keeps them.
+    pub async fn count_transcode_workers(&self, actor: &User) -> AppResult<TranscodeWorkerCounts> {
+        self.require_transcode_worker_admin(actor).await?;
+        let workers = self
+            .transcode_worker_views_where(false, self.offered_transcode_workers())
+            .await?;
+        let mut counts = TranscodeWorkerCounts::default();
+        for worker in workers {
+            match worker.status {
+                WorkerStatus::Revoked
+                | WorkerStatus::AwaitingEnrolment
+                | WorkerStatus::EnrolmentExpired => {}
+                WorkerStatus::NeverConnected | WorkerStatus::Seen if worker.connected => {
+                    counts.online += 1;
+                }
+                WorkerStatus::NeverConnected | WorkerStatus::Seen => counts.offline += 1,
+            }
+        }
+        Ok(counts)
     }
 
     /// Register a worker and issue its single-use enrolment token.

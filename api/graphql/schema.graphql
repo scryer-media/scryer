@@ -35179,6 +35179,11 @@ type QueryRoot {
 		offset: Int! = 0
 	): WaitingTranscodeJobPage!
 	"""
+	The transcode queue at a glance: counts, the jobs that run now and
+	the workers. Each field checks its own permission.
+	"""
+	transcodeSummary: TranscodeSummary!
+	"""
 	One transcode job.
 	"""
 	transcodeJob(
@@ -39404,6 +39409,33 @@ type RuleValidationResultPayload {
 	Validation errors; empty when valid.
 	"""
 	errors: [String!]!
+}
+
+"""
+A transcode job that runs now.
+"""
+type RunningTranscodeJob {
+	"""
+	The job's id.
+	"""
+	id: ID!
+	"""
+	The job run Activity shows it under.
+	"""
+	jobRunId: ID
+	"""
+	What it does now.
+	"""
+	stage: TranscodeJobStage!
+	"""
+	What its run last reported; null before the first report.
+	"""
+	progress: JobRunProgressPayload
+	"""
+	The title and episode it works on, or null when they are not
+	available to the caller.
+	"""
+	subject: JobSubject
 }
 
 """
@@ -46754,6 +46786,29 @@ type TranscodeJob {
 }
 
 """
+How many open transcode jobs are in each state.
+"""
+type TranscodeJobCounts {
+	"""
+	Jobs being encoded, copied, joined or placed.
+	"""
+	running: Long!
+	"""
+	Jobs in the queue.
+	"""
+	queued: Long!
+	"""
+	Jobs that wait to be resumed.
+	"""
+	paused: Long!
+	"""
+	What the queued jobs wait for, most jobs first. A job the dispatcher
+	has not looked at yet is in no entry.
+	"""
+	waiting: [TranscodeWaitingCount!]!
+}
+
+"""
 One fact behind a transcode job's reason code.
 """
 type TranscodeJobFact {
@@ -46798,6 +46853,36 @@ type TranscodeJobPage {
 	Whether more jobs follow this page.
 	"""
 	hasMore: Boolean!
+}
+
+"""
+What an open transcode job does now.
+"""
+enum TranscodeJobStage {
+	"""
+	It waits for a worker, the schedule or the jobs ahead of it.
+	"""
+	QUEUED
+	"""
+	It waits to be resumed.
+	"""
+	PAUSED
+	"""
+	A disc title's streams are copied out of the disc into its file.
+	"""
+	COPYING
+	"""
+	A worker encodes its source.
+	"""
+	ENCODING
+	"""
+	Its finished parts are joined and the file is checked.
+	"""
+	JOINING
+	"""
+	Its joined file is verified and placed in the library.
+	"""
+	PLACING
 }
 
 """
@@ -48010,6 +48095,39 @@ input TranscodeStorageMappingInput {
 }
 
 """
+The transcode queue at a glance. Each field is read only when asked for
+and checks the permission it names. Reads of discs are left out of the
+jobs: `opticalImports` shows them.
+"""
+type TranscodeSummary {
+	"""
+	How many open jobs are in each state. Needs the system settings
+	permission.
+	"""
+	jobs: TranscodeJobCounts!
+	"""
+	The jobs that run now, longest running first; `jobs.running` counts
+	them all. Needs the system settings permission.
+	"""
+	runningJobs(
+		"""
+		At most this many; 5 when not given, and never more than 25.
+		"""
+		limit: Int
+	): [RunningTranscodeJob!]!
+	"""
+	How many failed transcode and disc read runs nobody dismissed, as
+	Activity lists them. Needs the system settings permission.
+	"""
+	failedCount: Long!
+	"""
+	How many enrolled workers are connected and how many are not, those
+	Scryer starts itself included. Needs the catalog settings permission.
+	"""
+	workers: TranscodeWorkerCounts!
+}
+
+"""
 The machine a test of Expert arguments runs on.
 """
 input TranscodeTestMachineInput {
@@ -48200,6 +48318,103 @@ type TranscodeVideoPayload {
 	Whether encoder settings are chosen by the title's content type.
 	"""
 	byContent: Boolean!
+}
+
+"""
+How many queued transcode jobs wait for the same thing.
+"""
+type TranscodeWaitingCount {
+	"""
+	What they wait for.
+	"""
+	waitingFor: TranscodeWaitingFor!
+	"""
+	The jobs that wait for it.
+	"""
+	jobs: Long!
+}
+
+"""
+What a queued transcode job waits for.
+"""
+enum TranscodeWaitingFor {
+	"""
+	An allowed weekly window, of Scryer or of the workers that could run it.
+	"""
+	SCHEDULE
+	"""
+	The pause switch to be turned off.
+	"""
+	PAUSE_SWITCH
+	"""
+	A worker that is connected and takes jobs.
+	"""
+	WORKER
+	"""
+	A worker that could run it to be free.
+	"""
+	FREE_WORKER
+	"""
+	A worker that can run the profile's encoder.
+	"""
+	CAPABLE_WORKER
+	"""
+	A worker whose encoder lists 10-bit output.
+	"""
+	TEN_BIT_ENCODER
+	"""
+	A worker whose encoder lists Dolby Vision coding.
+	"""
+	DOLBY_VISION_ENCODER
+	"""
+	A worker new enough to read what the job asks of it.
+	"""
+	NEWER_WORKER
+	"""
+	A worker whose ffmpeg has the fixes the job needs.
+	"""
+	FFMPEG_FIX
+	"""
+	The jobs ahead of it in the queue.
+	"""
+	EARLIER_JOBS
+	"""
+	Its own worker to connect again.
+	"""
+	WORKER_RETURN
+	"""
+	Free space in the transcode scratch folder.
+	"""
+	SCRATCH_SPACE
+	"""
+	Its next run, after the last one lost its host or connection.
+	"""
+	LOST_RUN_RETRY
+	"""
+	Its disc to be put back in the drive.
+	"""
+	DISC
+	"""
+	The next attempt of a disc read that failed.
+	"""
+	DISC_READ_RETRY
+	"""
+	Free space in the library folder its file goes to.
+	"""
+	PLACEMENT_SPACE
+	"""
+	The next try at placing its file in the library.
+	"""
+	PLACEMENT_RETRY
+	"""
+	Transcoding to be allowed: the host turned it off.
+	"""
+	TRANSCODING_DISABLED
+	"""
+	A reason this list does not name, or one its next look at the queue
+	replaces.
+	"""
+	UNKNOWN
 }
 
 """
@@ -48505,6 +48720,20 @@ type TranscodeWorkerCodec {
 	ffmpeg's description of it.
 	"""
 	description: String!
+}
+
+"""
+How many enrolled transcode workers are connected.
+"""
+type TranscodeWorkerCounts {
+	"""
+	Workers with a connection now.
+	"""
+	online: Long!
+	"""
+	Enrolled workers with none.
+	"""
+	offline: Long!
 }
 
 """

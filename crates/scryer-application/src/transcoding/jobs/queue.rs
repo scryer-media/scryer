@@ -48,6 +48,10 @@ mod scratch_start;
 mod scratch_tidy;
 use scratch_tidy::Tidy;
 mod source_watch;
+mod summary;
+pub use summary::{
+    RunningTranscodeJob, TranscodeJobCounts, TranscodeWaitingCount, TranscodeWaitingFor,
+};
 
 use super::disc::DiscStage;
 use super::plan::{self, PlannedEncoder, TranscodePass};
