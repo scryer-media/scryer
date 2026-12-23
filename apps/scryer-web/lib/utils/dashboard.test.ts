@@ -255,6 +255,23 @@ test("per-client counts split active from queued and drop terminal rows", () => 
   assert.equal(counts.has("   "), false);
 });
 
+test("states that are neither active nor waiting count in no column", () => {
+  const counts = aggregateClientActivity([
+    { clientId: "sab", displayState: "REMOVING" },
+    { clientId: "sab", displayState: "POST_PROCESSING" },
+    { clientId: "sab", displayState: "IMPORT_PENDING" },
+    { clientId: "sab", displayState: "IMPORT_BLOCKED" },
+    { clientId: "sab", displayState: "WARNING" },
+    { clientId: "sab", displayState: "IMPORT_FAILED" },
+    { clientId: "sab", displayState: "IMPORTED_SEEDING" },
+    { clientId: "sab", displayState: "IGNORED" },
+    { clientId: "sab", displayState: "REMOVE_FAILED" },
+    { clientId: "sab", displayState: "UNKNOWN" },
+  ]);
+
+  assert.deepEqual(counts.get("sab"), { active: 2, queued: 2 });
+});
+
 test("attention total sums the four operator queues", () => {
   assert.equal(
     attentionTotal({
