@@ -27748,6 +27748,21 @@ type OpticalDiscMenu {
 }
 
 """
+Where a read leaves the disc its titles are made from.
+"""
+enum OpticalDiscPlace {
+	"""
+	In Scryer's scratch: the worker sends every file it read.
+	"""
+	SCRYER
+	"""
+	On the worker that read it, which makes the titles from its own copy
+	and sends only those.
+	"""
+	WORKER
+}
+
+"""
 Whether an import still needs its disc in the drive.
 """
 enum OpticalDiscRelease {
@@ -28151,6 +28166,16 @@ type OpticalImport {
 	What the last started read copies; the whole disc before one started.
 	"""
 	copyMode: OpticalCopyMode!
+	"""
+	Where the last started read leaves the disc; `SCRYER` before one
+	started.
+	"""
+	discPlace: OpticalDiscPlace!
+	"""
+	Why the whole disc is sent to Scryer; null when it stays on its
+	worker, when only chosen titles are read, and before a read started.
+	"""
+	discUploadReason: OpticalUploadReason
 	"""
 	Where MakeMKV's scan of the disc for its titles stands, which a read
 	of chosen titles needs first.
@@ -28962,6 +28987,10 @@ enum OpticalPreviewAvailability {
 	Only chosen titles are read, so the disc's own files never arrive.
 	"""
 	SELECTED_TITLES_ONLY
+	"""
+	The disc stays on the worker that read it, so its files never arrive.
+	"""
+	DISC_ON_WORKER
 	"""
 	The import completed, expired or was cancelled.
 	"""
@@ -29800,6 +29829,39 @@ enum OpticalUploadFaultKind {
 	A fault this version does not know.
 	"""
 	UNKNOWN
+}
+
+"""
+Why a whole disc is sent to Scryer and does not stay on the worker that
+reads it. Each value is the `OPTICAL_*` code Scryer stores.
+"""
+enum OpticalUploadReason {
+	"""
+	The quality profile encodes the titles, which Scryer does from its
+	own file.
+	"""
+	OPTICAL_UPLOAD_PROFILE_ENCODES
+	"""
+	A DVD's titles are copied from the disc folder Scryer has.
+	"""
+	OPTICAL_UPLOAD_DISC_FORMAT
+	"""
+	No title was chosen before the read, and they are chosen with
+	previews of the disc Scryer has.
+	"""
+	OPTICAL_UPLOAD_TITLES_NOT_CHOSEN
+	"""
+	The worker's version cannot make titles from its own copy.
+	"""
+	OPTICAL_UPLOAD_WORKER_TOO_OLD
+	"""
+	The worker reads discs, but cannot copy a title's streams.
+	"""
+	OPTICAL_UPLOAD_WORKER_CANNOT_COPY
+	"""
+	Scryer has some of the disc from an earlier read already.
+	"""
+	OPTICAL_UPLOAD_ALREADY_STARTED
 }
 
 """

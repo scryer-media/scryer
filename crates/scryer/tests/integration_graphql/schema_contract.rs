@@ -2258,10 +2258,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // before a disc is read, the check of its start and the counts of its
     // titles add four objects, one input and two enums (listed with the
     // counts below): 1474. A disc read tried again adds OpticalReadAttempts
-    // and OpticalReadFailure: 1476.
+    // and OpticalReadFailure: 1476. Where a read leaves its disc adds
+    // OpticalDiscPlace and OpticalUploadReason: 1478.
     assert_eq!(
         public_types.len(),
-        1476,
+        1478,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2627,7 +2628,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalExistingFiles and OpticalStartWarningKind: 360->362.
     // OpticalReadFailure: 362->363.
     assert!(public_type_names.contains(&"OpticalReadFailure"));
-    assert_eq!(kind_count("ENUM"), 363);
+    // OpticalDiscPlace and OpticalUploadReason: 363->365.
+    assert!(public_type_names.contains(&"OpticalUploadReason"));
+    assert_eq!(kind_count("ENUM"), 365);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
