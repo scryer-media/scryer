@@ -1669,7 +1669,7 @@ export function ActivityView({
           className={`mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col md:pb-[60px] ${PAGE_GUTTER_CLASS}`}
         >
           <PageHeader
-            className="mb-3"
+            className="mb-3 max-sm:mb-5"
             trail={[t("nav.group.automation")]}
             icon={ActivitySquare}
             title={activeActivityLabel}
@@ -1779,7 +1779,7 @@ export function ActivityView({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="inline-flex items-center gap-2"
+                      className="inline-flex items-center gap-2 max-sm:h-11"
                       aria-label={t("activity.filterBarLabel")}
                     >
                       <SlidersHorizontal className="h-4 w-4" />

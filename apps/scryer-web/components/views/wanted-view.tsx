@@ -1055,7 +1055,7 @@ function WantedItemsCard({
                       <Button
                         size="sm"
                         variant="secondary"
-                        className="flex-1"
+                        className="flex-1 max-sm:h-10"
                         onClick={() => void triggerSearch(item.id)}
                       >
                         <Zap className="h-4 w-4" />
@@ -1066,7 +1066,7 @@ function WantedItemsCard({
                       <Button
                         size="sm"
                         variant="secondary"
-                        className="flex-1"
+                        className="flex-1 max-sm:h-10"
                         onClick={() => void resumeItem(item.id)}
                       >
                         <Play className="h-4 w-4" />
@@ -1076,7 +1076,7 @@ function WantedItemsCard({
                       <Button
                         size="sm"
                         variant="secondary"
-                        className="flex-1"
+                        className="flex-1 max-sm:h-10"
                         onClick={() => void pauseItem(item.id)}
                       >
                         <Pause className="h-4 w-4" />
@@ -1087,7 +1087,7 @@ function WantedItemsCard({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="w-full"
+                        className="w-full max-sm:h-10"
                         onClick={() =>
                           void triggerMismatchRecovery(item.titleId)
                         }
@@ -1555,7 +1555,7 @@ function WantedItemsCard({
         {total > limit && (
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <Button
-              className="w-full sm:w-auto"
+              className="w-full max-sm:h-10 sm:w-auto"
               size="sm"
               variant="outline"
               disabled={!hasPrev}
@@ -1563,11 +1563,11 @@ function WantedItemsCard({
             >
               {t("wanted.prev")}
             </Button>
-            <span className="text-sm text-muted-foreground">
+            <span className="text-sm max-sm:text-center text-muted-foreground">
               {offset + 1}–{Math.min(offset + limit, total)} / {total}
             </span>
             <Button
-              className="w-full sm:w-auto"
+              className="w-full max-sm:h-10 sm:w-auto"
               size="sm"
               variant="outline"
               disabled={!hasNext}
@@ -1891,7 +1891,7 @@ function PendingReleasesCard({
                             "force-grab-card",
                             item.id,
                           )}
-                          className="flex-1"
+                          className="flex-1 max-sm:h-10"
                           onClick={() => void forceGrab(item.id)}
                         >
                           <Download className="h-4 w-4" />
@@ -1905,7 +1905,7 @@ function PendingReleasesCard({
                             "dismiss-card",
                             item.id,
                           )}
-                          className="flex-1"
+                          className="flex-1 max-sm:h-10"
                           onClick={() => void dismiss(item.id)}
                         >
                           <ThumbsDown className="h-4 w-4" />

@@ -175,7 +175,7 @@ export function TitleHistoryView({
               type="button"
               variant="secondary"
               size="sm"
-              className="h-9 rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
+              className="h-9 max-sm:h-11 max-sm:flex-1 rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
               disabled={!hasPreviousPage || loading}
               onClick={onPreviousPage}
             >
@@ -185,7 +185,7 @@ export function TitleHistoryView({
               type="button"
               variant="secondary"
               size="sm"
-              className="h-9 rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
+              className="h-9 max-sm:h-11 max-sm:flex-1 rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
               disabled={!hasNextPage || loading}
               onClick={onNextPage}
             >
