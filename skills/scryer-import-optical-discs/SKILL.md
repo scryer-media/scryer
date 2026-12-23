@@ -213,7 +213,8 @@ which Scryer decides when the read starts (`discPlace` on
      well, or different episodes in the two languages, suggests nothing.
      While it is `READING`, or `NOT_READY` once the menu is `AVAILABLE` or
      the disc is read, ask again shortly; `UNAVAILABLE` means no connected
-     worker reads menu text,
+     worker reads menu text, or none that is new enough to read the words a
+     DVD paints into its menu pages,
      `NO_MENU` that no menu button plays a title, `FAILED` that the text
      could not be read, `READ` that its suggestions are listed.
      A suggestion is only a suggestion: show it, and link nothing the

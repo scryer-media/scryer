@@ -522,16 +522,22 @@ pub struct OpticalPreviews {
 }
 
 impl OpticalPreviews {
-    /// Whether a background of a menu page of the import is waiting or
-    /// being made, which may read the clips fetched ahead of the read.
-    pub(crate) fn makes_background(&self, id: &str) -> bool {
+    /// Whether a background of a menu page of the import, or the words
+    /// painted into one, is waiting or being made, which may read the clips
+    /// fetched ahead of the read.
+    pub(crate) fn reads_menu_clips(&self, id: &str) -> bool {
         self.lock().iter().any(|open| {
             open.import_id == id
                 && open.is_open()
-                && matches!(
-                    open.request,
-                    OpenRequest::Preview(OpticalPreviewRequest::Background { .. })
-                )
+                && match &open.request {
+                    OpenRequest::Preview(OpticalPreviewRequest::Background { .. }) => true,
+                    OpenRequest::Preview(
+                        OpticalPreviewRequest::ChapterFrames { .. }
+                        | OpticalPreviewRequest::ScrubStrip { .. }
+                        | OpticalPreviewRequest::Clip { .. },
+                    ) => false,
+                    OpenRequest::MenuText(job) => job.reads_frames(),
+                }
         })
     }
 
@@ -671,7 +677,8 @@ impl OpticalPreviews {
     }
 
     /// Hold the menu text job `start` of the import `id` until a worker
-    /// takes it. Returns false, holding nothing, when the import has one
+    /// takes it; `once_read` is its source once the disc is in its folder,
+    /// when it is made from files of a read that still runs. Returns false, holding nothing, when the import has one
     /// already, [`MAX_OPEN_PREVIEWS`] are open, or an earlier process's
     /// previews are not restored yet.
     #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
@@ -680,6 +687,7 @@ impl OpticalPreviews {
         id: &str,
         job: MenuTextJob,
         start: OpticalPreviewStart,
+        once_read: Option<TranscodeSource>,
     ) -> bool {
         let mut open = self.lock();
         let texts = open.iter().filter(|open| !open.request.is_preview());
@@ -696,7 +704,7 @@ impl OpticalPreviews {
             request: OpenRequest::MenuText(job),
             stage: Stage::Waiting,
             start: Some(start),
-            once_read: None,
+            once_read,
             held_for_read: false,
             deadline: chrono::Utc::now()
                 + chrono::Duration::from_std(PREVIEW_DEADLINE).unwrap_or(chrono::Duration::MAX),
@@ -1270,10 +1278,42 @@ mod prepare {
 }
 
 #[cfg(feature = "runtime-media-analysis")]
+pub(super) use prepare::{background_clip, is_dvd};
+
+#[cfg(feature = "runtime-media-analysis")]
 mod prepare {
     use super::*;
     use crate::transcoding::jobs::SourceExtent;
     use scryer_media_types::DiscTitle;
+
+    /// Whether the disc of `listing` is a DVD.
+    pub(in crate::optical) fn is_dvd(listing: &folder::Listing) -> bool {
+        listing
+            .files
+            .iter()
+            .any(|file| file.path.to_ascii_uppercase().starts_with("VIDEO_TS/"))
+    }
+
+    /// What the frame a menu page is drawn over is read from, as the disc
+    /// folder `tree` names it, and how; `None` when the disc lists no such
+    /// clip. A DVD's is MPEG-2, as every DVD menu's video object is.
+    pub(in crate::optical) fn background_clip(
+        files: &crate::media::disc_files::DiscFiles<'_>,
+        tree: &Path,
+        dvd: bool,
+        background: &crate::optical::menu::OpticalMenuBackground,
+    ) -> Option<(SourceExtent, command::Source)> {
+        let played = files.of_background(&background.clip)?;
+        let codec = dvd.then_some(crate::transcoding::jobs::disc::DvdVideoCodec::Mpeg2);
+        Some((
+            SourceExtent {
+                path: tree.join(played.path),
+                offset: played.offset,
+                length: played.length,
+            },
+            source_of(codec),
+        ))
+    }
 
     /// The pass that makes `request` of import `id`, its source, and how
     /// many files it writes.
@@ -1285,10 +1325,7 @@ mod prepare {
         tonemap: Option<command::Tonemap>,
     ) -> Result<(TranscodeSource, command::PassSpec, u32), &'static str> {
         let listing = folder::read_listing_blocking(scratch, id)?;
-        let dvd = listing
-            .files
-            .iter()
-            .any(|file| file.path.to_ascii_uppercase().starts_with("VIDEO_TS/"));
+        let dvd = is_dvd(&listing);
         // Only a title's preview needs the disc's titles.
         let disc = match request {
             OpticalPreviewRequest::Background { .. } => scryer_media_types::DiscMetadata::default(),
@@ -1311,8 +1348,7 @@ mod prepare {
                 .find(|title| title.id == title_id)
                 .ok_or(refusal::PREVIEW_NOT_FOUND)
         };
-        // A DVD title's video is read as its IFO names it. A menu's
-        // background is MPEG-2, as every DVD menu's video object is.
+        // A DVD title's video is read as its IFO names it.
         use crate::transcoding::jobs::disc::DvdVideoCodec;
         let video_of = |title: &DiscTitle| -> Result<Option<DvdVideoCodec>, &'static str> {
             if !dvd {
@@ -1355,8 +1391,7 @@ mod prepare {
                     .get(*page as usize)
                     .and_then(|page| page.background.as_ref())
                     .ok_or(refusal::PREVIEW_NOT_FOUND)?;
-                let played = files
-                    .of_background(&background.clip)
+                let (played, source) = background_clip(&files, &tree, dvd, background)
                     .ok_or(refusal::PREVIEW_NOT_FOUND)?;
                 let stills = command::Stills {
                     frames: vec![(background.time_seconds.max(0.0) * 1e6) as u64],
@@ -1366,12 +1401,8 @@ mod prepare {
                 };
                 let count = sheets(&stills);
                 Ok((
-                    TranscodeSource::Extents(vec![SourceExtent {
-                        path: tree.join(played.path),
-                        offset: played.offset,
-                        length: played.length,
-                    }]),
-                    still_spec(source_of(dvd.then_some(DvdVideoCodec::Mpeg2)), stills),
+                    TranscodeSource::Extents(vec![played]),
+                    still_spec(source, stills),
                     count,
                 ))
             }
@@ -1968,6 +1999,12 @@ impl AppUseCase {
         let connections = self.services.config.transcode_worker_connections.clone();
         let previewing = connections.preview_workers();
         let reading = connections.menu_text_workers();
+        let reading_frames = connections.menu_frame_workers();
+        let able = |request: &OpenRequest| match request {
+            OpenRequest::Preview(_) => &previewing,
+            OpenRequest::MenuText(job) if job.reads_frames() => &reading_frames,
+            OpenRequest::MenuText(_) => &reading,
+        };
         let connected = |worker: &String| previewing.contains(worker) || reading.contains(worker);
         let state = self.optical_previews_state();
         let mut changes = Vec::new();
@@ -1980,10 +2017,7 @@ impl AppUseCase {
         let starts: Vec<(String, OpticalPreviewStart)> = {
             let mut open = state.lock();
             for preview in open.iter_mut() {
-                let able = match &preview.request {
-                    OpenRequest::Preview(_) => &previewing,
-                    OpenRequest::MenuText(_) => &reading,
-                };
+                let able = able(&preview.request);
                 let reason = match &preview.stage {
                     // A preview whose worker went away ends: its pass does
                     // not survive the connection.
@@ -2016,10 +2050,7 @@ impl AppUseCase {
                 if !matches!(preview.stage, Stage::Waiting) || preview.held_for_read {
                     continue;
                 }
-                let able = match &preview.request {
-                    OpenRequest::Preview(_) => &previewing,
-                    OpenRequest::MenuText(_) => &reading,
-                };
+                let able = able(&preview.request);
                 let Some(start) = preview.start.clone() else {
                     continue;
                 };
@@ -2534,7 +2565,7 @@ impl AppUseCase {
     /// folder and is made from there, once, as another job of the same
     /// number. Returns false when it ends instead.
     async fn hold_optical_preview(&self, worker_id: &str, was: &OpenPreview) -> bool {
-        // Menu text is read from pictures Scryer drew: no read moves them.
+        // Menu text is asked for again once the read ended.
         let OpenRequest::Preview(request) = &was.request else {
             return false;
         };
@@ -2754,7 +2785,8 @@ impl AppUseCase {
     /// import's menu, under the import's folder lock and only while the job
     /// still runs, as [`Self::keep_optical_preview`] does. A pass that was
     /// cancelled, or read its source from a mapped folder that failed, keeps
-    /// nothing: the text is read again when it is next wanted.
+    /// nothing, and neither does one whose files the read's end moved while
+    /// it ran: the text is read again when it is next wanted.
     async fn keep_optical_menu_text(
         &self,
         worker_id: &str,
@@ -2763,6 +2795,8 @@ impl AppUseCase {
         end: &TranscodePassEnd,
     ) {
         let state = self.optical_previews_state();
+        let moved = preview.once_read.is_some()
+            && self.optical_read_places_its_files(&preview.import_id).await;
         let texts = match end.outcome {
             TranscodePassOutcome::Done => end.menu_text.clone(),
             TranscodePassOutcome::Refused
@@ -2771,8 +2805,19 @@ impl AppUseCase {
             | TranscodePassOutcome::TitleChanged
             | TranscodePassOutcome::TitleNoRoom
             | TranscodePassOutcome::TitleJoinFailed(_)
-            | TranscodePassOutcome::AudioPhase => None,
-            TranscodePassOutcome::NotHeld
+            | TranscodePassOutcome::AudioPhase
+                if !moved =>
+            {
+                None
+            }
+            TranscodePassOutcome::Refused
+            | TranscodePassOutcome::Failed
+            | TranscodePassOutcome::CopyLost(_)
+            | TranscodePassOutcome::TitleChanged
+            | TranscodePassOutcome::TitleNoRoom
+            | TranscodePassOutcome::TitleJoinFailed(_)
+            | TranscodePassOutcome::AudioPhase
+            | TranscodePassOutcome::NotHeld
             | TranscodePassOutcome::Cancelled
             | TranscodePassOutcome::MappedReadFailed => {
                 self.end_finished_optical_preview(

@@ -188,6 +188,7 @@ fn menu(buttons: &[(&str, &str)]) -> OpticalDiscMenu {
             pictures: Vec::new(),
             targets: Vec::new(),
             text: Some((*text).to_owned()),
+            painted: Vec::new(),
         });
         let at = OpticalMenuButtonRef {
             page: 0,
@@ -288,4 +289,83 @@ fn a_text_the_two_lists_disagree_on_or_are_torn_over_names_nothing() {
     );
     // Two of a name in the menu's language alone.
     assert_eq!(in_two("1. 帰り道", &stored, &["帰り道", "帰り道"]), []);
+}
+
+type Readings<'a> = &'a [(OpticalMenuWordsPlace, &'a str)];
+
+/// The number of the episode each button of a page names, for buttons whose
+/// words were read in several places of the page's frame.
+fn painted(buttons: &[Readings<'_>]) -> Vec<Option<u32>> {
+    let titles: Vec<String> = (0..buttons.len()).map(|at| format!("{at}")).collect();
+    let all: Vec<_> = titles.iter().map(|title| (title.as_str(), "")).collect();
+    let mut menu = menu(&all);
+    let rect = menu.pages[0].buttons[0].rect;
+    for (button, readings) in menu.pages[0].buttons.iter_mut().zip(buttons) {
+        button.text = None;
+        button.painted = readings
+            .iter()
+            .map(
+                |(place, text)| crate::optical::menu_painted::OpticalPaintedWords {
+                    place: *place,
+                    at: rect,
+                    text: Some((*text).to_owned()),
+                },
+            )
+            .collect();
+    }
+    let named = button_episodes(&menu, &series(&KAIJU), &[]);
+    (0..buttons.len() as u32)
+        .map(|button| {
+            let episode = named.get(&(0, button))?;
+            episode.rsplit('-').next()?.parse().ok()
+        })
+        .collect()
+}
+
+#[test]
+fn both_buttons_of_a_row_name_the_episode_beside_them() {
+    use OpticalMenuWordsPlace::{Left, LeftAndAbove, OnButton};
+    assert_eq!(
+        painted(&[
+            &[(OnButton, "PART A"), (Left, "03. REVENGE MATCH")],
+            &[(OnButton, "PART B"), (Left, "03. REVENGE MATCH")],
+            &[(OnButton, "PART A"), (Left, "05. JOINING UP")],
+            &[(OnButton, "PART B"), (Left, "05. JOINING UP")],
+            // A title of two lines, its second beside the button.
+            &[
+                (Left, "WHO DEFEATS KAIJU"),
+                (LeftAndAbove, "02. THE KAIJU WHO DEFEATS KAIJU"),
+            ],
+        ]),
+        [Some(3), Some(3), Some(5), Some(5), Some(2)]
+    );
+}
+
+/// Captions of a grid stand over one row of pictures and under the other.
+#[test]
+fn the_side_that_serves_the_pages_buttons_is_the_words_side() {
+    use OpticalMenuWordsPlace::{Above, Below};
+    assert_eq!(
+        painted(&[
+            &[(Below, "Revenge Match")],
+            &[(Below, "Joining Up")],
+            &[(Above, "Revenge Match"), (Below, "Fortitude 9.8")],
+            // Its own caption was not read: the one over it is another's.
+            &[(Above, "Joining Up")],
+        ]),
+        [Some(3), Some(5), Some(4), None]
+    );
+}
+
+#[test]
+fn places_that_name_different_episodes_as_often_name_none() {
+    use OpticalMenuWordsPlace::{Left, OnButton, Right};
+    assert_eq!(
+        painted(&[&[(Left, "Revenge Match"), (Right, "Joining Up")]]),
+        [None]
+    );
+    assert_eq!(
+        painted(&[&[(OnButton, "Joining Up"), (Right, "Joining Up")]]),
+        [Some(5)]
+    );
 }

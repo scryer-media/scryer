@@ -348,6 +348,12 @@ pub struct OpticalMenuButtonPayload {
     auto_action: bool,
     /// Its hot zone on the page.
     rect: OpticalMenuRectPayload,
+    /// The part of the page that shows the button once it is cut from the
+    /// page's `BACKGROUND` preview: where its words were read, else its own
+    /// place. Null when a picture of its own shows it. The disc painted such
+    /// a button's words into the page, and its pictures are only a
+    /// highlight.
+    background_area: Option<OpticalMenuRectPayload>,
     /// Its pictures, one per state it has one in. A picture may be fully
     /// transparent when the disc draws the button into the video.
     pictures: Vec<OpticalMenuPicturePayload>,
@@ -356,11 +362,17 @@ pub struct OpticalMenuButtonPayload {
 }
 
 impl OpticalMenuButtonPayload {
-    fn new(import_id: &str, version: Option<&str>, button: OpticalMenuButton) -> Self {
+    fn new(
+        import_id: &str,
+        version: Option<&str>,
+        button: OpticalMenuButton,
+        painted_area: Option<OpticalMenuRect>,
+    ) -> Self {
         Self {
             number: int(button.number),
             auto_action: button.auto_action,
             rect: button.rect.into(),
+            background_area: painted_area.map(Into::into),
             pictures: button
                 .pictures
                 .into_iter()
@@ -396,6 +408,7 @@ pub struct OpticalMenuPagePayload {
 
 impl OpticalMenuPagePayload {
     fn new(import_id: &str, version: Option<&str>, page: OpticalMenuPage) -> Self {
+        let painted_areas = page.painted_areas();
         Self {
             number: int(page.number),
             passes_on: page.passes_on,
@@ -410,7 +423,10 @@ impl OpticalMenuPagePayload {
             buttons: page
                 .buttons
                 .into_iter()
-                .map(|button| OpticalMenuButtonPayload::new(import_id, version, button))
+                .zip(painted_areas)
+                .map(|(button, area)| {
+                    OpticalMenuButtonPayload::new(import_id, version, button, area)
+                })
                 .collect(),
         }
     }

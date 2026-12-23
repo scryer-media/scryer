@@ -542,6 +542,12 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         Vec::new()
     }
 
+    /// Those of [`Self::menu_text_workers`] that also read the words painted
+    /// into the frames a menu's pages are drawn over.
+    fn menu_frame_workers(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Give the worker an optical preview on its latest connection, holding
     /// its `preview` resource. Returns whether the connection took it; a
     /// preview is never given again later.

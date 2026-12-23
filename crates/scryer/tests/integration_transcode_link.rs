@@ -278,6 +278,7 @@ fn check_in() -> CheckIn {
         optical_off: false,
         previews: false,
         menu_text: false,
+        menu_frames: false,
         key_files_held: None,
     }
 }

@@ -14,7 +14,7 @@
 //! as an [`OpticalMenuFetch`]; none of its ends touches the read.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use scryer_domain::OpticalMenuFetch;
@@ -186,9 +186,59 @@ pub(super) fn remove_clips_blocking(scratch: &Path, id: &str) {
     }
 }
 
+/// The clips fetched ahead of an import's read, as they lie in their file:
+/// a menu page's background is made from them, and no other preview.
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+pub(super) struct EarlyClips {
+    file: PathBuf,
+    /// Each clip's disc path, and where the file has what is held of it: its
+    /// start on, and not always to its end.
+    clips: Vec<(String, std::ops::Range<u64>)>,
+}
+
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+impl EarlyClips {
+    /// Those of the import `id`; `None` when none are here.
+    pub(super) fn of_blocking(scratch: &Path, id: &str) -> Option<Self> {
+        let file = folder::import_folder(scratch, id)?.join(MENU_CLIPS_FILE);
+        let frame = scryer_disk::Disk::process().read_blocking(&file).ok()?;
+        let clips = scryer_transcode_link::menu_clips::decode(&frame).ok()?;
+        // The clips end the frame, one after another.
+        let total: u64 = clips.iter().map(|(clip, _)| clip.length).sum();
+        let mut at = (frame.len() as u64).checked_sub(total)?;
+        let clips = clips
+            .iter()
+            .map(|(clip, _)| {
+                let end = at.checked_add(clip.length)?;
+                let held = (clip.path.clone(), at..end);
+                at = end;
+                Some(held)
+            })
+            .collect::<Option<_>>()?;
+        Some(Self { file, clips })
+    }
+
+    /// Where `played`, a page's clip as the disc folder `tree` names it, is
+    /// among them.
+    pub(super) fn extent(&self, played: &SourceExtent, tree: &Path) -> Option<SourceExtent> {
+        let wanted = played.path.strip_prefix(tree).ok()?.to_str()?;
+        let (_, held) = self
+            .clips
+            .iter()
+            .find(|(path, _)| path.eq_ignore_ascii_case(wanted))?;
+        let offset = held.start.checked_add(played.offset)?;
+        Some(SourceExtent {
+            path: self.file.clone(),
+            offset,
+            length: held.end.checked_sub(offset)?.min(played.length),
+        })
+    }
+}
+
 /// `source`, the clip a menu page's background is made from as the disc
 /// folder `tree` names it, where the clips fetched ahead of the read have
 /// it. `None` for any other preview: only a menu is drawn from them.
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 pub(super) fn background_source_blocking(
     scratch: &Path,
     id: &str,
@@ -204,26 +254,8 @@ pub(super) fn background_source_blocking(
     let [played] = extents.as_slice() else {
         return None;
     };
-    let wanted = played.path.strip_prefix(tree).ok()?.to_str()?;
-    let file = folder::import_folder(scratch, id)?.join(MENU_CLIPS_FILE);
-    let frame = scryer_disk::Disk::process().read_blocking(&file).ok()?;
-    let clips = scryer_transcode_link::menu_clips::decode(&frame).ok()?;
-    // The clips end the frame, one after another.
-    let total: u64 = clips.iter().map(|(clip, _)| clip.length).sum();
-    let mut offset = (frame.len() as u64).checked_sub(total)?;
-    for (clip, _) in clips.iter() {
-        if clip.path.eq_ignore_ascii_case(wanted) {
-            // A clip is held from its start on, and not always to its end.
-            let length = clip.length.checked_sub(played.offset)?.min(played.length);
-            return Some(TranscodeSource::Extents(vec![SourceExtent {
-                path: file,
-                offset: offset.checked_add(played.offset)?,
-                length,
-            }]));
-        }
-        offset = offset.checked_add(clip.length)?;
-    }
-    None
+    let clips = EarlyClips::of_blocking(scratch, id)?;
+    Some(TranscodeSource::Extents(vec![clips.extent(played, tree)?]))
 }
 
 impl AppUseCase {
@@ -528,4 +560,4 @@ mod fetching {
 
 #[cfg(test)]
 #[path = "early_menu_tests.rs"]
-mod tests;
+pub(super) mod tests;

@@ -20,6 +20,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+use super::menu_painted::OpticalPaintedWords;
 use super::menu_targets::ResolvedMenuTarget;
 use super::previews::OpticalPreviews;
 use super::{folder, refusal};
@@ -165,6 +166,11 @@ pub struct OpticalMenuButton {
     /// untrusted disc and bounded: only ever compared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// For a button whose picture shows no words, on a page drawn over a
+    /// frame: where in that frame they may be, and what a worker read
+    /// there, as `text` is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub painted: Vec<OpticalPaintedWords>,
 }
 
 /// One page of the menu.
@@ -444,6 +450,7 @@ pub(super) mod reading {
     };
     use scryer_transcode_menu::{ButtonState, RenderedPage};
 
+    use super::super::menu_painted::shows_no_words;
     use super::super::menu_targets::{MenuDisc, resolve_button_targets};
     use super::super::titles;
 
@@ -813,6 +820,7 @@ pub(super) mod reading {
                 });
             }
             let mut buttons = Vec::with_capacity(page.buttons.len());
+            let mut wordless = Vec::with_capacity(page.buttons.len());
             for (index, button) in page.buttons.iter().enumerate() {
                 let index = index as u32;
                 let mut pictures = Vec::new();
@@ -841,6 +849,17 @@ pub(super) mod reading {
                         },
                     });
                 }
+                // Going by the picture its text would be read from.
+                let read = OpticalMenuButtonState::ALL.into_iter().find_map(|state| {
+                    drawn
+                        .iter()
+                        .find(|picture| picture.id == button.id && state_of(picture.state) == state)
+                });
+                wordless.push(
+                    read.is_none_or(|drawn| {
+                        shows_no_words(drawn.picture.width, &drawn.picture.rgba)
+                    }),
+                );
                 let targets: Vec<OpticalMenuTarget> = resolve_button_targets(
                     &button.targets,
                     &disc,
@@ -864,9 +883,10 @@ pub(super) mod reading {
                     pictures,
                     targets,
                     text: None,
+                    painted: Vec::new(),
                 });
             }
-            kept.push(OpticalMenuPage {
+            let mut page = OpticalMenuPage {
                 number,
                 id: page.id,
                 playlist: page.playlist,
@@ -881,7 +901,9 @@ pub(super) mod reading {
                 composites: page_composites,
                 buttons,
                 language: page_language(page, metadata),
-            });
+            };
+            page.look_behind(&wordless);
+            kept.push(page);
         }
         pass_on(&mut kept);
         Ok(Some(OpticalDiscMenu {
@@ -1196,7 +1218,7 @@ fn draw_menu_blocking(
         if cached.drawn {
             previews.note_menu_drawn();
         }
-        if !previews.makes_background(id) {
+        if !previews.reads_menu_clips(id) {
             super::early_menu::remove_clips_blocking(scratch, id);
         }
         Ok(cached)
@@ -1331,7 +1353,7 @@ impl AppUseCase {
                 if cached.drawn {
                     previews.note_menu_drawn();
                 }
-                if !previews.makes_background(&import) {
+                if !previews.reads_menu_clips(&import) {
                     super::early_menu::remove_clips_blocking(&scratch, &import);
                 }
                 Ok::<_, &'static str>((Some(MenuWait::ReadEnd), cached.replaced))

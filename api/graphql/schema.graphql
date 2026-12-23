@@ -28614,6 +28614,14 @@ type OpticalMenuButton {
 	"""
 	rect: OpticalMenuRect!
 	"""
+	The part of the page that shows the button once it is cut from the
+	page's `BACKGROUND` preview: where its words were read, else its own
+	place. Null when a picture of its own shows it. The disc painted such
+	a button's words into the page, and its pictures are only a
+	highlight.
+	"""
+	backgroundArea: OpticalMenuRect
+	"""
 	Its pictures, one per state it has one in. A picture may be fully
 	transparent when the disc draws the button into the video.
 	"""
@@ -28988,7 +28996,7 @@ enum OpticalMenuTextStatus {
 	"""
 	NOT_READY
 	"""
-	No connected worker reads menu text; asking again may succeed.
+	No connected worker reads this menu's text; asking again may succeed.
 	"""
 	UNAVAILABLE
 	"""

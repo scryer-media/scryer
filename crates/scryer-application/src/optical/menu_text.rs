@@ -1,17 +1,22 @@
-//! The text of a disc menu's buttons, read by a worker from the pictures
-//! Scryer drew of them, for suggesting which episode a button plays.
+//! The text of a disc menu's buttons, read by a worker, for suggesting
+//! which episode a button plays.
 //!
-//! The pictures of the buttons that lead to a disc title go to a worker
-//! that reads menu text as one file, a reel of grey frames in the import's
-//! `previews/menu/`, over the resource previews hold. What it read is kept
-//! with those buttons in `menu.json`, so it goes with the pictures it was
-//! read from: when the menu is drawn in another language, and with the
-//! import's folder. The reel is removed as the pass ends.
+//! The buttons that lead to a disc title are read over the resource
+//! previews hold. Their pictures go to the worker as one file, a reel of
+//! grey frames in the import's `previews/menu/`. The words of a button whose
+//! picture shows none are painted into the frame its page is drawn over:
+//! the worker takes that frame from the disc's own clip and reads the areas
+//! of it that [`super::menu_painted`] names. What it read is kept with those
+//! buttons in `menu.json`, so it goes with the menu it was read from: when
+//! that is drawn again, and with the import's folder. The reel is removed
+//! as the pass ends.
 //!
 //! A menu is read once: as it is drawn, or when suggestions are asked for
 //! and it was not. With no worker that reads menu text connected, or when
-//! one goes away, nothing is kept and the next ask tries again. A pass the
-//! worker ends without the text is kept as failed.
+//! one goes away, nothing is kept and the next ask tries again. A worker
+//! that reads pictures alone is given them alone, and nothing when no
+//! button has one. A pass the worker ends without the text is kept as
+//! failed.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -40,7 +45,7 @@ pub enum OpticalMenuTextStatus {
     /// The menu is not drawn yet: the disc is still being read, or its menu
     /// drawn.
     NotReady,
-    /// No connected worker reads menu text; the next ask tries again.
+    /// No connected worker reads this menu's text; the next ask tries again.
     Unavailable,
     /// A worker reads it, or it waits for one.
     Reading,
@@ -50,14 +55,34 @@ pub enum OpticalMenuTextStatus {
     Failed,
 }
 
-/// What a menu text pass reads: the buttons whose pictures its frames are.
+/// Whose text one reading of a pass is.
+#[derive(Clone, Copy, Debug)]
+enum ReadOf {
+    /// The button's picture.
+    Picture(OpticalMenuButtonRef),
+    /// The area at this place in the button's painted ones.
+    Painted(OpticalMenuButtonRef, usize),
+}
+
+/// What a menu text pass reads.
 #[derive(Clone, Debug)]
 pub(super) struct MenuTextJob {
-    /// The button of each frame, in order.
-    buttons: Vec<OpticalMenuButtonRef>,
-    /// The language the menu was drawn in: a menu drawn again since is
-    /// another one.
-    drawn_in: Option<String>,
+    /// Whose text each reading is, in order: the reel's pictures, then the
+    /// frames' areas. Buttons that share a row share its area.
+    readings: Vec<Vec<ReadOf>>,
+    /// Whether any is of a page's frame.
+    frames: bool,
+    /// The language the menu was drawn in, and the hash of it as it was
+    /// read: a menu drawn again since is another one.
+    drawn: (Option<String>, Option<String>),
+}
+
+impl MenuTextJob {
+    /// Whether it reads the disc's own clips, which not every worker that
+    /// reads pictures does.
+    pub(super) fn reads_frames(&self) -> bool {
+        self.frames
+    }
 }
 
 /// The file of a job's pictures, in the import's `previews/menu/`, named by
@@ -88,9 +113,9 @@ pub(super) fn remove_reel_blocking(scratch: &Path, id: &str, job_id: &str) {
     }
 }
 
-/// Keep `texts`, one per frame of `job`, with the import's kept menu;
+/// Keep `texts`, one per reading of `job`, with the import's kept menu;
 /// `None`, or another number of them, keeps that the reading failed. A menu
-/// drawn in another language since keeps nothing.
+/// drawn again since keeps nothing.
 pub(super) fn keep_blocking(
     previews: &OpticalPreviews,
     scratch: &Path,
@@ -101,24 +126,37 @@ pub(super) fn keep_blocking(
     let Some(kept) = cached_menu_blocking(previews, scratch, id)? else {
         return Ok(());
     };
-    if kept.language != job.drawn_in || kept.text.is_some() {
+    let same = (&kept.language, &kept.read_hash) == (&job.drawn.0, &job.drawn.1);
+    if !same || kept.text.is_some() {
         return Ok(());
     }
     let mut menu = OpticalDiscMenu::clone(&kept);
     menu.text = Some(OpticalMenuTextRead::Failed);
-    if let Some(texts) = texts.filter(|texts| texts.len() == job.buttons.len()) {
+    if let Some(texts) = texts.filter(|texts| texts.len() == job.readings.len()) {
         menu.text = Some(OpticalMenuTextRead::Read);
-        for (at, text) in job.buttons.iter().zip(texts) {
-            let button = menu
-                .pages
-                .get_mut(at.page as usize)
-                .and_then(|page| page.buttons.get_mut(at.button as usize));
-            if let Some(button) = button {
-                button.text = match text {
-                    text @ PictureText::Read { .. } if !text.within() => None,
-                    PictureText::Read { text } => Some(text),
-                    PictureText::Empty | PictureText::Failed | PictureText::Unknown => None,
+        for (whose, text) in job.readings.iter().zip(texts) {
+            let text = match text {
+                text @ PictureText::Read { .. } if !text.within() => None,
+                PictureText::Read { text } => Some(text),
+                PictureText::Empty | PictureText::Failed | PictureText::Unknown => None,
+            };
+            for of in whose {
+                let (ReadOf::Picture(at) | ReadOf::Painted(at, _)) = of;
+                let Some(button) = menu
+                    .pages
+                    .get_mut(at.page as usize)
+                    .and_then(|page| page.buttons.get_mut(at.button as usize))
+                else {
+                    continue;
                 };
+                match of {
+                    ReadOf::Picture(_) => button.text = text.clone(),
+                    ReadOf::Painted(_, place) => {
+                        if let Some(painted) = button.painted.get_mut(*place) {
+                            painted.text = text.clone();
+                        }
+                    }
+                }
             }
         }
     }
@@ -158,7 +196,10 @@ pub(super) fn language_read(menu: &OpticalDiscMenu) -> MenuLanguage {
             menu.pages
                 .get(at.page as usize)
                 .and_then(|page| page.buttons.get(at.button as usize))
-                .is_some_and(|button| button.text.is_some())
+                .is_some_and(|button| {
+                    button.text.is_some()
+                        || button.painted.iter().any(|painted| painted.text.is_some())
+                })
         })
         .map(|at| (at.page, at.button))
         .collect();
@@ -174,14 +215,22 @@ mod prepare {
     use scryer_disk::{Access, Replace};
     use scryer_transcode_command::{
         PassKind, PassSpec, Source,
-        menu_text::{MAX_MENU_PICTURES, Reel, Rgba},
+        menu_text::{
+            MAX_MENU_FRAME_MS, MAX_MENU_FRAMES, MAX_MENU_PICTURES, MenuArea, MenuFrame, MenuText,
+            Reel, Rgba,
+        },
     };
     use scryer_transcode_menu::Picture;
 
+    use super::super::early_menu::EarlyClips;
+    use super::super::folder;
+    use super::super::menu::OpticalMenuRect;
     use super::super::menu::{OpticalMenuButtonState, picture_file_name};
-    use super::super::previews::{OpticalPreviewStart, empty_spec};
+    use super::super::preview_availability::ArrivedFiles;
+    use super::super::previews::{OpticalPreviewStart, background_clip, empty_spec, is_dvd};
+    use super::super::titles::disc_files;
     use super::*;
-    use crate::transcoding::jobs::TranscodeSource;
+    use crate::transcoding::jobs::{SourceExtent, TranscodeSource};
 
     /// The most pixel bytes of pictures held at once to make a reel; a
     /// picture past it is not read.
@@ -201,15 +250,180 @@ mod prepare {
             })
     }
 
-    /// Write the reel of the buttons of `menu` that lead to a disc title,
-    /// and the job that reads it. `None` when none of them has a picture
-    /// that shows anything.
+    /// Why a menu's text is not given to a worker now.
+    #[derive(Debug)]
+    pub(super) enum NotGiven {
+        /// The clip of a page has not arrived yet.
+        ClipNotHere,
+        /// Every worker here reads pictures alone, and no button has one.
+        NoWorkerReadsIt,
+        /// The import's folder could not be read or written, with its code.
+        Folder(&'static str),
+    }
+
+    impl From<&'static str> for NotGiven {
+        fn from(reason: &'static str) -> Self {
+            Self::Folder(reason)
+        }
+    }
+
+    /// The page frames a pass reads, with the clips they are in.
+    #[derive(Default)]
+    struct Frames {
+        frames: Vec<MenuFrame>,
+        /// The buttons of each frame's areas.
+        readings: Vec<Vec<Vec<ReadOf>>>,
+        /// The clips, each once, as they are now.
+        clips: Vec<SourceExtent>,
+        /// The same once the disc is in its folder, when they are files of
+        /// a read that still runs.
+        once_read: Vec<SourceExtent>,
+    }
+
+    impl Frames {
+        fn count(&self) -> usize {
+            self.readings.iter().map(Vec::len).sum()
+        }
+    }
+
+    /// Where the clips the pages are drawn over can be read now.
+    enum ClipsHere<'a> {
+        /// In the disc folder.
+        Read,
+        /// Among the files of a running read, or those fetched ahead of it.
+        OnTheWay(&'a ArrivedFiles, Option<EarlyClips>),
+    }
+
+    /// The frames of the pages with a button of `leading` whose words are
+    /// painted into them, at most `room` areas. Refused while a clip is not
+    /// here yet; a page whose clip the disc does not list has no frame.
+    fn frames_blocking(
+        scratch: &Path,
+        id: &str,
+        menu: &OpticalDiscMenu,
+        leading: &BTreeSet<(u32, u32)>,
+        arrived: Option<&ArrivedFiles>,
+        room: usize,
+    ) -> Result<Frames, NotGiven> {
+        let mut found = Frames::default();
+        let listing = folder::read_listing_blocking(scratch, id)?;
+        let tree = folder::tree_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
+        let (files, dvd) = (disc_files(&listing), is_dvd(&listing));
+        let here = match arrived {
+            None => ClipsHere::Read,
+            Some(arrived) => ClipsHere::OnTheWay(arrived, EarlyClips::of_blocking(scratch, id)),
+        };
+        for page in &menu.pages {
+            let Some(background) = &page.background else {
+                continue;
+            };
+            // Areas several buttons share are read once.
+            let mut areas: Vec<(OpticalMenuRect, Vec<ReadOf>)> = Vec::new();
+            for button in &page.buttons {
+                if !leading.contains(&(page.number, button.number)) {
+                    continue;
+                }
+                let at = OpticalMenuButtonRef {
+                    page: page.number,
+                    button: button.number,
+                };
+                for (place, painted) in button.painted.iter().enumerate() {
+                    let of = ReadOf::Painted(at, place);
+                    match areas.iter_mut().find(|(area, _)| *area == painted.at) {
+                        Some((_, whose)) => whose.push(of),
+                        None => areas.push((painted.at, vec![of])),
+                    }
+                }
+            }
+            areas.truncate(room.saturating_sub(found.count()));
+            let time_ms = (background.time_seconds.max(0.0) * 1e3) as u32;
+            if areas.is_empty()
+                || found.frames.len() == MAX_MENU_FRAMES
+                || time_ms > MAX_MENU_FRAME_MS
+            {
+                continue;
+            }
+            let Some((played, source)) = background_clip(&files, &tree, dvd, background) else {
+                continue;
+            };
+            let (clip, once_read) = match &here {
+                ClipsHere::Read => (played.clone(), played),
+                ClipsHere::OnTheWay(arrived, early) => {
+                    let source = TranscodeSource::Extents(vec![played.clone()]);
+                    let arrived = match arrived.source(&source, &tree) {
+                        Some(TranscodeSource::Extents(mut clips)) => clips.pop(),
+                        _ => None,
+                    };
+                    match arrived {
+                        Some(clip) => (clip, played),
+                        // The read moves none of those fetched ahead of it.
+                        None => {
+                            let clip = early
+                                .as_ref()
+                                .and_then(|early| early.extent(&played, &tree))
+                                .ok_or(NotGiven::ClipNotHere)?;
+                            (clip.clone(), clip)
+                        }
+                    }
+                }
+            };
+            // Pages often share a clip.
+            let mut at = 0_u64;
+            let mut held = false;
+            for before in &found.clips {
+                if *before == clip {
+                    held = true;
+                    break;
+                }
+                at = at.saturating_add(before.length);
+            }
+            if !held {
+                found.once_read.push(once_read);
+                found.clips.push(clip);
+            }
+            let (rects, whose): (Vec<_>, Vec<_>) = areas.into_iter().unzip();
+            found.frames.push(MenuFrame {
+                at,
+                source,
+                time_ms,
+                width: page.width,
+                height: page.height,
+                areas: rects
+                    .into_iter()
+                    .map(|area| MenuArea {
+                        x: area.x,
+                        y: area.y,
+                        width: area.width,
+                        height: area.height,
+                    })
+                    .collect(),
+            });
+            found.readings.push(whose);
+        }
+        Ok(found)
+    }
+
+    /// What a worker is given to read a menu's text.
+    pub(super) struct Prepared {
+        pub(super) job: MenuTextJob,
+        pub(super) start: OpticalPreviewStart,
+        /// Its source once the disc is in its folder, when it is made from
+        /// files of a read that still runs.
+        pub(super) once_read: Option<TranscodeSource>,
+    }
+
+    /// Write the reel of the buttons of `menu` that lead to a disc title and
+    /// show words, find the frames the others' are painted into, and make
+    /// the job that reads both. `arrived` is what is here of a disc that is
+    /// not here whole. `None` when there is nothing to read.
     pub(super) fn prepare_blocking(
         scratch: &Path,
         id: &str,
         job_id: &str,
         menu: &OpticalDiscMenu,
-    ) -> Result<Option<(MenuTextJob, OpticalPreviewStart)>, &'static str> {
+        arrived: Option<&ArrivedFiles>,
+        reads_frames: bool,
+    ) -> Result<Option<Prepared>, NotGiven> {
         let menus = menu_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
         let path = reel_path(scratch, id, job_id).ok_or(refusal::IMPORT_NOT_FOUND)?;
         let disk = Disk::process();
@@ -219,11 +433,22 @@ mod prepare {
             .flat_map(|title| &title.buttons)
             .map(|at| (at.page, at.button))
             .collect();
+        let is_painted = |page: u32, button: u32| {
+            menu.pages
+                .get(page as usize)
+                .and_then(|page| page.buttons.get(button as usize))
+                .is_some_and(|button| !button.painted.is_empty())
+        };
+        let mut painted = false;
         let mut pictures: Vec<(OpticalMenuButtonRef, Picture)> = Vec::new();
         let mut held = 0_usize;
-        for (page, button) in leading {
+        for (page, button) in leading.iter().copied() {
+            if is_painted(page, button) {
+                painted = true;
+                continue;
+            }
             if pictures.len() == MAX_MENU_PICTURES {
-                break;
+                continue;
             }
             let at = OpticalMenuButtonRef { page, button };
             let Some((name, bytes)) = picture_of(menu, at) else {
@@ -245,30 +470,75 @@ mod prepare {
             held = held.saturating_add(picture.rgba.len());
             pictures.push((at, picture));
         }
-        let Some(reel) = Reel::of(pictures.iter().map(|(_, picture)| Rgba {
+        let reel = Reel::of(pictures.iter().map(|(_, picture)| Rgba {
             width: usize::from(picture.width),
             height: usize::from(picture.height),
             pixels: &picture.rgba,
-        })) else {
-            return Ok(None);
-        };
-        let buttons: Vec<OpticalMenuButtonRef> = reel
-            .frames
+        }));
+        let mut readings: Vec<Vec<ReadOf>> = reel
             .iter()
-            .filter_map(|index| pictures.get(*index).map(|(at, _)| *at))
+            .flat_map(|reel| &reel.frames)
+            .filter_map(|index| Some(vec![ReadOf::Picture(pictures.get(*index)?.0)]))
             .collect();
         drop(pictures);
-        disk.write_durable_blocking(&path, &reel.data, Replace::Allowed, Access::OwnerOnly)
-            .map_err(|_| refusal::READ_INCOMPLETE)?;
+        let frames = if !painted {
+            Frames::default()
+        } else if reads_frames {
+            let room = MAX_MENU_PICTURES.saturating_sub(readings.len());
+            frames_blocking(scratch, id, menu, &leading, arrived, room)?
+        } else if readings.is_empty() {
+            // Nothing the connected workers read; one may come that does.
+            return Err(NotGiven::NoWorkerReadsIt);
+        } else {
+            Frames::default()
+        };
+        readings.extend(frames.readings.into_iter().flatten());
+        if readings.is_empty() {
+            return Ok(None);
+        }
+        let language = language_of(
+            menu,
+            readings
+                .iter()
+                .flatten()
+                .map(|(ReadOf::Picture(at) | ReadOf::Painted(at, _))| *at),
+        );
+        let pictures = reel.as_ref().map_or(0, |reel| reel.frames.len() as u16);
+        let reel = reel
+            .map(|reel| {
+                let size = reel.data.len() as u64;
+                disk.write_durable_blocking(&path, &reel.data, Replace::Allowed, Access::OwnerOnly)
+                    .map_err(|_| refusal::READ_INCOMPLETE)?;
+                Ok::<_, &'static str>(SourceExtent {
+                    path: path.clone(),
+                    offset: 0,
+                    length: size,
+                })
+            })
+            .transpose()?;
+        // The reel ends the source.
+        let source_of = |clips: &[SourceExtent]| match (clips, &reel) {
+            ([], Some(reel)) => TranscodeSource::File {
+                path: reel.path.clone(),
+                size: reel.length,
+            },
+            (clips, reel) => TranscodeSource::Extents(clips.iter().chain(reel).cloned().collect()),
+        };
+        let reel_at = match &reel {
+            Some(_) => frames.clips.iter().map(|clip| clip.length).sum(),
+            None => 0,
+        };
         let start = OpticalPreviewStart {
             job_id: job_id.to_owned(),
-            source: TranscodeSource::File {
-                path,
-                size: reel.data.len() as u64,
-            },
+            source: source_of(&frames.clips),
             spec: PassSpec {
                 kind: PassKind::MenuText,
-                menu_text: Some(reel.menu_text(language_of(menu, buttons.iter().copied()))),
+                menu_text: Some(MenuText {
+                    pictures,
+                    reel_at,
+                    language,
+                    frames: frames.frames,
+                }),
                 ..empty_spec(Source {
                     format: Reel::FORMAT,
                     seek_cs: 0,
@@ -278,13 +548,15 @@ mod prepare {
             },
             output_budget: 0,
         };
-        Ok(Some((
-            MenuTextJob {
-                buttons,
-                drawn_in: menu.language.clone(),
-            },
+        Ok(Some(Prepared {
+            once_read: (frames.clips != frames.once_read).then(|| source_of(&frames.once_read)),
             start,
-        )))
+            job: MenuTextJob {
+                readings,
+                frames: !frames.clips.is_empty(),
+                drawn: (menu.language.clone(), menu.read_hash.clone()),
+            },
+        }))
     }
 }
 
@@ -348,20 +620,28 @@ impl AppUseCase {
     async fn start_optical_menu_text(&self, id: &str, scratch: &Path) -> OpticalMenuTextStatus {
         let state = self.optical_previews_state();
         let folder_lock = state.folders.lock(id).await;
-        let open = self
-            .optical_import_under_lock(id)
-            .await
-            .and_then(|row| super::menu::ensure_not_ended(&row));
-        if open.is_err() {
-            return OpticalMenuTextStatus::NotReady;
-        }
+        let row = match self.optical_import_under_lock(id).await {
+            Ok(row) if super::menu::ensure_not_ended(&row).is_ok() => row,
+            _ => return OpticalMenuTextStatus::NotReady,
+        };
         // Another caller may have started it while this one waited.
         if state.menu_text_is_open(id) {
             return OpticalMenuTextStatus::Reading;
         }
+        // The files here so far, while the disc is not here whole.
+        let arrived = if row.disc_is_here() {
+            None
+        } else {
+            match self.optical_files_arrived(&row, scratch).await {
+                Ok(arrived) => Some(arrived),
+                Err(_) => return OpticalMenuTextStatus::NotReady,
+            }
+        };
+        let connections = &self.services.config.transcode_worker_connections;
+        let reads_frames = !connections.menu_frame_workers().is_empty();
         let (held, folder, owned) = (state.clone(), scratch.to_path_buf(), id.to_owned());
         let started = tokio::task::spawn_blocking(move || {
-            let started = start_blocking(&held, &folder, &owned);
+            let started = start_blocking(&held, &folder, &owned, arrived.as_ref(), reads_frames);
             drop(folder_lock);
             started
         })
@@ -391,13 +671,15 @@ impl AppUseCase {
     }
 }
 
-/// Write the pictures of the import's menu and hold the job that reads
-/// them. A menu whose buttons show nothing is read as it stands.
+/// Hold the job that reads the text of the import's menu. A menu with
+/// nothing to read, on its buttons or behind them, is read as it stands.
 #[cfg(feature = "runtime-media-analysis")]
 fn start_blocking(
     previews: &OpticalPreviews,
     scratch: &Path,
     id: &str,
+    arrived: Option<&super::preview_availability::ArrivedFiles>,
+    reads_frames: bool,
 ) -> Result<OpticalMenuTextStatus, &'static str> {
     let kept = cached_menu_blocking(previews, scratch, id)?;
     if let Some(status) = status_of(kept.as_deref()) {
@@ -411,13 +693,22 @@ fn start_blocking(
         super::previews::PREVIEW_JOB_PREFIX,
         uuid::Uuid::new_v4()
     );
-    let Some((job, start)) = prepare::prepare_blocking(scratch, id, &job_id, &menu)? else {
+    let prepared =
+        match prepare::prepare_blocking(scratch, id, &job_id, &menu, arrived, reads_frames) {
+            Ok(prepared) => prepared,
+            Err(prepare::NotGiven::ClipNotHere) => return Ok(OpticalMenuTextStatus::NotReady),
+            Err(prepare::NotGiven::NoWorkerReadsIt) => {
+                return Ok(OpticalMenuTextStatus::Unavailable);
+            }
+            Err(prepare::NotGiven::Folder(reason)) => return Err(reason),
+        };
+    let Some(prepared) = prepared else {
         let mut menu = OpticalDiscMenu::clone(&menu);
         menu.text = Some(OpticalMenuTextRead::Read);
         write_index_blocking(previews, scratch, id, menu)?;
         return Ok(OpticalMenuTextStatus::Read);
     };
-    if previews.hold_menu_text(id, job, start) {
+    if previews.hold_menu_text(id, prepared.job, prepared.start, prepared.once_read) {
         return Ok(OpticalMenuTextStatus::Reading);
     }
     remove_reel_blocking(scratch, id, &job_id);

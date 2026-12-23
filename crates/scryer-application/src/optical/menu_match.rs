@@ -20,6 +20,12 @@
 //!   language, its name in that one. The two lists are asked apart. A text
 //!   that names different episodes in them, or is torn between two in
 //!   either, names none.
+//! - A button whose words are painted into its page's frame was read in
+//!   several places, and most hold other words or none. When two of them
+//!   name different episodes, the place that names one for more of the
+//!   page's buttons is taken; when as many, the button names none. So too
+//!   when another button of the page names the same episode from a place
+//!   that does for more: the words are that one's.
 //! - A disc title whose buttons name different episodes gets none, and so
 //!   do two disc titles that name the same one.
 
@@ -29,7 +35,8 @@ use scryer_domain::Episode;
 use scryer_domain::title_spelling::normalize_title_spelling;
 
 use super::episode_names::{EpisodeName, names_of};
-use super::menu::OpticalDiscMenu;
+use super::menu::{OpticalDiscMenu, OpticalMenuButton};
+use super::menu_painted::OpticalMenuWordsPlace;
 use super::suggestions::whole_number;
 use crate::library::title_matching::bounded_levenshtein_distance;
 
@@ -308,6 +315,57 @@ impl<'a> Titles<'a> {
 /// The episode each button names, by its page's number and its own.
 pub(super) type ButtonEpisodes = HashMap<(u32, u32), String>;
 
+/// Everything read of a button, with where: its picture's text is on it.
+fn texts_of(button: &OpticalMenuButton) -> impl Iterator<Item = (OpticalMenuWordsPlace, &str)> {
+    let picture = button.text.as_deref();
+    picture
+        .map(|text| (OpticalMenuWordsPlace::OnButton, text))
+        .into_iter()
+        .chain(
+            button
+                .painted
+                .iter()
+                .filter_map(|painted| Some((painted.place, painted.text.as_deref()?))),
+        )
+}
+
+/// The one episode each button of a page names, of those its places do:
+/// `claims` holds a button, a place on it and the episode named there.
+fn settle<'a>(
+    claims: &[(u32, OpticalMenuWordsPlace, &'a Episode)],
+) -> impl Iterator<Item = (u32, &'a Episode)> {
+    let mut by_place: HashMap<OpticalMenuWordsPlace, usize> = HashMap::new();
+    for (_, place, _) in claims {
+        *by_place.entry(*place).or_default() += 1;
+    }
+    let weight = |place| by_place.get(place).copied().unwrap_or_default();
+    // The heaviest place that names each episode anywhere on the page.
+    let mut of_episode: HashMap<&str, usize> = HashMap::new();
+    // Each button's heaviest claim; `None` when two episodes are as heavy.
+    let mut of_button: HashMap<u32, (usize, Option<&'a Episode>)> = HashMap::new();
+    for &(button, ref place, episode) in claims {
+        let weight = weight(place);
+        let heaviest = of_episode.entry(episode.id.as_str()).or_default();
+        *heaviest = weight.max(*heaviest);
+        of_button
+            .entry(button)
+            .and_modify(|(most, named)| {
+                if weight > *most {
+                    (*most, *named) = (weight, Some(episode));
+                } else if weight == *most && named.is_some_and(|named| named.id != episode.id) {
+                    *named = None;
+                }
+            })
+            .or_insert((weight, Some(episode)));
+    }
+    of_button
+        .into_iter()
+        .filter_map(move |(button, (weight, named))| {
+            let episode = named?;
+            (of_episode.get(episode.id.as_str()) == Some(&weight)).then_some((button, episode))
+        })
+}
+
 /// The episode the text of each button that leads to a disc title names;
 /// one whose text names none is left out. `names` are the episodes' names in
 /// the menu's language, empty when the stored titles are all there is.
@@ -325,20 +383,29 @@ pub(super) fn button_episodes(
         let form = Form::of(text);
         stored.named_by(&form).with(translated.named_by(&form))
     };
+    let leading: HashSet<(u32, u32)> = menu
+        .titles
+        .iter()
+        .flat_map(|title| &title.buttons)
+        .map(|at| (at.page, at.button))
+        .collect();
     let mut read: HashMap<&str, Option<&Episode>> = HashMap::new();
     let mut found = ButtonEpisodes::new();
-    for at in menu.titles.iter().flat_map(|title| &title.buttons) {
-        let text = menu
-            .pages
-            .get(at.page as usize)
-            .and_then(|page| page.buttons.get(at.button as usize))
-            .and_then(|button| button.text.as_deref());
-        let Some(text) = text else {
-            continue;
-        };
-        if let Some(episode) = *read.entry(text).or_insert_with(|| named_by(text)) {
-            found.insert((at.page, at.button), episode.id.clone());
+    for page in &menu.pages {
+        let mut claims = Vec::new();
+        for button in &page.buttons {
+            if !leading.contains(&(page.number, button.number)) {
+                continue;
+            }
+            for (place, text) in texts_of(button) {
+                if let Some(episode) = *read.entry(text).or_insert_with(|| named_by(text)) {
+                    claims.push((button.number, place, episode));
+                }
+            }
         }
+        found.extend(
+            settle(&claims).map(|(button, episode)| ((page.number, button), episode.id.clone())),
+        );
     }
     found
 }

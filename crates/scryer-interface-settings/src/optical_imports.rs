@@ -1233,7 +1233,7 @@ pub enum OpticalMenuTextStatusValue {
     /// The menu is not there yet: the disc is still being read, or its menu
     /// drawn.
     NotReady,
-    /// No connected worker reads menu text; asking again may succeed.
+    /// No connected worker reads this menu's text; asking again may succeed.
     Unavailable,
     /// A worker is reading it; ask again.
     Reading,

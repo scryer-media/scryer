@@ -413,6 +413,10 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.preview_resource_workers(|check_in| check_in.menu_text)
     }
 
+    fn menu_frame_workers(&self) -> Vec<String> {
+        self.preview_resource_workers(|check_in| check_in.menu_text && check_in.menu_frames)
+    }
+
     fn start_optical_preview(
         &self,
         worker_id: &str,

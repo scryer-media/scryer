@@ -23,6 +23,7 @@ pub mod menu;
 mod menu_fixture;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 mod menu_match;
+mod menu_painted;
 pub mod menu_targets;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 mod menu_text;
@@ -61,6 +62,7 @@ pub use menu::{
     OpticalMenuRect, OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind,
     OpticalMenuTextRead, OpticalMenuTitleButtons,
 };
+pub use menu_painted::{OpticalMenuWordsPlace, OpticalPaintedWords};
 pub use menu_targets::ResolvedMenuTarget;
 pub use menu_text::OpticalMenuTextStatus;
 pub use preflight::{OpticalStartCheck, OpticalStartRefusal, OpticalStartWarning};

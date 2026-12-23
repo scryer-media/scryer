@@ -54,6 +54,7 @@ fn menu(targets: Vec<ResolvedMenuTarget>) -> OpticalDiscMenu {
                 resolved,
             }],
             text: None,
+            painted: Vec::new(),
         })
         .collect();
     let pages = vec![OpticalMenuPage {
@@ -674,4 +675,52 @@ mod imported {
             Some(refusal::SELECTION_INVALID)
         );
     }
+}
+
+/// The words beside a page's buttons name the episode of the part each
+/// button leads into, whichever of its chapters that is.
+#[test]
+fn the_words_painted_beside_a_parts_buttons_suggest_its_episode() {
+    use crate::optical::menu_match::{button_episodes, episodes_by_title};
+    use crate::optical::menu_painted::{OpticalMenuWordsPlace, OpticalPaintedWords};
+    use crate::optical::suggestions::tests::catalog_episode;
+    let titles = [
+        "Harbour Lights",
+        "The Long Ferry",
+        "Seven Lanterns",
+        "A Debt of Salt",
+        "Old Friends",
+        "The Last Crossing",
+    ];
+    let episodes: Vec<_> = titles
+        .iter()
+        .zip(1..)
+        .map(|(title, number)| catalog_episode(1, number, Some(title)))
+        .collect();
+    let disc = dvd(vec![six_episodes()]);
+    let mut menu = chapter_menu(&BUTTONS);
+    for (index, button) in menu.pages[0].buttons.iter_mut().enumerate() {
+        // The fourth row could not be read.
+        let row = index / 2;
+        let words = (row != 3).then(|| format!("{}. {}", 40 + row, titles[row].to_uppercase()));
+        button.painted = vec![OpticalPaintedWords {
+            place: OpticalMenuWordsPlace::Left,
+            at: button.rect,
+            text: words,
+        }];
+    }
+    let named = button_episodes(&menu, &episodes, &[]);
+    let splits = split_titles(&disc, &menu, &named, FLOOR, &[]).unwrap();
+    assert_eq!(parts(&disc, &splits, "1"), SIX);
+    lead_to_pieces(&mut menu, &splits, &named);
+    let mut suggested: Vec<_> = episodes_by_title(&menu, &named).into_iter().collect();
+    suggested.sort();
+    let mut wanted: Vec<_> = SIX
+        .iter()
+        .zip(1..)
+        .filter(|(_, number)| *number != 4)
+        .map(|((first, last), number)| (format!("1.{first}-{last}"), format!("episode-1-{number}")))
+        .collect();
+    wanted.sort();
+    assert_eq!(suggested, wanted);
 }

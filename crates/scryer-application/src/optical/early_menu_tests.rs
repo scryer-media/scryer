@@ -49,7 +49,7 @@ fn a_refused_drive_names_what_a_form_can_tell() {
 }
 
 #[cfg(feature = "runtime-media-analysis")]
-mod with_the_reader {
+pub(in crate::optical) mod with_the_reader {
     use super::*;
     use crate::optical::folder::{LISTING_FILE, ListedFile, Listing, NAV_FOLDER, TREE_FOLDER};
     use crate::optical::inventory::OpticalWorker;
@@ -135,8 +135,8 @@ mod with_the_reader {
         }
     }
 
-    struct Fixture {
-        harness: Harness,
+    pub(in crate::optical) struct Fixture {
+        pub(in crate::optical) harness: Harness,
         link: Arc<MenuLink>,
     }
 
@@ -145,13 +145,13 @@ mod with_the_reader {
         frame_of(MENU_CLIP, menu_clip(x))
     }
 
-    fn frame_of(path: &str, clip: Vec<u8>) -> Vec<u8> {
+    pub(in crate::optical) fn frame_of(path: &str, clip: Vec<u8>) -> Vec<u8> {
         scryer_transcode_link::menu_clips::encode(&[(path.to_owned(), clip.len() as u64, clip)])
             .unwrap()
     }
 
     /// An inspected disc of `files` and a worker that answers a fetch.
-    fn fixture(
+    pub(in crate::optical) fn fixture(
         files: &[(&'static str, Vec<u8>)],
         menu_clips: bool,
         answer: Result<Vec<u8>, OpticalMenuFetch>,
@@ -198,7 +198,7 @@ mod with_the_reader {
         Fixture { harness, link }
     }
 
-    fn put(folder: &Path, path: &str, bytes: &[u8]) {
+    pub(in crate::optical) fn put(folder: &Path, path: &str, bytes: &[u8]) {
         let file = folder.join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(file, bytes).unwrap();
@@ -224,7 +224,7 @@ mod with_the_reader {
         }
 
         /// A whole fetch the worker answers.
-        async fn fetch(&self) {
+        pub(in crate::optical) async fn fetch(&self) {
             self.start();
             self.asked().await;
             self.link.gate.add_permits(1);
