@@ -560,6 +560,67 @@ async fn what_a_viewer_watched_leads_their_rail_and_its_page_and_nobody_elses() 
 }
 
 #[tokio::test]
+async fn for_you_and_its_page_follow_the_medium_a_viewer_watches() {
+    let (fixture, history) = watched_fixture("watched-medium", 120).await;
+    score_items(&fixture).await;
+    for item in fixture.discovery.items.lock().await.iter_mut().skip(60) {
+        item.content_type = Some("anime".to_string());
+    }
+    // Thirty more live-action titles and ten anime, so the library alone asks
+    // for a rail of live action.
+    for index in 0..40 {
+        let facet = if index < 30 {
+            MediaFacet::Movie
+        } else {
+            MediaFacet::Anime
+        };
+        let title_id = format!("owned-{index}");
+        let mut title = test_title(&title_id, &format!("Owned {index}"), facet, Vec::new());
+        title.library_id = fixture.movie_library_id.clone();
+        fixture
+            .app
+            .services
+            .catalog
+            .titles
+            .create(title)
+            .await
+            .expect("add a library title");
+        add_seed(&fixture, &title_id, &fixture.movie_library_id, |_| false).await;
+    }
+    let other = movie_viewer(&fixture, "watched-medium-other");
+    let by_score = item_keys(0..25);
+    assert_eq!(
+        for_you_keys(&home_for(&fixture, &fixture.viewer).await),
+        by_score
+    );
+
+    // Too long ago to name a rail.
+    for index in 30..40 {
+        history
+            .play(
+                &fixture.viewer,
+                &format!("owned-{index}"),
+                chrono::Duration::days(120),
+            )
+            .await;
+    }
+    let home = home_for(&fixture, &fixture.viewer).await;
+    assert_eq!(for_you_keys(&home), item_keys((0..10).chain(60..75)));
+
+    let (pages, total_count) = discovery_section_pages(&fixture, |offset| {
+        discovery_section_items_query("for_you", 25, offset, 25)
+    })
+    .await;
+    assert_eq!(pages[0], for_you_keys(&home));
+    assert_eq!(total_count, 120);
+    let mut listed = pages.into_iter().flatten().collect::<Vec<_>>();
+    listed.sort();
+    assert_eq!(listed, item_keys(0..120));
+
+    assert_eq!(for_you_keys(&home_for(&fixture, &other).await), by_score);
+}
+
+#[tokio::test]
 async fn one_home_reads_the_watch_history_once() {
     let (fixture, history) = watched_fixture("watched-one-read", 60).await;
     history

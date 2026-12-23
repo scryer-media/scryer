@@ -1182,6 +1182,7 @@ pub(super) fn affinity_profile(
         theme_labels: theme_labels.iter().map(|label| label.to_string()).collect(),
         owned_title_count: mix.total(),
         medium_mix: mix,
+        title_mediums: Arc::default(),
         language_profile: DiscoveryLibraryLanguageProfile::default(),
     }
 }
@@ -2951,6 +2952,7 @@ fn a_label_that_cannot_name_a_rail_never_spends_the_label_budget() {
         candidates_by_id: &candidates,
         settings: DiscoveryRailCompositionSettings::default(),
         medium_mix: balanced_library_mix(),
+        viewer_mediums: DiscoveryViewerMediumMix::default(),
         language_profile: &DiscoveryLibraryLanguageProfile::default(),
         median_base_rank: None,
         limit: 10,

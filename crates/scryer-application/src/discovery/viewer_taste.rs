@@ -235,7 +235,7 @@ fn watched_title_weight(
 }
 
 /// Full weight for a recent play, falling evenly to the oldest weight.
-fn recency_weight(days_since_play: Option<i64>) -> f64 {
+pub(super) fn recency_weight(days_since_play: Option<i64>) -> f64 {
     let Some(days) = days_since_play else {
         return DISCOVERY_TASTE_OLDEST_WEIGHT;
     };

@@ -33,6 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 use std::time::Instant;
 use tracing::{debug, warn};
 
@@ -846,7 +847,8 @@ impl AppUseCase {
                 &visible_items,
                 limit,
                 &viewer_taste,
-            );
+            )
+            .following_history(&viewer_history, &library_profile, now);
             median_base_rank = rail_context.median_base_rank;
             watched_seeds = self
                 .discovery_watched_seeds(&viewer_history, &home_submitted_subjects, now)
@@ -1926,6 +1928,20 @@ fn discovery_library_affinity_profile_from_projection(
     genre_rail_corroboration: bool,
 ) -> DiscoveryLibraryAffinityProfile {
     let support_floor = discovery_rail_label_support_floor(titles.len());
+    let mut medium_mix = DiscoveryLibraryMediumMix::default();
+    let mut title_mediums = HashMap::with_capacity(titles.len());
+    for title in titles {
+        let medium = discovery_medium_from_genres(
+            &title.facet,
+            title
+                .canonical_tags
+                .iter()
+                .filter(|tag| tag.category.eq_ignore_ascii_case("genre"))
+                .map(|tag| tag.name.as_str()),
+        );
+        medium_mix.add(medium);
+        title_mediums.insert(title.id.clone(), medium);
+    }
     DiscoveryLibraryAffinityProfile {
         genre_labels: top_owned_title_labels(
             titles,
@@ -1948,20 +1964,8 @@ fn discovery_library_affinity_profile_from_projection(
             DISCOVERY_RAIL_LADDER_LABELS,
             support_floor,
         ),
-        medium_mix: {
-            let mut mix = DiscoveryLibraryMediumMix::default();
-            for title in titles {
-                mix.add(discovery_medium_from_genres(
-                    &title.facet,
-                    title
-                        .canonical_tags
-                        .iter()
-                        .filter(|tag| tag.category.eq_ignore_ascii_case("genre"))
-                        .map(|tag| tag.name.as_str()),
-                ));
-            }
-            mix
-        },
+        medium_mix,
+        title_mediums: Arc::new(title_mediums),
         language_profile: DiscoveryLibraryLanguageProfile::from_affinity_titles(titles),
         owned_title_count: titles.len(),
     }

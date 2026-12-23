@@ -1411,7 +1411,8 @@ impl AppUseCase {
                     &home_visible_items,
                     rail_limit,
                     &viewer_taste,
-                );
+                )
+                .following_history(&viewer_history, &library_profile, now);
                 // The home's own watchlist claims, so page one is the
                 // home rail and later pages never offer a title the
                 // watchlist holds.

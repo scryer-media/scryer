@@ -851,6 +851,8 @@ pub(super) struct DiscoveryRailContext<'a> {
     pub(super) candidates_by_id: &'a HashMap<String, DiscoveryHomeCandidate>,
     pub(super) settings: DiscoveryRailCompositionSettings,
     pub(super) medium_mix: DiscoveryLibraryMediumMix,
+    /// What the viewer finished lately, which the share caps lean towards.
+    pub(super) viewer_mediums: DiscoveryViewerMediumMix,
     pub(super) language_profile: &'a DiscoveryLibraryLanguageProfile,
     pub(super) median_base_rank: Option<f64>,
     pub(super) limit: usize,
@@ -871,6 +873,7 @@ impl<'a> DiscoveryRailContext<'a> {
             candidates_by_id,
             settings,
             medium_mix: library_profile.medium_mix,
+            viewer_mediums: DiscoveryViewerMediumMix::default(),
             language_profile: &library_profile.language_profile,
             // The evidence floor's popularity arm is relative to the pool it
             // is filtering, so the median is taken once over everything
@@ -880,6 +883,24 @@ impl<'a> DiscoveryRailContext<'a> {
             limit,
             viewer,
         }
+    }
+
+    /// Lets the share caps follow `history`, unless weighing what a viewer
+    /// watched is switched off.
+    pub(super) fn following_history(
+        mut self,
+        history: &[crate::ports::ViewerTitleHistory],
+        library_profile: &DiscoveryLibraryAffinityProfile,
+        now: DateTime<Utc>,
+    ) -> Self {
+        if self.settings.viewer_weighting {
+            self.viewer_mediums = DiscoveryViewerMediumMix::from_history(
+                history,
+                &library_profile.title_mediums,
+                now,
+            );
+        }
+        self
     }
 }
 
@@ -1081,12 +1102,16 @@ pub(super) fn compose_discovery_browse_items(
 /// One rail window: up to `context.limit` items in order, each medium held to
 /// its slot cap where `medium_policy` sets one. Items the window could not take
 /// keep their order and are returned for the next window.
+///
+/// Refills rather than truncates: a capped item is passed over for the next one
+/// the rail may show. Caps that follow the viewer are tighter than the
+/// library's, so a rail they leave short is filled up to the library's.
 #[allow(clippy::type_complexity)]
 fn take_discovery_rail_window(
     eligible: Vec<(String, DiscoveryItemRecord)>,
     context: &DiscoveryRailContext<'_>,
     medium_policy: DiscoveryRailMediumPolicy,
-    mut stats: Option<&mut DiscoveryRailStats>,
+    stats: Option<&mut DiscoveryRailStats>,
 ) -> (
     Vec<(String, DiscoveryItemRecord)>,
     Vec<(String, DiscoveryItemRecord)>,
@@ -1095,30 +1120,84 @@ fn take_discovery_rail_window(
         DiscoveryRailMediumPolicy::ShareCapped => context.settings.medium_affinity_gate,
         DiscoveryRailMediumPolicy::AdmittedOnly => false,
     };
-    let mut taken_per_medium = DiscoveryLibraryMediumMix::default();
-    let mut window = Vec::new();
-    let mut deferred = Vec::new();
-    for (key, item) in eligible {
-        if window.len() >= context.limit {
-            deferred.push((key, item));
-            continue;
-        }
-        let medium = discovery_item_medium(&item);
-        if share_capped
-            && taken_per_medium.count(medium) >= context.medium_mix.slot_cap(medium, context.limit)
+    let mut selection = DiscoveryWindowSelection::new(&eligible, context.limit);
+    let passed_over = if share_capped {
+        let library_caps = context.medium_mix.slot_caps(context.limit);
+        match context
+            .viewer_mediums
+            .slot_caps(&context.medium_mix, context.limit)
         {
-            // Refill rather than truncate: the rail keeps looking down the list
-            // for something it is allowed to show.
-            if let Some(stats) = stats.as_deref_mut() {
-                stats.medium_cap_dropped += 1;
+            Some(viewer_caps) => {
+                let passed_over = selection.take(&eligible, Some(viewer_caps));
+                selection.take(&eligible, Some(library_caps));
+                passed_over
             }
-            deferred.push((key, item));
-            continue;
+            None => selection.take(&eligible, Some(library_caps)),
         }
-        taken_per_medium.add(medium);
-        window.push((key, item));
+    } else {
+        selection.take(&eligible, None)
+    };
+    if let Some(stats) = stats {
+        stats.medium_cap_dropped += passed_over;
+    }
+    let mut window = Vec::with_capacity(selection.len);
+    let mut deferred = Vec::with_capacity(eligible.len() - selection.len);
+    for (entry, taken) in eligible.into_iter().zip(selection.taken) {
+        if taken {
+            window.push(entry);
+        } else {
+            deferred.push(entry);
+        }
     }
     (window, deferred)
+}
+
+/// Which of a rail's eligible items its window holds so far.
+struct DiscoveryWindowSelection {
+    taken: Vec<bool>,
+    len: usize,
+    limit: usize,
+    taken_per_medium: DiscoveryMediumSlots,
+}
+
+impl DiscoveryWindowSelection {
+    fn new(eligible: &[(String, DiscoveryItemRecord)], limit: usize) -> Self {
+        Self {
+            taken: vec![false; eligible.len()],
+            len: 0,
+            limit,
+            taken_per_medium: DiscoveryMediumSlots::default(),
+        }
+    }
+
+    /// Takes the next items `medium_caps` leaves room for until the window is
+    /// full, and says how many it passed over on the way.
+    fn take(
+        &mut self,
+        eligible: &[(String, DiscoveryItemRecord)],
+        medium_caps: Option<DiscoveryMediumSlots>,
+    ) -> usize {
+        let mut passed_over = 0;
+        for ((_, item), taken) in eligible.iter().zip(&mut self.taken) {
+            if self.len >= self.limit {
+                break;
+            }
+            if *taken {
+                continue;
+            }
+            let medium = discovery_item_medium(item);
+            if medium_caps
+                .is_some_and(|caps| self.taken_per_medium.count(medium) >= caps.count(medium))
+            {
+                passed_over += 1;
+                continue;
+            }
+            self.taken_per_medium.add(medium);
+            *taken = true;
+            self.len += 1;
+        }
+        passed_over
+    }
 }
 
 fn sort_personalized_discovery_items(
@@ -1414,6 +1493,10 @@ pub(crate) struct DiscoveryLibraryAffinityProfile {
     /// This is the whole medium law in one field: zero excludes, and the share
     /// caps.
     pub(super) medium_mix: DiscoveryLibraryMediumMix,
+    /// The medium of each owned title, so a watched one can be placed without
+    /// reading it again. One entry per owned title, shared between the
+    /// requests that use a cached profile rather than copied for each.
+    pub(super) title_mediums: Arc<HashMap<String, DiscoveryMedium>>,
     /// Owned titles per original language, per movie, series and anime. An
     /// item in a language the library holds little or none of loses the
     /// standing popularity and ratings would otherwise give it.
