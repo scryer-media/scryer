@@ -12,6 +12,7 @@ import {
 import { buildAppUrl } from "@/lib/runtime-config";
 
 const APP_UPDATE_TOAST_ID = "app-update";
+const APP_UPDATE_CHECK_TIMEOUT_MS = 30 * 1000;
 
 /**
  * Offers a reload once the server runs a newer build than this page. The page
@@ -30,6 +31,8 @@ export function AppUpdatePrompt() {
         check: async () => {
           const response = await fetch(buildAppUrl(BUILD_MANIFEST_PATH), {
             cache: "no-store",
+            // A request that never answers must not stop later checks.
+            signal: AbortSignal.timeout(APP_UPDATE_CHECK_TIMEOUT_MS),
           });
           return response.ok
             ? compareBuild(entryAsset, await response.json())
