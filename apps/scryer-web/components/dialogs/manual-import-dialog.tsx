@@ -210,9 +210,11 @@ function suggestedTargetValue(file: FilePreview): string {
 }
 
 // Below `sm` the four fixed columns are wider than the screen, so each file
-// stacks: checkbox and name, then size and quality, then the target picker.
+// stacks beside its checkbox: name, then size and quality on one line, then
+// the target picker.
 const MOBILE_ROW_CLASS =
-  "max-sm:grid max-sm:grid-cols-[2rem_minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-x-2 max-sm:py-2";
+  "max-sm:grid max-sm:grid-cols-[1.25rem_auto_minmax(0,1fr)] max-sm:items-center max-sm:gap-x-2.5 max-sm:gap-y-2 max-sm:py-3";
+const MOBILE_BAR_BUTTON_CLASS = "max-sm:grow";
 
 const UNASSIGNED = UNASSIGNED_TARGET;
 
@@ -685,7 +687,7 @@ export function ManualImportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="activity-manual-import-dialog"
-        className="sm:max-w-[67.2rem] max-h-[85vh] overflow-y-auto"
+        className="sm:max-w-[67.2rem] max-h-[85vh] overflow-y-auto max-sm:gap-3 max-sm:p-4"
       >
         <DialogHeader>
           <DialogTitle>{t("queue.manualImport")}</DialogTitle>
@@ -763,6 +765,7 @@ export function ManualImportDialog({
                     id="activity-manual-import-select-all"
                     variant="outline"
                     size="sm"
+                    className={MOBILE_BAR_BUTTON_CLASS}
                     onClick={() => setSelectedRows(allRowsSelected(files))}
                   >
                     {t("queue.manualImportSelectAll")}
@@ -771,6 +774,7 @@ export function ManualImportDialog({
                     id="activity-manual-import-select-none"
                     variant="outline"
                     size="sm"
+                    className={MOBILE_BAR_BUTTON_CLASS}
                     onClick={() => setSelectedRows(new Set())}
                     disabled={selectedRows.size === 0}
                   >
@@ -780,6 +784,7 @@ export function ManualImportDialog({
                     id="activity-manual-import-select-invert"
                     variant="outline"
                     size="sm"
+                    className={MOBILE_BAR_BUTTON_CLASS}
                     onClick={() =>
                       setSelectedRows((previous) =>
                         invertedRowSelection(files, previous),
@@ -817,7 +822,7 @@ export function ManualImportDialog({
                   </form>
                   {selectedRows.size > 0 ? (
                     <>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-muted-foreground max-sm:w-full">
                         {t("queue.manualImportSelectedCount", {
                           count: selectedRows.size,
                         })}
@@ -828,6 +833,7 @@ export function ManualImportDialog({
                         id="activity-manual-import-skip-selected"
                         variant="outline"
                         size="sm"
+                        className={MOBILE_BAR_BUTTON_CLASS}
                         onClick={skipSelectedRows}
                       >
                         {t("queue.manualImportSkipSelected")}
@@ -920,7 +926,7 @@ export function ManualImportDialog({
                           file.candidateId,
                         )}
                       >
-                        <TableCell className="max-sm:px-0">
+                        <TableCell className="max-sm:self-start max-sm:p-0 max-sm:pt-0.5">
                           <Checkbox
                             id={selectorId(
                               "activity-manual-import-row-select",
@@ -932,11 +938,11 @@ export function ManualImportDialog({
                             onCheckedChange={() => toggleRow(file.candidateId)}
                           />
                         </TableCell>
-                        <TableCell className="max-sm:col-span-2 max-sm:px-0">
+                        <TableCell className="max-sm:col-span-2 max-sm:p-0">
                           <div className="flex items-start gap-2">
-                            <FileVideo className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/60" />
+                            <FileVideo className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/60 max-sm:hidden" />
                             <div className="min-w-0">
-                              <span className="block break-all font-[family-name:var(--font-code)] text-xs text-card-foreground">
+                              <span className="block font-[family-name:var(--font-code)] text-xs text-card-foreground max-sm:[overflow-wrap:anywhere] sm:break-all">
                                 {file.fileName}
                               </span>
                               {file.videoFacts ? (
@@ -952,14 +958,14 @@ export function ManualImportDialog({
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-right font-[family-name:var(--font-code)] text-xs text-muted-foreground max-sm:col-start-2 max-sm:px-0 max-sm:text-left">
+                        <TableCell className="text-right font-[family-name:var(--font-code)] text-xs text-muted-foreground max-sm:col-start-2 max-sm:p-0 max-sm:text-left">
                           {file.sizeBytes > 0
                             ? formatByteCount(file.sizeBytes, {
                                 fractionDigits: 1,
                               })
                             : "—"}
                         </TableCell>
-                        <TableCell className="text-center max-sm:px-0">
+                        <TableCell className="text-center max-sm:p-0 max-sm:text-left">
                           {file.quality ? (
                             <Badge tone="info" className="px-1.5 text-[10px]">
                               {file.quality}
@@ -970,7 +976,7 @@ export function ManualImportDialog({
                             </span>
                           )}
                         </TableCell>
-                        <TableCell className="max-sm:col-span-full max-sm:px-0">
+                        <TableCell className="max-sm:col-span-2 max-sm:col-start-2 max-sm:p-0">
                           {file.discFolder ? (
                             <ManualDiscFolderSelectionControl
                               folder={file.discFolder}
@@ -1002,7 +1008,7 @@ export function ManualImportDialog({
                           ) : facet === "MOVIE" ? (
                             <select
                               aria-label={file.fileName}
-                              className="rounded border bg-background p-2 text-sm"
+                              className="rounded border bg-background p-2 text-sm max-sm:w-full"
                               value={mappings[file.candidateId] ?? UNASSIGNED}
                               onChange={(event) =>
                                 handleMappingChange(
@@ -1137,7 +1143,7 @@ export function ManualImportDialog({
             <Button
               id="activity-manual-import-apply-suggestions"
               variant="outline"
-              className="mr-auto"
+              className="sm:mr-auto"
               onClick={applySuggestions}
               disabled={importing || loading}
             >
