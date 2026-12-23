@@ -36747,9 +36747,13 @@ type RuleSetPayload {
 	"""
 	exclusiveGroup: String
 	"""
-	Media facets to which the rule set applies.
+	Media facets to which the rule set applies. Empty means every facet, unless `facetsUnreadable` is true.
 	"""
 	appliedFacets: [String!]!
+	"""
+	Whether none of the facets stored for this rule set can be read. It then applies to no facet and cannot be enabled until facets are chosen.
+	"""
+	facetsUnreadable: Boolean!
 	"""
 	Whether the rule set is managed by a trusted pack.
 	"""

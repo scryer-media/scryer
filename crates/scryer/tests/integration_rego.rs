@@ -1172,3 +1172,34 @@ async fn rego_an_unknown_facet_is_refused_and_changes_nothing() {
         json!(["movie"])
     );
 }
+
+#[tokio::test]
+async fn rego_a_rule_with_unreadable_facets_says_its_empty_list_is_not_every_facet() {
+    let ctx = TestContext::new().await;
+    let unreadable =
+        create_rule_with_facets(&ctx, "Unreadable", SIMPLE_BONUS_REGO, &["movie"]).await;
+    let every = create_rule_with_facets(&ctx, "Every facet", SIMPLE_BONUS_REGO, &[]).await;
+    sqlx::query("UPDATE rule_sets SET applied_facets = '[\"unknown\"]' WHERE id = ?")
+        .bind(&unreadable)
+        .execute(&ctx.db.pool)
+        .await
+        .expect("fixture facets are written");
+
+    for (id, facets_unreadable) in [(unreadable, true), (every, false)] {
+        let read = gql(
+            &ctx,
+            "query($id: ID!) { ruleSet(id: $id) { appliedFacets facetsUnreadable enabled } }",
+            json!({ "id": id }),
+        )
+        .await;
+        assert_no_errors(&read);
+        assert_eq!(
+            read["data"]["ruleSet"],
+            json!({
+                "appliedFacets": [],
+                "facetsUnreadable": facets_unreadable,
+                "enabled": !facets_unreadable,
+            })
+        );
+    }
+}

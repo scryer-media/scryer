@@ -36,6 +36,7 @@ import {
   RULE_SET_INITIAL_DRAFT,
   copyRuleSetDraft,
   createRuleSetInput,
+  isMissingRuleSetFacets,
   newScoringRuleBuilderDraft,
   ruleSetDraftFromRecord,
   scoringRuleBuilder,
@@ -881,6 +882,14 @@ export function SettingsRulesContainer({
       setValidationResult({
         valid: false,
         errors: [t("settings.ruleValidationRequired")],
+      });
+      return;
+    }
+
+    if (isMissingRuleSetFacets(ruleSetDraft)) {
+      setValidationResult({
+        valid: false,
+        errors: [t("error.reason.RULE_FACETS_UNREADABLE")],
       });
       return;
     }

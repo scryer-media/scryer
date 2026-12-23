@@ -4924,6 +4924,7 @@ export const ruleSetQuery = `query RuleSet($id: ID!) {
     disabledReason
     exclusiveGroup
     appliedFacets
+    facetsUnreadable
     isManaged
     managedKey
     managedTagFilter

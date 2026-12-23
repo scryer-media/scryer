@@ -57,7 +57,9 @@ Nothing is saved when validation fails.
 - `reason = "RULE_FACETS_UNREADABLE"`: none of the facets stored for this rule
   can be read, so Scryer disabled it. `updateRuleSet` with a non-empty
   `appliedFacets`, then enable. An empty list does not clear it: name all three
-  facets for a rule that applies everywhere.
+  facets for a rule that applies everywhere. `ruleSet` reports this state as
+  `facetsUnreadable: true`; when copying such a rule, ask which facets the copy
+  is for, since an empty list on a new rule means every facet.
 
 ## From testRuleSet
 

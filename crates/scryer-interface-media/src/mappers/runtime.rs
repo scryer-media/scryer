@@ -153,6 +153,7 @@ pub fn from_application_upgrade_status(
 
 pub fn from_rule_set(rs: RuleSet) -> RuleSetPayload {
     RuleSetPayload {
+        facets_unreadable: rs.facets_unreadable(),
         id: rs.id.into(),
         name: rs.name,
         description: rs.description,

@@ -29,8 +29,10 @@ pub struct RuleSetPayload {
     pub disabled_reason: Option<String>,
     /// Other rules with this group cannot be enabled simultaneously.
     pub exclusive_group: Option<String>,
-    /// Media facets to which the rule set applies.
+    /// Media facets to which the rule set applies. Empty means every facet, unless `facetsUnreadable` is true.
     pub applied_facets: Vec<String>,
+    /// Whether none of the facets stored for this rule set can be read. It then applies to no facet and cannot be enabled until facets are chosen.
+    pub facets_unreadable: bool,
     /// Whether the rule set is managed by a trusted pack.
     pub is_managed: bool,
     /// Managed-pack key, or null for user-authored rules.
