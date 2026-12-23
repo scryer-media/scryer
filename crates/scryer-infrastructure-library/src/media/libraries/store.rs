@@ -302,6 +302,39 @@ impl LibraryRepository for LibraryStore {
             .collect()
     }
 
+    async fn unreadable_title_counts_by_root(
+        &self,
+        library_id: &str,
+    ) -> AppResult<HashMap<String, i64>> {
+        // The gaps between the known facets, which the facet index answers
+        // without reading a readable title; `LOWER` then drops the known ones
+        // stored in another case. A row without a library belongs to the
+        // library of the root it names, as in `root_title_counts`.
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT COALESCE(titles.root_folder_id, '') AS root_id, COUNT(*) AS title_count
+               FROM titles
+              WHERE (titles.facet < 'anime'
+                     OR (titles.facet > 'anime' AND titles.facet < 'movie')
+                     OR (titles.facet > 'movie' AND titles.facet < 'series')
+                     OR titles.facet > 'series')
+                AND LOWER(titles.facet) NOT IN ('anime', 'movie', 'series')
+                AND (titles.library_id = {}
+                     OR (titles.library_id IS NULL
+                         AND titles.root_folder_id IN (
+                             SELECT id FROM library_roots WHERE library_id = {})))
+              GROUP BY COALESCE(titles.root_folder_id, '')",
+            &[
+                SqlArg::Text(library_id.to_string()),
+                SqlArg::Text(library_id.to_string()),
+            ],
+        )
+        .await?;
+        rows.into_iter()
+            .map(|row| Ok((row.text("root_id")?, row.i64("title_count")?)))
+            .collect()
+    }
+
     async fn full_hash_backfill_enabled(
         &self,
         library_ids: &[String],
@@ -1383,6 +1416,73 @@ mod tests {
             )
             .await
             .expect_err("a root a title still names cannot be removed");
+    }
+
+    #[tokio::test]
+    async fn unreadable_titles_are_counted_on_the_root_they_name() {
+        let store = test_store().await;
+        let pool = store_pool(&store);
+        create_movie_library(&store, "held-library").await;
+        create_movie_library(&store, "other-library").await;
+        let mut root_ids = Vec::new();
+        for library_id in ["held-library", "other-library"] {
+            let library = store
+                .get_by_id(library_id)
+                .await
+                .expect("lookup")
+                .expect("library exists");
+            root_ids.push(library.roots[0].id.clone());
+        }
+        let [root_id, other_root_id] = root_ids.try_into().expect("two roots");
+        for (id, library_id, root, facet) in [
+            ("readable", Some("held-library"), root_id.as_str(), "movie"),
+            (
+                "other-case",
+                Some("held-library"),
+                root_id.as_str(),
+                "Movie",
+            ),
+            ("held-one", Some("held-library"), root_id.as_str(), "zine"),
+            // No library: it belongs to the library of the root it names.
+            ("held-two", None, root_id.as_str(), "comic"),
+            // Names a root of another library, and is still this library's title.
+            (
+                "strayed",
+                Some("held-library"),
+                other_root_id.as_str(),
+                "book",
+            ),
+            // Names another library's root: it is not that root's title.
+            ("crossed", Some("other-library"), root_id.as_str(), "audio"),
+        ] {
+            sqlx::query(
+                "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+                 VALUES (?1, ?2, ?3, ?1, ?4, ?5)",
+            )
+            .bind(id)
+            .bind(library_id)
+            .bind(root)
+            .bind(facet)
+            .bind(Utc::now().to_rfc3339())
+            .execute(&pool)
+            .await
+            .expect("title should insert");
+        }
+
+        assert_eq!(
+            store
+                .unreadable_title_counts_by_root("held-library")
+                .await
+                .expect("counts read"),
+            HashMap::from([(root_id.clone(), 2), (other_root_id, 1)])
+        );
+        assert_eq!(
+            store
+                .unreadable_title_counts_by_root("movie_default_library")
+                .await
+                .expect("counts read"),
+            HashMap::new()
+        );
     }
 
     /// US4.2, FR-021/FR-078: a root change writes the new path onto the row the

@@ -2265,6 +2265,8 @@ const pl: LocaleDictionary = {
     "Ten folder jest już folderem głównym tej biblioteki. Zachowaj istniejący folder główny zamiast dodawać go ponownie.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Biblioteki wymagają co najmniej jednego folderu głównego.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Tytuł w tej bibliotece lub folderze głównym ma typ mediów, którego ta wersja Scryera nie potrafi odczytać, dlatego nie można go usunąć.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Tytuł w usuwanym folderze głównym jest zajęty przenoszeniem lub usuwaniem. Spróbuj ponownie po zakończeniu.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -13434,6 +13436,8 @@ const pl: LocaleDictionary = {
     "Ta ścieżka jest już skonfigurowana jako folder główny innej biblioteki.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Ta ścieżka nakłada się na własny kosz: nie może ani zawierać kosza, ani znajdować się w nim.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Tytuł w jednym z tych folderów głównych ma typ mediów, którego ta wersja Scryera nie potrafi odczytać, dlatego nie można zmienić folderu głównego.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Zmiana folderu głównego zawsze przenosi pliki; opcja „pliki już tam są” nie jest tu dostępna.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

@@ -2210,6 +2210,8 @@ const tr: LocaleDictionary = {
     "O klasör zaten bu kitaplığın bir kökü. Yeniden eklemek yerine mevcut kökü tutun.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Kitaplıklar en az bir kök klasör gerektirir.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Bu kitaplıktaki veya kökteki bir yapımın medya türünü bu Scryer sürümü okuyamıyor, bu nedenle kaldırılamaz.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Kaldırılan bir kökün altındaki bir yapım taşıma veya silmeyle meşgul. Bitince yeniden deneyin.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -13098,6 +13100,8 @@ const tr: LocaleDictionary = {
     "Bu yol zaten başka bir kitaplığın kökü olarak yapılandırılmış.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Bu yol özel geri dönüşüm kutusuyla çakışıyor: geri dönüşüm kutusunu içermemeli ve onun içinde de olmamalıdır.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Bu köklerden birindeki bir yapımın medya türünü bu Scryer sürümü okuyamıyor, bu nedenle kök değiştirilemez.",
   "rootChange.refusal.root_change_mode_not_supported":
     'Kök değişikliği her zaman dosyaları taşır; "dosyalar zaten orada" seçeneği burada sunulmaz.',
   "rootChange.refusal.root_consolidation_path_not_absolute":

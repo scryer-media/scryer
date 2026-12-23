@@ -9610,6 +9610,8 @@ const zh_TW: LocaleDictionary = {
     "該路徑已被配置為另一個媒體庫的根目錄。",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "該路徑與自訂資源回收筒重疊：它既不能包含資源回收筒，也不能位於其中。",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "這些根目錄之一中有作品的媒體類型無法由此版本的 Scryer 讀取，因此無法更改根目錄。",
   "rootChange.refusal.root_change_mode_not_supported":
     "更改根目錄總是移動檔案；此處不提供“檔案已就位”。",
   "rootChange.refusal.root_consolidation_path_not_absolute": "請填寫絕對路徑。",
@@ -11532,6 +11534,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.LIBRARY_ROOT_ID_REQUIRED":
     "該資料夾已是此媒體庫的根目錄。請保留現有的根目錄，不要再次新增。",
   "error.reason.LIBRARY_ROOT_REQUIRED": "媒體庫至少需要一個根目錄。",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "此媒體庫或根目錄中有作品的媒體類型無法由此版本的 Scryer 讀取，因此無法移除。",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "要移除的根目錄下有作品正在移動或刪除。完成後請再試一次。",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING": "媒體庫掃描已在執行中。",

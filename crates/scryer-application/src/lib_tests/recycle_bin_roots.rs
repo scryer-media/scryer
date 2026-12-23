@@ -392,6 +392,13 @@ impl LibraryRepository for LibraryReadFailsAfterFirstList {
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
         self.inner.root_title_counts().await
     }
+
+    async fn unreadable_title_counts_by_root(
+        &self,
+        library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
+        self.inner.unreadable_title_counts_by_root(library_id).await
+    }
 }
 
 /// Two titles of library A, a second library B, and entries for both titles

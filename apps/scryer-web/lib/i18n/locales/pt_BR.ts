@@ -1729,6 +1729,8 @@ const pt_BR: LocaleDictionary = {
     "Essa pasta já é uma raiz desta biblioteca. Mantenha a raiz existente em vez de adicioná-la de novo.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "As bibliotecas exigem pelo menos uma pasta raiz.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Um título desta biblioteca ou raiz tem um tipo de mídia que esta versão do Scryer não consegue ler, por isso ela não pode ser removida.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Um título em uma raiz que está sendo removida está ocupado com uma movimentação ou exclusão. Tente novamente quando terminar.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -11925,6 +11927,8 @@ const pt_BR: LocaleDictionary = {
     "Esse caminho já está configurado como raiz de outra biblioteca.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Esse caminho se sobrepõe à lixeira personalizada: ele não pode conter a lixeira nem ficar dentro dela.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Um título em uma destas raízes tem um tipo de mídia que esta versão do Scryer não consegue ler, por isso a raiz não pode ser alterada.",
   "rootChange.refusal.root_change_mode_not_supported":
     'Uma mudança de raiz sempre move os arquivos; "os arquivos já estão lá" não é oferecido aqui.',
   "rootChange.refusal.root_consolidation_path_not_absolute":

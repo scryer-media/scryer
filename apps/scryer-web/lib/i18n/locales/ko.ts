@@ -1706,6 +1706,8 @@ const ko: LocaleDictionary = {
     "그 폴더는 이미 이 라이브러리의 루트입니다. 다시 추가하지 말고 기존 루트를 유지하세요.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "라이브러리에는 루트 폴더가 하나 이상 필요합니다.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "이 라이브러리 또는 루트에 이 버전의 Scryer가 읽을 수 없는 미디어 유형의 타이틀이 있어 제거할 수 없습니다.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "제거하려는 루트 아래의 타이틀이 이동 또는 삭제 중입니다. 끝난 후 다시 시도하세요.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -11529,6 +11531,8 @@ const ko: LocaleDictionary = {
     "그 경로는 이미 다른 라이브러리의 루트로 설정되어 있습니다.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "그 경로는 사용자 지정 휴지통과 겹칩니다. 휴지통을 포함하거나 휴지통 안에 있는 경로는 사용할 수 없습니다.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "이 루트 중 하나에 이 버전의 Scryer가 읽을 수 없는 미디어 유형의 타이틀이 있어 루트를 변경할 수 없습니다.",
   "rootChange.refusal.root_change_mode_not_supported":
     "루트 변경은 항상 파일을 옮깁니다. '파일이 이미 있음'은 여기서 제공되지 않습니다.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

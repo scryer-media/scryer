@@ -4131,6 +4131,16 @@ pub trait LibraryRepository: Send + Sync {
     /// title counts toward a root of its own library only. Roots with no
     /// titles are absent.
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>>;
+    /// The number of this library's titles whose stored facet cannot be read,
+    /// keyed by the root they name; the empty key holds those that name none.
+    /// Every title read leaves such a title out, so an operation that moves or
+    /// removes a library or root asks here whether one would be left behind.
+    async fn unreadable_title_counts_by_root(
+        &self,
+        _library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
+        Ok(std::collections::HashMap::new())
+    }
     /// Whether the background full-hash backfill reads each of these
     /// libraries' files, keyed by library id. A library absent from the map
     /// does not exist. Stores without the setting keep the job on.

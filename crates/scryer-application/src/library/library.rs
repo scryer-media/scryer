@@ -1041,6 +1041,10 @@ impl AppUseCase {
         };
         self.refuse_taken_library_slug(&existing.facet, Some(&existing.id), &slug)
             .await?;
+        if !dropped_root_ids.is_empty() {
+            self.refuse_removal_over_unreadable_titles(&existing.id, Some(&dropped_root_ids))
+                .await?;
+        }
         // Every check above runs before anything is removed. A root dropped
         // from the list takes the titles under it out of the catalog; their
         // files stay where they are. The store still refuses a removal that
@@ -1138,7 +1142,39 @@ impl AppUseCase {
             &library.id,
         )
         .await?;
+        self.refuse_removal_over_unreadable_titles(&library.id, None)
+            .await?;
         Ok(library)
+    }
+
+    /// Refuses to remove a library, or the roots `root_ids` names, while it
+    /// holds a title whose facet cannot be read. No title read returns such a
+    /// title, so the removal would leave it naming a library or root that is
+    /// gone.
+    async fn refuse_removal_over_unreadable_titles(
+        &self,
+        library_id: &str,
+        root_ids: Option<&[String]>,
+    ) -> AppResult<()> {
+        let held = self
+            .services
+            .catalog
+            .libraries
+            .unreadable_title_counts_by_root(library_id)
+            .await?
+            .into_iter()
+            .filter(|(root_id, _)| root_ids.is_none_or(|root_ids| root_ids.contains(root_id)))
+            .map(|(_, count)| count)
+            .sum::<i64>();
+        if held == 0 {
+            return Ok(());
+        }
+        Err(AppError::validation_refused(
+            crate::error_reasons::library::HeldLibraryReason::UnreadableTitles.as_str(),
+            format!(
+                "{held} title(s) in this library or root have a media type this version of Scryer cannot read, so it cannot be removed"
+            ),
+        ))
     }
 
     /// Everything a library delete changes, in order, once it is admitted.

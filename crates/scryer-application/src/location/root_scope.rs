@@ -1002,6 +1002,34 @@ pub mod refusal_codes {
         "root_consolidation_destination_root_unavailable";
 }
 
+/// Why the titles a root holds keep a root-scoped operation from starting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RootScopeTitleRefusal {
+    /// A title assigned to the source or destination root has a stored media
+    /// type this version cannot read. FR-023 accounts for every title on the
+    /// root, and this one is in no title read the plan is built from.
+    UnreadableTitles,
+}
+
+impl RootScopeTitleRefusal {
+    pub const ALL: &[Self] = &[Self::UnreadableTitles];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::UnreadableTitles => "root_holds_unreadable_titles",
+        }
+    }
+
+    /// The refusal a wire string names, or `None` for one this version does
+    /// not know.
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|refusal| refusal.as_str() == value)
+    }
+}
+
 /// What the destination path is, as the caller's `stat` found it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DestinationPathState {
@@ -2922,6 +2950,22 @@ mod change_path_tests {
                 .any(|warning| warning.to_lowercase().contains("hardlink")
                     || warning.to_lowercase().contains("link"))
         );
+    }
+}
+
+#[cfg(test)]
+mod title_refusal_tests {
+    use super::RootScopeTitleRefusal;
+
+    #[test]
+    fn title_refusals_convert_to_their_code_and_back() {
+        for refusal in RootScopeTitleRefusal::ALL {
+            assert_eq!(
+                RootScopeTitleRefusal::parse(refusal.as_str()),
+                Some(*refusal)
+            );
+        }
+        assert_eq!(RootScopeTitleRefusal::parse("root_unknown"), None);
     }
 }
 

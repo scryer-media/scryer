@@ -1554,6 +1554,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LIBRARY_ROOT_ID_REQUIRED":
     "该文件夹已是此媒体库的根目录。请保留现有的根目录，不要再次添加。",
   "error.reason.LIBRARY_ROOT_REQUIRED": "媒体库至少需要一个根目录。",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "此媒体库或根目录中有作品的媒体类型无法被此版本的 Scryer 读取，因此无法移除。",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "要移除的根目录下有作品正在移动或删除。完成后请再试一次。",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING": "媒体库扫描已在执行中。",
@@ -10562,6 +10564,8 @@ const zh_CN: LocaleDictionary = {
     "该路径已被配置为另一个媒体库的根目录。",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "该路径与自定义回收站重叠：它既不能包含回收站，也不能位于回收站之内。",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "这些根目录之一中有作品的媒体类型无法被此版本的 Scryer 读取，因此无法更改根目录。",
   "rootChange.refusal.root_change_mode_not_supported":
     "更改根目录总是移动文件；此处不提供“文件已就位”。",
   "rootChange.refusal.root_consolidation_path_not_absolute": "请填写绝对路径。",

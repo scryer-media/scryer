@@ -275,6 +275,13 @@ impl AppUseCase {
             });
         }
 
+        self.refuse_unreadable_titles_on_roots(
+            &library.id,
+            std::iter::once(call.root_id.as_str())
+                .chain(destination_root.iter().map(|root| root.id.as_str())),
+        )
+        .await?;
+
         // One read of the library's titles answers both questions: which titles
         // the operation accounts for (FR-023) and which titles the destination
         // root already holds (FR-024's merge candidates).
@@ -843,6 +850,52 @@ impl AppUseCase {
         warnings.extend(assertions);
 
         Ok(warnings)
+    }
+
+    /// Refuses a root-scoped operation while one of its roots holds a title
+    /// whose facet cannot be read: no title read returns it, so its folder
+    /// would stay behind under a path that is no longer a root, or be planned
+    /// around as if it were free.
+    async fn refuse_unreadable_titles_on_roots(
+        &self,
+        library_id: &str,
+        root_ids: impl Iterator<Item = &str>,
+    ) -> AppResult<()> {
+        let counts = self
+            .services
+            .catalog
+            .libraries
+            .unreadable_title_counts_by_root(library_id)
+            .await?;
+        let held = root_ids
+            .filter_map(|root_id| counts.get(root_id))
+            .sum::<i64>();
+        if held == 0 {
+            return Ok(());
+        }
+        Err(AppError::LocationRootRefused {
+            message: format!(
+                "{held} title(s) under this root have a media type this version of Scryer cannot read, so the root cannot be changed"
+            ),
+            code: crate::location::root_scope::RootScopeTitleRefusal::UnreadableTitles.as_str(),
+        })
+    }
+
+    /// The same refusal for an operation that is about to be resumed: the
+    /// titles its stored plan names may have become unreadable since.
+    pub(super) async fn refuse_resume_over_unreadable_titles(
+        &self,
+        tail: &RootScopeTail,
+    ) -> AppResult<()> {
+        self.refuse_unreadable_titles_on_roots(
+            &tail.library_id,
+            std::iter::once(tail.root_id.as_str()).chain(
+                tail.consolidation
+                    .iter()
+                    .map(|fold| fold.destination_root_id.as_str()),
+            ),
+        )
+        .await
     }
 
     /// FR-028: remove the empty directories the confirmed plan named, and the

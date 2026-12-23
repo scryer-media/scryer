@@ -1729,6 +1729,8 @@ const ja: LocaleDictionary = {
     "そのフォルダーはすでにこのライブラリのルートです。再度追加せず、既存のルートをそのまま使用してください。",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "ライブラリには少なくとも 1 つのルートフォルダーが必要です。",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "このライブラリまたはルートには、このバージョンの Scryer では読み取れないメディアタイプのタイトルがあるため、削除できません。",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "削除するルートの下にあるタイトルが移動中または削除中です。完了してから再試行してください。",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -11818,6 +11820,8 @@ const ja: LocaleDictionary = {
     "そのパスは既に別のライブラリのルートとして設定されています。",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "そのパスはカスタムのごみ箱と重なっています。ごみ箱を含むパスや、ごみ箱の内側にあるパスは使用できません。",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "これらのルートのいずれかに、このバージョンの Scryer では読み取れないメディアタイプのタイトルがあるため、ルートを変更できません。",
   "rootChange.refusal.root_change_mode_not_supported":
     "ルートの変更では常にファイルを移動します。「ファイルはすでにそこにある」はここでは選べません。",
   "rootChange.refusal.root_consolidation_path_not_absolute":

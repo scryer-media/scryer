@@ -404,8 +404,36 @@ pub mod library {
     /// The file name template puts the quality profile token, or the optional group holding it, directly after a dot.
     pub const TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT: &str =
         "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT";
+    /// What a library or root still holds that keeps it from being removed.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum HeldLibraryReason {
+        /// A title of the library, or of the root being removed, has a stored
+        /// media type this version cannot read.
+        UnreadableTitles,
+    }
+
+    impl HeldLibraryReason {
+        pub const ALL: &[Self] = &[Self::UnreadableTitles];
+
+        pub const fn as_str(self) -> &'static str {
+            match self {
+                Self::UnreadableTitles => "LIBRARY_HOLDS_UNREADABLE_TITLES",
+            }
+        }
+
+        /// The reason a wire string names, or `None` for one this version does
+        /// not know.
+        pub fn parse(value: &str) -> Option<Self> {
+            Self::ALL
+                .iter()
+                .copied()
+                .find(|reason| reason.as_str() == value)
+        }
+    }
+
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        HeldLibraryReason::UnreadableTitles.as_str(),
         TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED,
         TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT,
         SCAN_ALREADY_RUNNING,

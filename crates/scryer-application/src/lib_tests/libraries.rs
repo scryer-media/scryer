@@ -3661,7 +3661,7 @@ async fn library_default_tags_are_given_to_new_titles_and_follow_the_registry() 
 
 /// Every directory and file under `root`, sorted, with file bytes, so a test
 /// can prove a catalog edit left the disk exactly as it was.
-fn root_removal_disk_snapshot(root: &std::path::Path) -> Vec<(String, Option<Vec<u8>>)> {
+pub(super) fn root_removal_disk_snapshot(root: &std::path::Path) -> Vec<(String, Option<Vec<u8>>)> {
     fn walk(
         base: &std::path::Path,
         dir: &std::path::Path,
@@ -4613,4 +4613,76 @@ async fn movie_monitor_specials_are_refused_with_the_movie_reason() {
         library_error.validation_reason(),
         Some(crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES)
     );
+}
+
+/// A title whose facet cannot be read is in no title read, so a root that
+/// holds one cannot be dropped, and the refusal comes before the readable
+/// titles beside it are taken out of the catalog.
+#[tokio::test]
+async fn a_root_holding_an_unreadable_title_is_not_dropped_and_loses_no_title() {
+    let mut fixture = RootRemovalFixture::new().await;
+    let readable = fixture.app.clone();
+    let before = root_removal_disk_snapshot(fixture.temp.path());
+    fixture.app = with_unreadable_title(&readable, &fixture.library_id, &fixture.root_a_id).await;
+
+    let error = fixture
+        .app
+        .update_library_with_outcome(
+            &fixture.user,
+            &fixture.library_id,
+            None,
+            Some(fixture.only_root_b()),
+            Some(vec![fixture.root_a_id.clone()]),
+            None,
+        )
+        .await
+        .expect_err("the root still holds a title");
+    assert_eq!(
+        error.validation_reason(),
+        Some("LIBRARY_HOLDS_UNREADABLE_TITLES")
+    );
+    fixture.assert_nothing_removed(&before).await;
+
+    // One on the root that stays does not hold the other.
+    fixture.app = with_unreadable_title(&readable, &fixture.library_id, &fixture.root_b_id).await;
+    let updated = fixture
+        .app
+        .update_library_with_outcome(
+            &fixture.user,
+            &fixture.library_id,
+            None,
+            Some(fixture.only_root_b()),
+            Some(vec![fixture.root_a_id.clone()]),
+            None,
+        )
+        .await
+        .expect("root A holds no unreadable title");
+    assert_eq!(updated.removed_title_count, 2);
+    assert_eq!(root_removal_disk_snapshot(fixture.temp.path()), before);
+}
+
+#[tokio::test]
+async fn a_library_holding_an_unreadable_title_is_not_deleted() {
+    // The empty id is a title that names no root of the library.
+    for on_a_root in [true, false] {
+        let mut fixture = RootRemovalFixture::new().await;
+        let before = root_removal_disk_snapshot(fixture.temp.path());
+        let root_id = if on_a_root {
+            fixture.root_a_id.clone()
+        } else {
+            String::new()
+        };
+        fixture.app = with_unreadable_title(&fixture.app, &fixture.library_id, &root_id).await;
+
+        let error = fixture
+            .app
+            .start_delete_library_job(&fixture.user, &fixture.library_id)
+            .await
+            .expect_err("the library still holds a title");
+        assert_eq!(
+            error.validation_reason(),
+            Some("LIBRARY_HOLDS_UNREADABLE_TITLES")
+        );
+        fixture.assert_nothing_removed(&before).await;
+    }
 }

@@ -1726,6 +1726,8 @@ const de: LocaleDictionary = {
     "Dieser Ordner ist bereits ein Stammordner dieser Bibliothek. Behalte den vorhandenen Stammordner, statt ihn erneut hinzuzufügen.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Bibliotheken benötigen mindestens einen Stammordner.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Ein Titel in dieser Bibliothek oder diesem Stammordner hat einen Medientyp, den diese Scryer-Version nicht lesen kann, daher ist das Entfernen nicht möglich.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Ein Titel unter einem zu entfernenden Stammordner wird gerade verschoben oder gelöscht. Versuche es erneut, wenn das abgeschlossen ist.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -11949,6 +11951,8 @@ const de: LocaleDictionary = {
     "Dieser Pfad ist bereits als Stammordner einer anderen Bibliothek konfiguriert.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Dieser Pfad überschneidet sich mit dem benutzerdefinierten Papierkorb: Er darf den Papierkorb weder enthalten noch darin liegen.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Ein Titel in einem dieser Stammordner hat einen Medientyp, den diese Scryer-Version nicht lesen kann, daher kann der Stammordner nicht geändert werden.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Bei einem Stammordnerwechsel werden die Dateien immer verschoben; „Dateien sind bereits dort“ wird hier nicht angeboten.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

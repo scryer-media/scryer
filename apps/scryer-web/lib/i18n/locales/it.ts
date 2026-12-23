@@ -1725,6 +1725,8 @@ const it: LocaleDictionary = {
     "Questa cartella è già una radice di questa libreria. Mantieni la radice esistente invece di aggiungerla di nuovo.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Le librerie richiedono almeno una cartella radice.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Un titolo in questa libreria o radice ha un tipo di media che questa versione di Scryer non riesce a leggere, quindi non è possibile rimuoverla.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Un titolo sotto una radice in rimozione è occupato da uno spostamento o da un'eliminazione. Riprova al termine.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -11953,6 +11955,8 @@ const it: LocaleDictionary = {
     "Quel percorso è già configurato come radice di un'altra libreria.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Quel percorso si sovrappone al cestino personalizzato: non deve contenere il cestino né trovarsi al suo interno.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Un titolo in una di queste radici ha un tipo di media che questa versione di Scryer non riesce a leggere, quindi la radice non può essere cambiata.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Un cambio di radice sposta sempre i file; «i file sono già lì» non è disponibile qui.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

@@ -2235,6 +2235,8 @@ const sr: LocaleDictionary = {
     "Та фасцикла је већ коренска фасцикла ове библиотеке. Задржите постојећу уместо да је поново додајете.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Библиотеке захтевају бар једну коренску фасциклу.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Наслов у овој библиотеци или коренској фасцикли има врсту медија коју ова верзија Scryer-а не може да прочита, па уклањање није могуће.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Наслов у коренској фасцикли која се уклања заузет је премештањем или брисањем. Покушајте поново када се то заврши.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -13312,6 +13314,8 @@ const sr: LocaleDictionary = {
     "Та путања је већ подешена као коренска фасцикла друге библиотеке.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Та путања се преклапа са прилагођеном корпом за отпатке: не сме да садржи корпу нити да буде у њој.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Наслов у једној од ових коренских фасцикли има врсту медија коју ова верзија Scryer-а не може да прочита, па коренска фасцикла не може да се промени.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Промена коренске фасцикле увек премешта датотеке; „датотеке су већ тамо“ се овде не нуди.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

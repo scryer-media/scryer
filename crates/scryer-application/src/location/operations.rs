@@ -1044,6 +1044,12 @@ impl AppUseCase {
             return Ok(LocationResumeDecision::not_resumable(reason));
         }
 
+        // Nothing has been reopened or moved yet, so the operation stays as it
+        // was found and can be resumed by a version that reads every title.
+        if let Some(tail) = plan.root_change.as_ref() {
+            self.refuse_resume_over_unreadable_titles(tail).await?;
+        }
+
         // A retry reopens the terminal row now that every refusal is behind
         // it: the runner refuses a terminal operation before it does anything,
         // and Activity should show the reopened row as queued rather than as

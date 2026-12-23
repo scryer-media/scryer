@@ -1729,6 +1729,8 @@ const es: LocaleDictionary = {
     "Esa carpeta ya es una raíz de esta biblioteca. Conserva la raíz existente en lugar de volver a añadirla.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Las bibliotecas requieren al menos una carpeta raíz.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Un título de esta biblioteca o raíz tiene un tipo de medio que esta versión de Scryer no puede leer, así que no se puede quitar.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Un título de una raíz que se está quitando está ocupado con un traslado o una eliminación. Inténtalo de nuevo cuando termine.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -12005,6 +12007,8 @@ const es: LocaleDictionary = {
     "Esa ruta ya está configurada como raíz de otra biblioteca.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Esa ruta se superpone con la papelera de reciclaje personalizada: no puede contener la papelera ni estar dentro de ella.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Un título de una de estas raíces tiene un tipo de medio que esta versión de Scryer no puede leer, así que la raíz no se puede cambiar.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Un cambio de raíz siempre mueve los archivos; «los archivos ya están ahí» no se ofrece aquí.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

@@ -2242,6 +2242,8 @@ const da: LocaleDictionary = {
     "Den mappe er allerede en rodmappe i dette bibliotek. Behold den eksisterende rodmappe i stedet for at tilføje den igen.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Biblioteker kræver mindst én rodmappe.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "En titel i dette bibliotek eller denne rodmappe har en medietype, som denne version af Scryer ikke kan læse, så det kan ikke fjernes.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "En titel under en rodmappe, der fjernes, er optaget af en flytning eller sletning. Prøv igen, når den er færdig.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -13312,6 +13314,8 @@ const da: LocaleDictionary = {
     "Den sti er allerede konfigureret som rod i et andet bibliotek.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Den sti overlapper den brugerdefinerede papirkurv: den må hverken indeholde papirkurven eller ligge inden i den.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "En titel i en af disse rødder har en medietype, som denne version af Scryer ikke kan læse, så roden kan ikke ændres.",
   "rootChange.refusal.root_change_mode_not_supported":
     "En ændring af rod flytter altid filerne; »filerne er der allerede« tilbydes ikke her.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

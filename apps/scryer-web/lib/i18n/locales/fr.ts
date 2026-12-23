@@ -1724,6 +1724,8 @@ const fr: LocaleDictionary = {
     "Ce dossier est déjà une racine de cette bibliothèque. Conservez la racine existante au lieu de l'ajouter de nouveau.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Les bibliothèques nécessitent au moins un dossier racine.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Un titre de cette bibliothèque ou de cette racine a un type de média que cette version de Scryer ne peut pas lire ; le retrait est donc impossible.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Un titre situé sous une racine en cours de retrait est occupé par un déplacement ou une suppression. Réessayez une fois l'opération terminée.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -12045,6 +12047,8 @@ const fr: LocaleDictionary = {
     "Ce chemin est déjà configuré comme racine d'une autre bibliothèque.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Ce chemin chevauche la corbeille personnalisée : il ne doit ni contenir la corbeille ni se trouver à l'intérieur.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Un titre de l'une de ces racines a un type de média que cette version de Scryer ne peut pas lire ; la racine ne peut donc pas être modifiée.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Un changement de racine déplace toujours les fichiers ; « les fichiers sont déjà là » n'est pas proposé ici.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

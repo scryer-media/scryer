@@ -2219,6 +2219,8 @@ const en: LocaleDictionary = {
     "That folder is already a root of this library. Keep the existing root instead of adding it again.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Libraries require at least one root folder.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "A title in this library or root has a media type this version of Scryer cannot read, so it cannot be removed.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "A title under a root being removed is busy with a move or a deletion. Try again when it finishes.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -13065,6 +13067,8 @@ const en: LocaleDictionary = {
     "That path is already configured as a root of another library.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "That path overlaps the custom recycle bin: it must neither contain the recycle bin nor sit inside it.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "A title in one of these roots has a media type this version of Scryer cannot read, so the root cannot be changed.",
   "rootChange.refusal.root_change_mode_not_supported":
     'A root change always moves the files; "files are already there" is not offered here.',
   "rootChange.refusal.root_consolidation_path_not_absolute":

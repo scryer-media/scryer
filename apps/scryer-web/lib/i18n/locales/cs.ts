@@ -10579,6 +10579,8 @@ const cs: LocaleDictionary = {
     "Tato cesta je už nastavena jako kořen jiné knihovny.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Tato cesta se překrývá s vlastním košem: nesmí ho obsahovat ani v něm ležet.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Titul v jednom z těchto kořenů má typ média, který tato verze Scryeru nedokáže přečíst, proto kořen nelze změnit.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Změna kořene vždy soubory přesune; možnost „soubory už tam jsou“ zde není nabízena.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -12664,6 +12666,8 @@ const cs: LocaleDictionary = {
     "Tato složka už je kořenovou složkou této knihovny. Ponechte stávající kořenovou složku místo jejího opětovného přidání.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Knihovny vyžadují alespoň jednu kořenovou složku.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Titul v této knihovně nebo kořenové složce má typ média, který tato verze Scryeru nedokáže přečíst, proto ji nelze odebrat.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Titul v odebírané kořenové složce se právě přesouvá nebo maže. Zkuste to znovu po dokončení.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING": "Skenování knihovny už probíhá.",

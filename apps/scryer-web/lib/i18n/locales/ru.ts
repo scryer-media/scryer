@@ -6599,6 +6599,8 @@ const ru: LocaleDictionary = {
     "Этот путь уже настроен как корень другой библиотеки.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Этот путь пересекается с пользовательской корзиной: он не должен содержать корзину или находиться внутри неё.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "У тайтла в одном из этих корней тип медиа, который эта версия Scryer не может прочитать, поэтому корень нельзя сменить.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Смена корня всегда перемещает файлы; вариант «файлы уже на месте» здесь не предлагается.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -9461,6 +9463,8 @@ const ru: LocaleDictionary = {
     "Эта папка уже является корневой папкой библиотеки. Оставьте существующую корневую папку вместо повторного добавления.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Для библиотеки требуется хотя бы одна корневая папка.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "У тайтла в этой библиотеке или корневой папке тип медиа, который эта версия Scryer не может прочитать, поэтому удаление невозможно.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Тайтл в удаляемой корневой папке занят перемещением или удалением. Повторите попытку после его завершения.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":

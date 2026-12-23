@@ -2238,6 +2238,8 @@ const fi: LocaleDictionary = {
     "Kansio on jo tämän kirjaston juuri. Säilytä olemassa oleva juuri lisäämättä sitä uudelleen.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Kirjastoilla on oltava vähintään yksi juurikansio.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Tässä kirjastossa tai juuressa on nimike, jonka mediatyyppiä tämä Scryer-versio ei osaa lukea, joten sitä ei voi poistaa.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Poistettavan juuren alla oleva nimike on varattu siirron tai poiston vuoksi. Yritä uudelleen, kun se on valmis.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -13271,6 +13273,8 @@ const fi: LocaleDictionary = {
     "Tämä polku on jo määritetty toisen kirjaston juureksi.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Tämä polku menee päällekkäin mukautetun roskakorin kanssa: se ei saa sisältää roskakoria eikä olla sen sisällä.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Yhdessä näistä juurista on nimike, jonka mediatyyppiä tämä Scryer-versio ei osaa lukea, joten juurta ei voi vaihtaa.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Juuren vaihto siirtää aina tiedostot; ”tiedostot ovat jo siellä” ei ole tässä tarjolla.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

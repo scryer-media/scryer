@@ -2271,6 +2271,8 @@ const ro: LocaleDictionary = {
     "Acel folder este deja o rădăcină a acestei biblioteci. Păstrați rădăcina existentă în loc să o adăugați din nou.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Bibliotecile necesită cel puțin un folder rădăcină.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Un titlu din această bibliotecă sau rădăcină are un tip media pe care această versiune de Scryer nu îl poate citi, așa că nu poate fi eliminată.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Un titlu de sub o rădăcină care este eliminată este ocupat cu o mutare sau o ștergere. Încercați din nou după ce se termină.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -13562,6 +13564,8 @@ const ro: LocaleDictionary = {
     "Acea cale este deja configurată ca rădăcină a altei biblioteci.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Acea cale se suprapune cu coșul de reciclare personalizat: nu trebuie nici să conțină coșul de reciclare, nici să se afle în el.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Un titlu dintr-una dintre aceste rădăcini are un tip media pe care această versiune de Scryer nu îl poate citi, așa că rădăcina nu poate fi schimbată.",
   "rootChange.refusal.root_change_mode_not_supported":
     "O schimbare de rădăcină mută întotdeauna fișierele; „fișierele sunt deja acolo” nu este oferit aici.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

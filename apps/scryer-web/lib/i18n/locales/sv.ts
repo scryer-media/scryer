@@ -2244,6 +2244,8 @@ const sv: LocaleDictionary = {
   "error.reason.LIBRARY_ROOT_ID_REQUIRED":
     "Den mappen är redan en rot i det här biblioteket. Behåll den befintliga roten i stället för att lägga till den igen.",
   "error.reason.LIBRARY_ROOT_REQUIRED": "Bibliotek kräver minst en rotmapp.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "En titel i det här biblioteket eller den här roten har en medietyp som den här versionen av Scryer inte kan läsa, så det går inte att ta bort.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "En titel under en rot som tas bort är upptagen med en flytt eller en radering. Försök igen när den är klar.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -13348,6 +13350,8 @@ const sv: LocaleDictionary = {
     "Den sökvägen är redan konfigurerad som rot i ett annat bibliotek.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Den sökvägen överlappar den anpassade papperskorgen: den får varken innehålla papperskorgen eller ligga inuti den.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "En titel i en av de här rötterna har en medietyp som den här versionen av Scryer inte kan läsa, så roten kan inte bytas.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Ett rotbyte flyttar alltid filerna; ”filerna finns redan där” erbjuds inte här.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

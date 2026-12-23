@@ -2240,6 +2240,8 @@ const uk: LocaleDictionary = {
     "Ця папка вже є кореневою для цієї бібліотеки. Залиште наявну кореневу папку, замість додавати її знову.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Бібліотеки потребують принаймні однієї кореневої папки.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Тайтл у цій бібліотеці або кореневій папці має тип медіа, який ця версія Scryer не може прочитати, тому вилучення неможливе.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Тайтл у кореневій папці, що вилучається, зайнятий переміщенням або видаленням. Спробуйте знову після завершення.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -13339,6 +13341,8 @@ const uk: LocaleDictionary = {
     "Цей шлях уже налаштовано як кореневу папку іншої бібліотеки.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Цей шлях перетинається з власним кошиком: він не повинен ні містити кошик, ні бути всередині нього.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Тайтл в одній із цих кореневих папок має тип медіа, який ця версія Scryer не може прочитати, тому кореневу папку не можна змінити.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Зміна кореневої папки завжди переміщує файли; варіант «файли вже там» тут не пропонується.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

@@ -2255,6 +2255,8 @@ const hu: LocaleDictionary = {
     "Ez a mappa már gyökere ennek a könyvtárnak. Az újbóli hozzáadás helyett tartsa meg a meglévő gyökeret.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "A könyvtárakhoz legalább egy gyökérmappa szükséges.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Ebben a könyvtárban vagy gyökérben van egy cím, amelynek médiatípusát a Scryer ezen verziója nem tudja beolvasni, ezért nem távolítható el.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Az eltávolítandó gyökér alatt egy cím áthelyezés vagy törlés miatt foglalt. Próbálja újra, ha az befejeződött.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -13323,6 +13325,8 @@ const hu: LocaleDictionary = {
     "Ez az útvonal már egy másik könyvtár gyökereként van beállítva.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Ez az útvonal átfedésben van az egyéni lomtárral: sem nem tartalmazhatja a lomtárat, sem nem lehet azon belül.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "E gyökerek egyikében van egy cím, amelynek médiatípusát a Scryer ezen verziója nem tudja beolvasni, ezért a gyökér nem módosítható.",
   "rootChange.refusal.root_change_mode_not_supported":
     "A gyökérmódosítás mindig áthelyezi a fájlokat; a „fájlok már ott vannak” lehetőség itt nem érhető el.",
   "rootChange.refusal.root_consolidation_path_not_absolute":

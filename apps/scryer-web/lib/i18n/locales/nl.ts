@@ -1713,6 +1713,8 @@ const nl: LocaleDictionary = {
     "Die map is al een hoofdmap van deze bibliotheek. Behoud de bestaande hoofdmap in plaats van hem opnieuw toe te voegen.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Bibliotheken hebben minstens één hoofdmap nodig.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Een titel in deze bibliotheek of hoofdmap heeft een mediatype dat deze versie van Scryer niet kan lezen, dus verwijderen is niet mogelijk.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Een titel in een hoofdmap die wordt verwijderd, is bezig met een verplaatsing of verwijdering. Probeer het opnieuw zodra die klaar is.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -13777,6 +13779,8 @@ const nl: LocaleDictionary = {
     "Voegt de tag needs-review toe aan alles wat meer dan een jaar geleden is geïmporteerd, zodat een persoon kan beslissen wat ermee moet. Er wordt niets verwijderd.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Dat pad overlapt met de aangepaste prullenbak: het mag de prullenbak niet bevatten en er ook niet in liggen.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Een titel in een van deze hoofdmappen heeft een mediatype dat deze versie van Scryer niet kan lezen, dus de hoofdmap kan niet worden gewijzigd.",
   "rootChange.refusal.root_change_mode_not_supported":
     'Een hoofdmapwijziging verplaatst altijd de bestanden; "bestanden staan er al" wordt hier niet aangeboden.',
   "rootChange.refusal.root_consolidation_path_not_absolute":
