@@ -4145,10 +4145,8 @@ pub trait LibraryRepository: Send + Sync {
     /// removes a library or root asks here whether one would be left behind.
     async fn unreadable_title_counts_by_root(
         &self,
-        _library_id: &str,
-    ) -> AppResult<std::collections::HashMap<String, i64>> {
-        Ok(std::collections::HashMap::new())
-    }
+        library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>>;
     /// Whether the background full-hash backfill reads each of these
     /// libraries' files, keyed by library id. A library absent from the map
     /// does not exist. Stores without the setting keep the job on.

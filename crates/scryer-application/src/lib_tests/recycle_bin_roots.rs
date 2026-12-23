@@ -48,6 +48,13 @@ impl LibraryRepository for UnreadableLibraryRepo {
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
         Err(unreadable())
     }
+
+    async fn unreadable_title_counts_by_root(
+        &self,
+        _library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
+        Err(unreadable())
+    }
 }
 
 struct Fixture {
