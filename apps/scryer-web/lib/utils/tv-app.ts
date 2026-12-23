@@ -266,6 +266,8 @@ export type TvSeason = {
   collectionType: string;
   collectionIndex: string;
   label: string | null;
+  /** The season's own poster; null when it has none. */
+  posterUrl?: string | null;
   monitored: boolean;
   episodesOnDisk: number | null;
   episodesExpected: number | null;

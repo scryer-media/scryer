@@ -7527,6 +7527,7 @@ export const tvTitleQuery = `query TvTitle($id: ID!, $withFiles: Boolean!, $with
       collectionType
       collectionIndex
       label
+      posterUrl
       monitored
       episodesOnDisk
       episodesExpected

@@ -23,6 +23,7 @@ import { tvTitleQuery } from "@/lib/graphql/queries";
 import type { AuthUser } from "@/lib/hooks/use-auth";
 import { canManageOverviewTitle } from "@/lib/hooks/use-title-overview-access";
 import { formatBytes } from "@/lib/utils/activity-utils";
+import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import {
   fileNameOf,
   tvBadges,
@@ -412,23 +413,29 @@ export function TvTitleScreen({
                       });
                     }}
                   >
-                    <span className="tva-season-name">
-                      {number != null
-                        ? t("title.seasonNumber", { number })
-                        : season.label?.trim() || t("tvApp.specials")}
-                      {season.monitored ? null : (
-                        <EyeOff size={26} aria-hidden="true" />
-                      )}
-                    </span>
-                    <span className="tva-bar">
-                      <i>
-                        <b
-                          style={{
-                            width: `${expected > 0 ? Math.min(100, (have / expected) * 100) : 0}%`,
-                          }}
-                        />
-                      </i>
-                      {expected > 0 ? `${have} / ${expected}` : null}
+                    <SeasonArt
+                      url={season.posterUrl}
+                      fallback={title.posterUrl}
+                    />
+                    <span className="tva-season-body">
+                      <span className="tva-season-name">
+                        {number != null
+                          ? t("title.seasonNumber", { number })
+                          : season.label?.trim() || t("tvApp.specials")}
+                        {season.monitored ? null : (
+                          <EyeOff size={26} aria-hidden="true" />
+                        )}
+                      </span>
+                      <span className="tva-bar">
+                        <i>
+                          <b
+                            style={{
+                              width: `${expected > 0 ? Math.min(100, (have / expected) * 100) : 0}%`,
+                            }}
+                          />
+                        </i>
+                        {expected > 0 ? `${have} / ${expected}` : null}
+                      </span>
                     </span>
                   </Choice>
                 );
@@ -465,5 +472,34 @@ export function TvTitleScreen({
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * A season card's poster: the season's own, the show's when the season has
+ * none or its image fails, and nothing when neither loads.
+ */
+function SeasonArt({
+  url,
+  fallback,
+}: {
+  url: string | null | undefined;
+  fallback: string | null | undefined;
+}) {
+  const [failed, setFailed] = React.useState<readonly string[]>([]);
+  const src = [url, fallback]
+    .map((each) => selectPosterVariantUrl(each, "w250"))
+    .find((each) => each && !failed.includes(each));
+  if (!src) return null;
+  return (
+    <img
+      key={src}
+      className="tva-season-art"
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed((seen) => [...seen, src])}
+    />
   );
 }

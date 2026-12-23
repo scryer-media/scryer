@@ -652,16 +652,31 @@
 
 .tva-stage .tva-season {
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  width: 333px;
+  width: 400px;
   height: 160px;
   flex-shrink: 0;
-  padding: 24px 26px;
+  padding: 0;
+  overflow: hidden;
   border-radius: 18px;
   background: rgba(12, 20, 40, 0.86);
   border: 1px solid var(--tvs-line);
   scroll-margin: 60px 96px 60px 24px;
+}
+
+.tva-season-art {
+  width: 106px;
+  height: 100%;
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.tva-season-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 24px 26px;
 }
 
 .tva-season-name {
