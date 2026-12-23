@@ -16,7 +16,7 @@ use scryer_application::external_import::{
     DetectedProwlarrIndexer, ExternalArrClient,
 };
 use scryer_application::{
-    ANIME_MONITOR_SPECIALS_KEY, AppError, CHOWN_GROUP_KEY, ExternalIdHint, ExternalIdProvider,
+    AppError, CHOWN_GROUP_KEY, ExternalIdHint, ExternalIdProvider,
     ExternalImportArrSourceKind as AppArrSourceKind, ExternalImportArrSourceSeriesEntry,
     ExternalImportArrSourceWarmupResult, ExternalImportLibrarySettingsAutoApplyDraft,
     ExternalImportMonitorEpisodeEntry, ExternalImportMonitorMovieEntry,
@@ -28,12 +28,11 @@ use scryer_application::{
     ExternalImportSetupSecretDraftInput as AppExternalImportSetupSecretDraftInput,
     ExternalImportSetupSecretDraftSaveResult, ExternalImportSetupSecretInstanceKind,
     ExternalImportSetupSecretOverrideDraft, FOLDER_CHMOD_KEY, LibraryScanHint,
-    LibraryScanHintFacet, LibraryScanHintSet, LibraryScanHintSource, NFO_WRITE_ON_IMPORT_ANIME_KEY,
-    NFO_WRITE_ON_IMPORT_MOVIE_KEY, NFO_WRITE_ON_IMPORT_SERIES_KEY,
-    PLEXMATCH_WRITE_ON_IMPORT_ANIME_KEY, PLEXMATCH_WRITE_ON_IMPORT_SERIES_KEY,
+    LibraryScanHintFacet, LibraryScanHintSet, LibraryScanHintSource, MetadataEntity,
     QUALITY_PROFILE_ID_KEY, RENAME_ENABLED_KEY, REQUEST_QUALITY_PROFILE_IDS_KEY,
-    SERIES_MONITOR_SPECIALS_KEY, SET_PERMISSIONS_LINUX_KEY, library_scan_file_full_path_key,
-    library_scan_file_leaf_key, library_scan_folder_full_path_key, library_scan_folder_leaf_key,
+    SET_PERMISSIONS_LINUX_KEY, facet_definition, facet_definitions,
+    library_scan_file_full_path_key, library_scan_file_leaf_key, library_scan_folder_full_path_key,
+    library_scan_folder_leaf_key,
 };
 use scryer_domain::{AppPermission, MediaFacet, NewDownloadClientConfig, NewIndexerConfig};
 use serde::{Serialize, de::DeserializeOwned};
@@ -173,10 +172,9 @@ fn apply_chunk_writer(
     facet: MediaFacet,
     chunk_index: i32,
 ) -> SnapshotChunkWriter {
-    let kind = if facet == MediaFacet::Movie {
-        ExternalImportMonitorSnapshotEntryKind::Movie
-    } else {
-        ExternalImportMonitorSnapshotEntryKind::Series
+    let kind = match facet_definition(&facet).metadata_entity {
+        MetadataEntity::Movie => ExternalImportMonitorSnapshotEntryKind::Movie,
+        MetadataEntity::Series => ExternalImportMonitorSnapshotEntryKind::Series,
     };
     let mut writer = SnapshotChunkWriter::new(
         app.clone(),
@@ -361,10 +359,20 @@ async fn clear_external_import_monitor_apply_targets(
     app: &scryer_application::AppUseCase,
     actor: &scryer_domain::User,
 ) -> scryer_application::AppResult<()> {
-    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
-        clear_external_import_monitor_apply_target(app, actor, facet).await?;
+    for definition in facet_definitions() {
+        clear_external_import_monitor_apply_target(app, actor, definition.facet.clone()).await?;
     }
     Ok(())
+}
+
+/// Whether titles of the facet come from the source: Radarr manages films and
+/// Sonarr manages series.
+fn source_manages_facet(kind: AppArrSourceKind, facet: &MediaFacet) -> bool {
+    let managed = match kind {
+        AppArrSourceKind::Radarr => MetadataEntity::Movie,
+        AppArrSourceKind::Sonarr => MetadataEntity::Series,
+    };
+    facet_definition(facet).metadata_entity == managed
 }
 
 fn app_arr_source_kind(kind: ExternalArrSourceKind) -> AppArrSourceKind {
@@ -818,7 +826,7 @@ fn record_series_setting_sample(
             .or_insert(0) += 1;
     }
     // Sonarr's season 0 monitored flag is what Monitor specials carries.
-    if mapping.facet != MediaFacet::Movie
+    if monitors_specials(&mapping.facet)
         && let Some(season_zero) = series
             .seasons
             .iter()
@@ -868,7 +876,11 @@ fn derive_external_import_library_setting_applications(
             true,
             false,
         );
-        if accumulator.facet != MediaFacet::Movie {
+        if facet_definition(&accumulator.facet)
+            .settings
+            .plexmatch_write_on_import_key
+            .is_some()
+        {
             push_bool_consensus_application(
                 &mut applications,
                 accumulator,
@@ -1139,11 +1151,19 @@ fn push_quality_profile_application(
     ));
 }
 
+/// Whether libraries of the facet have a Monitor specials setting.
+fn monitors_specials(facet: &MediaFacet) -> bool {
+    facet_definition(facet)
+        .settings
+        .monitor_specials_key
+        .is_some()
+}
+
 fn push_monitor_specials_application(
     applications: &mut Vec<ExternalImportLibrarySettingApplicationPayload>,
     accumulator: &ExternalImportLibrarySettingAccumulator,
 ) {
-    if accumulator.facet == MediaFacet::Movie
+    if !monitors_specials(&accumulator.facet)
         || accumulator.monitor_specials_total < EXTERNAL_IMPORT_DERIVED_SETTING_MIN_SAMPLE
     {
         return;
@@ -1482,18 +1502,13 @@ fn external_import_application_setting_key_name(
     setting: ExternalImportLibrarySettingKey,
     facet: MediaFacet,
 ) -> Option<&'static str> {
+    let settings = &facet_definition(&facet).settings;
     match setting {
         ExternalImportLibrarySettingKey::RenameEnabled => Some(RENAME_ENABLED_KEY),
-        ExternalImportLibrarySettingKey::NfoWriteOnImport => Some(match facet {
-            MediaFacet::Movie => NFO_WRITE_ON_IMPORT_MOVIE_KEY,
-            MediaFacet::Series => NFO_WRITE_ON_IMPORT_SERIES_KEY,
-            MediaFacet::Anime => NFO_WRITE_ON_IMPORT_ANIME_KEY,
-        }),
-        ExternalImportLibrarySettingKey::PlexmatchWriteOnImport => match facet {
-            MediaFacet::Movie => None,
-            MediaFacet::Series => Some(PLEXMATCH_WRITE_ON_IMPORT_SERIES_KEY),
-            MediaFacet::Anime => Some(PLEXMATCH_WRITE_ON_IMPORT_ANIME_KEY),
-        },
+        ExternalImportLibrarySettingKey::NfoWriteOnImport => Some(settings.nfo_write_on_import_key),
+        ExternalImportLibrarySettingKey::PlexmatchWriteOnImport => {
+            settings.plexmatch_write_on_import_key
+        }
         ExternalImportLibrarySettingKey::SetPermissionsLinux => Some(SET_PERMISSIONS_LINUX_KEY),
         ExternalImportLibrarySettingKey::FolderChmod => Some(FOLDER_CHMOD_KEY),
         ExternalImportLibrarySettingKey::ChownGroup => Some(CHOWN_GROUP_KEY),
@@ -1501,11 +1516,7 @@ fn external_import_application_setting_key_name(
         ExternalImportLibrarySettingKey::RequestQualityProfileIds => {
             Some(REQUEST_QUALITY_PROFILE_IDS_KEY)
         }
-        ExternalImportLibrarySettingKey::MonitorSpecials => match facet {
-            MediaFacet::Movie => None,
-            MediaFacet::Series => Some(SERIES_MONITOR_SPECIALS_KEY),
-            MediaFacet::Anime => Some(ANIME_MONITOR_SPECIALS_KEY),
-        },
+        ExternalImportLibrarySettingKey::MonitorSpecials => settings.monitor_specials_key,
         ExternalImportLibrarySettingKey::RenameTemplate
         | ExternalImportLibrarySettingKey::FolderTemplate
         | ExternalImportLibrarySettingKey::RequiredAudioLanguages => None,
@@ -2389,17 +2400,15 @@ impl ExternalImportMutations {
                             ),
                         )));
                     }
-                    match (kind, &facet) {
-                        (AppArrSourceKind::Radarr, MediaFacet::Movie)
-                        | (AppArrSourceKind::Sonarr, MediaFacet::Series)
-                        | (AppArrSourceKind::Sonarr, MediaFacet::Anime) => {}
-                        _ => {
-                            return Err(to_gql_error(AppError::validation_refused(scryer_interface_core::refusal::INTERFACE_IMPORT_MAPPING_FACET_MISMATCH,format!(
+                    if !source_manages_facet(kind, &facet) {
+                        return Err(to_gql_error(AppError::validation_refused(
+                            scryer_interface_core::refusal::INTERFACE_IMPORT_MAPPING_FACET_MISMATCH,
+                            format!(
                                 "mapping facet {} is not compatible with {}",
                                 facet.as_str(),
                                 kind.as_str()
-                            ))));
-                        }
+                            ),
+                        )));
                     }
                     mapping_key(&session_id, source_key, &mapping.arr_root_path)
                 }
@@ -3009,7 +3018,7 @@ fn push_sonarr_scan_hints_for_mapping(
     series: &ArrSeries,
     episodes: &[ArrEpisode],
 ) {
-    if !matches!(facet, MediaFacet::Series | MediaFacet::Anime) {
+    if !facet_definition(facet).has_episodes {
         return;
     }
     if let Some(hint) = series_folder_scan_hint_from_arr(series) {
@@ -5510,5 +5519,46 @@ mod tests {
         );
 
         assert!(detected.is_none());
+    }
+
+    #[test]
+    fn each_facet_keeps_its_import_settings() {
+        use super::ExternalImportLibrarySettingKey as Key;
+        for (facet, nfo, plexmatch, specials) in [
+            (MediaFacet::Movie, "nfo.write_on_import.movie", None, None),
+            (
+                MediaFacet::Series,
+                "nfo.write_on_import.series",
+                Some("plexmatch.write_on_import.series"),
+                Some("series.monitor_specials"),
+            ),
+            (
+                MediaFacet::Anime,
+                "nfo.write_on_import.anime",
+                Some("plexmatch.write_on_import.anime"),
+                Some("anime.monitor_specials"),
+            ),
+        ] {
+            let key = |setting| {
+                super::external_import_application_setting_key_name(setting, facet.clone())
+            };
+            assert_eq!(key(Key::NfoWriteOnImport), Some(nfo));
+            assert_eq!(key(Key::PlexmatchWriteOnImport), plexmatch);
+            assert_eq!(key(Key::MonitorSpecials), specials);
+            assert_eq!(super::monitors_specials(&facet), specials.is_some());
+        }
+    }
+
+    #[test]
+    fn each_source_manages_its_own_facets() {
+        for (facet, radarr, sonarr) in [
+            (MediaFacet::Movie, true, false),
+            (MediaFacet::Series, false, true),
+            (MediaFacet::Anime, false, true),
+        ] {
+            let manages = |kind| super::source_manages_facet(kind, &facet);
+            assert_eq!(manages(ExternalImportArrSourceKind::Radarr), radarr);
+            assert_eq!(manages(ExternalImportArrSourceKind::Sonarr), sonarr);
+        }
     }
 }
