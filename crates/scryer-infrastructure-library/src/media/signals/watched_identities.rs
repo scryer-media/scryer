@@ -10,7 +10,7 @@ use scryer_application::media_server_signals::{
 };
 use scryer_application::{AppError, AppResult};
 
-use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
+use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore};
 
 const ROW_WIDTH: usize = 9;
 
