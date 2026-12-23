@@ -13,6 +13,15 @@ class OriginsTest {
     }
 
     @Test
+    fun thePageOpensTheAppsScreenAboutTheServer() {
+        assertEquals(LinkTarget.STATUS_SCREEN, Origins.classify(origin, "http://127.0.0.1:8080/device/server"))
+        // Only this address, and only on the app's own server.
+        assertEquals(LinkTarget.SERVER, Origins.classify(origin, "http://127.0.0.1:8080/device/server/more"))
+        assertEquals(LinkTarget.SERVER, Origins.classify(origin, "http://127.0.0.1:8080/device/weaver-address"))
+        assertEquals(LinkTarget.OTHER_APP, Origins.classify(origin, "http://127.0.0.1:8096/device/server"))
+    }
+
+    @Test
     fun anotherPortOrHostLeavesTheApp() {
         assertEquals(LinkTarget.OTHER_APP, Origins.classify(origin, "http://127.0.0.1:8096/web/index.html"))
         assertEquals(LinkTarget.OTHER_APP, Origins.classify(origin, "https://app.plex.tv/desktop/"))

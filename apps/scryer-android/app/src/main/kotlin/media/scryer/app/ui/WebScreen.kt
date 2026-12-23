@@ -37,6 +37,8 @@ class WebScreen(
     private val onWeaverLink: (target: String, query: String) -> Unit,
     /** The page asked where the Weaver app on this device runs. */
     private val onWeaverAddress: () -> Unit,
+    /** The page asked for the app's own screen about the server. */
+    private val onStatusScreen: () -> Unit,
     /** The page of this server to open at, when the screen comes back after the server restarted. */
     startAt: String? = null,
 ) {
@@ -105,6 +107,10 @@ class WebScreen(
                     val asksForWeaver = WeaverLink.isAddressRequest(target.toString())
                     if (asksForWeaver) onWeaverAddress()
                     asksForWeaver
+                }
+                LinkTarget.STATUS_SCREEN -> {
+                    onStatusScreen()
+                    true
                 }
                 LinkTarget.OTHER_APP -> {
                     val query = WeaverLink.authorizeQuery(origin, target.toString())

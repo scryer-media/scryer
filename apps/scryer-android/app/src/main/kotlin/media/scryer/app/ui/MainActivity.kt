@@ -25,6 +25,8 @@ import media.scryer.app.server.StorageAccess
 /**
  * The app's one window. It shows the welcome screen once, then the server's
  * status, and Scryer's own interface on top of that while the server answers.
+ * On a television the interface is the app: Back at its first page leaves for
+ * the launcher, and the status is opened from the interface's settings.
  */
 class MainActivity : ComponentActivity() {
     private lateinit var app: ScryerApplication
@@ -38,6 +40,9 @@ class MainActivity : ComponentActivity() {
 
     /** The page that was open when the server went away, so that a restart returns to it. */
     private var reopenAt: String? = null
+
+    /** The status screen, opened from the page; the page is kept as it was behind it. */
+    private var statusOpen = false
 
     /** The storage screen, opened again from the status screen. */
     private var storageOpen = false
@@ -64,7 +69,12 @@ class MainActivity : ComponentActivity() {
     }
     private val leaveWeb = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            web?.back(::closeWeb) ?: closeWeb()
+            val page = web
+            when {
+                page == null -> isEnabled = false
+                statusOpen -> returnToPage(page)
+                else -> page.back(::leavePage)
+            }
         }
     }
 
@@ -131,11 +141,12 @@ class MainActivity : ComponentActivity() {
             )
             return
         }
-        if (web != null) {
+        val page = web
+        if (page != null && !(state.ready && statusOpen)) {
             if (state.ready) return
             // The server went away under the page; show the page again when it is back.
             reopenWhenReady = true
-            reopenAt = web?.address()
+            reopenAt = page.address()
             closeWeb()
             return
         }
@@ -155,7 +166,7 @@ class MainActivity : ComponentActivity() {
                     leaveStorage.isEnabled = true
                     render(app.model.state)
                 },
-                onOpen = { openWeb(app.model.state) },
+                onOpen = { web?.let(::returnToPage) ?: openWeb(app.model.state) },
                 onStart = { ScryerService.start(this) },
                 onStop = { ScryerService.stop(this) },
                 onToggleBoot = {
@@ -199,13 +210,31 @@ class MainActivity : ComponentActivity() {
         if (!state.ready) return
         openedOnce = true
         reopenWhenReady = false
-        val screen = WebScreen(this, origin, app.model.deviceSecret, app.isTv, onLost = ::closeWeb, onWeaverLink = ::linkWeaver, onWeaverAddress = ::askWeaverWhereItRuns, startAt = reopenAt)
+        val screen = WebScreen(this, origin, app.model.deviceSecret, app.isTv, onLost = ::closeWeb, onWeaverLink = ::linkWeaver, onWeaverAddress = ::askWeaverWhereItRuns, onStatusScreen = ::openStatus, startAt = reopenAt)
         reopenAt = null
         web = screen
         leaveWeb.isEnabled = true
+        returnToPage(screen)
+    }
+
+    /** Puts the page in the window, as it was left. */
+    private fun returnToPage(screen: WebScreen) {
+        statusOpen = false
         root.removeAllViews()
         root.addView(screen.view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         screen.view.requestFocus()
+    }
+
+    /** The page asked for the server's status: shown over it until Back or Open. */
+    private fun openStatus() {
+        if (web == null) return
+        statusOpen = true
+        render(app.model.state)
+    }
+
+    /** Back at the page's first screen. On a television that leaves the app; the server and the page stay. */
+    private fun leavePage() {
+        if (app.isTv) moveTaskToBack(true) else closeWeb()
     }
 
     /** The page wants Weaver's address, so that nobody has to type it. */
@@ -283,6 +312,7 @@ class MainActivity : ComponentActivity() {
     private fun closeWeb() {
         val screen = web ?: return
         web = null
+        statusOpen = false
         weaverLink = null
         leaveWeb.isEnabled = false
         root.removeAllViews()

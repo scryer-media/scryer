@@ -8,6 +8,9 @@ enum class LinkTarget {
     /** The app's own server: shown in the web screen. */
     SERVER,
 
+    /** The app's own screen about the server: its address, version and file access. */
+    STATUS_SCREEN,
+
     /** Somewhere else: handed to whichever app on the device opens it. */
     OTHER_APP,
 
@@ -16,6 +19,9 @@ enum class LinkTarget {
 }
 
 object Origins {
+    /** The address on its own server a page goes to when it wants the app's screen about that server. */
+    const val STATUS_SCREEN_PATH = "/device/server"
+
     /** Schemes that name something inside the page or on the device, never another app. */
     private val refused = setOf("file", "content", "javascript", "data", "about", "blob", "intent")
 
@@ -27,7 +33,11 @@ object Origins {
         val same = scheme == home.scheme?.lowercase() &&
             uri.host.equals(home.host, ignoreCase = true) &&
             port(uri) == port(home)
-        return if (same) LinkTarget.SERVER else LinkTarget.OTHER_APP
+        return when {
+            !same -> LinkTarget.OTHER_APP
+            uri.rawPath == STATUS_SCREEN_PATH -> LinkTarget.STATUS_SCREEN
+            else -> LinkTarget.SERVER
+        }
     }
 
     private fun parse(text: String): URI? = try {
