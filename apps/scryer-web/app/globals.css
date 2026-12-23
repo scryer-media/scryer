@@ -2280,9 +2280,15 @@ body {
     ) {
       position: relative;
       --touch-spread: 6px;
+      --touch-reach: 10px;
     }
     [data-slot="popover-trigger"] {
       --touch-spread: 4px;
+    }
+    /* Table rows leave room for the full height; tight checkbox lists do not. */
+    :is([data-slot="table-cell"], [data-slot="table-head"])
+      [data-slot="checkbox"] {
+      --touch-reach: 14px;
     }
     :is(
       [data-slot="checkbox"],
@@ -2315,7 +2321,7 @@ body {
     )::after {
       content: "";
       position: absolute;
-      inset-block: clamp(-10px, (100% - 44px) / 2, 0px);
+      inset-block: clamp(-1 * var(--touch-reach), (100% - 44px) / 2, 0px);
       inset-inline: clamp(-1 * var(--touch-spread), (100% - 44px) / 2, 0px);
     }
   }
