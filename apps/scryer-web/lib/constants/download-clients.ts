@@ -10,6 +10,20 @@ export const BUILT_IN_DOWNLOAD_CLIENT_TYPES = [
   "torbox",
 ] as const;
 
+/// Every client type the web gives its own fields, help or links: the
+/// built-in ones and the plugin clients it knows by name. Any other type is a
+/// plugin client drawn from its descriptor alone.
+export const KNOWN_DOWNLOAD_CLIENT_TYPES = [
+  ...BUILT_IN_DOWNLOAD_CLIENT_TYPES,
+  "qbittorrent",
+  "deluge",
+  "transmission",
+  "rtorrent",
+] as const;
+
+export type KnownDownloadClientType =
+  (typeof KNOWN_DOWNLOAD_CLIENT_TYPES)[number];
+
 /// Built-in server clients that authenticate with an API key alone.
 export const API_KEY_DOWNLOAD_CLIENT_TYPES: ReadonlySet<string> = new Set([
   "sabnzbd",

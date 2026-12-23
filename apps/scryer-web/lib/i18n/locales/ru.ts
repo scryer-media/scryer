@@ -1167,6 +1167,7 @@ const ru: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "Текущие изменения настроек клиента загрузки будут потеряны.",
   "settings.downloadClientUseSsl": "Использовать SSL",
+  "settings.downloadClientOptionalField": "{{label}} (необязательно)",
   "settings.downloadClientUrlBase": "Базовый URL",
   "settings.downloadClientUrlPreview": "Рассчитанный базовый URL",
   "settings.downloadClientCategory": "Категория",
@@ -2482,6 +2483,19 @@ const ru: LocaleDictionary = {
   "activity.selectImportItem": "Выбрать элемент импорта",
   "activity.selectedImportCount": "Выбрано: {{count}}",
   "activity.importEmpty": "Нет элементов для импорта.",
+  "activity.activeImport.cancelling": "Отменяется",
+  "activity.activeImport.phase.queued": "В очереди на импорт",
+  "activity.activeImport.phase.extracting": "Извлечение",
+  "activity.activeImport.phase.placing": "Размещение",
+  "activity.activeImport.phase.copying": "Копирование",
+  "activity.activeImport.phase.verifying": "Проверка",
+  "activity.activeImport.phase.finalizing": "Завершение",
+  "activity.activeImport.showFewer": "Показать меньше активных импортов",
+  "activity.activeImport.showMore":
+    "Показать больше активных импортов ({{count}})",
+  "activity.seeding.showFewer": "Показать меньше раздаваемых загрузок",
+  "activity.seeding.showMore":
+    "Показать больше раздаваемых загрузок ({{count}})",
   "activity.activityEmpty": "Нет активных загрузок.",
   "activity.queueStale":
     "Данные очереди устарели. Отображаются результаты последнего успешного обновления.",
@@ -4237,6 +4251,12 @@ const ru: LocaleDictionary = {
   "pending.colDelayUntil": "Доступен",
   "pending.colReason": "Причина",
   "pending.colRole": "Роль",
+  "pending.reason.pendingDelay": "Удерживается профилем задержки",
+  "pending.reason.minimumAge": "Меньше минимального возраста для Usenet",
+  "pending.reason.releaseAgeUnknown": "Возраст релиза неизвестен",
+  "pending.reason.downloadClientUnavailable": "Нет доступного клиента загрузки",
+  "pending.reason.ambiguousIdentity":
+    "Неоднозначное совпадение, нужна проверка",
   "pending.role.primary": "Основной",
   "pending.role.fallback": "Резервный",
   "pending.status.needsReview": "Требует проверки",
@@ -4443,6 +4463,9 @@ const ru: LocaleDictionary = {
   "setup.instanceName": "Имя экземпляра",
   "setup.unnamedInstance": "Безымянный экземпляр",
   "setup.removeInstance": "Удалить экземпляр",
+  "setup.prowlarrDiscoveryFailed":
+    "Не удалось обнаружить индексаторы Prowlarr.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Проверка…",
   "setup.couldntConnect": "Не удалось подключиться",
   "setup.enterUrlAndKey": "Введите URL-адрес и API-ключ для проверки",

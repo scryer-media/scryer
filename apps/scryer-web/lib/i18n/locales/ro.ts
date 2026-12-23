@@ -6467,6 +6467,7 @@ const ro: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "Modificările curente ale clientului de descărcare se vor pierde.",
   "settings.downloadClientUseSsl": "Folosește SSL",
+  "settings.downloadClientOptionalField": "{{label}} (opțional)",
   "settings.downloadClientUrlBase": "Bază URL",
   "settings.downloadClientUrlPreview": "URL de bază calculat",
   "settings.downloadClientCategory": "Categorie",
@@ -7962,6 +7963,19 @@ const ro: LocaleDictionary = {
   "activity.selectImportItem": "Selectează elementul de import",
   "activity.selectedImportCount": "Selectate: {{count}}",
   "activity.importEmpty": "Niciun element de import.",
+  "activity.activeImport.cancelling": "Se anulează",
+  "activity.activeImport.phase.queued": "În coadă pentru import",
+  "activity.activeImport.phase.extracting": "Se extrage",
+  "activity.activeImport.phase.placing": "Se plasează",
+  "activity.activeImport.phase.copying": "Se copiază",
+  "activity.activeImport.phase.verifying": "Se verifică",
+  "activity.activeImport.phase.finalizing": "Se finalizează",
+  "activity.activeImport.showFewer": "Afișează mai puține importuri active",
+  "activity.activeImport.showMore":
+    "Afișează mai multe importuri active ({{count}})",
+  "activity.seeding.showFewer": "Afișează mai puține descărcări partajate",
+  "activity.seeding.showMore":
+    "Afișează mai multe descărcări partajate ({{count}})",
   "activity.activityEmpty": "Nicio descărcare activă.",
   "activity.queueStale":
     "Datele cozii sunt învechite; se afișează ultima reîmprospătare reușită.",
@@ -10665,6 +10679,12 @@ const ro: LocaleDictionary = {
   "pending.colDelayUntil": "Disponibil",
   "pending.colReason": "Motiv",
   "pending.colRole": "Rol",
+  "pending.reason.pendingDelay": "Reținută de un profil de întârziere",
+  "pending.reason.minimumAge": "Sub vechimea minimă pentru Usenet",
+  "pending.reason.releaseAgeUnknown": "Vechimea lansării este necunoscută",
+  "pending.reason.downloadClientUnavailable":
+    "Niciun client de descărcare disponibil",
+  "pending.reason.ambiguousIdentity": "Potrivire neclară, necesită verificare",
   "pending.role.primary": "Principal",
   "pending.role.fallback": "Rezervă",
   "pending.status.needsReview": "Necesită revizuire",
@@ -10918,6 +10938,9 @@ const ro: LocaleDictionary = {
   "setup.instanceName": "Numele instanței",
   "setup.unnamedInstance": "Instanță fără nume",
   "setup.removeInstance": "Elimină instanța",
+  "setup.prowlarrDiscoveryFailed":
+    "Descoperirea indexatorilor Prowlarr a eșuat.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Se testează…",
   "setup.couldntConnect": "Nu s-a putut conecta",
   "setup.enterUrlAndKey": "Introdu URL-ul și cheia API pentru verificare",

@@ -325,7 +325,7 @@ function InstanceCard({
 
       {/* URL field. */}
       <div>
-        <label style={FIELD_LABEL_STYLE}>URL</label>
+        <label style={FIELD_LABEL_STYLE}>{t("setup.importInstanceUrl")}</label>
         <Input
           id={fieldId("url")}
           value={inst.baseUrl}

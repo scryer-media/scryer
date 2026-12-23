@@ -6180,6 +6180,7 @@ const pt_BR: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "As edições atuais do cliente de download serão perdidas.",
   "settings.downloadClientUseSsl": "Usar SSL",
+  "settings.downloadClientOptionalField": "{{label}} (opcional)",
   "settings.downloadClientUrlBase": "URL base",
   "settings.downloadClientUrlPreview": "URL base calculada",
   "settings.downloadClientCategory": "Categoria",
@@ -8172,6 +8173,18 @@ const pt_BR: LocaleDictionary = {
   "activity.selectImportItem": "Selecionar item de importação",
   "activity.selectedImportCount": "{{count}} selecionados",
   "activity.importEmpty": "Nenhum item de importação.",
+  "activity.activeImport.cancelling": "Cancelando",
+  "activity.activeImport.phase.queued": "Na fila para importação",
+  "activity.activeImport.phase.extracting": "Extraindo",
+  "activity.activeImport.phase.placing": "Posicionando",
+  "activity.activeImport.phase.copying": "Copiando",
+  "activity.activeImport.phase.verifying": "Verificando",
+  "activity.activeImport.phase.finalizing": "Finalizando",
+  "activity.activeImport.showFewer": "Mostrar menos importações ativas",
+  "activity.activeImport.showMore":
+    "Mostrar mais importações ativas ({{count}})",
+  "activity.seeding.showFewer": "Mostrar menos downloads semeando",
+  "activity.seeding.showMore": "Mostrar mais downloads semeando ({{count}})",
   "activity.activityEmpty": "Nenhum download ativo.",
   "activity.queueStale":
     "Os dados da fila estão desatualizados; mostrando a última atualização bem-sucedida.",
@@ -10420,6 +10433,13 @@ const pt_BR: LocaleDictionary = {
   "pending.colDelayUntil": "Disponível",
   "pending.colReason": "Motivo",
   "pending.colRole": "Função",
+  "pending.reason.pendingDelay": "Retido por um perfil de atraso",
+  "pending.reason.minimumAge": "Abaixo da idade mínima para Usenet",
+  "pending.reason.releaseAgeUnknown": "Idade do lançamento desconhecida",
+  "pending.reason.downloadClientUnavailable":
+    "Nenhum cliente de download disponível",
+  "pending.reason.ambiguousIdentity":
+    "Correspondência incerta, precisa de revisão",
   "pending.role.primary": "Principal",
   "pending.role.fallback": "Alternativa",
   "pending.status.needsReview": "Precisa de revisão",
@@ -10671,6 +10691,9 @@ const pt_BR: LocaleDictionary = {
   "setup.instanceName": "Nome da instância",
   "setup.unnamedInstance": "Instância sem nome",
   "setup.removeInstance": "Remover instância",
+  "setup.prowlarrDiscoveryFailed":
+    "Falha ao descobrir os indexadores do Prowlarr.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Testando…",
   "setup.couldntConnect": "Não foi possível conectar",
   "setup.enterUrlAndKey": "Digite a URL e a chave de API para verificar",

@@ -39,7 +39,9 @@ import {
   buildUrlPreview,
   defaultDownloadClientConfigValuesForFields,
   downloadClientConfigFieldValue,
+  downloadClientCredentialUse,
   isApiKeyDownloadClientType,
+  knownDownloadClientType,
   isBetaDownloadClientType,
   isHostlessDownloadClient,
   localizedDownloadClientConfigFields,
@@ -629,6 +631,7 @@ export function SettingsDownloadClientsSection({
   const normalizedClientType = downloadClientDraft.clientType
     .trim()
     .toLowerCase();
+  const knownClientType = knownDownloadClientType(normalizedClientType);
   const configuredClientLabel = downloadClientDraft.clientType.trim();
   const selectedDownloadClientTypeOption = downloadClientTypeOptions.find(
     (option) => option.value === normalizedClientType,
@@ -659,11 +662,9 @@ export function SettingsDownloadClientsSection({
     isApiKeyDownloadClientType(normalizedClientType);
   const showCredentialFields =
     !hasDescriptorCredentialFields &&
-    (normalizedClientType === "nzbget" ||
-      normalizedClientType === "qbittorrent" ||
-      normalizedClientType === "sabnzbd");
+    downloadClientCredentialUse(knownClientType) !== "none";
   const weaverApiKeyUrl =
-    normalizedClientType === "weaver"
+    knownClientType === "weaver"
       ? buildWeaverApiKeyUrl(downloadClientDraft)
       : "";
   const [
@@ -747,9 +748,12 @@ export function SettingsDownloadClientsSection({
     }
     return ordered;
   }, [downloadClientOrder, clientById, settingsDownloadClients]);
-  const hasOptionalCredentials =
-    normalizedClientType === "nzbget" || normalizedClientType === "sabnzbd";
-  const optionalCredentialLabel = hasOptionalCredentials ? " (optional)" : "";
+  const credentialsAreOptional =
+    downloadClientCredentialUse(knownClientType) === "optional";
+  const credentialLabel = (label: string) =>
+    credentialsAreOptional
+      ? t("settings.downloadClientOptionalField", { label })
+      : label;
   const isEditing = editorMode === "edit";
   const [areRemotePathMappingsValid, setAreRemotePathMappingsValid] =
     React.useState(true);
@@ -1364,7 +1368,7 @@ export function SettingsDownloadClientsSection({
                     >
                       <span className="inline-flex items-center gap-1">
                         {t("settings.apiKey")}
-                        {normalizedClientType === "sabnzbd" ? (
+                        {knownClientType === "sabnzbd" ? (
                           <InfoHelp
                             ariaLabel={t("settings.apiKey")}
                             text={[
@@ -1375,7 +1379,7 @@ export function SettingsDownloadClientsSection({
                               ),
                             ].join(" ")}
                           />
-                        ) : normalizedClientType === "infinidysk" ? (
+                        ) : knownClientType === "infinidysk" ? (
                           <InfoHelp
                             ariaLabel={t("settings.apiKey")}
                             text={t(
@@ -1399,7 +1403,7 @@ export function SettingsDownloadClientsSection({
                       type="password"
                       ignorePasswordManagers
                     />
-                    {normalizedClientType === "weaver" ? (
+                    {knownClientType === "weaver" ? (
                       <p className="mt-2 text-xs text-muted-foreground">
                         {t("uiText.createAnIntegrationAPIKeyInWeaver")}{" "}
                         {weaverApiKeyUrl ? (
@@ -1434,8 +1438,7 @@ export function SettingsDownloadClientsSection({
                         className="mb-2 block"
                         htmlFor="settings-download-client-username"
                       >
-                        {t("settings.username")}
-                        {optionalCredentialLabel}
+                        {credentialLabel(t("settings.username"))}
                       </Label>
                       <Input
                         id="settings-download-client-username"
@@ -1456,8 +1459,7 @@ export function SettingsDownloadClientsSection({
                         className="mb-2 block"
                         htmlFor="settings-download-client-password"
                       >
-                        {t("settings.password")}
-                        {optionalCredentialLabel}
+                        {credentialLabel(t("settings.password"))}
                       </Label>
                       <Input
                         id="settings-download-client-password"
@@ -1475,7 +1477,7 @@ export function SettingsDownloadClientsSection({
                         ignorePasswordManagers
                       />
                     </div>
-                    {normalizedClientType === "qbittorrent" ? (
+                    {knownClientType === "qbittorrent" ? (
                       <p className="md:col-span-3 text-xs text-muted-foreground">
                         {t("settings.downloadClientQbittorrentDecypharrHelp")}
                       </p>
@@ -1530,7 +1532,7 @@ export function SettingsDownloadClientsSection({
                     </div>
                   );
                 })}
-                {normalizedClientType === "qbittorrent" ? (
+                {knownClientType === "qbittorrent" ? (
                   <p className="md:col-span-3 text-xs text-muted-foreground">
                     {t("settings.downloadClientDecypharrFilesystemHelp")}
                   </p>

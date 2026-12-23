@@ -6339,6 +6339,7 @@ const fi: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "Latauspalvelun nykyiset muokkauksesi menetetään.",
   "settings.downloadClientUseSsl": "Käytä SSL:ää",
+  "settings.downloadClientOptionalField": "{{label}} (valinnainen)",
   "settings.downloadClientUrlBase": "URL-pohja",
   "settings.downloadClientUrlPreview": "Laskettu perus-URL",
   "settings.downloadClientCategory": "Luokka",
@@ -7794,6 +7795,18 @@ const fi: LocaleDictionary = {
   "activity.selectImportItem": "Valitse tuontikohde",
   "activity.selectedImportCount": "{{count}} valittu",
   "activity.importEmpty": "Ei tuontikohteita.",
+  "activity.activeImport.cancelling": "Peruutetaan",
+  "activity.activeImport.phase.queued": "Jonossa tuontiin",
+  "activity.activeImport.phase.extracting": "Puretaan",
+  "activity.activeImport.phase.placing": "Sijoitetaan",
+  "activity.activeImport.phase.copying": "Kopioidaan",
+  "activity.activeImport.phase.verifying": "Tarkistetaan",
+  "activity.activeImport.phase.finalizing": "Viimeistellään",
+  "activity.activeImport.showFewer": "Näytä vähemmän aktiivisia tuonteja",
+  "activity.activeImport.showMore":
+    "Näytä lisää aktiivisia tuonteja ({{count}})",
+  "activity.seeding.showFewer": "Näytä vähemmän jaettavia latauksia",
+  "activity.seeding.showMore": "Näytä lisää jaettavia latauksia ({{count}})",
   "activity.activityEmpty": "Ei aktiivisia latauksia.",
   "activity.queueStale":
     "Jonon tiedot ovat vanhentuneita; näytetään viimeisin onnistunut päivitys.",
@@ -10431,6 +10444,13 @@ const fi: LocaleDictionary = {
   "pending.colDelayUntil": "Saatavilla",
   "pending.colReason": "Syy",
   "pending.colRole": "Rooli",
+  "pending.reason.pendingDelay": "Viiveprofiilin pidättämä",
+  "pending.reason.minimumAge": "Alle Usenetin vähimmäisiän",
+  "pending.reason.releaseAgeUnknown": "Julkaisun ikä tuntematon",
+  "pending.reason.downloadClientUnavailable":
+    "Latauspalvelua ei ole käytettävissä",
+  "pending.reason.ambiguousIdentity":
+    "Epäselvä vastaavuus, vaatii tarkistuksen",
   "pending.role.primary": "Ensisijainen",
   "pending.role.fallback": "Vara",
   "pending.status.needsReview": "Vaatii tarkistuksen",
@@ -10680,6 +10700,9 @@ const fi: LocaleDictionary = {
   "setup.instanceName": "Instanssin nimi",
   "setup.unnamedInstance": "Nimetön instanssi",
   "setup.removeInstance": "Poista instanssi",
+  "setup.prowlarrDiscoveryFailed":
+    "Prowlarrin hakupalveluiden etsintä epäonnistui.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Testataan…",
   "setup.couldntConnect": "Yhteyttä ei saatu",
   "setup.enterUrlAndKey": "Anna URL ja API-avain varmennusta varten",

@@ -67,6 +67,7 @@ import type {
   DownloadQueueItem,
   SortConfig,
 } from "@/lib/types";
+import type { Translate } from "@/components/root/types";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { useReleaseHeldSources } from "@/lib/hooks/use-release-held-sources";
@@ -115,6 +116,25 @@ const ROW_CONTROL_SELECTOR = "a[href], button:not(:disabled)";
 
 function activeImportName(stream: ActiveImportStream): string {
   return stream.destinationPath.split(/[\\/]/).pop() || stream.destinationPath;
+}
+
+const ACTIVE_IMPORT_PHASE_KEYS: Record<ActiveImportStream["phase"], string> = {
+  QUEUED: "activity.activeImport.phase.queued",
+  EXTRACTING: "activity.activeImport.phase.extracting",
+  PLACING: "activity.activeImport.phase.placing",
+  COPYING: "activity.activeImport.phase.copying",
+  VERIFYING: "activity.activeImport.phase.verifying",
+  FINALIZING: "activity.activeImport.phase.finalizing",
+};
+
+/** What an import is doing now, in the viewer's language. */
+function activeImportStatusText(
+  stream: ActiveImportStream,
+  t: Translate,
+): string {
+  return stream.cancellationRequested
+    ? t("activity.activeImport.cancelling")
+    : t(ACTIVE_IMPORT_PHASE_KEYS[stream.phase]);
 }
 
 type ActivityViewState = {
@@ -797,8 +817,8 @@ export function ActivityView({
     ? activeImportStreams
     : activeImportStreams.slice(0, 7);
   const activeImportDisclosureLabel = activeImportsExpanded
-    ? "Show fewer import activities"
-    : `Click to see ${hiddenActiveImportCount} more import activities`;
+    ? t("activity.activeImport.showFewer")
+    : t("activity.activeImport.showMore", { count: hiddenActiveImportCount });
   // Seeding rows are finished work that keeps sitting in the queue, so they are
   // lifted out of the virtualised list and disclosed as their own capped group
   // the same way active imports are.
@@ -828,8 +848,8 @@ export function ActivityView({
     ? seedingQueueItems
     : seedingQueueItems.slice(0, VISIBLE_SEEDING_ROW_LIMIT);
   const seedingDisclosureLabel = seedingExpanded
-    ? "Show fewer seeding activities"
-    : `Click to see ${hiddenSeedingCount} more seeding activities`;
+    ? t("activity.seeding.showFewer")
+    : t("activity.seeding.showMore", { count: hiddenSeedingCount });
   const activeImportLayoutKey = `${visibleActiveImportStreams
     .map((stream) => stream.id)
     .join(
@@ -1466,11 +1486,7 @@ export function ActivityView({
               )
             : null;
         const startedAt = stream.startedAt ?? stream.queuedAt;
-        const status = stream.cancellationRequested
-          ? "Cancelling"
-          : stream.phase === "QUEUED"
-            ? "Queued for import"
-            : stream.phase[0] + stream.phase.slice(1).toLowerCase();
+        const status = activeImportStatusText(stream, t);
         const destinationName = activeImportName(stream);
 
         return (
@@ -1827,12 +1843,7 @@ export function ActivityView({
                               {stream.sourcePath} → {stream.destinationPath}
                             </div>
                             <div className="mt-1 text-xs text-muted-foreground">
-                              {stream.cancellationRequested
-                                ? "Cancelling"
-                                : stream.phase === "QUEUED"
-                                  ? "Queued for import"
-                                  : stream.phase[0] +
-                                    stream.phase.slice(1).toLowerCase()}
+                              {activeImportStatusText(stream, t)}
                             </div>
                             <div className="mt-1 text-xs text-muted-foreground">
                               {t("jobs.custom.started")}{" "}

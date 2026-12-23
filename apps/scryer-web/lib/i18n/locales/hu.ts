@@ -6377,6 +6377,7 @@ const hu: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "A letöltőkliens jelenlegi módosításai elvesznek.",
   "settings.downloadClientUseSsl": "SSL használata",
+  "settings.downloadClientOptionalField": "{{label}} (nem kötelező)",
   "settings.downloadClientUrlBase": "URL-alap",
   "settings.downloadClientUrlPreview": "Számított alap-URL",
   "settings.downloadClientCategory": "Kategória",
@@ -7845,6 +7846,19 @@ const hu: LocaleDictionary = {
   "activity.selectImportItem": "Importálási elem kijelölése",
   "activity.selectedImportCount": "{{count}} kijelölve",
   "activity.importEmpty": "Nincsenek importálási elemek.",
+  "activity.activeImport.cancelling": "Megszakítás…",
+  "activity.activeImport.phase.queued": "Importálásra vár",
+  "activity.activeImport.phase.extracting": "Kibontás",
+  "activity.activeImport.phase.placing": "Elhelyezés",
+  "activity.activeImport.phase.copying": "Másolás",
+  "activity.activeImport.phase.verifying": "Ellenőrzés",
+  "activity.activeImport.phase.finalizing": "Véglegesítés",
+  "activity.activeImport.showFewer": "Kevesebb aktív importálás megjelenítése",
+  "activity.activeImport.showMore":
+    "További aktív importálások megjelenítése ({{count}})",
+  "activity.seeding.showFewer": "Kevesebb seedelt letöltés megjelenítése",
+  "activity.seeding.showMore":
+    "További seedelt letöltések megjelenítése ({{count}})",
   "activity.activityEmpty": "Nincs aktív letöltés.",
   "activity.queueStale":
     "A sor adatai elavultak; a legutóbbi sikeres frissítés látható.",
@@ -10489,6 +10503,12 @@ const hu: LocaleDictionary = {
   "pending.colDelayUntil": "Elérhető",
   "pending.colReason": "Ok",
   "pending.colRole": "Szerep",
+  "pending.reason.pendingDelay": "Késleltetési profil tartja vissza",
+  "pending.reason.minimumAge": "A Usenet minimális kora alatt",
+  "pending.reason.releaseAgeUnknown": "A kiadás kora ismeretlen",
+  "pending.reason.downloadClientUnavailable": "Nincs elérhető letöltőkliens",
+  "pending.reason.ambiguousIdentity":
+    "Bizonytalan egyezés, ellenőrzést igényel",
   "pending.role.primary": "Elsődleges",
   "pending.role.fallback": "Tartalék",
   "pending.status.needsReview": "Felülvizsgálandó",
@@ -10742,6 +10762,9 @@ const hu: LocaleDictionary = {
   "setup.instanceName": "Példány neve",
   "setup.unnamedInstance": "Névtelen példány",
   "setup.removeInstance": "Példány eltávolítása",
+  "setup.prowlarrDiscoveryFailed":
+    "A Prowlarr-indexelők felderítése nem sikerült.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Tesztelés…",
   "setup.couldntConnect": "Nem sikerült csatlakozni",
   "setup.enterUrlAndKey":

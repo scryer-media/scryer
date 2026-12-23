@@ -6467,6 +6467,7 @@ const el: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "Οι τρέχουσες αλλαγές σας στο πρόγραμμα λήψης θα χαθούν.",
   "settings.downloadClientUseSsl": "Χρήση SSL",
+  "settings.downloadClientOptionalField": "{{label}} (προαιρετικό)",
   "settings.downloadClientUrlBase": "Βάση URL",
   "settings.downloadClientUrlPreview": "Υπολογισμένη βασική διεύθυνση URL",
   "settings.downloadClientCategory": "Κατηγορία",
@@ -7981,6 +7982,19 @@ const el: LocaleDictionary = {
   "activity.selectImportItem": "Επιλογή στοιχείου εισαγωγής",
   "activity.selectedImportCount": "Επιλεγμένα: {{count}}",
   "activity.importEmpty": "Δεν υπάρχουν στοιχεία εισαγωγής.",
+  "activity.activeImport.cancelling": "Ακυρώνεται",
+  "activity.activeImport.phase.queued": "Σε αναμονή για εισαγωγή",
+  "activity.activeImport.phase.extracting": "Αποσυμπίεση",
+  "activity.activeImport.phase.placing": "Τοποθέτηση",
+  "activity.activeImport.phase.copying": "Αντιγραφή",
+  "activity.activeImport.phase.verifying": "Επαλήθευση",
+  "activity.activeImport.phase.finalizing": "Οριστικοποίηση",
+  "activity.activeImport.showFewer": "Εμφάνιση λιγότερων ενεργών εισαγωγών",
+  "activity.activeImport.showMore":
+    "Εμφάνιση περισσότερων ενεργών εισαγωγών ({{count}})",
+  "activity.seeding.showFewer": "Εμφάνιση λιγότερων λήψεων σε seeding",
+  "activity.seeding.showMore":
+    "Εμφάνιση περισσότερων λήψεων σε seeding ({{count}})",
   "activity.activityEmpty": "Δεν υπάρχουν ενεργές λήψεις.",
   "activity.queueStale":
     "Τα δεδομένα ουράς είναι παρωχημένα· εμφανίζεται η τελευταία επιτυχής ανανέωση.",
@@ -10685,6 +10699,12 @@ const el: LocaleDictionary = {
   "pending.colDelayUntil": "Διαθέσιμη από",
   "pending.colReason": "Αιτία",
   "pending.colRole": "Ρόλος",
+  "pending.reason.pendingDelay": "Σε αναμονή λόγω προφίλ καθυστέρησης",
+  "pending.reason.minimumAge": "Κάτω από την ελάχιστη ηλικία για Usenet",
+  "pending.reason.releaseAgeUnknown": "Άγνωστη ηλικία κυκλοφορίας",
+  "pending.reason.downloadClientUnavailable":
+    "Δεν υπάρχει διαθέσιμο πρόγραμμα λήψης",
+  "pending.reason.ambiguousIdentity": "Ασαφής αντιστοίχιση, χρειάζεται έλεγχο",
   "pending.role.primary": "Κύρια",
   "pending.role.fallback": "Εναλλακτική",
   "pending.status.needsReview": "Χρειάζεται έλεγχο",
@@ -10939,6 +10959,8 @@ const el: LocaleDictionary = {
   "setup.instanceName": "Όνομα εγκατάστασης",
   "setup.unnamedInstance": "Εγκατάσταση χωρίς όνομα",
   "setup.removeInstance": "Αφαίρεση εγκατάστασης",
+  "setup.prowlarrDiscoveryFailed": "Ο εντοπισμός indexer του Prowlarr απέτυχε.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Δοκιμή…",
   "setup.couldntConnect": "Δεν ήταν δυνατή η σύνδεση",
   "setup.enterUrlAndKey":

@@ -35,7 +35,9 @@ import {
   downloadClientConfigFieldValue,
   downloadClientConnectionTestBlocker,
   hasMissingRequiredDownloadClientConfigValue,
+  downloadClientCredentialUse,
   isApiKeyDownloadClientType,
+  knownDownloadClientType,
   isBetaDownloadClientType,
   isHostlessDownloadClient,
   localizedDownloadClientConfigFields,
@@ -115,6 +117,7 @@ export function SetupDownloadClientView({
   const [isFilesystemPathMappingOpen, setIsFilesystemPathMappingOpen] =
     React.useState(() => draft.remotePathMappings.trim().length > 0);
   const normalizedClientType = draft.clientType.trim().toLowerCase();
+  const knownClientType = knownDownloadClientType(normalizedClientType);
   // Rendered as Settings renders them; a hostless client has no address.
   const isHostless = isHostlessDownloadClient(
     normalizedClientType,
@@ -135,15 +138,12 @@ export function SetupDownloadClientView({
     isApiKeyDownloadClientType(normalizedClientType);
   const showCredentials =
     !hasDescriptorCredentialFields &&
-    (normalizedClientType === "nzbget" ||
-      normalizedClientType === "qbittorrent" ||
-      normalizedClientType === "sabnzbd");
-  const showSabAlternativeAuth = normalizedClientType === "sabnzbd";
+    downloadClientCredentialUse(knownClientType) !== "none";
+  const showSabAlternativeAuth = knownClientType === "sabnzbd";
   const showDecypharrFilesystemHelp =
-    normalizedClientType === "sabnzbd" ||
-    normalizedClientType === "qbittorrent";
+    knownClientType === "sabnzbd" || knownClientType === "qbittorrent";
   const weaverApiKeyUrl =
-    normalizedClientType === "weaver" ? buildWeaverApiKeyUrl(draft) : "";
+    knownClientType === "weaver" ? buildWeaverApiKeyUrl(draft) : "";
   const selectedDownloadClientLabel =
     downloadClientTypeOptions.find(
       (option) => option.value === normalizedClientType,
@@ -274,7 +274,7 @@ export function SetupDownloadClientView({
                 }
               />
               <Label htmlFor="setup-download-client-ssl" className="text-sm">
-                SSL
+                {t("settings.downloadClientUseSsl")}
               </Label>
             </div>
           </>
@@ -291,7 +291,7 @@ export function SetupDownloadClientView({
               value={draft.apiKey}
               onChange={(e) => onDraftChange({ apiKey: e.target.value })}
             />
-            {normalizedClientType === "weaver" ? (
+            {knownClientType === "weaver" ? (
               <p className="text-xs text-muted-foreground">
                 {t("uiText.createAnIntegrationAPIKeyInWeaver")}{" "}
                 {weaverApiKeyUrl ? (
@@ -309,12 +309,12 @@ export function SetupDownloadClientView({
                   </span>
                 )}
               </p>
-            ) : normalizedClientType === "sabnzbd" ? (
+            ) : knownClientType === "sabnzbd" ? (
               <div className="space-y-2 text-xs text-muted-foreground">
                 <p>{t("settings.downloadClientSabnzbdAuthHelp")}</p>
                 <p>{t("settings.downloadClientSabnzbdNzbdavHelp")}</p>
               </div>
-            ) : normalizedClientType === "infinidysk" ? (
+            ) : knownClientType === "infinidysk" ? (
               <p className="text-xs text-muted-foreground">
                 {t("settings.downloadClientInfinidyskApiKeyHelp")}
               </p>
@@ -349,7 +349,7 @@ export function SetupDownloadClientView({
                 onChange={(e) => onDraftChange({ password: e.target.value })}
               />
             </div>
-            {normalizedClientType === "qbittorrent" ? (
+            {knownClientType === "qbittorrent" ? (
               <p className="text-xs text-muted-foreground md:col-span-2">
                 {t("settings.downloadClientQbittorrentDecypharrHelp")}
               </p>

@@ -6415,6 +6415,7 @@ const pl: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "Bieżące zmiany klienta pobierania zostaną utracone.",
   "settings.downloadClientUseSsl": "Użyj SSL",
+  "settings.downloadClientOptionalField": "{{label}} (opcjonalnie)",
   "settings.downloadClientUrlBase": "Baza URL",
   "settings.downloadClientUrlPreview": "Wyliczony bazowy adres URL",
   "settings.downloadClientCategory": "Kategoria",
@@ -7894,6 +7895,18 @@ const pl: LocaleDictionary = {
   "activity.selectImportItem": "Zaznacz element importu",
   "activity.selectedImportCount": "Zaznaczone: {{count}}",
   "activity.importEmpty": "Brak elementów importu.",
+  "activity.activeImport.cancelling": "Anulowanie",
+  "activity.activeImport.phase.queued": "W kolejce do importu",
+  "activity.activeImport.phase.extracting": "Rozpakowywanie",
+  "activity.activeImport.phase.placing": "Umieszczanie",
+  "activity.activeImport.phase.copying": "Kopiowanie",
+  "activity.activeImport.phase.verifying": "Weryfikowanie",
+  "activity.activeImport.phase.finalizing": "Finalizowanie",
+  "activity.activeImport.showFewer": "Pokaż mniej aktywnych importów",
+  "activity.activeImport.showMore":
+    "Pokaż więcej aktywnych importów ({{count}})",
+  "activity.seeding.showFewer": "Pokaż mniej seedowanych pobrań",
+  "activity.seeding.showMore": "Pokaż więcej seedowanych pobrań ({{count}})",
   "activity.activityEmpty": "Brak aktywnych pobrań.",
   "activity.queueStale":
     "Dane kolejki są nieaktualne; pokazano ostatnie udane odświeżenie.",
@@ -10554,6 +10567,13 @@ const pl: LocaleDictionary = {
   "pending.colDelayUntil": "Dostępne",
   "pending.colReason": "Przyczyna",
   "pending.colRole": "Rola",
+  "pending.reason.pendingDelay": "Wstrzymane przez profil opóźnienia",
+  "pending.reason.minimumAge": "Poniżej minimalnego wieku dla Usenetu",
+  "pending.reason.releaseAgeUnknown": "Nieznany wiek wydania",
+  "pending.reason.downloadClientUnavailable":
+    "Brak dostępnego klienta pobierania",
+  "pending.reason.ambiguousIdentity":
+    "Niejasne dopasowanie, wymaga sprawdzenia",
   "pending.role.primary": "Główne",
   "pending.role.fallback": "Zapasowe",
   "pending.status.needsReview": "Wymaga przejrzenia",
@@ -10806,6 +10826,9 @@ const pl: LocaleDictionary = {
   "setup.instanceName": "Nazwa instancji",
   "setup.unnamedInstance": "Instancja bez nazwy",
   "setup.removeInstance": "Usuń instancję",
+  "setup.prowlarrDiscoveryFailed":
+    "Wykrywanie indekserów Prowlarr nie powiodło się.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Testowanie…",
   "setup.couldntConnect": "Nie udało się połączyć",
   "setup.enterUrlAndKey": "Wpisz adres URL i klucz API, aby zweryfikować",

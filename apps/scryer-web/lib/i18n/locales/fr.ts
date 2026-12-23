@@ -6201,6 +6201,7 @@ const fr: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "Vos modifications du client de téléchargement en cours seront perdues.",
   "settings.downloadClientUseSsl": "Utiliser SSL",
+  "settings.downloadClientOptionalField": "{{label}} (facultatif)",
   "settings.downloadClientUrlBase": "URL de base",
   "settings.downloadClientUrlPreview": "URL de base calculée",
   "settings.downloadClientCategory": "Catégorie",
@@ -8226,6 +8227,19 @@ const fr: LocaleDictionary = {
   "activity.selectImportItem": "Sélectionner l'élément d'importation",
   "activity.selectedImportCount": "{{count}} sélectionné(s)",
   "activity.importEmpty": "Aucun élément d'importation.",
+  "activity.activeImport.cancelling": "Annulation en cours",
+  "activity.activeImport.phase.queued": "En file d'attente pour l'importation",
+  "activity.activeImport.phase.extracting": "Extraction",
+  "activity.activeImport.phase.placing": "Mise en place",
+  "activity.activeImport.phase.copying": "Copie",
+  "activity.activeImport.phase.verifying": "Vérification",
+  "activity.activeImport.phase.finalizing": "Finalisation",
+  "activity.activeImport.showFewer": "Afficher moins d'importations actives",
+  "activity.activeImport.showMore":
+    "Afficher plus d'importations actives ({{count}})",
+  "activity.seeding.showFewer": "Afficher moins de téléchargements en partage",
+  "activity.seeding.showMore":
+    "Afficher plus de téléchargements en partage ({{count}})",
   "activity.activityEmpty": "Aucun téléchargement actif.",
   "activity.queueStale":
     "Les données de la file d'attente sont obsolètes ; affichage de la dernière actualisation réussie.",
@@ -10519,6 +10533,12 @@ const fr: LocaleDictionary = {
   "pending.colDelayUntil": "Disponible",
   "pending.colReason": "Motif",
   "pending.colRole": "Rôle",
+  "pending.reason.pendingDelay": "Retenue par un profil de délai",
+  "pending.reason.minimumAge": "En dessous de l'âge minimal pour Usenet",
+  "pending.reason.releaseAgeUnknown": "Âge de la version inconnu",
+  "pending.reason.downloadClientUnavailable":
+    "Aucun client de téléchargement disponible",
+  "pending.reason.ambiguousIdentity": "Correspondance incertaine, à vérifier",
   "pending.role.primary": "Principal",
   "pending.role.fallback": "Alternative",
   "pending.status.needsReview": "À examiner",
@@ -10772,6 +10792,9 @@ const fr: LocaleDictionary = {
   "setup.instanceName": "Nom de l'instance",
   "setup.unnamedInstance": "Instance sans nom",
   "setup.removeInstance": "Retirer l'instance",
+  "setup.prowlarrDiscoveryFailed":
+    "La découverte des indexeurs Prowlarr a échoué.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Test…",
   "setup.couldntConnect": "Connexion impossible",
   "setup.enterUrlAndKey": "Saisissez l'URL et la clé API pour vérifier",

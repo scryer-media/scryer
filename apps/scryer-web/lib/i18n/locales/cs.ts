@@ -3200,6 +3200,7 @@ const cs: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "Aktuální úpravy klienta pro stahování budou ztraceny.",
   "settings.downloadClientUseSsl": "Použít SSL",
+  "settings.downloadClientOptionalField": "{{label}} (volitelné)",
   "settings.downloadClientUrlBase": "Základní cesta URL",
   "settings.downloadClientUrlPreview": "Vypočtená základní URL adresa",
   "settings.downloadClientCategory": "Kategorie",
@@ -4915,6 +4916,19 @@ const cs: LocaleDictionary = {
   "activity.selectImportItem": "Vybrat položku importu",
   "activity.selectedImportCount": "Vybráno: {{count}}",
   "activity.importEmpty": "Žádné položky importu.",
+  "activity.activeImport.cancelling": "Ruší se",
+  "activity.activeImport.phase.queued": "Ve frontě na import",
+  "activity.activeImport.phase.extracting": "Rozbalování",
+  "activity.activeImport.phase.placing": "Umisťování",
+  "activity.activeImport.phase.copying": "Kopírování",
+  "activity.activeImport.phase.verifying": "Ověřuje se",
+  "activity.activeImport.phase.finalizing": "Dokončování",
+  "activity.activeImport.showFewer": "Zobrazit méně aktivních importů",
+  "activity.activeImport.showMore":
+    "Zobrazit více aktivních importů ({{count}})",
+  "activity.seeding.showFewer": "Zobrazit méně seedovaných stahování",
+  "activity.seeding.showMore":
+    "Zobrazit více seedovaných stahování ({{count}})",
   "activity.activityEmpty": "Žádná aktivní stahování.",
   "activity.queueStale":
     "Data fronty jsou zastaralá; zobrazuje se poslední úspěšné obnovení.",
@@ -7433,6 +7447,12 @@ const cs: LocaleDictionary = {
   "pending.colDelayUntil": "Dostupné",
   "pending.colReason": "Důvod",
   "pending.colRole": "Role",
+  "pending.reason.pendingDelay": "Pozdrženo profilem zpoždění",
+  "pending.reason.minimumAge": "Nedosahuje minimálního stáří pro Usenet",
+  "pending.reason.releaseAgeUnknown": "Neznámé stáří vydání",
+  "pending.reason.downloadClientUnavailable":
+    "Není dostupný žádný klient pro stahování",
+  "pending.reason.ambiguousIdentity": "Nejasná shoda, vyžaduje kontrolu",
   "pending.role.primary": "Primární",
   "pending.role.fallback": "Náhradní",
   "pending.status.needsReview": "Vyžaduje kontrolu",
@@ -7670,6 +7690,9 @@ const cs: LocaleDictionary = {
   "setup.instanceName": "Název instance",
   "setup.unnamedInstance": "Nepojmenovaná instance",
   "setup.removeInstance": "Odebrat instanci",
+  "setup.prowlarrDiscoveryFailed":
+    "Zjišťování indexerů Prowlarru se nezdařilo.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Testuje se…",
   "setup.couldntConnect": "Nepodařilo se připojit",
   "setup.enterUrlAndKey": "Zadejte URL a klíč API k ověření",

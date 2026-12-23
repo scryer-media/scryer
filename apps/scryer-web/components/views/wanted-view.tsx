@@ -34,6 +34,7 @@ import {
   isHeldOnAvailability,
   movieAvailabilityHold,
 } from "@/lib/utils/movie-availability-hold";
+import { pendingReleaseReasonText } from "@/lib/utils/pending-release-reason";
 import { parseDecisionExplanation } from "@/lib/utils/release-decision-explanation";
 import { qualityProfileRowLabel } from "@/lib/types/title-quality-profiles";
 import { Button } from "@/components/ui/button";
@@ -1847,7 +1848,10 @@ function PendingReleasesCard({
                             {t("pending.colReason")}
                           </span>
                           <span className="text-foreground">
-                            {item.lastDecisionCode ?? "—"}
+                            {pendingReleaseReasonText(
+                              item.lastDecisionCode,
+                              t,
+                            ) ?? "—"}
                           </span>
                         </div>
                         <div>
@@ -2038,9 +2042,17 @@ function PendingReleasesCard({
                           </TableCell>
                           <TableCell
                             className="truncate text-center text-xs"
-                            title={item.lastDecisionCode ?? undefined}
+                            title={
+                              pendingReleaseReasonText(
+                                item.lastDecisionCode,
+                                t,
+                              ) ?? undefined
+                            }
                           >
-                            {item.lastDecisionCode ?? "—"}
+                            {pendingReleaseReasonText(
+                              item.lastDecisionCode,
+                              t,
+                            ) ?? "—"}
                           </TableCell>
                           <TableCell className="text-center text-xs">
                             {item.role === "PRIMARY"
@@ -2127,7 +2139,10 @@ function PendingReleasesCard({
                                     {t("pending.colReason")}
                                   </span>
                                   <span className="text-foreground">
-                                    {item.lastDecisionCode ?? "—"}
+                                    {pendingReleaseReasonText(
+                                      item.lastDecisionCode,
+                                      t,
+                                    ) ?? "—"}
                                   </span>
                                 </div>
                                 <div>
