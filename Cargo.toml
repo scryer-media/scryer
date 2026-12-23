@@ -216,6 +216,42 @@ opt-level = 3
 [profile.dev.package.scryer-interface-transcode-link]
 opt-level = 3
 
+# Every byte to or from a transcode worker is sealed and checksummed: the
+# link's sealed stream, its cipher and its CRC. Unoptimized, the stream
+# moves a few megabytes a second.
+[profile.dev.package.scryer-transcode-link]
+opt-level = 3
+
+[profile.dev.package.aes]
+opt-level = 3
+
+[profile.dev.package.aes-gcm]
+opt-level = 3
+
+[profile.dev.package.aead]
+opt-level = 3
+
+[profile.dev.package.cipher]
+opt-level = 3
+
+[profile.dev.package.ctr]
+opt-level = 3
+
+[profile.dev.package.ghash]
+opt-level = 3
+
+[profile.dev.package.inout]
+opt-level = 3
+
+[profile.dev.package.polyval]
+opt-level = 3
+
+[profile.dev.package.universal-hash]
+opt-level = 3
+
+[profile.dev.package.crc-turbo]
+opt-level = 3
+
 [profile.test]
 debug = 0
 split-debuginfo = "off"
