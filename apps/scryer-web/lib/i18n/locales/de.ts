@@ -6794,7 +6794,7 @@ const de: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Filme: {{movies}}",
   "search.adding": "Wird hinzugefügt…",
   "search.facetMovie": "Film",
-  "search.facetSeries": "Series",
+  "search.facetSeries": "Serien",
   "search.facetAnime": "Anime",
   "search.metadataSearch": "Metadatensuche",
   "toast.catalogAdded": "Zum Katalog hinzugefügt",
