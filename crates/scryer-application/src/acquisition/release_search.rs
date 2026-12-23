@@ -935,12 +935,16 @@ fn push_series_movie_alias_evidence(
 }
 
 fn media_facet_from_str(value: &str) -> Option<MediaFacet> {
-    match value.trim().to_ascii_lowercase().as_str() {
-        "movie" => Some(MediaFacet::Movie),
-        "series" => Some(MediaFacet::Series),
-        "anime" => Some(MediaFacet::Anime),
-        _ => None,
-    }
+    crate::facet_definition_by_id(&value.trim().to_ascii_lowercase())
+        .map(|definition| definition.facet.clone())
+}
+
+/// Whether the evidence is of a title with episodes. Evidence of a facet that
+/// is not known counts as one: only a title known to have none is held to the
+/// rules for a single work.
+pub(crate) fn evidence_has_episodes(evidence: &CanonicalTitleEvidence) -> bool {
+    crate::facet_definition_by_id(&evidence.spelling_identity.facet)
+        .is_none_or(|definition| definition.has_episodes)
 }
 
 fn owner_facet_for_wanted_item(title: &Title, item: &AcquisitionScopeState) -> MediaFacet {
@@ -952,7 +956,9 @@ fn owner_facet_for_wanted_item(title: &Title, item: &AcquisitionScopeState) -> M
 
 fn series_movie_newznab_categories(owner_facet: &MediaFacet) -> Vec<String> {
     let mut categories = vec!["2000".to_string()];
-    if matches!(owner_facet, MediaFacet::Anime) {
+    if crate::facet_definition(owner_facet).indexer_category_family
+        == crate::indexer_category::IndexerCategoryFamily::Anime
+    {
         categories.push("5070".to_string());
     }
     categories
@@ -1489,7 +1495,7 @@ fn trailing_leftover_release_matches_title_evidence(
     asserted_ids: Option<bool>,
     year_corroborated: bool,
 ) -> Option<TitleEvidenceMatch> {
-    if evidence.spelling_identity.facet == MediaFacet::Movie.as_str() {
+    if !evidence_has_episodes(evidence) {
         return None;
     }
     let ids = match (asserted_ids, evidence.spelling_identity.parsed_ids(parsed)) {
@@ -1945,7 +1951,7 @@ fn one_word_context_agrees(
     parsed: &ParsedReleaseMetadata,
     neutral: &ParsedReleaseMetadata,
 ) -> bool {
-    let movie = evidence.spelling_identity.facet == MediaFacet::Movie.as_str();
+    let movie = !evidence_has_episodes(evidence);
     if let Some(year) = parsed.year.or(neutral.year) {
         let years: Vec<i32> = evidence
             .year
@@ -2260,7 +2266,7 @@ fn movie_exact_unique_match(
     neutral: &NeutralReleaseName,
     evidence: &CanonicalTitleEvidence,
 ) -> Option<TitleEvidenceMatch> {
-    if evidence.spelling_identity.facet != MediaFacet::Movie.as_str() {
+    if evidence_has_episodes(evidence) {
         return None;
     }
     if parsed.year.is_some() && parsed.year != evidence.year {
@@ -2304,7 +2310,7 @@ fn movie_exact_unique_match(
 /// of an episode's air year also passes.
 pub(crate) fn name_year_tolerated(parsed_year: i32, evidence: &CanonicalTitleEvidence) -> bool {
     let near = |year: i32| (parsed_year - year).abs() <= 1;
-    if evidence.spelling_identity.facet == MediaFacet::Movie.as_str() {
+    if !evidence_has_episodes(evidence) {
         return evidence.year.is_some_and(near);
     }
     let first = evidence.year.unwrap_or(parsed_year);
@@ -2332,7 +2338,7 @@ pub(crate) fn season_one_remake(
     evidence: &CanonicalTitleEvidence,
     title_year: Option<i32>,
 ) -> bool {
-    evidence.spelling_identity.facet != MediaFacet::Movie.as_str()
+    evidence_has_episodes(evidence)
         && evidence
             .episode_release_years
             .iter()
@@ -3036,8 +3042,8 @@ fn release_title_is_subtitles_only(release_title: &str) -> bool {
 /// "Show - Movie" name) under the series' own years, so neither movie refusal
 /// applies to it.
 fn subject_is_standalone_movie(subject: &ResolvedReleaseSearchSubject) -> bool {
-    subject.search_facet == MediaFacet::Movie
-        && subject.owner_facet == MediaFacet::Movie
+    !crate::facet_definition(&subject.search_facet).has_episodes
+        && !crate::facet_definition(&subject.owner_facet).has_episodes
         && !matches!(
             subject.submission_scope,
             SubmissionScope::SeriesMovie { .. }
@@ -3601,11 +3607,7 @@ impl AppUseCase {
         self.facet_registry
             .get(facet)
             .map(|handler| handler.search_category().to_string())
-            .unwrap_or_else(|| match facet {
-                MediaFacet::Movie => "movie".to_string(),
-                MediaFacet::Series => "series".to_string(),
-                MediaFacet::Anime => "anime".to_string(),
-            })
+            .unwrap_or_else(|| crate::facet_definition(facet).search_category.to_string())
     }
 
     /// The AniDB id an episode search sends in place of the title-level one,
@@ -3627,7 +3629,7 @@ impl AppUseCase {
         official: Option<(u32, u32)>,
         reads: Option<&crate::acquisition::title_reads::TitleCatalogReads>,
     ) -> Option<String> {
-        if title.facet == MediaFacet::Anime {
+        if crate::facet_definition(&title.facet).has_anime_entries {
             if let Some(episode) = episode
                 && let Ok(episode_ids) = self.episode_external_ids(episode, reads).await
                 && let Some(anidb_id) = preferred_scoped_external_id(&episode_ids, "anidb")
@@ -3886,7 +3888,7 @@ impl AppUseCase {
         let existing_files = reads.primary_file_cutoffs(self).await.unwrap_or_default();
         let delay_profiles = self.load_delay_profiles().await;
         let now = Utc::now();
-        let movie_availability = if title.facet == MediaFacet::Movie {
+        let movie_availability = if crate::facet_definition(&title.facet).has_release_windows {
             let policies = self.movie_availability_policies().await?;
             Some(
                 crate::acquisition::targets::movie_availability_decision_for_title(
@@ -3921,14 +3923,15 @@ impl AppUseCase {
 
         // One catalog read per scope, shared by the unmonitored-episode refusal
         // and by the queued pseudo-incumbents' runtime-basis calculation.
-        let (catalog_episodes, catalog_collections) = if title.facet == MediaFacet::Movie {
-            (Arc::default(), Arc::default())
-        } else {
-            (
-                reads.episodes(self).await.unwrap_or_default(),
-                reads.collections(self).await.unwrap_or_default(),
-            )
-        };
+        let (catalog_episodes, catalog_collections) =
+            if !crate::facet_definition(&title.facet).has_episodes {
+                (Arc::default(), Arc::default())
+            } else {
+                (
+                    reads.episodes(self).await.unwrap_or_default(),
+                    reads.collections(self).await.unwrap_or_default(),
+                )
+            };
         let unmonitored_episode_ids: HashSet<String> = catalog_episodes
             .iter()
             .filter(|episode| !episode.monitored)
@@ -4289,7 +4292,7 @@ impl AppUseCase {
             .as_deref()
             .and_then(crate::normalize::normalize_numeric_id);
         let category = self.release_search_category_for_facet(&title.facet);
-        let query = if title.facet == MediaFacet::Movie {
+        let query = if !crate::facet_definition(&title.facet).has_episodes {
             movie_text_search_query(&title.name, title.year)
         } else {
             title.name.trim().to_string()
@@ -4336,7 +4339,7 @@ impl AppUseCase {
             subject_kind: ReleaseSearchSubjectKind::Title,
             submission_scope: SubmissionScope::Title,
             episode_search_not_before: None,
-            pre_release: title.facet == MediaFacet::Movie
+            pre_release: crate::facet_definition(&title.facet).has_release_windows
                 && movie_is_pre_release(
                     title.first_aired.as_deref(),
                     title.digital_release_date.as_deref(),
@@ -4359,7 +4362,8 @@ impl AppUseCase {
             || tvdb_id.is_some()
             || anidb_id.is_some()
             // TMDB identifies movies, but does not make a series searchable.
-            || (*facet == MediaFacet::Movie && tmdb_id.is_some())
+            || (crate::facet_definition(facet).primary_id_source == crate::PrimaryIdSource::Tmdb
+                && tmdb_id.is_some())
     }
 
     pub(crate) async fn resolve_release_search_subject_for_episode(
@@ -4447,7 +4451,7 @@ impl AppUseCase {
             episode_num
         )];
         queries.push(format!("{} S{:0>2}", title.name.trim(), season_num));
-        if title.facet == MediaFacet::Anime {
+        if crate::facet_definition(&title.facet).uses_absolute_numbering {
             if let Some(absolute) = absolute_episode {
                 queries.insert(0, format!("{} {:0>3}", title.name.trim(), absolute));
             }
@@ -4994,7 +4998,8 @@ fn absolute_scale_known_without_lookup(
     {
         return Some(contiguous);
     }
-    (title.facet != MediaFacet::Anime).then_some(scryer_domain::AbsoluteScale::Raw)
+    (!crate::facet_definition(&title.facet).uses_absolute_numbering)
+        .then_some(scryer_domain::AbsoluteScale::Raw)
 }
 
 /// The season number of an operator's whole-season search. Only a plain
@@ -5232,6 +5237,23 @@ mod tests {
         title.external_ids.clear();
         title.imdb_id = Some("tt8404614".to_string());
         title
+    }
+
+    #[test]
+    fn only_evidence_of_a_facet_known_to_have_no_episodes_is_a_single_work() {
+        let mut evidence = canonical_title_evidence(&spelling_title("Quiet Meridian", "eng"));
+        for (facet, has_episodes) in [
+            ("movie", false),
+            ("series", true),
+            ("anime", true),
+            ("", true),
+            ("Movie", true),
+            (" movie", true),
+            ("something-else", true),
+        ] {
+            evidence.spelling_identity.facet = facet.to_string();
+            assert_eq!(evidence_has_episodes(&evidence), has_episodes, "{facet:?}");
+        }
     }
 
     async fn spelling_evidence(title: &Title, library: &[Title]) -> CanonicalTitleEvidence {

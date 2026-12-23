@@ -92,7 +92,8 @@ pub(crate) fn build_search_queries(
                     queries.push(format!("{} S{:0>2}", query_title, season_num));
                 }
 
-                if season_num == 0 && title.facet == scryer_domain::MediaFacet::Anime {
+                if season_num == 0 && crate::facet_definition(&title.facet).uses_absolute_numbering
+                {
                     if let Some(label) = episode
                         .episode_label
                         .as_deref()
@@ -118,7 +119,7 @@ pub(crate) fn build_search_queries(
                     }
                 }
 
-                if title.facet == scryer_domain::MediaFacet::Anime
+                if crate::facet_definition(&title.facet).uses_absolute_numbering
                     && let Some(absolute) = absolute_scale
                         .episode_absolute(episode)
                         .map(|value| value as usize)
@@ -127,7 +128,9 @@ pub(crate) fn build_search_queries(
                     queries.insert(0, format!("{} {:0>3}", query_title, absolute));
                 }
 
-                if title.facet == scryer_domain::MediaFacet::Anime && !title.name.is_empty() {
+                if crate::facet_definition(&title.facet).uses_absolute_numbering
+                    && !title.name.is_empty()
+                {
                     queries.push(query_title.clone());
                 }
 

@@ -156,6 +156,14 @@ pub struct FacetDefinition {
     pub indexer_category_family: IndexerCategoryFamily,
     /// The Newznab categories an indexer is routed to while none are saved.
     pub default_indexer_categories: &'static [&'static str],
+    /// Words that, in brackets after a title's name, only say what kind of
+    /// title it is and so belong to no other title: `(film)`, `(live-action)`.
+    /// Lower case.
+    pub own_kind_asides: &'static [&'static str],
+    /// Whether anime databases file the facet's titles, in entries narrower
+    /// than the title: one per season, cour or film. Such entries give seasons
+    /// and episodes ids and types of their own.
+    pub has_anime_entries: bool,
     pub settings: FacetSettings,
 }
 
@@ -190,6 +198,15 @@ static MOVIE: FacetDefinition = FacetDefinition {
     search_category: "movie",
     indexer_category_family: IndexerCategoryFamily::Movies,
     default_indexer_categories: keys::INDEXER_ROUTING_MOVIE_DEFAULT_CATEGORIES,
+    own_kind_asides: &[
+        "live-action",
+        "live action",
+        "drama",
+        "movie",
+        "film",
+        "the movie",
+    ],
+    has_anime_entries: false,
     settings: FacetSettings {
         library_path_key: keys::MOVIES_PATH_KEY,
         root_folders_key: keys::MOVIES_ROOT_FOLDERS_KEY,
@@ -228,6 +245,8 @@ static SERIES: FacetDefinition = FacetDefinition {
     search_category: "series",
     indexer_category_family: IndexerCategoryFamily::Tv,
     default_indexer_categories: keys::INDEXER_ROUTING_SERIES_DEFAULT_CATEGORIES,
+    own_kind_asides: &["live-action", "live action", "drama"],
+    has_anime_entries: false,
     settings: FacetSettings {
         library_path_key: keys::SERIES_PATH_KEY,
         root_folders_key: keys::SERIES_ROOT_FOLDERS_KEY,
@@ -266,6 +285,8 @@ static ANIME: FacetDefinition = FacetDefinition {
     search_category: "anime",
     indexer_category_family: IndexerCategoryFamily::Anime,
     default_indexer_categories: keys::INDEXER_ROUTING_ANIME_DEFAULT_CATEGORIES,
+    own_kind_asides: &[],
+    has_anime_entries: true,
     settings: FacetSettings {
         library_path_key: keys::ANIME_PATH_KEY,
         root_folders_key: keys::ANIME_ROOT_FOLDERS_KEY,
@@ -410,6 +431,28 @@ mod tests {
             ["movie", "series", "anime"]
         );
         assert_eq!(answers(|d| d.search_category), ["movie", "series", "anime"]);
+        assert_eq!(answers(|d| d.has_anime_entries), [false, false, true]);
+    }
+
+    #[test]
+    fn only_a_word_for_the_facets_own_kind_is_an_aside() {
+        for (aside, own_kind) in [
+            ("live-action", [true, true, false]),
+            ("live action", [true, true, false]),
+            ("drama", [true, true, false]),
+            ("movie", [true, false, false]),
+            ("film", [true, false, false]),
+            ("the movie", [true, false, false]),
+            ("Film", [false; 3]),
+            ("anime", [false; 3]),
+            ("", [false; 3]),
+        ] {
+            assert_eq!(
+                answers(|d| d.own_kind_asides.contains(&aside)),
+                own_kind,
+                "{aside}"
+            );
+        }
     }
 
     #[test]
