@@ -4966,7 +4966,7 @@ const ko: LocaleDictionary = {
   "discovery.studio": "스튜디오",
   "discovery.section.newOnStreaming": "스트리밍 신작",
   "discovery.section.newOnPhysical": "블루레이 신작",
-  "discovery.section.allTimeFavorites": "역대 인기작",
+  "discovery.section.streamingFavorites": "스트리밍 인기작",
   "discovery.section.rightNow": "지금 인기",
   "discovery.section.fromYourTaste": "취향 맞춤",
   "settings.profile": "프로필",
@@ -6298,7 +6298,7 @@ const ko: LocaleDictionary = {
     "이 인스턴스의 모든 사용자를 위해 아직 마무리 중인 기능을 표시합니다. 라이브러리와 루트 간 타이틀 이동, 그리고 수명 주기 규칙입니다.",
   "settings.personalizedDiscoveryLabel": "개인화된 발견",
   "settings.personalizedDiscoveryHelp":
-    "라이브러리 요약을 메타데이터 게이트웨이로 보내 보유한 작품을 기준으로 발견이 타이틀을 추천할 수 있게 합니다. 끄면 발견은 공개 피드만 사용합니다.",
+    "라이브러리 요약을 메타데이터 게이트웨이로 보내 보유한 작품을 기준으로 발견이 타이틀을 추천할 수 있게 합니다. 시청 데이터는 게이트웨이로 절대 전송되지 않습니다. 나와 사용자들이 시청한 내용은 내 서버에만 남습니다. 끄면 발견은 공개 피드만 사용합니다.",
   "settings.hiddenSubsystemsLabel": "기능",
   "settings.hiddenSubsystemsHelp":
     "여기서 아무도 쓰지 않는 기능을 끄면 모든 사용자의 메뉴와 검색에서 사라집니다. 표시되는 내용만 바뀝니다. 이미 설정된 것은 계속 실행되고 아무것도 삭제되지 않습니다.",
@@ -6387,9 +6387,11 @@ const ko: LocaleDictionary = {
   "discovery.section.loadMore": "더 불러오기",
   "discovery.section.preferenceSaveFailed":
     "그리드 기본 설정을 저장할 수 없습니다.",
+  "discovery.section.becauseYouWatched": "{{title}} 작품을 시청한 분께",
   "discovery.section.fromYourWatchlist": "보고 싶은 목록에서",
   "discovery.section.almostComplete": "거의 다 모음",
   "discovery.section.nextAnimeSeason": "다음 애니메이션 시즌",
+  "discovery.section.mostAnticipatedAnime": "가장 기대되는 애니메이션",
   "discovery.section.popularInAnime": "인기 애니메이션",
   "discovery.section.thisSeasonInAnime": "이번 시즌 애니메이션",
   "discovery.section.comingSoonMovies": "공개 예정: 영화",
@@ -6411,6 +6413,24 @@ const ko: LocaleDictionary = {
   "discovery.topReason.curated": "큐레이션 목록",
   "discovery.hiddenTitles": "숨긴 타이틀",
   "discovery.showHidden": "숨긴 항목 표시",
+  "discovery.dismissedToast": "“{{name}}”은(는) 더 이상 추천되지 않습니다.",
+  "discovery.undo": "실행 취소",
+  "discovery.dismissFailed": "타이틀을 숨기지 못했습니다.",
+  "discovery.restore": "복원",
+  "discovery.restoreTitle": "{{name}} 복원",
+  "discovery.restoreAll": "모두 복원",
+  "discovery.restoreFailed": "타이틀을 되돌리지 못했습니다.",
+  "discovery.hiddenTitlesDescription":
+    "관심 없음으로 표시한 타이틀입니다. 복원하면 다시 추천될 수 있습니다.",
+  "discovery.hiddenTitlesEmpty": "숨긴 타이틀이 없습니다.",
+  "discovery.hiddenTitlesFailed": "숨긴 타이틀을 불러오지 못했습니다.",
+  "discovery.hideWatched": "시청한 항목 숨기기",
+  "discovery.hideWatchedHelp":
+    "연결된 미디어 서버에서 끝까지 본 영화를 개인 추천에서 제외합니다.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "이 타이틀은 더 이상 추천에 없습니다.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "한 번에 선택한 타이틀이 너무 많습니다. 수를 줄여 보세요.",
   "discovery.updatePending": "업데이트 대기 중",
   "discovery.updatePendingHint":
     "새 라이브러리 변경 사항은 다음 동기화 후에 표시됩니다.",
@@ -10153,7 +10173,7 @@ const ko: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "라이브러리에 있는 타이틀의 메타데이터 ID(TMDB, TVDB, AniDB 등)만 Scryer 메타데이터 게이트웨이로 보내, 발견이 보유한 작품과 비슷한 타이틀을 추천할 수 있게 합니다.",
   "setup.privacyDiscoveryIsNot":
-    "데이터는 익명으로 처리되며 보관되지 않습니다. 게이트웨이는 추천을 만드는 동안에만 데이터를 보관한 뒤 삭제합니다. 개인을 식별할 수 있는 정보는 절대 포함되지 않습니다.",
+    "시청 데이터는 게이트웨이로 절대 전송되지 않습니다. 나와 사용자들이 시청한 내용은 내 서버에만 남습니다. 라이브러리 데이터는 익명으로 처리되며 보관되지 않습니다. 게이트웨이는 추천을 만드는 동안에만 데이터를 보관한 뒤 삭제합니다. 개인을 식별할 수 있는 정보는 절대 포함되지 않습니다.",
   "setup.privacySrrdbIs":
     "SABnzbd 또는 NZBGet 다운로드의 파일 이름이 난독화되어 있으면, Scryer는 각 동영상 파일의 체크섬과 크기를 srrdb.com으로 보내 원래 이름을 찾습니다.",
   "setup.privacySrrdbIsNot":

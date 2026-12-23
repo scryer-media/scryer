@@ -5063,7 +5063,7 @@ const fr: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nouveautés en streaming",
   "discovery.section.newOnPhysical": "Nouveautés en Blu-ray",
-  "discovery.section.allTimeFavorites": "Favoris de tous les temps",
+  "discovery.section.streamingFavorites": "Favoris du streaming",
   "discovery.section.rightNow": "En ce moment",
   "discovery.section.fromYourTaste": "Selon vos goûts",
   "settings.profile": "Profil",
@@ -6483,7 +6483,7 @@ const fr: LocaleDictionary = {
     "Affiche les fonctionnalités encore en cours de finalisation pour tous sur cette instance : le déplacement de titres entre bibliothèques et racines, et les règles de cycle de vie.",
   "settings.personalizedDiscoveryLabel": "Découverte personnalisée",
   "settings.personalizedDiscoveryHelp":
-    "Envoie un résumé de votre bibliothèque à la passerelle de métadonnées afin que la Découverte puisse recommander des titres en fonction de ce que vous possédez. Désactivez cette option pour limiter la Découverte aux flux publics.",
+    "Envoie un résumé de votre bibliothèque à la passerelle de métadonnées afin que la Découverte puisse recommander des titres en fonction de ce que vous possédez. Les données de visionnage ne sont PAS envoyées à la passerelle : ce que vous et vos utilisateurs regardez reste sur votre serveur. Désactivez cette option pour limiter la Découverte aux flux publics.",
   "settings.hiddenSubsystemsLabel": "Fonctionnalités",
   "settings.hiddenSubsystemsHelp":
     "Désactivez une fonctionnalité que personne n'utilise ici pour la retirer des menus et de la recherche pour tout le monde. Cela ne change que l'affichage : ce qui est déjà configuré continue de fonctionner et rien n'est supprimé.",
@@ -6572,9 +6572,11 @@ const fr: LocaleDictionary = {
   "discovery.section.loadMore": "Charger plus",
   "discovery.section.preferenceSaveFailed":
     "Impossible d'enregistrer la préférence de grille.",
+  "discovery.section.becauseYouWatched": "Parce que vous avez regardé {{title}}",
   "discovery.section.fromYourWatchlist": "De votre liste à regarder",
   "discovery.section.almostComplete": "Presque complet",
   "discovery.section.nextAnimeSeason": "Prochaine saison d'anime",
+  "discovery.section.mostAnticipatedAnime": "Animes les plus attendus",
   "discovery.section.popularInAnime": "Populaires en anime",
   "discovery.section.thisSeasonInAnime": "Cette saison en anime",
   "discovery.section.comingSoonMovies": "Bientôt : films",
@@ -6596,6 +6598,24 @@ const fr: LocaleDictionary = {
   "discovery.topReason.curated": "Liste sélectionnée",
   "discovery.hiddenTitles": "Titres masqués",
   "discovery.showHidden": "Afficher les masqués",
+  "discovery.dismissedToast": "« {{name}} » ne vous sera plus suggéré.",
+  "discovery.undo": "Annuler",
+  "discovery.dismissFailed": "Impossible de masquer le titre.",
+  "discovery.restore": "Restaurer",
+  "discovery.restoreTitle": "Restaurer {{name}}",
+  "discovery.restoreAll": "Tout restaurer",
+  "discovery.restoreFailed": "Impossible de rétablir le titre.",
+  "discovery.hiddenTitlesDescription":
+    "Titres qui ne vous intéressent pas. Un titre restauré peut de nouveau être suggéré.",
+  "discovery.hiddenTitlesEmpty": "Vous n'avez masqué aucun titre.",
+  "discovery.hiddenTitlesFailed": "Impossible de charger vos titres masqués.",
+  "discovery.hideWatched": "Masquer ce que j'ai vu",
+  "discovery.hideWatchedHelp":
+    "Les films que vous avez terminés sur un serveur multimédia lié sont exclus de vos suggestions personnelles.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Ce titre n'est plus dans la découverte.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Trop de titres à la fois. Essayez-en moins.",
   "discovery.updatePending": "Mise à jour en attente",
   "discovery.updatePendingHint":
     "Les nouvelles modifications de la bibliothèque apparaîtront après la prochaine synchronisation.",
@@ -10596,7 +10616,7 @@ const fr: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Envoie uniquement des identifiants de métadonnées (TMDB, TVDB, AniDB et similaires) des titres de vos bibliothèques à la passerelle de métadonnées de Scryer, afin que la Découverte puisse recommander des titres proches de ceux que vous avez.",
   "setup.privacyDiscoveryIsNot":
-    "Les données sont traitées de façon anonyme et ne sont pas conservées. La passerelle ne les garde que le temps de préparer vos recommandations, puis les supprime. Elles ne contiennent jamais d'informations permettant de vous identifier.",
+    "Les données de visionnage ne sont PAS envoyées à la passerelle : ce que vous et vos utilisateurs regardez reste sur votre serveur. Les données de la bibliothèque sont traitées de façon anonyme et ne sont pas conservées. La passerelle ne les garde que le temps de préparer vos recommandations, puis les supprime. Elles ne contiennent jamais d'informations permettant de vous identifier.",
   "setup.privacySrrdbIs":
     "Lorsqu'un téléchargement de SABnzbd ou NZBGet a des noms de fichiers obfusqués, Scryer envoie la somme de contrôle et la taille de chaque fichier vidéo à srrdb.com pour retrouver son vrai nom.",
   "setup.privacySrrdbIsNot":

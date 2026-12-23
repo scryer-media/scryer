@@ -50,6 +50,11 @@ pub struct DiscoveryHomeInput {
     pub limit_per_section: Option<i32>,
     /// Optional content, tag, studio, year, and rating filters.
     pub filters: Option<DiscoveryHomeFiltersInput>,
+    /// Leave out the facets the caller hid in their own display settings, so
+    /// other titles take their places. With Anime hidden, an anime film is
+    /// listed as a Movie. Defaults to false; facets turned off for the
+    /// instance are always left out.
+    pub apply_my_hidden_facets: Option<bool>,
 }
 
 #[derive(InputObject, Clone, Default)]
@@ -192,6 +197,11 @@ pub struct DiscoveryItemsInput {
     pub include_unresolved: Option<bool>,
     /// Include public-source items; defaults to false.
     pub include_public: Option<bool>,
+    /// Leave out the facets the caller hid in their own display settings, so
+    /// other titles take their places. With Anime hidden, an anime film is
+    /// listed as a Movie. Defaults to false; facets turned off for the
+    /// instance are always left out.
+    pub apply_my_hidden_facets: Option<bool>,
     /// Page size; defaults to 50 and values below 1 become 1.
     pub limit: Option<i32>,
     /// Zero-based offset; defaults to 0 and negative values become 0.
@@ -200,8 +210,8 @@ pub struct DiscoveryItemsInput {
     /// With the same `sectionRailLimit`, home filters and `includeOwned` as
     /// the home and the default sort, the first `sectionRailLimit` items are
     /// the rail as the dashboard renders it, after titles earlier rails
-    /// showed. When set, only `includeOwned`, `includeUnresolved`, `limit`,
-    /// `offset` and the section fields below apply. A blank id is refused;
+    /// showed. When set, only `includeOwned`, `includeUnresolved`,
+    /// `applyMyHiddenFacets`, `limit`, `offset` and the section fields below apply. A blank id is refused;
     /// an unknown or empty section returns no items and no section.
     pub section_id: Option<String>,
     /// The home's `limitPerSection` the section was opened from; defaults to
@@ -314,6 +324,17 @@ pub struct DiscoveryHomeCardsPayload {
 }
 
 #[derive(SimpleObject, Clone)]
+/// A title of the caller's library that a personalized section is named after.
+pub struct DiscoverySectionSeedPayload {
+    /// ID of the title.
+    pub title_id: ID,
+    /// Name of the title.
+    pub title: String,
+    /// Media facet of the library that holds the title.
+    pub facet: MediaFacetValue,
+}
+
+#[derive(SimpleObject, Clone)]
 /// A titled discovery home section with its source surface, total count, and bounded items.
 pub struct DiscoveryHomeSectionPayload {
     /// Stable section identifier.
@@ -329,6 +350,10 @@ pub struct DiscoveryHomeSectionPayload {
     /// section. Clients translate the key and fall back to `title` for a key they
     /// do not know.
     pub label_key: Option<String>,
+    /// The title a "because you watched" section is named after; null for every
+    /// other section. Clients build the heading from its title and fall back to
+    /// `title` when they do not know the section type.
+    pub seed: Option<DiscoverySectionSeedPayload>,
     /// Total matching items before the returned item page is applied.
     pub total_count: Long,
     /// Items returned for this section, possibly fewer than the total.
@@ -547,6 +572,10 @@ pub struct DiscoverySectionPayload {
     /// section. Clients translate the key and fall back to `title` for a key they
     /// do not know.
     pub label_key: Option<String>,
+    /// The title a "because you watched" section is named after; null for every
+    /// other section. Clients build the heading from its title and fall back to
+    /// `title` when they do not know the section type.
+    pub seed: Option<DiscoverySectionSeedPayload>,
     /// Total matching items before the returned item page is applied.
     pub total_count: Long,
     /// Items returned for this section.
@@ -889,6 +918,55 @@ pub struct DiscoveryNeighborsPayload {
     pub items: Vec<DiscoveryItemPayload>,
     /// Groups holding at least one returned item, in the order the metadata gateway ranked them (largest first before the returned items were chosen); empty when the related titles were not grouped.
     pub groups: Vec<DiscoveryNeighborGroup>,
+}
+
+#[derive(InputObject, Clone)]
+/// Titles the signed-in user is not interested in.
+pub struct DismissMyDiscoveryItemsInput {
+    /// Discovery target keys, at most 200. Each must be a title the user's discovery shows.
+    pub target_keys: Vec<String>,
+    /// Leave out the titles that are known and report the rest, instead of refusing the call when one is unknown; omitted is false.
+    pub skip_unknown: Option<bool>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What a call to leave titles out of discovery did.
+pub struct DismissMyDiscoveryItemsPayload {
+    /// Target keys now left out of the user's suggestions, in lower case.
+    pub dismissed_target_keys: Vec<String>,
+    /// Target keys the user's discovery does not show, which were skipped; empty unless `skipUnknown` was set.
+    pub unknown_target_keys: Vec<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What a call to bring titles back into discovery did.
+pub struct RestoreMyDiscoveryItemsPayload {
+    /// Titles that were left out and no longer are.
+    pub restored_count: i32,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One title the signed-in user left out of discovery.
+pub struct DismissedDiscoveryItemPayload {
+    /// Discovery target key of the title, in lower case.
+    pub target_key: String,
+    /// Facet the title was suggested under.
+    pub facet: MediaFacetValue,
+    /// Title as it read when it was left out.
+    pub display_title: String,
+    /// Release year, or null when unknown.
+    pub year: Option<i32>,
+    /// When the user left it out.
+    pub dismissed_at: DateTime<Utc>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A page of the titles the signed-in user left out of discovery, newest first.
+pub struct DismissedDiscoveryItemPagePayload {
+    /// Titles the user left out.
+    pub total_count: i32,
+    /// The requested page.
+    pub items: Vec<DismissedDiscoveryItemPayload>,
 }
 
 #[derive(InputObject, Clone)]

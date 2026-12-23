@@ -5298,12 +5298,14 @@ const sr: LocaleDictionary = {
   "discovery.studio": "Студио",
   "discovery.section.newOnStreaming": "Ново на стримингу",
   "discovery.section.newOnPhysical": "Ново на Blu-ray-у",
-  "discovery.section.allTimeFavorites": "Омиљено свих времена",
+  "discovery.section.streamingFavorites": "Омиљено на стримингу",
   "discovery.section.rightNow": "Тренутно",
   "discovery.section.fromYourTaste": "По вашем укусу",
+  "discovery.section.becauseYouWatched": "Зато што сте гледали „{{title}}“",
   "discovery.section.fromYourWatchlist": "Са ваше листе за гледање",
   "discovery.section.almostComplete": "Скоро комплетно",
   "discovery.section.nextAnimeSeason": "Следећа аниме сезона",
+  "discovery.section.mostAnticipatedAnime": "Најишчекиванији анимеи",
   "discovery.section.popularInAnime": "Популарно у анимеу",
   "discovery.section.thisSeasonInAnime": "Ова аниме сезона",
   "discovery.section.comingSoonMovies": "Ускоро: филмови",
@@ -5325,6 +5327,24 @@ const sr: LocaleDictionary = {
   "discovery.topReason.curated": "Одабрана листа",
   "discovery.hiddenTitles": "Скривени наслови",
   "discovery.showHidden": "Прикажи скривене",
+  "discovery.dismissedToast": "„{{name}}“ вам се више неће предлагати.",
+  "discovery.undo": "Опозови",
+  "discovery.dismissFailed": "Наслов није могао да се сакрије.",
+  "discovery.restore": "Врати",
+  "discovery.restoreTitle": "Врати {{name}}",
+  "discovery.restoreAll": "Врати све",
+  "discovery.restoreFailed": "Наслов није могао да се врати.",
+  "discovery.hiddenTitlesDescription":
+    "Наслови који вас не занимају. Враћени наслов може поново да се предложи.",
+  "discovery.hiddenTitlesEmpty": "Нисте сакрили ниједан наслов.",
+  "discovery.hiddenTitlesFailed": "Учитавање скривених наслова није успело.",
+  "discovery.hideWatched": "Сакриј оно што сам гледао/ла",
+  "discovery.hideWatchedHelp":
+    "Филмови које сте одгледали до краја на повезаном медијском серверу изостављају се из ваших личних предлога.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Овај наслов више није у откривању.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Превише наслова одједном. Покушајте са мање.",
   "discovery.updatePending": "Ажурирање на чекању",
   "discovery.updatePendingHint":
     "Нове промене библиотеке појавиће се после следеће синхронизације.",
@@ -6615,7 +6635,7 @@ const sr: LocaleDictionary = {
     "Експерименталне функције могу да се промене у било ком тренутку без најаве. Трудимо се да сачувамо компатибилност са претходним изменама, али то не можемо да гарантујемо.",
   "settings.personalizedDiscoveryLabel": "Персонализовано откривање",
   "settings.personalizedDiscoveryHelp":
-    "Шаље сажетак ваше библиотеке мрежном пролазу за метаподатке да би Откривање могло да препоручује наслове на основу онога што имате. Искључите да би Откривање користило само јавне фидове.",
+    "Шаље сажетак ваше библиотеке мрежном пролазу за метаподатке да би Откривање могло да препоручује наслове на основу онога што имате. Подаци о гледању се НЕ шаљу мрежном пролазу: оно што гледате ви и ваши корисници остаје на вашем серверу. Искључите да би Откривање користило само јавне фидове.",
   "settings.hiddenSubsystemsLabel": "Функције",
   "settings.hiddenSubsystemsHelp":
     "Искључите функцију коју овде нико не користи да бисте је свима уклонили из менија и претраге. Мења се само оно што се приказује: све што је већ подешено наставља да ради и ништа се не брише.",
@@ -10519,7 +10539,7 @@ const sr: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Шаље мрежном пролазу за метаподатке Scryer-а само ИД-ове метаподатака (TMDB, TVDB, AniDB и слично) за наслове у вашим библиотекама, да би Откривање могло да препоручује наслове сличне онима које имате.",
   "setup.privacyDiscoveryIsNot":
-    "Подаци се обрађују анонимно и не чувају се. Мрежни пролаз их задржава само док прави ваше препоруке, а затим их брише. Никада не садрже податке о личности.",
+    "Подаци о гледању се НЕ шаљу мрежном пролазу: оно што гледате ви и ваши корисници остаје на вашем серверу. Подаци о библиотеци се обрађују анонимно и не чувају се. Мрежни пролаз их задржава само док прави ваше препоруке, а затим их брише. Никада не садрже податке о личности.",
   "setup.privacySrrdbIs":
     "Када преузимање из SABnzbd-а или NZBGet-а има замагљена имена датотека, Scryer шаље контролни збир и величину сваке видео датотеке на srrdb.com да би пронашао њено право име.",
   "setup.privacySrrdbIsNot":

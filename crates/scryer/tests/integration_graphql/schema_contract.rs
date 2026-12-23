@@ -2157,6 +2157,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // What a file delete does to monitoring adds two enums: 1405.
     // An installed rule pack rule's media types add
     // TrackedRulePackFacetScopeInput: 1406.
+    // The title a discovery section is named after adds
+    // DiscoverySectionSeedPayload: 1407.
     for name in [
         "LibraryMediaFileConnectionPayload",
         "LibraryMediaFileRowPayload",
@@ -2353,6 +2355,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The media file page and the chosen files delete: 729->736.
     // DiscoveryRankComponentPayload: 736->737.
     assert!(public_type_names.contains(&"DiscoveryRankComponentPayload"));
+    // The title a discovery section is named after: 736->737.
     assert_eq!(kind_count("OBJECT"), 737);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived

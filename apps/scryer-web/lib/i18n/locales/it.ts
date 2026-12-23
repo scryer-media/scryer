@@ -5044,7 +5044,7 @@ const it: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nuovi in streaming",
   "discovery.section.newOnPhysical": "Nuovi in Blu-ray",
-  "discovery.section.allTimeFavorites": "Preferiti di sempre",
+  "discovery.section.streamingFavorites": "Preferiti in streaming",
   "discovery.section.rightNow": "Adesso",
   "discovery.section.fromYourTaste": "Dai tuoi gusti",
   "settings.profile": "Profilo",
@@ -6448,7 +6448,7 @@ const it: LocaleDictionary = {
     "Mostra le funzionalità ancora in fase di completamento per tutti su questa istanza: lo spostamento dei titoli tra librerie e radici e le regole del ciclo di vita.",
   "settings.personalizedDiscoveryLabel": "Scoperta personalizzata",
   "settings.personalizedDiscoveryHelp":
-    "Invia un riepilogo della tua libreria al gateway dei metadati in modo che Scoperta possa consigliare titoli in base a ciò che possiedi. Disattivala per limitare Scoperta ai feed pubblici.",
+    "Invia un riepilogo della tua libreria al gateway dei metadati in modo che Scoperta possa consigliare titoli in base a ciò che possiedi. I dati di visione NON vengono inviati al gateway: ciò che guardate tu e i tuoi utenti resta sul tuo server. Disattivala per limitare Scoperta ai feed pubblici.",
   "settings.hiddenSubsystemsLabel": "Funzionalità",
   "settings.hiddenSubsystemsHelp":
     "Disattiva una funzionalità che qui nessuno usa per rimuoverla dai menu e dalla ricerca per tutti. Cambia solo ciò che viene mostrato: quello che è già configurato continua a funzionare e nulla viene eliminato.",
@@ -6537,9 +6537,11 @@ const it: LocaleDictionary = {
   "discovery.section.loadMore": "Carica altri",
   "discovery.section.preferenceSaveFailed":
     "Impossibile salvare la preferenza della griglia.",
+  "discovery.section.becauseYouWatched": "Perché hai guardato {{title}}",
   "discovery.section.fromYourWatchlist": "Dalla tua lista da guardare",
   "discovery.section.almostComplete": "Quasi completi",
   "discovery.section.nextAnimeSeason": "Prossima stagione anime",
+  "discovery.section.mostAnticipatedAnime": "Anime più attesi",
   "discovery.section.popularInAnime": "Popolari negli anime",
   "discovery.section.thisSeasonInAnime": "Questa stagione negli anime",
   "discovery.section.comingSoonMovies": "In arrivo: film",
@@ -6561,6 +6563,24 @@ const it: LocaleDictionary = {
   "discovery.topReason.curated": "Lista curata",
   "discovery.hiddenTitles": "Titoli nascosti",
   "discovery.showHidden": "Mostra nascosti",
+  "discovery.dismissedToast": "“{{name}}” non ti verrà più suggerito.",
+  "discovery.undo": "Annulla",
+  "discovery.dismissFailed": "Impossibile nascondere il titolo.",
+  "discovery.restore": "Ripristina",
+  "discovery.restoreTitle": "Ripristina {{name}}",
+  "discovery.restoreAll": "Ripristina tutto",
+  "discovery.restoreFailed": "Impossibile ripristinare il titolo.",
+  "discovery.hiddenTitlesDescription":
+    "Titoli che non ti interessano. Se ne ripristini uno, potrà essere suggerito di nuovo.",
+  "discovery.hiddenTitlesEmpty": "Non hai nascosto alcun titolo.",
+  "discovery.hiddenTitlesFailed": "Impossibile caricare i titoli nascosti.",
+  "discovery.hideWatched": "Nascondi ciò che ho visto",
+  "discovery.hideWatchedHelp":
+    "I film che hai finito su un server multimediale collegato sono esclusi dai tuoi suggerimenti personali.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Questo titolo non è più in Scopri.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Troppi titoli alla volta. Prova con meno.",
   "discovery.updatePending": "Aggiornamento in sospeso",
   "discovery.updatePendingHint":
     "Le nuove modifiche alla libreria appariranno dopo la prossima sincronizzazione.",
@@ -10513,7 +10533,7 @@ const it: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Invia solo gli ID dei metadati (TMDB, TVDB, AniDB e simili) dei titoli nelle tue librerie al gateway dei metadati di Scryer, così Scoperta può consigliare titoli simili a quelli che hai.",
   "setup.privacyDiscoveryIsNot":
-    "I dati sono elaborati in forma anonima e non vengono conservati. Il gateway li tiene solo mentre prepara i tuoi consigli, poi li elimina. Non contengono mai informazioni che ti identificano personalmente.",
+    "I dati di visione NON vengono inviati al gateway: ciò che guardate tu e i tuoi utenti resta sul tuo server. I dati della libreria sono elaborati in forma anonima e non vengono conservati. Il gateway li tiene solo mentre prepara i tuoi consigli, poi li elimina. Non contengono mai informazioni che ti identificano personalmente.",
   "setup.privacySrrdbIs":
     "Quando un download da SABnzbd o NZBGet ha nomi di file offuscati, Scryer invia il checksum e la dimensione di ogni file video a srrdb.com per trovarne il nome reale.",
   "setup.privacySrrdbIsNot":

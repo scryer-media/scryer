@@ -1800,12 +1800,14 @@ const zh_HK: LocaleDictionary = {
   "discovery.studio": "製片商",
   "discovery.section.newOnStreaming": "串流新上架",
   "discovery.section.newOnPhysical": "藍光新發行",
-  "discovery.section.allTimeFavorites": "歷年最愛",
+  "discovery.section.streamingFavorites": "串流最愛",
   "discovery.section.rightNow": "當前熱門",
   "discovery.section.fromYourTaste": "依您的喜好推薦",
+  "discovery.section.becauseYouWatched": "因為您看過《{{title}}》",
   "discovery.section.fromYourWatchlist": "來自您的待看清單",
   "discovery.section.almostComplete": "即將完整",
   "discovery.section.nextAnimeSeason": "下季新番",
+  "discovery.section.mostAnticipatedAnime": "最受期待的動畫",
   "discovery.section.popularInAnime": "熱門動畫",
   "discovery.section.thisSeasonInAnime": "本季新番",
   "discovery.section.comingSoonMovies": "即將上映電影",
@@ -1827,6 +1829,23 @@ const zh_HK: LocaleDictionary = {
   "discovery.topReason.curated": "精選片單",
   "discovery.hiddenTitles": "已隱藏作品",
   "discovery.showHidden": "顯示已隱藏",
+  "discovery.dismissedToast": "不會再向你推薦「{{name}}」。",
+  "discovery.undo": "復原",
+  "discovery.dismissFailed": "無法隱藏該作品。",
+  "discovery.restore": "還原",
+  "discovery.restoreTitle": "還原 {{name}}",
+  "discovery.restoreAll": "全部還原",
+  "discovery.restoreFailed": "無法還原該作品。",
+  "discovery.hiddenTitlesDescription":
+    "你標記為不感興趣的作品。還原後可能會再次推薦。",
+  "discovery.hiddenTitlesEmpty": "你沒有隱藏任何作品。",
+  "discovery.hiddenTitlesFailed": "無法載入已隱藏的作品。",
+  "discovery.hideWatched": "隱藏我看過的內容",
+  "discovery.hideWatchedHelp":
+    "在已連結的媒體伺服器上看完的電影不會出現在你的個人推薦中。",
+  "discovery.refusal.dismissalTargetUnknown": "該作品已不在探索中。",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "一次選擇的作品過多，請減少數量。",
   "discovery.updatePending": "等待更新",
   "discovery.updatePendingHint": "新的媒體庫變更將在下次同步後顯示。",
   "settings.profile": "配置",
@@ -2987,7 +3006,7 @@ const zh_HK: LocaleDictionary = {
     "顯示仍在為此實例上的所有人完善的功能：在媒體庫和根目錄之間移動條目，以及生命週期規則。",
   "settings.personalizedDiscoveryLabel": "個性化發現",
   "settings.personalizedDiscoveryHelp":
-    "將你的媒體庫摘要發送到元數據網關，讓發現頁可以根據你擁有的內容推薦條目。關閉後，發現頁僅使用公共資訊流。",
+    "將你的媒體庫摘要發送到元數據網關，讓發現頁可以根據你擁有的內容推薦條目。觀看數據絕不會發送到網關：你和你的用戶觀看的內容只保留在你的伺服器上。關閉後，發現頁僅使用公共資訊流。",
   "settings.hiddenSubsystemsLabel": "功能",
   "settings.hiddenSubsystemsHelp":
     "關閉這裡沒有人使用的功能，它會從所有人的選單和搜尋中移除。這只改變顯示的內容：已設定的一切會繼續運作，不會刪除任何內容。",
@@ -6940,7 +6959,7 @@ const zh_HK: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "只會將您媒體庫中條目的元數據 ID（TMDB、TVDB、AniDB 等）發送到 Scryer 元數據網關，讓發現頁可以推薦與您擁有的內容相似的條目。",
   "setup.privacyDiscoveryIsNot":
-    "這些數據以匿名方式處理，不會被保存。網關只在產生推薦期間保留數據，之後即刪除。數據絕不包含個人身份資料。",
+    "觀看數據絕不會發送到網關：你和你的用戶觀看的內容只保留在你的伺服器上。媒體庫數據以匿名方式處理，不會被保存。網關只在產生推薦期間保留數據，之後即刪除。數據絕不包含個人身份資料。",
   "setup.privacySrrdbIs":
     "當來自 SABnzbd 或 NZBGet 的下載檔案名被混淆時，Scryer 會將每個影片檔案的校驗和與大小發送到 srrdb.com，以查找其真實名稱。",
   "setup.privacySrrdbIsNot":

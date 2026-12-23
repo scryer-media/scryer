@@ -63,6 +63,7 @@ impl<T> RuntimeFeature<T> {
 pub struct AppLibraryServices {
     pub(crate) metadata_gateway: Arc<dyn MetadataGateway>,
     pub(crate) discovery: Arc<dyn DiscoveryRepository>,
+    pub(crate) discovery_dismissals: Arc<dyn crate::DiscoveryDismissalRepository>,
     pub(crate) library_scanner: Arc<dyn LibraryScanner>,
     pub(crate) library_renamer: Arc<dyn LibraryRenamer>,
     pub(crate) media_files: Arc<dyn MediaFileRepository>,
@@ -424,6 +425,7 @@ impl AppServices {
             library: AppLibraryServices {
                 metadata_gateway: Arc::new(crate::library_scan::NullMetadataGateway),
                 discovery: Arc::new(null_repositories::NullDiscoveryRepository),
+                discovery_dismissals: Arc::new(null_repositories::NullDiscoveryRepository),
                 library_scanner: Arc::new(crate::library_scan::NullLibraryScanner),
                 library_renamer: Arc::new(crate::library_rename::NullLibraryRenamer),
                 media_files: Arc::new(NullMediaFileRepository),

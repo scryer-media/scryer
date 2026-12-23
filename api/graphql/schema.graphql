@@ -5287,6 +5287,13 @@ input DiscoveryHomeInput {
 	Optional content, tag, studio, year, and rating filters.
 	"""
 	filters: DiscoveryHomeFiltersInput
+	"""
+	Leave out the facets the caller hid in their own display settings, so
+	other titles take their places. With Anime hidden, an anime film is
+	listed as a Movie. Defaults to false; facets turned off for the
+	instance are always left out.
+	"""
+	applyMyHiddenFacets: Boolean
 }
 
 """
@@ -5355,6 +5362,12 @@ type DiscoveryHomeSectionPayload {
 	do not know.
 	"""
 	labelKey: String
+	"""
+	The title a "because you watched" section is named after; null for every
+	other section. Clients build the heading from its title and fall back to
+	`title` when they do not know the section type.
+	"""
+	seed: DiscoverySectionSeedPayload
 	"""
 	Total matching items before the returned item page is applied.
 	"""
@@ -5608,6 +5621,13 @@ input DiscoveryItemsInput {
 	"""
 	includePublic: Boolean
 	"""
+	Leave out the facets the caller hid in their own display settings, so
+	other titles take their places. With Anime hidden, an anime film is
+	listed as a Movie. Defaults to false; facets turned off for the
+	instance are always left out.
+	"""
+	applyMyHiddenFacets: Boolean
+	"""
 	Page size; defaults to 50 and values below 1 become 1.
 	"""
 	limit: Int
@@ -5620,8 +5640,8 @@ input DiscoveryItemsInput {
 	With the same `sectionRailLimit`, home filters and `includeOwned` as
 	the home and the default sort, the first `sectionRailLimit` items are
 	the rail as the dashboard renders it, after titles earlier rails
-	showed. When set, only `includeOwned`, `includeUnresolved`, `limit`,
-	`offset` and the section fields below apply. A blank id is refused;
+	showed. When set, only `includeOwned`, `includeUnresolved`,
+	`applyMyHiddenFacets`, `limit`, `offset` and the section fields below apply. A blank id is refused;
 	an unknown or empty section returns no items and no section.
 	"""
 	sectionId: String
@@ -5969,6 +5989,12 @@ type DiscoverySectionPayload {
 	"""
 	labelKey: String
 	"""
+	The title a "because you watched" section is named after; null for every
+	other section. Clients build the heading from its title and fall back to
+	`title` when they do not know the section type.
+	"""
+	seed: DiscoverySectionSeedPayload
+	"""
 	Total matching items before the returned item page is applied.
 	"""
 	totalCount: Long!
@@ -5976,6 +6002,24 @@ type DiscoverySectionPayload {
 	Items returned for this section.
 	"""
 	items: [DiscoveryItemPayload!]!
+}
+
+"""
+A title of the caller's library that a personalized section is named after.
+"""
+type DiscoverySectionSeedPayload {
+	"""
+	ID of the title.
+	"""
+	titleId: ID!
+	"""
+	Name of the title.
+	"""
+	title: String!
+	"""
+	Media facet of the library that holds the title.
+	"""
+	facet: MediaFacetValue!
 }
 
 """
@@ -6198,6 +6242,34 @@ enum DiscoveryValueFieldValue {
 }
 
 """
+Titles the signed-in user is not interested in.
+"""
+input DismissMyDiscoveryItemsInput {
+	"""
+	Discovery target keys, at most 200. Each must be a title the user's discovery shows.
+	"""
+	targetKeys: [String!]!
+	"""
+	Leave out the titles that are known and report the rest, instead of refusing the call when one is unknown; omitted is false.
+	"""
+	skipUnknown: Boolean
+}
+
+"""
+What a call to leave titles out of discovery did.
+"""
+type DismissMyDiscoveryItemsPayload {
+	"""
+	Target keys now left out of the user's suggestions, in lower case.
+	"""
+	dismissedTargetKeys: [String!]!
+	"""
+	Target keys the user's discovery does not show, which were skipped; empty unless `skipUnknown` was set.
+	"""
+	unknownTargetKeys: [String!]!
+}
+
+"""
 Identifier of a dismissed pending release.
 """
 type DismissPendingReleasePayload {
@@ -6205,6 +6277,46 @@ type DismissPendingReleasePayload {
 	Pending release ID.
 	"""
 	id: ID!
+}
+
+"""
+A page of the titles the signed-in user left out of discovery, newest first.
+"""
+type DismissedDiscoveryItemPagePayload {
+	"""
+	Titles the user left out.
+	"""
+	totalCount: Int!
+	"""
+	The requested page.
+	"""
+	items: [DismissedDiscoveryItemPayload!]!
+}
+
+"""
+One title the signed-in user left out of discovery.
+"""
+type DismissedDiscoveryItemPayload {
+	"""
+	Discovery target key of the title, in lower case.
+	"""
+	targetKey: String!
+	"""
+	Facet the title was suggested under.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Title as it read when it was left out.
+	"""
+	displayTitle: String!
+	"""
+	Release year, or null when unknown.
+	"""
+	year: Int
+	"""
+	When the user left it out.
+	"""
+	dismissedAt: DateTime!
 }
 
 """
@@ -23930,7 +24042,7 @@ type MutationRoot {
 	"""
 	setMyUiSettings(
 		"""
-		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value.
+		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, discovery_hide_watched, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value.
 		"""
 		input: SetMyUiSettingsInput!
 	): UiSettingsPayload!
@@ -27462,6 +27574,28 @@ type MutationRoot {
 	Remove every entry from the signed-in user's toast history.
 	"""
 	clearToastHistory: ToastHistory!
+	"""
+	Leave titles out of what discovery suggests to the signed-in user. Other users are not affected.
+	"""
+	dismissMyDiscoveryItems(
+		"""
+		Titles to leave out.
+		"""
+		input: DismissMyDiscoveryItemsInput!
+	): DismissMyDiscoveryItemsPayload!
+	"""
+	Let discovery suggest titles the signed-in user left out again.
+	"""
+	restoreMyDiscoveryItems(
+		"""
+		Discovery target keys to bring back, at most 200; keys that were not left out are ignored.
+		"""
+		targetKeys: [String!]!
+	): RestoreMyDiscoveryItemsPayload!
+	"""
+	Let discovery suggest every title the signed-in user left out again.
+	"""
+	restoreAllMyDiscoveryItems: RestoreMyDiscoveryItemsPayload!
 }
 
 """
@@ -32533,6 +32667,19 @@ type QueryRoot {
 		input: DiscoveryNeighborsInput!
 	): DiscoveryNeighborsPayload!
 	"""
+	Titles the signed-in user left out of discovery, newest first.
+	"""
+	myDismissedDiscoveryItems(
+		"""
+		Titles to return; defaults to 50 and is clamped to 1 through 200.
+		"""
+		limit: Int,
+		"""
+		Titles to skip; omitted or negative starts at the newest.
+		"""
+		offset: Int
+	): DismissedDiscoveryItemPagePayload!
+	"""
 	Return a facet's library graph: how the viewer's owned titles relate,
 	limited to titles the viewer can see. Null when personalized discovery
 	is off, the viewer can see none of the requested libraries, or no graph
@@ -36183,6 +36330,16 @@ type RestoreJobPayload {
 }
 
 """
+What a call to bring titles back into discovery did.
+"""
+type RestoreMyDiscoveryItemsPayload {
+	"""
+	Titles that were left out and no longer are.
+	"""
+	restoredCount: Int!
+}
+
+"""
 Accepted request to restore one recycle-bin entry.
 """
 type RestoreRecycledItemPayload {
@@ -38727,6 +38884,12 @@ input SetMyUiSettingsInput {
 	request; omitted or null preserves the saved value.
 	"""
 	discoveryGridHideRequested: Boolean
+	"""
+	Whether discovery suggestions leave out movies the user watched and rank
+	series they are well into lower; omitted or null preserves the saved
+	value.
+	"""
+	discoveryHideWatched: Boolean
 	"""
 	Whether a catalog with no default saved filter reopens with the filters
 	and sort last used; omitted or null preserves the saved value.
@@ -47458,6 +47621,11 @@ type UiSettingsPayload {
 	Whether discovery section grids leave out titles with a pending request.
 	"""
 	discoveryGridHideRequested: Boolean!
+	"""
+	Whether discovery suggestions leave out movies the user watched and rank
+	series they are well into lower.
+	"""
+	discoveryHideWatched: Boolean!
 	"""
 	Whether a catalog with no default saved filter reopens with the filters
 	and sort last used.

@@ -4805,7 +4805,7 @@ const zh_CN: LocaleDictionary = {
   "discovery.studio": "制片商",
   "discovery.section.newOnStreaming": "串流新上架",
   "discovery.section.newOnPhysical": "蓝光新发布",
-  "discovery.section.allTimeFavorites": "历年最爱",
+  "discovery.section.streamingFavorites": "串流最爱",
   "discovery.section.rightNow": "当前热门",
   "discovery.section.fromYourTaste": "依您的喜好推荐",
   "settings.profile": "配置",
@@ -6060,7 +6060,7 @@ const zh_CN: LocaleDictionary = {
     "显示仍在为此实例上的所有人完善的功能：在媒体库和根目录之间移动条目，以及生命周期规则。",
   "settings.personalizedDiscoveryLabel": "个性化发现",
   "settings.personalizedDiscoveryHelp":
-    "将你的媒体库摘要发送到元数据网关，让发现页可以根据你拥有的内容推荐条目。关闭后，发现页仅使用公共信息流。",
+    "将你的媒体库摘要发送到元数据网关，让发现页可以根据你拥有的内容推荐条目。观看数据绝不会发送到网关：你和你的用户观看的内容只保留在你的服务器上。关闭后，发现页仅使用公共信息流。",
   "settings.hiddenSubsystemsLabel": "功能",
   "settings.hiddenSubsystemsHelp":
     "关闭这里没人使用的功能，它会从所有人的菜单和搜索中移除。这只改变显示的内容：已设置的一切会继续运行，不会删除任何内容。",
@@ -6144,9 +6144,11 @@ const zh_CN: LocaleDictionary = {
   "discovery.section.empty": "没有符合这些筛选条件的作品。",
   "discovery.section.loadMore": "加载更多",
   "discovery.section.preferenceSaveFailed": "无法保存格状检视偏好设置。",
+  "discovery.section.becauseYouWatched": "因为你看过《{{title}}》",
   "discovery.section.fromYourWatchlist": "来自你的待看清单",
   "discovery.section.almostComplete": "即将完整",
   "discovery.section.nextAnimeSeason": "下季新番",
+  "discovery.section.mostAnticipatedAnime": "最受期待的动画",
   "discovery.section.popularInAnime": "热门动画",
   "discovery.section.thisSeasonInAnime": "本季新番",
   "discovery.section.comingSoonMovies": "即将上映电影",
@@ -6168,6 +6170,23 @@ const zh_CN: LocaleDictionary = {
   "discovery.topReason.curated": "精选片单",
   "discovery.hiddenTitles": "已隐藏作品",
   "discovery.showHidden": "显示已隐藏",
+  "discovery.dismissedToast": "不会再向你推荐“{{name}}”。",
+  "discovery.undo": "撤销",
+  "discovery.dismissFailed": "无法隐藏该作品。",
+  "discovery.restore": "恢复",
+  "discovery.restoreTitle": "恢复 {{name}}",
+  "discovery.restoreAll": "全部恢复",
+  "discovery.restoreFailed": "无法恢复该作品。",
+  "discovery.hiddenTitlesDescription":
+    "你标记为不感兴趣的作品。恢复后可能会再次推荐。",
+  "discovery.hiddenTitlesEmpty": "你没有隐藏任何作品。",
+  "discovery.hiddenTitlesFailed": "无法加载已隐藏的作品。",
+  "discovery.hideWatched": "隐藏我看过的内容",
+  "discovery.hideWatchedHelp":
+    "在已关联的媒体服务器上看完的电影不会出现在你的个人推荐中。",
+  "discovery.refusal.dismissalTargetUnknown": "该作品已不在探索中。",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "一次选择的作品过多，请减少数量。",
   "discovery.updatePending": "等待更新",
   "discovery.updatePendingHint": "新的媒体库变更将在下次同步后显示。",
   "discovery.rail.becauseYouLike.action": "因为你喜欢动作",
@@ -9267,7 +9286,7 @@ const zh_CN: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "仅将您媒体库中条目的元数据 ID（TMDB、TVDB、AniDB 等）发送到 Scryer 元数据网关，让发现页可以推荐与您拥有的内容相似的条目。",
   "setup.privacyDiscoveryIsNot":
-    "这些数据以匿名方式处理，不会被保存。网关只在生成推荐期间保留数据，之后即删除。数据绝不包含个人身份信息。",
+    "观看数据绝不会发送到网关：你和你的用户观看的内容只保留在你的服务器上。媒体库数据以匿名方式处理，不会被保存。网关只在生成推荐期间保留数据，之后即删除。数据绝不包含个人身份信息。",
   "setup.privacySrrdbIs":
     "当来自 SABnzbd 或 NZBGet 的下载文件名被混淆时，Scryer 会将每个视频文件的校验和与大小发送到 srrdb.com，以查找其真实名称。",
   "setup.privacySrrdbIsNot":

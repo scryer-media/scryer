@@ -2159,12 +2159,14 @@ const cs: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nově ve streamingu",
   "discovery.section.newOnPhysical": "Nově na Blu-ray",
-  "discovery.section.allTimeFavorites": "Oblíbené všech dob",
+  "discovery.section.streamingFavorites": "Oblíbené na streamingu",
   "discovery.section.rightNow": "Právě teď",
   "discovery.section.fromYourTaste": "Podle vašeho vkusu",
+  "discovery.section.becauseYouWatched": "Protože jste zhlédli titul {{title}}",
   "discovery.section.fromYourWatchlist": "Z vašeho seznamu ke zhlédnutí",
   "discovery.section.almostComplete": "Téměř dokončené",
   "discovery.section.nextAnimeSeason": "Příští sezóna anime",
+  "discovery.section.mostAnticipatedAnime": "Nejočekávanější anime",
   "discovery.section.popularInAnime": "Oblíbené v anime",
   "discovery.section.thisSeasonInAnime": "Tato sezóna v anime",
   "discovery.section.comingSoonMovies": "Již brzy: Filmy",
@@ -2186,6 +2188,24 @@ const cs: LocaleDictionary = {
   "discovery.topReason.curated": "Kurátorský seznam",
   "discovery.hiddenTitles": "Skryté tituly",
   "discovery.showHidden": "Zobrazit skryté",
+  "discovery.dismissedToast": "„{{name}}“ vám už nebudeme navrhovat.",
+  "discovery.undo": "Zpět",
+  "discovery.dismissFailed": "Titul se nepodařilo skrýt.",
+  "discovery.restore": "Obnovit",
+  "discovery.restoreTitle": "Obnovit {{name}}",
+  "discovery.restoreAll": "Obnovit vše",
+  "discovery.restoreFailed": "Titul se nepodařilo vrátit.",
+  "discovery.hiddenTitlesDescription":
+    "Tituly, o které nemáte zájem. Když některý obnovíte, může být znovu navržen.",
+  "discovery.hiddenTitlesEmpty": "Nemáte žádné skryté tituly.",
+  "discovery.hiddenTitlesFailed": "Skryté tituly se nepodařilo načíst.",
+  "discovery.hideWatched": "Skrýt, co jsem viděl(a)",
+  "discovery.hideWatchedHelp":
+    "Filmy, které jste dokoukali na propojeném mediálním serveru, se v osobních návrzích neobjeví.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Tento titul už v Objevování není.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Příliš mnoho titulů najednou. Zkuste jich méně.",
   "discovery.updatePending": "Aktualizace čeká",
   "discovery.updatePendingHint":
     "Nové změny v knihovně se zobrazí po příští synchronizaci.",
@@ -3454,7 +3474,7 @@ const cs: LocaleDictionary = {
     "Experimentální funkce se mohou kdykoliv změnit bez upozornění. Snažíme se zachovat kompatibilitu s předchozími změnami, ale nemůžeme ji zaručit.",
   "settings.personalizedDiscoveryLabel": "Personalizované objevování",
   "settings.personalizedDiscoveryHelp":
-    "Odesílá přehled vaší knihovny do brány metadat, aby mohlo Objevování doporučovat tituly podle toho, co vlastníte. Vypněte, aby Objevování zůstalo jen u veřejných zdrojů.",
+    "Odesílá přehled vaší knihovny do brány metadat, aby mohlo Objevování doporučovat tituly podle toho, co vlastníte. Data o sledování se do brány NEODESÍLAJÍ: co sledujete vy a vaši uživatelé, zůstává na vašem serveru. Vypněte, aby Objevování zůstalo jen u veřejných zdrojů.",
   "settings.hiddenSubsystemsLabel": "Funkce",
   "settings.hiddenSubsystemsHelp":
     "Vypněte funkci, kterou tu nikdo nepoužívá, a zmizí všem z nabídek a z vyhledávání. Mění se jen to, co se zobrazuje: vše, co je už nastavené, běží dál a nic se nesmaže.",
@@ -7509,7 +7529,7 @@ const cs: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Posílá do brány metadat Scryer pouze identifikátory metadat (TMDB, TVDB, AniDB a podobné) titulů ve vašich knihovnách, aby mohlo Objevování doporučovat tituly podobné těm, které máte.",
   "setup.privacyDiscoveryIsNot":
-    "Data se zpracovávají anonymně a neukládají se. Brána je drží jen po dobu, kdy sestavuje vaše doporučení, a potom je smaže. Nikdy neobsahují osobní identifikační údaje.",
+    "Data o sledování se do brány NEODESÍLAJÍ: co sledujete vy a vaši uživatelé, zůstává na vašem serveru. Data o knihovně se zpracovávají anonymně a neukládají se. Brána je drží jen po dobu, kdy sestavuje vaše doporučení, a potom je smaže. Nikdy neobsahují osobní identifikační údaje.",
   "setup.privacySrrdbIs":
     "Když má stahování ze SABnzbd nebo NZBGet zamaskované názvy souborů, Scryer pošle kontrolní součet a velikost každého video souboru na srrdb.com, aby zjistil jeho skutečný název.",
   "setup.privacySrrdbIsNot":

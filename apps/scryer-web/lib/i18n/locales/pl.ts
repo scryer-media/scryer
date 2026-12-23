@@ -5345,12 +5345,14 @@ const pl: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nowości w streamingu",
   "discovery.section.newOnPhysical": "Nowości na Blu-ray",
-  "discovery.section.allTimeFavorites": "Ulubione wszech czasów",
+  "discovery.section.streamingFavorites": "Ulubione w streamingu",
   "discovery.section.rightNow": "W tej chwili",
   "discovery.section.fromYourTaste": "W twoim guście",
+  "discovery.section.becauseYouWatched": "Na podstawie obejrzanego tytułu {{title}}",
   "discovery.section.fromYourWatchlist": "Z twojej listy do obejrzenia",
   "discovery.section.almostComplete": "Prawie kompletne",
   "discovery.section.nextAnimeSeason": "Następny sezon anime",
+  "discovery.section.mostAnticipatedAnime": "Najbardziej wyczekiwane anime",
   "discovery.section.popularInAnime": "Popularne anime",
   "discovery.section.thisSeasonInAnime": "Anime w tym sezonie",
   "discovery.section.comingSoonMovies": "Wkrótce: filmy",
@@ -5372,6 +5374,24 @@ const pl: LocaleDictionary = {
   "discovery.topReason.curated": "Wyselekcjonowana lista",
   "discovery.hiddenTitles": "Ukryte tytuły",
   "discovery.showHidden": "Pokaż ukryte",
+  "discovery.dismissedToast": "Tytuł „{{name}}” nie będzie już proponowany.",
+  "discovery.undo": "Cofnij",
+  "discovery.dismissFailed": "Nie udało się ukryć tytułu.",
+  "discovery.restore": "Przywróć",
+  "discovery.restoreTitle": "Przywróć {{name}}",
+  "discovery.restoreAll": "Przywróć wszystkie",
+  "discovery.restoreFailed": "Nie udało się przywrócić tytułu.",
+  "discovery.hiddenTitlesDescription":
+    "Tytuły, które Cię nie interesują. Przywrócony tytuł może być znów proponowany.",
+  "discovery.hiddenTitlesEmpty": "Nie masz ukrytych tytułów.",
+  "discovery.hiddenTitlesFailed": "Nie udało się wczytać ukrytych tytułów.",
+  "discovery.hideWatched": "Ukryj obejrzane",
+  "discovery.hideWatchedHelp":
+    "Filmy obejrzane do końca na połączonym serwerze multimediów są pomijane w Twoich osobistych propozycjach.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Tego tytułu nie ma już w odkrywaniu.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Za dużo tytułów naraz. Spróbuj z mniejszą liczbą.",
   "discovery.updatePending": "Oczekuje na aktualizację",
   "discovery.updatePendingHint":
     "Nowe zmiany w bibliotece pojawią się po następnej synchronizacji.",
@@ -6679,7 +6699,7 @@ const pl: LocaleDictionary = {
     "Funkcje eksperymentalne mogą się zmienić w dowolnej chwili bez uprzedzenia. Staramy się zachować zgodność z wcześniejszymi zmianami, ale nie możemy jej zagwarantować.",
   "settings.personalizedDiscoveryLabel": "Spersonalizowane odkrywanie",
   "settings.personalizedDiscoveryHelp":
-    "Wysyła podsumowanie twojej biblioteki do bramy metadanych, aby Odkrywanie mogło polecać tytuły na podstawie tego, co masz. Wyłącz, aby Odkrywanie korzystało tylko z publicznych kanałów.",
+    "Wysyła podsumowanie twojej biblioteki do bramy metadanych, aby Odkrywanie mogło polecać tytuły na podstawie tego, co masz. Dane o oglądaniu NIE są wysyłane do bramy: to, co oglądasz ty i twoi użytkownicy, pozostaje na twoim serwerze. Wyłącz, aby Odkrywanie korzystało tylko z publicznych kanałów.",
   "settings.hiddenSubsystemsLabel": "Funkcje",
   "settings.hiddenSubsystemsHelp":
     "Wyłącz funkcję, której nikt tutaj nie używa, aby usunąć ją z menu i wyszukiwania u wszystkich. Zmienia to tylko to, co jest wyświetlane: wszystko, co już skonfigurowano, działa dalej i nic nie jest usuwane.",
@@ -10632,7 +10652,7 @@ const pl: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Wysyła do bramy metadanych Scryer tylko identyfikatory metadanych (TMDB, TVDB, AniDB i podobne) tytułów z twoich bibliotek, aby Odkrywanie mogło polecać tytuły podobne do tych, które masz.",
   "setup.privacyDiscoveryIsNot":
-    "Dane są przetwarzane anonimowo i nie są przechowywane. Brama trzyma je tylko na czas tworzenia twoich rekomendacji, a potem je usuwa. Nigdy nie zawierają danych umożliwiających identyfikację osoby.",
+    "Dane o oglądaniu NIE są wysyłane do bramy: to, co oglądasz ty i twoi użytkownicy, pozostaje na twoim serwerze. Dane biblioteki są przetwarzane anonimowo i nie są przechowywane. Brama trzyma je tylko na czas tworzenia twoich rekomendacji, a potem je usuwa. Nigdy nie zawierają danych umożliwiających identyfikację osoby.",
   "setup.privacySrrdbIs":
     "Gdy pobieranie z SABnzbd lub NZBGet ma zaciemnione nazwy plików, Scryer wysyła sumę kontrolną i rozmiar każdego pliku wideo do srrdb.com, aby ustalić jego prawdziwą nazwę.",
   "setup.privacySrrdbIsNot":

@@ -5389,12 +5389,14 @@ const el: LocaleDictionary = {
   "discovery.studio": "Στούντιο",
   "discovery.section.newOnStreaming": "Νέα στο streaming",
   "discovery.section.newOnPhysical": "Νέα σε Blu-ray",
-  "discovery.section.allTimeFavorites": "Αγαπημένα όλων των εποχών",
+  "discovery.section.streamingFavorites": "Αγαπημένα στο streaming",
   "discovery.section.rightNow": "Αυτή τη στιγμή",
   "discovery.section.fromYourTaste": "Με βάση τα γούστα σας",
+  "discovery.section.becauseYouWatched": "Επειδή είδατε το {{title}}",
   "discovery.section.fromYourWatchlist": "Από τη λίστα παρακολούθησής σας",
   "discovery.section.almostComplete": "Σχεδόν πλήρη",
   "discovery.section.nextAnimeSeason": "Επόμενη σεζόν anime",
+  "discovery.section.mostAnticipatedAnime": "Τα πιο αναμενόμενα anime",
   "discovery.section.popularInAnime": "Δημοφιλή στα anime",
   "discovery.section.thisSeasonInAnime": "Αυτή τη σεζόν στα anime",
   "discovery.section.comingSoonMovies": "Έρχονται σύντομα: Ταινίες",
@@ -5416,6 +5418,25 @@ const el: LocaleDictionary = {
   "discovery.topReason.curated": "Επιμελημένη λίστα",
   "discovery.hiddenTitles": "Κρυφοί τίτλοι",
   "discovery.showHidden": "Εμφάνιση κρυφών",
+  "discovery.dismissedToast": "Το «{{name}}» δεν θα σας προταθεί ξανά.",
+  "discovery.undo": "Αναίρεση",
+  "discovery.dismissFailed": "Δεν ήταν δυνατή η απόκρυψη του τίτλου.",
+  "discovery.restore": "Επαναφορά",
+  "discovery.restoreTitle": "Επαναφορά: {{name}}",
+  "discovery.restoreAll": "Επαναφορά όλων",
+  "discovery.restoreFailed": "Δεν ήταν δυνατή η επαναφορά του τίτλου.",
+  "discovery.hiddenTitlesDescription":
+    "Τίτλοι που δεν σας ενδιαφέρουν. Αν επαναφέρετε κάποιον, μπορεί να σας προταθεί ξανά.",
+  "discovery.hiddenTitlesEmpty": "Δεν έχετε κρύψει κανέναν τίτλο.",
+  "discovery.hiddenTitlesFailed":
+    "Δεν ήταν δυνατή η φόρτωση των κρυφών τίτλων.",
+  "discovery.hideWatched": "Απόκρυψη όσων έχω δει",
+  "discovery.hideWatchedHelp":
+    "Οι ταινίες που ολοκληρώσατε σε συνδεδεμένο διακομιστή πολυμέσων δεν εμφανίζονται στις προσωπικές σας προτάσεις.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Αυτός ο τίτλος δεν υπάρχει πλέον στην Ανακάλυψη.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Πάρα πολλοί τίτλοι μαζί. Δοκιμάστε με λιγότερους.",
   "discovery.updatePending": "Εκκρεμεί ενημέρωση",
   "discovery.updatePendingHint":
     "Οι νέες αλλαγές της βιβλιοθήκης θα εμφανιστούν μετά τον επόμενο συγχρονισμό.",
@@ -6740,7 +6761,7 @@ const el: LocaleDictionary = {
     "Οι πειραματικές λειτουργίες μπορεί να αλλάξουν ανά πάσα στιγμή χωρίς ειδοποίηση. Καταβάλλουμε κάθε προσπάθεια να διατηρούμε τη συμβατότητα με προηγούμενες αλλαγές, αλλά δεν μπορούμε να την εγγυηθούμε.",
   "settings.personalizedDiscoveryLabel": "Εξατομικευμένη ανακάλυψη",
   "settings.personalizedDiscoveryHelp":
-    "Στέλνει μια σύνοψη της βιβλιοθήκης σας στην πύλη μεταδεδομένων, ώστε η Ανακάλυψη να προτείνει τίτλους με βάση όσα έχετε. Απενεργοποιήστε το για να περιορίσετε την Ανακάλυψη μόνο σε δημόσιες ροές.",
+    "Στέλνει μια σύνοψη της βιβλιοθήκης σας στην πύλη μεταδεδομένων, ώστε η Ανακάλυψη να προτείνει τίτλους με βάση όσα έχετε. Τα δεδομένα παρακολούθησης ΔΕΝ αποστέλλονται στην πύλη: ό,τι παρακολουθείτε εσείς και οι χρήστες σας παραμένει στον διακομιστή σας. Απενεργοποιήστε το για να περιορίσετε την Ανακάλυψη μόνο σε δημόσιες ροές.",
   "settings.hiddenSubsystemsLabel": "Λειτουργίες",
   "settings.hiddenSubsystemsHelp":
     "Απενεργοποιήστε μια λειτουργία που δεν χρησιμοποιεί κανείς εδώ, για να αφαιρεθεί από τα μενού και την αναζήτηση για όλους. Αλλάζει μόνο ό,τι εμφανίζεται: ό,τι έχει ήδη ρυθμιστεί συνεχίζει να εκτελείται και τίποτα δεν διαγράφεται.",
@@ -10762,7 +10783,7 @@ const el: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Στέλνει μόνο αναγνωριστικά μεταδεδομένων (TMDB, TVDB, AniDB και παρόμοια) για τους τίτλους των βιβλιοθηκών σας στην πύλη μεταδεδομένων του Scryer, ώστε η Ανακάλυψη να προτείνει τίτλους παρόμοιους με αυτούς που έχετε.",
   "setup.privacyDiscoveryIsNot":
-    "Τα δεδομένα επεξεργάζονται ανώνυμα και δεν διατηρούνται. Η πύλη τα κρατά μόνο όσο δημιουργεί τις προτάσεις σας και μετά τα διαγράφει. Δεν περιέχουν ποτέ στοιχεία προσωπικής ταυτοποίησης.",
+    "Τα δεδομένα παρακολούθησης ΔΕΝ αποστέλλονται στην πύλη: ό,τι παρακολουθείτε εσείς και οι χρήστες σας παραμένει στον διακομιστή σας. Τα δεδομένα της βιβλιοθήκης επεξεργάζονται ανώνυμα και δεν διατηρούνται. Η πύλη τα κρατά μόνο όσο δημιουργεί τις προτάσεις σας και μετά τα διαγράφει. Δεν περιέχουν ποτέ στοιχεία προσωπικής ταυτοποίησης.",
   "setup.privacySrrdbIs":
     "Όταν μια λήψη από το SABnzbd ή το NZBGet έχει συσκοτισμένα ονόματα αρχείων, το Scryer στέλνει το άθροισμα ελέγχου και το μέγεθος κάθε αρχείου βίντεο στο srrdb.com για να βρει το πραγματικό του όνομα.",
   "setup.privacySrrdbIsNot":
