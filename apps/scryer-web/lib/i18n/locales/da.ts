@@ -8234,6 +8234,8 @@ const da: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Kassér de aktuelle ændringer i reglen?",
   "settings.ruleConfirmDiscardDescription":
     "Dine aktuelle ændringer i reglen går tabt.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "bruger det udfasede felt input.release.guide_facts; opdater reglens kildekode, før du aktiverer den",
   "settings.ruleDescription": "Beskrivelse",
   "settings.ruleRegoSource": "Rego-kilde",
   "settings.ruleAppliedFacets": "Anvendte facetter",

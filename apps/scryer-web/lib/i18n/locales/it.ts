@@ -8598,6 +8598,8 @@ const it: LocaleDictionary = {
     "Scartare le modifiche correnti alla regola?",
   "settings.ruleConfirmDiscardDescription":
     "Le modifiche correnti alla regola andranno perse.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "usa il campo dismesso input.release.guide_facts; aggiorna il codice sorgente della regola prima di abilitarla",
   "settings.ruleDescription": "Descrizione",
   "settings.ruleRegoSource": "Sorgente Rego",
   "settings.ruleAppliedFacets": "Tipi applicati",

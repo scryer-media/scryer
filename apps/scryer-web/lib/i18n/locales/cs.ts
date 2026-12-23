@@ -5317,6 +5317,8 @@ const cs: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Zahodit aktuální úpravy pravidla?",
   "settings.ruleConfirmDiscardDescription":
     "Aktuální úpravy pravidla budou ztraceny.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "používá vyřazené pole input.release.guide_facts; před zapnutím upravte zdrojový kód pravidla",
   "settings.ruleDescription": "Popis",
   "settings.ruleRegoSource": "Zdrojový kód Rego",
   "settings.ruleAppliedFacets": "Platí pro oblasti",

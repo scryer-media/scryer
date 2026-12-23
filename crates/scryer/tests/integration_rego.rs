@@ -1203,3 +1203,32 @@ async fn rego_a_rule_with_unreadable_facets_says_its_empty_list_is_not_every_fac
         );
     }
 }
+
+#[tokio::test]
+async fn rego_a_disabled_rule_serves_its_stored_reason_code() {
+    let ctx = TestContext::new().await;
+    let id = create_rule_with_facets(&ctx, "Disabled", SIMPLE_BONUS_REGO, &[]).await;
+    for code in [None, Some("RULE_INPUT_RETIRED"), Some("RULE_SOMETHING_NEW")] {
+        sqlx::query(
+            "UPDATE rule_sets
+                SET enabled = 0, disabled_reason = 'fixture reason', disabled_reason_code = ?
+              WHERE id = ?",
+        )
+        .bind(code)
+        .bind(&id)
+        .execute(&ctx.db.pool)
+        .await
+        .expect("fixture reason is written");
+        let read = gql(
+            &ctx,
+            "query($id: ID!) { ruleSet(id: $id) { disabledReason disabledReasonCode } }",
+            json!({ "id": id }),
+        )
+        .await;
+        assert_no_errors(&read);
+        assert_eq!(
+            read["data"]["ruleSet"],
+            json!({ "disabledReason": "fixture reason", "disabledReasonCode": code })
+        );
+    }
+}

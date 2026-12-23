@@ -2843,6 +2843,8 @@ const ru: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Отменить текущие изменения правила?",
   "settings.ruleConfirmDiscardDescription":
     "Все внесённые изменения будут потеряны.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "использует выведенное из эксплуатации поле input.release.guide_facts; обновите исходный код правила перед включением",
   "settings.ruleDescription": "Описание",
   "settings.ruleRegoSource": "Исходный код Rego",
   "settings.ruleAppliedFacets": "Применяемые категории",

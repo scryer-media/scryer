@@ -8454,6 +8454,8 @@ const nl: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Huidige regelwijzigingen negeren?",
   "settings.ruleConfirmDiscardDescription":
     "Je huidige regelwijzigingen gaan verloren.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "gebruikt het buiten gebruik gestelde veld input.release.guide_facts; werk de broncode van de regel bij voordat je deze inschakelt",
   "settings.ruleDescription": "Beschrijving",
   "settings.ruleRegoSource": "Rego-bron",
   "settings.ruleAppliedFacets": "Toegepaste facets",

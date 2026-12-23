@@ -27,6 +27,8 @@ pub struct RuleSetPayload {
     pub evaluation_phase: String,
     /// Why a retained rule was disabled during a context migration.
     pub disabled_reason: Option<String>,
+    /// Stable code for `disabledReason`, or null when the rule has none.
+    pub disabled_reason_code: Option<String>,
     /// Other rules with this group cannot be enabled simultaneously.
     pub exclusive_group: Option<String>,
     /// Media facets to which the rule set applies. Empty means every facet, unless `facetsUnreadable` is true.

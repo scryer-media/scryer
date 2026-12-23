@@ -530,7 +530,7 @@ impl AppUseCase {
                 rule_set.enabled = false;
                 rule_set.disabled_reason = Some(RETIRED_GUIDE_FACTS_REASON.to_string());
                 rule_set.disabled_reason_code =
-                    Some(crate::error_reasons::rules::INPUT_RETIRED.to_string());
+                    Some(scryer_domain::RuleDisabledReason::InputRetired);
             } else {
                 let validation = validate_user_rule(&rewritten, &rule_set.id).map_err(|e| {
                     AppError::validation_refused(
@@ -570,8 +570,8 @@ impl AppUseCase {
         if facets_unreadable && rule_set.applied_facets.is_empty() {
             rule_set.mark_facets_unreadable();
         } else if facets_unreadable
-            && rule_set.disabled_reason_code.as_deref()
-                == Some(scryer_domain::RuleDisabledReason::FacetsUnreadable.code())
+            && rule_set.disabled_reason_code
+                == Some(scryer_domain::RuleDisabledReason::FacetsUnreadable)
         {
             rule_set.disabled_reason = None;
             rule_set.disabled_reason_code = None;

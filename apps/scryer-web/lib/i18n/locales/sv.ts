@@ -8247,6 +8247,8 @@ const sv: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Ignorera aktuella ändringar i regeln?",
   "settings.ruleConfirmDiscardDescription":
     "Dina aktuella ändringar i regeln går förlorade.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "använder det utfasade fältet input.release.guide_facts; uppdatera regelns källkod innan du aktiverar den",
   "settings.ruleDescription": "Beskrivning",
   "settings.ruleRegoSource": "Rego-källkod",
   "settings.ruleAppliedFacets": "Tillämpade fasetter",

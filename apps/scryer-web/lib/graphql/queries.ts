@@ -4902,6 +4902,7 @@ export const ruleSetsQuery = `query RuleSets {
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
     isManaged
@@ -4922,6 +4923,7 @@ export const ruleSetQuery = `query RuleSet($id: ID!) {
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
     facetsUnreadable

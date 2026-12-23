@@ -8270,6 +8270,8 @@ const hu: LocaleDictionary = {
     "Elveti a szabály jelenlegi módosításait?",
   "settings.ruleConfirmDiscardDescription":
     "A szabály jelenlegi módosításai elvesznek.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "a kivezetett input.release.guide_facts mezőt használja; engedélyezés előtt frissítse a szabály forráskódját",
   "settings.ruleDescription": "Leírás",
   "settings.ruleRegoSource": "Rego-forrás",
   "settings.ruleAppliedFacets": "Érintett médiatípusok",

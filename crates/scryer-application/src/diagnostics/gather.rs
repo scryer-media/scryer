@@ -944,7 +944,7 @@ impl AppUseCase {
             "managed": {
                 "total": managed.clone().count(),
                 "enabled": managed.clone().filter(|rule_set| rule_set.enabled).count(),
-                "disabled_reason_codes": tally(managed.filter_map(|rule_set| rule_set.disabled_reason_code.clone())),
+                "disabled_reason_codes": tally(managed.filter_map(|rule_set| rule_set.disabled_reason_code.as_ref().map(|reason| reason.code().to_string()))),
             },
             "packs": packs.iter().map(|pack| json!({
                 "pack_id": pack.pack_id,

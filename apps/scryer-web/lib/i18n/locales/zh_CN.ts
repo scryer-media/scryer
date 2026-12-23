@@ -7960,6 +7960,8 @@ const zh_CN: LocaleDictionary = {
   "settings.ruleApplyTemplate": "套用模板",
   "settings.ruleConfirmDiscardTitle": "放弃当前的规则编辑？",
   "settings.ruleConfirmDiscardDescription": "您当前的规则编辑内容将会遗失。",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "使用了已淘汰的 input.release.guide_facts；启用前请更新规则源代码",
   "settings.ruleDescription": "描述",
   "settings.ruleRegoSource": "Rego 源码",
   "settings.ruleAppliedFacets": "适用类型",

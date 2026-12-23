@@ -8242,6 +8242,8 @@ const uk: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Скасувати поточні зміни правила?",
   "settings.ruleConfirmDiscardDescription":
     "Поточні зміни правила буде втрачено.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "використовує застаріле поле input.release.guide_facts; оновіть вихідний код правила перед увімкненням",
   "settings.ruleDescription": "Опис",
   "settings.ruleRegoSource": "Код Rego",
   "settings.ruleAppliedFacets": "Застосовні типи медіа",

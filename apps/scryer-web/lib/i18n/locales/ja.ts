@@ -8522,6 +8522,8 @@ const ja: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "現在のルールの編集を破棄しますか？",
   "settings.ruleConfirmDiscardDescription":
     "現在のルールの編集内容は失われます。",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "廃止された input.release.guide_facts を使用しています。有効にする前にルールのソースを更新してください",
   "settings.ruleDescription": "説明",
   "settings.ruleRegoSource": "Regoソース",
   "settings.ruleAppliedFacets": "適用タイプ",

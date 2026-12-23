@@ -60,6 +60,9 @@ Nothing is saved when validation fails.
   facets for a rule that applies everywhere. `ruleSet` reports this state as
   `facetsUnreadable: true`; when copying such a rule, ask which facets the copy
   is for, since an empty list on a new rule means every facet.
+- A rule Scryer disabled on its own names why in `disabledReasonCode`, with a
+  sentence in `disabledReason`: `RULE_INPUT_RETIRED` or `RULE_FACETS_UNREADABLE`.
+  Decide on the code. An older rule may have only the sentence.
 
 ## From testRuleSet
 

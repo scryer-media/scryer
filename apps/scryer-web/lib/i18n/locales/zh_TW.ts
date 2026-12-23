@@ -4983,6 +4983,8 @@ const zh_TW: LocaleDictionary = {
   "settings.ruleApplyTemplate": "套用範本",
   "settings.ruleConfirmDiscardTitle": "放棄目前的規則編輯？",
   "settings.ruleConfirmDiscardDescription": "您目前的規則編輯內容將會遺失。",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "使用了已淘汰的 input.release.guide_facts；啟用前請更新規則原始碼",
   "settings.ruleDescription": "描述",
   "settings.ruleRegoSource": "Rego 原始碼",
   "settings.ruleAppliedFacets": "適用型別",

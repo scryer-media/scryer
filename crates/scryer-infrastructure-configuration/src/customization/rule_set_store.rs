@@ -5,7 +5,8 @@ use scryer_application::{
     RuleSetRepository,
 };
 use scryer_domain::{
-    Id, MediaFacet, RuleEvaluationPhase, RulePackInstallation, RulePackMember, RuleSet,
+    Id, MediaFacet, RuleDisabledReason, RuleEvaluationPhase, RulePackInstallation, RulePackMember,
+    RuleSet,
 };
 use scryer_infrastructure_sql::compressed_blob::{RULE_SOURCE_MAX_BYTES, compress_text};
 use std::sync::Arc;
@@ -634,7 +635,12 @@ fn rule_set_args(rule_set: &RuleSet) -> AppResult<Vec<SqlArg>> {
         SqlArg::Text(rule_set.evaluation_phase.as_storage_str().to_string()),
         SqlArg::OptText(rule_set.exclusive_group.clone()),
         SqlArg::OptText(rule_set.disabled_reason.clone()),
-        SqlArg::OptText(rule_set.disabled_reason_code.clone()),
+        SqlArg::OptText(
+            rule_set
+                .disabled_reason_code
+                .as_ref()
+                .map(|reason| reason.code().to_string()),
+        ),
         facet_scope_arg(&rule_set.facet_scope)?,
     ])
 }
@@ -673,7 +679,9 @@ fn row_to_rule_set(row: &SqlRow) -> AppResult<RuleSet> {
         evaluation_phase: evaluation_phase(row)?,
         exclusive_group: row.opt_text("exclusive_group")?,
         disabled_reason: row.opt_text("disabled_reason")?,
-        disabled_reason_code: row.opt_text("disabled_reason_code")?,
+        disabled_reason_code: row
+            .opt_text("disabled_reason_code")?
+            .map(RuleDisabledReason::from_stored),
         applied_facets: applied_facets.unwrap_or_default(),
         facet_scope: facet_scope(row)?,
         created_at: row.timestamp_or_now("created_at")?,
@@ -1028,7 +1036,7 @@ mod tests {
     fn rule_set(source: &str) -> RuleSet {
         let now = Utc::now();
         RuleSet {
-            disabled_reason_code: Some("RULE_INPUT_RETIRED".into()),
+            disabled_reason_code: Some(RuleDisabledReason::InputRetired),
             id: "rule-1".to_string(),
             name: "Managed rule".to_string(),
             description: "metadata fixture".to_string(),
@@ -1209,7 +1217,9 @@ mod tests {
             let (rule, evaluated) = read_with_stored_facets(stored).await;
             assert!(!rule.enabled, "{stored}");
             assert_eq!(
-                rule.disabled_reason_code.as_deref(),
+                rule.disabled_reason_code
+                    .as_ref()
+                    .map(RuleDisabledReason::code),
                 Some("RULE_FACETS_UNREADABLE"),
                 "{stored}"
             );
@@ -1225,6 +1235,43 @@ mod tests {
         assert!(rule.enabled);
         assert_eq!(rule.facet_reach(), RuleFacetReach::Every);
         assert_eq!(evaluated, ["rule-1"]);
+    }
+
+    #[tokio::test]
+    async fn a_stored_disabled_reason_code_is_kept_whether_known_or_not() {
+        let (store, pool) = store(true).await;
+        let rule = rule_set("package scryer.rules.user.rule_1");
+        store.create_rule_set(&rule).await.expect("rule is stored");
+        for (stored, expected) in [
+            (None, None),
+            (
+                Some("RULE_INPUT_RETIRED"),
+                Some(RuleDisabledReason::InputRetired),
+            ),
+            (
+                Some("RULE_SOMETHING_NEW"),
+                Some(RuleDisabledReason::Unrecognized(
+                    "RULE_SOMETHING_NEW".into(),
+                )),
+            ),
+        ] {
+            sqlx::query("UPDATE rule_sets SET disabled_reason_code = ?")
+                .bind(stored)
+                .execute(&pool)
+                .await
+                .expect("fixture code is written");
+            let read = store.get_rule_set(&rule.id).await.unwrap().unwrap();
+            assert_eq!(read.disabled_reason_code, expected);
+            assert_eq!(read.disabled_reason, rule.disabled_reason);
+
+            store.update_rule_set(&read).await.expect("rule updates");
+            let kept: Option<String> =
+                sqlx::query_scalar("SELECT disabled_reason_code FROM rule_sets")
+                    .fetch_one(&pool)
+                    .await
+                    .expect("row reads");
+            assert_eq!(kept.as_deref(), stored);
+        }
     }
 
     #[tokio::test]

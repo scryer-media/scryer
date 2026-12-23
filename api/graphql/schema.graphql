@@ -36743,6 +36743,10 @@ type RuleSetPayload {
 	"""
 	disabledReason: String
 	"""
+	Stable code for `disabledReason`, or null when the rule has none.
+	"""
+	disabledReasonCode: String
+	"""
 	Other rules with this group cannot be enabled simultaneously.
 	"""
 	exclusiveGroup: String

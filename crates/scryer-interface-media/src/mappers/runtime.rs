@@ -162,6 +162,9 @@ pub fn from_rule_set(rs: RuleSet) -> RuleSetPayload {
         priority: rs.priority,
         evaluation_phase: rs.evaluation_phase.as_storage_str().to_string(),
         disabled_reason: rs.disabled_reason,
+        disabled_reason_code: rs
+            .disabled_reason_code
+            .map(|reason| reason.code().to_string()),
         exclusive_group: rs.exclusive_group,
         applied_facets: rs
             .applied_facets

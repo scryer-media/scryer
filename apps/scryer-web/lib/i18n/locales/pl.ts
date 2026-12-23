@@ -8313,6 +8313,8 @@ const pl: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Odrzucić bieżące zmiany reguły?",
   "settings.ruleConfirmDiscardDescription":
     "Bieżące zmiany reguły zostaną utracone.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "używa wycofanego pola input.release.guide_facts; zaktualizuj kod źródłowy reguły przed jej włączeniem",
   "settings.ruleDescription": "Opis",
   "settings.ruleRegoSource": "Źródło Rego",
   "settings.ruleAppliedFacets": "Typy mediów",

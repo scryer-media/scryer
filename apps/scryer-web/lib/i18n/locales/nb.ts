@@ -8242,6 +8242,8 @@ const nb: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Forkaste gjeldende endringer i regelen?",
   "settings.ruleConfirmDiscardDescription":
     "De gjeldende endringene i regelen går tapt.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "bruker det utfasede feltet input.release.guide_facts; oppdater kildekoden til regelen før du aktiverer den",
   "settings.ruleDescription": "Beskrivelse",
   "settings.ruleRegoSource": "Rego-kilde",
   "settings.ruleAppliedFacets": "Fasetter som gjelder",

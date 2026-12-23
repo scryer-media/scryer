@@ -39,7 +39,7 @@ impl RuleRefusal {
             }
             Self::PackFacetScopeOutsideDeclared => "RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED",
             Self::FacetInvalid => "RULE_FACET_INVALID",
-            Self::FacetsUnreadable => RuleDisabledReason::FacetsUnreadable.code(),
+            Self::FacetsUnreadable => RuleDisabledReason::FACETS_UNREADABLE_CODE,
         }
     }
 
@@ -106,9 +106,15 @@ mod tests {
         assert_eq!(codes.len(), RuleDisabledReason::ALL.len());
         for reason in RuleDisabledReason::ALL {
             assert!(reason.code().starts_with("RULE_"));
-            assert_eq!(RuleDisabledReason::parse(reason.code()), Some(*reason));
+            assert_eq!(
+                RuleDisabledReason::parse(reason.code()),
+                Some(reason.clone())
+            );
         }
         assert_eq!(RuleDisabledReason::parse("RULE_SOMETHING_ELSE"), None);
+        let kept = RuleDisabledReason::from_stored("RULE_SOMETHING_ELSE".to_string());
+        assert_eq!(kept.code(), "RULE_SOMETHING_ELSE");
+        assert!(!kept.is_recognized());
         assert_eq!(
             RuleDisabledReason::InputRetired.code(),
             crate::error_reasons::rules::INPUT_RETIRED

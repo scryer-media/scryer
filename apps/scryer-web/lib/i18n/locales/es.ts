@@ -8621,6 +8621,8 @@ const es: LocaleDictionary = {
     "¿Descartar las ediciones actuales de la regla?",
   "settings.ruleConfirmDiscardDescription":
     "Se perderán las ediciones actuales de la regla.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "usa el campo retirado input.release.guide_facts; actualiza el código fuente de la regla antes de activarla",
   "settings.ruleDescription": "Descripción",
   "settings.ruleRegoSource": "Código Rego",
   "settings.ruleAppliedFacets": "Tipos aplicados",

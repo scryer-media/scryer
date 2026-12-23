@@ -8098,6 +8098,8 @@ const tr: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Geçerli kural düzenlemeleri atılsın mı?",
   "settings.ruleConfirmDiscardDescription":
     "Geçerli kural düzenlemeleriniz kaybolacak.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "kullanımdan kaldırılmış input.release.guide_facts alanını kullanıyor; etkinleştirmeden önce kuralın kaynak kodunu güncelleyin",
   "settings.ruleDescription": "Açıklama",
   "settings.ruleRegoSource": "Rego kaynağı",
   "settings.ruleAppliedFacets": "Uygulanan medya türleri",

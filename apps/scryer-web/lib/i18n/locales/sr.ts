@@ -8232,6 +8232,8 @@ const sr: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Одбацити тренутне измене правила?",
   "settings.ruleConfirmDiscardDescription":
     "Тренутне измене правила биће изгубљене.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "користи повучено поље input.release.guide_facts; ажурирајте изворни код правила пре укључивања",
   "settings.ruleDescription": "Опис",
   "settings.ruleRegoSource": "Rego извор",
   "settings.ruleAppliedFacets": "Врсте медија на које се примењује",

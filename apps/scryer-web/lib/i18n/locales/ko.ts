@@ -8349,6 +8349,8 @@ const ko: LocaleDictionary = {
   "settings.ruleApplyTemplate": "템플릿 적용",
   "settings.ruleConfirmDiscardTitle": "현재 규칙 편집 내용을 버릴까요?",
   "settings.ruleConfirmDiscardDescription": "현재 규칙 편집 내용이 사라집니다.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "폐기된 input.release.guide_facts 필드를 사용합니다. 활성화하기 전에 규칙 소스를 업데이트하세요",
   "settings.ruleDescription": "설명",
   "settings.ruleRegoSource": "Rego 소스",
   "settings.ruleAppliedFacets": "적용 유형",

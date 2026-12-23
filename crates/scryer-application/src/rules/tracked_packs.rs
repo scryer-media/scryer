@@ -902,15 +902,14 @@ fn retired_rules(existing: &[RuleSet]) -> AppResult<Vec<RuleSet>> {
                     if !rule.enabled
                         && rule
                             .disabled_reason_code
-                            .as_deref()
-                            .and_then(RuleDisabledReason::parse)
-                            .is_some()
+                            .as_ref()
+                            .is_some_and(RuleDisabledReason::is_recognized)
                     {
                         return None;
                     }
                     let mut retired = rule.clone();
                     retired.enabled = false;
-                    retired.disabled_reason_code = Some(crate::error_reasons::rules::INPUT_RETIRED.to_string());
+                    retired.disabled_reason_code = Some(RuleDisabledReason::InputRetired);
                     retired.disabled_reason = Some(match rule.disabled_reason.as_deref() {
                         Some(reason) if !reason.is_empty() => format!("{reason}; {REASON}"),
                         _ => REASON.to_string(),

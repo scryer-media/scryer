@@ -8212,6 +8212,8 @@ const fi: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Hylätäänkö säännön muutokset?",
   "settings.ruleConfirmDiscardDescription":
     "Säännön nykyiset muutokset menetetään.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "käyttää poistunutta kenttää input.release.guide_facts; päivitä säännön lähdekoodi ennen käyttöönottoa",
   "settings.ruleDescription": "Kuvaus",
   "settings.ruleRegoSource": "Rego-lähdekoodi",
   "settings.ruleAppliedFacets": "Koskee mediatyyppejä",

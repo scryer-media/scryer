@@ -8590,6 +8590,8 @@ const pt_BR: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Descartar as edições atuais da regra?",
   "settings.ruleConfirmDiscardDescription":
     "As edições atuais da regra serão perdidas.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "usa o campo descontinuado input.release.guide_facts; atualize o código-fonte da regra antes de ativá-la",
   "settings.ruleDescription": "Descrição",
   "settings.ruleRegoSource": "Código Rego",
   "settings.ruleAppliedFacets": "Tipos aplicados",

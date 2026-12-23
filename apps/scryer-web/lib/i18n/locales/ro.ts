@@ -8388,6 +8388,8 @@ const ro: LocaleDictionary = {
     "Renunțați la modificările curente ale regulii?",
   "settings.ruleConfirmDiscardDescription":
     "Modificările curente ale regulii se vor pierde.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "folosește câmpul retras input.release.guide_facts; actualizează codul sursă al regulii înainte de a o activa",
   "settings.ruleDescription": "Descriere",
   "settings.ruleRegoSource": "Sursă Rego",
   "settings.ruleAppliedFacets": "Tipuri media vizate",

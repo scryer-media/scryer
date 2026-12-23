@@ -8406,6 +8406,8 @@ const el: LocaleDictionary = {
     "Απόρριψη των τρεχουσών αλλαγών στον κανόνα;",
   "settings.ruleConfirmDiscardDescription":
     "Οι τρέχουσες αλλαγές σας στον κανόνα θα χαθούν.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "χρησιμοποιεί το καταργημένο πεδίο input.release.guide_facts· ενημερώστε τον πηγαίο κώδικα του κανόνα πριν τον ενεργοποιήσετε",
   "settings.ruleDescription": "Περιγραφή",
   "settings.ruleRegoSource": "Πηγαίος κώδικας Rego",
   "settings.ruleAppliedFacets": "Τύποι πολυμέσων εφαρμογής",

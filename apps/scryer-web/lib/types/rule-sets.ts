@@ -7,6 +7,8 @@ export type RuleSetRecord = {
   priority: number;
   evaluationPhase?: "baseline" | "additional";
   disabledReason?: string | null;
+  /// The stable code behind `disabledReason`, when it has one.
+  disabledReasonCode?: string | null;
   exclusiveGroup?: string | null;
   appliedFacets: string[];
   isManaged: boolean;

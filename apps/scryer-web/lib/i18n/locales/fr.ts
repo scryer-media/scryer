@@ -8660,6 +8660,8 @@ const fr: LocaleDictionary = {
     "Abandonner les modifications de la règle en cours ?",
   "settings.ruleConfirmDiscardDescription":
     "Vos modifications de la règle en cours seront perdues.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "utilise le champ retiré input.release.guide_facts ; mettez à jour le code source de la règle avant de l'activer",
   "settings.ruleDescription": "Description",
   "settings.ruleRegoSource": "Source Rego",
   "settings.ruleAppliedFacets": "Types appliqués",

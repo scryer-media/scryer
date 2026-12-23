@@ -8594,6 +8594,8 @@ const de: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Aktuelle Regeländerungen verwerfen?",
   "settings.ruleConfirmDiscardDescription":
     "Deine aktuellen Regeländerungen gehen verloren.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "verwendet das ausgemusterte Feld input.release.guide_facts; den Quelltext der Regel vor dem Aktivieren anpassen",
   "settings.ruleDescription": "Beschreibung",
   "settings.ruleRegoSource": "Rego-Quellcode",
   "settings.ruleAppliedFacets": "Angewandte Typen",

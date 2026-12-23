@@ -7381,33 +7381,64 @@ impl RuleEvaluationPhase {
 }
 
 /// Why Scryer turned a rule off on its own.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RuleDisabledReason {
     /// The rule's source reads an input field that no longer exists.
     InputRetired,
     /// The rule was limited to facets and none of them can be read, so nobody
     /// can say what it applies to.
     FacetsUnreadable,
+    /// A stored code this build does not know, exactly as it is stored.
+    Unrecognized(String),
 }
 
 impl RuleDisabledReason {
+    /// Every reason this build knows.
     pub const ALL: &'static [Self] = &[Self::InputRetired, Self::FacetsUnreadable];
 
     /// The stable code stored with the rule.
-    pub const fn code(self) -> &'static str {
+    pub const fn code(&self) -> &str {
         match self {
             Self::InputRetired => "RULE_INPUT_RETIRED",
-            Self::FacetsUnreadable => "RULE_FACETS_UNREADABLE",
+            Self::FacetsUnreadable => Self::FACETS_UNREADABLE_CODE,
+            Self::Unrecognized(code) => code.as_str(),
         }
     }
+
+    pub const FACETS_UNREADABLE_CODE: &'static str = "RULE_FACETS_UNREADABLE";
 
     /// The reason a stored code names, or `None` for a code this build does
     /// not know.
     pub fn parse(code: &str) -> Option<Self> {
         Self::ALL
             .iter()
-            .copied()
             .find(|reason| reason.code() == code)
+            .cloned()
+    }
+
+    /// The reason a stored code names. A code this build does not know is kept.
+    pub fn from_stored(code: String) -> Self {
+        Self::parse(&code).unwrap_or(Self::Unrecognized(code))
+    }
+
+    /// Whether this build knows the reason.
+    pub const fn is_recognized(&self) -> bool {
+        match self {
+            Self::InputRetired | Self::FacetsUnreadable => true,
+            Self::Unrecognized(_) => false,
+        }
+    }
+}
+
+impl Serialize for RuleDisabledReason {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.code())
+    }
+}
+
+impl<'de> Deserialize<'de> for RuleDisabledReason {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer).map(Self::from_stored)
     }
 }
 
@@ -7427,7 +7458,7 @@ pub struct RuleSet {
     pub disabled_reason: Option<String>,
     /// Stable policy condition that disabled this rule.
     #[serde(default)]
-    pub disabled_reason_code: Option<String>,
+    pub disabled_reason_code: Option<RuleDisabledReason>,
     /// Facets this rule applies to. Empty = all facets, unless
     /// [`RuleSet::facets_unreadable`] says the list was lost.
     pub applied_facets: Vec<MediaFacet>,
@@ -7504,11 +7535,7 @@ impl RuleSet {
     /// list then means "applies nowhere", not "every facet".
     pub fn facets_unreadable(&self) -> bool {
         self.applied_facets.is_empty()
-            && self
-                .disabled_reason_code
-                .as_deref()
-                .and_then(RuleDisabledReason::parse)
-                == Some(RuleDisabledReason::FacetsUnreadable)
+            && self.disabled_reason_code == Some(RuleDisabledReason::FacetsUnreadable)
     }
 
     /// Turn the rule off because none of its facets can be read. An earlier
@@ -7519,7 +7546,7 @@ impl RuleSet {
         if self.facets_unreadable() {
             return;
         }
-        self.disabled_reason_code = Some(RuleDisabledReason::FacetsUnreadable.code().to_string());
+        self.disabled_reason_code = Some(RuleDisabledReason::FacetsUnreadable);
         self.disabled_reason = Some(match self.disabled_reason.take() {
             Some(reason) if !reason.is_empty() => {
                 format!("{reason}; {}", Self::FACETS_UNREADABLE_REASON)

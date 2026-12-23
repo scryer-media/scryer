@@ -8090,6 +8090,8 @@ const en: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Discard current rule edits?",
   "settings.ruleConfirmDiscardDescription":
     "Your current rule edits will be lost.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "uses retired input.release.guide_facts; update the rule source before enabling it",
   "settings.ruleDescription": "Description",
   "settings.ruleRegoSource": "Rego Source",
   "settings.ruleAppliedFacets": "Applied Facets",
