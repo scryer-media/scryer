@@ -120,8 +120,8 @@ import {
   type RequestApprovalPrefill,
   requestDecisionOutcomeBadgeTone,
   requestDecisionOutcomeText,
-  requestFallbackReasonLabelKey,
-  requestHeldReasonLabelKey,
+  requestFallbackText,
+  requestHoldReasonText,
   requestReasonsText,
   requestLeaseBadge,
   requestLeaseBadgeTone,
@@ -570,9 +570,7 @@ function RequestDecisionChip({
   decision: RequestRuleDecisionRecord;
 }) {
   const t = useTranslate();
-  const fallbackKey = decision.fallbackReason
-    ? requestFallbackReasonLabelKey(decision.fallbackReason)
-    : null;
+  const fallbackText = requestFallbackText(decision, t);
 
   return (
     <Popover>
@@ -604,23 +602,17 @@ function RequestDecisionChip({
             })}
           </p>
         ) : null}
-        {decision.fallbackReason ? (
-          <p className="text-muted-foreground">
-            {fallbackKey ? t(fallbackKey) : decision.fallbackReason}
-          </p>
+        {fallbackText ? (
+          <p className="text-muted-foreground">{fallbackText}</p>
         ) : null}
         {decision.reasons.length > 0 ? (
           <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">
             {decision.reasons.map((reason) => {
-              const heldKey = requestHeldReasonLabelKey(reason.code);
+              const holdText = requestHoldReasonText(reason, t);
               return (
                 <li key={`${reason.ruleName}:${reason.code}`}>
-                  {heldKey ? (
-                    t(heldKey)
-                  ) : (
-                    <code data-code-font>{reason.code}</code>
-                  )}{" "}
-                  — {reason.ruleName}
+                  {holdText ?? <code data-code-font>{reason.code}</code>} —{" "}
+                  {reason.ruleName}
                 </li>
               );
             })}

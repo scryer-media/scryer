@@ -14047,27 +14047,20 @@ const cs: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Spouštět skript definovaný uživatelem podle vlastního plánu.",
   "jobs.builtinText.Manual_only": "Jen ručně",
-  "jobs.builtinText.Every_2_hours": "Každé 2 hodiny",
-  "jobs.builtinText.Every_6_hours": "Každých 6 hodin",
-  "jobs.builtinText.Every_8_hours": "Každých 8 hodin",
-  "jobs.builtinText.Every_12_hours": "Každých 12 hodin",
-  "jobs.builtinText.Every_24_hours": "Každých 24 hodin",
-  "jobs.builtinText.Every_15_minutes": "Každých 15 minut",
-  "jobs.builtinText.Every_hour": "Každou hodinu",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Denně v nastaveném místním čase",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamické vyhodnocování objevování s denní pojistkou",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Každých 30 minut, 02:00–06:00 místního času hostitele",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} místního času hostitele",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Znovu vyhodnoceno během synchronizace RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Tempo řídí plánovač pro každý indexer (cíl 15 minut)",
+  "jobs.scheduleText.indexerPaced":
+    "Tempo řídí plánovač pro každý indexer (cíl {{minutes}} minut)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Podle intervalu v nastavení titulků",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Podle nastavení synchronizace překryvů, 03:00–09:00 místního času hostitele",
+  "jobs.scheduleText.overlaySettings":
+    "Podle nastavení synchronizace překryvů, {{start}}–{{end}} místního času hostitele",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Čeká se na obrázky ke zpracování.",
   "providerConfig.Known_provider": "Známý poskytovatel",
@@ -14159,6 +14152,10 @@ const cs: LocaleDictionary = {
     "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Čeká se na noční okno.",
   "jobs.artworkWait.scan":
     "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Čeká se na prohledání knihoven.",
+  "jobs.artworkWait.retry":
+    "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Čeká minutu na další pokus po chybě úlohy.",
+  "jobs.artworkWait.repeatedErrors":
+    "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Po opakovaných chybách úlohy čeká na další okno nebo nové obrázky.",
   "auth.mfaVerify": "Ověřit",
   "auth.mfaVerifying": "Ověřování",
   "oauth.authorizeClient": "Autorizovat {{name}}",

@@ -14736,27 +14736,20 @@ const en: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Run a user-defined script on its own schedule.",
   "jobs.builtinText.Manual_only": "Manual only",
-  "jobs.builtinText.Every_2_hours": "Every 2 hours",
-  "jobs.builtinText.Every_6_hours": "Every 6 hours",
-  "jobs.builtinText.Every_8_hours": "Every 8 hours",
-  "jobs.builtinText.Every_12_hours": "Every 12 hours",
-  "jobs.builtinText.Every_24_hours": "Every 24 hours",
-  "jobs.builtinText.Every_15_minutes": "Every 15 minutes",
-  "jobs.builtinText.Every_hour": "Every hour",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Daily at configured local time",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamic discovery evaluator with daily backstop",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Every 30 minutes, 02:00–06:00 host local time",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} host local time",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Re-evaluated during RSS sync",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Scheduler-paced per indexer (15-minute target)",
+  "jobs.scheduleText.indexerPaced":
+    "Scheduler-paced per indexer ({{minutes}}-minute target)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Based on subtitle settings interval",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Based on overlay sync settings, 03:00–09:00 host local time",
+  "jobs.scheduleText.overlaySettings":
+    "Based on overlay sync settings, {{start}}–{{end}} host local time",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Encode pending artwork. Run now overrides the nightly window. Waiting for pending artwork.",
   "providerConfig.Known_provider": "Known provider",
@@ -14848,6 +14841,10 @@ const en: LocaleDictionary = {
     "Encode pending artwork. Run now overrides the nightly window. Waiting for the nightly window.",
   "jobs.artworkWait.scan":
     "Encode pending artwork. Run now overrides the nightly window. Waiting for library scans.",
+  "jobs.artworkWait.retry":
+    "Encode pending artwork. Run now overrides the nightly window. Waiting one minute to retry after an artwork job error.",
+  "jobs.artworkWait.repeatedErrors":
+    "Encode pending artwork. Run now overrides the nightly window. Waiting for the next window or new artwork after repeated job errors.",
   "auth.mfaVerify": "Verify",
   "auth.mfaVerifying": "Verifying",
   "oauth.authorizeClient": "Authorize {{name}}",

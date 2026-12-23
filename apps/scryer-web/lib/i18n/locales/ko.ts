@@ -14268,24 +14268,16 @@ const ko: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "사용자 정의 스크립트를 자체 일정에 따라 실행합니다.",
   "jobs.builtinText.Manual_only": "수동 전용",
-  "jobs.builtinText.Every_2_hours": "2시간마다",
-  "jobs.builtinText.Every_6_hours": "6시간마다",
-  "jobs.builtinText.Every_8_hours": "8시간마다",
-  "jobs.builtinText.Every_12_hours": "12시간마다",
-  "jobs.builtinText.Every_24_hours": "24시간마다",
-  "jobs.builtinText.Every_15_minutes": "15분마다",
-  "jobs.builtinText.Every_hour": "1시간마다",
   "jobs.builtinText.Daily_at_configured_local_time": "구성된 현지 시각에 매일",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "매일 보조 실행이 있는 동적 추천 평가기",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "30분마다, 호스트 현지 시각 02:00–06:00",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, 호스트 현지 시각 {{start}}–{{end}}",
   "jobs.builtinText.Re_evaluated_during_RSS_sync": "RSS 동기화 중에 다시 평가",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "인덱서별로 스케줄러가 조절(목표 15분)",
+  "jobs.scheduleText.indexerPaced": "인덱서별로 스케줄러가 조절(목표 {{minutes}}분)",
   "jobs.builtinText.Based_on_subtitle_settings_interval": "자막 설정 간격 기준",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "오버레이 동기화 설정 기준, 호스트 현지 시각 03:00–09:00",
+  "jobs.scheduleText.overlaySettings":
+    "오버레이 동기화 설정 기준, 호스트 현지 시각 {{start}}–{{end}}",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "대기 중인 아트워크를 인코딩합니다. 지금 실행은 야간 시간대를 무시합니다. 대기 중인 아트워크를 기다리는 중입니다.",
   "providerConfig.Known_provider": "알려진 제공자",
@@ -14377,6 +14369,10 @@ const ko: LocaleDictionary = {
     "대기 중인 아트워크를 인코딩합니다. 지금 실행은 야간 시간대를 무시합니다. 야간 시간대를 기다리는 중입니다.",
   "jobs.artworkWait.scan":
     "대기 중인 아트워크를 인코딩합니다. 지금 실행은 야간 시간대를 무시합니다. 라이브러리 스캔을 기다리는 중입니다.",
+  "jobs.artworkWait.retry":
+    "대기 중인 아트워크를 인코딩합니다. 지금 실행은 야간 시간대를 무시합니다. 작업 오류 후 1분 뒤 다시 시도하기 위해 기다리는 중입니다.",
+  "jobs.artworkWait.repeatedErrors":
+    "대기 중인 아트워크를 인코딩합니다. 지금 실행은 야간 시간대를 무시합니다. 작업 오류가 반복되어 다음 시간대나 새 아트워크를 기다리는 중입니다.",
   "auth.mfaVerify": "확인",
   "auth.mfaVerifying": "확인하는 중",
   "oauth.authorizeClient": "{{name}} 승인",

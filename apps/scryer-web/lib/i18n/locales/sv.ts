@@ -15088,27 +15088,20 @@ const sv: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Kör ett användardefinierat skript enligt dess eget schema.",
   "jobs.builtinText.Manual_only": "Endast manuellt",
-  "jobs.builtinText.Every_2_hours": "Varannan timme",
-  "jobs.builtinText.Every_6_hours": "Var 6:e timme",
-  "jobs.builtinText.Every_8_hours": "Var 8:e timme",
-  "jobs.builtinText.Every_12_hours": "Var 12:e timme",
-  "jobs.builtinText.Every_24_hours": "Var 24:e timme",
-  "jobs.builtinText.Every_15_minutes": "Var 15:e minut",
-  "jobs.builtinText.Every_hour": "Varje timme",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Dagligen vid konfigurerad lokal tid",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamisk Upptäck-utvärdering med daglig reservkörning",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Var 30:e minut, 02:00–06:00 lokal tid på värden",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} lokal tid på värden",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Utvärderas på nytt under RSS-synkronisering",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Takt styrd av schemaläggaren per indexerare (mål 15 minuter)",
+  "jobs.scheduleText.indexerPaced":
+    "Takt styrd av schemaläggaren per indexerare (mål {{minutes}} minuter)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Baserat på intervallet i undertextinställningarna",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Baserat på synkroniseringsinställningarna för överlägg, 03:00–09:00 lokal tid på värden",
+  "jobs.scheduleText.overlaySettings":
+    "Baserat på synkroniseringsinställningarna för överlägg, {{start}}–{{end}} lokal tid på värden",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Koda väntande bilder. Kör nu åsidosätter nattfönstret. Väntar på väntande bilder.",
   "providerConfig.Known_provider": "Känd leverantör",
@@ -15200,6 +15193,10 @@ const sv: LocaleDictionary = {
     "Koda väntande bilder. Kör nu åsidosätter nattfönstret. Väntar på nattfönstret.",
   "jobs.artworkWait.scan":
     "Koda väntande bilder. Kör nu åsidosätter nattfönstret. Väntar på biblioteksskanningar.",
+  "jobs.artworkWait.retry":
+    "Koda väntande bilder. Kör nu åsidosätter nattfönstret. Väntar en minut på nytt försök efter ett jobbfel.",
+  "jobs.artworkWait.repeatedErrors":
+    "Koda väntande bilder. Kör nu åsidosätter nattfönstret. Väntar på nästa fönster eller nya bilder efter upprepade jobbfel.",
   "auth.mfaVerify": "Verifiera",
   "auth.mfaVerifying": "Verifierar",
   "oauth.authorizeClient": "Auktorisera {{name}}",

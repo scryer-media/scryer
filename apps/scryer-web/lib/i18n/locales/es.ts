@@ -14897,27 +14897,20 @@ const es: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Ejecuta un script definido por el usuario según su propia programación.",
   "jobs.builtinText.Manual_only": "Solo manual",
-  "jobs.builtinText.Every_2_hours": "Cada 2 horas",
-  "jobs.builtinText.Every_6_hours": "Cada 6 horas",
-  "jobs.builtinText.Every_8_hours": "Cada 8 horas",
-  "jobs.builtinText.Every_12_hours": "Cada 12 horas",
-  "jobs.builtinText.Every_24_hours": "Cada 24 horas",
-  "jobs.builtinText.Every_15_minutes": "Cada 15 minutos",
-  "jobs.builtinText.Every_hour": "Cada hora",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Diaria a la hora local configurada",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Evaluador dinámico de Descubrir con respaldo diario",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Cada 30 minutos, de 02:00 a 06:00, hora local del host",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, de {{start}} a {{end}}, hora local del host",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Se reevalúa durante la sincronización RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Ritmo del programador por indexador (objetivo de 15 minutos)",
+  "jobs.scheduleText.indexerPaced":
+    "Ritmo del programador por indexador (objetivo de {{minutes}} minutos)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Según el intervalo de los ajustes de subtítulos",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Según los ajustes de sincronización de superposiciones, de 03:00 a 09:00, hora local del host",
+  "jobs.scheduleText.overlaySettings":
+    "Según los ajustes de sincronización de superposiciones, de {{start}} a {{end}}, hora local del host",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Codifica las imágenes pendientes. Ejecutar ahora anula la ventana nocturna. Esperando imágenes pendientes.",
   "providerConfig.Known_provider": "Proveedor conocido",
@@ -15010,6 +15003,10 @@ const es: LocaleDictionary = {
     "Codifica las imágenes pendientes. Ejecutar ahora anula la ventana nocturna. Esperando la ventana nocturna.",
   "jobs.artworkWait.scan":
     "Codifica las imágenes pendientes. Ejecutar ahora anula la ventana nocturna. Esperando los escaneos de biblioteca.",
+  "jobs.artworkWait.retry":
+    "Codifica las imágenes pendientes. Ejecutar ahora anula la ventana nocturna. Esperando un minuto para reintentar tras un error de la tarea.",
+  "jobs.artworkWait.repeatedErrors":
+    "Codifica las imágenes pendientes. Ejecutar ahora anula la ventana nocturna. Esperando la próxima ventana o nuevas imágenes tras varios errores de la tarea.",
   "auth.mfaVerify": "Verificar",
   "auth.mfaVerifying": "Verificando",
   "oauth.authorizeClient": "Autorizar {{name}}",

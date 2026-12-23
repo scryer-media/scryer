@@ -15047,27 +15047,20 @@ const hu: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Felhasználó által definiált szkript futtatása a saját ütemezése szerint.",
   "jobs.builtinText.Manual_only": "Csak kézi",
-  "jobs.builtinText.Every_2_hours": "2 óránként",
-  "jobs.builtinText.Every_6_hours": "6 óránként",
-  "jobs.builtinText.Every_8_hours": "8 óránként",
-  "jobs.builtinText.Every_12_hours": "12 óránként",
-  "jobs.builtinText.Every_24_hours": "24 óránként",
-  "jobs.builtinText.Every_15_minutes": "15 percenként",
-  "jobs.builtinText.Every_hour": "Óránként",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Naponta, a beállított helyi időben",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dinamikus felfedezési kiértékelő, napi tartalékfuttatással",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "30 percenként, 02:00–06:00 között a gazdagép helyi idejében",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} között a gazdagép helyi idejében",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Újraértékelés az RSS-szinkronizálás során",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Az ütemező indexelőnként adagolja (15 perces cél)",
+  "jobs.scheduleText.indexerPaced":
+    "Az ütemező indexelőnként adagolja ({{minutes}} perces cél)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "A feliratbeállítások időköze alapján",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Az overlay-szinkronizálás beállításai alapján, 03:00–09:00 között a gazdagép helyi idejében",
+  "jobs.scheduleText.overlaySettings":
+    "Az overlay-szinkronizálás beállításai alapján, {{start}}–{{end}} között a gazdagép helyi idejében",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "A függő képek kódolása. A Futtatás most felülírja az éjszakai időablakot. Függő képekre vár.",
   "providerConfig.Known_provider": "Ismert szolgáltató",
@@ -15160,6 +15153,10 @@ const hu: LocaleDictionary = {
     "A függő képek kódolása. A Futtatás most felülírja az éjszakai időablakot. Az éjszakai időablakra vár.",
   "jobs.artworkWait.scan":
     "A függő képek kódolása. A Futtatás most felülírja az éjszakai időablakot. A könyvtár-átvizsgálásokra vár.",
+  "jobs.artworkWait.retry":
+    "A függő képek kódolása. A Futtatás most felülírja az éjszakai időablakot. Feladathiba után egy percet vár az újrapróbálkozásig.",
+  "jobs.artworkWait.repeatedErrors":
+    "A függő képek kódolása. A Futtatás most felülírja az éjszakai időablakot. Ismétlődő feladathibák után a következő időablakra vagy új képekre vár.",
   "auth.mfaVerify": "Ellenőrzés",
   "auth.mfaVerifying": "Ellenőrzés folyamatban",
   "oauth.authorizeClient": "Engedélyezés: {{name}}",

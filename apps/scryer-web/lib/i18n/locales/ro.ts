@@ -15339,27 +15339,20 @@ const ro: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Rulează un script definit de utilizator după propriul program.",
   "jobs.builtinText.Manual_only": "Doar manual",
-  "jobs.builtinText.Every_2_hours": "La fiecare 2 ore",
-  "jobs.builtinText.Every_6_hours": "La fiecare 6 ore",
-  "jobs.builtinText.Every_8_hours": "La fiecare 8 ore",
-  "jobs.builtinText.Every_12_hours": "La fiecare 12 ore",
-  "jobs.builtinText.Every_24_hours": "La fiecare 24 de ore",
-  "jobs.builtinText.Every_15_minutes": "La fiecare 15 minute",
-  "jobs.builtinText.Every_hour": "În fiecare oră",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Zilnic, la ora locală configurată",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Evaluator dinamic al descoperirii, cu rulare zilnică de rezervă",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "La fiecare 30 de minute, 02:00–06:00, ora locală a gazdei",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}}, ora locală a gazdei",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Reevaluat în timpul sincronizării RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Ritm stabilit de planificator per indexator (țintă de 15 minute)",
+  "jobs.scheduleText.indexerPaced":
+    "Ritm stabilit de planificator per indexator (țintă de {{minutes}} minute)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Conform intervalului din setările de subtitrări",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Conform setărilor de sincronizare a suprapunerilor, 03:00–09:00, ora locală a gazdei",
+  "jobs.scheduleText.overlaySettings":
+    "Conform setărilor de sincronizare a suprapunerilor, {{start}}–{{end}}, ora locală a gazdei",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă imagini în așteptare.",
   "providerConfig.Known_provider": "Furnizor cunoscut",
@@ -15452,6 +15445,10 @@ const ro: LocaleDictionary = {
     "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă fereastra nocturnă.",
   "jobs.artworkWait.scan":
     "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă scanările bibliotecii.",
+  "jobs.artworkWait.retry":
+    "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă un minut pentru reîncercare după o eroare a sarcinii.",
+  "jobs.artworkWait.repeatedErrors":
+    "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă următoarea fereastră sau imagini noi după erori repetate ale sarcinii.",
   "auth.mfaVerify": "Verifică",
   "auth.mfaVerifying": "Se verifică",
   "oauth.authorizeClient": "Autorizează {{name}}",

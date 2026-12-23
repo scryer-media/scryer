@@ -14838,27 +14838,20 @@ const de: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Ein benutzerdefiniertes Skript nach seinem eigenen Zeitplan ausführen.",
   "jobs.builtinText.Manual_only": "Nur manuell",
-  "jobs.builtinText.Every_2_hours": "Alle 2 Stunden",
-  "jobs.builtinText.Every_6_hours": "Alle 6 Stunden",
-  "jobs.builtinText.Every_8_hours": "Alle 8 Stunden",
-  "jobs.builtinText.Every_12_hours": "Alle 12 Stunden",
-  "jobs.builtinText.Every_24_hours": "Alle 24 Stunden",
-  "jobs.builtinText.Every_15_minutes": "Alle 15 Minuten",
-  "jobs.builtinText.Every_hour": "Jede Stunde",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Täglich zur konfigurierten Ortszeit",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamische Entdecken-Bewertung mit täglicher Absicherung",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Alle 30 Minuten, 02:00–06:00 Ortszeit des Hosts",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} Ortszeit des Hosts",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Während der RSS-Synchronisierung neu bewertet",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Vom Planer pro Indexer getaktet (Ziel: 15 Minuten)",
+  "jobs.scheduleText.indexerPaced":
+    "Vom Planer pro Indexer getaktet (Ziel: {{minutes}} Minuten)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Nach dem Intervall der Untertiteleinstellungen",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Nach den Overlay-Synchronisierungseinstellungen, 03:00–09:00 Ortszeit des Hosts",
+  "jobs.scheduleText.overlaySettings":
+    "Nach den Overlay-Synchronisierungseinstellungen, {{start}}–{{end}} Ortszeit des Hosts",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet auf ausstehende Bilder.",
   "providerConfig.Known_provider": "Bekannter Anbieter",
@@ -14951,6 +14944,10 @@ const de: LocaleDictionary = {
     "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet auf das nächtliche Zeitfenster.",
   "jobs.artworkWait.scan":
     "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet auf Bibliotheksscans.",
+  "jobs.artworkWait.retry":
+    "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet nach einem Auftragsfehler eine Minute auf den nächsten Versuch.",
+  "jobs.artworkWait.repeatedErrors":
+    "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet nach wiederholten Auftragsfehlern auf das nächste Zeitfenster oder neue Bilder.",
   "auth.mfaVerify": "Bestätigen",
   "auth.mfaVerifying": "Wird bestätigt",
   "oauth.authorizeClient": "{{name}} autorisieren",

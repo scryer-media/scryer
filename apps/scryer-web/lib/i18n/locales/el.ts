@@ -15366,27 +15366,20 @@ const el: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Εκτέλεση σεναρίου που όρισε ο χρήστης με το δικό του πρόγραμμα.",
   "jobs.builtinText.Manual_only": "Μόνο χειροκίνητα",
-  "jobs.builtinText.Every_2_hours": "Κάθε 2 ώρες",
-  "jobs.builtinText.Every_6_hours": "Κάθε 6 ώρες",
-  "jobs.builtinText.Every_8_hours": "Κάθε 8 ώρες",
-  "jobs.builtinText.Every_12_hours": "Κάθε 12 ώρες",
-  "jobs.builtinText.Every_24_hours": "Κάθε 24 ώρες",
-  "jobs.builtinText.Every_15_minutes": "Κάθε 15 λεπτά",
-  "jobs.builtinText.Every_hour": "Κάθε ώρα",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Καθημερινά στη ρυθμισμένη τοπική ώρα",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Δυναμική αξιολόγηση ανακάλυψης με ημερήσια εφεδρική εκτέλεση",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Κάθε 30 λεπτά, 02:00–06:00 τοπική ώρα κεντρικού υπολογιστή",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} τοπική ώρα κεντρικού υπολογιστή",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Επαναξιολογείται κατά τον συγχρονισμό RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Ρυθμός από τον χρονοπρογραμματιστή ανά indexer (στόχος 15 λεπτά)",
+  "jobs.scheduleText.indexerPaced":
+    "Ρυθμός από τον χρονοπρογραμματιστή ανά indexer (στόχος {{minutes}} λεπτά)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Βάσει του διαστήματος των ρυθμίσεων υποτίτλων",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Βάσει των ρυθμίσεων συγχρονισμού επικαλύψεων, 03:00–09:00 τοπική ώρα κεντρικού υπολογιστή",
+  "jobs.scheduleText.overlaySettings":
+    "Βάσει των ρυθμίσεων συγχρονισμού επικαλύψεων, {{start}}–{{end}} τοπική ώρα κεντρικού υπολογιστή",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Κωδικοποίηση εκκρεμών εικόνων. Η Εκτέλεση τώρα παρακάμπτει το νυχτερινό παράθυρο. Αναμονή για εκκρεμείς εικόνες.",
   "providerConfig.Known_provider": "Γνωστός πάροχος",
@@ -15479,6 +15472,10 @@ const el: LocaleDictionary = {
     "Κωδικοποίηση εκκρεμών εικόνων. Η Εκτέλεση τώρα παρακάμπτει το νυχτερινό παράθυρο. Αναμονή για το νυχτερινό παράθυρο.",
   "jobs.artworkWait.scan":
     "Κωδικοποίηση εκκρεμών εικόνων. Η Εκτέλεση τώρα παρακάμπτει το νυχτερινό παράθυρο. Αναμονή για τις σαρώσεις βιβλιοθήκης.",
+  "jobs.artworkWait.retry":
+    "Κωδικοποίηση εκκρεμών εικόνων. Η Εκτέλεση τώρα παρακάμπτει το νυχτερινό παράθυρο. Αναμονή ενός λεπτού για νέα προσπάθεια μετά από σφάλμα εργασίας.",
+  "jobs.artworkWait.repeatedErrors":
+    "Κωδικοποίηση εκκρεμών εικόνων. Η Εκτέλεση τώρα παρακάμπτει το νυχτερινό παράθυρο. Αναμονή για το επόμενο παράθυρο ή νέες εικόνες μετά από επαναλαμβανόμενα σφάλματα εργασίας.",
   "auth.mfaVerify": "Επαλήθευση",
   "auth.mfaVerifying": "Επαλήθευση",
   "oauth.authorizeClient": "Εξουσιοδότηση {{name}}",

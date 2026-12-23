@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, FixedOffset, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::pin::Pin;
@@ -95,6 +95,57 @@ impl JobScheduleKind {
             Self::WeeklyAtTime => "weekly_at_time",
         }
     }
+}
+
+/// What decides when a built-in job runs. The numbers it needs travel beside it
+/// in [`JobScheduleInfo`], so a client can word the schedule itself instead of
+/// reading the description.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum JobScheduleBasis {
+    /// Runs only when someone starts it.
+    Manual,
+    /// Every `interval_seconds`, inside `window` when there is one.
+    FixedInterval,
+    /// The scheduler paces each indexer, aiming at `interval_seconds`.
+    IndexerPaced,
+    /// On the interval in the subtitle settings.
+    SubtitleSettings,
+    /// Daily at the start time, and for the run length, in the OCR settings.
+    OcrSettings,
+    /// Daily at the time in the backup settings.
+    BackupSettings,
+    /// Once a day inside `window`.
+    DailyWindow,
+    /// As part of every RSS sync.
+    RssSync,
+    /// When the discovery evaluator asks for it, and at least every
+    /// `interval_seconds`.
+    DiscoveryEvaluator,
+    /// On the interval in the overlay sync settings, inside `window`.
+    OverlaySettings,
+}
+
+/// Whole hours of the day, in the host's local time, a job may run in. The end
+/// hour is outside the window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct JobScheduleWindow {
+    pub start_hour: u32,
+    pub end_hour: u32,
+}
+
+/// Why a built-in job with work left to do is not running.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum JobWaitReason {
+    /// Outside the nightly window.
+    NightlyWindow,
+    /// Library scans are running.
+    LibraryScans,
+    /// Nothing is pending.
+    PendingWork,
+    /// The last run failed; it is tried again in a minute.
+    RetryAfterError,
+    /// Repeated runs failed; it waits for the next window or new work.
+    RepeatedErrors,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -900,6 +951,114 @@ impl JobKey {
         }
     }
 
+    /// What decides when the job runs. `None` for a job that is not listed with
+    /// a schedule: it is started by the work that needs it.
+    pub fn schedule_basis(self) -> Option<JobScheduleBasis> {
+        match self {
+            Self::LibraryScanMovies
+            | Self::LibraryScanSeries
+            | Self::LibraryScanAnime
+            | Self::TitleImageCacheRefresh => Some(JobScheduleBasis::Manual),
+            Self::BackgroundLibraryRefreshMovies
+            | Self::BackgroundLibraryRefreshSeries
+            | Self::BackgroundLibraryRefreshAnime
+            | Self::ProwlarrSync
+            | Self::PluginRegistryRefresh
+            | Self::Housekeeping
+            | Self::HealthChecks
+            | Self::StagedNzbPrune
+            | Self::FullHashBackfill
+            | Self::LifecycleRuleEvaluation
+            | Self::MediaServerSignalSync
+            | Self::ListSync => Some(JobScheduleBasis::FixedInterval),
+            Self::RssSync => Some(JobScheduleBasis::IndexerPaced),
+            Self::SubtitleSearch => Some(JobScheduleBasis::SubtitleSettings),
+            Self::SubtitleOcrBacklog => Some(JobScheduleBasis::OcrSettings),
+            Self::AutoBackup => Some(JobScheduleBasis::BackupSettings),
+            Self::ArtworkEncoding => Some(JobScheduleBasis::DailyWindow),
+            Self::PendingReleaseProcessing => Some(JobScheduleBasis::RssSync),
+            Self::DiscoverySync => Some(JobScheduleBasis::DiscoveryEvaluator),
+            Self::PosterOverlayReconcile => Some(JobScheduleBasis::OverlaySettings),
+            Self::TitleDeletion
+            | Self::LibraryDeletion
+            | Self::TitleRename
+            | Self::MediaFileDeletion
+            | Self::MediaFileRescore
+            | Self::RecycleBinRestore
+            | Self::RecycleBinPurge
+            | Self::AcquisitionSearch
+            | Self::ReleaseGrab
+            | Self::ApplicationUpgrade
+            | Self::LocationOperation
+            | Self::CustomJob
+            | Self::SourceImport
+            | Self::ExternalRuleImport
+            | Self::DownloadImport
+            | Self::ManualImport
+            | Self::WantedWalk
+            | Self::MediaServerPlaybackReconcile
+            | Self::TitleHydration
+            | Self::BackupRestore
+            | Self::InteractiveReleaseSearch
+            | Self::ExternalImportWarmup
+            | Self::Transcode => None,
+        }
+    }
+
+    /// The host-local hours a scheduled run is held to, when there are any.
+    pub fn schedule_window(self) -> Option<JobScheduleWindow> {
+        match self {
+            Self::ArtworkEncoding | Self::PosterOverlayReconcile => {
+                Some(crate::catalog::title_images::ARTWORK_WINDOW)
+            }
+            Self::FullHashBackfill => Some(crate::location::backfill::FULL_HASH_BACKFILL_WINDOW),
+            Self::LibraryScanMovies
+            | Self::LibraryScanSeries
+            | Self::LibraryScanAnime
+            | Self::TitleImageCacheRefresh
+            | Self::BackgroundLibraryRefreshMovies
+            | Self::BackgroundLibraryRefreshSeries
+            | Self::BackgroundLibraryRefreshAnime
+            | Self::ProwlarrSync
+            | Self::PluginRegistryRefresh
+            | Self::Housekeeping
+            | Self::HealthChecks
+            | Self::StagedNzbPrune
+            | Self::LifecycleRuleEvaluation
+            | Self::MediaServerSignalSync
+            | Self::ListSync
+            | Self::RssSync
+            | Self::SubtitleSearch
+            | Self::SubtitleOcrBacklog
+            | Self::AutoBackup
+            | Self::PendingReleaseProcessing
+            | Self::DiscoverySync
+            | Self::TitleDeletion
+            | Self::LibraryDeletion
+            | Self::TitleRename
+            | Self::MediaFileDeletion
+            | Self::MediaFileRescore
+            | Self::RecycleBinRestore
+            | Self::RecycleBinPurge
+            | Self::AcquisitionSearch
+            | Self::ReleaseGrab
+            | Self::ApplicationUpgrade
+            | Self::LocationOperation
+            | Self::CustomJob
+            | Self::SourceImport
+            | Self::ExternalRuleImport
+            | Self::DownloadImport
+            | Self::ManualImport
+            | Self::WantedWalk
+            | Self::MediaServerPlaybackReconcile
+            | Self::TitleHydration
+            | Self::BackupRestore
+            | Self::InteractiveReleaseSearch
+            | Self::ExternalImportWarmup
+            | Self::Transcode => None,
+        }
+    }
+
     pub fn schedule_description(self) -> &'static str {
         match self {
             Self::BackgroundLibraryRefreshMovies
@@ -1093,6 +1252,15 @@ pub struct JobScheduleInfo {
     pub description: String,
     pub interval_seconds: Option<i64>,
     pub initial_delay_seconds: Option<i64>,
+    /// `None` for a user-defined job, whose own schedule says when it runs.
+    #[serde(default)]
+    pub basis: Option<JobScheduleBasis>,
+    #[serde(default)]
+    pub window: Option<JobScheduleWindow>,
+    /// The host's clock when the job was listed, for a schedule worded
+    /// against it.
+    #[serde(default)]
+    pub host_clock: Option<DateTime<FixedOffset>>,
     pub next_run_at: Option<DateTime<Utc>>,
     /// When the scheduler last visited the job and found nothing to do, so
     /// recorded no run. Held in memory only; `None` after a restart.
@@ -1114,6 +1282,9 @@ pub struct JobDefinition {
     pub section: JobSection,
     pub manual_trigger_allowed: bool,
     pub uses_library_scan_progress: bool,
+    /// Why the job is not running, when it is waiting for something.
+    #[serde(default)]
+    pub wait_reason: Option<JobWaitReason>,
     pub schedule: JobScheduleInfo,
 }
 
@@ -1128,11 +1299,15 @@ impl JobDefinition {
             section: key.section(),
             manual_trigger_allowed: key.manual_trigger_allowed(),
             uses_library_scan_progress: key.uses_library_scan_progress(),
+            wait_reason: None,
             schedule: JobScheduleInfo {
                 kind: key.schedule_kind(),
                 description: key.schedule_description().to_string(),
                 interval_seconds: key.interval_seconds(),
                 initial_delay_seconds: key.initial_delay_seconds(),
+                basis: key.schedule_basis(),
+                window: key.schedule_window(),
+                host_clock: None,
                 next_run_at,
                 last_idle_check_at: None,
                 error_reason: None,
@@ -1737,6 +1912,58 @@ mod tests {
 
         assert_eq!(definition.schedule.description, "Every 2 hours");
         assert_eq!(definition.schedule.initial_delay_seconds, None);
+    }
+
+    /// The sentence older clients show, worked out from the typed schedule, so
+    /// the two cannot say different things.
+    fn sentence(schedule: &JobScheduleInfo) -> String {
+        let interval = match schedule.interval_seconds {
+            Some(3600) => "Every hour".to_string(),
+            Some(seconds) if seconds % 3600 == 0 => format!("Every {} hours", seconds / 3600),
+            Some(seconds) => format!("Every {} minutes", seconds / 60),
+            None => String::new(),
+        };
+        let window = schedule.window.map(|window| {
+            format!(
+                "{:02}:00–{:02}:00 host local time",
+                window.start_hour, window.end_hour
+            )
+        });
+        match (schedule.basis.expect("a listed job has a basis"), window) {
+            (JobScheduleBasis::Manual, None) => "Manual only".to_string(),
+            (JobScheduleBasis::FixedInterval, None) => interval,
+            (JobScheduleBasis::FixedInterval, Some(window)) => format!("{interval}, {window}"),
+            (JobScheduleBasis::IndexerPaced, None) => format!(
+                "Scheduler-paced per indexer ({}-minute target)",
+                schedule.interval_seconds.expect("a target") / 60
+            ),
+            (JobScheduleBasis::SubtitleSettings, None) => {
+                "Based on subtitle settings interval".to_string()
+            }
+            (JobScheduleBasis::OcrSettings, None) => {
+                "Daily at the OCR start time, for the OCR run length".to_string()
+            }
+            (JobScheduleBasis::BackupSettings, None) => {
+                "Daily at configured local time".to_string()
+            }
+            (JobScheduleBasis::DailyWindow, Some(window)) => format!("Daily {window}"),
+            (JobScheduleBasis::RssSync, None) => "Re-evaluated during RSS sync".to_string(),
+            (JobScheduleBasis::DiscoveryEvaluator, None) => {
+                "Dynamic discovery evaluator with daily backstop".to_string()
+            }
+            (JobScheduleBasis::OverlaySettings, Some(window)) => {
+                format!("Based on overlay sync settings, {window}")
+            }
+            (basis, window) => panic!("{basis:?} does not go with window {window:?}"),
+        }
+    }
+
+    #[test]
+    fn every_listed_job_carries_the_schedule_its_sentence_describes() {
+        for key in ALL_JOB_KEYS.into_iter().chain([JobKey::ProwlarrSync]) {
+            let schedule = JobDefinition::from_key(key, None).schedule;
+            assert_eq!(sentence(&schedule), schedule.description, "{key:?}");
+        }
     }
 
     #[test]

@@ -14951,27 +14951,20 @@ const fr: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Exécute un script défini par l'utilisateur selon sa propre planification.",
   "jobs.builtinText.Manual_only": "Manuel uniquement",
-  "jobs.builtinText.Every_2_hours": "Toutes les 2 heures",
-  "jobs.builtinText.Every_6_hours": "Toutes les 6 heures",
-  "jobs.builtinText.Every_8_hours": "Toutes les 8 heures",
-  "jobs.builtinText.Every_12_hours": "Toutes les 12 heures",
-  "jobs.builtinText.Every_24_hours": "Toutes les 24 heures",
-  "jobs.builtinText.Every_15_minutes": "Toutes les 15 minutes",
-  "jobs.builtinText.Every_hour": "Toutes les heures",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Quotidien à l'heure locale configurée",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Évaluateur de découverte dynamique avec filet de sécurité quotidien",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Toutes les 30 minutes, de 02:00 à 06:00, heure locale de l'hôte",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, de {{start}} à {{end}}, heure locale de l'hôte",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Réévalué pendant la synchronisation RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Cadencé par le planificateur pour chaque indexeur (objectif de 15 minutes)",
+  "jobs.scheduleText.indexerPaced":
+    "Cadencé par le planificateur pour chaque indexeur (objectif de {{minutes}} minutes)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Selon l'intervalle des paramètres de sous-titres",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Selon les paramètres de synchronisation des superpositions, de 03:00 à 09:00, heure locale de l'hôte",
+  "jobs.scheduleText.overlaySettings":
+    "Selon les paramètres de synchronisation des superpositions, de {{start}} à {{end}}, heure locale de l'hôte",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Encode les illustrations en attente. Exécuter maintenant ignore la plage nocturne. En attente d'illustrations à traiter.",
   "providerConfig.Known_provider": "Fournisseur connu",
@@ -15065,6 +15058,10 @@ const fr: LocaleDictionary = {
     "Encode les illustrations en attente. Exécuter maintenant ignore la plage nocturne. En attente de la plage nocturne.",
   "jobs.artworkWait.scan":
     "Encode les illustrations en attente. Exécuter maintenant ignore la plage nocturne. En attente des analyses de bibliothèque.",
+  "jobs.artworkWait.retry":
+    "Encode les illustrations en attente. Exécuter maintenant ignore la plage nocturne. Nouvel essai dans une minute après une erreur de la tâche.",
+  "jobs.artworkWait.repeatedErrors":
+    "Encode les illustrations en attente. Exécuter maintenant ignore la plage nocturne. En attente de la prochaine plage ou de nouvelles illustrations après des erreurs répétées de la tâche.",
   "auth.mfaVerify": "Vérifier",
   "auth.mfaVerifying": "Vérification",
   "oauth.authorizeClient": "Autoriser {{name}}",

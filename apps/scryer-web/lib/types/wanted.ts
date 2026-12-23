@@ -1,3 +1,5 @@
+import type { HELD_RELEASE_DECISION_CODES } from "../utils/release-decision-wire.ts";
+import type { WantedDecisionCode } from "../utils/wanted-decision-code.ts";
 import type { MovieAvailabilityRecord } from "./titles";
 import type { QualityProfileAssignment } from "./title-quality-profiles";
 
@@ -16,6 +18,10 @@ export type PendingReleaseStatus =
   | "EXPIRED"
   | "DISMISSED"
   | "NEEDS_REVIEW";
+
+/** Why a stored release decision or a held release ended up as it did. */
+export type ReleaseDecisionCode =
+  Uppercase<WantedDecisionCode> | (typeof HELD_RELEASE_DECISION_CODES)[number];
 
 export type WantedItem = {
   id: string;
@@ -36,6 +42,8 @@ export type WantedItem = {
   sourceProvider: string | null;
   currentScore: number | null;
   latestReleaseDecision?: {
+    /** Null for a code the server does not know. */
+    decision?: ReleaseDecisionCode | null;
     decisionCode: string;
     createdAt: string;
   } | null;
@@ -88,6 +96,8 @@ export type PendingReleaseItem = {
   seeders: number | null;
   addedAt: string;
   delayUntil: string;
+  /** Null when there is none, or for a code the server does not know. */
+  lastDecision?: ReleaseDecisionCode | null;
   lastDecisionCode: string | null;
   role: "PRIMARY" | "FALLBACK";
   status: PendingReleaseStatus;
@@ -103,6 +113,8 @@ export type ReleaseDecisionItem = {
   releaseTitle: string;
   releaseUrl: string | null;
   releaseSizeBytes: number | null;
+  /** Null for a code the server does not know. */
+  decision?: ReleaseDecisionCode | null;
   decisionCode: string;
   candidateScore: number;
   currentScore: number | null;

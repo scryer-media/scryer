@@ -1,3 +1,10 @@
+import type {
+  JobDefinition,
+  JobHostClock,
+  JobScheduleInfo,
+  JobWaitReason,
+} from "../types/jobs.ts";
+
 type Translate = (
   key: string,
   values?: Record<string, string | number | boolean | null | undefined>,
@@ -10,57 +17,24 @@ export function jobRunDisplayName(run: JobRunName, t: Translate): string {
   return builtinText({ key: run.jobKey }, "name", run.displayName, t);
 }
 
-type NativeJob = {
+type NativeJob = Pick<JobDefinition, "displayName" | "description"> & {
   key: string;
-  displayName: string;
-  description: string;
-  schedule: { description: string };
+  waitReason: JobWaitReason | null;
+  schedule: Pick<
+    JobScheduleInfo,
+    "description" | "basis" | "intervalSeconds" | "window" | "hostClock"
+  >;
 };
 
-/**
- * Schedule wording the backend fills in per job. The backend sends no code
- * for these, so the fixed sentences are looked up here; anything else is
- * shown as sent.
- */
-const scheduleTextKeys: Record<string, string> = {
-  "Manual only": "jobs.builtinText.Manual_only",
-  "Every 2 hours": "jobs.builtinText.Every_2_hours",
-  "Every 6 hours": "jobs.builtinText.Every_6_hours",
-  "Every 8 hours": "jobs.builtinText.Every_8_hours",
-  "Every 12 hours": "jobs.builtinText.Every_12_hours",
-  "Every 24 hours": "jobs.builtinText.Every_24_hours",
-  "Every 15 minutes": "jobs.builtinText.Every_15_minutes",
-  "Every hour": "jobs.builtinText.Every_hour",
-  "Daily at configured local time":
-    "jobs.builtinText.Daily_at_configured_local_time",
-  "Dynamic discovery evaluator with daily backstop":
-    "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop",
-  "Every 30 minutes, 02:00–06:00 host local time":
-    "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time",
-  "Re-evaluated during RSS sync":
-    "jobs.builtinText.Re_evaluated_during_RSS_sync",
-  "Scheduler-paced per indexer (15-minute target)":
-    "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target",
-  "Based on subtitle settings interval":
-    "jobs.builtinText.Based_on_subtitle_settings_interval",
-  "Daily at the OCR start time, for the OCR run length":
-    "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length",
-  "Based on overlay sync settings, 03:00–09:00 host local time":
-    "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time",
-};
-
-/** Artwork encoding's description carries its current wait state. */
-const artworkDescriptionKeys: Record<string, string> = {
-  "Encode pending artwork. Run now overrides the nightly window. Waiting for pending artwork.":
+/** A waiting artwork job's description, which says what it waits for. */
+const WAIT_REASON_KEYS: Record<JobWaitReason, string> = {
+  NIGHTLY_WINDOW: "jobs.artworkWait.nightly",
+  LIBRARY_SCANS: "jobs.artworkWait.scan",
+  PENDING_WORK:
     "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork",
-  "Encode pending artwork. Run now overrides the nightly window. Waiting for the nightly window.":
-    "jobs.artworkWait.nightly",
-  "Encode pending artwork. Run now overrides the nightly window. Waiting for library scans.":
-    "jobs.artworkWait.scan",
+  RETRY_AFTER_ERROR: "jobs.artworkWait.retry",
+  REPEATED_ERRORS: "jobs.artworkWait.repeatedErrors",
 };
-
-const ARTWORK_WINDOW =
-  /^Daily (\d{2}:\d{2})–(\d{2}:\d{2}) host local time; host now (.+)$/;
 
 /** `LIBRARY_SCAN_MOVIES` → `LibraryScanMovies`, the name the keys use. */
 function jobKind(key: string): string {
@@ -91,24 +65,94 @@ export function jobDisplayName(job: NativeJob, t: Translate): string {
 /** A built-in job's description in the UI language. */
 export function jobDescription(job: NativeJob, t: Translate): string {
   if (job.key === "ARTWORK_ENCODING") {
-    const key = artworkDescriptionKeys[job.description];
-    return key ? t(key) : job.description;
+    return job.waitReason
+      ? t(WAIT_REASON_KEYS[job.waitReason])
+      : job.description;
   }
   return builtinText(job, "description", job.description, t);
 }
 
-/** A built-in job's schedule in the UI language; unknown wording as sent. */
-export function jobScheduleDescription(job: NativeJob, t: Translate): string {
-  const text = job.schedule.description;
-  if (job.key === "CUSTOM_JOB") return text;
-  const window = ARTWORK_WINDOW.exec(text);
-  if (window) {
-    return t("jobs.artworkWindow", {
-      start: window[1],
-      end: window[2],
-      clock: window[3],
-    });
+/** "Every 6 hours", or null when the interval is not whole minutes. */
+function intervalText(seconds: number | null, t: Translate): string | null {
+  if (!seconds || seconds % 60 !== 0) return null;
+  const hours = seconds % 3600 === 0;
+  const count = seconds / (hours ? 3600 : 60);
+  if (count === 1) {
+    return t(`script.schedule.describe.${hours ? "everyHour" : "everyMinute"}`);
   }
-  const key = scheduleTextKeys[text];
-  return key ? t(key) : text;
+  return t(
+    `script.schedule.describe.${hours ? "everyHours" : "everyMinutes"}`,
+    {
+      count,
+    },
+  );
+}
+
+/** `2026-10-31 08:31 (UTC+00:00)`: the host's own wall clock, not the viewer's. */
+function hostClockText({ now, utcOffsetMinutes }: JobHostClock): string | null {
+  const instant = Date.parse(now);
+  if (Number.isNaN(instant)) return null;
+  const local = new Date(instant + utcOffsetMinutes * 60_000).toISOString();
+  const offset = Math.abs(utcOffsetMinutes);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const sign = utcOffsetMinutes < 0 ? "-" : "+";
+  return `${local.slice(0, 10)} ${local.slice(11, 16)} (UTC${sign}${pad(Math.floor(offset / 60))}:${pad(offset % 60)})`;
+}
+
+/** The schedule's sentence, or null when a part it needs was not sent. */
+function builtinScheduleText(
+  { basis, intervalSeconds, window, hostClock }: NativeJob["schedule"],
+  t: Translate,
+): string | null {
+  const hours = window && {
+    start: window.startTimeLocal,
+    end: window.endTimeLocal,
+  };
+  switch (basis) {
+    case null:
+      return null;
+    case "MANUAL":
+      return t("jobs.builtinText.Manual_only");
+    case "FIXED_INTERVAL": {
+      const interval = intervalText(intervalSeconds, t);
+      return interval && hours
+        ? t("jobs.scheduleText.intervalInWindow", { interval, ...hours })
+        : interval;
+    }
+    case "INDEXER_PACED":
+      return intervalSeconds
+        ? t("jobs.scheduleText.indexerPaced", { minutes: intervalSeconds / 60 })
+        : null;
+    case "SUBTITLE_SETTINGS":
+      return t("jobs.builtinText.Based_on_subtitle_settings_interval");
+    case "OCR_SETTINGS":
+      return t(
+        "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length",
+      );
+    case "BACKUP_SETTINGS":
+      return t("jobs.builtinText.Daily_at_configured_local_time");
+    case "DAILY_WINDOW": {
+      const clock = hostClock && hostClockText(hostClock);
+      return hours && clock
+        ? t("jobs.artworkWindow", { ...hours, clock })
+        : null;
+    }
+    case "RSS_SYNC":
+      return t("jobs.builtinText.Re_evaluated_during_RSS_sync");
+    case "DISCOVERY_EVALUATOR":
+      return t(
+        "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop",
+      );
+    case "OVERLAY_SETTINGS":
+      return hours ? t("jobs.scheduleText.overlaySettings", hours) : null;
+  }
+}
+
+/**
+ * A built-in job's schedule in the UI language. A user script's schedule, and
+ * one this build has no wording for, is shown as the server wrote it.
+ */
+export function jobScheduleDescription(job: NativeJob, t: Translate): string {
+  if (job.key === "CUSTOM_JOB") return job.schedule.description;
+  return builtinScheduleText(job.schedule, t) ?? job.schedule.description;
 }

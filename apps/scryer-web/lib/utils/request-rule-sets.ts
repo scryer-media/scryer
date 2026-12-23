@@ -3,6 +3,8 @@ import type {
   MediaRequestLeaseRecord,
   RequestDecisionOutcome,
   RequestDeclaredActions,
+  RequestFallback,
+  RequestHoldReason,
   RequestRuleSetDetail,
   RequestRuleSetDraft,
   RequestShaping,
@@ -493,102 +495,65 @@ export function partitionRequestVotes<
   return { signal, rest };
 }
 
-/// Fallback reasons the arbitration records when no rule decided outright.
-/// Anything this build does not know renders as the raw code, which is more
-/// useful than hiding it.
-export const REQUEST_FALLBACK_REASONS = [
-  "rule_manual",
-  "held",
-  "error",
-  "no_rule_matched",
-  "library_permission",
-  "shaping_conflict",
-  "shaping_invalid",
-  "report_conflict",
-] as const;
-export type RequestFallbackReason = (typeof REQUEST_FALLBACK_REASONS)[number];
-
-const FALLBACK_REASON_LABEL_KEYS: Record<RequestFallbackReason, string> = {
-  rule_manual: "requests.fallbackRuleManual",
-  held: "requests.fallbackHeld",
-  error: "requests.fallbackError",
-  no_rule_matched: "requests.fallbackNoRuleMatched",
-  library_permission: "requests.fallbackLibraryPermission",
-  shaping_conflict: "requests.fallbackShapingConflict",
-  shaping_invalid: "requests.fallbackShapingInvalid",
-  report_conflict: "requests.fallbackReportConflict",
+const FALLBACK_LABEL_KEYS: Record<RequestFallback, string> = {
+  RULE_MANUAL: "requests.fallbackRuleManual",
+  HELD: "requests.fallbackHeld",
+  ERROR: "requests.fallbackError",
+  NO_RULE_MATCHED: "requests.fallbackNoRuleMatched",
+  LIBRARY_PERMISSION: "requests.fallbackLibraryPermission",
+  SHAPING_CONFLICT: "requests.fallbackShapingConflict",
+  SHAPING_INVALID: "requests.fallbackShapingInvalid",
+  REPORT_CONFLICT: "requests.fallbackReportConflict",
 };
 
-export function requestFallbackReasonLabelKey(reason: string): string | null {
-  return labelKeyOf(FALLBACK_REASON_LABEL_KEYS, reason);
+/// Why no rule decided, in words; a reason this build does not know is shown as
+/// sent. Null when the rules did decide.
+export function requestFallbackText(
+  {
+    fallback,
+    fallbackReason,
+  }: { fallback: RequestFallback | null; fallbackReason: string | null },
+  t: (key: string) => string,
+): string | null {
+  return fallback ? t(FALLBACK_LABEL_KEYS[fallback]) : fallbackReason;
 }
 
-/// Why a fact a rule reads was unknown, so the rule held the request for a
-/// person. These are Scryer's own codes and arrive in the same reasons list as
-/// the codes a rule's author wrote; the author's codes have no translation and
-/// are shown as written.
-export const REQUEST_HELD_REASONS = [
-  "metadata_unavailable",
-  "not_yet_collected",
-  "catalog_unavailable",
-  "requester_titles_unavailable",
-  "request_history_unavailable",
-  "lifecycle_claims_unavailable",
-  "quality_profile_unavailable",
-  "watchlist_not_synced",
-  "watchlist_stale",
-  "list_store_unreadable",
-  "list_exclusions_unavailable",
-  "storage_root_unavailable",
-  "storage_not_sampled",
-  "storage_sample_stale",
-  "storage_capacity_unavailable",
-] as const;
-export type RequestHeldReason = (typeof REQUEST_HELD_REASONS)[number];
-
-const HELD_REASON_LABEL_KEYS: Record<RequestHeldReason, string> = {
-  metadata_unavailable: "requests.heldReason.titleDetails",
-  not_yet_collected: "requests.heldReason.notCollected",
-  catalog_unavailable: "requests.heldReason.libraryRecords",
-  requester_titles_unavailable: "requests.heldReason.libraryRecords",
-  request_history_unavailable: "requests.heldReason.libraryRecords",
-  lifecycle_claims_unavailable: "requests.heldReason.libraryRecords",
-  quality_profile_unavailable: "requests.heldReason.libraryRecords",
-  watchlist_not_synced: "requests.heldReason.watchlist",
-  watchlist_stale: "requests.heldReason.watchlist",
-  list_store_unreadable: "requests.heldReason.lists",
-  list_exclusions_unavailable: "requests.heldReason.lists",
-  storage_root_unavailable: "requests.heldReason.storage",
-  storage_not_sampled: "requests.heldReason.storage",
-  storage_sample_stale: "requests.heldReason.storage",
-  storage_capacity_unavailable: "requests.heldReason.storage",
+const HOLD_REASON_LABEL_KEYS: Record<RequestHoldReason, string> = {
+  METADATA_UNAVAILABLE: "requests.heldReason.titleDetails",
+  NOT_YET_COLLECTED: "requests.heldReason.notCollected",
+  CATALOG_UNAVAILABLE: "requests.heldReason.libraryRecords",
+  REQUESTER_TITLES_UNAVAILABLE: "requests.heldReason.libraryRecords",
+  REQUEST_HISTORY_UNAVAILABLE: "requests.heldReason.libraryRecords",
+  LIFECYCLE_CLAIMS_UNAVAILABLE: "requests.heldReason.libraryRecords",
+  QUALITY_PROFILE_UNAVAILABLE: "requests.heldReason.libraryRecords",
+  WATCHLIST_NOT_SYNCED: "requests.heldReason.watchlist",
+  WATCHLIST_STALE: "requests.heldReason.watchlist",
+  LIST_STORE_UNREADABLE: "requests.heldReason.lists",
+  LIST_EXCLUSIONS_UNAVAILABLE: "requests.heldReason.lists",
+  STORAGE_ROOT_UNAVAILABLE: "requests.heldReason.storage",
+  STORAGE_NOT_SAMPLED: "requests.heldReason.storage",
+  STORAGE_SAMPLE_STALE: "requests.heldReason.storage",
+  STORAGE_CAPACITY_UNAVAILABLE: "requests.heldReason.storage",
 };
 
-/// The i18n key of a reason Scryer recorded itself; null for a code a rule's
-/// author wrote.
-export function requestHeldReasonLabelKey(code: string): string | null {
-  return labelKeyOf(HELD_REASON_LABEL_KEYS, code);
+/// A reason Scryer recorded itself, in words; null for a code a rule's author
+/// wrote, which has no translation and is shown as written.
+export function requestHoldReasonText(
+  { holdReason }: { holdReason: RequestHoldReason | null },
+  t: (key: string) => string,
+): string | null {
+  return holdReason ? t(HOLD_REASON_LABEL_KEYS[holdReason]) : null;
 }
 
 /// A decision's reasons as one line, each distinct text once.
 export function requestReasonsText(
-  reasons: readonly { code: string }[],
+  reasons: readonly { code: string; holdReason: RequestHoldReason | null }[],
   t: (key: string) => string,
 ): string {
-  const texts = reasons.map(({ code }) => {
-    const key = requestHeldReasonLabelKey(code);
-    return key ? t(key) : code;
-  });
+  const texts = reasons.map(
+    (reason) => requestHoldReasonText(reason, t) ?? reason.code,
+  );
   return [...new Set(texts)].join(", ");
-}
-
-/// Whether a fallback reason tells the requester something they can act on. A
-/// rule that held for missing metadata is worth saying out loud; "no rule
-/// matched" only means the request took the ordinary path.
-export function requestFallbackReasonIsInformative(
-  reason: string | null,
-): boolean {
-  return reason !== null && reason !== "no_rule_matched";
 }
 
 const CLAIM_STATE_LABEL_KEYS: Record<LifecycleClaimState, string> = {

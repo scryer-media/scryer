@@ -26,9 +26,9 @@ pub mod disk;
 pub use discovery::{
     CatalogOwnershipDecisions, DISCOVERY_CREDIBLE_RATING_MIN_VOTES,
     DISCOVERY_MIN_CREDIBLE_RATING_SOURCE_COUNT, DISCOVERY_NEIGHBORS_DEFAULT_LIMIT,
-    DiscoveryNeighborsQuery, DiscoveryNeighborsView, LibraryGraphCluster, LibraryGraphEdge,
-    LibraryGraphNode, LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
-    catalog_ownership_decisions,
+    DiscoveryNeighborsQuery, DiscoveryNeighborsView, DiscoverySectionKind, LibraryGraphCluster,
+    LibraryGraphEdge, LibraryGraphNode, LibraryGraphQuery, LibraryGraphView,
+    catalog_owned_probe_for_targets, catalog_ownership_decisions,
 };
 #[cfg(test)]
 pub(crate) use discovery::{
@@ -704,7 +704,8 @@ pub(crate) const LIBRARY_SCAN_EPISODIC_TITLE_ANALYSIS_GROUP_CONCURRENCY: usize =
 pub(crate) const LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize = 1;
 pub(crate) const LIBRARY_SCAN_EPISODIC_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize = 6;
 pub(crate) const GLOBAL_LIBRARY_SCAN_ANALYSIS_CONCURRENCY: usize = 24;
-pub use acquisition::release_search::release_strategy_kind_for_label;
+pub use acquisition::recorded_decision::RecordedReleaseDecisionCode;
+pub use acquisition::release_search::{ReleaseAutoDecisionCode, release_strategy_kind_for_label};
 pub use helpers::{
     HashDomain, IdentityEncodeError, MAX_USER_TAGS_PER_TITLE, MAX_USER_TITLE_TAG_LEN,
     RESERVED_TITLE_TAG_PREFIX, accepted_inputs_for_client, background_worker_priority,
@@ -740,9 +741,9 @@ pub use jobs::definitions::{
     JobCategory, JobDefinition, JobKey, JobProgressUnit, JobRun, JobRunActivity,
     JobRunControlHooks, JobRunControls, JobRunHistoryFilter, JobRunProgress, JobRunQueueSlot,
     JobRunRecord, JobRunSourceMode, JobRunSourceRead, JobRunStatus, JobRunSubject, JobRunTracker,
-    JobRunsOn, JobScheduleInfo, JobScheduleKind, JobSection, JobTriggerSource,
-    LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS, LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS,
-    LONG_RUNNING_JOB_KEYS, LibraryProbeSignature,
+    JobRunsOn, JobScheduleBasis, JobScheduleInfo, JobScheduleKind, JobScheduleWindow, JobSection,
+    JobTriggerSource, JobWaitReason, LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS,
+    LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS, LONG_RUNNING_JOB_KEYS, LibraryProbeSignature,
 };
 pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegistration};
 pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};

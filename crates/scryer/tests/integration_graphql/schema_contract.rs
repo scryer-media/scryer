@@ -2179,9 +2179,15 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // DiscoveryRankComponentPayload, DiscoveryRankComponentKindValue,
     // DiscoveryRankComponentSourceValue and DiscoveryTopReasonValue: 1410.
     // Typed anime settings add AnimeMediaTypeValue and AnimeStatusValue: 1412.
+    // Typed job schedules add JobScheduleWindowPayload, JobHostClockPayload,
+    // JobScheduleBasisValue and JobWaitReasonValue: 1416.
+    // Typed request reasons add RequestReasonKindValue, RequestHoldReasonValue
+    // and RequestFallbackValue: 1419.
+    // DiscoverySectionKindValue: 1420.
+    // ReleaseDecisionCodeValue: 1421.
     assert_eq!(
         public_types.len(),
-        1412,
+        1421,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2353,7 +2359,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The media file page and the chosen files delete: 729->736.
     // DiscoveryRankComponentPayload: 736->737.
     assert!(public_type_names.contains(&"DiscoveryRankComponentPayload"));
-    assert_eq!(kind_count("OBJECT"), 737);
+    // JobScheduleWindowPayload and JobHostClockPayload: 737->739.
+    assert!(public_type_names.contains(&"JobScheduleWindowPayload"));
+    assert!(public_type_names.contains(&"JobHostClockPayload"));
+    assert_eq!(kind_count("OBJECT"), 739);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2498,7 +2507,18 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"DiscoveryTopReasonValue"));
     // AnimeMediaTypeValue and AnimeStatusValue: 331->333.
     assert!(public_type_names.contains(&"AnimeStatusValue"));
-    assert_eq!(kind_count("ENUM"), 333);
+    // JobScheduleBasisValue and JobWaitReasonValue: 333->335.
+    assert!(public_type_names.contains(&"JobScheduleBasisValue"));
+    assert!(public_type_names.contains(&"JobWaitReasonValue"));
+    // The request reason kind, hold reason and fallback: 335->338.
+    assert!(public_type_names.contains(&"RequestReasonKindValue"));
+    assert!(public_type_names.contains(&"RequestHoldReasonValue"));
+    assert!(public_type_names.contains(&"RequestFallbackValue"));
+    // DiscoverySectionKindValue: 338->339.
+    assert!(public_type_names.contains(&"DiscoverySectionKindValue"));
+    // ReleaseDecisionCodeValue: 339->340.
+    assert!(public_type_names.contains(&"ReleaseDecisionCodeValue"));
+    assert_eq!(kind_count("ENUM"), 340);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

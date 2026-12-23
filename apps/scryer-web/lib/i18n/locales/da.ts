@@ -15031,27 +15031,20 @@ const da: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Kør et brugerdefineret script efter sin egen tidsplan.",
   "jobs.builtinText.Manual_only": "Kun manuelt",
-  "jobs.builtinText.Every_2_hours": "Hver 2. time",
-  "jobs.builtinText.Every_6_hours": "Hver 6. time",
-  "jobs.builtinText.Every_8_hours": "Hver 8. time",
-  "jobs.builtinText.Every_12_hours": "Hver 12. time",
-  "jobs.builtinText.Every_24_hours": "Hver 24. time",
-  "jobs.builtinText.Every_15_minutes": "Hvert 15. minut",
-  "jobs.builtinText.Every_hour": "Hver time",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Dagligt på det konfigurerede lokale tidspunkt",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamisk evaluering af opdagelse med daglig sikring",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Hvert 30. minut, 02:00–06:00 i værtens lokale tid",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} i værtens lokale tid",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Genevalueres under RSS-synkronisering",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Tempo styret af planlæggeren pr. indekser (mål: 15 minutter)",
+  "jobs.scheduleText.indexerPaced":
+    "Tempo styret af planlæggeren pr. indekser (mål: {{minutes}} minutter)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Baseret på intervallet i indstillingerne for undertekster",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Baseret på synkroniseringsindstillingerne for overlays, 03:00–09:00 i værtens lokale tid",
+  "jobs.scheduleText.overlaySettings":
+    "Baseret på synkroniseringsindstillingerne for overlays, {{start}}–{{end}} i værtens lokale tid",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Kod ventende billeder. Kør nu tilsidesætter natvinduet. Venter på ventende billeder.",
   "providerConfig.Known_provider": "Kendt udbyder",
@@ -15144,6 +15137,10 @@ const da: LocaleDictionary = {
     "Kod ventende billeder. Kør nu tilsidesætter natvinduet. Venter på natvinduet.",
   "jobs.artworkWait.scan":
     "Kod ventende billeder. Kør nu tilsidesætter natvinduet. Venter på biblioteksscanninger.",
+  "jobs.artworkWait.retry":
+    "Kod ventende billeder. Kør nu tilsidesætter natvinduet. Venter et minut på at prøve igen efter en jobfejl.",
+  "jobs.artworkWait.repeatedErrors":
+    "Kod ventende billeder. Kør nu tilsidesætter natvinduet. Venter på næste vindue eller nye billeder efter gentagne jobfejl.",
   "auth.mfaVerify": "Bekræft",
   "auth.mfaVerifying": "Bekræfter",
   "oauth.authorizeClient": "Godkend {{name}}",

@@ -15058,27 +15058,20 @@ const nb: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Kjør et brukerdefinert skript etter sin egen tidsplan.",
   "jobs.builtinText.Manual_only": "Bare manuelt",
-  "jobs.builtinText.Every_2_hours": "Hver 2. time",
-  "jobs.builtinText.Every_6_hours": "Hver 6. time",
-  "jobs.builtinText.Every_8_hours": "Hver 8. time",
-  "jobs.builtinText.Every_12_hours": "Hver 12. time",
-  "jobs.builtinText.Every_24_hours": "Hver 24. time",
-  "jobs.builtinText.Every_15_minutes": "Hvert 15. minutt",
-  "jobs.builtinText.Every_hour": "Hver time",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Daglig på konfigurert lokal tid",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamisk Oppdag-evaluering med daglig reserve",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Hvert 30. minutt, 02:00–06:00 lokal tid på verten",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} lokal tid på verten",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Evalueres på nytt under RSS-synkronisering",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Planlagt i takt per indekser (mål: 15 minutter)",
+  "jobs.scheduleText.indexerPaced":
+    "Planlagt i takt per indekser (mål: {{minutes}} minutter)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Basert på intervallet i undertekstinnstillingene",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Basert på synkroniseringsinnstillingene for overlegg, 03:00–09:00 lokal tid på verten",
+  "jobs.scheduleText.overlaySettings":
+    "Basert på synkroniseringsinnstillingene for overlegg, {{start}}–{{end}} lokal tid på verten",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Kod ventende bilder. Kjør nå overstyrer nattvinduet. Venter på ventende bilder.",
   "providerConfig.Known_provider": "Kjent leverandør",
@@ -15171,6 +15164,10 @@ const nb: LocaleDictionary = {
     "Kod ventende bilder. Kjør nå overstyrer nattvinduet. Venter på nattvinduet.",
   "jobs.artworkWait.scan":
     "Kod ventende bilder. Kjør nå overstyrer nattvinduet. Venter på bibliotekskanninger.",
+  "jobs.artworkWait.retry":
+    "Kod ventende bilder. Kjør nå overstyrer nattvinduet. Venter ett minutt på å prøve igjen etter en jobbfeil.",
+  "jobs.artworkWait.repeatedErrors":
+    "Kod ventende bilder. Kjør nå overstyrer nattvinduet. Venter på neste vindu eller nye bilder etter gjentatte jobbfeil.",
   "auth.mfaVerify": "Bekreft",
   "auth.mfaVerifying": "Bekrefter",
   "oauth.authorizeClient": "Autoriser {{name}}",

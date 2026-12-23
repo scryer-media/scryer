@@ -4352,6 +4352,19 @@ pub enum ImportErrorCode {
 }
 
 impl ImportErrorCode {
+    pub const ALL: [Self; 10] = [
+        Self::FileNotFound,
+        Self::EpisodeNotFound,
+        Self::EpisodeLookupFailed,
+        Self::SourceJobFailed,
+        Self::SceneSubtitlePending,
+        Self::PolicyMismatch,
+        Self::IoFailed,
+        Self::PermissionDenied,
+        Self::DiskFull,
+        Self::Unknown,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::FileNotFound => "file_not_found",

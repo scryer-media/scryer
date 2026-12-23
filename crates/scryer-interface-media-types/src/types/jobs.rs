@@ -154,6 +154,50 @@ pub enum JobScheduleKindValue {
     WeeklyAtTime,
 }
 
+/// What decides when a built-in job runs. The numbers it needs are in the
+/// other fields of the schedule.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum JobScheduleBasisValue {
+    /// Runs only when someone starts it.
+    Manual,
+    /// Runs every `intervalSeconds`, inside `window` when there is one.
+    FixedInterval,
+    /// The scheduler paces each indexer, aiming at `intervalSeconds`.
+    IndexerPaced,
+    /// Runs on the interval in the subtitle settings.
+    SubtitleSettings,
+    /// Runs daily at the start time, and for the run length, in the OCR settings.
+    OcrSettings,
+    /// Runs daily at the time in the backup settings.
+    BackupSettings,
+    /// Runs daily inside `window`.
+    DailyWindow,
+    /// Runs as part of every RSS sync.
+    RssSync,
+    /// Runs when the discovery evaluator asks for it, and at least every
+    /// `intervalSeconds`.
+    DiscoveryEvaluator,
+    /// Runs on the interval in the overlay sync settings, inside `window`.
+    OverlaySettings,
+}
+
+/// Why a built-in job is waiting instead of running.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum JobWaitReasonValue {
+    /// Waiting for the nightly window to open.
+    NightlyWindow,
+    /// Waiting for library scans to finish.
+    LibraryScans,
+    /// Waiting for work to become pending.
+    PendingWork,
+    /// Waiting a minute to try again after an error.
+    RetryAfterError,
+    /// Waiting for the next window or new work after repeated errors.
+    RepeatedErrors,
+}
+
 /// Source that started a job run.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -492,6 +536,24 @@ pub struct LibraryScanProgressPayload {
     pub summary: Option<LibraryScanSummaryPayload>,
 }
 
+/// Hours of the day a scheduled job is held to, in the host's local time.
+#[derive(SimpleObject, Clone, Debug, Eq, PartialEq)]
+pub struct JobScheduleWindowPayload {
+    /// Host-local time the window opens, as 24-hour `HH:MM`.
+    pub start_time_local: String,
+    /// Host-local time the window closes, as 24-hour `HH:MM`.
+    pub end_time_local: String,
+}
+
+/// The host's clock when a job was listed.
+#[derive(SimpleObject, Clone, Debug, Eq, PartialEq)]
+pub struct JobHostClockPayload {
+    /// The time on the host as a UTC timestamp.
+    pub now: DateTime<Utc>,
+    /// Minutes the host's local time is ahead of UTC; negative when behind.
+    pub utc_offset_minutes: i32,
+}
+
 /// Schedule details for a job definition.
 #[derive(SimpleObject, Clone)]
 pub struct JobScheduleInfoPayload {
@@ -503,6 +565,14 @@ pub struct JobScheduleInfoPayload {
     pub interval_seconds: Option<i32>,
     /// Initial delay in seconds, or null when not applicable.
     pub initial_delay_seconds: Option<i32>,
+    /// What decides when a built-in job runs, or null for a user-defined job,
+    /// whose own schedule says so.
+    pub basis: Option<JobScheduleBasisValue>,
+    /// Host-local hours scheduled runs are held to, or null when they may
+    /// start at any hour.
+    pub window: Option<JobScheduleWindowPayload>,
+    /// The host's clock, or null when the schedule is not worded against it.
+    pub host_clock: Option<JobHostClockPayload>,
     /// Next scheduled run as a UTC timestamp, or null when no run is scheduled.
     pub next_run_at: Option<DateTime<Utc>>,
     /// UTC time the scheduler last visited the job and found nothing to do, so
@@ -535,6 +605,9 @@ pub struct JobDefinitionPayload {
     pub manual_trigger_allowed: bool,
     /// Whether the run reports library-scan progress.
     pub uses_library_scan_progress: bool,
+    /// Why the job is waiting instead of running, or null when it is running or
+    /// does not report it.
+    pub wait_reason: Option<JobWaitReasonValue>,
     /// Configured schedule details.
     pub schedule: JobScheduleInfoPayload,
 }

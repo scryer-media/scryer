@@ -106,7 +106,7 @@ const DISCOVERY_HOME_HERO_FIELDS = `${DISCOVERY_HOME_CARD_FIELDS}
 
 export const DISCOVERY_SECTION_FIELDS = `
     sectionId
-    sectionType
+    kind
     title
     labelKey
     surface
@@ -117,7 +117,7 @@ ${DISCOVERY_ITEM_FIELDS}
 
 const DISCOVERY_HOME_SECTION_FIELDS = `
     sectionId
-    sectionType
+    kind
     title
     labelKey
     surface
@@ -2818,11 +2818,21 @@ export const jobsQuery = `query Jobs {
     section
     manualTriggerAllowed
     usesLibraryScanProgress
+    waitReason
     schedule {
       kind
       description
       intervalSeconds
       initialDelaySeconds
+      basis
+      window {
+        startTimeLocal
+        endTimeLocal
+      }
+      hostClock {
+        now
+        utcOffsetMinutes
+      }
       nextRunAt
       lastIdleCheckAt
       errorReason
@@ -4687,6 +4697,7 @@ export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!
       currentScore
       standbyCount
       latestReleaseDecision {
+        decision
         decisionCode
         createdAt
       }
@@ -4721,6 +4732,7 @@ export const releaseDecisionsQuery = `query ReleaseDecisions($wantedItemId: ID!,
         releaseTitle
         releaseUrl
         releaseSizeBytes
+        decision
         decisionCode
         candidateScore
         currentScore
@@ -5285,6 +5297,7 @@ export const REQUEST_RULE_DECISION_FIELDS = `
     evaluatedAt
     effectiveOutcome
     policyOutcome
+    fallback
     fallbackReason
     inputSchemaVersion
     votes {
@@ -5299,6 +5312,7 @@ export const REQUEST_RULE_DECISION_FIELDS = `
     }
     reasons {
       code
+      holdReason
       ruleName
     }
     tags`;
@@ -5356,10 +5370,12 @@ export const previewMyRequestDecisionQuery = `query PreviewMyRequestDecision($in
   previewMyRequestDecision(input: $input) {
     outcome
     metadataPartial
+    fallback
     fallbackReason
     tags
     reasons {
       code
+      holdReason
       ruleName
     }
     shaping {
@@ -5786,6 +5802,7 @@ export const pendingReleasesQuery = `query PendingReleases($filter: PendingRelea
       seeders
       addedAt
       delayUntil
+      lastDecision
       lastDecisionCode
       role
       status

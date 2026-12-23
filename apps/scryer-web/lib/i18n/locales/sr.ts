@@ -15055,27 +15055,20 @@ const sr: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Покреће кориснички дефинисану скрипту по сопственом распореду.",
   "jobs.builtinText.Manual_only": "Само ручно",
-  "jobs.builtinText.Every_2_hours": "Свака 2 сата",
-  "jobs.builtinText.Every_6_hours": "Сваких 6 сати",
-  "jobs.builtinText.Every_8_hours": "Сваких 8 сати",
-  "jobs.builtinText.Every_12_hours": "Сваких 12 сати",
-  "jobs.builtinText.Every_24_hours": "Свака 24 сата",
-  "jobs.builtinText.Every_15_minutes": "Сваких 15 минута",
-  "jobs.builtinText.Every_hour": "Сваког сата",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Дневно у подешено локално време",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Динамичка процена открића уз дневну резервну проверу",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Сваких 30 минута, 02:00–06:00 по локалном времену хоста",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} по локалном времену хоста",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Поново се процењује током RSS синхронизације",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Темпо распоређивача по индексеру (циљ 15 минута)",
+  "jobs.scheduleText.indexerPaced":
+    "Темпо распоређивача по индексеру (циљ {{minutes}} минута)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Према интервалу у подешавањима титлова",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Према подешавањима синхронизације преклопа, 03:00–09:00 по локалном времену хоста",
+  "jobs.scheduleText.overlaySettings":
+    "Према подешавањима синхронизације преклопа, {{start}}–{{end}} по локалном времену хоста",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Кодира слике на чекању. Покрени сада заобилази ноћни прозор. Чека слике за кодирање.",
   "providerConfig.Known_provider": "Познати добављач",
@@ -15167,6 +15160,10 @@ const sr: LocaleDictionary = {
     "Кодира слике на чекању. Покрени сада заобилази ноћни прозор. Чека ноћни прозор.",
   "jobs.artworkWait.scan":
     "Кодира слике на чекању. Покрени сада заобилази ноћни прозор. Чека скенирања библиотеке.",
+  "jobs.artworkWait.retry":
+    "Кодира слике на чекању. Покрени сада заобилази ноћни прозор. Чека минут до новог покушаја после грешке задатка.",
+  "jobs.artworkWait.repeatedErrors":
+    "Кодира слике на чекању. Покрени сада заобилази ноћни прозор. Чека следећи прозор или нове слике после поновљених грешака задатка.",
   "auth.mfaVerify": "Потврди",
   "auth.mfaVerifying": "Потврђивање",
   "oauth.authorizeClient": "Овласти {{name}}",

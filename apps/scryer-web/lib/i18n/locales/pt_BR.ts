@@ -14803,27 +14803,20 @@ const pt_BR: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Executa um script definido pelo usuário no seu próprio agendamento.",
   "jobs.builtinText.Manual_only": "Somente manual",
-  "jobs.builtinText.Every_2_hours": "A cada 2 horas",
-  "jobs.builtinText.Every_6_hours": "A cada 6 horas",
-  "jobs.builtinText.Every_8_hours": "A cada 8 horas",
-  "jobs.builtinText.Every_12_hours": "A cada 12 horas",
-  "jobs.builtinText.Every_24_hours": "A cada 24 horas",
-  "jobs.builtinText.Every_15_minutes": "A cada 15 minutos",
-  "jobs.builtinText.Every_hour": "A cada hora",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Diariamente no horário local configurado",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Avaliador dinâmico da descoberta com execução diária de segurança",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "A cada 30 minutos, das 02:00 às 06:00 no horário local do host",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, das {{start}} às {{end}} no horário local do host",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Reavaliado durante a sincronização RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Ritmo do agendador por indexador (meta de 15 minutos)",
+  "jobs.scheduleText.indexerPaced":
+    "Ritmo do agendador por indexador (meta de {{minutes}} minutos)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Com base no intervalo das configurações de legendas",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Com base nas configurações de sincronização de sobreposições, das 03:00 às 09:00 no horário local do host",
+  "jobs.scheduleText.overlaySettings":
+    "Com base nas configurações de sincronização de sobreposições, das {{start}} às {{end}} no horário local do host",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Codifica as artes pendentes. Executar agora ignora a janela noturna. Aguardando artes pendentes.",
   "providerConfig.Known_provider": "Provedor conhecido",
@@ -14916,6 +14909,10 @@ const pt_BR: LocaleDictionary = {
     "Codifica as artes pendentes. Executar agora ignora a janela noturna. Aguardando a janela noturna.",
   "jobs.artworkWait.scan":
     "Codifica as artes pendentes. Executar agora ignora a janela noturna. Aguardando as verificações da biblioteca.",
+  "jobs.artworkWait.retry":
+    "Codifica as artes pendentes. Executar agora ignora a janela noturna. Aguardando um minuto para tentar novamente após um erro da tarefa.",
+  "jobs.artworkWait.repeatedErrors":
+    "Codifica as artes pendentes. Executar agora ignora a janela noturna. Aguardando a próxima janela ou novas artes após erros repetidos da tarefa.",
   "auth.mfaVerify": "Verificar",
   "auth.mfaVerifying": "Verificando",
   "oauth.authorizeClient": "Autorizar {{name}}",
