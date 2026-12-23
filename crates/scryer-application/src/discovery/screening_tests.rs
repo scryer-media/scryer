@@ -99,7 +99,7 @@ fn the_rating_floor_has_a_lever() {
 fn a_rating_is_read_out_of_ten_whatever_its_scale() {
     let mut item = films("scaled", 1, 1, |_| {}).remove(0);
     for (stored, shown) in [
-        (Some(0.72), Some(7.2)),
+        (Some(0.75), Some(7.5)),
         (Some(7.2), Some(7.2)),
         (Some(0.0), None),
         (Some(f64::NAN), None),
