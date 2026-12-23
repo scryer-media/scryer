@@ -23,6 +23,7 @@ query OpticalDiscMenu($importId: ID!) {
           resolved {
             kind
             titleIds
+            chapter
             playAll
           }
         }

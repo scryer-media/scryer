@@ -325,3 +325,96 @@ fn a_title_the_reader_could_not_describe_is_refused_by_name() {
         )]
     );
 }
+
+fn check(titles: &[OpticalSelectedTitle], ranges: &HashMap<String, Vec<PlayedRange>>) -> AppError {
+    check_series_assignment(titles, ranges, &HashSet::new(), &SeriesPlayAlls::default())
+        .unwrap_err()
+}
+
+fn named_titles(error: &AppError) -> &[RefusalFact] {
+    error.refusal_facts()
+}
+
+#[test]
+fn two_runs_of_chapters_that_share_a_chapter_are_refused() {
+    let titles = [
+        chosen("1.1-5", &["e1"]),
+        chosen("1.6-10", &["e2"]),
+        chosen("1.8-12", &["e3"]),
+        chosen("1.13-15", &["e4"]),
+        // The same chapters of another title.
+        chosen("2.6-10", &["e5"]),
+    ];
+    let error = check(&titles, &HashMap::new());
+    assert_eq!(error.validation_reason(), Some("OPTICAL_PIECES_OVERLAP"));
+    assert_eq!(
+        named_titles(&error),
+        [RefusalFact::list(
+            refusal::TITLE_IDS_FACT,
+            vec!["1.6-10".to_string(), "1.8-12".to_string()]
+        )]
+    );
+    // One run inside another, with a third after both.
+    let titles = [
+        chosen("1.1-10", &["e1"]),
+        chosen("1.2-3", &["e2"]),
+        chosen("1.9-12", &["e3"]),
+    ];
+    assert_eq!(
+        named_titles(&check(&titles, &HashMap::new())),
+        [RefusalFact::list(
+            refusal::TITLE_IDS_FACT,
+            ["1.1-10", "1.2-3", "1.9-12"].map(String::from).to_vec()
+        )]
+    );
+}
+
+#[test]
+fn a_title_beside_a_run_of_its_own_chapters_is_refused() {
+    let cell = |first: u32| range(&format!("VTS_01_TITLE.VOB#{first}"), 0.0, 282.0);
+    let ranges = HashMap::from([
+        ("1".to_string(), (1..=10).map(cell).collect::<Vec<_>>()),
+        ("1.6-10".to_string(), (6..=10).map(cell).collect()),
+    ]);
+    let titles = [chosen("1", &["e1"]), chosen("1.6-10", &["e2"])];
+    let error = check_series_assignment(
+        &titles,
+        &ranges,
+        &HashSet::from(["1"]),
+        &SeriesPlayAlls::default(),
+    )
+    .unwrap_err();
+    assert_eq!(error.validation_reason(), Some(refusal::TITLE_PLAY_ALL));
+    assert_eq!(
+        named_titles(&error),
+        [RefusalFact::list(
+            refusal::TITLE_IDS_FACT,
+            vec!["1".to_string()]
+        )]
+    );
+    // Either alone is a fair choice.
+    for title in titles {
+        assert!(
+            check_series_assignment(
+                &[title],
+                &ranges,
+                &HashSet::from(["1"]),
+                &SeriesPlayAlls::default()
+            )
+            .is_ok()
+        );
+    }
+}
+
+#[test]
+fn a_film_is_no_run_of_a_titles_chapters() {
+    let error = check_film_assignment(&[chosen("1", &[]), chosen("1.1-5", &[])]).unwrap_err();
+    assert_eq!(error.validation_reason(), Some(refusal::SELECTION_INVALID));
+    assert_eq!(
+        named_titles(&error),
+        [RefusalFact::list(
+            refusal::TITLE_IDS_FACT,
+            vec!["1.1-5".to_string()]
+        )]
+    );
+}

@@ -219,6 +219,7 @@ fn a_clear_disc_lists_its_film_candidates_and_marks_the_automatic_choice() {
             same_clips_as: Vec::new(),
             same_clips_copied_title_id: None,
             part_of: None,
+            split: OpticalTitleSplit::default(),
             part_count: 0,
             play_all: false,
             possible_play_all: false,
@@ -302,7 +303,8 @@ fn a_series_disc_lists_its_episode_length_titles_with_each_item_after_its_playli
         listed.titles[2].part_of,
         Some(DiscFolderTitlePart {
             title_id: "00001".into(),
-            item: 1
+            item: Some(1),
+            chapters: None,
         })
     );
     // The film list never offers a part.
@@ -981,4 +983,56 @@ fn a_disc_of_countless_like_playlists_is_searched_only_so_far() {
         })
         .collect();
     assert_eq!(marked(titles), (none(), none()));
+}
+
+#[test]
+fn a_dvd_title_lists_the_tracks_its_title_set_names() {
+    use crate::media::disc_pieces::tests::{dvd, six_episodes};
+    let mut title = six_episodes();
+    let audio: Vec<usize> = (0..title.streams.len())
+        .filter(|at| title.streams[*at].kind == StreamKind::Audio)
+        .collect();
+    title.streams[audio[0]].channels = Some(6);
+    title.streams[audio[1]].channels = Some(2);
+    title.streams[audio[1]].codec = Some("dts".into());
+    title.streams[audio[1]].metadata.id = Some("bd89".into());
+    let disc = dvd(vec![title]);
+    let listed = list_series_titles(&disc, 600.0, None);
+    let [title] = listed.titles.as_slice() else {
+        panic!("one title");
+    };
+    assert_eq!(
+        title
+            .audio
+            .iter()
+            .map(|track| (
+                track.language.as_deref(),
+                track.codec,
+                track.channels,
+                track.layout
+            ))
+            .collect::<Vec<_>>(),
+        [
+            (
+                Some("eng"),
+                DiscAudioCodec::Ac3,
+                Some(6),
+                Some(DiscAudioLayout::MultiChannel)
+            ),
+            (
+                Some("jpn"),
+                DiscAudioCodec::Dts,
+                Some(2),
+                Some(DiscAudioLayout::Stereo)
+            ),
+        ]
+    );
+    assert_eq!(
+        title
+            .subtitles
+            .iter()
+            .map(|track| track.language.as_deref())
+            .collect::<Vec<_>>(),
+        [Some("eng")]
+    );
 }

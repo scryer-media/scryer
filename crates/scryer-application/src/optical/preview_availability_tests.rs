@@ -267,3 +267,52 @@ async fn titles_become_available_as_the_read_delivers_their_files() {
             .is_err()
     );
 }
+
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_run_of_a_titles_chapters_waits_for_its_own_files_only() {
+    use OpticalPreviewAvailability::{Available, NotCopiedYet};
+    const FIRST_VIDEO: &str = "VIDEO_TS/VTS_01_1.VOB";
+    let harness = Harness::new(OpticalReadPhase::Reading);
+    let files =
+        crate::optical::dvd_fixture::dvd_files(&[crate::media::disc_pieces::tests::six_episodes()]);
+    crate::optical::folder::store_navigation_blocking(
+        harness.scratch(),
+        IMPORT_ID,
+        &crate::optical::titles::tests::frame(&files),
+    )
+    .unwrap();
+    let length = files
+        .iter()
+        .find(|(path, _)| *path == FIRST_VIDEO)
+        .map(|(_, data)| data.len() as u64)
+        .unwrap();
+    let mut job = read_job(&[(FIRST_VIDEO, length)]);
+    let accepted = harness.scratch().join("read-job/file");
+    job.ledger
+        .pieces
+        .push(crate::optical::test_harness::piece(0, &accepted, length));
+    harness.start_read(&job).await;
+    let ask = async |ids: &[&str]| {
+        let ids: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
+        harness
+            .app
+            .optical_preview_availability(&harness.admin, IMPORT_ID, &ids)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|title| (title.title_id, title.availability))
+            .collect::<Vec<_>>()
+    };
+    let answer = |id: &str, says| (id.to_string(), says);
+    // The whole title is asked about first, and held.
+    assert_eq!(ask(&["1"]).await, [answer("1", NotCopiedYet)]);
+    assert_eq!(
+        ask(&["1.1-5", "1.6-10", "1", "1.30-40"]).await,
+        [
+            answer("1.1-5", Available),
+            answer("1.6-10", NotCopiedYet),
+            answer("1", NotCopiedYet),
+        ]
+    );
+}

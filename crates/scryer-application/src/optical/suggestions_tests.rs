@@ -74,7 +74,7 @@ async fn harness(answer: Answer, on: bool) -> (Harness, Arc<Stub>) {
 
 /// Make the import one for a series as SMG serves one: known by its TVDB id
 /// and holding its TMDB id as well.
-async fn for_series(harness: &Harness, facet: MediaFacet) {
+pub(in crate::optical) async fn for_series(harness: &Harness, facet: MediaFacet) {
     for_series_with(
         harness,
         facet,

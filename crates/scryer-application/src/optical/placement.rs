@@ -21,6 +21,8 @@ use tracing::{info, warn};
 use super::{OPTICAL_SOURCE_SYSTEM, OpticalAnswersInput, folder, refusal};
 use crate::import::workflow::disc_import::OpticalImportPayload;
 #[cfg(feature = "runtime-media-analysis")]
+use crate::media::disc_pieces::add_named_pieces;
+#[cfg(feature = "runtime-media-analysis")]
 use crate::media::disc_selection::DiscHold;
 use crate::{AppError, AppResult, AppUseCase, RefusalFact};
 
@@ -342,8 +344,8 @@ impl AppUseCase {
     }
 
     /// Check a selection against the disc's stored navigation and the
-    /// library title: every chosen title is the disc's and one the reader
-    /// could describe; a film's carry no
+    /// library title: every chosen title is the disc's, or a run of chapters
+    /// one of its titles can be cut into, and one the reader could describe; a film's carry no
     /// episodes; a series' each carry episodes of that title, no episode
     /// twice, and none is a play-all or a duplicate of another chosen one.
     /// The episodes are read in one call.
@@ -356,7 +358,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         use super::episodes;
         use crate::media::disc_selection;
-        let disc = self.optical_navigation_disc(row).await?;
+        let disc = self.optical_navigation_disc(row, titles).await?;
         let known: HashSet<&str> = disc.titles.iter().map(|title| title.id.as_str()).collect();
         if let Some(unknown) = titles
             .iter()
@@ -444,31 +446,51 @@ impl AppUseCase {
         ))
     }
 
-    /// The disc as its stored navigation lists it.
+    /// The disc as its stored navigation lists it, with the runs of
+    /// chapters `titles` name. One the disc cannot give is refused with its
+    /// reason.
     #[cfg(feature = "runtime-media-analysis")]
     pub(super) async fn optical_navigation_disc(
         &self,
         row: &OpticalImport,
+        titles: &[OpticalSelectedTitle],
     ) -> AppResult<scryer_media_types::DiscMetadata> {
         let scratch = self
             .transcode_scratch()
             .ok_or_else(not_ready)?
             .to_path_buf();
         let id = row.id.clone();
-        let disc = tokio::task::spawn_blocking(move || {
-            super::titles::probe_stored_navigation_blocking(&scratch, &id).map(|(_, disc)| disc)
+        let ids: Vec<String> = titles
+            .iter()
+            .map(|title| title.disc_title_id.clone())
+            .collect();
+        let (disc, refused) = tokio::task::spawn_blocking(move || {
+            let (_, mut disc) = super::titles::probe_stored_navigation_blocking(&scratch, &id)?;
+            let refused = add_named_pieces(&mut disc, ids.iter().map(String::as_str));
+            Ok::<_, &'static str>((disc, refused))
         })
         .await
         .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
         .map_err(|reason| {
             AppError::validation_refused(reason, "The disc's titles could not be read.")
         })?;
-        Ok(disc)
+        match refused.first() {
+            None => Ok(disc),
+            Some((_, first)) => {
+                let ids = refused
+                    .iter()
+                    .filter(|(_, reason)| reason == first)
+                    .map(|(id, _)| id.clone())
+                    .collect();
+                Err(super::title_pieces::piece_refused(*first, ids))
+            }
+        }
     }
 
     /// Queue the copies of the confirmed titles of the disc `id` waiting
     /// for one, once its read left it ready. The titles are checked against
-    /// what the read assembled first: a title whose navigation differs is
+    /// what the read assembled first: a title whose navigation differs, or a
+    /// run of chapters the disc no longer has, is
     /// held with `OPTICAL_SELECTION_STALE`, and when every one differs the
     /// import goes back to review with it. A title the copy cannot be made
     /// of is held with its own reason; the others still queue.
@@ -529,15 +551,22 @@ impl AppUseCase {
         let Some(scratch) = self.transcode_scratch().map(std::path::Path::to_path_buf) else {
             return Ok(());
         };
+        let confirmed: Vec<String> = pending
+            .iter()
+            .map(|title| title.disc_title_id.clone())
+            .collect();
         let assembled = {
-            let (scratch, id) = (scratch.clone(), row.id.clone());
+            let (scratch, id, ids) = (scratch.clone(), row.id.clone(), confirmed.clone());
             let (mode, place) = (row.copy_mode, row.disc_place.place);
             tokio::task::spawn_blocking(move || {
+                let ids = || ids.iter().map(String::as_str);
                 let (listing, before) =
-                    super::titles::probe_stored_navigation_blocking(&scratch, &id)?;
+                    super::titles::probe_stored_titles_blocking(&scratch, &id, ids())?;
                 let read = match (mode, place) {
                     (OpticalCopyMode::WholeDisc, OpticalDiscPlace::Scryer) => {
-                        ReadDisc::Whole(super::titles::probe_tree_blocking(&scratch, &id)?)
+                        let mut disc = super::titles::probe_tree_blocking(&scratch, &id)?;
+                        add_named_pieces(&mut disc, ids());
+                        ReadDisc::Whole(disc)
                     }
                     (OpticalCopyMode::WholeDisc, OpticalDiscPlace::Worker) => {
                         ReadDisc::Kept(super::held_copy::read_blocking(&scratch, &id)?)
@@ -561,10 +590,6 @@ impl AppUseCase {
                 return Ok(());
             }
         };
-        let confirmed: Vec<String> = pending
-            .iter()
-            .map(|title| title.disc_title_id.clone())
-            .collect();
         // Chosen titles, and those of a disc its worker holds, come from the
         // navigation the operator chose from: nothing else of the disc is
         // here to differ from it.
@@ -653,8 +678,7 @@ impl AppUseCase {
             imports.optical_unreadable_files(&row.id).await?,
             listing
                 .streams()
-                .map(|file| (file.path.clone(), file.length))
-                .collect::<Vec<(String, u64)>>(),
+                .map(|file| (file.path.as_str(), file.length)),
         );
         let accepted_ahead = row.answers.unvouched_accepted.is_some();
         let mut unreadable_held = Vec::new();

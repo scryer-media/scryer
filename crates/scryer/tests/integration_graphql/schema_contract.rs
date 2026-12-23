@@ -2263,10 +2263,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalImportTitleCount is gone: 1479. The transcode queue at a glance
     // adds five objects, TranscodeJobStage and TranscodeWaitingFor (listed
     // with the counts below): 1486. Where a read leaves its disc adds
-    // OpticalDiscPlace and OpticalUploadReason: 1488.
+    // OpticalDiscPlace and OpticalUploadReason: 1488. A disc title made of a
+    // run of another title's chapters adds OpticalChapterRangePayload,
+    // OpticalTitleChapterPayload, OpticalTitlePiecesInput, OpticalPieceOrigin,
+    // OpticalChapterCut and OpticalSplitStatus: 1494.
     assert_eq!(
         public_types.len(),
-        1488,
+        1494,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2473,7 +2476,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeSummary, TranscodeJobCounts, TranscodeWaitingCount,
     // RunningTranscodeJob and TranscodeWorkerCounts: 767->772.
     assert!(public_type_names.contains(&"TranscodeSummary"));
-    assert_eq!(kind_count("OBJECT"), 772);
+    // OpticalChapterRangePayload and OpticalTitleChapterPayload: 772->774.
+    assert!(public_type_names.contains(&"OpticalChapterRangePayload"));
+    assert!(public_type_names.contains(&"OpticalTitleChapterPayload"));
+    assert_eq!(kind_count("OBJECT"), 774);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2527,7 +2533,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeWorkerScheduleInput: 333->334.
     assert!(public_type_names.contains(&"TranscodeWorkerScheduleInput"));
     // OpticalImportAnswersInput: 334->335.
-    assert_eq!(kind_count("INPUT_OBJECT"), 335);
+    // OpticalTitlePiecesInput: 335->336.
+    assert!(public_type_names.contains(&"OpticalTitlePiecesInput"));
+    assert_eq!(kind_count("INPUT_OBJECT"), 336);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2644,7 +2652,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"TranscodeWaitingFor"));
     // OpticalDiscPlace and OpticalUploadReason: 367->369.
     assert!(public_type_names.contains(&"OpticalUploadReason"));
-    assert_eq!(kind_count("ENUM"), 369);
+    // OpticalPieceOrigin, OpticalChapterCut and OpticalSplitStatus: 369->372.
+    assert!(public_type_names.contains(&"OpticalPieceOrigin"));
+    assert!(public_type_names.contains(&"OpticalChapterCut"));
+    assert!(public_type_names.contains(&"OpticalSplitStatus"));
+    assert_eq!(kind_count("ENUM"), 372);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
@@ -3950,6 +3962,10 @@ async fn graphql_introspection_begin_manual_import_selection_uses_input_object()
             "partCount",
             "playAll",
             "possiblePlayAll",
+            "pieceOrigin",
+            "unusedChapters",
+            "chapters",
+            "splitStatus",
         ]
     );
 }

@@ -12,7 +12,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use scryer_domain::{OpticalCopyMode, OpticalDiscPlace, OpticalImport, OpticalReadPhase};
+use scryer_domain::{
+    DiscTitleId, OpticalCopyMode, OpticalDiscPlace, OpticalImport, OpticalReadPhase,
+};
 
 use super::refusal;
 use crate::transcoding::jobs::{
@@ -162,31 +164,27 @@ pub(crate) fn availability_of(
     }
 }
 
-/// The files each title of the import `id` plays, from its stored
-/// navigation files.
+/// The files each title of the import `id` plays, and each run of a title's
+/// chapters that `ids` name, from its stored navigation files.
 #[cfg(feature = "runtime-media-analysis")]
-fn title_files_blocking(scratch: &Path, id: &str) -> Result<TitleFiles, &'static str> {
-    let (listing, disc) = super::titles::probe_stored_navigation_blocking(scratch, id)?;
-    let streams = super::titles::StreamFiles::of(&listing);
+fn title_files_blocking(
+    scratch: &Path,
+    id: &str,
+    ids: &[String],
+) -> Result<TitleFiles, &'static str> {
+    let (listing, disc) =
+        super::titles::probe_stored_titles_blocking(scratch, id, ids.iter().map(String::as_str))?;
+    let listed = super::titles::disc_files(&listing);
     Ok(disc
         .titles
         .iter()
         .map(|title| {
-            let mut files: Vec<String> = title
-                .segments
+            let mut files: Vec<String> = listed
+                .names(&disc, title)
                 .iter()
-                .enumerate()
-                .flat_map(|(at, segment)| match streams.played(title, at) {
-                    Some(ranges) => ranges
-                        .into_iter()
-                        .map(|range| range.path.to_ascii_uppercase())
-                        .collect(),
-                    // Not a file that can arrive.
-                    None => vec![segment.path.to_ascii_uppercase()],
-                })
+                .map(|path| path.to_ascii_uppercase())
                 .collect();
             files.sort_unstable();
-            files.dedup();
             (title.id.clone(), files)
         })
         .collect())
@@ -194,7 +192,7 @@ fn title_files_blocking(scratch: &Path, id: &str) -> Result<TitleFiles, &'static
 
 /// Without the disc reader no title is known.
 #[cfg(not(feature = "runtime-media-analysis"))]
-fn title_files_blocking(_: &Path, _: &str) -> Result<TitleFiles, &'static str> {
+fn title_files_blocking(_: &Path, _: &str, _: &[String]) -> Result<TitleFiles, &'static str> {
     Err(refusal::DISABLED)
 }
 
@@ -228,8 +226,9 @@ impl AppUseCase {
     /// Whether each of the disc titles `title_ids` can be previewed now,
     /// for a caller who may see the import, in the order asked. A title the
     /// disc does not have is left out. The files a title plays are read
-    /// from the stored navigation once and held; what arrived is read from
-    /// the read's own record.
+    /// from the stored navigation once and held, and again when a part of a
+    /// title is asked about that is not among them; what arrived is read
+    /// from the read's own record.
     pub async fn optical_preview_availability(
         &self,
         actor: &User,
@@ -256,13 +255,25 @@ impl AppUseCase {
         let arrived = self.optical_files_arrived(&row, &scratch).await?;
         let state = self.optical_previews_state();
         let id = row.id.clone();
-        let titles = match state.title_files.get(&id) {
-            Some(titles) => titles,
-            None => tokio::task::spawn_blocking(move || {
-                state.title_files.read_through(&id, || {
-                    title_files_blocking(&scratch, &id).map(|titles| Some(Arc::new(titles)))
-                })
+        let holds_all = |titles: &TitleFiles| {
+            title_ids.iter().all(|title| {
+                titles.contains_key(title)
+                    || !matches!(DiscTitleId::parse(title), DiscTitleId::Chapters { .. })
             })
+        };
+        let held = state.title_files.get(&id);
+        let titles = match held.filter(|titles| holds_all(titles)) {
+            Some(titles) => titles,
+            None => {
+                let ids = title_ids.to_vec();
+                tokio::task::spawn_blocking(move || {
+                    state.title_files.forget(&id);
+                    state.title_files.read_through(&id, || {
+                        title_files_blocking(&scratch, &id, &ids)
+                            .map(|titles| Some(Arc::new(titles)))
+                    })
+                })
+            }
             .await
             .map_err(|_| unreadable(refusal::READ_INCOMPLETE))?
             .map_err(unreadable)?

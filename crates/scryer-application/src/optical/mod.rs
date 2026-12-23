@@ -3,6 +3,8 @@
 mod access;
 mod avif;
 pub mod chosen_titles;
+#[cfg(all(test, feature = "runtime-media-analysis"))]
+pub(crate) mod dvd_fixture;
 pub mod early_menu;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 mod episode_names;
@@ -40,6 +42,7 @@ pub mod settings;
 mod suggestions;
 #[cfg(test)]
 pub(crate) mod test_harness;
+mod title_pieces;
 #[cfg(feature = "runtime-media-analysis")]
 pub mod titles;
 
@@ -88,6 +91,7 @@ pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionSource,
     OpticalEpisodeSuggestionStatus,
 };
+pub use title_pieces::{OpticalTitleChapter, OpticalTitlePieces, OpticalTitleSplit};
 
 /// The import records of read discs name this as their source system and
 /// their download client type.

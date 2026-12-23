@@ -2940,6 +2940,61 @@ impl ImportRepository for TrackingImportRepo {
         Ok(accepted)
     }
 
+    async fn confirm_optical_selection(
+        &self,
+        optical_id: &str,
+        import_id: &str,
+        titles: &[scryer_domain::DiscImportTitle],
+        answers: Option<&scryer_domain::OpticalAnswersGiven>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        use scryer_domain::DiscImportTitleState::{Placed, Running};
+        let mut rows = self.optical_rows.lock().await;
+        let mut stored = self.disc_titles.lock().await;
+        let locked = stored
+            .iter()
+            .any(|title| title.import_id == import_id && matches!(title.state, Running | Placed));
+        let Some(row) = rows
+            .iter_mut()
+            .find(|row| row.id == optical_id && row.import_id.as_deref() == Some(import_id))
+            .filter(|_| !locked)
+        else {
+            return Ok(false);
+        };
+        row.selection_phase = scryer_domain::OpticalSelectionPhase::Confirmed;
+        if let Some(answers) = answers {
+            row.answers.existing_files = answers.existing_files;
+        }
+        row.updated_at = at;
+        stored.retain(|title| title.import_id != import_id);
+        stored.extend_from_slice(titles);
+        Ok(true)
+    }
+
+    async fn reset_disc_import_titles(
+        &self,
+        import_id: &str,
+        disc_title_id: Option<&str>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        use scryer_domain::DiscImportTitleState::{Cancelled, Failed, Held, Pending};
+        let mut reset = 0;
+        for title in self.disc_titles.lock().await.iter_mut() {
+            if title.import_id == import_id
+                && disc_title_id.is_none_or(|id| id == title.disc_title_id)
+                && matches!(title.state, Held | Failed | Cancelled)
+            {
+                title.state = Pending;
+                title.job_id = None;
+                title.reason_code = None;
+                title.reason_facts_json = None;
+                title.updated_at = at;
+                reset += 1;
+            }
+        }
+        Ok(reset)
+    }
+
     async fn note_optical_disc_eject(
         &self,
         id: &str,

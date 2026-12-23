@@ -339,7 +339,7 @@ impl AppUseCase {
             .map(|title| title.disc_title_id.as_str())
             .collect();
         Ok(self
-            .optical_navigation_disc(row)
+            .optical_navigation_disc(row, titles)
             .await?
             .titles
             .iter()

@@ -472,3 +472,36 @@ async fn the_makemkv_key_is_written_and_never_shown() {
     assert!(logs.contains("the log is collected"));
     assert!(!logs.contains(KEY), "a log line names the key");
 }
+
+/// How a title is to be split is bounded before the disc is looked at, and
+/// both enums of the answer are asked for by name.
+#[tokio::test]
+async fn a_listing_split_into_too_many_parts_is_refused() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    seed_import(&ctx, &admin).await;
+    let list = |chapters: Vec<i32>| {
+        format!(
+            r#"{{ opticalDiscTitles(importId: "{IMPORT_ID}",
+                 pieces: [{{ titleId: "1", firstChapters: {chapters:?} }}]) {{
+                 titles {{
+                   partOf {{ titleId item chapters {{ first last }} }}
+                   pieceOrigin unusedChapters {{ first last }}
+                   chapters {{ number start cut }} splitStatus
+                 }} }} }}"#
+        )
+    };
+    let refused = schema_exec(&ctx, &list((1..=201).collect()), Some(admin.clone())).await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"],
+        json!("OPTICAL_SELECTION_TOO_LARGE"),
+        "{refused}"
+    );
+    // A split within bounds is looked at once the disc is inspected.
+    let refused = schema_exec(&ctx, &list(vec![1, 6]), Some(admin)).await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"],
+        json!("OPTICAL_IMPORT_NOT_READY"),
+        "{refused}"
+    );
+}

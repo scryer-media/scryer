@@ -12,7 +12,9 @@ use scryer_domain::{
 use scryer_transcode_link::checkin::{Drive, OPTICAL_CONTRACT, Reader};
 use tracing::info;
 
-use super::refusal;
+use super::{OpticalTitlePieces, refusal};
+#[cfg(feature = "runtime-media-analysis")]
+use crate::media::disc_pieces::add_named_pieces;
 use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
 
 /// How long Scryer waits for a worker to say how an eject went.
@@ -336,10 +338,20 @@ impl AppUseCase {
     /// ready: `first` (default 50, at most 200) after the title id `after`.
     /// A film's are the titles that could be the film; a series' those
     /// that could hold an episode. `ids` lists only the titles it names that
-    /// could be offered at all, whatever their length, at most 200. Refuses
-    /// with `OPTICAL_IMPORT_NOT_READY` before the disc is inspected, with
-    /// `OPTICAL_SELECTION_TOO_LARGE` for more ids, and with
+    /// could be offered at all, whatever their length, at most 200.
+    ///
+    /// A title of a series disc that holds several episodes is listed with
+    /// its parts, each a run of its chapters: those `pieces` asks for, else
+    /// those the disc's menu gives. They come right after the title and can
+    /// be chosen like any other.
+    ///
+    /// Refuses with `OPTICAL_IMPORT_NOT_READY` before the disc is inspected,
+    /// with `OPTICAL_SELECTION_TOO_LARGE` for more ids or parts than are
+    /// listed at once, with the reason a part cannot be made
+    /// ([`scryer_domain::OpticalPieceReason`]), with
+    /// `OPTICAL_SELECTION_INVALID` for parts of a film's titles, and with
     /// `OPTICAL_DISABLED` in a build without media analysis.
+    #[allow(clippy::too_many_arguments)]
     pub async fn optical_disc_titles(
         &self,
         actor: &User,
@@ -348,8 +360,15 @@ impl AppUseCase {
         after: Option<&str>,
         ids: Option<&[String]>,
         title_id: Option<&str>,
+        pieces: Vec<OpticalTitlePieces>,
     ) -> AppResult<OpticalDiscTitlePage> {
-        if ids.is_some_and(|ids| ids.len() > MAX_OPTICAL_DISC_TITLES_PAGE) {
+        let parts: usize = pieces
+            .iter()
+            .map(|title| title.first_chapters.len().max(1))
+            .sum();
+        if parts > MAX_OPTICAL_DISC_TITLES_PAGE
+            || ids.is_some_and(|ids| ids.len() > MAX_OPTICAL_DISC_TITLES_PAGE)
+        {
             return Err(AppError::validation_refused(
                 refusal::SELECTION_TOO_LARGE,
                 "Too many disc titles are asked for at once.",
@@ -362,7 +381,7 @@ impl AppUseCase {
             self.require_library_of(actor, title_id).await?;
             row.title_id = Some(title_id.to_owned());
         }
-        let listed = self.optical_listed_titles(&row, ids).await?;
+        let listed = self.optical_listed_titles(&row, ids, pieces).await?;
         let start = match after {
             None => 0,
             Some(after) => {
@@ -405,6 +424,7 @@ impl AppUseCase {
         &self,
         row: &OpticalImport,
         ids: Option<&[String]>,
+        pieces: Vec<OpticalTitlePieces>,
     ) -> AppResult<crate::DiscFolderTitles> {
         use crate::import::disc_folder_pick;
         use crate::media::disc_selection::DiscEvidence;
@@ -419,18 +439,41 @@ impl AppUseCase {
         {
             // Titles named by id are listed whatever their length; the
             // floor still says which titles the play-alls are judged among.
-            let floor_seconds = crate::media::disc_selection::episode_floor_seconds(
-                &self
-                    .services
-                    .catalog
-                    .shows
-                    .shortest_episode_runtime_by_season(&series.id)
-                    .await?,
-            );
-            return Ok(disc_folder_pick::list_series_titles(
-                &disc,
-                floor_seconds,
-                ids,
+            let floor_seconds = self.optical_episode_floor_seconds(&series.id).await?;
+            let menu = self.optical_menu_now(row).await;
+            let split = self
+                .optical_title_splits(
+                    series,
+                    &tokio::sync::OnceCell::new(),
+                    disc,
+                    menu,
+                    pieces,
+                    false,
+                )
+                .await?;
+            let mut disc = split.disc;
+            split.splits.add_to(&mut disc);
+            if let Some(ids) = ids {
+                // A part named by its id is listed whoever made it; one the
+                // title does not have is not listed, as no other unknown id
+                // is.
+                add_named_pieces(&mut disc, ids.iter().map(String::as_str));
+            }
+            let mut listed = disc_folder_pick::list_series_titles(&disc, floor_seconds, ids);
+            for title in &mut listed.titles {
+                title.split = split.splits.shown(&title.id);
+                // Its episodes are its parts, whatever is left over.
+                if split.splits.part_count(&title.id) > 1 {
+                    title.play_all = true;
+                    title.possible_play_all = false;
+                }
+            }
+            return Ok(listed);
+        }
+        if !pieces.is_empty() {
+            return Err(AppError::validation_refused(
+                refusal::SELECTION_INVALID,
+                "Only a series disc's titles are split into episodes.",
             ));
         }
         let runtime_seconds = title
@@ -493,6 +536,7 @@ impl AppUseCase {
         &self,
         _row: &OpticalImport,
         _ids: Option<&[String]>,
+        _pieces: Vec<OpticalTitlePieces>,
     ) -> AppResult<crate::DiscFolderTitles> {
         Err(AppError::validation_refused(
             refusal::DISABLED,

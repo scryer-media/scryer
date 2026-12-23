@@ -16,8 +16,12 @@ use scryer_domain::User;
 use tokio::sync::OnceCell;
 
 use super::access::{DEFAULT_OPTICAL_DISC_TITLES_PAGE, MAX_OPTICAL_DISC_TITLES_PAGE};
+#[cfg(feature = "runtime-media-analysis")]
+use super::menu::OpticalDiscMenu;
 use super::menu_text::OpticalMenuTextStatus;
 use super::refusal;
+#[cfg(feature = "runtime-media-analysis")]
+use super::title_pieces::lead_to_pieces;
 use crate::{AppError, AppResult, AppUseCase};
 
 /// Where TheDiscDB's episode suggestions for an import stand.
@@ -203,24 +207,30 @@ impl AppUseCase {
             None => FromDiscDb::none(Status::Off),
         };
         let (menu_text, menu) = self.optical_menu_text(&row.id).await;
-        let from_menu = match menu {
-            Some(menu) if menu_text == OpticalMenuTextStatus::Read => {
-                let episodes = self.series_episodes(&title.id, &episodes).await?.clone();
-                let language = super::menu_text::language_read(&menu);
-                let names = self.episode_names_in(&title, language).await;
-                tokio::task::spawn_blocking(move || {
-                    super::menu_match::episodes_by_title(&menu, &episodes, &names)
-                })
-                .await
-                .map_err(|error| AppError::Repository(format!("matching a menu's text: {error}")))?
-            }
-            _ => HashMap::new(),
-        };
         let FromDiscDb {
             status,
             suggestions,
-            disc,
+            mut disc,
         } = from_disc_db;
+        let from_menu = match menu {
+            Some(menu) if menu_text == OpticalMenuTextStatus::Read => {
+                let probed = match disc.take() {
+                    Some(disc) => disc,
+                    None => self.optical_probed_disc(row).await?,
+                };
+                // The buttons of a title that holds several episodes lead to
+                // its parts, as the list shows them.
+                let mut split = self
+                    .optical_title_splits(&title, &episodes, probed, menu, Vec::new(), true)
+                    .await?;
+                split.splits.add_to(&mut split.disc);
+                let mut menu = OpticalDiscMenu::clone(&split.menu);
+                lead_to_pieces(&mut menu, &split.splits, &split.named);
+                disc = Some(split.disc);
+                super::menu_match::episodes_by_title(&menu, &split.named)
+            }
+            _ => HashMap::new(),
+        };
         let suggestions = if from_menu.is_empty() {
             suggestions
         } else {
@@ -243,7 +253,7 @@ impl AppUseCase {
 
     /// The series' episodes, read once and held in `episodes`.
     #[cfg(feature = "runtime-media-analysis")]
-    async fn series_episodes<'a>(
+    pub(super) async fn series_episodes<'a>(
         &self,
         title_id: &str,
         episodes: &'a OnceCell<std::sync::Arc<Vec<scryer_domain::Episode>>>,

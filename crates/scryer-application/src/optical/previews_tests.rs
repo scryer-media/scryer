@@ -2171,3 +2171,60 @@ mod made {
         );
     }
 }
+
+#[cfg(feature = "runtime-media-analysis")]
+#[test]
+fn a_dvd_title_is_previewed_from_the_sectors_it_plays() {
+    use crate::media::disc_pieces::tests::six_episodes;
+    use crate::optical::titles::tests::frame;
+    let harness = Harness::new(OpticalReadPhase::Ready);
+    let files = crate::optical::dvd_fixture::dvd_files(&[six_episodes()]);
+    folder::store_navigation_blocking(harness.scratch(), IMPORT_ID, &frame(&files)).unwrap();
+    let (source, ..) = prepare::prepare_blocking(
+        &harness.previews(),
+        harness.scratch(),
+        IMPORT_ID,
+        &OpticalPreviewRequest::ScrubStrip {
+            title_id: "1".into(),
+        },
+        None,
+    )
+    .unwrap();
+    let TranscodeSource::Extents(extents) = source else {
+        panic!("a title is read by its extents");
+    };
+    let tree = folder::tree_folder(harness.scratch(), IMPORT_ID).unwrap();
+    let extent = |name: &str, first: u64, count: u64| crate::transcoding::jobs::SourceExtent {
+        path: tree.join("VIDEO_TS").join(name),
+        offset: first * 2048,
+        length: count * 2048,
+    };
+    assert_eq!(
+        extents,
+        [
+            extent("VTS_01_1.VOB", 4, 5_066),
+            extent("VTS_01_2.VOB", 0, 10_000),
+            extent("VTS_01_3.VOB", 0, 15_034),
+            // The filler every title of the set ends with lies first.
+            extent("VTS_01_1.VOB", 0, 4),
+        ]
+    );
+    // A run of the title's chapters is previewed from its own.
+    let (source, ..) = prepare::prepare_blocking(
+        &harness.previews(),
+        harness.scratch(),
+        IMPORT_ID,
+        &OpticalPreviewRequest::ScrubStrip {
+            title_id: "1.6-10".into(),
+        },
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        source,
+        TranscodeSource::Extents(vec![
+            extent("VTS_01_1.VOB", 5_004, 66),
+            extent("VTS_01_2.VOB", 0, 4_934),
+        ])
+    );
+}

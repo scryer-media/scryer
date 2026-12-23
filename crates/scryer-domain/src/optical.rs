@@ -5,10 +5,13 @@ use serde::{Deserialize, Serialize};
 pub const MAX_OPTICAL_SELECTION_BYTES: usize = 1 << 20;
 
 macro_rules! optical_codes {
-    ($name:ident { $($variant:ident => $code:literal),+ $(,)? }) => {
+    ($(#[$about:meta])* $name:ident {
+        $($(#[$meaning:meta])* $variant:ident => $code:literal),+ $(,)?
+    }) => {
+        $(#[$about])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
         pub enum $name {
-            $(#[serde(rename = $code)] $variant),+
+            $($(#[$meaning])* #[serde(rename = $code)] $variant),+
         }
 
         impl $name {
@@ -692,6 +695,149 @@ impl OpticalTitleReason {
     ];
 }
 
+optical_codes!(
+    /// Why a range of a title's chapters is refused as a title of its own.
+    OpticalPieceReason {
+        /// The title or a chapter does not exist, or the range is reversed.
+        RangeInvalid => "OPTICAL_PIECE_RANGE_INVALID",
+        /// Two chosen ranges of one title share a chapter.
+        Overlap => "OPTICAL_PIECES_OVERLAP",
+        /// The title has several camera angles.
+        MultiAngle => "OPTICAL_PIECE_MULTI_ANGLE",
+        /// A Blu-ray chapter starts inside a play item, where nothing says
+        /// which bytes the cut falls on.
+        CutInsideClip => "OPTICAL_PIECE_CUT_INSIDE_CLIP",
+        /// A chapter starts at no cell of the title, or at more than one.
+        StartUnclear => "OPTICAL_PIECE_START_UNCLEAR",
+    }
+);
+
+impl OpticalPieceReason {
+    pub const ALL: [Self; 5] = [
+        Self::RangeInvalid,
+        Self::Overlap,
+        Self::MultiAngle,
+        Self::CutInsideClip,
+        Self::StartUnclear,
+    ];
+}
+
+optical_codes!(
+    /// What the disc's menu says about splitting a title into episodes.
+    OpticalSplitStatus {
+        /// It names where two or more episodes start.
+        Split => "split",
+        /// The disc has no menu that can be read.
+        NoMenu => "no_menu",
+        /// The menu has not been read yet.
+        MenuNotRead => "menu_not_read",
+        /// No menu button starts at a chapter of the title.
+        NoChapterButtons => "no_chapter_buttons",
+        /// Buttons start at chapters, but fewer than two are clearly where
+        /// an episode starts.
+        StartsUnclear => "starts_unclear",
+        /// The disc lists the same episodes as titles of their own.
+        SeparateTitles => "separate_titles",
+        /// The title cannot be split: one chapter, several camera angles,
+        /// or a play order the disc reader does not follow.
+        NotSplittable => "not_splittable",
+    }
+);
+
+optical_codes!(
+    /// Who said where a part of a title starts and ends.
+    OpticalPieceOrigin {
+        /// The disc's menu.
+        Menu => "menu",
+        /// The caller.
+        Operator => "operator",
+    }
+);
+
+optical_codes!(
+    /// How cleanly a title can be cut where a chapter starts.
+    OpticalChapterCut {
+        /// The chapter starts a new video object or play item.
+        Clean => "clean",
+        /// The chapter starts inside a DVD video object: the cut falls on a
+        /// cell, and the sound of the last moments before it is read from
+        /// past it.
+        InsideVideoObject => "inside_video_object",
+        /// The title cannot be cut there.
+        NotPossible => "not_possible",
+    }
+);
+
+/// Chapters of a disc title, from 1, both ends included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OpticalChapterRange {
+    pub first: u32,
+    pub last: u32,
+}
+
+/// What a disc title's id names: a title the disc lists, or a part of one.
+/// The one place such an id is read and written.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum DiscTitleId {
+    /// A title the disc lists, as the disc reader names it.
+    Whole(String),
+    /// One play item of a Blu-ray playlist, counted from 1: `00001.2`.
+    PlayItem { parent: String, place: u32 },
+    /// A run of whole chapters of a title, counted from 1 and inclusive:
+    /// `1.6-10`.
+    Chapters {
+        parent: String,
+        first: u32,
+        last: u32,
+    },
+}
+
+impl DiscTitleId {
+    /// What `id` names. A range is read as it is written, so a reversed one
+    /// is still a range and can be refused as one; anything that is neither
+    /// form of a part is a title of its own.
+    pub fn parse(id: &str) -> Self {
+        // Only the form `Display` writes: no sign, no leading zero.
+        let number = |text: &str| {
+            text.parse::<u32>()
+                .ok()
+                .filter(|number| *number > 0 && number.to_string() == text)
+        };
+        let part = id
+            .rsplit_once('.')
+            .filter(|(parent, _)| !parent.is_empty())
+            .and_then(|(parent, part)| {
+                let parent = parent.to_owned();
+                Some(match part.split_once('-') {
+                    Some((first, last)) => Self::Chapters {
+                        parent,
+                        first: number(first)?,
+                        last: number(last)?,
+                    },
+                    None => Self::PlayItem {
+                        parent,
+                        place: number(part)?,
+                    },
+                })
+            });
+        part.unwrap_or_else(|| Self::Whole(id.to_owned()))
+    }
+}
+
+impl std::fmt::Display for DiscTitleId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Whole(id) => f.write_str(id),
+            Self::PlayItem { parent, place } => write!(f, "{parent}.{place}"),
+            Self::Chapters {
+                parent,
+                first,
+                last,
+            } => write!(f, "{parent}.{first}-{last}"),
+        }
+    }
+}
+
 /// How one title of a read of chosen titles ended.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpticalTitleRead {
@@ -922,4 +1068,84 @@ pub enum OpticalReaderRegistration {
     Unsupported,
     /// Something this build does not name.
     Unknown,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_disc_title_id_reads_back_as_it_was_written() {
+        for (id, expected) in [
+            ("1", DiscTitleId::Whole("1".into())),
+            ("00800", DiscTitleId::Whole("00800".into())),
+            (
+                "00001.2",
+                DiscTitleId::PlayItem {
+                    parent: "00001".into(),
+                    place: 2,
+                },
+            ),
+            (
+                "1.6-10",
+                DiscTitleId::Chapters {
+                    parent: "1".into(),
+                    first: 6,
+                    last: 10,
+                },
+            ),
+            // Reversed: still a range, which building it refuses.
+            (
+                "1.10-6",
+                DiscTitleId::Chapters {
+                    parent: "1".into(),
+                    first: 10,
+                    last: 6,
+                },
+            ),
+        ] {
+            assert_eq!(DiscTitleId::parse(id), expected, "{id}");
+            assert_eq!(expected.to_string(), id);
+        }
+    }
+
+    #[test]
+    fn an_id_in_no_part_form_names_a_whole_title() {
+        for id in [
+            "",
+            ".",
+            ".2",
+            "1.",
+            "1.0",
+            "1.0-3",
+            "1.3-0",
+            "1.-3",
+            "1.3-",
+            "1.+2",
+            "1.02",
+            "1.1-2-3",
+            "1.a",
+            "1.1-99999999999",
+        ] {
+            assert_eq!(
+                DiscTitleId::parse(id),
+                DiscTitleId::Whole(id.into()),
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn piece_reasons_have_distinct_codes_that_read_back() {
+        let codes: std::collections::HashSet<&str> = OpticalPieceReason::ALL
+            .into_iter()
+            .map(OpticalPieceReason::as_str)
+            .collect();
+        assert_eq!(codes.len(), OpticalPieceReason::ALL.len());
+        for reason in OpticalPieceReason::ALL {
+            assert!(reason.as_str().starts_with("OPTICAL_"));
+            assert_eq!(OpticalPieceReason::parse(reason.as_str()), Some(reason));
+        }
+        assert_eq!(OpticalPieceReason::parse("OPTICAL_PIECE_UNKNOWN"), None);
+    }
 }

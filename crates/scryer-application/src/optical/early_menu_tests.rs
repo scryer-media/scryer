@@ -55,8 +55,8 @@ mod with_the_reader {
     use crate::optical::inventory::OpticalWorker;
     use crate::optical::menu::{OpticalDiscMenu, OpticalMenuOrigin, OpticalMenuStatus};
     use crate::optical::menu_fixture::{
-        DVD_MENU, EPISODE_CLIP, MENU_CLIP, dvd_menu, dvd_menu_disc, java_files, menu_clip,
-        menu_disc,
+        DVD_MENU, EPISODE_CLIP, MENU_CLIP, add_dvd_menu, dvd_menu, dvd_menu_disc, dvd_menu_of,
+        java_files, menu_clip, menu_disc,
     };
     use crate::optical::test_harness::{Harness, IMPORT_ID, piece, read_job, stranger};
     use crate::transcoding::jobs::{TranscodeJob, TranscodePiece};
@@ -353,8 +353,8 @@ mod with_the_reader {
         // Its background is the page's own sectors of the file fetched.
         let clip = &menu.pages[0].background.as_ref().unwrap().clip;
         let listing = folder::read_listing_blocking(f.harness.scratch(), IMPORT_ID).unwrap();
-        let streams = crate::optical::titles::StreamFiles::of(&listing);
-        let played = streams.background(clip).unwrap();
+        let files = crate::optical::titles::disc_files(&listing);
+        let played = files.of_background(clip).unwrap();
         assert_eq!(played.path, DVD_MENU);
         let tree = f.folder().join(TREE_FOLDER);
         let source = TranscodeSource::Extents(vec![SourceExtent {
@@ -379,6 +379,65 @@ mod with_the_reader {
         let whole = f.menu().await;
         assert_eq!(whole.origin, Some(OpticalMenuOrigin::FullRead));
         assert_eq!(whole.pages, menu.pages);
+    }
+
+    /// A DVD whose six episodes are one title: its menu, fetched before any
+    /// read, splits the title where its buttons lead, for a series only.
+    #[tokio::test]
+    async fn a_dvds_menu_fetched_ahead_lists_its_episodes_before_any_read() {
+        use crate::media::disc_pieces::tests::six_episodes;
+        use crate::optical::suggestions::tests::for_series;
+        let buttons = [(4, 1), (8, 6), (12, 11), (16, 16), (20, 21), (24, 26)];
+        let mut disc = crate::optical::dvd_fixture::dvd_files(&[six_episodes()]);
+        add_dvd_menu(&mut disc, &buttons);
+        let f = fixture(&disc, true, Ok(frame_of(DVD_MENU, dvd_menu_of(&buttons))));
+        let Harness { app, admin, .. } = &f.harness;
+        let listed = async || {
+            app.optical_disc_titles(admin, IMPORT_ID, None, None, None, None, Vec::new())
+                .await
+                .unwrap()
+                .titles
+        };
+        let ids = |titles: &[crate::DiscFolderTitle]| {
+            titles
+                .iter()
+                .map(|title| title.id.clone())
+                .collect::<Vec<_>>()
+        };
+        for_series(&f.harness, scryer_domain::MediaFacet::Series).await;
+        let before = listed().await;
+        assert_eq!(ids(&before), ["1"]);
+        assert_eq!(
+            before[0].split.status,
+            Some(scryer_domain::OpticalSplitStatus::MenuNotRead)
+        );
+
+        f.fetch().await;
+        assert_eq!(f.told().await, (false, Some(OpticalMenuFetch::Fetched)));
+        let row = f.harness.imports.row.lock().unwrap().clone().unwrap();
+        assert_eq!(row.read_phase, OpticalReadPhase::None);
+        let after = listed().await;
+        assert_eq!(
+            ids(&after),
+            [
+                "1", "1.1-5", "1.6-10", "1.11-15", "1.16-20", "1.21-25", "1.26-30"
+            ]
+        );
+        assert_eq!(
+            after[0].split.origin,
+            Some(scryer_domain::OpticalPieceOrigin::Menu)
+        );
+        // Each button leads to its own episode.
+        let menu = f.menu().await;
+        let led_to: Vec<_> = menu.pages[0]
+            .buttons
+            .iter()
+            .map(|button| match &button.targets[0].resolved {
+                crate::optical::ResolvedMenuTarget::Titles { title_ids, .. } => title_ids.clone(),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(led_to.concat(), ids(&after)[1..]);
     }
 
     #[tokio::test]

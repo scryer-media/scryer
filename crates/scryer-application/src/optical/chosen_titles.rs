@@ -193,6 +193,7 @@ pub(super) use mapping::chosen_requests;
 mod mapping {
     use std::collections::HashMap;
 
+    use scryer_domain::DiscTitleId;
     use scryer_media_types::{DiscMetadata, DiscTitle};
     use scryer_transcode_command::{TitleRequest, TitleSource};
     use scryer_transcode_link::titles::{map, title_cap};
@@ -211,6 +212,10 @@ mod mapping {
         title: &DiscTitle,
         lengths: &HashMap<String, u64>,
     ) -> Result<TitleRequest, OpticalTitleReason> {
+        // MakeMKV writes a title whole.
+        if matches!(DiscTitleId::parse(&title.id), DiscTitleId::Chapters { .. }) {
+            return Err(OpticalTitleReason::PartOfClip);
+        }
         if !title.segments.is_empty() && title.segments.iter().all(|cell| cell.dvd_cell.is_some()) {
             // MakeMKV names a DVD title's cells by their place, from 1.
             let cells =
@@ -486,7 +491,8 @@ mod scan {
         }
 
         /// The titles of the import's disc MakeMKV cannot deliver alone,
-        /// each with why, as its scan says; `None` before a scan.
+        /// each with why, as its scan says, and the parts the disc's menu
+        /// splits a title into; `None` before a scan.
         pub async fn optical_titles_not_offered(
             &self,
             actor: &User,
@@ -497,10 +503,16 @@ mod scan {
                 return Ok(None);
             }
             let asked = self.optical_title_requests(&row, None).await?;
+            let pieces = self.optical_menu_piece_ids(&row).await?;
             Ok(Some(
                 asked
                     .into_iter()
                     .filter_map(|(id, asked)| Some((id, asked.err()?)))
+                    .chain(
+                        pieces
+                            .into_iter()
+                            .map(|id| (id, OpticalTitleReason::PartOfClip)),
+                    )
                     .collect(),
             ))
         }
@@ -524,8 +536,11 @@ mod scan {
             let id = row.id.clone();
             tokio::task::spawn_blocking(move || {
                 let scan = read_scan_blocking(&scratch, &id)?;
-                let (listing, disc) =
-                    super::super::titles::probe_stored_navigation_blocking(&scratch, &id)?;
+                let (listing, disc) = super::super::titles::probe_stored_titles_blocking(
+                    &scratch,
+                    &id,
+                    ids.iter().flatten().map(String::as_str),
+                )?;
                 let ids: Option<std::collections::HashSet<String>> =
                     ids.map(|ids| ids.into_iter().collect());
                 Ok(chosen_requests(&disc, &listing, &scan, |id| {

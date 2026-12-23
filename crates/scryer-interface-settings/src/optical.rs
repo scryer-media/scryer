@@ -20,7 +20,7 @@ use crate::optical_imports::{
     OpticalEpisodeSuggestionConnectionPayload, OpticalExistingFilesValue,
     OpticalImportConnectionPayload, OpticalImportPayload, OpticalImportStateValue,
     OpticalImportTitlePayload, OpticalReaderKindValue, OpticalStartCheckPayload,
-    OpticalTitleNotOfferedPayload,
+    OpticalTitleNotOfferedPayload, OpticalTitlePiecesInput,
 };
 use crate::optical_menus::{
     OpticalDiscMenuPayload, OpticalPreviewPayload, OpticalPreviewRequestInput,
@@ -658,9 +658,16 @@ impl OpticalQueries {
     /// The titles of an import's disc to pick from, from its navigation
     /// files, or from the read once it is ready: for a film, those that
     /// could be the film, longest first; for a series, those that could
-    /// hold an episode, in disc order, each play item's title after its
-    /// playlist. Refused with `OPTICAL_IMPORT_NOT_READY` before the disc is
-    /// inspected and `OPTICAL_SELECTION_TOO_LARGE` for more than 200 ids.
+    /// hold an episode, in disc order, each play item's title and each run
+    /// of chapters after the title it is a part of. For a series, a title
+    /// whose chapters the disc's menu gives to several episodes is listed
+    /// with a run of chapters for each, whose id can be chosen, confirmed and
+    /// previewed as any title's; `pieces` says otherwise for the titles it
+    /// names. Refused with `OPTICAL_IMPORT_NOT_READY` before the disc is
+    /// inspected, `OPTICAL_SELECTION_TOO_LARGE` for more than 200 ids or
+    /// runs, and `OPTICAL_PIECE_RANGE_INVALID`, `OPTICAL_PIECE_MULTI_ANGLE`,
+    /// `OPTICAL_PIECE_CUT_INSIDE_CLIP` or `OPTICAL_PIECE_START_UNCLEAR` for
+    /// `pieces` the disc cannot be cut into, with `titleIds`.
     async fn optical_disc_titles(
         &self,
         ctx: &Context<'_>,
@@ -675,6 +682,10 @@ impl OpticalQueries {
             desc = "List as for this library title until the import has one of its own. Needs `RESOLVE_IMPORTS` in the title's library."
         )]
         title_id: Option<ID>,
+        #[graphql(
+            desc = "How to split these titles by chapters, in place of what the disc's menu says; for a series only."
+        )]
+        pieces: Option<Vec<OpticalTitlePiecesInput>>,
     ) -> GqlResult<OpticalDiscTitleConnectionPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -685,6 +696,11 @@ impl OpticalQueries {
             after.as_deref(),
             ids.as_deref(),
             title_id.as_ref().map(|id| id.as_str()),
+            pieces
+                .unwrap_or_default()
+                .into_iter()
+                .map(Into::into)
+                .collect(),
         )
         .await
         .map(Into::into)
@@ -781,6 +797,10 @@ impl OpticalQueries {
     /// fetched from an inspected disc ahead of its read; `origin` tells
     /// which one is shown. Before that, a Java menu or none is
     /// known from the navigation files and anything else is `NOT_READY`.
+    /// Once the import is for a series, a button to a chapter leads to the
+    /// run of chapters `opticalDiscTitles` lists for the episode that holds
+    /// it, and a button to the whole title to all of its runs. Before that
+    /// it leads to the title and the chapter itself.
     /// Visible to whoever may see the import.
     async fn optical_disc_menu(
         &self,

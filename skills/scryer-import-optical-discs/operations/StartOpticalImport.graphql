@@ -1,7 +1,8 @@
 # Queue the read of an inspected disc for a library title. Needs the
 # operator's yes. Check it with OpticalStartCheck first. Variables:
 # {"importId": "...", "titleId": "...", "copyMode": "WHOLE_DISC",
-# "titles": [{"discTitleId": "...", "episodeIds": []}],
+# "titles": [{"discTitleId": "...", "episodeIds": []}], where a "discTitleId"
+# may be a run of a title's chapters, such as "1.6-10", when the whole disc is read,
 # "answers": {"acceptUnvouched": false, "existingFiles": null}}. To read the
 # chosen titles alone: "copyMode": "SELECTED_TITLES". existingFiles is
 # "REPLACE", "KEEP" or null. Add

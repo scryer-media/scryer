@@ -2,14 +2,16 @@
 //! the titles of an import's disc.
 
 use crate::optical_read_cause::OpticalReadCausePayload;
-use async_graphql::{ComplexObject, Context, Enum, ID, Json, Result as GqlResult, SimpleObject};
+use async_graphql::{
+    ComplexObject, Context, Enum, ID, InputObject, Json, Result as GqlResult, SimpleObject,
+};
 use chrono::{DateTime, Utc};
 use scryer_application::optical::{
     OpticalCopyChoices, OpticalDiscTitlePage, OpticalEpisodeSuggestionPage,
     OpticalEpisodeSuggestionSource, OpticalEpisodeSuggestionStatus, OpticalImportOverall,
     OpticalImportPage, OpticalImportProgress, OpticalImportViewer, OpticalMenuTextStatus,
-    OpticalStartCheck, OpticalStartWarning, OpticalTitleProgress, OpticalTitleStage,
-    optical_attention_facts, optical_readers_tried,
+    OpticalStartCheck, OpticalStartWarning, OpticalTitlePieces, OpticalTitleProgress,
+    OpticalTitleStage, optical_attention_facts, optical_readers_tried,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
@@ -1155,6 +1157,30 @@ impl From<OpticalDiscTitlePage> for OpticalDiscTitleConnectionPayload {
     }
 }
 
+/// How to list one title of a disc: split into runs of chapters, or whole.
+#[derive(InputObject)]
+pub struct OpticalTitlePiecesInput {
+    /// The title, as `opticalDiscTitles` names it; not a part of another.
+    title_id: String,
+    /// The chapter each run starts at, from 1; each ends where the next
+    /// starts. None keeps the title whole.
+    first_chapters: Vec<i32>,
+    /// The last chapter of the last run; the title's own last when null.
+    last_chapter: Option<i32>,
+}
+
+impl From<OpticalTitlePiecesInput> for OpticalTitlePieces {
+    fn from(value: OpticalTitlePiecesInput) -> Self {
+        // No title has a chapter 0, so a negative one is refused as that is.
+        let chapter = |n: i32| u32::try_from(n).unwrap_or(0);
+        Self {
+            title_id: value.title_id,
+            first_chapters: value.first_chapters.into_iter().map(chapter).collect(),
+            last_chapter: value.last_chapter.map(chapter),
+        }
+    }
+}
+
 /// Where TheDiscDB's episode suggestions for an import stand.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(
@@ -1405,5 +1431,30 @@ impl From<(DiscImportTitle, Option<OpticalTitleProgress>)> for OpticalImportTitl
             updated_at: title.updated_at,
             progress,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{OpticalTitlePieces, OpticalTitlePiecesInput};
+
+    #[test]
+    fn a_chapter_below_one_is_never_a_chapter_of_the_title() {
+        let asked = |first_chapters: Vec<i32>, last_chapter| {
+            OpticalTitlePieces::from(OpticalTitlePiecesInput {
+                title_id: "1".into(),
+                first_chapters,
+                last_chapter,
+            })
+        };
+        assert_eq!(
+            asked(vec![1, -5, i32::MIN], Some(-1)),
+            OpticalTitlePieces {
+                title_id: "1".into(),
+                first_chapters: vec![1, 0, 0],
+                last_chapter: Some(0),
+            }
+        );
+        assert_eq!(asked(vec![], None).last_chapter, None);
     }
 }

@@ -10,8 +10,11 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
+use scryer_domain::DiscTitleId;
 use scryer_media_types::{DiscMetadata, MenuTarget, MenuTargetKind};
 use serde::{Deserialize, Serialize};
+
+use crate::media::disc_segments::{filler_endings, same_segment, without_filler};
 
 /// The index title number of the top menu.
 const TOP_MENU: u32 = 0;
@@ -55,6 +58,8 @@ pub struct MenuDisc<'a> {
     named: HashMap<&'a str, usize>,
     /// The titles, in title order, whose first segment is in each file.
     starting_in: HashMap<&'a str, Vec<usize>>,
+    /// The cells DVD title sets end every title with.
+    filler: HashSet<&'a str>,
     play_all: RefCell<HashMap<usize, Option<Vec<String>>>>,
 }
 
@@ -78,6 +83,7 @@ impl<'a> MenuDisc<'a> {
             own,
             named,
             starting_in,
+            filler: filler_endings(&disc.titles.iter().collect::<Vec<_>>()),
             play_all: RefCell::default(),
         }
     }
@@ -152,9 +158,13 @@ pub fn resolve_menu_target(
             let Some(id) = disc.title_of(&format!("{number:05}")) else {
                 return ResolvedMenuTarget::Unresolved;
             };
-            let part = item
-                .checked_add(1)
-                .and_then(|place| disc.title(&format!("{id}.{place}")));
+            let part = item.checked_add(1).and_then(|place| {
+                let part = DiscTitleId::PlayItem {
+                    parent: id.clone(),
+                    place,
+                };
+                disc.title(&part.to_string())
+            });
             match part {
                 Some((_, part)) => ResolvedMenuTarget::Titles {
                     title_ids: vec![part.id.clone()],
@@ -312,7 +322,8 @@ const PLAY_ALL_SEGMENTS: usize = 512;
 
 /// The titles, in order, whose whole segments one after another are the
 /// segments of title `id`, when there are two or more: a play-all title.
-/// Worked out once for each title; only titles whose first segment is in
+/// The filler cell every title of a DVD's title set ends with is no part of
+/// any. Worked out once for each title; only titles whose first segment is in
 /// the same file are tried at each place.
 fn play_all_parts(disc: &MenuDisc<'_>, id: &str) -> Option<Vec<String>> {
     let (index, title) = disc.title(id)?;
@@ -329,16 +340,10 @@ fn find_play_all_parts(
     index: usize,
     title: &scryer_media_types::DiscTitle,
 ) -> Option<Vec<String>> {
-    let segments = &title.segments;
+    let segments = without_filler(title, &disc.filler);
     if segments.len() < 2 || segments.len() > PLAY_ALL_SEGMENTS {
         return None;
     }
-    let same = |a: &scryer_media_types::DiscSegment, b: &scryer_media_types::DiscSegment| {
-        a.path == b.path
-            && a.angle == b.angle
-            && (a.in_seconds - b.in_seconds).abs() < SEGMENT_TOLERANCE
-            && (a.out_seconds - b.out_seconds).abs() < SEGMENT_TOLERANCE
-    };
     let mut parts = Vec::new();
     let mut at = 0;
     while at < segments.len() {
@@ -348,27 +353,28 @@ fn find_play_all_parts(
             .starting_in
             .get(segments[at].path.as_str())?
             .iter()
-            .map(|other| (*other, &disc.disc.titles[*other]))
-            .filter(|(other, part)| {
+            .map(|other| {
+                let part = &disc.disc.titles[*other];
+                (*other, part, without_filler(part, &disc.filler))
+            })
+            .filter(|(other, part, played)| {
                 *other != index
                     && part.id != title.id
-                    && part.segments.len() < segments.len()
-                    && segments[at..].len() >= part.segments.len()
-                    && part
-                        .segments
+                    && played.len() < segments.len()
+                    && segments[at..].len() >= played.len()
+                    && played
                         .iter()
                         .zip(&segments[at..])
-                        .all(|(a, b)| same(a, b))
+                        .all(|(a, b)| same_segment(a, b))
             })
-            .max_by_key(|(_, part)| part.segments.len())?
-            .1;
-        at += part.segments.len();
-        parts.push(part.id.clone());
+            .max_by_key(|(_, _, played)| played.len())?;
+        at += part.2.len();
+        parts.push(part.1.id.clone());
     }
     (parts.len() > 1).then_some(parts)
 }
 
-/// How far two segments' in and out times may differ and be the same.
+/// How far before a play item's start a chapter may lie and start in it.
 const SEGMENT_TOLERANCE: f64 = 0.05;
 
 /// The disc titles of the playlists the movie object of Blu-ray index

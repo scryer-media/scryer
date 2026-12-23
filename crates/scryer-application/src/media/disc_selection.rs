@@ -9,11 +9,14 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use scryer_media_types::{
-    DiscIndex, DiscMetadata, DiscStreamTable, DiscTableStream, DiscTitle, DvdNavigationWarning,
-    ProbeStatus, warning,
+    DiscIndex, DiscMetadata, DiscSegment, DiscStreamTable, DiscTableStream, DiscTitle,
+    DvdNavigationWarning, ProbeStatus, warning,
 };
 use serde_json::{Value, json};
 
+use super::disc_files::{DiscFiles, dvd_title_set, plays_on, sectors_read_past};
+use super::disc_pieces::{SAME_START_SECONDS, is_chapter_piece};
+use super::disc_segments::{SAME_TIME_SECONDS, filler_endings, without_filler};
 use crate::error_reasons::import as reason;
 
 /// A title shorter than this is not a film.
@@ -421,14 +424,16 @@ pub(crate) fn episode_candidates(
 }
 
 /// The titles of a series disc that could hold an episode, as
-/// [`episode_candidates`] lists them, in the disc's own order.
+/// [`episode_candidates`] lists them, in the disc's own order. A run of a
+/// title's chapters is one whatever its length: the disc's menu or the
+/// operator made it.
 pub(crate) fn episode_titles(
     disc: &DiscMetadata,
     floor_seconds: f64,
 ) -> impl Iterator<Item = &DiscTitle> {
-    disc.titles
-        .iter()
-        .filter(move |title| seconds(title) >= floor_seconds && could_be_offered(title))
+    disc.titles.iter().filter(move |title| {
+        (seconds(title) >= floor_seconds || is_chapter_piece(title)) && could_be_offered(title)
+    })
 }
 
 /// The titles `ids` name, by id or alias, that could be offered at all:
@@ -617,7 +622,7 @@ pub(crate) fn remux(
         .fact(reason::DISC_TITLE_FACT, json!(choice.title_id)));
     };
     if is_dvd(disc) {
-        return dvd_remux(film, root, stream_dir, clip_files);
+        return dvd_remux(disc, film, root, stream_dir, clip_files);
     }
     let table = streams(disc, film)?;
     if film.segments.len() > MAX_REMUX_ITEMS || film.play_items.len() != film.segments.len() {
@@ -961,10 +966,6 @@ fn started_playlists(disc: &DiscMetadata, index: &DiscIndex) -> HashSet<u32> {
     playlists
 }
 
-/// How far two clip times may differ and still be the same time, in
-/// seconds: playlists round their ticks.
-const SAME_TIME_SECONDS: f64 = 0.05;
-
 /// One clip range a title plays: the clip, where it starts and ends.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PlayedRange {
@@ -976,9 +977,12 @@ pub(crate) struct PlayedRange {
 /// The clip ranges `title` plays. The first angle stands for the title;
 /// another angle plays the same story.
 pub(crate) fn played_ranges(title: &DiscTitle) -> Vec<PlayedRange> {
-    let angle = title.segments.iter().map(|segment| segment.angle).min();
-    title
-        .segments
+    ranges_of(&title.segments)
+}
+
+fn ranges_of(segments: &[DiscSegment]) -> Vec<PlayedRange> {
+    let angle = segments.iter().map(|segment| segment.angle).min();
+    segments
         .iter()
         .filter(|segment| Some(segment.angle) == angle)
         .map(|segment| PlayedRange {
@@ -1026,9 +1030,14 @@ const PLAY_ALL_COMPARISONS: usize = 4_000_000;
 /// The titles among `offered`, the titles a series disc offers, that play
 /// two or more others whole, in order and without overlap, with next to
 /// nothing left over. Two titles that play the same are duplicates, not a
-/// play-all of each other.
+/// play-all of each other. The filler cell every title of a DVD's title set
+/// ends with is no part of any of them.
 pub(crate) fn series_play_alls<'a>(offered: &[&'a DiscTitle]) -> SeriesPlayAlls<'a> {
-    let ranges: Vec<Vec<PlayedRange>> = offered.iter().map(|title| played_ranges(title)).collect();
+    let filler = filler_endings(offered);
+    let ranges: Vec<Vec<PlayedRange>> = offered
+        .iter()
+        .map(|title| ranges_of(without_filler(title, &filler)))
+        .collect();
     let mut by_first_clip: HashMap<&str, Vec<usize>> = HashMap::new();
     for (at, played) in ranges.iter().enumerate() {
         if let Some(first) = played.first() {
@@ -1238,7 +1247,7 @@ fn dvd_stream_id(id: &str) -> Option<u32> {
 /// and audio and subpictures the copy carries
 /// ([`crate::transcoding::jobs::disc::dvd_codec`]). Languages are ISO
 /// 639-2.
-fn dvd_streams(title: &DiscTitle) -> Result<DiscStreamTable, DiscHold> {
+pub(crate) fn dvd_streams(title: &DiscTitle) -> Result<DiscStreamTable, DiscHold> {
     use crate::transcoding::jobs::disc::{DiscTrackKind, dvd_codec};
     use scryer_media_types::StreamKind;
     let mut table = DiscStreamTable::default();
@@ -1279,55 +1288,19 @@ fn dvd_streams(title: &DiscTitle) -> Result<DiscStreamTable, DiscHold> {
     Ok(table)
 }
 
-/// Bytes of a DVD's sector.
-pub(crate) const DVD_SECTOR: u64 = 2048;
-
-/// What the video object files of the title set a DVD title's segment names
-/// (`VIDEO_TS/VTS_01_TITLE.VOB#first-last`) begin with, in upper case and
-/// with their folder: `VIDEO_TS/VTS_01_`.
-pub(crate) fn dvd_title_set(segment: &str) -> Option<String> {
-    let path = segment.split('#').next()?.to_ascii_uppercase();
-    let set = path.strip_suffix("TITLE.VOB")?;
-    set.rsplit('/')
-        .next()?
-        .starts_with("VTS_")
-        .then(|| set.to_owned())
-}
-
-/// The bytes the sectors `first` to `last` of a title set are, across its
-/// video object files `files`, each with its length, in the set's order:
-/// every stretch's file, offset and length. `None` when the files do not
-/// hold them all.
-pub(crate) fn dvd_sector_parts<'a>(
-    files: &[(&'a str, u64)],
-    first: u32,
-    last: u32,
-) -> Option<Vec<(&'a str, u64, u64)>> {
-    let from = u64::from(first) * DVD_SECTOR;
-    let to = (u64::from(last) + 1) * DVD_SECTOR;
-    let (mut begins, mut parts, mut held) = (0_u64, Vec::new(), 0_u64);
-    for (name, length) in files {
-        let ends = begins.saturating_add(*length);
-        let (start, end) = (from.max(begins), to.min(ends));
-        if start < end {
-            parts.push((*name, start - begins, end - start));
-            held += end - start;
-        }
-        begins = ends;
-    }
-    (from < to && held == to - from).then_some(parts)
-}
-
 /// The copy of a DVD title: per run of its cells that play on from one
-/// another (the same video object, the next sectors, a seamless join and an
-/// unbroken clock), one play item that reads the run's sectors from the
-/// title set's video object files, in order, across files.
+/// another ([`plays_on`]), one play item that reads the run's sectors from
+/// the title set's video object files, in order, across files. A title cut
+/// off inside a video object reads a little past its end
+/// ([`sectors_read_past`]); its last item still ends where the title does, so
+/// only sound that belongs before the end is kept of it.
 ///
 /// A cell with no presentation times, or with an end before its start, is
 /// [`reason::DISC_SEAM_UNALIGNED`]; sectors past the files' end, or a file
 /// the listing lacks, [`reason::DISC_STREAMS_UNCLEAR`]; subpictures without
 /// the title's sixteen palette colours, too.
 fn dvd_remux(
+    disc: &DiscMetadata,
     film: &DiscTitle,
     root: String,
     stream_dir: &str,
@@ -1395,7 +1368,7 @@ fn dvd_remux(
         track.coding_type = dvd.video.coding_type();
     }
 
-    let mut set: Option<String> = None;
+    let mut set: Option<u8> = None;
     let mut items: Vec<DiscItem> = Vec::new();
     let mut last: Option<scryer_media_types::DvdCell> = None;
     let mut runs: Vec<(usize, u32, u32, u32, u32, u8)> = Vec::new();
@@ -1421,21 +1394,11 @@ fn dvd_remux(
         cell_starts.push((listed, laid));
         listed += (segment.out_seconds - segment.in_seconds).max(0.0);
         laid += u64::from(end / 2 - start / 2);
-        let name = dvd_title_set(&segment.path)
-            .and_then(|set| set.rsplit('/').next().map(str::to_owned))
-            .ok_or_else(|| unclear(at, "clip"))?;
-        match &set {
-            None => set = Some(name),
-            Some(known) if *known != name => return Err(unclear(at, "clip")),
-            Some(_) => {}
+        let own = dvd_title_set(&segment.path).ok_or_else(|| unclear(at, "clip"))?;
+        if *set.get_or_insert(own) != own {
+            return Err(unclear(at, "clip"));
         }
-        let joins = last.is_some_and(|before| {
-            before.vob_id == cell.vob_id
-                && before.last_sector.checked_add(1) == Some(cell.first_sector)
-                && before.end_90k == Some(start)
-                && cell.seamless
-                && !cell.stc_discontinuity
-        });
+        let joins = last.is_some_and(|before| plays_on(&before, &cell));
         match runs.last_mut() {
             Some(run) if joins => {
                 run.2 = cell.last_sector;
@@ -1460,31 +1423,25 @@ fn dvd_remux(
         last = Some(cell);
     }
     let set = set.ok_or_else(|| DiscHold::new(reason::DISC_SEAM_UNALIGNED))?;
-    let mut numbered: Vec<(u8, &str, u64)> = files
-        .iter()
-        .filter_map(|(name, length)| {
-            let upper = name.to_ascii_uppercase();
-            let number = upper.strip_prefix(&set)?.strip_suffix(".VOB")?;
-            let number: u8 = number.parse().ok()?;
-            (1..=9)
-                .contains(&number)
-                .then_some((number, name.as_str(), *length))
-        })
-        .collect();
-    numbered.sort_by_key(|(number, _, _)| *number);
-    // The title set's video object files, in order.
-    let set_files: Vec<(&str, u64)> = numbered
-        .into_iter()
-        .map(|(_, name, length)| (name, length))
-        .collect();
-    for (at, first, last_sector, start_90k, end_90k, connection) in runs {
-        let mut parts = dvd_sector_parts(&set_files, first, last_sector)
-            .unwrap_or_default()
+    let files = DiscFiles::new(files.iter().map(|(name, length)| (name.as_str(), *length)));
+    let past = sectors_read_past(disc, film);
+    let last_run = runs.len().saturating_sub(1);
+    for (nth, (at, first, last_sector, start_90k, end_90k, connection)) in
+        runs.into_iter().enumerate()
+    {
+        let read_to = if nth == last_run {
+            last_sector.saturating_add(past)
+        } else {
+            last_sector
+        };
+        let mut parts = files
+            .of_sectors(set, first, read_to)
+            .ok_or_else(|| unclear(at, "clip"))?
             .into_iter()
-            .map(|(name, offset, length)| DiscPart {
-                clip_path: format!("{stream_dir}/{name}"),
-                offset,
-                length,
+            .map(|range| DiscPart {
+                clip_path: format!("{stream_dir}/{}", range.path),
+                offset: range.offset,
+                length: range.length,
             });
         let Some(head) = parts.next() else {
             return Err(unclear(at, "clip"));
@@ -1504,7 +1461,6 @@ fn dvd_remux(
     }
     // A chapter starts a program, which starts at a cell; one that matches
     // no cell's start is placed by its own time.
-    const SAME_START_SECONDS: f64 = 0.0005;
     let chapters = film
         .chapters
         .iter()

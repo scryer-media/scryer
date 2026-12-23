@@ -1292,10 +1292,19 @@ mod prepare {
         // Only a title's preview needs the disc's titles.
         let disc = match request {
             OpticalPreviewRequest::Background { .. } => scryer_media_types::DiscMetadata::default(),
-            _ => super::super::titles::probe_stored_navigation_blocking(scratch, id)?.1,
+            OpticalPreviewRequest::ChapterFrames { title_id }
+            | OpticalPreviewRequest::ScrubStrip { title_id }
+            | OpticalPreviewRequest::Clip { title_id, .. } => {
+                super::super::titles::probe_stored_titles_blocking(
+                    scratch,
+                    id,
+                    [title_id.as_str()],
+                )?
+                .1
+            }
         };
         let tree = folder::tree_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
-        let streams = super::super::titles::StreamFiles::of(&listing);
+        let files = super::super::titles::disc_files(&listing);
         let title_of = |title_id: &str| -> Result<&DiscTitle, &'static str> {
             disc.titles
                 .iter()
@@ -1319,17 +1328,16 @@ mod prepare {
                 .ok_or(refusal::PREVIEW_NOT_FOUND)
         };
         let extents = |title: &DiscTitle| -> Result<TranscodeSource, &'static str> {
-            let mut extents = Vec::with_capacity(title.segments.len());
-            for index in 0..title.segments.len() {
-                let played = streams
-                    .played(title, index)
-                    .ok_or(refusal::READ_INCOMPLETE)?;
-                extents.extend(played.into_iter().map(|range| SourceExtent {
+            let extents: Vec<SourceExtent> = files
+                .of_title(&disc, title)
+                .ok_or(refusal::READ_INCOMPLETE)?
+                .into_iter()
+                .map(|range| SourceExtent {
                     path: tree.join(range.path),
                     offset: range.offset,
                     length: range.length,
-                }));
-            }
+                })
+                .collect();
             if extents.is_empty() {
                 return Err(refusal::PREVIEW_NOT_FOUND);
             }
@@ -1347,8 +1355,8 @@ mod prepare {
                     .get(*page as usize)
                     .and_then(|page| page.background.as_ref())
                     .ok_or(refusal::PREVIEW_NOT_FOUND)?;
-                let played = streams
-                    .background(&background.clip)
+                let played = files
+                    .of_background(&background.clip)
                     .ok_or(refusal::PREVIEW_NOT_FOUND)?;
                 let stills = command::Stills {
                     frames: vec![(background.time_seconds.max(0.0) * 1e6) as u64],

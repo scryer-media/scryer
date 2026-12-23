@@ -1005,7 +1005,11 @@ fn listing_and_titles_bytes(
     id: &str,
     selected: &[String],
 ) -> Result<(folder::Listing, u64), &'static str> {
-    let (listing, disc) = super::titles::probe_stored_navigation_blocking(scratch, id)?;
+    let (listing, disc) = super::titles::probe_stored_titles_blocking(
+        scratch,
+        id,
+        selected.iter().map(String::as_str),
+    )?;
     let bytes = super::titles::titles_bytes(&disc, &listing, selected);
     Ok((listing, bytes))
 }

@@ -153,6 +153,27 @@ which Scryer decides when the read starts (`discPlace` on
      play-all of two episodes or one long episode the disc also lists in
      two halves, so ask which. Either way a title is refused beside a title
      it plays.
+   - One title that holds several episodes is split where the buttons of the
+     disc's menu say its episodes start. Each episode is listed after the
+     title as a run of its chapters, with an id such as `1.6-10` and
+     `partOf` with the `chapters`; choose, preview, confirm and retry it by
+     that id like any title. `pieceOrigin` is `MENU`, and `unusedChapters`
+     on the title are in no run and are not copied, usually credits or a
+     logo. `splitStatus` on a title says what the menu told: `SPLIT`,
+     `NO_MENU`, `MENU_NOT_READ` (list again once `OpticalDiscMenu.graphql`
+     says `AVAILABLE`), `NO_CHAPTER_BUTTONS`, `STARTS_UNCLEAR`,
+     `SEPARATE_TITLES` (the disc also has the episodes as titles) or
+     `NOT_SPLITTABLE`. Scryer never splits a title by running times, and
+     neither do you.
+   - When the menu does not split a title that holds several episodes, or
+     splits it wrongly, the operator says at which chapters episodes start:
+     pass `pieces`, one entry for each title, with its `titleId`, the
+     `firstChapters` and, when the end is not used, the `lastChapter`. An
+     empty `firstChapters` keeps the title whole. `chapters` lists each
+     chapter's `start` in seconds and its `cut`: `CLEAN`,
+     `INSIDE_VIDEO_OBJECT` (allowed; show the operator a preview of the run
+     first) or `NOT_POSSIBLE`. `pieces` only lists: the runs are chosen by
+     their ids. Runs are made only when the whole disc is read.
    - Before the read starts the import has no library title yet: pass the
      intended one as `titleId` to list the titles for it, and to
      `OpticalEpisodeSuggestions.graphql` too.
@@ -161,6 +182,8 @@ which Scryer decides when the read starts (`discPlace` on
    - `OpticalDiscMenu.graphql` (when `status` is `AVAILABLE`) says which
      titles the menu's buttons play. A target with `playAll: true` plays
      several titles in a row; do not choose it beside the titles it plays.
+     Once the import is for a series, a button to a chapter leads to the run
+     of chapters that holds it; before that, to the title and the `chapter`.
    - Find the library title: `FindTitle.graphql`. The read uses the
      quality profile the title resolves to: its own `qualityProfileId`, or
      the one it inherits from its library, facet or the global setting. For a series, `OpticalTitleEpisodes.graphql`
@@ -337,7 +360,8 @@ which Scryer decides when the read starts (`discPlace` on
    - **Film:** each chosen title (the film, or each version wanted) with
      `episodeIds: []`.
    - **Series:** each chosen title with the episodes it holds, all from one
-     season, and no episode in two titles.
+     season, and no episode in two titles. Runs of one title's chapters
+     may not share a chapter, and none goes beside the whole title.
    Confirming copies nothing at once; copies queue once the read is ready.
    `AnswerOpticalImport.graphql` changes the answers alone while the import
    is open; `answers` on `OpticalImport.graphql` shows them, with who
@@ -470,6 +494,13 @@ which Scryer decides when the read starts (`discPlace` on
   it out), `OPTICAL_TITLE_NOT_RETRYABLE`, `OPTICAL_READ_NOT_ACCEPTABLE` (no
   chosen title is held for files its read could not read whole),
   `OPTICAL_TITLE_DELETED` (the library title was deleted first).
+- Runs of chapters, with `titleIds`: `OPTICAL_PIECES_OVERLAP` (two chosen
+  runs share chapters), `OPTICAL_PIECE_RANGE_INVALID` (not chapters of the
+  title, or not in order), `OPTICAL_PIECE_CUT_INSIDE_CLIP` (the disc cannot
+  be cut at that chapter; choose another), `OPTICAL_PIECE_MULTI_ANGLE` (a
+  title with several camera angles is not split),
+  `OPTICAL_PIECE_START_UNCLEAR` (the disc does not say where the chapter
+  starts; choose another).
 - Previews and menus: `OPTICAL_PREVIEW_UNAVAILABLE` (no connected worker
   makes previews), `OPTICAL_PREVIEW_LIMIT`, `OPTICAL_PREVIEW_NOT_FOUND`,
   `OPTICAL_PREVIEW_TIMED_OUT` (ask again),

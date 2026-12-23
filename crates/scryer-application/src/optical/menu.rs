@@ -14,6 +14,7 @@
 //! the disc runs a Java menu or has none is answered from the stored
 //! navigation files alone, read once.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -220,6 +221,45 @@ pub struct OpticalMenuTitleButtons {
     pub buttons: Vec<OpticalMenuButtonRef>,
 }
 
+/// The buttons that lead to each title on its own, by title id; a play all
+/// stands for none of its titles.
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+pub(super) fn title_buttons(pages: &[OpticalMenuPage]) -> Vec<OpticalMenuTitleButtons> {
+    let mut titles: BTreeMap<&str, Vec<OpticalMenuButtonRef>> = BTreeMap::new();
+    for page in pages {
+        for button in &page.buttons {
+            for target in &button.targets {
+                let ResolvedMenuTarget::Titles {
+                    title_ids,
+                    play_all: false,
+                    ..
+                } = &target.resolved
+                else {
+                    continue;
+                };
+                for title in title_ids {
+                    let leading = titles.entry(title.as_str()).or_default();
+                    let at = OpticalMenuButtonRef {
+                        page: page.number,
+                        button: button.number,
+                    };
+                    // One button's targets come one after another.
+                    if leading.last() != Some(&at) {
+                        leading.push(at);
+                    }
+                }
+            }
+        }
+    }
+    titles
+        .into_iter()
+        .map(|(title_id, buttons)| OpticalMenuTitleButtons {
+            title_id: title_id.to_owned(),
+            buttons,
+        })
+        .collect()
+}
+
 /// An import's menu.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct OpticalDiscMenu {
@@ -403,7 +443,6 @@ pub(super) mod reading {
         DiscMenu, DiscMenuStatus, DiscMetadata, MenuPage, MenuTarget, MenuTargetKind,
     };
     use scryer_transcode_menu::{ButtonState, RenderedPage};
-    use std::collections::BTreeMap;
 
     use super::super::menu_targets::{MenuDisc, resolve_button_targets};
     use super::super::titles;
@@ -845,40 +884,10 @@ pub(super) mod reading {
             });
         }
         pass_on(&mut kept);
-        // The buttons that lead to each title on its own; a play all stands
-        // for none of them.
-        let mut titles: BTreeMap<String, Vec<OpticalMenuButtonRef>> = BTreeMap::new();
-        for page in &kept {
-            for button in &page.buttons {
-                for target in &button.targets {
-                    let ResolvedMenuTarget::Titles {
-                        title_ids,
-                        play_all: false,
-                        ..
-                    } = &target.resolved
-                    else {
-                        continue;
-                    };
-                    for title in title_ids {
-                        let leading = titles.entry(title.clone()).or_default();
-                        let at = OpticalMenuButtonRef {
-                            page: page.number,
-                            button: button.number,
-                        };
-                        if !leading.contains(&at) {
-                            leading.push(at);
-                        }
-                    }
-                }
-            }
-        }
         Ok(Some(OpticalDiscMenu {
             status: OpticalMenuStatus::Available,
+            titles: title_buttons(&kept),
             pages: kept,
-            titles: titles
-                .into_iter()
-                .map(|(title_id, buttons)| OpticalMenuTitleButtons { title_id, buttons })
-                .collect(),
             language: None,
             text: None,
             origin: None,
@@ -895,7 +904,9 @@ impl AppUseCase {
     /// pages, buttons and targets, with the pictures named for
     /// [`Self::optical_menu_picture`]. Drawn once, as the read ends, into
     /// the import's `previews/menu/`, and again when the metadata language
-    /// changes; a call that finds it not drawn in the current language
+    /// changes. For a series, a button at a chapter of a title that holds
+    /// several episodes leads to the part of the title that holds the
+    /// chapter, as `optical_disc_titles` lists it. A call that finds it not drawn in the current language
     /// waits for the draw on its own task. While the disc arrives it is drawn
     /// as soon as every file it shows is here. Before that a Java menu or
     /// none is known from the navigation files, read once; anything else
@@ -908,8 +919,20 @@ impl AppUseCase {
         actor: &User,
         import_id: &str,
     ) -> AppResult<OpticalDiscMenu> {
-        let first = self.optical_import(actor, import_id).await?;
-        ensure_not_ended(&first)?;
+        let row = self.optical_import(actor, import_id).await?;
+        let menu = self.optical_menu_as_kept(&row).await?;
+        #[cfg(feature = "runtime-media-analysis")]
+        let menu = self.optical_menu_on_pieces(&row, menu).await;
+        Ok(menu)
+    }
+
+    /// The menu of the import `first` as it is kept, its targets those of
+    /// the disc's own titles.
+    async fn optical_menu_as_kept(
+        &self,
+        first: &scryer_domain::OpticalImport,
+    ) -> AppResult<OpticalDiscMenu> {
+        ensure_not_ended(first)?;
         let scratch = self.optical_menu_scratch()?;
         let previews = self.runtime.imports.optical_previews.clone();
         let failed = |_| {
@@ -1078,7 +1101,7 @@ impl AppUseCase {
 /// The menu of import `id` before its read ends: one kept by an earlier
 /// read, else what the stored navigation files say, read once and then
 /// held.
-fn menu_before_read_blocking(
+pub(super) fn menu_before_read_blocking(
     previews: &OpticalPreviews,
     scratch: &Path,
     id: &str,

@@ -264,8 +264,8 @@ pub struct OpticalMenuResolvedTargetPayload {
     /// For `TITLES`, the disc titles it plays, by the ids
     /// `opticalDiscTitles` gives them, in the order the disc names them.
     title_ids: Vec<String>,
-    /// For `TITLES` on a DVD chapter target, the chapter, from 1, it
-    /// starts at.
+    /// For `TITLES` on a chapter target, the chapter, from 1, it starts at,
+    /// counted within the title in `titleIds`.
     chapter: Option<i32>,
     /// For `PAGE`, the page's number in the menu's pages.
     page: Option<i32>,

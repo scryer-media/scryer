@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use scryer_domain::{Episode, OpticalSelectedTitle};
+use scryer_domain::{DiscTitleId, Episode, OpticalSelectedTitle};
 
 use super::refusal;
 pub(crate) use crate::media::disc_selection::PlayedRange;
@@ -15,7 +15,8 @@ fn refused(code: &'static str, message: &str, fact: &'static str, ids: Vec<Strin
     AppError::validation_refused_with_facts(code, message, vec![RefusalFact::list(fact, ids)])
 }
 
-/// The shape of a series disc's assignment: every chosen title carries at
+/// The shape of a series disc's assignment: no two chosen runs of one
+/// title's chapters share a chapter, every chosen title carries at
 /// least one episode, no episode is carried by two titles, and no chosen
 /// title only plays what other chosen titles play: a play-all, which plays
 /// two or more of them, or a duplicate of one. `ranges` are the clip ranges
@@ -31,6 +32,15 @@ pub(crate) fn check_series_assignment(
     play_alls: &HashSet<&str>,
     listed: &SeriesPlayAlls<'_>,
 ) -> AppResult<()> {
+    let overlapping = overlapping_pieces(titles);
+    if !overlapping.is_empty() {
+        return Err(refused(
+            scryer_domain::OpticalPieceReason::Overlap.as_str(),
+            "Two chosen parts of a disc title play the same chapters.",
+            refusal::TITLE_IDS_FACT,
+            overlapping,
+        ));
+    }
     let mut never: Vec<String> = titles
         .iter()
         .filter(|title| listed.sure.contains(title.disc_title_id.as_str()))
@@ -122,6 +132,41 @@ pub(crate) fn check_series_assignment(
     Ok(())
 }
 
+/// The chosen runs of chapters that share a chapter with another chosen run
+/// of the same title, in chapter order.
+fn overlapping_pieces(titles: &[OpticalSelectedTitle]) -> Vec<String> {
+    let mut runs: Vec<(String, u32, u32, &str)> = titles
+        .iter()
+        .filter_map(|title| match DiscTitleId::parse(&title.disc_title_id) {
+            DiscTitleId::Chapters {
+                parent,
+                first,
+                last,
+            } => Some((parent, first, last, title.disc_title_id.as_str())),
+            DiscTitleId::Whole(_) | DiscTitleId::PlayItem { .. } => None,
+        })
+        .collect();
+    runs.sort();
+    let mut sharing: Vec<bool> = vec![false; runs.len()];
+    // The run that reaches furthest so far, of the title being gone over.
+    let mut reaching = 0;
+    for at in 1..runs.len() {
+        if runs[at].0 == runs[reaching].0 && runs[at].1 <= runs[reaching].2 {
+            sharing[at] = true;
+            sharing[reaching] = true;
+            if runs[at].2 <= runs[reaching].2 {
+                continue;
+            }
+        }
+        reaching = at;
+    }
+    runs.iter()
+        .zip(sharing)
+        .filter(|(_, sharing)| *sharing)
+        .map(|(run, _)| run.3.to_owned())
+        .collect()
+}
+
 /// Every assigned episode is one of the library title's, and one title's
 /// episodes share a season: one file lands in one season folder. `episodes`
 /// are those the catalog holds of the assigned ids.
@@ -193,8 +238,23 @@ pub(crate) fn check_supported_titles(
     ))
 }
 
-/// A film's chosen title carries no episodes.
+/// A film's chosen title carries no episodes and is no run of a title's
+/// chapters: only a series disc's titles are split.
 pub(crate) fn check_film_assignment(titles: &[OpticalSelectedTitle]) -> AppResult<()> {
+    let runs: Vec<String> = titles
+        .iter()
+        .map(|title| title.disc_title_id.as_str())
+        .filter(|id| matches!(DiscTitleId::parse(id), DiscTitleId::Chapters { .. }))
+        .map(str::to_owned)
+        .collect();
+    if !runs.is_empty() {
+        return Err(refused(
+            refusal::SELECTION_INVALID,
+            "Only a series disc's titles are split into episodes.",
+            refusal::TITLE_IDS_FACT,
+            runs,
+        ));
+    }
     let carrying: Vec<String> = titles
         .iter()
         .filter(|title| !title.episode_ids.is_empty())

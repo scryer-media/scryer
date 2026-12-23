@@ -19002,11 +19002,11 @@ type ManualImportDiscFolderTitlePayload {
 	"""
 	sameClipsCopiedTitleId: String
 	"""
-	The playlist and play item this title is, when the disc reader made it of one play item of a playlist; null otherwise.
+	The title this one is a part of, when it is one play item of a playlist or a run of another title's chapters; null otherwise.
 	"""
 	partOf: ManualImportDiscTitlePartPayload
 	"""
-	How many titles the disc reader made of this title's play items; a series' play-all lists its episodes this way.
+	How many titles the disc reader made of this title's play items; a series' play-all lists its episodes this way. Runs of chapters are not counted.
 	"""
 	partCount: Int!
 	"""
@@ -19017,6 +19017,22 @@ type ManualImportDiscFolderTitlePayload {
 	A series disc's title that plays two of the listed titles one after another: a play-all of two episodes, or one long episode the disc also lists in two halves. It can be chosen, but not together with a title it plays.
 	"""
 	possiblePlayAll: Boolean!
+	"""
+	Who said where the title's runs of chapters start, on the title and on each of its runs; null for a title that is not split by chapters.
+	"""
+	pieceOrigin: OpticalPieceOrigin
+	"""
+	The chapters of a title split by chapters that are in none of its runs; they are not copied. Empty for a run and for a title that is not split.
+	"""
+	unusedChapters: [OpticalChapterRangePayload!]!
+	"""
+	Every chapter of an optical import's title, in order, and how the title can be cut where it starts; empty for a title that is a part of another, for a film and for a Blu-ray folder.
+	"""
+	chapters: [OpticalTitleChapterPayload!]!
+	"""
+	What the disc's menu says about splitting the title into episodes, whether or not it is split otherwise; null for a title that is a part of another, for a film and for a Blu-ray folder.
+	"""
+	splitStatus: OpticalSplitStatus
 }
 
 """
@@ -19030,17 +19046,21 @@ type ManualImportDiscSubtitleTrackPayload {
 }
 
 """
-The playlist a disc title made of one play item comes from.
+What a disc title that is a part of another comes from: one play item, or a run of chapters.
 """
 type ManualImportDiscTitlePartPayload {
 	"""
-	The playlist's title id.
+	The title it is a part of.
 	"""
 	titleId: String!
 	"""
-	The play item, from 0.
+	The play item, from 0; null for a run of chapters.
 	"""
-	item: Int!
+	item: Int
+	"""
+	The chapters; null for a play item.
+	"""
+	chapters: OpticalChapterRangePayload
 }
 
 """
@@ -27641,6 +27661,38 @@ input OpticalBackgroundPreviewInput {
 }
 
 """
+How a disc title can be cut where a chapter starts.
+"""
+enum OpticalChapterCut {
+	"""
+	The chapter starts a video object (DVD) or play item (Blu-ray).
+	"""
+	CLEAN
+	"""
+	The chapter starts a cell inside a video object of a DVD: it can be cut, and the picture and sound run on there.
+	"""
+	INSIDE_VIDEO_OBJECT
+	"""
+	Nothing the disc can be cut at starts there.
+	"""
+	NOT_POSSIBLE
+}
+
+"""
+A run of a disc title's chapters, both ends included.
+"""
+type OpticalChapterRangePayload {
+	"""
+	The first chapter, from 1.
+	"""
+	first: Int!
+	"""
+	The last chapter.
+	"""
+	last: Int!
+}
+
+"""
 A clip of one disc title.
 """
 input OpticalClipPreviewInput {
@@ -28814,8 +28866,8 @@ type OpticalMenuResolvedTarget {
 	"""
 	titleIds: [String!]!
 	"""
-	For `TITLES` on a DVD chapter target, the chapter, from 1, it
-	starts at.
+	For `TITLES` on a chapter target, the chapter, from 1, it starts at,
+	counted within the title in `titleIds`.
 	"""
 	chapter: Int
 	"""
@@ -28965,6 +29017,20 @@ type OpticalMenuTitleButtons {
 	The buttons that play it.
 	"""
 	buttons: [OpticalMenuButtonRef!]!
+}
+
+"""
+Who said where a disc title's runs of chapters start.
+"""
+enum OpticalPieceOrigin {
+	"""
+	The buttons of the disc's menu.
+	"""
+	MENU
+	"""
+	The `pieces` the caller sent.
+	"""
+	OPERATOR
 }
 
 """
@@ -29659,6 +29725,40 @@ type OpticalSettings {
 }
 
 """
+What a disc's menu says about splitting a title into episodes.
+"""
+enum OpticalSplitStatus {
+	"""
+	Its buttons say where the episodes start.
+	"""
+	SPLIT
+	"""
+	The disc has no menu that says anything.
+	"""
+	NO_MENU
+	"""
+	The menu is not read yet, or could not be.
+	"""
+	MENU_NOT_READ
+	"""
+	No button leads to a chapter of the title.
+	"""
+	NO_CHAPTER_BUTTONS
+	"""
+	Buttons lead to its chapters without telling where two episodes start.
+	"""
+	STARTS_UNCLEAR
+	"""
+	The disc lists the episodes as titles of their own.
+	"""
+	SEPARATE_TITLES
+	"""
+	The title cannot be split: it has more than one camera angle, fewer than two chapters, or was not described.
+	"""
+	NOT_SPLITTABLE
+}
+
+"""
 What starting an import as mapped and answered would meet.
 """
 type OpticalStartCheck {
@@ -29719,6 +29819,24 @@ enum OpticalStartWarningKind {
 }
 
 """
+A chapter of a disc title.
+"""
+type OpticalTitleChapterPayload {
+	"""
+	The chapter, from 1.
+	"""
+	number: Int!
+	"""
+	Where it starts, in seconds from the title's start.
+	"""
+	start: Float!
+	"""
+	How the title can be cut there.
+	"""
+	cut: OpticalChapterCut!
+}
+
+"""
 A title of a disc MakeMKV cannot deliver alone.
 """
 type OpticalTitleNotOffered {
@@ -29730,6 +29848,25 @@ type OpticalTitleNotOffered {
 	Why MakeMKV cannot deliver it.
 	"""
 	reason: OpticalTitleReason!
+}
+
+"""
+How to list one title of a disc: split into runs of chapters, or whole.
+"""
+input OpticalTitlePiecesInput {
+	"""
+	The title, as `opticalDiscTitles` names it; not a part of another.
+	"""
+	titleId: String!
+	"""
+	The chapter each run starts at, from 1; each ends where the next
+	starts. None keeps the title whole.
+	"""
+	firstChapters: [Int!]!
+	"""
+	The last chapter of the last run; the title's own last when null.
+	"""
+	lastChapter: Int
 }
 
 """
@@ -35412,9 +35549,16 @@ type QueryRoot {
 	The titles of an import's disc to pick from, from its navigation
 	files, or from the read once it is ready: for a film, those that
 	could be the film, longest first; for a series, those that could
-	hold an episode, in disc order, each play item's title after its
-	playlist. Refused with `OPTICAL_IMPORT_NOT_READY` before the disc is
-	inspected and `OPTICAL_SELECTION_TOO_LARGE` for more than 200 ids.
+	hold an episode, in disc order, each play item's title and each run
+	of chapters after the title it is a part of. For a series, a title
+	whose chapters the disc's menu gives to several episodes is listed
+	with a run of chapters for each, whose id can be chosen, confirmed and
+	previewed as any title's; `pieces` says otherwise for the titles it
+	names. Refused with `OPTICAL_IMPORT_NOT_READY` before the disc is
+	inspected, `OPTICAL_SELECTION_TOO_LARGE` for more than 200 ids or
+	runs, and `OPTICAL_PIECE_RANGE_INVALID`, `OPTICAL_PIECE_MULTI_ANGLE`,
+	`OPTICAL_PIECE_CUT_INSIDE_CLIP` or `OPTICAL_PIECE_START_UNCLEAR` for
+	`pieces` the disc cannot be cut into, with `titleIds`.
 	"""
 	opticalDiscTitles(
 		"""
@@ -35436,7 +35580,11 @@ type QueryRoot {
 		"""
 		List as for this library title until the import has one of its own. Needs `RESOLVE_IMPORTS` in the title's library.
 		"""
-		titleId: ID
+		titleId: ID,
+		"""
+		How to split these titles by chapters, in place of what the disc's menu says; for a series only.
+		"""
+		pieces: [OpticalTitlePiecesInput!]
 	): OpticalDiscTitleConnection!
 	"""
 	The episode suggestions for the titles of a series import's disc,
@@ -35508,6 +35656,10 @@ type QueryRoot {
 	fetched from an inspected disc ahead of its read; `origin` tells
 	which one is shown. Before that, a Java menu or none is
 	known from the navigation files and anything else is `NOT_READY`.
+	Once the import is for a series, a button to a chapter leads to the
+	run of chapters `opticalDiscTitles` lists for the episode that holds
+	it, and a button to the whole title to all of its runs. Before that
+	it leads to the title and the chapter itself.
 	Visible to whoever may see the import.
 	"""
 	opticalDiscMenu(

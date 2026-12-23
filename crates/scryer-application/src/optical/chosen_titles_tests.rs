@@ -251,6 +251,26 @@ mod requests {
     }
 
     #[test]
+    fn a_run_of_a_titles_chapters_is_not_made_alone() {
+        let scratch = tempfile::tempdir().unwrap();
+        let files = crate::optical::dvd_fixture::dvd_files(&[
+            crate::media::disc_pieces::tests::six_episodes(),
+        ]);
+        folder::store_navigation_blocking(scratch.path(), ID, &frame(&files)).unwrap();
+        let (listing, disc) =
+            crate::optical::titles::probe_stored_titles_blocking(scratch.path(), ID, ["1.6-10"])
+                .unwrap();
+        let scan = TitleScan {
+            count: 1,
+            titles: vec![scanned(0, 1, &[1], Some(9_000))],
+        };
+        assert_eq!(
+            chosen_requests(&disc, &listing, &scan, |id| id == "1.6-10"),
+            [("1.6-10".to_string(), Err(OpticalTitleReason::PartOfClip))]
+        );
+    }
+
+    #[test]
     fn a_missing_scan_asks_for_one() {
         let scratch = tempfile::tempdir().unwrap();
         folder::create_import_folder_blocking(scratch.path(), ID).unwrap();

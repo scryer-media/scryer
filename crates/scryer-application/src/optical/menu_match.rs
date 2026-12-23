@@ -305,18 +305,20 @@ impl<'a> Titles<'a> {
     }
 }
 
-/// The episode each disc title's buttons name, by title id; a title whose
-/// buttons name none, or different ones, is left out, and so are titles
-/// that name the same episode. `names` are the episodes' names in the
-/// menu's language, empty when the stored titles are all there is.
+/// The episode each button names, by its page's number and its own.
+pub(super) type ButtonEpisodes = HashMap<(u32, u32), String>;
+
+/// The episode the text of each button that leads to a disc title names;
+/// one whose text names none is left out. `names` are the episodes' names in
+/// the menu's language, empty when the stored titles are all there is.
 ///
 /// A menu has at most `MAX_MENU_PICTURES` buttons with text, which bounds
 /// how often the series' titles are gone through.
-pub(super) fn episodes_by_title(
+pub(super) fn button_episodes(
     menu: &OpticalDiscMenu,
     episodes: &[Episode],
     names: &[EpisodeName],
-) -> HashMap<String, String> {
+) -> ButtonEpisodes {
     let stored = Titles::stored(episodes);
     let translated = Titles::in_menu_language(episodes, names);
     let named_by = |text: &str| {
@@ -324,17 +326,37 @@ pub(super) fn episodes_by_title(
         stored.named_by(&form).with(translated.named_by(&form))
     };
     let mut read: HashMap<&str, Option<&Episode>> = HashMap::new();
+    let mut found = ButtonEpisodes::new();
+    for at in menu.titles.iter().flat_map(|title| &title.buttons) {
+        let text = menu
+            .pages
+            .get(at.page as usize)
+            .and_then(|page| page.buttons.get(at.button as usize))
+            .and_then(|button| button.text.as_deref());
+        let Some(text) = text else {
+            continue;
+        };
+        if let Some(episode) = *read.entry(text).or_insert_with(|| named_by(text)) {
+            found.insert((at.page, at.button), episode.id.clone());
+        }
+    }
+    found
+}
+
+/// The episode each disc title's buttons name, by title id, going by what
+/// each button names; a title whose buttons name none, or different ones, is
+/// left out, and so are titles that name the same episode.
+pub(super) fn episodes_by_title(
+    menu: &OpticalDiscMenu,
+    named: &ButtonEpisodes,
+) -> HashMap<String, String> {
     let mut found: HashMap<String, String> = HashMap::new();
     for title in &menu.titles {
         let named: HashSet<&str> = title
             .buttons
             .iter()
-            .filter_map(|at| {
-                let page = menu.pages.get(at.page as usize)?;
-                let text = page.buttons.get(at.button as usize)?.text.as_deref()?;
-                let episode = *read.entry(text).or_insert_with(|| named_by(text));
-                episode.map(|episode| episode.id.as_str())
-            })
+            .filter_map(|at| named.get(&(at.page, at.button)))
+            .map(String::as_str)
             .collect();
         let mut named = named.into_iter();
         if let (Some(one), None) = (named.next(), named.next()) {

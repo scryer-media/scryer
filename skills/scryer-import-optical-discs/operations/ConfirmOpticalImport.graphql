@@ -1,5 +1,6 @@
 # Confirm the chosen disc titles and the episodes each holds. Needs the
 # operator's yes. Variables: {"importId": "...", "titles": [{"discTitleId": "...", "episodeIds": []}]}.
+# A "discTitleId" may be a run of a title's chapters, such as "1.6-10".
 # Add "answers" ({"acceptUnvouched": false, "existingFiles": null}) to change them too.
 mutation ConfirmOpticalImport($importId: ID!, $titles: [OpticalSelectedTitleInput!]!, $answers: OpticalImportAnswersInput) {
   confirmOpticalImport(importId: $importId, titles: $titles, answers: $answers) {

@@ -210,9 +210,9 @@ fn menu(buttons: &[(&str, &str)]) -> OpticalDiscMenu {
 }
 
 fn placed(buttons: &[(&str, &str)]) -> Vec<(String, String)> {
-    let mut placed: Vec<_> = episodes_by_title(&menu(buttons), &series(&KAIJU), &[])
-        .into_iter()
-        .collect();
+    let menu = menu(buttons);
+    let named = button_episodes(&menu, &series(&KAIJU), &[]);
+    let mut placed: Vec<_> = episodes_by_title(&menu, &named).into_iter().collect();
     placed.sort();
     placed
 }
@@ -256,9 +256,9 @@ fn in_two(text: &str, stored: &[&str], translated: &[&str]) -> Vec<(String, Stri
         .zip(1..)
         .map(|(text, number)| crate::optical::episode_names::tests::name((0, 0), 1, number, text))
         .collect();
-    episodes_by_title(&menu(&[("00800", text)]), &series(stored), &names)
-        .into_iter()
-        .collect()
+    let menu = menu(&[("00800", text)]);
+    let named = button_episodes(&menu, &series(stored), &names);
+    episodes_by_title(&menu, &named).into_iter().collect()
 }
 
 #[test]

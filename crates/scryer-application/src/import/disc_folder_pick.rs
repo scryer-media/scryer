@@ -13,7 +13,16 @@ use std::path::Path;
 use std::path::PathBuf;
 
 #[cfg(any(feature = "runtime-media-analysis", test))]
-use scryer_media_types::{DiscClip, DiscMetadata, DiscStreamTable, DiscTitle};
+use scryer_domain::DiscTitleId;
+use scryer_domain::OpticalChapterRange;
+#[cfg(any(feature = "runtime-media-analysis", test))]
+use scryer_media_types::{
+    Codec, DiscClip, DiscMetadata, DiscStreamTable, DiscTitle, StreamDetail, StreamKind,
+};
+
+#[cfg(any(feature = "runtime-media-analysis", test))]
+use crate::media::disc_pieces::is_chapter_piece;
+use crate::optical::OpticalTitleSplit;
 
 /// The most titles listed for one disc. The automatic selection holds any
 /// disc with more film-length candidates than this, so a longer list would
@@ -74,6 +83,17 @@ impl DiscAudioCodec {
             _ => Self::Other,
         }
     }
+
+    /// The codec a DVD title set names for an audio stream.
+    #[cfg(any(feature = "runtime-media-analysis", test))]
+    fn of_dvd(stream: &StreamDetail) -> Self {
+        match stream.codec {
+            Some(Codec::Ac3) => Self::Ac3,
+            Some(Codec::Dts) => Self::Dts,
+            Some(Codec::PcmDvd) => Self::Lpcm,
+            _ => Self::Other,
+        }
+    }
 }
 
 /// The channel layout a clip declares for an audio stream.
@@ -95,6 +115,17 @@ impl DiscAudioLayout {
             3 => Some(Self::Stereo),
             6 => Some(Self::MultiChannel),
             12 => Some(Self::StereoAndMultiChannel),
+            _ => None,
+        }
+    }
+
+    /// The layout of a stream with this many channels.
+    #[cfg(any(feature = "runtime-media-analysis", test))]
+    fn of_channels(channels: i32) -> Option<Self> {
+        match channels {
+            1 => Some(Self::Mono),
+            2 => Some(Self::Stereo),
+            3.. => Some(Self::MultiChannel),
             _ => None,
         }
     }
@@ -139,9 +170,11 @@ pub struct DiscFolderTitle {
     /// Among this title and `same_clips_as`, the listed one whose streams
     /// hold every other's, which the automatic import copies.
     pub same_clips_copied_title_id: Option<String>,
-    /// The playlist and item this title is, when the disc reader made it of
-    /// one play item of a playlist.
+    /// The title this one is a part of: one play item of a playlist, or a
+    /// run of a title's chapters.
     pub part_of: Option<DiscFolderTitlePart>,
+    /// How this title of a series disc is split by its chapters.
+    pub split: OpticalTitleSplit,
     /// How many titles the disc reader made of this title's play items.
     pub part_count: usize,
     /// A series disc's play-all, which is not offered: its episodes are the
@@ -153,13 +186,39 @@ pub struct DiscFolderTitle {
     pub possible_play_all: bool,
 }
 
-/// The playlist a title made of one play item comes from.
+/// What a title that is a part of another plays of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscFolderTitlePart {
-    /// The playlist's title id.
+    /// The other title's id.
     pub title_id: String,
-    /// The play item, from 0.
-    pub item: u32,
+    /// The play item, from 0; `None` for a run of chapters.
+    pub item: Option<u32>,
+    /// The chapters; `None` for a play item.
+    pub chapters: Option<OpticalChapterRange>,
+}
+
+#[cfg(any(feature = "runtime-media-analysis", test))]
+impl DiscFolderTitlePart {
+    /// What `title` is a part of.
+    fn of(title: &DiscTitle) -> Option<Self> {
+        let of = title.part_of.as_ref()?;
+        Some(match DiscTitleId::parse(&title.id) {
+            DiscTitleId::Chapters {
+                parent,
+                first,
+                last,
+            } => Self {
+                title_id: parent,
+                item: None,
+                chapters: Some(OpticalChapterRange { first, last }),
+            },
+            DiscTitleId::Whole(_) | DiscTitleId::PlayItem { .. } => Self {
+                title_id: of.title_id.clone(),
+                item: Some(of.item),
+                chapters: None,
+            },
+        })
+    }
 }
 
 /// The titles of a disc folder an operator picks the film from.
@@ -170,7 +229,8 @@ pub struct DiscFolderTitles {
     pub hold_reason: Option<&'static str>,
     /// The title automatic selection chooses; `None` when it holds.
     pub automatic_title_id: Option<String>,
-    /// How many titles the disc has, listed or not.
+    /// How many titles the disc has, listed or not; a run of a title's
+    /// chapters is not one.
     pub title_count: usize,
     /// For a film, every title that could be the film, longest first, at
     /// most [`LISTED_TITLE_LIMIT`]; the automatic choice is always among
@@ -228,7 +288,8 @@ pub(crate) fn list_titles(
 }
 
 /// What the series mapping lists for `disc`: every title at least
-/// `floor_seconds` long that could hold an episode, or, when `ids` names
+/// `floor_seconds` long that could hold an episode and every run of a
+/// title's chapters `disc` was given, or, when `ids` names
 /// titles, those of them that could be offered at all, whatever their
 /// length. A series disc has no automatic choice. Its play-alls among the
 /// titles at least `floor_seconds` long are marked and not offered.
@@ -248,7 +309,11 @@ pub(crate) fn list_series_titles(
     DiscFolderTitles {
         hold_reason: None,
         automatic_title_id: None,
-        title_count: disc.titles.len(),
+        title_count: disc
+            .titles
+            .iter()
+            .filter(|title| !is_chapter_piece(title))
+            .count(),
         titles: folder_titles(disc, &candidates, &play_alls),
     }
 }
@@ -274,7 +339,7 @@ fn folder_titles(
         .collect();
     let mut part_counts: HashMap<&str, usize> = HashMap::new();
     for title in &disc.titles {
-        if let Some(of) = &title.part_of {
+        if let Some(of) = title.part_of.as_ref().filter(|_| !is_chapter_piece(title)) {
             *part_counts.entry(of.title_id.as_str()).or_default() += 1;
         }
     }
@@ -282,7 +347,13 @@ fn folder_titles(
         .iter()
         .map(|candidate| {
             let title = candidate.title;
-            let table = first_stream_table(title);
+            let own;
+            let table = if disc_selection::is_dvd(disc) {
+                own = disc_selection::dvd_streams(title).ok();
+                own.as_ref()
+            } else {
+                first_stream_table(title)
+            };
             DiscFolderTitle {
                 id: title.id.clone(),
                 duration_seconds: title.duration_seconds.filter(|seconds| seconds.is_finite()),
@@ -310,10 +381,8 @@ fn folder_titles(
                     .fullest_of_same_clips
                     .filter(|id| listed.contains(id))
                     .map(str::to_owned),
-                part_of: title.part_of.as_ref().map(|of| DiscFolderTitlePart {
-                    title_id: of.title_id.clone(),
-                    item: of.item,
-                }),
+                part_of: DiscFolderTitlePart::of(title),
+                split: OpticalTitleSplit::default(),
                 part_count: part_counts.get(title.id.as_str()).copied().unwrap_or(0),
                 play_all: play_alls.sure.contains(title.id.as_str()),
                 possible_play_all: play_alls.possible.contains(title.id.as_str()),
@@ -336,10 +405,17 @@ fn audio_tracks(
         .first()
         .and_then(|segment| clips.get(segment.path.as_str()))
         .and_then(|clip| clip.programs.get(first_item?.program? as usize));
+    // A DVD title states its streams itself, in the table's order; a
+    // Blu-ray title states none.
+    let mut stated = title
+        .streams
+        .iter()
+        .filter(|stream| stream.kind == StreamKind::Audio);
     table
         .audio
         .iter()
         .map(|stream| {
+            let dvd_stream = stated.next();
             let declared = program.and_then(|program| {
                 program
                     .streams
@@ -348,11 +424,20 @@ fn audio_tracks(
             });
             DiscFolderAudioTrack {
                 language: stream.language.clone(),
-                codec: DiscAudioCodec::from_coding_type(stream.coding_type),
-                channels: declared.and_then(|declared| declared.channels),
-                layout: declared
-                    .and_then(|declared| declared.format_code)
-                    .and_then(DiscAudioLayout::from_format_code),
+                codec: match dvd_stream {
+                    Some(stream) => DiscAudioCodec::of_dvd(stream),
+                    None => DiscAudioCodec::from_coding_type(stream.coding_type),
+                },
+                channels: match dvd_stream {
+                    Some(stream) => stream.channels.and_then(|count| u8::try_from(count).ok()),
+                    None => declared.and_then(|declared| declared.channels),
+                },
+                layout: match dvd_stream {
+                    Some(stream) => stream.channels.and_then(DiscAudioLayout::of_channels),
+                    None => declared
+                        .and_then(|declared| declared.format_code)
+                        .and_then(DiscAudioLayout::from_format_code),
+                },
             }
         })
         .collect()

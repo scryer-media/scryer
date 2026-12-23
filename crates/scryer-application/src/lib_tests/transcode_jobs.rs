@@ -9,6 +9,8 @@ mod read_attempts;
 mod resumed_reads;
 mod summary;
 #[cfg(feature = "runtime-media-analysis")]
+mod title_pieces;
+#[cfg(feature = "runtime-media-analysis")]
 mod worker_copies;
 mod worker_schedules;
 #[cfg(feature = "runtime-media-analysis")]
