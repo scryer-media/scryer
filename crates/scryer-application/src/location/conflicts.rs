@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use scryer_domain::{LibraryPermission, MediaFacet, Title, User};
+use scryer_domain::{LibraryPermission, Title, User};
 use serde::{Deserialize, Serialize};
 
 use super::classify::TitleLocationClass;
@@ -705,7 +705,7 @@ impl AppUseCase {
             .await?;
         self.require_library_permission(actor, &item.library_id, LibraryPermission::ManageTitles)
             .await?;
-        if item.facet != MediaFacet::Movie
+        if crate::facet_definition(&item.facet).has_episodes
             || item.status != PendingImportStatus::Pending
             || item.reason_code
                 != crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER

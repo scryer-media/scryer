@@ -821,7 +821,9 @@ async fn page_read(
         return title_window(datastore, request).await;
     }
     // Every file of a movie library is its movie's.
-    if request.filter.unassigned_only && request.scope.facet == MediaFacet::Movie {
+    if request.filter.unassigned_only
+        && !scryer_application::facet_definition(&request.scope.facet).has_episodes
+    {
         return Ok(None);
     }
     // PostgreSQL picks which table such a page starts from by itself.

@@ -343,3 +343,27 @@ fn imdb_charts_can_be_followed_but_imdb_lists_cannot() {
         "an IMDb list is refused: {list:?}"
     );
 }
+
+#[test]
+fn each_facet_keeps_its_list_kind_and_the_gateway_words_for_it() {
+    use crate::lists::gateway::gateway_kind;
+    for (facet, kind, word) in [
+        (MediaFacet::Movie, ListMediaKind::Movie, "movie"),
+        (MediaFacet::Series, ListMediaKind::Series, "series"),
+        (MediaFacet::Anime, ListMediaKind::Anime, "anime"),
+    ] {
+        assert_eq!(list_kind_of(&facet), kind);
+        assert_eq!(facet_of(kind), facet);
+        assert_eq!(gateway_kind(&facet), word);
+    }
+    let words = [" Movie ", "tv", "SHOW", "series", "anime", "book", "movie"].map(String::from);
+    assert_eq!(
+        gateway_kinds(&words),
+        [
+            ListMediaKind::Movie,
+            ListMediaKind::Series,
+            ListMediaKind::Anime
+        ],
+        "aliases fold together and an unknown word is dropped"
+    );
+}

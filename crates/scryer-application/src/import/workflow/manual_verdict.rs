@@ -127,8 +127,10 @@ pub async fn manual_import_verdicts(
         .release_evidence_json
         .as_deref()
         .and_then(|snapshot| scryer_codec::json::from_str::<ReleaseEvidence>(snapshot).ok());
-    let (Some(release_evidence), false) = (release_evidence, title.facet == MediaFacet::Movie)
-    else {
+    let (Some(release_evidence), true) = (
+        release_evidence,
+        crate::facet_definition(&title.facet).has_episodes,
+    ) else {
         return Ok(requests
             .into_iter()
             .map(|request| ManualImportVerdictRow::unknown(request.candidate_id, Vec::new()))

@@ -247,7 +247,7 @@ mod tests {
             status: TrackedDownloadStatus::Warning,
             status_messages: vec!["retry later".to_string().into()],
             title_id: Some("title-1".to_string()),
-            facet: Some("series".to_string()),
+            facet: crate::RecordedFacet::Known(scryer_domain::MediaFacet::Series),
             source_title: Some("Example.Release".to_string()),
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -872,7 +872,7 @@ mod tests {
             status: TrackedDownloadStatus::Ok,
             status_messages: Vec::new(),
             title_id: Some("title-1".to_string()),
-            facet: Some("series".to_string()),
+            facet: crate::RecordedFacet::Known(scryer_domain::MediaFacet::Series),
             source_title: None,
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -956,7 +956,7 @@ mod tests {
             status: TrackedDownloadStatus::Ok,
             status_messages: Vec::new(),
             title_id: Some("title-1".to_string()),
-            facet: Some("movie".to_string()),
+            facet: crate::RecordedFacet::Known(scryer_domain::MediaFacet::Movie),
             source_title: None,
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -1011,7 +1011,7 @@ mod tests {
             status: TrackedDownloadStatus::Warning,
             status_messages: vec!["needs manual import".to_string().into()],
             title_id: Some("title-1".to_string()),
-            facet: Some("series".to_string()),
+            facet: crate::RecordedFacet::Known(scryer_domain::MediaFacet::Series),
             source_title: None,
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -1115,7 +1115,7 @@ mod tests {
                 status: TrackedDownloadStatus::Warning,
                 status_messages: vec!["needs manual import".to_string().into()],
                 title_id: Some("title-1".to_string()),
-                facet: Some("series".to_string()),
+                facet: crate::RecordedFacet::Known(scryer_domain::MediaFacet::Series),
                 source_title: None,
                 indexer: None,
                 job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -1331,7 +1331,7 @@ mod tests {
             status: TrackedDownloadStatus::Ok,
             status_messages: Vec::new(),
             title_id: Some("title-1".to_string()),
-            facet: Some("movie".to_string()),
+            facet: crate::RecordedFacet::Known(scryer_domain::MediaFacet::Movie),
             source_title: None,
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -1734,6 +1734,27 @@ mod tests {
     }
 
     #[test]
+    fn manual_import_is_offered_the_way_the_facet_takes_files() {
+        for (facet, interactive, direct) in [
+            (Some("movie"), false, true),
+            (Some(" Movie "), false, true),
+            (Some("series"), true, false),
+            (Some(" ANIME "), true, false),
+            (Some("tv"), false, false),
+            (Some(""), false, false),
+            (None, false, false),
+        ] {
+            let mut blocked = item("job-facet", DownloadQueueState::Completed);
+            blocked.title_id = Some("title-1".to_string());
+            blocked.facet = facet.map(str::to_string);
+            blocked.tracked_state = Some(TrackedDownloadState::ImportBlocked);
+            let actions = derive_download_queue_import_actions(&blocked);
+            assert_eq!(actions.manual_import_interactive, interactive, "{facet:?}");
+            assert_eq!(actions.manual_import_direct, direct, "{facet:?}");
+        }
+    }
+
+    #[test]
     fn import_actions_follow_the_state_the_download_is_actually_in() {
         // A blocked series download offers the mapping dialog, plus the
         // tracked-state actions the activity row has always shown.
@@ -2029,7 +2050,7 @@ mod tests {
             status: TrackedDownloadStatus::Ok,
             status_messages: Vec::new(),
             title_id: Some("title-1".to_string()),
-            facet: Some("movie".to_string()),
+            facet: crate::RecordedFacet::Known(scryer_domain::MediaFacet::Movie),
             source_title: Some("Ironclad.1997.2160p.UHD.BluRay.x265-GRP".to_string()),
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,

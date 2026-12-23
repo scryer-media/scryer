@@ -556,7 +556,9 @@ export function CalendarEventHoverCard({
     ? "MOVIE"
     : episode.titleFacet === "anime"
       ? "ANIME"
-      : "SERIES";
+      : episode.titleFacet === "series"
+        ? "SERIES"
+        : "neutral";
   const gap = 12;
   const viewportPadding = 12;
   const width = Math.min(
@@ -624,11 +626,13 @@ export function CalendarEventHoverCard({
       </div>
       <div className="fc-scryer-hover-card-copy">
         <div className="fc-scryer-hover-card-badges">
-          <span className="fc-scryer-hover-card-meta-badge">
-            {FACET_LABELS[episode.titleFacet]
-              ? t(FACET_LABELS[episode.titleFacet])
-              : episode.titleFacet}
-          </span>
+          {episode.titleFacet ? (
+            <span className="fc-scryer-hover-card-meta-badge">
+              {FACET_LABELS[episode.titleFacet]
+                ? t(FACET_LABELS[episode.titleFacet])
+                : episode.titleFacet}
+            </span>
+          ) : null}
           {badge ? (
             <span className="fc-scryer-hover-card-meta-badge">{badge}</span>
           ) : null}

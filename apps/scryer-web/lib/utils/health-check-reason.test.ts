@@ -25,6 +25,20 @@ test("a known reason is translated with its counts", () => {
   );
 });
 
+test("unreadable media types are translated with both counts", () => {
+  assert.equal(
+    healthCheckMessage(
+      {
+        reason: "CATALOG_FACET_UNREADABLE",
+        facts: { titles: 2, libraries: 1 },
+        message: "server sentence",
+      },
+      translate,
+    ),
+    'jobs.healthCheckReason.CATALOG_FACET_UNREADABLE:{"titles":2,"libraries":1}',
+  );
+});
+
 test("an unknown or missing reason shows the server sentence", () => {
   for (const reason of [undefined, null, "SOMETHING_NEW"]) {
     assert.equal(

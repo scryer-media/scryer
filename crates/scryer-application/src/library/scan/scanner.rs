@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use scryer_domain::{CanonicalMediaTag, ExternalId, MediaFacet, Title};
+use scryer_domain::{CanonicalMediaTag, ExternalId, Title};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::sync::mpsc;
@@ -130,7 +130,7 @@ pub struct MovieTitleRef {
 
 impl MovieTitleRef {
     pub fn from_title(title: &Title) -> Option<Self> {
-        if title.facet != MediaFacet::Movie {
+        if crate::facet_definition(&title.facet).metadata_entity != crate::MetadataEntity::Movie {
             return None;
         }
 
@@ -177,7 +177,7 @@ pub struct SeriesTitleRef {
 
 impl SeriesTitleRef {
     pub fn from_title(title: &Title) -> Option<Self> {
-        if title.facet == MediaFacet::Movie {
+        if crate::facet_definition(&title.facet).metadata_entity != crate::MetadataEntity::Series {
             return None;
         }
 
@@ -196,7 +196,10 @@ impl SeriesTitleRef {
                         && (!series_only
                             || external_id.kind.as_deref().is_none_or(|kind| {
                                 let kind = kind.trim();
-                                kind.is_empty() || kind.eq_ignore_ascii_case("series")
+                                kind.is_empty()
+                                    || kind.eq_ignore_ascii_case(
+                                        crate::MetadataEntity::Series.as_str(),
+                                    )
                             }))
                 })
                 .map(|external_id| external_id.value.trim())

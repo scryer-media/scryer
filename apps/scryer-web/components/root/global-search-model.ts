@@ -8,6 +8,7 @@ import { FACET_REGISTRY } from "../../lib/facets/registry.ts";
 import type { FacetDefinition } from "../../lib/facets/registry.ts";
 import {
   NO_HIDDEN_FACETS,
+  resolveFacetId,
   visibleFacets,
   type HiddenFacets,
 } from "../../lib/facets/visibility.ts";
@@ -116,10 +117,6 @@ export function toggleGlobalSearchFilterSelection(
     selected.add(key);
   }
   return normalizeGlobalSearchFilterSelection([...selected], availableTabs);
-}
-
-export function catalogFacetFromString(facet: string): Facet {
-  return facet === "MOVIE" ? "MOVIE" : facet === "ANIME" ? "ANIME" : "SERIES";
 }
 
 function filterKeyToFacet(key: GlobalSearchFilterKey): Facet | null {
@@ -283,7 +280,9 @@ export function buildCatalogSearchSections(
   // A title held by several libraries is one result, not one per library;
   // the card reads the other libraries from `buildCatalogLibraryMembers`.
   for (const title of dedupeCatalogResultsByIdentity(catalogSearchResults)) {
-    buckets[catalogFacetFromString(title.facet)].push(title);
+    // A title of a facet this build does not know belongs to no section.
+    const facet = resolveFacetId(title.facet);
+    if (facet) buckets[facet].push(title);
   }
   if (query) {
     for (const facet of FACET_REGISTRY) {
@@ -311,7 +310,7 @@ function catalogTitleExternalId(
  * listed under each section, since each section offers its own libraries.
  */
 export function catalogTitleIdentityKey(title: TitleRecord): string {
-  const facet = catalogFacetFromString(title.facet);
+  const facet = resolveFacetId(title.facet) ?? title.facet;
   const smgId = catalogTitleExternalId(title, "smg");
   if (smgId) {
     return `${facet}|smg:${smgId}`;

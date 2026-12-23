@@ -183,7 +183,7 @@ function calendarEpisodeForHistoryEvent(
     libraryId: libraryName ?? "Scryer",
     libraryName,
     titleName: historyEventTitleLabel(event),
-    titleFacet: details.facet?.toLowerCase() ?? "series",
+    titleFacet: details.facet?.toLowerCase() ?? "",
     seasonNumber: null,
     episodeNumber: null,
     episodeTitle: episodeLabel ?? null,

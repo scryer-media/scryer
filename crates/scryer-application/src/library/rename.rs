@@ -27,11 +27,15 @@ use crate::media::release_labels::resolve_release_labels_from_analysis;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{
     AppError, AppResult, AppUseCase, ClientJobLocator, CollectionUpdate,
-    DEFAULT_FOLDER_TEMPLATE_ANIME, DEFAULT_FOLDER_TEMPLATE_MOVIE, DEFAULT_FOLDER_TEMPLATE_SERIES,
-    DEFAULT_SEASON_FOLDER_TEMPLATE, DEFAULT_SPECIALS_FOLDER_TEMPLATE, FOLDER_TEMPLATE_KEY,
-    ParsedEpisodeMetadata, ParsedReleaseMetadata, SEASON_FOLDER_TEMPLATE_KEY,
-    SPECIALS_FOLDER_TEMPLATE_KEY, TitleMediaFile, parse_release_metadata,
+    DEFAULT_FOLDER_TEMPLATE_MOVIE, DEFAULT_SEASON_FOLDER_TEMPLATE,
+    DEFAULT_SPECIALS_FOLDER_TEMPLATE, FOLDER_TEMPLATE_KEY, ParsedEpisodeMetadata,
+    ParsedReleaseMetadata, SEASON_FOLDER_TEMPLATE_KEY, SPECIALS_FOLDER_TEMPLATE_KEY,
+    TitleMediaFile, parse_release_metadata,
 };
+
+/// Every library root's path, read when a check first needs it and then shared
+/// by the checks of one plan.
+type ProtectedRoots = tokio::sync::OnceCell<Vec<String>>;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -416,6 +420,30 @@ pub const RENAME_COMPANION_MOVE: &str = "rename_companion_move";
 /// The title holds a file under an added quality profile, and the names of
 /// its quality profiles could not be read, so its files keep their names.
 pub const RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE: &str = "quality_profile_names_unavailable";
+
+/// Why a planned item keeps its current name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RenameSkipReason {
+    /// The file holds an episode of a type this version does not know.
+    EpisodeTypeUnknown,
+}
+
+impl RenameSkipReason {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::EpisodeTypeUnknown => "RENAME_EPISODE_TYPE_UNKNOWN",
+        }
+    }
+
+    /// The reason a code names; `None` for one this version does not know.
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "RENAME_EPISODE_TYPE_UNKNOWN" => Some(Self::EpisodeTypeUnknown),
+            _ => None,
+        }
+    }
+}
+
 /// Applied media-file paths recorded per write transaction.
 const RENAME_PATH_WRITE_CHUNK: usize = 500;
 const GENERATED_COMPONENT_MAX_BYTES: usize = 240;
@@ -2219,8 +2247,9 @@ impl AppUseCase {
     /// A folder-renaming plan moves every tracked file out of the old title (or
     /// season) folder and leaves the husk behind (#224). Only directories that
     /// are genuinely empty and strictly *inside* a configured library root are
-    /// removed — never a root itself, and never a directory still holding
-    /// anything this rename did not move. Nothing in or under `kept_folders`
+    /// removed — never a root itself, that of a library whose facet cannot be
+    /// read included, and never a directory still holding anything this rename
+    /// did not move. Nothing in or under `kept_folders`
     /// is removed.
     async fn remove_emptied_rename_source_folders(
         &self,
@@ -2241,6 +2270,17 @@ impl AppUseCase {
         if roots.is_empty() {
             return;
         }
+        // Wider than the roots above, and only ever a reason to keep a folder.
+        let protected_roots = match self.all_library_root_paths().await {
+            Ok(paths) => paths
+                .iter()
+                .map(|path| crate::stored_paths::folder_path_identity_key(path))
+                .collect::<HashSet<_>>(),
+            Err(error) => {
+                warn!(error = %error, "skipping rename source-folder cleanup: protected roots unavailable");
+                return;
+            }
+        };
 
         let mut directories = BTreeSet::new();
         for item in items {
@@ -2269,6 +2309,12 @@ impl AppUseCase {
             let mut current = stored_path_to_path_buf(&directory);
             loop {
                 if !path_is_inside_any_library_root(&current, &roots) {
+                    break;
+                }
+                // One root can sit inside another, and so inside a title folder.
+                if protected_roots.contains(&crate::stored_paths::folder_path_identity_key(
+                    &path_to_stored_string(&current),
+                )) {
                     break;
                 }
                 // The climb stops at the title folder: an operator's empty
@@ -2309,6 +2355,7 @@ impl AppUseCase {
     async fn preflight_rename_folder_ownership(&self, preview: &RenamePlan) -> AppResult<()> {
         self.preflight_rename_title_folder_overlap(preview).await?;
         let mut checked = HashSet::new();
+        let all_roots = ProtectedRoots::default();
         for item in &preview.items {
             if !matches!(
                 item.write_action,
@@ -2328,7 +2375,7 @@ impl AppUseCase {
                 continue;
             };
             if let Some(violation) = self
-                .rename_title_folder_root_violation(&title, folder_path)
+                .rename_title_folder_root_violation(&title, folder_path, &all_roots)
                 .await?
             {
                 return Err(AppError::validation_refused(
@@ -2381,14 +2428,9 @@ impl AppUseCase {
         // its titles.
         let context = rename_overlap::current_rename_overlap_context();
         let recorded = context.recorded_title_folders(self, &preview.facet).await?;
-        let roots = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
+        let roots = self.all_library_root_paths().await?;
         let spellings = context
-            .comparison_spellings(&preview.title_folders, &recorded, roots)
+            .comparison_spellings(&preview.title_folders, &recorded, roots.clone())
             .await;
         let recorded_folders = |include: &dyn Fn(&str) -> bool| {
             recorded
@@ -2449,6 +2491,7 @@ impl AppUseCase {
                         .rename_title_folder_root_violation_in_library(
                             library_id,
                             &claim.folder.folder_path,
+                            &roots,
                         )
                         .await?
                         .is_some()
@@ -2581,9 +2624,17 @@ impl AppUseCase {
         &self,
         title: &Title,
         folder_path: &str,
+        all_roots: &ProtectedRoots,
     ) -> AppResult<Option<crate::title_folder_rules::TitleFolderRootViolation>> {
-        self.rename_title_folder_root_violation_in_library(&title.library_id, folder_path)
-            .await
+        let all_roots = all_roots
+            .get_or_try_init(|| self.all_library_root_paths())
+            .await?;
+        self.rename_title_folder_root_violation_in_library(
+            &title.library_id,
+            folder_path,
+            all_roots,
+        )
+        .await
     }
 
     /// [`Self::rename_title_folder_root_violation`] for a title of the library
@@ -2592,13 +2643,8 @@ impl AppUseCase {
         &self,
         library_id: &str,
         folder_path: &str,
+        all_roots: &[String],
     ) -> AppResult<Option<crate::title_folder_rules::TitleFolderRootViolation>> {
-        let all_roots = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
         let mut library_roots = self
             .services
             .catalog
@@ -2624,7 +2670,7 @@ impl AppUseCase {
         Ok(crate::title_folder_rules::title_folder_root_violation(
             folder_path,
             &library_roots,
-            &all_roots,
+            all_roots,
         ))
     }
 
@@ -2710,7 +2756,10 @@ impl AppUseCase {
         else {
             return Ok(());
         };
-        if !self.rename_folder_repair_applies(&title, planned).await? {
+        if !self
+            .rename_folder_repair_applies(&title, planned, &ProtectedRoots::default())
+            .await?
+        {
             return Ok(());
         }
         if let Some(owner) =
@@ -2720,7 +2769,7 @@ impl AppUseCase {
             warn!(
                 title_id = %title.id,
                 folder_path = %planned.folder_path,
-                owner_title_id = %owner.id,
+                owner_title_id = %owner.title_id,
                 "not repairing the title's folder record: another title owns the planned folder"
             );
             return Ok(());
@@ -2791,7 +2840,7 @@ impl AppUseCase {
             return Ok(());
         }
         if let Some(violation) = self
-            .rename_title_folder_root_violation(&title, folder_path)
+            .rename_title_folder_root_violation(&title, folder_path, &ProtectedRoots::default())
             .await?
         {
             warn!(
@@ -2849,7 +2898,7 @@ impl AppUseCase {
                 crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
                 format!(
                     "the renamed folder {folder_path} is owned by title {}; the previous folder is kept",
-                    owner.id
+                    owner.title_id
                 ),
             ));
         }
@@ -3421,6 +3470,7 @@ impl AppUseCase {
         let mut items = Vec::new();
         let mut title_folders = Vec::new();
         let mut folder_repairs = Vec::new();
+        let repair_roots = ProtectedRoots::default();
         let mut layout_checks = Vec::new();
         // A failed read costs only the titles that hold an added quality
         // profile's file; the rest plan as they always have.
@@ -3452,7 +3502,7 @@ impl AppUseCase {
             // A movie whose folder move would strand an Additional is blocked
             // here, per title, so the preview names it and applying leaves it
             // alone while the rest of the plan goes ahead.
-            if facet == MediaFacet::Movie
+            if crate::facet_definition(&facet).title_files == crate::TitleFiles::OnePrimary
                 && let Some(planned) = title_folder.as_ref()
                 && self
                     .additional_movie_folder_move_blocked(planned, &title_items)
@@ -3474,7 +3524,9 @@ impl AppUseCase {
                 && title_items
                     .iter()
                     .all(|item| item.write_action == RenameWriteAction::Noop)
-                && self.rename_folder_repair_applies(title, planned).await?
+                && self
+                    .rename_folder_repair_applies(title, planned, &repair_roots)
+                    .await?
             {
                 folder_repairs.push(planned.clone());
             }
@@ -3569,6 +3621,7 @@ impl AppUseCase {
         &self,
         title: &Title,
         planned: &RenamePlanTitleFolder,
+        all_roots: &ProtectedRoots,
     ) -> AppResult<bool> {
         let Some(recorded) = title
             .folder_path
@@ -3584,14 +3637,14 @@ impl AppUseCase {
             return Ok(false);
         }
         if self
-            .rename_title_folder_root_violation(title, recorded)
+            .rename_title_folder_root_violation(title, recorded, all_roots)
             .await?
             .is_none()
         {
             return Ok(false);
         }
         if self
-            .rename_title_folder_root_violation(title, &planned.folder_path)
+            .rename_title_folder_root_violation(title, &planned.folder_path, all_roots)
             .await?
             .is_some()
         {
@@ -3726,7 +3779,7 @@ impl AppUseCase {
                 let mut items = rename_items_outside_library_roots(
                     &all_media_files
                         .into_iter()
-                        .filter(|file| title.facet != MediaFacet::Movie || file.role.is_primary())
+                        .filter(|file| rename_plans_file(&title.facet, file.role))
                         .collect::<Vec<_>>(),
                 );
                 for item in &mut items {
@@ -3746,7 +3799,7 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         let media_files = all_media_files
             .iter()
-            .filter(|file| title.facet != MediaFacet::Movie || file.role.is_primary())
+            .filter(|file| rename_plans_file(&title.facet, file.role))
             .cloned()
             .collect::<Vec<_>>();
         if let Some(error) = rendering_error {
@@ -3781,15 +3834,14 @@ impl AppUseCase {
                 title.year,
             )),
         };
-        let mut episodes = match title.facet {
-            MediaFacet::Movie => Vec::new(),
-            MediaFacet::Series | MediaFacet::Anime => {
-                self.services
-                    .catalog
-                    .shows
-                    .list_episodes_for_title(&title.id)
-                    .await?
-            }
+        let mut episodes = if crate::facet_definition(&title.facet).has_episodes {
+            self.services
+                .catalog
+                .shows
+                .list_episodes_for_title(&title.id)
+                .await?
+        } else {
+            Vec::new()
         };
         // A numbering switch plans against the layout it would write.
         if let Some(proposed) = proposed_layouts {
@@ -3820,8 +3872,8 @@ impl AppUseCase {
             let settings = settings.clone();
             let mut owned_planning = std::mem::take(planning);
             let (built, returned_planning) = tokio::task::spawn_blocking(move || {
-                let items = match title.facet.clone() {
-                    MediaFacet::Movie => {
+                let items = match crate::facet_definition(&title.facet).title_files {
+                    crate::TitleFiles::OnePrimary => {
                         let mut options = MovieRenamePlanOptions {
                             media_root: &media_root,
                             folder_template: &settings.folder_template,
@@ -3837,7 +3889,7 @@ impl AppUseCase {
                             &mut options,
                         )
                     }
-                    MediaFacet::Series | MediaFacet::Anime => {
+                    crate::TitleFiles::OnePerEpisode => {
                         build_series_rename_plan_items_from_media_files(
                             &title,
                             use_season_folders,
@@ -4183,7 +4235,7 @@ impl AppUseCase {
     /// Preview already marks such a title's moving items blocked, so this only
     /// refuses a plan that predates an Additional appearing outside the folder.
     async fn preflight_additional_movie_folder_moves(&self, plan: &RenamePlan) -> AppResult<()> {
-        if plan.facet != MediaFacet::Movie {
+        if crate::facet_definition(&plan.facet).title_files != crate::TitleFiles::OnePrimary {
             return Ok(());
         }
         let moving_paths = rename_items_moving_to_another_folder(&plan.items);
@@ -4348,12 +4400,10 @@ impl AppUseCase {
     }
 
     async fn read_folder_template(&self, facet_settings: RenameFacetSettings) -> AppResult<String> {
-        let default_template = match facet_settings.scope_id {
-            "movie" => DEFAULT_FOLDER_TEMPLATE_MOVIE,
-            "series" => DEFAULT_FOLDER_TEMPLATE_SERIES,
-            "anime" => DEFAULT_FOLDER_TEMPLATE_ANIME,
-            _ => DEFAULT_FOLDER_TEMPLATE_MOVIE,
-        };
+        let default_template = crate::facet_definition_by_id(facet_settings.scope_id)
+            .map_or(DEFAULT_FOLDER_TEMPLATE_MOVIE, |definition| {
+                definition.settings.default_folder_template
+            });
         Ok(normalize_title_folder_template_or_default(
             self.read_setting_string_value(FOLDER_TEMPLATE_KEY, Some(facet_settings.scope_id))
                 .await?,
@@ -6296,6 +6346,12 @@ fn is_supported_rename_template_token(token: &str) -> bool {
         .any(|(token_name, _)| *token_name == token)
 }
 
+/// Whether a rename plan of a title of the facet takes a file of the role. A
+/// title with one primary file renames only that one.
+fn rename_plans_file(facet: &MediaFacet, role: crate::MediaFileRole) -> bool {
+    crate::facet_definition(facet).title_files != crate::TitleFiles::OnePrimary || role.is_primary()
+}
+
 fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet) -> bool {
     let common = matches!(
         token,
@@ -6322,9 +6378,9 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
 
     common
         || matches!(token, "title_with_article" | "title_first_character")
-        || match facet {
-            MediaFacet::Movie => token == "edition",
-            MediaFacet::Series | MediaFacet::Anime => matches!(
+        || match crate::facet_definition(facet).naming {
+            crate::NamingFamily::Edition => token == "edition",
+            crate::NamingFamily::Episode => matches!(
                 token,
                 "season"
                     | "season_order"
@@ -6716,7 +6772,7 @@ pub(crate) fn title_rename_tokens(
     extension: &str,
 ) -> (BTreeMap<String, String>, String) {
     let (split_title, year_token) = split_title_and_year_hint(&title.name);
-    let title_token = if title.facet == MediaFacet::Movie {
+    let title_token = if crate::facet_definition(&title.facet).title_token_drops_year {
         split_title
     } else {
         title.name.trim().to_string()
@@ -7269,6 +7325,23 @@ fn build_series_media_file_rename_plan_item(
         media_file_id: Some(source.file.id.clone()),
         series_movie_link_ids: source.file.series_movie_link_ids.clone(),
     };
+    if source.episode_ids.iter().any(|id| {
+        episodes_by_id
+            .get(id)
+            .is_some_and(|episode| !episode.episode_type.is_known())
+    }) {
+        return rename_plan_item(
+            source_item_ids,
+            source.file.file_path.clone(),
+            None,
+            None,
+            false,
+            RenameSkipReason::EpisodeTypeUnknown.as_str(),
+            RenameWriteAction::Skip,
+            u64::try_from(source.file.size_bytes).ok(),
+            None,
+        );
+    }
     let source_file = match prepare_rename_plan_source(
         source_item_ids.clone(),
         Some(source.file.file_path.clone()),

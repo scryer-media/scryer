@@ -966,6 +966,8 @@ const ru: LocaleDictionary = {
     "Загрузок, архивы которых не удалось распаковать ни с одной попытки: {{blocked}}; повторите их импорт",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Объектов в папках .scry-ex корней библиотек, созданных не Scryer и оставленных на месте: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Тайтлов: {{titles}}, библиотек: {{libraries}} с типом медиа, который эта версия Scryer не может прочитать. Для них ничего не выполняется, а их файлы остаются на месте.",
   "jobs.triggerSource.manual": "Вручную",
   "jobs.triggerSource.scheduledStartup": "Запуск по расписанию при старте",
   "jobs.triggerSource.scheduledInterval": "Запуск по интервалу",
@@ -2909,6 +2911,10 @@ const ru: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Отменить текущие изменения правила?",
   "settings.ruleConfirmDiscardDescription":
     "Все внесённые изменения будут потеряны.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "использует выведенное из эксплуатации поле input.release.guide_facts; обновите исходный код правила перед включением",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer отключил это правило по причине, неизвестной этой версии.",
   "settings.ruleDescription": "Описание",
   "settings.ruleRegoSource": "Исходный код Rego",
   "settings.ruleAppliedFacets": "Применяемые категории",
@@ -6697,6 +6703,8 @@ const ru: LocaleDictionary = {
     "Этот путь уже настроен как корень другой библиотеки.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Этот путь пересекается с пользовательской корзиной: он не должен содержать корзину или находиться внутри неё.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "У тайтла в одном из этих корней тип медиа, который эта версия Scryer не может прочитать, поэтому корень нельзя сменить.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Смена корня всегда перемещает файлы; вариант «файлы уже на месте» здесь не предлагается.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -9570,6 +9578,8 @@ const ru: LocaleDictionary = {
     "Эта папка уже является корневой папкой библиотеки. Оставьте существующую корневую папку вместо повторного добавления.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Для библиотеки требуется хотя бы одна корневая папка.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "У тайтла в этой библиотеке или корневой папке тип медиа, который эта версия Scryer не может прочитать, поэтому удаление невозможно.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Тайтл в удаляемой корневой папке занят перемещением или удалением. Повторите попытку после его завершения.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -9650,6 +9660,8 @@ const ru: LocaleDictionary = {
     "Файл назначения изменился во время сравнения. Источник сохранён; повторите попытку, когда файлы перестанут изменяться.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Копия в месте назначения больше не содержит данные, тождественность которых источнику была подтверждена при этом перемещении. Источник сохранён; повторите попытку, чтобы сравнить файлы заново.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "У тайтла в месте назначения тип медиа, который эта версия Scryer не может прочитать, поэтому переместить туда тайтлы нельзя.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "В месте назначения недостаточно свободного места для этого файла. Источник сохранён; освободите место и повторите попытку.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -10821,6 +10833,14 @@ const ru: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Эпизод не найден.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Для проверки правила сериала или аниме необходимо указать эпизод.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Не удаётся прочитать типы медиа, которыми ограничено это правило. Выберите его типы медиа, прежде чем включать правило.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Не удаётся прочитать теги, которыми ограничено это правило. Выберите его теги, прежде чем включать правило.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Эта версия Scryer не знает, когда применяется это правило, поэтому включить его нельзя.",
+  "error.reason.RULE_FACET_INVALID":
+    "Выберите для этого правила только типы медиа, известные Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Не удалось создать движок правил.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -10912,6 +10932,10 @@ const ru: LocaleDictionary = {
     "Количество голосов не может быть отрицательным.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Инфохеш должен состоять из 40 шестнадцатеричных цифр или 32 символов base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Выберите для этого скрипта только типы медиа, известные Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Не удаётся прочитать типы медиа, которыми ограничен этот скрипт. Выберите его типы медиа, прежде чем включать скрипт.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Недопустимое расписание скрипта.",
   "error.reason.SECURITY_ACCOUNT_NO_PASSWORD_SET":
     "Для учётной записи не установлен пароль.",
@@ -11366,6 +11390,10 @@ const ru: LocaleDictionary = {
     "Доступность фильмов по умолчанию должна быть одним из значений: announced, in_cinemas или released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Необходим идентификатор профиля задержки.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Не удаётся прочитать типы медиа, которыми ограничен этот профиль задержки. Выберите его типы медиа, прежде чем включать профиль.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Выберите для этого профиля задержки только типы медиа, известные Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Профиль задержки ссылается на неизвестную библиотеку.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -16081,6 +16109,8 @@ const ru: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Не удалось сохранить выбор профиля качества.",
   "qualityProfiles.title.useLibrary": "Использовать настройку библиотеки",
+  "rename.blocked.episodeTypeUnknown":
+    "Этот файл содержит эпизод типа, неизвестного этой версии Scryer, поэтому он сохраняет текущее имя.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Не удалось прочитать названия профилей качества этого тайтла, поэтому его файлы сохраняют текущие имена.",
   "settings.renameFunctionQualityProfileTitle": "Профиль качества",

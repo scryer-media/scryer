@@ -7,8 +7,10 @@ query RuleSet($id: ID!) {
     enabled
     priority
     appliedFacets
+    facetsUnreadable
     isManaged
     disabledReason
+    disabledReasonCode
     regoSource
   }
 }

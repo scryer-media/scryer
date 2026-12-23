@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
 use scryer_application::{
     AppError, AppResult, BackgroundIndexerSearchStrategyState, DownloadSourceKind, EstimatedCost,
-    ExpectedValueHint, HashDomain, IndexerClient, IndexerConfigRepository,
+    ExpectedValueHint, HashDomain, IndexerCategoryFamily, IndexerClient, IndexerConfigRepository,
     IndexerErrorClassification, IndexerErrorOperation, IndexerErrorRepository,
     IndexerFirstPageGate, IndexerFirstPageVerdict, IndexerPluginProvider, IndexerQueryOutcome,
     IndexerResponseAttributes, IndexerRoutingPlan, IndexerRssCatchUp, IndexerSearchCandidateWrite,
@@ -28,7 +28,8 @@ use scryer_application::{
     SchedulerLease, SchedulerOperation, SchedulerPluginKind, SchedulerSnapshot,
     SchedulerSnapshotEntry, SchedulerSnapshotFilter, SearchLearningContext, SearchMode,
     UpstreamScheduler, blake3_identity_hex, escalation_backoff::indexer_backoff_ladder,
-    indexer_search_eligibility, indexer_search_identity, rss_poll_is_due,
+    facet_definition_by_id, facet_definitions, indexer_search_eligibility, indexer_search_identity,
+    rss_poll_is_due,
 };
 use scryer_domain::{
     IndexerCapsSearchNode, IndexerCapsSnapshot, IndexerConfig, IndexerProviderCapabilities,
@@ -4143,6 +4144,18 @@ fn split_strategy_tiers(
     (primary, fallback)
 }
 
+/// Whether releases of the facet number episodes across the whole title.
+fn numbers_absolutely(facet: &str) -> bool {
+    facet_definition_by_id(facet).is_some_and(|definition| definition.uses_absolute_numbering)
+}
+
+/// Whether the facet's releases are also posted under a romanized name.
+fn is_posted_under_romanized_names(facet: &str) -> bool {
+    facet_definition_by_id(facet).is_some_and(|definition| {
+        definition.indexer_category_family == IndexerCategoryFamily::Anime
+    })
+}
+
 fn split_auto_strategy_tiers(
     facet: &str,
     strategies: Vec<SearchStrategy>,
@@ -4158,7 +4171,7 @@ fn split_auto_strategy_tiers(
     // running. Keeping a single strategy per tier would throw those query
     // forms away, so automatic anime search keeps the best strategy of every
     // numbering form in both tiers.
-    let keep_every_numbering_form = facet == "anime";
+    let keep_every_numbering_form = numbers_absolutely(facet);
 
     let mut primary_candidates = Vec::new();
     let mut fallback_candidates = Vec::new();
@@ -5996,12 +6009,7 @@ impl MultiIndexerSearchClient {
     }
 
     fn default_newznab_categories_for_facet(facet: &str) -> Option<Vec<String>> {
-        let categories = match facet {
-            "movie" => &["2000"][..],
-            "series" => &["5000"][..],
-            "anime" => &["5070"][..],
-            _ => &[][..],
-        };
+        let categories = facet_definition_by_id(facet)?.default_indexer_categories;
         (!categories.is_empty()).then(|| {
             categories
                 .iter()
@@ -7031,7 +7039,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             .map(str::trim)
             .filter(|value| !value.is_empty())
         {
-            Some("movie") | Some("series") | Some("anime") => facet.unwrap(),
+            Some(value) if facet_definition_by_id(value).is_some() => facet.unwrap(),
             Some(other) => {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::ACQUISITION_SEARCH_FACET_UNSUPPORTED,
@@ -7052,7 +7060,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             .map(str::trim)
             .filter(|value| !value.is_empty())
         {
-            Some(value @ ("movie" | "series" | "anime")) => value.to_string(),
+            Some(value) if facet_definition_by_id(value).is_some() => value.to_string(),
             Some(other) => {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::ACQUISITION_ID_SEARCH_FACET_UNSUPPORTED,
@@ -8234,7 +8242,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                     series_name,
                 }));
 
-                if facet == "anime"
+                if is_posted_under_romanized_names(&facet)
                     && let Some(alias_query) =
                         preferred_anime_alias_query(strategy_query, &tagged_aliases)
                 {
@@ -10438,7 +10446,7 @@ fn build_strategies(p: &StrategyParams<'_>) -> Vec<SearchStrategy> {
             IdDispatchMode::LegacyAggregate | IdDispatchMode::Aggregate => eligible_ids.clone(),
             IdDispatchMode::QueryOnly => HashMap::new(),
         };
-        if id_facet == "anime" && !selected_ids.is_empty() {
+        if numbers_absolutely(id_facet) && !selected_ids.is_empty() {
             if let Some(absolute_episode) = structured_absolute_episode {
                 strategies.push(SearchStrategy {
                     request_query: String::new(),
@@ -10511,7 +10519,7 @@ fn build_strategies(p: &StrategyParams<'_>) -> Vec<SearchStrategy> {
     // the text query without adding coordinates from a different numbering.
     let dashed_anime_title = query
         .rsplit_once(" - ")
-        .filter(|_| query_facet == "anime")
+        .filter(|_| numbers_absolutely(query_facet))
         .and_then(|(title, number)| {
             let (title, number) = (title.trim(), number.trim());
             (!title.is_empty()
@@ -10562,7 +10570,7 @@ fn build_strategies(p: &StrategyParams<'_>) -> Vec<SearchStrategy> {
         None
     } else if dashed_cour_name {
         Some(ANIME_COUR_NAME_TEXT_LABEL)
-    } else if query_facet == "anime"
+    } else if numbers_absolutely(query_facet)
         && (dashed_anime_episode || query_ends_with_absolute_number(query))
     {
         Some(ANIME_ABSOLUTE_TEXT_LABEL)
@@ -10674,20 +10682,29 @@ fn stored_caps_snapshot(config: &IndexerConfig) -> Option<IndexerCapsSnapshot> {
 fn supported_ids_from_caps_snapshot(
     snapshot: &IndexerCapsSnapshot,
 ) -> HashMap<String, Vec<String>> {
-    let mut supported_ids = HashMap::new();
+    facet_definitions()
+        .iter()
+        .filter_map(|definition| {
+            let (node, search_kind) =
+                caps_search_for_family(snapshot, definition.indexer_category_family);
+            let ids = actionable_ids_for_node(node, search_kind);
+            (!ids.is_empty()).then(|| (definition.id.to_string(), ids))
+        })
+        .collect()
+}
 
-    let movie_ids = actionable_ids_for_node(snapshot.movie_search.as_ref(), "movie");
-    if !movie_ids.is_empty() {
-        supported_ids.insert("movie".to_string(), movie_ids);
+/// The caps entry of the search function that serves a category family, and
+/// the kind of search it makes.
+fn caps_search_for_family(
+    snapshot: &IndexerCapsSnapshot,
+    family: IndexerCategoryFamily,
+) -> (Option<&IndexerCapsSearchNode>, &'static str) {
+    match family {
+        IndexerCategoryFamily::Movies => (snapshot.movie_search.as_ref(), "movie"),
+        IndexerCategoryFamily::Tv | IndexerCategoryFamily::Anime => {
+            (snapshot.tv_search.as_ref(), "tv")
+        }
     }
-
-    let tv_ids = actionable_ids_for_node(snapshot.tv_search.as_ref(), "tv");
-    if !tv_ids.is_empty() {
-        supported_ids.insert("series".to_string(), tv_ids.clone());
-        supported_ids.insert("anime".to_string(), tv_ids);
-    }
-
-    supported_ids
 }
 
 fn supported_external_ids_from_caps_snapshot(snapshot: &IndexerCapsSnapshot) -> Vec<String> {
@@ -10809,11 +10826,11 @@ fn node_supports_param(node: Option<&IndexerCapsSearchNode>, param: &str) -> boo
 }
 
 fn caps_snapshot_has_facet_query(snapshot: &IndexerCapsSnapshot, facet: &str) -> bool {
-    match facet {
-        "movie" => node_supports_param(snapshot.movie_search.as_ref(), "q"),
-        "series" | "anime" => node_supports_param(snapshot.tv_search.as_ref(), "q"),
-        _ => false,
-    }
+    let Some(definition) = facet_definition_by_id(facet) else {
+        return false;
+    };
+    let (node, _) = caps_search_for_family(snapshot, definition.indexer_category_family);
+    node_supports_param(node, "q")
 }
 
 fn caps_snapshot_has_generic_query(snapshot: &IndexerCapsSnapshot) -> bool {
@@ -24736,6 +24753,94 @@ mod tests {
             true,
             &fallback
         ));
+    }
+
+    #[test]
+    fn each_facet_keeps_its_search_answers() {
+        let node = |params: &[&str]| {
+            Some(IndexerCapsSearchNode {
+                available: true,
+                supported_params: params.iter().map(|param| (*param).to_string()).collect(),
+                ..Default::default()
+            })
+        };
+        let movies_only = IndexerCapsSnapshot {
+            movie_search: node(&["q"]),
+            tv_search: node(&["season"]),
+            ..Default::default()
+        };
+        let tv_only = IndexerCapsSnapshot {
+            movie_search: node(&["imdbid"]),
+            tv_search: node(&["q"]),
+            ..Default::default()
+        };
+        // Facet, numbered across the title, romanized names, movie search, TV search.
+        for (facet, absolute, romanized, movie, tv) in [
+            ("movie", false, false, true, false),
+            ("series", false, false, false, true),
+            ("anime", true, true, false, true),
+            ("Anime", false, false, false, false),
+            ("other", false, false, false, false),
+        ] {
+            assert_eq!(numbers_absolutely(facet), absolute, "{facet}");
+            assert_eq!(is_posted_under_romanized_names(facet), romanized, "{facet}");
+            assert_eq!(
+                caps_snapshot_has_facet_query(&movies_only, facet),
+                movie,
+                "{facet}"
+            );
+            assert_eq!(
+                caps_snapshot_has_facet_query(&tv_only, facet),
+                tv,
+                "{facet}"
+            );
+        }
+    }
+
+    #[test]
+    fn each_facet_keeps_the_ids_its_search_function_takes() {
+        let node = |params: &[&str]| {
+            Some(IndexerCapsSearchNode {
+                available: true,
+                supported_params: params.iter().map(|param| (*param).to_string()).collect(),
+                ..Default::default()
+            })
+        };
+        let snapshot = IndexerCapsSnapshot {
+            movie_search: node(&["imdbid", "tmdbid"]),
+            tv_search: node(&["imdbid", "tvdbid"]),
+            ..Default::default()
+        };
+        let ids = |ids: [&str; 2]| ids.map(str::to_string).to_vec();
+        assert_eq!(
+            supported_ids_from_caps_snapshot(&snapshot),
+            HashMap::from([
+                ("movie".to_string(), ids(["tmdb_id", "imdb_id"])),
+                ("series".to_string(), ids(["tvdb_id", "imdb_id"])),
+                ("anime".to_string(), ids(["tvdb_id", "imdb_id"])),
+            ])
+        );
+        assert!(supported_ids_from_caps_snapshot(&IndexerCapsSnapshot::default()).is_empty());
+    }
+
+    #[test]
+    fn each_facet_keeps_its_default_categories() {
+        for (facet, routed, direct) in [
+            ("movie", Some("2000"), Some("2000")),
+            ("series", Some("5000"), Some("5000")),
+            ("anime", Some("5070"), Some("5000")),
+            ("other", None, None),
+        ] {
+            let list = |category: Option<&str>| category.map(|value| vec![value.to_string()]);
+            assert_eq!(
+                MultiIndexerSearchClient::default_newznab_categories_for_facet(facet),
+                list(routed)
+            );
+            assert_eq!(
+                MultiIndexerSearchClient::direct_nab_default_search_categories(facet),
+                list(direct)
+            );
+        }
     }
 
     #[test]

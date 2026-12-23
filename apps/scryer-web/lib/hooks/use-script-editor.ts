@@ -50,6 +50,7 @@ function initialDraft(trigger: ScriptTriggerValue): PostProcessingScriptDraft {
     scriptContent: "",
     parkedScriptContent: "",
     appliedFacets: [],
+    facetsUnreadable: false,
     executionMode: "BLOCKING",
     timeoutSecs: 300,
     priority: 0,
@@ -87,6 +88,7 @@ function draftFromScript(
     scriptContent: record.scriptContent,
     parkedScriptContent: "",
     appliedFacets: record.appliedFacets,
+    facetsUnreadable: record.facetsUnreadable,
     executionMode: record.executionMode,
     timeoutSecs: record.timeoutSecs,
     priority: record.priority,
@@ -123,6 +125,7 @@ export function normalizePostProcessingScript(
           (facet): facet is string => typeof facet === "string",
         )
       : [],
+    facetsUnreadable: record.facetsUnreadable === true,
     executionMode:
       typeof record.executionMode === "string"
         ? record.executionMode
@@ -338,6 +341,10 @@ export function useScriptEditor(
                 scriptDraft.schedule ?? defaultScriptSchedule(),
               ),
               runOnStartup: scriptDraft.runOnStartup,
+              // Only sent to replace facets that cannot be read.
+              ...(scriptDraft.facetsUnreadable
+                ? { appliedFacets: scriptDraft.appliedFacets }
+                : {}),
             }
           : {
               appliedFacets: scriptDraft.appliedFacets,

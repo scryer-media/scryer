@@ -2399,6 +2399,8 @@ const zh_HK: LocaleDictionary = {
     "{{blocked}} 個下載每次嘗試都解壓縮失敗；請重試其導入以再試一次",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "媒體庫根目錄的 .scry-ex 資料夾中有 {{unmarked}} 個項目不是由 Scryer 建立，已保留原處",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "有 {{titles}} 個作品和 {{libraries}} 個媒體庫的媒體類型無法由此版本的 Scryer 讀取。Scryer 不會對其執行任何操作，其檔案保留原處。",
   "jobs.triggerSource.manual": "手動",
   "jobs.triggerSource.scheduledStartup": "計劃啓動",
   "jobs.triggerSource.scheduledInterval": "計劃間隔",
@@ -3617,6 +3619,10 @@ const zh_HK: LocaleDictionary = {
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "預設電影可用性必須是 announced、in_cinemas 或 released 之一。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED": "延遲設定檔 ID 為必填。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "無法讀取此延遲設定檔所限定的媒體類型。請先選擇其媒體類型，再啟用設定檔。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "請僅為此延遲設定檔選擇 Scryer 支援的媒體類型。",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "某個延遲設定檔指定了不明的媒體庫。",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND": "找不到延遲設定檔。",
@@ -5080,6 +5086,10 @@ const zh_HK: LocaleDictionary = {
   "settings.ruleApplyTemplate": "套用範本",
   "settings.ruleConfirmDiscardTitle": "放棄目前的規則編輯？",
   "settings.ruleConfirmDiscardDescription": "您目前的規則編輯內容將會遺失。",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "使用了已淘汰的 input.release.guide_facts；啟用前請更新規則原始碼",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer 因此版本無法識別的原因停用了此規則。",
   "settings.ruleDescription": "描述",
   "settings.ruleRegoSource": "Rego 源碼",
   "settings.ruleAppliedFacets": "適用類型",
@@ -8960,6 +8970,13 @@ const zh_HK: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "找不到該集。",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "測試劇集或動漫規則時必須選取集數。",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "無法讀取此規則所限定的媒體類型。請先選擇其媒體類型，再啟用規則。",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "無法讀取此規則所限定的標籤。請先選擇其標籤，再啟用規則。",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "此版本的 Scryer 不知道何時評估此規則，因此無法啟用。",
+  "error.reason.RULE_FACET_INVALID": "請僅為此規則選擇 Scryer 支援的媒體類型。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "無法建立規則引擎。",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
     "索引器語言過多，無法進行評分預覽。",
@@ -9034,6 +9051,10 @@ const zh_HK: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票數不能為負數。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "資訊雜湊必須是 40 位十六進位數字或 32 個 base32 字元。",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "請僅為此腳本選擇 Scryer 支援的媒體類型。",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "無法讀取此腳本所限定的媒體類型。請先選擇其媒體類型，再啟用腳本。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "指令碼排程無效。",
   "settings.requestRulesDefault":
     "沒有啟用任何規則時，擁有自動批准權限的成員所提出的請求會被批准，其他請求則等待審查。",
@@ -9731,6 +9752,8 @@ const zh_HK: LocaleDictionary = {
     "該路徑已被配置為另一個媒體庫的根目錄。",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "該路徑與自訂垃圾桶重疊：它既不能包含垃圾桶，也不能位於其中。",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "這些根目錄之一中有作品的媒體類型無法由此版本的 Scryer 讀取，因此無法更改根目錄。",
   "rootChange.refusal.root_change_mode_not_supported":
     "更改根目錄總是移動檔案；此處不提供“檔案已就位”。",
   "rootChange.refusal.root_consolidation_path_not_absolute": "請填寫絕對路徑。",
@@ -11649,6 +11672,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.LIBRARY_ROOT_ID_REQUIRED":
     "該資料夾已是此媒體庫的根目錄。請保留現有的根目錄，不要再次新增。",
   "error.reason.LIBRARY_ROOT_REQUIRED": "媒體庫至少需要一個根目錄。",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "此媒體庫或根目錄中有作品的媒體類型無法由此版本的 Scryer 讀取，因此無法移除。",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "要移除的根目錄下有作品正在移動或刪除。完成後請再試一次。",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING": "媒體庫掃描已在執行中。",
@@ -11719,6 +11744,8 @@ const zh_HK: LocaleDictionary = {
     "比較期間目的地已變更。已保留來源；請在檔案不再變動時再試一次。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "目的地副本已不再保有此次移動證實與來源相同的內容。已保留來源；請重試以再次比較檔案。",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "目的地中有作品的媒體類型無法由此版本的 Scryer 讀取，因此無法將作品移動到該處。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "目的地沒有足夠的可用空間存放此檔案。已保留來源；請釋出空間後再試一次。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -14330,6 +14357,8 @@ const zh_HK: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "已為此作品設定",
   "qualityProfiles.title.saveFailed": "無法儲存質素設定檔選擇。",
   "qualityProfiles.title.useLibrary": "使用媒體庫設定",
+  "rename.blocked.episodeTypeUnknown":
+    "此檔案包含此版本的 Scryer 無法識別其類型的集數，因此保留目前名稱。",
   "rename.blocked.qualityProfileNamesUnavailable":
     "無法讀取此作品的質素設定檔名稱，因此其檔案保留目前名稱。",
   "settings.renameFunctionQualityProfileTitle": "質素設定檔",

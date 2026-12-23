@@ -1739,6 +1739,8 @@ const ja: LocaleDictionary = {
     "そのフォルダーはすでにこのライブラリのルートです。再度追加せず、既存のルートをそのまま使用してください。",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "ライブラリには少なくとも 1 つのルートフォルダーが必要です。",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "このライブラリまたはルートには、このバージョンの Scryer では読み取れないメディアタイプのタイトルがあるため、削除できません。",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "削除するルートの下にあるタイトルが移動中または削除中です。完了してから再試行してください。",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1824,6 +1826,8 @@ const ja: LocaleDictionary = {
     "比較中に移動先が変更されました。ソースは保持されています。ファイルが変更されなくなってから再試行してください。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "移動先のコピーに、この移動でソースと同一であると確認した内容がなくなりました。ソースは保持されています。再試行してファイルを再度比較してください。",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "移動先に、このバージョンの Scryer では読み取れないメディアタイプのタイトルがあるため、タイトルを移動できません。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "移動先にこのファイルを保存する空き容量が不足しています。ソースは保持されています。移動先の空き容量を確保して再試行してください。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -3019,6 +3023,14 @@ const ja: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "エピソードが見つかりませんでした。",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "シリーズまたはアニメのルールをテストするにはエピソードが必要です。",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "このルールの対象となるメディアタイプを読み取れません。有効にする前に、メディアタイプを選択してください。",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "このルールの対象となるタグを読み取れません。有効にする前に、タグを選択してください。",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "このバージョンの Scryer では、このルールをいつ評価するかを判別できないため、有効にできません。",
+  "error.reason.RULE_FACET_INVALID":
+    "このルールには、Scryer が認識できるメディアタイプのみを選択してください。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "ルールエンジンの構築に失敗しました。",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3107,6 +3119,10 @@ const ja: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "投票数は負の値にできません。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "infohash は 16 進数 40 桁または base32 で 32 文字である必要があります。",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "このスクリプトには、Scryer が認識できるメディアタイプのみを選択してください。",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "このスクリプトの対象となるメディアタイプを読み取れません。有効にする前に、メディアタイプを選択してください。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "スクリプトのスケジュールが無効です。",
   "error.reason.STANDBY_NOT_FOUND": "この保存済み候補はもう存在しません。",
@@ -5684,6 +5700,8 @@ const ja: LocaleDictionary = {
     "{{blocked}} 件のダウンロードは毎回展開に失敗しました。もう一度試すにはインポートを再試行してください",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "ライブラリのルートの .scry-ex フォルダーにある {{unmarked}} 個の項目は Scryer が作成したものではないため、そのまま残しています",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "このバージョンの Scryer では読み取れないメディアタイプのタイトルが {{titles}} 件、ライブラリが {{libraries}} 件あります。これらには何も処理を行わず、ファイルはそのまま残しています。",
   "jobs.triggerSource.manual": "手動",
   "jobs.triggerSource.scheduledStartup": "起動時スケジュール",
   "jobs.triggerSource.scheduledInterval": "定期実行",
@@ -7135,6 +7153,10 @@ const ja: LocaleDictionary = {
     "映画の既定の利用可能性は announced、in_cinemas、released のいずれかにする必要があります。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "遅延プロファイル ID は必須です。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "この遅延プロファイルの対象となるメディアタイプを読み取れません。有効にする前に、メディアタイプを選択してください。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "この遅延プロファイルには、Scryer が認識できるメディアタイプのみを選択してください。",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "遅延プロファイルが不明なライブラリを指定しています。",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8628,6 +8650,10 @@ const ja: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "現在のルールの編集を破棄しますか？",
   "settings.ruleConfirmDiscardDescription":
     "現在のルールの編集内容は失われます。",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "廃止された input.release.guide_facts を使用しています。有効にする前にルールのソースを更新してください",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "このバージョンでは認識できない理由により、Scryer がこのルールを無効にしました。",
   "settings.ruleDescription": "説明",
   "settings.ruleRegoSource": "Regoソース",
   "settings.ruleAppliedFacets": "適用タイプ",
@@ -11957,6 +11983,8 @@ const ja: LocaleDictionary = {
     "そのパスは既に別のライブラリのルートとして設定されています。",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "そのパスはカスタムのごみ箱と重なっています。ごみ箱を含むパスや、ごみ箱の内側にあるパスは使用できません。",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "これらのルートのいずれかに、このバージョンの Scryer では読み取れないメディアタイプのタイトルがあるため、ルートを変更できません。",
   "rootChange.refusal.root_change_mode_not_supported":
     "ルートの変更では常にファイルを移動します。「ファイルはすでにそこにある」はここでは選べません。",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -15906,6 +15934,8 @@ const ja: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "品質プロファイルの選択を保存できませんでした。",
   "qualityProfiles.title.useLibrary": "ライブラリの設定を使用",
+  "rename.blocked.episodeTypeUnknown":
+    "このファイルには、このバージョンの Scryer が認識できない種類のエピソードが含まれているため、現在の名前のままです。",
   "rename.blocked.qualityProfileNamesUnavailable":
     "このタイトルの品質プロファイル名を読み取れなかったため、ファイルは現在の名前のままです。",
   "settings.renameFunctionQualityProfileTitle": "品質プロファイル",

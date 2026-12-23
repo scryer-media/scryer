@@ -515,7 +515,7 @@ impl AppUseCase {
             .map(|file| (file.id.clone(), file))
             .collect();
         let mut disqualified_file_ids = HashSet::new();
-        if title.facet == scryer_domain::MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             let mut owned: Vec<_> = files.into_values().collect();
             owned.sort_by(|left, right| left.id.cmp(&right.id));
             return Ok(owned);
@@ -799,7 +799,7 @@ impl AppUseCase {
             // the subject's current files must all be among them (below).
             Some(checkpoint) => checkpoint,
             None => {
-                let retention_inventory = if title.facet != scryer_domain::MediaFacet::Movie {
+                let retention_inventory = if crate::facet_definition(&title.facet).has_episodes {
                     Some(self.lifecycle_load_title_episode_inventory(title).await?)
                 } else {
                     None

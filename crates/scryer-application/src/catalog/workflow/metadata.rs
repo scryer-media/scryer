@@ -93,7 +93,7 @@ impl AppUseCase {
         let Some(title) = self.get_title(actor, title_id).await? else {
             return Ok(None);
         };
-        if title.facet != MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_release_windows {
             return Ok(None);
         }
         // The resolved threshold already includes the title's own, so the
@@ -143,7 +143,7 @@ impl AppUseCase {
             .await?;
         let title_ids = titles
             .into_iter()
-            .filter(|title| title.facet == MediaFacet::Movie)
+            .filter(|title| crate::facet_definition(&title.facet).has_release_windows)
             .map(|title| title.id)
             .collect::<Vec<_>>();
         if !title_ids.is_empty() {
@@ -438,7 +438,7 @@ impl AppUseCase {
         &self,
         title: &Title,
     ) -> AppResult<scryer_domain::EpisodeSkipPolicy> {
-        if title.facet != MediaFacet::Anime {
+        if !crate::facet_definition(&title.facet).has_filler_policies {
             return Ok(scryer_domain::EpisodeSkipPolicy::NONE);
         }
         Ok(scryer_domain::EpisodeSkipPolicy {
@@ -453,7 +453,7 @@ impl AppUseCase {
         own_policy: Option<&'static str>,
         setting_key: &str,
     ) -> AppResult<Option<String>> {
-        if title.facet != MediaFacet::Anime {
+        if !crate::facet_definition(&title.facet).has_filler_policies {
             return Ok(None);
         }
         Ok(Some(match own_policy {
@@ -590,7 +590,7 @@ impl AppUseCase {
     }
 
     pub(crate) async fn resolve_use_season_folders(&self, title: &Title) -> AppResult<bool> {
-        if !matches!(title.facet, MediaFacet::Series | MediaFacet::Anime) {
+        if !crate::facet_definition(&title.facet).has_episodes {
             return Ok(true);
         }
 
@@ -917,7 +917,7 @@ impl AppUseCase {
             }
         }
 
-        let numbering_changes = title.facet != MediaFacet::Movie
+        let numbering_changes = crate::facet_definition(&title.facet).has_episodes
             && settings
                 .as_ref()
                 .and_then(|settings| settings.library_numbering)
@@ -975,7 +975,7 @@ impl AppUseCase {
         // in line now rather than at some later hydration.
         let release_numbering = title.options.effective_release_numbering();
         let release_numbering_changed =
-            title.facet != MediaFacet::Movie && release_numbering != previous_release_numbering;
+            crate::facet_definition(&title.facet).has_episodes && release_numbering != previous_release_numbering;
         if release_numbering_changed {
             self.reconcile_numbering_bridge_after_setting_change(&title)
                 .await;
@@ -984,7 +984,7 @@ impl AppUseCase {
         // release numbering change above already queued a hydration unless
         // it pinned `official`, and that hydration writes the layout too.
         if !caller_writes_layout
-            && title.facet != MediaFacet::Movie
+            && crate::facet_definition(&title.facet).has_episodes
             && title.options.effective_library_numbering() != previous_library_numbering
             && let Err(error) = self
                 .reconcile_library_layout_after_setting_change(
@@ -1031,7 +1031,7 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
-        if title.facet != MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_release_windows {
             return Err(AppError::validation_refused(
                 crate::error_reasons::catalog::MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES,
                 "minimum availability is only valid for movie titles",
@@ -1129,7 +1129,7 @@ impl AppUseCase {
                     "This file does not hold that episode.",
                 )
             })?;
-        if title.facet != MediaFacet::Movie {
+        if crate::facet_definition(&title.facet).has_episodes {
             if let Some(episode_id) = selected_file.episode_id.as_deref() {
                 let additional_file_ids = media_files
                     .iter()
@@ -1261,8 +1261,8 @@ impl AppUseCase {
                 title_id,
             )
             .await?;
-        let (replacement_identity_ids, requested_movie_ref) = match existing_title.facet {
-            MediaFacet::Movie => {
+        let (replacement_identity_ids, requested_movie_ref) = match crate::facet_definition(&existing_title.facet).metadata_entity {
+            crate::MetadataEntity::Movie => {
                 if target_smg_id.is_some_and(|id| id <= 0) {
                     return Err(AppError::validation_refused(
                         crate::error_reasons::catalog::SMG_ID_OUT_OF_RANGE,
@@ -1351,7 +1351,7 @@ impl AppUseCase {
                     (identity_ids, Some(resolved_ref))
                 }
             }
-            MediaFacet::Series | MediaFacet::Anime => match (target_tvdb_id, target_smg_id) {
+            crate::MetadataEntity::Series => match (target_tvdb_id, target_smg_id) {
                 // A TVDB id keeps the rematch exactly as it always was.
                 (Some(tvdb_id), _) => (
                     vec![ExternalId::with_kind("tvdb", "series", tvdb_id.to_string())],
@@ -1465,7 +1465,8 @@ impl AppUseCase {
         let mut hydration_outcome = self
             .hydrate_titles_bulk(vec![HydrationTarget {
                 title: reset_title.clone(),
-                requested_tvdb_id: (reset_title.facet != MediaFacet::Movie)
+                requested_tvdb_id: (crate::facet_definition(&reset_title.facet).metadata_entity
+                    == crate::MetadataEntity::Series)
                     .then_some(target_tvdb_numeric)
                     .flatten(),
                 requested_movie_ref,

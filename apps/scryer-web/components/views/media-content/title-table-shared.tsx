@@ -562,16 +562,6 @@ export const VirtualizedTitleTableBody = React.forwardRef<
   );
 });
 
-export function resolveOverviewTargetView(view: string): ViewId {
-  if (view === "movies") {
-    return "movies";
-  }
-  if (view === "anime") {
-    return "anime";
-  }
-  return "series";
-}
-
 export function formatProfileLabel(
   value: string | null | undefined,
 ): string | null {

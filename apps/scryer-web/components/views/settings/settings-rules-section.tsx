@@ -97,6 +97,7 @@ import type { RuleBuilderSchemaStatus } from "@/lib/hooks/use-rule-builder-schem
 import { RuleEditorSurface } from "@/components/views/settings/rule-editor-surface";
 import type { RuleBuilderModel } from "@/lib/utils/rule-builder";
 import type { RuleEditorMode } from "@/lib/utils/rule-builder-mode";
+import { ruleDisabledReasonMessage } from "@/lib/utils/rule-disabled-reason";
 import { trashLocalePacks } from "@/lib/utils/trash-packs";
 import { productLogoUrl } from "@/components/setup/import/import-instance-pill";
 
@@ -751,6 +752,12 @@ export function SettingsRulesSection({
     panelProps: sidePanelProps,
     close: closeSidePanel,
   } = useRuleSidePanels<ScoringSidePanel>();
+  const editingRuleSet = ruleSetRecords.find(
+    (record) => record.id === editingRuleSetId,
+  );
+  const editingDisabledReason = editingRuleSet
+    ? ruleDisabledReasonMessage(editingRuleSet, t)
+    : null;
   const [isArrImportOpen, setIsArrImportOpen] = React.useState(false);
   // Held here rather than in the lazy dialog, so a connected import keeps its
   // run and refreshes the rule list even after the dialog closes.
@@ -982,9 +989,9 @@ export function SettingsRulesSection({
                           >
                             {record.name}
                           </span>
-                          {record.disabledReason ? (
+                          {ruleDisabledReasonMessage(record, t) ? (
                             <p className="mt-1 max-w-md text-sm font-normal text-amber-400">
-                              {record.disabledReason}
+                              {ruleDisabledReasonMessage(record, t)}
                             </p>
                           ) : null}
                           {record.isManaged && record.managedKey ? (
@@ -1000,7 +1007,11 @@ export function SettingsRulesSection({
                         <TableCell data-label={t("settings.ruleAppliedFacets")}>
                           <FacetTags
                             values={record.appliedFacets}
-                            emptyLabel={t("uiAttr.Global")}
+                            emptyLabel={
+                              record.disabledReasonCode === "FACETS_UNREADABLE"
+                                ? "—"
+                                : t("uiAttr.Global")
+                            }
                           />
                         </TableCell>
                         <TableCell
@@ -1127,18 +1138,12 @@ export function SettingsRulesSection({
                       className="space-y-3"
                       onSubmit={submitRuleSet}
                     >
-                      {ruleSetRecords.find(
-                        (record) => record.id === editingRuleSetId,
-                      )?.disabledReason ? (
+                      {editingDisabledReason ? (
                         <p
                           role="status"
                           className="rounded-md border border-amber-500/30 p-3 text-sm text-amber-400"
                         >
-                          {
-                            ruleSetRecords.find(
-                              (record) => record.id === editingRuleSetId,
-                            )?.disabledReason
-                          }
+                          {editingDisabledReason}
                         </p>
                       ) : null}
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

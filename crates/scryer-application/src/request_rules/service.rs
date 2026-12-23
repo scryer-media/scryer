@@ -1039,7 +1039,7 @@ impl AppUseCase {
         if let Some(first) = seasons.first()
             && !facets
                 .iter()
-                .any(|facet| !matches!(facet, MediaFacet::Movie))
+                .any(|facet| crate::facet_definition(facet).has_episodes)
         {
             diagnostics.push(ValidationDiagnostic {
                 code: RULE_MONITOR_SEASONS_UNSUPPORTED,
@@ -1355,11 +1355,7 @@ fn require_non_empty(value: &str, field: &str) -> AppResult<String> {
 /// sample's facts from its external identifiers, not its name, so the name only
 /// has to be something a rule reading `input.request.title` sees as a title.
 fn preview_sample_title(facet: &MediaFacet) -> String {
-    match facet {
-        MediaFacet::Movie => "Sample movie".to_string(),
-        MediaFacet::Series => "Sample series".to_string(),
-        MediaFacet::Anime => "Sample anime".to_string(),
-    }
+    format!("Sample {}", crate::facet_definition(facet).title_noun)
 }
 
 /// Validate a tag list a *human* supplied — an approver's override of the

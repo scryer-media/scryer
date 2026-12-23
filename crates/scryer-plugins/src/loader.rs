@@ -931,7 +931,10 @@ impl IndexerPluginProvider for WasmIndexerPluginProvider {
                 season_param: Some("season".into()),
                 episode_param: Some("ep".into()),
                 query_param: Some("q".into()),
-                supported_query_facets: vec!["movie".into(), "series".into(), "anime".into()],
+                supported_query_facets: scryer_application::facet_definitions()
+                    .iter()
+                    .map(|definition| definition.id.to_string())
+                    .collect(),
                 search: true,
                 imdb_search: true,
                 tvdb_search: true,
@@ -2710,7 +2713,7 @@ impl SubtitlePluginProvider for WasmSubtitlePluginProvider {
             name: loaded.descriptor.name.clone(),
             provider_type: provider.clone(),
             config_json: "{}".to_string(),
-            enabled_facets: Vec::new(),
+            enabled_facets: Default::default(),
             is_enabled: true,
             last_health_status: None,
             last_error: None,
@@ -5271,6 +5274,16 @@ mod tests {
             &descriptor("torrent_indexer"),
             PluginLoadSource::External { first_party: false }
         ));
+    }
+
+    #[test]
+    fn an_unloaded_indexer_is_assumed_to_answer_text_queries_for_every_facet() {
+        let capabilities =
+            WasmIndexerPluginProvider::empty().capabilities_for_provider("not-loaded");
+        assert_eq!(
+            capabilities.supported_query_facets,
+            ["movie", "series", "anime"]
+        );
     }
 
     #[test]

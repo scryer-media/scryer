@@ -30,9 +30,9 @@ use crate::{
     SubtitleSettings as AppSubtitleSettings, TitleMediaFile, parse_release_metadata,
 };
 use scryer_domain::{
-    AnimeNumberingBridge, ExternalSubtitleSourceKind, NumberingBridgeSource,
-    SubtitleBlocklistEntry, SubtitleDownload, SubtitleDownloadedEventData, SubtitleProviderConfig,
-    SubtitleSearchFailedEventData, Title, User,
+    AnimeNumberingBridge, ExternalSubtitleSourceKind, MediaFacet, NumberingBridgeSource,
+    StoredFacets, SubtitleBlocklistEntry, SubtitleDownload, SubtitleDownloadedEventData,
+    SubtitleProviderConfig, SubtitleSearchFailedEventData, Title, User,
 };
 use scryer_outbound_http::{DestinationKey, HostKey};
 use scryer_plugin_sdk::{
@@ -136,7 +136,7 @@ struct PluginSubtitleProviderAdapter {
     client: Arc<dyn SubtitleProviderClient>,
     config_id: String,
     provider_name: String,
-    enabled_facets: Vec<String>,
+    enabled_facets: StoredFacets,
     host_key: HostKey,
     destination_key: DestinationKey,
 }
@@ -1037,10 +1037,7 @@ fn provider_enabled_for_query_facet(
     let Some(query_facet) = query_facet.map(str::trim).filter(|value| !value.is_empty()) else {
         return true;
     };
-    provider
-        .enabled_facets
-        .iter()
-        .any(|facet| facet.eq_ignore_ascii_case(query_facet))
+    MediaFacet::parse(query_facet).is_some_and(|facet| provider.enabled_facets.names(&facet))
 }
 
 fn subtitle_provider_search_concurrency_limit() -> usize {
@@ -1664,8 +1661,7 @@ pub fn spawn_subtitle_search_for_file(
 }
 
 fn is_series_title(title: &scryer_domain::Title) -> bool {
-    title.facet == scryer_domain::MediaFacet::Series
-        || title.facet == scryer_domain::MediaFacet::Anime
+    crate::facet_definition(&title.facet).has_episodes
 }
 
 fn subtitle_media_kind(title: &scryer_domain::Title) -> SubtitleMediaKind {
@@ -3610,18 +3606,14 @@ async fn walk_due_subtitle_rows(
     let repo = app.services.workflow.subtitle_wanted.clone();
     let now = app.runtime.environment.now();
     let mut any_due = false;
-    for facet in [
-        scryer_domain::MediaFacet::Movie,
-        scryer_domain::MediaFacet::Series,
-        scryer_domain::MediaFacet::Anime,
-    ] {
-        if disabled_facets.contains(&facet) {
+    for definition in crate::facet_definitions() {
+        if disabled_facets.contains(&definition.facet) {
             continue;
         }
         let mut after: Option<crate::subtitles::missing::SubtitleMissingCursor> = None;
         loop {
             let rows = repo
-                .list_due_subtitle_missing(facet.as_str(), now, after.as_ref(), SUBTITLE_CYCLE_PAGE)
+                .list_due_subtitle_missing(definition.id, now, after.as_ref(), SUBTITLE_CYCLE_PAGE)
                 .await?;
             let Some(last) = rows.last() else {
                 break;

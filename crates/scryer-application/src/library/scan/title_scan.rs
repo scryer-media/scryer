@@ -25,7 +25,9 @@ fn hydration_source_for_scan_mode(
 ) -> crate::catalog_workflow::HydrationSource {
     match mode {
         LibraryScanMode::Full => crate::catalog_workflow::HydrationSource::LibraryScanFull,
-        LibraryScanMode::Additive => crate::catalog_workflow::HydrationSource::LibraryScanAdditive,
+        LibraryScanMode::Additive | LibraryScanMode::Unknown => {
+            crate::catalog_workflow::HydrationSource::LibraryScanAdditive
+        }
     }
 }
 
@@ -204,11 +206,9 @@ pub(super) async fn title_requires_scan_hydration(
     title: &Title,
     metadata_language: &str,
 ) -> AppResult<bool> {
-    let hydratable = match title.facet {
-        MediaFacet::Movie => crate::catalog_workflow::movie_title_ref(title).is_some(),
-        MediaFacet::Series | MediaFacet::Anime => {
-            crate::catalog_workflow::series_title_ref(title).is_some()
-        }
+    let hydratable = match crate::facet_definition(&title.facet).metadata_entity {
+        crate::MetadataEntity::Movie => crate::catalog_workflow::movie_title_ref(title).is_some(),
+        crate::MetadataEntity::Series => crate::catalog_workflow::series_title_ref(title).is_some(),
     };
     if !hydratable {
         return Ok(false);
@@ -1495,13 +1495,13 @@ pub(super) struct LibraryScanMediaAnalysisProfile {
 
 impl LibraryScanMediaAnalysisProfile {
     fn for_facet(facet: &MediaFacet) -> Self {
-        match facet {
-            MediaFacet::Movie => Self {
+        match crate::facet_definition(facet).title_files {
+            crate::TitleFiles::OnePrimary => Self {
                 title_group_concurrency: crate::LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY,
                 file_analysis_concurrency_per_title:
                     crate::LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK,
             },
-            MediaFacet::Series | MediaFacet::Anime => Self {
+            crate::TitleFiles::OnePerEpisode => Self {
                 title_group_concurrency:
                     crate::LIBRARY_SCAN_EPISODIC_TITLE_ANALYSIS_GROUP_CONCURRENCY,
                 file_analysis_concurrency_per_title:
@@ -2627,11 +2627,11 @@ async fn finalize_failed_title_scan_analysis(
 }
 
 fn title_scan_facet_plan(title: &Title) -> LibraryScanTitleFacetPlan {
-    match title.facet {
-        MediaFacet::Movie => {
+    match crate::facet_definition(&title.facet).title_files {
+        crate::TitleFiles::OnePrimary => {
             LibraryScanTitleFacetPlan::Movie(LibraryScanMovieCleanupContext::default())
         }
-        MediaFacet::Series | MediaFacet::Anime => LibraryScanTitleFacetPlan::Episodic,
+        crate::TitleFiles::OnePerEpisode => LibraryScanTitleFacetPlan::Episodic,
     }
 }
 
@@ -4433,7 +4433,7 @@ impl AppUseCase {
                 }
 
                 if mode != LibraryScanTitleWalkMode::FolderReconciliation
-                    && matches!(title.facet, MediaFacet::Series | MediaFacet::Anime)
+                    && crate::facet_definition(&title.facet).has_episodes
                     && let Some(use_season_folders) = layout_summary.inferred_use_season_folders()
                     && crate::import_workflow::season_folder_override(&title).is_none()
                     // A scan must not turn a layout observed under a previous
@@ -4591,7 +4591,7 @@ fn fresh_numbering_is_trustworthy(
     has_anime_numbering_bridge: bool,
     fresh_parse: &crate::library_filename_parser::LibraryFilenameParse,
 ) -> bool {
-    if *facet != MediaFacet::Anime || has_anime_numbering_bridge {
+    if !crate::facet_definition(facet).has_community_numbering || has_anime_numbering_bridge {
         return true;
     }
     let Some(identity) = fresh_parse.episode_identity.as_ref() else {
@@ -4676,6 +4676,53 @@ mod tests {
     use chrono::Utc;
     use scryer_domain::{Episode, ExternalId, MediaFacet, Title};
     use std::path::Path;
+
+    #[test]
+    fn only_a_movie_scan_plans_the_movie_cleanup() {
+        assert_eq!(
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime].map(|facet| {
+                let title = Title {
+                    facet,
+                    ..numeric_series_title()
+                };
+                matches!(
+                    title_scan_facet_plan(&title),
+                    LibraryScanTitleFacetPlan::Movie(_)
+                )
+            }),
+            [true, false, false]
+        );
+    }
+
+    #[test]
+    fn only_an_anime_season_needs_a_numbering_bridge_to_be_trusted() {
+        let parse = parse_library_filename(&LibraryFilenameParseInput {
+            path: Path::new("/library/Lantern Harbor/Lantern Harbor - S02E01.mkv"),
+            kind: LibraryEntryKind::File,
+            display_name: None,
+            library_root: Some(Path::new("/library")),
+            title: None,
+            facet: None,
+            collections: &[],
+            series_movie_links: &[],
+            episodes: &[],
+            existing_record: None,
+            anime_numbering_bridge: None,
+            mode: LibraryFilenameParseMode::TitleScan,
+            fallback_policy: LibraryFilenameFallbackPolicy::NeedReleaseMetadata,
+        });
+        let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+        assert_eq!(
+            facets
+                .clone()
+                .map(|facet| fresh_numbering_is_trustworthy(&facet, false, &parse)),
+            [true, true, false]
+        );
+        assert_eq!(
+            facets.map(|facet| fresh_numbering_is_trustworthy(&facet, true, &parse)),
+            [true, true, true]
+        );
+    }
 
     fn numeric_series_title() -> Title {
         Title {

@@ -2732,7 +2732,7 @@ impl PostProcessingScriptRepository for NullPostProcessingScriptRepository {
     }
     async fn list_enabled_for_facet(
         &self,
-        _facet: &str,
+        _facet: &scryer_domain::MediaFacet,
     ) -> AppResult<Vec<scryer_domain::PostProcessingScript>> {
         Ok(vec![])
     }
@@ -3931,17 +3931,17 @@ impl LibraryRepository for NullLibraryRepository {
     async fn list(&self, facet: Option<MediaFacet>) -> AppResult<Vec<Library>> {
         Ok(match facet {
             Some(facet) => vec![null_default_library(facet)],
-            None => [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
-                .into_iter()
-                .map(null_default_library)
+            None => crate::facet_definitions()
+                .iter()
+                .map(|definition| null_default_library(definition.facet.clone()))
                 .collect(),
         })
     }
 
     async fn get_by_id(&self, id: &str) -> AppResult<Option<Library>> {
-        Ok([MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
-            .into_iter()
-            .map(null_default_library)
+        Ok(crate::facet_definitions()
+            .iter()
+            .map(|definition| null_default_library(definition.facet.clone()))
             .find(|library| library.id == id))
     }
 
@@ -3980,6 +3980,13 @@ impl LibraryRepository for NullLibraryRepository {
     }
 
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    async fn unreadable_title_counts_by_root(
+        &self,
+        _library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
         Ok(std::collections::HashMap::new())
     }
 }

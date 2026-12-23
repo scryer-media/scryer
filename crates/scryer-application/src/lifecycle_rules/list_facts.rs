@@ -24,7 +24,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use chrono::{DateTime, Duration, Utc};
 use scryer_domain::{
-    ListMembership, ListScope, ListSubscription, ListSyncState, MediaFacet, MediaRequestOrigin,
+    ListMembership, ListScope, ListSubscription, ListSyncState, MediaRequestOrigin,
     MediaServerSignalKind, Title,
 };
 use scryer_rules::lifecycle::{
@@ -594,7 +594,7 @@ impl AppUseCase {
     ) -> EpisodeShapeLoad {
         let show_ids: Vec<String> = titles
             .iter()
-            .filter(|title| !matches!(title.facet, MediaFacet::Movie))
+            .filter(|title| crate::facet_definition(&title.facet).has_episodes)
             .map(|title| title.id.clone())
             .collect();
         let shapes = if show_ids.is_empty() {

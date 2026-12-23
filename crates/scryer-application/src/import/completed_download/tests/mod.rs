@@ -2108,7 +2108,7 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
         status: TrackedDownloadStatus::Ok,
         status_messages: vec![],
         title_id: Some(title_id.to_string()),
-        facet: Some(facet.to_string()),
+        facet: crate::RecordedFacet::from_stored(Some(facet.to_string())),
         source_title: Some(release_title.to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,

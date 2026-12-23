@@ -1739,6 +1739,8 @@ const es: LocaleDictionary = {
     "Esa carpeta ya es una raíz de esta biblioteca. Conserva la raíz existente en lugar de volver a añadirla.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Las bibliotecas requieren al menos una carpeta raíz.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Un título de esta biblioteca o raíz tiene un tipo de medio que esta versión de Scryer no puede leer, así que no se puede quitar.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Un título de una raíz que se está quitando está ocupado con un traslado o una eliminación. Inténtalo de nuevo cuando termine.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1825,6 +1827,8 @@ const es: LocaleDictionary = {
     "El destino cambió durante la comparación. Se conservó el origen; inténtalo de nuevo cuando los archivos dejen de cambiar.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "La copia de destino ya no contiene el contenido que este traslado comprobó idéntico al origen. Se conservó el origen; reintenta para volver a comparar los archivos.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Un título del destino tiene un tipo de medio que esta versión de Scryer no puede leer, así que no se pueden mover títulos allí.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "El destino no tiene suficiente espacio libre para este archivo. Se conservó el origen; libera espacio allí e inténtalo de nuevo.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -3016,6 +3020,14 @@ const es: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "No se encontró el episodio.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Se requiere un episodio al probar una regla de series o anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "No se pueden leer los tipos de contenido a los que se limita esta regla. Elige sus tipos de contenido antes de activarla.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "No se pueden leer las etiquetas a las que se limita esta regla. Elige sus etiquetas antes de activarla.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Esta versión de Scryer no sabe cuándo se evalúa esta regla, así que no se puede activar.",
+  "error.reason.RULE_FACET_INVALID":
+    "Elige para esta regla solo tipos de contenido que Scryer conozca.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "No se pudo construir el motor de reglas.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3107,6 +3119,10 @@ const es: LocaleDictionary = {
     "Los votos no pueden ser negativos.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "El info hash debe tener 40 dígitos hexadecimales o 32 caracteres base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Elige para este script solo tipos de contenido que Scryer conozca.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "No se pueden leer los tipos de contenido a los que se limita este script. Elige sus tipos de contenido antes de activarlo.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "La programación del script no es válida.",
   "error.reason.STANDBY_NOT_FOUND": "Este candidato guardado ya no existe.",
@@ -5713,6 +5729,8 @@ const es: LocaleDictionary = {
     "{{blocked}} descarga(s) no se pudieron extraer en ningún intento; reintenta su importación para volver a probar",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} elemento(s) de las carpetas .scry-ex de las raíces de biblioteca no los creó Scryer y se dejan en su sitio",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Títulos: {{titles}}, bibliotecas: {{libraries}} con un tipo de medio que esta versión de Scryer no puede leer. No se hace nada con ellos y sus archivos se dejan en su sitio.",
   "jobs.triggerSource.manual": "Manual",
   "jobs.triggerSource.scheduledStartup": "Inicio programado",
   "jobs.triggerSource.scheduledInterval": "Intervalo programado",
@@ -7217,6 +7235,10 @@ const es: LocaleDictionary = {
     "La disponibilidad predeterminada de películas debe ser announced, in_cinemas o released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Se requiere el id del perfil de retraso.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "No se pueden leer los tipos de contenido a los que se limita este perfil de retraso. Elige sus tipos de contenido antes de activarlo.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Elige para este perfil de retraso solo tipos de contenido que Scryer conozca.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Un perfil de retraso nombra una biblioteca desconocida.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8725,6 +8747,10 @@ const es: LocaleDictionary = {
     "¿Descartar las ediciones actuales de la regla?",
   "settings.ruleConfirmDiscardDescription":
     "Se perderán las ediciones actuales de la regla.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "usa el campo retirado input.release.guide_facts; actualiza el código fuente de la regla antes de activarla",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer desactivó esta regla por un motivo que esta versión no conoce.",
   "settings.ruleDescription": "Descripción",
   "settings.ruleRegoSource": "Código Rego",
   "settings.ruleAppliedFacets": "Tipos aplicados",
@@ -12149,6 +12175,8 @@ const es: LocaleDictionary = {
     "Esa ruta ya está configurada como raíz de otra biblioteca.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Esa ruta se superpone con la papelera de reciclaje personalizada: no puede contener la papelera ni estar dentro de ella.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Un título de una de estas raíces tiene un tipo de medio que esta versión de Scryer no puede leer, así que la raíz no se puede cambiar.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Un cambio de raíz siempre mueve los archivos; «los archivos ya están ahí» no se ofrece aquí.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -16184,6 +16212,8 @@ const es: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "No se pudo guardar la elección de perfil de calidad.",
   "qualityProfiles.title.useLibrary": "Usar el ajuste de la biblioteca",
+  "rename.blocked.episodeTypeUnknown":
+    "Este archivo contiene un episodio de un tipo que esta versión de Scryer no conoce, así que conserva su nombre actual.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "No se pudieron leer los nombres de los perfiles de calidad de este título, así que sus archivos conservan sus nombres actuales.",
   "settings.renameFunctionQualityProfileTitle": "Perfil de calidad",

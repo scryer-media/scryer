@@ -365,11 +365,20 @@ async fn an_entry_whose_original_path_belongs_to_another_title_is_quarantined() 
 /// series does not stand in for it.
 #[tokio::test]
 async fn a_series_entry_whose_replacement_row_is_gone_is_quarantined() {
+    an_episodic_entry_whose_replacement_row_is_gone_is_quarantined(MediaFacet::Series).await;
+}
+
+#[tokio::test]
+async fn an_anime_entry_whose_replacement_row_is_gone_is_quarantined() {
+    an_episodic_entry_whose_replacement_row_is_gone_is_quarantined(MediaFacet::Anime).await;
+}
+
+async fn an_episodic_entry_whose_replacement_row_is_gone_is_quarantined(facet: MediaFacet) {
     let fixture = UpgradeFixture::new().await;
     let series = Title {
         id: "synthetic-series".to_string(),
         name: "Lanternfall Series".to_string(),
-        facet: MediaFacet::Series,
+        facet,
         folder_path: Some(
             fixture
                 .root()

@@ -898,8 +898,8 @@ pub struct LocationOperationPayload {
     /// translation: `ownership_conflict`, `storage_error`,
     /// `verification_mismatch`, `stale_plan`, `merge_unavailable`,
     /// `catalog_write_failed`, `source_cleanup_failed`, `stranded`, `canceled`,
-    /// `abandoned`, or `root_unavailable`. Null while it is running or when it
-    /// finished.
+    /// `abandoned`, `root_unavailable`, or `root_holds_unreadable_titles`. Null
+    /// while it is running or when it finished.
     pub reason_code: Option<String>,
     /// The Activity job run this operation reports through, when it has one.
     pub job_run_id: Option<ID>,

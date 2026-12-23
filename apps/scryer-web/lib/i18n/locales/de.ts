@@ -1737,6 +1737,8 @@ const de: LocaleDictionary = {
     "Dieser Ordner ist bereits ein Stammordner dieser Bibliothek. Behalte den vorhandenen Stammordner, statt ihn erneut hinzuzufügen.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Bibliotheken benötigen mindestens einen Stammordner.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Ein Titel in dieser Bibliothek oder diesem Stammordner hat einen Medientyp, den diese Scryer-Version nicht lesen kann, daher ist das Entfernen nicht möglich.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Ein Titel unter einem zu entfernenden Stammordner wird gerade verschoben oder gelöscht. Versuche es erneut, wenn das abgeschlossen ist.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1823,6 +1825,8 @@ const de: LocaleDictionary = {
     "Das Ziel hat sich während des Vergleichs geändert. Die Quelle wurde behalten; versuche es erneut, wenn sich die Dateien nicht mehr ändern.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Die Kopie am Ziel enthält nicht mehr den Inhalt, den diese Verschiebung als identisch mit der Quelle nachgewiesen hat. Die Quelle wurde behalten; versuche es erneut, um die Dateien neu zu vergleichen.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Ein Titel am Ziel hat einen Medientyp, den diese Scryer-Version nicht lesen kann, daher können keine Titel dorthin verschoben werden.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Am Ziel ist nicht genug freier Speicher für diese Datei. Die Quelle wurde behalten; schaffe dort Platz und versuche es erneut.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -3021,6 +3025,14 @@ const de: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Die Folge wurde nicht gefunden.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Beim Testen einer Serien- oder Anime-Regel ist eine Folge erforderlich.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Die Medientypen, auf die diese Regel beschränkt ist, können nicht gelesen werden. Wähle ihre Medientypen, bevor du sie aktivierst.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Die Tags, auf die diese Regel beschränkt ist, können nicht gelesen werden. Wähle ihre Tags, bevor du sie aktivierst.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Diese Scryer-Version weiß nicht, wann diese Regel ausgewertet wird, daher kann sie nicht aktiviert werden.",
+  "error.reason.RULE_FACET_INVALID":
+    "Wähle für diese Regel nur Medientypen, die Scryer kennt.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Die Regel-Engine konnte nicht erstellt werden.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3110,6 +3122,10 @@ const de: LocaleDictionary = {
     "Stimmen dürfen nicht negativ sein.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Der Info-Hash muss aus 40 Hexadezimalziffern oder 32 Base32-Zeichen bestehen.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Wähle für dieses Skript nur Medientypen, die Scryer kennt.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Die Medientypen, auf die dieses Skript beschränkt ist, können nicht gelesen werden. Wähle seine Medientypen, bevor du es aktivierst.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Der Zeitplan des Skripts ist ungültig.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -5704,6 +5720,8 @@ const de: LocaleDictionary = {
     "{{blocked}} Download(s) konnten bei keinem Versuch entpackt werden; wiederhole ihren Import, um es erneut zu versuchen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} Element(e) in den .scry-ex-Ordnern der Bibliotheks-Stammordner stammen nicht von Scryer und bleiben unangetastet",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titel: {{titles}}, Bibliotheken: {{libraries}} mit einem Medientyp, den diese Scryer-Version nicht lesen kann. Für sie wird nichts ausgeführt, und ihre Dateien bleiben unangetastet.",
   "jobs.triggerSource.manual": "Manuell",
   "jobs.triggerSource.scheduledStartup": "Geplanter Start",
   "jobs.triggerSource.scheduledInterval": "Geplantes Intervall",
@@ -7182,6 +7200,10 @@ const de: LocaleDictionary = {
     "Die Standardverfügbarkeit für Filme muss announced, in_cinemas oder released sein.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Eine Verzögerungsprofil-ID ist erforderlich.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Die Medientypen, auf die dieses Verzögerungsprofil beschränkt ist, können nicht gelesen werden. Wähle seine Medientypen, bevor du es aktivierst.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Wähle für dieses Verzögerungsprofil nur Medientypen, die Scryer kennt.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Ein Verzögerungsprofil nennt eine unbekannte Bibliothek.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8699,6 +8721,10 @@ const de: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Aktuelle Regeländerungen verwerfen?",
   "settings.ruleConfirmDiscardDescription":
     "Deine aktuellen Regeländerungen gehen verloren.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "verwendet das ausgemusterte Feld input.release.guide_facts; den Quelltext der Regel vor dem Aktivieren anpassen",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer hat diese Regel aus einem Grund deaktiviert, den diese Version nicht kennt.",
   "settings.ruleDescription": "Beschreibung",
   "settings.ruleRegoSource": "Rego-Quellcode",
   "settings.ruleAppliedFacets": "Angewandte Typen",
@@ -12091,6 +12117,8 @@ const de: LocaleDictionary = {
     "Dieser Pfad ist bereits als Stammordner einer anderen Bibliothek konfiguriert.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Dieser Pfad überschneidet sich mit dem benutzerdefinierten Papierkorb: Er darf den Papierkorb weder enthalten noch darin liegen.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Ein Titel in einem dieser Stammordner hat einen Medientyp, den diese Scryer-Version nicht lesen kann, daher kann der Stammordner nicht geändert werden.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Bei einem Stammordnerwechsel werden die Dateien immer verschoben; „Dateien sind bereits dort“ wird hier nicht angeboten.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -16127,6 +16155,8 @@ const de: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Die Wahl des Qualitätsprofils konnte nicht gespeichert werden.",
   "qualityProfiles.title.useLibrary": "Bibliothekseinstellung verwenden",
+  "rename.blocked.episodeTypeUnknown":
+    "Diese Datei enthält eine Folge eines Typs, den diese Scryer-Version nicht kennt, daher behält sie ihren aktuellen Namen.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Die Namen der Qualitätsprofile dieses Titels konnten nicht gelesen werden, daher behalten seine Dateien ihre aktuellen Namen.",
   "settings.renameFunctionQualityProfileTitle": "Qualitätsprofil",

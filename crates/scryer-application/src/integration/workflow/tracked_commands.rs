@@ -297,8 +297,8 @@ fn apply_tracked_download_queue_metadata(
     if item.title_id.is_none() && tracked.title_id.is_some() {
         item.title_id.clone_from(&tracked.title_id);
     }
-    if item.facet.is_none() && tracked.facet.is_some() {
-        item.facet.clone_from(&tracked.facet);
+    if item.facet.is_none() {
+        item.facet = tracked.facet.to_stored();
     }
     // Same rule the tracker itself uses when a refresh arrives without one: a
     // known observation is better than none, and a present one always wins.
@@ -1272,13 +1272,19 @@ async fn process_tracked_download_snapshot(
     // settled row and a re-grab of the same torrent share one info-hash id
     // string — so a string lookup here could inspect or advance the sibling
     // instead of the row this item just refreshed.
+    let title_matcher = app.new_title_matcher();
     for item in items.iter() {
         let id = tracked_download_id_for_item(item);
         seen_ids.insert(id.clone());
 
         let Some(outcome) = runtime
             .tracker
-            .track_with_origin(app, item.clone(), enrichment.origin_is_unknown(item))
+            .track_with_origin(
+                app,
+                item.clone(),
+                enrichment.origin_is_unknown(item),
+                &title_matcher,
+            )
             .await
         else {
             continue;

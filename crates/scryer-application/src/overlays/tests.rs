@@ -1,3 +1,5 @@
+use scryer_domain::MediaFacet;
+
 use super::*;
 
 fn facts() -> OverlayMediaFacts {
@@ -418,46 +420,74 @@ fn every_option_token_round_trips() {
 fn series_status_maps_tvdb_and_tmdb_statuses_for_series_only() {
     for (facet, raw, expected) in [
         (
-            "series",
+            MediaFacet::Series,
             "Continuing",
             Some(OverlaySeriesStatus::Continuing),
         ),
-        ("series", "Ended", Some(OverlaySeriesStatus::Ended)),
-        ("anime", "Upcoming", Some(OverlaySeriesStatus::Upcoming)),
         (
-            "series",
+            MediaFacet::Series,
+            "Ended",
+            Some(OverlaySeriesStatus::Ended),
+        ),
+        (
+            MediaFacet::Anime,
+            "Upcoming",
+            Some(OverlaySeriesStatus::Upcoming),
+        ),
+        (
+            MediaFacet::Series,
             "Returning Series",
             Some(OverlaySeriesStatus::Continuing),
         ),
         (
-            "series",
+            MediaFacet::Series,
             "In Production",
             Some(OverlaySeriesStatus::Upcoming),
         ),
-        ("series", "Planned", Some(OverlaySeriesStatus::Upcoming)),
-        ("series", "Pilot", Some(OverlaySeriesStatus::Upcoming)),
-        ("series", "Canceled", Some(OverlaySeriesStatus::Canceled)),
-        ("series", "cancelled", Some(OverlaySeriesStatus::Canceled)),
-        ("series", "something new", None),
+        (
+            MediaFacet::Series,
+            "Planned",
+            Some(OverlaySeriesStatus::Upcoming),
+        ),
+        (
+            MediaFacet::Series,
+            "Pilot",
+            Some(OverlaySeriesStatus::Upcoming),
+        ),
+        (
+            MediaFacet::Series,
+            "Canceled",
+            Some(OverlaySeriesStatus::Canceled),
+        ),
+        (
+            MediaFacet::Series,
+            "cancelled",
+            Some(OverlaySeriesStatus::Canceled),
+        ),
+        (MediaFacet::Series, "something new", None),
         // A movie's release state uses some of the same words; it is not a
         // series status.
-        ("movie", "Canceled", None),
-        ("movie", "Planned", None),
+        (MediaFacet::Movie, "Canceled", None),
+        (MediaFacet::Movie, "Planned", None),
     ] {
         assert_eq!(
-            OverlaySeriesStatus::resolve(Some(facet), Some(raw)),
+            OverlaySeriesStatus::resolve(Some(&facet), Some(raw)),
             expected,
-            "{facet} {raw}"
+            "{facet:?} {raw}"
         );
     }
-    assert_eq!(OverlaySeriesStatus::resolve(Some("series"), None), None);
+    assert_eq!(
+        OverlaySeriesStatus::resolve(Some(&MediaFacet::Series), None),
+        None
+    );
 }
 
 #[test]
 fn series_status_reaches_template_values_and_the_input_hash() {
-    let continuing =
-        OverlayFields::aggregate(&[hd_sdr_ac3()]).with_title(Some("series"), Some("Continuing"));
-    let ended = OverlayFields::aggregate(&[hd_sdr_ac3()]).with_title(Some("series"), Some("Ended"));
+    let continuing = OverlayFields::aggregate(&[hd_sdr_ac3()])
+        .with_title(Some(&MediaFacet::Series), Some("Continuing"));
+    let ended = OverlayFields::aggregate(&[hd_sdr_ac3()])
+        .with_title(Some(&MediaFacet::Series), Some("Ended"));
     let values = ended.template_values();
     assert_eq!(values["series_status"], "ended");
     assert_eq!(values["series_status_label"], "ENDED");

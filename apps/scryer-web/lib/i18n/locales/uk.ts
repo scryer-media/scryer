@@ -2250,6 +2250,8 @@ const uk: LocaleDictionary = {
     "Ця папка вже є кореневою для цієї бібліотеки. Залиште наявну кореневу папку, замість додавати її знову.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Бібліотеки потребують принаймні однієї кореневої папки.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Тайтл у цій бібліотеці або кореневій папці має тип медіа, який ця версія Scryer не може прочитати, тому вилучення неможливе.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Тайтл у кореневій папці, що вилучається, зайнятий переміщенням або видаленням. Спробуйте знову після завершення.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2329,6 +2331,8 @@ const uk: LocaleDictionary = {
     "Місце призначення змінилося під час порівняння. Джерело збережено; спробуйте знову, коли файли перестануть змінюватися.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Копія в місці призначення більше не містить вмісту, ідентичність якого джерелу довело це переміщення. Джерело збережено; повторіть, щоб порівняти файли знову.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Тайтл у місці призначення має тип медіа, який ця версія Scryer не може прочитати, тому перемістити туди тайтли не можна.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "У місці призначення недостатньо вільного місця для цього файлу. Джерело збережено; звільніть там місце й спробуйте ще раз.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -3495,6 +3499,14 @@ const uk: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Епізод не знайдено.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Під час перевірки правила для серіалів чи аніме потрібен епізод.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Не вдається прочитати типи медіа, якими обмежено це правило. Виберіть його типи медіа, перш ніж вмикати правило.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Не вдається прочитати мітки, якими обмежено це правило. Виберіть його мітки, перш ніж вмикати правило.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Ця версія Scryer не знає, коли оцінюється це правило, тому його не можна ввімкнути.",
+  "error.reason.RULE_FACET_INVALID":
+    "Виберіть для цього правила лише типи медіа, відомі Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Не вдалося побудувати рушій правил.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3583,6 +3595,10 @@ const uk: LocaleDictionary = {
     "Кількість голосів не може бути від'ємною.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Інфохеш має складатися з 40 шістнадцяткових цифр або 32 символів base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Виберіть для цього скрипту лише типи медіа, відомі Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Не вдається прочитати типи медіа, якими обмежено цей скрипт. Виберіть його типи медіа, перш ніж вмикати скрипт.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Розклад скрипту недійсний.",
   "error.reason.STANDBY_NOT_FOUND":
     "Цього збереженого кандидата більше не існує.",
@@ -4048,6 +4064,10 @@ const uk: LocaleDictionary = {
     "Типова доступність фільмів має бути одним зі значень announced, in_cinemas або released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Потрібен ID профілю затримки.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Не вдається прочитати типи медіа, якими обмежено цей профіль затримки. Виберіть його типи медіа, перш ніж вмикати профіль.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Виберіть для цього профілю затримки лише типи медіа, відомі Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Профіль затримки вказує невідому бібліотеку.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -5970,6 +5990,8 @@ const uk: LocaleDictionary = {
     "Завантажень, які не вдалося розпакувати за жодної спроби: {{blocked}}; повторіть їхній імпорт, щоб спробувати знову",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Елементів у папках .scry-ex кореневих папок бібліотек, створених не Scryer: {{unmarked}}; їх залишено на місці",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Тайтлів: {{titles}}, бібліотек: {{libraries}} із типом медіа, який ця версія Scryer не може прочитати. Для них нічого не виконується, а їхні файли залишаються на місці.",
   "jobs.triggerSource.manual": "Вручну",
   "jobs.triggerSource.scheduledStartup": "За розкладом під час запуску",
   "jobs.triggerSource.scheduledInterval": "За розкладом з інтервалом",
@@ -8347,6 +8369,10 @@ const uk: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Скасувати поточні зміни правила?",
   "settings.ruleConfirmDiscardDescription":
     "Поточні зміни правила буде втрачено.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "використовує застаріле поле input.release.guide_facts; оновіть вихідний код правила перед увімкненням",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer вимкнув це правило з причини, невідомої цій версії.",
   "settings.ruleDescription": "Опис",
   "settings.ruleRegoSource": "Код Rego",
   "settings.ruleAppliedFacets": "Застосовні типи медіа",
@@ -13486,6 +13512,8 @@ const uk: LocaleDictionary = {
     "Цей шлях уже налаштовано як кореневу папку іншої бібліотеки.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Цей шлях перетинається з власним кошиком: він не повинен ні містити кошик, ні бути всередині нього.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Тайтл в одній із цих кореневих папок має тип медіа, який ця версія Scryer не може прочитати, тому кореневу папку не можна змінити.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Зміна кореневої папки завжди переміщує файли; варіант «файли вже там» тут не пропонується.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -15953,6 +15981,8 @@ const uk: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Не вдалося зберегти вибір профілю якості.",
   "qualityProfiles.title.useLibrary": "Використовувати налаштування бібліотеки",
+  "rename.blocked.episodeTypeUnknown":
+    "Цей файл містить епізод типу, невідомого цій версії Scryer, тож він зберігає поточну назву.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Не вдалося прочитати назви профілів якості цього тайтлу, тож його файли зберігають поточні назви.",
   "settings.renameFunctionQualityProfileTitle": "Профіль якості",

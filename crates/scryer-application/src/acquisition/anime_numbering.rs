@@ -388,7 +388,7 @@ fn official_pack_key(input: &NumberingInput<'_>) -> Option<Vec<String>> {
         let rows = input
             .episodes
             .iter()
-            .filter(|episode| episode.episode_type == scryer_domain::EpisodeType::Standard)
+            .filter(|episode| episode.episode_type.takes_regular_place())
             .filter(|episode| parse_u32(episode.season_number.as_deref()) == Some(season))
             .map(|episode| Some((parse_u32(episode.episode_number.as_deref())?, &episode.id)))
             .collect::<Option<Vec<_>>>()?;
@@ -493,7 +493,7 @@ fn complete_community_pack_numbers(
     let available = input
         .episodes
         .iter()
-        .filter(|episode| episode.episode_type == scryer_domain::EpisodeType::Standard)
+        .filter(|episode| episode.episode_type.takes_regular_place())
         .count();
     if count_usize > available {
         return None;
@@ -569,7 +569,7 @@ fn exact_standard_catalog_ids(
         }
         let matches = episodes
             .iter()
-            .filter(|episode| episode.episode_type == scryer_domain::EpisodeType::Standard)
+            .filter(|episode| episode.episode_type.takes_regular_place())
             .filter(|episode| parse_u32(episode.season_number.as_deref()) == Some(*season))
             .filter(|episode| parse_u32(episode.episode_number.as_deref()) == Some(*number))
             .collect::<Vec<_>>();
@@ -2040,7 +2040,7 @@ pub(crate) fn apply_scene_season_name(
     scene_names: &[(String, u32)],
     parsed: &mut crate::ParsedReleaseMetadata,
 ) -> bool {
-    if title.facet != scryer_domain::MediaFacet::Anime || scene_names.is_empty() {
+    if !crate::facet_definition(&title.facet).uses_absolute_numbering || scene_names.is_empty() {
         return false;
     }
     let Some(episode) = parsed.episode.as_ref() else {

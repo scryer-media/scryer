@@ -67,9 +67,10 @@ const COLLECTION_INSERT_SQL: &str = "INSERT INTO collections (
     {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 )";
 
+/// A row of an unknown type binds no type and keeps its stored one.
 const COLLECTION_UPDATE_SQL: &str = "UPDATE collections SET
     title_id = {},
-    collection_type = {},
+    collection_type = COALESCE({}, collection_type),
     collection_index = {},
     label = {},
     ordered_path = {},
@@ -88,10 +89,11 @@ const EPISODE_INSERT_SQL: &str = "INSERT INTO episodes (
     {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 )";
 
+/// A row of an unknown type binds no type and keeps its stored one.
 const EPISODE_UPDATE_SQL: &str = "UPDATE episodes SET
     title_id = {},
     collection_id = {},
-    episode_type = {},
+    episode_type = COALESCE({}, episode_type),
     episode_number = {},
     season_number = {},
     episode_label = {},
@@ -2346,7 +2348,10 @@ async fn insert_collection_tx(tx: &mut SqlTx<'_>, collection: &Collection) -> Ap
 async fn persist_collection_tx(tx: &mut SqlTx<'_>, collection: &Collection) -> AppResult<()> {
     let args = vec![
         SqlArg::Text(collection.title_id.clone()),
-        SqlArg::Text(collection.collection_type.as_str().to_string()),
+        SqlArg::OptText(
+            (collection.collection_type != CollectionType::Unknown)
+                .then(|| collection.collection_type.as_str().to_string()),
+        ),
         SqlArg::Text(collection.collection_index.clone()),
         SqlArg::OptText(collection.label.clone()),
         SqlArg::OptText(collection.ordered_path.clone()),
@@ -2576,7 +2581,12 @@ async fn persist_episode_tx(tx: &mut SqlTx<'_>, episode: &Episode) -> AppResult<
     let args = vec![
         SqlArg::Text(episode.title_id.clone()),
         SqlArg::OptText(episode.collection_id.clone()),
-        SqlArg::Text(episode.episode_type.as_str().to_string()),
+        SqlArg::OptText(
+            episode
+                .episode_type
+                .is_known()
+                .then(|| episode.episode_type.as_str().to_string()),
+        ),
         SqlArg::OptText(episode.episode_number.clone()),
         SqlArg::OptText(episode.season_number.clone()),
         SqlArg::OptText(episode.episode_label.clone()),
@@ -2944,7 +2954,7 @@ fn normalized_scoped_external_id(
 fn summary_candidate_from_row(row: &SqlRow) -> AppResult<SummaryCandidate> {
     Ok(SummaryCandidate {
         title_id: row.text("title_id")?,
-        collection_type: CollectionType::parse(&row.text("collection_type")?).unwrap_or_default(),
+        collection_type: CollectionType::from_stored(&row.text("collection_type")?),
         collection_index: row.text("collection_index")?,
         label: row.opt_text("label")?,
         ordered_path: row.opt_text("ordered_path")?,
@@ -2952,10 +2962,13 @@ fn summary_candidate_from_row(row: &SqlRow) -> AppResult<SummaryCandidate> {
 }
 
 fn summary_candidate_should_include(candidate: &SummaryCandidate) -> bool {
-    if candidate.collection_type == CollectionType::Movie {
-        return true;
+    match candidate.collection_type {
+        CollectionType::Movie => true,
+        CollectionType::Season | CollectionType::Arc | CollectionType::Specials => {
+            candidate.collection_index.trim() == "0"
+        }
+        CollectionType::Unknown => false,
     }
-    candidate.collection_index.trim() == "0"
 }
 
 fn summary_candidate_sort_key(candidate: &SummaryCandidate) -> (String, bool, bool, u32, String) {
@@ -3000,7 +3013,7 @@ fn row_to_scoped_external_id(row: &SqlRow) -> AppResult<ScopedExternalId> {
 }
 
 fn row_to_collection(row: &SqlRow) -> AppResult<Collection> {
-    let collection_type = CollectionType::parse(&row.text("collection_type")?).unwrap_or_default();
+    let collection_type = CollectionType::from_stored(&row.text("collection_type")?);
     Ok(Collection {
         id: row.text("id")?,
         title_id: row.text("title_id")?,
@@ -3116,7 +3129,7 @@ pub(crate) fn decode_series_movie_link_tag_column(
 }
 
 fn row_to_episode(row: &SqlRow) -> AppResult<Episode> {
-    let episode_type = EpisodeType::parse(&row.text("episode_type")?).unwrap_or_default();
+    let episode_type = EpisodeType::from_stored(&row.text("episode_type")?);
     Ok(Episode {
         id: row.text("id")?,
         title_id: row.text("title_id")?,
@@ -3370,7 +3383,7 @@ mod tests {
     use super::{SqlArg, TitleCatalogSqlDialect};
     use super::{
         SqlTarget, SummaryCandidate, list_series_movie_external_id_lookup_matches_query,
-        summary_candidate_sort_key,
+        summary_candidate_should_include, summary_candidate_sort_key,
     };
     use scryer_application::{
         CalendarEntryKind, CalendarFilter, CalendarTextCondition, TitleCatalogFilter,
@@ -4038,6 +4051,20 @@ mod tests {
 
         assert_eq!(candidates[0].collection_type, CollectionType::Movie);
         assert_eq!(candidates[0].label.as_deref(), Some("1080P"));
+    }
+
+    #[test]
+    fn a_collection_of_an_unknown_type_is_no_titles_summary() {
+        let mut candidate = SummaryCandidate {
+            title_id: "title-1".to_string(),
+            collection_type: CollectionType::Season,
+            collection_index: "0".to_string(),
+            label: None,
+            ordered_path: None,
+        };
+        assert!(summary_candidate_should_include(&candidate));
+        candidate.collection_type = CollectionType::Unknown;
+        assert!(!summary_candidate_should_include(&candidate));
     }
 
     #[test]
@@ -4831,6 +4858,110 @@ mod collection_ordered_path_tests {
             created_at: chrono::DateTime::from_timestamp(1_767_225_600, 0)
                 .expect("fixture timestamp"),
         }
+    }
+
+    async fn stored_text(pool: &sqlx::SqlitePool, sql: &'static str) -> String {
+        sqlx::query_scalar(sql)
+            .fetch_one(pool)
+            .await
+            .expect("read stored text")
+    }
+
+    /// An episode whose stored type this version does not know reads as
+    /// unknown, and an update to anything else leaves the stored text alone.
+    #[tokio::test]
+    async fn an_unknown_stored_episode_type_reads_as_unknown_and_survives_an_update() {
+        let pool = episode_write_pool().await;
+        let store = sqlite_show_store(&pool);
+        sqlx::query("UPDATE episodes SET episode_type = 'chapter' WHERE id = 'stored-1'")
+            .execute(&pool)
+            .await
+            .expect("store an unknown type");
+
+        let read = store
+            .get_episode_by_id("stored-1")
+            .await
+            .expect("read episode")
+            .expect("episode present");
+        assert_eq!(read.episode_type, scryer_domain::EpisodeType::Unknown);
+
+        let retitled = EpisodeUpdate {
+            title: Some(Some("Retitled".to_string())),
+            ..Default::default()
+        };
+        store
+            .update_episode("stored-1", retitled)
+            .await
+            .expect("update title");
+        let stored = "SELECT episode_type FROM episodes WHERE id = 'stored-1'";
+        assert_eq!(stored_text(&pool, stored).await, "chapter");
+
+        // Naming a type still writes it.
+        let typed = EpisodeUpdate {
+            episode_type: Some(scryer_domain::EpisodeType::Special),
+            ..Default::default()
+        };
+        store
+            .update_episode("stored-1", typed)
+            .await
+            .expect("update type");
+        assert_eq!(stored_text(&pool, stored).await, "special");
+    }
+
+    #[tokio::test]
+    async fn an_unknown_stored_collection_type_reads_as_unknown_and_survives_an_update() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("open SQLite pool");
+        sqlx::query(
+            "CREATE TABLE collections (
+                id TEXT PRIMARY KEY, title_id TEXT NOT NULL, collection_type TEXT NOT NULL,
+                collection_index TEXT NOT NULL, label TEXT, ordered_path TEXT,
+                narrative_order TEXT, first_episode_number TEXT, last_episode_number TEXT,
+                monitored INTEGER NOT NULL, created_at TEXT NOT NULL
+            )",
+        )
+        .execute(&pool)
+        .await
+        .expect("create collections table");
+        sqlx::query(
+            "INSERT INTO collections
+                (id, title_id, collection_type, collection_index, monitored, created_at)
+             VALUES ('volume-1', 'title-a', 'volume', '0', 1, '2026-01-01T00:00:00Z')",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert collection");
+        let store = sqlite_show_store(&pool);
+
+        let read = store
+            .get_collection_by_id("volume-1")
+            .await
+            .expect("read collection")
+            .expect("collection present");
+        assert_eq!(read.collection_type, scryer_domain::CollectionType::Unknown);
+        assert!(
+            store
+                .list_primary_collection_summaries(&["title-a".to_string()])
+                .await
+                .expect("read summaries")
+                .is_empty()
+        );
+
+        let relabelled = scryer_application::CollectionUpdate {
+            label: Some("Relabelled".to_string()),
+            ..Default::default()
+        };
+        store
+            .update_collection("volume-1", relabelled)
+            .await
+            .expect("update label");
+        assert_eq!(
+            stored_text(&pool, "SELECT collection_type FROM collections").await,
+            "volume"
+        );
     }
 
     fn fixture_update(episode_id: &str, update: EpisodeUpdate) -> EpisodeWrite {

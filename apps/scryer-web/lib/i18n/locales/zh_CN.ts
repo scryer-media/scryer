@@ -1558,6 +1558,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LIBRARY_ROOT_ID_REQUIRED":
     "该文件夹已是此媒体库的根目录。请保留现有的根目录，不要再次添加。",
   "error.reason.LIBRARY_ROOT_REQUIRED": "媒体库至少需要一个根目录。",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "此媒体库或根目录中有作品的媒体类型无法被此版本的 Scryer 读取，因此无法移除。",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "要移除的根目录下有作品正在移动或删除。完成后请再试一次。",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING": "媒体库扫描已在执行中。",
@@ -1627,6 +1629,8 @@ const zh_CN: LocaleDictionary = {
     "比较期间目的地已变更。已保留来源；请在文件不再变动时再试一次。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "目的地副本已不再保有此次移动证实与来源相同的内容。已保留来源；请重试以再次比较文件。",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "目的地中有作品的媒体类型无法被此版本的 Scryer 读取，因此无法将作品移动到那里。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "目的地没有足够的可用空间存放此文件。已保留来源；请释出空间后再试一次。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -2658,6 +2662,13 @@ const zh_CN: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "找不到该集。",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "测试剧集或动漫规则时必须选择集数。",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "无法读取此规则所限定的媒体类型。请先选择其媒体类型，再启用规则。",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "无法读取此规则所限定的标签。请先选择其标签，再启用规则。",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "此版本的 Scryer 不知道何时评估此规则，因此无法启用。",
+  "error.reason.RULE_FACET_INVALID": "请仅为此规则选择 Scryer 支持的媒体类型。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "无法创建规则引擎。",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
     "索引器语言过多，无法进行评分预览。",
@@ -2732,6 +2743,10 @@ const zh_CN: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票数不能为负数。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "信息哈希必须是 40 位十六进制数字或 32 个 base32 字符。",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "请仅为此脚本选择 Scryer 支持的媒体类型。",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "无法读取此脚本所限定的媒体类型。请先选择其媒体类型，再启用脚本。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "脚本计划无效。",
   "error.reason.STANDBY_NOT_FOUND": "此已保存的候选版本已不存在。",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -5386,6 +5401,8 @@ const zh_CN: LocaleDictionary = {
     "{{blocked}} 个下载每次尝试都解压缩失败；请重试其导入以再试一次",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "媒体库根目录的 .scry-ex 文件夹中有 {{unmarked}} 个项目不是由 Scryer 创建，已保留原处",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "有 {{titles}} 个作品和 {{libraries}} 个媒体库的媒体类型无法被此版本的 Scryer 读取。Scryer 不会对其执行任何操作，其文件保留原处。",
   "jobs.triggerSource.manual": "手动",
   "jobs.triggerSource.scheduledStartup": "计划启动",
   "jobs.triggerSource.scheduledInterval": "计划间隔",
@@ -6705,6 +6722,10 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "默认电影可用性必须是 announced、in_cinemas 或 released 之一。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED": "延迟配置文件 ID 为必填。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "无法读取此延迟配置文件所限定的媒体类型。请先选择其媒体类型，再启用配置文件。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "请仅为此延迟配置文件选择 Scryer 支持的媒体类型。",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "某个延迟配置文件指定了不明的媒体库。",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND": "找不到延迟配置文件。",
@@ -8056,6 +8077,10 @@ const zh_CN: LocaleDictionary = {
   "settings.ruleApplyTemplate": "套用模板",
   "settings.ruleConfirmDiscardTitle": "放弃当前的规则编辑？",
   "settings.ruleConfirmDiscardDescription": "您当前的规则编辑内容将会遗失。",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "使用了已淘汰的 input.release.guide_facts；启用前请更新规则源代码",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer 因此版本无法识别的原因停用了此规则。",
   "settings.ruleDescription": "描述",
   "settings.ruleRegoSource": "Rego 源码",
   "settings.ruleAppliedFacets": "适用类型",
@@ -10688,6 +10713,8 @@ const zh_CN: LocaleDictionary = {
     "该路径已被配置为另一个媒体库的根目录。",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "该路径与自定义回收站重叠：它既不能包含回收站，也不能位于回收站之内。",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "这些根目录之一中有作品的媒体类型无法被此版本的 Scryer 读取，因此无法更改根目录。",
   "rootChange.refusal.root_change_mode_not_supported":
     "更改根目录总是移动文件；此处不提供“文件已就位”。",
   "rootChange.refusal.root_consolidation_path_not_absolute": "请填写绝对路径。",
@@ -14312,6 +14339,8 @@ const zh_CN: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "已为此作品设置",
   "qualityProfiles.title.saveFailed": "无法保存质量配置文件选择。",
   "qualityProfiles.title.useLibrary": "使用媒体库设置",
+  "rename.blocked.episodeTypeUnknown":
+    "此文件包含此版本的 Scryer 无法识别其类型的剧集，因此保留当前名称。",
   "rename.blocked.qualityProfileNamesUnavailable":
     "无法读取此作品的质量配置文件名称，因此其文件保留当前名称。",
   "settings.renameFunctionQualityProfileTitle": "质量配置文件",

@@ -56,15 +56,15 @@ impl ArrSnapshotFileOwner {
             })?;
             ExternalIdHint::normalized(provider, stored).map(|stored| stored == expected)
         };
-        match (self, &title.facet) {
-            (Self::Movie { tmdb_id, imdb_id }, MediaFacet::Movie) => {
+        match (self, crate::facet_definition(&title.facet).metadata_entity) {
+            (Self::Movie { tmdb_id, imdb_id }, crate::MetadataEntity::Movie) => {
                 let tmdb = check(ExternalIdProvider::Tmdb, "tmdb", tmdb_id.as_deref());
                 let imdb = check(ExternalIdProvider::Imdb, "imdb", imdb_id.as_deref());
                 (tmdb == Some(true) || imdb == Some(true))
                     && tmdb != Some(false)
                     && imdb != Some(false)
             }
-            (Self::Series { tvdb_id, .. }, MediaFacet::Series | MediaFacet::Anime) => {
+            (Self::Series { tvdb_id, .. }, crate::MetadataEntity::Series) => {
                 check(ExternalIdProvider::Tvdb, "tvdb", Some(tvdb_id)) == Some(true)
             }
             _ => false,
@@ -187,10 +187,9 @@ impl std::fmt::Debug for ArrFileSnapshot {
 }
 
 fn entry_kind(facet: &MediaFacet) -> ExternalImportMonitorSnapshotEntryKind {
-    if *facet == MediaFacet::Movie {
-        ExternalImportMonitorSnapshotEntryKind::Movie
-    } else {
-        ExternalImportMonitorSnapshotEntryKind::Series
+    match crate::facet_definition(facet).metadata_entity {
+        crate::MetadataEntity::Movie => ExternalImportMonitorSnapshotEntryKind::Movie,
+        crate::MetadataEntity::Series => ExternalImportMonitorSnapshotEntryKind::Series,
     }
 }
 

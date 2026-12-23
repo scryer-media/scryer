@@ -1187,6 +1187,10 @@ pub struct DelayProfilePayload {
     pub bypass_if_highest_quality: bool,
     /// Media facets to which the profile applies.
     pub applies_to_facets: Vec<MediaFacetValue>,
+    /// Whether the profile is limited to facets and none of them can be read.
+    /// It then applies to no title, unlike one with an empty list, and is off
+    /// until facets are chosen.
+    pub facets_unreadable: bool,
     /// Tags used to select this profile.
     pub tags: Vec<String>,
     /// Libraries the profile is limited to; empty applies it to every library.

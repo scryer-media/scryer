@@ -1428,7 +1428,7 @@ fn parsed_release_has_title_scan_episode_identity(
             if !ep.episode_numbers.is_empty()
                 || ep.air_date.is_some()
                 || !ep.special_absolute_episode_numbers.is_empty()
-                || (facet == Some(&MediaFacet::Anime)
+                || (facet.is_some_and(|facet| crate::facet_definition(facet).uses_absolute_numbering)
                     && (ep.absolute_episode.is_some()
                         || !ep.absolute_episode_numbers.is_empty()))
     )
@@ -4323,6 +4323,40 @@ mod tests {
         assert_eq!(target_ids(&same), vec!["ep-1".to_string()]);
         let layout_only = layout_scan(&title, &episodes, "Lantern Harbor - S02E02.mkv");
         assert_eq!(target_ids(&layout_only), vec!["ep-14".to_string()]);
+    }
+
+    #[test]
+    fn a_file_of_an_episode_of_an_unknown_type_keeps_its_name() {
+        let title = layout_fixture_title(&["scryer:library-numbering:community"]);
+        let mut episodes = cour_split_episodes(true);
+        let files = [(
+            "file-13",
+            "ep-13",
+            "/library/Lantern Harbor/Season 01/Lantern Harbor - S01E13.mkv",
+        )];
+        let known = layout_plan(&title, &episodes, &files, LAYOUT_SEASON_FOLDER);
+        assert_eq!(
+            known[0].write_action,
+            crate::library_rename::RenameWriteAction::Move
+        );
+
+        for episode in &mut episodes {
+            if episode.id == "ep-13" {
+                episode.episode_type = scryer_domain::EpisodeType::Unknown;
+            }
+        }
+        let unknown = layout_plan(&title, &episodes, &files, LAYOUT_SEASON_FOLDER);
+        assert_eq!(unknown.len(), 1);
+        assert_eq!(
+            unknown[0].write_action,
+            crate::library_rename::RenameWriteAction::Skip
+        );
+        assert_eq!(unknown[0].reason_code, "RENAME_EPISODE_TYPE_UNKNOWN");
+        assert_eq!(
+            crate::library_rename::RenameSkipReason::from_code(&unknown[0].reason_code),
+            Some(crate::library_rename::RenameSkipReason::EpisodeTypeUnknown)
+        );
+        assert_eq!(unknown[0].proposed_path, None);
     }
 
     #[test]

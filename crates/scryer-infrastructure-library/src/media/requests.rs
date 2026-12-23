@@ -242,6 +242,9 @@ impl MediaRequestRepository for MediaRequestStore {
         let Some(row) = row else {
             return Ok(None);
         };
+        if !facet_readable(&row)? {
+            return Ok(None);
+        }
 
         let mut request = row_to_media_request(&row)?;
         request.external_ids =
@@ -566,11 +569,8 @@ impl MediaRequestRepository for MediaRequestStore {
                 Some(MediaFacet::Movie) => counts.movie = count,
                 Some(MediaFacet::Series) => counts.series = count,
                 Some(MediaFacet::Anime) => counts.anime = count,
-                None => {
-                    return Err(AppError::Repository(format!(
-                        "unknown media request facet {facet_raw}"
-                    )));
-                }
+                // A request whose facet cannot be read is in no count.
+                None => {}
             }
         }
         Ok(counts)
@@ -610,11 +610,8 @@ impl MediaRequestRepository for MediaRequestStore {
                     Some(MediaFacet::Movie) => counts.movie = count,
                     Some(MediaFacet::Series) => counts.series = count,
                     Some(MediaFacet::Anime) => counts.anime = count,
-                    None => {
-                        return Err(AppError::Repository(format!(
-                            "unknown media request facet {facet_raw}"
-                        )));
-                    }
+                    // A request whose facet cannot be read is in no count.
+                    None => {}
                 }
             }
         }
@@ -740,6 +737,7 @@ impl MediaRequestRepository for MediaRequestStore {
             "SELECT {REQUEST_COLUMNS}
                FROM media_requests
               WHERE identity_fingerprint = {{}}
+                AND {READABLE_FACET_SQL}
               ORDER BY created_at DESC, id DESC"
         );
         let rows = SqlRuntime::fetch_all(
@@ -1666,6 +1664,9 @@ async fn load_media_request_tx(
     let Some(row) = row else {
         return Ok(None);
     };
+    if !facet_readable(&row)? {
+        return Ok(None);
+    }
 
     let mut request = row_to_media_request(&row)?;
     request.external_ids = load_media_request_external_ids(SqlExec::Tx(tx), request_id).await?;
@@ -1840,6 +1841,9 @@ fn build_media_request_list_sql(query: &MediaRequestQuery) -> (String, Vec<SqlAr
     if let Some(facet) = &query.facet {
         sql.push_str(" AND facet = {}");
         args.push(SqlArg::Text(facet.as_str().to_string()));
+    } else {
+        sql.push_str(" AND ");
+        sql.push_str(READABLE_FACET_SQL);
     }
 
     if let Some(status) = query.status {
@@ -1884,6 +1888,14 @@ fn build_media_request_list_sql(query: &MediaRequestQuery) -> (String, Vec<SqlAr
         args.push(SqlArg::I64(i64::try_from(query.offset).unwrap_or(i64::MAX)));
     }
     (sql, args)
+}
+
+/// The requests whose stored facet this build can read. Another request is
+/// left out of the lists and looked up as not found.
+const READABLE_FACET_SQL: &str = "LOWER(facet) IN ('anime', 'movie', 'series')";
+
+fn facet_readable(row: &SqlRow) -> AppResult<bool> {
+    Ok(MediaFacet::from_stored(&row.text("facet")?).is_ok())
 }
 
 fn row_to_media_request(row: &SqlRow) -> AppResult<MediaRequest> {
@@ -2131,6 +2143,72 @@ mod tests {
         assert_eq!(
             policy_tags_of(&store, "pending-carrier").await,
             vec!["keep".to_string()]
+        );
+    }
+
+    /// One request whose facet this build cannot read never takes the others
+    /// down with it, and is itself in no list and not found.
+    #[tokio::test]
+    async fn a_request_with_an_unreadable_facet_is_left_out_of_every_read() {
+        let store = test_store().await;
+        seed_owners(&store).await;
+        for id in ["kept-one", "ashen", "kept-two"] {
+            seed_request(&store, id, "pending", &[]).await;
+        }
+        SqlRuntime::execute_write(
+            &store.datastore,
+            "set_request_facet",
+            // A build with more facets has a wider check on this column.
+            "PRAGMA ignore_check_constraints = ON;
+             UPDATE media_requests SET identity_fingerprint = 'shared',
+                    facet = CASE WHEN id = 'ashen' THEN 'synthetic-facet' ELSE facet END;
+             PRAGMA ignore_check_constraints = OFF",
+            vec![],
+        )
+        .await
+        .expect("facet should update");
+
+        let mut listed = Vec::new();
+        for offset in 0..3 {
+            let page = store
+                .list(MediaRequestQuery {
+                    order: MediaRequestOrder::OldestCreated,
+                    limit: Some(1),
+                    offset,
+                    ..Default::default()
+                })
+                .await
+                .expect("the page reads");
+            listed.extend(page.into_iter().map(|request| request.id));
+        }
+        assert_eq!(listed, ["kept-one", "kept-two"]);
+        assert!(store.get("ashen").await.expect("lookup").is_none());
+        assert!(store.get("kept-one").await.expect("lookup").is_some());
+        assert_eq!(
+            store
+                .history_for_fingerprint("shared")
+                .await
+                .expect("history")
+                .len(),
+            2
+        );
+        let libraries = ["library-under-test".to_string()];
+        assert_eq!(
+            store
+                .count_pending_by_facet(&libraries)
+                .await
+                .expect("counts")
+                .movie,
+            1,
+            "one identity is pending"
+        );
+        assert_eq!(
+            store
+                .count_pending_by_library_and_facet(&libraries)
+                .await
+                .expect("counts")["library-under-test"]
+                .movie,
+            1
         );
     }
 

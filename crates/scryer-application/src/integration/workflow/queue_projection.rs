@@ -296,19 +296,19 @@ pub fn derive_download_queue_import_actions(item: &DownloadQueueItem) -> Downloa
         display_state,
         DownloadDisplayState::Importing | DownloadDisplayState::Removing
     );
+    // A download whose facet is missing or not known offers neither import.
     let facet = item
         .facet
         .as_deref()
-        .map_or_default(str::trim)
-        .to_ascii_lowercase();
+        .and_then(|facet| crate::facet_definition_by_id(&facet.trim().to_ascii_lowercase()));
     let manual_import = item.title_id.is_some() && download_queue_item_allows_manual_import(item);
 
     DownloadImportActions {
         dismiss_import_warning: !busy && item.download_id.is_some() && item.tracked_state == Some(TrackedDownloadState::ImportBlocked),
         resume_import_tracking: !busy && item.download_id.is_some() && item.tracked_state == Some(TrackedDownloadState::ImportDismissed),
         retry_import_now: automatic_import_waits_in_retry_backoff(item, display_state),
-        manual_import_interactive: manual_import && matches!(facet.as_str(), "series" | "anime"),
-        manual_import_direct: manual_import && facet == "movie",
+        manual_import_interactive: manual_import && facet.is_some_and(|facet| facet.title_files == crate::TitleFiles::OnePerEpisode),
+        manual_import_direct: manual_import && facet.is_some_and(|facet| facet.title_files == crate::TitleFiles::OnePrimary),
         assign_title: !busy && item.tracked_state == Some(TrackedDownloadState::ImportBlocked),
         ignore: download_queue_item_allows_ignore(item),
         // Failure cleanup blocklists, deletes and searches again, so it is

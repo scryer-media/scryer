@@ -2481,7 +2481,8 @@ fn series_title_ref_from_external_ids(
                     && (!series_only
                         || external_id.kind.as_deref().is_none_or(|kind| {
                             let kind = kind.trim();
-                            kind.is_empty() || kind.eq_ignore_ascii_case("series")
+                            kind.is_empty()
+                                || kind.eq_ignore_ascii_case(crate::MetadataEntity::Series.as_str())
                         }))
             })
             .map(|external_id| external_id.value.trim())
@@ -2667,15 +2668,15 @@ impl AppUseCase {
             if fresh.contains(subject.key.as_str()) {
                 continue;
             }
-            match subject.facet {
-                MediaFacet::Movie => {
+            match crate::facet_definition(&subject.facet).metadata_entity {
+                crate::MetadataEntity::Movie => {
                     if let Some(movie_ref) =
                         movie_title_ref_from_external_ids(&subject.external_ids)
                     {
                         movies.push((index, movie_ref));
                     }
                 }
-                MediaFacet::Series | MediaFacet::Anime => {
+                crate::MetadataEntity::Series => {
                     if self.facet_registry.get(&subject.facet).is_some()
                         && let Some(series_ref) =
                             series_title_ref_from_external_ids(&subject.external_ids)
@@ -2738,12 +2739,16 @@ impl AppUseCase {
             // Only provider ids SMG may not hold yet (TMDB, IMDb): let SMG
             // resolve and, when it can, create the series, then address it by
             // its SMG title id. One call per facet for the whole chunk.
-            for facet in [MediaFacet::Series, MediaFacet::Anime] {
+            let series_facets = crate::facet_definitions()
+                .iter()
+                .filter(|definition| definition.metadata_entity == crate::MetadataEntity::Series)
+                .map(|definition| &definition.facet);
+            for facet in series_facets {
                 let unresolved: Vec<usize> = series
                     .iter()
                     .enumerate()
                     .filter(|(_, (index, series_ref))| {
-                        subjects[*index].facet == facet
+                        subjects[*index].facet == *facet
                             && series_ref.smg_id.is_none()
                             && series_ref.tvdb_id.is_none()
                     })
@@ -2759,7 +2764,7 @@ impl AppUseCase {
                         })
                         .collect();
                     match gateway
-                        .resolve_titles(&refs, crate::lists::gateway::gateway_kind(&facet), true)
+                        .resolve_titles(&refs, crate::lists::gateway::gateway_kind(facet), true)
                         .await
                     {
                         Ok(resolutions) => {
@@ -2938,8 +2943,8 @@ impl AppUseCase {
         // The `MovieMetadata` the movie paths already fetched, kept so the snapshot is built from
         // the same read the hydration used instead of asking SMG a second time.
         let mut raw_movie: Option<(MovieMetadata, &'static str)> = None;
-        let result = match facet {
-            MediaFacet::Movie => {
+        let result = match crate::facet_definition(facet).metadata_entity {
+            crate::MetadataEntity::Movie => {
                 let Some(movie_ref) = movie_title_ref_from_external_ids(&external_ids) else {
                     return MediaRequestMetadataEnrichment::unavailable(
                         external_ids,
@@ -2969,7 +2974,7 @@ impl AppUseCase {
                     Err(error) => Err(error),
                 }
             }
-            MediaFacet::Series | MediaFacet::Anime => {
+            crate::MetadataEntity::Series => {
                 let Some(mut series_ref) = series_title_ref_from_external_ids(&external_ids) else {
                     return MediaRequestMetadataEnrichment::unavailable(
                         external_ids,
@@ -3210,7 +3215,7 @@ pub(crate) fn normalize_requested_monitor_type(
         .collect::<String>()
         .to_ascii_lowercase();
     match scryer_domain::MonitorType::from_requested_code(&normalized) {
-        Some(scryer_domain::MonitorType::Advanced) if *facet == MediaFacet::Movie => Err(AppError::validation_refused(crate::error_reasons::media_requests::ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES, "advanced monitoring is only valid for series and anime titles")),
+        Some(scryer_domain::MonitorType::Advanced) if !crate::facet_definition(facet).has_episodes => Err(AppError::validation_refused(crate::error_reasons::media_requests::ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES, "advanced monitoring is only valid for series and anime titles")),
         Some(monitor_type) => Ok(Some(monitor_type.code().to_owned())),
         None => Err(AppError::validation_refused(crate::error_reasons::media_requests::REQUEST_MONITOR_TYPE_UNSUPPORTED, format!(
             "unsupported request monitor type {value}"

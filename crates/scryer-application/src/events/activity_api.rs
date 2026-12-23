@@ -62,7 +62,8 @@ async fn load_library_scan_visibility(
     actor: &User,
 ) -> AppResult<HashMap<MediaFacet, HashSet<String>>> {
     let mut visibility = HashMap::new();
-    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+    for definition in crate::facet_definitions() {
+        let facet = definition.facet.clone();
         let library_ids = app
             .authorized_library_ids(actor, Some(facet.clone()), LibraryPermission::View)
             .await?;

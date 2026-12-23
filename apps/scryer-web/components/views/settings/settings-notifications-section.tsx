@@ -172,14 +172,13 @@ function formatResolvedTitleLabel(title: TitleRecord): string {
   return title.year ? `${title.name} (${title.year})` : title.name;
 }
 
-function titleOverviewHref(title: TitleRecord): string {
+/** Null for a title whose facet has no page in this build. */
+function titleOverviewHref(title: TitleRecord): string | null {
+  const view = viewFromFacet(title.facet);
+  if (!view) return null;
   const titleSlug = title.slug?.trim() || null;
   const librarySlug = title.librarySlug?.trim() || null;
-  const basePath = buildOverviewDetailPath(
-    viewFromFacet(title.facet),
-    librarySlug,
-    titleSlug,
-  );
+  const basePath = buildOverviewDetailPath(view, librarySlug, titleSlug);
   if (titleSlug && librarySlug) {
     return basePath;
   }
@@ -1225,18 +1224,21 @@ export function SettingsNotificationsSection({
                       }
 
                       const title = subscriptionTitlesById[sub.scopeId];
+                      const titleHref = title ? titleOverviewHref(title) : null;
 
                       return (
                         <>
                           {notificationScopeLabel(sub.scope, t)}
                           {" ("}
-                          {title ? (
+                          {title && titleHref ? (
                             <Link
-                              to={titleOverviewHref(title)}
+                              to={titleHref}
                               className="underline-offset-4 hover:text-foreground hover:underline"
                             >
                               {formatResolvedTitleLabel(title)}
                             </Link>
+                          ) : title ? (
+                            formatResolvedTitleLabel(title)
                           ) : (
                             (scopeIdLabel ?? t("label.unknown"))
                           )}

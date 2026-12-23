@@ -305,14 +305,14 @@ fn from_tracked_rule_pack(
                     applied_facets: rule_set.map_or_default(|rule_set| {
                         rule_set
                             .applied_facets
-                            .iter()
+                            .known()
                             .map(|facet| facet.as_str().to_string())
                             .collect()
                     }),
                     facet_scope: rule_set.map_or_default(|rule_set| {
                         rule_set
                             .facet_scope
-                            .iter()
+                            .known()
                             .cloned()
                             .map(MediaFacetValue::from_domain)
                             .collect()
@@ -2187,7 +2187,7 @@ impl CatalogQueries {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let facet = input.facet.into_domain();
-        if facet == scryer_domain::MediaFacet::Movie {
+        if !scryer_application::facet_definition(&facet).has_episodes {
             return Err(to_gql_error(AppError::validation_refused(
                 scryer_interface_core::refusal::INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED,
                 "libraryNumbering is only valid for series and anime titles",
@@ -6072,7 +6072,9 @@ impl AcquisitionQueries {
                     .subtitle_provider_name(&provider_type)
                     .unwrap_or_else(|| provider_type.clone());
                 let fields = app.subtitle_provider_config_fields(&provider_type);
-                let recommended_facets = app.subtitle_provider_recommended_facets(&provider_type);
+                let recommended_facets = app
+                    .subtitle_provider_recommended_facets(&provider_type)
+                    .to_strings();
                 from_provider_type(
                     provider_type,
                     name,

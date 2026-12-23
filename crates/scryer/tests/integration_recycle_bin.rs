@@ -4801,3 +4801,142 @@ async fn a_restore_of_a_quality_profile_the_title_no_longer_has_keeps_its_name()
         b"laid out episode"
     );
 }
+
+async fn make_facet_unreadable(ctx: &TestContext, table: &str, id: &str) {
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "UPDATE {table} SET facet = 'synthetic-facet' WHERE id = ?"
+    )))
+    .bind(id)
+    .execute(ctx.db.pool())
+    .await
+    .expect("facet should update");
+}
+
+/// The roots of a library whose facet cannot be read are protected like any
+/// other: its bin follows a change of location, and a bin that would sit in
+/// one of them is reported.
+#[tokio::test]
+async fn recycle_bin_settings_cover_the_roots_of_an_unreadable_library() {
+    let ctx = TestContext::new().await;
+    seed_recycle_bin_setting_definition(&ctx).await;
+    let root_a = tempfile::tempdir().expect("library root");
+    let root_b = tempfile::tempdir().expect("library root");
+    let new_parent = tempfile::tempdir().expect("new bin parent");
+    let new_bin = new_parent.path().join("bin");
+    seed_library(&ctx, "Movies A", root_a.path()).await;
+    let library_b = seed_library(&ctx, "Movies B", root_b.path()).await;
+    let old_bin = root_b.path().join(".scryer-recycle");
+    let entry_id =
+        seed_recycled_file_in_bin(root_b.path(), &old_bin, "title-moves", "Emberfall").await;
+    std::fs::write(old_bin.join("operator-notes.txt"), b"keep").expect("write unrelated file");
+    make_facet_unreadable(&ctx, "libraries", &library_b.id).await;
+
+    let shown = ctx
+        .app
+        .get_recycle_bin_settings(&config_actor())
+        .await
+        .expect("read settings");
+    assert!(
+        shown
+            .effective_paths
+            .contains(&old_bin.to_string_lossy().into_owned()),
+        "{:?}",
+        shown.effective_paths
+    );
+
+    let saved = ctx
+        .app
+        .update_recycle_bin_settings(
+            &config_actor(),
+            UpdateRecycleBinSettings {
+                path: Some(Some(new_bin.to_string_lossy().into_owned())),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("save new bin");
+    let relocation = saved.relocation.expect("the move is reported");
+    assert_eq!(relocation.moved_count, 1);
+    assert!(relocation.failures.is_empty(), "{:?}", relocation.failures);
+    assert!(new_bin.join(&entry_id).join("manifest.json").is_file());
+    assert!(!old_bin.join(&entry_id).exists());
+    assert_eq!(
+        std::fs::read(old_bin.join("operator-notes.txt")).expect("unrelated file"),
+        b"keep"
+    );
+
+    set_custom_recycle_bin_path(&ctx, &root_b.path().join("inside")).await;
+    let shown = ctx
+        .app
+        .get_recycle_bin_settings(&config_actor())
+        .await
+        .expect("read settings");
+    assert!(
+        shown.validation_error.is_some(),
+        "a bin inside a root is reported"
+    );
+}
+
+/// An entry belongs to its title's library, whether or not the title's facet
+/// can be read, so the listing and a purge answer to the same permission.
+#[tokio::test]
+async fn an_unreadable_titles_entry_stays_with_the_titles_library() {
+    let ctx = TestContext::new().await;
+    seed_recycle_bin_setting_definition(&ctx).await;
+    let root_a = tempfile::tempdir().expect("library root");
+    let root_b = tempfile::tempdir().expect("library root");
+    let library_a = seed_library(&ctx, "Movies A", root_a.path()).await;
+    let library_b = seed_library(&ctx, "Movies B", root_b.path()).await;
+    let title_id = "title-emberfall";
+    seed_title(&ctx, title_id, &library_b).await;
+    // Recycled from library A's root before the title moved to library B.
+    let entry_id = seed_recycled_file_in_bin(
+        root_a.path(),
+        &root_a.path().join(".scryer-recycle"),
+        title_id,
+        "Emberfall",
+    )
+    .await;
+    let actor_a =
+        persisted_manage_titles_actor(&ctx, "manager-a", std::slice::from_ref(&library_a.id)).await;
+    let actor_b =
+        persisted_manage_titles_actor(&ctx, "manager-b", std::slice::from_ref(&library_b.id)).await;
+
+    for unreadable in [false, true] {
+        if unreadable {
+            make_facet_unreadable(&ctx, "titles", title_id).await;
+        }
+        assert!(
+            ctx.app
+                .list_recycled_items(&actor_a, None)
+                .await
+                .expect("list")
+                .is_empty(),
+            "unreadable: {unreadable}"
+        );
+        let listed = ctx
+            .app
+            .list_recycled_items(&actor_b, None)
+            .await
+            .expect("list");
+        assert_eq!(
+            listed
+                .iter()
+                .map(|item| (item.id.clone(), item.library_id.clone()))
+                .collect::<Vec<_>>(),
+            [(entry_id.clone(), library_b.id.clone())],
+            "unreadable: {unreadable}"
+        );
+        assert!(
+            ctx.app
+                .recycled_item_history(&actor_a, &entry_id)
+                .await
+                .is_err(),
+            "the entry is not library A's"
+        );
+        ctx.app
+            .recycled_item_history(&actor_b, &entry_id)
+            .await
+            .expect("the entry is library B's");
+    }
+}

@@ -167,6 +167,7 @@ pub(crate) mod present_or_null;
 pub mod reason_codes;
 pub mod reference_bundle;
 pub use download_submit_refusal::DownloadSubmitRefusal;
+pub use health::runtime::{HealthCheckReason, HealthCheckSource};
 pub use indexer_search_failure::IndexerSearchFailureReason;
 pub use plugin_failure::{PluginFailure, PluginFailureReason, plugin_codes};
 mod plugins;
@@ -336,7 +337,7 @@ pub use ports::{
     SubtitleSyncAlignment, SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncRewrite,
     TitleArtworkUrlUpdate, TitleDeletePreviewInfo, TitleExternalIdLookup,
     TitleExternalIdLookupMatch, TitleExternalIdPresence, TitleExternalIdPresenceLookup,
-    UserUiSettingsRepository,
+    UnreadableLibrary, UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -451,9 +452,10 @@ pub use scryer_domain::{
 
 use crate::quality_profile::resolve_profile_id_for_title;
 pub use acquisition::delay_profile::{
-    DELAY_PROFILE_CATALOG_KEY, DelayDecision, DelayProfile, PreferredProtocol, is_usenet_source,
-    normalize_delay_profile, parse_delay_profile_catalog, resolve_delay_decision,
-    resolve_delay_profile, validate_delay_profile_catalog,
+    DELAY_PROFILE_CATALOG_KEY, DelayDecision, DelayProfile, DelayProfileCatalogError,
+    DelayProfileRefusal, PreferredProtocol, is_usenet_source, normalize_delay_profile,
+    parse_delay_profile_catalog, resolve_delay_decision, resolve_delay_profile,
+    validate_delay_profile_catalog,
 };
 pub use acquisition::grab_job::{GrabJobOutcome, GrabJobReport};
 pub use acquisition::policy::AcquisitionThresholds;
@@ -492,6 +494,10 @@ pub(crate) use audio_requirements::{
     normalize_required_audio_languages, normalize_required_audio_requirements,
     release_audio_language_hints_for_title, required_audio_languages_match,
     resolve_required_audio_requirements, title_audio_language_context,
+};
+pub use catalog::facets::definition::{
+    FacetDefinition, FacetSettings, MediaClass, MetadataEntity, NamingFamily, PrimaryIdSource,
+    SampleRule, TitleFiles, facet_definition, facet_definition_by_id, facet_definitions,
 };
 pub use catalog::facets::handler::{
     FacetHandler, HydrationResult, movie_to_hydration_result, series_to_hydration_result,
@@ -541,14 +547,15 @@ pub use contracts::{
     ObservationResolution, ObservedClientJob, PendingReleasePageSort, PendingReleasesPageQuery,
     PendingStagedNzb, PersistedSeedGoals, PreparedIndexerArtifact, ProwlarrSyncReport,
     ProxyConfigUpdate, ProxyTestResult, QueueDownloadOutcome, QueuedDownloadResult,
-    QueuedManualImport, QueuedReleaseSelection, ReleaseDecisionsQuery, ResolvedDownloadArtifact,
-    SearchMode, SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice, StandbyQueueOutcome,
-    StorageRootUsage, SubmissionConflictPolicy, SubmissionScope, SubmissionScopeConflict,
-    SubtitleCleanupInput, SubtitleCleanupOrigin, SubtitleCleanupOutput, SubtitleGenerationImage,
-    SubtitleGenerationInput, SubtitleProviderConfigUpdate, SubtitleProviderValidationResult,
-    SubtitleStreamDetail, SuccessfulGrabCommit, TerminalDownloadHistoryRow, TitleHistoryConditions,
-    TitleHistoryFilter, TitleHistoryOccurred, TitleHistoryPage, UnconfirmedDownloadSubmission,
-    UnmarkedMediaIssue, WantedSearchOutcome, indexer_search_eligibility,
+    QueuedManualImport, QueuedReleaseSelection, RecordedFacet, ReleaseDecisionsQuery,
+    ResolvedDownloadArtifact, SearchMode, SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice,
+    StandbyQueueOutcome, StorageRootUsage, SubmissionConflictPolicy, SubmissionScope,
+    SubmissionScopeConflict, SubtitleCleanupInput, SubtitleCleanupOrigin, SubtitleCleanupOutput,
+    SubtitleGenerationImage, SubtitleGenerationInput, SubtitleProviderConfigUpdate,
+    SubtitleProviderValidationResult, SubtitleStreamDetail, SuccessfulGrabCommit,
+    TerminalDownloadHistoryRow, TitleHistoryConditions, TitleHistoryFilter, TitleHistoryOccurred,
+    TitleHistoryPage, UnconfirmedDownloadSubmission, UnmarkedMediaIssue, WantedSearchOutcome,
+    indexer_search_eligibility,
 };
 pub use disk::capacity::{CapacityCaveat, sampled_available_bytes, start_storage_capacity_sampler};
 pub use domain_events::DomainEventActor;
@@ -604,7 +611,7 @@ pub use library::rename::{
     RENAME_COLLISION_WITH_OTHER_EPISODE, RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
     RenameApplyItemResult, RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy,
     RenameMissingMetadataPolicy, RenamePlan, RenamePlanItem, RenamePlanTitleFolder,
-    RenameWriteAction, build_rename_plan_fingerprint, render_rename_template,
+    RenameSkipReason, RenameWriteAction, build_rename_plan_fingerprint, render_rename_template,
     sanitize_filesystem_component,
 };
 pub(crate) use library::rename::{
@@ -782,10 +789,7 @@ pub use library_scan::{
     SeriesTitleBulkResult, SeriesTitleRef, TitleArtworkUrls, TitleExternalRef,
     TitleRecommendationsInput, TitleResolution,
 };
-pub use library_scan_progress::{
-    LibraryScanMode, LibraryScanPhaseProgress, LibraryScanSession, LibraryScanStatus,
-    LibraryScanTracker,
-};
+pub use library_scan_progress::{LibraryScanPhaseProgress, LibraryScanSession, LibraryScanTracker};
 pub use location::model::VerificationDepth;
 pub use media::analyzer::NativeMediaAnalyzer;
 pub use notifications::dispatcher::start_notification_dispatcher;
@@ -810,6 +814,7 @@ pub use null_repositories::{
     NullTitleImageProcessor, NullTitleImageRepository, NullUpstreamScheduler,
     NullWorkflowOperationRepository,
 };
+pub use scryer_domain::{LibraryScanMode, LibraryScanStatus};
 // ── Lifecycle safety probes ─────────────────────────────────────────────
 pub use null_repositories::NullMediaServerPlaybackProbe;
 // ── Media-server watch signals ──────────────────────────────────────────────
@@ -917,8 +922,8 @@ pub use ports::{
 pub use ports::{
     ConnectionPlaybackActivity, MediaServerPlaybackProbe, PlaybackActivitySnapshot,
     PlaybackProbeStatus, PlayingMedia, lookup_keys_claimed_by_others, name_candidates_in_bucket,
-    title_lookup_forms, titles_matching_external_id, titles_matching_lookup_key_shapes,
-    titles_matching_lookup_keys,
+    sort_library_scopes, title_lookup_forms, titles_matching_external_id,
+    titles_matching_lookup_key_shapes, titles_matching_lookup_keys,
 };
 pub use quality::release_parser::{
     AudioCodec, ExternalIdSource, ParsedEpisodeMetadata, ParsedEpisodeReleaseType,

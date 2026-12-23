@@ -2245,6 +2245,8 @@ const sr: LocaleDictionary = {
     "Та фасцикла је већ коренска фасцикла ове библиотеке. Задржите постојећу уместо да је поново додајете.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Библиотеке захтевају бар једну коренску фасциклу.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Наслов у овој библиотеци или коренској фасцикли има врсту медија коју ова верзија Scryer-а не може да прочита, па уклањање није могуће.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Наслов у коренској фасцикли која се уклања заузет је премештањем или брисањем. Покушајте поново када се то заврши.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2326,6 +2328,8 @@ const sr: LocaleDictionary = {
     "Одредиште се променило током поређења. Извор је сачуван; покушајте поново када датотеке престану да се мењају.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Копија на одредишту више не садржи садржај за који је ово премештање доказало да је истоветан извору. Извор је сачуван; покушајте поново да се датотеке опет упореде.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Наслов на одредишту има врсту медија коју ова верзија Scryer-а не може да прочита, па наслови не могу да се преместе тамо.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Одредиште нема довољно слободног простора за ову датотеку. Извор је сачуван; ослободите простор тамо и покушајте поново.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -3494,6 +3498,14 @@ const sr: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Епизода није пронађена.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "При тестирању правила за серију или аниме потребна је епизода.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Врсте медија на које је ово правило ограничено не могу да се прочитају. Изаберите врсте медија пре него што омогућите правило.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Ознаке на које је ово правило ограничено не могу да се прочитају. Изаберите ознаке пре него што омогућите правило.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Ова верзија Scryer-а не зна када се ово правило процењује, па не може да се омогући.",
+  "error.reason.RULE_FACET_INVALID":
+    "За ово правило изаберите само врсте медија које Scryer познаје.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Прављење механизма правила није успело.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3582,6 +3594,10 @@ const sr: LocaleDictionary = {
     "Број гласова не може бити негативан.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Инфо хеш мора имати 40 хексадецималних цифара или 32 base32 знака.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "За ову скрипту изаберите само врсте медија које Scryer познаје.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Врсте медија на које је ова скрипта ограничена не могу да се прочитају. Изаберите врсте медија пре него што омогућите скрипту.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Распоред скрипте није важећи.",
   "error.reason.STANDBY_NOT_FOUND": "Овај сачувани кандидат више не постоји.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -4048,6 +4064,10 @@ const sr: LocaleDictionary = {
     "Подразумевана доступност филма мора бити announced, in_cinemas или released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "ID профила одлагања је обавезан.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Врсте медија на које је овај профил одлагања ограничен не могу да се прочитају. Изаберите врсте медија пре него што омогућите профил.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "За овај профил одлагања изаберите само врсте медија које Scryer познаје.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Профил одлагања наводи непознату библиотеку.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -5969,6 +5989,8 @@ const sr: LocaleDictionary = {
     "Преузимања чије распакивање није успело ни у једном покушају: {{blocked}}; поново покрените њихов увоз да бисте покушали опет",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Ставке у .scry-ex фасциклама коренских фасцикли библиотеке које није направио Scryer, па остају на месту: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Наслови: {{titles}}, библиотеке: {{libraries}} са врстом медија коју ова верзија Scryer-а не може да прочита. За њих се ништа не ради, а њихове датотеке остају на месту.",
   "jobs.triggerSource.manual": "Ручно",
   "jobs.triggerSource.scheduledStartup": "По распореду, при покретању",
   "jobs.triggerSource.scheduledInterval": "По распореду, у интервалу",
@@ -8338,6 +8360,10 @@ const sr: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Одбацити тренутне измене правила?",
   "settings.ruleConfirmDiscardDescription":
     "Тренутне измене правила биће изгубљене.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "користи повучено поље input.release.guide_facts; ажурирајте изворни код правила пре укључивања",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer је искључио ово правило из разлога који ова верзија не познаје.",
   "settings.ruleDescription": "Опис",
   "settings.ruleRegoSource": "Rego извор",
   "settings.ruleAppliedFacets": "Врсте медија на које се примењује",
@@ -13460,6 +13486,8 @@ const sr: LocaleDictionary = {
     "Та путања је већ подешена као коренска фасцикла друге библиотеке.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Та путања се преклапа са прилагођеном корпом за отпатке: не сме да садржи корпу нити да буде у њој.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Наслов у једној од ових коренских фасцикли има врсту медија коју ова верзија Scryer-а не може да прочита, па коренска фасцикла не може да се промени.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Промена коренске фасцикле увек премешта датотеке; „датотеке су већ тамо“ се овде не нуди.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -15936,6 +15964,8 @@ const sr: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Избор профила квалитета није могао да се сачува.",
   "qualityProfiles.title.useLibrary": "Користи подешавање библиотеке",
+  "rename.blocked.episodeTypeUnknown":
+    "Ова датотека садржи епизоду типа који ова верзија Scryer-а не познаје, па задржава тренутно име.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Имена профила квалитета овог наслова нису могла да се прочитају, па његове датотеке задржавају тренутна имена.",
   "settings.renameFunctionQualityProfileTitle": "Профил квалитета",

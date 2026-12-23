@@ -731,7 +731,7 @@ fn build_facts(
     let claim_facts = claim_observations(evaluation_time, claims);
     // A show's progress needs its episodes, which the subject builder lays
     // over this; a movie has none to make progress through.
-    let progress = if matches!(title.facet, MediaFacet::Movie) {
+    let progress = if !crate::facet_definition(&title.facet).has_episodes {
         WatchProgressObservations::all_absent(unknown_reason::NOT_A_SERIES)
     } else {
         WatchProgressObservations::all_unknown(unknown_reason::SHOW_WATCH_ROLLUP_UNAVAILABLE)
@@ -807,12 +807,12 @@ fn build_facts(
         storage_roots: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
         runtime_minutes: optional_known(title.runtime_minutes.map(i64::from)),
         original_language: optional_text(title.language.as_deref()),
-        series_status: if matches!(title.facet, MediaFacet::Movie) {
+        series_status: if !crate::facet_definition(&title.facet).has_episodes {
             Observation::absent()
         } else {
             optional_text(title.content_status.as_deref())
         },
-        first_aired: if matches!(title.facet, MediaFacet::Movie) {
+        first_aired: if !crate::facet_definition(&title.facet).has_episodes {
             Observation::absent()
         } else {
             optional_text(title.first_aired.as_deref())
@@ -847,7 +847,7 @@ fn build_facts(
         certification_rank: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
         award_count: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
         awards: Observation::unknown(unknown_reason::NOT_YET_COLLECTED),
-        play_count_total: if matches!(title.facet, MediaFacet::Movie) {
+        play_count_total: if !crate::facet_definition(&title.facet).has_episodes {
             play_count_total_observation(watch, |play| {
                 play.kind == scryer_domain::MediaServerSignalKind::Movie
             })
@@ -878,11 +878,10 @@ fn build_facts(
 /// Absent for a movie, which has no episodes. A show's shape is read per
 /// batch, only for a rule that reads it, and laid over this by the caller.
 fn episode_shape_default<T: serde::Serialize>(facet: &MediaFacet) -> Observation<T> {
-    match facet {
-        MediaFacet::Movie => Observation::absent(),
-        MediaFacet::Series | MediaFacet::Anime => {
-            Observation::unknown(unknown_reason::NOT_YET_COLLECTED)
-        }
+    if crate::facet_definition(facet).has_episodes {
+        Observation::unknown(unknown_reason::NOT_YET_COLLECTED)
+    } else {
+        Observation::absent()
     }
 }
 
@@ -928,7 +927,7 @@ fn max_video_height_observation(files: &[TitleMediaFile]) -> Observation<i64> {
 /// none; unknown for a movie with no date on the row whose release dates were
 /// never fetched.
 fn release_date_observation(title: &Title) -> Observation<String> {
-    if !matches!(title.facet, MediaFacet::Movie) {
+    if !crate::facet_definition(&title.facet).has_release_windows {
         return Observation::absent();
     }
     let fetched = title
@@ -1083,9 +1082,10 @@ fn series_movies_observation(
     facet: &MediaFacet,
     series_movies: &[LifecycleSeriesMovieDoc],
 ) -> Observation<Vec<LifecycleSeriesMovieDoc>> {
-    match facet {
-        MediaFacet::Movie => Observation::absent(),
-        MediaFacet::Series | MediaFacet::Anime => Observation::known(series_movies.to_vec()),
+    if crate::facet_definition(facet).has_episodes {
+        Observation::known(series_movies.to_vec())
+    } else {
+        Observation::absent()
     }
 }
 
@@ -1408,7 +1408,7 @@ fn watch_observations(
     usernames: &HashMap<String, String>,
     watch: LifecycleTitleWatch<'_>,
 ) -> WatchObservations {
-    if !matches!(facet, MediaFacet::Movie) {
+    if crate::facet_definition(facet).has_episodes {
         return WatchObservations::all_unknown(unknown_reason::SHOW_WATCH_ROLLUP_UNAVAILABLE);
     }
     if let Some(reason) = watch.context.unavailable_reason() {
@@ -1571,11 +1571,10 @@ pub(crate) fn first_imported_instant(files: &[TitleMediaFile]) -> Option<DateTim
 /// Unknown for series and anime until an episode-count port exists that a
 /// batched preview can afford.
 fn episode_count_observation(facet: &MediaFacet) -> Observation<i64> {
-    match facet {
-        MediaFacet::Movie => Observation::absent(),
-        MediaFacet::Series | MediaFacet::Anime => {
-            Observation::unknown(unknown_reason::NOT_YET_COLLECTED)
-        }
+    if crate::facet_definition(facet).has_episodes {
+        Observation::unknown(unknown_reason::NOT_YET_COLLECTED)
+    } else {
+        Observation::absent()
     }
 }
 
@@ -1777,8 +1776,8 @@ pub(crate) fn build_subject_input_with_episode_watch(
         input.facts.added_at = Observation::known(created_at.to_rfc3339());
         input.facts.days_since_added = days_since(evaluation_time, created_at);
     }
-    let has_episode_inventory = subject.kind != Scope::Title
-        || matches!(title.facet, MediaFacet::Series | MediaFacet::Anime);
+    let has_episode_inventory =
+        subject.kind != Scope::Title || crate::facet_definition(&title.facet).has_episodes;
     if has_episode_inventory {
         input.facts.episode_count = Observation::known(subject.episodes.len() as i64);
         input.facts.monitored_episode_count = Observation::known(
@@ -1826,7 +1825,7 @@ pub(crate) fn build_subject_input_with_episode_watch(
             .collect();
         input.facts.play_count_total =
             scoped_play_count_total_observation(watch, by_episode, &episode_ids);
-        if !matches!(title.facet, MediaFacet::Movie) {
+        if crate::facet_definition(&title.facet).has_episodes {
             watch_progress_observations(
                 evaluation_time,
                 &title.id,
@@ -3571,6 +3570,68 @@ pub(crate) mod tests {
         subject.id = "title-1".into();
         subject.label = "Title 1".into();
         subject
+    }
+
+    /// Which facts a movie answers and a show leaves to its episodes, and the
+    /// other way round. A rule that deletes reads these.
+    #[test]
+    fn each_facet_answers_the_same_facts_it_always_did() {
+        for (facet, movie) in [
+            (MediaFacet::Movie, true),
+            (MediaFacet::Series, false),
+            (MediaFacet::Anime, false),
+        ] {
+            let mut title = faceted_title(None, facet.clone());
+            title.content_status = Some("Ended".into());
+            title.first_aired = Some("2001-02-03".into());
+            title.digital_release_date = Some("2001-02-03".into());
+            let context = fresh_context(&["alice"]);
+            let doc = watch_document(&title, None, &HashMap::new(), &context, Some(&[]));
+            for (fact, of_movie, of_show) in [
+                ("series_status", "absent", "known"),
+                ("first_aired", "absent", "known"),
+                ("release_date", "known", "absent"),
+                ("episode_count", "absent", "unknown"),
+                ("season_count", "absent", "unknown"),
+                ("series_movies", "absent", "known"),
+                ("play_count_total", "known", "unknown"),
+                ("watched_by_user_ids", "known", "unknown"),
+                ("season_progress", "absent", "unknown"),
+            ] {
+                assert_eq!(
+                    doc["observations"][fact]["status"],
+                    if movie { of_movie } else { of_show },
+                    "{facet:?} {fact}"
+                );
+            }
+
+            let usernames = HashMap::new();
+            let watch = LifecycleTitleWatch {
+                context: &context,
+                signals: Some(&[]),
+                audience: None,
+            };
+            let scoped = build_subject_input(
+                Utc::now(),
+                &title,
+                &library(),
+                &scoped_title(&[Some("2001-02-03")]),
+                LifecycleTitlePeople {
+                    requester_user_ids: None,
+                    requested_at: None,
+                    usernames: &usernames,
+                },
+                watch,
+                LifecycleTitleClaims::none(),
+                &[],
+            );
+            let scoped = serde_json::to_value(scoped).expect("input serializes");
+            assert_eq!(
+                scoped["observations"]["episode_count"]["status"],
+                if movie { "absent" } else { "known" },
+                "{facet:?}"
+            );
+        }
     }
 
     /// The per-episode pass reads the signal rows a second time, so it has to

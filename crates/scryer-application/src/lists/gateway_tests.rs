@@ -543,3 +543,10 @@ async fn a_gateway_series_on_a_list_that_follows_series_stays_a_series() {
     assert_eq!(gateway.calls.lock().unwrap()[0].0, "series");
     assert_eq!(resolved[0].kind, Some(MediaFacet::Series));
 }
+
+#[test]
+fn only_movies_are_filed_under_the_gateways_movie_ids() {
+    assert!(is_movie_entity(&MediaFacet::Movie));
+    assert!(!is_movie_entity(&MediaFacet::Series));
+    assert!(!is_movie_entity(&MediaFacet::Anime));
+}

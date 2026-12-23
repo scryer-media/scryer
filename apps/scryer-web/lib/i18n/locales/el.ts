@@ -2290,6 +2290,8 @@ const el: LocaleDictionary = {
     "Αυτός ο φάκελος είναι ήδη ριζικός φάκελος αυτής της βιβλιοθήκης. Κρατήστε τον υπάρχοντα αντί να τον προσθέσετε ξανά.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Οι βιβλιοθήκες απαιτούν τουλάχιστον έναν ριζικό φάκελο.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Ένας τίτλος σε αυτήν τη βιβλιοθήκη ή τον ριζικό φάκελο έχει τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει, οπότε η αφαίρεση δεν είναι δυνατή.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Ένας τίτλος κάτω από ριζικό φάκελο που αφαιρείται είναι απασχολημένος με μετακίνηση ή διαγραφή. Δοκιμάστε ξανά όταν ολοκληρωθεί.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2373,6 +2375,8 @@ const el: LocaleDictionary = {
     "Ο προορισμός άλλαξε κατά τη σύγκριση. Η πηγή διατηρήθηκε· δοκιμάστε ξανά όταν τα αρχεία δεν αλλάζουν πλέον.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Το αντίγραφο στον προορισμό δεν περιέχει πλέον το περιεχόμενο που αυτή η μετακίνηση επιβεβαίωσε ως πανομοιότυπο με την πηγή. Η πηγή διατηρήθηκε· δοκιμάστε ξανά για νέα σύγκριση των αρχείων.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Ένας τίτλος στον προορισμό έχει τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει, οπότε δεν μπορούν να μετακινηθούν τίτλοι εκεί.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Ο προορισμός δεν έχει αρκετό ελεύθερο χώρο για αυτό το αρχείο. Η πηγή διατηρήθηκε· ελευθερώστε χώρο εκεί και δοκιμάστε ξανά.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -3562,6 +3566,14 @@ const el: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Δεν βρέθηκε το επεισόδιο.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Απαιτείται επεισόδιο κατά τη δοκιμή κανόνα σειράς ή anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των τύπων πολυμέσων στους οποίους περιορίζεται αυτός ο κανόνας. Επιλέξτε τους τύπους πολυμέσων του πριν τον ενεργοποιήσετε.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των ετικετών στις οποίες περιορίζεται αυτός ο κανόνας. Επιλέξτε τις ετικέτες του πριν τον ενεργοποιήσετε.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Αυτή η έκδοση του Scryer δεν γνωρίζει πότε αξιολογείται αυτός ο κανόνας, οπότε δεν μπορεί να ενεργοποιηθεί.",
+  "error.reason.RULE_FACET_INVALID":
+    "Επιλέξτε για αυτόν τον κανόνα μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Η δημιουργία της μηχανής κανόνων απέτυχε.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3654,6 +3666,10 @@ const el: LocaleDictionary = {
     "Οι ψήφοι δεν μπορούν να είναι αρνητικοί.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Επιλέξτε για αυτό το σενάριο μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των τύπων πολυμέσων στους οποίους περιορίζεται αυτό το σενάριο. Επιλέξτε τους τύπους πολυμέσων του πριν το ενεργοποιήσετε.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Το χρονοδιάγραμμα του σεναρίου δεν είναι έγκυρο.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -4126,6 +4142,10 @@ const el: LocaleDictionary = {
     "Η προεπιλεγμένη διαθεσιμότητα ταινίας πρέπει να είναι announced, in_cinemas ή released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Απαιτείται αναγνωριστικό προφίλ καθυστέρησης.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των τύπων πολυμέσων στους οποίους περιορίζεται αυτό το προφίλ καθυστέρησης. Επιλέξτε τους τύπους πολυμέσων του πριν το ενεργοποιήσετε.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Επιλέξτε για αυτό το προφίλ καθυστέρησης μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Ένα προφίλ καθυστέρησης αναφέρει άγνωστη βιβλιοθήκη.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -6070,6 +6090,8 @@ const el: LocaleDictionary = {
     "Λήψεις που απέτυχαν να εξαχθούν σε κάθε προσπάθεια: {{blocked}}· επαναλάβετε την εισαγωγή τους για νέα δοκιμή",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Στοιχεία στους φακέλους .scry-ex των ριζικών φακέλων βιβλιοθήκης που δεν δημιουργήθηκαν από το Scryer και παραμένουν στη θέση τους: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Τίτλοι: {{titles}}, βιβλιοθήκες: {{libraries}} με τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει. Δεν γίνεται καμία ενέργεια για αυτά και τα αρχεία τους παραμένουν στη θέση τους.",
   "jobs.triggerSource.manual": "Χειροκίνητα",
   "jobs.triggerSource.scheduledStartup": "Προγραμματισμένα κατά την εκκίνηση",
   "jobs.triggerSource.scheduledInterval": "Προγραμματισμένο διάστημα",
@@ -8515,6 +8537,10 @@ const el: LocaleDictionary = {
     "Απόρριψη των τρεχουσών αλλαγών στον κανόνα;",
   "settings.ruleConfirmDiscardDescription":
     "Οι τρέχουσες αλλαγές σας στον κανόνα θα χαθούν.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "χρησιμοποιεί το καταργημένο πεδίο input.release.guide_facts· ενημερώστε τον πηγαίο κώδικα του κανόνα πριν τον ενεργοποιήσετε",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Το Scryer απενεργοποίησε αυτόν τον κανόνα για λόγο που αυτή η έκδοση δεν γνωρίζει.",
   "settings.ruleDescription": "Περιγραφή",
   "settings.ruleRegoSource": "Πηγαίος κώδικας Rego",
   "settings.ruleAppliedFacets": "Τύποι πολυμέσων εφαρμογής",
@@ -13763,6 +13789,8 @@ const el: LocaleDictionary = {
     "Αυτή η διαδρομή έχει ήδη ρυθμιστεί ως ριζικός φάκελος άλλης βιβλιοθήκης.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Αυτή η διαδρομή επικαλύπτεται με τον προσαρμοσμένο κάδο ανακύκλωσης: δεν πρέπει ούτε να τον περιέχει ούτε να βρίσκεται μέσα σε αυτόν.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Ένας τίτλος σε έναν από αυτούς τους ριζικούς φακέλους έχει τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει, οπότε ο ριζικός φάκελος δεν μπορεί να αλλάξει.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Μια αλλαγή ριζικού φακέλου μετακινεί πάντα τα αρχεία· το «τα αρχεία είναι ήδη εκεί» δεν προσφέρεται εδώ.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -16270,6 +16298,8 @@ const el: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της επιλογής προφίλ ποιότητας.",
   "qualityProfiles.title.useLibrary": "Χρήση ρύθμισης βιβλιοθήκης",
+  "rename.blocked.episodeTypeUnknown":
+    "Αυτό το αρχείο περιέχει επεισόδιο τύπου που αυτή η έκδοση του Scryer δεν γνωρίζει, οπότε διατηρεί το τρέχον όνομά του.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Δεν ήταν δυνατή η ανάγνωση των ονομάτων των προφίλ ποιότητας αυτού του τίτλου, οπότε τα αρχεία του διατηρούν τα τρέχοντα ονόματά τους.",
   "settings.renameFunctionQualityProfileTitle": "Προφίλ ποιότητας",

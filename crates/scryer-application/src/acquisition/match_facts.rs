@@ -314,10 +314,9 @@ pub fn written_forms_for_title(
             let free = !head_owned_elsewhere(&crate::title_matching::canonical_lookup_key(&head))
                 || {
                     let aside = inner.trim().to_lowercase();
-                    let movie = *facet == MediaFacet::Movie;
-                    matches!(aside.as_str(), "live-action" | "live action" | "drama")
-                        && *facet != MediaFacet::Anime
-                        || movie && matches!(aside.as_str(), "movie" | "film" | "the movie")
+                    crate::facet_definition(facet)
+                        .own_kind_asides
+                        .contains(&aside.as_str())
                 };
             if !inner.trim().chars().all(|ch| ch.is_ascii_digit()) && open > 0 && free {
                 forms.push(head);
@@ -356,7 +355,7 @@ pub(crate) fn derive_catalog_names(
         .collect();
     let mut season_scoped: HashMap<String, HashSet<String>> = HashMap::new();
     for title in titles.iter_mut() {
-        if title.facet == MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             continue;
         }
         let Some(tvdb) =
@@ -431,7 +430,7 @@ impl TitleMatchFacts {
                 season_scoped: season_scoped.get(&title.id).cloned().unwrap_or_default(),
                 ..TitleFacts::default()
             };
-            if title.facet != MediaFacet::Movie {
+            if crate::facet_definition(&title.facet).has_episodes {
                 let mut years = HashSet::new();
                 let mut tops: HashMap<u32, u32> = HashMap::new();
                 for episode in episodes.get(&title.id).into_iter().flatten() {

@@ -330,13 +330,18 @@ impl ArrCustomFormat {
     }
 }
 
-/// The facets a rule translated from `source` applies to.
+/// The facets a rule translated from `source` applies to: those whose titles
+/// that application manages.
 pub fn arr_source_facets(source: ArrSourceApplication) -> Vec<String> {
-    let facets: &[&str] = match source {
-        ArrSourceApplication::Radarr => &["movie"],
-        ArrSourceApplication::Sonarr => &["series", "anime"],
+    let entity = match source {
+        ArrSourceApplication::Radarr => crate::MetadataEntity::Movie,
+        ArrSourceApplication::Sonarr => crate::MetadataEntity::Series,
     };
-    facets.iter().map(|facet| facet.to_string()).collect()
+    crate::facet_definitions()
+        .iter()
+        .filter(|definition| definition.metadata_entity == entity)
+        .map(|definition| definition.id.to_string())
+        .collect()
 }
 
 /// Inspects and translates one custom format, as `GET /api/v3/customformat`

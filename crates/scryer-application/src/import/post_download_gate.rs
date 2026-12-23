@@ -853,7 +853,7 @@ fn sample_rejection(
         return Some(rejection);
     }
     if validation.mode == RuntimeSampleValidationMode::BypassRuntimeSampleCheck
-        || *facet == MediaFacet::Movie
+        || crate::facet_definition(facet).sample_rule == crate::SampleRule::Name
     {
         return None;
     }
@@ -1407,7 +1407,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
                 details.report.status
             )));
         }
-        if title.facet != MediaFacet::Movie
+        if crate::facet_definition(&title.facet).has_episodes
             && details
                 .disc
                 .as_ref()

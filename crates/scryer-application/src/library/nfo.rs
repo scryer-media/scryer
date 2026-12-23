@@ -886,10 +886,11 @@ fn movie_premiered_date(title: &Title) -> Option<&str> {
 /// The provider a title's identity is anchored to, which is the rating that
 /// gets `default="true"` when the title carries one from that source.
 fn primary_rating_source(title: &Title) -> Option<&'static str> {
-    match title.facet {
-        scryer_domain::MediaFacet::Movie => Some("tmdb"),
-        _ => Some("tvdb"),
-    }
+    Some(
+        crate::facet_definition(&title.facet)
+            .primary_id_source
+            .as_str(),
+    )
 }
 
 /// Kodi's `<ratings>` block, as Radarr writes it.
@@ -2633,6 +2634,15 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
                 "self-closing empty element in rendered NFO: {line}\n{xml}"
             );
         }
+    }
+
+    #[test]
+    fn the_default_rating_is_the_one_of_the_facets_own_provider() {
+        assert_eq!(
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+                .map(|facet| primary_rating_source(&bare_title(facet))),
+            [Some("tmdb"), Some("tvdb"), Some("tvdb")]
+        );
     }
 
     #[test]

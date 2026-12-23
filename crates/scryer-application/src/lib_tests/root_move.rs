@@ -4024,3 +4024,34 @@ mod lifecycle_moves {
         assert!(fixture.operations.operation_count() == 0);
     }
 }
+
+/// A move inside one library answers for the root it goes to, and only that.
+#[tokio::test]
+async fn a_move_onto_a_root_holding_an_unreadable_title_is_refused() {
+    let mut fixture = RootMoveFixture::new().await;
+    let title = fixture
+        .create_title("Emberfall", 2016, &fixture.root_a_id)
+        .await;
+    let readable = fixture.app.clone();
+    let library_id = fixture.library_id();
+
+    fixture.app = with_unreadable_title(&readable, &library_id, &fixture.root_b_id).await;
+    let error = fixture
+        .app
+        .preview_root_move(
+            &fixture.user,
+            RootMovePreviewRequest {
+                title_ids: vec![title.id.clone()],
+                destination: DestinationRequest::to_root(fixture.root_b_id.clone()),
+            },
+        )
+        .await
+        .expect_err("the preview is refused");
+    assert_eq!(
+        error.validation_reason(),
+        Some("LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES")
+    );
+
+    fixture.app = with_unreadable_title(&readable, &library_id, &fixture.root_a_id).await;
+    fixture.preview(&[&title.id]).await;
+}

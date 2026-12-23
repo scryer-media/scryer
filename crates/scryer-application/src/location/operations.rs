@@ -1011,36 +1011,25 @@ impl AppUseCase {
                     "{unavailable} is not available right now, so this operation stays interrupted and can be resumed once it is back"
                 )
             };
-            // The one refusal that changes the row: the reason goes onto it,
-            // with the `root_unavailable` code, so Activity can say why the
-            // operation is sitting there instead of "Moving" with nothing
-            // moving. The state is untouched — it stays interrupted — and a
-            // write failure is logged rather than raised, because the decline
-            // itself is the answer this caller needs.
-            if !operation.state.is_terminal()
-                && let Err(error) = self
-                    .services
-                    .library
-                    .location_operations
-                    .update_location_operation_progress(&LocationOperationProgress {
-                        operation_id: operation.id.clone(),
-                        state: operation.state,
-                        counters: operation.counters,
-                        verification_fallback_count: operation.verification_fallback_count,
-                        detail: Some(reason.clone()),
-                        clear_detail: false,
-                        reason_code: Some(LocationReasonCode::RootUnavailable),
-                        started_at: operation.started_at,
-                        completed_at: None,
-                    })
-                    .await
-            {
-                tracing::warn!(
-                    operation_id = %operation_id,
-                    error = %error,
-                    "could not record why an interrupted location operation was not resumed"
-                );
-            }
+            self.record_resume_refusal(&operation, &reason, LocationReasonCode::RootUnavailable)
+                .await;
+            return Ok(LocationResumeDecision::not_resumable(reason));
+        }
+
+        // Nothing has been reopened or moved yet, so the operation stays as it
+        // was found and can be resumed by a version that reads every title.
+        if let Some(tail) = plan.root_change.as_ref()
+            && let Some(held) = self.unreadable_titles_holding_resume(tail).await?
+        {
+            let reason = if operation.state.is_terminal() {
+                format!("{held}, so this operation cannot be retried by this version")
+            } else {
+                format!(
+                    "{held}, so this operation stays interrupted and can be resumed by a version that reads them"
+                )
+            };
+            self.record_resume_refusal(&operation, &reason, LocationReasonCode::UnreadableTitles)
+                .await;
             return Ok(LocationResumeDecision::not_resumable(reason));
         }
 
@@ -1081,6 +1070,45 @@ impl AppUseCase {
             .await?;
 
         Ok(LocationResumeDecision::Resume(Box::new(plan)))
+    }
+
+    /// Put the reason an interrupted operation was not resumed onto its row,
+    /// so Activity can say why the operation is sitting there instead of
+    /// "Moving" with nothing moving. The state is untouched, a terminal row
+    /// keeps the explanation it stopped with, and a write failure is logged
+    /// rather than raised: the decline itself is the answer the caller needs.
+    async fn record_resume_refusal(
+        &self,
+        operation: &LocationOperation,
+        reason: &str,
+        reason_code: LocationReasonCode,
+    ) {
+        if operation.state.is_terminal() {
+            return;
+        }
+        if let Err(error) = self
+            .services
+            .library
+            .location_operations
+            .update_location_operation_progress(&LocationOperationProgress {
+                operation_id: operation.id.clone(),
+                state: operation.state,
+                counters: operation.counters,
+                verification_fallback_count: operation.verification_fallback_count,
+                detail: Some(reason.to_string()),
+                clear_detail: false,
+                reason_code: Some(reason_code),
+                started_at: operation.started_at,
+                completed_at: None,
+            })
+            .await
+        {
+            tracing::warn!(
+                operation_id = %operation.id,
+                error = %error,
+                "could not record why an interrupted location operation was not resumed"
+            );
+        }
     }
 
     /// Boot hook, first half: let go of ownership claims whose operation has
@@ -2321,6 +2349,13 @@ impl AppUseCase {
                 .map(|root| root.id.clone()),
         };
 
+        self.refuse_unreadable_titles_at_destination(
+            &titles,
+            &destination_library.id,
+            request.destination.root_id.as_deref(),
+        )
+        .await?;
+
         // FR-055: what the destination library already holds, for the titles
         // that are crossing into it. Costs nothing for a same-library root
         // move — the usual US2 case — and one read of the destination library
@@ -2458,12 +2493,7 @@ impl AppUseCase {
             .await?;
         let depth = self.resolve_verification_depth().await;
         let probe = SystemVolumeProbe;
-        let all_root_paths = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
+        let all_root_paths = self.all_library_root_paths().await?;
 
         // The destination titles a merge lands in: their folder and root place
         // the merged files, and their names feed the folder naming.
@@ -3046,6 +3076,41 @@ impl AppUseCase {
         })
     }
 
+    /// Refuses a title move whose destination holds a title whose facet cannot
+    /// be read. No title read returns it, so a transfer would not see that it
+    /// is the title being moved and would leave a duplicate beside it. A move
+    /// inside one library answers for its destination root only.
+    async fn refuse_unreadable_titles_at_destination(
+        &self,
+        titles: &[Title],
+        library_id: &str,
+        root_id: Option<&str>,
+    ) -> AppResult<()> {
+        let crosses = titles.iter().any(|title| title.library_id != library_id);
+        if !crosses && root_id.is_none() {
+            return Ok(());
+        }
+        let held = self
+            .services
+            .catalog
+            .libraries
+            .unreadable_title_counts_by_root(library_id)
+            .await?
+            .into_iter()
+            .filter(|(held_root_id, _)| crosses || root_id == Some(held_root_id.as_str()))
+            .map(|(_, count)| count)
+            .sum::<i64>();
+        if held == 0 {
+            return Ok(());
+        }
+        Err(AppError::validation_refused(
+            crate::error_reasons::location::HeldDestinationReason::UnreadableTitles.as_str(),
+            format!(
+                "{held} title(s) at the destination have a media type this version of Scryer cannot read, so titles cannot be moved there"
+            ),
+        ))
+    }
+
     async fn detect_destination_titles_for(
         &self,
         titles: &[Title],
@@ -3216,7 +3281,8 @@ impl AppUseCase {
         let crossing: Vec<String> = titles
             .iter()
             .filter(|title| {
-                title.library_id != destination_library.id && title.facet != MediaFacet::Movie
+                title.library_id != destination_library.id
+                    && crate::facet_definition(&title.facet).has_episodes
             })
             .map(|title| title.id.clone())
             .collect();
@@ -3276,14 +3342,11 @@ impl AppUseCase {
         let raw = self
             .read_setting_string_value(crate::FOLDER_TEMPLATE_KEY, Some(facet.as_str()))
             .await?;
-        let default_template = match facet {
-            MediaFacet::Movie => crate::DEFAULT_FOLDER_TEMPLATE_MOVIE,
-            MediaFacet::Series => crate::DEFAULT_FOLDER_TEMPLATE_SERIES,
-            MediaFacet::Anime => crate::DEFAULT_FOLDER_TEMPLATE_ANIME,
-        };
         Ok(crate::normalize_title_folder_template_or_default(
             raw,
-            default_template,
+            crate::facet_definition(facet)
+                .settings
+                .default_folder_template,
             facet.as_str(),
         ))
     }

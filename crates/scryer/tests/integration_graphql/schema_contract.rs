@@ -2317,9 +2317,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // run of another title's chapters adds OpticalChapterRangePayload,
     // OpticalTitleChapterPayload, OpticalTitlePiecesInput, OpticalPieceOrigin,
     // OpticalChapterCut and OpticalSplitStatus: 1529.
+    // A typed reason for a turned-off rule adds RuleDisabledReasonValue: 1531.
     assert_eq!(
         public_types.len(),
-        1530,
+        1531,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2738,7 +2739,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalSplitStatus"));
     // DiscoverySectionKindValue: 388->389.
     assert!(public_type_names.contains(&"DiscoverySectionKindValue"));
-    assert_eq!(kind_count("ENUM"), 389);
+    // A typed reason for a turned-off rule adds RuleDisabledReasonValue:
+    // 389->390.
+    assert!(public_type_names.contains(&"RuleDisabledReasonValue"));
+    assert_eq!(kind_count("ENUM"), 390);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

@@ -72,7 +72,7 @@ async fn create_script_with_type(
         description: String::new(),
         script_type,
         script_content: content.to_string(),
-        applied_facets: vec![facet_str.to_string()],
+        applied_facets: scryer_domain::StoredFacets::read([facet_str]),
         execution_mode: scryer_domain::ExecutionMode::Blocking,
         timeout_secs,
         priority: 0,
@@ -647,7 +647,7 @@ async fn script_configuration_changes_are_audited_without_script_content() {
         description: String::new(),
         script_type: ScriptType::Inline,
         script_content: secret_content.to_string(),
-        applied_facets: vec!["movie".to_string()],
+        applied_facets: scryer_domain::StoredFacets::read(["movie"]),
         execution_mode: scryer_domain::ExecutionMode::Blocking,
         timeout_secs: 300,
         priority: 0,
@@ -1009,7 +1009,7 @@ fn scheduled_script(id: &str, schedule: scryer_domain::ScriptSchedule) -> PostPr
         description: String::new(),
         script_type: ScriptType::Inline,
         script_content: "echo scheduled-fixture".to_string(),
-        applied_facets: vec![],
+        applied_facets: scryer_domain::StoredFacets::default(),
         execution_mode: scryer_domain::ExecutionMode::Blocking,
         timeout_secs: 60,
         priority: 0,
@@ -1564,4 +1564,164 @@ async fn latest_job_runs_has_a_row_per_custom_job() {
             .expect("latest run");
         assert_eq!(run.display_name, script.name, "runs carry the script name");
     }
+}
+
+#[tokio::test]
+async fn an_unknown_script_facet_is_refused_with_its_reason() {
+    let ctx = TestContext::new().await;
+    let gql = async |query: &str, input: serde_json::Value| -> serde_json::Value {
+        ctx.http_client()
+            .post(ctx.graphql_url())
+            .json(&serde_json::json!({ "query": query, "variables": { "input": input } }))
+            .send()
+            .await
+            .expect("request should succeed")
+            .json()
+            .await
+            .expect("should be valid JSON")
+    };
+    let create = "mutation($input: CreatePostProcessingScriptInput!) {
+        createPostProcessingScript(input: $input) { id appliedFacets }
+    }";
+    let update = "mutation($input: UpdatePostProcessingScriptInput!) {
+        updatePostProcessingScript(input: $input) { id appliedFacets }
+    }";
+    let script = |facets: &[&str]| {
+        serde_json::json!({
+            "name": "Facet fixture",
+            "scriptType": "inline",
+            "scriptContent": "echo fixture",
+            "inlineShellAcknowledged": true,
+            "appliedFacets": facets,
+        })
+    };
+
+    let refused = gql(create, script(&["movie", "unknown"])).await;
+    let extensions = &refused["errors"][0]["extensions"];
+    assert_eq!(extensions["reason"], "SCRIPTS_FACET_INVALID", "{refused}");
+    assert!(
+        ctx.app
+            .list_post_processing_scripts(&admin())
+            .await
+            .expect("list scripts")
+            .is_empty()
+    );
+
+    let created = gql(create, script(&["movie"])).await;
+    let id = &created["data"]["createPostProcessingScript"]["id"];
+    assert!(id.is_string(), "{created}");
+    let refused = gql(
+        update,
+        serde_json::json!({ "id": id, "appliedFacets": ["unknown"] }),
+    )
+    .await;
+    let extensions = &refused["errors"][0]["extensions"];
+    assert_eq!(extensions["reason"], "SCRIPTS_FACET_INVALID", "{refused}");
+    let stored = ctx
+        .app
+        .list_post_processing_scripts(&admin())
+        .await
+        .expect("list scripts");
+    assert_eq!(stored[0].applied_facets.to_strings(), ["movie"]);
+}
+
+/// A script whose facet list is corrupt never runs, but it is still listed,
+/// repaired by choosing facets, and deleted.
+#[tokio::test]
+async fn a_script_with_an_unreadable_facet_list_can_be_seen_repaired_and_deleted() {
+    let ctx = TestContext::new().await;
+    let gql = async |query: &str, variables: serde_json::Value| -> serde_json::Value {
+        ctx.http_client()
+            .post(ctx.graphql_url())
+            .json(&serde_json::json!({ "query": query, "variables": variables }))
+            .send()
+            .await
+            .expect("request should succeed")
+            .json()
+            .await
+            .expect("should be valid JSON")
+    };
+    let created = gql(
+        "mutation($input: CreatePostProcessingScriptInput!) {
+            createPostProcessingScript(input: $input) { id }
+        }",
+        serde_json::json!({ "input": {
+            "name": "Facet fixture",
+            "scriptType": "inline",
+            "scriptContent": "echo fixture",
+            "inlineShellAcknowledged": true,
+            "enabled": true,
+            "appliedFacets": ["movie"],
+        }}),
+    )
+    .await;
+    let id = created["data"]["createPostProcessingScript"]["id"].clone();
+    assert!(id.is_string(), "{created}");
+    let corrupt = async || {
+        sqlx::query("UPDATE post_processing_scripts SET applied_facets = '{\"a\":1}' WHERE id = ?")
+            .bind(id.as_str().unwrap())
+            .execute(&ctx.db.pool)
+            .await
+            .expect("fixture facets are written");
+    };
+    let list = async || {
+        gql(
+            "{ postProcessingScripts { enabled appliedFacets facetsUnreadable } }",
+            serde_json::json!({}),
+        )
+        .await["data"]["postProcessingScripts"]
+            .clone()
+    };
+    let update = async |input: serde_json::Value| {
+        gql(
+            "mutation($input: UpdatePostProcessingScriptInput!) {
+                updatePostProcessingScript(input: $input) { enabled facetsUnreadable }
+            }",
+            serde_json::json!({ "input": input }),
+        )
+        .await
+    };
+    let unreadable =
+        serde_json::json!([{ "enabled": false, "appliedFacets": [], "facetsUnreadable": true }]);
+
+    corrupt().await;
+    assert_eq!(list().await, unreadable);
+    // The editor sends back what it was shown.
+    let renamed = update(serde_json::json!({
+        "id": id, "name": "Renamed", "enabled": false, "appliedFacets": [],
+    }))
+    .await;
+    assert!(renamed["errors"].is_null(), "{renamed}");
+    assert_eq!(list().await, unreadable);
+    let stored: (String, bool) =
+        sqlx::query_as("SELECT applied_facets, enabled FROM post_processing_scripts WHERE id = ?")
+            .bind(id.as_str().unwrap())
+            .fetch_one(&ctx.db.pool)
+            .await
+            .unwrap();
+    assert_eq!(stored, ("{\"a\":1}".to_string(), true));
+    let refused = update(serde_json::json!({ "id": id, "enabled": true })).await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"], "SCRIPTS_FACETS_UNREADABLE",
+        "{refused}"
+    );
+
+    let repaired = update(serde_json::json!({
+        "id": id, "enabled": true, "appliedFacets": ["anime"], "inlineShellAcknowledged": true,
+    }))
+    .await;
+    assert!(repaired["errors"].is_null(), "{repaired}");
+    assert_eq!(
+        list().await,
+        serde_json::json!([{ "enabled": true, "appliedFacets": ["anime"], "facetsUnreadable": false }])
+    );
+
+    corrupt().await;
+    let deleted = gql(
+        "mutation($id: ID!) { deletePostProcessingScript(id: $id) { __typename } }",
+        serde_json::json!({ "id": id }),
+    )
+    .await;
+    assert!(deleted["errors"].is_null(), "{deleted}");
+    assert_eq!(list().await, serde_json::json!([]));
 }

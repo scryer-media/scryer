@@ -165,6 +165,31 @@ async fn the_json_catalog_moves_into_the_tables_and_the_setting_is_removed() {
 }
 
 #[tokio::test]
+async fn a_profile_limited_to_unknown_facets_does_not_become_one_for_every_facet() {
+    let pool = pre_upgrade_pool().await;
+    seed_catalog(
+        &pool,
+        r#"[
+        {"id":"mixed","name":"Mixed","applies_to_facets":["unknown","anime"],"priority":1},
+        {"id":"unknown-only","name":"Unknown only","applies_to_facets":["unknown"],"priority":2}
+    ]"#,
+    )
+    .await;
+    crate::migrations::run_migrations(&pool, crate::MigrationMode::Apply)
+        .await
+        .expect("an unknown facet does not stop the upgrade");
+    assert_eq!(
+        strings(
+            &pool,
+            "SELECT profile_id || ':' || facet FROM delay_profile_facets
+              ORDER BY profile_id, position"
+        )
+        .await,
+        vec!["mixed:unknown", "mixed:anime", "unknown-only:unknown"]
+    );
+}
+
+#[tokio::test]
 async fn tied_delay_profiles_keep_the_json_array_order_after_upgrade() {
     let pool = pre_upgrade_pool().await;
     seed_catalog(

@@ -718,6 +718,23 @@ impl AppUseCase {
                 format!("library root '{path}' is already used by {libraries}"),
             ));
         }
+        let current_paths = roots
+            .iter()
+            .map(|root| (normalize_library_root_path(&root.path), root.path.as_str()))
+            .filter(|(normalized, _)| !normalized.is_empty())
+            .collect::<HashMap<_, _>>();
+        for library in self.services.catalog.libraries.list_unreadable().await? {
+            if let Some(path) = library
+                .root_paths
+                .iter()
+                .find_map(|path| current_paths.get(&normalize_library_root_path(path)))
+            {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::library::ROOT_ALREADY_ASSIGNED,
+                    format!("library root '{path}' is already used by {}", library.name),
+                ));
+            }
+        }
         Ok(())
     }
 
@@ -1024,6 +1041,10 @@ impl AppUseCase {
         };
         self.refuse_taken_library_slug(&existing.facet, Some(&existing.id), &slug)
             .await?;
+        if !dropped_root_ids.is_empty() {
+            self.refuse_removal_over_unreadable_titles(&existing.id, Some(&dropped_root_ids))
+                .await?;
+        }
         // Every check above runs before anything is removed. A root dropped
         // from the list takes the titles under it out of the catalog; their
         // files stay where they are. The store still refuses a removal that
@@ -1121,7 +1142,39 @@ impl AppUseCase {
             &library.id,
         )
         .await?;
+        self.refuse_removal_over_unreadable_titles(&library.id, None)
+            .await?;
         Ok(library)
+    }
+
+    /// Refuses to remove a library, or the roots `root_ids` names, while it
+    /// holds a title whose facet cannot be read. No title read returns such a
+    /// title, so the removal would leave it naming a library or root that is
+    /// gone.
+    async fn refuse_removal_over_unreadable_titles(
+        &self,
+        library_id: &str,
+        root_ids: Option<&[String]>,
+    ) -> AppResult<()> {
+        let held = self
+            .services
+            .catalog
+            .libraries
+            .unreadable_title_counts_by_root(library_id)
+            .await?
+            .into_iter()
+            .filter(|(root_id, _)| root_ids.is_none_or(|root_ids| root_ids.contains(root_id)))
+            .map(|(_, count)| count)
+            .sum::<i64>();
+        if held == 0 {
+            return Ok(());
+        }
+        Err(AppError::validation_refused(
+            crate::error_reasons::library::HeldLibraryReason::UnreadableTitles.as_str(),
+            format!(
+                "{held} title(s) in this library or root have a media type this version of Scryer cannot read, so it cannot be removed"
+            ),
+        ))
     }
 
     /// Everything a library delete changes, in order, once it is admitted.
@@ -1957,11 +2010,21 @@ impl AppUseCase {
                 let projected_session =
                     wait_for_projected_library_scan_session(self, &session.session_id).await?;
 
-                if projected_session.status == LibraryScanStatus::Failed {
-                    return Err(AppError::Repository("library scan failed".into()));
+                match projected_session.status {
+                    LibraryScanStatus::Failed => {
+                        Err(AppError::Repository("library scan failed".into()))
+                    }
+                    LibraryScanStatus::Unknown => Err(AppError::Repository(
+                        "library scan ended with an outcome this version cannot read".into(),
+                    )),
+                    LibraryScanStatus::Discovering
+                    | LibraryScanStatus::Running
+                    | LibraryScanStatus::Completed
+                    | LibraryScanStatus::Canceled
+                    | LibraryScanStatus::Warning => {
+                        Ok(projected_session.summary.unwrap_or(summary))
+                    }
                 }
-
-                Ok(projected_session.summary.unwrap_or(summary))
             }
             Err(error) => Err(error),
         }
@@ -2205,6 +2268,7 @@ impl AppUseCase {
 
         let valid_root_count = valid_roots.len();
         let ownership_context = crate::folder_ownership::ScanOwnershipContext::new();
+        let metadata_entity = crate::facet_definition(facet).metadata_entity;
 
         for (root_index, library_path) in valid_roots.into_iter().enumerate() {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
@@ -2215,8 +2279,8 @@ impl AppUseCase {
             let root_summary = crate::folder_ownership::with_scan_ownership(
                 Some(ownership_context.clone()),
                 async {
-                    Ok::<_, AppError>(match (mode.clone(), facet) {
-                        (LibraryScanMode::Full, MediaFacet::Movie) => {
+                    Ok::<_, AppError>(match (mode.clone(), metadata_entity) {
+                        (LibraryScanMode::Full, crate::MetadataEntity::Movie) => {
                             scan_library_movies(
                                 self,
                                 actor,
@@ -2230,7 +2294,7 @@ impl AppUseCase {
                             )
                             .await?
                         }
-                        (LibraryScanMode::Full, MediaFacet::Series | MediaFacet::Anime) => {
+                        (LibraryScanMode::Full, crate::MetadataEntity::Series) => {
                             // Both Series and Anime route through scan_library_series and
                             // look up hints under LibraryScanHintFacet::Series, which is how
                             // BOTH Sonarr series and Sonarr anime import hints are stamped.
@@ -2249,7 +2313,7 @@ impl AppUseCase {
                             )
                             .await?
                         }
-                        (LibraryScanMode::Additive, MediaFacet::Movie) => {
+                        (LibraryScanMode::Additive, crate::MetadataEntity::Movie) => {
                             background_refresh_movies(
                                 self,
                                 actor,
@@ -2260,7 +2324,7 @@ impl AppUseCase {
                             )
                             .await?
                         }
-                        (LibraryScanMode::Additive, MediaFacet::Series | MediaFacet::Anime) => {
+                        (LibraryScanMode::Additive, crate::MetadataEntity::Series) => {
                             background_refresh_series(
                                 self,
                                 actor,
@@ -2271,6 +2335,11 @@ impl AppUseCase {
                                 cancel_token.clone(),
                             )
                             .await?
+                        }
+                        (LibraryScanMode::Unknown, _) => {
+                            return Err(AppError::Validation(
+                                "a library scan needs a known mode".into(),
+                            ));
                         }
                     })
                 },

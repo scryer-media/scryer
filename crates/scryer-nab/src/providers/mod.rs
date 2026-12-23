@@ -8,8 +8,8 @@ pub mod torznab;
 use crate::{
     MetadataExtractor, NabContext, NabError as Error, NewznabConfig, PluginActionRequest,
     PluginActionResponse, SearchRequest, SearchResponse, execute_paged_search,
-    execute_provider_action, extract_profile_metadata, newznab_connection_test,
-    retain_movie_identity_matches,
+    execute_provider_action, extract_profile_metadata, newznab_connection_test, requested_facet,
+    retain_movie_matches_of,
 };
 
 /// The provider action that probes a Newznab connection.
@@ -71,7 +71,9 @@ impl NabProvider {
         let config = NewznabConfig::from_context(ctx)?;
         let mut response = execute_paged_search(ctx, &config, req, self.extractor()).await?;
         match self {
-            Self::Newznab => retain_movie_identity_matches(&mut response, req),
+            Self::Newznab => {
+                retain_movie_matches_of(&mut response, req, requested_facet(ctx, req));
+            }
             Self::Torznab => torznab::apply_magnet_fallback(&mut response),
         }
         Ok(response)

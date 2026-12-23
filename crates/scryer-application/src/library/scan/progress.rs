@@ -1,8 +1,9 @@
 use chrono::{DateTime, Utc};
 use scryer_domain::{
     DomainEvent, DomainEventPayload, LibraryScanCanceledEventData, LibraryScanCompletedEventData,
-    LibraryScanDeltaRecordedEventData, LibraryScanFailedEventData, LibraryScanProgressedEventData,
-    LibraryScanStartedEventData, LibraryScanTitleDiscoveredEventData, MediaFacet, NewDomainEvent,
+    LibraryScanDeltaRecordedEventData, LibraryScanFailedEventData, LibraryScanMode,
+    LibraryScanProgressedEventData, LibraryScanStartedEventData, LibraryScanStatus,
+    LibraryScanTitleDiscoveredEventData, MediaFacet, NewDomainEvent,
 };
 use std::collections::HashMap;
 use std::pin::Pin;
@@ -14,51 +15,6 @@ use tracing::{debug, trace};
 use crate::{AppError, AppResult, Id, JobRunTracker, LibraryScanSummary};
 
 const LIBRARY_SCAN_PROGRESS_PUSH_INTERVAL: Duration = Duration::from_millis(200);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum LibraryScanStatus {
-    Discovering,
-    Running,
-    Completed,
-    Canceled,
-    Warning,
-    Failed,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum LibraryScanMode {
-    Full,
-    Additive,
-}
-
-impl LibraryScanStatus {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::Discovering => "discovering",
-            Self::Running => "running",
-            Self::Completed => "completed",
-            Self::Canceled => "canceled",
-            Self::Warning => "warning",
-            Self::Failed => "failed",
-        }
-    }
-
-    pub fn is_terminal(&self) -> bool {
-        matches!(
-            self,
-            Self::Completed | Self::Canceled | Self::Warning | Self::Failed
-        )
-    }
-}
-
-impl LibraryScanMode {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::Full => "full",
-            Self::Additive => "additive",
-        }
-    }
-}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LibraryScanPhaseProgress {
@@ -1153,7 +1109,7 @@ pub fn reduce_library_scan_projection_event(
 ) -> Option<LibraryScanSession> {
     match &event.payload {
         DomainEventPayload::LibraryScanStarted(data) => {
-            let session = library_scan_session_from_started(data, event);
+            let session = library_scan_session_from_started(data, event)?;
             sessions.insert(data.session_id.clone(), session.clone());
             trace_session_snapshot("started", &session);
             Some(session)
@@ -1184,30 +1140,35 @@ pub fn reduce_library_scan_projection_event(
             Some(session.clone())
         }
         DomainEventPayload::LibraryScanProgressed(data) => {
-            let session = sessions
-                .entry(data.session_id.clone())
-                .or_insert_with(|| library_scan_session_from_progressed(data, event));
+            if !sessions.contains_key(&data.session_id) {
+                let session = library_scan_session_from_progressed(data, event)?;
+                sessions.insert(data.session_id.clone(), session);
+            }
+            let session = sessions.get_mut(&data.session_id)?;
             apply_library_scan_progress(session, data, event);
             Some(session.clone())
         }
         DomainEventPayload::LibraryScanCompleted(data) => {
-            let mut session = sessions
-                .remove(&data.session_id)
-                .unwrap_or_else(|| library_scan_session_from_completed(data, event));
+            let mut session = match sessions.remove(&data.session_id) {
+                Some(session) => session,
+                None => library_scan_session_from_completed(data, event)?,
+            };
             apply_library_scan_completed(&mut session, data, event);
             Some(session)
         }
         DomainEventPayload::LibraryScanCanceled(data) => {
-            let mut session = sessions
-                .remove(&data.session_id)
-                .unwrap_or_else(|| library_scan_session_from_canceled(data, event));
+            let mut session = match sessions.remove(&data.session_id) {
+                Some(session) => session,
+                None => library_scan_session_from_canceled(data, event)?,
+            };
             apply_library_scan_canceled(&mut session, data, event);
             Some(session)
         }
         DomainEventPayload::LibraryScanFailed(data) => {
-            let mut session = sessions
-                .remove(&data.session_id)
-                .unwrap_or_else(|| library_scan_session_from_failed(data, event));
+            let mut session = match sessions.remove(&data.session_id) {
+                Some(session) => session,
+                None => library_scan_session_from_failed(data, event)?,
+            };
             session.updated_at = event.occurred_at;
             session.status = LibraryScanStatus::Failed;
             session.title_match_total_known = true;
@@ -1226,15 +1187,29 @@ pub fn reduce_library_scan_projection_event(
     }
 }
 
+/// The facet a scan event names. An event without one opens no session: which
+/// facet the scan is for is not known, and no facet stands in for it.
+fn library_scan_event_facet(session_id: &str, event: &DomainEvent) -> Option<MediaFacet> {
+    if event.facet.is_none() {
+        debug!(
+            session_id,
+            event_id = %event.event_id,
+            "library scan event names no facet; it opens no scan session"
+        );
+    }
+    event.facet.clone()
+}
+
 fn library_scan_session_from_started(
     data: &LibraryScanStartedEventData,
     event: &DomainEvent,
-) -> LibraryScanSession {
-    LibraryScanSession {
+) -> Option<LibraryScanSession> {
+    let facet = library_scan_event_facet(&data.session_id, event)?;
+    Some(LibraryScanSession {
         session_id: data.session_id.clone(),
-        facet: event.facet.clone().unwrap_or(MediaFacet::Movie),
+        facet,
         library_id: data.library_id.clone(),
-        mode: parse_library_scan_mode(&data.mode),
+        mode: data.mode.clone(),
         status: LibraryScanStatus::Discovering,
         started_at: event.occurred_at,
         updated_at: event.occurred_at,
@@ -1247,7 +1222,7 @@ fn library_scan_session_from_started(
         file_progress: LibraryScanPhaseProgress::default(),
         summary: None,
         warning_message: None,
-    }
+    })
 }
 
 fn library_scan_session_from_title_discovered(
@@ -1277,13 +1252,14 @@ fn library_scan_session_from_title_discovered(
 fn library_scan_session_from_progressed(
     data: &LibraryScanProgressedEventData,
     event: &DomainEvent,
-) -> LibraryScanSession {
+) -> Option<LibraryScanSession> {
+    let facet = library_scan_event_facet(&data.session_id, event)?;
     let mut session = LibraryScanSession {
         session_id: data.session_id.clone(),
-        facet: event.facet.clone().unwrap_or(MediaFacet::Movie),
+        facet,
         library_id: None,
         mode: LibraryScanMode::Full,
-        status: parse_library_scan_status(&data.status),
+        status: LibraryScanStatus::Running,
         started_at: event.occurred_at,
         updated_at: event.occurred_at,
         found_titles: 0,
@@ -1297,19 +1273,20 @@ fn library_scan_session_from_progressed(
         warning_message: None,
     };
     apply_library_scan_progress(&mut session, data, event);
-    session
+    Some(session)
 }
 
 fn library_scan_session_from_completed(
     data: &LibraryScanCompletedEventData,
     event: &DomainEvent,
-) -> LibraryScanSession {
+) -> Option<LibraryScanSession> {
+    let facet = library_scan_event_facet(&data.session_id, event)?;
     let mut session = LibraryScanSession {
         session_id: data.session_id.clone(),
-        facet: event.facet.clone().unwrap_or(MediaFacet::Movie),
+        facet,
         library_id: None,
         mode: LibraryScanMode::Full,
-        status: parse_library_scan_status(&data.status),
+        status: data.status.clone(),
         started_at: event.occurred_at,
         updated_at: event.occurred_at,
         found_titles: data.found_titles.max(0) as usize,
@@ -1323,16 +1300,17 @@ fn library_scan_session_from_completed(
         warning_message: None,
     };
     apply_library_scan_completed(&mut session, data, event);
-    session
+    Some(session)
 }
 
 fn library_scan_session_from_failed(
     data: &LibraryScanFailedEventData,
     event: &DomainEvent,
-) -> LibraryScanSession {
-    LibraryScanSession {
+) -> Option<LibraryScanSession> {
+    let facet = library_scan_event_facet(&data.session_id, event)?;
+    Some(LibraryScanSession {
         session_id: data.session_id.clone(),
-        facet: event.facet.clone().unwrap_or(MediaFacet::Movie),
+        facet,
         library_id: None,
         mode: LibraryScanMode::Full,
         status: LibraryScanStatus::Failed,
@@ -1347,16 +1325,17 @@ fn library_scan_session_from_failed(
         file_progress: LibraryScanPhaseProgress::default(),
         summary: None,
         warning_message: None,
-    }
+    })
 }
 
 fn library_scan_session_from_canceled(
     data: &LibraryScanCanceledEventData,
     event: &DomainEvent,
-) -> LibraryScanSession {
+) -> Option<LibraryScanSession> {
+    let facet = library_scan_event_facet(&data.session_id, event)?;
     let mut session = LibraryScanSession {
         session_id: data.session_id.clone(),
-        facet: event.facet.clone().unwrap_or(MediaFacet::Movie),
+        facet,
         library_id: None,
         mode: LibraryScanMode::Full,
         status: LibraryScanStatus::Canceled,
@@ -1373,7 +1352,7 @@ fn library_scan_session_from_canceled(
         warning_message: None,
     };
     apply_library_scan_canceled(&mut session, data, event);
-    session
+    Some(session)
 }
 
 fn apply_library_scan_progress(
@@ -1382,7 +1361,12 @@ fn apply_library_scan_progress(
     event: &DomainEvent,
 ) {
     session.updated_at = event.occurred_at;
-    session.status = parse_library_scan_status(&data.status);
+    match &data.status {
+        // Progress does not end a scan, so a status that cannot be read
+        // leaves the session where it was.
+        LibraryScanStatus::Unknown => {}
+        status => session.status = status.clone(),
+    }
     session.found_titles = data.found_titles.max(0) as usize;
     session.title_match_progress.total = data.found_titles.max(0) as usize;
     session.title_match_total_known = data.title_match_total_known;
@@ -1403,7 +1387,7 @@ fn apply_library_scan_progress(
     trace!(
         reason = "progressed",
         session_id = %session.session_id,
-        status = %data.status,
+        status = data.status.as_str(),
         found_titles = data.found_titles,
         title_match_completed = data.title_match_completed,
         title_match_total_known = data.title_match_total_known,
@@ -1549,7 +1533,7 @@ fn apply_library_scan_completed(
     event: &DomainEvent,
 ) {
     session.updated_at = event.occurred_at;
-    session.status = parse_library_scan_status(&data.status);
+    session.status = data.status.clone();
     session.found_titles = data.found_titles.max(0) as usize;
     session.title_match_total_known = true;
     session.title_match_progress.total = data.found_titles.max(0) as usize;
@@ -1582,7 +1566,7 @@ fn apply_library_scan_completed(
     trace!(
         reason = "completed",
         session_id = %session.session_id,
-        status = %data.status,
+        status = data.status.as_str(),
         found_titles = data.found_titles,
         title_match_completed = data.title_match_completed,
         titles_completed = data.titles_completed,
@@ -1711,24 +1695,6 @@ fn title_match_completed_from_event(
     title_match_completed.max(0) as usize
 }
 
-fn parse_library_scan_status(value: &str) -> LibraryScanStatus {
-    match value {
-        "discovering" => LibraryScanStatus::Discovering,
-        "running" => LibraryScanStatus::Running,
-        "canceled" => LibraryScanStatus::Canceled,
-        "warning" => LibraryScanStatus::Warning,
-        "failed" => LibraryScanStatus::Failed,
-        _ => LibraryScanStatus::Completed,
-    }
-}
-
-fn parse_library_scan_mode(value: &str) -> LibraryScanMode {
-    match value {
-        "additive" => LibraryScanMode::Additive,
-        _ => LibraryScanMode::Full,
-    }
-}
-
 fn non_negative_usize(value: i64) -> usize {
     value.max(0) as usize
 }
@@ -1772,6 +1738,142 @@ mod tests {
             },
             payload,
         }
+    }
+
+    /// Whatever event is the first one seen for a session, one that names no
+    /// facet opens nothing: it is not shown as a movie scan.
+    #[test]
+    fn a_scan_event_without_a_facet_opens_no_session() {
+        let session_id = "scan-lantern".to_string();
+        let payloads = [
+            DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
+                session_id: session_id.clone(),
+                library_id: None,
+                mode: LibraryScanMode::Full,
+            }),
+            DomainEventPayload::LibraryScanFailed(LibraryScanFailedEventData {
+                session_id: session_id.clone(),
+                error_message: "library scan failed".to_string(),
+            }),
+            DomainEventPayload::LibraryScanCompleted(LibraryScanCompletedEventData {
+                session_id: session_id.clone(),
+                status: LibraryScanStatus::Completed,
+                found_titles: 1,
+                title_match_completed: 1,
+                title_match_total_known: true,
+                titles_completed: 1,
+                titles_total: Some(1),
+                files_completed: 1,
+                files_total: Some(1),
+                summary: None,
+                warning_message: None,
+            }),
+        ];
+        for payload in payloads {
+            let mut sessions = HashMap::new();
+            let mut event =
+                test_library_scan_event(1, &session_id, MediaFacet::Anime, payload.clone());
+            event.facet = None;
+            assert!(reduce_library_scan_projection_event(&mut sessions, &event).is_none());
+            assert!(sessions.is_empty());
+
+            event.facet = Some(MediaFacet::Anime);
+            assert_eq!(
+                reduce_library_scan_projection_event(&mut sessions, &event)
+                    .expect("an event with a facet opens a session")
+                    .facet,
+                MediaFacet::Anime
+            );
+        }
+    }
+
+    /// Progress whose status cannot be read leaves the scan running; an end
+    /// whose outcome cannot be read ends it without calling it completed.
+    #[test]
+    fn an_unreadable_scan_status_is_not_a_finished_scan() {
+        let session_id = "scan-lantern".to_string();
+        let progressed =
+            DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
+                session_id: session_id.clone(),
+                status: LibraryScanStatus::from_stored("partial"),
+                found_titles: 1,
+                title_match_completed: 1,
+                title_match_total_known: true,
+                titles_completed: 1,
+                titles_total: Some(1),
+                files_completed: 1,
+                files_total: Some(1),
+                warning_message: None,
+            });
+        let completed = DomainEventPayload::LibraryScanCompleted(LibraryScanCompletedEventData {
+            session_id: session_id.clone(),
+            status: LibraryScanStatus::from_stored("partial"),
+            found_titles: 1,
+            title_match_completed: 1,
+            title_match_total_known: true,
+            titles_completed: 1,
+            titles_total: Some(1),
+            files_completed: 1,
+            files_total: Some(1),
+            summary: None,
+            warning_message: None,
+        });
+        let mut sessions = HashMap::new();
+        let mut apply = |sequence, payload| {
+            reduce_library_scan_projection_event(
+                &mut sessions,
+                &test_library_scan_event(sequence, &session_id, MediaFacet::Series, payload),
+            )
+            .expect("the event applies to a session")
+        };
+        // Opened by the progress event itself, then moved by it again.
+        for sequence in 1..=2 {
+            assert_eq!(
+                apply(sequence, progressed.clone()).status,
+                LibraryScanStatus::Running
+            );
+        }
+        let ended = apply(3, completed);
+        assert_eq!(ended.status, LibraryScanStatus::Unknown);
+        assert!(ended.status.is_terminal());
+        assert_eq!(
+            crate::JobRunStatus::of_library_scan(&ended.status),
+            crate::JobRunStatus::Failed
+        );
+        assert!(sessions.is_empty());
+    }
+
+    /// A session already open keeps its facet through an event without one.
+    #[test]
+    fn a_failure_without_a_facet_still_ends_an_open_session() {
+        let session_id = "scan-lantern";
+        let mut sessions = HashMap::new();
+        let started = test_library_scan_event(
+            1,
+            session_id,
+            MediaFacet::Series,
+            DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
+                session_id: session_id.to_string(),
+                library_id: None,
+                mode: LibraryScanMode::Full,
+            }),
+        );
+        reduce_library_scan_projection_event(&mut sessions, &started);
+        let mut failed = test_library_scan_event(
+            2,
+            session_id,
+            MediaFacet::Series,
+            DomainEventPayload::LibraryScanFailed(LibraryScanFailedEventData {
+                session_id: session_id.to_string(),
+                error_message: "library scan failed".to_string(),
+            }),
+        );
+        failed.facet = None;
+        let ended = reduce_library_scan_projection_event(&mut sessions, &failed)
+            .expect("the open session ends");
+        assert_eq!(ended.facet, MediaFacet::Series);
+        assert_eq!(ended.status, LibraryScanStatus::Failed);
+        assert!(sessions.is_empty());
     }
 
     #[tokio::test(start_paused = true)]
@@ -2563,7 +2665,7 @@ mod tests {
                 DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
                     session_id: session_id.to_string(),
                     library_id: None,
-                    mode: "full".to_string(),
+                    mode: LibraryScanMode::Full,
                 }),
             ),
         );
@@ -2633,7 +2735,7 @@ mod tests {
                 DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
                     session_id: session_id.to_string(),
                     library_id: None,
-                    mode: "full".to_string(),
+                    mode: LibraryScanMode::Full,
                 }),
             ),
         );

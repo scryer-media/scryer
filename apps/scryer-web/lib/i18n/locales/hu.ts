@@ -2267,6 +2267,8 @@ const hu: LocaleDictionary = {
     "Ez a mappa már gyökere ennek a könyvtárnak. Az újbóli hozzáadás helyett tartsa meg a meglévő gyökeret.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "A könyvtárakhoz legalább egy gyökérmappa szükséges.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Ebben a könyvtárban vagy gyökérben van egy cím, amelynek médiatípusát a Scryer ezen verziója nem tudja beolvasni, ezért nem távolítható el.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Az eltávolítandó gyökér alatt egy cím áthelyezés vagy törlés miatt foglalt. Próbálja újra, ha az befejeződött.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2346,6 +2348,8 @@ const hu: LocaleDictionary = {
     "A cél az összehasonlítás közben megváltozott. A forrás megmaradt; próbálja újra, amikor a fájlok már nem változnak.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "A célpéldány már nem azt a tartalmat tartalmazza, amelyről ez az áthelyezés igazolta, hogy azonos a forrással. A forrás megmaradt; próbálja újra a fájlok ismételt összehasonlításához.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "A célhelyen van egy cím, amelynek médiatípusát a Scryer ezen verziója nem tudja beolvasni, ezért oda nem helyezhetők át címek.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "A célhelyen nincs elég szabad hely ehhez a fájlhoz. A forrás megmaradt; szabadítson fel helyet, és próbálja újra.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -3519,6 +3523,14 @@ const hu: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Az epizód nem található.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Sorozat- vagy animeszabály tesztelésekor epizód megadása kötelező.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Nem olvashatók azok a médiatípusok, amelyekre ez a szabály korlátozódik. Engedélyezés előtt válassza ki a szabály médiatípusait.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Nem olvashatók azok a címkék, amelyekre ez a szabály korlátozódik. Engedélyezés előtt válassza ki a szabály címkéit.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "A Scryer ezen verziója nem tudja, mikor kell kiértékelni ezt a szabályt, ezért nem engedélyezhető.",
+  "error.reason.RULE_FACET_INVALID":
+    "Ehhez a szabályhoz csak olyan médiatípusokat válasszon, amelyeket a Scryer ismer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Nem sikerült felépíteni a szabálymotort.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3608,6 +3620,10 @@ const hu: LocaleDictionary = {
     "A szavazatok száma nem lehet negatív.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Az info hash 40 hexadecimális számjegyből vagy 32 base32 karakterből kell álljon.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Ehhez a szkripthez csak olyan médiatípusokat válasszon, amelyeket a Scryer ismer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Nem olvashatók azok a médiatípusok, amelyekre ez a szkript korlátozódik. Engedélyezés előtt válassza ki a szkript médiatípusait.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "A szkript ütemezése érvénytelen.",
   "error.reason.STANDBY_NOT_FOUND": "Ez a mentett jelölt már nem létezik.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -4075,6 +4091,10 @@ const hu: LocaleDictionary = {
     "Az alapértelmezett filmelérhetőség csak announced, in_cinemas vagy released lehet.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "A késleltetési profil azonosítója kötelező.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Nem olvashatók azok a médiatípusok, amelyekre ez a késleltetési profil korlátozódik. Engedélyezés előtt válassza ki a profil médiatípusait.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Ehhez a késleltetési profilhoz csak olyan médiatípusokat válasszon, amelyeket a Scryer ismer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Egy késleltetési profil ismeretlen könyvtárat nevez meg.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -5986,6 +6006,8 @@ const hu: LocaleDictionary = {
     "{{blocked}} letöltést egyik próbálkozásra sem sikerült kibontani; az újrapróbáláshoz indítsa újra az importálásukat",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "A könyvtárgyökerek .scry-ex mappáiban {{unmarked}} elemet nem a Scryer hozott létre; ezek a helyükön maradnak",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Címek: {{titles}}, könyvtárak: {{libraries}}, amelyek médiatípusát a Scryer ezen verziója nem tudja beolvasni. Ezekkel semmi sem történik, és a fájljaik a helyükön maradnak.",
   "jobs.triggerSource.manual": "Kézi",
   "jobs.triggerSource.scheduledStartup": "Ütemezett, indításkor",
   "jobs.triggerSource.scheduledInterval": "Ütemezett, időközönként",
@@ -8379,6 +8401,10 @@ const hu: LocaleDictionary = {
     "Elveti a szabály jelenlegi módosításait?",
   "settings.ruleConfirmDiscardDescription":
     "A szabály jelenlegi módosításai elvesznek.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "a kivezetett input.release.guide_facts mezőt használja; engedélyezés előtt frissítse a szabály forráskódját",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "A Scryer olyan okból kapcsolta ki ezt a szabályt, amelyet ez a verzió nem ismer.",
   "settings.ruleDescription": "Leírás",
   "settings.ruleRegoSource": "Rego-forrás",
   "settings.ruleAppliedFacets": "Érintett médiatípusok",
@@ -13477,6 +13503,8 @@ const hu: LocaleDictionary = {
     "Ez az útvonal már egy másik könyvtár gyökereként van beállítva.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Ez az útvonal átfedésben van az egyéni lomtárral: sem nem tartalmazhatja a lomtárat, sem nem lehet azon belül.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "E gyökerek egyikében van egy cím, amelynek médiatípusát a Scryer ezen verziója nem tudja beolvasni, ezért a gyökér nem módosítható.",
   "rootChange.refusal.root_change_mode_not_supported":
     "A gyökérmódosítás mindig áthelyezi a fájlokat; a „fájlok már ott vannak” lehetőség itt nem érhető el.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -15938,6 +15966,8 @@ const hu: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Nem sikerült menteni a minőségiprofil-választást.",
   "qualityProfiles.title.useLibrary": "Könyvtár beállításának használata",
+  "rename.blocked.episodeTypeUnknown":
+    "Ez a fájl olyan típusú epizódot tartalmaz, amelyet a Scryer ezen verziója nem ismer, így megtartja jelenlegi nevét.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "A cím minőségi profiljainak nevét nem sikerült beolvasni, így a fájljai megtartják jelenlegi nevüket.",
   "settings.renameFunctionQualityProfileTitle": "Minőségi profil",

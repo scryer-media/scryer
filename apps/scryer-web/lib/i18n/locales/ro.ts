@@ -2281,6 +2281,8 @@ const ro: LocaleDictionary = {
     "Acel folder este deja o rădăcină a acestei biblioteci. Păstrați rădăcina existentă în loc să o adăugați din nou.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Bibliotecile necesită cel puțin un folder rădăcină.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Un titlu din această bibliotecă sau rădăcină are un tip media pe care această versiune de Scryer nu îl poate citi, așa că nu poate fi eliminată.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Un titlu de sub o rădăcină care este eliminată este ocupat cu o mutare sau o ștergere. Încercați din nou după ce se termină.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2364,6 +2366,8 @@ const ro: LocaleDictionary = {
     "Destinația s-a schimbat în timpul comparației. Sursa a fost păstrată; încercați din nou când fișierele nu se mai schimbă.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Copia de la destinație nu mai conține conținutul pe care această mutare l-a dovedit identic cu sursa. Sursa a fost păstrată; reîncercați pentru a compara din nou fișierele.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Un titlu de la destinație are un tip media pe care această versiune de Scryer nu îl poate citi, așa că titlurile nu pot fi mutate acolo.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Destinația nu are suficient spațiu liber pentru acest fișier. Sursa a fost păstrată; eliberați spațiu acolo și încercați din nou.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -3548,6 +3552,14 @@ const ro: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Episodul nu a fost găsit.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Este necesar un episod când se testează o regulă de serial sau anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Tipurile media la care este limitată această regulă nu pot fi citite. Alegeți tipurile ei media înainte de a o activa.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Etichetele la care este limitată această regulă nu pot fi citite. Alegeți etichetele ei înainte de a o activa.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Această versiune de Scryer nu știe când este evaluată această regulă, așa că nu poate fi activată.",
+  "error.reason.RULE_FACET_INVALID":
+    "Alegeți pentru această regulă doar tipuri media cunoscute de Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Motorul de reguli nu a putut fi construit.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3637,6 +3649,10 @@ const ro: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Voturile nu pot fi negative.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Info hash-ul trebuie să aibă 40 de cifre hexazecimale sau 32 de caractere base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Alegeți pentru acest script doar tipuri media cunoscute de Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Tipurile media la care este limitat acest script nu pot fi citite. Alegeți tipurile lui media înainte de a-l activa.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Programul scriptului nu este valid.",
   "error.reason.STANDBY_NOT_FOUND": "Acest candidat salvat nu mai există.",
@@ -4108,6 +4124,10 @@ const ro: LocaleDictionary = {
     "Disponibilitatea implicită a filmelor trebuie să fie una dintre announced, in_cinemas sau released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Id-ul profilului de întârziere este obligatoriu.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Tipurile media la care este limitat acest profil de întârziere nu pot fi citite. Alegeți tipurile lui media înainte de a-l activa.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Alegeți pentru acest profil de întârziere doar tipuri media cunoscute de Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Un profil de întârziere numește o bibliotecă necunoscută.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -6056,6 +6076,8 @@ const ro: LocaleDictionary = {
     "Descărcări a căror extragere a eșuat la fiecare încercare: {{blocked}}; reîncercați importul lor pentru a încerca din nou",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elemente din folderele .scry-ex ale rădăcinilor bibliotecii care nu au fost create de Scryer și sunt lăsate pe loc: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titluri: {{titles}}, biblioteci: {{libraries}} cu un tip media pe care această versiune de Scryer nu îl poate citi. Nu se face nimic pentru ele, iar fișierele lor sunt lăsate pe loc.",
   "jobs.triggerSource.manual": "Manual",
   "jobs.triggerSource.scheduledStartup": "Programat la pornire",
   "jobs.triggerSource.scheduledInterval": "Programat la interval",
@@ -8494,6 +8516,10 @@ const ro: LocaleDictionary = {
     "Renunțați la modificările curente ale regulii?",
   "settings.ruleConfirmDiscardDescription":
     "Modificările curente ale regulii se vor pierde.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "folosește câmpul retras input.release.guide_facts; actualizează codul sursă al regulii înainte de a o activa",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer a dezactivat această regulă dintr-un motiv pe care această versiune nu îl cunoaște.",
   "settings.ruleDescription": "Descriere",
   "settings.ruleRegoSource": "Sursă Rego",
   "settings.ruleAppliedFacets": "Tipuri media vizate",
@@ -13715,6 +13741,8 @@ const ro: LocaleDictionary = {
     "Acea cale este deja configurată ca rădăcină a altei biblioteci.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Acea cale se suprapune cu coșul de reciclare personalizat: nu trebuie nici să conțină coșul de reciclare, nici să se afle în el.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Un titlu dintr-una dintre aceste rădăcini are un tip media pe care această versiune de Scryer nu îl poate citi, așa că rădăcina nu poate fi schimbată.",
   "rootChange.refusal.root_change_mode_not_supported":
     "O schimbare de rădăcină mută întotdeauna fișierele; „fișierele sunt deja acolo” nu este oferit aici.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -16233,6 +16261,8 @@ const ro: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Alegerea profilului de calitate nu a putut fi salvată.",
   "qualityProfiles.title.useLibrary": "Folosește setarea bibliotecii",
+  "rename.blocked.episodeTypeUnknown":
+    "Acest fișier conține un episod de un tip pe care această versiune de Scryer nu îl cunoaște, așa că își păstrează numele actual.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Numele profilurilor de calitate ale acestui titlu nu au putut fi citite, așa că fișierele sale își păstrează numele actuale.",
   "settings.renameFunctionQualityProfileTitle": "Profil de calitate",

@@ -296,13 +296,8 @@ impl AppUseCase {
         // Where Scryer keeps files, read once for the sweep. Without it no
         // played file can be shown to lie outside Scryer's libraries, so an
         // unmatched movie with a file path then keeps the read incomplete.
-        let library_roots = match self.services.catalog.libraries.list(None).await {
-            Ok(libraries) => Some(
-                libraries
-                    .into_iter()
-                    .flat_map(|library| library.roots.into_iter().map(|root| root.path))
-                    .collect::<Vec<_>>(),
-            ),
+        let library_roots = match self.all_library_root_paths().await {
+            Ok(roots) => Some(roots),
             Err(error) => {
                 warn!(
                     error = %error,

@@ -199,10 +199,7 @@ impl FacetConversion {
 /// converts. Movie is not episodic, so it is never one half of a conversion —
 /// the classifier has already refused that pairing (FR-017).
 pub fn converts_facet(source: &MediaFacet, destination: &MediaFacet) -> bool {
-    matches!(
-        (source, destination),
-        (MediaFacet::Series, MediaFacet::Anime) | (MediaFacet::Anime, MediaFacet::Series)
-    )
+    crate::facet_definition(source).converts_to(destination)
 }
 
 /// One reserved setting's identity, so the table below reads as data.
@@ -284,7 +281,7 @@ pub fn plan_facet_conversion(
     if !converts_facet(source, destination) {
         return None;
     }
-    let into_anime = *destination == MediaFacet::Anime;
+    let into_anime = crate::facet_definition(destination).has_filler_policies;
     let mut settings = Vec::new();
 
     // The anime-gated settings. Entering anime they start being read;

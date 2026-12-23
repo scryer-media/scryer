@@ -119,7 +119,7 @@ async fn completed_download_reresolution_enriches_matching_id_only_title() {
     let mut td = build_tracked_download(&title.id, "movie", "Paper.Lantern.2012.1080p");
     td.match_type = TitleMatchType::IdOnly;
     td.source_title = None;
-    td.facet = None;
+    td.facet = crate::RecordedFacet::Missing;
     let mut completed = build_completed_download(
         "downloader display label",
         "/tmp/does-not-matter",
@@ -131,7 +131,7 @@ async fn completed_download_reresolution_enriches_matching_id_only_title() {
 
     assert_eq!(td.title_id.as_deref(), Some(title.id.as_str()));
     assert_eq!(td.match_type, TitleMatchType::IdOnly);
-    assert_eq!(td.facet.as_deref(), Some("movie"));
+    assert_eq!(td.facet.as_stored(), Some("movie"));
     assert_eq!(
         td.source_title.as_deref(),
         Some("Paper.Lantern.2012.1080p.WEB-DL")

@@ -1,5 +1,5 @@
 use super::*;
-use scryer_domain::MonitorType;
+use scryer_domain::{MonitorType, StoredFacets};
 
 #[path = "title_tag_recovery_tests.rs"]
 mod title_tag_recovery_tests;
@@ -1146,6 +1146,63 @@ async fn set_episode_monitored_emits_one_title_updated_with_actor() {
     let events = title_updated_events(&app, &title.id).await;
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].actor_user_id.as_deref(), Some(user.id.as_str()));
+}
+
+/// Maintenance drops an expired source session's chunks for every facet and
+/// leaves the other sessions' alone.
+#[tokio::test]
+async fn source_session_maintenance_clears_the_chunks_of_every_facet() {
+    let (app, user) = bootstrap();
+    let snapshots = Arc::new(MockExternalImportMonitorSnapshotRepo::default());
+    let app = app.with_test_overrides(|services| {
+        services.with_external_import_monitor_snapshots(snapshots.clone())
+    });
+    // The first pass also drops whatever an earlier process left behind.
+    app.maintain_external_import_arr_source_sessions(&user)
+        .await
+        .expect("first maintenance pass");
+
+    let mut expired = crate::ExternalImportMonitorWarmupProgressSnapshot::new("expired".into());
+    expired.status = crate::ExternalImportMonitorWarmupStatus::Completed;
+    expired.updated_at = (Utc::now() - chrono::Duration::hours(3)).to_rfc3339();
+    app.runtime
+        .imports
+        .external_import_warmup_orchestrator
+        .begin(&user.id, "arr-source=synthetic", expired)
+        .await;
+    let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+    for session_id in ["expired", "current"] {
+        for facet in &facets {
+            snapshots
+                .chunks
+                .lock()
+                .await
+                .push(ExternalImportMonitorSnapshotChunk {
+                    session_id: session_id.to_string(),
+                    facet: facet.clone(),
+                    entry_kind: ExternalImportMonitorSnapshotEntryKind::Movie,
+                    chunk_index: 0,
+                    payload_ndjson: String::new(),
+                    created_at: Utc::now().to_rfc3339(),
+                });
+        }
+    }
+
+    app.maintain_external_import_arr_source_sessions(&user)
+        .await
+        .expect("maintenance pass");
+
+    let left = snapshots
+        .chunks
+        .lock()
+        .await
+        .iter()
+        .map(|chunk| (chunk.session_id.clone(), chunk.facet.clone()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        left,
+        facets.map(|facet| ("current".to_string(), facet)).to_vec()
+    );
 }
 
 #[tokio::test]
@@ -2522,12 +2579,145 @@ fn tagged_delay_profile(tags: Vec<String>) -> crate::DelayProfile {
         enable_usenet: true,
         enable_torrent: true,
         bypass_if_highest_quality: false,
-        applies_to_facets: Vec::new(),
+        applies_to_facets: StoredFacets::default(),
         tags,
         library_ids: Vec::new(),
         priority: 0,
         enabled: true,
     }
+}
+
+#[tokio::test]
+async fn a_delay_profile_naming_an_unknown_facet_is_refused() {
+    let (app, user) = bootstrap();
+    for facets in [vec!["unknown"], vec!["movie", "unknown"], vec![""]] {
+        let mut profile = tagged_delay_profile(Vec::new());
+        profile.applies_to_facets = StoredFacets::read(facets);
+        assert_refused(
+            app.upsert_delay_profile(&user, profile).await,
+            crate::DelayProfileRefusal::FacetInvalid,
+        );
+    }
+    assert!(app.get_delay_profiles(&user).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn editing_a_delay_profile_with_unreadable_facets_never_applies_it_to_every_facet() {
+    let (app, user) = bootstrap();
+    let mut unreadable = tagged_delay_profile(Vec::new());
+    unreadable.applies_to_facets = StoredFacets::read(["unknown"]);
+    app.services
+        .config
+        .delay_profiles
+        .save_many(vec![unreadable])
+        .await
+        .expect("fixture profile is stored");
+    let stored = async |id: &str| {
+        let profiles = app.get_delay_profiles(&user).await.unwrap();
+        profiles.into_iter().find(|it| it.id == id).unwrap()
+    };
+
+    // Another profile can still be edited.
+    let mut other = tagged_delay_profile(Vec::new());
+    other.id = "profile-two".to_string();
+    app.upsert_delay_profile(&user, other)
+        .await
+        .expect("another profile saves");
+    assert!(stored("profile-two").await.applies_to_facets.is_empty());
+
+    // Clients see no facets and send none back.
+    let mut edit = tagged_delay_profile(Vec::new());
+    assert_refused(
+        app.upsert_delay_profile(&user, edit.clone()).await,
+        crate::DelayProfileRefusal::FacetsUnreadable,
+    );
+    edit.enabled = false;
+    edit.name = "Renamed".to_string();
+    app.upsert_delay_profile(&user, edit.clone())
+        .await
+        .expect("the profile can be edited while off");
+    let kept = stored("profile-one").await;
+    assert_eq!(kept.name, "Renamed");
+    assert_eq!(
+        kept.applies_to_facets.to_strings(),
+        vec!["unknown".to_string()]
+    );
+
+    // Choosing facets makes it a normal profile again.
+    edit.enabled = true;
+    edit.applies_to_facets = StoredFacets::read(["movie"]);
+    app.upsert_delay_profile(&user, edit)
+        .await
+        .expect("a profile with chosen facets saves");
+    let chosen = stored("profile-one").await;
+    assert!(chosen.enabled);
+    assert_eq!(
+        chosen.applies_to_facets.to_strings(),
+        vec!["movie".to_string()]
+    );
+}
+
+#[tokio::test]
+async fn an_edit_that_does_not_choose_facets_keeps_the_ones_this_build_cannot_read() {
+    let (app, user) = bootstrap();
+    let edited = async |stored: &[&str], enabled: bool, submitted: &[&str], on: bool| {
+        let mut profile = tagged_delay_profile(Vec::new());
+        profile.applies_to_facets = StoredFacets::read(stored.iter().copied());
+        profile.enabled = enabled;
+        app.services
+            .config
+            .delay_profiles
+            .save_many(vec![profile.clone()])
+            .await
+            .expect("fixture profile is stored");
+        profile.name = "Renamed".to_string();
+        profile.applies_to_facets = StoredFacets::read(submitted.iter().copied());
+        profile.enabled = on;
+        app.upsert_delay_profile(&user, profile)
+            .await
+            .expect("the edit saves");
+        let saved = app.get_delay_profiles(&user).await.unwrap().remove(0);
+        assert_eq!(saved.name, "Renamed");
+        (saved.applies_to_facets.to_strings(), saved.enabled)
+    };
+    let names = |facets: &[&str]| {
+        facets
+            .iter()
+            .map(|it| (*it).to_string())
+            .collect::<Vec<_>>()
+    };
+    // The known facets come back as shown: nothing was chosen.
+    assert_eq!(
+        edited(&["unknown", "movie"], true, &["movie"], true).await,
+        (names(&["unknown", "movie"]), true)
+    );
+    // Another choice replaces the list.
+    assert_eq!(
+        edited(&["unknown", "movie"], true, &["movie", "anime"], true).await,
+        (names(&["movie", "anime"]), true)
+    );
+    // An unreadable profile is shown as off. Sending that back is not the
+    // operator turning it off.
+    assert_eq!(
+        edited(&["unknown"], true, &[], false).await,
+        (names(&["unknown"]), true)
+    );
+    assert_eq!(
+        edited(&["unknown"], false, &[], false).await,
+        (names(&["unknown"]), false)
+    );
+    assert_eq!(
+        edited(&["unknown"], true, &["movie"], false).await,
+        (names(&["movie"]), false)
+    );
+}
+
+fn assert_refused(
+    result: crate::AppResult<crate::DelayProfile>,
+    refusal: crate::DelayProfileRefusal,
+) {
+    let error = result.expect_err("the profile is refused");
+    assert_eq!(error.reason(), Some(refusal.code()));
 }
 
 async fn stored_title_tags(app: &AppUseCase, title_id: &str) -> Vec<String> {
@@ -3163,13 +3353,14 @@ fn fixture_rule_set(id: &str, rego_source: &str) -> scryer_domain::RuleSet {
         exclusive_group: None,
         disabled_reason_code: None,
         disabled_reason: None,
-        applied_facets: Vec::new(),
+        applied_facets: Default::default(),
         created_at: now,
         updated_at: now,
         is_managed: false,
         managed_key: None,
         managed_tag_filter: None,
-        facet_scope: Vec::new(),
+        facet_scope: Default::default(),
+        unreadable: Default::default(),
     }
 }
 
@@ -4671,6 +4862,115 @@ async fn monitor_type_change_to_none_and_back_to_all_applies_to_existing_episode
         episodes.len()
     );
     assert!(stored_collection_monitored(&app, &collection.id).await);
+}
+
+#[tokio::test]
+async fn a_monitor_type_change_leaves_rows_of_an_unknown_type_as_they_are() {
+    let (app, user) = bootstrap();
+    let (title, season, episodes) =
+        series_with_season_episodes(&app, &user, "Policy Untyped", 2, true).await;
+    let shows = &app.services.catalog.shows;
+    let untyped_season = Collection {
+        id: "untyped-season".to_string(),
+        collection_type: scryer_domain::CollectionType::Unknown,
+        collection_index: "2".to_string(),
+        ..season.clone()
+    };
+    shows
+        .create_collection(untyped_season.clone())
+        .await
+        .expect("untyped collection should be stored");
+    let untyped_episode = Episode {
+        id: "untyped-episode".to_string(),
+        episode_type: scryer_domain::EpisodeType::Unknown,
+        episode_number: Some("9".to_string()),
+        ..episodes[0].clone()
+    };
+    shows
+        .create_episode(untyped_episode.clone())
+        .await
+        .expect("untyped episode should be stored");
+
+    change_monitor_type(&app, &user, &title.id, "none").await;
+
+    assert!(monitored_episode_ids(&app, &episodes).await.is_empty());
+    assert!(!stored_collection_monitored(&app, &season.id).await);
+    assert!(stored_episode_monitored(&app, &untyped_episode.id).await);
+    assert!(stored_collection_monitored(&app, &untyped_season.id).await);
+}
+
+/// A specials season holding only an episode of an unknown type still has an
+/// episode, so picking it monitors the season and leaves the episode as it is.
+#[tokio::test]
+async fn an_added_specials_pick_counts_an_episode_of_an_unknown_type() {
+    let (app, user) = bootstrap();
+    let (title, season, episodes) =
+        series_with_season_episodes(&app, &user, "Policy Specials", 1, false).await;
+    let shows = &app.services.catalog.shows;
+    let specials = shows
+        .create_collection(Collection {
+            id: "specials".to_string(),
+            collection_type: scryer_domain::CollectionType::Specials,
+            collection_index: "0".to_string(),
+            monitored: false,
+            ..season
+        })
+        .await
+        .expect("specials should be stored");
+    let untyped = shows
+        .create_episode(Episode {
+            id: "untyped-special".to_string(),
+            collection_id: Some(specials.id.clone()),
+            episode_type: scryer_domain::EpisodeType::Unknown,
+            season_number: Some("0".to_string()),
+            monitored: false,
+            ..episodes[0].clone()
+        })
+        .await
+        .expect("untyped special should be stored");
+    save_monitor_type(&app, &user, &title.id, "advanced").await;
+    let title = app.get_title(&user, &title.id).await.unwrap().unwrap();
+
+    app.monitor_selection_added_to_existing_title(
+        &title,
+        &scryer_domain::MonitorSelection {
+            seasons: vec![0],
+            series_movies: vec![],
+        },
+    )
+    .await
+    .expect("the pick applies");
+
+    assert!(stored_collection_monitored(&app, &specials.id).await);
+    assert!(!stored_episode_monitored(&app, &untyped.id).await);
+}
+
+/// A title search queues the monitored episodes whose type is known, and
+/// leaves a monitored one of an unknown type out.
+#[tokio::test]
+async fn a_title_search_queues_no_episode_of_an_unknown_type() {
+    let (app, user) = bootstrap();
+    let (title, _, episodes) =
+        series_with_season_episodes(&app, &user, "Search Untyped", 2, true).await;
+    app.services
+        .catalog
+        .shows
+        .create_episode(Episode {
+            id: "untyped-search".to_string(),
+            episode_type: scryer_domain::EpisodeType::Unknown,
+            episode_number: Some("9".to_string()),
+            ..episodes[0].clone()
+        })
+        .await
+        .expect("untyped episode should be stored");
+
+    let outcome = app
+        .trigger_title_wanted_search_unchecked(&title.id, SubmissionConflictPolicy::Skip)
+        .await
+        .expect("the search is queued");
+
+    assert_eq!(episodes.len(), 2);
+    assert_eq!(outcome.queued_count, 2);
 }
 
 #[tokio::test]

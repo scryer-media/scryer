@@ -91,7 +91,7 @@ async fn check_emits_manual_interaction_notification_once() {
         status: TrackedDownloadStatus::Ok,
         status_messages: vec![],
         title_id: None,
-        facet: Some("series".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Series),
         source_title: None,
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,

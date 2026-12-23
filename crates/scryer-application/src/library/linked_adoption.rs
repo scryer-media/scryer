@@ -93,10 +93,10 @@ impl ResolvedRoots {
         self.0
             .get_or_try_init(|| async {
                 let stored = app
-                    .all_library_root_folders()
+                    .all_library_root_paths()
                     .await?
-                    .into_iter()
-                    .map(|root| stored_path_to_path_buf(&root.path))
+                    .iter()
+                    .map(|root| stored_path_to_path_buf(root))
                     .collect();
                 Ok::<_, AppError>(resolve_roots(stored).await)
             })

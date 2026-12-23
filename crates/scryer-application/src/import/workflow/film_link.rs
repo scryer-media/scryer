@@ -288,10 +288,15 @@ pub(crate) async fn load_film_pairs(
     pairs
 }
 
+/// Whether the title is itself a film, rather than one that holds films.
+fn is_movie_title(title: &Title) -> bool {
+    crate::facet_definition(&title.facet).metadata_entity == crate::MetadataEntity::Movie
+}
+
 /// Whether the movie title names the film the series movie names.
 fn is_same_film(pair: &FilmPair) -> bool {
-    pair.movie.facet == MediaFacet::Movie
-        && pair.series.facet != MediaFacet::Movie
+    is_movie_title(&pair.movie)
+        && crate::facet_definition(&pair.series.facet).has_episodes
         && pair
             .link
             .movie
@@ -716,8 +721,7 @@ pub(crate) async fn try_follow_destination(
 /// judged from the title and the file alone: a movie title's primary file, or
 /// a primary file the title holds for one of its series movies.
 fn could_be_paired_film_file(title: &Title, file: &TitleMediaFile) -> bool {
-    file.role.is_primary()
-        && (title.facet == MediaFacet::Movie || !file.series_movie_link_ids.is_empty())
+    file.role.is_primary() && (is_movie_title(title) || !file.series_movie_link_ids.is_empty())
 }
 
 /// The recorded pair a file belongs to, when the file is the film's file on
@@ -747,7 +751,7 @@ pub(crate) async fn linked_pair_for_file(
             return Some((record, FilmSide::Series));
         }
         if record.movie_title_id == title.id
-            && title.facet == MediaFacet::Movie
+            && is_movie_title(title)
             && is_film_file(FilmSide::Movie, &record.series_movie_link_id, file)
         {
             return Some((record, FilmSide::Movie));

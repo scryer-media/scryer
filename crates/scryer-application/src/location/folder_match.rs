@@ -440,6 +440,27 @@ impl AppUseCase {
         let owner =
             crate::folder_ownership::find_other_folder_owner(self, &title, &selected_folder)
                 .await?;
+        let owner = match owner {
+            Some(owner) => Some(
+                self.services
+                    .catalog
+                    .titles
+                    .get_by_id_without_external_ids(&owner.title_id)
+                    .await?
+                    // Its facet cannot be read, so it can neither trade
+                    // folders nor be made to give this one up.
+                    .ok_or_else(|| {
+                        AppError::validation_refused(
+                            crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
+                            format!(
+                                "folder {selected_folder} is already owned by title {}",
+                                owner.title_name
+                            ),
+                        )
+                    })?,
+            ),
+            None => None,
+        };
         if empty_folder_repair && owner.is_some() {
             return Err(crate::library_discovery::existing_title_boundary_refusal());
         }

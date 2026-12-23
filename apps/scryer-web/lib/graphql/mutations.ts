@@ -1588,6 +1588,7 @@ export const upsertDelayProfileMutation = `mutation UpsertDelayProfile($input: D
     bypassScoreThreshold
     bypassIfHighestQuality
     appliesToFacets
+    facetsUnreadable
     tags
     libraryIds
     priority
@@ -2833,6 +2834,7 @@ export const createRuleSetMutation = `mutation CreateRuleSet($input: CreateRuleS
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
     isManaged
@@ -2853,6 +2855,7 @@ export const updateRuleSetMutation = `mutation UpdateRuleSet($input: UpdateRuleS
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
     isManaged
@@ -2879,6 +2882,7 @@ export const toggleRuleSetMutation = `mutation ToggleRuleSet($input: ToggleRuleS
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
     isManaged

@@ -158,9 +158,11 @@ impl AppUseCase {
         if crate::is_external_import_monitor_apply_session_id(session_id) {
             return Ok(());
         }
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        for definition in crate::facet_definitions() {
             self.clear_external_import_monitor_snapshot_chunks_for_session(
-                actor, session_id, facet,
+                actor,
+                session_id,
+                definition.facet.clone(),
             )
             .await?;
         }

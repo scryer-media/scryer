@@ -5,7 +5,9 @@ import type { Facet } from "@/lib/types/titles";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { useTranslate } from "@/lib/context/translate-context";
+import { facetBadgeLabelKey } from "@/lib/facets/helpers";
 import { facetById } from "@/lib/facets/registry";
+import { facetBadgeClass } from "@/lib/facets/style";
 import { cn } from "@/lib/utils";
 
 /**
@@ -25,21 +27,6 @@ export type TitleCardCornerBadge = {
    * Honours `prefers-reduced-motion`.
    */
   pulse?: boolean;
-};
-
-const FACET_BADGE_CLASS: Record<Facet, string> = {
-  MOVIE:
-    "bg-[linear-gradient(135deg,rgba(var(--scry-facet-movie-rgb),0.96),rgba(var(--scry-facet-movie-rgb),0.72))] text-white",
-  SERIES:
-    "bg-[linear-gradient(135deg,rgba(var(--scry-facet-series-rgb),0.96),rgba(var(--scry-facet-series-rgb),0.72))] text-white",
-  ANIME:
-    "bg-[linear-gradient(135deg,rgba(var(--scry-facet-anime-rgb),0.96),rgba(var(--scry-facet-anime-rgb),0.72))] text-white",
-};
-
-const FACET_LABEL_KEY: Record<Facet, string> = {
-  MOVIE: "search.facetMovie",
-  SERIES: "search.facetSeries",
-  ANIME: "search.facetAnime",
 };
 
 function facetBadgeIcon(facet: Facet | null | undefined): LucideIcon | null {
@@ -178,10 +165,9 @@ function TitleCardImpl({
   interactiveProps,
 }: TitleCardProps) {
   const t = useTranslate();
-  const badgeLabel = facetLabel ?? (facet ? t(FACET_LABEL_KEY[facet]) : null);
-  const badgeColorClass = facet
-    ? FACET_BADGE_CLASS[facet]
-    : "bg-[rgba(4,6,12,0.82)] text-[var(--scry-muted2)]";
+  const badgeLabel =
+    facetLabel ?? (facet ? t(facetBadgeLabelKey(facet)) : null);
+  const badgeColorClass = facetBadgeClass(facet);
   const BadgeIcon = facetBadgeIcon(facet);
   const hasYear = year != null && `${year}`.trim() !== "";
   const hasPosterArt = Boolean(posterUrl);

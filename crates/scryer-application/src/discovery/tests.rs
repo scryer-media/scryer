@@ -4816,10 +4816,31 @@ fn requested_titles_match_by_media_kind_as_well_as_external_id() {
         requested_required_audio_languages: None,
         requested_preferred_audio_languages: None,
     };
-    let requested = DiscoveryRequestedVisibility::from_media_requests(&[request]);
+    let requested =
+        DiscoveryRequestedVisibility::from_media_requests(std::slice::from_ref(&request));
     assert!(requested.item_is_requested(&rendered_test_item("tmdb:movie:4100", "movie")));
     assert!(!requested.item_is_requested(&rendered_test_item("tmdb:series:4100", "series")));
     assert!(!requested.item_is_requested(&rendered_test_item("tmdb:movie:4101", "movie")));
+
+    // An anime request also hides the series card of the same title; a series
+    // request does not hide an anime one.
+    for (facet, hidden) in [
+        (MediaFacet::Series, [false, true, false]),
+        (MediaFacet::Anime, [false, true, true]),
+    ] {
+        let requested =
+            DiscoveryRequestedVisibility::from_media_requests(&[scryer_domain::MediaRequest {
+                facet: facet.clone(),
+                ..request.clone()
+            }]);
+        assert_eq!(
+            ["movie", "series", "anime"].map(|kind| {
+                requested.item_is_requested(&rendered_test_item(&format!("tmdb:{kind}:4100"), kind))
+            }),
+            hidden,
+            "{facet:?}"
+        );
+    }
 }
 
 fn owned_language_titles(
@@ -5281,5 +5302,53 @@ mod identity_golden_tests {
             discovery_context_fingerprint(&defaults, DiscoveryLibraryMediumMix::default(), &[]),
             "blake3:8d1331d1875ef308a35a81b7fe0168de41695ea3718ab505d5391cb44dc75635"
         );
+    }
+}
+
+#[test]
+fn each_facet_keeps_its_discovery_words() {
+    for (facet, kind, entity) in [
+        (MediaFacet::Movie, "movie", "movie"),
+        (MediaFacet::Series, "series", "series"),
+        (MediaFacet::Anime, "anime", "series"),
+    ] {
+        assert_eq!(discovery_media_kind_for_facet(facet.clone()), kind);
+        assert_eq!(discovery_resolver_kind_from_facet(&facet), entity);
+        assert_eq!(
+            super::watchlist::discovery_facet_for_media_kind(kind),
+            Some(facet.clone())
+        );
+        assert_eq!(
+            keyed_discovery_target_key("tvdb", &facet, "41"),
+            format!("tvdb:{entity}:41")
+        );
+    }
+    for (value, kind) in [
+        (" Movie ", Some("movie")),
+        ("SERIES", Some("series")),
+        ("anime", Some("anime")),
+        ("tv", None),
+        ("", None),
+    ] {
+        assert_eq!(normalized_discovery_media_kind(value), kind, "{value:?}");
+    }
+}
+
+#[test]
+fn an_owned_anime_title_is_also_known_by_its_series_id() {
+    for (facet, expected) in [
+        (MediaFacet::Movie, vec!["tvdb:41", "tvdb:movie:41"]),
+        (MediaFacet::Series, vec!["tvdb:41", "tvdb:series:41"]),
+        (
+            MediaFacet::Anime,
+            vec!["tvdb:41", "tvdb:anime:41", "tvdb:series:41"],
+        ),
+    ] {
+        let mut keys = HashSet::new();
+        let mut identity_keys = HashSet::new();
+        add_catalog_owned_external_keys(&mut keys, &mut identity_keys, "tvdb", Some("41"), facet);
+        let mut keys = keys.into_iter().collect::<Vec<_>>();
+        keys.sort();
+        assert_eq!(keys, expected);
     }
 }

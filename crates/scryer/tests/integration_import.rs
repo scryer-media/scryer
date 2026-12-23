@@ -3122,7 +3122,7 @@ fn tracked_movie_download(
         status: scryer_domain::TrackedDownloadStatus::Ok,
         status_messages: vec![],
         title_id: Some(title_id.to_string()),
-        facet: Some("movie".to_string()),
+        facet: scryer_application::RecordedFacet::Known(scryer_domain::MediaFacet::Movie),
         source_title: None,
         indexer: None,
         job_protocol: scryer_application::tracked_downloads::DownloadJobProtocol::Unknown,

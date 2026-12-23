@@ -15,6 +15,7 @@ import { TRANSCODE_JOB_REASON_KEYS } from "./transcode-job-reasons.ts";
 import {
   isTerminalJobRunStatus,
   normalizeCustomJobId,
+  normalizeJobKey,
   normalizeJobRunStatus,
   normalizeTriggerSource,
 } from "./job-runs.ts";
@@ -180,7 +181,7 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
       : null;
   return {
     id: value.id,
-    jobKey: value.jobKey as JobKey,
+    jobKey: normalizeJobKey(value.jobKey),
     customJobId: normalizeCustomJobId(value.customJobId),
     displayName:
       typeof value.displayName === "string" ? value.displayName : value.jobKey,
