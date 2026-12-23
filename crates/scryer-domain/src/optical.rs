@@ -112,6 +112,67 @@ impl OpticalCopyMode {
     }
 }
 
+// Where a read of the whole disc leaves the disc.
+optical_codes!(OpticalDiscPlace {
+    Scryer => "scryer",
+    Worker => "worker",
+});
+
+// Why a read of the whole disc sends the disc to Scryer instead of leaving
+// it on the worker that reads it.
+optical_codes!(OpticalUploadReason {
+    ProfileEncodes => "OPTICAL_UPLOAD_PROFILE_ENCODES",
+    DiscFormat => "OPTICAL_UPLOAD_DISC_FORMAT",
+    TitlesNotChosen => "OPTICAL_UPLOAD_TITLES_NOT_CHOSEN",
+    WorkerTooOld => "OPTICAL_UPLOAD_WORKER_TOO_OLD",
+    WorkerCannotCopy => "OPTICAL_UPLOAD_WORKER_CANNOT_COPY",
+    AlreadyStarted => "OPTICAL_UPLOAD_ALREADY_STARTED",
+});
+
+impl OpticalUploadReason {
+    /// Every reason a disc is sent to Scryer.
+    pub const ALL: [Self; 6] = [
+        Self::ProfileEncodes,
+        Self::DiscFormat,
+        Self::TitlesNotChosen,
+        Self::WorkerTooOld,
+        Self::WorkerCannotCopy,
+        Self::AlreadyStarted,
+    ];
+}
+
+/// Where a read leaves its disc, and why when that is Scryer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OpticalPlace {
+    pub place: OpticalDiscPlace,
+    /// Why the disc is sent to Scryer; `None` when it stays on its worker,
+    /// for a read of chosen titles, and for a read from before the choice.
+    pub upload_reason: Option<OpticalUploadReason>,
+}
+
+impl OpticalPlace {
+    /// The disc stays on the worker that reads it.
+    pub const WORKER: Self = Self {
+        place: OpticalDiscPlace::Worker,
+        upload_reason: None,
+    };
+
+    /// The disc is sent to Scryer, because of `reason`.
+    pub const fn uploaded(reason: OpticalUploadReason) -> Self {
+        Self {
+            place: OpticalDiscPlace::Scryer,
+            upload_reason: Some(reason),
+        }
+    }
+}
+
+impl Default for OpticalDiscPlace {
+    /// Where every disc went before one could stay on its worker.
+    fn default() -> Self {
+        Self::Scryer
+    }
+}
+
 optical_codes!(OpticalTitleScan {
     None => "none",
     Scanning => "scanning",
@@ -317,6 +378,9 @@ pub struct OpticalImport {
     pub quality_profile_id: Option<String>,
     /// What the last read copied, or the read being started copies.
     pub copy_mode: OpticalCopyMode,
+    /// Where the last read left the disc, or the read being started leaves
+    /// it.
+    pub disc_place: OpticalPlace,
     /// The last read failed before it delivered its files, and the import
     /// went back to the read before it, whose files are still here.
     /// `attention_code`, `readers_tried_json`, `read_detail` and
@@ -396,9 +460,12 @@ impl OpticalImport {
 
     /// Whether the whole disc was read into the import's folder: its menu
     /// and its titles' pictures can be shown from it. A read of chosen
-    /// titles leaves only their files.
+    /// titles leaves only their files, and one that stayed on its worker
+    /// none.
     pub fn disc_is_here(&self) -> bool {
-        self.read_phase == OpticalReadPhase::Ready && self.copy_mode == OpticalCopyMode::WholeDisc
+        self.read_phase == OpticalReadPhase::Ready
+            && self.copy_mode == OpticalCopyMode::WholeDisc
+            && self.disc_place.place == OpticalDiscPlace::Scryer
     }
 
     /// Whether the import still needs its disc: a read that ended with
@@ -463,6 +530,7 @@ impl OpticalImport {
             library_id: None,
             quality_profile_id: None,
             copy_mode: OpticalCopyMode::WholeDisc,
+            disc_place: OpticalPlace::default(),
             earlier_read_kept: false,
             title_scan: OpticalTitleScan::None,
             title_scan_code: None,
@@ -539,6 +607,8 @@ pub struct OpticalReadReservation {
     pub quality_profile_id: String,
     /// Whether the read copies the whole disc or chosen titles.
     pub copy_mode: OpticalCopyMode,
+    /// Where the read leaves the disc.
+    pub disc_place: OpticalPlace,
     /// The answers given with the start; `None` keeps the import's.
     pub answers: Option<OpticalAnswersGiven>,
     /// Bytes the read needs on Scryer's scratch volume.
@@ -650,6 +720,32 @@ pub struct OpticalReadReport {
     /// Each title of a read of chosen titles with its end; empty for a read
     /// of the whole disc.
     pub titles: Vec<OpticalTitleRead>,
+    /// The files a read that leaves the disc on its worker holds there, as
+    /// the worker says; `None` for a read that sends its files.
+    pub held: Option<OpticalHeldCopy>,
+}
+
+/// The copy of a disc its worker holds for an import. Scryer has none of its
+/// bytes: every length is the navigation's, and every hash is the worker's
+/// word, which each later pass over the copy is held to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpticalHeldCopy {
+    pub worker_id: String,
+    /// The worker's name for the kept read, hex.
+    pub read: String,
+    pub files: Vec<OpticalHeldFile>,
+}
+
+/// One file of an [`OpticalHeldCopy`] the worker holds whole.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpticalHeldFile {
+    /// The file's place among the files the read was asked for.
+    pub index: u32,
+    /// Its path in the navigation listing.
+    pub path: String,
+    pub size: u64,
+    /// The worker's BLAKE3 of it, hex.
+    pub blake3: String,
 }
 
 impl OpticalReadReport {

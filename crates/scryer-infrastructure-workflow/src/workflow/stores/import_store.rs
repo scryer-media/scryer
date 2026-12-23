@@ -330,7 +330,7 @@ impl ImportRepository for ImportStore {
 
     async fn ready_optical_imports(
         &self,
-    ) -> AppResult<Vec<(String, Option<String>, scryer_domain::OpticalCopyMode)>> {
+    ) -> AppResult<Vec<scryer_application::ReadyOpticalImport>> {
         optical_import::ready(&self.datastore).await
     }
 

@@ -1212,6 +1212,7 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
         dolby_vision_layer: Some(0x1015),
         dvd: None,
         delivered: false,
+        worker_copy: None,
     });
     disc
 }
