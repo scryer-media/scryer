@@ -87,6 +87,7 @@ import {
   TRANSCODE_REFUSAL_KEYS,
   transcodeErrorMessage,
 } from "@/lib/utils/transcode-error-message";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 /** The longest SSH host name the server keeps. */
 const SSH_HOST_NAME_MAX_CHARS = 64;
@@ -740,7 +741,7 @@ export function TranscodeSshHostsPane({
                         <button
                           id={selectorId(idPrefix, "toggle")}
                           type="button"
-                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          className="touch-target inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                           aria-label={t("transcoding.detailsFor", {
                             name: host.name,
                           })}
@@ -871,7 +872,7 @@ export function TranscodeSshHostsPane({
                   id="settings-transcoding-ssh-host-name"
                   value={draft.name}
                   maxLength={SSH_HOST_NAME_MAX_CHARS}
-                  autoFocus
+                  autoFocus={focusesFieldOnOpen()}
                   onChange={(event) =>
                     setDraft({ ...draft, name: event.target.value })
                   }

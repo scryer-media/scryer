@@ -4,6 +4,7 @@ import { XIcon } from "lucide-react";
 import { Dialog as SheetPrimitive } from "radix-ui";
 
 import { cn } from "@/lib/utils";
+import { focusingPanelOnTouch } from "@/lib/utils/open-focus";
 import { useDialogOnBack } from "@/lib/hooks/use-back-layer";
 import { ignoringToasts } from "@/lib/utils/modal-toast-clicks";
 
@@ -57,6 +58,7 @@ function SheetContent({
   side = "right",
   showCloseButton = true,
   overlayClassName,
+  onOpenAutoFocus,
   onPointerDownOutside,
   onInteractOutside,
   ...props
@@ -85,6 +87,7 @@ function SheetContent({
             "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto border-t",
           className,
         )}
+        onOpenAutoFocus={focusingPanelOnTouch(onOpenAutoFocus)}
         onPointerDownOutside={ignoringToasts(onPointerDownOutside)}
         onInteractOutside={ignoringToasts(onInteractOutside)}
         {...props}

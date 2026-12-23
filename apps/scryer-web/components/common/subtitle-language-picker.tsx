@@ -13,6 +13,7 @@ import {
 } from "@/lib/constants/subtitle-languages";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 export type SubtitleLanguagePickerProps = {
   value: string[];
@@ -124,7 +125,7 @@ export const SubtitleLanguagePicker = React.memo(
     );
 
     React.useEffect(() => {
-      if (!isOpen || typeof window === "undefined") {
+      if (!isOpen || !focusesFieldOnOpen()) {
         return;
       }
       const frame = window.requestAnimationFrame(() => {

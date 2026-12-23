@@ -25,6 +25,7 @@ import type {
   UseExternalImportSetupReturn,
 } from "@/lib/hooks/use-external-import-setup";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 interface SetupImportConnectViewProps {
   wizard: UseExternalImportSetupReturn;
@@ -269,7 +270,7 @@ function InstanceCard({
         />
         {editingName ? (
           <Input
-            autoFocus
+            autoFocus={focusesFieldOnOpen()}
             value={inst.name}
             placeholder={t("setup.instanceName")}
             onChange={(e) => onName(e.target.value)}

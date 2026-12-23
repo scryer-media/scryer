@@ -51,6 +51,7 @@ import { CODE_FONT } from "@/lib/fonts";
 import { isDarkTheme } from "@/lib/theme";
 import { useTranslate } from "@/lib/context/translate-context";
 import { copyText } from "@/lib/utils/clipboard";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 export type CodeEditorLanguage =
   "plain" | "javascript" | "json" | "rego" | "xml" | ScriptEditorLanguage;
@@ -668,7 +669,7 @@ export default function CodeEditor({
 
   useEffect(() => {
     if (!autoFocus) return;
-    viewRef.current?.focus();
+    if (focusesFieldOnOpen()) viewRef.current?.focus();
     onAutoFocus?.();
   }, [autoFocus, language, onAutoFocus, readOnly, resolvedTheme]);
 

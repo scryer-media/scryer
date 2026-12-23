@@ -4,6 +4,7 @@ import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { cn } from "@/lib/utils";
+import { focusingPanelOnTouch } from "@/lib/utils/open-focus";
 import { useDialogOnBack } from "@/lib/hooks/use-back-layer";
 import { Button } from "@/components/ui/button";
 import { DIALOG_MAX_HEIGHT_CLASS } from "@/lib/utils/panel-styles";
@@ -57,6 +58,7 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onOpenAutoFocus,
   onPointerDownOutside,
   onInteractOutside,
   ...props
@@ -74,6 +76,7 @@ function DialogContent({
           DIALOG_MAX_HEIGHT_CLASS,
           className,
         )}
+        onOpenAutoFocus={focusingPanelOnTouch(onOpenAutoFocus)}
         onPointerDownOutside={ignoringToasts(onPointerDownOutside)}
         onInteractOutside={ignoringToasts(onInteractOutside)}
         {...props}

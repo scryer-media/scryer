@@ -24,6 +24,7 @@ import {
 import type { SavedFilterRecord, SavedFilterScope } from "@/lib/types/settings";
 import { cn } from "@/lib/utils";
 import { savedFiltersBarId } from "@/lib/utils/dom-ids";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 /** Longest name the server accepts for a saved filter. */
 const MAX_SAVED_FILTER_NAME_CHARS = 120;
@@ -300,7 +301,7 @@ export function CatalogSavedFiltersBar({
             </div>
             <Input
               id={savedFiltersBarId(scope, "name")}
-              autoFocus
+              autoFocus={focusesFieldOnOpen()}
               value={name}
               maxLength={MAX_SAVED_FILTER_NAME_CHARS}
               aria-label={t("savedFilters.namePlaceholder")}
@@ -381,7 +382,7 @@ export function CatalogSavedFiltersBar({
           <button
             id={savedFiltersBarId(scope, "revert")}
             type="button"
-            className="text-xs font-semibold text-[var(--scry-text2)] hover:underline"
+            className="touch-target text-xs font-semibold text-[var(--scry-text2)] hover:underline"
             onClick={() => apply(active)}
           >
             {t("savedFilters.revert")}

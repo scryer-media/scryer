@@ -28,6 +28,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { useFolderBrowserHistory } from "@/lib/hooks/use-folder-browser-history";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 interface DirectoryEntry {
   name: string;
@@ -363,7 +364,7 @@ export function FolderBrowserDialog({
                 <div className="flex min-w-0 max-w-full gap-2">
                   <Input
                     id="folder-browser-new-folder-name"
-                    autoFocus
+                    autoFocus={focusesFieldOnOpen()}
                     ignorePasswordManagers
                     autoComplete="off"
                     spellCheck={false}
