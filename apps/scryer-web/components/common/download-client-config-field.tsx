@@ -184,7 +184,7 @@ export function DownloadClientConfigField({
           {requiredMarker}
           {help}
         </Label>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {field.options.map((option) => {
             const optionId = selectorId(
               optionIdPrefix,

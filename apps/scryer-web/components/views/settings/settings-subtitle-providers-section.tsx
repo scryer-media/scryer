@@ -42,6 +42,7 @@ import {
   useRecordMenuGesture,
 } from "@/components/views/settings/record-menu";
 import { cn } from "@/lib/utils";
+import { formatUiRelativeTime } from "@/lib/utils/date-format";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   ConfigFieldDef,
@@ -120,32 +121,6 @@ function SubtitleProviderActionButton({
   );
 }
 
-function formatRelativeTime(isoDate: string): string {
-  const date = new Date(isoDate);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const absDiffMs = Math.abs(diffMs);
-  const isFuture = diffMs < 0;
-
-  const minutes = Math.floor(absDiffMs / 60_000);
-  const hours = Math.floor(absDiffMs / 3_600_000);
-  const days = Math.floor(absDiffMs / 86_400_000);
-
-  let relative: string;
-  if (minutes < 1) relative = "just now";
-  else if (minutes < 60) relative = `${minutes}m ago`;
-  else if (hours < 24) relative = `${hours}h ago`;
-  else relative = `${days}d ago`;
-
-  if (isFuture) {
-    if (minutes < 60) relative = `in ${minutes}m`;
-    else if (hours < 24) relative = `in ${hours}h`;
-    else relative = `in ${days}d`;
-  }
-
-  return relative;
-}
-
 function SubtitleProviderStatusCell({
   provider,
 }: {
@@ -167,7 +142,7 @@ function SubtitleProviderStatusCell({
           title={provider.disabledUntil}
         >
           {t("settings.subtitleProviderDisabledUntil", {
-            time: formatRelativeTime(provider.disabledUntil),
+            time: formatUiRelativeTime(provider.disabledUntil),
           })}
         </span>
       );
@@ -182,7 +157,7 @@ function SubtitleProviderStatusCell({
           title={provider.lastErrorAt}
         >
           {t("settings.subtitleProviderLastError", {
-            time: formatRelativeTime(provider.lastErrorAt),
+            time: formatUiRelativeTime(provider.lastErrorAt),
           })}
         </span>
         {provider.lastError ? (
@@ -736,7 +711,7 @@ export function SettingsSubtitleProvidersSection({
               }
               bodyClassName="space-y-4"
             >
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <label>
                   <Label className="mb-2 block text-[var(--scry-ink2)]">
                     {t("settings.subtitleProviderType")}
@@ -857,7 +832,7 @@ export function SettingsSubtitleProvidersSection({
               </div>
 
               {selectedProviderFields.length > 0 ? (
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {selectedProviderFields.map((field) => (
                     <DynamicSubtitleConfigField
                       key={`${normalizedProviderType}:${field.key}`}

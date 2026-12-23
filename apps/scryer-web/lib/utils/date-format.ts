@@ -99,3 +99,32 @@ export function formatUiDateTime(
     timeStyle: options.timeStyle ?? "short",
   }).format(date);
 }
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/** How long ago, or how far ahead, a moment is, in the UI language. */
+export function formatUiRelativeTime(
+  value: string,
+  now: number = Date.now(),
+  locale: string | undefined = browserLocale(),
+): string {
+  const date = parseDate(value);
+  if (!date) return value;
+
+  const diffMs = date.getTime() - now;
+  const absMs = Math.abs(diffMs);
+  const format = new Intl.RelativeTimeFormat(locale, {
+    numeric: absMs < MINUTE_MS ? "auto" : "always",
+    style: "short",
+  });
+  if (absMs < MINUTE_MS) return format.format(0, "second");
+  if (absMs < HOUR_MS) {
+    return format.format(Math.trunc(diffMs / MINUTE_MS), "minute");
+  }
+  if (absMs < DAY_MS) {
+    return format.format(Math.trunc(diffMs / HOUR_MS), "hour");
+  }
+  return format.format(Math.trunc(diffMs / DAY_MS), "day");
+}

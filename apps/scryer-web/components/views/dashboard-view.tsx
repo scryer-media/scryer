@@ -258,7 +258,7 @@ export function DashboardView({
   );
 
   return (
-    <div className="flex w-full flex-col gap-3 px-5 pb-10 pt-4">
+    <div className="flex w-full flex-col gap-3 px-5 pb-10 pt-4 max-sm:px-2 max-sm:pt-3">
       <DashboardHeader
         username={overview?.username ?? null}
         requestCount={overview?.pendingRequestCount ?? 0}
@@ -1677,7 +1677,7 @@ function ProviderStatus({
       return (
         <button
           type="button"
-          className="flex items-center gap-1 text-left text-[11px] text-[var(--scry-danger-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="touch-target flex items-center gap-1 text-left text-[11px] text-[var(--scry-danger-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title={lastError ?? t("indexerErrors.history")}
           onClick={onOpenErrorHistory}
         >

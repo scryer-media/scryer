@@ -253,7 +253,7 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
         </span>
       </h4>
       <div className="overflow-x-auto">
-        <Table>
+        <Table stacked>
           <TableHeader>
             <TableRow>
               <TableHead className="w-[260px]">
@@ -273,7 +273,7 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
                     {section.path}.{field.field}
                   </code>
                 </TableCell>
-                <TableCell>
+                <TableCell data-label={t("settings.refColType")}>
                   <code
                     data-code-font
                     className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -281,7 +281,10 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
                     {field.type}
                   </code>
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell
+                  data-label={t("settings.refColDescription")}
+                  className="text-muted-foreground"
+                >
                   {t(field.descKey)}
                 </TableCell>
               </TableRow>
@@ -375,7 +378,7 @@ function RequestTemplateCard({
       </p>
       {template.personTargeted ? (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <Badge tone="warning" className="text-[10px]">
+          <Badge tone="warning" className="text-[10px] max-sm:text-[11px]">
             {t("settings.requestTemplatePersonTargetedBadge")}
           </Badge>
         </div>
@@ -431,7 +434,7 @@ function DecisionVoteItem({
       <span className="text-[var(--scry-ink2)]">{vote.ruleSetName}</span>{" "}
       <Badge
         tone={failed ? "negative" : requestVoteBadgeTone(vote.vote)}
-        className="text-[10px]"
+        className="text-[10px] max-sm:text-[11px]"
         title={vote.error ?? undefined}
       >
         {labelKey ? t(labelKey) : (vote.vote ?? "—")}
@@ -494,7 +497,7 @@ function DecisionVotes({
         <button
           type="button"
           onClick={onExpand}
-          className="text-xs text-[var(--scry-accent-text)] underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none"
+          className="touch-target text-xs text-[var(--scry-accent-text)] underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none"
         >
           {t("settings.requestDecisionOtherRules", { count: rest.length })}
         </button>
@@ -540,7 +543,7 @@ function DecisionRow({
       data-request-decision-outcome={decision.effectiveOutcome}
       className="[&>td]:align-middle"
     >
-      <TableCell className="w-[1%] pr-0">
+      <TableCell stack="lead" className="w-[1%] pr-0">
         {discloses ? (
           <TableDisclosureButton
             id={`${rowId}-toggle`}
@@ -555,7 +558,7 @@ function DecisionRow({
           fallback: decision.evaluatedAt,
         })}
       </TableCell>
-      <TableCell>
+      <TableCell data-label={t("settings.requestDecisionsColOutcome")}>
         <div className="space-y-1">
           <OutcomeBadge outcome={decision.effectiveOutcome} />
           {decision.policyOutcome !== decision.effectiveOutcome ? (
@@ -567,14 +570,17 @@ function DecisionRow({
           ) : null}
         </div>
       </TableCell>
-      <TableCell>
+      <TableCell data-label={t("settings.requestDecisionsColVotes")}>
         <DecisionVotes
           decision={decision}
           expanded={expanded}
           onExpand={onToggle}
         />
       </TableCell>
-      <TableCell className="text-muted-foreground">
+      <TableCell
+        data-label={t("settings.requestDecisionsColReasons")}
+        className="text-muted-foreground"
+      >
         <div className="space-y-1">
           {decision.reasons.length > 0 ? (
             <div className="flex flex-wrap gap-1">
@@ -683,7 +689,7 @@ function RequestPreviewPanel({
       help={t("settings.requestPreviewSubtitle")}
     >
       <div className={FORM_SHELL}>
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-1.5">
             <label
               htmlFor="settings-request-preview-rule"
@@ -719,7 +725,7 @@ function RequestPreviewPanel({
           />
         </div>
 
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <LibrarySingleSelect
             id="settings-request-preview-library"
             label={t("settings.requestPreviewLibrary")}
@@ -757,7 +763,7 @@ function RequestPreviewPanel({
           />
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <SingleSelectField
             id="settings-request-preview-lease-mode"
             label={t("settings.requestPreviewLease")}
@@ -922,7 +928,11 @@ function RequestPreviewPanel({
             {decision.tags.length > 0 ? (
               <div className="flex flex-wrap gap-1">
                 {decision.tags.map((tag) => (
-                  <Badge key={tag} tone="info" className="text-[10px]">
+                  <Badge
+                    key={tag}
+                    tone="info"
+                    className="text-[10px] max-sm:text-[11px]"
+                  >
                     {tag}
                   </Badge>
                 ))}
@@ -935,7 +945,11 @@ function RequestPreviewPanel({
               >
                 <div className="flex flex-wrap gap-1">
                   {previewResult.undefinedTags.map((tag) => (
-                    <Badge key={tag} tone="warning" className="text-[10px]">
+                    <Badge
+                      key={tag}
+                      tone="warning"
+                      className="text-[10px] max-sm:text-[11px]"
+                    >
                       {tag}
                     </Badge>
                   ))}
@@ -1074,7 +1088,11 @@ function RequestDecisionsPanel({
           {t("settings.requestDecisionsEmpty")}
         </PaneEmpty>
       ) : (
-        <Table id="settings-request-decisions" wrapperClassName={TABLE_SHELL}>
+        <Table
+          stacked
+          id="settings-request-decisions"
+          wrapperClassName={TABLE_SHELL}
+        >
           <TableHeader>
             <TableRow>
               <TableHead className="w-[1%]" />
@@ -1337,7 +1355,7 @@ export function SettingsRequestRulesSection({
           flush
         >
           <div className="overflow-x-auto">
-            <Table {...menuGesture}>
+            <Table stacked {...menuGesture}>
               <TableHeader>
                 <TableRow>
                   {(
@@ -1394,10 +1412,16 @@ export function SettingsRequestRulesSection({
                           {record.name}
                         </span>
                       </TableCell>
-                      <TableCell className="max-w-[220px] truncate text-muted-foreground">
+                      <TableCell
+                        data-label={t("settings.ruleDescription")}
+                        className="max-w-[220px] truncate text-muted-foreground"
+                      >
                         {record.description || "—"}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("label.enabled")}
+                        className="text-center"
+                      >
                         <Checkbox
                           id={settingsRequestRuleEnabledId(record.id)}
                           size="large"
@@ -1409,10 +1433,16 @@ export function SettingsRequestRulesSection({
                           }
                         />
                       </TableCell>
-                      <TableCell className="max-w-[220px] truncate text-muted-foreground">
+                      <TableCell
+                        data-label={t("settings.requestRuleLibraries")}
+                        className="max-w-[220px] truncate text-muted-foreground"
+                      >
                         {libraryNames}
                       </TableCell>
-                      <TableCell className="max-w-[320px]">
+                      <TableCell
+                        data-label={t("settings.requestDeclaredActionsTitle")}
+                        className="max-w-[320px]"
+                      >
                         {record.declaredActions ? (
                           <RequestDeclaredActionsSummary
                             declared={record.declaredActions}
@@ -1487,7 +1517,7 @@ export function SettingsRequestRulesSection({
                 className="space-y-3"
                 onSubmit={submitRuleSet}
               >
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <label>
                     <Label className="mb-2 block">{t("label.name")}</Label>
                     <Input
@@ -1592,7 +1622,7 @@ export function SettingsRequestRulesSection({
                   </p>
                 ) : null}
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     id="settings-request-rule-save"
                     type="submit"

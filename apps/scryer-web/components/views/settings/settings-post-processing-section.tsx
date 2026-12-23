@@ -168,7 +168,7 @@ export const SettingsPostProcessingSection = React.memo(
                 flush
               >
                 <div className="overflow-x-auto">
-                  <Table {...menuGesture}>
+                  <Table stacked {...menuGesture}>
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-8" />
@@ -197,7 +197,7 @@ export const SettingsPostProcessingSection = React.memo(
                             className={cn("cursor-pointer", RECORD_MENU_CLASS)}
                             onClick={() => handleToggleExpand(script.id)}
                           >
-                            <TableCell className="w-8">
+                            <TableCell stack="lead" className="w-8">
                               {expandedScriptId === script.id ? (
                                 <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                               ) : (
@@ -207,23 +207,32 @@ export const SettingsPostProcessingSection = React.memo(
                             <TableCell className="font-medium">
                               {script.name}
                             </TableCell>
-                            <TableCell>
+                            <TableCell data-label={t("settings.pp.facets")}>
                               <FacetTags
                                 values={script.appliedFacets}
                                 emptyLabel={t("uiAttr.All")}
                               />
                             </TableCell>
-                            <TableCell className="text-muted-foreground">
+                            <TableCell
+                              data-label={t("settings.pp.executionMode")}
+                              className="text-muted-foreground"
+                            >
                               {script.executionMode === "BLOCKING"
                                 ? t("settings.pp.blocking")
                                 : t("settings.pp.fireAndForget")}
                             </TableCell>
-                            <TableCell className="text-muted-foreground">
+                            <TableCell
+                              data-label={t("settings.pp.timeout")}
+                              className="text-muted-foreground"
+                            >
                               {script.executionMode === "BLOCKING"
                                 ? `${script.timeoutSecs}s`
                                 : "--"}
                             </TableCell>
-                            <TableCell className="text-center">
+                            <TableCell
+                              data-label={t("label.enabled")}
+                              className="text-center"
+                            >
                               <RenderBooleanIcon
                                 value={script.enabled}
                                 label={`${t("label.enabled")}: ${script.name}`}
@@ -401,7 +410,7 @@ function EnvVarsReference() {
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((prev) => !prev)}
-          className="flex items-center gap-2 text-left"
+          className="touch-target flex items-center gap-2 text-left"
         >
           <Terminal className="h-4 w-4" />
           {t("settings.pp.envHeading")}

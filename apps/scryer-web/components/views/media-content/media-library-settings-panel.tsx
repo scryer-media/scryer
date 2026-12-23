@@ -260,7 +260,7 @@ function LibrarySettingsSection({
   return (
     <section
       id={id}
-      className="min-w-0 rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6"
+      className="min-w-0 rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-3 sm:p-6"
     >
       <div className="flex items-center gap-2.5">
         <Icon className="h-[17px] w-[17px] text-[var(--scry-accent-text)]" />
@@ -2518,7 +2518,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                 title={t("settings.audioLanguagePreferences")}
                 description={t("settings.libraryAudioLanguagePreferencesHelp")}
               >
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label>{t("settings.audioPreferredLanguages")}</Label>
                     <PreferredAudioLanguageList

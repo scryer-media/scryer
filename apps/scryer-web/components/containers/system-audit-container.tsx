@@ -1,12 +1,7 @@
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import { Panel } from "@/components/common/panel";
 import * as React from "react";
-import {
-  ChevronDown,
-  ChevronUp,
-  TextSearch,
-  RefreshCw,
-} from "lucide-react";
+import { ChevronDown, ChevronUp, TextSearch, RefreshCw } from "lucide-react";
 import { useClient } from "urql";
 
 import { Button } from "@/components/ui/button";
@@ -215,7 +210,7 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
           data-slot="glass-pane"
           className={`overflow-hidden ${TABLE_FRAME_CLASS}`}
         >
-          <Table overflow="clip" layout="fixed" density="dense">
+          <Table stacked overflow="clip" layout="fixed" density="dense">
             <TableHeader>
               <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                 <TableHead className="w-10 text-center" />
@@ -265,10 +260,10 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
                       )}
                       className="border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]"
                     >
-                      <TableCell className="text-center">
+                      <TableCell stack="lead" className="text-center">
                         <button
                           type="button"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-muted3)] transition hover:border-[var(--scry-bhover2)] hover:text-[var(--scry-ink2)]"
+                          className="touch-target inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-muted3)] transition hover:border-[var(--scry-bhover2)] hover:text-[var(--scry-ink2)]"
                           onClick={() => toggleExpanded(event.eventId)}
                           aria-label={
                             isExpanded
@@ -305,7 +300,10 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
                           #{event.sequence}
                         </div>
                       </TableCell>
-                      <TableCell className="align-top text-center">
+                      <TableCell
+                        data-label={t("history.actor")}
+                        className="align-top text-center"
+                      >
                         <div
                           id={selectorId(
                             "system-audit-event-actor",
@@ -324,6 +322,7 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
                         </div>
                       </TableCell>
                       <TableCell
+                        data-label={t("system.auditTarget")}
                         className={`align-top text-center text-sm ${AUDIT_MUTED_TEXT_CLASS}`}
                       >
                         <span
@@ -339,6 +338,7 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
                         </span>
                       </TableCell>
                       <TableCell
+                        data-label={t("system.auditStream")}
                         className={`align-top text-sm ${AUDIT_MUTED_TEXT_CLASS}`}
                       >
                         <span className="block truncate">

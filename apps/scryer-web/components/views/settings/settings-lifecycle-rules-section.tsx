@@ -222,7 +222,7 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
         </span>
       </h4>
       <div className="overflow-x-auto">
-        <Table>
+        <Table stacked>
           <TableHeader>
             <TableRow>
               <TableHead className="w-[260px]">
@@ -242,7 +242,7 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
                     {section.path}.{field.field}
                   </code>
                 </TableCell>
-                <TableCell>
+                <TableCell data-label={t("settings.refColType")}>
                   <code
                     data-code-font
                     className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -250,7 +250,10 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
                     {field.type}
                   </code>
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell
+                  data-label={t("settings.refColDescription")}
+                  className="text-muted-foreground"
+                >
                   {t(field.descKey)}
                 </TableCell>
               </TableRow>
@@ -306,7 +309,7 @@ function LifecycleContextReference() {
               })}
             />
           </h4>
-          <Table id="settings-lifecycle-rules-reference-actions">
+          <Table stacked id="settings-lifecycle-rules-reference-actions">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-[260px]">
@@ -332,7 +335,10 @@ function LifecycleContextReference() {
                         {ruleOutputSyntax(descriptor)}
                       </code>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell
+                      data-label={t("settings.refColDescription")}
+                      className="text-muted-foreground"
+                    >
                       {ruleOutputHeadLabel(t, descriptors, descriptor.id)}
                       {help ? (
                         <span className="block text-xs">{help}</span>
@@ -400,16 +406,20 @@ function LifecycleTemplateCard({
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {heads.map((head) => (
-          <Badge key={head} tone="neutral" className="text-[10px]">
+          <Badge
+            key={head}
+            tone="neutral"
+            className="text-[10px] max-sm:text-[11px]"
+          >
             {ruleOutputHeadLabel(t, descriptors, head)}
           </Badge>
         ))}
         {template.requiresTargetQualityProfile ? (
-          <Badge tone="warning" className="text-[10px]">
+          <Badge tone="warning" className="text-[10px] max-sm:text-[11px]">
             {t("settings.lifecycleTemplateNeedsProfileBadge")}
           </Badge>
         ) : null}
-        <Badge tone="neutral" className="text-[10px]">
+        <Badge tone="neutral" className="text-[10px] max-sm:text-[11px]">
           {template.graceDays > 0
             ? t("settings.lifecycleTemplateGraceBadge", {
                 count: template.graceDays,
@@ -417,7 +427,11 @@ function LifecycleTemplateCard({
             : t("settings.lifecycleTemplateNoGraceBadge")}
         </Badge>
         {template.subjectFacets.map((facet) => (
-          <Badge key={facet} tone="info" className="text-[10px]">
+          <Badge
+            key={facet}
+            tone="info"
+            className="text-[10px] max-sm:text-[11px]"
+          >
             {t(lifecycleTemplateFacetLabelKey(facet))}
           </Badge>
         ))}
@@ -521,7 +535,7 @@ function LifecyclePreviewPanel({
       help={t("settings.lifecyclePreviewSubtitle")}
     >
       <div className={FORM_SHELL}>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-1.5">
             <label
               htmlFor="settings-lifecycle-preview-rule"
@@ -634,7 +648,7 @@ function LifecyclePreviewPanel({
               })}
             </p>
             <div className="overflow-x-auto">
-              <Table id="settings-lifecycle-preview-results">
+              <Table stacked id="settings-lifecycle-preview-results">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("label.title")}</TableHead>
@@ -671,7 +685,9 @@ function LifecyclePreviewPanel({
                           })}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell
+                        data-label={t("settings.lifecyclePreviewColOutcome")}
+                      >
                         <PreviewOutcomeCell title={title} />
                         {title.excluded && (
                           <div>
@@ -696,7 +712,7 @@ function LifecyclePreviewPanel({
                           </div>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("settings.lifecycleRuleAction")}>
                         {title.actions ? (
                           <LifecycleDecidedActionsSummary
                             actions={title.actions}
@@ -709,7 +725,10 @@ function LifecyclePreviewPanel({
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-muted-foreground">
+                      <TableCell
+                        data-label={t("settings.lifecyclePreviewColReasons")}
+                        className="text-muted-foreground"
+                      >
                         {title.error ? (
                           <span className="text-[var(--scry-danger-text)]">
                             {lifecyclePreviewErrorText(title, t)}
@@ -1025,7 +1044,7 @@ export function SettingsLifecycleRulesSection({
           flush
         >
           <div className="overflow-x-auto">
-            <Table className="min-w-[min(900px,100%)]" {...menuGesture}>
+            <Table stacked className="min-w-[min(900px,100%)]" {...menuGesture}>
               <TableHeader>
                 <TableRow>
                   {(
@@ -1098,7 +1117,10 @@ export function SettingsLifecycleRulesSection({
                           {record.name}
                         </span>
                         {record.systemOwned ? (
-                          <Badge tone="neutral" className="ml-2 text-[10px]">
+                          <Badge
+                            tone="neutral"
+                            className="ml-2 text-[10px] max-sm:text-[11px]"
+                          >
                             {t("settings.lifecycleRuleSystemOwned")}
                           </Badge>
                         ) : null}
@@ -1114,13 +1136,22 @@ export function SettingsLifecycleRulesSection({
                           </p>
                         ) : null}
                       </TableCell>
-                      <TableCell className="max-w-[200px] truncate text-muted-foreground">
+                      <TableCell
+                        data-label={t("settings.ruleDescription")}
+                        className="max-w-[200px] truncate text-muted-foreground"
+                      >
                         {record.description || "—"}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("settings.lifecycleRuleGraceDays")}
+                        className="text-center"
+                      >
                         {record.graceDays}
                       </TableCell>
-                      <TableCell className="min-w-[10rem] text-muted-foreground">
+                      <TableCell
+                        data-label={t("jobs.column.schedule")}
+                        className="min-w-[10rem] text-muted-foreground"
+                      >
                         <LifecycleRuleScheduleSummary
                           record={record}
                           idPrefix={selectorId(
@@ -1129,7 +1160,7 @@ export function SettingsLifecycleRulesSection({
                           )}
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("settings.lifecycleRuleState")}>
                         <div className="space-y-1">
                           <SingleSelectField
                             id={selectorId(
@@ -1277,7 +1308,7 @@ export function SettingsLifecycleRulesSection({
                   disabled={editingSystemOwned}
                   className="min-w-0 space-y-3"
                 >
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <label>
                       <Label className="mb-2 block">{t("label.name")}</Label>
                       <Input
@@ -1377,7 +1408,7 @@ export function SettingsLifecycleRulesSection({
                     warnings={validationResult?.warnings ?? []}
                   />
 
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <label className="block">
                       <Label className="mb-2 block">
                         <HelpLabel
@@ -1461,7 +1492,7 @@ export function SettingsLifecycleRulesSection({
                   </div>
                 </fieldset>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {editingSystemOwned ? null : editingRuleSetId ? (
                     <Button
                       id="settings-lifecycle-rule-save"

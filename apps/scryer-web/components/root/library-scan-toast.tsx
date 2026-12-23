@@ -727,7 +727,7 @@ export function LibraryScanToast({
         data-ui="library-scan-dismiss"
         onClick={onDismiss}
         className={cn(
-          "relative flex h-9 items-center justify-center gap-[7px] overflow-hidden rounded-[9px] border border-[var(--scry-border2)] bg-well text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:brightness-110",
+          "touch-target relative flex h-9 items-center justify-center gap-[7px] overflow-hidden rounded-[9px] border border-[var(--scry-border2)] bg-well text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:brightness-110",
           fullWidth ? "flex-1" : "w-28",
         )}
       >
@@ -752,7 +752,7 @@ export function LibraryScanToast({
         data-ui="library-scan-dismiss"
         onClick={onDismiss}
         className={cn(
-          "h-9 rounded-[9px] border border-[var(--scry-border2)] bg-transparent text-[12.5px] font-semibold text-[var(--scry-muted)] transition hover:text-[var(--scry-text2)]",
+          "touch-target h-9 rounded-[9px] border border-[var(--scry-border2)] bg-transparent text-[12.5px] font-semibold text-[var(--scry-muted)] transition hover:text-[var(--scry-text2)]",
           fullWidth ? "flex-1" : "w-20",
         )}
       >
@@ -769,7 +769,7 @@ export function LibraryScanToast({
             type="button"
             onClick={onRunInBackground}
             disabled={cancelPending}
-            className="flex h-9 flex-1 items-center justify-center gap-[7px] rounded-[9px] border border-[var(--scry-border2)] bg-well text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:brightness-110 disabled:opacity-60"
+            className="touch-target flex h-9 flex-1 items-center justify-center gap-[7px] rounded-[9px] border border-[var(--scry-border2)] bg-well text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:brightness-110 disabled:opacity-60"
           >
             <PictureInPicture2 className="h-3.5 w-3.5" aria-hidden="true" />
             {t("settings.libraryScanRunInBackground")}
@@ -781,7 +781,7 @@ export function LibraryScanToast({
             onClick={handleCancel}
             disabled={cancelPending}
             title={t("settings.libraryScanCancel")}
-            className="flex h-9 w-[88px] items-center justify-center gap-1.5 rounded-[9px] text-[12.5px] font-semibold transition hover:brightness-110 disabled:opacity-60"
+            className="touch-target flex h-9 w-[88px] items-center justify-center gap-1.5 rounded-[9px] text-[12.5px] font-semibold transition hover:brightness-110 disabled:opacity-60"
             style={{
               border: "1px solid var(--scry-danger-border)",
               background: "var(--scry-danger-bg)",
@@ -800,7 +800,7 @@ export function LibraryScanToast({
         <button
           type="button"
           onClick={onViewTitles}
-          className="flex h-9 flex-1 items-center justify-center gap-[7px] rounded-[9px] text-[12.5px] font-semibold transition hover:brightness-110"
+          className="touch-target flex h-9 flex-1 items-center justify-center gap-[7px] rounded-[9px] text-[12.5px] font-semibold transition hover:brightness-110"
           style={{
             background: "rgba(var(--scry-accent-rgb),.16)",
             color: "var(--scry-accent-text)",
@@ -820,7 +820,7 @@ export function LibraryScanToast({
             id={selectorId("library-scan-review-unmatched", session.sessionId)}
             type="button"
             onClick={onReviewUnmatched}
-            className="flex h-9 flex-1 items-center justify-center gap-[7px] rounded-[9px] text-[12.5px] font-semibold transition hover:brightness-110"
+            className="touch-target flex h-9 flex-1 items-center justify-center gap-[7px] rounded-[9px] text-[12.5px] font-semibold transition hover:brightness-110"
             style={{
               border: "1px solid var(--scry-warning-border)",
               background: "var(--scry-warning-bg)",

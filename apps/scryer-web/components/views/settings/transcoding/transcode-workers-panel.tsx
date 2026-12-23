@@ -79,6 +79,7 @@ import { copyText, selectFieldById } from "@/lib/utils/clipboard";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 type WorkersResult = { transcodeWorkers?: TranscodeWorkers | null };
 type RegisterResult = {
@@ -504,7 +505,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
           />
         }
       >
-        <Table id="settings-transcoding-workers-table" {...menuGesture}>
+        <Table stacked id="settings-transcoding-workers-table" {...menuGesture}>
           <TableHeader>
             <SectionTableHeadRow>
               <SectionTableHead className="w-10" />
@@ -585,11 +586,11 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                       {...recordMenuItem(worker.id)}
                       className={cn(SECTION_TABLE_ROW_CLASS, RECORD_MENU_CLASS)}
                     >
-                      <TableCell>
+                      <TableCell stack="lead">
                         <button
                           id={selectorId(idPrefix, "toggle")}
                           type="button"
-                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          className="touch-target inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                           aria-label={t("transcoding.detailsFor", {
                             name: worker.name,
                           })}
@@ -608,7 +609,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                       <TableCell className="font-medium text-[var(--scry-ink2)]">
                         {worker.name}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("label.status")}>
                         <div
                           id={selectorId(idPrefix, "status")}
                           className="space-y-1"
@@ -641,7 +642,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                             <button
                               id={selectorId(idPrefix, "parked-count")}
                               type="button"
-                              className="text-xs text-[var(--scry-accent-text)] underline-offset-4 hover:underline"
+                              className="touch-target text-xs text-[var(--scry-accent-text)] underline-offset-4 hover:underline"
                               onClick={() => setParkedWorkerId(worker.id)}
                             >
                               {t("transcoding.workers.parkedBadge", {
@@ -651,7 +652,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                           ) : null}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("label.version")}>
                         {worker.workerVersion ? (
                           <div className="space-y-1">
                             <div>{worker.workerVersion}</div>
@@ -671,7 +672,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("transcoding.workers.ffmpeg")}>
                         {worker.ffmpegRelease ? (
                           worker.ffmpegRelease
                         ) : worker.checkIn && !worker.checkIn.ffmpegFound ? (
@@ -775,7 +776,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                 id="settings-transcoding-register-name"
                 value={registerName}
                 maxLength={WORKER_NAME_MAX_CHARS}
-                autoFocus
+                autoFocus={focusesFieldOnOpen()}
                 onChange={(event) => setRegisterName(event.target.value)}
               />
             </div>
@@ -895,7 +896,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                 id="settings-transcoding-rename-name"
                 value={pending?.kind === "rename" ? pending.name : ""}
                 maxLength={WORKER_NAME_MAX_CHARS}
-                autoFocus
+                autoFocus={focusesFieldOnOpen()}
                 onChange={(event) =>
                   setPending((current) =>
                     current?.kind === "rename"

@@ -350,7 +350,7 @@ export function SettingsPosterOverlayTemplateEditor({
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,340px)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,340px)]">
         <div className="min-w-0 space-y-4">
           {elements ? (
             <>
@@ -390,7 +390,7 @@ export function SettingsPosterOverlayTemplateEditor({
                           type="button"
                           id="settings-poster-overlays-add-badge"
                           disabled={busy}
-                          className="inline-flex items-center gap-1.5 rounded-[10px] border border-dashed border-[var(--scry-border3)] px-3 py-1.5 text-xs font-semibold text-[var(--scry-accent)] transition-colors hover:border-[var(--scry-accent)] hover:bg-[rgba(var(--scry-accent-rgb),0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] disabled:pointer-events-none disabled:opacity-50"
+                          className="touch-target inline-flex items-center gap-1.5 rounded-[10px] border border-dashed border-[var(--scry-border3)] px-3 py-1.5 text-xs font-semibold text-[var(--scry-accent)] transition-colors hover:border-[var(--scry-accent)] hover:bg-[rgba(var(--scry-accent-rgb),0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] disabled:pointer-events-none disabled:opacity-50"
                         >
                           <Plus className="size-3.5" />
                           {t("settings.overlays.addBadge")}
@@ -1272,7 +1272,7 @@ function BadgeConditionFields({
   if (!condition) {
     return (
       <div className="space-y-1.5">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor={id("show")}>
               {t("settings.overlays.showWhen")}
@@ -1415,7 +1415,7 @@ function BadgeConditionFields({
       </div>
 
       {condition.field && options ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor={id("show")}>
               {t("settings.overlays.showWhen")}
@@ -1471,7 +1471,7 @@ function BadgeConditionFields({
       ) : null}
 
       {valueToken ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <EditionValuesField
             toToken={valueToken}
             id={id("show")}

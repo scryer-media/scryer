@@ -578,7 +578,7 @@ export function SettingsProfileSection({
                   disabled={savingHighlightColor !== null || appearanceSaving}
                   onClick={() => onSelectHighlightColor(preset.value)}
                   className={cn(
-                    "relative size-8 shrink-0 rounded-[9px] border-0 outline-none transition",
+                    "touch-target relative size-8 shrink-0 rounded-[9px] border-0 outline-none transition",
                     "focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--scry-card2)]",
                     "disabled:cursor-not-allowed",
                     selected
@@ -813,7 +813,7 @@ export function SettingsProfileSection({
             </div>
           ) : totpStatus?.enabled ? (
             <div className={`${PANEL_INSET_CLASS} space-y-3 p-4`}>
-              <div className="grid gap-2 text-sm text-[var(--scry-muted3)] sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 text-sm text-[var(--scry-muted3)] sm:grid-cols-3">
                 <div>
                   <span className="text-[var(--scry-ink2)]">
                     {t("profile.totpEnabledAt")}:{" "}
@@ -839,7 +839,7 @@ export function SettingsProfileSection({
                   <div className="mb-2 text-sm font-medium">
                     {t("profile.totpRecoveryCodes")}
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {totpRecoveryCodes.map((code) => (
                       <code
                         id={selectorId(
@@ -1199,7 +1199,7 @@ export function SettingsProfileSection({
                 </div>
               )}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="profile-link-jellyfin-username">
                   {t("profile.linkAccountUsername")}
@@ -1341,7 +1341,7 @@ export function SettingsProfileSection({
                 </Button>
               </div>
             ) : null}
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="profile-link-emby-username">
                   {linkAccountEmbyMode === "CONNECT"
@@ -1610,7 +1610,7 @@ function ProfileFacetVisibility({
           {t("profile.facetVisibilityDescription")}
         </p>
       </div>
-      <div className="flex flex-col items-end gap-2">
+      <div className="flex flex-col items-end gap-2 max-sm:gap-5">
         {FACET_REGISTRY.map((facet) => {
           const disabledByInstance = instanceDisabled.has(facet.id);
           const visible = !hidden.has(facet.id) && !disabledByInstance;

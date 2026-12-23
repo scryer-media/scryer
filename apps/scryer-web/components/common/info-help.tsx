@@ -36,7 +36,7 @@ export function InfoHelp({ text, ariaLabel }: InfoHelpProps) {
   const trigger = (
     <button
       type="button"
-      className="-my-0.5 rounded p-0.5 text-muted-foreground transition hover:text-card-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-info-border-strong)]"
+      className="touch-target -my-0.5 rounded p-0.5 text-muted-foreground transition hover:text-card-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-info-border-strong)]"
       aria-label={ariaLabel}
     >
       <Info className="h-3.5 w-3.5" />

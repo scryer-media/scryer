@@ -189,7 +189,7 @@ export function ActivityQueueDetailsPanel({
       id={detailId}
       className="rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3"
     >
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             {t("queue.releaseTitle")}

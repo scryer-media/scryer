@@ -56,7 +56,7 @@ export function TitleWorkspaceHero({
             <button
               type="button"
               aria-label={closeLabel}
-              className="flex size-8 items-center justify-center rounded-[9px] border border-[var(--scry-border2)] bg-background/90 text-foreground backdrop-blur-md transition hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="touch-target flex size-8 items-center justify-center rounded-[9px] border border-[var(--scry-border2)] bg-background/90 text-foreground backdrop-blur-md transition hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onClick={onClose}
             >
               <X className="h-4 w-4" />
@@ -64,7 +64,7 @@ export function TitleWorkspaceHero({
           </ActionTooltip>
         </div>
       </div>
-      <div className="relative flex flex-col gap-4 p-[18px] sm:flex-row">
+      <div className="relative flex flex-col gap-4 p-[18px] max-sm:px-3 sm:flex-row">
         {children}
       </div>
     </section>
@@ -153,7 +153,7 @@ export function TitleWorkspaceActionButton({
       aria-expanded={expanded}
       aria-controls={controlsId}
       className={cn(
-        "flex min-h-[96px] min-w-0 flex-col items-center justify-center gap-2 bg-[var(--scry-card2)] px-2 py-3 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--scry-focus)] disabled:cursor-not-allowed disabled:opacity-55",
+        "flex min-h-[96px] min-w-0 flex-col items-center justify-center gap-2 bg-[var(--scry-card2)] px-2 py-3 max-sm:min-h-[76px] max-sm:gap-1.5 max-sm:px-1 max-sm:py-2 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--scry-focus)] disabled:cursor-not-allowed disabled:opacity-55",
         active &&
           "bg-[rgba(var(--scry-accent-rgb),0.13)] text-[var(--scry-accent-text)] shadow-[inset_0_-2px_0_var(--scry-accent-ring)]",
         destructive && "text-destructive hover:text-destructive",
@@ -166,7 +166,7 @@ export function TitleWorkspaceActionButton({
       ) : (
         <Icon className="size-6" />
       )}
-      <span className="truncate text-center text-[11px] font-bold uppercase tracking-[0.04em]">
+      <span className="max-w-full truncate text-center text-[11px] font-bold uppercase tracking-[0.04em] max-sm:whitespace-normal max-sm:text-[12px] max-sm:leading-tight max-sm:font-semibold max-sm:normal-case max-sm:tracking-normal max-sm:[overflow-wrap:anywhere] max-sm:hyphens-auto">
         {label}
       </span>
     </button>
@@ -183,7 +183,7 @@ export function TitleWorkspaceSectionCard({
   return (
     <section
       className={cn(
-        "rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-4",
+        "rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-card2)] p-4 max-sm:p-3",
         className,
       )}
     >
@@ -204,7 +204,7 @@ export function TitleWorkspaceHeaderLink({
   return (
     <button
       type="button"
-      className="inline-flex h-7 items-center gap-1 rounded-[7px] px-1.5 text-[12px] font-semibold text-[var(--scry-accent-ring)] transition hover:bg-[rgba(var(--scry-accent-rgb),0.12)] hover:text-[var(--scry-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
+      className="touch-target inline-flex h-7 items-center gap-1 rounded-[7px] px-1.5 text-[12px] font-semibold text-[var(--scry-accent-ring)] transition hover:bg-[rgba(var(--scry-accent-rgb),0.12)] hover:text-[var(--scry-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
       onClick={onClick}
     >
       <span>{label}</span>

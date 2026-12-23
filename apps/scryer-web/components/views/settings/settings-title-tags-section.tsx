@@ -143,7 +143,7 @@ export function SettingsTitleTagsSection({
             id="settings-title-tag-rename-warning-dismiss"
             type="button"
             onClick={onDismissRenameWarning}
-            className="shrink-0 text-xs font-semibold underline"
+            className="touch-target shrink-0 text-xs font-semibold underline"
           >
             {t("label.dismiss")}
           </button>

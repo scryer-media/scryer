@@ -30,8 +30,11 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   return (
-    <div data-slot="page-header" className={cn("mb-6", className)}>
-      <div className="mb-4 flex flex-wrap items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
+    <div
+      data-slot="page-header"
+      className={cn("mb-6 max-sm:mb-3 max-sm:px-1", className)}
+    >
+      <div className="mb-4 flex max-sm:hidden flex-wrap items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
         {trail.map((item, index) => (
           <Fragment key={index}>
             <span>{item}</span>
@@ -42,15 +45,15 @@ export function PageHeader({
           {crumb ?? title}
         </span>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 max-sm:gap-2">
+        <div className="flex min-w-0 items-center gap-4 max-sm:gap-2.5">
           <div
-            className={`flex h-[46px] w-[46px] rounded-[13px] ${PANEL_ICON_TILE_CLASS}`}
+            className={`flex h-[46px] w-[46px] rounded-[13px] max-sm:size-9 max-sm:rounded-[10px] ${PANEL_ICON_TILE_CLASS}`}
           >
-            <Icon className="h-[23px] w-[23px]" />
+            <Icon className="h-[23px] w-[23px] max-sm:size-[18px]" />
           </div>
           <div className="min-w-0">
-            <h1 className="flex flex-wrap items-center gap-2.5 text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">
+            <h1 className="flex flex-wrap items-center gap-2.5 text-[25px] max-sm:text-xl font-bold tracking-normal text-[var(--scry-ink2)]">
               {title}
               {badges}
             </h1>
@@ -62,7 +65,7 @@ export function PageHeader({
           </div>
         </div>
         {actions != null ? (
-          <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2.5">
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2.5 max-sm:gap-2 sm:shrink-0">
             {actions}
           </div>
         ) : null}

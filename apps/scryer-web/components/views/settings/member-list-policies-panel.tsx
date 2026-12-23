@@ -56,7 +56,7 @@ export function MemberListPoliciesPanel({
         </p>
       ) : (
         <div className={TABLE_SHELL_CLASS}>
-          <Table>
+          <Table stacked>
             <TableHeader>
               <TableRow className={TABLE_HEADER_ROW_CLASS}>
                 <TableHead className={TABLE_HEADER_CELL_CLASS}>
@@ -79,10 +79,16 @@ export function MemberListPoliciesPanel({
                   <TableCell className="font-medium text-[var(--scry-ink2)]">
                     {entry.user.username}
                   </TableCell>
-                  <TableCell className="text-[var(--scry-muted)]">
+                  <TableCell
+                    data-label={t("lists.policy.requests30d")}
+                    className="text-[var(--scry-muted)]"
+                  >
                     {entry.listRequestsLast30d}
                   </TableCell>
-                  <TableCell className="w-[220px]">
+                  <TableCell
+                    data-label={t("lists.policy.policy")}
+                    className="w-[220px]"
+                  >
                     <SingleSelectField
                       id={`member-list-policy-select-${entry.user.id}`}
                       label={t("lists.policy.policyFor", {

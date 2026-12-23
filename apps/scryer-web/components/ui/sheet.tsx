@@ -4,10 +4,18 @@ import { XIcon } from "lucide-react";
 import { Dialog as SheetPrimitive } from "radix-ui";
 
 import { cn } from "@/lib/utils";
+import { focusingPanelOnTouch } from "@/lib/utils/open-focus";
+import { useDialogOnBack } from "@/lib/hooks/use-back-layer";
 import { ignoringToasts } from "@/lib/utils/modal-toast-clicks";
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />;
+function Sheet({
+  open,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  const state = useDialogOnBack({ open, defaultOpen, onOpenChange });
+  return <SheetPrimitive.Root data-slot="sheet" {...state} {...props} />;
 }
 
 function SheetTrigger({
@@ -50,6 +58,7 @@ function SheetContent({
   side = "right",
   showCloseButton = true,
   overlayClassName,
+  onOpenAutoFocus,
   onPointerDownOutside,
   onInteractOutside,
   ...props
@@ -65,6 +74,7 @@ function SheetContent({
       <SheetOverlay className={overlayClassName} />
       <SheetPrimitive.Content
         data-slot="sheet-content"
+        data-side={side}
         className={cn(
           "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 shadow-lg transition ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
           side === "right" &&
@@ -77,6 +87,7 @@ function SheetContent({
             "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto border-t",
           className,
         )}
+        onOpenAutoFocus={focusingPanelOnTouch(onOpenAutoFocus)}
         onPointerDownOutside={ignoringToasts(onPointerDownOutside)}
         onInteractOutside={ignoringToasts(onInteractOutside)}
         {...props}

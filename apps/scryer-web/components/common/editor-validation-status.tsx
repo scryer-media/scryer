@@ -141,7 +141,7 @@ function ValidationBadge({
           aria-controls={expanded ? errorId : undefined}
           aria-describedby={expanded ? errorId : undefined}
           className={cn(
-            "flex h-8 w-[34px] shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            "touch-target flex h-8 w-[34px] shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
             expanded ? "absolute right-0 top-0 z-10" : "ml-auto",
           )}
           onClick={() => setPinned((value) => !value)}

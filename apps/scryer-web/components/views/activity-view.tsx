@@ -30,11 +30,7 @@ import { useNavigate } from "react-router";
 import { DownloadClientTypeLogo } from "@/components/common/download-client-type-logo";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { PopoverOrSheet } from "@/components/ui/bottom-sheet";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   ITEM_MENU_HOLD_CLASS,
@@ -94,7 +90,7 @@ import {
 } from "@/lib/utils/activity-utils";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { importTitleHref } from "@/lib/utils/import-row";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { PAGE_GUTTER_CLASS, TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 /**
  * Seeding rows are already imported, so only a handful stay on screen; the rest
@@ -442,7 +438,6 @@ export function ActivityView({
   const [selectedImportItemKeys, setSelectedImportItemKeys] = useState<
     Record<string, true>
   >({});
-  const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
   const rowActionBusyRef = useRef<Record<string, true>>({});
   const resultsScrollRef = useRef<HTMLDivElement>(null);
   const [queueScrollMargin, setQueueScrollMargin] = useState(0);
@@ -693,7 +688,7 @@ export function ActivityView({
           ) : (
             <button
               type="button"
-              className="inline-flex w-full items-center gap-1 text-left font-medium text-foreground transition-colors hover:text-foreground/80"
+              className="touch-target inline-flex w-full items-center gap-1 text-left font-medium text-foreground transition-colors hover:text-foreground/80"
               onClick={() => handleSort(key)}
             >
               <span>{label}</span>
@@ -1670,7 +1665,9 @@ export function ActivityView({
         }}
       />
       <div className="min-w-0 flex-1 overflow-y-auto bg-transparent">
-        <div className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+        <div
+          className={`mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col md:pb-[60px] ${PAGE_GUTTER_CLASS}`}
+        >
           <PageHeader
             className="mb-3"
             trail={[t("nav.group.automation")]}
@@ -1772,11 +1769,11 @@ export function ActivityView({
                     </Button>
                   </div>
                 ) : null}
-                <Popover
-                  open={filterPopoverOpen}
-                  onOpenChange={setFilterPopoverOpen}
-                >
-                  <PopoverTrigger asChild>
+                <PopoverOrSheet
+                  title={t("label.filters")}
+                  align="end"
+                  className="w-72 p-4"
+                  trigger={
                     <Button
                       id={selectorId("activity", activeTab, "filter-button")}
                       type="button"
@@ -1788,11 +1785,10 @@ export function ActivityView({
                       <SlidersHorizontal className="h-4 w-4" />
                       <span>{t("label.filters")}</span>
                     </Button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="w-72 p-4">
-                    {renderFilterPopoverContent()}
-                  </PopoverContent>
-                </Popover>
+                  }
+                >
+                  {renderFilterPopoverContent()}
+                </PopoverOrSheet>
               </div>
 
               {activeTab === "activity" && activeImportStreams.length > 0 ? (

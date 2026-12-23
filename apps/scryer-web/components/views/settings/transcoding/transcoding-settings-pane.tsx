@@ -93,7 +93,7 @@ function WeekChart({
     >
       {SCHEDULE_WEEKDAYS.map((day) => (
         <div key={day} className="flex items-center gap-2">
-          <span className="w-8 shrink-0 text-[10px] leading-none text-muted-foreground">
+          <span className="w-8 shrink-0 text-[10px] max-sm:text-[11px] leading-none text-muted-foreground">
             {t(`script.schedule.day.${day.toLowerCase()}`)}
           </span>
           <div className="relative h-[10px] min-w-0 flex-1 rounded-[3px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] bg-[linear-gradient(to_right,rgba(123,140,255,0.10)_1px,transparent_1px)] bg-[length:calc(100%/24)_100%]">
@@ -117,7 +117,7 @@ function WeekChart({
           </div>
         </div>
       ))}
-      <div className="flex justify-between pl-10 text-[10px] leading-none text-muted-foreground">
+      <div className="flex justify-between pl-10 text-[10px] max-sm:text-[11px] leading-none text-muted-foreground">
         {AXIS_HOURS.map((hour) => (
           <span key={hour}>{axisLabel(hour, format)}</span>
         ))}
@@ -320,7 +320,7 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
 
       <WeekChart windows={windows} format={dateTimeFormat} />
 
-      <Table id="settings-transcoding-windows">
+      <Table stacked id="settings-transcoding-windows">
         <TableHeader>
           <SectionTableHeadRow>
             <SectionTableHead className="h-9">
@@ -372,7 +372,10 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
                       onChange={(days) => updateWindow(index, { days })}
                     />
                   </TableCell>
-                  <TableCell className="py-1.5">
+                  <TableCell
+                    data-label={t("transcoding.settings.windowStart")}
+                    className="py-1.5"
+                  >
                     <Input
                       id={selectorId(idPrefix, "start")}
                       type="time"
@@ -390,7 +393,10 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
                       }}
                     />
                   </TableCell>
-                  <TableCell className="py-1.5">
+                  <TableCell
+                    data-label={t("transcoding.settings.windowEnd")}
+                    className="py-1.5"
+                  >
                     <Input
                       id={selectorId(idPrefix, "end")}
                       type="time"
@@ -456,7 +462,7 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
           <Plus className="h-4 w-4" />
           {t("transcoding.settings.addWindow")}
         </Button>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {dirty ? (
             <Button
               id="settings-transcoding-reset-schedule"

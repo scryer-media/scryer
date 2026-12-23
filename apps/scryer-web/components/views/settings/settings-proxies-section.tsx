@@ -342,7 +342,7 @@ export function SettingsProxiesSection({
           flush
         >
           <div className="overflow-x-auto">
-            <Table id="settings-indexer-proxies-table" {...menuGesture}>
+            <Table stacked id="settings-indexer-proxies-table" {...menuGesture}>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("label.name")}</TableHead>
@@ -391,10 +391,13 @@ export function SettingsProxiesSection({
                         <TableCell className="font-medium">
                           {proxy.name}
                         </TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("settings.provider")}>
                           {formatProxyProvider(proxy.providerType)}
                         </TableCell>
-                        <TableCell className="max-w-[280px] truncate">
+                        <TableCell
+                          data-label={t("settings.baseUrl")}
+                          className="max-w-[280px] truncate"
+                        >
                           {proxy.baseUrl}
                           {proxy.hasCredentials ? (
                             <span className="ml-2 text-xs text-muted-foreground">
@@ -407,16 +410,19 @@ export function SettingsProxiesSection({
                             </span>
                           ) : null}
                         </TableCell>
-                        <TableCell className="text-center">
+                        <TableCell
+                          data-label={t("label.enabled")}
+                          className="text-center"
+                        >
                           <RenderBooleanIcon
                             value={proxy.isEnabled}
                             label={`${t("label.enabled")}: ${proxy.name}`}
                           />
                         </TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("settings.proxyHealth")}>
                           {formatProxyHealth(proxy.lastHealthStatus)}
                         </TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("settings.proxyLastError")}>
                           {/* The operator's own date format rather than an
                               English relative phrase, so the column reads the
                               same in every locale. */}
@@ -540,7 +546,7 @@ export function SettingsProxiesSection({
               className="flex flex-col gap-3"
               onSubmit={submitProxy}
             >
-              <div className="grid gap-3 md:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1.4fr)_10rem_auto]">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1.4fr)_10rem_auto]">
                 <label>
                   <Label
                     className="mb-2 h-5"
@@ -788,7 +794,7 @@ export function SettingsProxiesSection({
               {acceptsCredentials || acceptsRemoteDns ? (
                 <div
                   id="settings-indexer-proxy-transport-fields"
-                  className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                  className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
                 >
                   {acceptsCredentials ? (
                     <>
@@ -991,7 +997,7 @@ export function SettingsProxiesSection({
                   </label>
                   {/* Every tunnel requires a key. Paste a replacement to rotate it. */}
                   {showPassphrase ? (
-                    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                       <label>
                         <Label
                           className="mb-2 block"
@@ -1026,7 +1032,7 @@ export function SettingsProxiesSection({
                   ) : null}
                   {acceptsWireguardFields ? (
                     <>
-                      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                         <label>
                           <Label
                             className="mb-2 block"
@@ -1117,7 +1123,7 @@ export function SettingsProxiesSection({
                           ) : null}
                         </div>
                       </div>
-                      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                         <label>
                           <Label
                             className="mb-2 block"
@@ -1176,7 +1182,7 @@ export function SettingsProxiesSection({
                           />
                         </label>
                       </div>
-                      <div className="grid gap-3 md:grid-cols-[10rem_10rem_minmax(0,1fr)]">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-[10rem_10rem_minmax(0,1fr)]">
                         <label>
                           <Label
                             className="mb-2 block"

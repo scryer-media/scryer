@@ -338,7 +338,7 @@ export function SettingsSeedingProfilesSection({
 
       <Panel
         title={t("settings.seedingProfileDefaultTitle")}
-        bodyClassName="grid gap-4 sm:grid-cols-2"
+        bodyClassName="grid grid-cols-1 gap-4 sm:grid-cols-2"
       >
         <div className="space-y-1.5">
           <FieldLabel
@@ -636,7 +636,7 @@ export function SettingsSeedingProfilesSection({
               </div>
 
               {/* Goals */}
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <FieldLabel
                     htmlFor="settings-seeding-profile-ratio"
@@ -926,7 +926,7 @@ export function SettingsSeedingProfilesSection({
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label
                         className="text-[var(--scry-ink2)]"

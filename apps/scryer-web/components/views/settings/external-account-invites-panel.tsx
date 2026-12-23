@@ -57,15 +57,7 @@ import { AuthenticatedAvatar } from "@/components/common/authenticated-avatar";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
-import {
-  STACKED_BODY_CLASS,
-  STACKED_CELL_CLASS,
-  STACKED_HEADER_CLASS,
-  STACKED_ROW_CLASS,
-  STACKED_SPAN_CELL_CLASS,
-  STACKED_TABLE_CLASS,
-  TABLE_FRAME_CLASS,
-} from "@/lib/utils/panel-styles";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 const EXTERNAL_INVITES_TABLE_SHELL_CLASS = `${TABLE_FRAME_CLASS} overflow-hidden`;
 const EXTERNAL_INVITES_TABLE_HEADER_ROW_CLASS =
@@ -548,7 +540,7 @@ export function ExternalAccountInvitesPanel({
           className="space-y-4"
           onSubmit={createExternalAccountInvite}
         >
-          <div className="grid gap-3 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto]">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto]">
             <div className="space-y-1.5">
               <Label htmlFor="settings-external-invite-user">
                 {t("settings.user")}
@@ -658,14 +650,12 @@ export function ExternalAccountInvitesPanel({
         <div className={EXTERNAL_INVITES_TABLE_SHELL_CLASS}>
           <div className="overflow-x-auto">
             <Table
+              stacked
               id="settings-external-account-invites-table"
-              className={cn(
-                STACKED_TABLE_CLASS,
-                "table-fixed sm:min-w-[1040px]",
-              )}
+              className="table-fixed sm:min-w-[1040px]"
               {...menuGesture}
             >
-              <TableHeader className={STACKED_HEADER_CLASS}>
+              <TableHeader>
                 <TableRow className={EXTERNAL_INVITES_TABLE_HEADER_ROW_CLASS}>
                   <TableHead
                     className={cn(
@@ -733,28 +723,16 @@ export function ExternalAccountInvitesPanel({
                   </TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody className={STACKED_BODY_CLASS}>
+              <TableBody>
                 {loading ? (
-                  <TableRow className={STACKED_ROW_CLASS}>
-                    <TableCell
-                      colSpan={8}
-                      className={cn(
-                        STACKED_SPAN_CELL_CLASS,
-                        "text-muted-foreground",
-                      )}
-                    >
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-muted-foreground">
                       {t("label.loading")}
                     </TableCell>
                   </TableRow>
                 ) : sortedInvites.length === 0 ? (
-                  <TableRow className={STACKED_ROW_CLASS}>
-                    <TableCell
-                      colSpan={8}
-                      className={cn(
-                        STACKED_SPAN_CELL_CLASS,
-                        "text-muted-foreground",
-                      )}
-                    >
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-muted-foreground">
                       {t("settings.noExternalAccountInvites")}
                     </TableCell>
                   </TableRow>
@@ -772,23 +750,16 @@ export function ExternalAccountInvitesPanel({
                           invite.username,
                         )}
                         {...recordMenuItem(invite.id)}
-                        className={cn(STACKED_ROW_CLASS, RECORD_MENU_CLASS)}
+                        className={RECORD_MENU_CLASS}
                       >
-                        <TableCell
-                          data-label={t("settings.user")}
-                          className={STACKED_CELL_CLASS}
-                        >
+                        <TableCell data-label={t("settings.user")}>
                           {usersById.get(invite.userId) ?? invite.userId}
                         </TableCell>
-                        <TableCell
-                          data-label={t("settings.provider")}
-                          className={STACKED_CELL_CLASS}
-                        >
+                        <TableCell data-label={t("settings.provider")}>
                           {providerLabel(invite.provider)}
                         </TableCell>
                         <TableCell
                           data-label={t("profile.linkedAccountConnection")}
-                          className={STACKED_CELL_CLASS}
                         >
                           {inviteConnectionLabel(externalAuthSettings, invite)}
                         </TableCell>
@@ -796,7 +767,6 @@ export function ExternalAccountInvitesPanel({
                           data-label={t(
                             "settings.externalAccountInviteProviderUser",
                           )}
-                          className={STACKED_CELL_CLASS}
                         >
                           <div className="flex items-center gap-2">
                             <ProviderAvatar
@@ -808,7 +778,6 @@ export function ExternalAccountInvitesPanel({
                         </TableCell>
                         <TableCell
                           data-label={t("profile.linkedAccountStatus")}
-                          className={STACKED_CELL_CLASS}
                         >
                           <span
                             className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${status.className}`}
@@ -820,7 +789,6 @@ export function ExternalAccountInvitesPanel({
                           data-label={t(
                             "settings.externalAccountInviteCreatedAt",
                           )}
-                          className={STACKED_CELL_CLASS}
                         >
                           {formatTimestamp(invite.createdAt, dateTimeFormat)}
                         </TableCell>
@@ -828,13 +796,12 @@ export function ExternalAccountInvitesPanel({
                           data-label={t(
                             "settings.externalAccountInviteLastLogin",
                           )}
-                          className={STACKED_CELL_CLASS}
                         >
                           {formatTimestamp(invite.lastLoginAt, dateTimeFormat)}
                         </TableCell>
                         <TableCell
                           data-label={t("label.actions")}
-                          className={cn(STACKED_CELL_CLASS, "text-right")}
+                          className="text-right"
                         >
                           <Button
                             id={selectorId(

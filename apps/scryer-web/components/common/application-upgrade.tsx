@@ -287,7 +287,7 @@ export function ApplicationUpgradeSection() {
       ) : null}
       {status ? (
         <>
-          <dl className="grid gap-3 sm:grid-cols-3">
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className={`${PANEL_INSET_CLASS} p-3`}>
               <dt className="text-xs uppercase tracking-[0.12em] text-[var(--scry-muted3)]">
                 {t("appUpgrade.currentVersion")}

@@ -594,7 +594,7 @@ export function ApiKeysPanel({
               void create();
             }}
           >
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(180px,0.45fr)_auto] sm:items-end">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(180px,0.45fr)_auto] sm:items-end">
               <div className="space-y-1.5">
                 <Label
                   htmlFor="settings-profile-api-key-name"
@@ -710,7 +710,7 @@ export function ApiKeysPanel({
                         </Badge>
                       ) : null}
                     </div>
-                    <dl className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2 xl:grid-cols-4">
+                    <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-xs sm:grid-cols-2 xl:grid-cols-4">
                       <div className="min-w-0">
                         <dt className="text-[var(--scry-muted3)]">
                           {t("apiKeys.ui.Actor")}

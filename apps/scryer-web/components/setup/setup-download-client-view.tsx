@@ -188,7 +188,7 @@ export function SetupDownloadClientView({
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
       </p>
-      <div className="mx-auto grid w-full max-w-4xl gap-x-6 gap-y-4 md:grid-cols-2">
+      <div className="mx-auto grid grid-cols-1 w-full max-w-4xl gap-x-6 gap-y-4 md:grid-cols-2">
         <div className="space-y-2 md:col-span-2">
           <Label htmlFor="setup-download-client-name">{t("label.name")}</Label>
           <Input

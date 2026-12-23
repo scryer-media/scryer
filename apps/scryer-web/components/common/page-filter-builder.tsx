@@ -1,11 +1,7 @@
 import * as React from "react";
 import { SlidersHorizontal } from "lucide-react";
 
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { PopoverOrSheet } from "@/components/ui/bottom-sheet";
 import {
   CatalogSavedFiltersBar,
   type CatalogSavedFiltersBinding,
@@ -37,15 +33,27 @@ export function PageFilterBuilder({
   const t = useTranslate();
   const label = t("pageFilters.button");
   return (
-    <Popover>
-      <PopoverTrigger asChild>
+    <PopoverOrSheet
+      title={label}
+      align="start"
+      className="z-[80] max-h-[min(72dvh,680px)] w-[min(27rem,calc(100vw-2rem))] overflow-y-auto p-4"
+      action={
+        <button
+          type="button"
+          onClick={onClear}
+          className="touch-target text-xs font-semibold text-[var(--scry-accent-ring)] hover:underline"
+        >
+          {t("pageFilters.clearAll")}
+        </button>
+      }
+      trigger={
         <button
           id="page-filters-open"
           type="button"
           title={compact ? label : undefined}
           data-testid="page-filter-builder"
           className={cn(
-            "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] font-medium text-[var(--scry-body)] transition hover:border-[rgba(var(--scry-accent-rgb),0.48)]",
+            "touch-target inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] font-medium text-[var(--scry-body)] transition hover:border-[rgba(var(--scry-accent-rgb),0.48)]",
             className,
           )}
         >
@@ -57,27 +65,10 @@ export function PageFilterBuilder({
             </span>
           ) : null}
         </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        sideOffset={8}
-        className="z-[80] max-h-[min(72dvh,680px)] w-[min(27rem,calc(100vw-2rem))] overflow-y-auto p-4"
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-[var(--scry-ink2)]">
-            {label}
-          </span>
-          <button
-            type="button"
-            onClick={onClear}
-            className="text-xs font-semibold text-[var(--scry-accent-ring)] hover:underline"
-          >
-            {t("pageFilters.clearAll")}
-          </button>
-        </div>
-        <CatalogSavedFiltersBar binding={binding} />
-        {children}
-      </PopoverContent>
-    </Popover>
+      }
+    >
+      <CatalogSavedFiltersBar binding={binding} />
+      {children}
+    </PopoverOrSheet>
   );
 }

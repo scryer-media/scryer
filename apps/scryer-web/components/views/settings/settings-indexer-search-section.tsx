@@ -209,7 +209,7 @@ function ReleaseBadge({ text, tone }: { text: string; tone: BadgeTone }) {
   return (
     <span
       className={cn(
-        "rounded-[5px] border px-[7px] py-px text-[10.5px] font-semibold",
+        "rounded-[5px] border px-[7px] py-px text-[10.5px] max-sm:text-[11px] font-semibold",
         BADGE_TONE_CLASS[tone],
       )}
     >
@@ -233,7 +233,7 @@ function ProtocolBadge({ release }: { release: Release }) {
   return (
     <span
       className={cn(
-        "shrink-0 rounded-[5px] border px-1.5 py-px text-[9.5px] font-extrabold tracking-[0.04em]",
+        "shrink-0 rounded-[5px] border px-1.5 py-px text-[9.5px] max-sm:text-[11px] font-extrabold tracking-[0.04em]",
         protocol === "usenet"
           ? "border-[rgba(var(--scry-accent-rgb),0.32)] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-accent-text)]"
           : "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text-soft)]",
@@ -385,7 +385,7 @@ function QueryCard({
         });
 
   return (
-    <div className="mb-3.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-4">
+    <div className="mb-3.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-4 max-sm:p-3">
       <div className="flex flex-wrap items-center gap-2.5">
         <div
           data-slot="input-group"
@@ -729,7 +729,7 @@ function HealthLine({
           id="indexer-search-retry-failed"
           type="button"
           onClick={onRetryFailed}
-          className="flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-semibold text-[var(--scry-accent-text)] hover:underline"
+          className="touch-target flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-semibold text-[var(--scry-accent-text)] hover:underline"
         >
           <RotateCcw className="h-3 w-3" />
           {t("indexerSearch.health.retryFailed")}
@@ -941,7 +941,7 @@ function ReleaseDetail({ release }: { release: Release }) {
 
   return (
     <div className="border-b border-[var(--scry-border)] bg-[var(--scry-inset)] py-[18px] pl-4 pr-4 md:pl-[52px]">
-      <div className="mb-3 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
+      <div className="mb-3 text-[10.5px] max-sm:text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
         {t("indexerSearch.detail.title")}
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-x-7 gap-y-2">
@@ -1110,7 +1110,7 @@ function ReleaseRow({
             <button
               type="button"
               onClick={() => onToggleExpanded(release)}
-              className="min-w-0 whitespace-normal [overflow-wrap:anywhere] text-left text-[13.5px] font-semibold text-[var(--scry-ink3)] hover:underline"
+              className="touch-target min-w-0 whitespace-normal [overflow-wrap:anywhere] text-left text-[13.5px] font-semibold text-[var(--scry-ink3)] hover:underline"
             >
               {release.title}
             </button>
@@ -1422,7 +1422,7 @@ export function SettingsIndexerSearchSection(
                 className={cn(
                   RESULT_GRID_CLASS,
                   STACKED_HEADER_CLASS,
-                  "border-b border-[var(--scry-border)] py-2.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]",
+                  "border-b border-[var(--scry-border)] py-2.5 text-[10.5px] max-sm:text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]",
                 )}
               >
                 <span role="columnheader" />

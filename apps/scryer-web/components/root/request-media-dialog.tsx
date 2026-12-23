@@ -485,7 +485,7 @@ export function RequestMediaDialog({
           mode="request"
         />
 
-        <div className="space-y-6 p-5 sm:p-7">
+        <div className="space-y-6 p-4 sm:p-7">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="space-y-1 sm:col-span-2">
               <span className="block text-xs font-medium text-card-foreground">

@@ -2256,6 +2256,77 @@ body {
   }
 }
 
+/* On touch, a small control answers taps over at least 44px of height, and of
+   width where it stands alone. The control itself keeps its size: an unseen
+   box around it takes the taps. Beside other controls the box grows by at most
+   6px a side, about half the usual gap, so it does not cover its neighbour.
+   In the base layer, so a control placed with `absolute` stays where it is. */
+@layer base {
+  @media (pointer: coarse) {
+    :is(
+      [data-slot="button"],
+      [data-slot="add-new-button"],
+      [data-slot="checkbox"],
+      [data-slot="radio-group-item"],
+      [data-slot="switch"],
+      [data-slot="select-trigger"],
+      [data-slot="popover-trigger"],
+      [data-slot="dropdown-menu-trigger"],
+      [data-slot="table-disclosure-button"],
+      [data-slot="filter-tab"],
+      [data-slot="dialog-close"],
+      [data-slot="sheet-close"],
+      .touch-target
+    ) {
+      position: relative;
+      --touch-spread: 6px;
+      --touch-reach: 10px;
+    }
+    [data-slot="popover-trigger"] {
+      --touch-spread: 4px;
+    }
+    /* Table rows leave room for the full height; tight checkbox lists do not. */
+    :is([data-slot="table-cell"], [data-slot="table-head"])
+      [data-slot="checkbox"] {
+      --touch-reach: 14px;
+    }
+    :is(
+      [data-slot="checkbox"],
+      [data-slot="radio-group-item"],
+      [data-slot="switch"]
+    ),
+    :is(
+      [data-slot="button"],
+      [data-slot="popover-trigger"],
+      [data-slot="dialog-close"],
+      [data-slot="sheet-close"],
+      .touch-target
+    ):only-child {
+      --touch-spread: 13px;
+    }
+    :is(
+      [data-slot="button"],
+      [data-slot="add-new-button"],
+      [data-slot="checkbox"],
+      [data-slot="radio-group-item"],
+      [data-slot="switch"],
+      [data-slot="select-trigger"],
+      [data-slot="popover-trigger"],
+      [data-slot="dropdown-menu-trigger"],
+      [data-slot="table-disclosure-button"],
+      [data-slot="filter-tab"],
+      [data-slot="dialog-close"],
+      [data-slot="sheet-close"],
+      .touch-target
+    )::after {
+      content: "";
+      position: absolute;
+      inset-block: clamp(-1 * var(--touch-reach), (100% - 44px) / 2, 0px);
+      inset-inline: clamp(-1 * var(--touch-spread), (100% - 44px) / 2, 0px);
+    }
+  }
+}
+
 /* A row dragged by a PointerReorderHandle grabs anywhere but its controls. */
 [data-reorder-grab] {
   cursor: grab;
@@ -2278,5 +2349,31 @@ body {
   [contenteditable="true"]:not(.cm-content),
   .cm-editor {
     font-size: 16px;
+  }
+}
+
+/* While an on-screen keyboard is up (lib/pwa/keyboard-viewport.ts), dialogs
+   and sheets sit in the strip above it. Unlayered, so it wins over each one's
+   own size and position. */
+html[data-keyboard="open"] {
+  [data-slot="dialog-content"] {
+    top: calc(var(--visible-top) + var(--visible-height) / 2);
+    max-height: calc(var(--visible-height) - 1rem);
+  }
+  [data-slot="confirm-overlay"] {
+    top: var(--visible-top);
+    bottom: auto;
+    height: var(--visible-height);
+  }
+  [data-slot="sheet-content"] {
+    max-height: var(--visible-height);
+  }
+  [data-slot="sheet-content"]:is([data-side="left"], [data-side="right"]) {
+    top: var(--visible-top);
+    bottom: auto;
+    height: var(--visible-height);
+  }
+  [data-slot="sheet-content"][data-side="bottom"] {
+    bottom: calc(100% - var(--visible-top) - var(--visible-height));
   }
 }

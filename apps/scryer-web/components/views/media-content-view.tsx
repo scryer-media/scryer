@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useBackLayer } from "@/lib/hooks/use-back-layer";
 import { useMeasuredElementWidth } from "@/lib/hooks/use-measured-element-width";
 import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import {
@@ -210,6 +211,7 @@ import {
   MOVIE_POPULAR_GROUP_ID,
 } from "@/lib/utils/catalog-popular-groups";
 import { titleGenreLabels } from "@/lib/utils/title-genres";
+import { useIsPhone } from "@/lib/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { releaseSupportsAdditionalFileQueue } from "@/lib/utils/release-queue-scope";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
@@ -267,7 +269,7 @@ function titleTableColumnLabel(
   view?: ViewId,
 ): string {
   if (isTitleTableRatingColumn(key)) {
-    return titleTableRatingColumnLabel(key);
+    return titleTableRatingColumnLabel(key, t);
   }
   switch (key) {
     case "library":
@@ -749,7 +751,7 @@ function TitleContextForYouPanel({
             type="button"
             aria-expanded={!collapsed}
             onClick={onToggleCollapsed}
-            className="-m-1 flex items-center gap-3 rounded-[12px] p-1 text-left transition-colors hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
+            className="touch-target -m-1 flex items-center gap-3 rounded-[12px] p-1 text-left transition-colors hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
           >
             {heading}
             <ChevronDown
@@ -1290,7 +1292,7 @@ function TitleContextPanel({
   const [discoverCollapsed, toggleDiscoverCollapsed] =
     useCatalogDiscoverCollapsed();
   const panelClassName = cn(
-    "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1024px]:overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+    "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1024px]:overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)] max-sm:rounded-none max-sm:border-x-0",
     className,
   );
   const itemFacet = useDiscoveryItemFacet();
@@ -1513,9 +1515,9 @@ function TitleContextPanel({
     >
       <div
         data-slot="title-context-scroll"
-        className="relative min-h-0 flex-1 overflow-visible p-4 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] min-[1024px]:overflow-y-auto sm:p-5 sm:pb-5"
+        className="relative min-h-0 flex-1 overflow-visible p-4 max-sm:px-2 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] min-[1024px]:overflow-y-auto sm:p-5 sm:pb-5"
       >
-        <div className="-mx-4 -mt-4 sm:-mx-5 sm:-mt-5">
+        <div className="-mx-4 -mt-4 max-sm:-mx-2 sm:-mx-5 sm:-mt-5">
           <TitleWorkspaceHero
             backgroundUrl={backgroundUrl}
             closeLabel={t("label.clear")}
@@ -2331,6 +2333,7 @@ export function MediaContentView({
   };
 }) {
   const t = useTranslate();
+  const isPhone = useIsPhone();
   const location = useLocation();
   const contextPanelViewportMatches = useMinViewportWidth("(min-width: 760px)");
   const posterContextPanelViewportMatches =
@@ -2942,6 +2945,9 @@ export function MediaContentView({
     selectedTitleListDrawerOpen &&
     selectedTitleCompactLayoutActive &&
     !selectedTitleListInlineActive;
+  useBackLayer(selectedTitleListDrawerModeActive, () =>
+    setSelectedTitleListDrawerOpen(false),
+  );
 
   React.useEffect(() => {
     setSelectedTitleListDrawerOpen(false);
@@ -3634,6 +3640,92 @@ export function MediaContentView({
       ? effectiveContentSettingsSection
       : null;
 
+  // A phone's table shows no column headers, so its one header is the sort.
+  const titleSortLabel =
+    titleCatalogSortKey === "name"
+      ? t("label.name")
+      : titleTableColumnLabel(titleCatalogSortKey, t, view);
+  const TitleSortDirectionIcon =
+    titleCatalogSortDirection === "asc" ? ArrowUp : ArrowDown;
+  const titleSortControl = (
+    <Popover>
+      <PopoverTrigger asChild>
+        {showTitleTableColumnControls ? (
+          <button
+            type="button"
+            className="touch-target inline-flex max-w-full items-center gap-1 text-left text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--scry-faint2)]"
+            aria-label={`${t("title.sortBy")}: ${titleSortLabel}`}
+          >
+            <span className="truncate">{titleSortLabel}</span>
+            <TitleSortDirectionIcon className="h-3.5 w-3.5 shrink-0" />
+          </button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9 w-9 rounded-[10px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] px-0 text-[var(--scry-muted2)] shadow-none transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
+            aria-label={t("title.sortBy")}
+            title={t("title.sortBy")}
+          >
+            <ArrowUpDown className="!size-4" />
+          </Button>
+        )}
+      </PopoverTrigger>
+      <PopoverContent
+        align={showTitleTableColumnControls ? "start" : "end"}
+        className="w-[236px] rounded-[11px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] p-[7px] shadow-[0_18px_44px_rgba(0,0,0,0.55)]"
+      >
+        <div className="px-2 pb-2 pt-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
+          {t("title.sortBy")}
+        </div>
+        <div
+          role="radiogroup"
+          aria-label={t("title.sortBy")}
+          className="max-h-[min(32rem,70dvh)] overflow-y-auto pr-1"
+        >
+          {posterSortKeys.map((sortKey) => {
+            const active = titleCatalogSortKey === sortKey;
+            const label =
+              sortKey === "name"
+                ? t("label.name")
+                : titleTableColumnLabel(sortKey, t, view);
+            const directionLabel =
+              titleCatalogSortDirection === "asc"
+                ? t("title.sortAscending")
+                : t("title.sortDescending");
+            return (
+              <button
+                key={sortKey}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => updateTitleCatalogSort(sortKey)}
+                className={cn(
+                  "flex w-full items-center justify-between gap-2.5 rounded-[8px] px-2 py-[7px] pointer-coarse:py-3 text-left text-[13px] text-[var(--scry-text2)] transition hover:bg-[var(--scry-hover)]",
+                  active && "bg-[var(--scry-hover)] text-[var(--scry-ink2)]",
+                )}
+              >
+                <span className="min-w-0 truncate">{label}</span>
+                {active ? (
+                  <span
+                    className="flex shrink-0 items-center"
+                    title={directionLabel}
+                  >
+                    {titleCatalogSortDirection === "asc" ? (
+                      <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span className="sr-only">{directionLabel}</span>
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
   const titleTableViewControls = (
     <div className="flex w-auto min-w-0 items-center justify-end gap-1.5">
       {showTitleTableColumnControls ? (
@@ -3667,7 +3759,7 @@ export function MediaContentView({
                     return (
                       <label
                         key={columnKey}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-[8px] px-2 py-[7px] text-[13px] text-[var(--scry-text2)] transition hover:bg-[var(--scry-hover)]"
+                        className="flex cursor-pointer items-center gap-2.5 rounded-[8px] px-2 py-[7px] pointer-coarse:py-3 text-[13px] text-[var(--scry-text2)] transition hover:bg-[var(--scry-hover)]"
                       >
                         <Checkbox
                           checked={visibleTitleTableColumns[columnKey]}
@@ -3688,76 +3780,7 @@ export function MediaContentView({
         </Popover>
       ) : effectiveViewMode === "poster" &&
         !selectedTitleCompactDrawerActive ? (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9 w-9 rounded-[10px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] px-0 text-[var(--scry-muted2)] shadow-none transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
-              aria-label={t("title.sortBy")}
-              title={t("title.sortBy")}
-            >
-              <ArrowUpDown className="!size-4" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            className="w-[236px] rounded-[11px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] p-[7px] shadow-[0_18px_44px_rgba(0,0,0,0.55)]"
-          >
-            <div className="px-2 pb-2 pt-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
-              {t("title.sortBy")}
-            </div>
-            <div
-              role="radiogroup"
-              aria-label={t("title.sortBy")}
-              className="max-h-[min(32rem,70dvh)] overflow-y-auto pr-1"
-            >
-              {posterSortKeys.map((sortKey) => {
-                const active = titleCatalogSortKey === sortKey;
-                const label =
-                  sortKey === "name"
-                    ? t("label.name")
-                    : titleTableColumnLabel(sortKey, t, view);
-                const directionLabel =
-                  titleCatalogSortDirection === "asc"
-                    ? t("title.sortAscending")
-                    : t("title.sortDescending");
-                return (
-                  <button
-                    key={sortKey}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => updateTitleCatalogSort(sortKey)}
-                    className={cn(
-                      "flex w-full items-center justify-between gap-2.5 rounded-[8px] px-2 py-[7px] text-left text-[13px] text-[var(--scry-text2)] transition hover:bg-[var(--scry-hover)]",
-                      active &&
-                        "bg-[var(--scry-hover)] text-[var(--scry-ink2)]",
-                    )}
-                  >
-                    <span className="min-w-0 truncate">{label}</span>
-                    {active ? (
-                      <span
-                        className="flex shrink-0 items-center"
-                        title={directionLabel}
-                      >
-                        {titleCatalogSortDirection === "asc" ? (
-                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <ArrowDown
-                            className="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="sr-only">{directionLabel}</span>
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          </PopoverContent>
-        </Popover>
+        titleSortControl
       ) : (
         <div
           aria-hidden="true"
@@ -4189,7 +4212,7 @@ export function MediaContentView({
               className={cn(
                 "flex min-h-0 flex-1 flex-col bg-transparent p-3 sm:p-4 lg:p-5",
                 selectedTitleLayoutActive
-                  ? "overflow-hidden"
+                  ? "overflow-hidden max-sm:px-0"
                   : collectionViewMode === "poster"
                     ? "overflow-visible sm:overflow-hidden"
                     : undefined,
@@ -4465,6 +4488,7 @@ export function MediaContentView({
                       sortKey={titleCatalogSortKey}
                       sortDirection={titleCatalogSortDirection}
                       onSortChange={updateTitleCatalogSort}
+                      phoneSortControl={isPhone ? titleSortControl : undefined}
                       visibleColumns={effectiveVisibleTitleTableColumns}
                       onOpenOverview={onOpenOverview}
                       selectedTitleId={contextPanelSelectedTitleId}
@@ -4515,6 +4539,7 @@ export function MediaContentView({
                       sortKey={titleCatalogSortKey}
                       sortDirection={titleCatalogSortDirection}
                       onSortChange={updateTitleCatalogSort}
+                      phoneSortControl={isPhone ? titleSortControl : undefined}
                       visibleColumns={effectiveVisibleTitleTableColumns}
                       onOpenOverview={onOpenOverview}
                       selectedTitleId={contextPanelSelectedTitleId}
@@ -4608,7 +4633,7 @@ export function MediaContentView({
                     id={selectedTitleContextPanelId}
                     aria-label={t("title.bulkSelectionPanelTitle")}
                     className={cn(
-                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)] max-sm:rounded-none max-sm:border-x-0",
                       titleOverviewPaneClassName,
                     )}
                   >
@@ -4707,13 +4732,13 @@ export function MediaContentView({
                     id={selectedTitleContextPanelId}
                     aria-label={t("title.contextPanelTitle")}
                     className={cn(
-                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)] max-sm:rounded-none max-sm:border-x-0",
                       titleOverviewPaneClassName,
                     )}
                   >
                     <div
                       data-slot="title-context-scroll"
-                      className="relative min-h-0 flex-1 overflow-y-auto p-4 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] sm:p-5 sm:pb-5"
+                      className="relative min-h-0 flex-1 overflow-y-auto p-4 max-sm:px-2 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] sm:p-5 sm:pb-5"
                     >
                       <SeriesOverviewContainer
                         titleId={seriesSidePanelTitleId}

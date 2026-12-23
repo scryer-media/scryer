@@ -177,7 +177,7 @@ export function TitleHistoryModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="title-history-dialog"
-        className="flex h-[min(56rem,calc(100dvh-2rem))] w-[calc(100vw-2rem)] min-w-0 max-w-[90rem] flex-col overflow-hidden p-4 sm:max-w-[90rem] sm:p-6"
+        className="flex h-[min(56rem,calc(100dvh-2rem))] w-[calc(100vw-2rem)] max-sm:w-[calc(100vw-1rem)] min-w-0 max-w-[90rem] flex-col overflow-hidden p-4 sm:max-w-[90rem] sm:p-6"
       >
         <DialogHeader className="min-w-0 shrink-0 gap-3 text-left lg:flex-row lg:items-center lg:justify-between lg:pr-8">
           <DialogTitle className="min-w-0 break-words pr-8 lg:pr-0">

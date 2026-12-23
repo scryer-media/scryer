@@ -65,6 +65,7 @@ import {
   recordMenuItem,
   useRecordMenuGesture,
 } from "@/components/views/settings/record-menu";
+import { formatUiRelativeTime } from "@/lib/utils/date-format";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   DownloadClientRecord,
@@ -87,15 +88,7 @@ import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
-import {
-  STACKED_BODY_CLASS,
-  STACKED_CELL_CLASS,
-  STACKED_HEADER_CLASS,
-  STACKED_ROW_CLASS,
-  STACKED_SPAN_CELL_CLASS,
-  STACKED_TABLE_CLASS,
-  TABLE_FRAME_CLASS,
-} from "@/lib/utils/panel-styles";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 const downloadClientId = (client: DownloadClientRecord) => client.id;
 
@@ -114,22 +107,6 @@ function DownloadClientActionButton({
       {children}
     </IconButton>
   );
-}
-
-function formatRelativeTime(isoDate: string): string {
-  const date = new Date(isoDate);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const isFuture = diffMs < 0;
-  const absMs = Math.abs(diffMs);
-  const minutes = Math.max(1, Math.floor(absMs / 60000));
-  const hours = Math.floor(absMs / 3600000);
-  const days = Math.floor(absMs / 86400000);
-
-  const amount =
-    minutes < 60 ? `${minutes}m` : hours < 24 ? `${hours}h` : `${days}d`;
-
-  return isFuture ? `in ${amount}` : `${amount} ago`;
 }
 
 function DownloadClientStatusCell({
@@ -161,7 +138,7 @@ function DownloadClientStatusCell({
     return (
       <span title={client.lastSeenAt}>
         {t("settings.downloadClientLastSeen", {
-          time: formatRelativeTime(client.lastSeenAt),
+          time: formatUiRelativeTime(client.lastSeenAt),
         })}
       </span>
     );
@@ -269,16 +246,14 @@ function DownloadClientRoutingDisclosure({
   return (
     <>
       <Table
+        stacked
         overflow="auto"
         layout="fixed"
         density="dense"
         wrapperClassName={TABLE_FRAME_CLASS}
-        className={cn(
-          STACKED_TABLE_CLASS,
-          "sm:min-w-[1080px] [&_td]:align-middle [&_th]:align-middle",
-        )}
+        className="sm:min-w-[1080px] [&_td]:align-middle [&_th]:align-middle"
       >
-        <TableHeader className={STACKED_HEADER_CLASS}>
+        <TableHeader>
           <TableRow>
             <TableHead className="w-28">{t("label.name")}</TableHead>
             <TableHead className="w-24 text-center">
@@ -304,7 +279,7 @@ function DownloadClientRoutingDisclosure({
             ) : null}
           </TableRow>
         </TableHeader>
-        <TableBody className={STACKED_BODY_CLASS}>
+        <TableBody>
           {visibleFacetItems(
             DOWNLOAD_CLIENT_ROUTING_FACETS,
             (item) => item.scope,
@@ -320,17 +295,13 @@ function DownloadClientRoutingDisclosure({
                 key={scope}
                 data-ui="settings-table-row"
                 data-subtable-row="download-client-routing"
-                className={STACKED_ROW_CLASS}
               >
-                <TableCell
-                  data-label={t("label.name")}
-                  className={cn(STACKED_CELL_CLASS, "font-medium")}
-                >
+                <TableCell data-label={t("label.name")} className="font-medium">
                   {facetLabel}
                 </TableCell>
                 <TableCell
                   data-label={t("settings.downloadClientRoutingEnabled")}
-                  className={cn(STACKED_CELL_CLASS, "text-center")}
+                  className="text-center"
                 >
                   <Checkbox
                     id={selectorId(
@@ -349,10 +320,7 @@ function DownloadClientRoutingDisclosure({
                     }
                   />
                 </TableCell>
-                <TableCell
-                  data-label={t("settings.downloadClientCategory")}
-                  className={STACKED_CELL_CLASS}
-                >
+                <TableCell data-label={t("settings.downloadClientCategory")}>
                   <Input
                     id={selectorId(
                       "settings-download-client-routing-category",
@@ -381,7 +349,6 @@ function DownloadClientRoutingDisclosure({
                 </TableCell>
                 <TableCell
                   data-label={t("settings.downloadClientRecentPriority")}
-                  className={STACKED_CELL_CLASS}
                 >
                   <Select
                     value={normalizeDownloadClientRoutingPriority(
@@ -415,7 +382,6 @@ function DownloadClientRoutingDisclosure({
                 </TableCell>
                 <TableCell
                   data-label={t("settings.downloadClientOlderPriority")}
-                  className={STACKED_CELL_CLASS}
                 >
                   <Select
                     value={normalizeDownloadClientRoutingPriority(
@@ -449,7 +415,7 @@ function DownloadClientRoutingDisclosure({
                 </TableCell>
                 <TableCell
                   data-label={t("settings.downloadClientRemoveCompleted")}
-                  className={cn(STACKED_CELL_CLASS, "text-center")}
+                  className="text-center"
                 >
                   <Checkbox
                     id={selectorId(
@@ -470,7 +436,7 @@ function DownloadClientRoutingDisclosure({
                 </TableCell>
                 <TableCell
                   data-label={t("settings.downloadClientRemoveFailed")}
-                  className={cn(STACKED_CELL_CLASS, "text-center")}
+                  className="text-center"
                 >
                   <Checkbox
                     id={selectorId(
@@ -490,10 +456,7 @@ function DownloadClientRoutingDisclosure({
                   />
                 </TableCell>
                 {supportsSeedingProfile ? (
-                  <TableCell
-                    data-label={t("settings.seedingProfileColumn")}
-                    className={STACKED_CELL_CLASS}
-                  >
+                  <TableCell data-label={t("settings.seedingProfileColumn")}>
                     <Select
                       value={seedingProfileSelectValue(
                         routing.seedingProfileId,
@@ -672,7 +635,7 @@ export function SettingsDownloadClientsSection({
   );
   const selectedDownloadClientLabel =
     selectedDownloadClientTypeOption?.label ??
-    (configuredClientLabel || "Download client");
+    (configuredClientLabel || t("settings.indexerDownloadClient"));
   const selectedConfigFields =
     selectedDownloadClientTypeOption?.configFields ?? [];
   const dynamicConfigFields = localizedDownloadClientConfigFields(
@@ -916,12 +879,8 @@ export function SettingsDownloadClientsSection({
         flush
       >
         <div className="overflow-x-auto">
-          <Table
-            id="settings-download-clients-table"
-            className={STACKED_TABLE_CLASS}
-            {...menuGesture}
-          >
-            <TableHeader className={STACKED_HEADER_CLASS}>
+          <Table stacked id="settings-download-clients-table" {...menuGesture}>
+            <TableHeader>
               <TableRow>
                 <TableHead>{t("settings.downloadClientPriority")}</TableHead>
                 <TableHead>{t("label.name")}</TableHead>
@@ -939,7 +898,7 @@ export function SettingsDownloadClientsSection({
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody className={STACKED_BODY_CLASS}>
+            <TableBody>
               {orderedClients.map((client, index) => {
                 const isRoutingExpanded = expandedDownloadClientRoutingIds.has(
                   client.id,
@@ -953,11 +912,7 @@ export function SettingsDownloadClientsSection({
                         client.name,
                       )}
                       {...recordMenuItem(client.id)}
-                      className={cn(
-                        "cursor-pointer",
-                        STACKED_ROW_CLASS,
-                        RECORD_MENU_CLASS,
-                      )}
+                      className={cn("cursor-pointer", RECORD_MENU_CLASS)}
                       onClick={(event) => {
                         if (
                           event.target instanceof Element &&
@@ -972,12 +927,11 @@ export function SettingsDownloadClientsSection({
                     >
                       <TableCell
                         data-label={t("settings.downloadClientPriority")}
-                        className={STACKED_CELL_CLASS}
                       >
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
-                            className="inline-flex h-9 w-9 shrink-0 sm:h-6 sm:w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            className="touch-target inline-flex h-9 w-9 shrink-0 sm:h-6 sm:w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                             aria-label={t(
                               "settings.downloadClientRoutingScope",
                               {
@@ -1040,18 +994,12 @@ export function SettingsDownloadClientsSection({
                           </Button>
                         </div>
                       </TableCell>
-                      <TableCell
-                        data-label={t("label.name")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("label.name")}>
                         {client.name}
                       </TableCell>
                       <TableCell
                         data-label={t("label.type")}
-                        className={cn(
-                          STACKED_CELL_CLASS,
-                          "text-center align-middle",
-                        )}
+                        className="text-center align-middle"
                       >
                         <span className="inline-flex items-center justify-center gap-2">
                           <PluginLogo
@@ -1067,16 +1015,10 @@ export function SettingsDownloadClientsSection({
                           ) : null}
                         </span>
                       </TableCell>
-                      <TableCell
-                        data-label={t("settings.baseUrl")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("settings.baseUrl")}>
                         {client.baseUrl || "—"}
                       </TableCell>
-                      <TableCell
-                        data-label={t("settings.proxyAssignment")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("settings.proxyAssignment")}>
                         <DownloadClientProxyCell
                           client={client}
                           proxiesById={proxiesById}
@@ -1084,7 +1026,7 @@ export function SettingsDownloadClientsSection({
                       </TableCell>
                       <TableCell
                         data-label={t("label.enabled")}
-                        className={cn(STACKED_CELL_CLASS, "text-center")}
+                        className="text-center"
                       >
                         <Checkbox
                           id={selectorId(
@@ -1102,13 +1044,12 @@ export function SettingsDownloadClientsSection({
                       </TableCell>
                       <TableCell
                         data-label={t("settings.downloadClientStatus")}
-                        className={STACKED_CELL_CLASS}
                       >
                         <DownloadClientStatusCell client={client} />
                       </TableCell>
                       <TableCell
                         data-label={t("label.actions")}
-                        className={cn(STACKED_CELL_CLASS, "text-right")}
+                        className="text-right"
                       >
                         <div className="flex gap-2 sm:justify-end">
                           <DownloadClientActionButton
@@ -1147,14 +1088,10 @@ export function SettingsDownloadClientsSection({
                           "settings-download-client-routing",
                           client.id,
                         )}
-                        className={STACKED_ROW_CLASS}
                       >
                         <TableCell
                           colSpan={8}
-                          className={cn(
-                            STACKED_SPAN_CELL_CLASS,
-                            "bg-muted/20 p-3 max-sm:p-2",
-                          )}
+                          className="bg-muted/20 p-3 max-sm:p-2"
                         >
                           {downloadClientRoutingLoaded ? (
                             <div className="mx-auto w-full max-w-6xl">
@@ -1180,17 +1117,8 @@ export function SettingsDownloadClientsSection({
                 );
               })}
               {orderedClients.length === 0 ? (
-                <TableRow
-                  id="settings-download-clients-empty-row"
-                  className={STACKED_ROW_CLASS}
-                >
-                  <TableCell
-                    colSpan={8}
-                    className={cn(
-                      STACKED_SPAN_CELL_CLASS,
-                      "text-muted-foreground",
-                    )}
-                  >
+                <TableRow id="settings-download-clients-empty-row">
+                  <TableCell colSpan={8} className="text-muted-foreground">
                     {t("settings.noDownloadClientsFound")}
                   </TableCell>
                 </TableRow>
@@ -1237,7 +1165,7 @@ export function SettingsDownloadClientsSection({
               className="space-y-3"
               onSubmit={handleSubmitDownloadClient}
             >
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <div>
                   <Label
                     className="mb-2 block"
@@ -1399,7 +1327,7 @@ export function SettingsDownloadClientsSection({
                     </label>
                   </div>
                 )}
-                <div className="grid gap-3 md:col-span-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:col-span-3 md:grid-cols-2">
                   {isHostless ? null : (
                     <label>
                       <Label className="mb-2 block">
@@ -1644,7 +1572,7 @@ export function SettingsDownloadClientsSection({
                   </div>
                 </details>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   id="settings-download-client-save"
                   type="submit"

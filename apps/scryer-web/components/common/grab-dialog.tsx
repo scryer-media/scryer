@@ -538,7 +538,7 @@ export function GrabDialog({
           id="grab-dialog"
           data-ui="grab-dialog"
           aria-describedby={undefined}
-          className="flex w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[16px] border-[var(--scry-border2)] bg-[var(--scry-card2)] p-0 sm:max-w-[660px]"
+          className="flex w-[calc(100vw-2rem)] max-sm:w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-[16px] border-[var(--scry-border2)] bg-[var(--scry-card2)] p-0 sm:max-w-[660px]"
         >
           <div className="flex shrink-0 items-start gap-3 border-b border-[var(--scry-border)] px-5 py-4">
             <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text-soft)]">

@@ -53,7 +53,7 @@ import {
   type LibraryFilesUrlState,
 } from "@/lib/utils/library-files-url";
 import { formatByteCount } from "@/lib/utils/byte-size";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { PAGE_GUTTER_CLASS, TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 type LibraryFilesViewProps = {
   facet: FacetDefinition;
@@ -230,7 +230,9 @@ export function LibraryFilesView({
   return (
     <TooltipProvider>
       <div className="min-w-0 flex-1 bg-transparent min-[1024px]:overflow-y-auto">
-        <div className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col gap-3 px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+        <div
+          className={`mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col gap-3 md:pb-[60px] ${PAGE_GUTTER_CLASS}`}
+        >
           <PageHeader
             className="mb-0"
             trail={[t(facet.navLabelKey)]}

@@ -453,7 +453,7 @@ export function SubtitleSearchModal({
 
           <div className={`min-h-0 flex-1 overflow-auto ${TABLE_FRAME_CLASS}`}>
             {results.length > 0 ? (
-              <Table className="w-full min-w-[760px] table-fixed">
+              <Table stacked className="w-full min-w-[760px] table-fixed">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-[58%]">
@@ -492,7 +492,10 @@ export function SubtitleSearchModal({
                           </span>
                         ) : null}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("subtitle.score")}
+                        className="text-center"
+                      >
                         <span className="inline-flex items-center gap-1 text-xs font-medium">
                           {r.scorePercent}%
                           {r.hashMatched ? (
@@ -500,7 +503,10 @@ export function SubtitleSearchModal({
                           ) : null}
                         </span>
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("subtitle.flags")}
+                        className="text-center"
+                      >
                         <div className="flex justify-center gap-1">
                           {r.hearingImpaired ? (
                             <Badge
@@ -533,7 +539,10 @@ export function SubtitleSearchModal({
                           ) : null}
                         </div>
                       </TableCell>
-                      <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                      <TableCell
+                        data-label={t("subtitle.provider")}
+                        className="whitespace-nowrap text-xs text-muted-foreground"
+                      >
                         {r.provider}
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-right">

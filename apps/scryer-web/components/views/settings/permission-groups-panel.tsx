@@ -579,7 +579,7 @@ export function PermissionGroupsPanel({
         ) : null
       }
     >
-      <Table id="settings-groups-table" {...menuGesture}>
+      <Table stacked id="settings-groups-table" {...menuGesture}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-56">{t("label.name")}</TableHead>
@@ -618,10 +618,16 @@ export function PermissionGroupsPanel({
                     </div>
                   ) : null}
                 </TableCell>
-                <TableCell className="align-middle">
+                <TableCell
+                  data-label={t("settings.permissions")}
+                  className="align-middle"
+                >
                   <GroupPermissionSummary group={entry.group} />
                 </TableCell>
-                <TableCell className="align-middle">
+                <TableCell
+                  data-label={t("settings.groups.members")}
+                  className="align-middle"
+                >
                   {t("settings.groups.memberCount", {
                     count: entry.memberCount,
                   })}

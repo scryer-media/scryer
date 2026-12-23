@@ -103,7 +103,7 @@ import {
 import { SystemServicesCard } from "@/components/views/system-services-card";
 import { defaultLibraryIdForFacet } from "@/lib/utils/library-scan-sessions";
 import { cn } from "@/lib/utils";
-import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import { PANEL_BODY_CLASS, PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 const JOBS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
@@ -580,7 +580,7 @@ function CustomJobCapturedOutput({
         {showStdout ? (
           <div>
             {showStreamLabels ? (
-              <p className="mb-0.5 text-[10px] font-medium text-muted-foreground">
+              <p className="mb-0.5 text-[10px] max-sm:text-[11px] font-medium text-muted-foreground">
                 {t("script.output.stream.stdout")}
               </p>
             ) : null}
@@ -596,7 +596,7 @@ function CustomJobCapturedOutput({
         {showStderr ? (
           <div>
             {showStreamLabels ? (
-              <p className="mb-0.5 text-[10px] font-medium text-muted-foreground">
+              <p className="mb-0.5 text-[10px] max-sm:text-[11px] font-medium text-muted-foreground">
                 {t("script.output.stream.stderr")}
               </p>
             ) : null}
@@ -764,7 +764,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
       >
         <button
           type="button"
-          className="inline-flex w-full items-center gap-1 text-left font-semibold text-[var(--scry-muted2)] transition-colors hover:text-[var(--scry-ink2)]"
+          className="touch-target inline-flex w-full items-center gap-1 text-left font-semibold text-[var(--scry-muted2)] transition-colors hover:text-[var(--scry-ink2)]"
           onClick={() => handleSort(key)}
         >
           <span>{label}</span>
@@ -1263,7 +1263,11 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             key={instanceKey}
             id={cardId()}
             {...recordMenuItem(instanceKey)}
-            className={cn(RECORD_MENU_CLASS, PANEL_INSET_CLASS, "p-4")}
+            className={cn(
+              RECORD_MENU_CLASS,
+              PANEL_INSET_CLASS,
+              "p-4 max-sm:p-3",
+            )}
           >
             <div
               className="cursor-pointer space-y-3"
@@ -1308,8 +1312,8 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                 </span>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="space-y-1">
+              <div className="grid grid-cols-1 gap-3 max-sm:grid-cols-2 sm:grid-cols-3">
+                <div className="space-y-1 max-sm:col-span-2">
                   <p
                     className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}
                   >
@@ -1385,7 +1389,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
       <div
         key={instanceKey}
         {...recordMenuItem(instanceKey)}
-        className={cn(RECORD_MENU_CLASS, PANEL_INSET_CLASS, "p-4")}
+        className={cn(RECORD_MENU_CLASS, PANEL_INSET_CLASS, "p-4 max-sm:p-3")}
       >
         <div
           className="cursor-pointer space-y-3"
@@ -1423,8 +1427,8 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             </span>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 gap-3 max-sm:grid-cols-2 sm:grid-cols-3">
+            <div className="space-y-1 max-sm:col-span-2">
               <p
                 className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}
               >
@@ -1465,7 +1469,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-[var(--scry-border3)] pt-3">
           <button
             type="button"
-            className={`text-xs font-medium underline-offset-4 hover:text-[var(--scry-ink2)] hover:underline ${JOBS_MUTED_TEXT_CLASS}`}
+            className={`touch-target text-xs font-medium underline-offset-4 hover:text-[var(--scry-ink2)] hover:underline ${JOBS_MUTED_TEXT_CLASS}`}
             onClick={() => onSelectJob(jobTargetOf(job))}
           >
             {t("jobs.recentRuns")}
@@ -1534,7 +1538,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             </p>
           ) : (
             <>
-              <div className="space-y-3 p-4 sm:p-5 md:hidden">
+              <div className={`space-y-3 ${PANEL_BODY_CLASS} md:hidden`}>
                 {renderCustomMobileCards()}
               </div>
               <div className="hidden overflow-x-auto md:block">
@@ -1577,7 +1581,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
         </Panel>
 
         <Panel title={t("jobs.builtin.title")} flush>
-          <div className="p-4 sm:p-5 md:p-0">
+          <div className={`${PANEL_BODY_CLASS} md:p-0`}>
             <div className="space-y-3 md:hidden">
               <div className="flex flex-wrap gap-2">
                 {(

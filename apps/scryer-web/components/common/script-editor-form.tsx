@@ -134,7 +134,7 @@ export function ScriptEditorForm({
   return (
     <form id={formId} className="space-y-4" onSubmit={onSubmit}>
       {/* Name + Description */}
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <label id={nameIds.wrapper}>
           <Label className="mb-2 block">{t("settings.pp.name")}</Label>
           <Input
@@ -321,7 +321,7 @@ export function ScriptEditorForm({
 
         {/* Timeout + Priority (only for blocking; priority only after imports) */}
         {draft.executionMode === "BLOCKING" ? (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div id={timeoutIds.wrapper}>
               {/* The same label row on both fields keeps their inputs level. */}
               <div className="mb-1.5 flex h-5 items-center">

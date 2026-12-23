@@ -100,7 +100,7 @@ import type {
 } from "@/lib/types";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { PAGE_GUTTER_CLASS, TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 import { cn } from "@/lib/utils";
 
 /** The search button also carries the item's id, so the row is named too. */
@@ -686,7 +686,9 @@ export function WantedView({
     <div className="md:flex md:h-full md:min-h-0 md:flex-row">
       {itemMenu.element}
       <main className="min-w-0 flex-1 overflow-y-auto bg-transparent">
-        <div className="mx-auto flex min-h-full w-full max-w-none flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+        <div
+          className={`mx-auto flex min-h-full w-full max-w-none flex-col md:pb-[60px] ${PAGE_GUTTER_CLASS}`}
+        >
           <PageHeader
             className="mb-3"
             trail={[t("nav.group.automation")]}
@@ -979,7 +981,9 @@ function WantedItemsCard({
                           {wantedItemSubtitle(item, t)}
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {item.libraryName ?? item.libraryId ?? "Library"}
+                          {item.libraryName ??
+                            item.libraryId ??
+                            t("nav.library")}
                         </p>
                         {item.sourceProvider ? (
                           <p className="mt-1 truncate text-xs text-muted-foreground">
@@ -1005,7 +1009,7 @@ function WantedItemsCard({
                     </div>
                     <button
                       type="button"
-                      className="p-0.5 text-muted-foreground hover:text-foreground"
+                      className="touch-target p-0.5 text-muted-foreground hover:text-foreground"
                       onClick={() =>
                         void loadItemDetails(item.id, item.standbyCount)
                       }
@@ -1159,7 +1163,7 @@ function WantedItemsCard({
                                   <div className="mt-3 border-t border-border pt-3">
                                     <button
                                       type="button"
-                                      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                                      className="touch-target inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                                       onClick={() =>
                                         toggleDecisionScoring(d.id)
                                       }
@@ -1269,7 +1273,7 @@ function WantedItemsCard({
                     >
                       <TableCell className="text-center">
                         <button
-                          className="p-0.5 text-muted-foreground hover:text-foreground"
+                          className="touch-target p-0.5 text-muted-foreground hover:text-foreground"
                           onClick={() =>
                             void loadItemDetails(item.id, item.standbyCount)
                           }
@@ -1315,7 +1319,9 @@ function WantedItemsCard({
                       </TableCell>
                       <TableCell className="text-center text-xs text-muted-foreground">
                         <span className="block truncate">
-                          {item.libraryName ?? item.libraryId ?? "Library"}
+                          {item.libraryName ??
+                            item.libraryId ??
+                            t("nav.library")}
                         </span>
                       </TableCell>
                       <TableCell className="text-center">
@@ -1472,7 +1478,7 @@ function WantedItemsCard({
                                           {hasScoringBreakdown ? (
                                             <button
                                               type="button"
-                                              className="p-0.5 text-muted-foreground hover:text-foreground"
+                                              className="touch-target p-0.5 text-muted-foreground hover:text-foreground"
                                               onClick={() =>
                                                 toggleDecisionScoring(d.id)
                                               }
@@ -1593,18 +1599,27 @@ function formatTimeRemaining(delayUntil: string, t: Translate): string {
   return t("wanted.timeMinutes", { minutes });
 }
 
-function formatPendingStatus(
-  status: PendingReleaseStatus,
-  t: Translate,
-): string {
-  if (status === "NEEDS_REVIEW") {
-    return t("pending.status.needsReview");
-  }
-  return status
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
+const PENDING_STATUS_LABEL_KEYS: Record<PendingReleaseStatus, string> = {
+  WAITING: "pending.status.waiting",
+  STANDBY: "pending.status.standby",
+  PROCESSING: "pending.status.processing",
+  GRABBED: "wanted.status.grabbed",
+  SUPERSEDED: "pending.status.superseded",
+  EXPIRED: "pending.status.expired",
+  DISMISSED: "pending.status.dismissed",
+  NEEDS_REVIEW: "pending.status.needsReview",
+};
+
+const PENDING_PHASE_LABEL_KEYS: Record<PendingReleaseStatus, string> = {
+  WAITING: "pending.phase.scheduled",
+  STANDBY: "pending.phase.scheduled",
+  PROCESSING: "pending.status.processing",
+  GRABBED: "wanted.status.grabbed",
+  SUPERSEDED: "pending.status.superseded",
+  EXPIRED: "pending.phase.closed",
+  DISMISSED: "pending.phase.closed",
+  NEEDS_REVIEW: "pending.phase.needsReview",
+};
 
 function pendingStatusBadge(status: PendingReleaseStatus, t: Translate) {
   const cls =
@@ -1621,27 +1636,15 @@ function pendingStatusBadge(status: PendingReleaseStatus, t: Translate) {
     <span
       className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${cls}`}
     >
-      {formatPendingStatus(status, t)}
+      {t(PENDING_STATUS_LABEL_KEYS[status])}
     </span>
   );
 }
 
 function pendingPhaseBadge(status: PendingReleaseStatus, t: Translate) {
-  const label =
-    status === "PROCESSING"
-      ? "Processing"
-      : status === "GRABBED"
-        ? "Grabbed"
-        : status === "EXPIRED" || status === "DISMISSED"
-          ? "Closed"
-          : status === "SUPERSEDED"
-            ? "Superseded"
-            : status === "NEEDS_REVIEW"
-              ? t("pending.phase.needsReview")
-              : "Scheduled";
   return (
     <span className="inline-flex rounded-full border border-[rgba(var(--scry-accent-rgb),0.24)] bg-[rgba(var(--scry-accent-rgb),0.13)] px-2 py-0.5 text-xs font-medium text-[var(--scry-accent-text)]">
-      {label}
+      {t(PENDING_PHASE_LABEL_KEYS[status])}
     </span>
   );
 }
@@ -1782,7 +1785,7 @@ function PendingReleasesCard({
                       <div className="flex items-start gap-2">
                         <button
                           type="button"
-                          className="mt-0.5 p-0.5 text-muted-foreground hover:text-foreground"
+                          className="touch-target mt-0.5 p-0.5 text-muted-foreground hover:text-foreground"
                           onClick={() => togglePendingExpanded(item.id)}
                         >
                           {expanded ? (
@@ -1981,7 +1984,7 @@ function PendingReleasesCard({
                                 "expand",
                                 item.id,
                               )}
-                              className="p-0.5 text-muted-foreground hover:text-foreground"
+                              className="touch-target p-0.5 text-muted-foreground hover:text-foreground"
                               onClick={() => togglePendingExpanded(item.id)}
                             >
                               {expanded ? (
@@ -2080,7 +2083,7 @@ function PendingReleasesCard({
                               colSpan={12}
                               className="bg-background/30 p-4"
                             >
-                              <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                              <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
                                 <div>
                                   <span className="block text-muted-foreground">
                                     {t(

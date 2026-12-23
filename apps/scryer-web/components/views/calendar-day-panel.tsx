@@ -9,6 +9,7 @@ import {
 } from "react";
 import { X } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
+import { useBackLayer } from "@/lib/hooks/use-back-layer";
 import { useTranslate } from "@/lib/context/translate-context";
 
 const PANEL_WIDTH = 288;
@@ -94,6 +95,7 @@ export function CalendarDayPanel({
   }, [calendar, dateKey, onClose]);
 
   useLayoutEffect(() => placePanel(), [placePanel]);
+  useBackLayer(true, onClose);
 
   useEffect(() => {
     const opener = document.activeElement;

@@ -2,6 +2,7 @@ import { useRef, type ComponentProps, type ReactNode } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useDialogOnBack } from "@/lib/hooks/use-back-layer";
 import { DIALOG_MAX_HEIGHT_CLASS } from "@/lib/utils/panel-styles";
 
 type ConfirmDialogProps = {
@@ -55,6 +56,8 @@ export function ConfirmDialog({
   const contentRef = useRef<HTMLElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
 
+  useDialogOnBack({ open });
+
   if (!open) {
     return null;
   }
@@ -69,7 +72,10 @@ export function ConfirmDialog({
       }}
     >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 px-4">
+        <DialogPrimitive.Overlay
+          data-slot="confirm-overlay"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 px-4"
+        >
           <DialogPrimitive.Content
             asChild
             onOpenAutoFocus={(event) => {
@@ -118,7 +124,7 @@ export function ConfirmDialog({
                   {children}
                 </div>
               ) : null}
-              <div className="flex shrink-0 flex-wrap justify-end gap-2">
+              <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
                 <Button
                   id={cancelButtonId}
                   type="button"
