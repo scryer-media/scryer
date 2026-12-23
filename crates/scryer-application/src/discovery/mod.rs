@@ -736,43 +736,43 @@ impl AppUseCase {
         // titles earlier rails claim does not depend on the rail's size.
         let public_candidate_limit = limit.max(DISCOVERY_PUBLIC_FEED_SECTION_LIMIT);
         let mut public_sections = Vec::<DiscoverySectionResult>::new();
-        if query.include_public {
-            if let Some(public_run_id) = status.state.last_public_feed_generation_id.as_deref() {
-                let public_section_items = self
-                    .services
-                    .library
-                    .discovery
-                    .list_public_discovery_section_items(
-                        public_run_id,
-                        &[],
-                        &allowed_media_kinds,
-                        include_unresolved,
-                        &dismissed_identity_keys,
-                        &query.filters,
-                        public_candidate_limit as i64,
-                    )
-                    .await?;
-                public_candidate_count = public_section_items
-                    .iter()
-                    .map(|record| record.items.len())
-                    .sum();
-                let public_section_results = public_section_items
-                    .into_iter()
-                    .filter_map(|record| {
-                        home_section_candidates_record_to_result(record, &mut candidates_by_id)
-                    })
-                    .collect::<Vec<_>>();
-                public_sections = visible_unowned_discovery_sections(
-                    screen_discovery_public_sections(
-                        public_section_results,
-                        &candidates_by_id,
-                        rail_settings.rating_floor,
-                        composed_at,
-                    ),
-                    &owned_visibility,
-                    visibility,
-                );
-            }
+        if query.include_public
+            && let Some(public_run_id) = status.state.last_public_feed_generation_id.as_deref()
+        {
+            let public_section_items = self
+                .services
+                .library
+                .discovery
+                .list_public_discovery_section_items(
+                    public_run_id,
+                    &[],
+                    &allowed_media_kinds,
+                    include_unresolved,
+                    &dismissed_identity_keys,
+                    &query.filters,
+                    public_candidate_limit as i64,
+                )
+                .await?;
+            public_candidate_count = public_section_items
+                .iter()
+                .map(|record| record.items.len())
+                .sum();
+            let public_section_results = public_section_items
+                .into_iter()
+                .filter_map(|record| {
+                    home_section_candidates_record_to_result(record, &mut candidates_by_id)
+                })
+                .collect::<Vec<_>>();
+            public_sections = visible_unowned_discovery_sections(
+                screen_discovery_public_sections(
+                    public_section_results,
+                    &candidates_by_id,
+                    rail_settings.rating_floor,
+                    composed_at,
+                ),
+                &owned_visibility,
+                visibility,
+            );
         }
 
         // The viewer's own watchlist composes ahead of every library rail and

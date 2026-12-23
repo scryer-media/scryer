@@ -776,7 +776,7 @@ impl AppUseCase {
                 }
                 (ReadDisc::Titles(titles), _) => titles
                     .of(disc_title_id)
-                    .map_err(|reason| DiscHold::new(reason))
+                    .map_err(DiscHold::new)
                     .and_then(|title| {
                         super::chosen_titles::title_path(&scratch, &row.id, disc_title_id)
                             .map(|path| TitleSource::File {
