@@ -14788,27 +14788,20 @@ const tr: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Kullanıcı tanımlı bir betiği kendi zamanlamasıyla çalıştır.",
   "jobs.builtinText.Manual_only": "Yalnızca elle",
-  "jobs.builtinText.Every_2_hours": "2 saatte bir",
-  "jobs.builtinText.Every_6_hours": "6 saatte bir",
-  "jobs.builtinText.Every_8_hours": "8 saatte bir",
-  "jobs.builtinText.Every_12_hours": "12 saatte bir",
-  "jobs.builtinText.Every_24_hours": "24 saatte bir",
-  "jobs.builtinText.Every_15_minutes": "15 dakikada bir",
-  "jobs.builtinText.Every_hour": "Her saat",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Her gün, yapılandırılan yerel saatte",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Günlük güvence çalıştırmalı dinamik keşif değerlendiricisi",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "30 dakikada bir, ana makinenin yerel saatiyle 02:00–06:00",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, ana makinenin yerel saatiyle {{start}}–{{end}}",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "RSS eşitlemesi sırasında yeniden değerlendirilir",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Zamanlayıcı indeksleyici başına hız ayarlar (15 dakika hedef)",
+  "jobs.scheduleText.indexerPaced":
+    "Zamanlayıcı indeksleyici başına hız ayarlar ({{minutes}} dakika hedef)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Altyazı ayarlarındaki aralığa göre",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Kaplama eşitleme ayarlarına göre, ana makinenin yerel saatiyle 03:00–09:00",
+  "jobs.scheduleText.overlaySettings":
+    "Kaplama eşitleme ayarlarına göre, ana makinenin yerel saatiyle {{start}}–{{end}}",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Bekleyen görselleri kodla. Şimdi çalıştır gece penceresini geçersiz kılar. Bekleyen görseller bekleniyor.",
   "providerConfig.Known_provider": "Bilinen sağlayıcı",
@@ -14901,6 +14894,10 @@ const tr: LocaleDictionary = {
     "Bekleyen görselleri kodla. Şimdi çalıştır gece penceresini geçersiz kılar. Gece penceresi bekleniyor.",
   "jobs.artworkWait.scan":
     "Bekleyen görselleri kodla. Şimdi çalıştır gece penceresini geçersiz kılar. Kitaplık taramaları bekleniyor.",
+  "jobs.artworkWait.retry":
+    "Bekleyen görselleri kodla. Şimdi çalıştır gece penceresini geçersiz kılar. Görev hatasından sonra yeniden denemek için bir dakika bekleniyor.",
+  "jobs.artworkWait.repeatedErrors":
+    "Bekleyen görselleri kodla. Şimdi çalıştır gece penceresini geçersiz kılar. Yinelenen görev hatalarından sonra sonraki pencere veya yeni görseller bekleniyor.",
   "auth.mfaVerify": "Doğrula",
   "auth.mfaVerifying": "Doğrulanıyor",
   "oauth.authorizeClient": "Yetki ver: {{name}}",

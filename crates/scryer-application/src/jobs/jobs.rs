@@ -910,10 +910,13 @@ impl AppUseCase {
                 now.format("%Y-%m-%d %H:%M"),
                 now.format("%:z")
             );
+            job.schedule.host_clock = Some(now.fixed_offset());
+            let state = self.runtime.catalog.artwork_job_state.read().await;
             job.description = format!(
                 "Encode pending artwork. Run now overrides the nightly window. {}.",
-                self.runtime.catalog.artwork_wait_reason.read().await,
+                *state,
             );
+            job.wait_reason = state.wait_reason();
         }
         definitions.extend(self.custom_job_definitions());
         Ok(definitions)

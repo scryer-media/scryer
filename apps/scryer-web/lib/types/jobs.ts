@@ -82,11 +82,48 @@ export type JobKey =
   | "TRANSCODE"
   | "CUSTOM_JOB";
 
+/** What decides when a built-in job runs. */
+export const JOB_SCHEDULE_BASES = [
+  "MANUAL",
+  "FIXED_INTERVAL",
+  "INDEXER_PACED",
+  "SUBTITLE_SETTINGS",
+  "OCR_SETTINGS",
+  "BACKUP_SETTINGS",
+  "DAILY_WINDOW",
+  "RSS_SYNC",
+  "DISCOVERY_EVALUATOR",
+  "OVERLAY_SETTINGS",
+] as const;
+export type JobScheduleBasis = (typeof JOB_SCHEDULE_BASES)[number];
+
+/** Why a job is waiting instead of running. */
+export const JOB_WAIT_REASONS = [
+  "NIGHTLY_WINDOW",
+  "LIBRARY_SCANS",
+  "PENDING_WORK",
+  "RETRY_AFTER_ERROR",
+  "REPEATED_ERRORS",
+] as const;
+export type JobWaitReason = (typeof JOB_WAIT_REASONS)[number];
+
+/** Host-local opening and closing times, each `HH:MM`. */
+export type JobScheduleWindow = {
+  startTimeLocal: string;
+  endTimeLocal: string;
+};
+
+export type JobHostClock = { now: string; utcOffsetMinutes: number };
+
 export type JobScheduleInfo = {
   kind: JobScheduleKind;
   description: string;
   intervalSeconds: number | null;
   initialDelaySeconds: number | null;
+  /** Null for a user script, or a basis this build does not know. */
+  basis: JobScheduleBasis | null;
+  window: JobScheduleWindow | null;
+  hostClock: JobHostClock | null;
   nextRunAt: string | null;
   /** The scheduler's last visit that found nothing to do and recorded no run. */
   lastIdleCheckAt: string | null;
@@ -104,6 +141,7 @@ export type JobDefinition = {
   section: JobSection;
   manualTriggerAllowed: boolean;
   usesLibraryScanProgress: boolean;
+  waitReason: JobWaitReason | null;
   schedule: JobScheduleInfo;
 };
 

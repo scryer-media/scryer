@@ -14661,27 +14661,20 @@ const nl: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Een door de gebruiker gedefinieerd script volgens een eigen schema uitvoeren.",
   "jobs.builtinText.Manual_only": "Alleen handmatig",
-  "jobs.builtinText.Every_2_hours": "Elke 2 uur",
-  "jobs.builtinText.Every_6_hours": "Elke 6 uur",
-  "jobs.builtinText.Every_8_hours": "Elke 8 uur",
-  "jobs.builtinText.Every_12_hours": "Elke 12 uur",
-  "jobs.builtinText.Every_24_hours": "Elke 24 uur",
-  "jobs.builtinText.Every_15_minutes": "Elke 15 minuten",
-  "jobs.builtinText.Every_hour": "Elk uur",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Dagelijks op de ingestelde lokale tijd",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamische evaluatie voor Ontdekken met dagelijks vangnet",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Elke 30 minuten, 02:00–06:00 lokale tijd van de host",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} lokale tijd van de host",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Opnieuw geëvalueerd tijdens RSS-synchronisatie",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Per indexer getimed door de planner (doel: 15 minuten)",
+  "jobs.scheduleText.indexerPaced":
+    "Per indexer getimed door de planner (doel: {{minutes}} minuten)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Op basis van het interval in de ondertitelinstellingen",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Op basis van de synchronisatie-instellingen voor overlays, 03:00–09:00 lokale tijd van de host",
+  "jobs.scheduleText.overlaySettings":
+    "Op basis van de synchronisatie-instellingen voor overlays, {{start}}–{{end}} lokale tijd van de host",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Openstaand artwork coderen. Nu uitvoeren negeert het nachtvenster. Wacht op openstaand artwork.",
   "providerConfig.Known_provider": "Bekende provider",
@@ -14774,6 +14767,10 @@ const nl: LocaleDictionary = {
     "Openstaand artwork coderen. Nu uitvoeren negeert het nachtvenster. Wacht op het nachtvenster.",
   "jobs.artworkWait.scan":
     "Openstaand artwork coderen. Nu uitvoeren negeert het nachtvenster. Wacht op bibliotheekscans.",
+  "jobs.artworkWait.retry":
+    "Openstaand artwork coderen. Nu uitvoeren negeert het nachtvenster. Wacht een minuut om het opnieuw te proberen na een taakfout.",
+  "jobs.artworkWait.repeatedErrors":
+    "Openstaand artwork coderen. Nu uitvoeren negeert het nachtvenster. Wacht op het volgende venster of nieuw artwork na herhaalde taakfouten.",
   "auth.mfaVerify": "Verifiëren",
   "auth.mfaVerifying": "Verifiëren",
   "oauth.authorizeClient": "{{name}} autoriseren",

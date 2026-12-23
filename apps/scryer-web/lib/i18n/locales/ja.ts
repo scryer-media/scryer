@@ -14632,26 +14632,18 @@ const ja: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "ユーザー定義のスクリプトを独自のスケジュールで実行します。",
   "jobs.builtinText.Manual_only": "手動のみ",
-  "jobs.builtinText.Every_2_hours": "2 時間ごと",
-  "jobs.builtinText.Every_6_hours": "6 時間ごと",
-  "jobs.builtinText.Every_8_hours": "8 時間ごと",
-  "jobs.builtinText.Every_12_hours": "12 時間ごと",
-  "jobs.builtinText.Every_24_hours": "24 時間ごと",
-  "jobs.builtinText.Every_15_minutes": "15 分ごと",
-  "jobs.builtinText.Every_hour": "毎時",
   "jobs.builtinText.Daily_at_configured_local_time":
     "毎日、設定したローカル時刻",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "動的なディスカバリー評価（毎日の補完実行あり）",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "30 分ごと、02:00–06:00（ホストのローカル時刻）",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}、{{start}}–{{end}}（ホストのローカル時刻）",
   "jobs.builtinText.Re_evaluated_during_RSS_sync": "RSS 同期の際に再評価",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "インデクサーごとにスケジューラーが調整（目標 15 分）",
+  "jobs.scheduleText.indexerPaced": "インデクサーごとにスケジューラーが調整（目標 {{minutes}} 分）",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "字幕設定の間隔に基づく",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "オーバーレイの同期設定に基づく、03:00–09:00（ホストのローカル時刻）",
+  "jobs.scheduleText.overlaySettings":
+    "オーバーレイの同期設定に基づく、{{start}}–{{end}}（ホストのローカル時刻）",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。保留中のアートワークを待機中です。",
   "providerConfig.Known_provider": "既知のプロバイダー",
@@ -14744,6 +14736,10 @@ const ja: LocaleDictionary = {
     "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。夜間の時間帯を待機中です。",
   "jobs.artworkWait.scan":
     "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。ライブラリのスキャンを待機中です。",
+  "jobs.artworkWait.retry":
+    "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。ジョブのエラー後、1 分待って再試行します。",
+  "jobs.artworkWait.repeatedErrors":
+    "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。ジョブのエラーが続いたため、次の時間帯または新しいアートワークを待機中です。",
   "auth.mfaVerify": "確認",
   "auth.mfaVerifying": "確認中",
   "oauth.authorizeClient": "{{name}} を承認",

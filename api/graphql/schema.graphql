@@ -12235,9 +12235,28 @@ type JobDefinitionPayload {
 	"""
 	usesLibraryScanProgress: Boolean!
 	"""
+	Why the job is waiting instead of running, or null when it is running or
+	does not report it.
+	"""
+	waitReason: JobWaitReasonValue
+	"""
 	Configured schedule details.
 	"""
 	schedule: JobScheduleInfoPayload!
+}
+
+"""
+The host's clock when a job was listed.
+"""
+type JobHostClockPayload {
+	"""
+	The time on the host as a UTC timestamp.
+	"""
+	now: DateTime!
+	"""
+	Minutes the host's local time is ahead of UTC; negative when behind.
+	"""
+	utcOffsetMinutes: Int!
 }
 
 """
@@ -12776,6 +12795,54 @@ type JobRunsOnPayload {
 }
 
 """
+What decides when a built-in job runs. The numbers it needs are in the
+other fields of the schedule.
+"""
+enum JobScheduleBasisValue {
+	"""
+	Runs only when someone starts it.
+	"""
+	MANUAL
+	"""
+	Runs every `intervalSeconds`, inside `window` when there is one.
+	"""
+	FIXED_INTERVAL
+	"""
+	The scheduler paces each indexer, aiming at `intervalSeconds`.
+	"""
+	INDEXER_PACED
+	"""
+	Runs on the interval in the subtitle settings.
+	"""
+	SUBTITLE_SETTINGS
+	"""
+	Runs daily at the start time, and for the run length, in the OCR settings.
+	"""
+	OCR_SETTINGS
+	"""
+	Runs daily at the time in the backup settings.
+	"""
+	BACKUP_SETTINGS
+	"""
+	Runs daily inside `window`.
+	"""
+	DAILY_WINDOW
+	"""
+	Runs as part of every RSS sync.
+	"""
+	RSS_SYNC
+	"""
+	Runs when the discovery evaluator asks for it, and at least every
+	`intervalSeconds`.
+	"""
+	DISCOVERY_EVALUATOR
+	"""
+	Runs on the interval in the overlay sync settings, inside `window`.
+	"""
+	OVERLAY_SETTINGS
+}
+
+"""
 Schedule details for a job definition.
 """
 type JobScheduleInfoPayload {
@@ -12795,6 +12862,20 @@ type JobScheduleInfoPayload {
 	Initial delay in seconds, or null when not applicable.
 	"""
 	initialDelaySeconds: Int
+	"""
+	What decides when a built-in job runs, or null for a user-defined job,
+	whose own schedule says so.
+	"""
+	basis: JobScheduleBasisValue
+	"""
+	Host-local hours scheduled runs are held to, or null when they may
+	start at any hour.
+	"""
+	window: JobScheduleWindowPayload
+	"""
+	The host's clock, or null when the schedule is not worded against it.
+	"""
+	hostClock: JobHostClockPayload
 	"""
 	Next scheduled run as a UTC timestamp, or null when no run is scheduled.
 	"""
@@ -12841,6 +12922,20 @@ enum JobScheduleKindValue {
 	Runs on chosen weekdays at a configured local time.
 	"""
 	WEEKLY_AT_TIME
+}
+
+"""
+Hours of the day a scheduled job is held to, in the host's local time.
+"""
+type JobScheduleWindowPayload {
+	"""
+	Host-local time the window opens, as 24-hour `HH:MM`.
+	"""
+	startTimeLocal: String!
+	"""
+	Host-local time the window closes, as 24-hour `HH:MM`.
+	"""
+	endTimeLocal: String!
 }
 
 """
@@ -12907,6 +13002,32 @@ enum JobTriggerSourceValue {
 	Started by a quality profile; `triggerRefId` names the profile.
 	"""
 	QUALITY_PROFILE
+}
+
+"""
+Why a built-in job is waiting instead of running.
+"""
+enum JobWaitReasonValue {
+	"""
+	Waiting for the nightly window to open.
+	"""
+	NIGHTLY_WINDOW
+	"""
+	Waiting for library scans to finish.
+	"""
+	LIBRARY_SCANS
+	"""
+	Waiting for work to become pending.
+	"""
+	PENDING_WORK
+	"""
+	Waiting a minute to try again after an error.
+	"""
+	RETRY_AFTER_ERROR
+	"""
+	Waiting for the next window or new work after repeated errors.
+	"""
+	REPEATED_ERRORS
 }
 
 """

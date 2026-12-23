@@ -12757,24 +12757,14 @@ const zh_HK: LocaleDictionary = {
   "jobs.builtin.CustomJob.name": "自訂工作",
   "jobs.builtin.CustomJob.description": "依其自身排程執行用戶定義的指令碼。",
   "jobs.builtinText.Manual_only": "僅限手動",
-  "jobs.builtinText.Every_2_hours": "每 2 小時",
-  "jobs.builtinText.Every_6_hours": "每 6 小時",
-  "jobs.builtinText.Every_8_hours": "每 8 小時",
-  "jobs.builtinText.Every_12_hours": "每 12 小時",
-  "jobs.builtinText.Every_24_hours": "每 24 小時",
-  "jobs.builtinText.Every_15_minutes": "每 15 分鐘",
-  "jobs.builtinText.Every_hour": "每小時",
   "jobs.builtinText.Daily_at_configured_local_time": "每天於設定的本機時間",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "動態探索評估，每日保底執行",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "每 30 分鐘，主機本機時間 02:00–06:00",
+  "jobs.scheduleText.intervalInWindow": "{{interval}}，主機本機時間 {{start}}–{{end}}",
   "jobs.builtinText.Re_evaluated_during_RSS_sync": "於 RSS 同步期間重新評估",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "由排程器依索引器調節（目標 15 分鐘）",
+  "jobs.scheduleText.indexerPaced": "由排程器依索引器調節（目標 {{minutes}} 分鐘）",
   "jobs.builtinText.Based_on_subtitle_settings_interval": "依字幕設定的間隔",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "依疊加層同步設定，主機本機時間 03:00–09:00",
+  "jobs.scheduleText.overlaySettings": "依疊加層同步設定，主機本機時間 {{start}}–{{end}}",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待待處理的圖片。",
   "providerConfig.Known_provider": "已知提供者",
@@ -12866,6 +12856,9 @@ const zh_HK: LocaleDictionary = {
     "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待夜間時段。",
   "jobs.artworkWait.scan":
     "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待媒體庫掃描。",
+  "jobs.artworkWait.retry": "編碼待處理的圖片。「立即執行」會略過夜間時段限制。工作發生錯誤後，正在等待一分鐘以重試。",
+  "jobs.artworkWait.repeatedErrors":
+    "編碼待處理的圖片。「立即執行」會略過夜間時段限制。工作多次發生錯誤後，正在等待下一個時段或新的圖片。",
   "auth.mfaVerify": "驗證",
   "auth.mfaVerifying": "正在驗證",
   "oauth.authorizeClient": "授權 {{name}}",

@@ -15072,27 +15072,20 @@ const uk: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Запускати визначений користувачем скрипт за власним розкладом.",
   "jobs.builtinText.Manual_only": "Лише вручну",
-  "jobs.builtinText.Every_2_hours": "Кожні 2 години",
-  "jobs.builtinText.Every_6_hours": "Кожні 6 годин",
-  "jobs.builtinText.Every_8_hours": "Кожні 8 годин",
-  "jobs.builtinText.Every_12_hours": "Кожні 12 годин",
-  "jobs.builtinText.Every_24_hours": "Кожні 24 години",
-  "jobs.builtinText.Every_15_minutes": "Кожні 15 хвилин",
-  "jobs.builtinText.Every_hour": "Щогодини",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Щодня в налаштований місцевий час",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Динамічне оцінювання рекомендацій із щоденним резервним запуском",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Кожні 30 хвилин, 02:00–06:00 за місцевим часом хоста",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} за місцевим часом хоста",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Повторно оцінюється під час синхронізації RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Темп планувальника для кожного індексатора (ціль — 15 хвилин)",
+  "jobs.scheduleText.indexerPaced":
+    "Темп планувальника для кожного індексатора (ціль — {{minutes}} хвилин)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "За інтервалом із налаштувань субтитрів",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "За налаштуваннями синхронізації оверлеїв, 03:00–09:00 за місцевим часом хоста",
+  "jobs.scheduleText.overlaySettings":
+    "За налаштуваннями синхронізації оверлеїв, {{start}}–{{end}} за місцевим часом хоста",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Кодувати зображення в очікуванні. «Запустити зараз» обходить нічне вікно. Очікування зображень.",
   "providerConfig.Known_provider": "Відомий постачальник",
@@ -15185,6 +15178,10 @@ const uk: LocaleDictionary = {
     "Кодувати зображення в очікуванні. «Запустити зараз» обходить нічне вікно. Очікування нічного вікна.",
   "jobs.artworkWait.scan":
     "Кодувати зображення в очікуванні. «Запустити зараз» обходить нічне вікно. Очікування сканування бібліотек.",
+  "jobs.artworkWait.retry":
+    "Кодувати зображення в очікуванні. «Запустити зараз» обходить нічне вікно. Очікування хвилини перед повторною спробою після помилки завдання.",
+  "jobs.artworkWait.repeatedErrors":
+    "Кодувати зображення в очікуванні. «Запустити зараз» обходить нічне вікно. Очікування наступного вікна або нових зображень після повторних помилок завдання.",
   "auth.mfaVerify": "Підтвердити",
   "auth.mfaVerifying": "Перевірка",
   "oauth.authorizeClient": "Авторизувати {{name}}",

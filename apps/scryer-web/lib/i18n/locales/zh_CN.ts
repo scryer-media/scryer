@@ -13141,24 +13141,14 @@ const zh_CN: LocaleDictionary = {
   "jobs.builtin.CustomJob.name": "自订工作",
   "jobs.builtin.CustomJob.description": "依其自身计划执行用户定义的脚本。",
   "jobs.builtinText.Manual_only": "仅限手动",
-  "jobs.builtinText.Every_2_hours": "每 2 小时",
-  "jobs.builtinText.Every_6_hours": "每 6 小时",
-  "jobs.builtinText.Every_8_hours": "每 8 小时",
-  "jobs.builtinText.Every_12_hours": "每 12 小时",
-  "jobs.builtinText.Every_24_hours": "每 24 小时",
-  "jobs.builtinText.Every_15_minutes": "每 15 分钟",
-  "jobs.builtinText.Every_hour": "每小时",
   "jobs.builtinText.Daily_at_configured_local_time": "每天于设置的本地时间",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "动态探索评估，每日保底执行",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "每 30 分钟，主机本地时间 02:00–06:00",
+  "jobs.scheduleText.intervalInWindow": "{{interval}}，主机本地时间 {{start}}–{{end}}",
   "jobs.builtinText.Re_evaluated_during_RSS_sync": "于 RSS 同步期间重新评估",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "由计划器依索引器调节（目标 15 分钟）",
+  "jobs.scheduleText.indexerPaced": "由计划器依索引器调节（目标 {{minutes}} 分钟）",
   "jobs.builtinText.Based_on_subtitle_settings_interval": "依字幕设置的间隔",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "依叠加层同步设置，主机本地时间 03:00–09:00",
+  "jobs.scheduleText.overlaySettings": "依叠加层同步设置，主机本地时间 {{start}}–{{end}}",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "编码待处理的图片。“立即执行”会跳过夜间时段限制。正在等待待处理的图片。",
   "providerConfig.Known_provider": "已知提供方",
@@ -13250,6 +13240,9 @@ const zh_CN: LocaleDictionary = {
     "编码待处理的图片。“立即执行”会跳过夜间时段限制。正在等待夜间时段。",
   "jobs.artworkWait.scan":
     "编码待处理的图片。“立即执行”会跳过夜间时段限制。正在等待媒体库扫描。",
+  "jobs.artworkWait.retry": "编码待处理的图片。“立即执行”会跳过夜间时段限制。任务出错后，正在等待一分钟以重试。",
+  "jobs.artworkWait.repeatedErrors":
+    "编码待处理的图片。“立即执行”会跳过夜间时段限制。任务多次出错后，正在等待下一个时段或新的图片。",
   "auth.mfaVerify": "验证",
   "auth.mfaVerifying": "正在验证",
   "oauth.authorizeClient": "授权 {{name}}",

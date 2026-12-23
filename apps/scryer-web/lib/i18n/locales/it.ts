@@ -14832,27 +14832,20 @@ const it: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Esegue uno script definito dall'utente secondo la propria pianificazione.",
   "jobs.builtinText.Manual_only": "Solo manuale",
-  "jobs.builtinText.Every_2_hours": "Ogni 2 ore",
-  "jobs.builtinText.Every_6_hours": "Ogni 6 ore",
-  "jobs.builtinText.Every_8_hours": "Ogni 8 ore",
-  "jobs.builtinText.Every_12_hours": "Ogni 12 ore",
-  "jobs.builtinText.Every_24_hours": "Ogni 24 ore",
-  "jobs.builtinText.Every_15_minutes": "Ogni 15 minuti",
-  "jobs.builtinText.Every_hour": "Ogni ora",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Ogni giorno all'ora locale configurata",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Valutatore dinamico di Scopri con esecuzione giornaliera di riserva",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Ogni 30 minuti, 02:00–06:00 ora locale dell'host",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} ora locale dell'host",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Rivalutato durante la sincronizzazione RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Cadenzato dallo scheduler per indexer (obiettivo 15 minuti)",
+  "jobs.scheduleText.indexerPaced":
+    "Cadenzato dallo scheduler per indexer (obiettivo {{minutes}} minuti)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "In base all'intervallo delle impostazioni dei sottotitoli",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "In base alle impostazioni di sincronizzazione degli overlay, 03:00–09:00 ora locale dell'host",
+  "jobs.scheduleText.overlaySettings":
+    "In base alle impostazioni di sincronizzazione degli overlay, {{start}}–{{end}} ora locale dell'host",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Codifica le immagini in sospeso. Esegui ora ignora la finestra notturna. In attesa di immagini in sospeso.",
   "providerConfig.Known_provider": "Provider noto",
@@ -14945,6 +14938,10 @@ const it: LocaleDictionary = {
     "Codifica le immagini in sospeso. Esegui ora ignora la finestra notturna. In attesa della finestra notturna.",
   "jobs.artworkWait.scan":
     "Codifica le immagini in sospeso. Esegui ora ignora la finestra notturna. In attesa delle scansioni della libreria.",
+  "jobs.artworkWait.retry":
+    "Codifica le immagini in sospeso. Esegui ora ignora la finestra notturna. In attesa di un minuto per riprovare dopo un errore dell'attività.",
+  "jobs.artworkWait.repeatedErrors":
+    "Codifica le immagini in sospeso. Esegui ora ignora la finestra notturna. In attesa della prossima finestra o di nuove immagini dopo ripetuti errori dell'attività.",
   "auth.mfaVerify": "Verifica",
   "auth.mfaVerifying": "Verifica in corso",
   "oauth.authorizeClient": "Autorizza {{name}}",

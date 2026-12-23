@@ -5,8 +5,9 @@ use scryer_application::{
     DownloadHistorySortKey as AppDownloadHistorySortKey,
     DownloadSourceKind as AppDownloadSourceKind,
     DownloadSubmissionPurpose as AppDownloadSubmissionPurpose, JobCategory as AppJobCategory,
-    JobKey as AppJobKey, JobRunStatus as AppJobRunStatus, JobScheduleKind as AppJobScheduleKind,
-    JobSection as AppJobSection, JobTriggerSource as AppJobTriggerSource,
+    JobKey as AppJobKey, JobRunStatus as AppJobRunStatus, JobScheduleBasis as AppJobScheduleBasis,
+    JobScheduleKind as AppJobScheduleKind, JobSection as AppJobSection,
+    JobTriggerSource as AppJobTriggerSource, JobWaitReason as AppJobWaitReason,
     LibraryScanMode as AppLibraryScanMode, LibraryScanStatus as AppLibraryScanStatus,
     PendingImportReasonClass as AppPendingImportReasonClass,
     PendingImportStatus as AppPendingImportStatus, PendingReleaseRole as AppPendingReleaseRole,
@@ -558,6 +559,35 @@ impl FromApplication<AppJobScheduleKind> for JobScheduleKindValue {
             AppJobScheduleKind::DailyAtTime => Self::DailyAtTime,
             AppJobScheduleKind::Cron => Self::Cron,
             AppJobScheduleKind::WeeklyAtTime => Self::WeeklyAtTime,
+        }
+    }
+}
+
+impl FromApplication<AppJobScheduleBasis> for JobScheduleBasisValue {
+    fn from_application(value: AppJobScheduleBasis) -> Self {
+        match value {
+            AppJobScheduleBasis::Manual => Self::Manual,
+            AppJobScheduleBasis::FixedInterval => Self::FixedInterval,
+            AppJobScheduleBasis::IndexerPaced => Self::IndexerPaced,
+            AppJobScheduleBasis::SubtitleSettings => Self::SubtitleSettings,
+            AppJobScheduleBasis::OcrSettings => Self::OcrSettings,
+            AppJobScheduleBasis::BackupSettings => Self::BackupSettings,
+            AppJobScheduleBasis::DailyWindow => Self::DailyWindow,
+            AppJobScheduleBasis::RssSync => Self::RssSync,
+            AppJobScheduleBasis::DiscoveryEvaluator => Self::DiscoveryEvaluator,
+            AppJobScheduleBasis::OverlaySettings => Self::OverlaySettings,
+        }
+    }
+}
+
+impl FromApplication<AppJobWaitReason> for JobWaitReasonValue {
+    fn from_application(value: AppJobWaitReason) -> Self {
+        match value {
+            AppJobWaitReason::NightlyWindow => Self::NightlyWindow,
+            AppJobWaitReason::LibraryScans => Self::LibraryScans,
+            AppJobWaitReason::PendingWork => Self::PendingWork,
+            AppJobWaitReason::RetryAfterError => Self::RetryAfterError,
+            AppJobWaitReason::RepeatedErrors => Self::RepeatedErrors,
         }
     }
 }

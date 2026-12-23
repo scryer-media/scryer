@@ -2818,11 +2818,21 @@ export const jobsQuery = `query Jobs {
     section
     manualTriggerAllowed
     usesLibraryScanProgress
+    waitReason
     schedule {
       kind
       description
       intervalSeconds
       initialDelaySeconds
+      basis
+      window {
+        startTimeLocal
+        endTimeLocal
+      }
+      hostClock {
+        now
+        utcOffsetMinutes
+      }
       nextRunAt
       lastIdleCheckAt
       errorReason

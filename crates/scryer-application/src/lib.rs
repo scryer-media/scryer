@@ -739,9 +739,9 @@ pub use jobs::definitions::{
     JobCategory, JobDefinition, JobKey, JobProgressUnit, JobRun, JobRunActivity,
     JobRunControlHooks, JobRunControls, JobRunHistoryFilter, JobRunProgress, JobRunQueueSlot,
     JobRunRecord, JobRunSourceMode, JobRunSourceRead, JobRunStatus, JobRunSubject, JobRunTracker,
-    JobRunsOn, JobScheduleInfo, JobScheduleKind, JobSection, JobTriggerSource,
-    LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS, LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS,
-    LONG_RUNNING_JOB_KEYS, LibraryProbeSignature,
+    JobRunsOn, JobScheduleBasis, JobScheduleInfo, JobScheduleKind, JobScheduleWindow, JobSection,
+    JobTriggerSource, JobWaitReason, LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS,
+    LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS, LONG_RUNNING_JOB_KEYS, LibraryProbeSignature,
 };
 pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegistration};
 pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};

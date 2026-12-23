@@ -14991,27 +14991,20 @@ const fi: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Aja käyttäjän määrittämä skripti sen omalla aikataululla.",
   "jobs.builtinText.Manual_only": "Vain käsin",
-  "jobs.builtinText.Every_2_hours": "2 tunnin välein",
-  "jobs.builtinText.Every_6_hours": "6 tunnin välein",
-  "jobs.builtinText.Every_8_hours": "8 tunnin välein",
-  "jobs.builtinText.Every_12_hours": "12 tunnin välein",
-  "jobs.builtinText.Every_24_hours": "24 tunnin välein",
-  "jobs.builtinText.Every_15_minutes": "15 minuutin välein",
-  "jobs.builtinText.Every_hour": "Joka tunti",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Päivittäin määritettynä paikallisena aikana",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynaaminen löytöjen arvioija päivittäisellä varmistuksella",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "30 minuutin välein klo 02.00–06.00 isännän paikallista aikaa",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}} klo {{start}}–{{end}} isännän paikallista aikaa",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Arvioidaan uudelleen RSS-synkronoinnin aikana",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Ajastimen tahdittama hakupalveluittain (tavoite 15 minuuttia)",
+  "jobs.scheduleText.indexerPaced":
+    "Ajastimen tahdittama hakupalveluittain (tavoite {{minutes}} minuuttia)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Tekstitysasetusten aikavälin mukaan",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Päällysteiden synkronointiasetusten mukaan klo 03.00–09.00 isännän paikallista aikaa",
+  "jobs.scheduleText.overlaySettings":
+    "Päällysteiden synkronointiasetusten mukaan klo {{start}}–{{end}} isännän paikallista aikaa",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan odottavia kuvia.",
   "providerConfig.Known_provider": "Tunnettu palvelu",
@@ -15103,6 +15096,10 @@ const fi: LocaleDictionary = {
     "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan yöikkunaa.",
   "jobs.artworkWait.scan":
     "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan kirjastojen tarkistuksia.",
+  "jobs.artworkWait.retry":
+    "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan minuutti ennen uutta yritystä työn virheen jälkeen.",
+  "jobs.artworkWait.repeatedErrors":
+    "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan seuraavaa ikkunaa tai uusia kuvia toistuvien työvirheiden jälkeen.",
   "auth.mfaVerify": "Vahvista",
   "auth.mfaVerifying": "Vahvistetaan",
   "oauth.authorizeClient": "Valtuuta: {{name}}",

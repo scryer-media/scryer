@@ -2179,9 +2179,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // DiscoveryRankComponentPayload, DiscoveryRankComponentKindValue,
     // DiscoveryRankComponentSourceValue and DiscoveryTopReasonValue: 1410.
     // Typed anime settings add AnimeMediaTypeValue and AnimeStatusValue: 1412.
+    // Typed job schedules add JobScheduleWindowPayload, JobHostClockPayload,
+    // JobScheduleBasisValue and JobWaitReasonValue: 1416.
     assert_eq!(
         public_types.len(),
-        1412,
+        1416,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2353,7 +2355,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The media file page and the chosen files delete: 729->736.
     // DiscoveryRankComponentPayload: 736->737.
     assert!(public_type_names.contains(&"DiscoveryRankComponentPayload"));
-    assert_eq!(kind_count("OBJECT"), 737);
+    // JobScheduleWindowPayload and JobHostClockPayload: 737->739.
+    assert!(public_type_names.contains(&"JobScheduleWindowPayload"));
+    assert!(public_type_names.contains(&"JobHostClockPayload"));
+    assert_eq!(kind_count("OBJECT"), 739);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2498,7 +2503,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"DiscoveryTopReasonValue"));
     // AnimeMediaTypeValue and AnimeStatusValue: 331->333.
     assert!(public_type_names.contains(&"AnimeStatusValue"));
-    assert_eq!(kind_count("ENUM"), 333);
+    // JobScheduleBasisValue and JobWaitReasonValue: 333->335.
+    assert!(public_type_names.contains(&"JobScheduleBasisValue"));
+    assert!(public_type_names.contains(&"JobWaitReasonValue"));
+    assert_eq!(kind_count("ENUM"), 335);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

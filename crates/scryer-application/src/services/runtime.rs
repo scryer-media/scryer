@@ -74,7 +74,8 @@ pub struct AppRuntimeCatalogState {
     pub(crate) title_recommendation_refresh_wake: Arc<tokio::sync::Notify>,
     pub(crate) artwork_job_start_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) artwork_shutdown: tokio_util::sync::CancellationToken,
-    pub(crate) artwork_wait_reason: Arc<tokio::sync::RwLock<String>>,
+    pub(crate) artwork_job_state:
+        Arc<tokio::sync::RwLock<crate::catalog::title_images::ArtworkJobState>>,
     pub title_image_maintenance_lock: Arc<tokio::sync::RwLock<()>>,
     pub title_image_cache_clear_scheduled: Arc<std::sync::atomic::AtomicBool>,
     /// Test seam: times the hydration worker yielded to a scan-owned facet,
@@ -3065,8 +3066,10 @@ impl AppRuntimeState {
                 title_recommendation_refresh_wake: Arc::new(tokio::sync::Notify::new()),
                 artwork_job_start_lock: Arc::new(tokio::sync::Mutex::new(())),
                 artwork_shutdown: tokio_util::sync::CancellationToken::new(),
-                artwork_wait_reason: Arc::new(tokio::sync::RwLock::new(
-                    "Waiting for the nightly window".to_string(),
+                artwork_job_state: Arc::new(tokio::sync::RwLock::new(
+                    crate::catalog::title_images::ArtworkJobState::Waiting(
+                        crate::JobWaitReason::NightlyWindow,
+                    ),
                 )),
                 title_image_maintenance_lock: Arc::new(tokio::sync::RwLock::new(())),
                 title_image_cache_clear_scheduled: Arc::new(std::sync::atomic::AtomicBool::new(

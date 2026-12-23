@@ -15164,27 +15164,20 @@ const pl: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Uruchamia skrypt zdefiniowany przez użytkownika według własnego harmonogramu.",
   "jobs.builtinText.Manual_only": "Tylko ręcznie",
-  "jobs.builtinText.Every_2_hours": "Co 2 godziny",
-  "jobs.builtinText.Every_6_hours": "Co 6 godzin",
-  "jobs.builtinText.Every_8_hours": "Co 8 godzin",
-  "jobs.builtinText.Every_12_hours": "Co 12 godzin",
-  "jobs.builtinText.Every_24_hours": "Co 24 godziny",
-  "jobs.builtinText.Every_15_minutes": "Co 15 minut",
-  "jobs.builtinText.Every_hour": "Co godzinę",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Codziennie o skonfigurowanej godzinie lokalnej",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamiczna ocena odkrywania z codziennym zabezpieczeniem",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Co 30 minut, 02:00–06:00 czasu lokalnego hosta",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} czasu lokalnego hosta",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Oceniane ponownie podczas synchronizacji RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Tempo wyznacza harmonogram, osobno dla każdego indeksera (cel: 15 minut)",
+  "jobs.scheduleText.indexerPaced":
+    "Tempo wyznacza harmonogram, osobno dla każdego indeksera (cel: {{minutes}} minut)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Według interwału z ustawień napisów",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Według ustawień synchronizacji nakładek, 03:00–09:00 czasu lokalnego hosta",
+  "jobs.scheduleText.overlaySettings":
+    "Według ustawień synchronizacji nakładek, {{start}}–{{end}} czasu lokalnego hosta",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie na grafiki.",
   "providerConfig.Known_provider": "Znany dostawca",
@@ -15276,6 +15269,10 @@ const pl: LocaleDictionary = {
     "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie na nocne okno.",
   "jobs.artworkWait.scan":
     "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie na skanowanie bibliotek.",
+  "jobs.artworkWait.retry":
+    "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie minuty na ponowną próbę po błędzie zadania.",
+  "jobs.artworkWait.repeatedErrors":
+    "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie na następne okno lub nowe grafiki po powtarzających się błędach zadania.",
   "auth.mfaVerify": "Zweryfikuj",
   "auth.mfaVerifying": "Weryfikowanie",
   "oauth.authorizeClient": "Autoryzuj {{name}}",

@@ -14499,27 +14499,20 @@ const ru: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Запуск пользовательского скрипта по его собственному расписанию.",
   "jobs.builtinText.Manual_only": "Только вручную",
-  "jobs.builtinText.Every_2_hours": "Каждые 2 часа",
-  "jobs.builtinText.Every_6_hours": "Каждые 6 часов",
-  "jobs.builtinText.Every_8_hours": "Каждые 8 часов",
-  "jobs.builtinText.Every_12_hours": "Каждые 12 часов",
-  "jobs.builtinText.Every_24_hours": "Каждые 24 часа",
-  "jobs.builtinText.Every_15_minutes": "Каждые 15 минут",
-  "jobs.builtinText.Every_hour": "Каждый час",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Ежедневно в настроенное местное время",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Динамическая проверка рекомендаций с обязательным ежедневным запуском",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Каждые 30 минут, с 02:00 до 06:00 по местному времени сервера",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, с {{start}} до {{end}} по местному времени сервера",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Повторная оценка при синхронизации RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "По расписанию каждого индексатора, целевой интервал — 15 минут",
+  "jobs.scheduleText.indexerPaced":
+    "По расписанию каждого индексатора, целевой интервал — {{minutes}} минут",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "С интервалом из настроек субтитров",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "По настройкам синхронизации наложений, с 03:00 до 09:00 по местному времени сервера",
+  "jobs.scheduleText.overlaySettings":
+    "По настройкам синхронизации наложений, с {{start}} до {{end}} по местному времени сервера",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Ожидание изображений для обработки.",
   "providerConfig.Known_provider": "Известный провайдер",
@@ -14612,6 +14605,10 @@ const ru: LocaleDictionary = {
     "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Ожидание ночного окна.",
   "jobs.artworkWait.scan":
     "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Ожидание завершения сканирования библиотек.",
+  "jobs.artworkWait.retry":
+    "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Повтор через минуту после ошибки задания.",
+  "jobs.artworkWait.repeatedErrors":
+    "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Ожидание следующего окна или новых изображений после повторных ошибок задания.",
   "auth.mfaVerify": "Подтвердить",
   "auth.mfaVerifying": "Проверка",
   "oauth.authorizeClient": "Разрешить доступ для «{{name}}»",
