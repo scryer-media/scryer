@@ -13215,6 +13215,7 @@ const zh_CN: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "管理字幕",
   "permissions.selectAll": "全选",
   "permissions.unselectAll": "取消全选",
+  "permissions.includedBy": "已包含在“{{permission}}”中",
   "permissions.facet.MOVIE": "电影",
   "permissions.facet.SERIES": "剧集",
   "permissions.facet.ANIME": "动漫",

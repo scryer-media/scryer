@@ -15122,6 +15122,7 @@ const hu: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Feliratok kezelése",
   "permissions.selectAll": "Összes kijelölése",
   "permissions.unselectAll": "Kijelölés megszüntetése",
+  "permissions.includedBy": "Tartalmazza: {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Sorozat",
   "permissions.facet.ANIME": "Anime",

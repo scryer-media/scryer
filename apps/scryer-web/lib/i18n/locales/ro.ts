@@ -15413,6 +15413,7 @@ const ro: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Gestionarea subtitrărilor",
   "permissions.selectAll": "Selectează tot",
   "permissions.unselectAll": "Deselectează tot",
+  "permissions.includedBy": "Inclus în: {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serial",
   "permissions.facet.ANIME": "Anime",

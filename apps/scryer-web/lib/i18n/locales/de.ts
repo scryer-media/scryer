@@ -14913,6 +14913,7 @@ const de: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Untertitel verwalten",
   "permissions.selectAll": "Alle auswählen",
   "permissions.unselectAll": "Alle abwählen",
+  "permissions.includedBy": "Enthalten in: {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serie",
   "permissions.facet.ANIME": "Anime",

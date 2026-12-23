@@ -15149,6 +15149,7 @@ const uk: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Керування субтитрами",
   "permissions.selectAll": "Вибрати все",
   "permissions.unselectAll": "Зняти весь вибір",
+  "permissions.includedBy": "Входить до дозволу «{{permission}}»",
   "permissions.facet.MOVIE": "Фільм",
   "permissions.facet.SERIES": "Серіал",
   "permissions.facet.ANIME": "Аніме",

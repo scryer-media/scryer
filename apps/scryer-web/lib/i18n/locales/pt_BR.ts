@@ -14878,6 +14878,7 @@ const pt_BR: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Gerenciar legendas",
   "permissions.selectAll": "Selecionar tudo",
   "permissions.unselectAll": "Desmarcar tudo",
+  "permissions.includedBy": "Incluída em: {{permission}}",
   "permissions.facet.MOVIE": "Filme",
   "permissions.facet.SERIES": "Série",
   "permissions.facet.ANIME": "Anime",

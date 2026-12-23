@@ -15437,6 +15437,7 @@ const el: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Διαχείριση υποτίτλων",
   "permissions.selectAll": "Επιλογή όλων",
   "permissions.unselectAll": "Αποεπιλογή όλων",
+  "permissions.includedBy": "Περιλαμβάνεται στο: {{permission}}",
   "permissions.facet.MOVIE": "Ταινία",
   "permissions.facet.SERIES": "Σειρά",
   "permissions.facet.ANIME": "Anime",

@@ -14738,6 +14738,7 @@ const nl: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Ondertitels beheren",
   "permissions.selectAll": "Alles selecteren",
   "permissions.unselectAll": "Alles deselecteren",
+  "permissions.includedBy": "Inbegrepen bij {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serie",
   "permissions.facet.ANIME": "Anime",

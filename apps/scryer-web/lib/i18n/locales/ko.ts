@@ -14340,6 +14340,7 @@ const ko: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "자막 관리",
   "permissions.selectAll": "모두 선택",
   "permissions.unselectAll": "모두 선택 해제",
+  "permissions.includedBy": "{{permission}}에 포함됨",
   "permissions.facet.MOVIE": "영화",
   "permissions.facet.SERIES": "시리즈",
   "permissions.facet.ANIME": "애니메이션",

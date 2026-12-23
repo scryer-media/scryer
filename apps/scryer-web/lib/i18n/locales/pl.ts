@@ -15241,6 +15241,7 @@ const pl: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Zarządzanie napisami",
   "permissions.selectAll": "Zaznacz wszystkie",
   "permissions.unselectAll": "Odznacz wszystkie",
+  "permissions.includedBy": "Zawarte w uprawnieniu: {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serial",
   "permissions.facet.ANIME": "Anime",

@@ -15162,6 +15162,7 @@ const sv: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Hantera undertexter",
   "permissions.selectAll": "Markera alla",
   "permissions.unselectAll": "Avmarkera alla",
+  "permissions.includedBy": "Ingår i {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serie",
   "permissions.facet.ANIME": "Anime",

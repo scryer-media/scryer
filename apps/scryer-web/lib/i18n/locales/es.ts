@@ -14969,6 +14969,7 @@ const es: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Gestionar subtítulos",
   "permissions.selectAll": "Seleccionar todo",
   "permissions.unselectAll": "Deseleccionar todo",
+  "permissions.includedBy": "Incluido en: {{permission}}",
   "permissions.facet.MOVIE": "Película",
   "permissions.facet.SERIES": "Serie",
   "permissions.facet.ANIME": "Anime",

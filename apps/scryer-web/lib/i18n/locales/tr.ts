@@ -14865,6 +14865,7 @@ const tr: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Altyazıları yönet",
   "permissions.selectAll": "Tümünü seç",
   "permissions.unselectAll": "Tüm seçimleri kaldır",
+  "permissions.includedBy": "Şu izne dahil: {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Dizi",
   "permissions.facet.ANIME": "Anime",

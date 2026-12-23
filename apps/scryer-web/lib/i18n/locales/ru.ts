@@ -14576,6 +14576,7 @@ const ru: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Управление субтитрами",
   "permissions.selectAll": "Выбрать всё",
   "permissions.unselectAll": "Снять всё",
+  "permissions.includedBy": "Входит в право «{{permission}}»",
   "permissions.facet.MOVIE": "Фильмы",
   "permissions.facet.SERIES": "Сериалы",
   "permissions.facet.ANIME": "Аниме",

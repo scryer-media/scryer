@@ -15068,6 +15068,7 @@ const fi: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Hallitse tekstityksiä",
   "permissions.selectAll": "Valitse kaikki",
   "permissions.unselectAll": "Poista kaikki valinnat",
+  "permissions.includedBy": "Sisältyy oikeuteen: {{permission}}",
   "permissions.facet.MOVIE": "Elokuva",
   "permissions.facet.SERIES": "Sarja",
   "permissions.facet.ANIME": "Anime",

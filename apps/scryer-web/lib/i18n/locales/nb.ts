@@ -15131,6 +15131,7 @@ const nb: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Administrer undertekster",
   "permissions.selectAll": "Velg alle",
   "permissions.unselectAll": "Fjern alle valg",
+  "permissions.includedBy": "Inngår i {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serie",
   "permissions.facet.ANIME": "Anime",

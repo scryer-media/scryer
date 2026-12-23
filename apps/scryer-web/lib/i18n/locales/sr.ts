@@ -15130,6 +15130,7 @@ const sr: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Управљање титловима",
   "permissions.selectAll": "Изабери све",
   "permissions.unselectAll": "Поништи избор свега",
+  "permissions.includedBy": "Обухваћено дозволом: {{permission}}",
   "permissions.facet.MOVIE": "Филм",
   "permissions.facet.SERIES": "Серија",
   "permissions.facet.ANIME": "Аниме",

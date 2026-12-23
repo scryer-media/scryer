@@ -14121,6 +14121,7 @@ const cs: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Spravovat titulky",
   "permissions.selectAll": "Vybrat vše",
   "permissions.unselectAll": "Zrušit výběr",
+  "permissions.includedBy": "Zahrnuto v oprávnění {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Seriál",
   "permissions.facet.ANIME": "Anime",

@@ -375,10 +375,11 @@ export function normalizeLibraryPermissionsForStorage(
   return Array.from(next);
 }
 
+/** The explicit grant that already includes `permission`, or null. */
 export function libraryPermissionShadowSource(
   explicitValues: string[],
   permission: string,
-): string | null {
+): LibraryPermission | null {
   const explicit = new Set(explicitValues);
   if (
     (permission === LIBRARY_PERMISSIONS.view ||
@@ -387,13 +388,13 @@ export function libraryPermissionShadowSource(
       permission === LIBRARY_PERMISSIONS.manageSubtitles) &&
     explicit.has(LIBRARY_PERMISSIONS.manageTitles)
   ) {
-    return "Manage Titles";
+    return LIBRARY_PERMISSIONS.manageTitles;
   }
   if (
     permission === LIBRARY_PERMISSIONS.request &&
     explicit.has(LIBRARY_PERMISSIONS.autoApproveRequests)
   ) {
-    return "Auto-Approve Requests";
+    return LIBRARY_PERMISSIONS.autoApproveRequests;
   }
   return null;
 }

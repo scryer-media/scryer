@@ -14708,6 +14708,7 @@ const ja: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "字幕の管理",
   "permissions.selectAll": "すべて選択",
   "permissions.unselectAll": "すべて選択解除",
+  "permissions.includedBy": "「{{permission}}」に含まれます",
   "permissions.facet.MOVIE": "映画",
   "permissions.facet.SERIES": "シリーズ",
   "permissions.facet.ANIME": "アニメ",

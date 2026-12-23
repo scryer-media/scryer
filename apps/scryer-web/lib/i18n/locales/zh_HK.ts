@@ -12831,6 +12831,7 @@ const zh_HK: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "管理字幕",
   "permissions.selectAll": "全選",
   "permissions.unselectAll": "取消全選",
+  "permissions.includedBy": "已包含在「{{permission}}」中",
   "permissions.facet.MOVIE": "電影",
   "permissions.facet.SERIES": "劇集",
   "permissions.facet.ANIME": "動漫",
