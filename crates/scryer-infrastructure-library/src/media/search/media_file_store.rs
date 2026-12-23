@@ -1464,15 +1464,18 @@ impl MediaFileStore {
 
 /// The episode progress counts over [`episode_progress_rows_sql`] rows.
 ///
-/// `episodes_on_disk`, `episodes_expected` and `episode_records_total` read
-/// every episode: an episode is expected once it is monitored and has aired,
-/// or as soon as it has a file. `owned_episodes`, `monitored_episodes` and
+/// `episodes_on_disk`, `episodes_expected`, `episodes_aired` and
+/// `episode_records_total` read every episode: an episode is expected once it
+/// is monitored and has aired, or as soon as it has a file. `episodes_aired`
+/// asks the same without the monitoring. `owned_episodes`, `monitored_episodes` and
 /// `total_episodes` read only the `countable` episodes.
 const EPISODE_PROGRESS_COUNTS: &str = "COUNT(*) AS episode_records_total,
                     COALESCE(SUM(episode.has_file), 0) AS episodes_on_disk,
                     COALESCE(SUM(CASE WHEN episode.has_file = 1
                                         OR (episode.monitored = 1 AND episode.aired = 1)
                                       THEN 1 ELSE 0 END), 0) AS episodes_expected,
+                    COALESCE(SUM(CASE WHEN episode.has_file = 1 OR episode.aired = 1
+                                      THEN 1 ELSE 0 END), 0) AS episodes_aired,
                     COALESCE(SUM(episode.countable), 0) AS total_episodes,
                     COALESCE(SUM(episode.countable * episode.monitored), 0) AS monitored_episodes,
                     COALESCE(SUM(episode.countable * episode.has_file), 0) AS owned_episodes";
@@ -2908,6 +2911,7 @@ impl MediaFileRepository for MediaFileStore {
                     episode_records_total: row.i64("episode_records_total")?,
                     episodes_on_disk: row.i64("episodes_on_disk")?,
                     episodes_expected: row.i64("episodes_expected")?,
+                    episodes_aired: row.i64("episodes_aired")?,
                 });
             }
         }
@@ -9385,21 +9389,26 @@ mod tests {
             (
                 season_summary.episodes_on_disk,
                 season_summary.episodes_expected,
+                // Unmonitored e5 has aired too, so the season has five aired
+                // episodes and four expected ones.
+                season_summary.episodes_aired,
                 season_summary.episode_records_total
             ),
-            (2, 4, 8)
+            (2, 4, 5, 8)
         );
         let specials_summary = &by_collection[&specials.id];
         assert_eq!(
             (
                 specials_summary.episodes_on_disk,
                 specials_summary.episodes_expected,
+                specials_summary.episodes_aired,
                 specials_summary.episode_records_total
             ),
-            (1, 2, 3)
+            (1, 2, 3, 3)
         );
         let quiet_season_summary = &by_collection[&quiet_season.id];
         assert_eq!(quiet_season_summary.episodes_expected, 0);
+        assert_eq!(quiet_season_summary.episodes_aired, 1);
         assert_eq!(quiet_season_summary.episode_records_total, 4);
     }
 

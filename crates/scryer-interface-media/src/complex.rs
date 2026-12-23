@@ -1723,6 +1723,16 @@ impl CollectionPayload {
         )
     }
 
+    /// Episodes in this collection that have aired, monitored or not, plus any
+    /// episode with a file.
+    async fn episodes_aired(&self, ctx: &Context<'_>) -> GqlResult<Option<i64>> {
+        Ok(
+            collection_episode_progress(ctx, self.title_id.as_str(), self.id.as_str())
+                .await?
+                .map(|summary| summary.episodes_aired),
+        )
+    }
+
     /// Parent title for this collection, or null if the title is no longer available to the caller.
     async fn title(&self, ctx: &Context<'_>) -> GqlResult<Option<TitlePayload>> {
         let image_app = app_from_ctx(ctx)?;
@@ -1806,6 +1816,19 @@ impl EpisodePayload {
         &self,
         ctx: &Context<'_>,
     ) -> GqlResult<Vec<MediaServerPlaybackLinkPayload>> {
+        // Sibling episodes share one read. An episode the batch leaves out is
+        // gone or not visible, and the read below says which.
+        if let Some(loaders) = loaders_from_ctx(ctx)
+            && let Some(links) = loaders
+                .episode_playback_links
+                .load_one(self.id.to_string())
+                .await?
+        {
+            return Ok(links
+                .into_iter()
+                .map(from_media_server_playback_link)
+                .collect());
+        }
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         app.media_server_playback_links(

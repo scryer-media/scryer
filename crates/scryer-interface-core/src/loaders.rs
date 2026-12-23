@@ -25,9 +25,9 @@ use async_graphql::runtime::{TokioSpawner, TokioTimer};
 use scryer_application::{
     AcquisitionScopeState, AppUseCase, CollectionEpisodeProgressSummary,
     CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
-    LibraryAudioLanguageDefaults, PrimaryCollectionSummary, RequestQualityProfileSettings,
-    TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary,
-    TitleQualitySummary, TitleRatingSummary,
+    LibraryAudioLanguageDefaults, MediaServerPlaybackLink, PrimaryCollectionSummary,
+    RequestQualityProfileSettings, TitleEpisodeProgressSummary, TitleMediaFile,
+    TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary, TitleRatingSummary,
 };
 use scryer_domain::{Collection, Episode, Library, SeriesMovieLink, Title, User};
 
@@ -221,6 +221,20 @@ loader!(EpisodeLoader, String, Episode, |ctx, keys| {
         .map_err(to_gql_error)?;
     Ok(by_id(episodes, |e| e.id.clone()))
 });
+
+// An episode the actor can view always has an entry, empty when no linked
+// server holds it. A missing key is an episode that is gone or not visible.
+loader!(
+    EpisodePlaybackLinksLoader,
+    String,
+    Vec<MediaServerPlaybackLink>,
+    |ctx, keys| {
+        ctx.app
+            .media_server_playback_links_for_episodes(&ctx.actor, keys)
+            .await
+            .map_err(to_gql_error)
+    }
+);
 
 loader!(
     MediaFilesForTitleLoader,
@@ -779,6 +793,7 @@ pub struct RequestLoaders {
     pub library_full_hash_backfill: DataLoader<LibraryFullHashBackfillLoader>,
     pub collection: DataLoader<CollectionLoader>,
     pub episode: DataLoader<EpisodeLoader>,
+    pub episode_playback_links: DataLoader<EpisodePlaybackLinksLoader>,
     pub media_files_for_title: DataLoader<MediaFilesForTitleLoader>,
     pub collections_for_title: DataLoader<CollectionsForTitleLoader>,
     pub episodes_for_collection: DataLoader<EpisodesForCollectionLoader>,
@@ -844,6 +859,7 @@ impl RequestLoaders {
             library_full_hash_backfill: dl!(LibraryFullHashBackfillLoader),
             collection: dl!(CollectionLoader),
             episode: dl!(EpisodeLoader),
+            episode_playback_links: dl!(EpisodePlaybackLinksLoader),
             media_files_for_title: dl!(MediaFilesForTitleLoader),
             collections_for_title: dl!(CollectionsForTitleLoader),
             episodes_for_collection: dl!(EpisodesForCollectionLoader),

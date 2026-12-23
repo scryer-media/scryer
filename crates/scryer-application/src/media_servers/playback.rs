@@ -80,6 +80,35 @@ impl AppUseCase {
         Ok(links_by_entity.remove(&key).unwrap_or_default())
     }
 
+    /// Playback links for many episodes, read together.
+    ///
+    /// Every episode the actor can view has an entry, empty when no linked
+    /// server holds it. An episode that is gone, or whose library the actor
+    /// cannot view, has none: ask [`Self::media_server_playback_links`] for
+    /// that one to learn which.
+    pub async fn media_server_playback_links_for_episodes(
+        &self,
+        actor: &User,
+        episode_ids: &[String],
+    ) -> AppResult<HashMap<String, Vec<MediaServerPlaybackLink>>> {
+        let visible = self
+            .get_episodes_by_ids(actor, episode_ids)
+            .await?
+            .into_iter()
+            .map(|episode| (MediaServerPlaybackEntityKind::Episode, episode.id))
+            .collect::<Vec<_>>();
+        let mut links = self
+            .media_server_playback_links_for_authorized_entities(actor, &visible)
+            .await?;
+        Ok(visible
+            .into_iter()
+            .map(|key| {
+                let episode_links = links.remove(&key).unwrap_or_default();
+                (key.1, episode_links)
+            })
+            .collect())
+    }
+
     /// Resolve links for entities that were already authorized by the calling use case.
     pub async fn media_server_playback_links_for_authorized_entities(
         &self,

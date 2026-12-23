@@ -5416,7 +5416,8 @@ mod primary_quality_label_tests {
 ///
 /// `owned_episodes`, `monitored_episodes` and `total_episodes` exclude
 /// unnamed, TBA or undated placeholder episodes; `episodes_on_disk`,
-/// `episodes_expected` and `episode_records_total` read every episode.
+/// `episodes_expected`, `episodes_aired` and `episode_records_total` read
+/// every episode.
 #[derive(Clone, Debug)]
 pub struct CollectionEpisodeProgressSummary {
     pub collection_id: String,
@@ -5428,6 +5429,8 @@ pub struct CollectionEpisodeProgressSummary {
     pub episodes_on_disk: i64,
     /// Episodes that are monitored and have aired, plus any episode on disk.
     pub episodes_expected: i64,
+    /// Episodes that have aired, monitored or not, plus any episode on disk.
+    pub episodes_aired: i64,
 }
 
 #[derive(Clone, Debug)]

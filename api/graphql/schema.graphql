@@ -2523,6 +2523,11 @@ type CollectionPayload {
 	"""
 	episodesExpected: Int
 	"""
+	Episodes in this collection that have aired, monitored or not, plus any
+	episode with a file.
+	"""
+	episodesAired: Int
+	"""
 	Parent title for this collection, or null if the title is no longer available to the caller.
 	"""
 	title: TitlePayload
