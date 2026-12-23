@@ -231,8 +231,9 @@ pub(crate) fn movie_is_pre_release(
     )
 }
 
+/// What an automatic search decided about one release.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ReleaseAutoDecisionCode {
+pub enum ReleaseAutoDecisionCode {
     Eligible,
     ParseAmbiguous,
     ParseUnparseable,
@@ -298,7 +299,8 @@ impl ReleaseAutoDecisionCode {
         }
     }
 
-    pub(crate) fn parse(value: &str) -> Option<Self> {
+    /// `None` for a code this build does not know.
+    pub fn parse(value: &str) -> Option<Self> {
         match value {
             "eligible" => Some(Self::Eligible),
             "parse_ambiguous" => Some(Self::ParseAmbiguous),
@@ -343,7 +345,8 @@ impl ReleaseAutoDecisionCode {
         }
     }
 
-    pub(crate) fn as_str(self) -> &'static str {
+    /// The code as stored and sent.
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::Eligible => "eligible",
             Self::ParseAmbiguous => "parse_ambiguous",

@@ -305,7 +305,7 @@ fn sharp_lossy_webp_keeps_saturated_edges_closer() {
 }
 
 #[test]
-fn lossy_webp_round_trips_through_libwebp_and_image() {
+fn lossy_webp_round_trips_and_image_reads_it() {
     let source = gradient(200, 300, |_, _| 255);
     let bytes = encode_webp_lossy(source.as_raw(), 200, 300, 90.0, WebpChroma::Standard, None)
         .expect("encode");
@@ -332,7 +332,7 @@ fn lossy_webp_round_trips_through_libwebp_and_image() {
 
     // Readable by another decoder too, with the same pixels.
     let other = image::load_from_memory_with_format(&bytes, image::ImageFormat::WebP)
-        .expect("image reads libwebp output")
+        .expect("image reads the encoder output")
         .to_rgba8();
     assert!(psnr_rgb(&decoded, other.as_raw()) > 45.0);
 
@@ -426,6 +426,107 @@ fn webp_refusals_carry_their_kind() {
             "{refused:?}"
         );
     }
+}
+
+/// Settings and sizes the format has no room for are refused, not adjusted.
+#[test]
+fn webp_encoding_refuses_out_of_range_settings() {
+    let pixel = [0u8, 0, 0, 255];
+    for quality in [-1.0, 100.5, f32::NAN, f32::INFINITY] {
+        let refused = encode_webp_lossy(&pixel, 1, 1, quality, WebpChroma::Standard, None)
+            .expect_err("quality refused");
+        assert!(
+            matches!(refused, ImageError::EncodeFailed(_)),
+            "{refused:?}"
+        );
+    }
+    let row = pixel.repeat(16_384);
+    for (width, height) in [(16_384, 1), (1, 16_384)] {
+        let refused = encode_webp_lossy(&row, width, height, 90.0, WebpChroma::Standard, None)
+            .expect_err("edge refused");
+        assert!(
+            matches!(refused, ImageError::EncodeFailed(_)),
+            "{refused:?}"
+        );
+    }
+    let longest = &row[..16_383 * 4];
+    let bytes = encode_webp_lossy(longest, 16_383, 1, 90.0, WebpChroma::Standard, None)
+        .expect("the longest edge");
+    assert_eq!(webp_dimensions(&bytes), Some((16_383, 1)));
+}
+
+/// A header declaring the largest frame is reported as too large, with its
+/// size, and nothing is allocated for it.
+#[test]
+fn an_oversized_webp_header_is_refused_by_size() {
+    let source = gradient(16, 16, |_, _| 255);
+    let mut bytes =
+        encode_webp_lossy(source.as_raw(), 16, 16, 90.0, WebpChroma::Standard, None).unwrap();
+    // Frame tag (3 bytes) and start code (3), then width and height.
+    bytes[26..28].copy_from_slice(&16_383u16.to_le_bytes());
+    bytes[28..30].copy_from_slice(&16_383u16.to_le_bytes());
+    assert_eq!(webp_dimensions(&bytes), Some((16_383, 16_383)));
+    let mut out = Vec::new();
+    assert_eq!(
+        decode_webp_into(&bytes, 100_000_000, &mut out).expect_err("too large"),
+        ImageError::DimensionsTooLarge {
+            width: 16_383,
+            height: 16_383,
+            max_pixels: 100_000_000,
+            pixels: 16_383 * 16_383,
+        }
+    );
+    assert_eq!(out.capacity(), 0);
+}
+
+/// A one-frame animation around `still`, a plain `VP8 ` file.
+fn animation_of(still: &[u8], width: u32, height: u32) -> Vec<u8> {
+    let u24 = |value: u32| value.to_le_bytes()[..3].to_vec();
+    let chunk = |name: &[u8; 4], body: &[u8]| {
+        let mut chunk = name.to_vec();
+        chunk.extend_from_slice(&(body.len() as u32).to_le_bytes());
+        chunk.extend_from_slice(body);
+        if body.len() % 2 == 1 {
+            chunk.push(0);
+        }
+        chunk
+    };
+    let header = [vec![0x02, 0, 0, 0], u24(width - 1), u24(height - 1)].concat();
+    let frame = [
+        u24(0),
+        u24(0),
+        u24(width - 1),
+        u24(height - 1),
+        u24(100),
+        vec![0],
+        still[12..].to_vec(),
+    ]
+    .concat();
+    let body = [
+        b"WEBP".to_vec(),
+        chunk(b"VP8X", &header),
+        chunk(b"ANIM", &[0; 6]),
+        chunk(b"ANMF", &frame),
+    ]
+    .concat();
+    chunk(b"RIFF", &body)
+}
+
+#[test]
+fn an_animated_webp_is_refused() {
+    let source = gradient(16, 16, |_, _| 255);
+    let still =
+        encode_webp_lossy(source.as_raw(), 16, 16, 90.0, WebpChroma::Standard, None).unwrap();
+    let animated = animation_of(&still, 16, 16);
+    image::load_from_memory_with_format(&animated, image::ImageFormat::WebP)
+        .expect("a readable animation");
+    assert_eq!(webp_dimensions(&animated), Some((16, 16)));
+    let mut out = Vec::new();
+    let refused = decode_webp_into(&animated, u64::MAX, &mut out).expect_err("animated");
+    assert!(
+        matches!(refused, ImageError::DecodeFailed(_)),
+        "{refused:?}"
+    );
 }
 
 /// rav1d's assembly is built in: without its `asm` feature the run-time

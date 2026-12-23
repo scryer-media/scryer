@@ -109,6 +109,10 @@ export const DISCOVERY_SECTION_FIELDS = `
     sectionType
     title
     labelKey
+    seed {
+      title
+      facet
+    }
     surface
     totalCount
     items {
@@ -120,6 +124,10 @@ const DISCOVERY_HOME_SECTION_FIELDS = `
     sectionType
     title
     labelKey
+    seed {
+      title
+      facet
+    }
     surface
     totalCount
     items {
@@ -195,6 +203,48 @@ ${DISCOVERY_HOME_SECTION_FIELDS}
 export const discoveryItemDetailQuery = `query DiscoveryItemDetail($input: DiscoveryItemDetailInput!) {
   discoveryItemDetail(input: $input) {
 ${DISCOVERY_ITEM_DETAIL_FIELDS}
+  }
+}`;
+
+/** What the featured panel shows beyond a card, for a card that takes it over. */
+export const discoveryItemHeroQuery = `query DiscoveryItemHero($input: DiscoveryItemDetailInput!) {
+  discoveryItemDetail(input: $input) {
+    targetKey
+    backgroundUrl
+    overview
+    rating
+    ratingSources
+    externalRatings {
+      source
+      value
+      score
+      normalized
+      votes
+      url
+    }
+    canonicalTags {
+      key
+      category
+      name
+      confidence
+      sources
+      sourceTagKeys
+      isAdult
+      isSpoiler
+    }
+    matchedSubjectCount
+  }
+}`;
+
+export const myDismissedDiscoveryItemsQuery = `query MyDismissedDiscoveryItems($limit: Int, $offset: Int) {
+  myDismissedDiscoveryItems(limit: $limit, offset: $offset) {
+    totalCount
+    items {
+      targetKey
+      facet
+      displayTitle
+      year
+    }
   }
 }`;
 
@@ -2818,11 +2868,21 @@ export const jobsQuery = `query Jobs {
     section
     manualTriggerAllowed
     usesLibraryScanProgress
+    waitReason
     schedule {
       kind
       description
       intervalSeconds
       initialDelaySeconds
+      basis
+      window {
+        startTimeLocal
+        endTimeLocal
+      }
+      hostClock {
+        now
+        utcOffsetMinutes
+      }
       nextRunAt
       lastIdleCheckAt
       errorReason
@@ -3886,6 +3946,7 @@ export const myUiSettingsQuery = `query MyUiSettings {
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
     density
     sidebarMode
     defaultLandingView
@@ -4687,6 +4748,7 @@ export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!
       currentScore
       standbyCount
       latestReleaseDecision {
+        decision
         decisionCode
         createdAt
       }
@@ -4721,6 +4783,7 @@ export const releaseDecisionsQuery = `query ReleaseDecisions($wantedItemId: ID!,
         releaseTitle
         releaseUrl
         releaseSizeBytes
+        decision
         decisionCode
         candidateScore
         currentScore
@@ -5360,6 +5423,7 @@ export const REQUEST_RULE_DECISION_FIELDS = `
     evaluatedAt
     effectiveOutcome
     policyOutcome
+    fallback
     fallbackReason
     inputSchemaVersion
     votes {
@@ -5374,6 +5438,7 @@ export const REQUEST_RULE_DECISION_FIELDS = `
     }
     reasons {
       code
+      holdReason
       ruleName
     }
     tags`;
@@ -5431,10 +5496,12 @@ export const previewMyRequestDecisionQuery = `query PreviewMyRequestDecision($in
   previewMyRequestDecision(input: $input) {
     outcome
     metadataPartial
+    fallback
     fallbackReason
     tags
     reasons {
       code
+      holdReason
       ruleName
     }
     shaping {
@@ -5861,6 +5928,7 @@ export const pendingReleasesQuery = `query PendingReleases($filter: PendingRelea
       seeders
       addedAt
       delayUntil
+      lastDecision
       lastDecisionCode
       role
       status

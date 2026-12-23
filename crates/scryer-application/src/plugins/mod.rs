@@ -6,5 +6,6 @@ pub(crate) mod runtime;
 pub(crate) mod settings;
 #[cfg(feature = "runtime-plugin-trust")]
 pub(crate) mod trust;
+pub(crate) mod update_refusal;
 
 pub(crate) use runtime as plugins;

@@ -3095,6 +3095,8 @@ const en: LocaleDictionary = {
     "This plugin is blocked on this version of Scryer, so it cannot be tested.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Plugin brotli decompression is not compiled into this target.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "This plugin is built into Scryer and is updated with it.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "This is a bundled plugin; uninstall any downloaded override before uploading a local build.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5284,12 +5286,14 @@ const en: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "New to Streaming",
   "discovery.section.newOnPhysical": "New on Blu-ray",
-  "discovery.section.allTimeFavorites": "All-Time Favorites",
+  "discovery.section.streamingFavorites": "Streaming Favorites",
   "discovery.section.rightNow": "Right Now",
   "discovery.section.fromYourTaste": "From Your Taste",
+  "discovery.section.becauseYouWatched": "Because you watched {{title}}",
   "discovery.section.fromYourWatchlist": "From Your Watchlist",
   "discovery.section.almostComplete": "Almost Complete",
   "discovery.section.nextAnimeSeason": "Next Anime Season",
+  "discovery.section.mostAnticipatedAnime": "Most Anticipated Anime",
   "discovery.section.popularInAnime": "Popular in Anime",
   "discovery.section.thisSeasonInAnime": "This Season in Anime",
   "discovery.section.comingSoonMovies": "Coming Soon: Movies",
@@ -5311,6 +5315,24 @@ const en: LocaleDictionary = {
   "discovery.topReason.curated": "Curated list",
   "discovery.hiddenTitles": "Hidden titles",
   "discovery.showHidden": "Show hidden",
+  "discovery.dismissedToast": "“{{name}}” won't be suggested to you again.",
+  "discovery.undo": "Undo",
+  "discovery.dismissFailed": "Couldn't hide the title.",
+  "discovery.restore": "Restore",
+  "discovery.restoreTitle": "Restore {{name}}",
+  "discovery.restoreAll": "Restore all",
+  "discovery.restoreFailed": "Couldn't bring the title back.",
+  "discovery.hiddenTitlesDescription":
+    "Titles you marked as not interested. Restore one and it can be suggested again.",
+  "discovery.hiddenTitlesEmpty": "You haven't hidden any titles.",
+  "discovery.hiddenTitlesFailed": "Couldn't load your hidden titles.",
+  "discovery.hideWatched": "Hide what I have watched",
+  "discovery.hideWatchedHelp":
+    "Leaves movies you finished on a linked media server out of your personal suggestions.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "This title is no longer in Discovery.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Too many titles at once. Try fewer.",
   "discovery.updatePending": "Update pending",
   "discovery.updatePendingHint":
     "New library changes will appear after the next sync.",
@@ -6559,7 +6581,7 @@ const en: LocaleDictionary = {
     "Experimental features can change at any time without notice. We make a best effort to preserve compatibility with previous changes, but cannot guarantee it.",
   "settings.personalizedDiscoveryLabel": "Personalized discovery",
   "settings.personalizedDiscoveryHelp":
-    "Sends a summary of your library to the metadata gateway so Discovery can recommend titles based on what you own. Turn off to keep Discovery to public feeds only.",
+    "Sends a summary of your library to the metadata gateway so Discovery can recommend titles based on what you own. Watch data is NOT sent to the gateway: what you and your users watch stays on your server. Turn off to keep Discovery to public feeds only.",
   "settings.hiddenSubsystemsLabel": "Features",
   "settings.hiddenSubsystemsHelp":
     "Turn off a feature nobody here uses to remove it from the menus and search for everyone. This only changes what is shown: anything already set up keeps running, and nothing is deleted.",
@@ -10190,6 +10212,23 @@ const en: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Upgrade rejected",
   "wanted.decision.pendingDelay": "Pending delay",
   "wanted.decision.alreadyActive": "Already active",
+  "wanted.decision.parseAmbiguous": "Ambiguous release name",
+  "wanted.decision.parseUnparseable": "Release name not recognized",
+  "wanted.decision.numberingPackUnresolved": "Episodes in pack unclear",
+  "wanted.decision.episodeNotMonitored": "Episode not monitored",
+  "wanted.decision.acquisitionPaused": "Acquisition paused",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Acquisition state could not be checked",
+  "wanted.decision.negativeScore": "Negative score",
+  "wanted.decision.cutoffReached": "Cutoff reached",
+  "wanted.decision.properForOldFile": "Existing file too old for a PROPER",
+  "wanted.decision.queuedBetterOrEqual": "Equal or better release downloading",
+  "wanted.decision.protocolDisabled": "Protocol disabled by delay profile",
+  "wanted.decision.downloadSourceGone": "No longer on the indexer",
+  "wanted.decision.repackGroupMismatch": "REPACK from another group",
+  "wanted.decision.movieAvailabilityBlocked": "Waiting for movie availability",
+  "wanted.decision.subtitlesOnly": "Subtitles only, no video",
+  "wanted.decision.animeNumberingAmbiguous": "Ambiguous episode numbering",
   "wanted.decision.queuedItemBlocksUpgrade": "Waiting for the current download",
   "wanted.decision.acceptInitial": "Accept initial",
   "wanted.decision.acceptUpgrade": "Accept upgrade",
@@ -10405,7 +10444,7 @@ const en: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Only sends metadata IDs (TMDB, TVDB, AniDB and similar) for the titles in your libraries to the Scryer metadata gateway, so Discovery can recommend titles like the ones you have.",
   "setup.privacyDiscoveryIsNot":
-    "The data is processed anonymously and is not kept. The gateway holds it only while it builds your recommendations, then deletes it. It never includes personally identifying information.",
+    "Watch data is NOT sent to the gateway: what you and your users watch stays on your server. The library data is processed anonymously and is not kept. The gateway holds it only while it builds your recommendations, then deletes it. It never includes personally identifying information.",
   "setup.privacySrrdbIs":
     "When a SABnzbd or NZBGet download has scrambled file names, Scryer sends each video file's checksum and size to srrdb.com to find its real name.",
   "setup.privacySrrdbIsNot":
@@ -14475,6 +14514,8 @@ const en: LocaleDictionary = {
   "uiText.line": "Line",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Disconnected",
+  "uiText.liveTailNotice":
+    "Live mode is showing the latest {{shown}} lines from {{buffered}} buffered entries. Pause or filter to inspect more history.",
   "uiText.shown": "shown ·",
   "uiText.matching": "matching",
   "uiText.noLogsAvailableYet": "No logs available yet.",
@@ -14803,27 +14844,20 @@ const en: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Run a user-defined script on its own schedule.",
   "jobs.builtinText.Manual_only": "Manual only",
-  "jobs.builtinText.Every_2_hours": "Every 2 hours",
-  "jobs.builtinText.Every_6_hours": "Every 6 hours",
-  "jobs.builtinText.Every_8_hours": "Every 8 hours",
-  "jobs.builtinText.Every_12_hours": "Every 12 hours",
-  "jobs.builtinText.Every_24_hours": "Every 24 hours",
-  "jobs.builtinText.Every_15_minutes": "Every 15 minutes",
-  "jobs.builtinText.Every_hour": "Every hour",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Daily at configured local time",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamic discovery evaluator with daily backstop",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Every 30 minutes, 02:00–06:00 host local time",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} host local time",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Re-evaluated during RSS sync",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Scheduler-paced per indexer (15-minute target)",
+  "jobs.scheduleText.indexerPaced":
+    "Scheduler-paced per indexer ({{minutes}}-minute target)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Based on subtitle settings interval",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Based on overlay sync settings, 03:00–09:00 host local time",
+  "jobs.scheduleText.overlaySettings":
+    "Based on overlay sync settings, {{start}}–{{end}} host local time",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Encode pending artwork. Run now overrides the nightly window. Waiting for pending artwork.",
   "providerConfig.Known_provider": "Known provider",
@@ -14915,6 +14949,10 @@ const en: LocaleDictionary = {
     "Encode pending artwork. Run now overrides the nightly window. Waiting for the nightly window.",
   "jobs.artworkWait.scan":
     "Encode pending artwork. Run now overrides the nightly window. Waiting for library scans.",
+  "jobs.artworkWait.retry":
+    "Encode pending artwork. Run now overrides the nightly window. Waiting one minute to retry after an artwork job error.",
+  "jobs.artworkWait.repeatedErrors":
+    "Encode pending artwork. Run now overrides the nightly window. Waiting for the next window or new artwork after repeated job errors.",
   "auth.mfaVerify": "Verify",
   "auth.mfaVerifying": "Verifying",
   "oauth.authorizeClient": "Authorize {{name}}",

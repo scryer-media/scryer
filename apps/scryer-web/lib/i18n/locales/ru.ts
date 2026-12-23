@@ -451,12 +451,14 @@ const ru: LocaleDictionary = {
   "discovery.studio": "Студия",
   "discovery.section.newOnStreaming": "Новинки стриминговых сервисов",
   "discovery.section.newOnPhysical": "Новинки на Blu-ray",
-  "discovery.section.allTimeFavorites": "Любимые за всё время",
+  "discovery.section.streamingFavorites": "Любимое на стриминговых сервисах",
   "discovery.section.rightNow": "Прямо сейчас",
   "discovery.section.fromYourTaste": "На основе ваших предпочтений",
+  "discovery.section.becauseYouWatched": "Потому что вы посмотрели «{{title}}»",
   "discovery.section.fromYourWatchlist": "Из вашего списка «Буду смотреть»",
   "discovery.section.almostComplete": "Почти завершено",
   "discovery.section.nextAnimeSeason": "Следующий сезон аниме",
+  "discovery.section.mostAnticipatedAnime": "Самые ожидаемые аниме",
   "discovery.section.popularInAnime": "Популярное в аниме",
   "discovery.section.thisSeasonInAnime": "Аниме текущего сезона",
   "discovery.section.comingSoonMovies": "Скоро выйдут: фильмы",
@@ -478,6 +480,24 @@ const ru: LocaleDictionary = {
   "discovery.topReason.curated": "Подборка",
   "discovery.hiddenTitles": "Скрытые произведения",
   "discovery.showHidden": "Показать скрытые",
+  "discovery.dismissedToast": "«{{name}}» больше не будет вам предлагаться.",
+  "discovery.undo": "Отменить",
+  "discovery.dismissFailed": "Не удалось скрыть произведение.",
+  "discovery.restore": "Восстановить",
+  "discovery.restoreTitle": "Восстановить: {{name}}",
+  "discovery.restoreAll": "Восстановить все",
+  "discovery.restoreFailed": "Не удалось вернуть произведение.",
+  "discovery.hiddenTitlesDescription":
+    "Произведения, которые вас не интересуют. Восстановленное произведение снова может быть предложено.",
+  "discovery.hiddenTitlesEmpty": "Вы не скрыли ни одного произведения.",
+  "discovery.hiddenTitlesFailed": "Не удалось загрузить скрытые произведения.",
+  "discovery.hideWatched": "Скрывать просмотренное",
+  "discovery.hideWatchedHelp":
+    "Фильмы, досмотренные на связанном медиасервере, не попадают в ваши личные рекомендации.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Этого произведения больше нет в рекомендациях.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Слишком много произведений сразу. Попробуйте меньше.",
   "discovery.updatePending": "Ожидается обновление",
   "discovery.updatePendingHint":
     "Изменения в библиотеке появятся после следующей синхронизации.",
@@ -1407,7 +1427,7 @@ const ru: LocaleDictionary = {
     "Показывает функции, которые ещё дорабатываются для всех на этом экземпляре: перемещение тайтлов между библиотеками и корневыми каталогами, а также правила жизненного цикла.",
   "settings.personalizedDiscoveryLabel": "Персонализированные рекомендации",
   "settings.personalizedDiscoveryHelp":
-    "Отправляет сводку вашей библиотеки в шлюз метаданных, чтобы рекомендации могли предлагать тайтлы на основе того, что у вас есть. Отключите, чтобы ограничить рекомендации только публичными лентами.",
+    "Отправляет сводку вашей библиотеки в шлюз метаданных, чтобы рекомендации могли предлагать тайтлы на основе того, что у вас есть. Данные о просмотрах НЕ отправляются в шлюз: то, что смотрите вы и ваши пользователи, остаётся на вашем сервере. Отключите, чтобы ограничить рекомендации только публичными лентами.",
   "settings.hiddenSubsystemsLabel": "Функции",
   "settings.hiddenSubsystemsHelp":
     "Отключите функцию, которой здесь никто не пользуется, и она исчезнет из меню и поиска у всех. Меняется только то, что показывается: всё уже настроенное продолжает работать, и ничего не удаляется.",
@@ -4144,6 +4164,24 @@ const ru: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Обновление отклонено",
   "wanted.decision.pendingDelay": "Отложено",
   "wanted.decision.alreadyActive": "Уже активно",
+  "wanted.decision.parseAmbiguous": "Неоднозначное название релиза",
+  "wanted.decision.parseUnparseable": "Название релиза не распознано",
+  "wanted.decision.numberingPackUnresolved": "Неясно, какие эпизоды в пакете",
+  "wanted.decision.episodeNotMonitored": "Эпизод не отслеживается",
+  "wanted.decision.acquisitionPaused": "Получение контента приостановлено",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Не удалось проверить состояние получения контента",
+  "wanted.decision.negativeScore": "Отрицательная оценка",
+  "wanted.decision.cutoffReached": "Порог качества достигнут",
+  "wanted.decision.properForOldFile":
+    "Имеющийся файл слишком старый для PROPER",
+  "wanted.decision.queuedBetterOrEqual": "Загружается равный или лучший релиз",
+  "wanted.decision.protocolDisabled": "Протокол отключён профилем задержки",
+  "wanted.decision.downloadSourceGone": "Больше нет в индексаторе",
+  "wanted.decision.repackGroupMismatch": "REPACK от другой группы",
+  "wanted.decision.movieAvailabilityBlocked": "Ожидает доступности фильма",
+  "wanted.decision.subtitlesOnly": "Только субтитры, без видео",
+  "wanted.decision.animeNumberingAmbiguous": "Неоднозначная нумерация эпизодов",
   "wanted.decision.queuedItemBlocksUpgrade": "Ожидает текущую загрузку",
   "wanted.decision.acceptInitial": "Первичное принятие",
   "wanted.decision.acceptUpgrade": "Обновление принято",
@@ -4337,7 +4375,7 @@ const ru: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Отправляет в шлюз метаданных Scryer только идентификаторы метаданных (TMDB, TVDB, AniDB и подобные) тайтлов из ваших библиотек, чтобы рекомендации могли предлагать тайтлы, похожие на те, что у вас есть.",
   "setup.privacyDiscoveryIsNot":
-    "Данные обрабатываются анонимно и не сохраняются. Шлюз хранит их только пока составляет ваши рекомендации, а затем удаляет. Они никогда не содержат персональных данных, позволяющих установить личность.",
+    "Данные о просмотрах НЕ отправляются в шлюз: то, что смотрите вы и ваши пользователи, остаётся на вашем сервере. Данные библиотеки обрабатываются анонимно и не сохраняются. Шлюз хранит их только пока составляет ваши рекомендации, а затем удаляет. Они никогда не содержат персональных данных, позволяющих установить личность.",
   "setup.privacySrrdbIs":
     "Если у загрузки из SABnzbd или NZBGet запутанные имена файлов, Scryer отправляет контрольную сумму и размер каждого видеофайла на srrdb.com, чтобы узнать его настоящее имя.",
   "setup.privacySrrdbIsNot":
@@ -10409,6 +10447,8 @@ const ru: LocaleDictionary = {
     "Этот плагин заблокирован в этой версии Scryer, поэтому его нельзя протестировать.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Распаковка плагинов brotli не включена в эту сборку.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Этот плагин встроен в Scryer и обновляется вместе с ним.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Это встроенный плагин; удалите загруженную замену, прежде чем загружать локальную сборку.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -14206,6 +14246,8 @@ const ru: LocaleDictionary = {
   "uiText.line": "Строка",
   "uiText.streamLive": "В реальном времени",
   "uiText.streamDisconnected": "Отключено",
+  "uiText.liveTailNotice":
+    "В режиме реального времени показаны последние строки ({{shown}}) из записей в буфере ({{buffered}}). Приостановите вывод или примените фильтр, чтобы просмотреть более раннюю историю.",
   "uiText.shown": "показано ·",
   "uiText.matching": "соответствует фильтру",
   "uiText.noLogsAvailableYet": "Журналы пока недоступны.",
@@ -14557,27 +14599,20 @@ const ru: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Запуск пользовательского скрипта по его собственному расписанию.",
   "jobs.builtinText.Manual_only": "Только вручную",
-  "jobs.builtinText.Every_2_hours": "Каждые 2 часа",
-  "jobs.builtinText.Every_6_hours": "Каждые 6 часов",
-  "jobs.builtinText.Every_8_hours": "Каждые 8 часов",
-  "jobs.builtinText.Every_12_hours": "Каждые 12 часов",
-  "jobs.builtinText.Every_24_hours": "Каждые 24 часа",
-  "jobs.builtinText.Every_15_minutes": "Каждые 15 минут",
-  "jobs.builtinText.Every_hour": "Каждый час",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Ежедневно в настроенное местное время",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Динамическая проверка рекомендаций с обязательным ежедневным запуском",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Каждые 30 минут, с 02:00 до 06:00 по местному времени сервера",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, с {{start}} до {{end}} по местному времени сервера",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Повторная оценка при синхронизации RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "По расписанию каждого индексатора, целевой интервал — 15 минут",
+  "jobs.scheduleText.indexerPaced":
+    "По расписанию каждого индексатора, целевой интервал — {{minutes}} минут",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "С интервалом из настроек субтитров",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "По настройкам синхронизации наложений, с 03:00 до 09:00 по местному времени сервера",
+  "jobs.scheduleText.overlaySettings":
+    "По настройкам синхронизации наложений, с {{start}} до {{end}} по местному времени сервера",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Ожидание изображений для обработки.",
   "providerConfig.Known_provider": "Известный провайдер",
@@ -14670,6 +14705,10 @@ const ru: LocaleDictionary = {
     "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Ожидание ночного окна.",
   "jobs.artworkWait.scan":
     "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Ожидание завершения сканирования библиотек.",
+  "jobs.artworkWait.retry":
+    "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Повтор через минуту после ошибки задания.",
+  "jobs.artworkWait.repeatedErrors":
+    "Кодирование ожидающих изображений. Ручной запуск не ограничен ночным окном. Ожидание следующего окна или новых изображений после повторных ошибок задания.",
   "auth.mfaVerify": "Подтвердить",
   "auth.mfaVerifying": "Проверка",
   "oauth.authorizeClient": "Разрешить доступ для «{{name}}»",

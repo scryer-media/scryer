@@ -113,7 +113,7 @@ pub(crate) fn load_within(bytes: &[u8], max_pixels: u64) -> AppResult<(ImageForm
     Ok((format, picture))
 }
 
-/// A WebP through libwebp, as straight-alpha RGBA.
+/// A WebP through zenwebp, as straight-alpha RGBA.
 fn decode_webp(bytes: &[u8], max_pixels: u64) -> Result<Rgba8, ImageError> {
     let mut rgba = Vec::new();
     let (width, height) = webp::decode_webp_into(bytes, max_pixels, &mut rgba)?;

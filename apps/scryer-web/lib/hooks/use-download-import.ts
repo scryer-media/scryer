@@ -132,7 +132,7 @@ export function useDownloadImport({
             !Number.isSafeInteger(page.totalCount) ||
             page.totalCount < 0
           ) {
-            throw new Error("Invalid import activity response.");
+            throw new Error(t("error.fallback.failedToLoadImportActivity"));
           }
           const append = more;
           const pageItems = downloadQueueItemsFromWire(page.items);

@@ -54,27 +54,44 @@ export type WantedDecisionTone = "neutral" | "success" | "warning" | "danger";
 
 type WantedDecisionPresentation = {
   tone: WantedDecisionTone;
-  /** Null for a code that has no translation yet and is shown as sent. */
-  labelKey: string | null;
+  labelKey: string;
 };
 
 const PRESENTATION: Record<WantedDecisionCode, WantedDecisionPresentation> = {
   eligible: { tone: "success", labelKey: "wanted.decision.eligible" },
-  parse_ambiguous: { tone: "neutral", labelKey: null },
-  parse_unparseable: { tone: "neutral", labelKey: null },
-  numbering_pack_unresolved: { tone: "neutral", labelKey: null },
+  parse_ambiguous: {
+    tone: "neutral",
+    labelKey: "wanted.decision.parseAmbiguous",
+  },
+  parse_unparseable: {
+    tone: "neutral",
+    labelKey: "wanted.decision.parseUnparseable",
+  },
+  numbering_pack_unresolved: {
+    tone: "neutral",
+    labelKey: "wanted.decision.numberingPackUnresolved",
+  },
   title_mismatch: { tone: "danger", labelKey: "wanted.decision.titleMismatch" },
   episode_mismatch: {
     tone: "danger",
     labelKey: "wanted.decision.episodeMismatch",
   },
-  episode_not_monitored: { tone: "neutral", labelKey: null },
+  episode_not_monitored: {
+    tone: "neutral",
+    labelKey: "wanted.decision.episodeNotMonitored",
+  },
   episode_availability_blocked: {
     tone: "neutral",
     labelKey: "wanted.decision.episodeAvailabilityBlocked",
   },
-  acquisition_paused: { tone: "neutral", labelKey: null },
-  acquisition_state_unavailable: { tone: "neutral", labelKey: null },
+  acquisition_paused: {
+    tone: "neutral",
+    labelKey: "wanted.decision.acquisitionPaused",
+  },
+  acquisition_state_unavailable: {
+    tone: "neutral",
+    labelKey: "wanted.decision.acquisitionStateUnavailable",
+  },
   category_mismatch: {
     tone: "danger",
     labelKey: "wanted.decision.categoryMismatch",
@@ -87,18 +104,30 @@ const PRESENTATION: Record<WantedDecisionCode, WantedDecisionPresentation> = {
     tone: "danger",
     labelKey: "wanted.decision.qualityBlocked",
   },
-  negative_score: { tone: "neutral", labelKey: null },
+  negative_score: {
+    tone: "neutral",
+    labelKey: "wanted.decision.negativeScore",
+  },
   upgrade_rejected: {
     tone: "warning",
     labelKey: "wanted.decision.upgradeRejected",
   },
-  cutoff_reached: { tone: "neutral", labelKey: null },
-  proper_for_old_file: { tone: "neutral", labelKey: null },
+  cutoff_reached: {
+    tone: "neutral",
+    labelKey: "wanted.decision.cutoffReached",
+  },
+  proper_for_old_file: {
+    tone: "neutral",
+    labelKey: "wanted.decision.properForOldFile",
+  },
   already_active: {
     tone: "neutral",
     labelKey: "wanted.decision.alreadyActive",
   },
-  queued_better_or_equal: { tone: "neutral", labelKey: null },
+  queued_better_or_equal: {
+    tone: "neutral",
+    labelKey: "wanted.decision.queuedBetterOrEqual",
+  },
   queued_item_blocks_upgrade: {
     tone: "neutral",
     labelKey: "wanted.decision.queuedItemBlocksUpgrade",
@@ -107,25 +136,49 @@ const PRESENTATION: Record<WantedDecisionCode, WantedDecisionPresentation> = {
     tone: "neutral",
     labelKey: "wanted.decision.heldForOtherProfile",
   },
-  db_blocklisted: { tone: "neutral", labelKey: null },
+  db_blocklisted: { tone: "neutral", labelKey: "history.blocklisted" },
   pending_delay: { tone: "warning", labelKey: "wanted.decision.pendingDelay" },
-  minimum_age: { tone: "neutral", labelKey: null },
-  release_age_unknown: { tone: "neutral", labelKey: null },
-  protocol_disabled: { tone: "neutral", labelKey: null },
-  download_client_unavailable: { tone: "warning", labelKey: null },
-  download_source_gone: { tone: "neutral", labelKey: null },
-  repack_group_mismatch: { tone: "danger", labelKey: null },
+  minimum_age: { tone: "neutral", labelKey: "pending.reason.minimumAge" },
+  release_age_unknown: {
+    tone: "neutral",
+    labelKey: "pending.reason.releaseAgeUnknown",
+  },
+  protocol_disabled: {
+    tone: "neutral",
+    labelKey: "wanted.decision.protocolDisabled",
+  },
+  download_client_unavailable: {
+    tone: "warning",
+    labelKey: "pending.reason.downloadClientUnavailable",
+  },
+  download_source_gone: {
+    tone: "neutral",
+    labelKey: "wanted.decision.downloadSourceGone",
+  },
+  repack_group_mismatch: {
+    tone: "danger",
+    labelKey: "wanted.decision.repackGroupMismatch",
+  },
   minimum_seeders: {
     tone: "neutral",
     labelKey: "wanted.decision.minimumSeeders",
   },
-  movie_availability_blocked: { tone: "neutral", labelKey: null },
+  movie_availability_blocked: {
+    tone: "neutral",
+    labelKey: "wanted.decision.movieAvailabilityBlocked",
+  },
   pack_below_missing_threshold: {
     tone: "neutral",
     labelKey: "wanted.decision.packBelowMissingThreshold",
   },
-  subtitles_only: { tone: "neutral", labelKey: null },
-  anime_numbering_ambiguous: { tone: "neutral", labelKey: null },
+  subtitles_only: {
+    tone: "neutral",
+    labelKey: "wanted.decision.subtitlesOnly",
+  },
+  anime_numbering_ambiguous: {
+    tone: "neutral",
+    labelKey: "wanted.decision.animeNumberingAmbiguous",
+  },
   episodic_release_for_movie: {
     tone: "danger",
     labelKey: "wanted.decision.episodicReleaseForMovie",
@@ -173,12 +226,11 @@ export function wantedDecisionTone(code: string): WantedDecisionTone {
   return known ? PRESENTATION[known].tone : "neutral";
 }
 
-/** A decision in words; a code without a translation is shown as sent. */
+/** A decision in words; a code this build does not know is shown as sent. */
 export function wantedDecisionText(
   code: string,
   t: (key: string) => string,
 ): string {
   const known = wantedDecisionCode(code);
-  const labelKey = known ? PRESENTATION[known].labelKey : null;
-  return labelKey ? t(labelKey) : code;
+  return known ? t(PRESENTATION[known].labelKey) : code;
 }

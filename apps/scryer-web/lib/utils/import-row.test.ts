@@ -76,6 +76,18 @@ test("disk-space labels prefer typed errors and accept only the existing legacy 
     isWaitingForDiskSpace({ ...item, importErrorCode: "DISK_FULL" }),
     true,
   );
+  assert.equal(
+    isWaitingForDiskSpace({ ...item, attentionReasonCode: "IMPORT_DISK_FULL" }),
+    true,
+  );
+  assert.equal(
+    isWaitingForDiskSpace({
+      ...item,
+      attentionReasonCode: "IMPORT_DISK_FULL",
+      importErrorCode: "PERMISSION_DENIED",
+    }),
+    false,
+  );
   const legacy = {
     ...item,
     trackedStatusMessages: [

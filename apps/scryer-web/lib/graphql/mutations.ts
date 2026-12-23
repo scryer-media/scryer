@@ -1194,6 +1194,7 @@ export const setMyUiSettingsMutation = `mutation SetMyUiSettings($input: SetMyUi
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
     density
     sidebarMode
     defaultLandingView
@@ -1249,6 +1250,7 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
     density
     sidebarMode
     defaultLandingView
@@ -1303,6 +1305,7 @@ const UI_SETTINGS_PAYLOAD_FIELDS = `
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
     density
     sidebarMode
     defaultLandingView
@@ -4108,4 +4111,22 @@ export const startOidcClaimMutation = `mutation StartOidcClaim($token: String!) 
 
 export const startOidcStepUpMutation = `mutation StartOidcStepUp($returnTo: String) {
   startOidcStepUp(returnTo: $returnTo)
+}`;
+
+export const dismissMyDiscoveryItemsMutation = `mutation DismissMyDiscoveryItems($input: DismissMyDiscoveryItemsInput!) {
+  dismissMyDiscoveryItems(input: $input) {
+    dismissedTargetKeys
+  }
+}`;
+
+export const restoreMyDiscoveryItemsMutation = `mutation RestoreMyDiscoveryItems($targetKeys: [String!]!) {
+  restoreMyDiscoveryItems(targetKeys: $targetKeys) {
+    restoredCount
+  }
+}`;
+
+export const restoreAllMyDiscoveryItemsMutation = `mutation RestoreAllMyDiscoveryItems {
+  restoreAllMyDiscoveryItems {
+    restoredCount
+  }
 }`;

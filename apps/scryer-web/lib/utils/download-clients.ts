@@ -61,6 +61,29 @@ export function downloadClientTypeLabel(clientType: string): string {
   return known ? KNOWN_DOWNLOAD_CLIENT_TYPE_LABELS[known] : clientType.trim();
 }
 
+/** Whether Scryer can hand a client an archive password for a failed download. */
+const CLIENT_TAKES_ARCHIVE_PASSWORD: Record<KnownDownloadClientType, boolean> =
+  {
+    weaver: true,
+    sabnzbd: true,
+    nzbget: true,
+    infinidysk: false,
+    http: false,
+    torbox: false,
+    qbittorrent: false,
+    deluge: false,
+    transmission: false,
+    rtorrent: false,
+  };
+
+/** A client type the web does not know takes no password. */
+export function downloadClientTakesArchivePassword(
+  clientType: string,
+): boolean {
+  const known = knownDownloadClientType(clientType);
+  return known !== null && CLIENT_TAKES_ARCHIVE_PASSWORD[known];
+}
+
 /** How a known client asks for a username and password beside its own fields. */
 export type DownloadClientCredentialUse = "none" | "optional" | "required";
 

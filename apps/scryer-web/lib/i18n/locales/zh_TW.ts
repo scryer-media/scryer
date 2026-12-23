@@ -1841,12 +1841,14 @@ const zh_TW: LocaleDictionary = {
   "discovery.studio": "製片商",
   "discovery.section.newOnStreaming": "串流新上架",
   "discovery.section.newOnPhysical": "藍光新發行",
-  "discovery.section.allTimeFavorites": "歷年最愛",
+  "discovery.section.streamingFavorites": "串流最愛",
   "discovery.section.rightNow": "當前熱門",
   "discovery.section.fromYourTaste": "依您的喜好推薦",
+  "discovery.section.becauseYouWatched": "因為您看過《{{title}}》",
   "discovery.section.fromYourWatchlist": "來自您的待看清單",
   "discovery.section.almostComplete": "即將完整",
   "discovery.section.nextAnimeSeason": "下季新番",
+  "discovery.section.mostAnticipatedAnime": "最受期待的動畫",
   "discovery.section.popularInAnime": "熱門動畫",
   "discovery.section.thisSeasonInAnime": "本季新番",
   "discovery.section.comingSoonMovies": "即將上映電影",
@@ -1868,6 +1870,23 @@ const zh_TW: LocaleDictionary = {
   "discovery.topReason.curated": "精選片單",
   "discovery.hiddenTitles": "已隱藏作品",
   "discovery.showHidden": "顯示已隱藏",
+  "discovery.dismissedToast": "不會再向你推薦「{{name}}」。",
+  "discovery.undo": "復原",
+  "discovery.dismissFailed": "無法隱藏該作品。",
+  "discovery.restore": "還原",
+  "discovery.restoreTitle": "還原 {{name}}",
+  "discovery.restoreAll": "全部還原",
+  "discovery.restoreFailed": "無法還原該作品。",
+  "discovery.hiddenTitlesDescription":
+    "你標記為不感興趣的作品。還原後可能會再次推薦。",
+  "discovery.hiddenTitlesEmpty": "你沒有隱藏任何作品。",
+  "discovery.hiddenTitlesFailed": "無法載入已隱藏的作品。",
+  "discovery.hideWatched": "隱藏我看過的內容",
+  "discovery.hideWatchedHelp":
+    "在已連結的媒體伺服器上看完的電影不會出現在你的個人推薦中。",
+  "discovery.refusal.dismissalTargetUnknown": "該作品已不在探索中。",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "一次選取的作品過多，請減少數量。",
   "discovery.updatePending": "等待更新",
   "discovery.updatePendingHint": "新的媒體庫變更將在下次同步後顯示。",
   "settings.profile": "配置",
@@ -3029,7 +3048,7 @@ const zh_TW: LocaleDictionary = {
     "顯示仍在為此例項上的所有人完善的功能：在媒體庫和根目錄之間移動條目，以及生命週期規則。",
   "settings.personalizedDiscoveryLabel": "個性化發現",
   "settings.personalizedDiscoveryHelp":
-    "將你的媒體庫摘要傳送到後設資料閘道器，讓發現頁可以根據你擁有的內容推薦條目。關閉後，發現頁僅使用公共資訊流。",
+    "將你的媒體庫摘要傳送到後設資料閘道器，讓發現頁可以根據你擁有的內容推薦條目。觀看資料絕不會傳送到閘道器：你和你的使用者觀看的內容只保留在你的伺服器上。關閉後，發現頁僅使用公共資訊流。",
   "settings.hiddenSubsystemsLabel": "功能",
   "settings.hiddenSubsystemsHelp":
     "關閉這裡沒有人使用的功能，它會從所有人的選單和搜尋中移除。這只會改變顯示的內容：已設定的一切會繼續執行，不會刪除任何內容。",
@@ -6827,6 +6846,22 @@ const zh_TW: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "升級被拒絕",
   "wanted.decision.pendingDelay": "等待延遲",
   "wanted.decision.alreadyActive": "已在活動中",
+  "wanted.decision.parseAmbiguous": "版本名稱不明確",
+  "wanted.decision.parseUnparseable": "無法辨識版本名稱",
+  "wanted.decision.numberingPackUnresolved": "合集包含的單集不明確",
+  "wanted.decision.episodeNotMonitored": "單集未監控",
+  "wanted.decision.acquisitionPaused": "獲取已暫停",
+  "wanted.decision.acquisitionStateUnavailable": "無法檢查獲取狀態",
+  "wanted.decision.negativeScore": "評分為負",
+  "wanted.decision.cutoffReached": "已達閾值",
+  "wanted.decision.properForOldFile": "現有檔案過舊，不替換為 PROPER",
+  "wanted.decision.queuedBetterOrEqual": "正在下載同等或更好的版本",
+  "wanted.decision.protocolDisabled": "協議已被延遲配置停用",
+  "wanted.decision.downloadSourceGone": "索引器已不再提供",
+  "wanted.decision.repackGroupMismatch": "來自其他小組的 REPACK",
+  "wanted.decision.movieAvailabilityBlocked": "等待電影可用",
+  "wanted.decision.subtitlesOnly": "只有字幕，沒有影片",
+  "wanted.decision.animeNumberingAmbiguous": "單集編號不明確",
   "wanted.decision.queuedItemBlocksUpgrade": "等待目前的下載",
   "wanted.decision.acceptInitial": "接受首次結果",
   "wanted.decision.acceptUpgrade": "接受升級",
@@ -7011,7 +7046,7 @@ const zh_TW: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "僅將您媒體庫中條目的後設資料 ID（TMDB、TVDB、AniDB 等）傳送到 Scryer 後設資料閘道器，讓發現頁可以推薦與您擁有的內容相似的條目。",
   "setup.privacyDiscoveryIsNot":
-    "這些資料以匿名方式處理，不會被保存。閘道器只在產生推薦期間保留資料，之後即刪除。資料絕不包含個人識別資訊。",
+    "觀看資料絕不會傳送到閘道器：你和你的使用者觀看的內容只保留在你的伺服器上。媒體庫資料以匿名方式處理，不會被保存。閘道器只在產生推薦期間保留資料，之後即刪除。資料絕不包含個人識別資訊。",
   "setup.privacySrrdbIs":
     "當來自 SABnzbd 或 NZBGet 的下載檔名被混淆時，Scryer 會將每個影片檔案的校驗和與大小傳送到 srrdb.com，以查詢其真實名稱。",
   "setup.privacySrrdbIsNot":
@@ -12391,6 +12426,8 @@ const zh_TW: LocaleDictionary = {
     "此外掛在此版本的 Scryer 上已被封鎖，因此無法測試。",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "此目標未編譯外掛 brotli 解壓縮功能。",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "此外掛內建於 Scryer，並隨 Scryer 一起更新。",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "這是內建的外掛；上傳本機建置前，請先解除安裝任何已下載的覆寫版本。",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -12836,24 +12873,14 @@ const zh_TW: LocaleDictionary = {
   "jobs.builtin.CustomJob.name": "自訂工作",
   "jobs.builtin.CustomJob.description": "依其自身排程執行使用者定義的指令碼。",
   "jobs.builtinText.Manual_only": "僅限手動",
-  "jobs.builtinText.Every_2_hours": "每 2 小時",
-  "jobs.builtinText.Every_6_hours": "每 6 小時",
-  "jobs.builtinText.Every_8_hours": "每 8 小時",
-  "jobs.builtinText.Every_12_hours": "每 12 小時",
-  "jobs.builtinText.Every_24_hours": "每 24 小時",
-  "jobs.builtinText.Every_15_minutes": "每 15 分鐘",
-  "jobs.builtinText.Every_hour": "每小時",
   "jobs.builtinText.Daily_at_configured_local_time": "每天於設定的本機時間",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "動態探索評估，每日保底執行",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "每 30 分鐘，主機本機時間 02:00–06:00",
+  "jobs.scheduleText.intervalInWindow": "{{interval}}，主機本機時間 {{start}}–{{end}}",
   "jobs.builtinText.Re_evaluated_during_RSS_sync": "於 RSS 同步期間重新評估",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "由排程器依索引器調節（目標 15 分鐘）",
+  "jobs.scheduleText.indexerPaced": "由排程器依索引器調節（目標 {{minutes}} 分鐘）",
   "jobs.builtinText.Based_on_subtitle_settings_interval": "依字幕設定的間隔",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "依疊加層同步設定，主機本機時間 03:00–09:00",
+  "jobs.scheduleText.overlaySettings": "依疊加層同步設定，主機本機時間 {{start}}–{{end}}",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待待處理的圖片。",
   "providerConfig.Known_provider": "已知提供者",
@@ -12945,6 +12972,9 @@ const zh_TW: LocaleDictionary = {
     "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待夜間時段。",
   "jobs.artworkWait.scan":
     "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待媒體庫掃描。",
+  "jobs.artworkWait.retry": "編碼待處理的圖片。「立即執行」會略過夜間時段限制。工作發生錯誤後，正在等待一分鐘以重試。",
+  "jobs.artworkWait.repeatedErrors":
+    "編碼待處理的圖片。「立即執行」會略過夜間時段限制。工作多次發生錯誤後，正在等待下一個時段或新的圖片。",
   "auth.mfaVerify": "驗證",
   "auth.mfaVerifying": "正在驗證",
   "oauth.authorizeClient": "授權 {{name}}",
@@ -13270,6 +13300,8 @@ const zh_TW: LocaleDictionary = {
   "uiText.line": "行",
   "uiText.streamLive": "即時",
   "uiText.streamDisconnected": "已中斷連線",
+  "uiText.liveTailNotice":
+    "即時模式正在顯示 {{buffered}} 筆已緩衝記錄中的最新 {{shown}} 行。暫停或篩選即可查看更多歷史記錄。",
   "uiText.shown": "已顯示 ·",
   "uiText.matching": "符合",
   "uiText.noLogsAvailableYet": "尚無可用的記錄。",

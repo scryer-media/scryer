@@ -3121,6 +3121,8 @@ const uk: LocaleDictionary = {
     "Цей плагін заблоковано для цієї версії Scryer, тож його не можна перевірити.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Розпакування brotli для плагінів не скомпільовано в цю ціль.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Цей плагін вбудовано в Scryer, і він оновлюється разом із ним.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Це вбудований плагін; видаліть будь-яке завантажене перевизначення, перш ніж надсилати локальну збірку.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5343,12 +5345,14 @@ const uk: LocaleDictionary = {
   "discovery.studio": "Студія",
   "discovery.section.newOnStreaming": "Нове на стримінгу",
   "discovery.section.newOnPhysical": "Нове на Blu-ray",
-  "discovery.section.allTimeFavorites": "Улюблене всіх часів",
+  "discovery.section.streamingFavorites": "Улюблене на стримінгу",
   "discovery.section.rightNow": "Просто зараз",
   "discovery.section.fromYourTaste": "За вашим смаком",
+  "discovery.section.becauseYouWatched": "Бо ви переглянули «{{title}}»",
   "discovery.section.fromYourWatchlist": "З вашого списку перегляду",
   "discovery.section.almostComplete": "Майже повні",
   "discovery.section.nextAnimeSeason": "Наступний сезон аніме",
+  "discovery.section.mostAnticipatedAnime": "Найочікуваніші аніме",
   "discovery.section.popularInAnime": "Популярне в аніме",
   "discovery.section.thisSeasonInAnime": "Аніме цього сезону",
   "discovery.section.comingSoonMovies": "Незабаром: фільми",
@@ -5370,6 +5374,24 @@ const uk: LocaleDictionary = {
   "discovery.topReason.curated": "Добірка",
   "discovery.hiddenTitles": "Приховані тайтли",
   "discovery.showHidden": "Показати приховані",
+  "discovery.dismissedToast": "«{{name}}» більше не пропонуватиметься вам.",
+  "discovery.undo": "Скасувати",
+  "discovery.dismissFailed": "Не вдалося приховати тайтл.",
+  "discovery.restore": "Відновити",
+  "discovery.restoreTitle": "Відновити: {{name}}",
+  "discovery.restoreAll": "Відновити всі",
+  "discovery.restoreFailed": "Не вдалося повернути тайтл.",
+  "discovery.hiddenTitlesDescription":
+    "Тайтли, які вас не цікавлять. Відновлений тайтл знову може бути запропонований.",
+  "discovery.hiddenTitlesEmpty": "Ви не приховали жодного тайтлу.",
+  "discovery.hiddenTitlesFailed": "Не вдалося завантажити приховані тайтли.",
+  "discovery.hideWatched": "Приховувати переглянуте",
+  "discovery.hideWatchedHelp":
+    "Фільми, додивлені на пов'язаному медіасервері, не потрапляють до ваших особистих рекомендацій.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Цього тайтлу більше немає в рекомендаціях.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Забагато тайтлів за раз. Спробуйте менше.",
   "discovery.updatePending": "Очікує оновлення",
   "discovery.updatePendingHint":
     "Нові зміни бібліотеки з'являться після наступної синхронізації.",
@@ -6660,7 +6682,7 @@ const uk: LocaleDictionary = {
     "Експериментальні функції можуть змінитися будь-коли без попередження. Ми докладаємо зусиль, щоб зберегти сумісність із попередніми змінами, але не можемо цього гарантувати.",
   "settings.personalizedDiscoveryLabel": "Персоналізовані рекомендації",
   "settings.personalizedDiscoveryHelp":
-    "Надсилає зведення вашої бібліотеки до шлюзу метаданих, щоб «Рекомендації» могли пропонувати тайтли на основі того, що у вас є. Вимкніть, щоб «Рекомендації» використовували лише публічні стрічки.",
+    "Надсилає зведення вашої бібліотеки до шлюзу метаданих, щоб «Рекомендації» могли пропонувати тайтли на основі того, що у вас є. Дані про перегляди НЕ надсилаються до шлюзу: те, що дивитеся ви та ваші користувачі, залишається на вашому сервері. Вимкніть, щоб «Рекомендації» використовували лише публічні стрічки.",
   "settings.hiddenSubsystemsLabel": "Функції",
   "settings.hiddenSubsystemsHelp":
     "Вимкніть функцію, якою тут ніхто не користується, і вона зникне з меню та пошуку в усіх. Змінюється лише те, що показується: усе вже налаштоване працює далі, і нічого не видаляється.",
@@ -10394,6 +10416,25 @@ const uk: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Покращення відхилено",
   "wanted.decision.pendingDelay": "Очікує затримки",
   "wanted.decision.alreadyActive": "Уже активний",
+  "wanted.decision.parseAmbiguous": "Неоднозначна назва релізу",
+  "wanted.decision.parseUnparseable": "Назву релізу не розпізнано",
+  "wanted.decision.numberingPackUnresolved":
+    "Незрозуміло, які епізоди в пакеті",
+  "wanted.decision.episodeNotMonitored": "Епізод не відстежується",
+  "wanted.decision.acquisitionPaused": "Отримання призупинено",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Не вдалося перевірити стан отримання",
+  "wanted.decision.negativeScore": "Від'ємна оцінка",
+  "wanted.decision.cutoffReached": "Цільовий рівень досягнуто",
+  "wanted.decision.properForOldFile": "Наявний файл застарий для PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Завантажується рівноцінний або кращий реліз",
+  "wanted.decision.protocolDisabled": "Протокол вимкнено профілем затримки",
+  "wanted.decision.downloadSourceGone": "Більше немає в індексаторі",
+  "wanted.decision.repackGroupMismatch": "REPACK від іншої групи",
+  "wanted.decision.movieAvailabilityBlocked": "Очікування доступності фільму",
+  "wanted.decision.subtitlesOnly": "Лише субтитри, без відео",
+  "wanted.decision.animeNumberingAmbiguous": "Неоднозначна нумерація епізодів",
   "wanted.decision.queuedItemBlocksUpgrade":
     "Очікування поточного завантаження",
   "wanted.decision.acceptInitial": "Прийняти перший",
@@ -10610,7 +10651,7 @@ const uk: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Надсилає до шлюзу метаданих Scryer лише ідентифікатори метаданих (TMDB, TVDB, AniDB тощо) тайтлів у ваших бібліотеках, щоб «Рекомендації» могли пропонувати тайтли, схожі на ті, що у вас є.",
   "setup.privacyDiscoveryIsNot":
-    "Дані обробляються анонімно й не зберігаються. Шлюз тримає їх лише поки складає ваші рекомендації, а потім видаляє. Вони ніколи не містять персональних даних, що ідентифікують особу.",
+    "Дані про перегляди НЕ надсилаються до шлюзу: те, що дивитеся ви та ваші користувачі, залишається на вашому сервері. Дані бібліотеки обробляються анонімно й не зберігаються. Шлюз тримає їх лише поки складає ваші рекомендації, а потім видаляє. Вони ніколи не містять персональних даних, що ідентифікують особу.",
   "setup.privacySrrdbIs":
     "Якщо завантаження з SABnzbd або NZBGet має обфусковані назви файлів, Scryer надсилає контрольну суму й розмір кожного відеофайлу на srrdb.com, щоб дізнатися його справжню назву.",
   "setup.privacySrrdbIsNot":
@@ -14803,6 +14844,8 @@ const uk: LocaleDictionary = {
   "uiText.line": "Рядок",
   "uiText.streamLive": "Наживо",
   "uiText.streamDisconnected": "Відключено",
+  "uiText.liveTailNotice":
+    "У режимі наживо показано останні рядки ({{shown}}) із записів у буфері ({{buffered}}). Призупиніть або застосуйте фільтр, щоб переглянути більше історії.",
   "uiText.shown": "показано ·",
   "uiText.matching": "збігаються",
   "uiText.noLogsAvailableYet": "Журналів ще немає.",
@@ -15144,27 +15187,20 @@ const uk: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Запускати визначений користувачем скрипт за власним розкладом.",
   "jobs.builtinText.Manual_only": "Лише вручну",
-  "jobs.builtinText.Every_2_hours": "Кожні 2 години",
-  "jobs.builtinText.Every_6_hours": "Кожні 6 годин",
-  "jobs.builtinText.Every_8_hours": "Кожні 8 годин",
-  "jobs.builtinText.Every_12_hours": "Кожні 12 годин",
-  "jobs.builtinText.Every_24_hours": "Кожні 24 години",
-  "jobs.builtinText.Every_15_minutes": "Кожні 15 хвилин",
-  "jobs.builtinText.Every_hour": "Щогодини",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Щодня в налаштований місцевий час",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Динамічне оцінювання рекомендацій із щоденним резервним запуском",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Кожні 30 хвилин, 02:00–06:00 за місцевим часом хоста",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} за місцевим часом хоста",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Повторно оцінюється під час синхронізації RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Темп планувальника для кожного індексатора (ціль — 15 хвилин)",
+  "jobs.scheduleText.indexerPaced":
+    "Темп планувальника для кожного індексатора (ціль — {{minutes}} хвилин)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "За інтервалом із налаштувань субтитрів",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "За налаштуваннями синхронізації оверлеїв, 03:00–09:00 за місцевим часом хоста",
+  "jobs.scheduleText.overlaySettings":
+    "За налаштуваннями синхронізації оверлеїв, {{start}}–{{end}} за місцевим часом хоста",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Кодувати зображення в очікуванні. «Запустити зараз» обходить нічне вікно. Очікування зображень.",
   "providerConfig.Known_provider": "Відомий постачальник",
@@ -15257,6 +15293,10 @@ const uk: LocaleDictionary = {
     "Кодувати зображення в очікуванні. «Запустити зараз» обходить нічне вікно. Очікування нічного вікна.",
   "jobs.artworkWait.scan":
     "Кодувати зображення в очікуванні. «Запустити зараз» обходить нічне вікно. Очікування сканування бібліотек.",
+  "jobs.artworkWait.retry":
+    "Кодувати зображення в очікуванні. «Запустити зараз» обходить нічне вікно. Очікування хвилини перед повторною спробою після помилки завдання.",
+  "jobs.artworkWait.repeatedErrors":
+    "Кодувати зображення в очікуванні. «Запустити зараз» обходить нічне вікно. Очікування наступного вікна або нових зображень після повторних помилок завдання.",
   "auth.mfaVerify": "Підтвердити",
   "auth.mfaVerifying": "Перевірка",
   "oauth.authorizeClient": "Авторизувати {{name}}",

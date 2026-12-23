@@ -703,6 +703,11 @@ pub struct DiscoveryTitle {
     pub matched_subject_titles: Vec<String>,
     #[serde(default)]
     pub matched_subject_count: i32,
+    /// How close this title is to each title of `matched_subject_keys`, by
+    /// position, from 0 to 1. Only the context snapshot and context changes
+    /// documents request it. Null when the gateway did not measure it.
+    #[serde(default)]
+    pub matched_subject_closeness: Option<Vec<f64>>,
     pub tmdb_collection_id: Option<i32>,
     #[serde(default)]
     pub tmdb_collection_name: String,

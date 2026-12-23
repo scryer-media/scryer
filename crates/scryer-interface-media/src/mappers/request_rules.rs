@@ -20,7 +20,8 @@
 use super::*;
 
 use scryer_application::request_rules::{
-    MediaRequestPolicyFacts, RequestRuleDecisionView, RequestRulePreviewResult as AppPreviewResult,
+    MediaRequestPolicyFacts, RequestFallback, RequestHoldReason, RequestReasonOrigin,
+    RequestRuleDecisionView, RequestRulePreviewResult as AppPreviewResult,
     RequestRuleSetDetail as AppRuleSetDetail, snapshot_age_rating, us_certification_label,
 };
 use scryer_application::{MediaRequestMetadataSnapshot, RequestPreflight};
@@ -48,6 +49,77 @@ pub fn request_decision_outcome_value(
         RequestDecisionOutcome::AutoApprove => RequestDecisionOutcomeValue::AutoApprove,
         RequestDecisionOutcome::ManualReview => RequestDecisionOutcomeValue::ManualReview,
         RequestDecisionOutcome::Deny => RequestDecisionOutcomeValue::Deny,
+    }
+}
+
+fn request_hold_reason_value(value: RequestHoldReason) -> RequestHoldReasonValue {
+    match value {
+        RequestHoldReason::MetadataUnavailable => RequestHoldReasonValue::MetadataUnavailable,
+        RequestHoldReason::NotYetCollected => RequestHoldReasonValue::NotYetCollected,
+        RequestHoldReason::CatalogUnavailable => RequestHoldReasonValue::CatalogUnavailable,
+        RequestHoldReason::RequesterTitlesUnavailable => {
+            RequestHoldReasonValue::RequesterTitlesUnavailable
+        }
+        RequestHoldReason::RequestHistoryUnavailable => {
+            RequestHoldReasonValue::RequestHistoryUnavailable
+        }
+        RequestHoldReason::LifecycleClaimsUnavailable => {
+            RequestHoldReasonValue::LifecycleClaimsUnavailable
+        }
+        RequestHoldReason::QualityProfileUnavailable => {
+            RequestHoldReasonValue::QualityProfileUnavailable
+        }
+        RequestHoldReason::WatchlistNotSynced => RequestHoldReasonValue::WatchlistNotSynced,
+        RequestHoldReason::WatchlistStale => RequestHoldReasonValue::WatchlistStale,
+        RequestHoldReason::ListStoreUnreadable => RequestHoldReasonValue::ListStoreUnreadable,
+        RequestHoldReason::ListExclusionsUnavailable => {
+            RequestHoldReasonValue::ListExclusionsUnavailable
+        }
+        RequestHoldReason::StorageRootUnavailable => RequestHoldReasonValue::StorageRootUnavailable,
+        RequestHoldReason::StorageNotSampled => RequestHoldReasonValue::StorageNotSampled,
+        RequestHoldReason::StorageSampleStale => RequestHoldReasonValue::StorageSampleStale,
+        RequestHoldReason::StorageCapacityUnavailable => {
+            RequestHoldReasonValue::StorageCapacityUnavailable
+        }
+    }
+}
+
+fn request_fallback_value(value: RequestFallback) -> RequestFallbackValue {
+    match value {
+        RequestFallback::RuleManual => RequestFallbackValue::RuleManual,
+        RequestFallback::Held => RequestFallbackValue::Held,
+        RequestFallback::Error => RequestFallbackValue::Error,
+        RequestFallback::NoRuleMatched => RequestFallbackValue::NoRuleMatched,
+        RequestFallback::LibraryPermission => RequestFallbackValue::LibraryPermission,
+        RequestFallback::ShapingConflict => RequestFallbackValue::ShapingConflict,
+        RequestFallback::ShapingInvalid => RequestFallbackValue::ShapingInvalid,
+        RequestFallback::ReportConflict => RequestFallbackValue::ReportConflict,
+    }
+}
+
+/// The typed form of a recorded fallback code, unknown ones left out.
+fn request_fallback(code: Option<&str>) -> Option<RequestFallbackValue> {
+    code.and_then(RequestFallback::parse)
+        .map(request_fallback_value)
+}
+
+fn request_reason(
+    code: String,
+    origin: RequestReasonOrigin,
+    rule_name: String,
+) -> RequestPreflightReason {
+    let (kind, hold_reason) = match origin {
+        RequestReasonOrigin::Rule => (RequestReasonKindValue::Rule, None),
+        RequestReasonOrigin::Hold(reason) => (
+            RequestReasonKindValue::Hold,
+            reason.map(request_hold_reason_value),
+        ),
+    };
+    RequestPreflightReason {
+        code,
+        kind,
+        hold_reason,
+        rule_name,
     }
 }
 
@@ -380,9 +452,12 @@ fn reasons_from_votes(votes: &[RequestRuleVote]) -> Vec<RequestPreflightReason> 
     votes
         .iter()
         .flat_map(|vote| {
-            vote.reason_codes.iter().map(|code| RequestPreflightReason {
-                code: code.clone(),
-                rule_name: vote.rule_set_name.clone(),
+            vote.reason_codes.iter().map(|code| {
+                request_reason(
+                    code.clone(),
+                    RequestReasonOrigin::of(code, vote.held),
+                    vote.rule_set_name.clone(),
+                )
             })
         })
         .collect()
@@ -408,6 +483,7 @@ pub fn from_request_rule_decision(
         evaluated_at: record.evaluated_at,
         effective_outcome: request_decision_outcome_value(record.effective_outcome),
         policy_outcome: request_decision_outcome_value(record.policy_outcome),
+        fallback: request_fallback(record.fallback_reason.as_deref()),
         fallback_reason: record.fallback_reason,
         votes: if redacted { Vec::new() } else { votes },
         reasons,
@@ -464,10 +540,7 @@ pub fn from_request_rule_preview_result(
     let reasons: Vec<RequestPreflightReason> = result
         .reasons
         .iter()
-        .map(|reason| RequestPreflightReason {
-            code: reason.code.clone(),
-            rule_name: reason.rule_name.clone(),
-        })
+        .map(|reason| request_reason(reason.code.clone(), reason.origin, reason.rule_name.clone()))
         .collect();
     let vote = RequestRuleVote {
         rule_set_id: ID::from(result.rule_set_id.clone()),
@@ -496,6 +569,7 @@ pub fn from_request_rule_preview_result(
             evaluated_at: result.evaluated_at,
             effective_outcome: outcome,
             policy_outcome: outcome,
+            fallback: request_fallback(fallback_reason.as_deref()),
             fallback_reason,
             votes: vec![vote],
             reasons,
@@ -536,13 +610,11 @@ pub fn from_request_preflight(preflight: RequestPreflight) -> RequestPreflightPa
         reasons: preflight
             .reasons
             .into_iter()
-            .map(|reason| RequestPreflightReason {
-                code: reason.code,
-                rule_name: reason.rule_name,
-            })
+            .map(|reason| request_reason(reason.code, reason.origin, reason.rule_name))
             .collect(),
         tags: preflight.tags,
         metadata_partial: preflight.metadata_partial,
+        fallback: request_fallback(preflight.fallback_reason.as_deref()),
         fallback_reason: preflight.fallback_reason,
         // The requester's own surface: values and conflicts, never a
         // notification.
@@ -847,6 +919,66 @@ mod tests {
         assert_eq!(redacted.reasons[0].rule_name, "Family ratings only");
         assert_eq!(redacted.tags, vec!["kids".to_string()]);
         assert_eq!(redacted.policy_outcome, RequestDecisionOutcomeValue::Deny);
+    }
+
+    #[test]
+    fn a_reason_says_who_wrote_it_and_what_scryer_could_not_read() {
+        // The author's rule and Scryer's hold carry the same text; only the
+        // vote's own flag tells them apart.
+        let decision = from_request_rule_decision(
+            record(
+                r#"[
+                {"rule_set_id":"a","rule_set_name":"Author","vote":"manual","held":false,
+                 "reason_codes":["storage_not_sampled","adult_content"]},
+                {"rule_set_id":"b","rule_set_name":"Held","vote":"manual","held":true,
+                 "reason_codes":["storage_not_sampled","retired_code"]}
+            ]"#,
+            ),
+            true,
+        );
+        let reasons: Vec<_> = decision
+            .reasons
+            .iter()
+            .map(|reason| (reason.code.as_str(), reason.kind, reason.hold_reason))
+            .collect();
+        assert_eq!(
+            reasons,
+            vec![
+                ("storage_not_sampled", RequestReasonKindValue::Rule, None),
+                ("adult_content", RequestReasonKindValue::Rule, None),
+                (
+                    "storage_not_sampled",
+                    RequestReasonKindValue::Hold,
+                    Some(RequestHoldReasonValue::StorageNotSampled)
+                ),
+                ("retired_code", RequestReasonKindValue::Hold, None),
+            ]
+        );
+    }
+
+    /// Every typed value is the stored code in the API's spelling, so a client
+    /// may read either one.
+    #[test]
+    fn typed_request_codes_are_the_stored_codes_in_capitals() {
+        fn name<T: async_graphql::resolver_utils::EnumType>(value: T) -> String {
+            match async_graphql::resolver_utils::enum_value(value) {
+                async_graphql::Value::Enum(name) => name.to_string(),
+                other => panic!("not an enum: {other}"),
+            }
+        }
+        for reason in RequestHoldReason::ALL {
+            assert_eq!(RequestHoldReason::parse(reason.as_str()), Some(reason));
+            assert_eq!(
+                name(request_hold_reason_value(reason)),
+                reason.as_str().to_uppercase()
+            );
+        }
+        for code in scryer_application::ALL_FALLBACKS {
+            let value = request_fallback(Some(code)).expect("a known fallback");
+            assert_eq!(name(value), code.to_uppercase());
+        }
+        assert_eq!(request_fallback(Some("something_newer")), None);
+        assert_eq!(request_fallback(None), None);
     }
 
     #[test]

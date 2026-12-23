@@ -2238,6 +2238,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // What a file delete does to monitoring adds two enums: 1405.
     // An installed rule pack rule's media types add
     // TrackedRulePackFacetScopeInput: 1406.
+    // The title a discovery section is named after adds
+    // DiscoverySectionSeedPayload: 1407.
     for name in [
         "LibraryMediaFileConnectionPayload",
         "LibraryMediaFileRowPayload",
@@ -2260,57 +2262,63 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // DiscoveryRankComponentPayload, DiscoveryRankComponentKindValue,
     // DiscoveryRankComponentSourceValue and DiscoveryTopReasonValue: 1410.
     // Typed anime settings add AnimeMediaTypeValue and AnimeStatusValue: 1412.
+    // Typed job schedules add JobScheduleWindowPayload, JobHostClockPayload,
+    // JobScheduleBasisValue and JobWaitReasonValue: 1416.
+    // Typed request reasons add RequestReasonKindValue, RequestHoldReasonValue
+    // and RequestFallbackValue: 1419.
+    // ReleaseDecisionCodeValue: 1420.
+    // Discovery dismissals and section seeds, counted from the schema file: 1426.
     // Optical disc import adds OpticalSettings, OpticalDrive,
     // UpdateOpticalSettingsInput, OpticalDriveState and OpticalDiscFormat:
-    // 1417. Reading optical imports adds four objects (OpticalImport,
+    // 1431. Reading optical imports adds four objects (OpticalImport,
     // OpticalImportConnection, OpticalDiscTitleConnection,
     // OpticalReaderTried) and five enums (OpticalImportState,
     // OpticalReadPhase, OpticalSelectionPhase, OpticalReaderKind,
-    // OpticalDiscType): 1426. Key files and worker reading add three objects
+    // OpticalDiscType): 1440. Key files and worker reading add three objects
     // (OpticalKeyFile, OpticalWorker, OpticalWorkerReader) and two enums
-    // (OpticalWorkerReading, OpticalReaderMissing): 1431. The disc menu and
-    // previews add eleven objects, six enums and four inputs: 1452. An
+    // (OpticalWorkerReading, OpticalReaderMissing): 1445. The disc menu and
+    // previews add eleven objects, six enums and four inputs: 1466. An
     // import's chosen titles add OpticalImportTitle, OpticalImportTitleState
-    // and OpticalSelectedTitleInput: 1455. A copying title's progress adds
-    // OpticalImportTitleProgress: 1456. A preview file's ticket adds
-    // OpticalPreviewTicket: 1457. A disc title made of one play item names
-    // its playlist with ManualImportDiscTitlePartPayload: 1458. Episode
+    // and OpticalSelectedTitleInput: 1469. A copying title's progress adds
+    // OpticalImportTitleProgress: 1470. A preview file's ticket adds
+    // OpticalPreviewTicket: 1471. A disc title made of one play item names
+    // its playlist with ManualImportDiscTitlePartPayload: 1472. Episode
     // suggestions add OpticalEpisodeSuggestion,
     // OpticalEpisodeSuggestionConnection and OpticalEpisodeSuggestionStatus:
-    // 1461. A transcode record names what its field samples found with
-    // TranscodeRecordFields: 1462. The managed transcode worker adds
-    // TranscodeManagedWorker: 1463. What a disc read ended with adds
+    // 1475. A transcode record names what its field samples found with
+    // TranscodeRecordFields: 1476. The managed transcode worker adds
+    // TranscodeManagedWorker: 1477. What a disc read ended with adds
     // OpticalReadCause, OpticalReadCauseKind, OpticalUploadStage,
-    // OpticalUploadFaultKind, OpticalDiscRelease and OpticalEjectCode: 1469.
+    // OpticalUploadFaultKind, OpticalDiscRelease and OpticalEjectCode: 1483.
     // Reading chosen titles adds OpticalCopyChoices, OpticalTitleNotOffered,
-    // OpticalCopyMode, OpticalTitleScan and OpticalTitleReason: 1474. Why
-    // Scryer did not take a file adds OpticalUploadRefusal: 1475. A key file
-    // without a record adds OpticalKeyFileState: 1476. Where a MakeMKV
-    // registration comes from adds OpticalReaderRegistration: 1477. Whether a
-    // disc's reader still reads it adds OpticalReaderPhase: 1478. Whether a
+    // OpticalCopyMode, OpticalTitleScan and OpticalTitleReason: 1488. Why
+    // Scryer did not take a file adds OpticalUploadRefusal: 1489. A key file
+    // without a record adds OpticalKeyFileState: 1490. Where a MakeMKV
+    // registration comes from adds OpticalReaderRegistration: 1491. Whether a
+    // disc's reader still reads it adds OpticalReaderPhase: 1492. Whether a
     // disc title can be previewed yet adds OpticalPreviewAvailability and
-    // OpticalTitlePreviewAvailability: 1480. What a DVD's navigation warns
-    // of adds MediaDvdNavigationWarningValue: 1481. A transcode worker's
+    // OpticalTitlePreviewAvailability: 1494. What a DVD's navigation warns
+    // of adds MediaDvdNavigationWarningValue: 1495. A transcode worker's
     // schedule adds TranscodeWorkerSchedule, TranscodeWorkerScheduleInput and
-    // TranscodeWorkerScheduleModeValue: 1484. Suggestions from a menu's text
-    // add OpticalEpisodeSuggestionSource and OpticalMenuTextStatus: 1486. Where a
-    // menu came from adds OpticalMenuOrigin and OpticalMenuFetch: 1488. Answers given
+    // TranscodeWorkerScheduleModeValue: 1498. Suggestions from a menu's text
+    // add OpticalEpisodeSuggestionSource and OpticalMenuTextStatus: 1500. Where a
+    // menu came from adds OpticalMenuOrigin and OpticalMenuFetch: 1502. Answers given
     // before a disc is read, the check of its start and the counts of its
     // titles add four objects, one input and two enums (listed with the
-    // counts below): 1495. A disc read tried again adds OpticalReadAttempts
-    // and OpticalReadFailure: 1497. How far a disc import has come adds
+    // counts below): 1509. A disc read tried again adds OpticalReadAttempts
+    // and OpticalReadFailure: 1511. How far a disc import has come adds
     // OpticalImportProgress, OpticalImportStageCount,
     // OpticalImportProgressState and OpticalTitleStage, and
-    // OpticalImportTitleCount is gone: 1500. The transcode queue at a glance
+    // OpticalImportTitleCount is gone: 1514. The transcode queue at a glance
     // adds five objects, TranscodeJobStage and TranscodeWaitingFor (listed
-    // with the counts below): 1507. Where a read leaves its disc adds
-    // OpticalDiscPlace and OpticalUploadReason: 1509. A disc title made of a
+    // with the counts below): 1521. Where a read leaves its disc adds
+    // OpticalDiscPlace and OpticalUploadReason: 1523. A disc title made of a
     // run of another title's chapters adds OpticalChapterRangePayload,
     // OpticalTitleChapterPayload, OpticalTitlePiecesInput, OpticalPieceOrigin,
-    // OpticalChapterCut and OpticalSplitStatus: 1515.
+    // OpticalChapterCut and OpticalSplitStatus: 1529.
     assert_eq!(
         public_types.len(),
-        1515,
+        1529,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2482,48 +2490,54 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The media file page and the chosen files delete: 729->736.
     // DiscoveryRankComponentPayload: 736->737.
     assert!(public_type_names.contains(&"DiscoveryRankComponentPayload"));
-    // OpticalSettings and OpticalDrive: 737->739.
-    // The optical import objects: 739->743.
+    // The title a discovery section is named after: 736->737.
+    // JobScheduleWindowPayload and JobHostClockPayload: 737->739.
+    assert!(public_type_names.contains(&"JobScheduleWindowPayload"));
+    assert!(public_type_names.contains(&"JobHostClockPayload"));
+    // Discovery dismissals and section seeds, counted from the schema file:
+    // 739->744.
+    // OpticalSettings and OpticalDrive: 744->746.
+    // The optical import objects: 746->750.
     assert!(public_type_names.contains(&"OpticalImport"));
-    // OpticalKeyFile, OpticalWorker and OpticalWorkerReader: 743->746.
+    // OpticalKeyFile, OpticalWorker and OpticalWorkerReader: 750->753.
     assert!(public_type_names.contains(&"OpticalWorkerReader"));
     // The disc menu (OpticalDiscMenu, OpticalMenuPage, OpticalMenuButton,
     // OpticalMenuButtonRef, OpticalMenuTitleButtons, OpticalMenuPicture,
     // OpticalMenuRect, OpticalMenuTarget, OpticalMenuResolvedTarget) and
-    // previews (OpticalPreview, OpticalPreviewFile): 746->757.
+    // previews (OpticalPreview, OpticalPreviewFile): 753->764.
     assert!(public_type_names.contains(&"OpticalDiscMenu"));
-    // OpticalImportTitle: 757->758.
+    // OpticalImportTitle: 764->765.
     assert!(public_type_names.contains(&"OpticalImportTitle"));
-    // OpticalImportTitleProgress: 758->759.
+    // OpticalImportTitleProgress: 765->766.
     assert!(public_type_names.contains(&"OpticalImportTitleProgress"));
-    // OpticalPreviewTicket: 759->760.
+    // OpticalPreviewTicket: 766->767.
     assert!(public_type_names.contains(&"OpticalPreviewTicket"));
-    // ManualImportDiscTitlePartPayload: 760->761.
+    // ManualImportDiscTitlePartPayload: 767->768.
     assert!(public_type_names.contains(&"ManualImportDiscTitlePartPayload"));
     // OpticalEpisodeSuggestion and OpticalEpisodeSuggestionConnection:
-    // 761->763.
+    // 768->770.
     assert!(public_type_names.contains(&"OpticalEpisodeSuggestionConnection"));
-    // TranscodeManagedWorker: 763->764.
+    // TranscodeManagedWorker: 770->771.
     assert!(public_type_names.contains(&"TranscodeManagedWorker"));
     // OpticalReadCause, OpticalCopyChoices and OpticalTitleNotOffered:
-    // 764->767.
+    // 771->774.
     assert!(public_type_names.contains(&"OpticalReadCause"));
-    // OpticalTitlePreviewAvailability: 767->768.
-    // TranscodeWorkerSchedule: 768->769.
+    // OpticalTitlePreviewAvailability: 774->775.
+    // TranscodeWorkerSchedule: 775->776.
     assert!(public_type_names.contains(&"TranscodeWorkerSchedule"));
     // OpticalImportAnswers, OpticalStartWarning and OpticalStartCheck:
-    // 769->772.
-    // OpticalReadAttempts: 772->773.
+    // 776->779.
+    // OpticalReadAttempts: 779->780.
     assert!(public_type_names.contains(&"OpticalReadAttempts"));
-    // OpticalImportProgress and OpticalImportStageCount: 773->775.
+    // OpticalImportProgress and OpticalImportStageCount: 780->782.
     assert!(public_type_names.contains(&"OpticalImportProgress"));
     // TranscodeSummary, TranscodeJobCounts, TranscodeWaitingCount,
-    // RunningTranscodeJob and TranscodeWorkerCounts: 775->780.
+    // RunningTranscodeJob and TranscodeWorkerCounts: 782->787.
     assert!(public_type_names.contains(&"TranscodeSummary"));
-    // OpticalChapterRangePayload and OpticalTitleChapterPayload: 780->782.
+    // OpticalChapterRangePayload and OpticalTitleChapterPayload: 787->789.
     assert!(public_type_names.contains(&"OpticalChapterRangePayload"));
     assert!(public_type_names.contains(&"OpticalTitleChapterPayload"));
-    assert_eq!(kind_count("OBJECT"), 782);
+    assert_eq!(kind_count("OBJECT"), 789);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2573,16 +2587,17 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The chosen files delete and its preview: 327->329.
     // TrackedRulePackFacetScopeInput: 329->330.
     assert!(public_type_names.contains(&"TrackedRulePackFacetScopeInput"));
-    // UpdateOpticalSettingsInput: 330->331. Asking for a disc preview adds
+    // One discovery input, counted from the schema file: 330->331.
+    // UpdateOpticalSettingsInput: 331->332. Asking for a disc preview adds
     // OpticalPreviewRequestInput, OpticalBackgroundPreviewInput,
-    // OpticalTitlePreviewInput and OpticalClipPreviewInput: 331->335.
-    // OpticalSelectedTitleInput: 335->336.
-    // TranscodeWorkerScheduleInput: 336->337.
+    // OpticalTitlePreviewInput and OpticalClipPreviewInput: 332->336.
+    // OpticalSelectedTitleInput: 336->337.
+    // TranscodeWorkerScheduleInput: 337->338.
     assert!(public_type_names.contains(&"TranscodeWorkerScheduleInput"));
-    // OpticalImportAnswersInput: 337->338.
-    // OpticalTitlePiecesInput: 338->339.
+    // OpticalImportAnswersInput: 338->339.
+    // OpticalTitlePiecesInput: 339->340.
     assert!(public_type_names.contains(&"OpticalTitlePiecesInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 339);
+    assert_eq!(kind_count("INPUT_OBJECT"), 340);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2677,41 +2692,50 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"DiscoveryTopReasonValue"));
     // AnimeMediaTypeValue and AnimeStatusValue: 331->333.
     assert!(public_type_names.contains(&"AnimeStatusValue"));
-    // OpticalDriveState and OpticalDiscFormat: 333->335.
-    // The optical import enums: 335->340.
-    // OpticalWorkerReading and OpticalReaderMissing: 340->342.
+    // JobScheduleBasisValue and JobWaitReasonValue: 333->335.
+    assert!(public_type_names.contains(&"JobScheduleBasisValue"));
+    assert!(public_type_names.contains(&"JobWaitReasonValue"));
+    // The request reason kind, hold reason and fallback: 335->338.
+    assert!(public_type_names.contains(&"RequestReasonKindValue"));
+    assert!(public_type_names.contains(&"RequestHoldReasonValue"));
+    assert!(public_type_names.contains(&"RequestFallbackValue"));
+    // ReleaseDecisionCodeValue: 338->339.
+    assert!(public_type_names.contains(&"ReleaseDecisionCodeValue"));
+    // OpticalDriveState and OpticalDiscFormat: 339->341.
+    // The optical import enums: 341->346.
+    // OpticalWorkerReading and OpticalReaderMissing: 346->348.
     // OpticalMenuStatus, OpticalMenuButtonState, OpticalMenuTargetKind,
     // OpticalMenuResolvedKind, OpticalPreviewKind and OpticalPreviewState:
-    // 342->348. OpticalImportTitleState: 348->349.
-    // OpticalEpisodeSuggestionStatus: 349->350. TranscodeRecordFields:
-    // 350->351. OpticalDiscRelease, OpticalEjectCode, OpticalReadCauseKind,
-    // OpticalUploadStage and OpticalUploadFaultKind: 351->356.
-    // OpticalCopyMode, OpticalTitleScan and OpticalTitleReason: 356->359.
-    // OpticalUploadRefusal and OpticalKeyFileState: 359->361.
-    // OpticalReaderRegistration: 361->362. OpticalReaderPhase: 362->363.
-    // OpticalPreviewAvailability: 363->364.
-    // MediaDvdNavigationWarningValue: 364->365.
-    // TranscodeWorkerScheduleModeValue: 365->366.
-    // OpticalEpisodeSuggestionSource and OpticalMenuTextStatus: 366->368.
-    // OpticalMenuOrigin and OpticalMenuFetch: 368->370.
+    // 348->354. OpticalImportTitleState: 354->355.
+    // OpticalEpisodeSuggestionStatus: 355->356. TranscodeRecordFields:
+    // 356->357. OpticalDiscRelease, OpticalEjectCode, OpticalReadCauseKind,
+    // OpticalUploadStage and OpticalUploadFaultKind: 357->362.
+    // OpticalCopyMode, OpticalTitleScan and OpticalTitleReason: 362->365.
+    // OpticalUploadRefusal and OpticalKeyFileState: 365->367.
+    // OpticalReaderRegistration: 367->368. OpticalReaderPhase: 368->369.
+    // OpticalPreviewAvailability: 369->370.
+    // MediaDvdNavigationWarningValue: 370->371.
+    // TranscodeWorkerScheduleModeValue: 371->372.
+    // OpticalEpisodeSuggestionSource and OpticalMenuTextStatus: 372->374.
+    // OpticalMenuOrigin and OpticalMenuFetch: 374->376.
     assert!(public_type_names.contains(&"OpticalMenuTextStatus"));
     assert!(public_type_names.contains(&"MediaDvdNavigationWarningValue"));
     assert!(public_type_names.contains(&"TranscodeWorkerScheduleModeValue"));
-    // OpticalExistingFiles and OpticalStartWarningKind: 370->372.
-    // OpticalReadFailure: 372->373.
+    // OpticalExistingFiles and OpticalStartWarningKind: 376->378.
+    // OpticalReadFailure: 378->379.
     assert!(public_type_names.contains(&"OpticalReadFailure"));
-    // OpticalImportProgressState and OpticalTitleStage: 373->375.
+    // OpticalImportProgressState and OpticalTitleStage: 379->381.
     assert!(public_type_names.contains(&"OpticalTitleStage"));
-    // TranscodeJobStage and TranscodeWaitingFor: 375->377.
+    // TranscodeJobStage and TranscodeWaitingFor: 381->383.
     assert!(public_type_names.contains(&"TranscodeJobStage"));
     assert!(public_type_names.contains(&"TranscodeWaitingFor"));
-    // OpticalDiscPlace and OpticalUploadReason: 377->379.
+    // OpticalDiscPlace and OpticalUploadReason: 383->385.
     assert!(public_type_names.contains(&"OpticalUploadReason"));
-    // OpticalPieceOrigin, OpticalChapterCut and OpticalSplitStatus: 379->382.
+    // OpticalPieceOrigin, OpticalChapterCut and OpticalSplitStatus: 385->388.
     assert!(public_type_names.contains(&"OpticalPieceOrigin"));
     assert!(public_type_names.contains(&"OpticalChapterCut"));
     assert!(public_type_names.contains(&"OpticalSplitStatus"));
-    assert_eq!(kind_count("ENUM"), 382);
+    assert_eq!(kind_count("ENUM"), 388);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

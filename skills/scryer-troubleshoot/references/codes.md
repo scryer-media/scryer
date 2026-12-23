@@ -19,6 +19,9 @@ settings**.
 
 ## Release decision codes (`decisionCode`, `summary.release_decisions.by_code`)
 
+A release decision's `decision` and a pending release's `lastDecision` give the
+same code as an enum, in capitals; null for a code outside the enum.
+
 Format: code: meaning → usual next look.
 
 - `eligible`: automatic search would grab it → if nothing grabbed: download

@@ -687,6 +687,9 @@ pub fn from_job_definition(definition: JobDefinition) -> JobDefinitionPayload {
         section: JobSectionValue::from_application(definition.section),
         manual_trigger_allowed: definition.manual_trigger_allowed,
         uses_library_scan_progress: definition.uses_library_scan_progress,
+        wait_reason: definition
+            .wait_reason
+            .map(JobWaitReasonValue::from_application),
         schedule: JobScheduleInfoPayload {
             kind: JobScheduleKindValue::from_application(definition.schedule.kind),
             description: definition.schedule.description,
@@ -698,6 +701,24 @@ pub fn from_job_definition(definition: JobDefinition) -> JobDefinitionPayload {
                 .schedule
                 .initial_delay_seconds
                 .map(|value| value as i32),
+            basis: definition
+                .schedule
+                .basis
+                .map(JobScheduleBasisValue::from_application),
+            window: definition
+                .schedule
+                .window
+                .map(|window| JobScheduleWindowPayload {
+                    start_time_local: format!("{:02}:00", window.start_hour),
+                    end_time_local: format!("{:02}:00", window.end_hour),
+                }),
+            host_clock: definition
+                .schedule
+                .host_clock
+                .map(|clock| JobHostClockPayload {
+                    now: clock.with_timezone(&chrono::Utc),
+                    utc_offset_minutes: clock.offset().local_minus_utc() / 60,
+                }),
             next_run_at: definition.schedule.next_run_at,
             last_idle_check_at: definition.schedule.last_idle_check_at,
             error_reason: definition.schedule.error_reason,
@@ -1484,5 +1505,37 @@ pub fn monitor_selection_from_input(
                     .collect(),
             })
             .collect(),
+    }
+}
+
+#[cfg(test)]
+mod job_definition_tests {
+    use super::*;
+    use scryer_application::{JobKey, JobWaitReason};
+
+    #[test]
+    fn a_job_schedule_reaches_the_api_as_typed_parts() {
+        let mut definition = JobDefinition::from_key(JobKey::ArtworkEncoding, None);
+        definition.wait_reason = Some(JobWaitReason::LibraryScans);
+        definition.schedule.host_clock =
+            chrono::DateTime::parse_from_rfc3339("2031-04-11T08:31:00-03:30").ok();
+
+        let payload = from_job_definition(definition);
+
+        assert_eq!(payload.wait_reason, Some(JobWaitReasonValue::LibraryScans));
+        assert_eq!(
+            payload.schedule.basis,
+            Some(JobScheduleBasisValue::DailyWindow)
+        );
+        assert_eq!(
+            payload.schedule.window,
+            Some(JobScheduleWindowPayload {
+                start_time_local: "03:00".into(),
+                end_time_local: "09:00".into(),
+            })
+        );
+        let clock = payload.schedule.host_clock.expect("host clock");
+        assert_eq!(clock.now.to_rfc3339(), "2031-04-11T12:01:00+00:00");
+        assert_eq!(clock.utc_offset_minutes, -210);
     }
 }

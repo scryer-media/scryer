@@ -18,11 +18,11 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
     for statement in [
         crate::release_migration::section("transcode_jobs"),
         // The read jobs of optical imports.
-        include_str!("../../../../scryer/src/db/migrations/0417_optical_read_jobs.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0422_optical_read_jobs.sql"),
         // The imports a disc import's titles join, as far as they read them.
         "CREATE TABLE imports (id TEXT PRIMARY KEY, result_json TEXT)",
         // The titles of disc imports, one open job per import and title.
-        include_str!("../../../../scryer/src/db/migrations/0419_disc_import_titles.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0424_disc_import_titles.sql"),
         // The runs' table, as far as a pruned job reaches it.
         "CREATE TABLE workflow_operations (id TEXT PRIMARY KEY, transcode_job_id TEXT)",
     ]

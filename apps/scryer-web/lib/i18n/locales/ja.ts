@@ -2635,6 +2635,8 @@ const ja: LocaleDictionary = {
     "このプラグインはこのバージョンの Scryer ではブロックされているため、テストできません。",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "プラグインの brotli 展開はこのターゲットに組み込まれていません。",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "このプラグインは Scryer に組み込まれており、Scryer と一緒に更新されます。",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "これは同梱プラグインです。ローカルビルドをアップロードする前に、ダウンロードした上書き版をアンインストールしてください。",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5095,7 +5097,7 @@ const ja: LocaleDictionary = {
   "discovery.studio": "スタジオ",
   "discovery.section.newOnStreaming": "配信開始",
   "discovery.section.newOnPhysical": "Blu-ray 新作",
-  "discovery.section.allTimeFavorites": "不朽の人気作",
+  "discovery.section.streamingFavorites": "配信の人気作",
   "discovery.section.rightNow": "いま話題",
   "discovery.section.fromYourTaste": "あなたの好みから",
   "settings.profile": "プロファイル",
@@ -6474,7 +6476,7 @@ const ja: LocaleDictionary = {
     "このインスタンスの全員に向けてまだ仕上げ中の機能を表示します。ライブラリやルート間でのタイトルの移動と、ライフサイクルルールです。",
   "settings.personalizedDiscoveryLabel": "パーソナライズされたディスカバリー",
   "settings.personalizedDiscoveryHelp":
-    "ライブラリの概要をメタデータゲートウェイに送信し、所有している作品に基づいてディスカバリーがタイトルを推薦できるようにします。オフにすると、ディスカバリーは公開フィードのみを使用します。",
+    "ライブラリの概要をメタデータゲートウェイに送信し、所有している作品に基づいてディスカバリーがタイトルを推薦できるようにします。視聴データがゲートウェイに送信されることは一切ありません。あなたとユーザーが視聴した内容は、あなたのサーバーに残ります。オフにすると、ディスカバリーは公開フィードのみを使用します。",
   "settings.hiddenSubsystemsLabel": "機能",
   "settings.hiddenSubsystemsHelp":
     "ここで誰も使わない機能をオフにすると、全員のメニューと検索から消えます。変わるのは表示だけです。設定済みのものは動き続け、何も削除されません。",
@@ -6564,9 +6566,11 @@ const ja: LocaleDictionary = {
   "discovery.section.loadMore": "さらに読み込む",
   "discovery.section.preferenceSaveFailed":
     "グリッドの設定を保存できませんでした。",
+  "discovery.section.becauseYouWatched": "「{{title}}」を視聴したあなたへ",
   "discovery.section.fromYourWatchlist": "ウォッチリストから",
   "discovery.section.almostComplete": "あと少しでコンプリート",
   "discovery.section.nextAnimeSeason": "次のアニメシーズン",
+  "discovery.section.mostAnticipatedAnime": "期待のアニメ",
   "discovery.section.popularInAnime": "人気のアニメ",
   "discovery.section.thisSeasonInAnime": "今期のアニメ",
   "discovery.section.comingSoonMovies": "近日公開: 映画",
@@ -6588,6 +6592,24 @@ const ja: LocaleDictionary = {
   "discovery.topReason.curated": "厳選リスト",
   "discovery.hiddenTitles": "非表示のタイトル",
   "discovery.showHidden": "非表示を表示",
+  "discovery.dismissedToast": "「{{name}}」は今後おすすめされません。",
+  "discovery.undo": "元に戻す",
+  "discovery.dismissFailed": "タイトルを非表示にできませんでした。",
+  "discovery.restore": "復元",
+  "discovery.restoreTitle": "{{name}} を復元",
+  "discovery.restoreAll": "すべて復元",
+  "discovery.restoreFailed": "タイトルを元に戻せませんでした。",
+  "discovery.hiddenTitlesDescription":
+    "興味なしにしたタイトルです。復元すると、またおすすめに表示されるようになります。",
+  "discovery.hiddenTitlesEmpty": "非表示にしたタイトルはありません。",
+  "discovery.hiddenTitlesFailed": "非表示のタイトルを読み込めませんでした。",
+  "discovery.hideWatched": "視聴済みを非表示",
+  "discovery.hideWatchedHelp":
+    "リンクしたメディアサーバーで見終えた映画を、あなたへのおすすめから除きます。",
+  "discovery.refusal.dismissalTargetUnknown":
+    "このタイトルはディスカバリーにありません。",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "一度に指定したタイトルが多すぎます。数を減らしてください。",
   "discovery.updatePending": "更新待ち",
   "discovery.updatePendingHint":
     "ライブラリの新しい変更は次回の同期後に表示されます。",
@@ -10293,6 +10315,23 @@ const ja: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "アップグレード拒否",
   "wanted.decision.pendingDelay": "保留中の遅延",
   "wanted.decision.alreadyActive": "すでにアクティブ",
+  "wanted.decision.parseAmbiguous": "リリース名があいまい",
+  "wanted.decision.parseUnparseable": "リリース名を認識できない",
+  "wanted.decision.numberingPackUnresolved":
+    "パックに含まれるエピソードが不明確",
+  "wanted.decision.episodeNotMonitored": "エピソードはモニタリング対象外",
+  "wanted.decision.acquisitionPaused": "取得を一時停止中",
+  "wanted.decision.acquisitionStateUnavailable": "取得の状態を確認できない",
+  "wanted.decision.negativeScore": "マイナスのスコア",
+  "wanted.decision.cutoffReached": "カットオフ到達済み",
+  "wanted.decision.properForOldFile": "既存のファイルが古く PROPER の対象外",
+  "wanted.decision.queuedBetterOrEqual": "同等以上のリリースをダウンロード中",
+  "wanted.decision.protocolDisabled": "遅延プロファイルでプロトコルが無効",
+  "wanted.decision.downloadSourceGone": "インデクサーで提供終了",
+  "wanted.decision.repackGroupMismatch": "別グループの REPACK",
+  "wanted.decision.movieAvailabilityBlocked": "映画の公開待ち",
+  "wanted.decision.subtitlesOnly": "字幕のみで動画なし",
+  "wanted.decision.animeNumberingAmbiguous": "エピソード番号があいまい",
   "wanted.decision.queuedItemBlocksUpgrade": "現在のダウンロードを待機中",
   "wanted.decision.acceptInitial": "初回受理",
   "wanted.decision.acceptUpgrade": "アップグレード受理",
@@ -10480,7 +10519,7 @@ const ja: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "ライブラリ内のタイトルのメタデータ ID（TMDB、TVDB、AniDB など）のみを Scryer のメタデータゲートウェイに送信し、ディスカバリーが所有作品に似たタイトルを推薦できるようにします。",
   "setup.privacyDiscoveryIsNot":
-    "データは匿名で処理され、保存されません。ゲートウェイは推薦を作成する間だけデータを保持し、その後削除します。個人を特定できる情報は一切含まれません。",
+    "視聴データがゲートウェイに送信されることは一切ありません。あなたとユーザーが視聴した内容は、あなたのサーバーに残ります。ライブラリのデータは匿名で処理され、保存されません。ゲートウェイは推薦を作成する間だけデータを保持し、その後削除します。個人を特定できる情報は一切含まれません。",
   "setup.privacySrrdbIs":
     "SABnzbd または NZBGet のダウンロードのファイル名が難読化されている場合、Scryer は各動画ファイルのチェックサムとサイズを srrdb.com に送信して本来の名前を調べます。",
   "setup.privacySrrdbIsNot":
@@ -14376,6 +14415,8 @@ const ja: LocaleDictionary = {
   "uiText.line": "行",
   "uiText.streamLive": "ライブ",
   "uiText.streamDisconnected": "切断",
+  "uiText.liveTailNotice":
+    "ライブモードでは、バッファー済みの {{buffered}} 件のうち最新の {{shown}} 行を表示しています。さらに履歴を確認するには、一時停止するか絞り込んでください。",
   "uiText.shown": "件を表示 ·",
   "uiText.matching": "件が一致",
   "uiText.noLogsAvailableYet": "ログはまだありません。",
@@ -14707,26 +14748,18 @@ const ja: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "ユーザー定義のスクリプトを独自のスケジュールで実行します。",
   "jobs.builtinText.Manual_only": "手動のみ",
-  "jobs.builtinText.Every_2_hours": "2 時間ごと",
-  "jobs.builtinText.Every_6_hours": "6 時間ごと",
-  "jobs.builtinText.Every_8_hours": "8 時間ごと",
-  "jobs.builtinText.Every_12_hours": "12 時間ごと",
-  "jobs.builtinText.Every_24_hours": "24 時間ごと",
-  "jobs.builtinText.Every_15_minutes": "15 分ごと",
-  "jobs.builtinText.Every_hour": "毎時",
   "jobs.builtinText.Daily_at_configured_local_time":
     "毎日、設定したローカル時刻",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "動的なディスカバリー評価（毎日の補完実行あり）",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "30 分ごと、02:00–06:00（ホストのローカル時刻）",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}、{{start}}–{{end}}（ホストのローカル時刻）",
   "jobs.builtinText.Re_evaluated_during_RSS_sync": "RSS 同期の際に再評価",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "インデクサーごとにスケジューラーが調整（目標 15 分）",
+  "jobs.scheduleText.indexerPaced": "インデクサーごとにスケジューラーが調整（目標 {{minutes}} 分）",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "字幕設定の間隔に基づく",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "オーバーレイの同期設定に基づく、03:00–09:00（ホストのローカル時刻）",
+  "jobs.scheduleText.overlaySettings":
+    "オーバーレイの同期設定に基づく、{{start}}–{{end}}（ホストのローカル時刻）",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。保留中のアートワークを待機中です。",
   "providerConfig.Known_provider": "既知のプロバイダー",
@@ -14819,6 +14852,10 @@ const ja: LocaleDictionary = {
     "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。夜間の時間帯を待機中です。",
   "jobs.artworkWait.scan":
     "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。ライブラリのスキャンを待機中です。",
+  "jobs.artworkWait.retry":
+    "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。ジョブのエラー後、1 分待って再試行します。",
+  "jobs.artworkWait.repeatedErrors":
+    "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。ジョブのエラーが続いたため、次の時間帯または新しいアートワークを待機中です。",
   "auth.mfaVerify": "確認",
   "auth.mfaVerifying": "確認中",
   "oauth.authorizeClient": "{{name}} を承認",

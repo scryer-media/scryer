@@ -2637,6 +2637,8 @@ const de: LocaleDictionary = {
     "Dieses Plugin ist für diese Scryer-Version gesperrt und kann daher nicht getestet werden.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Die Brotli-Dekomprimierung für Plugins ist in dieses Ziel nicht einkompiliert.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Dieses Plugin ist in Scryer integriert und wird zusammen mit Scryer aktualisiert.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Dies ist ein mitgeliefertes Plugin; deinstalliere jede heruntergeladene Überschreibung, bevor du einen lokalen Build hochlädst.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5109,7 +5111,7 @@ const de: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Neu im Streaming",
   "discovery.section.newOnPhysical": "Neu auf Blu-ray",
-  "discovery.section.allTimeFavorites": "Allzeit-Favoriten",
+  "discovery.section.streamingFavorites": "Streaming-Favoriten",
   "discovery.section.rightNow": "Gerade angesagt",
   "discovery.section.fromYourTaste": "Nach deinem Geschmack",
   "settings.profile": "Profil",
@@ -6504,7 +6506,7 @@ const de: LocaleDictionary = {
     "Zeigt Funktionen, die für alle auf dieser Instanz noch fertiggestellt werden: das Verschieben von Titeln zwischen Bibliotheken und Stammverzeichnissen sowie Lebenszyklusregeln.",
   "settings.personalizedDiscoveryLabel": "Personalisierte Entdeckung",
   "settings.personalizedDiscoveryHelp":
-    "Sendet eine Zusammenfassung Ihrer Bibliothek an das Metadaten-Gateway, damit die Entdeckung Titel auf Basis Ihres Bestands empfehlen kann. Deaktivieren Sie dies, um die Entdeckung auf öffentliche Feeds zu beschränken.",
+    "Sendet eine Zusammenfassung Ihrer Bibliothek an das Metadaten-Gateway, damit die Entdeckung Titel auf Basis Ihres Bestands empfehlen kann. Wiedergabedaten werden NICHT an das Gateway gesendet: Was Sie und Ihre Benutzer ansehen, bleibt auf Ihrem Server. Deaktivieren Sie dies, um die Entdeckung auf öffentliche Feeds zu beschränken.",
   "settings.hiddenSubsystemsLabel": "Funktionen",
   "settings.hiddenSubsystemsHelp":
     "Schalte eine Funktion aus, die hier niemand nutzt, um sie für alle aus den Menüs und der Suche zu entfernen. Das ändert nur, was angezeigt wird: Alles bereits Eingerichtete läuft weiter, und nichts wird gelöscht.",
@@ -6593,9 +6595,11 @@ const de: LocaleDictionary = {
   "discovery.section.loadMore": "Mehr laden",
   "discovery.section.preferenceSaveFailed":
     "Die Rastereinstellung konnte nicht gespeichert werden.",
+  "discovery.section.becauseYouWatched": "Weil Sie {{title}} gesehen haben",
   "discovery.section.fromYourWatchlist": "Von Ihrer Merkliste",
   "discovery.section.almostComplete": "Fast vollständig",
   "discovery.section.nextAnimeSeason": "Nächste Anime-Season",
+  "discovery.section.mostAnticipatedAnime": "Meisterwartete Anime",
   "discovery.section.popularInAnime": "Beliebt bei Anime",
   "discovery.section.thisSeasonInAnime": "Diese Anime-Season",
   "discovery.section.comingSoonMovies": "Demnächst: Filme",
@@ -6617,6 +6621,25 @@ const de: LocaleDictionary = {
   "discovery.topReason.curated": "Kuratierte Liste",
   "discovery.hiddenTitles": "Ausgeblendete Titel",
   "discovery.showHidden": "Ausgeblendete anzeigen",
+  "discovery.dismissedToast": "„{{name}}“ wird dir nicht mehr vorgeschlagen.",
+  "discovery.undo": "Rückgängig",
+  "discovery.dismissFailed": "Der Titel konnte nicht ausgeblendet werden.",
+  "discovery.restore": "Wiederherstellen",
+  "discovery.restoreTitle": "{{name}} wiederherstellen",
+  "discovery.restoreAll": "Alle wiederherstellen",
+  "discovery.restoreFailed": "Der Titel konnte nicht wiederhergestellt werden.",
+  "discovery.hiddenTitlesDescription":
+    "Titel, an denen du kein Interesse hast. Wiederhergestellte Titel können erneut vorgeschlagen werden.",
+  "discovery.hiddenTitlesEmpty": "Du hast keine Titel ausgeblendet.",
+  "discovery.hiddenTitlesFailed":
+    "Deine ausgeblendeten Titel konnten nicht geladen werden.",
+  "discovery.hideWatched": "Gesehenes ausblenden",
+  "discovery.hideWatchedHelp":
+    "Filme, die du auf einem verknüpften Medienserver zu Ende gesehen hast, erscheinen nicht in deinen persönlichen Vorschlägen.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Dieser Titel ist nicht mehr in Entdecken.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Zu viele Titel auf einmal. Versuche es mit weniger.",
   "discovery.updatePending": "Aktualisierung ausstehend",
   "discovery.updatePendingHint":
     "Neue Änderungen an der Bibliothek erscheinen nach der nächsten Synchronisierung.",
@@ -6842,7 +6865,7 @@ const de: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Filme: {{movies}}",
   "search.adding": "Wird hinzugefügt…",
   "search.facetMovie": "Film",
-  "search.facetSeries": "Series",
+  "search.facetSeries": "Serien",
   "search.facetAnime": "Anime",
   "search.metadataSearch": "Metadatensuche",
   "toast.catalogAdded": "Zum Katalog hinzugefügt",
@@ -10373,6 +10396,26 @@ const de: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Upgrade abgelehnt",
   "wanted.decision.pendingDelay": "Verzögerung ausstehend",
   "wanted.decision.alreadyActive": "Bereits aktiv",
+  "wanted.decision.parseAmbiguous": "Mehrdeutiger Release-Name",
+  "wanted.decision.parseUnparseable": "Release-Name nicht erkannt",
+  "wanted.decision.numberingPackUnresolved": "Folgen im Paket unklar",
+  "wanted.decision.episodeNotMonitored": "Folge nicht überwacht",
+  "wanted.decision.acquisitionPaused": "Beschaffung pausiert",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Beschaffungsstatus konnte nicht geprüft werden",
+  "wanted.decision.negativeScore": "Negativer Score",
+  "wanted.decision.cutoffReached": "Cutoff erreicht",
+  "wanted.decision.properForOldFile": "Vorhandene Datei zu alt für ein PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Gleichwertiges oder besseres Release wird heruntergeladen",
+  "wanted.decision.protocolDisabled":
+    "Protokoll durch Verzögerungsprofil deaktiviert",
+  "wanted.decision.downloadSourceGone": "Nicht mehr beim Indexer vorhanden",
+  "wanted.decision.repackGroupMismatch": "REPACK einer anderen Gruppe",
+  "wanted.decision.movieAvailabilityBlocked":
+    "Wartet auf Verfügbarkeit des Films",
+  "wanted.decision.subtitlesOnly": "Nur Untertitel, kein Video",
+  "wanted.decision.animeNumberingAmbiguous": "Mehrdeutige Folgennummerierung",
   "wanted.decision.queuedItemBlocksUpgrade":
     "Wartet auf den aktuellen Download",
   "wanted.decision.acceptInitial": "Erstannahme",
@@ -10573,7 +10616,7 @@ const de: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Sendet nur Metadaten-IDs (TMDB, TVDB, AniDB und ähnliche) der Titel in deinen Bibliotheken an das Scryer-Metadaten-Gateway, damit die Entdeckung Titel empfehlen kann, die deinen ähneln.",
   "setup.privacyDiscoveryIsNot":
-    "Die Daten werden anonym verarbeitet und nicht gespeichert. Das Gateway hält sie nur, solange es deine Empfehlungen erstellt, und löscht sie danach. Sie enthalten nie personenbezogene Daten.",
+    "Wiedergabedaten werden NICHT an das Gateway gesendet: Was du und deine Benutzer ansehen, bleibt auf deinem Server. Die Bibliotheksdaten werden anonym verarbeitet und nicht gespeichert. Das Gateway hält sie nur, solange es deine Empfehlungen erstellt, und löscht sie danach. Sie enthalten nie personenbezogene Daten.",
   "setup.privacySrrdbIs":
     "Wenn ein Download aus SABnzbd oder NZBGet verschleierte Dateinamen hat, sendet Scryer die Prüfsumme und Größe jeder Videodatei an srrdb.com, um ihren echten Namen zu finden.",
   "setup.privacySrrdbIsNot":
@@ -14571,6 +14614,8 @@ const de: LocaleDictionary = {
   "uiText.line": "Zeile",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Getrennt",
+  "uiText.liveTailNotice":
+    "Der Live-Modus zeigt die letzten {{shown}} Zeilen von {{buffered}} gepufferten Einträgen. Zum Ansehen älterer Einträge pausieren oder filtern.",
   "uiText.shown": "angezeigt ·",
   "uiText.matching": "passend",
   "uiText.noLogsAvailableYet": "Noch keine Logs verfügbar.",
@@ -14909,27 +14954,20 @@ const de: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Ein benutzerdefiniertes Skript nach seinem eigenen Zeitplan ausführen.",
   "jobs.builtinText.Manual_only": "Nur manuell",
-  "jobs.builtinText.Every_2_hours": "Alle 2 Stunden",
-  "jobs.builtinText.Every_6_hours": "Alle 6 Stunden",
-  "jobs.builtinText.Every_8_hours": "Alle 8 Stunden",
-  "jobs.builtinText.Every_12_hours": "Alle 12 Stunden",
-  "jobs.builtinText.Every_24_hours": "Alle 24 Stunden",
-  "jobs.builtinText.Every_15_minutes": "Alle 15 Minuten",
-  "jobs.builtinText.Every_hour": "Jede Stunde",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Täglich zur konfigurierten Ortszeit",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamische Entdecken-Bewertung mit täglicher Absicherung",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Alle 30 Minuten, 02:00–06:00 Ortszeit des Hosts",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} Ortszeit des Hosts",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Während der RSS-Synchronisierung neu bewertet",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Vom Planer pro Indexer getaktet (Ziel: 15 Minuten)",
+  "jobs.scheduleText.indexerPaced":
+    "Vom Planer pro Indexer getaktet (Ziel: {{minutes}} Minuten)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Nach dem Intervall der Untertiteleinstellungen",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Nach den Overlay-Synchronisierungseinstellungen, 03:00–09:00 Ortszeit des Hosts",
+  "jobs.scheduleText.overlaySettings":
+    "Nach den Overlay-Synchronisierungseinstellungen, {{start}}–{{end}} Ortszeit des Hosts",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet auf ausstehende Bilder.",
   "providerConfig.Known_provider": "Bekannter Anbieter",
@@ -15022,6 +15060,10 @@ const de: LocaleDictionary = {
     "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet auf das nächtliche Zeitfenster.",
   "jobs.artworkWait.scan":
     "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet auf Bibliotheksscans.",
+  "jobs.artworkWait.retry":
+    "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet nach einem Auftragsfehler eine Minute auf den nächsten Versuch.",
+  "jobs.artworkWait.repeatedErrors":
+    "Ausstehende Bilder kodieren. „Jetzt ausführen“ übergeht das nächtliche Zeitfenster. Wartet nach wiederholten Auftragsfehlern auf das nächste Zeitfenster oder neue Bilder.",
   "auth.mfaVerify": "Bestätigen",
   "auth.mfaVerifying": "Wird bestätigt",
   "oauth.authorizeClient": "{{name}} autorisieren",

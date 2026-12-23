@@ -22,6 +22,8 @@ import type {
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { Translate } from "@/components/root/types";
+import { viewFromFacet } from "@/lib/facets/helpers";
+import { resolveFacetId } from "@/lib/facets/visibility";
 import { buildViewPath } from "@/lib/utils/routing";
 import {
   wantedDecisionText,
@@ -209,16 +211,8 @@ function wantedItemContext(item: WantedItem, t: Translate) {
 }
 
 function wantedItemOverviewView(item: WantedItem): ViewId | null {
-  switch (item.titleFacet) {
-    case "movie":
-      return "movies";
-    case "series":
-      return "series";
-    case "anime":
-      return "anime";
-    default:
-      return null;
-  }
+  const facet = resolveFacetId(item.titleFacet);
+  return facet ? viewFromFacet(facet) : null;
 }
 
 function wantedItemOverviewTarget(

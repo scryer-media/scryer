@@ -64,6 +64,10 @@ use crate::{AppError, AppResult, AppUseCase, MediaFileHashCandidate};
 const FULL_HASH_BACKFILL_INTERVAL: Duration = Duration::from_mins(30);
 const FULL_HASH_BACKFILL_WINDOW_START_HOUR: u32 = 2;
 const FULL_HASH_BACKFILL_WINDOW_END_HOUR: u32 = 6;
+pub(crate) const FULL_HASH_BACKFILL_WINDOW: crate::JobScheduleWindow = crate::JobScheduleWindow {
+    start_hour: FULL_HASH_BACKFILL_WINDOW_START_HOUR,
+    end_hour: FULL_HASH_BACKFILL_WINDOW_END_HOUR,
+};
 
 pub(crate) fn full_hash_backfill_window_open<T: TimeZone>(now: &DateTime<T>) -> bool {
     (FULL_HASH_BACKFILL_WINDOW_START_HOUR..FULL_HASH_BACKFILL_WINDOW_END_HOUR).contains(&now.hour())

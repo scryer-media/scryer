@@ -3121,6 +3121,8 @@ const sv: LocaleDictionary = {
     "Det här pluginet är blockerat i den här versionen av Scryer, så det kan inte testas.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Brotli-uppackning för plugin är inte inkompilerad för den här plattformen.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Detta plugin är inbyggt i Scryer och uppdateras tillsammans med det.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Det här är ett medföljande plugin; avinstallera nedladdade ersättningar innan du laddar upp ett lokalt bygge.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5335,12 +5337,14 @@ const sv: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nytt på streaming",
   "discovery.section.newOnPhysical": "Nytt på Blu-ray",
-  "discovery.section.allTimeFavorites": "Favoriter genom tiderna",
+  "discovery.section.streamingFavorites": "Streamingfavoriter",
   "discovery.section.rightNow": "Just nu",
   "discovery.section.fromYourTaste": "Efter din smak",
+  "discovery.section.becauseYouWatched": "Eftersom du har sett {{title}}",
   "discovery.section.fromYourWatchlist": "Från din bevakningslista",
   "discovery.section.almostComplete": "Nästan kompletta",
   "discovery.section.nextAnimeSeason": "Nästa animesäsong",
+  "discovery.section.mostAnticipatedAnime": "Mest efterlängtade anime",
   "discovery.section.popularInAnime": "Populärt inom anime",
   "discovery.section.thisSeasonInAnime": "Den här säsongen inom anime",
   "discovery.section.comingSoonMovies": "Kommer snart: filmer",
@@ -5362,6 +5366,24 @@ const sv: LocaleDictionary = {
   "discovery.topReason.curated": "Kurerad lista",
   "discovery.hiddenTitles": "Dolda titlar",
   "discovery.showHidden": "Visa dolda",
+  "discovery.dismissedToast": "”{{name}}” föreslås inte för dig igen.",
+  "discovery.undo": "Ångra",
+  "discovery.dismissFailed": "Titeln kunde inte döljas.",
+  "discovery.restore": "Återställ",
+  "discovery.restoreTitle": "Återställ {{name}}",
+  "discovery.restoreAll": "Återställ alla",
+  "discovery.restoreFailed": "Titeln kunde inte tas tillbaka.",
+  "discovery.hiddenTitlesDescription":
+    "Titlar du inte är intresserad av. Återställ en så kan den föreslås igen.",
+  "discovery.hiddenTitlesEmpty": "Du har inte dolt några titlar.",
+  "discovery.hiddenTitlesFailed": "Dina dolda titlar kunde inte läsas in.",
+  "discovery.hideWatched": "Dölj det jag har sett",
+  "discovery.hideWatchedHelp":
+    "Filmer du har sett klart på en länkad medieserver utelämnas från dina personliga förslag.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Den här titeln finns inte längre i Upptäck.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "För många titlar på en gång. Prova med färre.",
   "discovery.updatePending": "Uppdatering väntar",
   "discovery.updatePendingHint":
     "Nya ändringar i biblioteket visas efter nästa synkronisering.",
@@ -6650,7 +6672,7 @@ const sv: LocaleDictionary = {
     "Experimentella funktioner kan ändras när som helst utan förvarning. Vi gör vårt bästa för att bevara kompatibiliteten med tidigare ändringar, men kan inte garantera den.",
   "settings.personalizedDiscoveryLabel": "Personligt Upptäck",
   "settings.personalizedDiscoveryHelp":
-    "Skickar en sammanfattning av ditt bibliotek till metadatagatewayen så att Upptäck kan rekommendera titlar utifrån vad du äger. Stäng av för att begränsa Upptäck till offentliga flöden.",
+    "Skickar en sammanfattning av ditt bibliotek till metadatagatewayen så att Upptäck kan rekommendera titlar utifrån vad du äger. Visningsdata skickas INTE till gatewayen: det du och dina användare tittar på stannar på din server. Stäng av för att begränsa Upptäck till offentliga flöden.",
   "settings.hiddenSubsystemsLabel": "Funktioner",
   "settings.hiddenSubsystemsHelp":
     "Stäng av en funktion som ingen här använder för att ta bort den från menyerna och sökningen för alla. Det ändrar bara vad som visas: allt som redan är inställt fortsätter att köras och inget tas bort.",
@@ -10414,6 +10436,28 @@ const sv: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Uppgraderingen avvisad",
   "wanted.decision.pendingDelay": "Väntande fördröjning",
   "wanted.decision.alreadyActive": "Redan aktiv",
+  "wanted.decision.parseAmbiguous": "Tvetydigt utgåvenamn",
+  "wanted.decision.parseUnparseable": "Utgåvans namn kändes inte igen",
+  "wanted.decision.numberingPackUnresolved":
+    "Oklart vilka avsnitt paketet innehåller",
+  "wanted.decision.episodeNotMonitored": "Avsnittet bevakas inte",
+  "wanted.decision.acquisitionPaused": "Anskaffning pausad",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Anskaffningens status kunde inte kontrolleras",
+  "wanted.decision.negativeScore": "Negativ poäng",
+  "wanted.decision.cutoffReached": "Gräns uppnådd",
+  "wanted.decision.properForOldFile":
+    "Den befintliga filen är för gammal för en PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "En likvärdig eller bättre utgåva laddas ned",
+  "wanted.decision.protocolDisabled":
+    "Protokollet är inaktiverat av fördröjningsprofilen",
+  "wanted.decision.downloadSourceGone": "Finns inte längre hos indexeraren",
+  "wanted.decision.repackGroupMismatch": "REPACK från en annan grupp",
+  "wanted.decision.movieAvailabilityBlocked":
+    "Väntar på filmens tillgänglighet",
+  "wanted.decision.subtitlesOnly": "Endast undertexter, ingen video",
+  "wanted.decision.animeNumberingAmbiguous": "Tvetydig avsnittsnumrering",
   "wanted.decision.queuedItemBlocksUpgrade":
     "Väntar på den aktuella nedladdningen",
   "wanted.decision.acceptInitial": "Godta första",
@@ -10640,7 +10684,7 @@ const sv: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Skickar bara metadata-ID:n (TMDB, TVDB, AniDB och liknande) för titlarna i dina bibliotek till Scryers metadatagateway, så att Upptäck kan rekommendera titlar som liknar dem du har.",
   "setup.privacyDiscoveryIsNot":
-    "Datan behandlas anonymt och sparas inte. Gatewayen behåller den bara medan den tar fram dina rekommendationer och raderar den sedan. Den innehåller aldrig personligt identifierbar information.",
+    "Visningsdata skickas INTE till gatewayen: det du och dina användare tittar på stannar på din server. Biblioteksdatan behandlas anonymt och sparas inte. Gatewayen behåller den bara medan den tar fram dina rekommendationer och raderar den sedan. Den innehåller aldrig personligt identifierbar information.",
   "setup.privacySrrdbIs":
     "När en nedladdning från SABnzbd eller NZBGet har förvrängda filnamn skickar Scryer varje videofils kontrollsumma och storlek till srrdb.com för att hitta dess riktiga namn.",
   "setup.privacySrrdbIsNot":
@@ -14826,6 +14870,8 @@ const sv: LocaleDictionary = {
   "uiText.line": "Rad",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Frånkopplad",
+  "uiText.liveTailNotice":
+    "Liveläget visar de senaste {{shown}} raderna av {{buffered}} poster i bufferten. Pausa eller filtrera för att se mer historik.",
   "uiText.shown": "visas ·",
   "uiText.matching": "matchar",
   "uiText.noLogsAvailableYet": "Inga loggar tillgängliga än.",
@@ -15157,27 +15203,20 @@ const sv: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Kör ett användardefinierat skript enligt dess eget schema.",
   "jobs.builtinText.Manual_only": "Endast manuellt",
-  "jobs.builtinText.Every_2_hours": "Varannan timme",
-  "jobs.builtinText.Every_6_hours": "Var 6:e timme",
-  "jobs.builtinText.Every_8_hours": "Var 8:e timme",
-  "jobs.builtinText.Every_12_hours": "Var 12:e timme",
-  "jobs.builtinText.Every_24_hours": "Var 24:e timme",
-  "jobs.builtinText.Every_15_minutes": "Var 15:e minut",
-  "jobs.builtinText.Every_hour": "Varje timme",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Dagligen vid konfigurerad lokal tid",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamisk Upptäck-utvärdering med daglig reservkörning",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Var 30:e minut, 02:00–06:00 lokal tid på värden",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} lokal tid på värden",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Utvärderas på nytt under RSS-synkronisering",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Takt styrd av schemaläggaren per indexerare (mål 15 minuter)",
+  "jobs.scheduleText.indexerPaced":
+    "Takt styrd av schemaläggaren per indexerare (mål {{minutes}} minuter)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Baserat på intervallet i undertextinställningarna",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Baserat på synkroniseringsinställningarna för överlägg, 03:00–09:00 lokal tid på värden",
+  "jobs.scheduleText.overlaySettings":
+    "Baserat på synkroniseringsinställningarna för överlägg, {{start}}–{{end}} lokal tid på värden",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Koda väntande bilder. Kör nu åsidosätter nattfönstret. Väntar på väntande bilder.",
   "providerConfig.Known_provider": "Känd leverantör",
@@ -15269,6 +15308,10 @@ const sv: LocaleDictionary = {
     "Koda väntande bilder. Kör nu åsidosätter nattfönstret. Väntar på nattfönstret.",
   "jobs.artworkWait.scan":
     "Koda väntande bilder. Kör nu åsidosätter nattfönstret. Väntar på biblioteksskanningar.",
+  "jobs.artworkWait.retry":
+    "Koda väntande bilder. Kör nu åsidosätter nattfönstret. Väntar en minut på nytt försök efter ett jobbfel.",
+  "jobs.artworkWait.repeatedErrors":
+    "Koda väntande bilder. Kör nu åsidosätter nattfönstret. Väntar på nästa fönster eller nya bilder efter upprepade jobbfel.",
   "auth.mfaVerify": "Verifiera",
   "auth.mfaVerifying": "Verifierar",
   "oauth.authorizeClient": "Auktorisera {{name}}",

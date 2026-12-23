@@ -2205,12 +2205,14 @@ const cs: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nově ve streamingu",
   "discovery.section.newOnPhysical": "Nově na Blu-ray",
-  "discovery.section.allTimeFavorites": "Oblíbené všech dob",
+  "discovery.section.streamingFavorites": "Oblíbené na streamingu",
   "discovery.section.rightNow": "Právě teď",
   "discovery.section.fromYourTaste": "Podle vašeho vkusu",
+  "discovery.section.becauseYouWatched": "Protože jste zhlédli titul {{title}}",
   "discovery.section.fromYourWatchlist": "Z vašeho seznamu ke zhlédnutí",
   "discovery.section.almostComplete": "Téměř dokončené",
   "discovery.section.nextAnimeSeason": "Příští sezóna anime",
+  "discovery.section.mostAnticipatedAnime": "Nejočekávanější anime",
   "discovery.section.popularInAnime": "Oblíbené v anime",
   "discovery.section.thisSeasonInAnime": "Tato sezóna v anime",
   "discovery.section.comingSoonMovies": "Již brzy: Filmy",
@@ -2232,6 +2234,24 @@ const cs: LocaleDictionary = {
   "discovery.topReason.curated": "Kurátorský seznam",
   "discovery.hiddenTitles": "Skryté tituly",
   "discovery.showHidden": "Zobrazit skryté",
+  "discovery.dismissedToast": "„{{name}}“ vám už nebudeme navrhovat.",
+  "discovery.undo": "Zpět",
+  "discovery.dismissFailed": "Titul se nepodařilo skrýt.",
+  "discovery.restore": "Obnovit",
+  "discovery.restoreTitle": "Obnovit {{name}}",
+  "discovery.restoreAll": "Obnovit vše",
+  "discovery.restoreFailed": "Titul se nepodařilo vrátit.",
+  "discovery.hiddenTitlesDescription":
+    "Tituly, o které nemáte zájem. Když některý obnovíte, může být znovu navržen.",
+  "discovery.hiddenTitlesEmpty": "Nemáte žádné skryté tituly.",
+  "discovery.hiddenTitlesFailed": "Skryté tituly se nepodařilo načíst.",
+  "discovery.hideWatched": "Skrýt, co jsem viděl(a)",
+  "discovery.hideWatchedHelp":
+    "Filmy, které jste dokoukali na propojeném mediálním serveru, se v osobních návrzích neobjeví.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Tento titul už v Objevování není.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Příliš mnoho titulů najednou. Zkuste jich méně.",
   "discovery.updatePending": "Aktualizace čeká",
   "discovery.updatePendingHint":
     "Nové změny v knihovně se zobrazí po příští synchronizaci.",
@@ -3500,7 +3520,7 @@ const cs: LocaleDictionary = {
     "Experimentální funkce se mohou kdykoliv změnit bez upozornění. Snažíme se zachovat kompatibilitu s předchozími změnami, ale nemůžeme ji zaručit.",
   "settings.personalizedDiscoveryLabel": "Personalizované objevování",
   "settings.personalizedDiscoveryHelp":
-    "Odesílá přehled vaší knihovny do brány metadat, aby mohlo Objevování doporučovat tituly podle toho, co vlastníte. Vypněte, aby Objevování zůstalo jen u veřejných zdrojů.",
+    "Odesílá přehled vaší knihovny do brány metadat, aby mohlo Objevování doporučovat tituly podle toho, co vlastníte. Data o sledování se do brány NEODESÍLAJÍ: co sledujete vy a vaši uživatelé, zůstává na vašem serveru. Vypněte, aby Objevování zůstalo jen u veřejných zdrojů.",
   "settings.hiddenSubsystemsLabel": "Funkce",
   "settings.hiddenSubsystemsHelp":
     "Vypněte funkci, kterou tu nikdo nepoužívá, a zmizí všem z nabídek a z vyhledávání. Mění se jen to, co se zobrazuje: vše, co je už nastavené, běží dál a nic se nesmaže.",
@@ -7372,6 +7392,24 @@ const cs: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Upgrade odmítnut",
   "wanted.decision.pendingDelay": "Čeká na zpoždění",
   "wanted.decision.alreadyActive": "Již aktivní",
+  "wanted.decision.parseAmbiguous": "Nejednoznačný název vydání",
+  "wanted.decision.parseUnparseable": "Název vydání nerozpoznán",
+  "wanted.decision.numberingPackUnresolved": "Nejasné epizody v balíčku",
+  "wanted.decision.episodeNotMonitored": "Epizoda není sledována",
+  "wanted.decision.acquisitionPaused": "Získávání pozastaveno",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Stav získávání se nepodařilo ověřit",
+  "wanted.decision.negativeScore": "Záporné skóre",
+  "wanted.decision.cutoffReached": "Cutoff dosažen",
+  "wanted.decision.properForOldFile":
+    "Stávající soubor je na PROPER příliš starý",
+  "wanted.decision.queuedBetterOrEqual": "Stahuje se stejné nebo lepší vydání",
+  "wanted.decision.protocolDisabled": "Protokol zakázán profilem zpoždění",
+  "wanted.decision.downloadSourceGone": "Již není na indexeru",
+  "wanted.decision.repackGroupMismatch": "REPACK od jiné skupiny",
+  "wanted.decision.movieAvailabilityBlocked": "Čeká na dostupnost filmu",
+  "wanted.decision.subtitlesOnly": "Pouze titulky, bez videa",
+  "wanted.decision.animeNumberingAmbiguous": "Nejednoznačné číslování epizod",
   "wanted.decision.queuedItemBlocksUpgrade": "Čeká na aktuální stahování",
   "wanted.decision.acceptInitial": "Přijmout počáteční",
   "wanted.decision.acceptUpgrade": "Přijmout upgrade",
@@ -7579,7 +7617,7 @@ const cs: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Posílá do brány metadat Scryer pouze identifikátory metadat (TMDB, TVDB, AniDB a podobné) titulů ve vašich knihovnách, aby mohlo Objevování doporučovat tituly podobné těm, které máte.",
   "setup.privacyDiscoveryIsNot":
-    "Data se zpracovávají anonymně a neukládají se. Brána je drží jen po dobu, kdy sestavuje vaše doporučení, a potom je smaže. Nikdy neobsahují osobní identifikační údaje.",
+    "Data o sledování se do brány NEODESÍLAJÍ: co sledujete vy a vaši uživatelé, zůstává na vašem serveru. Data o knihovně se zpracovávají anonymně a neukládají se. Brána je drží jen po dobu, kdy sestavuje vaše doporučení, a potom je smaže. Nikdy neobsahují osobní identifikační údaje.",
   "setup.privacySrrdbIs":
     "Když má stahování ze SABnzbd nebo NZBGet zamaskované názvy souborů, Scryer pošle kontrolní součet a velikost každého video souboru na srrdb.com, aby zjistil jeho skutečný název.",
   "setup.privacySrrdbIsNot":
@@ -13625,6 +13663,8 @@ const cs: LocaleDictionary = {
     "Tento plugin je v této verzi Scryeru zablokován, takže ho nelze otestovat.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Dekomprese brotli pro pluginy není v tomto cíli zkompilována.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Tento plugin je vestavěný do aplikace Scryer a aktualizuje se spolu s ní.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Toto je přibalený plugin; před nahráním místního sestavení odinstalujte případnou staženou náhradu.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -14116,27 +14156,20 @@ const cs: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Spouštět skript definovaný uživatelem podle vlastního plánu.",
   "jobs.builtinText.Manual_only": "Jen ručně",
-  "jobs.builtinText.Every_2_hours": "Každé 2 hodiny",
-  "jobs.builtinText.Every_6_hours": "Každých 6 hodin",
-  "jobs.builtinText.Every_8_hours": "Každých 8 hodin",
-  "jobs.builtinText.Every_12_hours": "Každých 12 hodin",
-  "jobs.builtinText.Every_24_hours": "Každých 24 hodin",
-  "jobs.builtinText.Every_15_minutes": "Každých 15 minut",
-  "jobs.builtinText.Every_hour": "Každou hodinu",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Denně v nastaveném místním čase",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamické vyhodnocování objevování s denní pojistkou",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Každých 30 minut, 02:00–06:00 místního času hostitele",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} místního času hostitele",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Znovu vyhodnoceno během synchronizace RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Tempo řídí plánovač pro každý indexer (cíl 15 minut)",
+  "jobs.scheduleText.indexerPaced":
+    "Tempo řídí plánovač pro každý indexer (cíl {{minutes}} minut)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Podle intervalu v nastavení titulků",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Podle nastavení synchronizace překryvů, 03:00–09:00 místního času hostitele",
+  "jobs.scheduleText.overlaySettings":
+    "Podle nastavení synchronizace překryvů, {{start}}–{{end}} místního času hostitele",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Čeká se na obrázky ke zpracování.",
   "providerConfig.Known_provider": "Známý poskytovatel",
@@ -14228,6 +14261,10 @@ const cs: LocaleDictionary = {
     "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Čeká se na noční okno.",
   "jobs.artworkWait.scan":
     "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Čeká se na prohledání knihoven.",
+  "jobs.artworkWait.retry":
+    "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Čeká minutu na další pokus po chybě úlohy.",
+  "jobs.artworkWait.repeatedErrors":
+    "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Po opakovaných chybách úlohy čeká na další okno nebo nové obrázky.",
   "auth.mfaVerify": "Ověřit",
   "auth.mfaVerifying": "Ověřování",
   "oauth.authorizeClient": "Autorizovat {{name}}",
@@ -14567,6 +14604,8 @@ const cs: LocaleDictionary = {
   "uiText.line": "Řádek",
   "uiText.streamLive": "Živě",
   "uiText.streamDisconnected": "Odpojeno",
+  "uiText.liveTailNotice":
+    "Živý režim zobrazuje posledních {{shown}} řádků z {{buffered}} záznamů ve vyrovnávací paměti. Chcete-li vidět starší historii, pozastavte výpis nebo použijte filtr.",
   "uiText.shown": "zobrazeno ·",
   "uiText.matching": "odpovídajících",
   "uiText.noLogsAvailableYet": "Zatím nejsou k dispozici žádné protokoly.",

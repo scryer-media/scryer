@@ -62,9 +62,11 @@ export const MOVIE_AVAILABILITY_VALUES = [
   "released",
 ] as const;
 
+export type MovieAvailabilityValue = (typeof MOVIE_AVAILABILITY_VALUES)[number];
+
 export function isMovieAvailabilityValue(
   value: string | null | undefined,
-): value is string {
+): value is MovieAvailabilityValue {
   return MOVIE_AVAILABILITY_VALUES.some((candidate) => candidate === value);
 }
 
@@ -221,6 +223,8 @@ export type UiSettings = {
   discoveryGridHideOwned: boolean;
   /** Whether discovery section grids leave out titles with a pending request. */
   discoveryGridHideRequested: boolean;
+  /** Whether personal suggestions leave out what the viewer watched. */
+  discoveryHideWatched: boolean;
   density: "COMPACT" | "COMFORTABLE";
   sidebarMode: "EXPANDED" | "COLLAPSED";
   defaultLandingView:
@@ -321,6 +325,7 @@ export type SetMyUiSettingsInput = Omit<
   | "tours"
   | "discoveryGridHideOwned"
   | "discoveryGridHideRequested"
+  | "discoveryHideWatched"
   | "hiddenFacets"
   | "restoreLastCatalogFilters"
 > & {
@@ -333,6 +338,8 @@ export type SetMyUiSettingsInput = Omit<
   discoveryGridHideOwned?: boolean;
   /** Omitted keeps the saved value. */
   discoveryGridHideRequested?: boolean;
+  /** Omitted keeps the saved value. */
+  discoveryHideWatched?: boolean;
 };
 
 export type SetMyCatalogViewInput = {

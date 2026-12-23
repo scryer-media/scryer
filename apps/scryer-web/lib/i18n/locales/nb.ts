@@ -3121,6 +3121,8 @@ const nb: LocaleDictionary = {
     "Dette programtillegget er blokkert i denne versjonen av Scryer, så det kan ikke testes.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Brotli-dekomprimering av programtillegg er ikke kompilert inn i dette målet.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Dette programtillegget er innebygd i Scryer og oppdateres sammen med det.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Dette er et medfølgende programtillegg; avinstaller en nedlastet overstyring før du laster opp en lokal versjon.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5345,12 +5347,14 @@ const nb: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nytt på strømming",
   "discovery.section.newOnPhysical": "Nytt på Blu-ray",
-  "discovery.section.allTimeFavorites": "Tidenes favoritter",
+  "discovery.section.streamingFavorites": "Favoritter på strømming",
   "discovery.section.rightNow": "Akkurat nå",
   "discovery.section.fromYourTaste": "Etter din smak",
+  "discovery.section.becauseYouWatched": "Fordi du har sett {{title}}",
   "discovery.section.fromYourWatchlist": "Fra ønskelisten din",
   "discovery.section.almostComplete": "Nesten komplett",
   "discovery.section.nextAnimeSeason": "Neste animesesong",
+  "discovery.section.mostAnticipatedAnime": "Mest etterlengtede anime",
   "discovery.section.popularInAnime": "Populært innen anime",
   "discovery.section.thisSeasonInAnime": "Denne sesongen i anime",
   "discovery.section.comingSoonMovies": "Kommer snart: filmer",
@@ -5372,6 +5376,24 @@ const nb: LocaleDictionary = {
   "discovery.topReason.curated": "Kuratert liste",
   "discovery.hiddenTitles": "Skjulte titler",
   "discovery.showHidden": "Vis skjulte",
+  "discovery.dismissedToast": "«{{name}}» blir ikke foreslått for deg igjen.",
+  "discovery.undo": "Angre",
+  "discovery.dismissFailed": "Kunne ikke skjule tittelen.",
+  "discovery.restore": "Gjenopprett",
+  "discovery.restoreTitle": "Gjenopprett {{name}}",
+  "discovery.restoreAll": "Gjenopprett alle",
+  "discovery.restoreFailed": "Kunne ikke hente tittelen tilbake.",
+  "discovery.hiddenTitlesDescription":
+    "Titler du ikke er interessert i. Gjenopprett en, så kan den bli foreslått igjen.",
+  "discovery.hiddenTitlesEmpty": "Du har ikke skjult noen titler.",
+  "discovery.hiddenTitlesFailed": "Kunne ikke laste inn de skjulte titlene.",
+  "discovery.hideWatched": "Skjul det jeg har sett",
+  "discovery.hideWatchedHelp":
+    "Filmer du har sett ferdig på en tilknyttet medieserver, utelates fra dine personlige forslag.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Denne tittelen finnes ikke lenger i Utforsk.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "For mange titler på én gang. Prøv med færre.",
   "discovery.updatePending": "Oppdatering venter",
   "discovery.updatePendingHint":
     "Nye endringer i biblioteket vises etter neste synkronisering.",
@@ -6646,7 +6668,7 @@ const nb: LocaleDictionary = {
     "Eksperimentelle funksjoner kan endres når som helst uten varsel. Vi gjør vårt beste for å bevare kompatibilitet med tidligere endringer, men kan ikke garantere det.",
   "settings.personalizedDiscoveryLabel": "Personlig tilpasset Utforsk",
   "settings.personalizedDiscoveryHelp":
-    "Sender et sammendrag av biblioteket ditt til metadata-gatewayen, slik at Utforsk kan anbefale titler ut fra det du eier. Slå av for å begrense Utforsk til offentlige feeder.",
+    "Sender et sammendrag av biblioteket ditt til metadata-gatewayen, slik at Utforsk kan anbefale titler ut fra det du eier. Visningsdata sendes IKKE til gatewayen: Det du og brukerne dine ser på, blir på serveren din. Slå av for å begrense Utforsk til offentlige feeder.",
   "settings.hiddenSubsystemsLabel": "Funksjoner",
   "settings.hiddenSubsystemsHelp":
     "Slå av en funksjon ingen her bruker, for å fjerne den fra menyene og søket for alle. Dette endrer bare hva som vises: alt som allerede er satt opp, fortsetter å kjøre, og ingenting slettes.",
@@ -10404,6 +10426,28 @@ const nb: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Oppgradering avvist",
   "wanted.decision.pendingDelay": "Venter på forsinkelse",
   "wanted.decision.alreadyActive": "Allerede aktiv",
+  "wanted.decision.parseAmbiguous": "Tvetydig utgivelsesnavn",
+  "wanted.decision.parseUnparseable": "Utgivelsesnavnet ble ikke gjenkjent",
+  "wanted.decision.numberingPackUnresolved":
+    "Uklart hvilke episoder pakken inneholder",
+  "wanted.decision.episodeNotMonitored": "Episoden overvåkes ikke",
+  "wanted.decision.acquisitionPaused": "Anskaffelse satt på pause",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Anskaffelsesstatusen kunne ikke kontrolleres",
+  "wanted.decision.negativeScore": "Negativ poengsum",
+  "wanted.decision.cutoffReached": "Kvalitetsgrense nådd",
+  "wanted.decision.properForOldFile":
+    "Den eksisterende filen er for gammel for en PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "En like god eller bedre utgivelse lastes ned",
+  "wanted.decision.protocolDisabled":
+    "Protokollen er deaktivert av forsinkelsesprofilen",
+  "wanted.decision.downloadSourceGone": "Finnes ikke lenger hos indekseren",
+  "wanted.decision.repackGroupMismatch": "REPACK fra en annen gruppe",
+  "wanted.decision.movieAvailabilityBlocked":
+    "Venter på at filmen blir tilgjengelig",
+  "wanted.decision.subtitlesOnly": "Bare undertekster, ingen video",
+  "wanted.decision.animeNumberingAmbiguous": "Tvetydig episodenummerering",
   "wanted.decision.queuedItemBlocksUpgrade":
     "Venter på den gjeldende nedlastingen",
   "wanted.decision.acceptInitial": "Godta første",
@@ -10624,7 +10668,7 @@ const nb: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Sender bare metadata-ID-er (TMDB, TVDB, AniDB og lignende) for titlene i bibliotekene dine til Scryers metadata-gateway, slik at Utforsk kan anbefale titler som ligner på dem du har.",
   "setup.privacyDiscoveryIsNot":
-    "Dataene behandles anonymt og lagres ikke. Gatewayen beholder dem bare mens den lager anbefalingene dine, og sletter dem deretter. De inneholder aldri personidentifiserende opplysninger.",
+    "Visningsdata sendes IKKE til gatewayen: Det du og brukerne dine ser på, blir på serveren din. Bibliotekdataene behandles anonymt og lagres ikke. Gatewayen beholder dem bare mens den lager anbefalingene dine, og sletter dem deretter. De inneholder aldri personidentifiserende opplysninger.",
   "setup.privacySrrdbIs":
     "Når en nedlasting fra SABnzbd eller NZBGet har tilslørte filnavn, sender Scryer kontrollsummen og størrelsen til hver videofil til srrdb.com for å finne det riktige navnet.",
   "setup.privacySrrdbIsNot":
@@ -14792,6 +14836,8 @@ const nb: LocaleDictionary = {
   "uiText.line": "Linje",
   "uiText.streamLive": "Direkte",
   "uiText.streamDisconnected": "Frakoblet",
+  "uiText.liveTailNotice":
+    "Direktemodus viser de siste {{shown}} linjene av {{buffered}} oppføringer i bufferen. Sett på pause eller filtrer for å se mer av historikken.",
   "uiText.shown": "vist ·",
   "uiText.matching": "samsvarende",
   "uiText.noLogsAvailableYet": "Ingen logger tilgjengelig ennå.",
@@ -15129,27 +15175,20 @@ const nb: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Kjør et brukerdefinert skript etter sin egen tidsplan.",
   "jobs.builtinText.Manual_only": "Bare manuelt",
-  "jobs.builtinText.Every_2_hours": "Hver 2. time",
-  "jobs.builtinText.Every_6_hours": "Hver 6. time",
-  "jobs.builtinText.Every_8_hours": "Hver 8. time",
-  "jobs.builtinText.Every_12_hours": "Hver 12. time",
-  "jobs.builtinText.Every_24_hours": "Hver 24. time",
-  "jobs.builtinText.Every_15_minutes": "Hvert 15. minutt",
-  "jobs.builtinText.Every_hour": "Hver time",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Daglig på konfigurert lokal tid",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamisk Oppdag-evaluering med daglig reserve",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Hvert 30. minutt, 02:00–06:00 lokal tid på verten",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} lokal tid på verten",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Evalueres på nytt under RSS-synkronisering",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Planlagt i takt per indekser (mål: 15 minutter)",
+  "jobs.scheduleText.indexerPaced":
+    "Planlagt i takt per indekser (mål: {{minutes}} minutter)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Basert på intervallet i undertekstinnstillingene",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Basert på synkroniseringsinnstillingene for overlegg, 03:00–09:00 lokal tid på verten",
+  "jobs.scheduleText.overlaySettings":
+    "Basert på synkroniseringsinnstillingene for overlegg, {{start}}–{{end}} lokal tid på verten",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Kod ventende bilder. Kjør nå overstyrer nattvinduet. Venter på ventende bilder.",
   "providerConfig.Known_provider": "Kjent leverandør",
@@ -15242,6 +15281,10 @@ const nb: LocaleDictionary = {
     "Kod ventende bilder. Kjør nå overstyrer nattvinduet. Venter på nattvinduet.",
   "jobs.artworkWait.scan":
     "Kod ventende bilder. Kjør nå overstyrer nattvinduet. Venter på bibliotekskanninger.",
+  "jobs.artworkWait.retry":
+    "Kod ventende bilder. Kjør nå overstyrer nattvinduet. Venter ett minutt på å prøve igjen etter en jobbfeil.",
+  "jobs.artworkWait.repeatedErrors":
+    "Kod ventende bilder. Kjør nå overstyrer nattvinduet. Venter på neste vindu eller nye bilder etter gjentatte jobbfeil.",
   "auth.mfaVerify": "Bekreft",
   "auth.mfaVerifying": "Bekrefter",
   "oauth.authorizeClient": "Autoriser {{name}}",

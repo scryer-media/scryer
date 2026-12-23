@@ -681,7 +681,10 @@ impl AppUseCase {
                         .services
                         .workflow
                         .pending_releases
-                        .expire_pending_release(&pr.id, "wanted_item_missing")
+                        .expire_pending_release(
+                            &pr.id,
+                            crate::RecordedReleaseDecisionCode::WantedItemMissing.as_str(),
+                        )
                         .await;
                 }
                 continue;
@@ -784,7 +787,10 @@ impl AppUseCase {
                             .services
                             .workflow
                             .pending_releases
-                            .expire_pending_release(&pr.id, "pending_release_rejected")
+                            .expire_pending_release(
+                                &pr.id,
+                                crate::RecordedReleaseDecisionCode::PendingReleaseRejected.as_str(),
+                            )
                             .await;
                     }
                     Ok(PendingGrabOutcome::SubmitRefused(RefusedSubmission {
@@ -863,7 +869,11 @@ impl AppUseCase {
                             .services
                             .workflow
                             .pending_releases
-                            .expire_pending_release(&pr.id, "pending_release_processing_error")
+                            .expire_pending_release(
+                                &pr.id,
+                                crate::RecordedReleaseDecisionCode::PendingReleaseProcessingError
+                                    .as_str(),
+                            )
                             .await;
                     }
                 }

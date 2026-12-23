@@ -5407,374 +5407,459 @@ scope = "all"
 
 [[migration]]
 version = 416
-description = "optical disc inspections"
+description = "recently played titles index"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0416_optical_imports.sql"
+file = "migrations/0416_recently_played_titles_index.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0416_optical_imports.sql"
+file = "postgres/migrations/0416_recently_played_titles_index.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 417
-description = "optical disc read jobs"
+description = "user discovery dismissals"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0417_optical_read_jobs.sql"
+file = "migrations/0417_user_discovery_dismissals.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0417_optical_read_jobs.sql"
+file = "postgres/migrations/0417_user_discovery_dismissals.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 418
-description = "optical disc key files"
+description = "watched identities"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0418_optical_key_files.sql"
+file = "migrations/0418_watched_identities.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0418_optical_key_files.sql"
+file = "postgres/migrations/0418_watched_identities.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 419
-description = "disc import titles"
+description = "viewer title history index"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0419_disc_import_titles.sql"
+file = "migrations/0419_viewer_title_history_index.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0419_disc_import_titles.sql"
+file = "postgres/migrations/0419_viewer_title_history_index.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 420
-description = "optical reader choice"
+description = "discovery subject link closeness"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0420_optical_reader_choice.sql"
+file = "migrations/0420_discovery_subject_link_closeness.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0420_optical_reader_choice.sql"
+file = "postgres/migrations/0420_discovery_subject_link_closeness.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 421
-description = "optical hashes unverified"
+description = "optical disc inspections"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0421_optical_hashes_unverified.sql"
+file = "migrations/0421_optical_imports.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0421_optical_hashes_unverified.sql"
+file = "postgres/migrations/0421_optical_imports.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 422
-description = "optical quality profile"
+description = "optical disc read jobs"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0422_optical_quality_profile.sql"
+file = "migrations/0422_optical_read_jobs.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0422_optical_quality_profile.sql"
+file = "postgres/migrations/0422_optical_read_jobs.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 423
-description = "disc titles by title"
+description = "optical disc key files"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0423_disc_titles_by_title.sql"
+file = "migrations/0423_optical_key_files.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0423_disc_titles_by_title.sql"
+file = "postgres/migrations/0423_optical_key_files.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 424
-description = "optical previews"
+description = "disc import titles"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0424_optical_previews.sql"
+file = "migrations/0424_disc_import_titles.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0424_optical_previews.sql"
+file = "postgres/migrations/0424_disc_import_titles.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 425
-description = "optical unreadable files"
+description = "optical reader choice"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0425_optical_unreadable_files.sql"
+file = "migrations/0425_optical_reader_choice.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0425_optical_unreadable_files.sql"
+file = "postgres/migrations/0425_optical_reader_choice.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 426
-description = "optical disc eject"
+description = "optical hashes unverified"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0426_optical_disc_eject.sql"
+file = "migrations/0426_optical_hashes_unverified.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0426_optical_disc_eject.sql"
+file = "postgres/migrations/0426_optical_hashes_unverified.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 427
-description = "optical reader progress"
+description = "optical quality profile"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0427_optical_reader_progress.sql"
+file = "migrations/0427_optical_quality_profile.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0427_optical_reader_progress.sql"
+file = "postgres/migrations/0427_optical_quality_profile.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 428
-description = "disc read accepted by"
+description = "disc titles by title"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0428_disc_read_accepted_by.sql"
+file = "migrations/0428_disc_titles_by_title.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0428_disc_read_accepted_by.sql"
+file = "postgres/migrations/0428_disc_titles_by_title.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 429
-description = "optical read detail"
+description = "optical previews"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0429_optical_read_detail.sql"
+file = "migrations/0429_optical_previews.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0429_optical_read_detail.sql"
+file = "postgres/migrations/0429_optical_previews.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 430
-description = "optical copy mode"
+description = "optical unreadable files"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0430_optical_copy_mode.sql"
+file = "migrations/0430_optical_unreadable_files.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0430_optical_copy_mode.sql"
+file = "postgres/migrations/0430_optical_unreadable_files.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 431
-description = "optical earlier read"
+description = "optical disc eject"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0431_optical_earlier_read.sql"
+file = "migrations/0431_optical_disc_eject.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0431_optical_earlier_read.sql"
+file = "postgres/migrations/0431_optical_disc_eject.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 432
-description = "optical reader phase"
+description = "optical reader progress"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0432_optical_reader_phase.sql"
+file = "migrations/0432_optical_reader_progress.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0432_optical_reader_phase.sql"
+file = "postgres/migrations/0432_optical_reader_progress.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 433
-description = "transcode worker schedules"
+description = "disc read accepted by"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0433_transcode_worker_schedules.sql"
+file = "migrations/0433_disc_read_accepted_by.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0433_transcode_worker_schedules.sql"
+file = "postgres/migrations/0433_disc_read_accepted_by.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 434
-description = "optical menu fetch"
+description = "optical read detail"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0434_optical_menu_fetch.sql"
+file = "migrations/0434_optical_read_detail.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0434_optical_menu_fetch.sql"
+file = "postgres/migrations/0434_optical_read_detail.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 435
-description = "optical answers"
+description = "optical copy mode"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0435_optical_answers.sql"
+file = "migrations/0435_optical_copy_mode.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0435_optical_answers.sql"
+file = "postgres/migrations/0435_optical_copy_mode.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 436
-description = "optical read attempts"
+description = "optical earlier read"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0436_optical_read_attempts.sql"
+file = "migrations/0436_optical_earlier_read.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0436_optical_read_attempts.sql"
+file = "postgres/migrations/0436_optical_earlier_read.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 437
-description = "optical disc place"
+description = "optical reader phase"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0437_optical_disc_place.sql"
+file = "migrations/0437_optical_reader_phase.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0437_optical_disc_place.sql"
+file = "postgres/migrations/0437_optical_reader_phase.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 438
+description = "transcode worker schedules"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0438_transcode_worker_schedules.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0438_transcode_worker_schedules.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 439
+description = "optical menu fetch"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0439_optical_menu_fetch.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0439_optical_menu_fetch.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 440
+description = "optical answers"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0440_optical_answers.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0440_optical_answers.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 441
+description = "optical read attempts"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0441_optical_read_attempts.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0441_optical_read_attempts.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 442
+description = "optical disc place"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0442_optical_disc_place.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0442_optical_disc_place.sql"
 engine = "postgres"
 scope = "all"

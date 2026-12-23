@@ -600,6 +600,32 @@ fn fact_reason_codes_are_distinct() {
     }
 }
 
+/// Every reason a fact can be missing is either an answer or a hold, so a new
+/// one has to be sorted into the enum the API reads.
+#[test]
+fn every_fact_reason_is_a_hold_or_an_answer() {
+    use crate::request_rules::RequestHoldReason;
+    let answers = [
+        fact_reason::NOT_A_SERIES,
+        fact_reason::NOT_A_MOVIE,
+        fact_reason::NO_SCHEDULED_EPISODE,
+        fact_reason::NO_THEATRICAL_RELEASE_DATE,
+        fact_reason::NO_DIGITAL_RELEASE_DATE,
+        fact_reason::NO_PHYSICAL_RELEASE_DATE,
+        fact_reason::NO_RELEASE_DATE,
+        fact_reason::ALREADY_RELEASED,
+        fact_reason::NO_WATCHLIST_LINKED,
+        fact_reason::NOT_ON_A_WATCHLIST,
+    ];
+    for code in fact_reason::ALL {
+        assert_ne!(
+            RequestHoldReason::parse(code).is_some(),
+            answers.contains(code),
+            "{code}"
+        );
+    }
+}
+
 #[test]
 fn a_missing_snapshot_group_makes_only_its_own_facts_unknown() {
     let mut snapshot = full_snapshot();

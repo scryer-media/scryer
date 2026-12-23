@@ -3161,6 +3161,8 @@ const pl: LocaleDictionary = {
     "Ta wtyczka jest zablokowana w tej wersji Scryera, więc nie można jej przetestować.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Dekompresja brotli wtyczek nie jest wkompilowana w tę platformę docelową.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Ta wtyczka jest wbudowana w Scryer i jest aktualizowana razem z nim.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "To jest wtyczka dołączona; przed przesłaniem lokalnej kompilacji odinstaluj pobrane nadpisanie.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5394,12 +5396,14 @@ const pl: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nowości w streamingu",
   "discovery.section.newOnPhysical": "Nowości na Blu-ray",
-  "discovery.section.allTimeFavorites": "Ulubione wszech czasów",
+  "discovery.section.streamingFavorites": "Ulubione w streamingu",
   "discovery.section.rightNow": "W tej chwili",
   "discovery.section.fromYourTaste": "W twoim guście",
+  "discovery.section.becauseYouWatched": "Na podstawie obejrzanego tytułu {{title}}",
   "discovery.section.fromYourWatchlist": "Z twojej listy do obejrzenia",
   "discovery.section.almostComplete": "Prawie kompletne",
   "discovery.section.nextAnimeSeason": "Następny sezon anime",
+  "discovery.section.mostAnticipatedAnime": "Najbardziej wyczekiwane anime",
   "discovery.section.popularInAnime": "Popularne anime",
   "discovery.section.thisSeasonInAnime": "Anime w tym sezonie",
   "discovery.section.comingSoonMovies": "Wkrótce: filmy",
@@ -5421,6 +5425,24 @@ const pl: LocaleDictionary = {
   "discovery.topReason.curated": "Wyselekcjonowana lista",
   "discovery.hiddenTitles": "Ukryte tytuły",
   "discovery.showHidden": "Pokaż ukryte",
+  "discovery.dismissedToast": "Tytuł „{{name}}” nie będzie już proponowany.",
+  "discovery.undo": "Cofnij",
+  "discovery.dismissFailed": "Nie udało się ukryć tytułu.",
+  "discovery.restore": "Przywróć",
+  "discovery.restoreTitle": "Przywróć {{name}}",
+  "discovery.restoreAll": "Przywróć wszystkie",
+  "discovery.restoreFailed": "Nie udało się przywrócić tytułu.",
+  "discovery.hiddenTitlesDescription":
+    "Tytuły, które Cię nie interesują. Przywrócony tytuł może być znów proponowany.",
+  "discovery.hiddenTitlesEmpty": "Nie masz ukrytych tytułów.",
+  "discovery.hiddenTitlesFailed": "Nie udało się wczytać ukrytych tytułów.",
+  "discovery.hideWatched": "Ukryj obejrzane",
+  "discovery.hideWatchedHelp":
+    "Filmy obejrzane do końca na połączonym serwerze multimediów są pomijane w Twoich osobistych propozycjach.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Tego tytułu nie ma już w odkrywaniu.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Za dużo tytułów naraz. Spróbuj z mniejszą liczbą.",
   "discovery.updatePending": "Oczekuje na aktualizację",
   "discovery.updatePendingHint":
     "Nowe zmiany w bibliotece pojawią się po następnej synchronizacji.",
@@ -6728,7 +6750,7 @@ const pl: LocaleDictionary = {
     "Funkcje eksperymentalne mogą się zmienić w dowolnej chwili bez uprzedzenia. Staramy się zachować zgodność z wcześniejszymi zmianami, ale nie możemy jej zagwarantować.",
   "settings.personalizedDiscoveryLabel": "Spersonalizowane odkrywanie",
   "settings.personalizedDiscoveryHelp":
-    "Wysyła podsumowanie twojej biblioteki do bramy metadanych, aby Odkrywanie mogło polecać tytuły na podstawie tego, co masz. Wyłącz, aby Odkrywanie korzystało tylko z publicznych kanałów.",
+    "Wysyła podsumowanie twojej biblioteki do bramy metadanych, aby Odkrywanie mogło polecać tytuły na podstawie tego, co masz. Dane o oglądaniu NIE są wysyłane do bramy: to, co oglądasz ty i twoi użytkownicy, pozostaje na twoim serwerze. Wyłącz, aby Odkrywanie korzystało tylko z publicznych kanałów.",
   "settings.hiddenSubsystemsLabel": "Funkcje",
   "settings.hiddenSubsystemsHelp":
     "Wyłącz funkcję, której nikt tutaj nie używa, aby usunąć ją z menu i wyszukiwania u wszystkich. Zmienia to tylko to, co jest wyświetlane: wszystko, co już skonfigurowano, działa dalej i nic nie jest usuwane.",
@@ -10486,6 +10508,27 @@ const pl: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Ulepszenie odrzucone",
   "wanted.decision.pendingDelay": "Oczekuje (opóźnienie)",
   "wanted.decision.alreadyActive": "Już aktywne",
+  "wanted.decision.parseAmbiguous": "Niejednoznaczna nazwa wydania",
+  "wanted.decision.parseUnparseable": "Nie rozpoznano nazwy wydania",
+  "wanted.decision.numberingPackUnresolved": "Niejasne odcinki w paczce",
+  "wanted.decision.episodeNotMonitored": "Odcinek niemonitorowany",
+  "wanted.decision.acquisitionPaused": "Pozyskiwanie wstrzymane",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Nie udało się sprawdzić stanu pozyskiwania",
+  "wanted.decision.negativeScore": "Ujemny wynik",
+  "wanted.decision.cutoffReached": "Osiągnięto poziom docelowy",
+  "wanted.decision.properForOldFile":
+    "Istniejący plik jest zbyt stary na PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Trwa pobieranie równego lub lepszego wydania",
+  "wanted.decision.protocolDisabled":
+    "Protokół wyłączony przez profil opóźnienia",
+  "wanted.decision.downloadSourceGone": "Niedostępne już w indekserze",
+  "wanted.decision.repackGroupMismatch": "REPACK innej grupy",
+  "wanted.decision.movieAvailabilityBlocked": "Oczekiwanie na dostępność filmu",
+  "wanted.decision.subtitlesOnly": "Tylko napisy, bez wideo",
+  "wanted.decision.animeNumberingAmbiguous":
+    "Niejednoznaczna numeracja odcinków",
   "wanted.decision.queuedItemBlocksUpgrade": "Oczekiwanie na bieżące pobranie",
   "wanted.decision.acceptInitial": "Akceptacja początkowa",
   "wanted.decision.acceptUpgrade": "Akceptacja ulepszenia",
@@ -10705,7 +10748,7 @@ const pl: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Wysyła do bramy metadanych Scryer tylko identyfikatory metadanych (TMDB, TVDB, AniDB i podobne) tytułów z twoich bibliotek, aby Odkrywanie mogło polecać tytuły podobne do tych, które masz.",
   "setup.privacyDiscoveryIsNot":
-    "Dane są przetwarzane anonimowo i nie są przechowywane. Brama trzyma je tylko na czas tworzenia twoich rekomendacji, a potem je usuwa. Nigdy nie zawierają danych umożliwiających identyfikację osoby.",
+    "Dane o oglądaniu NIE są wysyłane do bramy: to, co oglądasz ty i twoi użytkownicy, pozostaje na twoim serwerze. Dane biblioteki są przetwarzane anonimowo i nie są przechowywane. Brama trzyma je tylko na czas tworzenia twoich rekomendacji, a potem je usuwa. Nigdy nie zawierają danych umożliwiających identyfikację osoby.",
   "setup.privacySrrdbIs":
     "Gdy pobieranie z SABnzbd lub NZBGet ma zaciemnione nazwy plików, Scryer wysyła sumę kontrolną i rozmiar każdego pliku wideo do srrdb.com, aby ustalić jego prawdziwą nazwę.",
   "setup.privacySrrdbIsNot":
@@ -14901,6 +14944,8 @@ const pl: LocaleDictionary = {
   "uiText.line": "Wiersz",
   "uiText.streamLive": "Na żywo",
   "uiText.streamDisconnected": "Rozłączono",
+  "uiText.liveTailNotice":
+    "Tryb na żywo pokazuje ostatnie wiersze ({{shown}}) spośród wpisów w buforze ({{buffered}}). Wstrzymaj lub użyj filtra, aby przejrzeć więcej historii.",
   "uiText.shown": "wyświetlanych ·",
   "uiText.matching": "pasujących",
   "uiText.noLogsAvailableYet": "Brak dostępnych dzienników.",
@@ -15240,27 +15285,20 @@ const pl: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Uruchamia skrypt zdefiniowany przez użytkownika według własnego harmonogramu.",
   "jobs.builtinText.Manual_only": "Tylko ręcznie",
-  "jobs.builtinText.Every_2_hours": "Co 2 godziny",
-  "jobs.builtinText.Every_6_hours": "Co 6 godzin",
-  "jobs.builtinText.Every_8_hours": "Co 8 godzin",
-  "jobs.builtinText.Every_12_hours": "Co 12 godzin",
-  "jobs.builtinText.Every_24_hours": "Co 24 godziny",
-  "jobs.builtinText.Every_15_minutes": "Co 15 minut",
-  "jobs.builtinText.Every_hour": "Co godzinę",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Codziennie o skonfigurowanej godzinie lokalnej",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamiczna ocena odkrywania z codziennym zabezpieczeniem",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Co 30 minut, 02:00–06:00 czasu lokalnego hosta",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} czasu lokalnego hosta",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Oceniane ponownie podczas synchronizacji RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Tempo wyznacza harmonogram, osobno dla każdego indeksera (cel: 15 minut)",
+  "jobs.scheduleText.indexerPaced":
+    "Tempo wyznacza harmonogram, osobno dla każdego indeksera (cel: {{minutes}} minut)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Według interwału z ustawień napisów",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Według ustawień synchronizacji nakładek, 03:00–09:00 czasu lokalnego hosta",
+  "jobs.scheduleText.overlaySettings":
+    "Według ustawień synchronizacji nakładek, {{start}}–{{end}} czasu lokalnego hosta",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie na grafiki.",
   "providerConfig.Known_provider": "Znany dostawca",
@@ -15352,6 +15390,10 @@ const pl: LocaleDictionary = {
     "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie na nocne okno.",
   "jobs.artworkWait.scan":
     "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie na skanowanie bibliotek.",
+  "jobs.artworkWait.retry":
+    "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie minuty na ponowną próbę po błędzie zadania.",
+  "jobs.artworkWait.repeatedErrors":
+    "Koduje oczekujące grafiki. „Uruchom teraz” pomija nocne okno. Oczekiwanie na następne okno lub nowe grafiki po powtarzających się błędach zadania.",
   "auth.mfaVerify": "Zweryfikuj",
   "auth.mfaVerifying": "Weryfikowanie",
   "oauth.authorizeClient": "Autoryzuj {{name}}",

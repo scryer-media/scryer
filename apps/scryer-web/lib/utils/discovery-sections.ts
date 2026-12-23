@@ -14,6 +14,8 @@
 // there pins its copy to that file.
 
 import sectionOrder from "../contracts/discovery-section-order.json" with { type: "json" };
+import type { HiddenFacets } from "../facets/visibility.ts";
+import type { DiscoverySectionSeed } from "../types/discovery.ts";
 
 // Only the fields the ordering actually inspects, so tests can use plain
 // fixtures and the view can pass its full DiscoveryHomeSection.
@@ -52,6 +54,36 @@ export function discoveryRailLabelTitle(
   const key = discoveryRailLabelTitleKey(labelKey);
   const title = t(key);
   return title && title !== key ? title : null;
+}
+
+// A rail named after one title the viewer watched.
+export const BECAUSE_YOU_WATCHED_SECTION_TYPE = "BECAUSE_YOU_WATCHED";
+
+// The translated "because you watched" title, or null when the section is not
+// one or names no title, so the caller keeps the server's.
+export function discoveryWatchedRailTitle(
+  section: { sectionType: string; seed?: DiscoverySectionSeed | null },
+  t: (key: string, values?: Record<string, string>) => string,
+): string | null {
+  const seedTitle = section.seed?.title.trim();
+  if (
+    !seedTitle ||
+    discoverySectionType(section) !== BECAUSE_YOU_WATCHED_SECTION_TYPE
+  ) {
+    return null;
+  }
+  const key = "discovery.section.becauseYouWatched";
+  const title = t(key, { title: seedTitle });
+  return title && title !== key ? title : null;
+}
+
+// Sections without those named after a title of a facet that is not shown.
+export function sectionsWithShownSeeds<
+  TSection extends { seed?: DiscoverySectionSeed | null },
+>(sections: readonly TSection[], hidden: HiddenFacets): TSection[] {
+  return sections.filter(
+    (section) => !section.seed || !hidden.has(section.seed.facet),
+  );
 }
 
 // A "browse by" card and the section it opens carry the same allowlisted label
@@ -134,9 +166,10 @@ export const HERO_RAIL_PREFERRED_SECTION_TYPE = "POPULAR_RIGHT_NOW";
 // rails it delivers are therefore already DISJOINT: POPULAR_RIGHT_NOW holds what
 // TRENDING_NOW did not claim, and the three anime rails hold what
 // POPULAR_WITH_ANIME_FANS did not claim. Hiding a source rail would delete those
-// titles outright rather than remove duplicates - and would strand the
-// server-chosen hero, which is usually a TRENDING_NOW member. So we fold the
-// source rail's items into its target rail instead of dropping either.
+// titles outright rather than remove duplicates. So we fold the source rail's
+// items into its target rail instead of dropping either. The server folds the
+// home's rails the same way before it fills them, so a home payload arrives
+// folded already.
 const MERGED_SECTION_TARGETS = new Map<string, string>(
   sectionOrder.mergedSectionTargets.map(
     ([source, target]) => [source, target] as [string, string],
@@ -405,7 +438,9 @@ export const MIN_PUBLIC_RAIL_ITEMS: number = sectionOrder.minPublicRailItems;
 // not the gateway — owns which rail shows a title (owner directive 2026-08-05;
 // the gateway now ships public-feed sections FULL, so the same title may arrive
 // in several sections). First occurrence in reading order wins; later
-// duplicates drop; public rails falling under MIN_PUBLIC_RAIL_ITEMS hide.
+// duplicates drop; public rails falling under MIN_PUBLIC_RAIL_ITEMS hide. The
+// server applies the same order when it fills the home's public rails, so a
+// home payload passes through here unchanged.
 function applyCrossRailPresentation<TSection extends OrderableDiscoverySection>(
   ordered: readonly TSection[],
   floorExemptIds: ReadonlySet<string>,

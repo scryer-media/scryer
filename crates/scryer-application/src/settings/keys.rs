@@ -76,7 +76,7 @@ pub const HIDDEN_SUBSYSTEMS_DEFAULT_JSON: &str = r#"["transcoding","post_process
 // gateway. Stored in the positive sense; absent row means enabled, so existing
 // installs keep personalized discovery working with no data change.
 pub const DISCOVERY_PERSONALIZED_ENABLED_KEY: &str = "discovery.personalized_enabled";
-// Rail-quality rollback levers. All four are unseeded and read like
+// Rail-quality rollback levers. All six are unseeded and read like
 // `discovery.region`: an absent row means the default below, so an install that
 // never touches them gets the new behaviour, and an operator who hits a bad
 // interaction can turn one rule off without a downgrade.
@@ -94,6 +94,13 @@ pub const DISCOVERY_GENRE_RAIL_CREDIBILITY_GATE_KEY: &str = "discovery.genre_rai
 // "legacy" restores the pre-154 rank_score ordering.
 pub const DISCOVERY_RAIL_ORDER_KEY: &str = "discovery.rail_order";
 pub const DISCOVERY_RAIL_ORDER_LEGACY: &str = "legacy";
+// Lets what a viewer watched lift related items in that viewer's personalized
+// rails and hero. Absent row means enabled.
+pub const DISCOVERY_VIEWER_WEIGHTING_KEY: &str = "discovery.viewer_weighting";
+// Keeps titles with a known low rating out of the personalized and Top Rated
+// rails, and poorly rated ones out of the popular and new rails. Absent row
+// means enabled.
+pub const DISCOVERY_RATING_FLOOR_KEY: &str = "discovery.rating_floor";
 // Instance-wide opt in for asking srrdb.com to recover obfuscated filenames
 // during automatic SABnzbd/NZBGet imports. Absent row means disabled, so no
 // install talks to the third-party service until an administrator opts in.

@@ -585,6 +585,8 @@ pub struct DiscoveryHomeQuery {
     pub include_unresolved: bool,
     pub limit_per_section: usize,
     pub filters: DiscoveryHomeFilters,
+    /// Leave out the facets the viewer hid in their own display settings.
+    pub apply_my_hidden_facets: bool,
 }
 
 impl Default for DiscoveryHomeQuery {
@@ -595,6 +597,7 @@ impl Default for DiscoveryHomeQuery {
             include_unresolved: false,
             limit_per_section: 25,
             filters: DiscoveryHomeFilters::default(),
+            apply_my_hidden_facets: false,
         }
     }
 }
@@ -608,6 +611,11 @@ pub struct DiscoveryHomeFilters {
     pub minimum_year: Option<i32>,
     pub maximum_year: Option<i32>,
     pub minimum_rating: Option<f64>,
+    /// Anime films are listed as Movies: a read that allows or asks for the
+    /// movie kind and not the anime kind returns them too. The use cases set
+    /// it when the Anime facet is left out of the answer; a caller's own value
+    /// is replaced.
+    pub anime_films_as_movies: bool,
     /// The filter builder's finer conditions, ANDed with the fields above.
     pub conditions: DiscoveryConditions,
 }
@@ -823,11 +831,13 @@ pub struct DiscoveryItemsQuery {
     pub include_owned: bool,
     pub include_unresolved: bool,
     pub include_public: bool,
+    /// Leave out the facets the viewer hid in their own display settings.
+    pub apply_my_hidden_facets: bool,
     pub limit: usize,
     pub offset: usize,
     /// Page one discovery home section in full instead of the general
     /// listing. The other filters above are ignored except `include_owned`,
-    /// `include_unresolved`, `limit` and `offset`.
+    /// `include_unresolved`, `apply_my_hidden_facets`, `limit` and `offset`.
     pub section: Option<DiscoverySectionItemsQuery>,
 }
 
@@ -918,6 +928,18 @@ pub struct DiscoverySectionResult {
     /// after, in its canonical hyphenated form (`coming-of-age`); `None` for
     /// every other section. Clients translate it and fall back to `title`.
     pub label_key: Option<String>,
+    /// The watched title a "because you watched" section is named after;
+    /// `None` for every other section. Clients name the rail from it and fall
+    /// back to `title`.
+    pub seed: Option<DiscoverySectionSeed>,
+}
+
+/// The library title a personalized section was built from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoverySectionSeed {
+    pub title_id: String,
+    pub title: String,
+    pub facet: scryer_domain::MediaFacet,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1037,6 +1059,28 @@ pub struct DiscoveryItemLibraryProvenanceRecord {
 
 pub type DiscoveryAffinitySignalRecord = scryer_domain::CanonicalMediaAffinitySignal;
 
+/// A library title that led to a discovery item.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
+pub struct DiscoveryMatchedSubject {
+    /// The key the discovery context submitted the title under.
+    pub key: String,
+    /// How close the item is to this one title, from 0 (unrelated) to 1.
+    /// Comparable between items matched to the same title, though a value from
+    /// an incremental answer can be lower than a full snapshot would give the
+    /// same pair. `None` when the gateway did not measure it.
+    #[serde(default)]
+    pub closeness: Option<f64>,
+}
+
+impl DiscoveryMatchedSubject {
+    pub fn unmeasured(key: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            closeness: None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct DiscoveryItemRecord {
     pub id: String,
@@ -1104,7 +1148,9 @@ pub struct DiscoveryItemRecord {
     pub recommendation_score: Option<f64>,
     /// The target's own popularity base rank.
     pub base_rank: Option<f64>,
-    pub matched_subject_keys: Vec<String>,
+    /// Absent on cached payloads written before it replaced a list of keys.
+    #[serde(default)]
+    pub matched_subjects: Vec<DiscoveryMatchedSubject>,
     pub matched_subject_titles: Vec<String>,
     pub matched_subject_count: i32,
     pub library_provenance: Vec<DiscoveryItemLibraryProvenanceRecord>,
@@ -1133,12 +1179,178 @@ pub struct DiscoveryItemRecord {
 pub struct DiscoveryHomeCandidate {
     pub item: DiscoveryItemRecord,
     pub discovery_title_id: String,
-    pub matched_subject_keys: Vec<String>,
+    pub matched_subjects: Vec<DiscoveryMatchedSubject>,
     pub affinity_terms: Vec<String>,
+    /// How the gateway related this title to the titles it matched, merged
+    /// over all of them: which relation belongs to which title is not known.
+    pub relation_kinds: Vec<DiscoveryRelationKind>,
+    /// The same relations in more detail, merged the same way.
+    pub relation_subtypes: Vec<DiscoveryRelationSubtype>,
+    /// Every release state stored for this title. Sources disagree, so more
+    /// than one may be named.
+    pub release_states: Vec<DiscoveryReleaseState>,
+    /// The kinds of broadcast programme its genres name; empty for a film or a
+    /// scripted series.
+    pub programme_types: Vec<DiscoveryProgrammeType>,
     pub has_hero_backdrop: bool,
     pub rating_source_count: i32,
     pub best_external_rating: Option<f64>,
     pub best_external_rating_votes: i32,
+}
+
+/// How a recommended title relates to a library title, seen from the
+/// recommended one: a `Sequel` follows the library title.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryRelationKind {
+    /// Both belong to one movie collection.
+    Collection,
+    Franchise,
+    Sequel,
+    Prequel,
+    SideStory,
+    SpinOff,
+    Adaptation,
+    SharedUniverse,
+    Alternative,
+    /// Any other relation, including ones that only say the titles are alike.
+    Unknown,
+}
+
+impl DiscoveryRelationKind {
+    /// The kind a stored relation type or subtype names.
+    pub fn from_wire(value: &str) -> Self {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "collection" | "tmdb.collection" => Self::Collection,
+            "franchise" => Self::Franchise,
+            "sequel" => Self::Sequel,
+            "prequel" => Self::Prequel,
+            "side_story" => Self::SideStory,
+            "spin_off" => Self::SpinOff,
+            "adaptation" => Self::Adaptation,
+            "shared_universe" => Self::SharedUniverse,
+            "alternative" => Self::Alternative,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+/// How far along its release a stored status tag says a title is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryReleaseState {
+    /// Announced, in production or not yet aired.
+    Upcoming,
+    /// A series still running.
+    Continuing,
+    /// A series that has finished.
+    Ended,
+    /// Out, with nothing more said.
+    Released,
+}
+
+impl DiscoveryReleaseState {
+    /// The state a stored status tag names, or `None` for a tag that names
+    /// none. Tags are either the gateway's own words or a provider's.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "upcoming"
+            | "announced"
+            | "planned"
+            | "rumored"
+            | "in production"
+            | "post production"
+            | "filming / post-production"
+            | "pre-production"
+            | "not yet aired"
+            | "not yet released" => Some(Self::Upcoming),
+            "continuing" | "returning series" | "airing" | "currently airing" => {
+                Some(Self::Continuing)
+            }
+            "ended" | "finished" | "finished airing" | "canceled" | "cancelled" => {
+                Some(Self::Ended)
+            }
+            "released" | "available" => Some(Self::Released),
+            _ => None,
+        }
+    }
+}
+
+/// A kind of television that a genre names and that is no film or scripted
+/// series to look for in a library.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryProgrammeType {
+    TalkShow,
+    News,
+    Soap,
+    Reality,
+}
+
+impl DiscoveryProgrammeType {
+    /// Every stored genre facet term that names one.
+    pub const FACET_TERMS: [&'static str; 7] = [
+        "canonical:genre:talk",
+        "canonical:genre:talk-show",
+        "canonical:genre:news",
+        "canonical:genre:soap",
+        "canonical:genre:soap-opera",
+        "canonical:genre:reality",
+        "canonical:genre:reality-tv",
+    ];
+
+    /// The kind a stored facet term names, or `None` for any other term.
+    pub fn from_facet_term(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "canonical:genre:talk" | "canonical:genre:talk-show" => Some(Self::TalkShow),
+            "canonical:genre:news" => Some(Self::News),
+            "canonical:genre:soap" | "canonical:genre:soap-opera" => Some(Self::Soap),
+            "canonical:genre:reality" | "canonical:genre:reality-tv" => Some(Self::Reality),
+            _ => None,
+        }
+    }
+}
+
+/// What a relation subtype adds to its [`DiscoveryRelationKind`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DiscoveryRelationSubtype {
+    /// Both belong to the TMDB collection with this id. The gateway names it
+    /// only when a library title it was sent is in that same collection.
+    SharedTmdbCollection(String),
+    /// The same story told again, as another adaptation or a remake.
+    AlternativeVersion,
+    /// A recap or compilation of the library title.
+    Summary,
+    /// Any other subtype.
+    Unknown,
+}
+
+impl DiscoveryRelationSubtype {
+    const TMDB_COLLECTION_PREFIX: &'static str = "collection:tmdb:";
+
+    /// The subtype a stored relation subtype names.
+    pub fn from_wire(value: &str) -> Self {
+        match Self::tmdb_collection_id(value) {
+            Some(id) => Self::SharedTmdbCollection(id.to_string()),
+            None => match value.trim().to_ascii_lowercase().as_str() {
+                "alternative version" | "alternative_version" => Self::AlternativeVersion,
+                "summary" => Self::Summary,
+                _ => Self::Unknown,
+            },
+        }
+    }
+
+    /// The collection id a stored subtype names, when it names one.
+    pub fn tmdb_collection_id(value: &str) -> Option<&str> {
+        value
+            .trim()
+            .strip_prefix(Self::TMDB_COLLECTION_PREFIX)
+            .filter(|id| !id.is_empty())
+    }
+
+    pub fn shared_tmdb_collection(&self) -> Option<&str> {
+        match self {
+            Self::SharedTmdbCollection(id) => Some(id),
+            Self::AlternativeVersion | Self::Summary | Self::Unknown => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1356,12 +1568,16 @@ pub trait DiscoveryRepository: Send + Sync {
     ) -> AppResult<Vec<DiscoverySectionRecord>>;
     /// Public section candidates, `limit_per_section` deep. `section_ids`
     /// narrows the load to those sections; empty loads every public section.
+    /// `excluded_identity_keys`, lower-case target keys, are left out before
+    /// the limit, so a section fills with what is left.
+    #[allow(clippy::too_many_arguments)]
     async fn list_public_discovery_section_items(
         &self,
         run_id: &str,
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>>;
@@ -1376,6 +1592,7 @@ pub trait DiscoveryRepository: Send + Sync {
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
@@ -1385,6 +1602,7 @@ pub trait DiscoveryRepository: Send + Sync {
             section_ids,
             allowed_media_kinds,
             include_unresolved,
+            excluded_identity_keys,
             filters,
             limit_per_section,
         )
@@ -1400,15 +1618,18 @@ pub trait DiscoveryRepository: Send + Sync {
         allowed_media_kinds: &[String],
         include_unresolved: bool,
         include_owned: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>>;
+    #[allow(clippy::too_many_arguments)]
     async fn list_personalized_complete_collection_items(
         &self,
         run_id: &str,
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>>;
@@ -1495,6 +1716,7 @@ pub trait DiscoveryRepository: Send + Sync {
         &self,
         run_id: &str,
         readable_library_ids: &[String],
+        excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
         limit: i64,
@@ -3274,6 +3496,19 @@ pub trait TitleRepository: Send + Sync {
     ) -> AppResult<Vec<(String, TitleEpisodeShape)>> {
         Err(AppError::Repository(
             "this store does not read episode shapes".into(),
+        ))
+    }
+    /// How many regular episodes of each listed show have aired as of `today`,
+    /// counted as [`TitleEpisodeShape::aired_episode_count`] counts them but
+    /// without looking at files. A title with no regular episode is left out.
+    /// A store that cannot answer it refuses.
+    async fn list_title_aired_episode_counts(
+        &self,
+        _title_ids: &[String],
+        _today: chrono::NaiveDate,
+    ) -> AppResult<Vec<(String, i64)>> {
+        Err(AppError::Repository(
+            "this store does not count aired episodes".into(),
         ))
     }
     /// Every episode of each listed title as the RSS title decision reads it
@@ -19087,6 +19322,22 @@ pub struct ProviderItemRecheck {
     pub parent_item_ids: Vec<String>,
 }
 
+/// What one user's own watch signals say about one title.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewerTitleHistory {
+    pub title_id: String,
+    /// The latest play of the title or of one of its episodes inside the
+    /// window asked for. `None` for a favourite with no play in it.
+    pub last_played_at: Option<DateTime<Utc>>,
+    /// Distinct episodes finished, whenever that was.
+    pub finished_episodes: i64,
+    /// How often the title was watched as a movie: the highest count one
+    /// media server reports, so one viewing two servers know of counts once.
+    pub movie_play_count: i64,
+    /// The user marked the title, or a part of it, as a favourite.
+    pub is_favorite: bool,
+}
+
 /// Durable storage for normalized media-server watch signals.
 #[async_trait]
 pub trait MediaServerSignalRepository: Send + Sync {
@@ -19123,8 +19374,36 @@ pub trait MediaServerSignalRepository: Send + Sync {
         ))
     }
 
-    /// Remove stored observations, and the roster entries that read them, for
-    /// retired account identities. Each pair is `(external_user_id,
+    /// Fold what one read saw a participant finish into their watched
+    /// identities, through [`crate::media_server_signals::changed_watched_identities`].
+    /// Only changed rows are written, and none is removed. Returns how many
+    /// were written.
+    async fn merge_watched_identities(
+        &self,
+        connection_id: &str,
+        external_user_id: &str,
+        scryer_user_id: &str,
+        seen: &[crate::media_server_signals::WatchedIdentity],
+        seen_at: DateTime<Utc>,
+    ) -> AppResult<u64>;
+
+    /// Remove watched identities no sweep has seen since `unseen_since`. With
+    /// none that old, nothing is written.
+    async fn prune_watched_identities(&self, unseen_since: DateTime<Utc>) -> AppResult<u64>;
+
+    /// What this user finished, newest first: at most `movie_limit` movie ids,
+    /// and at most `series_limit` ids of series with `min_finished_episodes`
+    /// or more. Only the given user's own rows are read.
+    async fn watched_discovery_identities(
+        &self,
+        scryer_user_id: &str,
+        movie_limit: usize,
+        min_finished_episodes: i64,
+        series_limit: usize,
+    ) -> AppResult<crate::media_server_signals::WatchedDiscoveryIdentities>;
+
+    /// Remove stored observations, watched identities, and the roster entries
+    /// that read them, for retired account identities. Each pair is `(external_user_id,
     /// scryer_user_id)` from a successful verified-account read.
     async fn retain_connection_participants(
         &self,
@@ -19151,6 +19430,17 @@ pub trait MediaServerSignalRepository: Send + Sync {
         &self,
         title_ids: &[String],
     ) -> AppResult<HashMap<String, Vec<scryer_domain::UserMediaSignal>>>;
+
+    /// The titles this user played at or after `since`, latest play first and
+    /// at most `limit` of them, then a bounded number of the user's favourites
+    /// with no play since. An episode counts as a play of its series. Only the
+    /// given user's own signals are read.
+    async fn viewer_title_history(
+        &self,
+        scryer_user_id: &str,
+        since: DateTime<Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<ViewerTitleHistory>>;
 
     /// Every favourite row (`is_favorite`, any kind: movie, series, season or
     /// episode) grouped by the owning title id. A title nobody favourited is

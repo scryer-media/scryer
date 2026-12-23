@@ -2628,6 +2628,8 @@ const fr: LocaleDictionary = {
     "Ce plugin est bloqué sur cette version de Scryer ; il ne peut donc pas être testé.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "La décompression brotli des plugins n'est pas compilée pour cette cible.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Ce plugin est intégré à Scryer et est mis à jour avec lui.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Il s'agit d'un plugin intégré ; désinstallez toute version de remplacement téléchargée avant d'envoyer une build locale.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5110,7 +5112,7 @@ const fr: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nouveautés en streaming",
   "discovery.section.newOnPhysical": "Nouveautés en Blu-ray",
-  "discovery.section.allTimeFavorites": "Favoris de tous les temps",
+  "discovery.section.streamingFavorites": "Favoris du streaming",
   "discovery.section.rightNow": "En ce moment",
   "discovery.section.fromYourTaste": "Selon vos goûts",
   "settings.profile": "Profil",
@@ -6530,7 +6532,7 @@ const fr: LocaleDictionary = {
     "Affiche les fonctionnalités encore en cours de finalisation pour tous sur cette instance : le déplacement de titres entre bibliothèques et racines, et les règles de cycle de vie.",
   "settings.personalizedDiscoveryLabel": "Découverte personnalisée",
   "settings.personalizedDiscoveryHelp":
-    "Envoie un résumé de votre bibliothèque à la passerelle de métadonnées afin que la Découverte puisse recommander des titres en fonction de ce que vous possédez. Désactivez cette option pour limiter la Découverte aux flux publics.",
+    "Envoie un résumé de votre bibliothèque à la passerelle de métadonnées afin que la Découverte puisse recommander des titres en fonction de ce que vous possédez. Les données de visionnage ne sont PAS envoyées à la passerelle : ce que vous et vos utilisateurs regardez reste sur votre serveur. Désactivez cette option pour limiter la Découverte aux flux publics.",
   "settings.hiddenSubsystemsLabel": "Fonctionnalités",
   "settings.hiddenSubsystemsHelp":
     "Désactivez une fonctionnalité que personne n'utilise ici pour la retirer des menus et de la recherche pour tout le monde. Cela ne change que l'affichage : ce qui est déjà configuré continue de fonctionner et rien n'est supprimé.",
@@ -6619,9 +6621,11 @@ const fr: LocaleDictionary = {
   "discovery.section.loadMore": "Charger plus",
   "discovery.section.preferenceSaveFailed":
     "Impossible d'enregistrer la préférence de grille.",
+  "discovery.section.becauseYouWatched": "Parce que vous avez regardé {{title}}",
   "discovery.section.fromYourWatchlist": "De votre liste à regarder",
   "discovery.section.almostComplete": "Presque complet",
   "discovery.section.nextAnimeSeason": "Prochaine saison d'anime",
+  "discovery.section.mostAnticipatedAnime": "Animes les plus attendus",
   "discovery.section.popularInAnime": "Populaires en anime",
   "discovery.section.thisSeasonInAnime": "Cette saison en anime",
   "discovery.section.comingSoonMovies": "Bientôt : films",
@@ -6643,6 +6647,24 @@ const fr: LocaleDictionary = {
   "discovery.topReason.curated": "Liste sélectionnée",
   "discovery.hiddenTitles": "Titres masqués",
   "discovery.showHidden": "Afficher les masqués",
+  "discovery.dismissedToast": "« {{name}} » ne vous sera plus suggéré.",
+  "discovery.undo": "Annuler",
+  "discovery.dismissFailed": "Impossible de masquer le titre.",
+  "discovery.restore": "Restaurer",
+  "discovery.restoreTitle": "Restaurer {{name}}",
+  "discovery.restoreAll": "Tout restaurer",
+  "discovery.restoreFailed": "Impossible de rétablir le titre.",
+  "discovery.hiddenTitlesDescription":
+    "Titres qui ne vous intéressent pas. Un titre restauré peut de nouveau être suggéré.",
+  "discovery.hiddenTitlesEmpty": "Vous n'avez masqué aucun titre.",
+  "discovery.hiddenTitlesFailed": "Impossible de charger vos titres masqués.",
+  "discovery.hideWatched": "Masquer ce que j'ai vu",
+  "discovery.hideWatchedHelp":
+    "Les films que vous avez terminés sur un serveur multimédia lié sont exclus de vos suggestions personnelles.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Ce titre n'est plus dans la découverte.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Trop de titres à la fois. Essayez-en moins.",
   "discovery.updatePending": "Mise à jour en attente",
   "discovery.updatePendingHint":
     "Les nouvelles modifications de la bibliothèque apparaîtront après la prochaine synchronisation.",
@@ -10468,6 +10490,28 @@ const fr: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Mise à niveau rejetée",
   "wanted.decision.pendingDelay": "Délai en attente",
   "wanted.decision.alreadyActive": "Déjà actif",
+  "wanted.decision.parseAmbiguous": "Nom de release ambigu",
+  "wanted.decision.parseUnparseable": "Nom de release non reconnu",
+  "wanted.decision.numberingPackUnresolved": "Épisodes du pack incertains",
+  "wanted.decision.episodeNotMonitored": "Épisode non surveillé",
+  "wanted.decision.acquisitionPaused": "Acquisition en pause",
+  "wanted.decision.acquisitionStateUnavailable":
+    "L'état de l'acquisition n'a pas pu être vérifié",
+  "wanted.decision.negativeScore": "Score négatif",
+  "wanted.decision.cutoffReached": "Cutoff atteint",
+  "wanted.decision.properForOldFile":
+    "Fichier existant trop ancien pour un PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Une release égale ou meilleure est en cours de téléchargement",
+  "wanted.decision.protocolDisabled":
+    "Protocole désactivé par le profil de délai",
+  "wanted.decision.downloadSourceGone": "N'est plus sur l'indexeur",
+  "wanted.decision.repackGroupMismatch": "REPACK d'un autre groupe",
+  "wanted.decision.movieAvailabilityBlocked":
+    "En attente de disponibilité du film",
+  "wanted.decision.subtitlesOnly": "Sous-titres uniquement, sans vidéo",
+  "wanted.decision.animeNumberingAmbiguous":
+    "Numérotation des épisodes ambiguë",
   "wanted.decision.queuedItemBlocksUpgrade":
     "En attente du téléchargement en cours",
   "wanted.decision.acceptInitial": "Accepter initial",
@@ -10667,7 +10711,7 @@ const fr: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Envoie uniquement des identifiants de métadonnées (TMDB, TVDB, AniDB et similaires) des titres de vos bibliothèques à la passerelle de métadonnées de Scryer, afin que la Découverte puisse recommander des titres proches de ceux que vous avez.",
   "setup.privacyDiscoveryIsNot":
-    "Les données sont traitées de façon anonyme et ne sont pas conservées. La passerelle ne les garde que le temps de préparer vos recommandations, puis les supprime. Elles ne contiennent jamais d'informations permettant de vous identifier.",
+    "Les données de visionnage ne sont PAS envoyées à la passerelle : ce que vous et vos utilisateurs regardez reste sur votre serveur. Les données de la bibliothèque sont traitées de façon anonyme et ne sont pas conservées. La passerelle ne les garde que le temps de préparer vos recommandations, puis les supprime. Elles ne contiennent jamais d'informations permettant de vous identifier.",
   "setup.privacySrrdbIs":
     "Lorsqu'un téléchargement de SABnzbd ou NZBGet a des noms de fichiers obfusqués, Scryer envoie la somme de contrôle et la taille de chaque fichier vidéo à srrdb.com pour retrouver son vrai nom.",
   "setup.privacySrrdbIsNot":
@@ -14678,6 +14722,8 @@ const fr: LocaleDictionary = {
   "uiText.line": "Ligne",
   "uiText.streamLive": "En direct",
   "uiText.streamDisconnected": "Déconnecté",
+  "uiText.liveTailNotice":
+    "Le mode en direct affiche les {{shown}} dernières lignes sur {{buffered}} entrées en mémoire tampon. Mettez en pause ou filtrez pour consulter plus d'historique.",
   "uiText.shown": "affichées ·",
   "uiText.matching": "correspondantes",
   "uiText.noLogsAvailableYet": "Aucun journal disponible pour le moment.",
@@ -15023,27 +15069,20 @@ const fr: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Exécute un script défini par l'utilisateur selon sa propre planification.",
   "jobs.builtinText.Manual_only": "Manuel uniquement",
-  "jobs.builtinText.Every_2_hours": "Toutes les 2 heures",
-  "jobs.builtinText.Every_6_hours": "Toutes les 6 heures",
-  "jobs.builtinText.Every_8_hours": "Toutes les 8 heures",
-  "jobs.builtinText.Every_12_hours": "Toutes les 12 heures",
-  "jobs.builtinText.Every_24_hours": "Toutes les 24 heures",
-  "jobs.builtinText.Every_15_minutes": "Toutes les 15 minutes",
-  "jobs.builtinText.Every_hour": "Toutes les heures",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Quotidien à l'heure locale configurée",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Évaluateur de découverte dynamique avec filet de sécurité quotidien",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Toutes les 30 minutes, de 02:00 à 06:00, heure locale de l'hôte",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, de {{start}} à {{end}}, heure locale de l'hôte",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Réévalué pendant la synchronisation RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Cadencé par le planificateur pour chaque indexeur (objectif de 15 minutes)",
+  "jobs.scheduleText.indexerPaced":
+    "Cadencé par le planificateur pour chaque indexeur (objectif de {{minutes}} minutes)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Selon l'intervalle des paramètres de sous-titres",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Selon les paramètres de synchronisation des superpositions, de 03:00 à 09:00, heure locale de l'hôte",
+  "jobs.scheduleText.overlaySettings":
+    "Selon les paramètres de synchronisation des superpositions, de {{start}} à {{end}}, heure locale de l'hôte",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Encode les illustrations en attente. Exécuter maintenant ignore la plage nocturne. En attente d'illustrations à traiter.",
   "providerConfig.Known_provider": "Fournisseur connu",
@@ -15137,6 +15176,10 @@ const fr: LocaleDictionary = {
     "Encode les illustrations en attente. Exécuter maintenant ignore la plage nocturne. En attente de la plage nocturne.",
   "jobs.artworkWait.scan":
     "Encode les illustrations en attente. Exécuter maintenant ignore la plage nocturne. En attente des analyses de bibliothèque.",
+  "jobs.artworkWait.retry":
+    "Encode les illustrations en attente. Exécuter maintenant ignore la plage nocturne. Nouvel essai dans une minute après une erreur de la tâche.",
+  "jobs.artworkWait.repeatedErrors":
+    "Encode les illustrations en attente. Exécuter maintenant ignore la plage nocturne. En attente de la prochaine plage ou de nouvelles illustrations après des erreurs répétées de la tâche.",
   "auth.mfaVerify": "Vérifier",
   "auth.mfaVerifying": "Vérification",
   "oauth.authorizeClient": "Autoriser {{name}}",

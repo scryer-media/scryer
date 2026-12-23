@@ -31,12 +31,15 @@ import {
   runAwaitingScriptOutput,
   SCRIPT_OUTPUT_POLL_DELAYS_MS,
 } from "@/lib/utils/job-runs";
+import { JOB_SCHEDULE_BASES, JOB_WAIT_REASONS } from "@/lib/types/jobs";
 import type {
   JobCategory,
   JobDefinition,
+  JobHostClock,
   JobKey,
   JobRun,
   JobScheduleKind,
+  JobScheduleWindow,
   JobSection,
   JobTarget,
   PostProcessingScript,
@@ -81,6 +84,25 @@ function normalizeScheduleKind(value: unknown): JobScheduleKind {
   }
 }
 
+function normalizeScheduleWindow(value: unknown): JobScheduleWindow | null {
+  return isRecord(value) &&
+    typeof value.startTimeLocal === "string" &&
+    typeof value.endTimeLocal === "string"
+    ? {
+        startTimeLocal: value.startTimeLocal,
+        endTimeLocal: value.endTimeLocal,
+      }
+    : null;
+}
+
+function normalizeHostClock(value: unknown): JobHostClock | null {
+  return isRecord(value) &&
+    typeof value.now === "string" &&
+    typeof value.utcOffsetMinutes === "number"
+    ? { now: value.now, utcOffsetMinutes: value.utcOffsetMinutes }
+    : null;
+}
+
 function normalizeJobDefinition(value: unknown): JobDefinition | null {
   if (!isRecord(value) || typeof value.key !== "string") {
     return null;
@@ -98,6 +120,8 @@ function normalizeJobDefinition(value: unknown): JobDefinition | null {
     section: normalizeSection(value.section),
     manualTriggerAllowed: value.manualTriggerAllowed === true,
     usesLibraryScanProgress: value.usesLibraryScanProgress === true,
+    waitReason:
+      JOB_WAIT_REASONS.find((reason) => reason === value.waitReason) ?? null,
     schedule: {
       kind: normalizeScheduleKind(schedule.kind),
       description:
@@ -110,6 +134,10 @@ function normalizeJobDefinition(value: unknown): JobDefinition | null {
         typeof schedule.initialDelaySeconds === "number"
           ? schedule.initialDelaySeconds
           : null,
+      basis:
+        JOB_SCHEDULE_BASES.find((basis) => basis === schedule.basis) ?? null,
+      window: normalizeScheduleWindow(schedule.window),
+      hostClock: normalizeHostClock(schedule.hostClock),
       nextRunAt:
         typeof schedule.nextRunAt === "string" ? schedule.nextRunAt : null,
       lastIdleCheckAt:
@@ -152,11 +180,15 @@ function customJobDefinition(
     section: "PRIMARY",
     manualTriggerAllowed: script.enabled,
     usesLibraryScanProgress: false,
+    waitReason: null,
     schedule: {
       kind: "MANUAL",
       description: script.scheduleDescription ?? "",
       intervalSeconds: null,
       initialDelaySeconds: null,
+      basis: null,
+      window: null,
+      hostClock: null,
       nextRunAt: null,
       lastIdleCheckAt: null,
       errorReason: null,

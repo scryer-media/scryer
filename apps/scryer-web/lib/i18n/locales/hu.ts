@@ -3144,6 +3144,8 @@ const hu: LocaleDictionary = {
     "Ez a bővítmény le van tiltva a Scryer ezen verzióján, ezért nem tesztelhető.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Ehhez a célplatformhoz a bővítmények brotli-kibontása nincs befordítva.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Ez a bővítmény be van építve a Scryerbe, és azzal együtt frissül.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Ez egy beépített bővítmény; helyi build feltöltése előtt távolítsa el a letöltött felülírást.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5370,12 +5372,14 @@ const hu: LocaleDictionary = {
   "discovery.studio": "Stúdió",
   "discovery.section.newOnStreaming": "Új a streamingen",
   "discovery.section.newOnPhysical": "Új Blu-rayen",
-  "discovery.section.allTimeFavorites": "Minden idők kedvencei",
+  "discovery.section.streamingFavorites": "Kedvencek a streamingen",
   "discovery.section.rightNow": "Épp most",
   "discovery.section.fromYourTaste": "Az Ön ízlése szerint",
+  "discovery.section.becauseYouWatched": "Mert megnézte ezt: {{title}}",
   "discovery.section.fromYourWatchlist": "A megtekintendők listájáról",
   "discovery.section.almostComplete": "Majdnem teljes",
   "discovery.section.nextAnimeSeason": "Következő animeszezon",
+  "discovery.section.mostAnticipatedAnime": "Legjobban várt animék",
   "discovery.section.popularInAnime": "Népszerű animék",
   "discovery.section.thisSeasonInAnime": "Az idei szezon animéi",
   "discovery.section.comingSoonMovies": "Hamarosan: filmek",
@@ -5397,6 +5401,24 @@ const hu: LocaleDictionary = {
   "discovery.topReason.curated": "Válogatott lista",
   "discovery.hiddenTitles": "Rejtett címek",
   "discovery.showHidden": "Rejtettek megjelenítése",
+  "discovery.dismissedToast": "A(z) „{{name}}” címet többé nem ajánljuk.",
+  "discovery.undo": "Visszavonás",
+  "discovery.dismissFailed": "A címet nem sikerült elrejteni.",
+  "discovery.restore": "Visszaállítás",
+  "discovery.restoreTitle": "{{name}} visszaállítása",
+  "discovery.restoreAll": "Összes visszaállítása",
+  "discovery.restoreFailed": "A címet nem sikerült visszahozni.",
+  "discovery.hiddenTitlesDescription":
+    "Címek, amelyek nem érdeklik. A visszaállított cím újra ajánlható.",
+  "discovery.hiddenTitlesEmpty": "Nincs elrejtett cím.",
+  "discovery.hiddenTitlesFailed": "A rejtett címeket nem sikerült betölteni.",
+  "discovery.hideWatched": "A már megnézettek elrejtése",
+  "discovery.hideWatchedHelp":
+    "A társított médiaszerveren végignézett filmek kimaradnak a személyes ajánlásokból.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Ez a cím már nincs a Felfedezésben.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Túl sok cím egyszerre. Próbálja kevesebbel.",
   "discovery.updatePending": "Frissítés függőben",
   "discovery.updatePendingHint":
     "Az új könyvtári változások a következő szinkronizálás után jelennek meg.",
@@ -6685,7 +6707,7 @@ const hu: LocaleDictionary = {
     "A kísérleti funkciók bármikor, előzetes értesítés nélkül változhatnak. Igyekszünk megőrizni a kompatibilitást a korábbi változásokkal, de ezt nem tudjuk garantálni.",
   "settings.personalizedDiscoveryLabel": "Személyre szabott felfedezés",
   "settings.personalizedDiscoveryHelp":
-    "A könyvtára összefoglalóját elküldi a metaadat-átjárónak, hogy a Felfedezés a meglévő tartalmai alapján ajánlhasson címeket. Kapcsolja ki, ha a Felfedezés csak nyilvános hírfolyamokat használjon.",
+    "A könyvtára összefoglalóját elküldi a metaadat-átjárónak, hogy a Felfedezés a meglévő tartalmai alapján ajánlhasson címeket. A megtekintési adatok NEM kerülnek el az átjáróhoz: amit Ön és a felhasználói néznek, az a saját kiszolgálóján marad. Kapcsolja ki, ha a Felfedezés csak nyilvános hírfolyamokat használjon.",
   "settings.hiddenSubsystemsLabel": "Funkciók",
   "settings.hiddenSubsystemsHelp":
     "Kapcsolj ki egy funkciót, amelyet itt senki sem használ, és mindenkinél eltűnik a menükből és a keresésből. Ez csak a megjelenítést változtatja meg: ami már be van állítva, tovább működik, és semmi sem törlődik.",
@@ -10423,6 +10445,27 @@ const hu: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Minőségjavítás elutasítva",
   "wanted.decision.pendingDelay": "Késleltetés függőben",
   "wanted.decision.alreadyActive": "Már aktív",
+  "wanted.decision.parseAmbiguous": "Nem egyértelmű kiadásnév",
+  "wanted.decision.parseUnparseable": "A kiadás neve nem ismerhető fel",
+  "wanted.decision.numberingPackUnresolved":
+    "A csomag epizódjai nem egyértelműek",
+  "wanted.decision.episodeNotMonitored": "Nem figyelt epizód",
+  "wanted.decision.acquisitionPaused": "Beszerzés szüneteltetve",
+  "wanted.decision.acquisitionStateUnavailable":
+    "A beszerzés állapota nem ellenőrizhető",
+  "wanted.decision.negativeScore": "Negatív pontszám",
+  "wanted.decision.cutoffReached": "Küszöb elérve",
+  "wanted.decision.properForOldFile":
+    "A meglévő fájl túl régi egy PROPER kiadáshoz",
+  "wanted.decision.queuedBetterOrEqual":
+    "Azonos vagy jobb kiadás letöltése folyamatban",
+  "wanted.decision.protocolDisabled":
+    "A protokollt a késleltetési profil letiltotta",
+  "wanted.decision.downloadSourceGone": "Már nem érhető el az indexelőn",
+  "wanted.decision.repackGroupMismatch": "Másik csoport REPACK kiadása",
+  "wanted.decision.movieAvailabilityBlocked": "Várakozás a film elérhetőségére",
+  "wanted.decision.subtitlesOnly": "Csak feliratok, videó nélkül",
+  "wanted.decision.animeNumberingAmbiguous": "Nem egyértelmű epizódszámozás",
   "wanted.decision.queuedItemBlocksUpgrade": "Várakozás a jelenlegi letöltésre",
   "wanted.decision.acceptInitial": "Elfogadva első letöltésként",
   "wanted.decision.acceptUpgrade": "Minőségjavítás elfogadva",
@@ -10639,7 +10682,7 @@ const hu: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Csak a könyvtáraiban lévő címek metaadat-azonosítóit (TMDB, TVDB, AniDB és hasonlók) küldi el a Scryer metaadat-átjárójának, hogy a Felfedezés a meglévőkhöz hasonló címeket ajánlhasson.",
   "setup.privacyDiscoveryIsNot":
-    "Az adatok feldolgozása névtelenül történik, és nem tárolódnak. Az átjáró csak addig őrzi őket, amíg elkészíti az ajánlásait, utána törli őket. Soha nem tartalmaznak személyazonosításra alkalmas adatot.",
+    "A megtekintési adatok NEM kerülnek el az átjáróhoz: amit Ön és a felhasználói néznek, az a saját kiszolgálóján marad. A könyvtár adatainak feldolgozása névtelenül történik, és nem tárolódnak. Az átjáró csak addig őrzi őket, amíg elkészíti az ajánlásait, utána törli őket. Soha nem tartalmaznak személyazonosításra alkalmas adatot.",
   "setup.privacySrrdbIs":
     "Ha egy SABnzbd- vagy NZBGet-letöltés fájlnevei álcázottak, a Scryer minden videofájl ellenőrzőösszegét és méretét elküldi az srrdb.com-nak, hogy megtalálja a valódi nevét.",
   "setup.privacySrrdbIsNot":
@@ -14782,6 +14825,8 @@ const hu: LocaleDictionary = {
   "uiText.line": "Sor",
   "uiText.streamLive": "Élő",
   "uiText.streamDisconnected": "Kapcsolat megszakadt",
+  "uiText.liveTailNotice":
+    "Az élő mód a pufferelt {{buffered}} bejegyzésből a legutóbbi {{shown}} sort mutatja. További előzményekhez szüneteltesse vagy szűrje a naplót.",
   "uiText.shown": "látható ·",
   "uiText.matching": "egyező",
   "uiText.noLogsAvailableYet": "Még nincsenek naplók.",
@@ -15121,27 +15166,20 @@ const hu: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Felhasználó által definiált szkript futtatása a saját ütemezése szerint.",
   "jobs.builtinText.Manual_only": "Csak kézi",
-  "jobs.builtinText.Every_2_hours": "2 óránként",
-  "jobs.builtinText.Every_6_hours": "6 óránként",
-  "jobs.builtinText.Every_8_hours": "8 óránként",
-  "jobs.builtinText.Every_12_hours": "12 óránként",
-  "jobs.builtinText.Every_24_hours": "24 óránként",
-  "jobs.builtinText.Every_15_minutes": "15 percenként",
-  "jobs.builtinText.Every_hour": "Óránként",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Naponta, a beállított helyi időben",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dinamikus felfedezési kiértékelő, napi tartalékfuttatással",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "30 percenként, 02:00–06:00 között a gazdagép helyi idejében",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} között a gazdagép helyi idejében",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Újraértékelés az RSS-szinkronizálás során",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Az ütemező indexelőnként adagolja (15 perces cél)",
+  "jobs.scheduleText.indexerPaced":
+    "Az ütemező indexelőnként adagolja ({{minutes}} perces cél)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "A feliratbeállítások időköze alapján",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Az overlay-szinkronizálás beállításai alapján, 03:00–09:00 között a gazdagép helyi idejében",
+  "jobs.scheduleText.overlaySettings":
+    "Az overlay-szinkronizálás beállításai alapján, {{start}}–{{end}} között a gazdagép helyi idejében",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "A függő képek kódolása. A Futtatás most felülírja az éjszakai időablakot. Függő képekre vár.",
   "providerConfig.Known_provider": "Ismert szolgáltató",
@@ -15234,6 +15272,10 @@ const hu: LocaleDictionary = {
     "A függő képek kódolása. A Futtatás most felülírja az éjszakai időablakot. Az éjszakai időablakra vár.",
   "jobs.artworkWait.scan":
     "A függő képek kódolása. A Futtatás most felülírja az éjszakai időablakot. A könyvtár-átvizsgálásokra vár.",
+  "jobs.artworkWait.retry":
+    "A függő képek kódolása. A Futtatás most felülírja az éjszakai időablakot. Feladathiba után egy percet vár az újrapróbálkozásig.",
+  "jobs.artworkWait.repeatedErrors":
+    "A függő képek kódolása. A Futtatás most felülírja az éjszakai időablakot. Ismétlődő feladathibák után a következő időablakra vagy új képekre vár.",
   "auth.mfaVerify": "Ellenőrzés",
   "auth.mfaVerifying": "Ellenőrzés folyamatban",
   "oauth.authorizeClient": "Engedélyezés: {{name}}",

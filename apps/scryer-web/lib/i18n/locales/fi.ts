@@ -3121,6 +3121,8 @@ const fi: LocaleDictionary = {
     "Tämä liitännäinen on estetty tässä Scryerin versiossa, joten sitä ei voi testata.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Liitännäisten brotli-purkua ei ole käännetty tähän kohteeseen.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Tämä liitännäinen on sisäänrakennettu Scryeriin ja päivittyy sen mukana.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Tämä on mukana toimitettu liitännäinen; poista ladattu korvaava versio ennen paikallisen käännöksen lähettämistä.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5340,12 +5342,14 @@ const fi: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Uutta suoratoistossa",
   "discovery.section.newOnPhysical": "Uutta Blu-raylla",
-  "discovery.section.allTimeFavorites": "Kaikkien aikojen suosikit",
+  "discovery.section.streamingFavorites": "Suoratoiston suosikit",
   "discovery.section.rightNow": "Juuri nyt",
   "discovery.section.fromYourTaste": "Makusi mukaan",
+  "discovery.section.becauseYouWatched": "Koska katsoit nimikkeen {{title}}",
   "discovery.section.fromYourWatchlist": "Katselulistaltasi",
   "discovery.section.almostComplete": "Melkein valmiit",
   "discovery.section.nextAnimeSeason": "Seuraava animekausi",
+  "discovery.section.mostAnticipatedAnime": "Odotetuimmat animet",
   "discovery.section.popularInAnime": "Suosittua animessa",
   "discovery.section.thisSeasonInAnime": "Tämän kauden anime",
   "discovery.section.comingSoonMovies": "Tulossa: elokuvat",
@@ -5367,6 +5371,24 @@ const fi: LocaleDictionary = {
   "discovery.topReason.curated": "Koottu lista",
   "discovery.hiddenTitles": "Piilotetut nimikkeet",
   "discovery.showHidden": "Näytä piilotetut",
+  "discovery.dismissedToast": "Nimikettä ”{{name}}” ei enää ehdoteta sinulle.",
+  "discovery.undo": "Kumoa",
+  "discovery.dismissFailed": "Nimikettä ei voitu piilottaa.",
+  "discovery.restore": "Palauta",
+  "discovery.restoreTitle": "Palauta {{name}}",
+  "discovery.restoreAll": "Palauta kaikki",
+  "discovery.restoreFailed": "Nimikettä ei voitu palauttaa.",
+  "discovery.hiddenTitlesDescription":
+    "Nimikkeet, jotka eivät kiinnosta sinua. Palautettua nimikettä voidaan taas ehdottaa.",
+  "discovery.hiddenTitlesEmpty": "Et ole piilottanut yhtään nimikettä.",
+  "discovery.hiddenTitlesFailed": "Piilotettuja nimikkeitä ei voitu ladata.",
+  "discovery.hideWatched": "Piilota katsomani",
+  "discovery.hideWatchedHelp":
+    "Linkitetyllä mediapalvelimella loppuun katsomasi elokuvat jätetään pois omista ehdotuksistasi.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Tämä nimike ei ole enää Löydöissä.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Liian monta nimikettä kerralla. Kokeile vähemmällä.",
   "discovery.updatePending": "Päivitys odottaa",
   "discovery.updatePendingHint":
     "Uudet kirjaston muutokset näkyvät seuraavan synkronoinnin jälkeen.",
@@ -6648,7 +6670,7 @@ const fi: LocaleDictionary = {
     "Kokeelliset ominaisuudet voivat muuttua milloin tahansa ilman ilmoitusta. Pyrimme säilyttämään yhteensopivuuden aiempien muutosten kanssa, mutta emme voi taata sitä.",
   "settings.personalizedDiscoveryLabel": "Henkilökohtaiset löydöt",
   "settings.personalizedDiscoveryHelp":
-    "Lähettää yhteenvedon kirjastostasi metatietoyhdyskäytävään, jotta Löydä voi suositella nimikkeitä omistamiesi perusteella. Poista käytöstä, jos haluat Löydä-näkymän käyttävän vain julkisia syötteitä.",
+    "Lähettää yhteenvedon kirjastostasi metatietoyhdyskäytävään, jotta Löydä voi suositella nimikkeitä omistamiesi perusteella. Katselutietoja EI lähetetä yhdyskäytävään: se, mitä sinä ja käyttäjäsi katsotte, pysyy omalla palvelimellasi. Poista käytöstä, jos haluat Löydä-näkymän käyttävän vain julkisia syötteitä.",
   "settings.hiddenSubsystemsLabel": "Ominaisuudet",
   "settings.hiddenSubsystemsHelp":
     "Poista käytöstä ominaisuus, jota kukaan täällä ei käytä, niin se poistuu kaikilta valikoista ja hausta. Tämä muuttaa vain sitä, mitä näytetään: kaikki jo määritetty toimii edelleen, eikä mitään poisteta.",
@@ -10359,6 +10381,26 @@ const fi: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Parannus hylätty",
   "wanted.decision.pendingDelay": "Odottaa viivettä",
   "wanted.decision.alreadyActive": "Jo aktiivinen",
+  "wanted.decision.parseAmbiguous": "Epäselvä julkaisun nimi",
+  "wanted.decision.parseUnparseable": "Julkaisun nimeä ei tunnistettu",
+  "wanted.decision.numberingPackUnresolved": "Paketin jaksot epäselviä",
+  "wanted.decision.episodeNotMonitored": "Jaksoa ei valvota",
+  "wanted.decision.acquisitionPaused": "Hankinta keskeytetty",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Hankinnan tilaa ei voitu tarkistaa",
+  "wanted.decision.negativeScore": "Negatiivinen pistemäärä",
+  "wanted.decision.cutoffReached": "Raja-arvo saavutettu",
+  "wanted.decision.properForOldFile":
+    "Nykyinen tiedosto on liian vanha PROPER-julkaisulle",
+  "wanted.decision.queuedBetterOrEqual":
+    "Yhtä hyvä tai parempi julkaisu latautuu",
+  "wanted.decision.protocolDisabled":
+    "Viiveprofiili on poistanut protokollan käytöstä",
+  "wanted.decision.downloadSourceGone": "Ei enää hakupalvelussa",
+  "wanted.decision.repackGroupMismatch": "REPACK toiselta ryhmältä",
+  "wanted.decision.movieAvailabilityBlocked": "Odottaa elokuvan saatavuutta",
+  "wanted.decision.subtitlesOnly": "Vain tekstitykset, ei videota",
+  "wanted.decision.animeNumberingAmbiguous": "Epäselvä jaksonumerointi",
   "wanted.decision.queuedItemBlocksUpgrade": "Odotetaan nykyistä latausta",
   "wanted.decision.acceptInitial": "Hyväksy ensimmäinen",
   "wanted.decision.acceptUpgrade": "Hyväksy parannus",
@@ -10577,7 +10619,7 @@ const fi: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Lähettää Scryerin metatietoyhdyskäytävään vain kirjastojesi nimikkeiden metatietotunnisteet (TMDB, TVDB, AniDB ja vastaavat), jotta Löydä voi suositella nimikkeitä, jotka muistuttavat omiasi.",
   "setup.privacyDiscoveryIsNot":
-    "Tiedot käsitellään anonyymisti eikä niitä säilytetä. Yhdyskäytävä pitää niitä vain suositusten laatimisen ajan ja poistaa ne sitten. Ne eivät koskaan sisällä henkilön tunnistavia tietoja.",
+    "Katselutietoja EI lähetetä yhdyskäytävään: se, mitä sinä ja käyttäjäsi katsotte, pysyy omalla palvelimellasi. Kirjaston tiedot käsitellään anonyymisti eikä niitä säilytetä. Yhdyskäytävä pitää niitä vain suositusten laatimisen ajan ja poistaa ne sitten. Ne eivät koskaan sisällä henkilön tunnistavia tietoja.",
   "setup.privacySrrdbIs":
     "Kun SABnzbd- tai NZBGet-latauksen tiedostonimet on hämärretty, Scryer lähettää jokaisen videotiedoston tarkistussumman ja koon srrdb.comiin löytääkseen sen oikean nimen.",
   "setup.privacySrrdbIsNot":
@@ -14728,6 +14770,8 @@ const fi: LocaleDictionary = {
   "uiText.line": "Rivi",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Yhteys katkennut",
+  "uiText.liveTailNotice":
+    "Live-tila näyttää viimeisimmät {{shown}} riviä {{buffered}} puskuroidusta merkinnästä. Keskeytä tai suodata nähdäksesi enemmän historiaa.",
   "uiText.shown": "näytetty ·",
   "uiText.matching": "vastaavaa",
   "uiText.noLogsAvailableYet": "Lokeja ei ole vielä saatavilla.",
@@ -15063,27 +15107,20 @@ const fi: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Aja käyttäjän määrittämä skripti sen omalla aikataululla.",
   "jobs.builtinText.Manual_only": "Vain käsin",
-  "jobs.builtinText.Every_2_hours": "2 tunnin välein",
-  "jobs.builtinText.Every_6_hours": "6 tunnin välein",
-  "jobs.builtinText.Every_8_hours": "8 tunnin välein",
-  "jobs.builtinText.Every_12_hours": "12 tunnin välein",
-  "jobs.builtinText.Every_24_hours": "24 tunnin välein",
-  "jobs.builtinText.Every_15_minutes": "15 minuutin välein",
-  "jobs.builtinText.Every_hour": "Joka tunti",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Päivittäin määritettynä paikallisena aikana",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynaaminen löytöjen arvioija päivittäisellä varmistuksella",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "30 minuutin välein klo 02.00–06.00 isännän paikallista aikaa",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}} klo {{start}}–{{end}} isännän paikallista aikaa",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Arvioidaan uudelleen RSS-synkronoinnin aikana",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Ajastimen tahdittama hakupalveluittain (tavoite 15 minuuttia)",
+  "jobs.scheduleText.indexerPaced":
+    "Ajastimen tahdittama hakupalveluittain (tavoite {{minutes}} minuuttia)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Tekstitysasetusten aikavälin mukaan",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Päällysteiden synkronointiasetusten mukaan klo 03.00–09.00 isännän paikallista aikaa",
+  "jobs.scheduleText.overlaySettings":
+    "Päällysteiden synkronointiasetusten mukaan klo {{start}}–{{end}} isännän paikallista aikaa",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan odottavia kuvia.",
   "providerConfig.Known_provider": "Tunnettu palvelu",
@@ -15175,6 +15212,10 @@ const fi: LocaleDictionary = {
     "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan yöikkunaa.",
   "jobs.artworkWait.scan":
     "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan kirjastojen tarkistuksia.",
+  "jobs.artworkWait.retry":
+    "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan minuutti ennen uutta yritystä työn virheen jälkeen.",
+  "jobs.artworkWait.repeatedErrors":
+    "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan seuraavaa ikkunaa tai uusia kuvia toistuvien työvirheiden jälkeen.",
   "auth.mfaVerify": "Vahvista",
   "auth.mfaVerifying": "Vahvistetaan",
   "oauth.authorizeClient": "Valtuuta: {{name}}",

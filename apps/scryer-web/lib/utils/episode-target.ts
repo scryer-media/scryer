@@ -1,3 +1,4 @@
+import type { Translate } from "@/components/root/types";
 import { episodeTitleOrTba } from "./episode-title.ts";
 import { compareManualImportSeasonLabels } from "./manual-import-actions.ts";
 
@@ -52,9 +53,12 @@ export function episodeTargetTag(
 
 export function seriesMovieTargetLabel(
   movie: EpisodeTargetSeriesMovie,
+  t: Translate,
 ): string {
   const year = movie.year ? ` (${movie.year})` : "";
-  const runtime = movie.runtimeMinutes ? ` • ${movie.runtimeMinutes} min` : "";
+  const runtime = movie.runtimeMinutes
+    ? ` • ${t("wanted.timeMinutes", { minutes: movie.runtimeMinutes })}`
+    : "";
   return `${movie.movieTitle}${year}${runtime}`;
 }
 
@@ -141,7 +145,7 @@ export function buildEpisodeTargetRows<TEpisode extends EpisodeTargetEpisode>(
   groupedEpisodes: ReadonlyMap<string, readonly TEpisode[]>,
   seriesMovies: readonly EpisodeTargetSeriesMovie[],
   query: string,
-  t: (key: string) => string,
+  t: Translate,
   labels: EpisodeTargetRowLabels,
 ): EpisodeTargetRow[] {
   const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -160,7 +164,7 @@ export function buildEpisodeTargetRows<TEpisode extends EpisodeTargetEpisode>(
   }
 
   const matchingSeriesMovies = seriesMovies.filter((movie) =>
-    matches(seriesMovieTargetLabel(movie), labels.seriesMovies),
+    matches(seriesMovieTargetLabel(movie, t), labels.seriesMovies),
   );
   if (matchingSeriesMovies.length > 0) {
     rows.push({
@@ -173,7 +177,7 @@ export function buildEpisodeTargetRows<TEpisode extends EpisodeTargetEpisode>(
       rows.push({
         kind: "option",
         key: value,
-        label: seriesMovieTargetLabel(movie),
+        label: seriesMovieTargetLabel(movie, t),
         value,
       });
     });

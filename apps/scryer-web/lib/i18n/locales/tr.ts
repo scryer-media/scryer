@@ -3081,6 +3081,8 @@ const tr: LocaleDictionary = {
     "Bu eklenti Scryer'ın bu sürümünde engellendiği için test edilemez.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Eklenti brotli açma desteği bu hedefe derlenmemiş.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Bu eklenti Scryer'da yerleşiktir ve onunla birlikte güncellenir.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Bu, birlikte gelen bir eklenti; yerel bir derlemeyi yüklemeden önce indirilmiş geçersiz kılmaları kaldırın.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5255,12 +5257,14 @@ const tr: LocaleDictionary = {
   "discovery.studio": "Stüdyo",
   "discovery.section.newOnStreaming": "Yayın platformlarında yeni",
   "discovery.section.newOnPhysical": "Blu-ray'de yeni",
-  "discovery.section.allTimeFavorites": "Tüm zamanların favorileri",
+  "discovery.section.streamingFavorites": "Yayın platformlarının favorileri",
   "discovery.section.rightNow": "Şu anda",
   "discovery.section.fromYourTaste": "Zevkinize göre",
+  "discovery.section.becauseYouWatched": "{{title}} yapımını izlediğiniz için",
   "discovery.section.fromYourWatchlist": "İzleme listenizden",
   "discovery.section.almostComplete": "Neredeyse tamam",
   "discovery.section.nextAnimeSeason": "Sonraki anime sezonu",
+  "discovery.section.mostAnticipatedAnime": "En çok beklenen animeler",
   "discovery.section.popularInAnime": "Animede popüler",
   "discovery.section.thisSeasonInAnime": "Bu sezon animede",
   "discovery.section.comingSoonMovies": "Yakında: Filmler",
@@ -5282,6 +5286,23 @@ const tr: LocaleDictionary = {
   "discovery.topReason.curated": "Seçilmiş liste",
   "discovery.hiddenTitles": "Gizlenen yapımlar",
   "discovery.showHidden": "Gizlenenleri göster",
+  "discovery.dismissedToast": "“{{name}}” artık size önerilmeyecek.",
+  "discovery.undo": "Geri al",
+  "discovery.dismissFailed": "Yapım gizlenemedi.",
+  "discovery.restore": "Geri yükle",
+  "discovery.restoreTitle": "{{name}} yapımını geri yükle",
+  "discovery.restoreAll": "Tümünü geri yükle",
+  "discovery.restoreFailed": "Yapım geri getirilemedi.",
+  "discovery.hiddenTitlesDescription":
+    "İlgilenmediğiniz yapımlar. Geri yüklediğiniz yapım yeniden önerilebilir.",
+  "discovery.hiddenTitlesEmpty": "Gizlediğiniz yapım yok.",
+  "discovery.hiddenTitlesFailed": "Gizlenen yapımlar yüklenemedi.",
+  "discovery.hideWatched": "İzlediklerimi gizle",
+  "discovery.hideWatchedHelp":
+    "Bağlı bir medya sunucusunda bitirdiğiniz filmler kişisel önerilerinize alınmaz.",
+  "discovery.refusal.dismissalTargetUnknown": "Bu yapım artık Keşif'te yok.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Tek seferde çok fazla yapım. Daha azını deneyin.",
   "discovery.updatePending": "Güncelleme bekliyor",
   "discovery.updatePendingHint":
     "Yeni kitaplık değişiklikleri sonraki eşitlemeden sonra görünecek.",
@@ -6546,7 +6567,7 @@ const tr: LocaleDictionary = {
     "Deneysel özellikler herhangi bir zamanda haber verilmeden değişebilir. Önceki değişikliklerle uyumluluğu korumak için elimizden geleni yaparız, ancak bunu garanti edemeyiz.",
   "settings.personalizedDiscoveryLabel": "Kişiselleştirilmiş keşif",
   "settings.personalizedDiscoveryHelp":
-    "Keşif'in sahip olduklarınıza göre yapım önerebilmesi için kitaplığınızın bir özetini üst veri ağ geçidine gönderir. Keşif'i yalnızca genel akışlarla sınırlı tutmak için kapatın.",
+    "Keşif'in sahip olduklarınıza göre yapım önerebilmesi için kitaplığınızın bir özetini üst veri ağ geçidine gönderir. İzleme verileri ağ geçidine GÖNDERİLMEZ: sizin ve kullanıcılarınızın izledikleri sunucunuzda kalır. Keşif'i yalnızca genel akışlarla sınırlı tutmak için kapatın.",
   "settings.hiddenSubsystemsLabel": "Özellikler",
   "settings.hiddenSubsystemsHelp":
     "Burada kimsenin kullanmadığı bir özelliği kapatarak herkes için menülerden ve aramadan kaldırın. Bu yalnızca gösterileni değiştirir: zaten ayarlanmış olan her şey çalışmaya devam eder ve hiçbir şey silinmez.",
@@ -10224,6 +10245,25 @@ const tr: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Yükseltme reddedildi",
   "wanted.decision.pendingDelay": "Gecikme bekleniyor",
   "wanted.decision.alreadyActive": "Zaten etkin",
+  "wanted.decision.parseAmbiguous": "Belirsiz sürüm adı",
+  "wanted.decision.parseUnparseable": "Sürüm adı tanınmadı",
+  "wanted.decision.numberingPackUnresolved": "Paketteki bölümler belirsiz",
+  "wanted.decision.episodeNotMonitored": "Bölüm takip edilmiyor",
+  "wanted.decision.acquisitionPaused": "Edinim duraklatıldı",
+  "wanted.decision.acquisitionStateUnavailable": "Edinim durumu denetlenemedi",
+  "wanted.decision.negativeScore": "Negatif puan",
+  "wanted.decision.cutoffReached": "Kalite sınırına ulaşıldı",
+  "wanted.decision.properForOldFile": "Mevcut dosya PROPER için çok eski",
+  "wanted.decision.queuedBetterOrEqual":
+    "Eşit veya daha iyi bir sürüm indiriliyor",
+  "wanted.decision.protocolDisabled":
+    "Protokol gecikme profili tarafından devre dışı",
+  "wanted.decision.downloadSourceGone": "Artık indeksleyicide yok",
+  "wanted.decision.repackGroupMismatch": "Başka bir grubun REPACK sürümü",
+  "wanted.decision.movieAvailabilityBlocked":
+    "Filmin kullanılabilirliği bekleniyor",
+  "wanted.decision.subtitlesOnly": "Yalnızca altyazı, video yok",
+  "wanted.decision.animeNumberingAmbiguous": "Belirsiz bölüm numaralandırması",
   "wanted.decision.queuedItemBlocksUpgrade": "Geçerli indirme bekleniyor",
   "wanted.decision.acceptInitial": "İlk olarak kabul",
   "wanted.decision.acceptUpgrade": "Yükseltme olarak kabul",
@@ -10439,7 +10479,7 @@ const tr: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Keşif'in sahip olduklarınıza benzer yapımlar önerebilmesi için Scryer üst veri ağ geçidine yalnızca kitaplıklarınızdaki yapımların üst veri kimliklerini (TMDB, TVDB, AniDB ve benzerleri) gönderir.",
   "setup.privacyDiscoveryIsNot":
-    "Veriler anonim olarak işlenir ve saklanmaz. Ağ geçidi verileri yalnızca önerilerinizi hazırlarken tutar, ardından siler. Veriler hiçbir zaman kişisel olarak tanımlayıcı bilgi içermez.",
+    "İzleme verileri ağ geçidine GÖNDERİLMEZ: sizin ve kullanıcılarınızın izledikleri sunucunuzda kalır. Kitaplık verileri anonim olarak işlenir ve saklanmaz. Ağ geçidi verileri yalnızca önerilerinizi hazırlarken tutar, ardından siler. Veriler hiçbir zaman kişisel olarak tanımlayıcı bilgi içermez.",
   "setup.privacySrrdbIs":
     "SABnzbd veya NZBGet'ten gelen bir indirmenin dosya adları gizlenmişse Scryer, gerçek adını bulmak için her video dosyasının sağlama toplamını ve boyutunu srrdb.com'a gönderir.",
   "setup.privacySrrdbIsNot":
@@ -14532,6 +14572,8 @@ const tr: LocaleDictionary = {
   "uiText.line": "Satır",
   "uiText.streamLive": "Canlı",
   "uiText.streamDisconnected": "Bağlantı kesildi",
+  "uiText.liveTailNotice":
+    "Canlı mod, arabellekteki {{buffered}} kayıttan son {{shown}} satırı gösteriyor. Daha fazla geçmişi incelemek için duraklatın veya filtreleyin.",
   "uiText.shown": "gösteriliyor ·",
   "uiText.matching": "eşleşiyor",
   "uiText.noLogsAvailableYet": "Henüz günlük yok.",
@@ -14862,27 +14904,20 @@ const tr: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Kullanıcı tanımlı bir betiği kendi zamanlamasıyla çalıştır.",
   "jobs.builtinText.Manual_only": "Yalnızca elle",
-  "jobs.builtinText.Every_2_hours": "2 saatte bir",
-  "jobs.builtinText.Every_6_hours": "6 saatte bir",
-  "jobs.builtinText.Every_8_hours": "8 saatte bir",
-  "jobs.builtinText.Every_12_hours": "12 saatte bir",
-  "jobs.builtinText.Every_24_hours": "24 saatte bir",
-  "jobs.builtinText.Every_15_minutes": "15 dakikada bir",
-  "jobs.builtinText.Every_hour": "Her saat",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Her gün, yapılandırılan yerel saatte",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Günlük güvence çalıştırmalı dinamik keşif değerlendiricisi",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "30 dakikada bir, ana makinenin yerel saatiyle 02:00–06:00",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, ana makinenin yerel saatiyle {{start}}–{{end}}",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "RSS eşitlemesi sırasında yeniden değerlendirilir",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Zamanlayıcı indeksleyici başına hız ayarlar (15 dakika hedef)",
+  "jobs.scheduleText.indexerPaced":
+    "Zamanlayıcı indeksleyici başına hız ayarlar ({{minutes}} dakika hedef)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Altyazı ayarlarındaki aralığa göre",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Kaplama eşitleme ayarlarına göre, ana makinenin yerel saatiyle 03:00–09:00",
+  "jobs.scheduleText.overlaySettings":
+    "Kaplama eşitleme ayarlarına göre, ana makinenin yerel saatiyle {{start}}–{{end}}",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Bekleyen görselleri kodla. Şimdi çalıştır gece penceresini geçersiz kılar. Bekleyen görseller bekleniyor.",
   "providerConfig.Known_provider": "Bilinen sağlayıcı",
@@ -14975,6 +15010,10 @@ const tr: LocaleDictionary = {
     "Bekleyen görselleri kodla. Şimdi çalıştır gece penceresini geçersiz kılar. Gece penceresi bekleniyor.",
   "jobs.artworkWait.scan":
     "Bekleyen görselleri kodla. Şimdi çalıştır gece penceresini geçersiz kılar. Kitaplık taramaları bekleniyor.",
+  "jobs.artworkWait.retry":
+    "Bekleyen görselleri kodla. Şimdi çalıştır gece penceresini geçersiz kılar. Görev hatasından sonra yeniden denemek için bir dakika bekleniyor.",
+  "jobs.artworkWait.repeatedErrors":
+    "Bekleyen görselleri kodla. Şimdi çalıştır gece penceresini geçersiz kılar. Yinelenen görev hatalarından sonra sonraki pencere veya yeni görseller bekleniyor.",
   "auth.mfaVerify": "Doğrula",
   "auth.mfaVerifying": "Doğrulanıyor",
   "oauth.authorizeClient": "Yetki ver: {{name}}",

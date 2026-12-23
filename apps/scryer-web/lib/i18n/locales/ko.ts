@@ -2589,6 +2589,8 @@ const ko: LocaleDictionary = {
     "이 플러그인은 이 Scryer 버전에서 차단되어 테스트할 수 없습니다.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "이 대상에는 플러그인 brotli 압축 해제 기능이 컴파일되어 있지 않습니다.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "이 플러그인은 Scryer에 내장되어 있으며 Scryer와 함께 업데이트됩니다.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "기본 포함 플러그인입니다. 로컬 빌드를 업로드하기 전에 다운로드한 대체 버전을 제거하세요.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5010,7 +5012,7 @@ const ko: LocaleDictionary = {
   "discovery.studio": "스튜디오",
   "discovery.section.newOnStreaming": "스트리밍 신작",
   "discovery.section.newOnPhysical": "블루레이 신작",
-  "discovery.section.allTimeFavorites": "역대 인기작",
+  "discovery.section.streamingFavorites": "스트리밍 인기작",
   "discovery.section.rightNow": "지금 인기",
   "discovery.section.fromYourTaste": "취향 맞춤",
   "settings.profile": "프로필",
@@ -6342,7 +6344,7 @@ const ko: LocaleDictionary = {
     "이 인스턴스의 모든 사용자를 위해 아직 마무리 중인 기능을 표시합니다. 라이브러리와 루트 간 타이틀 이동, 그리고 수명 주기 규칙입니다.",
   "settings.personalizedDiscoveryLabel": "개인화된 발견",
   "settings.personalizedDiscoveryHelp":
-    "라이브러리 요약을 메타데이터 게이트웨이로 보내 보유한 작품을 기준으로 발견이 타이틀을 추천할 수 있게 합니다. 끄면 발견은 공개 피드만 사용합니다.",
+    "라이브러리 요약을 메타데이터 게이트웨이로 보내 보유한 작품을 기준으로 발견이 타이틀을 추천할 수 있게 합니다. 시청 데이터는 게이트웨이로 절대 전송되지 않습니다. 나와 사용자들이 시청한 내용은 내 서버에만 남습니다. 끄면 발견은 공개 피드만 사용합니다.",
   "settings.hiddenSubsystemsLabel": "기능",
   "settings.hiddenSubsystemsHelp":
     "여기서 아무도 쓰지 않는 기능을 끄면 모든 사용자의 메뉴와 검색에서 사라집니다. 표시되는 내용만 바뀝니다. 이미 설정된 것은 계속 실행되고 아무것도 삭제되지 않습니다.",
@@ -6431,9 +6433,11 @@ const ko: LocaleDictionary = {
   "discovery.section.loadMore": "더 불러오기",
   "discovery.section.preferenceSaveFailed":
     "그리드 기본 설정을 저장할 수 없습니다.",
+  "discovery.section.becauseYouWatched": "{{title}} 작품을 시청한 분께",
   "discovery.section.fromYourWatchlist": "보고 싶은 목록에서",
   "discovery.section.almostComplete": "거의 다 모음",
   "discovery.section.nextAnimeSeason": "다음 애니메이션 시즌",
+  "discovery.section.mostAnticipatedAnime": "가장 기대되는 애니메이션",
   "discovery.section.popularInAnime": "인기 애니메이션",
   "discovery.section.thisSeasonInAnime": "이번 시즌 애니메이션",
   "discovery.section.comingSoonMovies": "공개 예정: 영화",
@@ -6455,6 +6459,24 @@ const ko: LocaleDictionary = {
   "discovery.topReason.curated": "큐레이션 목록",
   "discovery.hiddenTitles": "숨긴 타이틀",
   "discovery.showHidden": "숨긴 항목 표시",
+  "discovery.dismissedToast": "“{{name}}”은(는) 더 이상 추천되지 않습니다.",
+  "discovery.undo": "실행 취소",
+  "discovery.dismissFailed": "타이틀을 숨기지 못했습니다.",
+  "discovery.restore": "복원",
+  "discovery.restoreTitle": "{{name}} 복원",
+  "discovery.restoreAll": "모두 복원",
+  "discovery.restoreFailed": "타이틀을 되돌리지 못했습니다.",
+  "discovery.hiddenTitlesDescription":
+    "관심 없음으로 표시한 타이틀입니다. 복원하면 다시 추천될 수 있습니다.",
+  "discovery.hiddenTitlesEmpty": "숨긴 타이틀이 없습니다.",
+  "discovery.hiddenTitlesFailed": "숨긴 타이틀을 불러오지 못했습니다.",
+  "discovery.hideWatched": "시청한 항목 숨기기",
+  "discovery.hideWatchedHelp":
+    "연결된 미디어 서버에서 끝까지 본 영화를 개인 추천에서 제외합니다.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "이 타이틀은 더 이상 추천에 없습니다.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "한 번에 선택한 타이틀이 너무 많습니다. 수를 줄여 보세요.",
   "discovery.updatePending": "업데이트 대기 중",
   "discovery.updatePendingHint":
     "새 라이브러리 변경 사항은 다음 동기화 후에 표시됩니다.",
@@ -10045,6 +10067,24 @@ const ko: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "업그레이드 거부됨",
   "wanted.decision.pendingDelay": "보류 중인 지연",
   "wanted.decision.alreadyActive": "이미 활성 상태",
+  "wanted.decision.parseAmbiguous": "릴리스 이름이 모호함",
+  "wanted.decision.parseUnparseable": "릴리스 이름을 인식할 수 없음",
+  "wanted.decision.numberingPackUnresolved": "팩의 에피소드가 불분명함",
+  "wanted.decision.episodeNotMonitored": "모니터링되지 않는 에피소드",
+  "wanted.decision.acquisitionPaused": "수집 일시 중지됨",
+  "wanted.decision.acquisitionStateUnavailable": "수집 상태를 확인할 수 없음",
+  "wanted.decision.negativeScore": "음수 점수",
+  "wanted.decision.cutoffReached": "컷오프 충족",
+  "wanted.decision.properForOldFile":
+    "기존 파일이 PROPER로 교체하기에 너무 오래됨",
+  "wanted.decision.queuedBetterOrEqual":
+    "동등하거나 더 나은 릴리스 다운로드 중",
+  "wanted.decision.protocolDisabled": "지연 프로필에서 프로토콜 비활성화됨",
+  "wanted.decision.downloadSourceGone": "인덱서에 더 이상 없음",
+  "wanted.decision.repackGroupMismatch": "다른 그룹의 REPACK",
+  "wanted.decision.movieAvailabilityBlocked": "영화 공개 대기 중",
+  "wanted.decision.subtitlesOnly": "자막만 있고 비디오 없음",
+  "wanted.decision.animeNumberingAmbiguous": "에피소드 번호가 모호함",
   "wanted.decision.queuedItemBlocksUpgrade": "현재 다운로드 대기 중",
   "wanted.decision.acceptInitial": "초기 수락",
   "wanted.decision.acceptUpgrade": "업그레이드 수락",
@@ -10221,7 +10261,7 @@ const ko: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "라이브러리에 있는 타이틀의 메타데이터 ID(TMDB, TVDB, AniDB 등)만 Scryer 메타데이터 게이트웨이로 보내, 발견이 보유한 작품과 비슷한 타이틀을 추천할 수 있게 합니다.",
   "setup.privacyDiscoveryIsNot":
-    "데이터는 익명으로 처리되며 보관되지 않습니다. 게이트웨이는 추천을 만드는 동안에만 데이터를 보관한 뒤 삭제합니다. 개인을 식별할 수 있는 정보는 절대 포함되지 않습니다.",
+    "시청 데이터는 게이트웨이로 절대 전송되지 않습니다. 나와 사용자들이 시청한 내용은 내 서버에만 남습니다. 라이브러리 데이터는 익명으로 처리되며 보관되지 않습니다. 게이트웨이는 추천을 만드는 동안에만 데이터를 보관한 뒤 삭제합니다. 개인을 식별할 수 있는 정보는 절대 포함되지 않습니다.",
   "setup.privacySrrdbIs":
     "SABnzbd 또는 NZBGet 다운로드의 파일 이름이 난독화되어 있으면, Scryer는 각 동영상 파일의 체크섬과 크기를 srrdb.com으로 보내 원래 이름을 찾습니다.",
   "setup.privacySrrdbIsNot":
@@ -14013,6 +14053,8 @@ const ko: LocaleDictionary = {
   "uiText.line": "줄",
   "uiText.streamLive": "실시간",
   "uiText.streamDisconnected": "연결 끊김",
+  "uiText.liveTailNotice":
+    "실시간 모드에서는 버퍼된 항목 {{buffered}}개 중 최근 {{shown}}줄을 표시합니다. 더 많은 기록을 보려면 일시 중지하거나 필터링하세요.",
   "uiText.shown": "표시됨 ·",
   "uiText.matching": "일치",
   "uiText.noLogsAvailableYet": "아직 로그가 없습니다.",
@@ -14337,24 +14379,16 @@ const ko: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "사용자 정의 스크립트를 자체 일정에 따라 실행합니다.",
   "jobs.builtinText.Manual_only": "수동 전용",
-  "jobs.builtinText.Every_2_hours": "2시간마다",
-  "jobs.builtinText.Every_6_hours": "6시간마다",
-  "jobs.builtinText.Every_8_hours": "8시간마다",
-  "jobs.builtinText.Every_12_hours": "12시간마다",
-  "jobs.builtinText.Every_24_hours": "24시간마다",
-  "jobs.builtinText.Every_15_minutes": "15분마다",
-  "jobs.builtinText.Every_hour": "1시간마다",
   "jobs.builtinText.Daily_at_configured_local_time": "구성된 현지 시각에 매일",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "매일 보조 실행이 있는 동적 추천 평가기",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "30분마다, 호스트 현지 시각 02:00–06:00",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, 호스트 현지 시각 {{start}}–{{end}}",
   "jobs.builtinText.Re_evaluated_during_RSS_sync": "RSS 동기화 중에 다시 평가",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "인덱서별로 스케줄러가 조절(목표 15분)",
+  "jobs.scheduleText.indexerPaced": "인덱서별로 스케줄러가 조절(목표 {{minutes}}분)",
   "jobs.builtinText.Based_on_subtitle_settings_interval": "자막 설정 간격 기준",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "오버레이 동기화 설정 기준, 호스트 현지 시각 03:00–09:00",
+  "jobs.scheduleText.overlaySettings":
+    "오버레이 동기화 설정 기준, 호스트 현지 시각 {{start}}–{{end}}",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "대기 중인 아트워크를 인코딩합니다. 지금 실행은 야간 시간대를 무시합니다. 대기 중인 아트워크를 기다리는 중입니다.",
   "providerConfig.Known_provider": "알려진 제공자",
@@ -14446,6 +14480,10 @@ const ko: LocaleDictionary = {
     "대기 중인 아트워크를 인코딩합니다. 지금 실행은 야간 시간대를 무시합니다. 야간 시간대를 기다리는 중입니다.",
   "jobs.artworkWait.scan":
     "대기 중인 아트워크를 인코딩합니다. 지금 실행은 야간 시간대를 무시합니다. 라이브러리 스캔을 기다리는 중입니다.",
+  "jobs.artworkWait.retry":
+    "대기 중인 아트워크를 인코딩합니다. 지금 실행은 야간 시간대를 무시합니다. 작업 오류 후 1분 뒤 다시 시도하기 위해 기다리는 중입니다.",
+  "jobs.artworkWait.repeatedErrors":
+    "대기 중인 아트워크를 인코딩합니다. 지금 실행은 야간 시간대를 무시합니다. 작업 오류가 반복되어 다음 시간대나 새 아트워크를 기다리는 중입니다.",
   "auth.mfaVerify": "확인",
   "auth.mfaVerifying": "확인하는 중",
   "oauth.authorizeClient": "{{name}} 승인",

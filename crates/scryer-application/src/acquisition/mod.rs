@@ -23,6 +23,7 @@ pub(crate) mod grab_job;
 pub(crate) mod match_facts;
 pub(crate) mod pending;
 pub(crate) mod policy;
+pub(crate) mod recorded_decision;
 pub(crate) mod release_search;
 pub(crate) mod rss;
 pub(crate) mod scoring;

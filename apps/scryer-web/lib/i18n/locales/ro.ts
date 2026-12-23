@@ -3170,6 +3170,8 @@ const ro: LocaleDictionary = {
     "Acest plugin este blocat pe această versiune de Scryer, așa că nu poate fi testat.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Decompresia brotli a pluginurilor nu este compilată pentru această țintă.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Acest plugin este încorporat în Scryer și se actualizează odată cu acesta.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Acesta este un plugin inclus; dezinstalați orice înlocuire descărcată înainte de a încărca o versiune locală.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5415,12 +5417,14 @@ const ro: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nou pe streaming",
   "discovery.section.newOnPhysical": "Nou pe Blu-ray",
-  "discovery.section.allTimeFavorites": "Preferate din toate timpurile",
+  "discovery.section.streamingFavorites": "Preferate pe streaming",
   "discovery.section.rightNow": "Chiar acum",
   "discovery.section.fromYourTaste": "Pe gustul dvs.",
+  "discovery.section.becauseYouWatched": "Pentru că ați vizionat {{title}}",
   "discovery.section.fromYourWatchlist": "Din lista dvs. de vizionare",
   "discovery.section.almostComplete": "Aproape complete",
   "discovery.section.nextAnimeSeason": "Următorul sezon anime",
+  "discovery.section.mostAnticipatedAnime": "Cele mai așteptate anime-uri",
   "discovery.section.popularInAnime": "Populare în anime",
   "discovery.section.thisSeasonInAnime": "Sezonul acesta în anime",
   "discovery.section.comingSoonMovies": "În curând: filme",
@@ -5442,6 +5446,24 @@ const ro: LocaleDictionary = {
   "discovery.topReason.curated": "Listă selectată",
   "discovery.hiddenTitles": "Titluri ascunse",
   "discovery.showHidden": "Afișează ascunsele",
+  "discovery.dismissedToast": "„{{name}}” nu îți va mai fi sugerat.",
+  "discovery.undo": "Anulează",
+  "discovery.dismissFailed": "Titlul nu a putut fi ascuns.",
+  "discovery.restore": "Restaurează",
+  "discovery.restoreTitle": "Restaurează {{name}}",
+  "discovery.restoreAll": "Restaurează tot",
+  "discovery.restoreFailed": "Titlul nu a putut fi readus.",
+  "discovery.hiddenTitlesDescription":
+    "Titluri care nu te interesează. Un titlu restaurat poate fi sugerat din nou.",
+  "discovery.hiddenTitlesEmpty": "Nu ai ascuns niciun titlu.",
+  "discovery.hiddenTitlesFailed": "Titlurile ascunse nu au putut fi încărcate.",
+  "discovery.hideWatched": "Ascunde ce am văzut",
+  "discovery.hideWatchedHelp":
+    "Filmele terminate pe un server media asociat nu apar în sugestiile tale personale.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Acest titlu nu mai este în Descoperire.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Prea multe titluri deodată. Încearcă mai puține.",
   "discovery.updatePending": "Actualizare în așteptare",
   "discovery.updatePendingHint":
     "Modificările noi din bibliotecă vor apărea după următoarea sincronizare.",
@@ -6783,7 +6805,7 @@ const ro: LocaleDictionary = {
     "Funcțiile experimentale se pot schimba oricând, fără notificare. Facem tot posibilul să păstrăm compatibilitatea cu modificările anterioare, dar nu o putem garanta.",
   "settings.personalizedDiscoveryLabel": "Descoperire personalizată",
   "settings.personalizedDiscoveryHelp":
-    "Trimite un rezumat al bibliotecii dvs. la gateway-ul de metadate, astfel încât Descoperirea să poată recomanda titluri pe baza a ceea ce dețineți. Opriți-o pentru a limita Descoperirea la fluxurile publice.",
+    "Trimite un rezumat al bibliotecii dvs. la gateway-ul de metadate, astfel încât Descoperirea să poată recomanda titluri pe baza a ceea ce dețineți. Datele de vizionare NU sunt trimise la gateway: ceea ce vizionați dvs. și utilizatorii rămâne pe serverul dvs. Opriți-o pentru a limita Descoperirea la fluxurile publice.",
   "settings.hiddenSubsystemsLabel": "Funcții",
   "settings.hiddenSubsystemsHelp":
     "Dezactivează o funcție pe care nu o folosește nimeni aici pentru a o elimina din meniuri și din căutare pentru toți. Se schimbă doar ce este afișat: tot ce este deja configurat continuă să ruleze și nimic nu se șterge.",
@@ -10589,6 +10611,28 @@ const ro: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Îmbunătățire respinsă",
   "wanted.decision.pendingDelay": "Întârziere în așteptare",
   "wanted.decision.alreadyActive": "Deja activ",
+  "wanted.decision.parseAmbiguous": "Nume de lansare ambiguu",
+  "wanted.decision.parseUnparseable": "Numele lansării nu a fost recunoscut",
+  "wanted.decision.numberingPackUnresolved":
+    "Episoadele din pachet sunt neclare",
+  "wanted.decision.episodeNotMonitored": "Episod nemonitorizat",
+  "wanted.decision.acquisitionPaused": "Obținere în pauză",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Starea obținerii nu a putut fi verificată",
+  "wanted.decision.negativeScore": "Punctaj negativ",
+  "wanted.decision.cutoffReached": "Prag atins",
+  "wanted.decision.properForOldFile":
+    "Fișierul existent este prea vechi pentru un PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Se descarcă o lansare egală sau mai bună",
+  "wanted.decision.protocolDisabled":
+    "Protocol dezactivat de profilul de întârziere",
+  "wanted.decision.downloadSourceGone": "Nu mai există pe indexator",
+  "wanted.decision.repackGroupMismatch": "REPACK de la alt grup",
+  "wanted.decision.movieAvailabilityBlocked":
+    "Se așteaptă disponibilitatea filmului",
+  "wanted.decision.subtitlesOnly": "Doar subtitrări, fără video",
+  "wanted.decision.animeNumberingAmbiguous": "Numerotare ambiguă a episoadelor",
   "wanted.decision.queuedItemBlocksUpgrade": "Se așteaptă descărcarea curentă",
   "wanted.decision.acceptInitial": "Acceptare inițială",
   "wanted.decision.acceptUpgrade": "Acceptare îmbunătățire",
@@ -10812,7 +10856,7 @@ const ro: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Trimite doar ID-uri de metadate (TMDB, TVDB, AniDB și altele similare) pentru titlurile din bibliotecile dvs. către gateway-ul de metadate Scryer, astfel încât Descoperirea să poată recomanda titluri asemănătoare cu cele pe care le aveți.",
   "setup.privacyDiscoveryIsNot":
-    "Datele sunt procesate anonim și nu sunt păstrate. Gateway-ul le reține doar cât timp vă pregătește recomandările, apoi le șterge. Nu includ niciodată informații de identificare personală.",
+    "Datele de vizionare NU sunt trimise la gateway: ceea ce vizionați dvs. și utilizatorii rămâne pe serverul dvs. Datele bibliotecii sunt procesate anonim și nu sunt păstrate. Gateway-ul le reține doar cât timp vă pregătește recomandările, apoi le șterge. Nu includ niciodată informații de identificare personală.",
   "setup.privacySrrdbIs":
     "Când o descărcare din SABnzbd sau NZBGet are nume de fișiere obfuscate, Scryer trimite suma de control și dimensiunea fiecărui fișier video către srrdb.com pentru a-i afla numele real.",
   "setup.privacySrrdbIsNot":
@@ -15068,6 +15112,8 @@ const ro: LocaleDictionary = {
   "uiText.line": "Linie",
   "uiText.streamLive": "În direct",
   "uiText.streamDisconnected": "Deconectat",
+  "uiText.liveTailNotice":
+    "Modul în direct afișează ultimele {{shown}} linii din {{buffered}} intrări în buffer. Întrerupe sau filtrează pentru a vedea mai mult istoric.",
   "uiText.shown": "afișate ·",
   "uiText.matching": "potrivite",
   "uiText.noLogsAvailableYet": "Încă nu există jurnale disponibile.",
@@ -15410,27 +15456,20 @@ const ro: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Rulează un script definit de utilizator după propriul program.",
   "jobs.builtinText.Manual_only": "Doar manual",
-  "jobs.builtinText.Every_2_hours": "La fiecare 2 ore",
-  "jobs.builtinText.Every_6_hours": "La fiecare 6 ore",
-  "jobs.builtinText.Every_8_hours": "La fiecare 8 ore",
-  "jobs.builtinText.Every_12_hours": "La fiecare 12 ore",
-  "jobs.builtinText.Every_24_hours": "La fiecare 24 de ore",
-  "jobs.builtinText.Every_15_minutes": "La fiecare 15 minute",
-  "jobs.builtinText.Every_hour": "În fiecare oră",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Zilnic, la ora locală configurată",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Evaluator dinamic al descoperirii, cu rulare zilnică de rezervă",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "La fiecare 30 de minute, 02:00–06:00, ora locală a gazdei",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}}, ora locală a gazdei",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Reevaluat în timpul sincronizării RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Ritm stabilit de planificator per indexator (țintă de 15 minute)",
+  "jobs.scheduleText.indexerPaced":
+    "Ritm stabilit de planificator per indexator (țintă de {{minutes}} minute)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Conform intervalului din setările de subtitrări",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Conform setărilor de sincronizare a suprapunerilor, 03:00–09:00, ora locală a gazdei",
+  "jobs.scheduleText.overlaySettings":
+    "Conform setărilor de sincronizare a suprapunerilor, {{start}}–{{end}}, ora locală a gazdei",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă imagini în așteptare.",
   "providerConfig.Known_provider": "Furnizor cunoscut",
@@ -15523,6 +15562,10 @@ const ro: LocaleDictionary = {
     "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă fereastra nocturnă.",
   "jobs.artworkWait.scan":
     "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă scanările bibliotecii.",
+  "jobs.artworkWait.retry":
+    "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă un minut pentru reîncercare după o eroare a sarcinii.",
+  "jobs.artworkWait.repeatedErrors":
+    "Codifică imaginile în așteptare. „Rulează acum” ignoră fereastra nocturnă. Se așteaptă următoarea fereastră sau imagini noi după erori repetate ale sarcinii.",
   "auth.mfaVerify": "Verifică",
   "auth.mfaVerifying": "Se verifică",
   "oauth.authorizeClient": "Autorizează {{name}}",

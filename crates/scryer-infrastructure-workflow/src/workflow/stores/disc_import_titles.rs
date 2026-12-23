@@ -541,22 +541,22 @@ mod tests {
     use sqlx::sqlite::SqlitePoolOptions;
 
     const SQLITE: &str =
-        include_str!("../../../../scryer/src/db/migrations/0419_disc_import_titles.sql");
+        include_str!("../../../../scryer/src/db/migrations/0424_disc_import_titles.sql");
     const POSTGRES: &str =
-        include_str!("../../../../scryer/src/db/postgres/migrations/0419_disc_import_titles.sql");
+        include_str!("../../../../scryer/src/db/postgres/migrations/0424_disc_import_titles.sql");
     const OPTICAL: &str =
-        include_str!("../../../../scryer/src/db/migrations/0416_optical_imports.sql");
+        include_str!("../../../../scryer/src/db/migrations/0421_optical_imports.sql");
     const UNREADABLE: &str =
-        include_str!("../../../../scryer/src/db/migrations/0425_optical_unreadable_files.sql");
+        include_str!("../../../../scryer/src/db/migrations/0430_optical_unreadable_files.sql");
     const ACCEPTED_BY: &str =
-        include_str!("../../../../scryer/src/db/migrations/0428_disc_read_accepted_by.sql");
+        include_str!("../../../../scryer/src/db/migrations/0433_disc_read_accepted_by.sql");
     const ANSWERS: &str =
-        include_str!("../../../../scryer/src/db/migrations/0435_optical_answers.sql");
+        include_str!("../../../../scryer/src/db/migrations/0440_optical_answers.sql");
     const ACCEPTED_BY_POSTGRES: &str = include_str!(
-        "../../../../scryer/src/db/postgres/migrations/0428_disc_read_accepted_by.sql"
+        "../../../../scryer/src/db/postgres/migrations/0433_disc_read_accepted_by.sql"
     );
     const UNREADABLE_POSTGRES: &str = include_str!(
-        "../../../../scryer/src/db/postgres/migrations/0425_optical_unreadable_files.sql"
+        "../../../../scryer/src/db/postgres/migrations/0430_optical_unreadable_files.sql"
     );
 
     #[test]

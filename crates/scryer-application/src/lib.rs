@@ -26,9 +26,12 @@ pub use discovery_rank::{
 pub mod disk;
 pub use discovery::{
     CatalogOwnershipDecisions, DISCOVERY_CREDIBLE_RATING_MIN_VOTES,
+    DISCOVERY_DISMISSAL_BATCH_LIMIT, DISCOVERY_DISMISSALS_PER_USER,
     DISCOVERY_MIN_CREDIBLE_RATING_SOURCE_COUNT, DISCOVERY_NEIGHBORS_DEFAULT_LIMIT,
-    DiscoveryNeighborsQuery, DiscoveryNeighborsView, LibraryGraphCluster, LibraryGraphEdge,
-    LibraryGraphNode, LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
+    DiscoveryDismissalOutcome, DiscoveryDismissalPage, DiscoveryDismissalRecord,
+    DiscoveryDismissalRefusal, DiscoveryDismissalRepository, DiscoveryNeighborsQuery,
+    DiscoveryNeighborsView, LibraryGraphCluster, LibraryGraphEdge, LibraryGraphNode,
+    LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
     catalog_ownership_decisions,
 };
 #[cfg(test)]
@@ -315,22 +318,24 @@ pub use ports::{
     DiscoveryHomeFilterOptions, DiscoveryHomeFilters, DiscoveryHomeQuery, DiscoveryHomeResult,
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemDetailQuery,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemsPageRecord,
-    DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
+    DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery, DiscoveryMatchedSubject,
     DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord, DiscoveryNumberCondition,
-    DiscoveryNumberField, DiscoveryPendingContextChangeRecord, DiscoveryPruneReport,
-    DiscoveryPublicFeedCommit, DiscoveryRepository, DiscoverySectionItemsQuery,
-    DiscoverySectionItemsRecord, DiscoverySectionRecord, DiscoverySectionResult,
-    DiscoverySectionSort, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
-    DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoverySyncStatus, DiscoveryTextCondition,
-    DiscoveryTextField, DiscoveryValueCondition, DiscoveryValueField, EpisodeImageUrlUpdate,
-    EpisodeLayoutWrite, EpisodeWrite, FilmFileLink, FilmFileLinkState, LibraryGraphClusterRecord,
-    LibraryGraphEdgeRecord, LibraryGraphNodeRecord, LibraryGraphRunRecord,
-    LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts, MediaRequestResolution,
-    MediaRequestResolutionResult, MediaRequestSubmissionResult, MediaRequestUpdateResult,
-    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, SubtitleSyncAlignment,
-    SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncRewrite, TitleArtworkUrlUpdate,
-    TitleDeletePreviewInfo, TitleExternalIdLookup, TitleExternalIdLookupMatch,
-    TitleExternalIdPresence, TitleExternalIdPresenceLookup, UserUiSettingsRepository,
+    DiscoveryNumberField, DiscoveryPendingContextChangeRecord, DiscoveryProgrammeType,
+    DiscoveryPruneReport, DiscoveryPublicFeedCommit, DiscoveryRelationKind,
+    DiscoveryRelationSubtype, DiscoveryReleaseState, DiscoveryRepository,
+    DiscoverySectionItemsQuery, DiscoverySectionItemsRecord, DiscoverySectionRecord,
+    DiscoverySectionResult, DiscoverySectionSeed, DiscoverySectionSort, DiscoverySourceTagRecord,
+    DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
+    DiscoverySyncStatus, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
+    DiscoveryValueField, EpisodeImageUrlUpdate, EpisodeLayoutWrite, EpisodeWrite, FilmFileLink,
+    FilmFileLinkState, LibraryGraphClusterRecord, LibraryGraphEdgeRecord, LibraryGraphNodeRecord,
+    LibraryGraphRunRecord, LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts,
+    MediaRequestResolution, MediaRequestResolutionResult, MediaRequestSubmissionResult,
+    MediaRequestUpdateResult, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch,
+    SubtitleSyncAlignment, SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncRewrite,
+    TitleArtworkUrlUpdate, TitleDeletePreviewInfo, TitleExternalIdLookup,
+    TitleExternalIdLookupMatch, TitleExternalIdPresence, TitleExternalIdPresenceLookup,
+    UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -385,6 +390,7 @@ pub use plugins::managed_rules;
 pub use plugins::plugins::RuntimePluginLoadReport;
 pub use plugins::plugins::decode_persisted_plugin_wasm_payload;
 pub use plugins::settings::PluginSettingsView;
+pub use plugins::update_refusal::PluginUpdateRefusalReason;
 pub use quality::evaluations::{
     FileScoreEvaluation, FileScoreEvaluationView, ScoreEvaluationEntry, ScoreRefreshSelection,
 };
@@ -706,7 +712,8 @@ pub(crate) const LIBRARY_SCAN_EPISODIC_TITLE_ANALYSIS_GROUP_CONCURRENCY: usize =
 pub(crate) const LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize = 1;
 pub(crate) const LIBRARY_SCAN_EPISODIC_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize = 6;
 pub(crate) const GLOBAL_LIBRARY_SCAN_ANALYSIS_CONCURRENCY: usize = 24;
-pub use acquisition::release_search::release_strategy_kind_for_label;
+pub use acquisition::recorded_decision::RecordedReleaseDecisionCode;
+pub use acquisition::release_search::{ReleaseAutoDecisionCode, release_strategy_kind_for_label};
 pub use helpers::{
     HashDomain, IdentityEncodeError, MAX_USER_TAGS_PER_TITLE, MAX_USER_TITLE_TAG_LEN,
     RESERVED_TITLE_TAG_PREFIX, accepted_inputs_for_client, background_worker_priority,
@@ -742,9 +749,9 @@ pub use jobs::definitions::{
     JobCategory, JobDefinition, JobKey, JobProgressUnit, JobRun, JobRunActivity,
     JobRunControlHooks, JobRunControls, JobRunHistoryFilter, JobRunProgress, JobRunQueueSlot,
     JobRunRecord, JobRunSourceMode, JobRunSourceRead, JobRunStatus, JobRunSubject, JobRunTracker,
-    JobRunsOn, JobScheduleInfo, JobScheduleKind, JobSection, JobTriggerSource,
-    LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS, LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS,
-    LONG_RUNNING_JOB_KEYS, LibraryProbeSignature,
+    JobRunsOn, JobScheduleBasis, JobScheduleInfo, JobScheduleKind, JobScheduleWindow, JobSection,
+    JobTriggerSource, JobWaitReason, LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS,
+    LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS, LONG_RUNNING_JOB_KEYS, LibraryProbeSignature,
 };
 pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegistration};
 pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};
@@ -904,7 +911,7 @@ pub use ports::{
     AudiencePlay, AudienceRead, MediaServerSignalReader, MediaServerSignalRepository,
     MediaServerSignalSource, ProviderAccountFavorites, ProviderAudiencePlay, ProviderItemPlay,
     ProviderItemRecheck, ProviderPlayedItem, SignalReadFailure, SignalRosterEntry,
-    SignalRosterLink,
+    SignalRosterLink, ViewerTitleHistory,
 };
 pub use ports::{
     ConnectionPlaybackActivity, MediaServerPlaybackProbe, PlaybackActivitySnapshot,

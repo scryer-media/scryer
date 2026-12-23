@@ -543,7 +543,7 @@ export function ManualImportDialog({
     seriesMovies.forEach((movie) => {
       labels.set(
         seriesMovieTargetValue(movie.seriesMovieLinkId),
-        seriesMovieTargetLabel(movie),
+        seriesMovieTargetLabel(movie, t),
       );
     });
     episodes.forEach((episode) => {

@@ -5287,6 +5287,13 @@ input DiscoveryHomeInput {
 	Optional content, tag, studio, year, and rating filters.
 	"""
 	filters: DiscoveryHomeFiltersInput
+	"""
+	Leave out the facets the caller hid in their own display settings, so
+	other titles take their places. With Anime hidden, an anime film is
+	listed as a Movie. Defaults to false; facets turned off for the
+	instance are always left out.
+	"""
+	applyMyHiddenFacets: Boolean
 }
 
 """
@@ -5355,6 +5362,12 @@ type DiscoveryHomeSectionPayload {
 	do not know.
 	"""
 	labelKey: String
+	"""
+	The title a "because you watched" section is named after; null for every
+	other section. Clients build the heading from its title and fall back to
+	`title` when they do not know the section type.
+	"""
+	seed: DiscoverySectionSeedPayload
 	"""
 	Total matching items before the returned item page is applied.
 	"""
@@ -5608,6 +5621,13 @@ input DiscoveryItemsInput {
 	"""
 	includePublic: Boolean
 	"""
+	Leave out the facets the caller hid in their own display settings, so
+	other titles take their places. With Anime hidden, an anime film is
+	listed as a Movie. Defaults to false; facets turned off for the
+	instance are always left out.
+	"""
+	applyMyHiddenFacets: Boolean
+	"""
 	Page size; defaults to 50 and values below 1 become 1.
 	"""
 	limit: Int
@@ -5620,8 +5640,8 @@ input DiscoveryItemsInput {
 	With the same `sectionRailLimit`, home filters and `includeOwned` as
 	the home and the default sort, the first `sectionRailLimit` items are
 	the rail as the dashboard renders it, after titles earlier rails
-	showed. When set, only `includeOwned`, `includeUnresolved`, `limit`,
-	`offset` and the section fields below apply. A blank id is refused;
+	showed. When set, only `includeOwned`, `includeUnresolved`,
+	`applyMyHiddenFacets`, `limit`, `offset` and the section fields below apply. A blank id is refused;
 	an unknown or empty section returns no items and no section.
 	"""
 	sectionId: String
@@ -5969,6 +5989,12 @@ type DiscoverySectionPayload {
 	"""
 	labelKey: String
 	"""
+	The title a "because you watched" section is named after; null for every
+	other section. Clients build the heading from its title and fall back to
+	`title` when they do not know the section type.
+	"""
+	seed: DiscoverySectionSeedPayload
+	"""
 	Total matching items before the returned item page is applied.
 	"""
 	totalCount: Long!
@@ -5976,6 +6002,24 @@ type DiscoverySectionPayload {
 	Items returned for this section.
 	"""
 	items: [DiscoveryItemPayload!]!
+}
+
+"""
+A title of the caller's library that a personalized section is named after.
+"""
+type DiscoverySectionSeedPayload {
+	"""
+	ID of the title.
+	"""
+	titleId: ID!
+	"""
+	Name of the title.
+	"""
+	title: String!
+	"""
+	Media facet of the library that holds the title.
+	"""
+	facet: MediaFacetValue!
 }
 
 """
@@ -6198,6 +6242,34 @@ enum DiscoveryValueFieldValue {
 }
 
 """
+Titles the signed-in user is not interested in.
+"""
+input DismissMyDiscoveryItemsInput {
+	"""
+	Discovery target keys, at most 200. Each must be a title the user's discovery shows.
+	"""
+	targetKeys: [String!]!
+	"""
+	Leave out the titles that are known and report the rest, instead of refusing the call when one is unknown; omitted is false.
+	"""
+	skipUnknown: Boolean
+}
+
+"""
+What a call to leave titles out of discovery did.
+"""
+type DismissMyDiscoveryItemsPayload {
+	"""
+	Target keys now left out of the user's suggestions, in lower case.
+	"""
+	dismissedTargetKeys: [String!]!
+	"""
+	Target keys the user's discovery does not show, which were skipped; empty unless `skipUnknown` was set.
+	"""
+	unknownTargetKeys: [String!]!
+}
+
+"""
 Identifier of a dismissed pending release.
 """
 type DismissPendingReleasePayload {
@@ -6205,6 +6277,46 @@ type DismissPendingReleasePayload {
 	Pending release ID.
 	"""
 	id: ID!
+}
+
+"""
+A page of the titles the signed-in user left out of discovery, newest first.
+"""
+type DismissedDiscoveryItemPagePayload {
+	"""
+	Titles the user left out.
+	"""
+	totalCount: Int!
+	"""
+	The requested page.
+	"""
+	items: [DismissedDiscoveryItemPayload!]!
+}
+
+"""
+One title the signed-in user left out of discovery.
+"""
+type DismissedDiscoveryItemPayload {
+	"""
+	Discovery target key of the title, in lower case.
+	"""
+	targetKey: String!
+	"""
+	Facet the title was suggested under.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Title as it read when it was left out.
+	"""
+	displayTitle: String!
+	"""
+	Release year, or null when unknown.
+	"""
+	year: Int
+	"""
+	When the user left it out.
+	"""
+	dismissedAt: DateTime!
 }
 
 """
@@ -12239,9 +12351,28 @@ type JobDefinitionPayload {
 	"""
 	usesLibraryScanProgress: Boolean!
 	"""
+	Why the job is waiting instead of running, or null when it is running or
+	does not report it.
+	"""
+	waitReason: JobWaitReasonValue
+	"""
 	Configured schedule details.
 	"""
 	schedule: JobScheduleInfoPayload!
+}
+
+"""
+The host's clock when a job was listed.
+"""
+type JobHostClockPayload {
+	"""
+	The time on the host as a UTC timestamp.
+	"""
+	now: DateTime!
+	"""
+	Minutes the host's local time is ahead of UTC; negative when behind.
+	"""
+	utcOffsetMinutes: Int!
 }
 
 """
@@ -12780,6 +12911,54 @@ type JobRunsOnPayload {
 }
 
 """
+What decides when a built-in job runs. The numbers it needs are in the
+other fields of the schedule.
+"""
+enum JobScheduleBasisValue {
+	"""
+	Runs only when someone starts it.
+	"""
+	MANUAL
+	"""
+	Runs every `intervalSeconds`, inside `window` when there is one.
+	"""
+	FIXED_INTERVAL
+	"""
+	The scheduler paces each indexer, aiming at `intervalSeconds`.
+	"""
+	INDEXER_PACED
+	"""
+	Runs on the interval in the subtitle settings.
+	"""
+	SUBTITLE_SETTINGS
+	"""
+	Runs daily at the start time, and for the run length, in the OCR settings.
+	"""
+	OCR_SETTINGS
+	"""
+	Runs daily at the time in the backup settings.
+	"""
+	BACKUP_SETTINGS
+	"""
+	Runs daily inside `window`.
+	"""
+	DAILY_WINDOW
+	"""
+	Runs as part of every RSS sync.
+	"""
+	RSS_SYNC
+	"""
+	Runs when the discovery evaluator asks for it, and at least every
+	`intervalSeconds`.
+	"""
+	DISCOVERY_EVALUATOR
+	"""
+	Runs on the interval in the overlay sync settings, inside `window`.
+	"""
+	OVERLAY_SETTINGS
+}
+
+"""
 Schedule details for a job definition.
 """
 type JobScheduleInfoPayload {
@@ -12799,6 +12978,20 @@ type JobScheduleInfoPayload {
 	Initial delay in seconds, or null when not applicable.
 	"""
 	initialDelaySeconds: Int
+	"""
+	What decides when a built-in job runs, or null for a user-defined job,
+	whose own schedule says so.
+	"""
+	basis: JobScheduleBasisValue
+	"""
+	Host-local hours scheduled runs are held to, or null when they may
+	start at any hour.
+	"""
+	window: JobScheduleWindowPayload
+	"""
+	The host's clock, or null when the schedule is not worded against it.
+	"""
+	hostClock: JobHostClockPayload
 	"""
 	Next scheduled run as a UTC timestamp, or null when no run is scheduled.
 	"""
@@ -12845,6 +13038,20 @@ enum JobScheduleKindValue {
 	Runs on chosen weekdays at a configured local time.
 	"""
 	WEEKLY_AT_TIME
+}
+
+"""
+Hours of the day a scheduled job is held to, in the host's local time.
+"""
+type JobScheduleWindowPayload {
+	"""
+	Host-local time the window opens, as 24-hour `HH:MM`.
+	"""
+	startTimeLocal: String!
+	"""
+	Host-local time the window closes, as 24-hour `HH:MM`.
+	"""
+	endTimeLocal: String!
 }
 
 """
@@ -12911,6 +13118,32 @@ enum JobTriggerSourceValue {
 	Started by a quality profile; `triggerRefId` names the profile.
 	"""
 	QUALITY_PROFILE
+}
+
+"""
+Why a built-in job is waiting instead of running.
+"""
+enum JobWaitReasonValue {
+	"""
+	Waiting for the nightly window to open.
+	"""
+	NIGHTLY_WINDOW
+	"""
+	Waiting for library scans to finish.
+	"""
+	LIBRARY_SCANS
+	"""
+	Waiting for work to become pending.
+	"""
+	PENDING_WORK
+	"""
+	Waiting a minute to try again after an error.
+	"""
+	RETRY_AFTER_ERROR
+	"""
+	Waiting for the next window or new work after repeated errors.
+	"""
+	REPEATED_ERRORS
 }
 
 """
@@ -24043,7 +24276,7 @@ type MutationRoot {
 	"""
 	setMyUiSettings(
 		"""
-		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value.
+		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, discovery_hide_watched, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value.
 		"""
 		input: SetMyUiSettingsInput!
 	): UiSettingsPayload!
@@ -27941,6 +28174,28 @@ type MutationRoot {
 	Remove every entry from the signed-in user's toast history.
 	"""
 	clearToastHistory: ToastHistory!
+	"""
+	Leave titles out of what discovery suggests to the signed-in user. Other users are not affected.
+	"""
+	dismissMyDiscoveryItems(
+		"""
+		Titles to leave out.
+		"""
+		input: DismissMyDiscoveryItemsInput!
+	): DismissMyDiscoveryItemsPayload!
+	"""
+	Let discovery suggest titles the signed-in user left out again.
+	"""
+	restoreMyDiscoveryItems(
+		"""
+		Discovery target keys to bring back, at most 200; keys that were not left out are ignored.
+		"""
+		targetKeys: [String!]!
+	): RestoreMyDiscoveryItemsPayload!
+	"""
+	Let discovery suggest every title the signed-in user left out again.
+	"""
+	restoreAllMyDiscoveryItems: RestoreMyDiscoveryItemsPayload!
 }
 
 """
@@ -32229,6 +32484,11 @@ type PendingReleasePayload {
 	"""
 	lastDecisionCode: String
 	"""
+	`lastDecisionCode` as a closed set, or null when none was recorded or the
+	code is one this version does not know.
+	"""
+	lastDecision: ReleaseDecisionCodeValue
+	"""
 	Arbitration role independent of the release lifecycle state.
 	"""
 	role: PendingReleaseRoleValue!
@@ -35600,6 +35860,19 @@ type QueryRoot {
 		input: DiscoveryNeighborsInput!
 	): DiscoveryNeighborsPayload!
 	"""
+	Titles the signed-in user left out of discovery, newest first.
+	"""
+	myDismissedDiscoveryItems(
+		"""
+		Titles to return; defaults to 50 and is clamped to 1 through 200.
+		"""
+		limit: Int,
+		"""
+		Titles to skip; omitted or negative starts at the newest.
+		"""
+		offset: Int
+	): DismissedDiscoveryItemPagePayload!
+	"""
 	Return a facet's library graph: how the viewer's owned titles relate,
 	limited to titles the viewer can see. Null when personalized discovery
 	is off, the viewer can see none of the requested libraries, or no graph
@@ -38362,6 +38635,196 @@ enum ReleaseDecidingStepValue {
 }
 
 """
+Why a stored release decision or a held release ended up as it did.
+"""
+enum ReleaseDecisionCodeValue {
+	"""
+	An automatic search would grab the release.
+	"""
+	ELIGIBLE
+	"""
+	Release parse is ambiguous and blocks auto-grab.
+	"""
+	PARSE_AMBIGUOUS
+	"""
+	Release could not be parsed and blocks auto-grab.
+	"""
+	PARSE_UNPARSEABLE
+	"""
+	Numbering bridge cannot determine the episodes covered by this pack.
+	"""
+	NUMBERING_PACK_UNRESOLVED
+	"""
+	Release title does not match the target title.
+	"""
+	TITLE_MISMATCH
+	"""
+	Release numbering does not match the target episode.
+	"""
+	EPISODE_MISMATCH
+	"""
+	Release covers an episode this library is not monitoring.
+	"""
+	EPISODE_NOT_MONITORED
+	"""
+	Episode has not reached its automatic acquisition window.
+	"""
+	EPISODE_AVAILABILITY_BLOCKED
+	"""
+	Acquisition is paused for content covered by this release.
+	"""
+	ACQUISITION_PAUSED
+	"""
+	Acquisition state could not be checked; try again.
+	"""
+	ACQUISITION_STATE_UNAVAILABLE
+	"""
+	Indexer category contradicts the target title.
+	"""
+	CATEGORY_MISMATCH
+	"""
+	Canonical title is ambiguous and no disambiguator was present.
+	"""
+	AMBIGUOUS_IDENTITY
+	"""
+	Quality profile blocked this release.
+	"""
+	QUALITY_BLOCKED
+	"""
+	Release score is negative after scoring penalties (no longer emitted).
+	"""
+	NEGATIVE_SCORE
+	"""
+	Upgrade policy rejected this release.
+	"""
+	UPGRADE_REJECTED
+	"""
+	Existing file already meets the configured cutoff.
+	"""
+	CUTOFF_REACHED
+	"""
+	The existing file is too old to be worth replacing with a PROPER.
+	"""
+	PROPER_FOR_OLD_FILE
+	"""
+	Release is already active or covered in the queue.
+	"""
+	ALREADY_ACTIVE
+	"""
+	A release already downloading for this scope is equal or better.
+	"""
+	QUEUED_BETTER_OR_EQUAL
+	"""
+	A worse release is still downloading for this scope; this one waits until it leaves the queue.
+	"""
+	QUEUED_ITEM_BLOCKS_UPGRADE
+	"""
+	This release is already held for another quality profile of this title.
+	"""
+	HELD_FOR_OTHER_PROFILE
+	"""
+	Release is blocklisted from prior failures.
+	"""
+	DB_BLOCKLISTED
+	"""
+	Release is eligible but held by a delay profile.
+	"""
+	PENDING_DELAY
+	"""
+	Release has not reached the configured usenet minimum age.
+	"""
+	MINIMUM_AGE
+	"""
+	Release age is unavailable for an active age gate.
+	"""
+	RELEASE_AGE_UNKNOWN
+	"""
+	Release protocol is disabled by the delay profile.
+	"""
+	PROTOCOL_DISABLED
+	"""
+	Matching download clients are unavailable.
+	"""
+	DOWNLOAD_CLIENT_UNAVAILABLE
+	"""
+	The indexer no longer serves this release's download.
+	"""
+	DOWNLOAD_SOURCE_GONE
+	"""
+	Repack group does not match the existing file.
+	"""
+	REPACK_GROUP_MISMATCH
+	"""
+	Too few seeders for this indexer's seeding profile.
+	"""
+	MINIMUM_SEEDERS
+	"""
+	Movie has not reached its configured availability.
+	"""
+	MOVIE_AVAILABILITY_BLOCKED
+	"""
+	Series pack does not meet the missing-episode threshold.
+	"""
+	PACK_BELOW_MISSING_THRESHOLD
+	"""
+	Release carries subtitles only and no video.
+	"""
+	SUBTITLES_ONLY
+	"""
+	Release numbering has several equally-good readings for this anime.
+	"""
+	ANIME_NUMBERING_AMBIGUOUS
+	"""
+	Release is a season, pack or multi-episode release, not a movie.
+	"""
+	EPISODIC_RELEASE_FOR_MOVIE
+	"""
+	Release year is more than a year away from the movie's.
+	"""
+	TITLE_YEAR_MISMATCH
+	"""
+	An automatic single-episode search does not take a season or multi-episode pack.
+	"""
+	PACK_FOR_SINGLE_EPISODE
+	"""
+	Recorded by earlier versions: accepted with nothing in the way.
+	"""
+	ACCEPT_INITIAL
+	"""
+	Recorded by earlier versions: accepted as an upgrade.
+	"""
+	ACCEPT_UPGRADE
+	"""
+	Recorded by earlier versions: not enough better than the existing file.
+	"""
+	REJECT_INSUFFICIENT_DELTA
+	"""
+	Recorded by earlier versions: too soon after the last grab.
+	"""
+	REJECT_COOLDOWN
+	"""
+	Recorded by earlier versions: the quality profile does not allow it.
+	"""
+	REJECT_NOT_ALLOWED
+	"""
+	A held release was dropped because nothing wants it any more.
+	"""
+	WANTED_ITEM_MISSING
+	"""
+	A held release was refused when its wait ended.
+	"""
+	PENDING_RELEASE_REJECTED
+	"""
+	A held release failed when its wait ended.
+	"""
+	PENDING_RELEASE_PROCESSING_ERROR
+	"""
+	A held release was dropped because another grab covers it.
+	"""
+	GRABBED_OVERLAP_RETIRED
+}
+
+"""
 A scored release decision associated with a wanted scope.
 """
 type ReleaseDecisionPayload {
@@ -38393,6 +38856,11 @@ type ReleaseDecisionPayload {
 	Machine-readable decision code.
 	"""
 	decisionCode: String!
+	"""
+	`decisionCode` as a closed set, or null for a code this version does not
+	know.
+	"""
+	decision: ReleaseDecisionCodeValue
 	"""
 	Candidate score assigned by the scoring rules.
 	"""
@@ -38756,6 +39224,117 @@ type RequestDeclaredActions {
 }
 
 """
+Why a decision is a fallback rather than a rule's own approve or deny.
+"""
+enum RequestFallbackValue {
+	"""
+	The rule voted `manual` in its own source.
+	"""
+	RULE_MANUAL
+	"""
+	The host held the rule because a fact it reads was unobservable.
+	"""
+	HELD
+	"""
+	A rule failed to evaluate (compile fault, timeout, malformed output).
+	"""
+	ERROR
+	"""
+	Nothing voted, and the requester holds no Auto-Approve permission.
+	"""
+	NO_RULE_MATCHED
+	"""
+	No rule decided, and the requester's Auto-Approve permission approved. A
+	verdict no rule reached is a fallback like any other, and naming it is what
+	lets the trace, the pre-flight and the requests view say the permission
+	approved rather than showing an approval with nothing behind it.
+	"""
+	LIBRARY_PERMISSION
+	"""
+	The rules would have approved, but two of them set one shaping head to
+	different values, so a person picks.
+	"""
+	SHAPING_CONFLICT
+	"""
+	The rules would have approved, but a shaping value cannot apply to this
+	request: a quality profile that no longer exists, a monitor value the
+	facet does not have, or an audio language Scryer does not know.
+	"""
+	SHAPING_INVALID
+	"""
+	Report rules disagreed: one marked the file bad and another rejected the
+	report, or one rule did both, so a person decides.
+	"""
+	REPORT_CONFLICT
+}
+
+"""
+What Scryer could not read, so it held the rules that use it.
+"""
+enum RequestHoldReasonValue {
+	"""
+	A snapshot group the enrichment could not establish.
+	"""
+	METADATA_UNAVAILABLE
+	"""
+	The source has not been read for this title yet.
+	"""
+	NOT_YET_COLLECTED
+	"""
+	A catalog read failed.
+	"""
+	CATALOG_UNAVAILABLE
+	"""
+	The requester's created titles could not be counted.
+	"""
+	REQUESTER_TITLES_UNAVAILABLE
+	"""
+	The requester's earlier requests could not be read.
+	"""
+	REQUEST_HISTORY_UNAVAILABLE
+	"""
+	The requester's leases could not be read.
+	"""
+	LIFECYCLE_CLAIMS_UNAVAILABLE
+	"""
+	The draft's quality profile could not be read.
+	"""
+	QUALITY_PROFILE_UNAVAILABLE
+	"""
+	A watch-later list has not completed a sync, or its last one failed.
+	"""
+	WATCHLIST_NOT_SYNCED
+	"""
+	A watch-later list's last sync is older than its freshness window.
+	"""
+	WATCHLIST_STALE
+	"""
+	The list store could not be read.
+	"""
+	LIST_STORE_UNREADABLE
+	"""
+	The list exclusion store could not be read.
+	"""
+	LIST_EXCLUSIONS_UNAVAILABLE
+	"""
+	The target library has no usable root.
+	"""
+	STORAGE_ROOT_UNAVAILABLE
+	"""
+	No capacity sample of the root since startup.
+	"""
+	STORAGE_NOT_SAMPLED
+	"""
+	The root's capacity sample is older than two sampling intervals.
+	"""
+	STORAGE_SAMPLE_STALE
+	"""
+	The root's newest capacity sample could not read the filesystem.
+	"""
+	STORAGE_CAPACITY_UNAVAILABLE
+}
+
+"""
 Requester-side pre-flight: what would happen if this draft were submitted
 now.
 
@@ -38792,6 +39371,10 @@ type RequestPreflightPayload {
 	"""
 	fallbackReason: String
 	"""
+	`fallbackReason` as a closed set. Null when a rule decided outright.
+	"""
+	fallback: RequestFallbackValue
+	"""
 	What an approval would be changed to, or null when nothing would be.
 	Never carries a notification.
 	"""
@@ -38805,13 +39388,37 @@ Rule bodies never reach this surface.
 """
 type RequestPreflightReason {
 	"""
-	Stable reason code the rule emitted.
+	Stable reason code the rule emitted, or the one Scryer held it for; see
+	`kind`.
 	"""
 	code: String!
+	"""
+	Whether the rule's author or Scryer itself wrote `code`.
+	"""
+	kind: RequestReasonKindValue!
+	"""
+	What Scryer could not read. Null when `kind` is `RULE`, and for a hold
+	whose code this version does not know.
+	"""
+	holdReason: RequestHoldReasonValue
 	"""
 	Name of the rule that emitted it.
 	"""
 	ruleName: String!
+}
+
+"""
+Who a decision's reason code comes from.
+"""
+enum RequestReasonKindValue {
+	"""
+	The rule's author wrote the code.
+	"""
+	RULE
+	"""
+	Scryer held the rule because it could not read a fact the rule uses.
+	"""
+	HOLD
 }
 
 """
@@ -38893,9 +39500,15 @@ type RequestRuleDecision {
 	Why the decision fell back rather than following a rule's own
 	`approve` or `deny`: `rule_manual`, `held`, `error`, `no_rule_matched`,
 	`library_permission` (the Auto-Approve permission approved),
-	`shaping_conflict` or `shaping_invalid`. Null when a rule decided.
+	`shaping_conflict`, `shaping_invalid` or `report_conflict`. Null when a
+	rule decided.
 	"""
 	fallbackReason: String
+	"""
+	`fallbackReason` as a closed set. Null when a rule decided, and for a
+	code this version does not know.
+	"""
+	fallback: RequestFallbackValue
 	"""
 	Per-rule votes. **Empty for a requester reading their own request's
 	decision**, who sees `reasons` instead.
@@ -39508,6 +40121,16 @@ type RestoreJobPayload {
 	Inspected contents when available; never contains backup secrets.
 	"""
 	summary: RestoreSummaryPayload
+}
+
+"""
+What a call to bring titles back into discovery did.
+"""
+type RestoreMyDiscoveryItemsPayload {
+	"""
+	Titles that were left out and no longer are.
+	"""
+	restoredCount: Int!
 }
 
 """
@@ -42082,6 +42705,12 @@ input SetMyUiSettingsInput {
 	request; omitted or null preserves the saved value.
 	"""
 	discoveryGridHideRequested: Boolean
+	"""
+	Whether discovery suggestions leave out movies the user watched and rank
+	series they are well into lower; omitted or null preserves the saved
+	value.
+	"""
+	discoveryHideWatched: Boolean
 	"""
 	Whether a catalog with no default saved filter reopens with the filters
 	and sort last used; omitted or null preserves the saved value.
@@ -51218,6 +51847,11 @@ type UiSettingsPayload {
 	Whether discovery section grids leave out titles with a pending request.
 	"""
 	discoveryGridHideRequested: Boolean!
+	"""
+	Whether discovery suggestions leave out movies the user watched and rank
+	series they are well into lower.
+	"""
+	discoveryHideWatched: Boolean!
 	"""
 	Whether a catalog with no default saved filter reopens with the filters
 	and sort last used.

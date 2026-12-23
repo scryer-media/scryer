@@ -546,6 +546,7 @@ test("discovery section grids round-trip their section id", () => {
   for (const sectionId of [
     "for_you",
     "because_you_like_tag_coming-of-age",
+    "because_you_watched_0190a1b2-0000-7000-8000-000000000000",
     "browse_genre_science-fiction",
     "public:trending now/€",
   ]) {

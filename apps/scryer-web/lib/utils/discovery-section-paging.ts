@@ -128,17 +128,24 @@ export function discoverySectionPagingFor<T extends DiscoverySectionPageItem>(
     : startDiscoverySectionPaging<T>(queryKey);
 }
 
-/** Offset and size of the next page to ask for, or null when none is left. */
+/**
+ * Offset and size of the next page to ask for, or null when none is left.
+ * `dismissed` counts the titles already in the grid that the server has left
+ * out since: every title behind them moved up by one place each.
+ */
 export function nextDiscoverySectionPage(
   state: DiscoverySectionPaging<DiscoverySectionPageItem>,
   pageSize = DISCOVERY_SECTION_PAGE_SIZE,
+  dismissed = 0,
 ): { offset: number; limit: number } | null {
-  return state.exhausted ? null : { offset: state.offset, limit: pageSize };
+  return state.exhausted
+    ? null
+    : { offset: Math.max(0, state.offset - dismissed), limit: pageSize };
 }
 
 /**
  * Appends one server page. `page.offset` is the offset the page was asked
- * for; a page for another query or another offset leaves the state as it is.
+ * for, and `page.dismissed` the count it was asked with; a page for another query or another offset leaves the state as it is.
  * A page composed from other generations than the pages before it returns a
  * fresh state at offset zero for the same query, which the caller refetches.
  */
@@ -150,11 +157,13 @@ export function appendDiscoverySectionPage<T extends DiscoverySectionPageItem>(
     items: readonly T[];
     totalCount: number;
     generationIds: readonly string[];
+    dismissed?: number;
   },
 ): DiscoverySectionPaging<T> {
+  const dismissed = page.dismissed ?? 0;
   if (
     page.queryKey !== state.queryKey ||
-    page.offset !== state.offset ||
+    page.offset !== Math.max(0, state.offset - dismissed) ||
     state.exhausted
   ) {
     return state;
@@ -190,6 +199,6 @@ export function appendDiscoverySectionPage<T extends DiscoverySectionPageItem>(
     offset,
     totalCount,
     generationIds: [...page.generationIds],
-    exhausted: page.items.length === 0 || offset >= totalCount,
+    exhausted: page.items.length === 0 || offset - dismissed >= totalCount,
   };
 }

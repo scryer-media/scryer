@@ -3118,6 +3118,8 @@ const sr: LocaleDictionary = {
     "Овај додатак је блокиран на овој верзији Scryer-а, па не може да се тестира.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Brotli декомпресија додатака није уграђена у ово циљно издање.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Овај додатак је уграђен у Scryer и ажурира се заједно са њим.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Ово је уграђени додатак; деинсталирајте преузету замену пре отпремања локалне верзије.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -5345,12 +5347,14 @@ const sr: LocaleDictionary = {
   "discovery.studio": "Студио",
   "discovery.section.newOnStreaming": "Ново на стримингу",
   "discovery.section.newOnPhysical": "Ново на Blu-ray-у",
-  "discovery.section.allTimeFavorites": "Омиљено свих времена",
+  "discovery.section.streamingFavorites": "Омиљено на стримингу",
   "discovery.section.rightNow": "Тренутно",
   "discovery.section.fromYourTaste": "По вашем укусу",
+  "discovery.section.becauseYouWatched": "Зато што сте гледали „{{title}}“",
   "discovery.section.fromYourWatchlist": "Са ваше листе за гледање",
   "discovery.section.almostComplete": "Скоро комплетно",
   "discovery.section.nextAnimeSeason": "Следећа аниме сезона",
+  "discovery.section.mostAnticipatedAnime": "Најишчекиванији анимеи",
   "discovery.section.popularInAnime": "Популарно у анимеу",
   "discovery.section.thisSeasonInAnime": "Ова аниме сезона",
   "discovery.section.comingSoonMovies": "Ускоро: филмови",
@@ -5372,6 +5376,24 @@ const sr: LocaleDictionary = {
   "discovery.topReason.curated": "Одабрана листа",
   "discovery.hiddenTitles": "Скривени наслови",
   "discovery.showHidden": "Прикажи скривене",
+  "discovery.dismissedToast": "„{{name}}“ вам се више неће предлагати.",
+  "discovery.undo": "Опозови",
+  "discovery.dismissFailed": "Наслов није могао да се сакрије.",
+  "discovery.restore": "Врати",
+  "discovery.restoreTitle": "Врати {{name}}",
+  "discovery.restoreAll": "Врати све",
+  "discovery.restoreFailed": "Наслов није могао да се врати.",
+  "discovery.hiddenTitlesDescription":
+    "Наслови који вас не занимају. Враћени наслов може поново да се предложи.",
+  "discovery.hiddenTitlesEmpty": "Нисте сакрили ниједан наслов.",
+  "discovery.hiddenTitlesFailed": "Учитавање скривених наслова није успело.",
+  "discovery.hideWatched": "Сакриј оно што сам гледао/ла",
+  "discovery.hideWatchedHelp":
+    "Филмови које сте одгледали до краја на повезаном медијском серверу изостављају се из ваших личних предлога.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Овај наслов више није у откривању.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Превише наслова одједном. Покушајте са мање.",
   "discovery.updatePending": "Ажурирање на чекању",
   "discovery.updatePendingHint":
     "Нове промене библиотеке појавиће се после следеће синхронизације.",
@@ -6662,7 +6684,7 @@ const sr: LocaleDictionary = {
     "Експерименталне функције могу да се промене у било ком тренутку без најаве. Трудимо се да сачувамо компатибилност са претходним изменама, али то не можемо да гарантујемо.",
   "settings.personalizedDiscoveryLabel": "Персонализовано откривање",
   "settings.personalizedDiscoveryHelp":
-    "Шаље сажетак ваше библиотеке мрежном пролазу за метаподатке да би Откривање могло да препоручује наслове на основу онога што имате. Искључите да би Откривање користило само јавне фидове.",
+    "Шаље сажетак ваше библиотеке мрежном пролазу за метаподатке да би Откривање могло да препоручује наслове на основу онога што имате. Подаци о гледању се НЕ шаљу мрежном пролазу: оно што гледате ви и ваши корисници остаје на вашем серверу. Искључите да би Откривање користило само јавне фидове.",
   "settings.hiddenSubsystemsLabel": "Функције",
   "settings.hiddenSubsystemsHelp":
     "Искључите функцију коју овде нико не користи да бисте је свима уклонили из менија и претраге. Мења се само оно што се приказује: све што је већ подешено наставља да ради и ништа се не брише.",
@@ -10372,6 +10394,25 @@ const sr: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Надоградња одбијена",
   "wanted.decision.pendingDelay": "Одлагање на чекању",
   "wanted.decision.alreadyActive": "Већ активно",
+  "wanted.decision.parseAmbiguous": "Нејасан назив издања",
+  "wanted.decision.parseUnparseable": "Назив издања није препознат",
+  "wanted.decision.numberingPackUnresolved": "Нејасно које су епизоде у пакету",
+  "wanted.decision.episodeNotMonitored": "Епизода се не прати",
+  "wanted.decision.acquisitionPaused": "Прибављање је паузирано",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Провера стања прибављања није успела",
+  "wanted.decision.negativeScore": "Негативни бодови",
+  "wanted.decision.cutoffReached": "Граница достигнута",
+  "wanted.decision.properForOldFile":
+    "Постојећа датотека је престара за PROPER",
+  "wanted.decision.queuedBetterOrEqual": "Преузима се једнако или боље издање",
+  "wanted.decision.protocolDisabled":
+    "Протокол је онемогућен профилом одлагања",
+  "wanted.decision.downloadSourceGone": "Више није на индексеру",
+  "wanted.decision.repackGroupMismatch": "REPACK друге групе",
+  "wanted.decision.movieAvailabilityBlocked": "Чека доступност филма",
+  "wanted.decision.subtitlesOnly": "Само титлови, без видеа",
+  "wanted.decision.animeNumberingAmbiguous": "Нејасно нумерисање епизода",
   "wanted.decision.queuedItemBlocksUpgrade": "Чека тренутно преузимање",
   "wanted.decision.acceptInitial": "Прихваћено као прво",
   "wanted.decision.acceptUpgrade": "Прихваћена надоградња",
@@ -10590,7 +10631,7 @@ const sr: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Шаље мрежном пролазу за метаподатке Scryer-а само ИД-ове метаподатака (TMDB, TVDB, AniDB и слично) за наслове у вашим библиотекама, да би Откривање могло да препоручује наслове сличне онима које имате.",
   "setup.privacyDiscoveryIsNot":
-    "Подаци се обрађују анонимно и не чувају се. Мрежни пролаз их задржава само док прави ваше препоруке, а затим их брише. Никада не садрже податке о личности.",
+    "Подаци о гледању се НЕ шаљу мрежном пролазу: оно што гледате ви и ваши корисници остаје на вашем серверу. Подаци о библиотеци се обрађују анонимно и не чувају се. Мрежни пролаз их задржава само док прави ваше препоруке, а затим их брише. Никада не садрже податке о личности.",
   "setup.privacySrrdbIs":
     "Када преузимање из SABnzbd-а или NZBGet-а има замагљена имена датотека, Scryer шаље контролни збир и величину сваке видео датотеке на srrdb.com да би пронашао њено право име.",
   "setup.privacySrrdbIsNot":
@@ -14795,6 +14836,8 @@ const sr: LocaleDictionary = {
   "uiText.line": "Ред",
   "uiText.streamLive": "Уживо",
   "uiText.streamDisconnected": "Веза прекинута",
+  "uiText.liveTailNotice":
+    "Режим уживо приказује последње редове ({{shown}}) од уноса у баферу ({{buffered}}). Паузирајте или филтрирајте да бисте видели више историје.",
   "uiText.shown": "приказано ·",
   "uiText.matching": "подудара се",
   "uiText.noLogsAvailableYet": "Још нема доступних дневника.",
@@ -15127,27 +15170,20 @@ const sr: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Покреће кориснички дефинисану скрипту по сопственом распореду.",
   "jobs.builtinText.Manual_only": "Само ручно",
-  "jobs.builtinText.Every_2_hours": "Свака 2 сата",
-  "jobs.builtinText.Every_6_hours": "Сваких 6 сати",
-  "jobs.builtinText.Every_8_hours": "Сваких 8 сати",
-  "jobs.builtinText.Every_12_hours": "Сваких 12 сати",
-  "jobs.builtinText.Every_24_hours": "Свака 24 сата",
-  "jobs.builtinText.Every_15_minutes": "Сваких 15 минута",
-  "jobs.builtinText.Every_hour": "Сваког сата",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Дневно у подешено локално време",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Динамичка процена открића уз дневну резервну проверу",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Сваких 30 минута, 02:00–06:00 по локалном времену хоста",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} по локалном времену хоста",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Поново се процењује током RSS синхронизације",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Темпо распоређивача по индексеру (циљ 15 минута)",
+  "jobs.scheduleText.indexerPaced":
+    "Темпо распоређивача по индексеру (циљ {{minutes}} минута)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Према интервалу у подешавањима титлова",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Према подешавањима синхронизације преклопа, 03:00–09:00 по локалном времену хоста",
+  "jobs.scheduleText.overlaySettings":
+    "Према подешавањима синхронизације преклопа, {{start}}–{{end}} по локалном времену хоста",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Кодира слике на чекању. Покрени сада заобилази ноћни прозор. Чека слике за кодирање.",
   "providerConfig.Known_provider": "Познати добављач",
@@ -15239,6 +15275,10 @@ const sr: LocaleDictionary = {
     "Кодира слике на чекању. Покрени сада заобилази ноћни прозор. Чека ноћни прозор.",
   "jobs.artworkWait.scan":
     "Кодира слике на чекању. Покрени сада заобилази ноћни прозор. Чека скенирања библиотеке.",
+  "jobs.artworkWait.retry":
+    "Кодира слике на чекању. Покрени сада заобилази ноћни прозор. Чека минут до новог покушаја после грешке задатка.",
+  "jobs.artworkWait.repeatedErrors":
+    "Кодира слике на чекању. Покрени сада заобилази ноћни прозор. Чека следећи прозор или нове слике после поновљених грешака задатка.",
   "auth.mfaVerify": "Потврди",
   "auth.mfaVerifying": "Потврђивање",
   "oauth.authorizeClient": "Овласти {{name}}",

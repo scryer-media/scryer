@@ -2614,6 +2614,8 @@ const nl: LocaleDictionary = {
     "Deze plugin is geblokkeerd op deze versie van Scryer en kan dus niet worden getest.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Brotli-decompressie voor plugins is niet in dit doel meegecompileerd.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Deze plugin is ingebouwd in Scryer en wordt samen met Scryer bijgewerkt.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Dit is een meegeleverde plugin; verwijder een eventuele gedownloade vervanging voordat je een lokale build uploadt.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -4997,12 +4999,14 @@ const nl: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nieuw op streaming",
   "discovery.section.newOnPhysical": "Nieuw op Blu-ray",
-  "discovery.section.allTimeFavorites": "All-time favorieten",
+  "discovery.section.streamingFavorites": "Streamingfavorieten",
   "discovery.section.rightNow": "Nu populair",
   "discovery.section.fromYourTaste": "Op basis van jouw smaak",
+  "discovery.section.becauseYouWatched": "Omdat je {{title}} hebt bekeken",
   "discovery.section.fromYourWatchlist": "Uit je kijklijst",
   "discovery.section.almostComplete": "Bijna compleet",
   "discovery.section.nextAnimeSeason": "Volgend anime-seizoen",
+  "discovery.section.mostAnticipatedAnime": "Meest verwachte anime",
   "discovery.section.popularInAnime": "Populair in anime",
   "discovery.section.thisSeasonInAnime": "Dit seizoen in anime",
   "discovery.section.comingSoonMovies": "Binnenkort: films",
@@ -5024,6 +5028,25 @@ const nl: LocaleDictionary = {
   "discovery.topReason.curated": "Samengestelde lijst",
   "discovery.hiddenTitles": "Verborgen titels",
   "discovery.showHidden": "Verborgen tonen",
+  "discovery.dismissedToast": "‘{{name}}’ wordt je niet meer voorgesteld.",
+  "discovery.undo": "Ongedaan maken",
+  "discovery.dismissFailed": "De titel kon niet worden verborgen.",
+  "discovery.restore": "Herstellen",
+  "discovery.restoreTitle": "{{name}} herstellen",
+  "discovery.restoreAll": "Alles herstellen",
+  "discovery.restoreFailed": "De titel kon niet worden teruggehaald.",
+  "discovery.hiddenTitlesDescription":
+    "Titels waarin je geen interesse hebt. Een herstelde titel kan weer worden voorgesteld.",
+  "discovery.hiddenTitlesEmpty": "Je hebt geen titels verborgen.",
+  "discovery.hiddenTitlesFailed":
+    "Je verborgen titels konden niet worden geladen.",
+  "discovery.hideWatched": "Verbergen wat ik heb gezien",
+  "discovery.hideWatchedHelp":
+    "Films die je op een gekoppelde mediaserver hebt uitgekeken, worden weggelaten uit je persoonlijke suggesties.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Deze titel staat niet meer in Ontdekken.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Te veel titels tegelijk. Probeer er minder.",
   "discovery.updatePending": "Update in behandeling",
   "discovery.updatePendingHint":
     "Nieuwe bibliotheekwijzigingen verschijnen na de volgende sync.",
@@ -6363,7 +6386,7 @@ const nl: LocaleDictionary = {
     "Experimentele functies kunnen op elk moment zonder aankondiging veranderen. We doen ons best om compatibel te blijven met eerdere wijzigingen, maar kunnen dat niet garanderen.",
   "settings.personalizedDiscoveryLabel": "Gepersonaliseerd ontdekken",
   "settings.personalizedDiscoveryHelp":
-    "Stuurt een samenvatting van je bibliotheek naar de metadatagateway, zodat Ontdekken titels kan aanbevelen op basis van wat je hebt. Schakel uit om Ontdekken te beperken tot openbare feeds.",
+    "Stuurt een samenvatting van je bibliotheek naar de metadatagateway, zodat Ontdekken titels kan aanbevelen op basis van wat je hebt. Kijkgegevens worden NIET naar de gateway gestuurd: wat jij en je gebruikers kijken, blijft op je eigen server. Schakel uit om Ontdekken te beperken tot openbare feeds.",
   "settings.hiddenSubsystemsLabel": "Functies",
   "settings.hiddenSubsystemsHelp":
     "Schakel een functie uit die niemand hier gebruikt om die voor iedereen uit de menu's en de zoekfunctie te halen. Dit verandert alleen wat wordt getoond: alles wat al is ingesteld blijft werken en er wordt niets verwijderd.",
@@ -10313,6 +10336,27 @@ const nl: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Upgrade afgewezen",
   "wanted.decision.pendingDelay": "Wacht op vertraging",
   "wanted.decision.alreadyActive": "Al actief",
+  "wanted.decision.parseAmbiguous": "Onduidelijke releasenaam",
+  "wanted.decision.parseUnparseable": "Releasenaam niet herkend",
+  "wanted.decision.numberingPackUnresolved": "Afleveringen in pack onduidelijk",
+  "wanted.decision.episodeNotMonitored": "Aflevering niet gemonitord",
+  "wanted.decision.acquisitionPaused": "Ophalen gepauzeerd",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Status van het ophalen kon niet worden gecontroleerd",
+  "wanted.decision.negativeScore": "Negatieve score",
+  "wanted.decision.cutoffReached": "Cutoff bereikt",
+  "wanted.decision.properForOldFile": "Bestaand bestand te oud voor een PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Gelijke of betere release wordt gedownload",
+  "wanted.decision.protocolDisabled":
+    "Protocol uitgeschakeld door vertragingsprofiel",
+  "wanted.decision.downloadSourceGone": "Niet meer op de indexer",
+  "wanted.decision.repackGroupMismatch": "REPACK van een andere groep",
+  "wanted.decision.movieAvailabilityBlocked":
+    "Wacht op beschikbaarheid van de film",
+  "wanted.decision.subtitlesOnly": "Alleen ondertitels, geen video",
+  "wanted.decision.animeNumberingAmbiguous":
+    "Onduidelijke afleveringsnummering",
   "wanted.decision.queuedItemBlocksUpgrade": "Wacht op de huidige download",
   "wanted.decision.acceptInitial": "Eerste acceptatie",
   "wanted.decision.acceptUpgrade": "Upgrade accepteren",
@@ -10516,7 +10560,7 @@ const nl: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Stuurt alleen metadata-ID's (TMDB, TVDB, AniDB en vergelijkbare) van de titels in je bibliotheken naar de metadatagateway van Scryer, zodat Ontdekken titels kan aanbevelen die lijken op wat je hebt.",
   "setup.privacyDiscoveryIsNot":
-    "De gegevens worden anoniem verwerkt en niet bewaard. De gateway houdt ze alleen vast terwijl hij je aanbevelingen maakt en verwijdert ze daarna. Ze bevatten nooit persoonlijk identificeerbare informatie.",
+    "Kijkgegevens worden NIET naar de gateway gestuurd: wat jij en je gebruikers kijken, blijft op je eigen server. De bibliotheekgegevens worden anoniem verwerkt en niet bewaard. De gateway houdt ze alleen vast terwijl hij je aanbevelingen maakt en verwijdert ze daarna. Ze bevatten nooit persoonlijk identificeerbare informatie.",
   "setup.privacySrrdbIs":
     "Als een download uit SABnzbd of NZBGet versluierde bestandsnamen heeft, stuurt Scryer de controlesom en grootte van elk videobestand naar srrdb.com om de echte naam te vinden.",
   "setup.privacySrrdbIsNot":
@@ -14396,6 +14440,8 @@ const nl: LocaleDictionary = {
   "uiText.line": "Regel",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Verbinding verbroken",
+  "uiText.liveTailNotice":
+    "De livemodus toont de laatste {{shown}} regels van {{buffered}} gebufferde vermeldingen. Pauzeer of filter om meer geschiedenis te bekijken.",
   "uiText.shown": "getoond ·",
   "uiText.matching": "overeenkomend",
   "uiText.noLogsAvailableYet": "Nog geen logs beschikbaar.",
@@ -14733,27 +14779,20 @@ const nl: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Een door de gebruiker gedefinieerd script volgens een eigen schema uitvoeren.",
   "jobs.builtinText.Manual_only": "Alleen handmatig",
-  "jobs.builtinText.Every_2_hours": "Elke 2 uur",
-  "jobs.builtinText.Every_6_hours": "Elke 6 uur",
-  "jobs.builtinText.Every_8_hours": "Elke 8 uur",
-  "jobs.builtinText.Every_12_hours": "Elke 12 uur",
-  "jobs.builtinText.Every_24_hours": "Elke 24 uur",
-  "jobs.builtinText.Every_15_minutes": "Elke 15 minuten",
-  "jobs.builtinText.Every_hour": "Elk uur",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Dagelijks op de ingestelde lokale tijd",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynamische evaluatie voor Ontdekken met dagelijks vangnet",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Elke 30 minuten, 02:00–06:00 lokale tijd van de host",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} lokale tijd van de host",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Opnieuw geëvalueerd tijdens RSS-synchronisatie",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Per indexer getimed door de planner (doel: 15 minuten)",
+  "jobs.scheduleText.indexerPaced":
+    "Per indexer getimed door de planner (doel: {{minutes}} minuten)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Op basis van het interval in de ondertitelinstellingen",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Op basis van de synchronisatie-instellingen voor overlays, 03:00–09:00 lokale tijd van de host",
+  "jobs.scheduleText.overlaySettings":
+    "Op basis van de synchronisatie-instellingen voor overlays, {{start}}–{{end}} lokale tijd van de host",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Openstaand artwork coderen. Nu uitvoeren negeert het nachtvenster. Wacht op openstaand artwork.",
   "providerConfig.Known_provider": "Bekende provider",
@@ -14846,6 +14885,10 @@ const nl: LocaleDictionary = {
     "Openstaand artwork coderen. Nu uitvoeren negeert het nachtvenster. Wacht op het nachtvenster.",
   "jobs.artworkWait.scan":
     "Openstaand artwork coderen. Nu uitvoeren negeert het nachtvenster. Wacht op bibliotheekscans.",
+  "jobs.artworkWait.retry":
+    "Openstaand artwork coderen. Nu uitvoeren negeert het nachtvenster. Wacht een minuut om het opnieuw te proberen na een taakfout.",
+  "jobs.artworkWait.repeatedErrors":
+    "Openstaand artwork coderen. Nu uitvoeren negeert het nachtvenster. Wacht op het volgende venster of nieuw artwork na herhaalde taakfouten.",
   "auth.mfaVerify": "Verifiëren",
   "auth.mfaVerifying": "Verifiëren",
   "oauth.authorizeClient": "{{name}} autoriseren",

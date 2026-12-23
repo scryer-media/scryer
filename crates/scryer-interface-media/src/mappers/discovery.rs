@@ -67,6 +67,7 @@ pub fn discovery_home_query_from_input(
         include_unresolved: input.include_unresolved.unwrap_or(false),
         limit_per_section,
         filters: discovery_home_filters_from_input(input.filters)?,
+        apply_my_hidden_facets: input.apply_my_hidden_facets.unwrap_or(false),
     })
 }
 
@@ -116,6 +117,7 @@ fn discovery_home_filters_from_input(
         minimum_year: filters.minimum_year,
         maximum_year: filters.maximum_year,
         minimum_rating,
+        anime_films_as_movies: false,
         conditions,
     })
 }
@@ -292,6 +294,7 @@ pub fn discovery_items_query_from_input(
         include_owned: input.include_owned.unwrap_or(false),
         include_unresolved: input.include_unresolved.unwrap_or(false),
         include_public: input.include_public.unwrap_or(false),
+        apply_my_hidden_facets: input.apply_my_hidden_facets.unwrap_or(false),
         limit: input.limit.map(|value| value.max(1) as usize).unwrap_or(50),
         offset: input.offset.map_or_default(|value| value.max(0) as usize),
         section,
@@ -529,6 +532,16 @@ fn from_catalog_discovery_surface(
     }
 }
 
+pub(super) fn from_discovery_section_seed(
+    seed: DiscoverySectionSeed,
+) -> DiscoverySectionSeedPayload {
+    DiscoverySectionSeedPayload {
+        title_id: ID::from(seed.title_id),
+        title: seed.title,
+        facet: MediaFacetValue::from_domain(seed.facet),
+    }
+}
+
 pub fn from_discovery_section(
     app: &AppUseCase,
     section: DiscoverySectionResult,
@@ -539,6 +552,7 @@ pub fn from_discovery_section(
         title: section.title,
         surface: section.surface,
         label_key: section.label_key,
+        seed: section.seed.map(from_discovery_section_seed),
         total_count: Long(section.total_count),
         items: section
             .items
@@ -577,6 +591,7 @@ fn from_discovery_home_section(
         title: section.title,
         surface,
         label_key: section.label_key,
+        seed: section.seed.map(from_discovery_section_seed),
         total_count: Long(section.total_count),
         items,
         generation_ids: Vec::new(),
@@ -937,6 +952,34 @@ pub fn from_discovery_rank_components(
             value: component.value,
         })
         .collect()
+}
+
+pub fn from_discovery_dismissal_outcome(
+    outcome: scryer_application::DiscoveryDismissalOutcome,
+) -> DismissMyDiscoveryItemsPayload {
+    DismissMyDiscoveryItemsPayload {
+        dismissed_target_keys: outcome.dismissed_target_keys,
+        unknown_target_keys: outcome.unknown_target_keys,
+    }
+}
+
+pub fn from_discovery_dismissal_page(
+    page: scryer_application::DiscoveryDismissalPage,
+) -> DismissedDiscoveryItemPagePayload {
+    DismissedDiscoveryItemPagePayload {
+        total_count: graph_int(page.total_count),
+        items: page
+            .items
+            .into_iter()
+            .map(|item| DismissedDiscoveryItemPayload {
+                target_key: item.target_key,
+                facet: MediaFacetValue::from_domain(item.facet),
+                display_title: item.display_title,
+                year: item.year,
+                dismissed_at: item.dismissed_at,
+            })
+            .collect(),
+    }
 }
 
 pub fn from_discovery_neighbors(

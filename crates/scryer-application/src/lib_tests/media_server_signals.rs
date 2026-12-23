@@ -585,6 +585,11 @@ impl MediaServerSignalReader for StubSignalReader {
     }
 }
 
+type StoredWatchedIdentities = HashMap<
+    crate::media_server_signals::WatchedIdentityKey,
+    crate::media_server_signals::StoredWatchedIdentity,
+>;
+
 /// Mirrors the SQL store's replace-generation contract closely enough that a
 /// sync bug cannot hide behind a permissive double.
 #[derive(Default)]
@@ -595,6 +600,10 @@ pub(super) struct InMemorySignalRepo {
     rows: Mutex<Vec<UserMediaSignal>>,
     states: Mutex<Vec<MediaServerSignalSyncState>>,
     generations: Mutex<HashMap<(String, String), i64>>,
+    /// Watched identities by connection and external user.
+    watched: Mutex<HashMap<(String, String), StoredWatchedIdentities>>,
+    fail_watched_identities: std::sync::atomic::AtomicBool,
+    pruned_before: Mutex<Option<chrono::DateTime<Utc>>>,
     roster: Mutex<Vec<crate::ports::SignalRosterEntry>>,
     pub(super) audience: Mutex<Vec<crate::ports::AudiencePlay>>,
     pub(super) audience_reads: Mutex<Vec<crate::ports::AudienceRead>>,
@@ -668,6 +677,57 @@ impl MediaServerSignalRepository for InMemorySignalRepo {
                 })
         });
         Ok((before - rows.len()) as u64)
+    }
+
+    async fn merge_watched_identities(
+        &self,
+        connection_id: &str,
+        external_user_id: &str,
+        scryer_user_id: &str,
+        seen: &[crate::media_server_signals::WatchedIdentity],
+        seen_at: chrono::DateTime<Utc>,
+    ) -> AppResult<u64> {
+        if self
+            .fail_watched_identities
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository("synthetic store failure".into()));
+        }
+        let mut stored = self.watched.lock().await;
+        let rows = stored
+            .entry((connection_id.to_string(), external_user_id.to_string()))
+            .or_default();
+        let changed = crate::media_server_signals::changed_watched_identities(
+            rows,
+            seen,
+            scryer_user_id,
+            seen_at,
+        );
+        let written = changed.len() as u64;
+        rows.extend(
+            changed
+                .into_iter()
+                .map(|row| (row.identity.key.clone(), row)),
+        );
+        Ok(written)
+    }
+
+    async fn prune_watched_identities(
+        &self,
+        unseen_since: chrono::DateTime<Utc>,
+    ) -> AppResult<u64> {
+        *self.pruned_before.lock().await = Some(unseen_since);
+        Ok(0)
+    }
+
+    async fn watched_discovery_identities(
+        &self,
+        _: &str,
+        _: usize,
+        _: i64,
+        _: usize,
+    ) -> AppResult<crate::media_server_signals::WatchedDiscoveryIdentities> {
+        Ok(Default::default())
     }
 
     async fn replace_participant_signals(
@@ -750,6 +810,15 @@ impl MediaServerSignalRepository for InMemorySignalRepo {
             title_ids,
             MediaServerSignalKind::Episode,
         ))
+    }
+
+    async fn viewer_title_history(
+        &self,
+        _: &str,
+        _: chrono::DateTime<Utc>,
+        _: usize,
+    ) -> AppResult<Vec<crate::ports::ViewerTitleHistory>> {
+        Err(AppError::Repository("not used here".into()))
     }
 
     async fn favorite_signals_for_titles(
@@ -2541,4 +2610,69 @@ async fn a_failed_favourites_read_never_holds_back_plays() {
         assert!(state.last_error.is_none(), "the sweep stays clean");
         failing.store(false, Ordering::SeqCst);
     }
+}
+
+/// A finished film Scryer does not hold is still kept as watched, by its ids,
+/// and stays so after it leaves the server.
+#[tokio::test]
+async fn a_sweep_records_what_was_finished_even_when_no_title_matches() {
+    let fixture = sync_app(
+        vec![jellyfin_connection(true)],
+        vec![verified_account()],
+        StubSignalSource {
+            items: HashMap::from([(
+                PARTICIPANT_EXTERNAL_ID.to_string(),
+                vec![played_movie("jf-movie-unmatched", "999999")],
+            )]),
+            ..Default::default()
+        },
+    );
+    fixture
+        .app
+        .run_media_server_signal_sync_job()
+        .await
+        .expect("sweep");
+
+    let watched = fixture.signals.watched.lock().await;
+    let rows = watched
+        .get(&(
+            CONNECTION_ID.to_string(),
+            PARTICIPANT_EXTERNAL_ID.to_string(),
+        ))
+        .expect("the participant has rows");
+    assert_eq!(
+        rows.values()
+            .map(|row| (row.identity.key.discovery_key(), row.scryer_user_id.clone()))
+            .collect::<Vec<_>>(),
+        [("tmdb:movie:999999".to_string(), verified_account().user_id)]
+    );
+    assert!(fixture.signals.pruned_before.lock().await.is_some());
+}
+
+#[tokio::test]
+async fn watched_identities_that_cannot_be_stored_leave_the_sweep_clean() {
+    let fixture = sync_app(
+        vec![jellyfin_connection(true)],
+        vec![verified_account()],
+        StubSignalSource {
+            items: HashMap::from([(
+                PARTICIPANT_EXTERNAL_ID.to_string(),
+                vec![played_movie("jf-movie-unmatched", "999999")],
+            )]),
+            ..Default::default()
+        },
+    );
+    fixture
+        .signals
+        .fail_watched_identities
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let report = fixture
+        .app
+        .run_media_server_signal_sync_job()
+        .await
+        .expect("sweep");
+    assert_eq!(report.participants_synced, 1);
+    let state = fixture.signals.state_for(CONNECTION_ID).await.unwrap();
+    assert!(state.last_error_code.is_none());
+    assert!(state.last_success_at.is_some());
 }
