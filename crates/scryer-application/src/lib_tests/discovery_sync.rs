@@ -8,7 +8,7 @@ use crate::ports::{
     CatalogDiscoveryCandidatesRecord, CatalogDiscoverySectionCandidatesRecord,
     DiscoveryHomeCandidate, DiscoveryHomeSectionCandidatesRecord,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemsPageRecord, DiscoveryItemsStorageQuery,
-    DiscoveryRelationKind, DiscoveryRelationSubtype, DiscoveryReleaseState,
+    DiscoveryProgrammeType, DiscoveryRelationKind, DiscoveryRelationSubtype, DiscoveryReleaseState,
     DiscoverySourceTagRecord,
 };
 use crate::settings::keys::{
@@ -35,7 +35,7 @@ use crate::{
     RichMetadataSearchItem, TitleRecommendationsInput,
 };
 use async_trait::async_trait;
-use chrono::{DateTime, TimeZone, Utc};
+use chrono::{DateTime, Datelike, TimeZone, Utc};
 use scryer_domain::{
     CanonicalMediaTag, DomainEventPayload, DomainExternalIds, ExternalId, JobRunStartedEventData,
     LibraryScanCanceledEventData, LibraryScanCompletedEventData, LibraryScanFailedEventData,
@@ -7903,6 +7903,11 @@ fn recording_home_candidate(item: DiscoveryItemRecord) -> DiscoveryHomeCandidate
             .iter()
             .filter_map(|value| DiscoveryReleaseState::from_wire(value))
             .collect(),
+        programme_types: item
+            .facet_terms
+            .iter()
+            .filter_map(|value| DiscoveryProgrammeType::from_facet_term(value))
+            .collect(),
         has_hero_backdrop,
         rating_source_count,
         best_external_rating,
@@ -8292,7 +8297,8 @@ fn discovery_item_record(
         original_language: None,
         origin_country: None,
         sort_title: Some(display_title.to_string()),
-        year: Some(2026),
+        // A title of the current year belongs in every rail.
+        year: Some(Utc::now().year()),
         poster_path: None,
         poster_url: None,
         background_url: None,

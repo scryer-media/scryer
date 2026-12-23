@@ -1118,6 +1118,9 @@ pub struct DiscoveryHomeCandidate {
     /// Every release state stored for this title. Sources disagree, so more
     /// than one may be named.
     pub release_states: Vec<DiscoveryReleaseState>,
+    /// The kinds of broadcast programme its genres name; empty for a film or a
+    /// scripted series.
+    pub programme_types: Vec<DiscoveryProgrammeType>,
     pub has_hero_backdrop: bool,
     pub rating_source_count: i32,
     pub best_external_rating: Option<f64>,
@@ -1195,6 +1198,40 @@ impl DiscoveryReleaseState {
                 Some(Self::Ended)
             }
             "released" | "available" => Some(Self::Released),
+            _ => None,
+        }
+    }
+}
+
+/// A kind of television that a genre names and that is no film or scripted
+/// series to look for in a library.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryProgrammeType {
+    TalkShow,
+    News,
+    Soap,
+    Reality,
+}
+
+impl DiscoveryProgrammeType {
+    /// Every stored genre facet term that names one.
+    pub const FACET_TERMS: [&'static str; 7] = [
+        "canonical:genre:talk",
+        "canonical:genre:talk-show",
+        "canonical:genre:news",
+        "canonical:genre:soap",
+        "canonical:genre:soap-opera",
+        "canonical:genre:reality",
+        "canonical:genre:reality-tv",
+    ];
+
+    /// The kind a stored facet term names, or `None` for any other term.
+    pub fn from_facet_term(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "canonical:genre:talk" | "canonical:genre:talk-show" => Some(Self::TalkShow),
+            "canonical:genre:news" => Some(Self::News),
+            "canonical:genre:soap" | "canonical:genre:soap-opera" => Some(Self::Soap),
+            "canonical:genre:reality" | "canonical:genre:reality-tv" => Some(Self::Reality),
             _ => None,
         }
     }

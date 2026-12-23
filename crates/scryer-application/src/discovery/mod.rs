@@ -13,10 +13,11 @@ use crate::ports::{
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemDetailQuery,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemTargetRecord,
     DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
-    DiscoveryPendingContextChangeRecord, DiscoveryRankComponentRecord, DiscoveryRelationKind,
-    DiscoveryRelationSubtype, DiscoveryReleaseState, DiscoverySectionItemsRecord,
-    DiscoverySectionRecord, DiscoverySectionResult, DiscoverySourceTagRecord,
-    DiscoverySubmittedSubjectRecord, DiscoverySyncStatus, TitleExternalIdLookup,
+    DiscoveryPendingContextChangeRecord, DiscoveryProgrammeType, DiscoveryRankComponentRecord,
+    DiscoveryRelationKind, DiscoveryRelationSubtype, DiscoveryReleaseState,
+    DiscoverySectionItemsRecord, DiscoverySectionRecord, DiscoverySectionResult,
+    DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord, DiscoverySyncStatus,
+    TitleExternalIdLookup,
 };
 use crate::settings::keys::{
     DISCOVERY_GENRE_RAIL_CORROBORATION_KEY, DISCOVERY_GENRE_RAIL_CREDIBILITY_GATE_KEY,
@@ -256,6 +257,7 @@ mod language;
 mod library_graph;
 mod medium;
 mod neighbors;
+mod public_rails;
 mod rail_labels;
 mod records;
 mod screening;
@@ -271,6 +273,7 @@ use franchise::*;
 use home::*;
 use language::*;
 use medium::*;
+use public_rails::*;
 use rail_labels::*;
 use records::*;
 use screening::*;
@@ -735,7 +738,12 @@ impl AppUseCase {
                     })
                     .collect::<Vec<_>>();
                 public_sections = visible_unowned_discovery_sections(
-                    public_section_results,
+                    screen_discovery_public_sections(
+                        public_section_results,
+                        &candidates_by_id,
+                        rail_settings.rating_floor,
+                        composed_at,
+                    ),
                     &owned_visibility,
                     visibility,
                 );

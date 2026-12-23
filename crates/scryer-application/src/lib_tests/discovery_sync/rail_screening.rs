@@ -116,3 +116,72 @@ async fn top_rated_takes_the_titles_the_rails_above_it_left() {
     }
     assert_eq!(top_rated, (25..50).map(key_of).collect::<Vec<_>>());
 }
+
+#[tokio::test]
+async fn a_public_rail_and_its_page_hold_only_what_its_name_allows() {
+    let fixture = discovery_section_fixture("rail-public-screen", 0).await;
+    fixture
+        .discovery
+        .sections
+        .lock()
+        .await
+        .extend([discovery_section_record(
+            "section-public",
+            "streaming",
+            "NEW_ON_STREAMING",
+            "public",
+        )]);
+    let this_year = Utc::now().year();
+    fixture
+        .discovery
+        .items
+        .lock()
+        .await
+        .extend((0..80).map(|index| {
+            let mut item = discovery_item_record(
+                "section-public",
+                "section-public",
+                Some("streaming"),
+                &key_of(index),
+                &format!("Streaming Candidate {index}"),
+                "movie",
+                100.0 - index as f64,
+                &["Drama"],
+                &[],
+                false,
+                true,
+            );
+            item.source_run_kind = "public_feed".to_string();
+            item.library_provenance.clear();
+            // Every other title is old.
+            item.year = Some(if index % 2 == 0 {
+                this_year - 20
+            } else {
+                this_year
+            });
+            // Nothing for Top Rated to take.
+            item.rating = None;
+            item
+        }));
+    let expected = (0..40)
+        .map(|index| key_of(index * 2 + 1))
+        .collect::<Vec<_>>();
+    let home = home_of(&fixture).await;
+    let rail = home
+        .public_sections
+        .iter()
+        .find(|section| section.section_id == "streaming")
+        .expect("the rail is on the home");
+    let shown = rail
+        .items
+        .iter()
+        .map(|item| item.target_key.clone())
+        .collect::<Vec<_>>();
+    // The hero may take one of them; the rail is full either way.
+    assert_eq!(shown.len(), 25);
+    assert!(shown.iter().all(|key| expected.contains(key)));
+    let page = whole_section(&fixture, "streaming").await;
+    assert_eq!(page[..25], shown[..]);
+    assert_eq!(page.len() as i64, rail.total_count);
+    assert!(page.iter().all(|key| expected.contains(key)));
+}

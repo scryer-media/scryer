@@ -414,6 +414,7 @@ fn related(item: &DiscoveryItemRecord, relations: &[&str]) -> (String, Discovery
                 .map(|value| DiscoveryRelationSubtype::from_wire(value))
                 .collect(),
             release_states: Vec::new(),
+            programme_types: Vec::new(),
             has_hero_backdrop: false,
             rating_source_count: 0,
             best_external_rating: None,

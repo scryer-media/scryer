@@ -8,11 +8,11 @@ use scryer_application::{
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemLibraryProvenanceRecord,
     DiscoveryItemRecord, DiscoveryItemTargetRecord, DiscoveryItemsPageRecord,
     DiscoveryItemsStorageQuery, DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord,
-    DiscoveryPendingContextChangeRecord, DiscoveryPruneReport, DiscoveryPublicFeedCommit,
-    DiscoveryRankComponentRecord, DiscoveryRelatedGroup, DiscoveryRelationKind,
-    DiscoveryRelationSubtype, DiscoveryReleaseState, DiscoveryRepository, DiscoverySectionRecord,
-    DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord,
-    DiscoverySyncStateRecord, DiscoveryValueField, LibraryGraphRunRecord,
+    DiscoveryPendingContextChangeRecord, DiscoveryProgrammeType, DiscoveryPruneReport,
+    DiscoveryPublicFeedCommit, DiscoveryRankComponentRecord, DiscoveryRelatedGroup,
+    DiscoveryRelationKind, DiscoveryRelationSubtype, DiscoveryReleaseState, DiscoveryRepository,
+    DiscoverySectionRecord, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
+    DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoveryValueField, LibraryGraphRunRecord,
     LibraryGraphSnapshotRecord, TitleRatingSummary,
 };
 use scryer_infrastructure_sql::json::{decode_compressed_json, encode_compressed_json};
@@ -4547,6 +4547,7 @@ fn home_candidate_from_row(row: &SqlRow) -> AppResult<DiscoveryHomeCandidate> {
         relation_kinds: Vec::new(),
         relation_subtypes: Vec::new(),
         release_states: Vec::new(),
+        programme_types: Vec::new(),
         has_hero_backdrop: row.bool("has_hero_backdrop")?,
         rating_source_count: 0,
         best_external_rating: None,
@@ -4584,7 +4585,12 @@ impl SelectionTermKind {
         for index in indexes {
             let candidate = &mut candidates[*index];
             match self {
-                Self::FacetTerm => candidate.affinity_terms.push(value.to_string()),
+                Self::FacetTerm => {
+                    candidate
+                        .programme_types
+                        .extend(DiscoveryProgrammeType::from_facet_term(value));
+                    candidate.affinity_terms.push(value.to_string());
+                }
                 Self::RelationType => candidate
                     .relation_kinds
                     .push(DiscoveryRelationKind::from_wire(value)),
@@ -4691,14 +4697,22 @@ async fn hydrate_discovery_home_candidate_selection(
     Ok(())
 }
 
-/// The terms a public or Top Rated candidate is screened by. Served by
-/// `idx_discovery_title_terms_title`.
-const HOME_CANDIDATE_FACT_TERMS_SQL: &str =
-    "SELECT discovery_title_id, term_kind, term_value, sort_index
-     FROM discovery_title_terms
-     WHERE discovery_title_id IN ({})
-       AND term_kind IN ('relation_type', 'relation_subtype', 'status_tag')
-     ORDER BY discovery_title_id ASC, term_kind ASC, sort_index ASC, term_value ASC";
+/// The terms a public or Top Rated candidate is screened by: what it is related
+/// as, how far along its release is, and the genres that name a programme type.
+/// Served by `idx_discovery_title_terms_title`.
+fn home_candidate_fact_terms_sql() -> String {
+    let programme_terms = DiscoveryProgrammeType::FACET_TERMS
+        .map(|term| format!("'{term}'"))
+        .join(", ");
+    format!(
+        "SELECT discovery_title_id, term_kind, term_value, sort_index
+         FROM discovery_title_terms
+         WHERE discovery_title_id IN ({{}})
+           AND term_kind IN ('facet_term', 'relation_type', 'relation_subtype', 'status_tag')
+           AND (term_kind <> 'facet_term' OR term_value IN ({programme_terms}))
+         ORDER BY discovery_title_id ASC, term_kind ASC, sort_index ASC, term_value ASC"
+    )
+}
 
 /// What candidates outside the personalized pool are screened by, which needs
 /// a handful of their terms.
@@ -4718,7 +4732,7 @@ async fn hydrate_discovery_home_candidate_facts(
     }
     let mut title_ids = title_indexes.keys().cloned().collect::<Vec<_>>();
     title_ids.sort();
-    for row in fetch_child_rows(datastore, HOME_CANDIDATE_FACT_TERMS_SQL, &title_ids).await? {
+    for row in fetch_child_rows(datastore, &home_candidate_fact_terms_sql(), &title_ids).await? {
         let title_id = row.text("discovery_title_id")?;
         let Some(indexes) = title_indexes.get(&title_id) else {
             continue;
@@ -4726,7 +4740,19 @@ async fn hydrate_discovery_home_candidate_facts(
         let Some(kind) = SelectionTermKind::from_stored(&row.text("term_kind")?) else {
             continue;
         };
-        kind.record(&row.text("term_value")?, candidates, indexes);
+        let term_value = row.text("term_value")?;
+        match kind {
+            // Only some of a title's facets are read here, too few to rank by.
+            SelectionTermKind::FacetTerm => {
+                let programme_type = DiscoveryProgrammeType::from_facet_term(&term_value);
+                for index in indexes {
+                    candidates[*index].programme_types.extend(programme_type);
+                }
+            }
+            SelectionTermKind::RelationType
+            | SelectionTermKind::RelationSubtype
+            | SelectionTermKind::StatusTag => kind.record(&term_value, candidates, indexes),
+        }
     }
     Ok(())
 }
@@ -8637,6 +8663,102 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn sqlite_public_and_top_rated_candidates_carry_what_they_are_screened_by() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_discovery_candidate_facts_{}.db",
+            Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("sqlite services should initialize");
+        let store = DiscoveryStore::new(services.datastore());
+        let now = Utc::now();
+        let run_id = "run-candidate-facts";
+        store
+            .upsert_discovery_sync_run(&discovery_prune_run(run_id, "public_feed", "complete", now))
+            .await
+            .expect("run should upsert");
+        store
+            .replace_discovery_sections(
+                run_id,
+                &[DiscoverySectionRecord {
+                    id: "section-row-candidate-facts".to_string(),
+                    run_id: run_id.to_string(),
+                    section_id: "popular".to_string(),
+                    section_type: "POPULAR_RIGHT_NOW".to_string(),
+                    surface: "public".to_string(),
+                    title: "Popular Right Now".to_string(),
+                    sort_index: 0,
+                    created_at: now,
+                    updated_at: now,
+                }],
+            )
+            .await
+            .expect("section should replace");
+        let mut item = discovery_prune_item(run_id, now);
+        item.id = "item-candidate-facts".to_string();
+        item.source_run_kind = "public_feed".to_string();
+        item.section_id = Some("popular".to_string());
+        item.target_key = "tmdb:movie:1002".to_string();
+        item.resolved = true;
+        item.display_title = "Screened Movie".to_string();
+        item.sort_title = Some("Screened Movie".to_string());
+        item.poster_url = Some("https://images.example.test/poster.jpg".to_string());
+        item.status_tags = vec!["ended".to_string(), "a new status".to_string()];
+        item.facet_terms = vec![
+            "canonical:genre:drama".to_string(),
+            "canonical:genre:soap".to_string(),
+        ];
+        item.relation_types = vec!["relation".to_string()];
+        item.relation_subtypes = vec!["summary".to_string()];
+        store
+            .replace_discovery_items(run_id, &[item])
+            .await
+            .expect("items should replace");
+
+        let mut sections = store
+            .list_public_discovery_section_items(
+                run_id,
+                &[],
+                &["movie".to_string()],
+                true,
+                &DiscoveryHomeFilters::default(),
+                10,
+            )
+            .await
+            .expect("public items should list");
+        let top_rated = store
+            .list_discovery_home_top_rated_items(
+                Some(run_id),
+                None,
+                &[],
+                &["movie".to_string()],
+                &[],
+                &[],
+                true,
+                &DiscoveryHomeFilters::default(),
+                10,
+            )
+            .await
+            .expect("top-rated items should list");
+        for candidates in [sections.remove(0).items, top_rated] {
+            assert_eq!(candidates.len(), 1);
+            assert_eq!(candidates[0].release_states, [DiscoveryReleaseState::Ended]);
+            assert_eq!(
+                candidates[0].programme_types,
+                [DiscoveryProgrammeType::Soap]
+            );
+            assert_eq!(
+                candidates[0].relation_subtypes,
+                [DiscoveryRelationSubtype::Summary]
+            );
+            assert!(candidates[0].affinity_terms.is_empty());
+        }
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    #[tokio::test]
     async fn postgres_discovery_home_top_rated_accepts_typed_null_rating() -> AppResult<()> {
         let Some(raw_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
             .ok()
@@ -12167,6 +12289,7 @@ mod tests {
                 relation_kinds: Vec::new(),
                 relation_subtypes: Vec::new(),
                 release_states: Vec::new(),
+                programme_types: Vec::new(),
                 has_hero_backdrop: false,
                 rating_source_count: 0,
                 best_external_rating: None,
@@ -12265,8 +12388,8 @@ mod tests {
         );
         // One index range per title and term kind, not a scan of the terms.
         for sql in [
-            HOME_CANDIDATE_SELECTION_TERMS_SQL,
-            HOME_CANDIDATE_FACT_TERMS_SQL,
+            HOME_CANDIDATE_SELECTION_TERMS_SQL.to_string(),
+            home_candidate_fact_terms_sql(),
         ] {
             let plan = SqlRuntime::fetch_all(
                 store.datastore.read_exec(),

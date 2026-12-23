@@ -1662,6 +1662,14 @@ impl AppUseCase {
                         record
                     })
                     .collect::<Vec<_>>();
+                let records = screen_discovery_public_sections(
+                    records,
+                    &candidates_by_id,
+                    self.discovery_rail_composition_settings()
+                        .await
+                        .rating_floor,
+                    Utc::now(),
+                );
                 continue_discovery_rendered_window(
                     window,
                     fold_discovery_public_section(section_id, records),
@@ -1887,6 +1895,7 @@ mod cache_tests {
             relation_kinds: Vec::new(),
             relation_subtypes: Vec::new(),
             release_states: Vec::new(),
+            programme_types: Vec::new(),
             has_hero_backdrop: false,
             rating_source_count: 0,
             best_external_rating: None,
