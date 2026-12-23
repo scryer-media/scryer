@@ -132,7 +132,7 @@ function EpisodeTargetPickerContent({
       <label
         className={cn(
           "mb-2 flex items-center gap-2 px-1 text-muted-foreground",
-          sheet ? "min-h-9 text-sm" : "text-xs",
+          sheet ? "min-h-10 text-sm" : "text-xs pointer-coarse:min-h-10",
         )}
       >
         <input
@@ -143,8 +143,8 @@ function EpisodeTargetPickerContent({
         />
         <span>{t("queue.manualImportMultipleEpisodes")}</span>
       </label>
-      <div className="relative mb-2">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+      <label className="touch-target relative mb-2 block">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 z-[2] h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
           ref={searchRef}
           enterKeyHint="search"
@@ -157,7 +157,7 @@ function EpisodeTargetPickerContent({
           aria-label={labels.filterLabel}
           className={sheet ? "h-10 pl-8 text-base" : "h-8 pl-8 text-xs"}
         />
-      </div>
+      </label>
       {rows.length === 0 ? (
         <div
           className={cn(
