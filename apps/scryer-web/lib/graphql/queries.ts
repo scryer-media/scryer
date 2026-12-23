@@ -2409,6 +2409,23 @@ ${DISCOVERY_ITEM_DETAIL_FIELDS}
   }
 }`;
 
+/** One discovery title as a card, for a link that opens the title panel on it. */
+export const discoveryPanelSubjectQuery = `query DiscoveryPanelSubject($input: DiscoveryItemDetailInput!) {
+  discoveryItemDetail(input: $input) {
+    id
+    targetKey
+    targetKind
+    displayTitle
+    originalTitle
+    sortTitle
+    year
+    posterUrl
+    contentType
+    isAdult
+    ownedInInput
+  }
+}`;
+
 /** The cards of an anchor's related titles, for a strip that shows posters only. */
 export const discoveryNeighborCardsQuery = `query DiscoveryNeighborCards($input: DiscoveryNeighborsInput!) {
   discoveryNeighbors(input: $input) {

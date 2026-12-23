@@ -2,7 +2,8 @@ import * as React from "react";
 import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import type { CSSProperties } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { useClient } from "urql";
 import {
   ArrowLeft,
   Building2,
@@ -117,6 +118,7 @@ import type {
 } from "@/lib/types";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { DiscoveryTitlePanel } from "@/components/views/discovery-title-panel";
+import { discoveryPanelSubjectQuery } from "@/lib/graphql/queries";
 
 /** One section opened as a full grid, paged by the container. */
 export type DiscoverySectionGridModel = {
@@ -263,6 +265,9 @@ const DISCOVERY_MENU_ITEMS = { items: "[data-discovery-item-key]" };
  * Opens a card in the title panel. Cards read it from here so that every rail
  * and grid opens the same panel; outside the view a card has nothing to open.
  */
+/** The address parameter that names the title the panel is open on. */
+const DISCOVERY_PANEL_PARAM = "title";
+
 const DiscoveryOpenItemContext = React.createContext<
   ((item: DiscoveryHomeCard) => void) | null
 >(null);
@@ -1036,6 +1041,7 @@ function DiscoveryHero({
     failedBackdropUrl === backdropUrl ? null : backdropUrl;
   const heroActionAvailable =
     !item.ownedInInput && (canManageTitle || canRequestMedia);
+  const openItem = React.useContext(DiscoveryOpenItemContext);
   const HeroActionIcon = canManageTitle ? Plus : Send;
   const heroActionLabel = canManageTitle
     ? t("discovery.add")
@@ -1072,7 +1078,15 @@ function DiscoveryHero({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-30 bg-[radial-gradient(circle_at_center,rgba(var(--scry-accent-rgb),0.3),transparent_48%)] opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-hover:backdrop-blur-sm group-focus-within:opacity-100 group-focus-within:backdrop-blur-sm"
       />
-      {heroActionAvailable ? (
+      {openItem ? (
+        <button
+          type="button"
+          onClick={() => openItem(item)}
+          id="discovery-hero-open"
+          aria-label={`${t("title.menuOpen")}: ${titleLabel}`}
+          className="absolute inset-0 z-20 cursor-pointer rounded-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+        />
+      ) : heroActionAvailable ? (
         <>
           <button
             type="button"
@@ -1166,6 +1180,17 @@ function DiscoveryHero({
                 </span>
               ))}
             </div>
+          ) : null}
+          {openItem && heroActionAvailable ? (
+            <Button
+              type="button"
+              id="discovery-hero-action"
+              className="relative z-40 mt-4"
+              onClick={() => onAction(item)}
+            >
+              <HeroActionIcon className="h-4 w-4" aria-hidden="true" />
+              {heroActionLabel}
+            </Button>
           ) : null}
         </div>
       </div>
@@ -2061,19 +2086,81 @@ export function DiscoveryView({
     });
   }, DISCOVERY_MENU_ITEMS);
 
-  // The title panel: the card it is open on, with the cards it was reached
-  // through beneath it, so stepping back retraces a walk between titles.
-  const [panelStack, setPanelStack] = React.useState<DiscoveryHomeCard[]>([]);
-  const openPanelItem = React.useCallback(
-    (item: DiscoveryHomeCard) => setPanelStack([item]),
+  // The title panel. The address names the open title, so the browser's back
+  // button steps through a walk between titles and a link reopens the panel.
+  // The trail is the walk; the cards are the titles seen along it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const panelParam = searchParams.get(DISCOVERY_PANEL_PARAM);
+  const [panelCards, setPanelCards] = React.useState<
+    ReadonlyMap<string, DiscoveryHomeCard>
+  >(() => new Map());
+  const [panelTrail, setPanelTrail] = React.useState<string[]>([]);
+  const setPanelParam = React.useCallback(
+    (targetKey: string | null, replace: boolean) =>
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (targetKey) next.set(DISCOVERY_PANEL_PARAM, targetKey);
+          else next.delete(DISCOVERY_PANEL_PARAM);
+          return next;
+        },
+        { replace },
+      ),
+    [setSearchParams],
+  );
+  const rememberPanelCard = React.useCallback(
+    (card: DiscoveryHomeCard) =>
+      setPanelCards((cards) => new Map(cards).set(card.targetKey, card)),
     [],
   );
-  const closePanel = React.useCallback(() => setPanelStack([]), []);
-  const panelTop = panelStack.at(-1) ?? null;
+  const openPanelItem = React.useCallback(
+    (item: DiscoveryHomeCard) => {
+      rememberPanelCard(item);
+      setPanelTrail([item.targetKey]);
+      setPanelParam(item.targetKey, false);
+    },
+    [rememberPanelCard, setPanelParam],
+  );
+  const closePanel = React.useCallback(() => {
+    setPanelTrail([]);
+    setPanelParam(null, true);
+  }, [setPanelParam]);
+  const shownPanelCard = React.useMemo(() => {
+    if (!panelParam) return null;
+    for (const item of menuItemsByKey.values()) {
+      if (item.targetKey === panelParam) return item;
+    }
+    return null;
+  }, [menuItemsByKey, panelParam]);
   // The card as the page shows it now, so adding the title is reflected here.
-  const panelSubject = panelTop
-    ? (menuItemsByKey.get(itemStableKey(panelTop)) ?? panelTop)
+  const panelSubject = panelParam
+    ? (shownPanelCard ?? panelCards.get(panelParam) ?? null)
     : null;
+  const panelTrailIndex = panelParam ? panelTrail.lastIndexOf(panelParam) : -1;
+  const client = useClient();
+  const panelSubjectKnown = panelSubject !== null;
+  // A link to a title the page is not showing: read its card.
+  React.useEffect(() => {
+    if (!panelParam || panelSubjectKnown) return;
+    let current = true;
+    void client
+      .query(discoveryPanelSubjectQuery, {
+        input: { targetKey: panelParam, includeUnresolved: true },
+      })
+      .toPromise()
+      .then(({ data }) => {
+        if (!current) return;
+        const item = data?.discoveryItemDetail as
+          CatalogDiscoveryItem | null | undefined;
+        const card = item ? relatedItemCard(item) : null;
+        // A key naming no title the viewer may see: drop it from the address.
+        if (card) rememberPanelCard(card);
+        else setPanelParam(null, true);
+      });
+    return () => {
+      current = false;
+    };
+  }, [client, panelParam, panelSubjectKnown, rememberPanelCard, setPanelParam]);
   const panelFacet = panelSubject ? itemFacet(panelSubject) : null;
   const panelOpen = panelSubject !== null;
   React.useEffect(() => {
@@ -2082,11 +2169,11 @@ export function DiscoveryView({
       if (event.key !== "Escape" || event.defaultPrevented) return;
       // A dialog or menu above the panel takes the key first.
       if (document.querySelector('[role="dialog"], [role="menu"]')) return;
-      setPanelStack([]);
+      closePanel();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [panelOpen]);
+  }, [closePanel, panelOpen]);
   const relatedFacetIn = (
     item: CatalogDiscoveryItem,
     facets: ReadonlySet<Facet>,
@@ -2111,13 +2198,19 @@ export function DiscoveryView({
       }}
       onClose={closePanel}
       onBack={
-        panelStack.length > 1
-          ? () => setPanelStack((stack) => stack.slice(0, -1))
+        panelTrailIndex > 0
+          ? () => setPanelParam(panelTrail[panelTrailIndex - 1] ?? null, true)
           : undefined
       }
       onOpenRelated={(item) => {
         const card = relatedItemCard(item);
-        if (card) setPanelStack((stack) => [...stack, card]);
+        if (!card) return;
+        rememberPanelCard(card);
+        setPanelTrail([
+          ...panelTrail.slice(0, panelTrailIndex + 1),
+          card.targetKey,
+        ]);
+        setPanelParam(card.targetKey, false);
       }}
       canAddRelated={(item) => relatedFacetIn(item, manageableFacetSet)}
       canRequestRelated={(item) => relatedFacetIn(item, requestableFacetSet)}
