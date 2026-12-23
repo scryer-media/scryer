@@ -292,9 +292,9 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "mediaprobe"
-version = "0.4.1"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5d008d6906e5866b866d499d3ceebb76d181ba1b85f5936d643351127ab4eb73"
+checksum = "10f2d4763348b5644ac80752ac696df9f3eef262911828449277b4d9c23234fe"
 dependencies = [
  "isolang",
  "mp4parse",
