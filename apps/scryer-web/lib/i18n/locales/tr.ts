@@ -16958,6 +16958,8 @@ const tr: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "Tarihi olan bölümler ve filmler yaklaştıkça burada görünür.",
   "tvApp.storageEmpty": "Henüz kitaplık klasörü yok.",
   "tvApp.seasonEmpty": "Bu sezonda henüz bölüm yok",
+  "tvApp.searchNewFailed": "Yeni içerikler aranamadı",
+  "tvApp.emptyHomeSearchNote": "Eklemek için bir film veya dizi arayın.",
   "networkShares.title": "Ağ paylaşımları",
   "networkShares.help": "Scryer, bir NAS veya başka bir bilgisayardaki paylaşıma kendisi bağlanır. Ekledikten sonra kitaplıklar ve indirmeler için yolunun altındaki klasörleri kullanın.",
   "networkShares.empty": "Henüz ağ paylaşımı yok.",

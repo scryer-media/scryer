@@ -17212,6 +17212,8 @@ const ja: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "日付が決まっているエピソードや映画は、近づくとここに表示されます。",
   "tvApp.storageEmpty": "ライブラリフォルダーはまだありません。",
   "tvApp.seasonEmpty": "このシーズンにはまだエピソードがありません",
+  "tvApp.searchNewFailed": "新しいタイトルを検索できませんでした",
+  "tvApp.emptyHomeSearchNote": "映画や番組を検索して追加できます。",
   "networkShares.title": "ネットワーク共有",
   "networkShares.help": "Scryer は NAS やほかのコンピューターの共有に自分で接続します。追加後は、そのパス以下のフォルダーをライブラリやダウンロードに使用できます。",
   "networkShares.empty": "ネットワーク共有はまだありません。",

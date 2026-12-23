@@ -7,6 +7,10 @@ import { publicAssetUrl } from "@/lib/runtime-config";
 import {
   nextFocusIndex,
   TV_SETUP_PROGRESS,
+  TV_STAGE_WIDTH,
+  tvFullWindow,
+  tvStagePlacement,
+  type TvWindow,
   TV_SETUP_PROGRESS_KEYS,
   type FocusDirection,
 } from "@/lib/utils/tv-setup";
@@ -45,8 +49,14 @@ export function focusFirst(stage: HTMLElement | null, fresh = false) {
   if (!fresh && active instanceof HTMLElement && stage.contains(active)) {
     if (active.matches(FOCUSABLE)) return;
   }
+  // A screen with nothing of its own to choose leaves the remote on the
+  // side menu, at the entry for that screen.
   const target =
     stage.querySelector<HTMLElement>(LANDING) ??
+    focusables(stage).find((item) => !item.closest("[data-tvf-edge]")) ??
+    stage.querySelector<HTMLElement>(
+      "[data-tvf-edge] button[data-tvf][aria-current]",
+    ) ??
     stage.querySelector<HTMLElement>(FOCUSABLE);
   if (target) land(target);
 }
@@ -93,6 +103,54 @@ export function useRemoteFocus(stage: React.RefObject<HTMLElement | null>) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [stage]);
+}
+
+const windowNow = (): TvWindow => ({
+  width: window.innerWidth,
+  height: window.innerHeight,
+});
+
+/**
+ * The stage's place in the window, kept as the window changes. A keyboard
+ * covers the bottom of the stage; the field being typed in stays above it.
+ */
+export function useStageFit(stage: React.RefObject<HTMLElement | null>) {
+  const [fit, setFit] = React.useState(() => {
+    const now = windowNow();
+    const placed = tvStagePlacement(now, now, null);
+    return `translate(${placed.x}px, ${placed.y}px) scale(${placed.scale})`;
+  });
+  React.useEffect(() => {
+    // The window with no keyboard up, as far as this stage has seen.
+    let seen: TvWindow | null = null;
+    const place = () => {
+      const now = windowNow();
+      const full = tvFullWindow(seen, now);
+      seen = full;
+      const root = stage.current;
+      const active = document.activeElement;
+      let fieldBottom: number | null = null;
+      if (root && active instanceof HTMLInputElement && root.contains(active)) {
+        // Both boxes are measured as drawn; divide the scale back out.
+        const box = root.getBoundingClientRect();
+        const scale = box.width / TV_STAGE_WIDTH;
+        if (scale > 0) {
+          fieldBottom =
+            (active.getBoundingClientRect().bottom - box.top) / scale;
+        }
+      }
+      const placed = tvStagePlacement(now, full, fieldBottom);
+      setFit(`translate(${placed.x}px, ${placed.y}px) scale(${placed.scale})`);
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("focusin", place);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("focusin", place);
+    };
+  }, [stage]);
+  return fit;
 }
 
 const StageContext = React.createContext<React.RefObject<HTMLElement | null>>({
@@ -217,41 +275,106 @@ export function TvRow({
   );
 }
 
+/** What a screen can ask of a field it holds. */
+export type TvFieldHandle = {
+  /** Open the field for typing, as OK on it does. */
+  edit: () => void;
+};
+
 /**
- * A line of text the remote can land on. OK opens the keyboard; the
- * keyboard's own enter key does `onEnter`.
+ * A line of text the remote can land on. At rest it is a choice like any
+ * other, so landing on it opens no keyboard; OK opens it for typing, and the
+ * keyboard's own enter key does `onEnter`. A real keyboard types straight in.
  */
 export function TvField({
   label,
   first,
   onEnter,
   onChange,
+  ref,
+  value,
+  type,
+  placeholder,
+  disabled,
   ...rest
-}: Omit<React.ComponentProps<"input">, "onChange"> & {
+}: Omit<React.ComponentProps<"input">, "onChange" | "ref" | "value"> & {
   label: string;
+  value: string;
   first?: boolean;
   onEnter?: () => void;
   onChange: (value: string) => void;
+  ref?: React.Ref<TvFieldHandle>;
 }) {
+  const [editing, setEditing] = React.useState(false);
+  const input = React.useRef<HTMLInputElement | null>(null);
+  const resting = React.useRef<HTMLButtonElement | null>(null);
+  // The keyboard's enter key closes the field and leaves the remote on it.
+  const returning = React.useRef(false);
+  React.useImperativeHandle(ref, () => ({ edit: () => setEditing(true) }), []);
+  React.useEffect(() => {
+    if (editing) {
+      input.current?.focus({ preventScroll: true });
+    } else if (returning.current) {
+      returning.current = false;
+      resting.current?.focus({ preventScroll: true });
+    }
+  }, [editing]);
+  const shown = type === "password" ? "•".repeat(value.length) : value;
   return (
     <label className="tvs-field">
       <span>{label}</span>
-      <input
-        data-tvf=""
-        data-tvf-auto={first ? "" : undefined}
-        autoCapitalize="none"
-        autoComplete="off"
-        spellCheck={false}
-        enterKeyHint="go"
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && onEnter) {
+      {editing ? (
+        <input
+          ref={input}
+          data-tvf=""
+          data-tvf-auto={first ? "" : undefined}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          type={type}
+          value={value}
+          placeholder={placeholder}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value)}
+          onBlur={() => setEditing(false)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
             event.preventDefault();
-            onEnter();
-          }
-        }}
-        {...rest}
-      />
+            returning.current = true;
+            setEditing(false);
+            onEnter?.();
+          }}
+          {...rest}
+        />
+      ) : (
+        <button
+          ref={resting}
+          type="button"
+          className="tvs-field-rest"
+          data-tvf=""
+          data-tvf-auto={first ? "" : undefined}
+          aria-disabled={disabled ? true : undefined}
+          onClick={disabled ? undefined : () => setEditing(true)}
+          onKeyDown={(event) => {
+            if (disabled || event.ctrlKey || event.metaKey || event.altKey) {
+              return;
+            }
+            // A real keyboard needs no OK first.
+            if (event.key.length === 1) {
+              event.preventDefault();
+              onChange(value + event.key);
+              setEditing(true);
+            } else if (event.key === "Backspace" && value !== "") {
+              event.preventDefault();
+              onChange(value.slice(0, -1));
+              setEditing(true);
+            }
+          }}
+        >
+          {shown !== "" ? shown : <span>{placeholder}</span>}
+        </button>
+      )}
     </label>
   );
 }

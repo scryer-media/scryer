@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Info, Play } from "lucide-react";
+import { Info, Play, Search } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useClient, useQuery } from "urql";
 
@@ -238,7 +238,14 @@ function Hero({
   );
 }
 
-export function TvHome({ onOpenFullApp }: { onOpenFullApp: () => void }) {
+export function TvHome({
+  onOpenFullApp,
+  onSearch,
+}: {
+  onOpenFullApp: () => void;
+  /** Opens Search, for someone who may add titles. */
+  onSearch?: () => void;
+}) {
   const t = useTranslate();
   const navigate = useNavigate();
   const facets = useCatalogFacets();
@@ -284,11 +291,22 @@ export function TvHome({ onOpenFullApp }: { onOpenFullApp: () => void }) {
       <ScreenState
         centred
         title={t("tvApp.emptyHome")}
-        note={t("tvApp.emptyHomeNote")}
+        note={t(onSearch ? "tvApp.emptyHomeSearchNote" : "tvApp.emptyHomeNote")}
       >
-        <TvButton kind="primary" first onClick={onOpenFullApp}>
-          {t("tvApp.openFullApp")}
-        </TvButton>
+        <div className="tva-state-actions">
+          {onSearch ? (
+            <TvButton kind="primary" icon={Search} first onClick={onSearch}>
+              {t("label.search")}
+            </TvButton>
+          ) : null}
+          <TvButton
+            kind={onSearch ? "plain" : "primary"}
+            first={!onSearch}
+            onClick={onOpenFullApp}
+          >
+            {t("tvApp.openFullApp")}
+          </TvButton>
+        </div>
       </ScreenState>
     );
   }

@@ -13,8 +13,10 @@ import {
   Choice,
   TvStageProvider,
   useRemoteFocus,
+  useStageFit,
 } from "@/components/setup/tv/tv-kit";
 import "@/components/setup/tv/tv-setup.css";
+import { hasAnyPrivilegedLibraryAccess } from "@/lib/utils/permissions";
 import { useTranslate } from "@/lib/context/translate-context";
 import { facetForView } from "@/lib/facets/registry";
 import { useCatalogFacets } from "@/lib/facets/use-facets";
@@ -41,22 +43,10 @@ import { TvShareSetup } from "./tv-share-setup";
 import { TvTitleScreen } from "./tv-title";
 import "./tv-app.css";
 
-const STAGE_WIDTH = 1920;
-const STAGE_HEIGHT = 1080;
 /** How long a line at the bottom of the screen stays. */
 const TOAST_MS = 4500;
 /** The full app's settings; the TV has no screens of its own for them yet. */
 const FULL_APP_PATH = "/settings";
-
-function stageFit() {
-  const scale = Math.min(
-    window.innerWidth / STAGE_WIDTH,
-    window.innerHeight / STAGE_HEIGHT,
-  );
-  const x = (window.innerWidth - STAGE_WIDTH * scale) / 2;
-  const y = (window.innerHeight - STAGE_HEIGHT * scale) / 2;
-  return `translate(${x}px, ${y}px) scale(${scale})`;
-}
 
 function Clock({ language }: { language: string }) {
   const [now, setNow] = React.useState(() => new Date());
@@ -119,12 +109,7 @@ export function TvApp({
 
   const stage = React.useRef<HTMLDivElement | null>(null);
   useRemoteFocus(stage);
-  const [fit, setFit] = React.useState(stageFit);
-  React.useEffect(() => {
-    const onResize = () => setFit(stageFit());
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+  const fit = useStageFit(stage);
 
   // Once a screen is scrolled, its artwork and the clock step back.
   const [scrolled, setScrolled] = React.useState(false);
@@ -217,7 +202,14 @@ export function TvApp({
           <TvToastProvider value={setToast}>
             <main className="tva-screen">
               {route.kind === "home" ? (
-                <TvHome onOpenFullApp={openFullApp} />
+                <TvHome
+                  onOpenFullApp={openFullApp}
+                  onSearch={
+                    hasAnyPrivilegedLibraryAccess(user)
+                      ? () => navigate(TV_SEARCH_PATH)
+                      : undefined
+                  }
+                />
               ) : route.kind === "library" && libraryFacet ? (
                 <TvLibrary key={libraryFacet.id} facet={libraryFacet} />
               ) : route.kind === "title" && titleFacet ? (

@@ -17014,6 +17014,8 @@ const cs: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "Epizody a filmy s datem se tu objeví, jakmile se přiblíží.",
   "tvApp.storageEmpty": "Zatím žádné složky knihovny.",
   "tvApp.seasonEmpty": "V této sérii zatím nejsou žádné epizody",
+  "tvApp.searchNewFailed": "Nové tituly se nepodařilo vyhledat",
+  "tvApp.emptyHomeSearchNote": "Vyhledejte film nebo seriál a přidejte ho.",
   "networkShares.title": "Síťové sdílené složky",
   "networkShares.help": "Scryer se ke sdílené složce na NAS nebo jiném počítači připojuje sám. Po přidání použijte složky pod její cestou pro knihovny a stahování.",
   "networkShares.empty": "Zatím žádné síťové sdílené složky.",

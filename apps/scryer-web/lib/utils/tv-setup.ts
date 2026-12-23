@@ -324,6 +324,45 @@ export type FocusBox = {
   bottom: number;
 };
 
+/** The stage every TV screen is drawn on, scaled to the window. */
+export const TV_STAGE_WIDTH = 1920;
+export const TV_STAGE_HEIGHT = 1080;
+/** Clear space kept between a field being typed in and the keyboard. */
+const TV_FIELD_CLEARANCE = 24;
+
+export type TvWindow = { width: number; height: number };
+export type TvStagePlacement = { scale: number; x: number; y: number };
+
+/**
+ * The window with no keyboard up: the tallest it has been at this width. An
+ * on-screen keyboard only ever makes the window shorter.
+ */
+export function tvFullWindow(seen: TvWindow | null, now: TvWindow): TvWindow {
+  if (!seen || seen.width !== now.width) return now;
+  return seen.height >= now.height ? seen : now;
+}
+
+/**
+ * Where the stage sits in the window. A keyboard is drawn over the bottom of
+ * the stage and never shrinks it; the stage moves up only as far as the
+ * field being typed in (`fieldBottom`, in stage units) needs to stay clear.
+ */
+export function tvStagePlacement(
+  now: TvWindow,
+  full: TvWindow,
+  fieldBottom: number | null,
+): TvStagePlacement {
+  const scale = Math.min(
+    full.width / TV_STAGE_WIDTH,
+    full.height / TV_STAGE_HEIGHT,
+  );
+  const x = (full.width - TV_STAGE_WIDTH * scale) / 2;
+  const y = (full.height - TV_STAGE_HEIGHT * scale) / 2;
+  if (fieldBottom == null || now.height >= full.height) return { scale, x, y };
+  const hidden = y + fieldBottom * scale + TV_FIELD_CLEARANCE - now.height;
+  return { scale, x, y: y - Math.max(0, hidden) };
+}
+
 const centre = (box: FocusBox) => ({
   x: (box.left + box.right) / 2,
   y: (box.top + box.bottom) / 2,

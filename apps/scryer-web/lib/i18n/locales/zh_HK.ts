@@ -15555,6 +15555,8 @@ const zh_HK: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "有日期的劇集和電影臨近時會在這裡顯示。",
   "tvApp.storageEmpty": "尚未有媒體庫資料夾。",
   "tvApp.seasonEmpty": "這一季尚未有劇集",
+  "tvApp.searchNewFailed": "無法搜尋新影片",
+  "tvApp.emptyHomeSearchNote": "搜尋電影或劇集即可加入。",
   "networkShares.title": "網絡共用",
   "networkShares.help": "Scryer 會自行連接到 NAS 或其他電腦上的共用資料夾。加入後，可將其路徑下的資料夾用於媒體庫和下載。",
   "networkShares.empty": "尚未有網絡共用。",

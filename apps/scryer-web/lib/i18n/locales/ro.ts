@@ -17543,6 +17543,8 @@ const ro: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "Episoadele și filmele cu o dată apar aici pe măsură ce se apropie.",
   "tvApp.storageEmpty": "Încă nu există foldere de bibliotecă.",
   "tvApp.seasonEmpty": "Încă nu există episoade în acest sezon",
+  "tvApp.searchNewFailed": "Titlurile noi nu au putut fi căutate",
+  "tvApp.emptyHomeSearchNote": "Caută un film sau un serial pentru a-l adăuga.",
   "networkShares.title": "Partajări de rețea",
   "networkShares.help": "Scryer se conectează singur la o partajare de pe un NAS sau de pe alt computer. După adăugare, folosiți dosare de sub calea ei pentru biblioteci și descărcări.",
   "networkShares.empty": "Nicio partajare de rețea încă.",

@@ -17258,6 +17258,8 @@ const sv: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "Avsnitt och filmer med ett datum visas här när de närmar sig.",
   "tvApp.storageEmpty": "Inga biblioteksmappar ännu.",
   "tvApp.seasonEmpty": "Inga avsnitt i den här säsongen ännu",
+  "tvApp.searchNewFailed": "Det gick inte att söka efter nya titlar",
+  "tvApp.emptyHomeSearchNote": "Sök efter en film eller serie för att lägga till den.",
   "networkShares.title": "Nätverksresurser",
   "networkShares.help": "Scryer ansluter själv till en delad resurs på en NAS eller en annan dator. När den har lagts till kan du använda mappar under dess sökväg för bibliotek och nedladdningar.",
   "networkShares.empty": "Inga nätverksresurser ännu.",

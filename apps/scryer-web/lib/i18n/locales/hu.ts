@@ -17244,6 +17244,8 @@ const hu: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "A dátummal rendelkező epizódok és filmek itt jelennek meg, ahogy közelednek.",
   "tvApp.storageEmpty": "Még nincsenek könyvtármappák.",
   "tvApp.seasonEmpty": "Ebben az évadban még nincsenek epizódok",
+  "tvApp.searchNewFailed": "Az új címek keresése nem sikerült",
+  "tvApp.emptyHomeSearchNote": "Keressen egy filmet vagy sorozatot a hozzáadásához.",
   "networkShares.title": "Hálózati megosztások",
   "networkShares.help": "A Scryer maga csatlakozik egy NAS-on vagy másik számítógépen lévő megosztáshoz. Hozzáadás után az elérési útja alatti mappákat használhatja könyvtárakhoz és letöltésekhez.",
   "networkShares.empty": "Még nincs hálózati megosztás.",

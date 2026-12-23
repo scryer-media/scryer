@@ -17439,6 +17439,8 @@ const it: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "Gli episodi e i film con una data compaiono qui man mano che si avvicinano.",
   "tvApp.storageEmpty": "Ancora nessuna cartella della libreria.",
   "tvApp.seasonEmpty": "Ancora nessun episodio in questa stagione",
+  "tvApp.searchNewFailed": "Impossibile cercare nuovi titoli",
+  "tvApp.emptyHomeSearchNote": "Cerca un film o una serie da aggiungere.",
   "networkShares.title": "Condivisioni di rete",
   "networkShares.help": "Scryer si collega direttamente a una condivisione su un NAS o un altro computer. Dopo averla aggiunta, usa le cartelle sotto il suo percorso per librerie e download.",
   "networkShares.empty": "Nessuna condivisione di rete.",

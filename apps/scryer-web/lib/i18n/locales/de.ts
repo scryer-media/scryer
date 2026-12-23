@@ -17445,6 +17445,8 @@ const de: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "Episoden und Filme mit einem Datum erscheinen hier, sobald sie anstehen.",
   "tvApp.storageEmpty": "Noch keine Bibliotheksordner.",
   "tvApp.seasonEmpty": "Noch keine Episoden in dieser Staffel",
+  "tvApp.searchNewFailed": "Neue Titel konnten nicht gesucht werden",
+  "tvApp.emptyHomeSearchNote": "Suche nach einem Film oder einer Serie, um sie hinzuzufügen.",
   "networkShares.title": "Netzwerkfreigaben",
   "networkShares.help": "Scryer verbindet sich selbst mit einer Freigabe auf einem NAS oder einem anderen Computer. Nach dem Hinzufügen können Ordner unter ihrem Pfad für Bibliotheken und Downloads verwendet werden.",
   "networkShares.empty": "Noch keine Netzwerkfreigaben.",

@@ -16,7 +16,9 @@ import {
   recommendedStorage,
   storageLocations,
   tvSetupProgressIndex,
+  tvFullWindow,
   tvSetupStepFromParam,
+  tvStagePlacement,
   weaverAddressFromOrigin,
   weaverAddressProblemFromParam,
   type FocusBox,
@@ -320,4 +322,49 @@ test("a long path can show only where it ends", () => {
   assert.equal(pathTrail("/a/b/c/d", 2), "… / c / d");
   assert.equal(pathTrail("/a/b", 2), "a / b");
   assert.equal(pathTrail("/a/b/c/d"), "a / b / c / d");
+});
+
+test("a keyboard covers the stage and never shrinks it", () => {
+  const full = { width: 960, height: 540 };
+  const typing = { width: 960, height: 300 };
+  // The window at rest: the stage fills it.
+  assert.deepEqual(tvStagePlacement(full, full, null), {
+    scale: 0.5,
+    x: 0,
+    y: 0,
+  });
+  // A field near the top is already clear of the keyboard.
+  assert.deepEqual(tvStagePlacement(typing, full, 150), {
+    scale: 0.5,
+    x: 0,
+    y: 0,
+  });
+  // A field lower down rides up until it clears the keyboard, and no more.
+  assert.deepEqual(tvStagePlacement(typing, full, 800), {
+    scale: 0.5,
+    x: 0,
+    y: -124,
+  });
+  // With no field in hand the stage stays where it is.
+  assert.equal(tvStagePlacement(typing, full, null).y, 0);
+});
+
+test("the full window is the tallest seen at this width", () => {
+  const full = { width: 960, height: 540 };
+  assert.deepEqual(tvFullWindow(null, full), full);
+  assert.deepEqual(tvFullWindow(full, { width: 960, height: 300 }), full);
+  // Another width is another window; what was seen before says nothing.
+  assert.deepEqual(tvFullWindow(full, { width: 1280, height: 400 }), {
+    width: 1280,
+    height: 400,
+  });
+  // A wider-than-tall window letterboxes the stage.
+  assert.deepEqual(
+    tvStagePlacement(
+      { width: 1280, height: 400 },
+      { width: 1280, height: 400 },
+      null,
+    ),
+    { scale: 400 / 1080, x: (1280 - 1920 * (400 / 1080)) / 2, y: 0 },
+  );
 });

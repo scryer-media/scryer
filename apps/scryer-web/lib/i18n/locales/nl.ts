@@ -17287,6 +17287,8 @@ const nl: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "Afleveringen en films met een datum verschijnen hier zodra ze eraan komen.",
   "tvApp.storageEmpty": "Nog geen bibliotheekmappen.",
   "tvApp.seasonEmpty": "Nog geen afleveringen in dit seizoen",
+  "tvApp.searchNewFailed": "Nieuwe titels konden niet worden gezocht",
+  "tvApp.emptyHomeSearchNote": "Zoek een film of serie om die toe te voegen.",
   "networkShares.title": "Netwerkshares",
   "networkShares.help": "Scryer maakt zelf verbinding met een share op een NAS of een andere computer. Na het toevoegen gebruik je mappen onder het pad ervan voor bibliotheken en downloads.",
   "networkShares.empty": "Nog geen netwerkshares.",

@@ -53,6 +53,8 @@ type Found = {
   text: string;
   library: OwnedPoster[];
   sections: TvSearchSection<MetadataTvdbSearchItem>[];
+  /** The library answered; the search for new titles did not. */
+  newFailed: boolean;
 };
 
 type Search =
@@ -204,6 +206,22 @@ export function TvSearch({
         : null;
       const [library, found] = await Promise.all([libraryRead, foundRead]);
       if (ticket !== asking.current) return;
+      const visible = new Set(shown.map((facet) => facet.id));
+      const held = (library.data?.titles?.items ?? []).filter((title) =>
+        visible.has(title.facet),
+      );
+      // What the library holds is still worth showing when only the search
+      // for new titles failed.
+      if (!library.error && found?.error && held.length > 0) {
+        setSearch({
+          state: "found",
+          text,
+          library: held,
+          sections: [],
+          newFailed: true,
+        });
+        return;
+      }
       const failure = library.error ?? found?.error;
       if (failure) {
         setSearch({
@@ -241,14 +259,12 @@ export function TvSearch({
           ...(answer.data?.byTvdb ?? []),
         ]);
       }
-      const visible = new Set(shown.map((facet) => facet.id));
       setSearch({
         state: "found",
         text,
-        library: (library.data?.titles?.items ?? []).filter((title) =>
-          visible.has(title.facet),
-        ),
+        library: held,
         sections: tvSearchSections(byKind, shown, owned),
+        newFailed: false,
       });
     },
     [client, language, mayAdd, shown, t],
@@ -429,6 +445,11 @@ export function TvSearch({
                 ))}
               </div>
             </section>
+          ) : null}
+          {search.state === "found" && search.newFailed ? (
+            <div className="tva-row-head" role="status">
+              <span>{t("tvApp.searchNewFailed")}</span>
+            </div>
           ) : null}
           {search.state === "found"
             ? search.sections.map((section) => {

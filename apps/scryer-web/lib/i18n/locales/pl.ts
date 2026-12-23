@@ -17350,6 +17350,8 @@ const pl: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "Odcinki i filmy z datą pojawiają się tutaj, gdy zbliża się ich termin.",
   "tvApp.storageEmpty": "Nie ma jeszcze folderów biblioteki.",
   "tvApp.seasonEmpty": "W tym sezonie nie ma jeszcze odcinków",
+  "tvApp.searchNewFailed": "Nie udało się wyszukać nowych tytułów",
+  "tvApp.emptyHomeSearchNote": "Wyszukaj film lub serial, aby go dodać.",
   "networkShares.title": "Udziały sieciowe",
   "networkShares.help": "Scryer sam łączy się z udziałem na serwerze NAS lub innym komputerze. Po dodaniu używaj folderów pod jego ścieżką dla bibliotek i pobierania.",
   "networkShares.empty": "Brak udziałów sieciowych.",

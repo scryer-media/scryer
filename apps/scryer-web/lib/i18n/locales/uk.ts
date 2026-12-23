@@ -17248,6 +17248,8 @@ const uk: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "Епізоди та фільми з датою з’являються тут у міру наближення.",
   "tvApp.storageEmpty": "Папок бібліотеки ще немає.",
   "tvApp.seasonEmpty": "У цьому сезоні ще немає епізодів",
+  "tvApp.searchNewFailed": "Не вдалося виконати пошук нових тайтлів",
+  "tvApp.emptyHomeSearchNote": "Знайдіть фільм або серіал, щоб додати його.",
   "networkShares.title": "Мережеві папки",
   "networkShares.help": "Scryer сам підключається до мережевої папки на NAS або іншому комп'ютері. Після додавання використовуйте папки в межах її шляху для бібліотек і завантажень.",
   "networkShares.empty": "Мережевих папок ще немає.",

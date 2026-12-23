@@ -69,7 +69,7 @@ import {
 } from "@/lib/utils/weaver-link";
 
 import { TvShareSetup } from "@/components/tv/tv-share-setup";
-import { Frame, TvStageProvider, useRemoteFocus } from "./tv-kit";
+import { Frame, TvStageProvider, useRemoteFocus, useStageFit } from "./tv-kit";
 import {
   DownloaderScreen,
   ReadyScreen,
@@ -94,8 +94,6 @@ import {
 } from "./tv-setup-pairing";
 import "./tv-setup.css";
 
-const STAGE_WIDTH = 1920;
-const STAGE_HEIGHT = 1080;
 /** How often a screen that waits on a phone asks the server how far it got. */
 const WATCH_MS = 4000;
 
@@ -118,16 +116,6 @@ function readMemo(): TvSetupMemo {
 
 function writeMemo(memo: TvSetupMemo) {
   window.sessionStorage.setItem(TV_SETUP_MEMO_KEY, JSON.stringify(memo));
-}
-
-function stageFit() {
-  const scale = Math.min(
-    window.innerWidth / STAGE_WIDTH,
-    window.innerHeight / STAGE_HEIGHT,
-  );
-  const x = (window.innerWidth - STAGE_WIDTH * scale) / 2;
-  const y = (window.innerHeight - STAGE_HEIGHT * scale) / 2;
-  return `translate(${x}px, ${y}px) scale(${scale})`;
 }
 
 function refusedBecause(error: unknown, reason: string): boolean {
@@ -160,12 +148,7 @@ export function TvSetupContainer({ language }: { language: string }) {
 
   const stage = React.useRef<HTMLDivElement | null>(null);
   useRemoteFocus(stage);
-  const [fit, setFit] = React.useState(stageFit);
-  React.useEffect(() => {
-    const onResize = () => setFit(stageFit());
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+  const fit = useStageFit(stage);
 
   const go = React.useCallback(
     (next: TvSetupStep, replace = false) =>

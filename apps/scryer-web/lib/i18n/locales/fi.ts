@@ -17178,6 +17178,8 @@ const fi: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "Jaksot ja elokuvat, joilla on päivämäärä, näkyvät täällä ajankohdan lähestyessä.",
   "tvApp.storageEmpty": "Ei vielä kirjastokansioita.",
   "tvApp.seasonEmpty": "Tällä kaudella ei ole vielä jaksoja",
+  "tvApp.searchNewFailed": "Uusia nimikkeitä ei voitu hakea",
+  "tvApp.emptyHomeSearchNote": "Hae elokuvaa tai sarjaa lisätäksesi sen.",
   "networkShares.title": "Verkkojaot",
   "networkShares.help": "Scryer yhdistää itse NAS-laitteen tai toisen tietokoneen jakoon. Lisäämisen jälkeen voit käyttää sen polun alla olevia kansioita kirjastoille ja latauksille.",
   "networkShares.empty": "Ei vielä verkkojakoja.",

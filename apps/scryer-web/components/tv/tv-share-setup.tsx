@@ -6,6 +6,7 @@ import {
   Title,
   TvButton,
   TvField,
+  type TvFieldHandle,
   TvRow,
   useLanding,
 } from "@/components/setup/tv/tv-kit";
@@ -202,7 +203,7 @@ function AccountStep({ setup }: { setup: NetworkShareSetup }) {
   const t = useTranslate();
   const { account } = setup;
   const busy = setup.busy != null;
-  const password = React.useRef<HTMLInputElement | null>(null);
+  const password = React.useRef<TvFieldHandle | null>(null);
   const update = (change: Partial<typeof account>) =>
     setup.setAccount({ ...account, ...change });
   return (
@@ -219,7 +220,7 @@ function AccountStep({ setup }: { setup: NetworkShareSetup }) {
           maxLength={256}
           disabled={busy}
           onChange={(username) => update({ username })}
-          onEnter={() => password.current?.focus()}
+          onEnter={() => password.current?.edit()}
         />
         <TvField
           ref={password}

@@ -17204,6 +17204,8 @@ const da: LocaleDictionary = {
   "tvApp.calendarEmptyNote": "Afsnit og film med en dato vises her, når de nærmer sig.",
   "tvApp.storageEmpty": "Ingen biblioteksmapper endnu.",
   "tvApp.seasonEmpty": "Ingen afsnit i denne sæson endnu",
+  "tvApp.searchNewFailed": "Der kunne ikke søges efter nye titler",
+  "tvApp.emptyHomeSearchNote": "Søg efter en film eller en serie for at tilføje den.",
   "networkShares.title": "Netværksshares",
   "networkShares.help": "Scryer opretter selv forbindelse til et share på en NAS eller en anden computer. Når det er tilføjet, kan du bruge mapper under dets sti til biblioteker og downloads.",
   "networkShares.empty": "Ingen netværksshares endnu.",
