@@ -2388,7 +2388,8 @@ body {
    own size and position. */
 html[data-keyboard="open"] {
   [data-slot="dialog-content"] {
-    top: calc(var(--visible-top) + var(--visible-height) / 2);
+    top: var(--visible-top);
+    bottom: calc(100% - var(--visible-top) - var(--visible-height));
     max-height: calc(var(--visible-height) - 1rem);
   }
   [data-slot="confirm-overlay"] {
