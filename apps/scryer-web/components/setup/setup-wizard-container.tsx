@@ -634,20 +634,20 @@ export function SetupWizardContainer({
   return (
     <div
       className={cn(
-        "mx-auto flex min-h-screen w-full flex-col items-center justify-center px-4 py-10",
+        "mx-auto flex min-h-screen w-full flex-col items-center justify-center px-4 py-10 max-sm:px-3 max-sm:pt-[calc(env(safe-area-inset-top)+1.25rem)] max-sm:pb-[calc(env(safe-area-inset-bottom)+1.25rem)]",
         shellMaxWidth,
       )}
     >
       {wizardPath !== "import" ? (
-        <div className="setup-intro-header mb-8 flex items-center">
+        <div className="setup-intro-header mb-8 flex max-sm:mb-5 items-center">
           <div ref={headerLogoRef} className="setup-intro-logo">
-            <ScryerLogo className="h-20 w-20" />
+            <ScryerLogo className="h-20 w-20 max-sm:h-14 max-sm:w-14" />
           </div>
         </div>
       ) : null}
 
       {currentStep > 0 && (
-        <div className="mb-8 w-full">
+        <div className="mb-8 w-full max-sm:mb-5">
           <SetupProgressBar
             currentStep={progressStep}
             stepLabels={stepLabels}

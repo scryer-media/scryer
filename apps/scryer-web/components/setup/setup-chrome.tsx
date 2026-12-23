@@ -6,6 +6,13 @@ import { cn } from "@/lib/utils";
 const SETUP_PRIMARY_CTA =
   "border-0 bg-primary text-primary-foreground shadow-none transition hover:bg-primary/90";
 
+/**
+ * A step's Back and forward buttons. Where they do not fit side by side, the
+ * forward buttons drop to a row of their own, still at the end.
+ */
+export const SETUP_FOOTER_CLASS =
+  "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 [&>:last-child]:ml-auto";
+
 export function SetupPrimaryButton({
   type = "button",
   className,
@@ -70,7 +77,7 @@ export function SetupPanel({
       id={id}
       {...props}
       className={cn(
-        "w-full rounded-[18px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-6 shadow-[0_24px_56px_rgba(2,6,23,0.4)] [backdrop-filter:blur(14px)] sm:p-8",
+        "w-full rounded-[18px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-6 shadow-[0_24px_56px_rgba(2,6,23,0.4)] [backdrop-filter:blur(14px)] max-sm:p-4 sm:p-8",
         className,
       )}
     >

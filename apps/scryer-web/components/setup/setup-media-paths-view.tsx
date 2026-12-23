@@ -13,6 +13,7 @@ import {
 } from "@/lib/utils/setup-media-paths";
 import { FolderBrowserDialog } from "./folder-browser-dialog";
 import {
+  SETUP_FOOTER_CLASS,
   SetupBackButton,
   SetupPanel,
   SetupPrimaryButton,
@@ -228,7 +229,7 @@ export function SetupMediaPathsView({
           </p>
         ) : null}
       </div>
-      <div className="flex items-center justify-between pt-2">
+      <div className={`${SETUP_FOOTER_CLASS} pt-2`}>
         <SetupBackButton id="setup-media-paths-back" onClick={onBack}>
           {t("setup.back")}
         </SetupBackButton>

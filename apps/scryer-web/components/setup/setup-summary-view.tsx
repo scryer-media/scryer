@@ -1,6 +1,7 @@
 import { Check, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  SETUP_FOOTER_CLASS,
   SetupBackButton,
   SetupPanel,
   SetupPrimaryButton,
@@ -222,12 +223,12 @@ export function SetupSummaryView({
           {items.map((item) => (
             <div key={item.label} className="flex items-start gap-3">
               <Check className="mt-0.5 h-4 w-4 flex-none text-[var(--scry-success-text-soft)]" />
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-medium">{item.label}</p>
                 <p
                   className={
                     item.code
-                      ? "font-[family-name:var(--font-code)] text-sm text-muted-foreground"
+                      ? "font-[family-name:var(--font-code)] text-sm break-words text-muted-foreground"
                       : "text-sm text-muted-foreground"
                   }
                 >
@@ -285,12 +286,12 @@ export function SetupSummaryView({
           </CardContent>
         </Card>
       ) : null}
-      <div id="setup-summary-view" className="flex justify-between pt-2">
+      <div id="setup-summary-view" className={`${SETUP_FOOTER_CLASS} pt-2`}>
         <SetupBackButton id="setup-summary-back" onClick={onBack}>
           {t("setup.back")}
         </SetupBackButton>
         {isImportPath && onImportOnly && onImportAndScan ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               id="setup-summary-import-only"
               variant="outline"

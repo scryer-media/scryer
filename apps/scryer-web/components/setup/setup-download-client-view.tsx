@@ -5,6 +5,7 @@ import { PluginVisualLabel } from "@/components/common/plugin-visual";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  SETUP_FOOTER_CLASS,
   SetupBackButton,
   SetupPanel,
   SetupPrimaryButton,
@@ -242,6 +243,10 @@ export function SetupDownloadClientView({
                   value={draft.host}
                   onChange={(e) => onDraftChange({ host: e.target.value })}
                   placeholder="192.168.1.100"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                 />
               </div>
               <div className="space-y-2">
@@ -321,10 +326,12 @@ export function SetupDownloadClientView({
             <div className="space-y-2">
               <Label htmlFor="setup-download-client-username">
                 {t("settings.username")}
-                {showSabAlternativeAuth ? " (optional)" : ""}
+                {showSabAlternativeAuth ? ` ${t("setup.optional")}` : ""}
               </Label>
               <Input
                 id="setup-download-client-username"
+                autoCapitalize="none"
+                autoCorrect="off"
                 value={draft.username}
                 onChange={(e) => onDraftChange({ username: e.target.value })}
               />
@@ -332,7 +339,7 @@ export function SetupDownloadClientView({
             <div className="space-y-2">
               <Label htmlFor="setup-download-client-password">
                 {t("settings.password")}
-                {showSabAlternativeAuth ? " (optional)" : ""}
+                {showSabAlternativeAuth ? ` ${t("setup.optional")}` : ""}
               </Label>
               <Input
                 id="setup-download-client-password"
@@ -408,7 +415,7 @@ export function SetupDownloadClientView({
             />
           </div>
         </details>
-        <div className="flex items-center gap-3 md:col-span-2">
+        <div className="flex flex-wrap items-center gap-3 md:col-span-2">
           <Button
             id="setup-download-client-test-connection"
             variant="outline"
@@ -452,7 +459,7 @@ export function SetupDownloadClientView({
           </p>
         )}
       </div>
-      <div className="flex items-center justify-between pt-2">
+      <div className={`${SETUP_FOOTER_CLASS} pt-2`}>
         <SetupBackButton id="setup-download-client-back" onClick={onBack}>
           {t("setup.back")}
         </SetupBackButton>

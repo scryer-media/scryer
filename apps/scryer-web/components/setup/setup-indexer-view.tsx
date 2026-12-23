@@ -9,6 +9,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import {
+  SETUP_FOOTER_CLASS,
   SetupBackButton,
   SetupPanel,
   SetupPrimaryButton,
@@ -238,7 +239,7 @@ export function SetupIndexerView({
               <button
                 id="setup-indexer-advanced-toggle"
                 type="button"
-                className="flex items-center gap-1.5 rounded-[8px] py-1 text-sm font-medium text-[var(--scry-muted)] transition-colors hover:text-[var(--scry-ink2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="touch-target flex items-center gap-1.5 rounded-[8px] py-1 text-sm font-medium text-[var(--scry-muted)] transition-colors hover:text-[var(--scry-ink2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ChevronRight
                   className={cn(
@@ -261,7 +262,7 @@ export function SetupIndexerView({
             </CollapsibleContent>
           </Collapsible>
         ) : null}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button
             id="setup-indexer-test-connection"
             variant="outline"
@@ -302,7 +303,7 @@ export function SetupIndexerView({
           </p>
         )}
       </div>
-      <div className="flex items-center justify-between pt-2">
+      <div className={`${SETUP_FOOTER_CLASS} pt-2`}>
         <SetupBackButton id="setup-indexer-back" onClick={onBack}>
           {t("setup.back")}
         </SetupBackButton>

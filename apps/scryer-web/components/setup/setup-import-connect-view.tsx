@@ -349,7 +349,7 @@ function InstanceCard({
               href={apiKeyHelpUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+              className="touch-target inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
             >
               {t("setup.findApiKey")}
               <ExternalLink className="h-3 w-3" />
