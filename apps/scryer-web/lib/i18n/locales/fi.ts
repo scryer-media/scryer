@@ -5887,6 +5887,8 @@ const fi: LocaleDictionary = {
     "Latauksia, joiden purku epäonnistui joka yrityksellä: {{blocked}}; yritä niiden tuontia uudelleen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Kirjaston juurten .scry-ex-kansioissa on kohteita, joita Scryer ei tehnyt ({{unmarked}} kpl); ne jätetään paikalleen",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Nimikkeitä: {{titles}}, kirjastoja: {{libraries}}, joiden mediatyyppiä tämä Scryer-versio ei osaa lukea. Niille ei tehdä mitään, ja niiden tiedostot jätetään paikalleen.",
   "jobs.triggerSource.manual": "Manuaalinen",
   "jobs.triggerSource.scheduledStartup": "Ajastettu käynnistyksessä",
   "jobs.triggerSource.scheduledInterval": "Ajastettu välein",

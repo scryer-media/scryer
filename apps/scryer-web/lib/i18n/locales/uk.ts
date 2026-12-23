@@ -5901,6 +5901,8 @@ const uk: LocaleDictionary = {
     "Завантажень, які не вдалося розпакувати за жодної спроби: {{blocked}}; повторіть їхній імпорт, щоб спробувати знову",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Елементів у папках .scry-ex кореневих папок бібліотек, створених не Scryer: {{unmarked}}; їх залишено на місці",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Тайтлів: {{titles}}, бібліотек: {{libraries}} із типом медіа, який ця версія Scryer не може прочитати. Для них нічого не виконується, а їхні файли залишаються на місці.",
   "jobs.triggerSource.manual": "Вручну",
   "jobs.triggerSource.scheduledStartup": "За розкладом під час запуску",
   "jobs.triggerSource.scheduledInterval": "За розкладом з інтервалом",

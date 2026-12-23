@@ -5815,6 +5815,8 @@ const en: LocaleDictionary = {
     "{{blocked}} download(s) failed to extract on every attempt; retry their import to try again",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} item(s) in the .scry-ex folders of library roots were not made by Scryer and are left in place",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titles: {{titles}}, libraries: {{libraries}} with a media type this version of Scryer cannot read. Nothing is done for them, and their files are left in place.",
   "jobs.triggerSource.manual": "Manual",
   "jobs.triggerSource.scheduledStartup": "Scheduled startup",
   "jobs.triggerSource.scheduledInterval": "Scheduled interval",

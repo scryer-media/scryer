@@ -5874,6 +5874,8 @@ const da: LocaleDictionary = {
     "Downloads, der ikke kunne udpakkes i noget forsøg: {{blocked}}; prøv deres import igen for at forsøge igen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementer i .scry-ex-mapperne i biblioteksrodmapper, som ikke er lavet af Scryer og bliver liggende: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titler: {{titles}}, biblioteker: {{libraries}} med en medietype, som denne version af Scryer ikke kan læse. Der gøres intet for dem, og deres filer bliver liggende.",
   "jobs.triggerSource.manual": "Manuel",
   "jobs.triggerSource.scheduledStartup": "Planlagt ved opstart",
   "jobs.triggerSource.scheduledInterval": "Planlagt interval",

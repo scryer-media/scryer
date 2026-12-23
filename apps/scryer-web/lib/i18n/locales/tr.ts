@@ -5791,6 +5791,8 @@ const tr: LocaleDictionary = {
     "{{blocked}} indirme her denemede çıkarılamadı; yeniden denemek için içe aktarmalarını tekrarlayın",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Kitaplık köklerinin .scry-ex klasörlerindeki {{unmarked}} öğe Scryer tarafından oluşturulmadı ve yerinde bırakıldı",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Bu Scryer sürümünün okuyamadığı medya türüne sahip {{titles}} yapım ve {{libraries}} kitaplık var. Bunlar için hiçbir işlem yapılmaz ve dosyaları yerinde bırakılır.",
   "jobs.triggerSource.manual": "Elle",
   "jobs.triggerSource.scheduledStartup": "Zamanlanmış başlangıç",
   "jobs.triggerSource.scheduledInterval": "Zamanlanmış aralık",

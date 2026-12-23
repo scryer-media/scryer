@@ -5654,6 +5654,8 @@ const de: LocaleDictionary = {
     "{{blocked}} Download(s) konnten bei keinem Versuch entpackt werden; wiederhole ihren Import, um es erneut zu versuchen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} Element(e) in den .scry-ex-Ordnern der Bibliotheks-Stammordner stammen nicht von Scryer und bleiben unangetastet",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titel: {{titles}}, Bibliotheken: {{libraries}} mit einem Medientyp, den diese Scryer-Version nicht lesen kann. Für sie wird nichts ausgeführt, und ihre Dateien bleiben unangetastet.",
   "jobs.triggerSource.manual": "Manuell",
   "jobs.triggerSource.scheduledStartup": "Geplanter Start",
   "jobs.triggerSource.scheduledInterval": "Geplantes Intervall",

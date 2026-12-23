@@ -5664,6 +5664,8 @@ const fr: LocaleDictionary = {
     "{{blocked}} téléchargement(s) n'ont pas pu être extraits à chaque tentative ; relancez leur importation pour réessayer",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} élément(s) des dossiers .scry-ex des racines de bibliothèque n'ont pas été créés par Scryer et sont laissés en place",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titres : {{titles}}, bibliothèques : {{libraries}} dont cette version de Scryer ne peut pas lire le type de média. Rien n'est fait pour ces éléments et leurs fichiers sont laissés en place.",
   "jobs.triggerSource.manual": "Manuel",
   "jobs.triggerSource.scheduledStartup": "Démarrage planifié",
   "jobs.triggerSource.scheduledInterval": "Intervalle planifié",

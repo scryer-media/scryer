@@ -5951,6 +5951,8 @@ const pl: LocaleDictionary = {
     "Pobrania, których nie udało się rozpakować przy żadnej próbie: {{blocked}}; ponów ich import, aby spróbować ponownie",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementy w folderach .scry-ex folderów głównych biblioteki, których nie utworzył Scryer i które pozostają na miejscu: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Tytuły: {{titles}}, biblioteki: {{libraries}} z typem mediów, którego ta wersja Scryera nie potrafi odczytać. Nic nie jest dla nich wykonywane, a ich pliki pozostają na miejscu.",
   "jobs.triggerSource.manual": "Ręcznie",
   "jobs.triggerSource.scheduledStartup": "Zaplanowane przy starcie",
   "jobs.triggerSource.scheduledInterval": "Zaplanowane cyklicznie",

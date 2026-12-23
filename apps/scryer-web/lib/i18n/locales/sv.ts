@@ -5881,6 +5881,8 @@ const sv: LocaleDictionary = {
     "Nedladdningar som inte kunde packas upp vid något försök: {{blocked}}; gör om deras import för att försöka igen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Objekt i biblioteksrötternas .scry-ex-mappar som inte skapats av Scryer och lämnas kvar: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titlar: {{titles}}, bibliotek: {{libraries}} med en medietyp som den här versionen av Scryer inte kan läsa. Inget görs för dem och deras filer lämnas kvar.",
   "jobs.triggerSource.manual": "Manuell",
   "jobs.triggerSource.scheduledStartup": "Schemalagd vid start",
   "jobs.triggerSource.scheduledInterval": "Schemalagt intervall",

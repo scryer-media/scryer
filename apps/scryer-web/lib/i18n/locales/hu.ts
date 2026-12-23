@@ -5913,6 +5913,8 @@ const hu: LocaleDictionary = {
     "{{blocked}} letöltést egyik próbálkozásra sem sikerült kibontani; az újrapróbáláshoz indítsa újra az importálásukat",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "A könyvtárgyökerek .scry-ex mappáiban {{unmarked}} elemet nem a Scryer hozott létre; ezek a helyükön maradnak",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Címek: {{titles}}, könyvtárak: {{libraries}}, amelyek médiatípusát a Scryer ezen verziója nem tudja beolvasni. Ezekkel semmi sem történik, és a fájljaik a helyükön maradnak.",
   "jobs.triggerSource.manual": "Kézi",
   "jobs.triggerSource.scheduledStartup": "Ütemezett, indításkor",
   "jobs.triggerSource.scheduledInterval": "Ütemezett, időközönként",

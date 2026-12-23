@@ -5344,6 +5344,8 @@ const zh_CN: LocaleDictionary = {
     "{{blocked}} 个下载每次尝试都解压缩失败；请重试其导入以再试一次",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "媒体库根目录的 .scry-ex 文件夹中有 {{unmarked}} 个项目不是由 Scryer 创建，已保留原处",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "有 {{titles}} 个作品和 {{libraries}} 个媒体库的媒体类型无法被此版本的 Scryer 读取。Scryer 不会对其执行任何操作，其文件保留原处。",
   "jobs.triggerSource.manual": "手动",
   "jobs.triggerSource.scheduledStartup": "计划启动",
   "jobs.triggerSource.scheduledInterval": "计划间隔",

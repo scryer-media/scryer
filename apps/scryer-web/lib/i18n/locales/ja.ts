@@ -5632,6 +5632,8 @@ const ja: LocaleDictionary = {
     "{{blocked}} 件のダウンロードは毎回展開に失敗しました。もう一度試すにはインポートを再試行してください",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "ライブラリのルートの .scry-ex フォルダーにある {{unmarked}} 個の項目は Scryer が作成したものではないため、そのまま残しています",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "このバージョンの Scryer では読み取れないメディアタイプのタイトルが {{titles}} 件、ライブラリが {{libraries}} 件あります。これらには何も処理を行わず、ファイルはそのまま残しています。",
   "jobs.triggerSource.manual": "手動",
   "jobs.triggerSource.scheduledStartup": "起動時スケジュール",
   "jobs.triggerSource.scheduledInterval": "定期実行",

@@ -5986,6 +5986,8 @@ const ro: LocaleDictionary = {
     "Descărcări a căror extragere a eșuat la fiecare încercare: {{blocked}}; reîncercați importul lor pentru a încerca din nou",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elemente din folderele .scry-ex ale rădăcinilor bibliotecii care nu au fost create de Scryer și sunt lăsate pe loc: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titluri: {{titles}}, biblioteci: {{libraries}} cu un tip media pe care această versiune de Scryer nu îl poate citi. Nu se face nimic pentru ele, iar fișierele lor sunt lăsate pe loc.",
   "jobs.triggerSource.manual": "Manual",
   "jobs.triggerSource.scheduledStartup": "Programat la pornire",
   "jobs.triggerSource.scheduledInterval": "Programat la interval",

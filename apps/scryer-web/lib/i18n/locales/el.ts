@@ -5997,6 +5997,8 @@ const el: LocaleDictionary = {
     "Λήψεις που απέτυχαν να εξαχθούν σε κάθε προσπάθεια: {{blocked}}· επαναλάβετε την εισαγωγή τους για νέα δοκιμή",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Στοιχεία στους φακέλους .scry-ex των ριζικών φακέλων βιβλιοθήκης που δεν δημιουργήθηκαν από το Scryer και παραμένουν στη θέση τους: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Τίτλοι: {{titles}}, βιβλιοθήκες: {{libraries}} με τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει. Δεν γίνεται καμία ενέργεια για αυτά και τα αρχεία τους παραμένουν στη θέση τους.",
   "jobs.triggerSource.manual": "Χειροκίνητα",
   "jobs.triggerSource.scheduledStartup": "Προγραμματισμένα κατά την εκκίνηση",
   "jobs.triggerSource.scheduledInterval": "Προγραμματισμένο διάστημα",

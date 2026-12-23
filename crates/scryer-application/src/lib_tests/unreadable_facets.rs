@@ -67,6 +67,27 @@ async fn a_root_of_an_unreadable_library_cannot_be_given_to_another() {
         .expect("a free root is accepted");
 }
 
+#[tokio::test]
+async fn the_health_check_counts_unreadable_libraries() {
+    let (app, _) = app_with_unreadable_library(Path::new("/srv/ashen/media")).await;
+    let result = app
+        .run_health_checks()
+        .await
+        .into_iter()
+        .find(|result| result.source == "UnreadableFacets")
+        .expect("a warning");
+    assert_eq!(result.facts, vec![("titles", 0), ("libraries", 1)]);
+
+    let (healthy, _) = bootstrap();
+    assert!(
+        healthy
+            .run_health_checks()
+            .await
+            .iter()
+            .all(|result| result.source != "UnreadableFacets")
+    );
+}
+
 /// The leftover cleanup asks which titles and roots exist, so it removes
 /// nothing while a stored one cannot be read.
 #[tokio::test]

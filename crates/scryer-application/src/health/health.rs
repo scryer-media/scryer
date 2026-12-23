@@ -170,6 +170,47 @@ fn archive_workspace_health_results(
     results
 }
 
+/// Conditions the catalog health check reports.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CatalogHealthReason {
+    /// Stored titles or libraries whose facet this version cannot read, so
+    /// nothing is done for them; facts `titles` and `libraries`.
+    FacetUnreadable,
+}
+
+impl CatalogHealthReason {
+    pub const ALL: &'static [Self] = &[Self::FacetUnreadable];
+
+    /// The stable code sent for this reason.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::FacetUnreadable => "CATALOG_FACET_UNREADABLE",
+        }
+    }
+
+    /// The reason a code names; `None` for a code this enum does not own.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|reason| reason.as_str() == code)
+    }
+}
+
+/// A warning when stored titles or libraries were left out of every workflow
+/// because their facet cannot be read.
+fn unreadable_facet_health_result(titles: u64, libraries: u64) -> Option<HealthCheckResult> {
+    (titles > 0 || libraries > 0).then(|| HealthCheckResult {
+        source: "UnreadableFacets".into(),
+        status: HealthCheckStatus::Warning,
+        message: format!(
+            "{titles} title(s) and {libraries} librar(ies) have a media type this version of Scryer cannot read; nothing is done for them and their files are left in place"
+        ),
+        reason: Some(CatalogHealthReason::FacetUnreadable.as_str()),
+        facts: vec![("titles", titles), ("libraries", libraries)],
+    })
+}
+
 /// Every health-check source this module can emit a result for.
 ///
 /// The list is explicit rather than derived from the results because a healthy
@@ -177,7 +218,7 @@ fn archive_workspace_health_results(
 /// fine" and "the check never ran" would look identical on the scrape. A source
 /// added to the checks above without being added here is simply not exported;
 /// the unit tests below pin the roster against the checks.
-const HEALTH_CHECK_SOURCES: [&str; 7] = [
+const HEALTH_CHECK_SOURCES: [&str; 8] = [
     "ArchiveWorkspaces",
     "DiskSpace",
     "DownloadClient",
@@ -185,6 +226,7 @@ const HEALTH_CHECK_SOURCES: [&str; 7] = [
     "RecycleBin",
     "ReleaseAgeUnknown",
     "RootFolder",
+    "UnreadableFacets",
 ];
 
 /// Statuses in increasing severity, so "worst wins" is a max over this order.
@@ -260,8 +302,26 @@ impl AppUseCase {
         results.extend(self.check_disk_space_health().await);
         results.extend(self.check_release_age_unknown_pending().await);
         results.extend(self.check_archive_workspaces().await);
+        results.extend(self.check_unreadable_facets().await);
         record_health_check_gauges(&results);
         results
+    }
+
+    /// One grouped count of the titles and a read of the few libraries.
+    async fn check_unreadable_facets(&self) -> Option<HealthCheckResult> {
+        let catalog = &self.services.catalog;
+        match tokio::try_join!(
+            catalog.titles.title_counts(),
+            catalog.libraries.list_unreadable()
+        ) {
+            Ok((titles, libraries)) => {
+                unreadable_facet_health_result(titles.unreadable as u64, libraries.len() as u64)
+            }
+            Err(error) => {
+                warn!(error = %error, "health check: failed to count unreadable media types");
+                None
+            }
+        }
     }
 
     async fn check_archive_workspaces(&self) -> Vec<HealthCheckResult> {
@@ -966,6 +1026,22 @@ mod tests {
             )
             .is_empty()
         );
+    }
+
+    #[test]
+    fn unreadable_facets_warn_with_their_counts_and_a_stable_code() {
+        assert!(unreadable_facet_health_result(0, 0).is_none());
+        let result = unreadable_facet_health_result(2, 1).expect("a warning");
+        assert_eq!(result.status.as_str(), "warning");
+        assert_eq!(result.reason, Some("CATALOG_FACET_UNREADABLE"));
+        assert_eq!(result.facts, vec![("titles", 2), ("libraries", 1)]);
+        assert!(HEALTH_CHECK_SOURCES.contains(&result.source.as_str()));
+        for reason in CatalogHealthReason::ALL {
+            assert!(reason.as_str().starts_with("CATALOG_"));
+            assert!(!crate::error_reasons::catalog::ALL.contains(&reason.as_str()));
+            assert_eq!(CatalogHealthReason::parse(reason.as_str()), Some(*reason));
+        }
+        assert_eq!(CatalogHealthReason::parse("CATALOG_SOMETHING_NEW"), None);
     }
 
     #[test]
