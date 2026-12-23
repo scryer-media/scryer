@@ -976,3 +976,53 @@ async fn subtitle_tools_upload_and_preview_through_the_schema() {
     names.sort();
     assert_eq!(names.len(), 2, "only the video and the upload: {names:?}");
 }
+
+/// A title whose facet cannot be read is left out of the title read, but it is
+/// not gone: a pass over it keeps its rows. A deleted title's rows still go.
+#[tokio::test]
+async fn an_unreadable_title_keeps_its_rows() {
+    let ctx = TestContext::new().await;
+    let (title, _) = seed_missing_movie(&ctx).await;
+    let mut offset = 0;
+    loop {
+        let (read_to, more) = ctx.app.run_subtitle_missing_pass(offset).await.unwrap();
+        offset = read_to;
+        if !more {
+            break;
+        }
+    }
+    let rows = stored_rows(&ctx, &title.id).await;
+    assert_eq!(rows.len(), 1, "the file misses English");
+    sqlx::query("UPDATE titles SET facet = 'synthetic-facet' WHERE id = ?")
+        .bind(&title.id)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+    // A row whose title is not there at all.
+    let mut connection = ctx.db.pool().acquire().await.unwrap();
+    for statement in [
+        "PRAGMA foreign_keys = OFF",
+        "CREATE TEMP TABLE gone AS SELECT * FROM subtitle_missing",
+        "UPDATE gone SET title_id = 'gone-title', media_file_id = 'gone-file'",
+        "INSERT INTO subtitle_missing SELECT * FROM gone",
+        "DROP TABLE gone",
+        "PRAGMA foreign_keys = ON",
+    ] {
+        sqlx::query(statement)
+            .execute(&mut *connection)
+            .await
+            .unwrap();
+    }
+    drop(connection);
+    assert_eq!(stored_rows(&ctx, "gone-title").await.len(), 1);
+    SubtitleWantedStore::new(ctx.db.datastore())
+        .mark_subtitle_missing_titles(&[title.id.clone(), "gone-title".to_string()], 1)
+        .await
+        .unwrap();
+
+    ctx.app.run_subtitle_missing_pass(offset).await.unwrap();
+
+    assert_eq!(stored_rows(&ctx, &title.id).await, rows);
+    assert!(stored_rows(&ctx, "gone-title").await.is_empty());
+    assert_eq!(worker_state(&ctx).await.0, 0, "the marks are cleared");
+}
