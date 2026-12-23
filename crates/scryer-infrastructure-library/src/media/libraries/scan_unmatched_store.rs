@@ -290,15 +290,16 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
         &self,
         folder_ownership_reason_codes: &[&str],
     ) -> AppResult<Option<Vec<(String, MediaFacet, i64)>>> {
-        let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+        let facets = scryer_application::facet_definitions();
         let mut args = vec![SqlArg::Text(
             PendingImportStatus::Pending.as_str().to_string(),
         )];
         args.extend(
             facets
                 .iter()
-                .map(|facet| SqlArg::Text(facet.as_str().to_string())),
+                .map(|definition| SqlArg::Text(definition.id.to_string())),
         );
+        let facet_placeholders = vec!["{}"; facets.len()].join(", ");
         let reason_sql = if folder_ownership_reason_codes.is_empty() {
             "1 = 0".to_string()
         } else {
@@ -319,7 +320,7 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
             "SELECT library_id, facet, COUNT(*) AS count
                FROM library_scan_unmatched_items
               WHERE status = {{}}
-                AND facet IN ({{}}, {{}}, {{}})
+                AND facet IN ({facet_placeholders})
                 AND ({reason_sql} OR NOT (facet = {{}} AND title_id IS NOT NULL))
               GROUP BY library_id, facet"
         );

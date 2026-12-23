@@ -5612,10 +5612,14 @@ fn external_ids_support_title_hydration(facet: &MediaFacet, external_ids: &[Exte
             // A series or anime title also carries its mapped movies' TMDB and
             // IMDb ids, so only ids not kinded as something else name it.
             "tmdb" | "imdb" => {
-                facet == &MediaFacet::Movie
+                scryer_application::facet_definition(facet).metadata_entity
+                    == scryer_application::MetadataEntity::Movie
                     || external_id.kind.as_deref().is_none_or(|kind| {
                         let kind = kind.trim();
-                        kind.is_empty() || kind.eq_ignore_ascii_case("series")
+                        kind.is_empty()
+                            || kind.eq_ignore_ascii_case(
+                                scryer_application::MetadataEntity::Series.as_str(),
+                            )
                     })
             }
             _ => false,
@@ -8098,7 +8102,7 @@ async fn resolve_pending_import_for_created_title_tx(
     pending_import_id: &str,
     title: &Title,
 ) -> AppResult<()> {
-    if title.facet == MediaFacet::Movie {
+    if !scryer_application::facet_definition(&title.facet).has_episodes {
         // A folder ownership conflict row is bound to the title that already
         // owns another folder; matching it to a new title replaces that
         // binding, and the other title is not touched.
