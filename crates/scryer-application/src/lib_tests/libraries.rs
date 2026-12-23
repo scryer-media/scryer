@@ -4614,3 +4614,158 @@ async fn movie_monitor_specials_are_refused_with_the_movie_reason() {
         Some(crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES)
     );
 }
+
+/// Which facets a setting may be saved for, and the refusal the others get,
+/// for the facet's own settings and for a library's overrides.
+#[tokio::test]
+async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
+    use crate::error_reasons::settings as reasons;
+    let (app, user) = bootstrap();
+    let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+    let episodic = [false, true, true];
+    let anime_only = [false, false, true];
+    let movies_only = [true, false, false];
+    let availability = || crate::settings::runtime::MovieAvailabilityOverrides {
+        delay_days: Some(3),
+        ..Default::default()
+    };
+
+    let media = |update: UpdateMediaSettings| update;
+    let media_cases = [
+        (
+            media(UpdateMediaSettings {
+                use_season_folders: Some(false),
+                ..empty_update_media_settings()
+            }),
+            episodic,
+            reasons::SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME,
+        ),
+        (
+            media(UpdateMediaSettings {
+                monitor_specials: Some(true),
+                ..empty_update_media_settings()
+            }),
+            episodic,
+            reasons::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
+        ),
+        (
+            media(UpdateMediaSettings {
+                plexmatch_write_on_import: Some(true),
+                ..empty_update_media_settings()
+            }),
+            episodic,
+            reasons::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME,
+        ),
+        (
+            media(UpdateMediaSettings {
+                inter_season_movies: Some(true),
+                ..empty_update_media_settings()
+            }),
+            anime_only,
+            reasons::ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME,
+        ),
+        (
+            media(UpdateMediaSettings {
+                movie_availability: availability(),
+                ..empty_update_media_settings()
+            }),
+            movies_only,
+            reasons::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE,
+        ),
+    ];
+    for (update, allowed, reason) in media_cases {
+        for (facet, allowed) in facets.iter().zip(allowed) {
+            let saved = app
+                .update_media_settings(&user, facet.clone(), update.clone())
+                .await;
+            assert_eq!(
+                saved.err().and_then(|error| error.validation_reason()),
+                (!allowed).then_some(reason),
+                "{facet:?}: {reason}"
+            );
+        }
+    }
+
+    let library_cases = [
+        (
+            LibrarySettingsOverrideDraft {
+                use_season_folders: Some(false),
+                ..empty_library_settings_override()
+            },
+            episodic,
+            reasons::SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES,
+        ),
+        (
+            LibrarySettingsOverrideDraft {
+                plexmatch_write_on_import: Some(true),
+                ..empty_library_settings_override()
+            },
+            episodic,
+            reasons::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES,
+        ),
+        (
+            LibrarySettingsOverrideDraft {
+                inter_season_movies: Some(true),
+                ..empty_library_settings_override()
+            },
+            anime_only,
+            reasons::ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY,
+        ),
+        (
+            LibrarySettingsOverrideDraft {
+                movie_availability: availability(),
+                ..empty_library_settings_override()
+            },
+            movies_only,
+            reasons::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY,
+        ),
+    ];
+    for (draft, allowed, reason) in library_cases {
+        for (facet, allowed) in facets.iter().zip(allowed) {
+            let library_id = scryer_domain::default_library_id_for_facet(facet);
+            let saved = app
+                .update_library_settings(&user, &library_id, draft.clone())
+                .await;
+            assert_eq!(
+                saved.err().and_then(|error| error.validation_reason()),
+                (!allowed).then_some(reason),
+                "{facet:?}: {reason}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn each_facet_reads_only_the_settings_it_has() {
+    let (app, user) = bootstrap();
+    for (facet, episodic, anime, movie) in [
+        (MediaFacet::Movie, false, false, true),
+        (MediaFacet::Series, true, false, false),
+        (MediaFacet::Anime, true, true, false),
+    ] {
+        let settings = app
+            .get_media_settings(&user, facet.clone())
+            .await
+            .expect("media settings load");
+        assert_eq!(settings.season_folder_template.is_some(), episodic);
+        assert_eq!(settings.specials_folder_template.is_some(), episodic);
+        assert_eq!(settings.monitor_specials.is_some(), episodic);
+        assert_eq!(settings.plexmatch_write_on_import.is_some(), episodic);
+        assert_eq!(settings.filler_policy.is_some(), anime);
+        assert_eq!(settings.recap_policy.is_some(), anime);
+        assert_eq!(settings.inter_season_movies.is_some(), anime);
+        assert_eq!(settings.monitor_filler_movies.is_some(), anime);
+        assert_eq!(settings.movie_availability.is_some(), movie);
+
+        let library = app
+            .get_library_settings(&user, &scryer_domain::default_library_id_for_facet(&facet))
+            .await
+            .expect("library settings load");
+        assert_eq!(library.monitor_specials.is_some(), episodic);
+        assert_eq!(library.filler_policy.is_some(), anime);
+        assert_eq!(library.recap_policy.is_some(), anime);
+        assert_eq!(library.inter_season_movies.is_some(), anime);
+        assert_eq!(library.monitor_filler_movies.is_some(), anime);
+        assert_eq!(library.movie_availability.is_some(), movie);
+    }
+}

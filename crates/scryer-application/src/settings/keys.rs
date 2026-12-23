@@ -170,15 +170,13 @@ pub const VERIFICATION_DEPTH_KEY: &str = "verification.depth";
 pub const FULL_HASH_BACKFILL_CURSOR_KEY: &str = "verification.full_hash_backfill.cursor";
 
 pub(crate) fn default_indexer_routing_categories_for_scope(scope_id: &str) -> Vec<String> {
-    match scope_id {
-        "movie" => INDEXER_ROUTING_MOVIE_DEFAULT_CATEGORIES,
-        "series" => INDEXER_ROUTING_SERIES_DEFAULT_CATEGORIES,
-        "anime" => INDEXER_ROUTING_ANIME_DEFAULT_CATEGORIES,
-        _ => &[],
-    }
-    .iter()
-    .map(|value| (*value).to_string())
-    .collect()
+    crate::facet_definitions()
+        .iter()
+        .find(|definition| definition.id == scope_id)
+        .map_or(&[][..], |definition| definition.default_indexer_categories)
+        .iter()
+        .map(|value| (*value).to_string())
+        .collect()
 }
 
 pub const MOVIES_PATH_KEY: &str = "movies.path";
@@ -223,11 +221,7 @@ pub const SERIES_MONITOR_SPECIALS_KEY: &str = "series.monitor_specials";
 /// The setting that decides whether a facet's titles monitor their specials
 /// (season 0) when added; movies have none.
 pub(crate) fn monitor_specials_key(facet: &scryer_domain::MediaFacet) -> Option<&'static str> {
-    match facet {
-        scryer_domain::MediaFacet::Movie => None,
-        scryer_domain::MediaFacet::Series => Some(SERIES_MONITOR_SPECIALS_KEY),
-        scryer_domain::MediaFacet::Anime => Some(ANIME_MONITOR_SPECIALS_KEY),
-    }
+    crate::facet_definition(facet).settings.monitor_specials_key
 }
 pub const ANIME_INTER_SEASON_MOVIES_KEY: &str = "anime.inter_season_movies";
 pub const ANIME_MONITOR_FILLER_MOVIES_KEY: &str = "anime.monitor_filler_movies";
@@ -280,7 +274,28 @@ pub const DEFAULT_AUTO_BACKUP_DAILY_TIME_LOCAL: &str = "03:00";
 
 #[cfg(test)]
 mod tests {
-    use super::{MINIMUM_SEEDERS_FLOOR_DEFAULT, MINIMUM_SEEDERS_FLOOR_DEFAULT_JSON};
+    use super::{
+        MINIMUM_SEEDERS_FLOOR_DEFAULT, MINIMUM_SEEDERS_FLOOR_DEFAULT_JSON,
+        default_indexer_routing_categories_for_scope,
+    };
+
+    #[test]
+    fn default_indexer_categories_answer_only_for_an_exact_facet_id() {
+        for (scope, categories) in [
+            ("movie", vec!["2000"]),
+            ("series", vec!["5000"]),
+            ("anime", vec!["5070"]),
+            ("Movie", vec![]),
+            ("tv", vec![]),
+            ("", vec![]),
+        ] {
+            assert_eq!(
+                default_indexer_routing_categories_for_scope(scope),
+                categories,
+                "{scope:?}"
+            );
+        }
+    }
 
     #[test]
     fn the_floor_default_json_is_the_floor_default() {

@@ -56,7 +56,7 @@ const BASELINE: &[(&str, usize)] = &[
     ("scryer-application/ports", 3),
     ("scryer-application/quality", 8),
     ("scryer-application/rules", 6),
-    ("scryer-application/settings", 88),
+    ("scryer-application/settings", 2),
     ("scryer-application/subtitles", 7),
     ("scryer-application/transcoding", 1),
     ("scryer-application/types", 10),

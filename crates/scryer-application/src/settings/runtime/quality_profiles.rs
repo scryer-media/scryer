@@ -428,7 +428,8 @@ impl AppUseCase {
 
         let mut category_selections = Vec::with_capacity(3);
         let mut category_persona_selections = Vec::with_capacity(3);
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        for definition in crate::facet_definitions() {
+            let facet = definition.facet.clone();
             let override_profile_id = self
                 .read_setting_string_value_explicit(QUALITY_PROFILE_ID_KEY, Some(facet.as_str()))
                 .await?

@@ -259,48 +259,6 @@ pub struct UpdateMediaSettings {
     /// fields are left as they are. Valid only for the Movie facet.
     pub movie_availability: MovieAvailabilityOverrides,
 }
-fn rename_template_global_key(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => RENAME_TEMPLATE_MOVIE_GLOBAL_KEY,
-        MediaFacet::Series => RENAME_TEMPLATE_SERIES_GLOBAL_KEY,
-        MediaFacet::Anime => RENAME_TEMPLATE_ANIME_GLOBAL_KEY,
-    }
-}
-fn default_rename_template(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => DEFAULT_RENAME_TEMPLATE_MOVIE,
-        MediaFacet::Series => DEFAULT_RENAME_TEMPLATE_SERIES,
-        MediaFacet::Anime => DEFAULT_RENAME_TEMPLATE_ANIME,
-    }
-}
-fn default_folder_template(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => DEFAULT_FOLDER_TEMPLATE_MOVIE,
-        MediaFacet::Series => DEFAULT_FOLDER_TEMPLATE_SERIES,
-        MediaFacet::Anime => DEFAULT_FOLDER_TEMPLATE_ANIME,
-    }
-}
-fn legacy_collision_policy_global_key(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => RENAME_COLLISION_POLICY_MOVIE_GLOBAL_KEY,
-        MediaFacet::Series => RENAME_COLLISION_POLICY_SERIES_GLOBAL_KEY,
-        MediaFacet::Anime => RENAME_COLLISION_POLICY_ANIME_GLOBAL_KEY,
-    }
-}
-fn legacy_missing_metadata_policy_global_key(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => RENAME_MISSING_METADATA_POLICY_MOVIE_GLOBAL_KEY,
-        MediaFacet::Series => RENAME_MISSING_METADATA_POLICY_SERIES_GLOBAL_KEY,
-        MediaFacet::Anime => RENAME_MISSING_METADATA_POLICY_ANIME_GLOBAL_KEY,
-    }
-}
-fn nfo_write_on_import_key(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => NFO_WRITE_ON_IMPORT_MOVIE_KEY,
-        MediaFacet::Series => NFO_WRITE_ON_IMPORT_SERIES_KEY,
-        MediaFacet::Anime => NFO_WRITE_ON_IMPORT_ANIME_KEY,
-    }
-}
 fn parse_import_mode_setting(raw: Option<String>) -> AppResult<Option<ImportMode>> {
     raw.map(|value| {
         ImportMode::from_setting(&value).map_err(|message| {
@@ -873,15 +831,16 @@ impl AppUseCase {
     }
 
     pub(crate) async fn resolve_rename_template(&self, facet: &MediaFacet) -> AppResult<String> {
+        let definition = crate::facet_definition(facet);
         let scoped = self
             .read_setting_string_value(RENAME_TEMPLATE_KEY, Some(facet.as_str()))
             .await?;
         let legacy = self
-            .read_setting_string_value(rename_template_global_key(facet), None)
+            .read_setting_string_value(definition.settings.rename_template_key, None)
             .await?;
         Ok(scoped
             .or(legacy)
-            .unwrap_or_else(|| default_rename_template(facet).to_string()))
+            .unwrap_or_else(|| definition.settings.default_rename_template.to_string()))
     }
 
     pub(crate) async fn resolve_import_mode(
@@ -993,7 +952,7 @@ impl AppUseCase {
         library_id: Option<&str>,
         facet: &MediaFacet,
     ) -> AppResult<bool> {
-        let key_name = nfo_write_on_import_key(facet);
+        let key_name = crate::facet_definition(facet).settings.nfo_write_on_import_key;
         if let Some(library_id) = library_id
             && let Some(value) = self
                 .read_setting_bool_value_explicit(key_name, Some(library_id))
@@ -1286,6 +1245,7 @@ impl AppUseCase {
         actor: &User,
         facet: MediaFacet,
     ) -> AppResult<MediaSettings> {
+        let definition = crate::facet_definition(&facet);
         self.require_library_settings_read_permission(actor).await?;
 
         let root_folders = self.root_folders_for_facet(&facet).await?;
@@ -1295,11 +1255,11 @@ impl AppUseCase {
         let folder_template = crate::normalize_title_folder_template_or_default(
             self.read_setting_string_value(FOLDER_TEMPLATE_KEY, Some(facet.as_str()))
                 .await?,
-            default_folder_template(&facet),
+            definition.settings.default_folder_template,
             facet.as_str(),
         );
         let (season_folder_template, specials_folder_template) =
-            if matches!(facet, MediaFacet::Series | MediaFacet::Anime) {
+            if definition.has_episodes {
                 (
                     Some(crate::normalize_season_folder_template_or_default(
                         self.read_setting_string_value(
@@ -1319,7 +1279,7 @@ impl AppUseCase {
             } else {
                 (None, None)
             };
-        let use_season_folders = if matches!(facet, MediaFacet::Series | MediaFacet::Anime) {
+        let use_season_folders = if definition.has_episodes {
             self.read_setting_bool_value(USE_SEASON_FOLDERS_KEY, Some(facet.as_str()))
                 .await?
                 .unwrap_or(true)
@@ -1333,7 +1293,7 @@ impl AppUseCase {
             .read_setting_string_value(RENAME_COLLISION_POLICY_GLOBAL_KEY, None)
             .await?;
         let legacy_collision_policy = self
-            .read_setting_string_value(legacy_collision_policy_global_key(&facet), None)
+            .read_setting_string_value(definition.settings.rename_collision_policy_key, None)
             .await?;
         let rename_collision_policy = scoped_collision_policy
             .or(global_collision_policy)
@@ -1346,7 +1306,7 @@ impl AppUseCase {
             .read_setting_string_value(RENAME_MISSING_METADATA_POLICY_GLOBAL_KEY, None)
             .await?;
         let legacy_missing_metadata_policy = self
-            .read_setting_string_value(legacy_missing_metadata_policy_global_key(&facet), None)
+            .read_setting_string_value(definition.settings.rename_missing_metadata_policy_key, None)
             .await?;
         let rename_missing_metadata_policy = scoped_missing_metadata_policy
             .or(global_missing_metadata_policy)
@@ -1371,7 +1331,7 @@ impl AppUseCase {
             rename_template,
             rename_collision_policy,
             rename_missing_metadata_policy,
-            filler_policy: if facet == MediaFacet::Anime {
+            filler_policy: if definition.has_filler_policies {
                 Some(
                     self.read_setting_string_value(ANIME_FILLER_POLICY_KEY, Some(facet.as_str()))
                         .await?
@@ -1380,7 +1340,7 @@ impl AppUseCase {
             } else {
                 None
             },
-            recap_policy: if facet == MediaFacet::Anime {
+            recap_policy: if definition.has_filler_policies {
                 Some(
                     self.read_setting_string_value(ANIME_RECAP_POLICY_KEY, Some(facet.as_str()))
                         .await?
@@ -1397,7 +1357,7 @@ impl AppUseCase {
                 ),
                 None => None,
             },
-            inter_season_movies: if facet == MediaFacet::Anime {
+            inter_season_movies: if definition.has_filler_policies {
                 Some(
                     self.read_setting_bool_value(
                         ANIME_INTER_SEASON_MOVIES_KEY,
@@ -1409,7 +1369,7 @@ impl AppUseCase {
             } else {
                 None
             },
-            monitor_filler_movies: if facet == MediaFacet::Anime {
+            monitor_filler_movies: if definition.has_filler_policies {
                 Some(
                     self.read_setting_bool_value(
                         ANIME_MONITOR_FILLER_MOVIES_KEY,
@@ -1422,10 +1382,10 @@ impl AppUseCase {
                 None
             },
             nfo_write_on_import: self
-                .read_setting_bool_value(nfo_write_on_import_key(&facet), None)
+                .read_setting_bool_value(definition.settings.nfo_write_on_import_key, None)
                 .await?
                 .unwrap_or(false),
-            plexmatch_write_on_import: match plexmatch_write_on_import_key(&facet) {
+            plexmatch_write_on_import: match definition.settings.plexmatch_write_on_import_key {
                 Some(key) => Some(
                     self.read_setting_bool_value(key, None)
                         .await?
@@ -1439,7 +1399,7 @@ impl AppUseCase {
             file_chmod: import_permissions.file_chmod,
             folder_chmod: import_permissions.folder_chmod,
             chown_group: import_permissions.chown_group,
-            movie_availability: if facet == MediaFacet::Movie {
+            movie_availability: if definition.has_release_windows {
                 Some(self.movie_availability_facet_settings().await?)
             } else {
                 None
@@ -1503,23 +1463,24 @@ impl AppUseCase {
         facet: MediaFacet,
         input: UpdateMediaSettings,
     ) -> AppResult<MediaSettings> {
+        let definition = crate::facet_definition(&facet);
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
-        if facet == MediaFacet::Movie
+        if !definition.has_episodes
             && (input.season_folder_template.is_some()
                 || input.specials_folder_template.is_some()
                 || input.use_season_folders.is_some())
         {
             return Err(AppError::validation_refused(crate::error_reasons::settings::SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME, "season folder templates are only supported for series and anime".to_string()));
         }
-        if facet == MediaFacet::Movie && input.monitor_specials.is_some() {
+        if definition.settings.monitor_specials_key.is_none() && input.monitor_specials.is_some() {
             return Err(AppError::validation_refused(
                 crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
                 "monitor_specials is not valid for movies".to_string(),
             ));
         }
         let movie_availability = input.movie_availability.clone().normalized()?;
-        if facet != MediaFacet::Movie && !movie_availability.is_empty() {
+        if !definition.has_release_windows && !movie_availability.is_empty() {
             return Err(AppError::validation_refused(crate::error_reasons::settings::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE, "movie availability settings require scope movie".to_string()));
         }
         if let Some(template) = input.season_folder_template.as_deref() {
@@ -1754,18 +1715,18 @@ impl AppUseCase {
                 .settings
                 .upsert_setting_json(
                     SETTINGS_SCOPE_SYSTEM,
-                    nfo_write_on_import_key(&facet),
+                    definition.settings.nfo_write_on_import_key,
                     None,
                     encode_setting_json(&value)?,
                     SETTINGS_SOURCE_TYPED_GRAPHQL,
                     Some(actor.id.clone()),
                 )
                 .await?;
-            changed_keys.push(nfo_write_on_import_key(&facet).to_string());
+            changed_keys.push(definition.settings.nfo_write_on_import_key.to_string());
         }
 
         if let Some(value) = input.plexmatch_write_on_import {
-            let Some(key) = plexmatch_write_on_import_key(&facet) else {
+            let Some(key) = definition.settings.plexmatch_write_on_import_key else {
                 return Err(AppError::validation_refused(crate::error_reasons::settings::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME, "plexmatch_write_on_import is only valid for series and anime".to_string()));
             };
             self.services
@@ -1942,7 +1903,7 @@ impl AppUseCase {
             changed_keys.push(key_name.to_string());
         }
 
-        if facet == MediaFacet::Anime {
+        if definition.has_filler_policies {
             if let Some(value) = normalize_optional_string(input.filler_policy) {
                 self.services
                     .config

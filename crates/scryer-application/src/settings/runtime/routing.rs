@@ -577,7 +577,8 @@ impl AppUseCase {
             .await?;
 
         let mut changed = false;
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             let current = self.load_download_client_routing_json(scope_id).await?;
             let mut payload = current
                 .as_deref()
@@ -647,7 +648,8 @@ impl AppUseCase {
             return Err(AppError::validation_refused(crate::error_reasons::settings::INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID, "indexer routing entry requires indexer_id".to_string()));
         }
 
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             let current = self
                 .read_setting_string_value(INDEXER_ROUTING_SETTINGS_KEY, Some(scope_id))
                 .await?;
@@ -714,7 +716,8 @@ impl AppUseCase {
             return Ok(());
         }
 
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             let Some(raw_json) = self
                 .read_setting_string_value(INDEXER_ROUTING_SETTINGS_KEY, Some(scope_id))
                 .await?
@@ -892,7 +895,8 @@ impl AppUseCase {
         let _routing = self.runtime.integrations.routing_settings_write_lock.lock().await;
         const NORMALIZE_SOURCE: &str = "startup_normalize_routing";
 
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             if let Some(raw_json) = self.load_download_client_routing_json(scope_id).await?
                 && let Some(mut payload) = parse_json_object(&raw_json)
             {
@@ -926,7 +930,8 @@ impl AppUseCase {
             }
         }
 
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             if let Some(raw_json) = self
                 .read_setting_string_value(INDEXER_ROUTING_SETTINGS_KEY, Some(scope_id))
                 .await?
@@ -992,9 +997,9 @@ impl AppUseCase {
     pub async fn flip_explicit_remove_failed_defaults(&self) -> AppResult<usize> {
         const MIGRATION_SOURCE: &str = "startup_remove_failed_default_flip";
 
-        let mut scope_ids = ["movie", "series", "anime"]
-            .into_iter()
-            .map(str::to_string)
+        let mut scope_ids = crate::facet_definitions()
+            .iter()
+            .map(|definition| definition.id.to_string())
             .collect::<Vec<_>>();
         scope_ids.extend(
             self.services
