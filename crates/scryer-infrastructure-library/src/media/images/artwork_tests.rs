@@ -223,7 +223,7 @@ fn refusals_carry_their_codes_and_facts() {
     }
 }
 
-/// WebP decodes through libwebp, losslessly here; a bare AVIF header with
+/// WebP decodes through zenwebp, losslessly here; a bare AVIF header with
 /// no picture is refused as undecodable.
 #[test]
 fn webp_and_avif_sources_decode_through_the_codecs() {

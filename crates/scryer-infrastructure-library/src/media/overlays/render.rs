@@ -505,7 +505,7 @@ fn resized(image: Rgba8, width: u32, height: u32) -> AppResult<Rgba8> {
 }
 
 /// Encode `image` as `format`, with the marker when given. WebP is lossy at
-/// [`PUSHED_WEBP_QUALITY`] through libwebp; PNG is lossless at the encoder's high
+/// [`PUSHED_WEBP_QUALITY`] through zenwebp; PNG is lossless at the encoder's high
 /// compression. Both keep alpha.
 pub(crate) fn encode_image(
     image: Rgba8View<'_>,

@@ -50,7 +50,6 @@ members = [
     "crates/scryer-media-types",
     "crates/scryer-matroska-join",
     "crates/scryer-interface-transcode-link",
-    "crates/scryer-libwebp-sys",
 ]
 exclude = ["test-plugins/test-indexer", "benchmarks/criterion"]
 resolver = "2"
@@ -147,7 +146,19 @@ opt-level = 3
 [profile.dev.package.re_rav1d]
 opt-level = 3
 
-[profile.dev.package.scryer-libwebp-sys]
+[profile.dev.package.zenwebp]
+opt-level = 3
+
+[profile.dev.package.zenyuv]
+opt-level = 3
+
+[profile.dev.package.garb]
+opt-level = 3
+
+[profile.dev.package.archmage]
+opt-level = 3
+
+[profile.dev.package.magetypes]
 opt-level = 3
 
 [profile.dev.package.image]
@@ -302,7 +313,19 @@ opt-level = 3
 [profile.release-lean.package.re_rav1d]
 opt-level = 3
 
-[profile.release-lean.package.scryer-libwebp-sys]
+[profile.release-lean.package.zenwebp]
+opt-level = 3
+
+[profile.release-lean.package.zenyuv]
+opt-level = 3
+
+[profile.release-lean.package.garb]
+opt-level = 3
+
+[profile.release-lean.package.archmage]
+opt-level = 3
+
+[profile.release-lean.package.magetypes]
 opt-level = 3
 
 [profile.release-lean.package.zune-jpeg]
@@ -399,7 +422,19 @@ opt-level = 3
 [profile.rc.package.re_rav1d]
 opt-level = 3
 
-[profile.rc.package.scryer-libwebp-sys]
+[profile.rc.package.zenwebp]
+opt-level = 3
+
+[profile.rc.package.zenyuv]
+opt-level = 3
+
+[profile.rc.package.garb]
+opt-level = 3
+
+[profile.rc.package.archmage]
+opt-level = 3
+
+[profile.rc.package.magetypes]
 opt-level = 3
 
 [profile.rc.package.zune-jpeg]
