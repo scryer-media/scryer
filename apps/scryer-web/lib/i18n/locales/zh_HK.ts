@@ -3280,6 +3280,8 @@ const zh_HK: LocaleDictionary = {
   "label.copied": "已複製",
   "label.dismiss": "關閉",
   "pwa.offline": "您處於離線狀態。部分功能可能不可用。",
+  "pwa.updateAvailable": "Scryer 新版本已準備就緒。重新載入頁面即可使用。",
+  "pwa.reload": "重新載入",
   "pwa.installApp": "安裝 Scryer",
   "pwa.iosInstallHint": "點擊共享按鈕並選擇“添加到主屏幕”進行安裝。",
   "smgUpgrade.deprecatedTitle": "建議更新 Scryer",

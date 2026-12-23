@@ -6827,6 +6827,8 @@ const pt_BR: LocaleDictionary = {
   "label.dismiss": "Dispensar",
   "pwa.offline":
     "Você está offline. Alguns recursos podem não estar disponíveis.",
+  "pwa.updateAvailable": "Uma nova versão do Scryer está pronta. Recarregue a página para usá-la.",
+  "pwa.reload": "Recarregar",
   "pwa.installApp": "Instalar Scryer",
   "pwa.iosInstallHint":
     'Toque no botão de compartilhamento e selecione "Adicionar à tela inicial" para instalar.',

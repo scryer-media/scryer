@@ -6937,6 +6937,8 @@ const fi: LocaleDictionary = {
   "label.copied": "Kopioitu",
   "pwa.offline":
     "Olet offline-tilassa. Jotkin ominaisuudet eivät ehkä ole käytettävissä.",
+  "pwa.updateAvailable": "Scryerin uusi versio on valmis. Ota se käyttöön lataamalla sivu uudelleen.",
+  "pwa.reload": "Lataa uudelleen",
   "pwa.installApp": "Asenna Scryer",
   "pwa.iosInstallHint":
     "Asenna napauttamalla jakopainiketta ja valitsemalla ”Lisää Koti-valikkoon”.",

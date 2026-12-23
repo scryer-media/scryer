@@ -6765,6 +6765,8 @@ const ja: LocaleDictionary = {
   "label.copied": "コピーしました",
   "label.dismiss": "閉じる",
   "pwa.offline": "オフラインです。一部の機能が利用できない場合があります。",
+  "pwa.updateAvailable": "Scryerの新しいバージョンが利用できます。再読み込みすると適用されます。",
+  "pwa.reload": "再読み込み",
   "pwa.installApp": "Scryerをインストール",
   "pwa.iosInstallHint":
     "共有ボタンをタップし、「ホーム画面に追加」を選択してインストールします。",

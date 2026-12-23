@@ -6365,6 +6365,8 @@ const zh_CN: LocaleDictionary = {
   "label.copied": "已复制",
   "label.dismiss": "关闭",
   "pwa.offline": "您处于离线状态。部分功能可能不可用。",
+  "pwa.updateAvailable": "Scryer 新版本已就绪。重新加载页面即可使用。",
+  "pwa.reload": "重新加载",
   "pwa.installApp": "安装 Scryer",
   "pwa.iosInstallHint": "点击共享按钮并选择“添加到主屏幕”进行安装。",
   "smgUpgrade.deprecatedTitle": "建议更新 Scryer",
