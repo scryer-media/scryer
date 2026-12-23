@@ -7013,6 +7013,10 @@ const nl: LocaleDictionary = {
     "De standaardbeschikbaarheid van films moet announced, in_cinemas of released zijn.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "De id van het vertragingsprofiel is vereist.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "De mediatypen waartoe dit vertragingsprofiel is beperkt, kunnen niet worden gelezen. Kies de mediatypen voordat je het profiel inschakelt.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Kies voor dit vertragingsprofiel alleen mediatypen die Scryer kent.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Een vertragingsprofiel noemt een onbekende bibliotheek.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

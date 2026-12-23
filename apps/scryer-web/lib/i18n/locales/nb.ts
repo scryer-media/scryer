@@ -4052,6 +4052,10 @@ const nb: LocaleDictionary = {
     "Standard filmtilgjengelighet må være én av announced, in_cinemas eller released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "ID for forsinkelsesprofil kreves.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Medietypene denne forsinkelsesprofilen er begrenset til, kan ikke leses. Velg medietypene før du aktiverer profilen.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Velg bare medietyper Scryer kjenner til, for denne forsinkelsesprofilen.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "En forsinkelsesprofil angir et ukjent bibliotek.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

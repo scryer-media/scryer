@@ -145,5 +145,11 @@ unreadable; rebuild it.
 - `SETTINGS_DELAY_PROFILE_NOT_FOUND`: stale id.
 - `SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY`: a `libraryIds` entry does
   not exist.
+- `SETTINGS_DELAY_PROFILE_FACET_INVALID`: an `appliesToFacets` entry is not a
+  facet Scryer knows; send MOVIE, SERIES or ANIME.
+- `SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE`: none of the facets stored for
+  this profile can be read, so it applies to no title and reads as
+  `enabled: false` with an empty `appliesToFacets`. Ask which media types it
+  is for and send them with `enabled: true`.
 - `SETTINGS_DELAY_PROFILE_CATALOG_INVALID`: stored set of profiles invalid;
   stop and report it.

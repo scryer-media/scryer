@@ -7114,6 +7114,10 @@ const it: LocaleDictionary = {
     "La disponibilità predefinita dei film deve essere announced, in_cinemas o released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "L'ID del profilo di ritardo è obbligatorio.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "I tipi di media a cui è limitato questo profilo di ritardo non sono leggibili. Scegli i suoi tipi di media prima di attivarlo.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Scegli per questo profilo di ritardo solo tipi di media che Scryer conosce.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Un profilo di ritardo indica una libreria sconosciuta.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

@@ -3981,6 +3981,10 @@ const tr: LocaleDictionary = {
     "Varsayılan film kullanılabilirliği announced, in_cinemas veya released değerlerinden biri olmalıdır.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Gecikme profili kimliği gerekli.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Bu gecikme profilinin sınırlandırıldığı medya türleri okunamıyor. Profili etkinleştirmeden önce medya türlerini seçin.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Bu gecikme profili için yalnızca Scryer'ın tanıdığı medya türlerini seçin.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Bir gecikme profili bilinmeyen bir kitaplığı belirtiyor.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

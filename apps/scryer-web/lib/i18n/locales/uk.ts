@@ -4042,6 +4042,10 @@ const uk: LocaleDictionary = {
     "Типова доступність фільмів має бути одним зі значень announced, in_cinemas або released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Потрібен ID профілю затримки.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Не вдається прочитати типи медіа, якими обмежено цей профіль затримки. Виберіть його типи медіа, перш ніж вмикати профіль.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Виберіть для цього профілю затримки лише типи медіа, відомі Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Профіль затримки вказує невідому бібліотеку.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

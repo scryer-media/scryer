@@ -4089,6 +4089,10 @@ const pl: LocaleDictionary = {
     "Domyślna dostępność filmu musi mieć wartość announced, in_cinemas lub released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Identyfikator profilu opóźnienia jest wymagany.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Nie można odczytać typów mediów, do których ograniczono ten profil opóźnienia. Wybierz jego typy mediów przed włączeniem.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Wybierz dla tego profilu opóźnienia tylko typy mediów znane Scryerowi.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Profil opóźnienia wskazuje nieznaną bibliotekę.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

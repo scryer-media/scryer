@@ -7129,6 +7129,10 @@ const pt_BR: LocaleDictionary = {
     "A disponibilidade padrão de filmes deve ser announced, in_cinemas ou released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "O ID do perfil de atraso é obrigatório.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Não é possível ler os tipos de mídia aos quais este perfil de atraso está limitado. Escolha os tipos de mídia dele antes de ativá-lo.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Escolha para este perfil de atraso apenas tipos de mídia que o Scryer conhece.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Um perfil de atraso indica uma biblioteca desconhecida.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

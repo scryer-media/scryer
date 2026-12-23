@@ -7166,6 +7166,10 @@ const fr: LocaleDictionary = {
     "La disponibilité par défaut des films doit être announced, in_cinemas ou released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "L'identifiant du profil de délai est requis.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Les types de médias auxquels ce profil de délai est limité sont illisibles. Choisissez ses types de médias avant de l'activer.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Choisissez pour ce profil de délai uniquement des types de médias connus de Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Un profil de délai désigne une bibliothèque inconnue.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

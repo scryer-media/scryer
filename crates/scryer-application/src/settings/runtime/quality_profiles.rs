@@ -1012,7 +1012,16 @@ impl AppUseCase {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
 
-        let profile = crate::normalize_delay_profile(profile);
+        // Dropping an unknown facet could leave an empty list, which means
+        // every facet.
+        if profile
+            .applies_to_facets
+            .iter()
+            .any(|facet| scryer_domain::MediaFacet::parse(facet).is_none())
+        {
+            return Err(crate::DelayProfileRefusal::FacetInvalid.into_app_error());
+        }
+        let mut profile = crate::normalize_delay_profile(profile);
         if profile.id.is_empty() {
             return Err(AppError::validation_refused(crate::error_reasons::settings::DELAY_PROFILE_ID_REQUIRED, "delay profile id is required".to_string()));
         }
@@ -1022,6 +1031,17 @@ impl AppUseCase {
             .iter_mut()
             .find(|existing| existing.id == profile.id)
         {
+            // Clients are shown no facets for a profile whose stored ones are
+            // all unknown, so an empty list says nothing about them: the
+            // stored list stays and the profile stays off.
+            if existing.facets_unreadable() && profile.applies_to_facets.is_empty() {
+                if profile.enabled {
+                    return Err(crate::DelayProfileRefusal::FacetsUnreadable.into_app_error());
+                }
+                profile
+                    .applies_to_facets
+                    .clone_from(&existing.applies_to_facets);
+            }
             *existing = profile.clone();
         } else {
             profiles.push(profile.clone());

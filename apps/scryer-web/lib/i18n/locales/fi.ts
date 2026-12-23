@@ -4049,6 +4049,10 @@ const fi: LocaleDictionary = {
     "Elokuvien oletussaatavuuden on oltava announced, in_cinemas tai released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Viiveprofiilin tunniste vaaditaan.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Mediatyyppejä, joihin tämä viiveprofiili on rajattu, ei voi lukea. Valitse profiilin mediatyypit ennen kuin otat sen käyttöön.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Valitse tälle viiveprofiilille vain mediatyyppejä, jotka Scryer tuntee.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Viiveprofiili nimeää tuntemattoman kirjaston.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

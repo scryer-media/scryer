@@ -4083,6 +4083,10 @@ const cs: LocaleDictionary = {
     "Výchozí dostupnost filmů musí být jedna z hodnot announced, in_cinemas nebo released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "ID profilu zpoždění je povinné.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Typy médií, na které je tento profil zpoždění omezen, nelze přečíst. Před zapnutím profilu zvolte jeho typy médií.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Pro tento profil zpoždění zvolte jen typy médií, které Scryer zná.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Profil zpoždění uvádí neznámou knihovnu.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

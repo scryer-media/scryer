@@ -4102,6 +4102,10 @@ const ro: LocaleDictionary = {
     "Disponibilitatea implicită a filmelor trebuie să fie una dintre announced, in_cinemas sau released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Id-ul profilului de întârziere este obligatoriu.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Tipurile media la care este limitat acest profil de întârziere nu pot fi citite. Alegeți tipurile lui media înainte de a-l activa.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Alegeți pentru acest profil de întârziere doar tipuri media cunoscute de Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Un profil de întârziere numește o bibliotecă necunoscută.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

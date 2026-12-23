@@ -4007,6 +4007,10 @@ const en: LocaleDictionary = {
     "Default movie availability must be one of announced, in_cinemas or released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Delay profile id is required.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "The media types this delay profile is limited to cannot be read. Choose its media types before enabling it.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Choose only media types Scryer knows for this delay profile.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "A delay profile names an unknown library.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

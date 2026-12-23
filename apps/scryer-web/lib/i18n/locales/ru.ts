@@ -11259,6 +11259,10 @@ const ru: LocaleDictionary = {
     "Доступность фильмов по умолчанию должна быть одним из значений: announced, in_cinemas или released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Необходим идентификатор профиля задержки.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Не удаётся прочитать типы медиа, которыми ограничен этот профиль задержки. Выберите его типы медиа, прежде чем включать профиль.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Выберите для этого профиля задержки только типы медиа, известные Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Профиль задержки ссылается на неизвестную библиотеку.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

@@ -7151,6 +7151,10 @@ const es: LocaleDictionary = {
     "La disponibilidad predeterminada de películas debe ser announced, in_cinemas o released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Se requiere el id del perfil de retraso.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "No se pueden leer los tipos de contenido a los que se limita este perfil de retraso. Elige sus tipos de contenido antes de activarlo.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Elige para este perfil de retraso solo tipos de contenido que Scryer conozca.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Un perfil de retraso nombra una biblioteca desconocida.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

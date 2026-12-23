@@ -4045,6 +4045,10 @@ const sv: LocaleDictionary = {
     "Standardtillgänglighet för filmer måste vara announced, in_cinemas eller released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Fördröjningsprofilens ID krävs.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Medietyperna som den här fördröjningsprofilen är begränsad till kan inte läsas. Välj profilens medietyper innan du aktiverar den.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Välj bara medietyper som Scryer känner till för den här fördröjningsprofilen.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "En fördröjningsprofil anger ett okänt bibliotek.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

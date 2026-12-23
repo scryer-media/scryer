@@ -6646,6 +6646,10 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "默认电影可用性必须是 announced、in_cinemas 或 released 之一。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED": "延迟配置文件 ID 为必填。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "无法读取此延迟配置文件所限定的媒体类型。请先选择其媒体类型，再启用配置文件。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "请仅为此延迟配置文件选择 Scryer 支持的媒体类型。",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "某个延迟配置文件指定了不明的媒体库。",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND": "找不到延迟配置文件。",

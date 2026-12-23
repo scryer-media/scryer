@@ -7114,6 +7114,10 @@ const de: LocaleDictionary = {
     "Die Standardverfügbarkeit für Filme muss announced, in_cinemas oder released sein.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Eine Verzögerungsprofil-ID ist erforderlich.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Die Medientypen, auf die dieses Verzögerungsprofil beschränkt ist, können nicht gelesen werden. Wähle seine Medientypen, bevor du es aktivierst.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Wähle für dieses Verzögerungsprofil nur Medientypen, die Scryer kennt.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Ein Verzögerungsprofil nennt eine unbekannte Bibliothek.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

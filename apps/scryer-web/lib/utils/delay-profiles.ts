@@ -1,7 +1,6 @@
 import type {
   DelayProfileDraft,
   DelayProfileFacet,
-  DelayProfileProtocol,
   ParsedDelayProfile,
 } from "@/lib/types/delay-profiles";
 
@@ -130,103 +129,6 @@ export function validateDelayProfileDraft(
     return "Bypass score threshold must be zero or greater.";
   }
   return null;
-}
-
-export function parseDelayProfileCatalog(json: string): ParsedDelayProfile[] {
-  try {
-    const raw = JSON.parse(json);
-    if (!Array.isArray(raw)) return [];
-    return raw.map(normalizeDelayProfile);
-  } catch {
-    return [];
-  }
-}
-
-function normalizeDelayProfile(
-  raw: Record<string, unknown>,
-): ParsedDelayProfile {
-  const appliesToFacets = Array.isArray(raw.applies_to_facets)
-    ? raw.applies_to_facets
-        .map((value) => normalizeFacet(value))
-        .filter((value): value is DelayProfileFacet => value !== null)
-    : [];
-
-  return {
-    id: String(raw.id ?? ""),
-    name: String(raw.name ?? "").trim(),
-    usenet_delay_minutes: normalizeWholeNumber(raw.usenet_delay_minutes),
-    torrent_delay_minutes: normalizeWholeNumber(raw.torrent_delay_minutes),
-    enable_usenet:
-      typeof raw.enable_usenet === "boolean" ? raw.enable_usenet : true,
-    enable_torrent:
-      typeof raw.enable_torrent === "boolean" ? raw.enable_torrent : true,
-    preferred_protocol: normalizeProtocol(raw.preferred_protocol),
-    min_age_minutes: normalizeWholeNumber(raw.min_age_minutes),
-    bypass_score_threshold:
-      typeof raw.bypass_score_threshold === "number"
-        ? Math.max(0, Math.trunc(raw.bypass_score_threshold))
-        : null,
-    bypass_if_highest_quality:
-      typeof raw.bypass_if_highest_quality === "boolean"
-        ? raw.bypass_if_highest_quality
-        : false,
-    applies_to_facets: Array.from(new Set(appliesToFacets)),
-    tags: Array.isArray(raw.tags)
-      ? raw.tags
-          .filter((v): v is string => typeof v === "string")
-          .map((value) => value.trim())
-          .filter(Boolean)
-      : [],
-    library_ids: Array.isArray(raw.library_ids)
-      ? Array.from(
-          new Set(
-            raw.library_ids
-              .filter((v): v is string => typeof v === "string")
-              .map((value) => value.trim())
-              .filter(Boolean),
-          ),
-        )
-      : [],
-    priority: normalizeSignedWholeNumber(raw.priority),
-    enabled: typeof raw.enabled === "boolean" ? raw.enabled : true,
-  };
-}
-
-export function serializeDelayProfileCatalog(
-  profiles: ParsedDelayProfile[],
-): string {
-  return JSON.stringify(
-    profiles.map((profile) => normalizeDelayProfile(profile)),
-  );
-}
-
-function normalizeProtocol(value: unknown): DelayProfileProtocol {
-  return value === "torrent" ? "TORRENT" : "USENET";
-}
-
-function normalizeFacet(value: unknown): DelayProfileFacet | null {
-  if (typeof value !== "string") {
-    return null;
-  }
-
-  switch (value.trim().toLowerCase()) {
-    case "movie":
-      return "MOVIE";
-    case "series":
-      return "SERIES";
-    case "anime":
-      return "ANIME";
-    default:
-      return null;
-  }
-}
-
-function normalizeWholeNumber(value: unknown): number {
-  return typeof value === "number" ? Math.max(0, Math.trunc(value)) : 0;
-}
-
-function normalizeSignedWholeNumber(value: unknown): number {
-  return typeof value === "number" ? Math.trunc(value) : 0;
 }
 
 export { FACET_OPTIONS };

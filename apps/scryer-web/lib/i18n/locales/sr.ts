@@ -4042,6 +4042,10 @@ const sr: LocaleDictionary = {
     "Подразумевана доступност филма мора бити announced, in_cinemas или released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "ID профила одлагања је обавезан.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Врсте медија на које је овај профил одлагања ограничен не могу да се прочитају. Изаберите врсте медија пре него што омогућите профил.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "За овај профил одлагања изаберите само врсте медија које Scryer познаје.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Профил одлагања наводи непознату библиотеку.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

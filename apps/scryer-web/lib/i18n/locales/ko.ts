@@ -6929,6 +6929,10 @@ const ko: LocaleDictionary = {
     "영화 기본 가용성은 announced, in_cinemas, released 중 하나여야 합니다.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "지연 프로필 ID가 필요합니다.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "이 지연 프로필이 제한된 미디어 유형을 읽을 수 없습니다. 활성화하기 전에 미디어 유형을 선택하세요.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "이 지연 프로필에는 Scryer가 인식하는 미디어 유형만 선택하세요.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "지연 프로필이 알 수 없는 라이브러리를 지정합니다.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

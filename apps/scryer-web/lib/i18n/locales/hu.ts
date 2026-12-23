@@ -4067,6 +4067,10 @@ const hu: LocaleDictionary = {
     "Az alapértelmezett filmelérhetőség csak announced, in_cinemas vagy released lehet.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "A késleltetési profil azonosítója kötelező.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Nem olvashatók azok a médiatípusok, amelyekre ez a késleltetési profil korlátozódik. Engedélyezés előtt válassza ki a profil médiatípusait.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Ehhez a késleltetési profilhoz csak olyan médiatípusokat válasszon, amelyeket a Scryer ismer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Egy késleltetési profil ismeretlen könyvtárat nevez meg.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

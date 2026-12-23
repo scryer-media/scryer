@@ -7066,6 +7066,10 @@ const ja: LocaleDictionary = {
     "映画の既定の利用可能性は announced、in_cinemas、released のいずれかにする必要があります。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "遅延プロファイル ID は必須です。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "この遅延プロファイルの対象となるメディアタイプを読み取れません。有効にする前に、メディアタイプを選択してください。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "この遅延プロファイルには、Scryer が認識できるメディアタイプのみを選択してください。",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "遅延プロファイルが不明なライブラリを指定しています。",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

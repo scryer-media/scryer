@@ -4118,6 +4118,10 @@ const el: LocaleDictionary = {
     "Η προεπιλεγμένη διαθεσιμότητα ταινίας πρέπει να είναι announced, in_cinemas ή released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Απαιτείται αναγνωριστικό προφίλ καθυστέρησης.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των τύπων πολυμέσων στους οποίους περιορίζεται αυτό το προφίλ καθυστέρησης. Επιλέξτε τους τύπους πολυμέσων του πριν το ενεργοποιήσετε.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Επιλέξτε για αυτό το προφίλ καθυστέρησης μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Ένα προφίλ καθυστέρησης αναφέρει άγνωστη βιβλιοθήκη.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
