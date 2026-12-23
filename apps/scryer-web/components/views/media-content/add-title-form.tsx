@@ -28,6 +28,12 @@ import {
 import { sectionLabelForFacet } from "@/lib/facets/helpers";
 import { facetById } from "@/lib/facets/registry";
 import { ForEachFacet } from "@/lib/facets/use-facets";
+import { MOVIE_AVAILABILITY_VALUES } from "@/lib/types/settings";
+import {
+  LIBRARY_DEFAULT_AVAILABILITY,
+  queueAvailabilityFromValue,
+  type QueueAvailability,
+} from "@/lib/utils/queue-availability";
 
 type TvdbSearchItem = MetadataTvdbSearchItem;
 
@@ -40,8 +46,8 @@ type AddTitleFormProps = {
   setMonitoredForQueue: (value: boolean) => void;
   seasonFoldersForQueue: boolean;
   setSeasonFoldersForQueue: (value: boolean) => void;
-  minAvailabilityForQueue: string;
-  setMinAvailabilityForQueue: (value: string) => void;
+  minAvailabilityForQueue: QueueAvailability;
+  setMinAvailabilityForQueue: (value: QueueAvailability) => void;
   onAddSubmit: (
     event: React.FormEvent<HTMLFormElement>,
   ) => Promise<void> | void;
@@ -166,24 +172,24 @@ export function AddTitleForm({
                 </Label>
                 <Select
                   value={minAvailabilityForQueue}
-                  onValueChange={setMinAvailabilityForQueue}
+                  onValueChange={(value) =>
+                    setMinAvailabilityForQueue(
+                      queueAvailabilityFromValue(value),
+                    )
+                  }
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="default">
+                    <SelectItem value={LIBRARY_DEFAULT_AVAILABILITY}>
                       {t("settings.minAvailability.default")}
                     </SelectItem>
-                    <SelectItem value="announced">
-                      {t("settings.minAvailability.announced")}
-                    </SelectItem>
-                    <SelectItem value="in_cinemas">
-                      {t("settings.minAvailability.in_cinemas")}
-                    </SelectItem>
-                    <SelectItem value="released">
-                      {t("settings.minAvailability.released")}
-                    </SelectItem>
+                    {MOVIE_AVAILABILITY_VALUES.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {t(`settings.minAvailability.${value}`)}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </label>
@@ -281,7 +287,7 @@ export function AddTitleForm({
         <CardHeader>
           <CardTitle>
             {t("title.monitoredSection", {
-              facet: t("search.facetAnime"),
+              facet: sectionLabelForFacet(t, queueFacet),
             })}
           </CardTitle>
         </CardHeader>
