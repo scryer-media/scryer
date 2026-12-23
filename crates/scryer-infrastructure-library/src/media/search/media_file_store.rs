@@ -13,7 +13,7 @@ use scryer_application::{
     TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary,
     TitleQualitySummary, derive_primary_quality_label,
 };
-use scryer_domain::{Id, ProfileSlot};
+use scryer_domain::{CollectionType, EpisodeType, Id, ProfileSlot};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 // `JsonValue` is read only when a stored analysis fails the typed read: each
@@ -1458,7 +1458,10 @@ impl MediaFileStore {
             dialect_for_datastore(&self.datastore),
             "e.title_id",
             "LEFT JOIN collections c ON c.id = e.collection_id",
-            "c.collection_type <> 'specials' AND c.collection_index <> '0' AND ",
+            &format!(
+                "c.collection_type <> 'specials' AND {} AND c.collection_index <> '0' AND ",
+                known_collection_type_sql("c")
+            ),
             &format!("e.title_id IN ({placeholders})"),
         );
         let sql = format!(
@@ -1525,7 +1528,8 @@ const EPISODE_PROGRESS_COUNTS: &str = "COUNT(*) AS episode_records_total,
 /// month alone has not aired. A file counts when it is a live
 /// primary file not awaiting review; it is asked as EXISTS, so an episode with
 /// several files is still one row. `countable` leaves out unnamed, TBA and
-/// undated placeholder episodes, and whatever `countable_prefix` adds.
+/// undated placeholder episodes, episodes of an unknown type, and whatever
+/// `countable_prefix` adds.
 fn episode_progress_rows_sql(
     dialect: SqlDialect,
     owner: &str,
@@ -1547,7 +1551,7 @@ fn episode_progress_rows_sql(
                         AND mf.scan_status <> '{review_required}'
                         AND {live_file}
                 ) THEN 1 ELSE 0 END AS has_file,
-                CASE WHEN {countable_prefix}trim(COALESCE(e.title, '')) <> ''
+                CASE WHEN {countable_prefix}{known_type} AND trim(COALESCE(e.title, '')) <> ''
                       AND upper(trim(e.title)) NOT IN ('TBA', 'TBD')
                       AND trim(COALESCE(e.air_date, '')) <> ''
                      THEN 1 ELSE 0 END AS countable
@@ -1557,6 +1561,24 @@ fn episode_progress_rows_sql(
         monitored = bool_column_is_true(dialect, "e.monitored"),
         aired = episode_aired_by_sql("e", "{}"),
         live_file = live_media_file_predicate(dialect, "mf"),
+        known_type = known_episode_type_sql("e"),
+    )
+}
+
+/// Whether `alias` is an episode of a type this version knows. Rows of an
+/// unknown type are not counted and are never nominated for a search.
+fn known_episode_type_sql(alias: &str) -> String {
+    format!(
+        "{alias}.episode_type IN ('{}')",
+        EpisodeType::STORED_NAMES.join("', '")
+    )
+}
+
+/// Whether `alias` is a collection of a type this version knows.
+fn known_collection_type_sql(alias: &str) -> String {
+    format!(
+        "{alias}.collection_type IN ('{}')",
+        CollectionType::STORED_NAMES.join("', '")
     )
 }
 
@@ -4786,14 +4808,15 @@ fn cutoff_unmet_quality_sql(
                AND {}
                AND COALESCE(fem.role, media_files.role) = 'primary'
                AND {normalized_quality} IS NOT NULL
-               AND (fem.episode_id IS NULL OR {})
+               AND (fem.episode_id IS NULL OR ({} AND {}))
          ) ranked
          WHERE quality_row = 1
            AND quality_tier IS NOT NULL",
         title_partition_fallback(dialect, "media_files.title_id"),
         facts.source_join("media_files"),
         live_media_file_predicate(dialect, "media_files"),
-        bool_column_is_true(dialect, "e.monitored")
+        bool_column_is_true(dialect, "e.monitored"),
+        known_episode_type_sql("e")
     )
 }
 
@@ -6834,7 +6857,7 @@ fn missing_scope_episode_sql(
            FROM episodes e
           INNER JOIN titles t ON t.id = e.title_id
           INNER JOIN collections c ON c.id = e.collection_id AND c.title_id = t.id
-          WHERE {} AND {}
+          WHERE {} AND {} AND {}
             {title_filter}
             AND t.deleted_at IS NULL
             AND NOT EXISTS (
@@ -6847,6 +6870,7 @@ fn missing_scope_episode_sql(
           ORDER BY e.id",
         title_monitoring,
         bool_column_is_true(dialect, "e.monitored"),
+        known_episode_type_sql("e"),
     )
 }
 
@@ -10379,6 +10403,37 @@ mod tests {
         let quiet_season_summary = &by_collection[&quiet_season.id];
         assert_eq!(quiet_season_summary.episodes_expected, 0);
         assert_eq!(quiet_season_summary.episode_records_total, 4);
+
+        // An episode, then the whole season, of a type this version does not
+        // know is not counted as regular; the record total still counts it.
+        for (sql, regular) in [
+            (
+                "UPDATE episodes SET episode_type = 'chapter' WHERE id = 'progress-e1'",
+                (1, 4, 6),
+            ),
+            (
+                "UPDATE collections SET collection_type = 'volume' WHERE id = 'progress-season'",
+                (0, 0, 0),
+            ),
+        ] {
+            sqlx::query(sql)
+                .execute(services.pool())
+                .await
+                .expect("store an unknown type");
+            let counted = media_files
+                .list_title_episode_progress_summaries(std::slice::from_ref(&title.id), today)
+                .await
+                .expect("title progress should load");
+            assert_eq!(
+                (
+                    counted[0].owned_episodes,
+                    counted[0].monitored_episodes,
+                    counted[0].total_episodes
+                ),
+                regular
+            );
+            assert_eq!(counted[0].episode_records_total, 11);
+        }
     }
 
     /// A scope whose Primary file awaits review keeps that file for search
@@ -12611,6 +12666,40 @@ mod tests {
         assert_eq!(summaries[1].quality_tier, "1080P");
         assert_eq!(summaries[1].season_number.as_deref(), Some("1"));
         assert_eq!(summaries[1].episode_number.as_deref(), Some("2"));
+
+        // An episode of a type this version does not know is no upgrade
+        // candidate and, once it has no file, no missing one either.
+        sqlx::query("UPDATE episodes SET episode_type = 'chapter' WHERE id = ?")
+            .bind(&monitored_episode_two.id)
+            .execute(services.pool())
+            .await
+            .expect("store an unknown type");
+        let summaries = media_files
+            .list_cutoff_unmet_quality_summaries(std::slice::from_ref(&title.id))
+            .await
+            .expect("cutoff summaries should succeed");
+        assert_eq!(
+            summaries
+                .iter()
+                .map(|summary| summary.episode_id.as_deref())
+                .collect::<Vec<_>>(),
+            vec![Some(monitored_episode_one.id.as_str())]
+        );
+        sqlx::query("DELETE FROM file_episode_map")
+            .execute(services.pool())
+            .await
+            .expect("unlink the pack");
+        assert_eq!(
+            media_files
+                .list_missing_scope_candidates()
+                .await
+                .expect("missing candidates should load")
+                .episodes
+                .iter()
+                .map(|candidate| candidate.episode_id.as_str())
+                .collect::<Vec<_>>(),
+            vec![monitored_episode_one.id.as_str()]
+        );
 
         let _ = std::fs::remove_file(db);
     }

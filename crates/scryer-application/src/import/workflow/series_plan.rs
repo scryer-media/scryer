@@ -1562,6 +1562,21 @@ fn hold_duplicate_pack_episode_mappings(drafts: &mut [PlannedMemberDraft]) {
     }
 }
 
+/// Whether an episode of this type imports only when the pack's declared
+/// seasons cover it. Extras ride along with any pack; a type this version
+/// does not know is not taken for an extra.
+fn pack_must_vouch_for(episode_type: scryer_domain::EpisodeType) -> bool {
+    use scryer_domain::EpisodeType;
+    match episode_type {
+        EpisodeType::Standard | EpisodeType::Unknown => true,
+        EpisodeType::Special
+        | EpisodeType::Official
+        | EpisodeType::Ova
+        | EpisodeType::Ona
+        | EpisodeType::Alternate => false,
+    }
+}
+
 fn finalize_pack_member_disposition(
     draft: PlannedMemberDraft,
     pack: &VerifiedEpisodePack,
@@ -1570,7 +1585,7 @@ fn finalize_pack_member_disposition(
         PlannedMemberDraft::Resolved(episodes) => {
             let outside_declared = episodes.iter().any(|episode| {
                 (pack.exact_episode_ids.is_some()
-                    || episode.episode_type == scryer_domain::EpisodeType::Standard)
+                    || pack_must_vouch_for(episode.episode_type))
                     && !pack.vouches_for(episode)
             });
             if outside_declared {
@@ -3505,6 +3520,32 @@ mod series_plan_tests {
         assert_matches!(
             finalize_pack_member_disposition(PlannedMemberDraft::Resolved(vec![special]), &pack,),
             PlannedEpisodeMemberDisposition::Hold { .. }
+        );
+    }
+
+    #[test]
+    fn a_pack_member_of_an_unknown_episode_type_is_held() {
+        let pack = VerifiedEpisodePack {
+            declared_seasons: Some(HashSet::from([3])),
+            exact_episode_ids: None,
+            is_extras_release: false,
+            allows_leading_numbers: true,
+        };
+        let member = |episode_type| {
+            let mut episode = catalog_episode_in_season("ep-extra", 3, 27, 27);
+            episode.episode_type = episode_type;
+            finalize_pack_member_disposition(PlannedMemberDraft::Resolved(vec![episode]), &pack)
+        };
+        assert_matches!(
+            member(scryer_domain::EpisodeType::Special),
+            PlannedEpisodeMemberDisposition::Import { .. }
+        );
+        assert_matches!(
+            member(scryer_domain::EpisodeType::Unknown),
+            PlannedEpisodeMemberDisposition::Hold {
+                reason_code: "episode_outside_declared_pack_seasons",
+                ..
+            }
         );
     }
 

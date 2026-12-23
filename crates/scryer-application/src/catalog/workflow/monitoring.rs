@@ -2030,6 +2030,10 @@ impl AppUseCase {
         let mut episodes_to_enable = Vec::new();
         let mut episodes_to_disable = Vec::new();
         for episode in &episodes {
+            // No monitor type names an episode of an unknown type either.
+            if !episode.episode_type.is_known() {
+                continue;
+            }
             let numbers = episode
                 .season_number
                 .as_deref()
@@ -2076,7 +2080,7 @@ impl AppUseCase {
                     Ok(number) => number,
                     Err(_) => continue,
                 },
-                _ => continue,
+                CollectionType::Movie | CollectionType::Arc | CollectionType::Unknown => continue,
             };
             // As at add time, an empty specials season is never monitored.
             let desired = (season_number != 0 || seasons_with_episodes.contains(&0))
@@ -2184,7 +2188,10 @@ impl AppUseCase {
             let collections = shows.list_collections_for_title(&title.id).await?;
             let episodes = shows.list_episodes_for_title(&title.id).await?;
             let mut seasons_with_episodes = HashSet::new();
-            for episode in &episodes {
+            for episode in episodes
+                .iter()
+                .filter(|episode| episode.episode_type.is_known())
+            {
                 let Some(season_number) = episode
                     .season_number
                     .as_deref()
@@ -2209,7 +2216,9 @@ impl AppUseCase {
                             Err(_) => continue,
                         }
                     }
-                    _ => continue,
+                    CollectionType::Movie | CollectionType::Arc | CollectionType::Unknown => {
+                        continue;
+                    }
                 };
                 // As at add time, an empty specials season is never monitored.
                 if added.monitors_season(season_number)

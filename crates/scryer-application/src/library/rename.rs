@@ -416,6 +416,30 @@ pub const RENAME_COMPANION_MOVE: &str = "rename_companion_move";
 /// The title holds a file under an added quality profile, and the names of
 /// its quality profiles could not be read, so its files keep their names.
 pub const RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE: &str = "quality_profile_names_unavailable";
+
+/// Why a planned item keeps its current name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RenameSkipReason {
+    /// The file holds an episode of a type this version does not know.
+    EpisodeTypeUnknown,
+}
+
+impl RenameSkipReason {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::EpisodeTypeUnknown => "RENAME_EPISODE_TYPE_UNKNOWN",
+        }
+    }
+
+    /// The reason a code names; `None` for one this version does not know.
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "RENAME_EPISODE_TYPE_UNKNOWN" => Some(Self::EpisodeTypeUnknown),
+            _ => None,
+        }
+    }
+}
+
 /// Applied media-file paths recorded per write transaction.
 const RENAME_PATH_WRITE_CHUNK: usize = 500;
 const GENERATED_COMPONENT_MAX_BYTES: usize = 240;
@@ -7269,6 +7293,23 @@ fn build_series_media_file_rename_plan_item(
         media_file_id: Some(source.file.id.clone()),
         series_movie_link_ids: source.file.series_movie_link_ids.clone(),
     };
+    if source.episode_ids.iter().any(|id| {
+        episodes_by_id
+            .get(id)
+            .is_some_and(|episode| !episode.episode_type.is_known())
+    }) {
+        return rename_plan_item(
+            source_item_ids,
+            source.file.file_path.clone(),
+            None,
+            None,
+            false,
+            RenameSkipReason::EpisodeTypeUnknown.as_str(),
+            RenameWriteAction::Skip,
+            u64::try_from(source.file.size_bytes).ok(),
+            None,
+        );
+    }
     let source_file = match prepare_rename_plan_source(
         source_item_ids.clone(),
         Some(source.file.file_path.clone()),

@@ -2615,6 +2615,10 @@ enum CollectionTypeValue {
 	A specials grouping.
 	"""
 	SPECIALS
+	"""
+	The stored type is not one this version knows.
+	"""
+	UNKNOWN
 }
 
 """
@@ -8052,6 +8056,10 @@ enum EpisodeTypeValue {
 	Alternate episode version.
 	"""
 	ALTERNATE
+	"""
+	The stored type is not one this version knows.
+	"""
+	UNKNOWN
 }
 
 """

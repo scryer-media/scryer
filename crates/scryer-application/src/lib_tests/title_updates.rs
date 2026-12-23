@@ -4674,6 +4674,41 @@ async fn monitor_type_change_to_none_and_back_to_all_applies_to_existing_episode
 }
 
 #[tokio::test]
+async fn a_monitor_type_change_leaves_rows_of_an_unknown_type_as_they_are() {
+    let (app, user) = bootstrap();
+    let (title, season, episodes) =
+        series_with_season_episodes(&app, &user, "Policy Untyped", 2, true).await;
+    let shows = &app.services.catalog.shows;
+    let untyped_season = Collection {
+        id: "untyped-season".to_string(),
+        collection_type: scryer_domain::CollectionType::Unknown,
+        collection_index: "2".to_string(),
+        ..season.clone()
+    };
+    shows
+        .create_collection(untyped_season.clone())
+        .await
+        .expect("untyped collection should be stored");
+    let untyped_episode = Episode {
+        id: "untyped-episode".to_string(),
+        episode_type: scryer_domain::EpisodeType::Unknown,
+        episode_number: Some("9".to_string()),
+        ..episodes[0].clone()
+    };
+    shows
+        .create_episode(untyped_episode.clone())
+        .await
+        .expect("untyped episode should be stored");
+
+    change_monitor_type(&app, &user, &title.id, "none").await;
+
+    assert!(monitored_episode_ids(&app, &episodes).await.is_empty());
+    assert!(!stored_collection_monitored(&app, &season.id).await);
+    assert!(stored_episode_monitored(&app, &untyped_episode.id).await);
+    assert!(stored_collection_monitored(&app, &untyped_season.id).await);
+}
+
+#[tokio::test]
 async fn monitor_type_change_to_all_monitors_an_unmonitored_title() {
     let (app, user) = bootstrap();
     let (title, _, episodes) =

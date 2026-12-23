@@ -272,6 +272,7 @@ impl LifecycleTitleEpisodeInventory {
             .iter()
             .filter(|episode| {
                 episode.episode_type != EpisodeType::Special
+                    && episode.episode_type.is_known()
                     && !is_special_season_number(episode.season_number.as_deref())
                     && !episode
                         .collection_id
@@ -1440,6 +1441,12 @@ fn subjects_from_episode_inventory(
             .iter()
             .map(|episode| episode.id.as_str())
             .collect();
+        // What an episode of an unknown type covers is not known, so nothing
+        // acts on the files of a subject that holds one.
+        subject.ambiguous_files = subject
+            .episodes
+            .iter()
+            .any(|episode| !episode.episode_type.is_known());
         // The subject's files, in inventory order, each once.
         let mut file_indexes: Vec<usize> = subject
             .episodes
@@ -1884,6 +1891,95 @@ mod tests {
                 .is_some_and(|rank| *rank <= 2),
             "the live removal by another candidate protects this target from a > 2 policy"
         );
+    }
+
+    /// A season or an episode an unknown type touches never offers its files
+    /// to a rule's action, and takes no place among the newest.
+    #[test]
+    fn rows_of_an_unknown_type_are_never_an_action_target() {
+        let title = crate::lifecycle_rules::facts::tests::faceted_title(
+            None,
+            scryer_domain::MediaFacet::Series,
+        );
+        let aired = |id: &str, season: &str, number: &str, episode_type| {
+            episode(
+                id,
+                season,
+                "1",
+                number,
+                Some(&format!("2024-01-0{number}")),
+                episode_type,
+            )
+        };
+        let file = |id: &str, episode_id: &str| EpisodeScopedMediaFile {
+            media_file: TitleMediaFile {
+                id: id.to_string(),
+                title_id: title.id.clone(),
+                ..Default::default()
+            },
+            title_role: crate::MediaFileRole::Primary,
+            episode_ids: vec![episode_id.to_string()],
+            primary_episode_ids: vec![],
+        };
+        let ids = ["known", "mixed-known", "mixed-unknown", "untyped"];
+        let inventory = Arc::new(LifecycleTitleEpisodeInventory {
+            title_id: title.id.clone(),
+            collections: vec![
+                collection("s1", "1", CollectionType::Season),
+                collection("s2", "2", CollectionType::Season),
+                collection("s3", "3", CollectionType::Unknown),
+            ],
+            episodes: vec![
+                aired("known", "s1", "1", EpisodeType::Standard),
+                aired("mixed-known", "s2", "2", EpisodeType::Standard),
+                aired("mixed-unknown", "s2", "3", EpisodeType::Unknown),
+                aired("untyped", "s3", "4", EpisodeType::Standard),
+            ],
+            scoped_files: ids
+                .iter()
+                .map(|id| file(&format!("file-{id}"), id))
+                .collect(),
+            file_availability: HashMap::new(),
+            episode_coverage: ids
+                .iter()
+                .map(|id| ((*id).to_string(), coverage(true, false, false, false)))
+                .collect(),
+            presence_probed: true,
+            retention_ranks: Mutex::default(),
+            episode_skips: scryer_domain::EpisodeSkipPolicy::NONE,
+        });
+        let subjects = |kind| {
+            subjects_from_episode_inventory(kind, &title, &[], &inventory)
+                .expect("the inventory projects")
+                .into_iter()
+                .map(|subject| (subject.id, subject.ambiguous_files))
+                .collect::<Vec<_>>()
+        };
+        // The untyped collection is no season; the mixed season is held.
+        assert_eq!(
+            subjects(Scope::Season),
+            vec![("s1".to_string(), false), ("s2".to_string(), true)]
+        );
+        assert_eq!(
+            subjects(Scope::Episode),
+            vec![
+                ("known".to_string(), false),
+                ("mixed-known".to_string(), false),
+                ("mixed-unknown".to_string(), true),
+                ("untyped".to_string(), false),
+            ]
+        );
+
+        let ranks = inventory.retention_ranks_at(
+            DateTime::parse_from_rfc3339("2024-02-01T00:00:00Z")
+                .expect("fixed timestamp parses")
+                .with_timezone(&Utc),
+        );
+        assert_eq!(ranks.episode_positions.get("untyped"), Some(&1));
+        assert_eq!(ranks.episode_positions.get("mixed-known"), Some(&2));
+        assert_eq!(ranks.episode_positions.get("mixed-unknown"), None);
+        assert_eq!(ranks.season_positions.get("s2"), Some(&1));
+        assert_eq!(ranks.season_positions.get("s3"), None);
     }
 
     /// A scanned subject: its id, collection index, episode ids, file ids and

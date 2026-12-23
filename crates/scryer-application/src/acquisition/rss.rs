@@ -4685,7 +4685,7 @@ impl AppUseCase {
             // monitored. Missing vs below-cutoff vs satisfied is decided by the
             // cutoff/upgrade gate in `try_grab_rss_release`. The state row is
             // optional and, when present, only supplies upgrade/pause state.
-            if !self.rss_episode_scope_is_target(&episode_record, &monitored_collection_ids) {
+            if !Self::rss_episode_scope_is_target(&episode_record, &monitored_collection_ids) {
                 continue;
             }
             let episode_parse_context = build_release_parse_context(
@@ -4809,18 +4809,16 @@ impl AppUseCase {
         }
     }
 
-    /// Whether a monitored episode scope is a live RSS target: the episode and
     /// Whether an episode scope is a monitorable RSS target: the episode
-    /// and its owning collection are monitored. Missing vs below-cutoff vs
-    /// satisfied is decided downstream — the cutoff early-return inside
-    /// `try_grab_rss_release` is authoritative for "satisfied → skip", so a
+    /// and its owning collection are monitored, and its type is known.
+    /// Missing vs below-cutoff vs satisfied is decided downstream — the cutoff
+    /// early-return inside `try_grab_rss_release` is authoritative for "satisfied → skip", so a
     /// below-cutoff episode with a file still flows through for upgrade.
     fn rss_episode_scope_is_target(
-        &self,
         episode: &Episode,
         monitored_collection_ids: &HashSet<String>,
     ) -> bool {
-        if !episode.monitored {
+        if !episode.monitored || !episode.episode_type.is_known() {
             return false;
         }
         episode
@@ -4896,13 +4894,7 @@ impl AppUseCase {
         let monitored_members = catalog_episodes
             .iter()
             .filter(|episode| coverage.covers_episode(episode))
-            .filter(|episode| episode.monitored)
-            .filter(|episode| {
-                episode
-                    .collection_id
-                    .as_deref()
-                    .is_none_or(|collection_id| monitored_collection_ids.contains(collection_id))
-            })
+            .filter(|episode| Self::rss_episode_scope_is_target(episode, monitored_collection_ids))
             .cloned()
             .collect::<Vec<_>>();
         let Some(anchor) = monitored_members.first().cloned() else {
@@ -7118,6 +7110,43 @@ mod tests {
             assert_eq!(parked.allowed, rescued);
             assert_eq!(parked.score, rss_decision.release_score);
         }
+    }
+
+    #[test]
+    fn an_episode_of_an_unknown_type_is_not_an_rss_target() {
+        let mut episode = Episode {
+            layout: None,
+            id: "lantern-e1".to_string(),
+            title_id: "lantern".to_string(),
+            collection_id: Some("lantern-s1".to_string()),
+            episode_type: scryer_domain::EpisodeType::Standard,
+            episode_number: Some("1".to_string()),
+            season_number: Some("1".to_string()),
+            episode_label: None,
+            title: None,
+            air_date: None,
+            duration_seconds: None,
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: None,
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: None,
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: Utc::now(),
+        };
+        let monitored = HashSet::from(["lantern-s1".to_string()]);
+        assert!(AppUseCase::rss_episode_scope_is_target(
+            &episode, &monitored
+        ));
+        episode.episode_type = scryer_domain::EpisodeType::Unknown;
+        assert!(!AppUseCase::rss_episode_scope_is_target(
+            &episode, &monitored
+        ));
     }
 
     #[tokio::test]

@@ -101,10 +101,19 @@ pub(crate) fn build_search_queries(
                         queries.push(format!("{} {}", query_title, label));
                     }
                     if episode_num > 0 {
-                        if episode.episode_type == EpisodeType::Ova {
-                            queries.push(format!("{} OVA {:0>2}", query_title, episode_num));
-                        } else {
-                            queries.push(format!("{} Special {:0>2}", query_title, episode_num));
+                        match episode.episode_type {
+                            EpisodeType::Ova => {
+                                queries.push(format!("{} OVA {:0>2}", query_title, episode_num));
+                            }
+                            EpisodeType::Standard
+                            | EpisodeType::Special
+                            | EpisodeType::Official
+                            | EpisodeType::Ona
+                            | EpisodeType::Alternate => {
+                                queries
+                                    .push(format!("{} Special {:0>2}", query_title, episode_num));
+                            }
+                            EpisodeType::Unknown => {}
                         }
                     }
                 }
@@ -803,6 +812,21 @@ mod tests {
             None,
         )
         .queries
+    }
+
+    #[test]
+    fn a_season_zero_episode_of_an_unknown_type_is_not_searched_as_a_special() {
+        let special = |episode_type| {
+            let mut episode = official_episode(2, None);
+            episode.season_number = Some("0".to_string());
+            episode.episode_type = episode_type;
+            queries_for(&episode, None)
+                .iter()
+                .any(|query| query.contains(" Special ") || query.contains(" OVA "))
+        };
+        assert!(special(EpisodeType::Special));
+        assert!(special(EpisodeType::Ova));
+        assert!(!special(EpisodeType::Unknown));
     }
 
     #[test]

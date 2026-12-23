@@ -2621,16 +2621,32 @@ pub enum CollectionType {
     Movie,
     Arc,
     Specials,
+    /// The stored text names no type this version has. The row keeps its
+    /// stored text and is left alone: not a season, not a movie, not specials.
+    Unknown,
 }
 
 impl CollectionType {
+    /// Every stored text that names a type, for a statement that must leave
+    /// out rows whose type is [`CollectionType::Unknown`].
+    pub const STORED_NAMES: [&'static str; 5] =
+        ["season", "movie", "arc", "specials", "interstitial"];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Season => "season",
             Self::Movie => "movie",
             Self::Arc => "arc",
             Self::Specials => "specials",
+            Self::Unknown => "unknown",
         }
+    }
+
+    /// The type a stored text names, [`CollectionType::Unknown`] when it names
+    /// none. Input from a caller goes through [`CollectionType::parse`], which
+    /// refuses it instead.
+    pub fn from_stored(value: &str) -> Self {
+        Self::parse(value).unwrap_or(Self::Unknown)
     }
 
     pub fn parse(value: &str) -> Option<Self> {
@@ -2679,9 +2695,18 @@ pub enum EpisodeType {
     Ova,
     Ona,
     Alternate,
+    /// The stored text names no type this version has. The row keeps its
+    /// stored text and is left alone: not searched for, not renamed, not
+    /// counted, never deleted on its own.
+    Unknown,
 }
 
 impl EpisodeType {
+    /// Every stored text that names a type, for a statement that must leave
+    /// out rows whose type is [`EpisodeType::Unknown`].
+    pub const STORED_NAMES: [&'static str; 6] =
+        ["standard", "special", "official", "ova", "ona", "alternate"];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Standard => "standard",
@@ -2690,6 +2715,26 @@ impl EpisodeType {
             Self::Ova => "ova",
             Self::Ona => "ona",
             Self::Alternate => "alternate",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The type a stored text names, [`EpisodeType::Unknown`] when it names
+    /// none. Input from a caller goes through [`EpisodeType::parse`], which
+    /// refuses it instead.
+    pub fn from_stored(value: &str) -> Self {
+        Self::parse(value).unwrap_or(Self::Unknown)
+    }
+
+    pub fn is_known(self) -> bool {
+        match self {
+            Self::Standard
+            | Self::Special
+            | Self::Official
+            | Self::Ova
+            | Self::Ona
+            | Self::Alternate => true,
+            Self::Unknown => false,
         }
     }
 
@@ -11050,3 +11095,40 @@ pub struct SubtitleBlocklistEntry {
 #[cfg(test)]
 #[path = "domain_tests.rs"]
 mod domain_tests;
+
+#[cfg(test)]
+mod stored_catalog_type_tests {
+    use super::{CollectionType, EpisodeType};
+
+    #[test]
+    fn a_stored_type_this_version_does_not_know_is_not_taken_for_a_season_or_an_episode() {
+        for text in ["volume", "", "Season", "unknown"] {
+            assert_eq!(CollectionType::from_stored(text), CollectionType::Unknown);
+            assert_eq!(CollectionType::parse(text), None);
+            assert_eq!(EpisodeType::from_stored(text), EpisodeType::Unknown);
+            assert_eq!(EpisodeType::parse(text), None);
+        }
+        assert!(!EpisodeType::Unknown.is_known());
+    }
+
+    #[test]
+    fn every_stored_type_name_reads_as_a_known_type() {
+        for text in CollectionType::STORED_NAMES {
+            assert_ne!(CollectionType::from_stored(text), CollectionType::Unknown);
+        }
+        for known in [
+            CollectionType::Season,
+            CollectionType::Movie,
+            CollectionType::Arc,
+            CollectionType::Specials,
+        ] {
+            assert!(CollectionType::STORED_NAMES.contains(&known.as_str()));
+            assert_eq!(CollectionType::from_stored(known.as_str()), known);
+        }
+        for text in EpisodeType::STORED_NAMES {
+            let known = EpisodeType::from_stored(text);
+            assert!(known.is_known());
+            assert_eq!(known.as_str(), text);
+        }
+    }
+}
