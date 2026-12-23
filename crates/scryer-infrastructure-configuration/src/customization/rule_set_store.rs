@@ -694,13 +694,17 @@ fn evaluation_phase(row: &SqlRow) -> AppResult<RuleEvaluationPhase> {
         .ok_or_else(|| AppError::Repository(format!("invalid rule set evaluation phase: {value}")))
 }
 
+/// A filter that cannot be read is an error: dropping it would apply the pack
+/// to titles the operator left out.
 fn managed_tag_filter(row: &SqlRow) -> AppResult<Option<Vec<String>>> {
     let Some(raw) = opt_json_text(row, "managed_tag_filter")? else {
         return Ok(None);
     };
-    Ok(scryer_codec::json::from_str::<Vec<String>>(&raw)
-        .ok()
-        .filter(|tags| !tags.is_empty()))
+    scryer_codec::json::from_str::<Vec<String>>(&raw)
+        .map(|tags| Some(tags).filter(|tags| !tags.is_empty()))
+        .map_err(|error| {
+            AppError::Repository(format!("invalid rule set managed tag filter: {error}"))
+        })
 }
 
 /// One entry of a stored facet list, whatever it holds.
@@ -1118,6 +1122,34 @@ mod tests {
             store.get_rule_set(&rule.id).await,
             Err(AppError::Repository(_))
         );
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_managed_tag_filter_is_an_error_and_an_empty_one_does_not_narrow() {
+        let (store, pool) = store(true).await;
+        let mut rule = rule_set("package scryer.rules.user.rule_1");
+        store.create_rule_set(&rule).await.expect("rule is stored");
+        let write = async |stored: Option<&str>| {
+            sqlx::query("UPDATE rule_sets SET managed_tag_filter = ?")
+                .bind(stored)
+                .execute(&pool)
+                .await
+                .expect("fixture filter is written");
+        };
+        rule.managed_tag_filter = None;
+        for empty in [None, Some("[]")] {
+            write(empty).await;
+            let read = store.get_rule_set(&rule.id).await.expect("rule reads");
+            assert_eq!(read, Some(rule.clone()));
+        }
+        for unreadable in ["{\"tag\":\"fr\"}", "[1]", "[\"fr\""] {
+            write(Some(unreadable)).await;
+            assert_matches!(
+                store.get_rule_set(&rule.id).await,
+                Err(AppError::Repository(_)),
+                "{unreadable}"
+            );
+        }
     }
 
     /// The rule as read once its stored facet list holds `stored`, with the
