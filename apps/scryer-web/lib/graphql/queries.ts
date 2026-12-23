@@ -3931,6 +3931,7 @@ export const myUiSettingsQuery = `query MyUiSettings {
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
     density
     sidebarMode
     defaultLandingView

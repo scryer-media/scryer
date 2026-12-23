@@ -1194,6 +1194,7 @@ export const setMyUiSettingsMutation = `mutation SetMyUiSettings($input: SetMyUi
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
     density
     sidebarMode
     defaultLandingView
@@ -1249,6 +1250,7 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
     density
     sidebarMode
     defaultLandingView
@@ -1303,6 +1305,7 @@ const UI_SETTINGS_PAYLOAD_FIELDS = `
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
     density
     sidebarMode
     defaultLandingView

@@ -1195,6 +1195,11 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "media_server_user_media_signals",
         classification: BackupTableClassification::Export,
     },
+    // Holds titles the server no longer does, so no sweep can rebuild it.
+    BackupTableCatalogEntry {
+        table: "media_server_watched_identities",
+        classification: BackupTableClassification::Export,
+    },
     BackupTableCatalogEntry {
         table: "media_server_signal_sync_state",
         classification: BackupTableClassification::ResetOnRestore,

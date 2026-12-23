@@ -695,6 +695,7 @@ pub(crate) fn from_ui_settings(settings: scryer_application::UiSettings) -> UiSe
         hide_sponsor_button: settings.hide_sponsor_button,
         discovery_grid_hide_owned: settings.discovery_grid_hide_owned,
         discovery_grid_hide_requested: settings.discovery_grid_hide_requested,
+        discovery_hide_watched: settings.discovery_hide_watched,
         restore_last_catalog_filters: settings.restore_last_catalog_filters,
         density: from_ui_density(settings.density),
         sidebar_mode: from_ui_sidebar_mode(settings.sidebar_mode),
@@ -892,6 +893,9 @@ pub(crate) fn ui_settings_update_from_input(
         discovery_grid_hide_requested: input
             .discovery_grid_hide_requested
             .unwrap_or(current.discovery_grid_hide_requested),
+        discovery_hide_watched: input
+            .discovery_hide_watched
+            .unwrap_or(current.discovery_hide_watched),
         restore_last_catalog_filters: input
             .restore_last_catalog_filters
             .unwrap_or(current.restore_last_catalog_filters),

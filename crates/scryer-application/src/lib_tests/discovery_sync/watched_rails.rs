@@ -19,10 +19,15 @@ struct Play {
 
 /// The one read the rail needs, with a count of how often it was asked for.
 #[derive(Default)]
-struct WatchHistory {
+pub(super) struct WatchHistory {
     plays: Mutex<Vec<Play>>,
     reads: AtomicUsize,
-    unreadable: AtomicBool,
+    /// What each user finished, by user id.
+    pub(super) watched:
+        Mutex<HashMap<String, crate::media_server_signals::WatchedDiscoveryIdentities>>,
+    pub(super) unreadable: AtomicBool,
+    /// How often finished titles were asked for.
+    watched_reads: AtomicUsize,
 }
 
 impl WatchHistory {
@@ -45,6 +50,41 @@ impl MediaServerSignalRepository for WatchHistory {
         _: Option<&SignalRosterLink>,
     ) -> AppResult<u64> {
         Err(AppError::Repository("not used here".into()))
+    }
+
+    async fn merge_watched_identities(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: &[crate::media_server_signals::WatchedIdentity],
+        _: DateTime<Utc>,
+    ) -> AppResult<u64> {
+        Err(AppError::Repository("not used here".into()))
+    }
+
+    async fn prune_watched_identities(&self, _: DateTime<Utc>) -> AppResult<u64> {
+        Err(AppError::Repository("not used here".into()))
+    }
+
+    async fn watched_discovery_identities(
+        &self,
+        scryer_user_id: &str,
+        _: usize,
+        _: i64,
+        _: usize,
+    ) -> AppResult<crate::media_server_signals::WatchedDiscoveryIdentities> {
+        self.watched_reads.fetch_add(1, Ordering::SeqCst);
+        if self.unreadable.load(Ordering::SeqCst) {
+            return Err(AppError::Repository("synthetic store failure".into()));
+        }
+        Ok(self
+            .watched
+            .lock()
+            .await
+            .get(scryer_user_id)
+            .cloned()
+            .unwrap_or_default())
     }
 
     async fn movie_signals_for_titles(
@@ -98,7 +138,7 @@ impl MediaServerSignalRepository for WatchHistory {
 
 /// The section fixture, whose every card was found through one library title,
 /// with a watch history nobody has added to yet.
-async fn watched_fixture(
+pub(super) async fn watched_fixture(
     username: &str,
     count: usize,
 ) -> (DiscoverySectionFixture, Arc<WatchHistory>) {
@@ -195,7 +235,7 @@ pub(super) async fn store_setting(fixture: &DiscoverySectionFixture, key: &str, 
         .expect("store the setting");
 }
 
-fn movie_viewer(fixture: &DiscoverySectionFixture, username: &str) -> User {
+pub(super) fn movie_viewer(fixture: &DiscoverySectionFixture, username: &str) -> User {
     library_permission_user(
         username,
         &fixture.movie_library_id,
@@ -282,6 +322,7 @@ async fn personalized_discovery_switched_off_never_reads_the_watch_history() {
         .expect("a section page loads");
     assert!(page.items.is_empty());
     assert_eq!(history.reads.load(Ordering::SeqCst), 0);
+    assert_eq!(history.watched_reads.load(Ordering::SeqCst), 0);
 }
 
 #[tokio::test]

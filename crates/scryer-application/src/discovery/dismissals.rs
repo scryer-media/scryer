@@ -4,8 +4,13 @@
 //! the instance. It hides a title from everything discovery suggests; a title
 //! the viewer asks for by name (its detail, a title search) or put on their
 //! own watchlist still shows.
+//!
+//! What the viewer already watched is left out of fewer places: only out of
+//! what is picked for them, never out of a public list or browse.
 
 use super::*;
+use crate::media_server_signals::{WatchedDiscoveryIdentities, WatchedIdentityKey};
+use std::borrow::Cow;
 
 /// Titles one call may dismiss or restore.
 pub const DISCOVERY_DISMISSAL_BATCH_LIMIT: usize = 200;
@@ -13,6 +18,12 @@ pub const DISCOVERY_DISMISSAL_BATCH_LIMIT: usize = 200;
 pub const DISCOVERY_DISMISSALS_PER_USER: i64 = 5_000;
 const DISCOVERY_DISMISSAL_PAGE_DEFAULT: i64 = 50;
 const DISCOVERY_DISMISSAL_PAGE_MAX: i64 = 200;
+/// Ids of watched movies one composition leaves out, newest plays first.
+const DISCOVERY_WATCHED_MOVIE_LIMIT: usize = 20_000;
+/// Finished episodes from which a series counts as one the viewer knows.
+const DISCOVERY_LOWERED_SERIES_MIN_EPISODES: i64 = 3;
+/// Ids of such series one composition reads, newest plays first.
+const DISCOVERY_LOWERED_SERIES_LIMIT: usize = 5_000;
 
 /// Why a dismissal call was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,13 +129,67 @@ pub trait DiscoveryDismissalRepository: Send + Sync {
 pub(super) struct DiscoveryViewerExclusions {
     /// Lower-case identity keys of dismissed titles.
     dismissed: BTreeSet<String>,
+    /// Identity keys of movies the viewer watched.
+    watched_movies: BTreeSet<String>,
+    /// Identity keys of series the viewer finished several episodes of. How
+    /// much is left of one that is not in the library is unknown, so it is
+    /// never left out, only ranked lower.
+    pub(super) lowered_series: BTreeSet<String>,
 }
 
 impl DiscoveryViewerExclusions {
     pub(super) fn new(dismissed: impl IntoIterator<Item = String>) -> Self {
         Self {
             dismissed: dismissed.into_iter().collect(),
+            ..Self::default()
         }
+    }
+
+    fn with_watched(mut self, watched: &WatchedDiscoveryIdentities) -> Self {
+        let keys = |identities: &[WatchedIdentityKey]| {
+            identities
+                .iter()
+                .map(WatchedIdentityKey::discovery_key)
+                .collect()
+        };
+        self.watched_movies = keys(&watched.movies);
+        self.lowered_series = keys(&watched.series);
+        self
+    }
+
+    /// Identity keys left out of what is picked for the viewer: the dismissed
+    /// ones and the watched movies.
+    pub(super) fn suggestion_keys(&self) -> Vec<String> {
+        self.suggestion_keys_with(Vec::new())
+    }
+
+    /// `owned` and [`Self::suggestion_keys`] together.
+    pub(super) fn suggestion_keys_with(&self, owned: Vec<String>) -> Vec<String> {
+        merged_identity_keys(owned, &[&self.dismissed, &self.watched_movies])
+    }
+
+    /// `sections` with no watched movie in them, for a pick made from public
+    /// lists that themselves keep it.
+    pub(super) fn sections_without_watched<'a>(
+        &self,
+        sections: &'a [DiscoverySectionResult],
+    ) -> Cow<'a, [DiscoverySectionResult]> {
+        let watched = |item: &DiscoveryItemRecord| {
+            self.watched_movies
+                .contains(&normalized_dismissal_key(discovery_item_identity_key(item)))
+        };
+        if self.watched_movies.is_empty()
+            || !sections
+                .iter()
+                .any(|section| section.items.iter().any(watched))
+        {
+            return Cow::Borrowed(sections);
+        }
+        let mut kept = sections.to_vec();
+        for section in &mut kept {
+            section.items.retain(|item| !watched(item));
+        }
+        Cow::Owned(kept)
     }
 
     /// Identity keys left out of every surface that suggests titles.
@@ -153,9 +218,12 @@ impl DiscoveryViewerExclusions {
     /// something composed from them.
     pub(super) fn revision(&self) -> String {
         let mut hasher = blake3::Hasher::new();
-        for key in &self.dismissed {
-            hasher.update(&(key.len() as u64).to_le_bytes());
-            hasher.update(key.as_bytes());
+        for set in [&self.dismissed, &self.watched_movies, &self.lowered_series] {
+            hasher.update(&(set.len() as u64).to_le_bytes());
+            for key in set {
+                hasher.update(&(key.len() as u64).to_le_bytes());
+                hasher.update(key.as_bytes());
+            }
         }
         hasher.finalize().to_hex().to_string()
     }
@@ -191,7 +259,7 @@ fn requested_dismissal_keys(target_keys: &[String]) -> AppResult<Vec<String>> {
 }
 
 impl AppUseCase {
-    /// The titles `actor`'s suggestions leave out, read once per composition.
+    /// The titles `actor` dismissed, for a surface that shows watched ones.
     pub(super) async fn discovery_viewer_exclusions(
         &self,
         actor: &User,
@@ -203,6 +271,40 @@ impl AppUseCase {
                 .dismissed_discovery_target_keys(&actor.id, DISCOVERY_DISMISSALS_PER_USER)
                 .await?,
         ))
+    }
+
+    /// Everything `actor`'s suggestions leave out or rank lower, read once per
+    /// composition. `hide_watched` is the viewer's own display setting.
+    ///
+    /// An unreadable watch history leaves watched titles in and never fails
+    /// the page around them.
+    pub(super) async fn discovery_suggestion_exclusions(
+        &self,
+        actor: &User,
+        hide_watched: bool,
+    ) -> AppResult<DiscoveryViewerExclusions> {
+        let exclusions = self.discovery_viewer_exclusions(actor).await?;
+        if !hide_watched {
+            return Ok(exclusions);
+        }
+        match self
+            .services
+            .integrations
+            .media_server_signals
+            .watched_discovery_identities(
+                &actor.id,
+                DISCOVERY_WATCHED_MOVIE_LIMIT,
+                DISCOVERY_LOWERED_SERIES_MIN_EPISODES,
+                DISCOVERY_LOWERED_SERIES_LIMIT,
+            )
+            .await
+        {
+            Ok(watched) => Ok(exclusions.with_watched(&watched)),
+            Err(error) => {
+                warn!(%error, "watched titles unreadable, discovery may suggest them");
+                Ok(exclusions)
+            }
+        }
     }
 
     /// Marks titles as not interested for `actor`. Each must be one the

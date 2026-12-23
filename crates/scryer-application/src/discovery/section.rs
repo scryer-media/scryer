@@ -1042,19 +1042,25 @@ impl AppUseCase {
         section_query: &DiscoverySectionItemsQuery,
     ) -> AppResult<DiscoveryItemsResult> {
         let mut visibility = self.discovery_visibility(actor).await?;
-        self.apply_viewer_hidden_facets(actor, &mut visibility, query.apply_my_hidden_facets)
+        let personalized_discovery_enabled = self.personalized_discovery_enabled().await?;
+        let exclusions = self
+            .apply_viewer_preferences(
+                actor,
+                &mut visibility,
+                query.apply_my_hidden_facets,
+                personalized_discovery_enabled,
+            )
             .await?;
         let mut section_query = section_query.clone();
         section_query.filters.anime_films_as_movies =
             visibility.presentation.anime_films_as_movies();
         let section_query = &section_query;
-        let can_view_personalized = !visibility.readable_library_ids.is_empty()
-            && self.personalized_discovery_enabled().await?;
+        let can_view_personalized =
+            !visibility.readable_library_ids.is_empty() && personalized_discovery_enabled;
         let status = self
             .load_discovery_sync_status_for_visibility(can_view_personalized)
             .await?;
         let generation_ids = discovery_section_generation_ids(&status, can_view_personalized);
-        let exclusions = self.discovery_viewer_exclusions(actor).await?;
         let browse_entry = match discovery_section_target(section_query.section_id.trim()) {
             DiscoverySectionTarget::Browse(entry) => Some(entry),
             _ => None,
@@ -1325,7 +1331,6 @@ impl AppUseCase {
         let public_run_id = status.state.last_public_feed_generation_id.as_deref();
         let mut candidates_by_id = HashMap::<String, DiscoveryHomeCandidate>::new();
         let mut pending_requests = None;
-        let dismissed_identity_keys = exclusions.dismissed_keys();
 
         let section = match discovery_section_target(section_id) {
             DiscoverySectionTarget::Watchlist => {
@@ -1360,7 +1365,7 @@ impl AppUseCase {
                         &allowed_media_kinds,
                         include_unresolved,
                         include_owned,
-                        &dismissed_identity_keys,
+                        &exclusions.suggestion_keys(),
                         filters,
                         DISCOVERY_PERSONALIZED_SECTION_MAX_CANDIDATES as i64,
                     )
@@ -1494,7 +1499,7 @@ impl AppUseCase {
                 let owned_visibility = self
                     .discovery_section_owned_visibility(visibility, status, home_owned_visibility)
                     .await?;
-                let excluded_identity_keys = exclusions.dismissed_keys_with(if include_owned {
+                let excluded_identity_keys = exclusions.suggestion_keys_with(if include_owned {
                     Vec::new()
                 } else {
                     owned_visibility.excluded_discovery_identity_keys()
@@ -1566,7 +1571,7 @@ impl AppUseCase {
                         &readable_library_id_list,
                         &allowed_media_kinds,
                         include_unresolved,
-                        &dismissed_identity_keys,
+                        &exclusions.suggestion_keys(),
                         filters,
                         complete_collection_candidate_limit(rail_limit) as i64,
                     )
@@ -1625,7 +1630,7 @@ impl AppUseCase {
                         &source_ids,
                         &allowed_media_kinds,
                         include_unresolved,
-                        &dismissed_identity_keys,
+                        &exclusions.dismissed_keys(),
                         filters,
                         DISCOVERY_PUBLIC_SECTION_MAX_ITEMS as i64,
                     )

@@ -161,6 +161,9 @@ type DiscoveryViewProps = {
   hiddenKeys: ReadonlySet<string>;
   onDismissItem: (item: DiscoveryHomeCard) => void;
   onShowHidden: () => void;
+  hideWatched: boolean;
+  hideWatchedDisabled: boolean;
+  onHideWatchedChange: (hideWatched: boolean) => void;
   /** What the featured panel shows of a card that takes it over. */
   onLoadFeatured: (item: DiscoveryHomeCard) => Promise<FeaturedDetail | null>;
 };
@@ -1195,6 +1198,9 @@ function DiscoveryFilters({
   onConditionsChange,
   onClear,
   onShowHidden,
+  hideWatched,
+  hideWatchedDisabled,
+  onHideWatchedChange,
   onCollapse,
   onRequestClose,
 }: {
@@ -1221,6 +1227,9 @@ function DiscoveryFilters({
   onConditionsChange: (updates: Partial<DiscoveryConditionState>) => void;
   onClear: () => void;
   onShowHidden: () => void;
+  hideWatched: boolean;
+  hideWatchedDisabled: boolean;
+  onHideWatchedChange: (hideWatched: boolean) => void;
   onCollapse?: () => void;
   onRequestClose?: () => void;
 }) {
@@ -1419,6 +1428,21 @@ function DiscoveryFilters({
         <div className="mb-2.5 text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]">
           {t("discovery.hiddenTitles")}
         </div>
+        <label className="mb-1.5 flex items-center gap-2 text-[12.5px] font-semibold text-[var(--scry-text2)]">
+          <Checkbox
+            checked={hideWatched}
+            disabled={hideWatchedDisabled}
+            aria-describedby={`discovery-hide-watched-help-${variant}`}
+            onCheckedChange={(checked) => onHideWatchedChange(checked === true)}
+          />
+          {t("discovery.hideWatched")}
+        </label>
+        <p
+          id={`discovery-hide-watched-help-${variant}`}
+          className="mb-3 text-xs text-[var(--scry-muted2)]"
+        >
+          {t("discovery.hideWatchedHelp")}
+        </p>
         <button
           type="button"
           onClick={onShowHidden}
@@ -1495,6 +1519,9 @@ export function DiscoveryView({
   hiddenKeys,
   onDismissItem: hideItem,
   onShowHidden,
+  hideWatched,
+  hideWatchedDisabled,
+  onHideWatchedChange,
   onLoadFeatured,
 }: DiscoveryViewProps) {
   const t = useTranslate();
@@ -1942,6 +1969,9 @@ export function DiscoveryView({
     onConditionsChange: changeConditions,
     onClear: clearFilters,
     onShowHidden,
+    hideWatched,
+    hideWatchedDisabled,
+    onHideWatchedChange,
   };
 
   const itemMenu = useItemMenu();

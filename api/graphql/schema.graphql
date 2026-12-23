@@ -23738,7 +23738,7 @@ type MutationRoot {
 	"""
 	setMyUiSettings(
 		"""
-		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value.
+		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, discovery_hide_watched, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value.
 		"""
 		input: SetMyUiSettingsInput!
 	): UiSettingsPayload!
@@ -38572,6 +38572,12 @@ input SetMyUiSettingsInput {
 	"""
 	discoveryGridHideRequested: Boolean
 	"""
+	Whether discovery suggestions leave out movies the user watched and rank
+	series they are well into lower; omitted or null preserves the saved
+	value.
+	"""
+	discoveryHideWatched: Boolean
+	"""
 	Whether a catalog with no default saved filter reopens with the filters
 	and sort last used; omitted or null preserves the saved value.
 	"""
@@ -47276,6 +47282,11 @@ type UiSettingsPayload {
 	Whether discovery section grids leave out titles with a pending request.
 	"""
 	discoveryGridHideRequested: Boolean!
+	"""
+	Whether discovery suggestions leave out movies the user watched and rank
+	series they are well into lower.
+	"""
+	discoveryHideWatched: Boolean!
 	"""
 	Whether a catalog with no default saved filter reopens with the filters
 	and sort last used.

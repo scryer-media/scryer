@@ -47,6 +47,7 @@ use tokio::sync::{Mutex, Notify};
 mod dismissals;
 mod hidden_facets;
 mod watched_rails;
+mod watched_titles;
 
 fn canonical_genre_tags(labels: &[&str]) -> Vec<CanonicalMediaTag> {
     labels

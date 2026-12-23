@@ -613,19 +613,24 @@ impl AppUseCase {
     ) -> AppResult<DiscoveryHomeResult> {
         let discovery_home_started_at = Instant::now();
         let mut visibility = self.discovery_visibility(actor).await?;
-        self.apply_viewer_hidden_facets(actor, &mut visibility, query.apply_my_hidden_facets)
-            .await?;
-        let readable_library_ids = &visibility.readable_library_ids;
         // The instance-wide switch is a second input to the same per-caller
         // gate, so every read path below serves public rows only when it is
         // off without needing a branch of its own.
         let personalized_discovery_enabled = self.personalized_discovery_enabled().await?;
+        let exclusions = self
+            .apply_viewer_preferences(
+                actor,
+                &mut visibility,
+                query.apply_my_hidden_facets,
+                personalized_discovery_enabled,
+            )
+            .await?;
+        let readable_library_ids = &visibility.readable_library_ids;
         let can_view_personalized =
             !readable_library_ids.is_empty() && personalized_discovery_enabled;
         let status = self
             .load_discovery_sync_status_for_visibility(can_view_personalized)
             .await?;
-        let exclusions = self.discovery_viewer_exclusions(actor).await?;
         self.discovery_home_projected_for(
             actor,
             query,
@@ -673,6 +678,7 @@ impl AppUseCase {
             .discovery_home_owned_visibility(&owned_library_id_list, &status.state)
             .await?;
         let dismissed_identity_keys = exclusions.dismissed_keys();
+        let suggestion_identity_keys = exclusions.suggestion_keys();
         let candidate_load_started_at = Instant::now();
         let mut candidates_by_id = HashMap::<String, DiscoveryHomeCandidate>::new();
         let mut home_submitted_subjects = Vec::new();
@@ -779,7 +785,7 @@ impl AppUseCase {
                     &allowed_media_kinds,
                     include_unresolved,
                     false,
-                    &dismissed_identity_keys,
+                    &suggestion_identity_keys,
                     &query.filters,
                     personalized_home_candidate_limit(limit) as i64,
                 )
@@ -799,7 +805,7 @@ impl AppUseCase {
                     &readable_library_id_list,
                     &allowed_media_kinds,
                     include_unresolved,
-                    &dismissed_identity_keys,
+                    &suggestion_identity_keys,
                     &query.filters,
                     complete_collection_candidate_limit(limit) as i64,
                 )
@@ -912,7 +918,7 @@ impl AppUseCase {
                 &allowed_media_kinds,
                 &readable_library_id_list,
                 &exclusions
-                    .dismissed_keys_with(owned_visibility.excluded_discovery_identity_keys()),
+                    .suggestion_keys_with(owned_visibility.excluded_discovery_identity_keys()),
                 include_unresolved,
                 &query.filters,
                 top_rated_home_candidate_limit(limit) as i64,
@@ -969,7 +975,7 @@ impl AppUseCase {
 
         let hero_item = if projection.hero {
             select_discovery_home_hero_with_candidates(
-                &public_sections,
+                &exclusions.sections_without_watched(&public_sections),
                 &personalized_sections,
                 &candidates_by_id,
                 limit,
@@ -1333,7 +1339,12 @@ impl AppUseCase {
         let owned_visibility = self
             .owned_discovery_visibility(&owned_library_id_list, &state)
             .await?;
-        let exclusions = self.discovery_viewer_exclusions(actor).await?;
+        // Only the personalized groups leave out what was watched.
+        let hide_watched =
+            can_view_personalized && self.get_my_ui_settings(actor).await?.discovery_hide_watched;
+        let exclusions = self
+            .discovery_suggestion_exclusions(actor, hide_watched)
+            .await?;
         let excluded_public_identity_keys =
             exclusions.dismissed_keys_with(owned_visibility.excluded_discovery_identity_keys());
 
@@ -1373,7 +1384,7 @@ impl AppUseCase {
                 .list_catalog_personalized_discovery_items(
                     context_run_id,
                     &effective_library_id_list,
-                    &exclusions.dismissed_keys(),
+                    &exclusions.suggestion_keys(),
                     media_kind,
                     query.include_unresolved,
                     candidate_limit as i64,

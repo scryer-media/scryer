@@ -4809,6 +4809,7 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
         current.hide_sponsor_button = settings.hide_sponsor_button;
         current.discovery_grid_hide_owned = settings.discovery_grid_hide_owned;
         current.discovery_grid_hide_requested = settings.discovery_grid_hide_requested;
+        current.discovery_hide_watched = settings.discovery_hide_watched;
         current.restore_last_catalog_filters = settings.restore_last_catalog_filters;
         current.density = settings.density;
         current.sidebar_mode = settings.sidebar_mode;
@@ -5105,6 +5106,31 @@ impl crate::ports::MediaServerSignalRepository for NullMediaServerSignalReposito
         _: Option<&crate::ports::SignalRosterLink>,
     ) -> AppResult<u64> {
         Err(AppError::Repository("not configured".into()))
+    }
+
+    async fn merge_watched_identities(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: &[crate::media_server_signals::WatchedIdentity],
+        _: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        Err(AppError::Repository("not configured".into()))
+    }
+
+    async fn prune_watched_identities(&self, _: chrono::DateTime<chrono::Utc>) -> AppResult<u64> {
+        Ok(0)
+    }
+
+    async fn watched_discovery_identities(
+        &self,
+        _: &str,
+        _: usize,
+        _: i64,
+        _: usize,
+    ) -> AppResult<crate::media_server_signals::WatchedDiscoveryIdentities> {
+        Ok(Default::default())
     }
 
     async fn signal_roster(&self) -> AppResult<Vec<crate::ports::SignalRosterEntry>> {

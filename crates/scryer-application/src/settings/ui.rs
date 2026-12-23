@@ -555,6 +555,7 @@ mod hidden_facet_tests {
             hide_sponsor_button: false,
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
+            discovery_hide_watched: true,
             restore_last_catalog_filters: true,
             density: defaults.density,
             sidebar_mode: defaults.sidebar_mode,

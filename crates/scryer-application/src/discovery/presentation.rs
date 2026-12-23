@@ -79,6 +79,15 @@ impl DiscoveryPresentation {
     }
 }
 
+impl DiscoveryVisibility {
+    fn leave_out_hidden_facets(&mut self, hidden: &[UiSettingsFacet]) {
+        if !hidden.is_empty() {
+            self.presentation =
+                DiscoveryPresentation::new(&self.presentation.hidden_facets, hidden);
+        }
+    }
+}
+
 impl AppUseCase {
     /// Leaves the facets `actor` hid for themselves out of `visibility` too,
     /// when the caller asked for that.
@@ -88,15 +97,30 @@ impl AppUseCase {
         visibility: &mut DiscoveryVisibility,
         apply: bool,
     ) -> AppResult<()> {
-        if !apply {
-            return Ok(());
-        }
-        let hidden = self.get_my_ui_settings(actor).await?.hidden_facets;
-        if !hidden.is_empty() {
-            visibility.presentation =
-                DiscoveryPresentation::new(&visibility.presentation.hidden_facets, &hidden);
+        if apply {
+            let settings = self.get_my_ui_settings(actor).await?;
+            visibility.leave_out_hidden_facets(&settings.hidden_facets);
         }
         Ok(())
+    }
+
+    /// [`Self::apply_viewer_hidden_facets`] and
+    /// [`Self::discovery_suggestion_exclusions`] over one read of the
+    /// viewer's settings. With personalized discovery off for the instance,
+    /// `personalized` is false and no watch history is read.
+    pub(super) async fn apply_viewer_preferences(
+        &self,
+        actor: &User,
+        visibility: &mut DiscoveryVisibility,
+        apply_hidden_facets: bool,
+        personalized: bool,
+    ) -> AppResult<DiscoveryViewerExclusions> {
+        let settings = self.get_my_ui_settings(actor).await?;
+        if apply_hidden_facets {
+            visibility.leave_out_hidden_facets(&settings.hidden_facets);
+        }
+        self.discovery_suggestion_exclusions(actor, personalized && settings.discovery_hide_watched)
+            .await
     }
 }
 

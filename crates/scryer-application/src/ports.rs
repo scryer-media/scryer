@@ -18266,8 +18266,36 @@ pub trait MediaServerSignalRepository: Send + Sync {
         ))
     }
 
-    /// Remove stored observations, and the roster entries that read them, for
-    /// retired account identities. Each pair is `(external_user_id,
+    /// Fold what one read saw a participant finish into their watched
+    /// identities, through [`crate::media_server_signals::changed_watched_identities`].
+    /// Only changed rows are written, and none is removed. Returns how many
+    /// were written.
+    async fn merge_watched_identities(
+        &self,
+        connection_id: &str,
+        external_user_id: &str,
+        scryer_user_id: &str,
+        seen: &[crate::media_server_signals::WatchedIdentity],
+        seen_at: DateTime<Utc>,
+    ) -> AppResult<u64>;
+
+    /// Remove watched identities no sweep has seen since `unseen_since`. With
+    /// none that old, nothing is written.
+    async fn prune_watched_identities(&self, unseen_since: DateTime<Utc>) -> AppResult<u64>;
+
+    /// What this user finished, newest first: at most `movie_limit` movie ids,
+    /// and at most `series_limit` ids of series with `min_finished_episodes`
+    /// or more. Only the given user's own rows are read.
+    async fn watched_discovery_identities(
+        &self,
+        scryer_user_id: &str,
+        movie_limit: usize,
+        min_finished_episodes: i64,
+        series_limit: usize,
+    ) -> AppResult<crate::media_server_signals::WatchedDiscoveryIdentities>;
+
+    /// Remove stored observations, watched identities, and the roster entries
+    /// that read them, for retired account identities. Each pair is `(external_user_id,
     /// scryer_user_id)` from a successful verified-account read.
     async fn retain_connection_participants(
         &self,

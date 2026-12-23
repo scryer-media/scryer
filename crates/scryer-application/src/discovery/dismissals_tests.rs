@@ -68,3 +68,25 @@ fn a_request_names_each_title_once_and_is_bounded() {
             if reason == DiscoveryDismissalRefusal::BatchTooLarge.code()
     ));
 }
+
+#[test]
+fn watched_movies_leave_suggestions_and_known_series_only_rank_lower() {
+    use crate::media_server_signals::{WatchedIdentitySource, WatchedMediaKind};
+    let key = |kind, id: &str| WatchedIdentityKey {
+        kind,
+        source: WatchedIdentitySource::Tmdb,
+        external_id: id.to_string(),
+    };
+    let dismissed = DiscoveryViewerExclusions::new(["tmdb:movie:1".to_string()]);
+    let exclusions = dismissed.clone().with_watched(&WatchedDiscoveryIdentities {
+        movies: vec![key(WatchedMediaKind::Movie, "2")],
+        series: vec![key(WatchedMediaKind::Series, "3")],
+    });
+    assert_eq!(exclusions.dismissed_keys(), ["tmdb:movie:1"]);
+    assert_eq!(
+        exclusions.suggestion_keys(),
+        ["tmdb:movie:1", "tmdb:movie:2"]
+    );
+    assert!(exclusions.lowered_series.contains("tmdb:series:3"));
+    assert_ne!(exclusions.revision(), dismissed.revision());
+}

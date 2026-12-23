@@ -14,18 +14,22 @@ use scryer_domain::{LibraryPermission, User};
 const ANIME_FILM: &str = "tmdb:movie:20000";
 const ANIME_SERIES: &str = "tvdb:series:20001";
 
-/// Every user hid the same facets.
-struct HiddenFacets(Vec<UiSettingsFacet>);
+/// Every user has the same preferences.
+pub(super) struct ViewerSettings {
+    pub(super) hidden_facets: Vec<UiSettingsFacet>,
+    pub(super) hide_watched: bool,
+}
 
 fn unused<T>() -> AppResult<T> {
     Err(AppError::Repository("not used here".into()))
 }
 
 #[async_trait]
-impl UserUiSettingsRepository for HiddenFacets {
+impl UserUiSettingsRepository for ViewerSettings {
     async fn get_by_user_id(&self, user_id: &str) -> AppResult<Option<UiSettings>> {
         let mut settings = UiSettings::defaults_for_user(user_id.to_string());
-        settings.hidden_facets = self.0.clone();
+        settings.hidden_facets = self.hidden_facets.clone();
+        settings.discovery_hide_watched = self.hide_watched;
         Ok(Some(settings))
     }
     async fn upsert(&self, _: &str, _: UiSettingsUpdate) -> AppResult<UiSettings> {
@@ -89,7 +93,10 @@ async fn mixed_fixture(
 ) -> (DiscoverySectionFixture, User) {
     let mut fixture = discovery_section_fixture(username, 60).await;
     fixture.app = fixture.app.with_test_overrides(|builder| {
-        builder.with_user_ui_settings_store(Arc::new(HiddenFacets(hidden)))
+        builder.with_user_ui_settings_store(Arc::new(ViewerSettings {
+            hidden_facets: hidden,
+            hide_watched: true,
+        }))
     });
     {
         let mut items = fixture.discovery.items.lock().await;

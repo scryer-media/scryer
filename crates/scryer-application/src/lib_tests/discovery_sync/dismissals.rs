@@ -113,7 +113,10 @@ fn keys(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| name.to_string()).collect()
 }
 
-async fn suggested_on_home(fixture: &DiscoverySectionFixture, viewer: &User) -> Vec<String> {
+pub(super) async fn suggested_on_home(
+    fixture: &DiscoverySectionFixture,
+    viewer: &User,
+) -> Vec<String> {
     let home = home_for(fixture, viewer).await;
     home.personalized_sections
         .iter()
@@ -123,7 +126,7 @@ async fn suggested_on_home(fixture: &DiscoverySectionFixture, viewer: &User) -> 
         .collect()
 }
 
-async fn section_page(
+pub(super) async fn section_page(
     fixture: &DiscoverySectionFixture,
     viewer: &User,
     section_id: &str,
@@ -143,7 +146,7 @@ async fn section_page(
     )
 }
 
-async fn catalog_keys(fixture: &DiscoverySectionFixture, viewer: &User) -> Vec<String> {
+pub(super) async fn catalog_keys(fixture: &DiscoverySectionFixture, viewer: &User) -> Vec<String> {
     fixture
         .app
         .catalog_discovery(

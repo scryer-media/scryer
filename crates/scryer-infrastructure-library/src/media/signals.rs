@@ -34,6 +34,7 @@
 //! Emby and Plex adapters write through this same store unchanged.
 
 use async_trait::async_trait;
+use scryer_application::media_server_signals::{WatchedDiscoveryIdentities, WatchedIdentity};
 use scryer_application::{
     AppError, AppResult, AudienceFavorite, AudienceFavoriteAccount, AudienceFavoriteAccountRead,
     AudienceFavoriteRead, AudiencePlay, AudienceRead, MediaServerSignalRepository,
@@ -44,6 +45,8 @@ use scryer_domain::{
     UserMediaSignal,
 };
 use std::collections::{HashMap, HashSet};
+
+mod watched_identities;
 
 use crate::media::id_list_statements::{id_list_statements, max_binds};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
@@ -204,16 +207,88 @@ impl MediaServerSignalRepository for MediaServerSignalStore {
         // never observe a link through a read Scryer no longer holds.
         let roster_sql =
             format!("DELETE FROM media_server_signal_roster WHERE connection_id = {{}}{retired}");
+        let identities_sql = format!(
+            "DELETE FROM media_server_watched_identities WHERE connection_id = {{}}{retired}"
+        );
+        // Every sweep asks, and hardly any has someone to retire: then there
+        // is nothing to write.
+        let mut any_retired = false;
+        for table in [
+            "media_server_user_media_signals",
+            "media_server_signal_roster",
+            "media_server_watched_identities",
+        ] {
+            any_retired = SqlRuntime::fetch_optional(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT connection_id FROM {table} WHERE connection_id = {{}}{retired} LIMIT 1"
+                ),
+                &args,
+            )
+            .await?
+            .is_some();
+            if any_retired {
+                break;
+            }
+        }
+        if !any_retired {
+            return Ok(0);
+        }
         SqlRuntime::run_in_transaction(&self.datastore, "retain_signal_participants", move |tx| {
             let signals_sql = signals_sql.clone();
             let roster_sql = roster_sql.clone();
+            let identities_sql = identities_sql.clone();
             let args = args.clone();
             Box::pin(async move {
                 let removed = SqlRuntime::execute(SqlExec::Tx(tx), &signals_sql, &args).await?;
                 SqlRuntime::execute(SqlExec::Tx(tx), &roster_sql, &args).await?;
+                SqlRuntime::execute(SqlExec::Tx(tx), &identities_sql, &args).await?;
                 Ok(removed)
             })
         })
+        .await
+    }
+
+    async fn merge_watched_identities(
+        &self,
+        connection_id: &str,
+        external_user_id: &str,
+        scryer_user_id: &str,
+        seen: &[WatchedIdentity],
+        seen_at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        watched_identities::merge(
+            &self.datastore,
+            connection_id,
+            external_user_id,
+            scryer_user_id,
+            seen,
+            seen_at,
+        )
+        .await
+    }
+
+    async fn prune_watched_identities(
+        &self,
+        unseen_since: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        watched_identities::prune(&self.datastore, unseen_since).await
+    }
+
+    async fn watched_discovery_identities(
+        &self,
+        scryer_user_id: &str,
+        movie_limit: usize,
+        min_finished_episodes: i64,
+        series_limit: usize,
+    ) -> AppResult<WatchedDiscoveryIdentities> {
+        watched_identities::for_discovery(
+            &self.datastore,
+            scryer_user_id,
+            movie_limit,
+            min_finished_episodes,
+            series_limit,
+        )
         .await
     }
 

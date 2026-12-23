@@ -299,13 +299,16 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     };
   }, []);
 
-  // The server leaves out the facets this user hid, so a change to them asks
-  // for a new home and grid.
-  const visibleFacetKey = visibleFacetIds.join(",");
+  // The server applies these saved choices itself, so a change to one asks for
+  // a new home and grid.
+  const viewerChoicesKey = JSON.stringify([
+    visibleFacetIds,
+    uiSettings.discoveryHideWatched,
+  ]);
   const homeInput = useMemo<DiscoveryHomeInput>(
     () => ({ ...DISCOVERY_HOME_INPUT, filters }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new input object is what reloads the home
-    [filters, visibleFacetKey],
+    [filters, viewerChoicesKey],
   );
 
   const refreshHome = useCallback(async () => {
@@ -335,7 +338,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
       userId,
       uiLanguage,
       authorizationSignature,
-      visibleFacetKey,
+      viewerChoicesKey,
       filters,
     );
     const store = cacheKey ? browserCacheStore() : null;
@@ -406,7 +409,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     homeInput,
     uiLanguage,
     userId,
-    visibleFacetKey,
+    viewerChoicesKey,
   ]);
 
   // Once the server has a dismissal, the kept home forgets the title too, so
@@ -418,7 +421,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
       userId,
       uiLanguage,
       authorizationSignature,
-      visibleFacetKey,
+      viewerChoicesKey,
       {},
     );
     if (!store || !cacheKey) return;
@@ -438,7 +441,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     hiddenKeys,
     uiLanguage,
     userId,
-    visibleFacetKey,
+    viewerChoicesKey,
   ]);
 
   const refresh = useCallback(async () => {
@@ -478,7 +481,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
           userId ?? null,
           uiLanguage,
           authorizationSignature,
-          visibleFacetKey,
+          viewerChoicesKey,
           sectionReload,
         ])}`;
   const sectionQueryKeyRef = useRef(sectionQueryKey);
@@ -624,12 +627,18 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
       change: Partial<
         Pick<
           typeof uiSettings,
-          "discoveryGridHideOwned" | "discoveryGridHideRequested"
+          | "discoveryGridHideOwned"
+          | "discoveryGridHideRequested"
+          | "discoveryHideWatched"
         >
       >,
     ) => {
       const previous = uiSettings;
-      setUiSettings({ ...uiSettings, ...change });
+      // The server reads this one itself, so the page may only reload for it
+      // once it is saved.
+      if (change.discoveryHideWatched === undefined) {
+        setUiSettings({ ...uiSettings, ...change });
+      }
       try {
         const result = await saveUiSettings((latest) => ({
           ...uiSettingsInputFromSettings(latest),
@@ -669,6 +678,16 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   const handleHideRequestedChange = useCallback(
     (discoveryGridHideRequested: boolean) =>
       void saveGridPreference({ discoveryGridHideRequested }),
+    [saveGridPreference],
+  );
+  const [savingHideWatched, setSavingHideWatched] = useState(false);
+  const handleHideWatchedChange = useCallback(
+    (discoveryHideWatched: boolean) => {
+      setSavingHideWatched(true);
+      void saveGridPreference({ discoveryHideWatched }).finally(() =>
+        setSavingHideWatched(false),
+      );
+    },
     [saveGridPreference],
   );
   const handleLoadMore = useCallback(() => {
@@ -961,6 +980,9 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
         hiddenKeys={hiddenKeys}
         onDismissItem={dismissItem}
         onShowHidden={() => setHiddenTitlesOpen(true)}
+        hideWatched={uiSettings.discoveryHideWatched}
+        hideWatchedDisabled={!uiSettingsLoaded || savingHideWatched}
+        onHideWatchedChange={handleHideWatchedChange}
         onLoadFeatured={loadFeatured}
       />
       <DiscoveryHiddenTitlesDialog
