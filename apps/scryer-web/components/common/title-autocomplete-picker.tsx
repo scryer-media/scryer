@@ -361,6 +361,10 @@ export function TitleAutocompletePicker({
                 }}
                 placeholder={placeholder ?? t("queue.assignTitlePlaceholder")}
                 aria-label={ariaLabel}
+                enterKeyHint="search"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 role="combobox"
                 aria-autocomplete="list"
                 aria-expanded={open}

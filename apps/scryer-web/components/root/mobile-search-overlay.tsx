@@ -1090,6 +1090,10 @@ export function MobileSearchOverlay({
           <Search className="h-[21px] w-[21px] shrink-0 text-[var(--scry-accent-ring)]" />
           <input
             type="search"
+            enterKeyHint="search"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             ref={setMobileSearchInputRef}
             value={globalSearch}
             onChange={(e) => setGlobalSearch(e.target.value)}

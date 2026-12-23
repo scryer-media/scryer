@@ -1522,6 +1522,10 @@ export const RootHeader = React.memo(function RootHeader({
                             <input
                               type="text"
                               id="global-search-input"
+                              enterKeyHint="search"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              spellCheck={false}
                               ref={globalSearchInputRef}
                               autoFocus
                               value={globalSearch}

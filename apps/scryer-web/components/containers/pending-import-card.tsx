@@ -721,6 +721,10 @@ export const PendingImportCard = React.memo(function PendingImportCard({
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <Input
                     id={`pending-import-search-query-${item.id}`}
+                    enterKeyHint="search"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     className="min-w-0 flex-1"
                     value={searchQuery}
                     onChange={(event) =>
@@ -734,6 +738,7 @@ export const PendingImportCard = React.memo(function PendingImportCard({
                       id={`pending-import-search-year-${item.id}`}
                       type="number"
                       inputMode="numeric"
+                      enterKeyHint="search"
                       min={1888}
                       max={2100}
                       className="w-28"
