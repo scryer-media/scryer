@@ -192,6 +192,28 @@ test("the remote follows a row or column before it takes a diagonal", () => {
   assert.equal(nextFocusIndex([], -1, "down"), null);
 });
 
+test("a wide row under a small button is in line, not a diagonal", () => {
+  const box = (left: number, top: number, w: number, h = 60): FocusBox => ({
+    left,
+    top,
+    right: left + w,
+    bottom: top + h,
+  });
+  // A menu item at the far left, two buttons, then a row as wide as the screen.
+  const boxes = [
+    box(0, 200, 80),
+    box(200, 100, 220),
+    box(440, 100, 300),
+    box(200, 300, 1600, 130),
+  ];
+  assert.equal(nextFocusIndex(boxes, 1, "down"), 3);
+  assert.equal(nextFocusIndex(boxes, 2, "down"), 3);
+  // Back up from the row: the first of the buttons over it.
+  assert.equal(nextFocusIndex(boxes, 3, "up"), 1);
+  assert.equal(nextFocusIndex(boxes, 2, "left"), 1);
+  assert.equal(nextFocusIndex(boxes, 3, "left"), 0);
+});
+
 test("setup moves a fresh root, keeps an operator's roots, and never drops one", () => {
   const fresh = [{ id: "a", path: "/data/movies", isDefault: true }];
   assert.deepEqual(rootsWithLibraryFolder(fresh, true, "/usb/Scryer/Movies"), [

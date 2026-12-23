@@ -331,9 +331,9 @@ const centre = (box: FocusBox) => ({
 
 /**
  * The box the remote moves to from `from`: the nearest one that lies in the
- * pressed direction, with distance across the direction counted double so a
- * row or column is followed before a diagonal is taken. Null when nothing
- * lies that way.
+ * pressed direction. A box in line with the start is taken before a diagonal
+ * one, whose distance across the direction is counted double. Null when
+ * nothing lies that way.
  */
 export function nextFocusIndex(
   boxes: readonly FocusBox[],
@@ -358,10 +358,13 @@ export function nextFocusIndex(
           : direction === "up"
             ? -dy
             : dy;
-    const across =
-      direction === "left" || direction === "right"
-        ? Math.abs(dy)
-        : Math.abs(dx);
+    // A box that lies squarely that way (it shares some of the start's width
+    // or height) is in line however wide it is; only the rest count sideways.
+    const sideways = direction === "left" || direction === "right";
+    const inLine = sideways
+      ? box.top < start.bottom && box.bottom > start.top
+      : box.left < start.right && box.right > start.left;
+    const across = inLine ? 0 : sideways ? Math.abs(dy) : Math.abs(dx);
     // Within a row or column the edges decide, so a wide neighbour counts.
     const beyond =
       direction === "left"
