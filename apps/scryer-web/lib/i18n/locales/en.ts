@@ -3458,6 +3458,14 @@ const en: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Episode was not found.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "An episode is required when testing a series or anime rule.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "The media types this rule is limited to cannot be read. Choose its media types before enabling it.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "The tags this rule is limited to cannot be read. Choose its tags before enabling it.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "This version of Scryer does not know when this rule is evaluated, so it cannot be enabled.",
+  "error.reason.RULE_FACET_INVALID":
+    "Choose only media types Scryer knows for this rule.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Failed to build rules engine.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3543,6 +3551,10 @@ const en: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Votes cannot be negative.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Info hash must be 40 hexadecimal digits or 32 base32 characters.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Choose only media types Scryer knows for this script.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "The media types this script is limited to cannot be read. Choose its media types before enabling it.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "The script schedule is invalid.",
   "error.reason.STANDBY_NOT_FOUND": "This saved candidate no longer exists.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -4005,6 +4017,10 @@ const en: LocaleDictionary = {
     "Default movie availability must be one of announced, in_cinemas or released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Delay profile id is required.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "The media types this delay profile is limited to cannot be read. Choose its media types before enabling it.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Choose only media types Scryer knows for this delay profile.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "A delay profile names an unknown library.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8086,6 +8102,10 @@ const en: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Discard current rule edits?",
   "settings.ruleConfirmDiscardDescription":
     "Your current rule edits will be lost.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "uses retired input.release.guide_facts; update the rule source before enabling it",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer turned this rule off for a reason this version does not know.",
   "settings.ruleDescription": "Description",
   "settings.ruleRegoSource": "Rego Source",
   "settings.ruleAppliedFacets": "Applied Facets",

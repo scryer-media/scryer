@@ -2656,6 +2656,13 @@ const zh_CN: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "找不到该集。",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "测试剧集或动漫规则时必须选择集数。",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "无法读取此规则所限定的媒体类型。请先选择其媒体类型，再启用规则。",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "无法读取此规则所限定的标签。请先选择其标签，再启用规则。",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "此版本的 Scryer 不知道何时评估此规则，因此无法启用。",
+  "error.reason.RULE_FACET_INVALID": "请仅为此规则选择 Scryer 支持的媒体类型。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "无法创建规则引擎。",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
     "索引器语言过多，无法进行评分预览。",
@@ -2730,6 +2737,10 @@ const zh_CN: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票数不能为负数。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "信息哈希必须是 40 位十六进制数字或 32 个 base32 字符。",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "请仅为此脚本选择 Scryer 支持的媒体类型。",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "无法读取此脚本所限定的媒体类型。请先选择其媒体类型，再启用脚本。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "脚本计划无效。",
   "error.reason.STANDBY_NOT_FOUND": "此已保存的候选版本已不存在。",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -6647,6 +6658,10 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "默认电影可用性必须是 announced、in_cinemas 或 released 之一。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED": "延迟配置文件 ID 为必填。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "无法读取此延迟配置文件所限定的媒体类型。请先选择其媒体类型，再启用配置文件。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "请仅为此延迟配置文件选择 Scryer 支持的媒体类型。",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "某个延迟配置文件指定了不明的媒体库。",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND": "找不到延迟配置文件。",
@@ -7957,6 +7972,10 @@ const zh_CN: LocaleDictionary = {
   "settings.ruleApplyTemplate": "套用模板",
   "settings.ruleConfirmDiscardTitle": "放弃当前的规则编辑？",
   "settings.ruleConfirmDiscardDescription": "您当前的规则编辑内容将会遗失。",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "使用了已淘汰的 input.release.guide_facts；启用前请更新规则源代码",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer 因此版本无法识别的原因停用了此规则。",
   "settings.ruleDescription": "描述",
   "settings.ruleRegoSource": "Rego 源码",
   "settings.ruleAppliedFacets": "适用类型",

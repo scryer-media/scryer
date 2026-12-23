@@ -3487,6 +3487,14 @@ const sv: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Avsnittet hittades inte.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Ett avsnitt krävs när en serie- eller animeregel testas.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Medietyperna som den här regeln är begränsad till kan inte läsas. Välj regelns medietyper innan du aktiverar den.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Taggarna som den här regeln är begränsad till kan inte läsas. Välj regelns taggar innan du aktiverar den.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Den här versionen av Scryer vet inte när den här regeln utvärderas, så den kan inte aktiveras.",
+  "error.reason.RULE_FACET_INVALID":
+    "Välj bara medietyper som Scryer känner till för den här regeln.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Det gick inte att bygga regelmotorn.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3575,6 +3583,10 @@ const sv: LocaleDictionary = {
     "Antalet röster kan inte vara negativt.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Infohash måste vara 40 hexadecimala siffror eller 32 base32-tecken.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Välj bara medietyper som Scryer känner till för det här skriptet.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Medietyperna som det här skriptet är begränsat till kan inte läsas. Välj skriptets medietyper innan du aktiverar det.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Skriptets schema är ogiltigt.",
   "error.reason.STANDBY_NOT_FOUND":
     "Den här sparade kandidaten finns inte längre.",
@@ -4043,6 +4055,10 @@ const sv: LocaleDictionary = {
     "Standardtillgänglighet för filmer måste vara announced, in_cinemas eller released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Fördröjningsprofilens ID krävs.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Medietyperna som den här fördröjningsprofilen är begränsad till kan inte läsas. Välj profilens medietyper innan du aktiverar den.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Välj bara medietyper som Scryer känner till för den här fördröjningsprofilen.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "En fördröjningsprofil anger ett okänt bibliotek.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8243,6 +8259,10 @@ const sv: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Ignorera aktuella ändringar i regeln?",
   "settings.ruleConfirmDiscardDescription":
     "Dina aktuella ändringar i regeln går förlorade.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "använder det utfasade fältet input.release.guide_facts; uppdatera regelns källkod innan du aktiverar den",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer stängde av den här regeln av en orsak som den här versionen inte känner till.",
   "settings.ruleDescription": "Beskrivning",
   "settings.ruleRegoSource": "Rego-källkod",
   "settings.ruleAppliedFacets": "Tillämpade fasetter",

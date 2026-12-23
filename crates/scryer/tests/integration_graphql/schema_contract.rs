@@ -2179,9 +2179,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // DiscoveryRankComponentPayload, DiscoveryRankComponentKindValue,
     // DiscoveryRankComponentSourceValue and DiscoveryTopReasonValue: 1410.
     // Typed anime settings add AnimeMediaTypeValue and AnimeStatusValue: 1412.
+    // A typed reason for a turned-off rule adds RuleDisabledReasonValue: 1413.
     assert_eq!(
         public_types.len(),
-        1412,
+        1413,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2498,7 +2499,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"DiscoveryTopReasonValue"));
     // AnimeMediaTypeValue and AnimeStatusValue: 331->333.
     assert!(public_type_names.contains(&"AnimeStatusValue"));
-    assert_eq!(kind_count("ENUM"), 333);
+    // A typed reason for a turned-off rule adds RuleDisabledReasonValue:
+    // 333->334.
+    assert!(public_type_names.contains(&"RuleDisabledReasonValue"));
+    assert_eq!(kind_count("ENUM"), 334);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

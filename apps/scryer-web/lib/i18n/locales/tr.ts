@@ -3440,6 +3440,14 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Bölüm bulunamadı.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Bir dizi veya anime kuralı test edilirken bölüm gerekli.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Bu kuralın sınırlandırıldığı medya türleri okunamıyor. Kuralı etkinleştirmeden önce medya türlerini seçin.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Bu kuralın sınırlandırıldığı etiketler okunamıyor. Kuralı etkinleştirmeden önce etiketlerini seçin.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Bu Scryer sürümü bu kuralın ne zaman değerlendirildiğini bilmiyor, bu yüzden kural etkinleştirilemiyor.",
+  "error.reason.RULE_FACET_INVALID":
+    "Bu kural için yalnızca Scryer'ın tanıdığı medya türlerini seçin.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "Kural motoru oluşturulamadı.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
     "İndeksleyici dilleri bir puanlama önizlemesi için çok büyük.",
@@ -3526,6 +3534,10 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Oy sayısı negatif olamaz.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Bilgi karması 40 onaltılık basamak veya 32 base32 karakteri olmalıdır.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Bu betik için yalnızca Scryer'ın tanıdığı medya türlerini seçin.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Bu betiğin sınırlandırıldığı medya türleri okunamıyor. Betiği etkinleştirmeden önce medya türlerini seçin.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Betik zamanlaması geçersiz.",
   "error.reason.STANDBY_NOT_FOUND": "Bu kayıtlı aday artık yok.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -3979,6 +3991,10 @@ const tr: LocaleDictionary = {
     "Varsayılan film kullanılabilirliği announced, in_cinemas veya released değerlerinden biri olmalıdır.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Gecikme profili kimliği gerekli.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Bu gecikme profilinin sınırlandırıldığı medya türleri okunamıyor. Profili etkinleştirmeden önce medya türlerini seçin.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Bu gecikme profili için yalnızca Scryer'ın tanıdığı medya türlerini seçin.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Bir gecikme profili bilinmeyen bir kitaplığı belirtiyor.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8094,6 +8110,10 @@ const tr: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Geçerli kural düzenlemeleri atılsın mı?",
   "settings.ruleConfirmDiscardDescription":
     "Geçerli kural düzenlemeleriniz kaybolacak.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "kullanımdan kaldırılmış input.release.guide_facts alanını kullanıyor; etkinleştirmeden önce kuralın kaynak kodunu güncelleyin",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer bu kuralı, bu sürümün tanımadığı bir nedenle kapattı.",
   "settings.ruleDescription": "Açıklama",
   "settings.ruleRegoSource": "Rego kaynağı",
   "settings.ruleAppliedFacets": "Uygulanan medya türleri",

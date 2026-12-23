@@ -2845,6 +2845,10 @@ const ru: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Отменить текущие изменения правила?",
   "settings.ruleConfirmDiscardDescription":
     "Все внесённые изменения будут потеряны.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "использует выведенное из эксплуатации поле input.release.guide_facts; обновите исходный код правила перед включением",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer отключил это правило по причине, неизвестной этой версии.",
   "settings.ruleDescription": "Описание",
   "settings.ruleRegoSource": "Исходный код Rego",
   "settings.ruleAppliedFacets": "Применяемые категории",
@@ -10716,6 +10720,14 @@ const ru: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Эпизод не найден.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Для проверки правила сериала или аниме необходимо указать эпизод.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Не удаётся прочитать типы медиа, которыми ограничено это правило. Выберите его типы медиа, прежде чем включать правило.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Не удаётся прочитать теги, которыми ограничено это правило. Выберите его теги, прежде чем включать правило.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Эта версия Scryer не знает, когда применяется это правило, поэтому включить его нельзя.",
+  "error.reason.RULE_FACET_INVALID":
+    "Выберите для этого правила только типы медиа, известные Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Не удалось создать движок правил.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -10807,6 +10819,10 @@ const ru: LocaleDictionary = {
     "Количество голосов не может быть отрицательным.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Инфохеш должен состоять из 40 шестнадцатеричных цифр или 32 символов base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Выберите для этого скрипта только типы медиа, известные Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Не удаётся прочитать типы медиа, которыми ограничен этот скрипт. Выберите его типы медиа, прежде чем включать скрипт.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Недопустимое расписание скрипта.",
   "error.reason.SECURITY_ACCOUNT_NO_PASSWORD_SET":
     "Для учётной записи не установлен пароль.",
@@ -11261,6 +11277,10 @@ const ru: LocaleDictionary = {
     "Доступность фильмов по умолчанию должна быть одним из значений: announced, in_cinemas или released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Необходим идентификатор профиля задержки.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Не удаётся прочитать типы медиа, которыми ограничен этот профиль задержки. Выберите его типы медиа, прежде чем включать профиль.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Выберите для этого профиля задержки только типы медиа, известные Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Профиль задержки ссылается на неизвестную библиотеку.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":

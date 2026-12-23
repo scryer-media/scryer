@@ -2961,6 +2961,14 @@ const ko: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "에피소드를 찾을 수 없습니다.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "시리즈나 애니메이션 규칙을 테스트할 때는 에피소드가 필요합니다.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "이 규칙이 제한된 미디어 유형을 읽을 수 없습니다. 활성화하기 전에 미디어 유형을 선택하세요.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "이 규칙이 제한된 태그를 읽을 수 없습니다. 활성화하기 전에 태그를 선택하세요.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "이 버전의 Scryer는 이 규칙을 언제 평가하는지 알 수 없어 활성화할 수 없습니다.",
+  "error.reason.RULE_FACET_INVALID":
+    "이 규칙에는 Scryer가 인식하는 미디어 유형만 선택하세요.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "규칙 엔진을 빌드하지 못했습니다.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3046,6 +3054,10 @@ const ko: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "투표 수는 음수일 수 없습니다.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "인포 해시는 16진수 40자리 또는 base32 문자 32자여야 합니다.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "이 스크립트에는 Scryer가 인식하는 미디어 유형만 선택하세요.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "이 스크립트가 제한된 미디어 유형을 읽을 수 없습니다. 활성화하기 전에 미디어 유형을 선택하세요.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "스크립트 일정이 올바르지 않습니다.",
   "error.reason.STANDBY_NOT_FOUND":
     "이 저장된 후보는 더 이상 존재하지 않습니다.",
@@ -6929,6 +6941,10 @@ const ko: LocaleDictionary = {
     "영화 기본 가용성은 announced, in_cinemas, released 중 하나여야 합니다.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "지연 프로필 ID가 필요합니다.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "이 지연 프로필이 제한된 미디어 유형을 읽을 수 없습니다. 활성화하기 전에 미디어 유형을 선택하세요.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "이 지연 프로필에는 Scryer가 인식하는 미디어 유형만 선택하세요.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "지연 프로필이 알 수 없는 라이브러리를 지정합니다.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8345,6 +8361,10 @@ const ko: LocaleDictionary = {
   "settings.ruleApplyTemplate": "템플릿 적용",
   "settings.ruleConfirmDiscardTitle": "현재 규칙 편집 내용을 버릴까요?",
   "settings.ruleConfirmDiscardDescription": "현재 규칙 편집 내용이 사라집니다.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "폐기된 input.release.guide_facts 필드를 사용합니다. 활성화하기 전에 규칙 소스를 업데이트하세요",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "이 버전이 인식하지 못하는 이유로 Scryer가 이 규칙을 비활성화했습니다.",
   "settings.ruleDescription": "설명",
   "settings.ruleRegoSource": "Rego 소스",
   "settings.ruleAppliedFacets": "적용 유형",

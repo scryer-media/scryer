@@ -1,5 +1,5 @@
 use super::*;
-use scryer_domain::MonitorType;
+use scryer_domain::{MonitorType, StoredFacets};
 
 #[path = "title_tag_recovery_tests.rs"]
 mod title_tag_recovery_tests;
@@ -2522,12 +2522,145 @@ fn tagged_delay_profile(tags: Vec<String>) -> crate::DelayProfile {
         enable_usenet: true,
         enable_torrent: true,
         bypass_if_highest_quality: false,
-        applies_to_facets: Vec::new(),
+        applies_to_facets: StoredFacets::default(),
         tags,
         library_ids: Vec::new(),
         priority: 0,
         enabled: true,
     }
+}
+
+#[tokio::test]
+async fn a_delay_profile_naming_an_unknown_facet_is_refused() {
+    let (app, user) = bootstrap();
+    for facets in [vec!["unknown"], vec!["movie", "unknown"], vec![""]] {
+        let mut profile = tagged_delay_profile(Vec::new());
+        profile.applies_to_facets = StoredFacets::read(facets);
+        assert_refused(
+            app.upsert_delay_profile(&user, profile).await,
+            crate::DelayProfileRefusal::FacetInvalid,
+        );
+    }
+    assert!(app.get_delay_profiles(&user).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn editing_a_delay_profile_with_unreadable_facets_never_applies_it_to_every_facet() {
+    let (app, user) = bootstrap();
+    let mut unreadable = tagged_delay_profile(Vec::new());
+    unreadable.applies_to_facets = StoredFacets::read(["unknown"]);
+    app.services
+        .config
+        .delay_profiles
+        .save_many(vec![unreadable])
+        .await
+        .expect("fixture profile is stored");
+    let stored = async |id: &str| {
+        let profiles = app.get_delay_profiles(&user).await.unwrap();
+        profiles.into_iter().find(|it| it.id == id).unwrap()
+    };
+
+    // Another profile can still be edited.
+    let mut other = tagged_delay_profile(Vec::new());
+    other.id = "profile-two".to_string();
+    app.upsert_delay_profile(&user, other)
+        .await
+        .expect("another profile saves");
+    assert!(stored("profile-two").await.applies_to_facets.is_empty());
+
+    // Clients see no facets and send none back.
+    let mut edit = tagged_delay_profile(Vec::new());
+    assert_refused(
+        app.upsert_delay_profile(&user, edit.clone()).await,
+        crate::DelayProfileRefusal::FacetsUnreadable,
+    );
+    edit.enabled = false;
+    edit.name = "Renamed".to_string();
+    app.upsert_delay_profile(&user, edit.clone())
+        .await
+        .expect("the profile can be edited while off");
+    let kept = stored("profile-one").await;
+    assert_eq!(kept.name, "Renamed");
+    assert_eq!(
+        kept.applies_to_facets.to_strings(),
+        vec!["unknown".to_string()]
+    );
+
+    // Choosing facets makes it a normal profile again.
+    edit.enabled = true;
+    edit.applies_to_facets = StoredFacets::read(["movie"]);
+    app.upsert_delay_profile(&user, edit)
+        .await
+        .expect("a profile with chosen facets saves");
+    let chosen = stored("profile-one").await;
+    assert!(chosen.enabled);
+    assert_eq!(
+        chosen.applies_to_facets.to_strings(),
+        vec!["movie".to_string()]
+    );
+}
+
+#[tokio::test]
+async fn an_edit_that_does_not_choose_facets_keeps_the_ones_this_build_cannot_read() {
+    let (app, user) = bootstrap();
+    let edited = async |stored: &[&str], enabled: bool, submitted: &[&str], on: bool| {
+        let mut profile = tagged_delay_profile(Vec::new());
+        profile.applies_to_facets = StoredFacets::read(stored.iter().copied());
+        profile.enabled = enabled;
+        app.services
+            .config
+            .delay_profiles
+            .save_many(vec![profile.clone()])
+            .await
+            .expect("fixture profile is stored");
+        profile.name = "Renamed".to_string();
+        profile.applies_to_facets = StoredFacets::read(submitted.iter().copied());
+        profile.enabled = on;
+        app.upsert_delay_profile(&user, profile)
+            .await
+            .expect("the edit saves");
+        let saved = app.get_delay_profiles(&user).await.unwrap().remove(0);
+        assert_eq!(saved.name, "Renamed");
+        (saved.applies_to_facets.to_strings(), saved.enabled)
+    };
+    let names = |facets: &[&str]| {
+        facets
+            .iter()
+            .map(|it| (*it).to_string())
+            .collect::<Vec<_>>()
+    };
+    // The known facets come back as shown: nothing was chosen.
+    assert_eq!(
+        edited(&["unknown", "movie"], true, &["movie"], true).await,
+        (names(&["unknown", "movie"]), true)
+    );
+    // Another choice replaces the list.
+    assert_eq!(
+        edited(&["unknown", "movie"], true, &["movie", "anime"], true).await,
+        (names(&["movie", "anime"]), true)
+    );
+    // An unreadable profile is shown as off. Sending that back is not the
+    // operator turning it off.
+    assert_eq!(
+        edited(&["unknown"], true, &[], false).await,
+        (names(&["unknown"]), true)
+    );
+    assert_eq!(
+        edited(&["unknown"], false, &[], false).await,
+        (names(&["unknown"]), false)
+    );
+    assert_eq!(
+        edited(&["unknown"], true, &["movie"], false).await,
+        (names(&["movie"]), false)
+    );
+}
+
+fn assert_refused(
+    result: crate::AppResult<crate::DelayProfile>,
+    refusal: crate::DelayProfileRefusal,
+) {
+    let error = result.expect_err("the profile is refused");
+    assert_eq!(error.reason(), Some(refusal.code()));
 }
 
 async fn stored_title_tags(app: &AppUseCase, title_id: &str) -> Vec<String> {
@@ -3163,13 +3296,14 @@ fn fixture_rule_set(id: &str, rego_source: &str) -> scryer_domain::RuleSet {
         exclusive_group: None,
         disabled_reason_code: None,
         disabled_reason: None,
-        applied_facets: Vec::new(),
+        applied_facets: Default::default(),
         created_at: now,
         updated_at: now,
         is_managed: false,
         managed_key: None,
         managed_tag_filter: None,
-        facet_scope: Vec::new(),
+        facet_scope: Default::default(),
+        unreadable: Default::default(),
     }
 }
 

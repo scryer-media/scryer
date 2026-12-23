@@ -3487,6 +3487,14 @@ const uk: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Епізод не знайдено.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Під час перевірки правила для серіалів чи аніме потрібен епізод.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Не вдається прочитати типи медіа, якими обмежено це правило. Виберіть його типи медіа, перш ніж вмикати правило.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Не вдається прочитати мітки, якими обмежено це правило. Виберіть його мітки, перш ніж вмикати правило.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Ця версія Scryer не знає, коли оцінюється це правило, тому його не можна ввімкнути.",
+  "error.reason.RULE_FACET_INVALID":
+    "Виберіть для цього правила лише типи медіа, відомі Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Не вдалося побудувати рушій правил.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3575,6 +3583,10 @@ const uk: LocaleDictionary = {
     "Кількість голосів не може бути від'ємною.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Інфохеш має складатися з 40 шістнадцяткових цифр або 32 символів base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Виберіть для цього скрипту лише типи медіа, відомі Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Не вдається прочитати типи медіа, якими обмежено цей скрипт. Виберіть його типи медіа, перш ніж вмикати скрипт.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Розклад скрипту недійсний.",
   "error.reason.STANDBY_NOT_FOUND":
     "Цього збереженого кандидата більше не існує.",
@@ -4040,6 +4052,10 @@ const uk: LocaleDictionary = {
     "Типова доступність фільмів має бути одним зі значень announced, in_cinemas або released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Потрібен ID профілю затримки.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Не вдається прочитати типи медіа, якими обмежено цей профіль затримки. Виберіть його типи медіа, перш ніж вмикати профіль.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Виберіть для цього профілю затримки лише типи медіа, відомі Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Профіль затримки вказує невідому бібліотеку.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8238,6 +8254,10 @@ const uk: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Скасувати поточні зміни правила?",
   "settings.ruleConfirmDiscardDescription":
     "Поточні зміни правила буде втрачено.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "використовує застаріле поле input.release.guide_facts; оновіть вихідний код правила перед увімкненням",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer вимкнув це правило з причини, невідомої цій версії.",
   "settings.ruleDescription": "Опис",
   "settings.ruleRegoSource": "Код Rego",
   "settings.ruleAppliedFacets": "Застосовні типи медіа",

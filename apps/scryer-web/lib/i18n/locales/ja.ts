@@ -3011,6 +3011,14 @@ const ja: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "エピソードが見つかりませんでした。",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "シリーズまたはアニメのルールをテストするにはエピソードが必要です。",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "このルールの対象となるメディアタイプを読み取れません。有効にする前に、メディアタイプを選択してください。",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "このルールの対象となるタグを読み取れません。有効にする前に、タグを選択してください。",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "このバージョンの Scryer では、このルールをいつ評価するかを判別できないため、有効にできません。",
+  "error.reason.RULE_FACET_INVALID":
+    "このルールには、Scryer が認識できるメディアタイプのみを選択してください。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "ルールエンジンの構築に失敗しました。",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3099,6 +3107,10 @@ const ja: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "投票数は負の値にできません。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "infohash は 16 進数 40 桁または base32 で 32 文字である必要があります。",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "このスクリプトには、Scryer が認識できるメディアタイプのみを選択してください。",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "このスクリプトの対象となるメディアタイプを読み取れません。有効にする前に、メディアタイプを選択してください。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "スクリプトのスケジュールが無効です。",
   "error.reason.STANDBY_NOT_FOUND": "この保存済み候補はもう存在しません。",
@@ -7066,6 +7078,10 @@ const ja: LocaleDictionary = {
     "映画の既定の利用可能性は announced、in_cinemas、released のいずれかにする必要があります。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "遅延プロファイル ID は必須です。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "この遅延プロファイルの対象となるメディアタイプを読み取れません。有効にする前に、メディアタイプを選択してください。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "この遅延プロファイルには、Scryer が認識できるメディアタイプのみを選択してください。",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "遅延プロファイルが不明なライブラリを指定しています。",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8518,6 +8534,10 @@ const ja: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "現在のルールの編集を破棄しますか？",
   "settings.ruleConfirmDiscardDescription":
     "現在のルールの編集内容は失われます。",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "廃止された input.release.guide_facts を使用しています。有効にする前にルールのソースを更新してください",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "このバージョンでは認識できない理由により、Scryer がこのルールを無効にしました。",
   "settings.ruleDescription": "説明",
   "settings.ruleRegoSource": "Regoソース",
   "settings.ruleAppliedFacets": "適用タイプ",

@@ -297,12 +297,18 @@ impl crate::SubtitleProviderConfigRepository for StubSubtitleProviderConfigRepo 
         &self,
         update: crate::SubtitleProviderConfigUpdate,
     ) -> AppResult<SubtitleProviderConfig> {
-        let configs = self.configs.lock().await;
-        configs
-            .iter()
+        let mut configs = self.configs.lock().await;
+        let config = configs
+            .iter_mut()
             .find(|config| config.id == update.id)
-            .cloned()
-            .ok_or_else(|| AppError::NotFound(format!("subtitle provider config {}", update.id)))
+            .ok_or_else(|| AppError::NotFound(format!("subtitle provider config {}", update.id)))?;
+        if let Some(name) = update.name {
+            config.name = name;
+        }
+        if let Some(enabled_facets) = update.enabled_facets {
+            config.enabled_facets = enabled_facets;
+        }
+        Ok(config.clone())
     }
 
     async fn delete(&self, id: &str) -> AppResult<()> {
@@ -678,11 +684,7 @@ fn stub_provider_config() -> SubtitleProviderConfig {
         name: "Stub subtitles".to_string(),
         provider_type: STUB_PROVIDER_TYPE.to_string(),
         config_json: "{}".to_string(),
-        enabled_facets: vec![
-            "movie".to_string(),
-            "series".to_string(),
-            "anime".to_string(),
-        ],
+        enabled_facets: scryer_domain::StoredFacets::read(["movie", "series", "anime"]),
         is_enabled: true,
         last_health_status: None,
         last_error: None,
@@ -2632,6 +2634,39 @@ async fn subtitle_batch_periodic_unavailable_provider_stops_before_library_walk(
     );
 }
 
+/// The provider form always sends the facets it was shown.
+#[tokio::test]
+async fn renaming_a_subtitle_provider_keeps_the_facets_this_build_does_not_know() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let stored = ["unknown", "movie"];
+    let mut config = stub_provider_config();
+    config.enabled_facets = scryer_domain::StoredFacets::read(stored);
+    let id = config.id.clone();
+    let configs = Arc::new(StubSubtitleProviderConfigRepo::with_configs(vec![config]));
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_subtitle_provider_configs(configs.clone()));
+    for (submitted, kept) in [
+        (vec!["movie"], &stored[..]),
+        (vec!["movie", "anime"], &["movie", "anime"]),
+    ] {
+        let saved = app
+            .update_subtitle_provider_config(
+                &fixture.admin,
+                crate::SubtitleProviderConfigUpdate {
+                    id: id.clone(),
+                    name: Some("Renamed".to_string()),
+                    enabled_facets: Some(scryer_domain::StoredFacets::read(submitted)),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(saved.name, "Renamed");
+        assert_eq!(saved.enabled_facets.to_strings(), kept);
+    }
+}
+
 #[tokio::test]
 async fn subtitle_batch_reloads_provider_facets_between_files() {
     let (mut fixture, title_id, episodes) = seed_subtitle_batch().await;
@@ -2690,7 +2725,7 @@ async fn subtitle_batch_reloads_provider_facets_between_files() {
     })
     .await
     .expect("first file should finish");
-    configs.configs.lock().await[0].enabled_facets = vec!["movie".into()];
+    configs.configs.lock().await[0].enabled_facets = scryer_domain::StoredFacets::read(["movie"]);
     drop(guard);
     let done = wait_subtitle_batch(&mut events, &run.id).await;
     let summary: serde_json::Value =

@@ -4042,6 +4042,7 @@ export const delayProfilesQuery = `query DelayProfiles {
     bypassScoreThreshold
     bypassIfHighestQuality
     appliesToFacets
+    facetsUnreadable
     tags
     libraryIds
     priority
@@ -4902,6 +4903,7 @@ export const ruleSetsQuery = `query RuleSets {
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
     isManaged
@@ -4922,8 +4924,10 @@ export const ruleSetQuery = `query RuleSet($id: ID!) {
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
+    facetsUnreadable
     isManaged
     managedKey
     managedTagFilter
@@ -5866,6 +5870,7 @@ export const POST_PROCESSING_SCRIPT_FIELDS = `
     scriptType
     scriptContent
     appliedFacets
+    facetsUnreadable
     executionMode
     timeoutSecs
     priority

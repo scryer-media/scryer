@@ -3490,6 +3490,14 @@ const fi: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Jaksoa ei löytynyt.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Sarja- tai animesääntöä testattaessa vaaditaan jakso.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Mediatyyppejä, joihin tämä sääntö on rajattu, ei voi lukea. Valitse säännön mediatyypit ennen kuin otat sen käyttöön.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Tunnisteita, joihin tämä sääntö on rajattu, ei voi lukea. Valitse säännön tunnisteet ennen kuin otat sen käyttöön.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Tämä Scryerin versio ei tiedä, milloin tämä sääntö arvioidaan, joten sitä ei voi ottaa käyttöön.",
+  "error.reason.RULE_FACET_INVALID":
+    "Valitse tälle säännölle vain mediatyyppejä, jotka Scryer tuntee.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Sääntömoottorin rakentaminen epäonnistui.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3578,6 +3586,10 @@ const fi: LocaleDictionary = {
     "Äänet eivät voi olla negatiivisia.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Infohashin on oltava 40 heksadesimaalimerkkiä tai 32 base32-merkkiä.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Valitse tälle skriptille vain mediatyyppejä, jotka Scryer tuntee.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Mediatyyppejä, joihin tämä skripti on rajattu, ei voi lukea. Valitse skriptin mediatyypit ennen kuin otat sen käyttöön.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Skriptin aikataulu on virheellinen.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -4047,6 +4059,10 @@ const fi: LocaleDictionary = {
     "Elokuvien oletussaatavuuden on oltava announced, in_cinemas tai released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Viiveprofiilin tunniste vaaditaan.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Mediatyyppejä, joihin tämä viiveprofiili on rajattu, ei voi lukea. Valitse profiilin mediatyypit ennen kuin otat sen käyttöön.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Valitse tälle viiveprofiilille vain mediatyyppejä, jotka Scryer tuntee.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Viiveprofiili nimeää tuntemattoman kirjaston.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8208,6 +8224,10 @@ const fi: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Hylätäänkö säännön muutokset?",
   "settings.ruleConfirmDiscardDescription":
     "Säännön nykyiset muutokset menetetään.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "käyttää poistunutta kenttää input.release.guide_facts; päivitä säännön lähdekoodi ennen käyttöönottoa",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer poisti tämän säännön käytöstä syystä, jota tämä versio ei tunne.",
   "settings.ruleDescription": "Kuvaus",
   "settings.ruleRegoSource": "Rego-lähdekoodi",
   "settings.ruleAppliedFacets": "Koskee mediatyyppejä",

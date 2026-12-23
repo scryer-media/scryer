@@ -181,7 +181,8 @@ pub(crate) fn baseline_rule_sets() -> Vec<RuleSet> {
                 is_managed: false,
                 managed_key: None,
                 managed_tag_filter: None,
-                facet_scope: Vec::new(),
+                facet_scope: Default::default(),
+                unreadable: Default::default(),
             }
         })
         .collect()
@@ -272,7 +273,7 @@ mod tests {
         original.rego_source = scryer_rules::rewrite_package_declaration(legacy, id);
         original.enabled = false;
         original.priority = 37;
-        original.applied_facets = vec![MediaFacet::Series];
+        original.applied_facets = [MediaFacet::Series].into_iter().collect();
         let mut installation = scryer_domain::RulePackInstallation {
             pack_id: BUILTIN_TRASH_PACK_ID.into(),
             name: pack.registry.name.clone(),

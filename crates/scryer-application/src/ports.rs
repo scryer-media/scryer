@@ -15333,7 +15333,7 @@ pub trait PostProcessingScriptRepository: Send + Sync {
     /// scripts never run on import.
     async fn list_enabled_for_facet(
         &self,
-        facet: &str,
+        facet: &scryer_domain::MediaFacet,
     ) -> AppResult<Vec<scryer_domain::PostProcessingScript>>;
     /// Enabled scripts started by their own schedule.
     async fn list_enabled_scheduled(&self) -> AppResult<Vec<scryer_domain::PostProcessingScript>>;

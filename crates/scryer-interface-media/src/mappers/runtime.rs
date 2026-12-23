@@ -153,19 +153,27 @@ pub fn from_application_upgrade_status(
 
 pub fn from_rule_set(rs: RuleSet) -> RuleSetPayload {
     RuleSetPayload {
+        facets_unreadable: rs.facets_unreadable(),
         id: rs.id.into(),
         name: rs.name,
         description: rs.description,
         rego_source: scryer_rules::strip_editor_source(&rs.rego_source),
         enabled: rs.enabled,
         priority: rs.priority,
-        evaluation_phase: rs.evaluation_phase.as_storage_str().to_string(),
+        evaluation_phase: rs
+            .unreadable
+            .evaluation_phase
+            .unwrap_or_else(|| rs.evaluation_phase.as_storage_str().to_string()),
         disabled_reason: rs.disabled_reason,
+        disabled_reason_code: rs
+            .disabled_reason_code
+            .as_ref()
+            .map(RuleDisabledReasonValue::from_domain),
         exclusive_group: rs.exclusive_group,
         applied_facets: rs
             .applied_facets
-            .iter()
-            .map(|f| format!("{:?}", f).to_lowercase())
+            .known()
+            .map(|facet| facet.as_str().to_string())
             .collect(),
         is_managed: rs.is_managed,
         managed_key: rs.managed_key,
@@ -529,17 +537,24 @@ pub fn from_pending_release(pr: PendingRelease) -> PendingReleasePayload {
 }
 
 pub fn from_pp_script(s: scryer_domain::PostProcessingScript) -> PostProcessingScriptPayload {
+    let enabled = s.is_effective();
+    let facets_unreadable = s.facets_unreadable();
     PostProcessingScriptPayload {
         id: s.id.into(),
         name: s.name,
         description: s.description,
         script_type: s.script_type.as_str().to_string(),
         script_content: s.script_content,
-        applied_facets: s.applied_facets,
+        enabled,
+        facets_unreadable,
+        applied_facets: if facets_unreadable {
+            Vec::new()
+        } else {
+            s.applied_facets.to_strings()
+        },
         execution_mode: s.execution_mode.into(),
         timeout_secs: s.timeout_secs as i32,
         priority: s.priority,
-        enabled: s.enabled,
         debug: s.debug,
         language: s.language.into(),
         trigger: s.trigger.into(),

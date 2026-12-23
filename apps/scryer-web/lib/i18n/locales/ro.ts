@@ -3540,6 +3540,14 @@ const ro: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Episodul nu a fost găsit.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Este necesar un episod când se testează o regulă de serial sau anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Tipurile media la care este limitată această regulă nu pot fi citite. Alegeți tipurile ei media înainte de a o activa.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Etichetele la care este limitată această regulă nu pot fi citite. Alegeți etichetele ei înainte de a o activa.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Această versiune de Scryer nu știe când este evaluată această regulă, așa că nu poate fi activată.",
+  "error.reason.RULE_FACET_INVALID":
+    "Alegeți pentru această regulă doar tipuri media cunoscute de Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Motorul de reguli nu a putut fi construit.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3629,6 +3637,10 @@ const ro: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Voturile nu pot fi negative.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Info hash-ul trebuie să aibă 40 de cifre hexazecimale sau 32 de caractere base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Alegeți pentru acest script doar tipuri media cunoscute de Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Tipurile media la care este limitat acest script nu pot fi citite. Alegeți tipurile lui media înainte de a-l activa.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Programul scriptului nu este valid.",
   "error.reason.STANDBY_NOT_FOUND": "Acest candidat salvat nu mai există.",
@@ -4100,6 +4112,10 @@ const ro: LocaleDictionary = {
     "Disponibilitatea implicită a filmelor trebuie să fie una dintre announced, in_cinemas sau released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Id-ul profilului de întârziere este obligatoriu.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Tipurile media la care este limitat acest profil de întârziere nu pot fi citite. Alegeți tipurile lui media înainte de a-l activa.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Alegeți pentru acest profil de întârziere doar tipuri media cunoscute de Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Un profil de întârziere numește o bibliotecă necunoscută.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8384,6 +8400,10 @@ const ro: LocaleDictionary = {
     "Renunțați la modificările curente ale regulii?",
   "settings.ruleConfirmDiscardDescription":
     "Modificările curente ale regulii se vor pierde.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "folosește câmpul retras input.release.guide_facts; actualizează codul sursă al regulii înainte de a o activa",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer a dezactivat această regulă dintr-un motiv pe care această versiune nu îl cunoaște.",
   "settings.ruleDescription": "Descriere",
   "settings.ruleRegoSource": "Sursă Rego",
   "settings.ruleAppliedFacets": "Tipuri media vizate",

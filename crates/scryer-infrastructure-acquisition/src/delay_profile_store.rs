@@ -3,6 +3,7 @@ use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, DelayProfile, DelayProfileRepository, PreferredProtocol,
 };
+use scryer_domain::{StoredFacet, StoredFacets};
 
 use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 
@@ -94,7 +95,7 @@ impl DelayProfileRepository for DelayProfileStore {
                 continue;
             };
             match row.opt_i64("set_kind")? {
-                Some(0) => profile.applies_to_facets.push(value),
+                Some(0) => profile.applies_to_facets.push(StoredFacet::read(value)),
                 Some(1) => profile.tags.push(value),
                 Some(2) => profile.library_ids.push(value),
                 other => {
@@ -165,11 +166,8 @@ async fn save_delay_profile_tx(tx: &mut SqlTx<'_>, profile: &DelayProfile) -> Ap
     )
     .await?;
 
-    let values = [
-        &profile.applies_to_facets,
-        &profile.tags,
-        &profile.library_ids,
-    ];
+    let facets = profile.applies_to_facets.to_strings();
+    let values = [&facets, &profile.tags, &profile.library_ids];
     for ((table, column), values) in DELAY_PROFILE_SETS.into_iter().zip(values) {
         tx.execute(
             &format!("DELETE FROM {table} WHERE profile_id = {{}}"),
@@ -210,7 +208,7 @@ fn row_to_delay_profile(row: &SqlRow) -> AppResult<DelayProfile> {
         enable_usenet: row.bool("enable_usenet")?,
         enable_torrent: row.bool("enable_torrent")?,
         bypass_if_highest_quality: row.bool("bypass_if_highest_quality")?,
-        applies_to_facets: Vec::new(),
+        applies_to_facets: StoredFacets::default(),
         tags: Vec::new(),
         library_ids: Vec::new(),
         priority: row.i32("priority")?,
@@ -266,7 +264,7 @@ mod tests {
             enable_usenet: true,
             enable_torrent: false,
             bypass_if_highest_quality: true,
-            applies_to_facets: vec!["series".to_string(), "movie".to_string()],
+            applies_to_facets: StoredFacets::read(["series", "movie"]),
             tags: vec!["keep".to_string(), "needs review".to_string()],
             library_ids: vec!["library-b".to_string(), "library-a".to_string()],
             priority,
@@ -299,7 +297,10 @@ mod tests {
         assert!(!first.enable_torrent);
         assert!(first.bypass_if_highest_quality);
         assert!(first.enabled);
-        assert_eq!(first.applies_to_facets, vec!["series", "movie"]);
+        assert_eq!(
+            first.applies_to_facets.to_strings(),
+            vec!["series", "movie"]
+        );
         assert_eq!(first.tags, vec!["keep", "needs review"]);
         assert_eq!(first.library_ids, vec!["library-b", "library-a"]);
     }
@@ -323,6 +324,20 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn stored_facets_this_build_does_not_know_survive_a_save() {
+        let (store, _pool) = store().await;
+        for stored in [vec!["unknown"], vec!["unknown", "movie"]] {
+            let mut saved = profile("only", 10);
+            saved.applies_to_facets = StoredFacets::read(stored.clone());
+            store.save_many(vec![saved]).await.expect("save");
+            let loaded = store.list().await.expect("load");
+            store.save_many(loaded).await.expect("save what was read");
+            let loaded = store.list().await.expect("load again");
+            assert_eq!(loaded[0].applies_to_facets.to_strings(), stored);
+        }
+    }
+
+    #[tokio::test]
     async fn saving_a_profile_again_replaces_its_sets() {
         let (store, _pool) = store().await;
         store
@@ -330,7 +345,7 @@ mod tests {
             .await
             .expect("profile should save");
         let mut edited = profile("only", 10);
-        edited.applies_to_facets.clear();
+        edited.applies_to_facets = StoredFacets::default();
         edited.tags = vec!["fresh".to_string()];
         edited.library_ids = vec!["library-a".to_string()];
         edited.bypass_score_threshold = None;

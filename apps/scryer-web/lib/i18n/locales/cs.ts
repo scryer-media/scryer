@@ -4085,6 +4085,10 @@ const cs: LocaleDictionary = {
     "Výchozí dostupnost filmů musí být jedna z hodnot announced, in_cinemas nebo released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "ID profilu zpoždění je povinné.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Typy médií, na které je tento profil zpoždění omezen, nelze přečíst. Před zapnutím profilu zvolte jeho typy médií.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Pro tento profil zpoždění zvolte jen typy médií, které Scryer zná.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Profil zpoždění uvádí neznámou knihovnu.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -5315,6 +5319,10 @@ const cs: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Zahodit aktuální úpravy pravidla?",
   "settings.ruleConfirmDiscardDescription":
     "Aktuální úpravy pravidla budou ztraceny.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "používá vyřazené pole input.release.guide_facts; před zapnutím upravte zdrojový kód pravidla",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer toto pravidlo vypnul z důvodu, který tato verze nezná.",
   "settings.ruleDescription": "Popis",
   "settings.ruleRegoSource": "Zdrojový kód Rego",
   "settings.ruleAppliedFacets": "Platí pro oblasti",
@@ -9721,6 +9729,14 @@ const cs: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Epizoda nebyla nalezena.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Při testování pravidla pro seriály nebo anime je nutná epizoda.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Typy médií, na které je toto pravidlo omezeno, nelze přečíst. Před zapnutím pravidla zvolte jeho typy médií.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Štítky, na které je toto pravidlo omezeno, nelze přečíst. Před zapnutím pravidla zvolte jeho štítky.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Tato verze Scryeru neví, kdy se toto pravidlo vyhodnocuje, proto je nelze zapnout.",
+  "error.reason.RULE_FACET_INVALID":
+    "Pro toto pravidlo zvolte jen typy médií, které Scryer zná.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Modul pravidel se nepodařilo sestavit.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -9807,6 +9823,10 @@ const cs: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Počet hlasů nesmí být záporný.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Info hash musí mít 40 hexadecimálních číslic nebo 32 znaků base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Pro tento skript zvolte jen typy médií, které Scryer zná.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Typy médií, na které je tento skript omezen, nelze přečíst. Před zapnutím skriptu zvolte jeho typy médií.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Plán skriptu je neplatný.",
   "requests.preflightReason": "Důvod: {{reason}}.",
   "requests.preflightMetadataPartial":

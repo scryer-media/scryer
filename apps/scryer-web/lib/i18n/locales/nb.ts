@@ -3491,6 +3491,14 @@ const nb: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Episoden ble ikke funnet.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "En episode kreves når en serie- eller animeregel testes.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Medietypene denne regelen er begrenset til, kan ikke leses. Velg medietypene før du aktiverer regelen.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Etikettene denne regelen er begrenset til, kan ikke leses. Velg etikettene før du aktiverer regelen.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Denne versjonen av Scryer vet ikke når denne regelen evalueres, så den kan ikke aktiveres.",
+  "error.reason.RULE_FACET_INVALID":
+    "Velg bare medietyper Scryer kjenner til, for denne regelen.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Kunne ikke bygge regelmotoren.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3580,6 +3588,10 @@ const nb: LocaleDictionary = {
     "Antall stemmer kan ikke være negativt.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Infohash må være 40 heksadesimale sifre eller 32 base32-tegn.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Velg bare medietyper Scryer kjenner til, for dette skriptet.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Medietypene dette skriptet er begrenset til, kan ikke leses. Velg medietypene før du aktiverer skriptet.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Tidsplanen for skriptet er ugyldig.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -4050,6 +4062,10 @@ const nb: LocaleDictionary = {
     "Standard filmtilgjengelighet må være én av announced, in_cinemas eller released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "ID for forsinkelsesprofil kreves.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Medietypene denne forsinkelsesprofilen er begrenset til, kan ikke leses. Velg medietypene før du aktiverer profilen.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Velg bare medietyper Scryer kjenner til, for denne forsinkelsesprofilen.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "En forsinkelsesprofil angir et ukjent bibliotek.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8238,6 +8254,10 @@ const nb: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Forkaste gjeldende endringer i regelen?",
   "settings.ruleConfirmDiscardDescription":
     "De gjeldende endringene i regelen går tapt.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "bruker det utfasede feltet input.release.guide_facts; oppdater kildekoden til regelen før du aktiverer den",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer slo av denne regelen av en årsak denne versjonen ikke kjenner til.",
   "settings.ruleDescription": "Beskrivelse",
   "settings.ruleRegoSource": "Rego-kilde",
   "settings.ruleAppliedFacets": "Fasetter som gjelder",

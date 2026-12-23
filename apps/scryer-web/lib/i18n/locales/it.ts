@@ -2995,6 +2995,14 @@ const it: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Episodio non trovato.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Per testare una regola per serie o anime è necessario un episodio.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "I tipi di media a cui è limitata questa regola non sono leggibili. Scegli i suoi tipi di media prima di attivarla.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "I tag a cui è limitata questa regola non sono leggibili. Scegli i suoi tag prima di attivarla.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Questa versione di Scryer non sa quando viene valutata questa regola, quindi non può essere attivata.",
+  "error.reason.RULE_FACET_INVALID":
+    "Scegli per questa regola solo tipi di media che Scryer conosce.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Impossibile creare il motore delle regole.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3085,6 +3093,10 @@ const it: LocaleDictionary = {
     "I voti non possono essere negativi.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "L'info hash deve avere 40 cifre esadecimali o 32 caratteri base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Scegli per questo script solo tipi di media che Scryer conosce.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "I tipi di media a cui è limitato questo script non sono leggibili. Scegli i suoi tipi di media prima di attivarlo.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "La pianificazione dello script non è valida.",
   "error.reason.STANDBY_NOT_FOUND": "Questo candidato salvato non esiste più.",
@@ -7114,6 +7126,10 @@ const it: LocaleDictionary = {
     "La disponibilità predefinita dei film deve essere announced, in_cinemas o released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "L'ID del profilo di ritardo è obbligatorio.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "I tipi di media a cui è limitato questo profilo di ritardo non sono leggibili. Scegli i suoi tipi di media prima di attivarlo.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Scegli per questo profilo di ritardo solo tipi di media che Scryer conosce.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Un profilo di ritardo indica una libreria sconosciuta.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8594,6 +8610,10 @@ const it: LocaleDictionary = {
     "Scartare le modifiche correnti alla regola?",
   "settings.ruleConfirmDiscardDescription":
     "Le modifiche correnti alla regola andranno perse.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "usa il campo dismesso input.release.guide_facts; aggiorna il codice sorgente della regola prima di abilitarla",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer ha disattivato questa regola per un motivo che questa versione non conosce.",
   "settings.ruleDescription": "Descrizione",
   "settings.ruleRegoSource": "Sorgente Rego",
   "settings.ruleAppliedFacets": "Tipi applicati",

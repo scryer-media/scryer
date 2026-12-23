@@ -5,7 +5,7 @@ use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, SubtitleProviderConfigRepository, SubtitleProviderConfigUpdate,
 };
-use scryer_domain::SubtitleProviderConfig;
+use scryer_domain::{StoredFacets, SubtitleProviderConfig};
 
 use crate::config_store::{
     StoredEnabledFacets, current_encryption_key, decrypt_value, maybe_encrypt_value,
@@ -272,7 +272,7 @@ fn row_to_subtitle_provider_config(
     row: &SqlRow,
     encryption_key: Option<&EncryptionKey>,
 ) -> AppResult<SubtitleProviderConfig> {
-    let enabled_facets = row
+    let stored_facets = row
         .json_as::<StoredEnabledFacets>("enabled_facets")?
         .ok_or_else(|| AppError::Repository("enabled_facets must be a JSON array".to_string()))?
         .0;
@@ -287,7 +287,7 @@ fn row_to_subtitle_provider_config(
             "config_json",
             true,
         )?,
-        enabled_facets,
+        enabled_facets: StoredFacets::read(stored_facets),
         is_enabled: row.bool("is_enabled")?,
         last_health_status: row.opt_text("last_health_status")?,
         last_error: row.opt_text("last_error")?,

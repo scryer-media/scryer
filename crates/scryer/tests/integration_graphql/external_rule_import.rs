@@ -663,7 +663,7 @@ async fn radarr_rule_import_saves_one_disabled_rule_per_format_and_skips_them_on
         for rule_set in &imported {
             assert!(!rule_set.enabled, "{}", rule_set.name);
             assert_eq!(rule_set.description, "Imported from Radarr 6.0.4.10291.");
-            assert_eq!(rule_set.applied_facets, [MediaFacet::Movie]);
+            assert_eq!(rule_set.applied_facets.to_strings(), ["movie"]);
             let item = report
                 .items
                 .iter()

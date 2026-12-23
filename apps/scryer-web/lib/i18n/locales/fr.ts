@@ -3006,6 +3006,14 @@ const fr: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "L'épisode est introuvable.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Un épisode est requis pour tester une règle de série ou d'anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Les types de médias auxquels cette règle est limitée sont illisibles. Choisissez ses types de médias avant de l'activer.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Les étiquettes auxquelles cette règle est limitée sont illisibles. Choisissez ses étiquettes avant de l'activer.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Cette version de Scryer ne sait pas quand cette règle est évaluée ; elle ne peut donc pas être activée.",
+  "error.reason.RULE_FACET_INVALID":
+    "Choisissez pour cette règle uniquement des types de médias connus de Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Impossible de construire le moteur de règles.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3095,6 +3103,10 @@ const fr: LocaleDictionary = {
     "Le nombre de votes ne peut pas être négatif.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "L'info hash doit comporter 40 chiffres hexadécimaux ou 32 caractères base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Choisissez pour ce script uniquement des types de médias connus de Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Les types de médias auxquels ce script est limité sont illisibles. Choisissez ses types de médias avant de l'activer.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "La planification du script n'est pas valide.",
   "error.reason.STANDBY_NOT_FOUND": "Ce candidat enregistré n'existe plus.",
@@ -7166,6 +7178,10 @@ const fr: LocaleDictionary = {
     "La disponibilité par défaut des films doit être announced, in_cinemas ou released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "L'identifiant du profil de délai est requis.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Les types de médias auxquels ce profil de délai est limité sont illisibles. Choisissez ses types de médias avant de l'activer.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Choisissez pour ce profil de délai uniquement des types de médias connus de Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Un profil de délai désigne une bibliothèque inconnue.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8656,6 +8672,10 @@ const fr: LocaleDictionary = {
     "Abandonner les modifications de la règle en cours ?",
   "settings.ruleConfirmDiscardDescription":
     "Vos modifications de la règle en cours seront perdues.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "utilise le champ retiré input.release.guide_facts ; mettez à jour le code source de la règle avant de l'activer",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer a désactivé cette règle pour une raison que cette version ne connaît pas.",
   "settings.ruleDescription": "Description",
   "settings.ruleRegoSource": "Source Rego",
   "settings.ruleAppliedFacets": "Types appliqués",

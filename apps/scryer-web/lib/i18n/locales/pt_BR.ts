@@ -3010,6 +3010,14 @@ const pt_BR: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "O episódio não foi encontrado.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "É necessário um episódio ao testar uma regra de série ou anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Não é possível ler os tipos de mídia aos quais esta regra está limitada. Escolha os tipos de mídia dela antes de ativá-la.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Não é possível ler as tags às quais esta regra está limitada. Escolha as tags dela antes de ativá-la.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Esta versão do Scryer não sabe quando esta regra é avaliada, por isso ela não pode ser ativada.",
+  "error.reason.RULE_FACET_INVALID":
+    "Escolha para esta regra apenas tipos de mídia que o Scryer conhece.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Falha ao montar o mecanismo de regras.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3100,6 +3108,10 @@ const pt_BR: LocaleDictionary = {
     "Os votos não podem ser negativos.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "O info hash deve ter 40 dígitos hexadecimais ou 32 caracteres base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Escolha para este script apenas tipos de mídia que o Scryer conhece.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Não é possível ler os tipos de mídia aos quais este script está limitado. Escolha os tipos de mídia dele antes de ativá-lo.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "O agendamento do script é inválido.",
   "error.reason.STANDBY_NOT_FOUND": "Este candidato salvo não existe mais.",
@@ -7129,6 +7141,10 @@ const pt_BR: LocaleDictionary = {
     "A disponibilidade padrão de filmes deve ser announced, in_cinemas ou released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "O ID do perfil de atraso é obrigatório.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Não é possível ler os tipos de mídia aos quais este perfil de atraso está limitado. Escolha os tipos de mídia dele antes de ativá-lo.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Escolha para este perfil de atraso apenas tipos de mídia que o Scryer conhece.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Um perfil de atraso indica uma biblioteca desconhecida.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8586,6 +8602,10 @@ const pt_BR: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Descartar as edições atuais da regra?",
   "settings.ruleConfirmDiscardDescription":
     "As edições atuais da regra serão perdidas.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "usa o campo descontinuado input.release.guide_facts; atualize o código-fonte da regra antes de ativá-la",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "O Scryer desativou esta regra por um motivo que esta versão não conhece.",
   "settings.ruleDescription": "Descrição",
   "settings.ruleRegoSource": "Código Rego",
   "settings.ruleAppliedFacets": "Tipos aplicados",

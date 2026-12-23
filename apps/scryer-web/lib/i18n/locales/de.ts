@@ -3012,6 +3012,14 @@ const de: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Die Folge wurde nicht gefunden.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Beim Testen einer Serien- oder Anime-Regel ist eine Folge erforderlich.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Die Medientypen, auf die diese Regel beschränkt ist, können nicht gelesen werden. Wähle ihre Medientypen, bevor du sie aktivierst.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Die Tags, auf die diese Regel beschränkt ist, können nicht gelesen werden. Wähle ihre Tags, bevor du sie aktivierst.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Diese Scryer-Version weiß nicht, wann diese Regel ausgewertet wird, daher kann sie nicht aktiviert werden.",
+  "error.reason.RULE_FACET_INVALID":
+    "Wähle für diese Regel nur Medientypen, die Scryer kennt.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Die Regel-Engine konnte nicht erstellt werden.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3101,6 +3109,10 @@ const de: LocaleDictionary = {
     "Stimmen dürfen nicht negativ sein.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Der Info-Hash muss aus 40 Hexadezimalziffern oder 32 Base32-Zeichen bestehen.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Wähle für dieses Skript nur Medientypen, die Scryer kennt.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Die Medientypen, auf die dieses Skript beschränkt ist, können nicht gelesen werden. Wähle seine Medientypen, bevor du es aktivierst.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Der Zeitplan des Skripts ist ungültig.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -7114,6 +7126,10 @@ const de: LocaleDictionary = {
     "Die Standardverfügbarkeit für Filme muss announced, in_cinemas oder released sein.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Eine Verzögerungsprofil-ID ist erforderlich.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Die Medientypen, auf die dieses Verzögerungsprofil beschränkt ist, können nicht gelesen werden. Wähle seine Medientypen, bevor du es aktivierst.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Wähle für dieses Verzögerungsprofil nur Medientypen, die Scryer kennt.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Ein Verzögerungsprofil nennt eine unbekannte Bibliothek.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8590,6 +8606,10 @@ const de: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Aktuelle Regeländerungen verwerfen?",
   "settings.ruleConfirmDiscardDescription":
     "Deine aktuellen Regeländerungen gehen verloren.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "verwendet das ausgemusterte Feld input.release.guide_facts; den Quelltext der Regel vor dem Aktivieren anpassen",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer hat diese Regel aus einem Grund deaktiviert, den diese Version nicht kennt.",
   "settings.ruleDescription": "Beschreibung",
   "settings.ruleRegoSource": "Rego-Quellcode",
   "settings.ruleAppliedFacets": "Angewandte Typen",

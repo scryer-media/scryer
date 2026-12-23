@@ -3558,6 +3558,10 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "預設電影可用性必須是 announced、in_cinemas 或 released 之一。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED": "延遲設定檔 ID 為必填。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "無法讀取此延遲設定檔所限定的媒體類型。請先選擇其媒體類型，再啟用設定檔。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "請僅為此延遲設定檔選擇 Scryer 支援的媒體類型。",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "某個延遲設定檔指定了不明的媒體庫。",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND": "找不到延遲設定檔。",
@@ -4981,6 +4985,10 @@ const zh_TW: LocaleDictionary = {
   "settings.ruleApplyTemplate": "套用範本",
   "settings.ruleConfirmDiscardTitle": "放棄目前的規則編輯？",
   "settings.ruleConfirmDiscardDescription": "您目前的規則編輯內容將會遺失。",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "使用了已淘汰的 input.release.guide_facts；啟用前請更新規則原始碼",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer 因此版本無法辨識的原因停用了此規則。",
   "settings.ruleDescription": "描述",
   "settings.ruleRegoSource": "Rego 原始碼",
   "settings.ruleAppliedFacets": "適用型別",
@@ -8845,6 +8853,13 @@ const zh_TW: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "找不到該集。",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "測試影集或動漫規則時必須選取集數。",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "無法讀取此規則所限定的媒體類型。請先選擇其媒體類型，再啟用規則。",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "無法讀取此規則所限定的標籤。請先選擇其標籤，再啟用規則。",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "此版本的 Scryer 不知道何時評估此規則，因此無法啟用。",
+  "error.reason.RULE_FACET_INVALID": "請僅為此規則選擇 Scryer 支援的媒體類型。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "無法建立規則引擎。",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
     "索引器語言過多，無法進行評分預覽。",
@@ -8919,6 +8934,10 @@ const zh_TW: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票數不能為負數。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "資訊雜湊必須是 40 位十六進位數字或 32 個 base32 字元。",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "請僅為此指令碼選擇 Scryer 支援的媒體類型。",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "無法讀取此指令碼所限定的媒體類型。請先選擇其媒體類型，再啟用指令碼。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "指令碼排程無效。",
   "settings.requestRulesDefault":
     "沒有啟用任何規則時，擁有自動核准權限的成員所提出的請求會被核准，其他請求則等待審查。",

@@ -43,14 +43,14 @@ fn from_tracked_rule_pack(
                     applied_facets: rule_set.map_or_default(|rule_set| {
                         rule_set
                             .applied_facets
-                            .iter()
+                            .known()
                             .map(|facet| facet.as_str().to_string())
                             .collect()
                     }),
                     facet_scope: rule_set.map_or_default(|rule_set| {
                         rule_set
                             .facet_scope
-                            .iter()
+                            .known()
                             .cloned()
                             .map(MediaFacetValue::from_domain)
                             .collect()
@@ -123,12 +123,8 @@ pub(crate) fn builder_model_change(
     })
 }
 
-fn parse_facets(input: Option<Vec<String>>) -> Vec<scryer_domain::MediaFacet> {
-    input
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|s| scryer_domain::MediaFacet::parse(&s))
-        .collect()
+fn parse_facets(input: &[String]) -> GqlResult<Vec<scryer_domain::MediaFacet>> {
+    scryer_application::rule_refusal::parse_submitted_facets(input).map_err(to_gql_error)
 }
 
 #[derive(Default)]
@@ -159,7 +155,7 @@ impl RulesMutations {
                 input.name,
                 input.description.unwrap_or_default(),
                 input.rego_source,
-                parse_facets(input.applied_facets),
+                parse_facets(input.applied_facets.as_deref().unwrap_or_default())?,
                 input.priority.unwrap_or(0),
                 input.enabled,
                 builder_model_change(input.builder_model),
@@ -190,7 +186,11 @@ impl RulesMutations {
                 input.name,
                 input.description,
                 input.rego_source,
-                input.applied_facets.map(|f| parse_facets(Some(f))),
+                input
+                    .applied_facets
+                    .as_deref()
+                    .map(parse_facets)
+                    .transpose()?,
                 input.priority,
                 input.managed_tag_filter,
                 builder_model_change(input.builder_model),
@@ -343,14 +343,17 @@ impl RulesMutations {
         let request = scryer_application::RuleSetTestRequest {
             draft: input
                 .draft
-                .map(|draft| scryer_application::RuleSetTestDraft {
-                    name: draft.name,
-                    description: draft.description,
-                    rego_source: draft.rego_source,
-                    enabled: draft.enabled,
-                    priority: draft.priority,
-                    applied_facets: parse_facets(Some(draft.applied_facets)),
-                }),
+                .map(|draft| -> GqlResult<_> {
+                    Ok(scryer_application::RuleSetTestDraft {
+                        applied_facets: parse_facets(&draft.applied_facets)?,
+                        name: draft.name,
+                        description: draft.description,
+                        rego_source: draft.rego_source,
+                        enabled: draft.enabled,
+                        priority: draft.priority,
+                    })
+                })
+                .transpose()?,
             test_rule_set_id: input.test_rule_set_id.map(String::from),
             edit_rule_set_id: input.edit_rule_set_id.map(String::from),
             copy_source_rule_set_id: input.copy_source_rule_set_id.map(String::from),
@@ -592,7 +595,7 @@ impl RulesMutations {
                 name,
                 description,
                 rego_source,
-                parse_facets(Some(applied_facets)),
+                parse_facets(&applied_facets)?,
                 priority,
             )
             .await

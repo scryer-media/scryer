@@ -1033,6 +1033,10 @@ fn from_totp_status(status: scryer_application::TotpStatus) -> TotpStatusPayload
 }
 
 fn from_delay_profile(profile: scryer_application::DelayProfile) -> DelayProfilePayload {
+    // A profile limited to facets this build does not know applies to none, so
+    // it is shown as off: its facet list reads as empty here.
+    let enabled = profile.is_effective();
+    let facets_unreadable = profile.facets_unreadable();
     DelayProfilePayload {
         id: profile.id.into(),
         name: profile.name,
@@ -1048,13 +1052,15 @@ fn from_delay_profile(profile: scryer_application::DelayProfile) -> DelayProfile
         bypass_if_highest_quality: profile.bypass_if_highest_quality,
         applies_to_facets: profile
             .applies_to_facets
-            .into_iter()
-            .filter_map(|facet| MediaFacetValue::parse(&facet))
+            .known()
+            .cloned()
+            .map(MediaFacetValue::from_domain)
             .collect(),
+        facets_unreadable,
         tags: profile.tags,
         library_ids: profile.library_ids.into_iter().map(ID::from).collect(),
         priority: profile.priority,
-        enabled: profile.enabled,
+        enabled,
     }
 }
 

@@ -2988,6 +2988,14 @@ const nl: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "De aflevering is niet gevonden.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Bij het testen van een serie- of animeregel is een aflevering vereist.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "De mediatypen waartoe deze regel is beperkt, kunnen niet worden gelezen. Kies de mediatypen voordat je de regel inschakelt.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "De tags waartoe deze regel is beperkt, kunnen niet worden gelezen. Kies de tags voordat je de regel inschakelt.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Deze versie van Scryer weet niet wanneer deze regel wordt geëvalueerd, dus kan de regel niet worden ingeschakeld.",
+  "error.reason.RULE_FACET_INVALID":
+    "Kies voor deze regel alleen mediatypen die Scryer kent.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Kon de regelengine niet opbouwen.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3078,6 +3086,10 @@ const nl: LocaleDictionary = {
     "Stemmen kunnen niet negatief zijn.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "De infohash moet uit 40 hexadecimale cijfers of 32 base32-tekens bestaan.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Kies voor dit script alleen mediatypen die Scryer kent.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "De mediatypen waartoe dit script is beperkt, kunnen niet worden gelezen. Kies de mediatypen voordat je het script inschakelt.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Het schema van het script is ongeldig.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -7013,6 +7025,10 @@ const nl: LocaleDictionary = {
     "De standaardbeschikbaarheid van films moet announced, in_cinemas of released zijn.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "De id van het vertragingsprofiel is vereist.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "De mediatypen waartoe dit vertragingsprofiel is beperkt, kunnen niet worden gelezen. Kies de mediatypen voordat je het profiel inschakelt.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Kies voor dit vertragingsprofiel alleen mediatypen die Scryer kent.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Een vertragingsprofiel noemt een onbekende bibliotheek.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8450,6 +8466,10 @@ const nl: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Huidige regelwijzigingen negeren?",
   "settings.ruleConfirmDiscardDescription":
     "Je huidige regelwijzigingen gaan verloren.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "gebruikt het buiten gebruik gestelde veld input.release.guide_facts; werk de broncode van de regel bij voordat je deze inschakelt",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer heeft deze regel uitgeschakeld om een reden die deze versie niet kent.",
   "settings.ruleDescription": "Beschrijving",
   "settings.ruleRegoSource": "Rego-bron",
   "settings.ruleAppliedFacets": "Toegepaste facets",

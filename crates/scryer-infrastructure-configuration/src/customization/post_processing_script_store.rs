@@ -2,7 +2,8 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{AppError, AppResult, PostProcessingScriptRepository};
 use scryer_domain::{
-    PostProcessingScript, PostProcessingScriptRun, ScriptLanguage, ScriptSchedule, ScriptTrigger,
+    MediaFacet, PostProcessingScript, PostProcessingScriptRun, ScriptLanguage, ScriptSchedule,
+    ScriptTrigger, StoredFacets,
 };
 use scryer_infrastructure_sql::script_output::{
     decode_script_output_tail, encode_script_output_tail,
@@ -10,7 +11,7 @@ use scryer_infrastructure_sql::script_output::{
 
 use crate::postgres::timestamp::{parse_optional_rfc3339_timestamp, parse_rfc3339_timestamp};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
-use crate::storage::sql::json::{canonical_json_arg, json_text_or};
+use crate::storage::sql::json::json_text_or;
 
 #[derive(Clone)]
 pub struct PostProcessingScriptStore {
@@ -108,7 +109,10 @@ impl PostProcessingScriptRepository for PostProcessingScriptStore {
         .await
     }
 
-    async fn list_enabled_for_facet(&self, facet: &str) -> AppResult<Vec<PostProcessingScript>> {
+    async fn list_enabled_for_facet(
+        &self,
+        facet: &MediaFacet,
+    ) -> AppResult<Vec<PostProcessingScript>> {
         let sql = format!(
             "SELECT {POST_PROCESSING_SCRIPT_COLUMNS}
                FROM post_processing_scripts
@@ -128,11 +132,7 @@ impl PostProcessingScriptRepository for PostProcessingScriptStore {
         Ok(scripts
             .into_iter()
             .filter(|script| {
-                script.applied_facets.is_empty()
-                    || script
-                        .applied_facets
-                        .iter()
-                        .any(|candidate| candidate == facet)
+                script.is_effective() && script.applied_facets.is_empty_or_names(facet)
             })
             .collect())
     }
@@ -145,7 +145,7 @@ impl PostProcessingScriptRepository for PostProcessingScriptStore {
                 AND trigger = {{}}
               ORDER BY name"
         );
-        fetch_scripts(
+        let mut scripts = fetch_scripts(
             self.datastore.read_exec(),
             &sql,
             &[
@@ -153,7 +153,9 @@ impl PostProcessingScriptRepository for PostProcessingScriptStore {
                 SqlArg::Text(ScriptTrigger::Schedule.as_str().to_string()),
             ],
         )
-        .await
+        .await?;
+        scripts.retain(PostProcessingScript::is_effective);
+        Ok(scripts)
     }
 
     async fn list_scripts_by_trigger(
@@ -374,7 +376,7 @@ fn script_args(script: &PostProcessingScript) -> AppResult<Vec<SqlArg>> {
         SqlArg::Text(script.description.clone()),
         SqlArg::Text(script.script_type.as_str().to_string()),
         SqlArg::Text(script.script_content.clone()),
-        canonical_json_arg(&script.applied_facets)?,
+        SqlArg::Text(script.applied_facets.to_json().map_err(repo_err)?),
         SqlArg::Text(script.execution_mode.as_str().to_string()),
         SqlArg::I64(script.timeout_secs),
         SqlArg::I32(script.priority),
@@ -473,7 +475,7 @@ fn row_to_script(row: &SqlRow) -> AppResult<PostProcessingScript> {
             AppError::Repository(format!("invalid script_type: {script_type_raw}"))
         })?,
         script_content: row.text("script_content")?,
-        applied_facets: applied_facets(row)?,
+        applied_facets: StoredFacets::from_json_exact(&json_text_or(row, "applied_facets", "[]")?),
         execution_mode: scryer_domain::ExecutionMode::parse(&execution_mode_raw).ok_or_else(
             || AppError::Repository(format!("invalid execution_mode: {execution_mode_raw}")),
         )?,
@@ -514,11 +516,6 @@ fn row_to_run(row: &SqlRow) -> AppResult<PostProcessingScriptRun> {
         started_at: row.timestamp_text("started_at")?,
         completed_at: row.opt_timestamp_text("completed_at")?,
     })
-}
-
-fn applied_facets(row: &SqlRow) -> AppResult<Vec<String>> {
-    let raw = json_text_or(row, "applied_facets", "[]")?;
-    Ok(scryer_codec::json::from_str(&raw).unwrap_or_default())
 }
 
 /// An undecodable schedule reads as no schedule, so the script stays visible
@@ -593,7 +590,7 @@ mod tests {
             description: String::new(),
             script_type: ScriptType::Inline,
             script_content: "echo fixture".to_string(),
-            applied_facets: vec![],
+            applied_facets: StoredFacets::default(),
             execution_mode: ExecutionMode::Blocking,
             timeout_secs: 60,
             priority: 0,
@@ -697,7 +694,10 @@ mod tests {
         disabled.enabled = false;
         store.create_script(disabled).await.expect("create");
 
-        let for_facet = store.list_enabled_for_facet("movie").await.expect("facet");
+        let for_facet = store
+            .list_enabled_for_facet(&MediaFacet::Movie)
+            .await
+            .expect("facet");
         assert_eq!(
             for_facet.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
             vec!["import"]
@@ -718,6 +718,107 @@ mod tests {
             .collect::<Vec<_>>();
         by_trigger.sort();
         assert_eq!(by_trigger, vec!["disabled-scheduled", "scheduled"]);
+    }
+
+    #[tokio::test]
+    async fn stored_facets_that_are_unknown_or_unreadable_never_run_for_every_facet() {
+        let (store, pool) = store().await;
+        for (id, stored) in [
+            ("every", "[]"),
+            ("known", r#"["unknown","movie"]"#),
+            ("unknown", r#"["unknown"]"#),
+            ("mixed", r#"["series",7]"#),
+            ("broken", r#"["series""#),
+        ] {
+            store
+                .create_script(script(id, ScriptTrigger::PostImport))
+                .await
+                .expect("create");
+            sqlx::query("UPDATE post_processing_scripts SET applied_facets = ? WHERE id = ?")
+                .bind(stored)
+                .bind(id)
+                .execute(&pool)
+                .await
+                .expect("fixture facets are written");
+        }
+
+        for (facet, expected) in [
+            (MediaFacet::Movie, vec!["every", "known"]),
+            (MediaFacet::Anime, vec!["every"]),
+        ] {
+            let scripts = store.list_enabled_for_facet(&facet).await.expect("facet");
+            let ids = scripts.iter().map(|s| s.id.as_str()).collect::<Vec<_>>();
+            assert_eq!(ids, expected, "{facet:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_script_with_a_malformed_facet_list_is_listed_but_never_runs() {
+        let (store, pool) = store().await;
+        let mut scheduled = script("scheduled", ScriptTrigger::Schedule);
+        scheduled.schedule = Some(ScriptSchedule::Manual);
+        store.create_script(scheduled).await.expect("create");
+        let imported = script("imported", ScriptTrigger::PostImport);
+        store.create_script(imported).await.expect("create");
+        for stored in [r#"["series""#, r#"["series",7]"#, r#"{"a":1}"#, "null"] {
+            sqlx::query("UPDATE post_processing_scripts SET applied_facets = ?")
+                .bind(stored)
+                .execute(&pool)
+                .await
+                .expect("fixture facets are written");
+            assert_eq!(store.list_scripts().await.expect("list").len(), 2);
+            for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+                let runnable = store.list_enabled_for_facet(&facet).await.expect("facet");
+                assert!(runnable.is_empty(), "{stored}");
+            }
+            let runnable = store.list_enabled_scheduled().await.expect("scheduled");
+            assert!(runnable.is_empty(), "{stored}");
+
+            let read = store.get_script("imported").await.unwrap().unwrap();
+            assert!(read.facets_unreadable(), "{stored}");
+            store.update_script(read).await.expect("update");
+            let kept: (String, bool) = sqlx::query_as(
+                "SELECT applied_facets, enabled FROM post_processing_scripts WHERE id = 'imported'",
+            )
+            .fetch_one(&pool)
+            .await
+            .expect("row reads");
+            assert_eq!(kept, (stored.to_string(), true));
+        }
+    }
+
+    #[tokio::test]
+    async fn stored_facets_are_written_back_as_they_were_read() {
+        let (store, pool) = store().await;
+        store
+            .create_script(script("only", ScriptTrigger::PostImport))
+            .await
+            .expect("create");
+        for stored in [
+            r#"[]"#,
+            r#"["anime","movie"]"#,
+            r#"["unknown","movie"]"#,
+            r#"["Movie"]"#,
+        ] {
+            sqlx::query("UPDATE post_processing_scripts SET applied_facets = ?")
+                .bind(stored)
+                .execute(&pool)
+                .await
+                .expect("fixture facets are written");
+            let read = store.get_script("only").await.unwrap().unwrap();
+            assert_eq!(
+                read.applied_facets.names(&MediaFacet::Movie),
+                stored.contains("\"movie\""),
+                "{stored}"
+            );
+            store.update_script(read).await.expect("update");
+            let kept: String =
+                sqlx::query_scalar("SELECT applied_facets FROM post_processing_scripts")
+                    .fetch_one(&pool)
+                    .await
+                    .expect("row reads");
+            assert_eq!(kept, stored);
+        }
     }
 
     #[tokio::test]

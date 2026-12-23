@@ -3008,6 +3008,14 @@ const es: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "No se encontró el episodio.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Se requiere un episodio al probar una regla de series o anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "No se pueden leer los tipos de contenido a los que se limita esta regla. Elige sus tipos de contenido antes de activarla.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "No se pueden leer las etiquetas a las que se limita esta regla. Elige sus etiquetas antes de activarla.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Esta versión de Scryer no sabe cuándo se evalúa esta regla, así que no se puede activar.",
+  "error.reason.RULE_FACET_INVALID":
+    "Elige para esta regla solo tipos de contenido que Scryer conozca.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "No se pudo construir el motor de reglas.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3099,6 +3107,10 @@ const es: LocaleDictionary = {
     "Los votos no pueden ser negativos.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "El info hash debe tener 40 dígitos hexadecimales o 32 caracteres base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Elige para este script solo tipos de contenido que Scryer conozca.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "No se pueden leer los tipos de contenido a los que se limita este script. Elige sus tipos de contenido antes de activarlo.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "La programación del script no es válida.",
   "error.reason.STANDBY_NOT_FOUND": "Este candidato guardado ya no existe.",
@@ -7151,6 +7163,10 @@ const es: LocaleDictionary = {
     "La disponibilidad predeterminada de películas debe ser announced, in_cinemas o released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Se requiere el id del perfil de retraso.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "No se pueden leer los tipos de contenido a los que se limita este perfil de retraso. Elige sus tipos de contenido antes de activarlo.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Elige para este perfil de retraso solo tipos de contenido que Scryer conozca.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Un perfil de retraso nombra una biblioteca desconocida.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8617,6 +8633,10 @@ const es: LocaleDictionary = {
     "¿Descartar las ediciones actuales de la regla?",
   "settings.ruleConfirmDiscardDescription":
     "Se perderán las ediciones actuales de la regla.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "usa el campo retirado input.release.guide_facts; actualiza el código fuente de la regla antes de activarla",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer desactivó esta regla por un motivo que esta versión no conoce.",
   "settings.ruleDescription": "Descripción",
   "settings.ruleRegoSource": "Código Rego",
   "settings.ruleAppliedFacets": "Tipos aplicados",

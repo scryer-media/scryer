@@ -229,13 +229,14 @@ async fn preview_ordinary_copy_uses_create_metadata_instead_of_custom_source_met
         exclusive_group: Some("custom-group".to_string()),
         disabled_reason_code: None,
         disabled_reason: None,
-        applied_facets: vec![MediaFacet::Movie],
+        applied_facets: [MediaFacet::Movie].into_iter().collect(),
         created_at: now,
         updated_at: now,
         is_managed: false,
         managed_key: None,
         managed_tag_filter: None,
-        facet_scope: Vec::new(),
+        facet_scope: Default::default(),
+        unreadable: Default::default(),
     };
     repo.create_rule_set(&source)
         .await
@@ -550,7 +551,7 @@ async fn preview_of_a_saved_rule_honors_the_facets_it_is_narrowed_to() {
         (vec![MediaFacet::Anime], false),
     ] {
         let mut narrowed = saved.clone();
-        narrowed.facet_scope = scope;
+        narrowed.facet_scope = scope.into_iter().collect();
         repo.update_rule_set(&narrowed).await.unwrap();
         app.rebuild_user_rules_engine().await.unwrap();
         let mut request = request(title.id.clone(), "unused");
@@ -565,6 +566,76 @@ async fn preview_of_a_saved_rule_honors_the_facets_it_is_narrowed_to() {
         assert_eq!(rule.score, if applies { 31 } else { 0 });
         assert_eq!(result.draft_contribution.applies, applies);
     }
+}
+
+/// Testing a draft answers what saving it would: a rule whose facets were lost
+/// applies nowhere until facets are chosen, never to every facet.
+#[tokio::test]
+async fn preview_of_an_edit_to_an_unreadable_rule_matches_saving_it() {
+    let (app, user, repo) = preview_app();
+    let title = movie(&app, &user).await;
+    let source = "score_entry[\"draft_score\"] := 31";
+    let mut stored = app
+        .create_rule_set(
+            &user,
+            "Lost facets".into(),
+            String::new(),
+            source.into(),
+            vec![MediaFacet::Movie],
+            0,
+            Some(true),
+        )
+        .await
+        .unwrap();
+    for (facets, chosen, applies) in [
+        (&["unknown"][..], vec![], false),
+        (&["unknown"], vec![MediaFacet::Movie], true),
+        (&["unknown"], vec![MediaFacet::Anime], false),
+        (&["unknown", "movie"], vec![MediaFacet::Movie], true),
+    ] {
+        stored.applied_facets = scryer_domain::StoredFacets::read(facets.iter().copied());
+        stored.settle();
+        repo.update_rule_set(&stored).await.unwrap();
+        let mut edit = request(title.id.clone(), source);
+        edit.edit_rule_set_id = Some(stored.id.clone());
+        edit.draft.as_mut().unwrap().applied_facets = chosen.clone();
+        let tested = app.test_rule_set(&user, edit).await.unwrap();
+        let case = format!("{facets:?} edited to {chosen:?}");
+        assert_eq!(tested.draft_contribution.applies, applies, "{case}");
+        assert_eq!(
+            tested.draft_contribution.score,
+            if applies { 31 } else { 0 },
+            "{case}"
+        );
+
+        let saved = app
+            .update_rule_set(
+                &user,
+                stored.id.clone(),
+                None,
+                None,
+                None,
+                Some(chosen),
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            saved.facet_reach().covers(&MediaFacet::Movie),
+            applies,
+            "{case}"
+        );
+    }
+
+    stored.applied_facets = scryer_domain::StoredFacets::read(["unknown"]);
+    stored.settle();
+    repo.update_rule_set(&stored).await.unwrap();
+    let mut copy = request(title.id, source);
+    copy.copy_source_rule_set_id = Some(stored.id.clone());
+    copy.draft.as_mut().unwrap().applied_facets = vec![];
+    let refused = app.test_rule_set(&user, copy).await.unwrap_err();
+    assert_eq!(refused.reason(), Some("RULE_FACETS_UNREADABLE"));
 }
 
 #[tokio::test]

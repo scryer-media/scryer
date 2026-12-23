@@ -2713,7 +2713,7 @@ impl SubtitlePluginProvider for WasmSubtitlePluginProvider {
             name: loaded.descriptor.name.clone(),
             provider_type: provider.clone(),
             config_json: "{}".to_string(),
-            enabled_facets: Vec::new(),
+            enabled_facets: Default::default(),
             is_enabled: true,
             last_health_status: None,
             last_error: None,

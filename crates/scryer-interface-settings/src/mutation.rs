@@ -19,7 +19,7 @@ use scryer_application::{
 };
 
 use super::{
-    catalog_view_update_from_input, dashboard_layout_from_input, from_api_key,
+    catalog_view_update_from_input, dashboard_layout_from_input, from_api_key, from_delay_profile,
     from_oauth_client_registration, from_plugin_auto_update_settings, from_recycle_bin_settings,
     from_saved_filter, from_title_tag_definition, from_title_tag_rewrite_counts, from_ui_settings,
     from_verification_settings, into_oauth_client_kind, to_app_saved_filter_scope,
@@ -389,32 +389,6 @@ fn emby_connect_address_status(
         scryer_application::EmbyConnectAddressStatus::ServerIdMismatch => {
             EmbyConnectAddressStatusValue::ServerIdMismatch
         }
-    }
-}
-
-fn from_delay_profile(profile: scryer_application::DelayProfile) -> DelayProfilePayload {
-    DelayProfilePayload {
-        id: profile.id.into(),
-        name: profile.name,
-        usenet_delay_minutes: profile.usenet_delay_minutes as i32,
-        torrent_delay_minutes: profile.torrent_delay_minutes as i32,
-        enable_usenet: profile.enable_usenet,
-        enable_torrent: profile.enable_torrent,
-        preferred_protocol: DelayProfilePreferredProtocolValue::from_application(
-            profile.preferred_protocol,
-        ),
-        min_age_minutes: profile.min_age_minutes as i32,
-        bypass_score_threshold: profile.bypass_score_threshold,
-        bypass_if_highest_quality: profile.bypass_if_highest_quality,
-        applies_to_facets: profile
-            .applies_to_facets
-            .into_iter()
-            .filter_map(|facet| MediaFacetValue::parse(&facet))
-            .collect(),
-        tags: profile.tags,
-        library_ids: profile.library_ids.into_iter().map(ID::from).collect(),
-        priority: profile.priority,
-        enabled: profile.enabled,
     }
 }
 
@@ -1911,7 +1885,7 @@ impl SettingsMutations {
                     applies_to_facets: input
                         .applies_to_facets
                         .into_iter()
-                        .map(|facet| facet.into_domain().as_str().to_string())
+                        .map(MediaFacetValue::into_domain)
                         .collect(),
                     tags: input.tags,
                     library_ids,

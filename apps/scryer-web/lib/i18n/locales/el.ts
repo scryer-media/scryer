@@ -3552,6 +3552,14 @@ const el: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Δεν βρέθηκε το επεισόδιο.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Απαιτείται επεισόδιο κατά τη δοκιμή κανόνα σειράς ή anime.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των τύπων πολυμέσων στους οποίους περιορίζεται αυτός ο κανόνας. Επιλέξτε τους τύπους πολυμέσων του πριν τον ενεργοποιήσετε.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των ετικετών στις οποίες περιορίζεται αυτός ο κανόνας. Επιλέξτε τις ετικέτες του πριν τον ενεργοποιήσετε.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Αυτή η έκδοση του Scryer δεν γνωρίζει πότε αξιολογείται αυτός ο κανόνας, οπότε δεν μπορεί να ενεργοποιηθεί.",
+  "error.reason.RULE_FACET_INVALID":
+    "Επιλέξτε για αυτόν τον κανόνα μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Η δημιουργία της μηχανής κανόνων απέτυχε.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3644,6 +3652,10 @@ const el: LocaleDictionary = {
     "Οι ψήφοι δεν μπορούν να είναι αρνητικοί.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Επιλέξτε για αυτό το σενάριο μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των τύπων πολυμέσων στους οποίους περιορίζεται αυτό το σενάριο. Επιλέξτε τους τύπους πολυμέσων του πριν το ενεργοποιήσετε.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Το χρονοδιάγραμμα του σεναρίου δεν είναι έγκυρο.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -4116,6 +4128,10 @@ const el: LocaleDictionary = {
     "Η προεπιλεγμένη διαθεσιμότητα ταινίας πρέπει να είναι announced, in_cinemas ή released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Απαιτείται αναγνωριστικό προφίλ καθυστέρησης.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Δεν είναι δυνατή η ανάγνωση των τύπων πολυμέσων στους οποίους περιορίζεται αυτό το προφίλ καθυστέρησης. Επιλέξτε τους τύπους πολυμέσων του πριν το ενεργοποιήσετε.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Επιλέξτε για αυτό το προφίλ καθυστέρησης μόνο τύπους πολυμέσων που γνωρίζει το Scryer.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Ένα προφίλ καθυστέρησης αναφέρει άγνωστη βιβλιοθήκη.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8402,6 +8418,10 @@ const el: LocaleDictionary = {
     "Απόρριψη των τρεχουσών αλλαγών στον κανόνα;",
   "settings.ruleConfirmDiscardDescription":
     "Οι τρέχουσες αλλαγές σας στον κανόνα θα χαθούν.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "χρησιμοποιεί το καταργημένο πεδίο input.release.guide_facts· ενημερώστε τον πηγαίο κώδικα του κανόνα πριν τον ενεργοποιήσετε",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Το Scryer απενεργοποίησε αυτόν τον κανόνα για λόγο που αυτή η έκδοση δεν γνωρίζει.",
   "settings.ruleDescription": "Περιγραφή",
   "settings.ruleRegoSource": "Πηγαίος κώδικας Rego",
   "settings.ruleAppliedFacets": "Τύποι πολυμέσων εφαρμογής",

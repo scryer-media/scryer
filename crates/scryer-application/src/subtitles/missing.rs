@@ -522,18 +522,12 @@ impl AppUseCase {
             scryer_domain::MediaFacet::Series,
             scryer_domain::MediaFacet::Anime,
         ] {
-            let facet = facet.as_str();
             keys.insert(
-                facet.to_string(),
+                facet.as_str().to_string(),
                 super::search_backoff::enabled_providers_key(
                     configs
                         .iter()
-                        .filter(|config| {
-                            config
-                                .enabled_facets
-                                .iter()
-                                .any(|enabled| enabled.eq_ignore_ascii_case(facet))
-                        })
+                        .filter(|config| config.enabled_facets.names(&facet))
                         .map(|config| config.id.as_str()),
                 ),
             );

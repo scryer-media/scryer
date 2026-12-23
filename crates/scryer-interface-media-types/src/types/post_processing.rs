@@ -260,6 +260,9 @@ pub struct PostProcessingScriptPayload {
     pub script_content: String,
     /// Media facets to which the script applies.
     pub applied_facets: Vec<String>,
+    /// Whether the stored facets cannot be read. The script is then off and
+    /// never runs; choose its facets before enabling it.
+    pub facets_unreadable: bool,
     /// Workflow phase in which the script runs.
     pub execution_mode: ExecutionModeValue,
     /// Maximum runtime in seconds.
