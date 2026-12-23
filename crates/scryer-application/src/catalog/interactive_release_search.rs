@@ -2850,8 +2850,6 @@ fn build_release_artifact_archive(
         .map_err(|error| AppError::Repository(format!("failed to compress archive: {error}")))
 }
 
-/// The facet a title-less release stands in as: a series when its name parses
-/// an episode, otherwise a movie.
 /// The facet a submission was made under, refused when it cannot be read: a
 /// guessed one would file the grab under the wrong media type.
 fn submitted_facet(submission: &crate::DownloadSubmission) -> AppResult<MediaFacet> {
@@ -2863,6 +2861,8 @@ fn submitted_facet(submission: &crate::DownloadSubmission) -> AppResult<MediaFac
     })
 }
 
+/// The facet a title-less release stands in as: a series when its name parses
+/// an episode, otherwise a movie.
 fn unlinked_grab_facet(result: &IndexerSearchResult) -> MediaFacet {
     if result
         .parsed_release_metadata
