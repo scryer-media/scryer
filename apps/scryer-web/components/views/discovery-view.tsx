@@ -675,8 +675,8 @@ function DiscoverySectionRail({
         )}
         containerClassName={cn(fillHeight && "lg:min-h-0 lg:flex-1")}
         fadeClassName="to-[var(--scry-bg)]"
-        scrollControlLabel={`${heading}: scroll right`}
-        scrollBackControlLabel={`${heading}: scroll left`}
+        scrollControlLabel={t("discovery.railScroll.right", { heading })}
+        scrollBackControlLabel={t("discovery.railScroll.left", { heading })}
       >
         {items.map((item) => {
           const facet = itemFacet(item);

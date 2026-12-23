@@ -1292,7 +1292,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
         {showRatingColumns.map((columnKey) =>
           renderSortableHeader(
             columnKey as TitleTableSortKey,
-            titleTableRatingColumnLabel(columnKey),
+            titleTableRatingColumnLabel(columnKey, t),
             cn("whitespace-nowrap text-center", TITLE_TABLE_HEADER_CELL_CLASS),
             "justify-center text-center uppercase tracking-[0.05em] text-[var(--scry-faint2)]",
           ),

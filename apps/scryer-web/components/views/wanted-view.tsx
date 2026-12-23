@@ -981,7 +981,9 @@ function WantedItemsCard({
                           {wantedItemSubtitle(item, t)}
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {item.libraryName ?? item.libraryId ?? "Library"}
+                          {item.libraryName ??
+                            item.libraryId ??
+                            t("nav.library")}
                         </p>
                         {item.sourceProvider ? (
                           <p className="mt-1 truncate text-xs text-muted-foreground">
@@ -1317,7 +1319,9 @@ function WantedItemsCard({
                       </TableCell>
                       <TableCell className="text-center text-xs text-muted-foreground">
                         <span className="block truncate">
-                          {item.libraryName ?? item.libraryId ?? "Library"}
+                          {item.libraryName ??
+                            item.libraryId ??
+                            t("nav.library")}
                         </span>
                       </TableCell>
                       <TableCell className="text-center">
@@ -1595,18 +1599,27 @@ function formatTimeRemaining(delayUntil: string, t: Translate): string {
   return t("wanted.timeMinutes", { minutes });
 }
 
-function formatPendingStatus(
-  status: PendingReleaseStatus,
-  t: Translate,
-): string {
-  if (status === "NEEDS_REVIEW") {
-    return t("pending.status.needsReview");
-  }
-  return status
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
+const PENDING_STATUS_LABEL_KEYS: Record<PendingReleaseStatus, string> = {
+  WAITING: "pending.status.waiting",
+  STANDBY: "pending.status.standby",
+  PROCESSING: "pending.status.processing",
+  GRABBED: "wanted.status.grabbed",
+  SUPERSEDED: "pending.status.superseded",
+  EXPIRED: "pending.status.expired",
+  DISMISSED: "pending.status.dismissed",
+  NEEDS_REVIEW: "pending.status.needsReview",
+};
+
+const PENDING_PHASE_LABEL_KEYS: Record<PendingReleaseStatus, string> = {
+  WAITING: "pending.phase.scheduled",
+  STANDBY: "pending.phase.scheduled",
+  PROCESSING: "pending.status.processing",
+  GRABBED: "wanted.status.grabbed",
+  SUPERSEDED: "pending.status.superseded",
+  EXPIRED: "pending.phase.closed",
+  DISMISSED: "pending.phase.closed",
+  NEEDS_REVIEW: "pending.phase.needsReview",
+};
 
 function pendingStatusBadge(status: PendingReleaseStatus, t: Translate) {
   const cls =
@@ -1623,27 +1636,15 @@ function pendingStatusBadge(status: PendingReleaseStatus, t: Translate) {
     <span
       className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${cls}`}
     >
-      {formatPendingStatus(status, t)}
+      {t(PENDING_STATUS_LABEL_KEYS[status])}
     </span>
   );
 }
 
 function pendingPhaseBadge(status: PendingReleaseStatus, t: Translate) {
-  const label =
-    status === "PROCESSING"
-      ? "Processing"
-      : status === "GRABBED"
-        ? "Grabbed"
-        : status === "EXPIRED" || status === "DISMISSED"
-          ? "Closed"
-          : status === "SUPERSEDED"
-            ? "Superseded"
-            : status === "NEEDS_REVIEW"
-              ? t("pending.phase.needsReview")
-              : "Scheduled";
   return (
     <span className="inline-flex rounded-full border border-[rgba(var(--scry-accent-rgb),0.24)] bg-[rgba(var(--scry-accent-rgb),0.13)] px-2 py-0.5 text-xs font-medium text-[var(--scry-accent-text)]">
-      {label}
+      {t(PENDING_PHASE_LABEL_KEYS[status])}
     </span>
   );
 }

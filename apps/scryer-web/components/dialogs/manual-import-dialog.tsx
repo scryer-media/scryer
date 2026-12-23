@@ -106,10 +106,6 @@ import {
 
 const ARCHIVE_EXTRACTION_PLUGIN_REQUIRED_CODE =
   "ARCHIVE_EXTRACTION_PLUGIN_REQUIRED";
-const ARCHIVE_EXTRACTION_PLUGIN_REQUIRED_MESSAGE = [
-  "This import is blocked because the download contains archive files.",
-  "Install, update, or enable the Archive Extraction plugin, then re-import.",
-].join(" ");
 
 type FilePreview = {
   candidateId: string;
@@ -419,7 +415,7 @@ export function ManualImportDialog({
     (err: unknown, fallback: string) => {
       if (hasGraphQlErrorCode(err, ARCHIVE_EXTRACTION_PLUGIN_REQUIRED_CODE)) {
         setArchivePluginRequired(true);
-        setError(ARCHIVE_EXTRACTION_PLUGIN_REQUIRED_MESSAGE);
+        setError(t("manualImport.archivePluginRequired"));
         return;
       }
 

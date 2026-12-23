@@ -269,7 +269,7 @@ function titleTableColumnLabel(
   view?: ViewId,
 ): string {
   if (isTitleTableRatingColumn(key)) {
-    return titleTableRatingColumnLabel(key);
+    return titleTableRatingColumnLabel(key, t);
   }
   switch (key) {
     case "library":

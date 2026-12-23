@@ -815,7 +815,7 @@ export function SettingsUsersSection({
                             )
                           ) : (
                             <span className="text-sm text-[var(--scry-muted3)]">
-                              N/A
+                              {t("label.notApplicable")}
                             </span>
                           )}
                         </TableCell>

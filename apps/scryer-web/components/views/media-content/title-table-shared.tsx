@@ -765,9 +765,12 @@ export function titleTableRatingColumnWidthRem(
   }
 }
 
-export function titleTableRatingColumnLabel(key: TitleTableColumnKey): string {
+export function titleTableRatingColumnLabel(
+  key: TitleTableColumnKey,
+  t: Translate,
+): string {
   if (key === "ratingScryer") {
-    return "Scryer Rating";
+    return t("title.table.ratingScryer");
   }
   return RATING_COLUMN_DEFINITIONS[key]?.label ?? key;
 }
@@ -1086,7 +1089,7 @@ export function TitleRowFacts({
         const value = titleTableRatingColumnValue(item, key);
         return value === "—"
           ? null
-          : `${titleTableRatingColumnLabel(key)} ${value}`;
+          : `${titleTableRatingColumnLabel(key, t)} ${value}`;
       }),
     columns.profile ? item.qualityTier : null,
     columns.library ? (item.libraryName ?? item.libraryId) : null,

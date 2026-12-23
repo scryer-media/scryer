@@ -1,6 +1,7 @@
 import * as React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
 import {
   createRailScrollGroup,
@@ -44,9 +45,10 @@ export function HorizontalRail({
   className,
   containerClassName,
   fadeClassName,
-  scrollControlLabel = "Scroll right",
-  scrollBackControlLabel = "Scroll left",
+  scrollControlLabel,
+  scrollBackControlLabel,
 }: HorizontalRailProps) {
+  const t = useTranslate();
   const scrollGroup = React.useContext(HorizontalRailScrollContext);
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const overflowRef = React.useRef({
@@ -151,7 +153,7 @@ export function HorizontalRail({
           />
           <button
             type="button"
-            aria-label={scrollBackControlLabel}
+            aria-label={scrollBackControlLabel ?? t("label.scrollLeft")}
             onClick={() => scrollByPage(-1)}
             style={{ borderColor: "var(--scry-ink2)" }}
             className={cn(
@@ -175,7 +177,7 @@ export function HorizontalRail({
           />
           <button
             type="button"
-            aria-label={scrollControlLabel}
+            aria-label={scrollControlLabel ?? t("label.scrollRight")}
             data-slot="horizontal-rail-next"
             onClick={() => scrollByPage(1)}
             style={{ borderColor: "var(--scry-ink2)" }}

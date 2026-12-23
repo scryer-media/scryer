@@ -650,7 +650,7 @@ export function SettingsDownloadClientsSection({
   );
   const selectedDownloadClientLabel =
     selectedDownloadClientTypeOption?.label ??
-    (configuredClientLabel || "Download client");
+    (configuredClientLabel || t("settings.indexerDownloadClient"));
   const selectedConfigFields =
     selectedDownloadClientTypeOption?.configFields ?? [];
   const dynamicConfigFields = localizedDownloadClientConfigFields(
