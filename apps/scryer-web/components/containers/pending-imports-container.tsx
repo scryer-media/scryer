@@ -50,6 +50,7 @@ import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useLibraryScanProgress } from "@/lib/context/library-scan-progress-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { facetForView } from "@/lib/facets/registry";
+import { viewFromFacet } from "@/lib/facets/helpers";
 import {
   bindPendingImportMutation,
   choosePendingImportLibraryNumberingMutation,
@@ -237,32 +238,16 @@ function buildPendingImportResolveTitleInput(
   return title;
 }
 
-function viewForPendingImportFacet(
-  facet: PendingImportItem["facet"],
-): Extract<ViewId, "movies" | "series" | "anime"> {
-  switch (facet) {
-    case "MOVIE":
-      return "movies";
-    case "SERIES":
-      return "series";
-    case "ANIME":
-      return "anime";
-  }
-}
-
 function pendingImportKnownTitleHref(item: PendingImportItem): string | null {
   const titleId = item.titleId?.trim();
-  if (!titleId) {
+  const view = viewFromFacet(item.facet);
+  if (!titleId || !view) {
     return null;
   }
 
   const titleSlug = item.titleSlug?.trim() || null;
   const librarySlug = item.librarySlug?.trim() || null;
-  const path = buildOverviewDetailPath(
-    viewForPendingImportFacet(item.facet),
-    librarySlug,
-    titleSlug,
-  );
+  const path = buildOverviewDetailPath(view, librarySlug, titleSlug);
   if (titleSlug && librarySlug) {
     return path;
   }

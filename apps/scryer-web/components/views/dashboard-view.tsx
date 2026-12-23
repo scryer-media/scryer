@@ -64,7 +64,9 @@ import {
 import { useTranslate } from "@/lib/context/translate-context";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
+import { viewFromFacet } from "@/lib/facets/helpers";
 import { facetById } from "@/lib/facets/registry";
+import { resolveFacetId } from "@/lib/facets/visibility";
 import type {
   DashboardImportedItem,
   DashboardIndexerStat,
@@ -1133,7 +1135,7 @@ type RecentlyImportedHoverPreview = {
 function calendarEpisodeForImportedItem(
   item: DashboardImportedItem,
 ): CalendarEpisodeItem {
-  const facet = normalizeFacet(item.facet)?.toLowerCase() ?? "series";
+  const facet = resolveFacetId(item.facet)?.toLowerCase() ?? "";
   return {
     id: item.episode?.id ?? item.id,
     titleId: item.titleId,
@@ -1236,7 +1238,8 @@ export function RecentlyImportedPanel({
         ) : (
           <ul>
             {items.map((item) => {
-              const facet = normalizeFacet(item.facet);
+              const facet = resolveFacetId(item.facet);
+              const titleView = viewFromFacet(facet);
               return (
                 <li
                   key={item.id}
@@ -1257,12 +1260,18 @@ export function RecentlyImportedPanel({
                     <RowPoster posterUrl={item.posterUrl} facet={facet} />
                   )}
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <Link
-                      className="truncate text-[12px] font-medium text-[var(--scry-ink2)] hover:underline"
-                      to={`${buildOverviewDetailPath(facet === "MOVIE" ? "movies" : facet === "ANIME" ? "anime" : "series", null, null)}?id=${encodeURIComponent(item.titleId)}${item.episode ? `&episodeId=${encodeURIComponent(item.episode.id)}` : ""}`}
-                    >
-                      {item.titleName ?? item.titleId}
-                    </Link>
+                    {titleView ? (
+                      <Link
+                        className="truncate text-[12px] font-medium text-[var(--scry-ink2)] hover:underline"
+                        to={`${buildOverviewDetailPath(titleView, null, null)}?id=${encodeURIComponent(item.titleId)}${item.episode ? `&episodeId=${encodeURIComponent(item.episode.id)}` : ""}`}
+                      >
+                        {item.titleName ?? item.titleId}
+                      </Link>
+                    ) : (
+                      <span className="truncate text-[12px] font-medium text-[var(--scry-ink2)]">
+                        {item.titleName ?? item.titleId}
+                      </span>
+                    )}
                     {item.episode ? (
                       <span className="truncate text-[11px]">
                         {`S${item.episode.seasonNumber ?? "?"}E${item.episode.episodeNumber ?? "?"}`}{" "}
@@ -2233,15 +2242,4 @@ function AgeLabel({ isoDate }: { isoDate: string | null }) {
       {age ?? "—"}
     </span>
   );
-}
-
-function normalizeFacet(value: string | null): Facet | null {
-  switch (value) {
-    case "MOVIE":
-    case "SERIES":
-    case "ANIME":
-      return value;
-    default:
-      return null;
-  }
 }
