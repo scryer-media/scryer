@@ -5280,7 +5280,7 @@ const da: LocaleDictionary = {
   "discovery.studio": "Studie",
   "discovery.section.newOnStreaming": "Nyt på streaming",
   "discovery.section.newOnPhysical": "Nyt på Blu-ray",
-  "discovery.section.allTimeFavorites": "Favoritter gennem tiden",
+  "discovery.section.streamingFavorites": "Favoritter på streaming",
   "discovery.section.rightNow": "Lige nu",
   "discovery.section.fromYourTaste": "Ud fra din smag",
   "discovery.section.becauseYouWatched": "Fordi du har set {{title}}",

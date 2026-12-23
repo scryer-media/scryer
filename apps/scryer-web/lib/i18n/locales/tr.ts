@@ -5198,7 +5198,7 @@ const tr: LocaleDictionary = {
   "discovery.studio": "Stüdyo",
   "discovery.section.newOnStreaming": "Yayın platformlarında yeni",
   "discovery.section.newOnPhysical": "Blu-ray'de yeni",
-  "discovery.section.allTimeFavorites": "Tüm zamanların favorileri",
+  "discovery.section.streamingFavorites": "Yayın platformlarının favorileri",
   "discovery.section.rightNow": "Şu anda",
   "discovery.section.fromYourTaste": "Zevkinize göre",
   "discovery.section.becauseYouWatched": "{{title}} yapımını izlediğiniz için",

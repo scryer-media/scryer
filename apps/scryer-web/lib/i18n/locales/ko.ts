@@ -4956,7 +4956,7 @@ const ko: LocaleDictionary = {
   "discovery.studio": "스튜디오",
   "discovery.section.newOnStreaming": "스트리밍 신작",
   "discovery.section.newOnPhysical": "블루레이 신작",
-  "discovery.section.allTimeFavorites": "역대 인기작",
+  "discovery.section.streamingFavorites": "스트리밍 인기작",
   "discovery.section.rightNow": "지금 인기",
   "discovery.section.fromYourTaste": "취향 맞춤",
   "settings.profile": "프로필",

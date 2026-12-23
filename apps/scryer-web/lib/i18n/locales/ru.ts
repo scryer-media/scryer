@@ -451,7 +451,7 @@ const ru: LocaleDictionary = {
   "discovery.studio": "Студия",
   "discovery.section.newOnStreaming": "Новинки стриминговых сервисов",
   "discovery.section.newOnPhysical": "Новинки на Blu-ray",
-  "discovery.section.allTimeFavorites": "Любимые за всё время",
+  "discovery.section.streamingFavorites": "Любимое на стриминговых сервисах",
   "discovery.section.rightNow": "Прямо сейчас",
   "discovery.section.fromYourTaste": "На основе ваших предпочтений",
   "discovery.section.becauseYouWatched": "Потому что вы посмотрели «{{title}}»",

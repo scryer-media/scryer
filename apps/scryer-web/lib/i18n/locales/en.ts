@@ -5232,7 +5232,7 @@ const en: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "New to Streaming",
   "discovery.section.newOnPhysical": "New on Blu-ray",
-  "discovery.section.allTimeFavorites": "All-Time Favorites",
+  "discovery.section.streamingFavorites": "Streaming Favorites",
   "discovery.section.rightNow": "Right Now",
   "discovery.section.fromYourTaste": "From Your Taste",
   "discovery.section.becauseYouWatched": "Because you watched {{title}}",

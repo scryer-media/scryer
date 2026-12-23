@@ -5037,7 +5037,7 @@ const ja: LocaleDictionary = {
   "discovery.studio": "スタジオ",
   "discovery.section.newOnStreaming": "配信開始",
   "discovery.section.newOnPhysical": "Blu-ray 新作",
-  "discovery.section.allTimeFavorites": "不朽の人気作",
+  "discovery.section.streamingFavorites": "配信の人気作",
   "discovery.section.rightNow": "いま話題",
   "discovery.section.fromYourTaste": "あなたの好みから",
   "settings.profile": "プロファイル",

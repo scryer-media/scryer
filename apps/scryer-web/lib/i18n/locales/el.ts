@@ -5379,7 +5379,7 @@ const el: LocaleDictionary = {
   "discovery.studio": "Στούντιο",
   "discovery.section.newOnStreaming": "Νέα στο streaming",
   "discovery.section.newOnPhysical": "Νέα σε Blu-ray",
-  "discovery.section.allTimeFavorites": "Αγαπημένα όλων των εποχών",
+  "discovery.section.streamingFavorites": "Αγαπημένα στο streaming",
   "discovery.section.rightNow": "Αυτή τη στιγμή",
   "discovery.section.fromYourTaste": "Με βάση τα γούστα σας",
   "discovery.section.becauseYouWatched": "Επειδή είδατε το {{title}}",

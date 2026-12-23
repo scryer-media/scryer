@@ -5311,7 +5311,7 @@ const hu: LocaleDictionary = {
   "discovery.studio": "Stúdió",
   "discovery.section.newOnStreaming": "Új a streamingen",
   "discovery.section.newOnPhysical": "Új Blu-rayen",
-  "discovery.section.allTimeFavorites": "Minden idők kedvencei",
+  "discovery.section.streamingFavorites": "Kedvencek a streamingen",
   "discovery.section.rightNow": "Épp most",
   "discovery.section.fromYourTaste": "Az Ön ízlése szerint",
   "discovery.section.becauseYouWatched": "Mert megnézte ezt: {{title}}",

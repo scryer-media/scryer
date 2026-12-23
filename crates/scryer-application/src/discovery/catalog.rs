@@ -417,7 +417,7 @@ pub(super) fn catalog_public_section_label(
         // Scryer is an unbiased entry point, so no rail may pitch a provider.
         // The gateway's own title for this section is being renamed in parallel;
         // this override exists so the provider name cannot resurrect here.
-        Some("All-Time Favorites".to_string())
+        Some("Streaming Favorites".to_string())
     } else {
         section
             .title

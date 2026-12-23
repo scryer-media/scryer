@@ -2157,7 +2157,7 @@ const cs: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nově ve streamingu",
   "discovery.section.newOnPhysical": "Nově na Blu-ray",
-  "discovery.section.allTimeFavorites": "Oblíbené všech dob",
+  "discovery.section.streamingFavorites": "Oblíbené na streamingu",
   "discovery.section.rightNow": "Právě teď",
   "discovery.section.fromYourTaste": "Podle vašeho vkusu",
   "discovery.section.becauseYouWatched": "Protože jste zhlédli titul {{title}}",

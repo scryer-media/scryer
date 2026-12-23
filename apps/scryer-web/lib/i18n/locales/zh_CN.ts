@@ -4795,7 +4795,7 @@ const zh_CN: LocaleDictionary = {
   "discovery.studio": "制片商",
   "discovery.section.newOnStreaming": "串流新上架",
   "discovery.section.newOnPhysical": "蓝光新发布",
-  "discovery.section.allTimeFavorites": "历年最爱",
+  "discovery.section.streamingFavorites": "串流最爱",
   "discovery.section.rightNow": "当前热门",
   "discovery.section.fromYourTaste": "依您的喜好推荐",
   "settings.profile": "配置",

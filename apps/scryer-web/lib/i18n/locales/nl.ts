@@ -4942,7 +4942,7 @@ const nl: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nieuw op streaming",
   "discovery.section.newOnPhysical": "Nieuw op Blu-ray",
-  "discovery.section.allTimeFavorites": "All-time favorieten",
+  "discovery.section.streamingFavorites": "Streamingfavorieten",
   "discovery.section.rightNow": "Nu populair",
   "discovery.section.fromYourTaste": "Op basis van jouw smaak",
   "discovery.section.becauseYouWatched": "Omdat je {{title}} hebt bekeken",

@@ -5359,7 +5359,7 @@ const ro: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nou pe streaming",
   "discovery.section.newOnPhysical": "Nou pe Blu-ray",
-  "discovery.section.allTimeFavorites": "Preferate din toate timpurile",
+  "discovery.section.streamingFavorites": "Preferate pe streaming",
   "discovery.section.rightNow": "Chiar acum",
   "discovery.section.fromYourTaste": "Pe gustul dvs.",
   "discovery.section.becauseYouWatched": "Pentru că ați vizionat {{title}}",
