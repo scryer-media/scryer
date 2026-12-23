@@ -509,13 +509,17 @@ export function TvSearch({
           />
         ) : null
       ) : search.state === "failed" ? (
-        <ScreenState
-          title={t("tvApp.loadFailed")}
-          note={search.message}
-          onRetry={() => searchNow(search.text)}
-        />
+        <div className="tva-find-state">
+          <ScreenState
+            title={t("tvApp.loadFailed")}
+            note={search.message}
+            onRetry={() => searchNow(search.text)}
+          />
+        </div>
       ) : nothing ? (
-        <ScreenState title={t("status.nothingFound")} />
+        <div className="tva-find-state">
+          <ScreenState title={t("status.nothingFound")} />
+        </div>
       ) : search.state === "searching" ? (
         <div className="tva-results" role="status" aria-busy="true">
           <div className="tva-strip">

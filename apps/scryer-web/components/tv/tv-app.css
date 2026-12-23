@@ -40,15 +40,15 @@
       90deg,
       var(--tvs-bg) 0%,
       var(--tvs-bg) 22%,
-      rgba(7, 13, 28, 0.82) 44%,
-      rgba(7, 13, 28, 0.2) 78%,
-      rgba(7, 13, 28, 0.35) 100%
+      color-mix(in srgb, var(--tvs-veil) 82%, transparent) 44%,
+      color-mix(in srgb, var(--tvs-veil) 20%, transparent) 78%,
+      color-mix(in srgb, var(--tvs-veil) 35%, transparent) 100%
     ),
     linear-gradient(
       180deg,
-      rgba(7, 13, 28, 0.25) 0%,
-      rgba(7, 13, 28, 0) 30%,
-      rgba(7, 13, 28, 0.85) 66%,
+      color-mix(in srgb, var(--tvs-veil) 25%, transparent) 0%,
+      color-mix(in srgb, var(--tvs-veil) 0%, transparent) 30%,
+      color-mix(in srgb, var(--tvs-veil) 85%, transparent) 66%,
       var(--tvs-bg) 78%
     );
 }
@@ -66,7 +66,7 @@
   flex-direction: column;
   gap: 8px;
   overflow: hidden;
-  background: rgba(7, 13, 28, 0.55);
+  background: color-mix(in srgb, var(--tvs-veil) 55%, transparent);
   transition: width 160ms ease-out;
 }
 
@@ -87,7 +87,7 @@
     90deg,
     var(--tvs-bg) 0,
     var(--tvs-bg) 480px,
-    rgba(7, 13, 28, 0.76) 1000px
+    color-mix(in srgb, var(--tvs-veil) 76%, transparent) 1000px
   );
   transition: opacity 160ms ease-out;
 }
@@ -370,12 +370,17 @@
   border: 2px solid rgba(219, 229, 255, 0.16);
   border-radius: 16px;
   color: var(--tvs-hi);
-  background: linear-gradient(165deg, #2a3872 0%, #162044 55%, #101831 100%);
+  background: linear-gradient(
+    165deg,
+    var(--tvs-blank-a) 0%,
+    var(--tvs-blank-b) 55%,
+    var(--tvs-blank-c) 100%
+  );
 }
 
 .tva-poster-name svg {
   flex-shrink: 0;
-  color: #aab4ff;
+  color: var(--tvs-blank-ink);
 }
 
 .tva-poster-name span {
@@ -405,8 +410,13 @@
   height: 100%;
   border: 2px solid rgba(219, 229, 255, 0.16);
   border-radius: 12px;
-  color: #aab4ff;
-  background: linear-gradient(165deg, #2a3872 0%, #162044 55%, #101831 100%);
+  color: var(--tvs-blank-ink);
+  background: linear-gradient(
+    165deg,
+    var(--tvs-blank-a) 0%,
+    var(--tvs-blank-b) 55%,
+    var(--tvs-blank-c) 100%
+  );
 }
 
 .tva-ghost {
@@ -563,7 +573,7 @@
 
 .tva-stage .tva-chip.is-on {
   background: var(--tvs-acc);
-  color: #ffffff;
+  color: var(--tvs-on-acc);
 }
 
 .tva-chips .tva-chip-end {
@@ -645,7 +655,7 @@
 .tva-panel {
   padding: 30px 34px;
   border-radius: 22px;
-  background: rgba(12, 20, 40, 0.86);
+  background: color-mix(in srgb, var(--tvs-pane) 86%, transparent);
   border: 1px solid var(--tvs-line);
 }
 
@@ -733,7 +743,7 @@
   padding: 0;
   overflow: hidden;
   border-radius: 18px;
-  background: rgba(12, 20, 40, 0.86);
+  background: color-mix(in srgb, var(--tvs-pane) 86%, transparent);
   border: 1px solid var(--tvs-line);
   scroll-margin: 60px 96px 60px 24px;
 }

@@ -1,7 +1,8 @@
 /*
  * Setup on a TV. The screens are drawn on a 1920x1080 stage that is scaled to
  * the screen, so every size below is a design pixel. The colours are the
- * setup's own: it is one dark look whatever palette the app has.
+ * TV's own dark look, except under the Glass style, which brings its palette
+ * and wallpaper (see the end of this file).
  */
 .tvs-root {
   position: fixed;
@@ -18,6 +19,16 @@
   --tvs-hi: #f4f6ff;
   --tvs-mute: #9aa6cb;
   --tvs-acc: #5b64ff;
+  --tvs-on-acc: #ffffff;
+  --tvs-veil: #070d1c;
+  --tvs-pane: #0c1428;
+  --tvs-focus: #2b3a70;
+  --tvs-ring: #ffffff;
+  --tvs-glow: 0 20px 44px rgba(0, 0, 0, 0.6);
+  --tvs-blank-a: #2a3872;
+  --tvs-blank-b: #162044;
+  --tvs-blank-c: #101831;
+  --tvs-blank-ink: #aab4ff;
   --tvs-ok: #6ee7b7;
   --tvs-warn: #fbbf24;
   --tvs-bad: #fca5a5;
@@ -174,7 +185,7 @@
   gap: 10px;
   padding: 0 18px 0 8px;
   background: var(--tvs-acc);
-  color: #ffffff;
+  color: var(--tvs-on-acc);
   font-weight: 700;
 }
 
@@ -246,7 +257,7 @@
 
 .tvs-stage .tvs-btn.is-primary {
   background: var(--tvs-acc);
-  color: #ffffff;
+  color: var(--tvs-on-acc);
   font-weight: 700;
 }
 
@@ -266,13 +277,13 @@
  */
 .tvs-root .tvs-stage [data-tvf]:focus,
 .tvs-root .tvs-stage .tva-focus:focus {
-  background-color: #2b3a70;
+  background-color: var(--tvs-focus);
   color: var(--tvs-hi);
-  outline: 6px solid #ffffff;
+  outline: 6px solid var(--tvs-ring);
   outline-offset: 3px;
   box-shadow:
-    0 0 0 3px var(--tvs-bg),
-    0 20px 44px rgba(0, 0, 0, 0.6);
+    0 0 0 3px var(--tvs-veil),
+    var(--tvs-glow);
 }
 
 /* The main choice stays recognisable under the ring. */
@@ -485,13 +496,17 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(0deg, #070d1c 0%, rgba(7, 13, 28, 0) 26%),
+    linear-gradient(
+      0deg,
+      #070d1c 0%,
+      color-mix(in srgb, var(--tvs-veil) 0%, transparent) 26%
+    ),
     linear-gradient(
       90deg,
       #070d1c 0%,
       #070d1c 50%,
-      rgba(7, 13, 28, 0.5) 64%,
-      rgba(7, 13, 28, 0.1) 100%
+      color-mix(in srgb, var(--tvs-veil) 50%, transparent) 64%,
+      color-mix(in srgb, var(--tvs-veil) 10%, transparent) 100%
     );
 }
 
@@ -789,7 +804,7 @@
   justify-content: center;
   flex-shrink: 0;
   background: var(--tvs-acc);
-  color: #ffffff;
+  color: var(--tvs-on-acc);
 }
 
 .tvs-facet[aria-checked="false"] .tvs-check {
@@ -898,7 +913,7 @@
   padding: 0 16px;
   border-radius: 8px;
   background: var(--tvs-acc);
-  color: #ffffff;
+  color: var(--tvs-on-acc);
   font-size: 21px;
   font-weight: 700;
 }
@@ -1108,17 +1123,17 @@
       0deg,
       #070d1c 0%,
       #070d1c 12%,
-      rgba(7, 13, 28, 0.62) 28%,
-      rgba(7, 13, 28, 0) 48%
+      color-mix(in srgb, var(--tvs-veil) 62%, transparent) 28%,
+      color-mix(in srgb, var(--tvs-veil) 0%, transparent) 48%
     ),
     linear-gradient(
       90deg,
       #070d1c 0%,
-      rgba(7, 13, 28, 0.9) 22%,
-      rgba(7, 13, 28, 0.45) 46%,
-      rgba(7, 13, 28, 0) 68%
+      color-mix(in srgb, var(--tvs-veil) 90%, transparent) 22%,
+      color-mix(in srgb, var(--tvs-veil) 45%, transparent) 46%,
+      color-mix(in srgb, var(--tvs-veil) 0%, transparent) 68%
     ),
-    rgba(7, 13, 28, 0.25);
+    color-mix(in srgb, var(--tvs-veil) 25%, transparent);
 }
 
 .tvs-summary {
@@ -1126,7 +1141,7 @@
   margin: 34px 0 0;
   padding: 8px 30px;
   border-radius: 22px;
-  background: rgba(12, 20, 40, 0.82);
+  background: color-mix(in srgb, var(--tvs-pane) 82%, transparent);
   border: 1px solid rgba(219, 229, 255, 0.1);
 }
 
@@ -1276,4 +1291,62 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+
+/* ── Glass ──────────────────────────────────────────────────
+   Someone who chose the Glass style gets it on the TV too: the palette's
+   colours, the honeycomb wallpaper showing through, and see-through
+   surfaces. Dark only; the TV has no light look. Blur is kept to the few
+   large layers that sit over the page, which a TV's graphics chip can
+   afford. */
+html.dark[data-style="GLASS"] .tvs-root {
+  background: transparent;
+}
+
+html.dark[data-style="GLASS"] .tvs-stage {
+  --tvs-bg: color-mix(in srgb, var(--palette-page, #070d1c) 62%, transparent);
+  --tvs-surf: color-mix(
+    in srgb,
+    var(--palette-surface, #0c1428) 58%,
+    transparent
+  );
+  --tvs-surf2: color-mix(
+    in srgb,
+    var(--palette-surface, #131d3a) 82%,
+    transparent
+  );
+  --tvs-txt: color-mix(in srgb, var(--palette-ink, #dbe5ff) 90%, transparent);
+  --tvs-hi: var(--palette-ink, #f4f6ff);
+  --tvs-mute: var(--scry-muted, #9aa6cb);
+  --tvs-acc: var(--scry-accent, #5b64ff);
+  --tvs-on-acc: var(--palette-on-accent, #ffffff);
+  --tvs-line: rgba(var(--scry-accent-rgb, 219, 229, 255), 0.16);
+  --tvs-veil: var(--palette-page, #070d1c);
+  --tvs-pane: var(--palette-surface, #0c1428);
+  --tvs-focus: color-mix(
+    in srgb,
+    var(--scry-accent, #5b64ff) 24%,
+    var(--palette-surface, #0c1428)
+  );
+  --tvs-ring: var(--scry-accent, #ffffff);
+  --tvs-glow:
+    0 0 34px rgba(var(--scry-accent-rgb, 91, 100, 255), 0.55),
+    0 20px 44px rgba(0, 0, 0, 0.6);
+  --tvs-blank-a: color-mix(
+    in srgb,
+    var(--scry-accent, #5b64ff) 30%,
+    var(--palette-surface, #162044)
+  );
+  --tvs-blank-b: color-mix(
+    in srgb,
+    var(--scry-accent, #5b64ff) 10%,
+    var(--palette-surface, #162044)
+  );
+  --tvs-blank-c: var(--palette-page, #101831);
+  --tvs-blank-ink: var(--scry-accent-text, #aab4ff);
+}
+
+html.dark[data-style="GLASS"] .tvs-stage :is(.tva-rail, .tva-menu, .tva-toast) {
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  backdrop-filter: blur(22px) saturate(1.3);
 }

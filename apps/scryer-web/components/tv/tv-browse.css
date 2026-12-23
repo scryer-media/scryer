@@ -198,3 +198,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Under the field, where the keyboard does not cover it. */
+.tva-find-state .tva-state {
+  height: auto;
+  justify-content: flex-start;
+  margin-top: 28px;
+}

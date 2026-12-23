@@ -376,10 +376,15 @@ export function TvField({
   const resting = React.useRef<HTMLButtonElement | null>(null);
   // The keyboard's enter key closes the field and leaves the remote on it.
   const returning = React.useRef(false);
+  // OK on a filled field selects what is there, so typing replaces it: a
+  // remote has no quick way to clear a field.
+  const replacing = React.useRef(false);
   React.useImperativeHandle(ref, () => ({ edit: () => setEditing(true) }), []);
   React.useEffect(() => {
     if (editing) {
       input.current?.focus({ preventScroll: true });
+      if (replacing.current) input.current?.select();
+      replacing.current = false;
     } else if (returning.current) {
       returning.current = false;
       resting.current?.focus({ preventScroll: true });
@@ -421,7 +426,14 @@ export function TvField({
           data-tvf=""
           data-tvf-auto={first ? "" : undefined}
           aria-disabled={disabled ? true : undefined}
-          onClick={disabled ? undefined : () => setEditing(true)}
+          onClick={
+            disabled
+              ? undefined
+              : () => {
+                  replacing.current = true;
+                  setEditing(true);
+                }
+          }
           onKeyDown={(event) => {
             if (disabled || event.ctrlKey || event.metaKey || event.altKey) {
               return;
