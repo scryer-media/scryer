@@ -106,7 +106,6 @@ import type {
   Translate,
   ViewId,
 } from "@/components/root/types";
-import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import type {
   AudioLanguagePreferences,
   DownloadClientRecord,
@@ -146,8 +145,6 @@ import { GeneralSettingsPanel } from "./media-content/general-settings-panel";
 import { QualitySettingsPanel } from "./media-content/quality-settings-panel";
 import { RenameSettingsPanel } from "./media-content/rename-settings-panel";
 import { FacetSettingsSection } from "./media-content/facet-settings-section";
-import type { QueueAvailability } from "@/lib/utils/queue-availability";
-import { AddTitleForm } from "./media-content/add-title-form";
 import { PosterGrid } from "./media-content/poster-grid";
 import {
   CatalogFiltersPanel,
@@ -343,8 +340,6 @@ type QualityProfileOption = {
   value: string;
   label: string;
 };
-
-type TvdbSearchItem = MetadataTvdbSearchItem;
 
 type ScopeRoutingRecord = Record<string, NzbgetCategoryRoutingSettings>;
 type IndexerRoutingRecord = Record<string, IndexerCategoryRoutingSettings>;
@@ -2120,23 +2115,6 @@ export function MediaContentView({
       event: React.FormEvent<HTMLFormElement>,
     ) => Promise<void> | void;
     mediaSettingsSaving: boolean;
-    titleNameForQueue: string;
-    setTitleNameForQueue: (value: string) => void;
-    queueFacet: Facet;
-    setQueueFacet: (value: Facet) => void;
-    monitoredForQueue: boolean;
-    setMonitoredForQueue: (value: boolean) => void;
-    seasonFoldersForQueue: boolean;
-    setSeasonFoldersForQueue: (value: boolean) => void;
-    minAvailabilityForQueue: QueueAvailability;
-    setMinAvailabilityForQueue: (value: QueueAvailability) => void;
-    tvdbCandidates: TvdbSearchItem[];
-    onAddSubmit: (
-      event: React.FormEvent<HTMLFormElement>,
-    ) => Promise<void> | void;
-    addTvdbCandidateToCatalog: (
-      candidate: TvdbSearchItem,
-    ) => Promise<void> | void;
     titleFilter: string;
     setTitleFilter: (value: string) => void;
     refreshTitles: (query?: string) => Promise<void> | void;
@@ -2432,19 +2410,6 @@ export function MediaContentView({
     saveCategoryQualityProfileOverride,
     updateCategoryMediaProfileSettings,
     mediaSettingsSaving,
-    titleNameForQueue,
-    setTitleNameForQueue,
-    queueFacet,
-    setQueueFacet,
-    monitoredForQueue,
-    setMonitoredForQueue,
-    seasonFoldersForQueue,
-    setSeasonFoldersForQueue,
-    minAvailabilityForQueue,
-    setMinAvailabilityForQueue,
-    tvdbCandidates,
-    addTvdbCandidateToCatalog,
-    onAddSubmit,
     titleFilter,
     setTitleFilter,
     refreshTitles,
@@ -3526,23 +3491,6 @@ export function MediaContentView({
     },
     [setTitleFilter],
   );
-  const handleTitleFilterChange = React.useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      handleTitleFilterValueChange(event.target.value);
-    },
-    [handleTitleFilterValueChange],
-  );
-
-  const handleRefreshTitles = React.useCallback(() => {
-    const nextQuery = titleFilterInputValue;
-    if (titleFilter !== nextQuery) {
-      React.startTransition(() => {
-        setTitleFilter(nextQuery);
-      });
-    }
-    void refreshTitles(nextQuery);
-  }, [refreshTitles, setTitleFilter, titleFilter, titleFilterInputValue]);
-
   // A title that is gone leaves only its own row; reloading the whole list
   // would drop every page past the first and move the scroll position.
   const handleOverviewTitleNotFound = React.useCallback(() => {
@@ -4953,30 +4901,7 @@ export function MediaContentView({
             </div>
           </CardContent>
         </Card>
-      ) : (
-        <AddTitleForm
-          titleNameForQueue={titleNameForQueue}
-          setTitleNameForQueue={setTitleNameForQueue}
-          queueFacet={queueFacet}
-          setQueueFacet={setQueueFacet}
-          monitoredForQueue={monitoredForQueue}
-          setMonitoredForQueue={setMonitoredForQueue}
-          seasonFoldersForQueue={seasonFoldersForQueue}
-          setSeasonFoldersForQueue={setSeasonFoldersForQueue}
-          minAvailabilityForQueue={minAvailabilityForQueue}
-          setMinAvailabilityForQueue={setMinAvailabilityForQueue}
-          onAddSubmit={onAddSubmit}
-          tvdbCandidates={tvdbCandidates}
-          addTvdbCandidateToCatalog={addTvdbCandidateToCatalog}
-          titleFilter={titleFilter}
-          onTitleFilterChange={handleTitleFilterChange}
-          onRefreshTitles={handleRefreshTitles}
-          titleLoading={titleLoading}
-          monitoredTitles={monitoredTitles}
-          onOpenOverview={onOpenOverview}
-          queueExisting={queueExisting}
-        />
-      )}
+      ) : null}
       {itemMenu.element}
     </div>
   );
