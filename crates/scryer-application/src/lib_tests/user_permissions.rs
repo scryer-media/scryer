@@ -1050,3 +1050,16 @@ async fn permission_changes_close_the_users_live_connections() {
         [user.id.clone(), user.id.clone(), user.id.clone()]
     );
 }
+
+/// Before any library is stored, the default library of every facet stands in.
+#[tokio::test]
+async fn an_administrator_sees_every_facet_in_order_before_any_library_is_stored() {
+    let (app, admin) = bootstrap();
+    let app = app.with_test_overrides(|services| {
+        services.with_libraries(Arc::new(MockLibraryRepo::with_libraries(Vec::new())))
+    });
+    assert_eq!(
+        app.viewable_facets(&admin).await.expect("viewable facets"),
+        [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+    );
+}
