@@ -93,6 +93,8 @@ export type GeneralSettings = {
   apiExplorerEnabled: boolean;
   experimentalFeaturesEnabled: boolean;
   personalizedDiscoveryEnabled: boolean;
+  /** ISO 3166-1 alpha-2 code of the country discovery is read for. */
+  discoveryCountry: string;
   srrdbFilenameRecoveryEnabled: boolean;
   thediscdbLookupEnabled: boolean;
   keepHistoryForever: boolean;
@@ -122,6 +124,7 @@ export type GeneralSettingsUpdate = Partial<
     | "apiExplorerEnabled"
     | "experimentalFeaturesEnabled"
     | "personalizedDiscoveryEnabled"
+    | "discoveryCountry"
     | "srrdbFilenameRecoveryEnabled"
     | "thediscdbLookupEnabled"
     | "keepHistoryForever"

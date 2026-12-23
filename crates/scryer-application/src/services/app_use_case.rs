@@ -1232,11 +1232,11 @@ impl AppUseCase {
                 "title ids must be positive",
             ));
         }
-        let region = crate::discovery::DiscoveryContextDefaults::default().region;
+        let country = self.discovery_country().await?;
         self.services
             .library
             .metadata_gateway
-            .title_watch_providers(smg_title_id, language, &region)
+            .title_watch_providers(smg_title_id, language, country.as_str())
             .await
     }
 

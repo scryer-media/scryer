@@ -371,6 +371,8 @@ pub struct GeneralSettingsPayload {
     pub hidden_subsystems: Vec<SubsystemValue>,
     /// Whether this instance sends its library context to the metadata gateway for personalized discovery.
     pub personalized_discovery_enabled: bool,
+    /// Country (ISO 3166-1 alpha-2) that discovery lists and watch availability are read for.
+    pub discovery_country: String,
     /// Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames.
     pub srrdb_filename_recovery_enabled: bool,
     /// Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film.
@@ -2106,6 +2108,8 @@ pub struct UpdateGeneralSettingsInput {
     pub hidden_subsystems: Option<Vec<SubsystemValue>>,
     /// Whether this instance sends its library context to the metadata gateway for personalized discovery. Omission preserves the saved setting.
     pub personalized_discovery_enabled: Option<bool>,
+    /// Country (ISO 3166-1 alpha-2) that discovery lists and watch availability are read for. Omission preserves the saved country.
+    pub discovery_country: Option<String>,
     /// Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames. Omission preserves the saved setting.
     pub srrdb_filename_recovery_enabled: Option<bool>,
     /// Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film. Omission preserves the saved setting.

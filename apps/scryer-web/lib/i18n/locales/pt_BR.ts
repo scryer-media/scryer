@@ -3766,6 +3766,8 @@ const pt_BR: LocaleDictionary = {
     "O Scryer já está usando esta configuração de rede, então não é preciso reiniciar.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "O Scryer não consegue se reiniciar aqui. Reinicie-o da mesma forma como você o iniciou.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Escolha um país pelo código de duas letras.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "O catálogo de perfis de atraso é inválido.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -5894,7 +5896,7 @@ const pt_BR: LocaleDictionary = {
     "O máximo de itens procurados que uma pesquisa na biblioteca examina. Os limites de taxa dos indexadores decidem quantas pesquisas são realmente enviadas.",
   "settings.stalledTorrentRecovery": "Recuperação de torrents parados",
   "settings.stalledTorrentRecoveryHelp":
-    "Quando um torrent obtido pelo Scryer não baixa nada durante o tempo abaixo, o Scryer o marca como falho, bloqueia esse lançamento e procura outro. Quando a configuração \"Remover com falha\" do cliente de download está ativada, o torrent e seus dados parciais são removidos, a menos que o perfil de semeadura nunca remova ou o cliente informe que o torrent é privado.",
+    'Quando um torrent obtido pelo Scryer não baixa nada durante o tempo abaixo, o Scryer o marca como falho, bloqueia esse lançamento e procura outro. Quando a configuração "Remover com falha" do cliente de download está ativada, o torrent e seus dados parciais são removidos, a menos que o perfil de semeadura nunca remova ou o cliente informe que o torrent é privado.',
   "settings.stalledTorrentTimeout": "Marcar um torrent como falho após",
   "settings.stalledTorrentTimeoutHelp":
     "Tempo sem nenhum progresso de download, de 1 a 720 horas.",
@@ -6505,6 +6507,14 @@ const pt_BR: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Ativar recursos experimentais",
   "settings.experimentalFeaturesHelp":
     "Mostra recursos que ainda estão sendo finalizados para todos nesta instância: mover títulos entre bibliotecas e raízes, e as regras de ciclo de vida.",
+  "settings.discoveryCountryLabel": "País da descoberta",
+  "settings.discoveryCountryHelp":
+    "O país usado nas listas de descoberta e para saber onde assistir a um título. Alterá-lo atualiza a descoberta.",
+  "settings.discoveryCountrySearch": "Buscar países...",
+  "settings.discoveryCountryNoMatch": "Nenhum país encontrado",
+  "settings.discoveryCountryLoadFailed":
+    "Não foi possível carregar o país da descoberta. Recarregue a página para tentar novamente.",
+  "settings.discoveryCountrySaveFailed": "O país da descoberta não foi salvo.",
   "settings.personalizedDiscoveryLabel": "Descoberta personalizada",
   "settings.personalizedDiscoveryHelp":
     "Envia um resumo da sua biblioteca para o gateway de metadados para que a Descoberta possa recomendar títulos com base no que você tem. Os dados de exibição NÃO são enviados ao gateway: o que você e seus usuários assistem fica no seu servidor. Desative para limitar a Descoberta aos feeds públicos.",
@@ -6598,8 +6608,14 @@ const pt_BR: LocaleDictionary = {
   "discovery.panel.watchTrailer": "Assistir ao trailer",
   "discovery.panel.becauseOf": "Sugerido por causa de {{titles}}",
   "discovery.panel.partOfCollection": "Parte de {{collection}}",
-  "discovery.panel.detailFailed": "Não foi possível carregar mais informações sobre este título.",
+  "discovery.panel.detailFailed":
+    "Não foi possível carregar mais informações sobre este título.",
   "discovery.panel.seasonCount": "{{count}} temporadas",
+  "discovery.panel.titleUnavailable":
+    "A descoberta ainda não tem detalhes deste título.",
+  "discovery.panel.collectionFilms": "Mais de {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "Não foi possível carregar os outros filmes.",
   "discovery.panel.whereToWatch": "Onde assistir",
   "discovery.panel.watchStream": "Streaming",
   "discovery.panel.watchRent": "Alugar",
@@ -6623,7 +6639,8 @@ const pt_BR: LocaleDictionary = {
   "discovery.topReason.directRelation": "Relacionado à biblioteca",
   "discovery.topReason.audienceOverlap": "Fãs também assistem",
   "discovery.topReason.sameCollection": "Mesma coleção",
-  "discovery.topReason.sharedCollectionOrCreators": "Mesmos criadores ou coleção",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Mesmos criadores ou coleção",
   "discovery.topReason.similarTaste": "Combina com o gosto",
   "discovery.topReason.sharedGenresAndTags": "Gêneros e tags parecidos",
   "discovery.topReason.similarStory": "História parecida",
@@ -6910,7 +6927,8 @@ const pt_BR: LocaleDictionary = {
   "label.dismiss": "Dispensar",
   "pwa.offline":
     "Você está offline. Alguns recursos podem não estar disponíveis.",
-  "pwa.updateAvailable": "Uma nova versão do Scryer está pronta. Recarregue a página para usá-la.",
+  "pwa.updateAvailable":
+    "Uma nova versão do Scryer está pronta. Recarregue a página para usá-la.",
   "pwa.reload": "Recarregar",
   "pwa.installApp": "Instalar Scryer",
   "pwa.iosInstallHint":
@@ -15610,28 +15628,17 @@ const pt_BR: LocaleDictionary = {
     "Nomes de edição separados por vírgulas, por exemplo Director's Cut, Extended. Deixe Mostrar quando vazio para mostrar em todas as edições. Ocultar tem prioridade.",
   "settings.overlays.genreValuesHelp":
     "Nomes de gênero como o Scryer os mostra, separados por vírgulas, por exemplo Science Fiction, Comedy. Deixe Mostrar quando vazio para mostrar em todos os gêneros. Ocultar tem prioridade.",
-  "settings.overlays.badgeKindContentRating":
-    "Classificação indicativa",
-  "settings.overlays.badgeKindNetwork":
-    "Emissora",
-  "settings.overlays.badgeKindStudio":
-    "Estúdio",
-  "settings.overlays.badgeKindStreamingOriginal":
-    "Original de streaming",
-  "settings.overlays.badgeKindAspectRatio":
-    "Proporção de tela",
-  "settings.overlays.badgeKindFrameRate":
-    "Taxa de quadros",
-  "settings.overlays.badgeKindBitDepth":
-    "Profundidade de bits",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Idioma original",
-  "settings.overlays.conditionFieldCountry":
-    "País",
-  "settings.overlays.conditionFieldUserTag":
-    "Tag",
-  "settings.overlays.conditionFieldList":
-    "Lista",
+  "settings.overlays.badgeKindContentRating": "Classificação indicativa",
+  "settings.overlays.badgeKindNetwork": "Emissora",
+  "settings.overlays.badgeKindStudio": "Estúdio",
+  "settings.overlays.badgeKindStreamingOriginal": "Original de streaming",
+  "settings.overlays.badgeKindAspectRatio": "Proporção de tela",
+  "settings.overlays.badgeKindFrameRate": "Taxa de quadros",
+  "settings.overlays.badgeKindBitDepth": "Profundidade de bits",
+  "settings.overlays.conditionFieldOriginalLanguage": "Idioma original",
+  "settings.overlays.conditionFieldCountry": "País",
+  "settings.overlays.conditionFieldUserTag": "Tag",
+  "settings.overlays.conditionFieldList": "Lista",
   "settings.overlays.namesValuesHelp":
     "Nomes como o Scryer os mostra, separados por vírgulas, por exemplo HBO, A24. Deixe Mostrar quando vazio para mostrar com qualquer valor. Ocultar tem prioridade.",
   "settings.overlays.codeValuesHelp":
@@ -16227,10 +16234,8 @@ const pt_BR: LocaleDictionary = {
     "O ffmpeg {{version}} do Scryer foi baixado, mas informa uma versão mais antiga do que o Scryer precisa, então não está em uso. {{kept}} continua em uso.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Não foi possível instalar o ffmpeg do Scryer. O log do servidor tem os detalhes.",
-  "transcoding.managedWorker.heading":
-    "Worker de transcodificação",
-  "transcoding.managedWorker.install":
-    "Instalar worker {{version}}",
+  "transcoding.managedWorker.heading": "Worker de transcodificação",
+  "transcoding.managedWorker.install": "Instalar worker {{version}}",
   "transcoding.managedWorker.installStarted":
     "Instalando o worker de transcodificação em segundo plano.",
   "transcoding.managedWorker.updateStarted":
@@ -17277,7 +17282,8 @@ const pt_BR: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Escolha uma faixa de áudio que tenha idioma.",
   "settings.sub.cleanDownloaded": "Limpar legendas baixadas e enviadas",
-  "settings.sub.cleanDownloadedHelp": "Passa uma legenda SRT baixada ou enviada pelas regras de um plugin de limpeza instalado para o idioma dela antes de salvá-la. Legendas que já estão no disco não são alteradas.",
+  "settings.sub.cleanDownloadedHelp":
+    "Passa uma legenda SRT baixada ou enviada pelas regras de um plugin de limpeza instalado para o idioma dela antes de salvá-la. Legendas que já estão no disco não são alteradas.",
   "subtitle.generated": "Gerada",
   "subtitle.generate.title": "Criar legendas a partir de legendas de imagem",
   "subtitle.generate.hint":
@@ -17487,21 +17493,31 @@ const pt_BR: LocaleDictionary = {
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Vincule uma conta do provedor no seu perfil antes de confirmar com ela.",
   "settings.sub.ocrTitle": "OCR de legendas de imagem",
-  "settings.sub.ocrEnabled": "Criar legendas de texto a partir de legendas de imagem",
-  "settings.sub.ocrEnabledHelp": "Quando um arquivo tem uma legenda PGS ou VobSub em um idioma desejado, um plugin de OCR instalado a lê e salva o texto ao lado do vídeo em vez de buscar nos provedores. Arquivos novos e atualizados são lidos na hora; arquivos que já estão na biblioteca esperam a execução noturna.",
+  "settings.sub.ocrEnabled":
+    "Criar legendas de texto a partir de legendas de imagem",
+  "settings.sub.ocrEnabledHelp":
+    "Quando um arquivo tem uma legenda PGS ou VobSub em um idioma desejado, um plugin de OCR instalado a lê e salva o texto ao lado do vídeo em vez de buscar nos provedores. Arquivos novos e atualizados são lidos na hora; arquivos que já estão na biblioteca esperam a execução noturna.",
   "settings.sub.ocrLanguages": "Idiomas que ele consegue ler: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "O plugin instalado lê todos os idiomas para os quais tem um modelo.",
+  "settings.sub.ocrLanguagesAny":
+    "O plugin instalado lê todos os idiomas para os quais tem um modelo.",
   "settings.sub.ocrBacklogTime": "Horário de início noturno",
   "settings.sub.ocrBacklogHours": "Duração da execução em horas",
-  "settings.sub.ocrBacklogHelp": "Arquivos que já estão na biblioteca são lidos um de cada vez a partir do horário de início até o fim da duração da execução. O restante espera a próxima noite.",
-  "settings.sub.ocrModelNote": "O primeiro arquivo em um idioma baixa o modelo desse idioma, o que pode levar alguns minutos.",
+  "settings.sub.ocrBacklogHelp":
+    "Arquivos que já estão na biblioteca são lidos um de cada vez a partir do horário de início até o fim da duração da execução. O restante espera a próxima noite.",
+  "settings.sub.ocrModelNote":
+    "O primeiro arquivo em um idioma baixa o modelo desse idioma, o que pode levar alguns minutos.",
   "settings.sub.ocrPluginRequiredTitle": "Plugin de OCR necessário",
-  "settings.sub.ocrPluginRequiredDescription": "Instale {{plugin}} para criar legendas de texto a partir de legendas de imagem.",
-  "settings.sub.ocrPluginUnavailable": "O plugin de OCR não está disponível no catálogo de plugins.",
-  "settings.sub.ocrPluginDisabled": "O plugin de OCR está instalado, mas desativado. Ative-o em Plugins para criar legendas de texto a partir de legendas de imagem.",
-  "settings.sub.ocrPluginBlocked": "Não é possível instalar o plugin de OCR: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Instale {{plugin}} para criar legendas de texto a partir de legendas de imagem.",
+  "settings.sub.ocrPluginUnavailable":
+    "O plugin de OCR não está disponível no catálogo de plugins.",
+  "settings.sub.ocrPluginDisabled":
+    "O plugin de OCR está instalado, mas desativado. Ative-o em Plugins para criar legendas de texto a partir de legendas de imagem.",
+  "settings.sub.ocrPluginBlocked":
+    "Não é possível instalar o plugin de OCR: {{reason}}",
   "subtitle.tools.cleanup": "Corrigir erros de OCR",
-  "subtitle.tools.cleanupHelp": "Passa esta legenda pelas regras de um plugin de limpeza instalado para o idioma dela e mostra uma prévia do resultado. O botão Aplicar o mantém.",
+  "subtitle.tools.cleanupHelp":
+    "Passa esta legenda pelas regras de um plugin de limpeza instalado para o idioma dela e mostra uma prévia do resultado. O botão Aplicar o mantém.",
   "subtitle.tools.cleanupChanges": "Linhas alteradas: {{count}}",
   "subtitleMissing.ocrImmediate": "Aguardando OCR",
   "subtitleMissing.ocrBacklog": "OCR noturno",
@@ -17510,21 +17526,35 @@ const pt_BR: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Todos os estados de OCR",
   "subtitleMissing.ocrNone": "Sem OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "OCR de legendas de imagem",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Cria legendas de texto a partir das faixas de legendas de imagem dos arquivos que aguardam OCR, um de cada vez, até o fim da duração da execução.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Diariamente no horário de início do OCR, pela duração do OCR",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Cria legendas de texto a partir das faixas de legendas de imagem dos arquivos que aguardam OCR, um de cada vez, até o fim da duração da execução.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Diariamente no horário de início do OCR, pela duração do OCR",
   "activity.jobs.services.subtitleOcrSchedule": "OCR de legendas de imagem",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Parou quando a duração da execução terminou; o restante espera a próxima execução",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Alguns arquivos falharam; para eles, a busca é feita nos provedores",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "O OCR de legendas de imagem está desativado nas configurações de legendas.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Nenhum texto foi reconhecido nesta legenda de imagem.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "A legenda reconhecida é maior que o tamanho permitido.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "A leitura desta legenda de imagem demorou demais e foi interrompida.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "O plugin de OCR não conseguiu criar legendas a partir desta legenda de imagem.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Nenhum plugin de limpeza instalado tem regras para o idioma desta legenda.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Só é possível limpar legendas SRT.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "O plugin de limpeza não conseguiu limpar esta legenda.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "O horário de início do OCR deve ser um horário do dia no formato HH:MM.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "A duração do OCR deve ser de 1 a 24 horas.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Parou quando a duração da execução terminou; o restante espera a próxima execução",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Alguns arquivos falharam; para eles, a busca é feita nos provedores",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "O OCR de legendas de imagem está desativado nas configurações de legendas.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Nenhum texto foi reconhecido nesta legenda de imagem.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "A legenda reconhecida é maior que o tamanho permitido.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "A leitura desta legenda de imagem demorou demais e foi interrompida.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "O plugin de OCR não conseguiu criar legendas a partir desta legenda de imagem.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Nenhum plugin de limpeza instalado tem regras para o idioma desta legenda.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Só é possível limpar legendas SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "O plugin de limpeza não conseguiu limpar esta legenda.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "O horário de início do OCR deve ser um horário do dia no formato HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "A duração do OCR deve ser de 1 a 24 horas.",
   "label.scrollDownIn": "{{label}}: rolar para baixo",
   "title.metadataInactive": "Metadados inativos",
   "title.table.ratingScryer": "Avaliação do Scryer",
@@ -17532,9 +17562,12 @@ const pt_BR: LocaleDictionary = {
   "rulePacks.changesAdded": "Adicionadas ({{count}})",
   "rulePacks.changesChanged": "Alteradas ({{count}})",
   "rulePacks.changesRemoved": "Removidas ({{count}})",
-  "rulePacks.reviewChanges": "Revise as alterações em {{name}} antes de aplicá-las.",
-  "rulePacks.removeConfirm": "Remover {{name}} e suas regras rastreadas? As cópias personalizadas são mantidas.",
-  "manualImport.archivePluginRequired": "Esta importação está bloqueada porque o download contém arquivos compactados. Instale, atualize ou ative o plugin de extração de arquivos e importe novamente.",
+  "rulePacks.reviewChanges":
+    "Revise as alterações em {{name}} antes de aplicá-las.",
+  "rulePacks.removeConfirm":
+    "Remover {{name}} e suas regras rastreadas? As cópias personalizadas são mantidas.",
+  "manualImport.archivePluginRequired":
+    "Esta importação está bloqueada porque o download contém arquivos compactados. Instale, atualize ou ative o plugin de extração de arquivos e importe novamente.",
   "pending.status.waiting": "Aguardando",
   "pending.status.standby": "Em reserva",
   "pending.status.processing": "Processando",
@@ -18118,10 +18151,8 @@ const pt_BR: LocaleDictionary = {
   "optical.attempt.lastFailure": "Última falha: {{reason}}",
   "optical.read.hashesUnverified":
     "As somas de verificação do disco não puderam ser conferidas nesta leitura, então seus arquivos foram lidos sem essa verificação.",
-  "optical.disc.removable":
-    "O disco já pode ser removido.",
-  "optical.disc.ejected":
-    "O disco foi ejetado e já pode ser removido.",
+  "optical.disc.removable": "O disco já pode ser removido.",
+  "optical.disc.ejected": "O disco foi ejetado e já pode ser removido.",
   "optical.disc.ejectFailed":
     "O disco não foi ejetado: {{reason}} Ele pode ser removido manualmente.",
   "optical.mapping.intro":

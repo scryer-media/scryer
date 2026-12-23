@@ -231,6 +231,8 @@ const hu: LocaleDictionary = {
     "A Scryer már ezt a hálózati beállítást használja, így nincs szükség újraindításra.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "A Scryer itt nem tudja újraindítani magát. Indítsa újra ugyanúgy, ahogy elindította.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Válasszon országot a kétbetűs kódja alapján.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "A késleltetési profilok katalógusa érvénytelen.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -5391,7 +5393,8 @@ const hu: LocaleDictionary = {
   "discovery.topReason.directRelation": "Kapcsolódik a könyvtárhoz",
   "discovery.topReason.audienceOverlap": "A rajongók ezt is nézik",
   "discovery.topReason.sameCollection": "Ugyanaz a gyűjtemény",
-  "discovery.topReason.sharedCollectionOrCreators": "Ugyanazok az alkotók vagy gyűjtemény",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Ugyanazok az alkotók vagy gyűjtemény",
   "discovery.topReason.similarTaste": "Ízléshez illő",
   "discovery.topReason.sharedGenresAndTags": "Hasonló műfajok és címkék",
   "discovery.topReason.similarStory": "Hasonló történet",
@@ -6705,6 +6708,15 @@ const hu: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Kísérleti funkciók engedélyezése",
   "settings.experimentalFeaturesHelp":
     "A kísérleti funkciók bármikor, előzetes értesítés nélkül változhatnak. Igyekszünk megőrizni a kompatibilitást a korábbi változásokkal, de ezt nem tudjuk garantálni.",
+  "settings.discoveryCountryLabel": "Felfedezés országa",
+  "settings.discoveryCountryHelp":
+    "Az ország, amely alapján a felfedezési listák és a cím megtekintési lehetőségei készülnek. Módosítása frissíti a felfedezést.",
+  "settings.discoveryCountrySearch": "Országok keresése...",
+  "settings.discoveryCountryNoMatch": "Nem található ország",
+  "settings.discoveryCountryLoadFailed":
+    "A felfedezés országát nem sikerült betölteni. Töltse újra az oldalt az újrapróbálkozáshoz.",
+  "settings.discoveryCountrySaveFailed":
+    "A felfedezés országa nem lett elmentve.",
   "settings.personalizedDiscoveryLabel": "Személyre szabott felfedezés",
   "settings.personalizedDiscoveryHelp":
     "A könyvtára összefoglalóját elküldi a metaadat-átjárónak, hogy a Felfedezés a meglévő tartalmai alapján ajánlhasson címeket. A megtekintési adatok NEM kerülnek el az átjáróhoz: amit Ön és a felhasználói néznek, az a saját kiszolgálóján marad. Kapcsolja ki, ha a Felfedezés csak nyilvános hírfolyamokat használjon.",
@@ -6798,13 +6810,20 @@ const hu: LocaleDictionary = {
   "discovery.panel.watchTrailer": "Előzetes megtekintése",
   "discovery.panel.becauseOf": "Ajánlva ezek alapján: {{titles}}",
   "discovery.panel.partOfCollection": "A(z) {{collection}} része",
-  "discovery.panel.detailFailed": "Nem sikerült további adatokat betölteni erről a címről.",
+  "discovery.panel.detailFailed":
+    "Nem sikerült további adatokat betölteni erről a címről.",
   "discovery.panel.seasonCount": "{{count}} évad",
+  "discovery.panel.titleUnavailable":
+    "A felfedezésben még nincsenek részletek erről a címről.",
+  "discovery.panel.collectionFilms": "Továbbiak innen: {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "A többi filmet nem sikerült betölteni.",
   "discovery.panel.whereToWatch": "Hol nézhető",
   "discovery.panel.watchStream": "Streaming",
   "discovery.panel.watchRent": "Kölcsönzés",
   "discovery.panel.watchBuy": "Vásárlás",
-  "discovery.panel.watchAttribution": "Az elérhetőségi adatok forrása: JustWatch.",
+  "discovery.panel.watchAttribution":
+    "Az elérhetőségi adatok forrása: JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Nem sikerült menteni a rácsbeállítást.",
   "discovery.rail.becauseYouLike.action": "Mert szereti az akciófilmeket",
@@ -7062,7 +7081,8 @@ const hu: LocaleDictionary = {
   "label.copied": "Másolva",
   "pwa.offline":
     "Nincs internetkapcsolat. Egyes funkciók esetleg nem érhetők el.",
-  "pwa.updateAvailable": "Elkészült a Scryer új verziója. A használatához töltse újra az oldalt.",
+  "pwa.updateAvailable":
+    "Elkészült a Scryer új verziója. A használatához töltse újra az oldalt.",
   "pwa.reload": "Újratöltés",
   "pwa.installApp": "A Scryer telepítése",
   "pwa.iosInstallHint":
@@ -9141,28 +9161,18 @@ const hu: LocaleDictionary = {
     "Változatnevek vesszővel elválasztva, például Director's Cut, Extended. Ha a Megjelenítés, ha mezőt üresen hagyja, minden változatnál megjelenik. Az elrejtés az erősebb.",
   "settings.overlays.genreValuesHelp":
     "Műfajnevek úgy, ahogy a Scryer megjeleníti őket, vesszővel elválasztva, például Science Fiction, Comedy. Ha a Megjelenítés, ha mezőt üresen hagyja, minden műfajnál megjelenik. Az elrejtés az erősebb.",
-  "settings.overlays.badgeKindContentRating":
-    "Korhatár-besorolás",
-  "settings.overlays.badgeKindNetwork":
-    "Csatorna",
-  "settings.overlays.badgeKindStudio":
-    "Stúdió",
+  "settings.overlays.badgeKindContentRating": "Korhatár-besorolás",
+  "settings.overlays.badgeKindNetwork": "Csatorna",
+  "settings.overlays.badgeKindStudio": "Stúdió",
   "settings.overlays.badgeKindStreamingOriginal":
     "Streamingszolgáltató saját gyártása",
-  "settings.overlays.badgeKindAspectRatio":
-    "Képarány",
-  "settings.overlays.badgeKindFrameRate":
-    "Képkockasebesség",
-  "settings.overlays.badgeKindBitDepth":
-    "Bitmélység",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Eredeti nyelv",
-  "settings.overlays.conditionFieldCountry":
-    "Ország",
-  "settings.overlays.conditionFieldUserTag":
-    "Címke",
-  "settings.overlays.conditionFieldList":
-    "Lista",
+  "settings.overlays.badgeKindAspectRatio": "Képarány",
+  "settings.overlays.badgeKindFrameRate": "Képkockasebesség",
+  "settings.overlays.badgeKindBitDepth": "Bitmélység",
+  "settings.overlays.conditionFieldOriginalLanguage": "Eredeti nyelv",
+  "settings.overlays.conditionFieldCountry": "Ország",
+  "settings.overlays.conditionFieldUserTag": "Címke",
+  "settings.overlays.conditionFieldList": "Lista",
   "settings.overlays.namesValuesHelp":
     "Nevek úgy, ahogy a Scryer megjeleníti őket, vesszővel elválasztva, például HBO, A24. Ha a Megjelenítés, ha mezőt üresen hagyja, minden értéknél megjelenik. Az elrejtés az erősebb.",
   "settings.overlays.codeValuesHelp":
@@ -16075,10 +16085,8 @@ const hu: LocaleDictionary = {
     "A Scryer ffmpeg {{version}} letöltődött, de a Scryer által igényeltnél régebbi verziót jelez, ezért nincs használatban. Továbbra is a(z) {{kept}} van használatban.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "A Scryer ffmpeg-jét nem sikerült telepíteni. A részletek a szervernaplóban találhatók.",
-  "transcoding.managedWorker.heading":
-    "Átkódoló worker",
-  "transcoding.managedWorker.install":
-    "Worker {{version}} telepítése",
+  "transcoding.managedWorker.heading": "Átkódoló worker",
+  "transcoding.managedWorker.install": "Worker {{version}} telepítése",
   "transcoding.managedWorker.installStarted":
     "Az átkódoló worker telepítése a háttérben folyik.",
   "transcoding.managedWorker.updateStarted":
@@ -17121,8 +17129,10 @@ const hu: LocaleDictionary = {
     "Ez a referencia nem használható ehhez a felirathoz.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Válassz olyan hangsávot, amelynek van nyelve.",
-  "settings.sub.cleanDownloaded": "Letöltött és feltöltött feliratok tisztítása",
-  "settings.sub.cleanDownloadedHelp": "Mentés előtt a letöltött vagy feltöltött SRT-feliratot a nyelvéhez tartozó, telepített tisztító bővítmény szabályain futtatja végig. A lemezen már meglévő feliratok nem változnak.",
+  "settings.sub.cleanDownloaded":
+    "Letöltött és feltöltött feliratok tisztítása",
+  "settings.sub.cleanDownloadedHelp":
+    "Mentés előtt a letöltött vagy feltöltött SRT-feliratot a nyelvéhez tartozó, telepített tisztító bővítmény szabályain futtatja végig. A lemezen már meglévő feliratok nem változnak.",
   "subtitle.generated": "Generált",
   "subtitle.generate.title": "Feliratok készítése képfeliratokból",
   "subtitle.generate.hint":
@@ -17334,20 +17344,29 @@ const hu: LocaleDictionary = {
     "Mielőtt ezzel erősítene meg, kapcsoljon össze egy szolgáltatói fiókot a profiljában.",
   "settings.sub.ocrTitle": "Képfeliratok szövegfelismerése",
   "settings.sub.ocrEnabled": "Szöveges feliratok készítése képfeliratokból",
-  "settings.sub.ocrEnabledHelp": "Ha egy fájlnak van PGS- vagy VobSub-felirata egy keresett nyelven, egy telepített OCR-bővítmény beolvassa, és a szöveget a videó mellé menti a szolgáltatóknál való keresés helyett. Az új és frissített fájlokat azonnal beolvassa; a könyvtárban már meglévő fájlok az éjszakai futásra várnak.",
+  "settings.sub.ocrEnabledHelp":
+    "Ha egy fájlnak van PGS- vagy VobSub-felirata egy keresett nyelven, egy telepített OCR-bővítmény beolvassa, és a szöveget a videó mellé menti a szolgáltatóknál való keresés helyett. Az új és frissített fájlokat azonnal beolvassa; a könyvtárban már meglévő fájlok az éjszakai futásra várnak.",
   "settings.sub.ocrLanguages": "Olvasható nyelvek: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "A telepített bővítmény minden olyan nyelvet olvas, amelyhez van modellje.",
+  "settings.sub.ocrLanguagesAny":
+    "A telepített bővítmény minden olyan nyelvet olvas, amelyhez van modellje.",
   "settings.sub.ocrBacklogTime": "Éjszakai kezdési idő",
   "settings.sub.ocrBacklogHours": "Futás hossza órában",
-  "settings.sub.ocrBacklogHelp": "A könyvtárban már meglévő fájlokat egyenként olvassa be a kezdési időtől a futás hosszának leteltéig. A többi a következő éjszakára vár.",
-  "settings.sub.ocrModelNote": "Egy nyelv első fájlja letölti az adott nyelv modelljét, ami néhány percig tarthat.",
+  "settings.sub.ocrBacklogHelp":
+    "A könyvtárban már meglévő fájlokat egyenként olvassa be a kezdési időtől a futás hosszának leteltéig. A többi a következő éjszakára vár.",
+  "settings.sub.ocrModelNote":
+    "Egy nyelv első fájlja letölti az adott nyelv modelljét, ami néhány percig tarthat.",
   "settings.sub.ocrPluginRequiredTitle": "OCR-bővítmény szükséges",
-  "settings.sub.ocrPluginRequiredDescription": "Telepítse a(z) {{plugin}} bővítményt, hogy képfeliratokból szöveges feliratokat készíthessen.",
-  "settings.sub.ocrPluginUnavailable": "Az OCR-bővítmény nem érhető el a bővítménykatalógusban.",
-  "settings.sub.ocrPluginDisabled": "Az OCR-bővítmény telepítve van, de le van tiltva. Engedélyezze a Bővítmények között, hogy képfeliratokból szöveges feliratokat készíthessen.",
-  "settings.sub.ocrPluginBlocked": "Az OCR-bővítmény nem telepíthető: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Telepítse a(z) {{plugin}} bővítményt, hogy képfeliratokból szöveges feliratokat készíthessen.",
+  "settings.sub.ocrPluginUnavailable":
+    "Az OCR-bővítmény nem érhető el a bővítménykatalógusban.",
+  "settings.sub.ocrPluginDisabled":
+    "Az OCR-bővítmény telepítve van, de le van tiltva. Engedélyezze a Bővítmények között, hogy képfeliratokból szöveges feliratokat készíthessen.",
+  "settings.sub.ocrPluginBlocked":
+    "Az OCR-bővítmény nem telepíthető: {{reason}}",
   "subtitle.tools.cleanup": "OCR-hibák javítása",
-  "subtitle.tools.cleanupHelp": "Ezt a feliratot a nyelvéhez tartozó, telepített tisztító bővítmény szabályain futtatja végig, és előnézetet mutat az eredményről. Az Alkalmaz gomb megtartja.",
+  "subtitle.tools.cleanupHelp":
+    "Ezt a feliratot a nyelvéhez tartozó, telepített tisztító bővítmény szabályain futtatja végig, és előnézetet mutat az eredményről. Az Alkalmaz gomb megtartja.",
   "subtitle.tools.cleanupChanges": "Módosított sorok: {{count}}",
   "subtitleMissing.ocrImmediate": "OCR-re vár",
   "subtitleMissing.ocrBacklog": "Éjszakai OCR",
@@ -17356,21 +17375,36 @@ const hu: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Minden OCR-állapot",
   "subtitleMissing.ocrNone": "Nincs OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "Képfeliratok szövegfelismerése",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Az OCR-re váró fájlok képfelirat-sávjaiból egyenként szöveges feliratokat készít, amíg le nem telik a futás hossza.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Naponta az OCR kezdési idejében, az OCR futási hosszáig",
-  "activity.jobs.services.subtitleOcrSchedule": "Képfeliratok szövegfelismerése",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "A futás hosszának leteltekor leállt; a többi a következő futásra vár",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Néhány fájl sikertelen volt; ezekhez helyette a szolgáltatóknál keres",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "A képfeliratok szövegfelismerése ki van kapcsolva a feliratbeállításokban.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Ebben a képfeliratban nem ismerhető fel szöveg.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "A felismert felirat nagyobb a megengedett méretnél.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "A képfelirat beolvasása túl sokáig tartott, ezért leállt.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "Az OCR-bővítmény nem tudott feliratot készíteni ebből a képfeliratból.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Egyik telepített tisztító bővítménynek sincsenek szabályai a felirat nyelvéhez.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Csak SRT-feliratok tisztíthatók.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "A tisztító bővítmény nem tudta megtisztítani ezt a feliratot.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Az OCR kezdési idejének HH:MM formátumú időpontnak kell lennie.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Az OCR futási hosszának 1 és 24 óra között kell lennie.",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Az OCR-re váró fájlok képfelirat-sávjaiból egyenként szöveges feliratokat készít, amíg le nem telik a futás hossza.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Naponta az OCR kezdési idejében, az OCR futási hosszáig",
+  "activity.jobs.services.subtitleOcrSchedule":
+    "Képfeliratok szövegfelismerése",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "A futás hosszának leteltekor leállt; a többi a következő futásra vár",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Néhány fájl sikertelen volt; ezekhez helyette a szolgáltatóknál keres",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "A képfeliratok szövegfelismerése ki van kapcsolva a feliratbeállításokban.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Ebben a képfeliratban nem ismerhető fel szöveg.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "A felismert felirat nagyobb a megengedett méretnél.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "A képfelirat beolvasása túl sokáig tartott, ezért leállt.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "Az OCR-bővítmény nem tudott feliratot készíteni ebből a képfeliratból.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Egyik telepített tisztító bővítménynek sincsenek szabályai a felirat nyelvéhez.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Csak SRT-feliratok tisztíthatók.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "A tisztító bővítmény nem tudta megtisztítani ezt a feliratot.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "Az OCR kezdési idejének HH:MM formátumú időpontnak kell lennie.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "Az OCR futási hosszának 1 és 24 óra között kell lennie.",
   "label.scrollDownIn": "{{label}}: görgetés lefelé",
   "title.metadataInactive": "Inaktív metaadatok",
   "title.table.ratingScryer": "Scryer-értékelés",
@@ -17378,9 +17412,12 @@ const hu: LocaleDictionary = {
   "rulePacks.changesAdded": "Hozzáadva ({{count}})",
   "rulePacks.changesChanged": "Módosítva ({{count}})",
   "rulePacks.changesRemoved": "Eltávolítva ({{count}})",
-  "rulePacks.reviewChanges": "Alkalmazás előtt tekintsd át a(z) {{name}} változásait.",
-  "rulePacks.removeConfirm": "Eltávolítod a(z) {{name}} csomagot és a követett szabályait? Az egyéni másolatok megmaradnak.",
-  "manualImport.archivePluginRequired": "Az importálás le van tiltva, mert a letöltés archív fájlokat tartalmaz. Telepítsd, frissítsd vagy engedélyezd az archívumkibontó bővítményt, majd importálj újra.",
+  "rulePacks.reviewChanges":
+    "Alkalmazás előtt tekintsd át a(z) {{name}} változásait.",
+  "rulePacks.removeConfirm":
+    "Eltávolítod a(z) {{name}} csomagot és a követett szabályait? Az egyéni másolatok megmaradnak.",
+  "manualImport.archivePluginRequired":
+    "Az importálás le van tiltva, mert a letöltés archív fájlokat tartalmaz. Telepítsd, frissítsd vagy engedélyezd az archívumkibontó bővítményt, majd importálj újra.",
   "pending.status.waiting": "Várakozik",
   "pending.status.standby": "Tartalék",
   "pending.status.processing": "Feldolgozás alatt",
@@ -17959,10 +17996,8 @@ const hu: LocaleDictionary = {
   "optical.attempt.lastFailure": "Utolsó hiba: {{reason}}",
   "optical.read.hashesUnverified":
     "A lemez ellenőrzőösszegei ennél az olvasásnál nem voltak ellenőrizhetők, ezért a fájlok ellenőrzés nélkül lettek beolvasva.",
-  "optical.disc.removable":
-    "A lemez kivehető.",
-  "optical.disc.ejected":
-    "A lemez ki lett adva, és kivehető.",
+  "optical.disc.removable": "A lemez kivehető.",
+  "optical.disc.ejected": "A lemez ki lett adva, és kivehető.",
   "optical.disc.ejectFailed":
     "A lemez nem lett kiadva: {{reason}} Kézzel kivehető.",
   "optical.mapping.intro":

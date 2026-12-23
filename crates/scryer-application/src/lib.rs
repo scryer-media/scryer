@@ -25,13 +25,14 @@ pub use discovery_rank::{
 };
 pub mod disk;
 pub use discovery::{
-    CatalogOwnershipDecisions, DISCOVERY_CREDIBLE_RATING_MIN_VOTES,
-    DISCOVERY_DISMISSAL_BATCH_LIMIT, DISCOVERY_DISMISSALS_PER_USER,
-    DISCOVERY_MIN_CREDIBLE_RATING_SOURCE_COUNT, DISCOVERY_NEIGHBORS_DEFAULT_LIMIT,
-    DiscoveryDismissalOutcome, DiscoveryDismissalPage, DiscoveryDismissalRecord,
-    DiscoveryDismissalRefusal, DiscoveryDismissalRepository, DiscoveryNeighborsQuery,
-    DiscoveryNeighborsView, DiscoverySectionKind, LibraryGraphCluster, LibraryGraphEdge,
-    LibraryGraphNode, LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
+    CatalogOwnershipDecisions, DISCOVERY_COLLECTION_MEMBERS_DEFAULT_LIMIT,
+    DISCOVERY_CREDIBLE_RATING_MIN_VOTES, DISCOVERY_DISMISSAL_BATCH_LIMIT,
+    DISCOVERY_DISMISSALS_PER_USER, DISCOVERY_MIN_CREDIBLE_RATING_SOURCE_COUNT,
+    DISCOVERY_NEIGHBORS_DEFAULT_LIMIT, DiscoveryCollectionMembersQuery, DiscoveryDismissalOutcome,
+    DiscoveryDismissalPage, DiscoveryDismissalRecord, DiscoveryDismissalRefusal,
+    DiscoveryDismissalRepository, DiscoveryNeighborsQuery, DiscoveryNeighborsView,
+    DiscoverySectionKind, LibraryGraphCluster, LibraryGraphEdge, LibraryGraphNode,
+    LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
     catalog_ownership_decisions,
 };
 #[cfg(test)]
@@ -687,7 +688,7 @@ pub use security::restore_job::{
 pub use security::restore_run::RestoreRun;
 pub use settings::settings::{
     AcquisitionSettings, AudioLanguagePreferenceOverrides, AudioLanguagePreferenceSettings,
-    AutoBackupSettings, BackupSettings, DownloadClientRoutingSettingsEntry,
+    AutoBackupSettings, BackupSettings, DiscoveryCountry, DownloadClientRoutingSettingsEntry,
     ExternalImportLibrarySettingsAutoApplyDraft, ExternalImportLibrarySettingsAutoApplyResult,
     ExternalImportSettingsAutoApplySkip, FacetScoringPersonaSelection, GeneralSettings,
     IndexerRoutingSettingsEntry, InstanceFeatures, LibraryAudioLanguageDefaults,
@@ -779,7 +780,7 @@ pub use library_scan::{
     MovieMetadata, MovieTitleBulkResult, MovieTitleRef, MultiMetadataSearchResult,
     RichMetadataSearchItem, SeasonMetadata, SeriesArtworkUrls, SeriesMetadata,
     SeriesTitleBulkResult, SeriesTitleRef, TitleArtworkUrls, TitleExternalRef,
-    TitleRecommendationsInput, TitleResolution,
+    TitleRecommendationRelation, TitleRecommendationsInput, TitleResolution,
 };
 pub use library_scan_progress::{
     LibraryScanMode, LibraryScanPhaseProgress, LibraryScanSession, LibraryScanStatus,

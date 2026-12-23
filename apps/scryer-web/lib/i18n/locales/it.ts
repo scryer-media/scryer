@@ -3754,6 +3754,8 @@ const it: LocaleDictionary = {
     "Scryer usa già questa impostazione di rete, quindi non è necessario riavviare.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer non può riavviarsi da solo qui. Riavvialo nello stesso modo in cui lo hai avviato.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Scegli un paese tramite il suo codice di due lettere.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Il catalogo dei profili di ritardo non è valido.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -6493,6 +6495,15 @@ const it: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Abilita le funzionalità sperimentali",
   "settings.experimentalFeaturesHelp":
     "Mostra le funzionalità ancora in fase di completamento per tutti su questa istanza: lo spostamento dei titoli tra librerie e radici e le regole del ciclo di vita.",
+  "settings.discoveryCountryLabel": "Paese della scoperta",
+  "settings.discoveryCountryHelp":
+    "Il paese usato per gli elenchi della scoperta e per sapere dove guardare un titolo. La modifica aggiorna la scoperta.",
+  "settings.discoveryCountrySearch": "Cerca paesi...",
+  "settings.discoveryCountryNoMatch": "Nessun paese trovato",
+  "settings.discoveryCountryLoadFailed":
+    "Impossibile caricare il paese della scoperta. Ricarica la pagina per riprovare.",
+  "settings.discoveryCountrySaveFailed":
+    "Il paese della scoperta non è stato salvato.",
   "settings.personalizedDiscoveryLabel": "Scoperta personalizzata",
   "settings.personalizedDiscoveryHelp":
     "Invia un riepilogo della tua libreria al gateway dei metadati in modo che Scoperta possa consigliare titoli in base a ciò che possiedi. I dati di visione NON vengono inviati al gateway: ciò che guardate tu e i tuoi utenti resta sul tuo server. Disattivala per limitare Scoperta ai feed pubblici.",
@@ -6586,13 +6597,20 @@ const it: LocaleDictionary = {
   "discovery.panel.watchTrailer": "Guarda il trailer",
   "discovery.panel.becauseOf": "Suggerito per via di {{titles}}",
   "discovery.panel.partOfCollection": "Parte di {{collection}}",
-  "discovery.panel.detailFailed": "Impossibile caricare altre informazioni su questo titolo.",
+  "discovery.panel.detailFailed":
+    "Impossibile caricare altre informazioni su questo titolo.",
   "discovery.panel.seasonCount": "{{count}} stagioni",
+  "discovery.panel.titleUnavailable":
+    "La scoperta non ha ancora dettagli su questo titolo.",
+  "discovery.panel.collectionFilms": "Altro da {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "Impossibile caricare gli altri film.",
   "discovery.panel.whereToWatch": "Dove guardare",
   "discovery.panel.watchStream": "Streaming",
   "discovery.panel.watchRent": "Noleggio",
   "discovery.panel.watchBuy": "Acquisto",
-  "discovery.panel.watchAttribution": "Dati sulla disponibilità forniti da JustWatch.",
+  "discovery.panel.watchAttribution":
+    "Dati sulla disponibilità forniti da JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Impossibile salvare la preferenza della griglia.",
   "discovery.section.becauseYouWatched": "Perché hai guardato {{title}}",
@@ -6611,7 +6629,8 @@ const it: LocaleDictionary = {
   "discovery.topReason.directRelation": "Correlato alla libreria",
   "discovery.topReason.audienceOverlap": "I fan guardano anche",
   "discovery.topReason.sameCollection": "Stessa collezione",
-  "discovery.topReason.sharedCollectionOrCreators": "Stessi autori o collezione",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Stessi autori o collezione",
   "discovery.topReason.similarTaste": "In linea con i gusti",
   "discovery.topReason.sharedGenresAndTags": "Generi e tag simili",
   "discovery.topReason.similarStory": "Trama simile",
@@ -6893,7 +6912,8 @@ const it: LocaleDictionary = {
   "label.dismiss": "Chiudi",
   "pwa.offline":
     "Sei offline. Alcune funzionalità potrebbero non essere disponibili.",
-  "pwa.updateAvailable": "È pronta una nuova versione di Scryer. Ricarica la pagina per usarla.",
+  "pwa.updateAvailable":
+    "È pronta una nuova versione di Scryer. Ricarica la pagina per usarla.",
   "pwa.reload": "Ricarica",
   "pwa.installApp": "Installa Scryer",
   "pwa.iosInstallHint":
@@ -15648,28 +15668,17 @@ const it: LocaleDictionary = {
     "Nomi delle edizioni separati da virgole, per esempio Director's Cut, Extended. Lascia vuoto Mostra quando per mostrarlo per ogni edizione. Nascondi ha la precedenza.",
   "settings.overlays.genreValuesHelp":
     "Nomi dei generi come li mostra Scryer, separati da virgole, per esempio Science Fiction, Comedy. Lascia vuoto Mostra quando per mostrarlo per ogni genere. Nascondi ha la precedenza.",
-  "settings.overlays.badgeKindContentRating":
-    "Classificazione per età",
-  "settings.overlays.badgeKindNetwork":
-    "Rete",
-  "settings.overlays.badgeKindStudio":
-    "Studio",
-  "settings.overlays.badgeKindStreamingOriginal":
-    "Originale di streaming",
-  "settings.overlays.badgeKindAspectRatio":
-    "Formato",
-  "settings.overlays.badgeKindFrameRate":
-    "Frequenza fotogrammi",
-  "settings.overlays.badgeKindBitDepth":
-    "Profondità di bit",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Lingua originale",
-  "settings.overlays.conditionFieldCountry":
-    "Paese",
-  "settings.overlays.conditionFieldUserTag":
-    "Tag",
-  "settings.overlays.conditionFieldList":
-    "Lista",
+  "settings.overlays.badgeKindContentRating": "Classificazione per età",
+  "settings.overlays.badgeKindNetwork": "Rete",
+  "settings.overlays.badgeKindStudio": "Studio",
+  "settings.overlays.badgeKindStreamingOriginal": "Originale di streaming",
+  "settings.overlays.badgeKindAspectRatio": "Formato",
+  "settings.overlays.badgeKindFrameRate": "Frequenza fotogrammi",
+  "settings.overlays.badgeKindBitDepth": "Profondità di bit",
+  "settings.overlays.conditionFieldOriginalLanguage": "Lingua originale",
+  "settings.overlays.conditionFieldCountry": "Paese",
+  "settings.overlays.conditionFieldUserTag": "Tag",
+  "settings.overlays.conditionFieldList": "Lista",
   "settings.overlays.namesValuesHelp":
     "Nomi come li mostra Scryer, separati da virgole, per esempio HBO, A24. Lascia vuoto Mostra quando per mostrarlo per ogni valore. Nascondi ha la precedenza.",
   "settings.overlays.codeValuesHelp":
@@ -16263,10 +16272,8 @@ const it: LocaleDictionary = {
     "ffmpeg {{version}} di Scryer è stato scaricato ma riporta una versione più vecchia di quella richiesta da Scryer, quindi non viene usato. Resta in uso {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Non è stato possibile installare ffmpeg di Scryer. I dettagli sono nel log del server.",
-  "transcoding.managedWorker.heading":
-    "Worker di transcodifica",
-  "transcoding.managedWorker.install":
-    "Installa worker {{version}}",
+  "transcoding.managedWorker.heading": "Worker di transcodifica",
+  "transcoding.managedWorker.install": "Installa worker {{version}}",
   "transcoding.managedWorker.installStarted":
     "Installazione del worker di transcodifica in background.",
   "transcoding.managedWorker.updateStarted":
@@ -17319,7 +17326,8 @@ const it: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Scegli una traccia audio che abbia una lingua.",
   "settings.sub.cleanDownloaded": "Pulisci i sottotitoli scaricati e caricati",
-  "settings.sub.cleanDownloadedHelp": "Applica a un sottotitolo SRT scaricato o caricato le regole di un plugin di pulizia installato per la sua lingua prima di salvarlo. I sottotitoli già presenti sul disco non vengono modificati.",
+  "settings.sub.cleanDownloadedHelp":
+    "Applica a un sottotitolo SRT scaricato o caricato le regole di un plugin di pulizia installato per la sua lingua prima di salvarlo. I sottotitoli già presenti sul disco non vengono modificati.",
   "subtitle.generated": "Generato",
   "subtitle.generate.title": "Crea sottotitoli da sottotitoli immagine",
   "subtitle.generate.hint":
@@ -17528,21 +17536,31 @@ const it: LocaleDictionary = {
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Collega un account del provider nel tuo profilo prima di confermare con esso.",
   "settings.sub.ocrTitle": "OCR dei sottotitoli immagine",
-  "settings.sub.ocrEnabled": "Crea sottotitoli di testo dai sottotitoli immagine",
-  "settings.sub.ocrEnabledHelp": "Quando un file ha un sottotitolo PGS o VobSub in una lingua cercata, un plugin OCR installato lo legge e salva il testo accanto al video invece di cercare presso i provider. I file nuovi e migliorati vengono letti subito; i file già presenti nella libreria attendono l'esecuzione notturna.",
+  "settings.sub.ocrEnabled":
+    "Crea sottotitoli di testo dai sottotitoli immagine",
+  "settings.sub.ocrEnabledHelp":
+    "Quando un file ha un sottotitolo PGS o VobSub in una lingua cercata, un plugin OCR installato lo legge e salva il testo accanto al video invece di cercare presso i provider. I file nuovi e migliorati vengono letti subito; i file già presenti nella libreria attendono l'esecuzione notturna.",
   "settings.sub.ocrLanguages": "Lingue che può leggere: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "Il plugin installato legge ogni lingua per cui ha un modello.",
+  "settings.sub.ocrLanguagesAny":
+    "Il plugin installato legge ogni lingua per cui ha un modello.",
   "settings.sub.ocrBacklogTime": "Ora di inizio notturna",
   "settings.sub.ocrBacklogHours": "Durata dell'esecuzione in ore",
-  "settings.sub.ocrBacklogHelp": "I file già presenti nella libreria vengono letti uno alla volta dall'ora di inizio fino al termine della durata dell'esecuzione. Gli altri attendono la notte successiva.",
-  "settings.sub.ocrModelNote": "Il primo file in una lingua scarica il modello per quella lingua, il che può richiedere qualche minuto.",
+  "settings.sub.ocrBacklogHelp":
+    "I file già presenti nella libreria vengono letti uno alla volta dall'ora di inizio fino al termine della durata dell'esecuzione. Gli altri attendono la notte successiva.",
+  "settings.sub.ocrModelNote":
+    "Il primo file in una lingua scarica il modello per quella lingua, il che può richiedere qualche minuto.",
   "settings.sub.ocrPluginRequiredTitle": "Plugin OCR necessario",
-  "settings.sub.ocrPluginRequiredDescription": "Installa {{plugin}} per creare sottotitoli di testo dai sottotitoli immagine.",
-  "settings.sub.ocrPluginUnavailable": "Il plugin OCR non è disponibile nel catalogo dei plugin.",
-  "settings.sub.ocrPluginDisabled": "Il plugin OCR è installato ma disattivato. Attivalo in Plugin per creare sottotitoli di testo dai sottotitoli immagine.",
-  "settings.sub.ocrPluginBlocked": "Impossibile installare il plugin OCR: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Installa {{plugin}} per creare sottotitoli di testo dai sottotitoli immagine.",
+  "settings.sub.ocrPluginUnavailable":
+    "Il plugin OCR non è disponibile nel catalogo dei plugin.",
+  "settings.sub.ocrPluginDisabled":
+    "Il plugin OCR è installato ma disattivato. Attivalo in Plugin per creare sottotitoli di testo dai sottotitoli immagine.",
+  "settings.sub.ocrPluginBlocked":
+    "Impossibile installare il plugin OCR: {{reason}}",
   "subtitle.tools.cleanup": "Correggi errori OCR",
-  "subtitle.tools.cleanupHelp": "Applica a questo sottotitolo le regole di un plugin di pulizia installato per la sua lingua e mostra un'anteprima del risultato. Applica lo conserva.",
+  "subtitle.tools.cleanupHelp":
+    "Applica a questo sottotitolo le regole di un plugin di pulizia installato per la sua lingua e mostra un'anteprima del risultato. Applica lo conserva.",
   "subtitle.tools.cleanupChanges": "Righe modificate: {{count}}",
   "subtitleMissing.ocrImmediate": "In attesa di OCR",
   "subtitleMissing.ocrBacklog": "OCR notturno",
@@ -17551,21 +17569,35 @@ const it: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Tutti gli stati OCR",
   "subtitleMissing.ocrNone": "Nessun OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "OCR dei sottotitoli immagine",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Crea sottotitoli di testo dalle tracce dei sottotitoli immagine dei file in attesa di OCR, uno alla volta, fino al termine della durata dell'esecuzione.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Ogni giorno all'ora di inizio dell'OCR, per la durata dell'OCR",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Crea sottotitoli di testo dalle tracce dei sottotitoli immagine dei file in attesa di OCR, uno alla volta, fino al termine della durata dell'esecuzione.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Ogni giorno all'ora di inizio dell'OCR, per la durata dell'OCR",
   "activity.jobs.services.subtitleOcrSchedule": "OCR dei sottotitoli immagine",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Interrotto al termine della durata dell'esecuzione; il resto attende l'esecuzione successiva",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Alcuni file non sono riusciti; per questi si cerca invece presso i provider",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "L'OCR dei sottotitoli immagine è disattivato nelle impostazioni dei sottotitoli.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Non è stato riconosciuto alcun testo in questo sottotitolo immagine.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Il sottotitolo riconosciuto supera la dimensione consentita.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "La lettura di questo sottotitolo immagine ha richiesto troppo tempo ed è stata interrotta.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "Il plugin OCR non è riuscito a creare sottotitoli da questo sottotitolo immagine.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Nessun plugin di pulizia installato ha regole per la lingua di questo sottotitolo.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Si possono pulire solo i sottotitoli SRT.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "Il plugin di pulizia non è riuscito a pulire questo sottotitolo.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "L'ora di inizio dell'OCR deve essere un'ora del giorno nel formato HH:MM.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "La durata dell'OCR deve essere compresa tra 1 e 24 ore.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Interrotto al termine della durata dell'esecuzione; il resto attende l'esecuzione successiva",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Alcuni file non sono riusciti; per questi si cerca invece presso i provider",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "L'OCR dei sottotitoli immagine è disattivato nelle impostazioni dei sottotitoli.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Non è stato riconosciuto alcun testo in questo sottotitolo immagine.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Il sottotitolo riconosciuto supera la dimensione consentita.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "La lettura di questo sottotitolo immagine ha richiesto troppo tempo ed è stata interrotta.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "Il plugin OCR non è riuscito a creare sottotitoli da questo sottotitolo immagine.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Nessun plugin di pulizia installato ha regole per la lingua di questo sottotitolo.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Si possono pulire solo i sottotitoli SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Il plugin di pulizia non è riuscito a pulire questo sottotitolo.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "L'ora di inizio dell'OCR deve essere un'ora del giorno nel formato HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "La durata dell'OCR deve essere compresa tra 1 e 24 ore.",
   "label.scrollDownIn": "{{label}}: scorri in basso",
   "title.metadataInactive": "Metadati non attivi",
   "title.table.ratingScryer": "Valutazione Scryer",
@@ -17573,9 +17605,12 @@ const it: LocaleDictionary = {
   "rulePacks.changesAdded": "Aggiunte ({{count}})",
   "rulePacks.changesChanged": "Modificate ({{count}})",
   "rulePacks.changesRemoved": "Rimosse ({{count}})",
-  "rulePacks.reviewChanges": "Controlla le modifiche a {{name}} prima di applicarle.",
-  "rulePacks.removeConfirm": "Rimuovere {{name}} e le sue regole tracciate? Le copie personalizzate restano.",
-  "manualImport.archivePluginRequired": "Questa importazione è bloccata perché il download contiene archivi. Installa, aggiorna o attiva il plugin di estrazione archivi, poi importa di nuovo.",
+  "rulePacks.reviewChanges":
+    "Controlla le modifiche a {{name}} prima di applicarle.",
+  "rulePacks.removeConfirm":
+    "Rimuovere {{name}} e le sue regole tracciate? Le copie personalizzate restano.",
+  "manualImport.archivePluginRequired":
+    "Questa importazione è bloccata perché il download contiene archivi. Installa, aggiorna o attiva il plugin di estrazione archivi, poi importa di nuovo.",
   "pending.status.waiting": "In attesa",
   "pending.status.standby": "Di riserva",
   "pending.status.processing": "In elaborazione",
@@ -18165,10 +18200,8 @@ const it: LocaleDictionary = {
   "optical.attempt.lastFailure": "Ultimo errore: {{reason}}",
   "optical.read.hashesUnverified":
     "Non è stato possibile verificare i checksum del disco in questa lettura, quindi i file sono stati letti senza tale verifica.",
-  "optical.disc.removable":
-    "Il disco può essere rimosso.",
-  "optical.disc.ejected":
-    "Il disco è stato espulso e può essere rimosso.",
+  "optical.disc.removable": "Il disco può essere rimosso.",
+  "optical.disc.ejected": "Il disco è stato espulso e può essere rimosso.",
   "optical.disc.ejectFailed":
     "Il disco non è stato espulso: {{reason}} Può essere rimosso a mano.",
   "optical.mapping.intro":

@@ -36,6 +36,8 @@ export type SubtitleLanguagePickerProps = {
   tone?: "default" | "danger";
   placeholder?: string;
   searchPlaceholder?: string;
+  /** Shown when nothing matches the search. */
+  emptyMessage?: string;
   /** Called when the panel opens or closes, e.g. to load its options. */
   onOpenChange?: (open: boolean) => void;
   /** A short note under the list, e.g. that it is incomplete. */
@@ -71,6 +73,7 @@ export const SubtitleLanguagePicker = React.memo(
     tone = "default",
     placeholder,
     searchPlaceholder,
+    emptyMessage,
     onOpenChange,
     note,
   }: SubtitleLanguagePickerProps) {
@@ -202,7 +205,7 @@ export const SubtitleLanguagePicker = React.memo(
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           {filteredLanguages.length === 0 ? (
             <p className="px-2 py-3 text-center text-sm text-muted-foreground">
-              {t("settings.sub.languagePickerEmpty")}
+              {emptyMessage ?? t("settings.sub.languagePickerEmpty")}
             </p>
           ) : (
             <div className="space-y-0.5">

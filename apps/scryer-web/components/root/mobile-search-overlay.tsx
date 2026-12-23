@@ -63,6 +63,9 @@ import type {
 import { facetById } from "@/lib/facets/registry";
 import { sectionLabelForFacet, viewFromFacet } from "@/lib/facets/helpers";
 import { useSearchContext } from "@/lib/context/search-context";
+import { discoveryTargetKeys } from "@/lib/utils/discovery-target-keys";
+import { metadataResultExternalIds } from "@/lib/utils/metadata-result-external-ids";
+import { useOpenDiscoveryTitle } from "@/lib/hooks/use-open-discovery-title";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { overviewTitlePath } from "@/lib/utils/routing";
 import { TourSearchInvitation } from "@/components/tours/tour-search-invitation";
@@ -722,6 +725,12 @@ export function MobileSearchOverlay({
     [onClose, restoreMobileSearchInputFocus],
   );
 
+  const openDiscoveryTitle = useOpenDiscoveryTitle();
+  const closeSearchForTitle = React.useCallback(() => {
+    resetGlobalSearch();
+    onClose();
+  }, [onClose, resetGlobalSearch]);
+
   const handleRouteCommandSelect = React.useCallback(
     (item: RouteCommandItem) => {
       resetGlobalSearch();
@@ -936,12 +945,25 @@ export function MobileSearchOverlay({
             ? "request"
             : "add";
 
+      const targetKeys = isInCatalog
+        ? []
+        : discoveryTargetKeys(facet, metadataResultExternalIds(result, facet));
       return (
         <SearchMetadataPosterButton
           id={globalSearchMetadataResultId(facet, result)}
           key={`${facet}-${result.smgId ?? result.tvdbId ?? result.name}`}
           onClick={handleMetadataAction}
           onKeyDown={handleMobileSearchResultKeyDown}
+          onOpenDetails={
+            targetKeys.length > 0
+              ? () =>
+                  void openDiscoveryTitle(
+                    facet,
+                    targetKeys,
+                    closeSearchForTitle,
+                  )
+              : undefined
+          }
           disabled={disabled}
           actionKind={actionKind}
           actionTitle={actionTitle}
@@ -958,6 +980,8 @@ export function MobileSearchOverlay({
       );
     },
     [
+      closeSearchForTitle,
+      openDiscoveryTitle,
       handleOpenAddDialog,
       handleMobileSearchResultKeyDown,
       isMetadataSearchResultInCatalog,

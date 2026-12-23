@@ -133,6 +133,7 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
             .map(SubsystemValue::from_domain)
             .collect(),
         personalized_discovery_enabled: settings.personalized_discovery_enabled,
+        discovery_country: settings.discovery_country.as_str().to_string(),
         srrdb_filename_recovery_enabled: settings.srrdb_filename_recovery_enabled,
         thediscdb_lookup_enabled: settings.thediscdb_lookup_enabled,
         keep_history_forever: settings.keep_history_forever,
@@ -1330,10 +1331,17 @@ impl SettingsMutations {
             require_config_app_permission(ctx, scryer_domain::AppPermission::ManageSystemSettings)
                 .await?;
 
+        let discovery_country = input
+            .discovery_country
+            .as_deref()
+            .map(scryer_application::DiscoveryCountry::parse)
+            .transpose()
+            .map_err(to_gql_error)?;
         let settings = app
             .update_general_settings(
                 &actor,
                 AppUpdateGeneralSettings {
+                    discovery_country,
                     api_explorer_enabled: input.api_explorer_enabled,
                     experimental_features_enabled: input.experimental_features_enabled,
                     disabled_facets: input.disabled_facets.map(|facets| {

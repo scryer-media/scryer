@@ -169,6 +169,7 @@ pub struct GeneralSettings {
     /// [`Subsystem::ALL`] order.
     pub hidden_subsystems: Vec<Subsystem>,
     pub personalized_discovery_enabled: bool,
+    pub discovery_country: DiscoveryCountry,
     pub srrdb_filename_recovery_enabled: bool,
     pub thediscdb_lookup_enabled: bool,
     pub keep_history_forever: bool,
@@ -211,6 +212,8 @@ pub struct UpdateGeneralSettings {
     /// Replaces the hidden subsystems; `None` keeps the saved list.
     pub hidden_subsystems: Option<Vec<Subsystem>>,
     pub personalized_discovery_enabled: Option<bool>,
+    /// Country discovery is read for; `None` keeps the saved one.
+    pub discovery_country: Option<DiscoveryCountry>,
     pub srrdb_filename_recovery_enabled: Option<bool>,
     pub thediscdb_lookup_enabled: Option<bool>,
     pub keep_history_forever: Option<bool>,
@@ -515,6 +518,7 @@ impl AppUseCase {
         let disabled_facets = self.disabled_facets().await?;
         let hidden_subsystems = self.hidden_subsystems().await?;
         let personalized_discovery_enabled = self.personalized_discovery_enabled().await?;
+        let discovery_country = self.discovery_country().await?;
         let srrdb_filename_recovery_enabled = self.srrdb_filename_recovery_enabled().await?;
         let thediscdb_lookup_enabled = self.thediscdb_lookup_enabled().await?;
         let keep_history_forever = self
@@ -563,6 +567,7 @@ impl AppUseCase {
             disabled_facets,
             hidden_subsystems,
             personalized_discovery_enabled,
+            discovery_country,
             srrdb_filename_recovery_enabled,
             thediscdb_lookup_enabled,
             keep_history_forever,
@@ -730,6 +735,7 @@ impl AppUseCase {
         let personalized_discovery_enabled = input
             .personalized_discovery_enabled
             .unwrap_or(current.personalized_discovery_enabled);
+        let discovery_country = input.discovery_country.unwrap_or(current.discovery_country);
         let srrdb_filename_recovery_enabled = input
             .srrdb_filename_recovery_enabled
             .unwrap_or(current.srrdb_filename_recovery_enabled);
@@ -848,6 +854,16 @@ impl AppUseCase {
             .await?;
             changed_keys.push(DISCOVERY_PERSONALIZED_ENABLED_KEY.to_string());
         }
+        if discovery_country != current.discovery_country {
+            self.upsert_system_setting_json(
+                DISCOVERY_REGION_KEY,
+                &discovery_country.as_str(),
+                Some(actor.id.clone()),
+            )
+            .await?;
+            changed_keys.push(DISCOVERY_REGION_KEY.to_string());
+            self.refresh_discovery_for_country(discovery_country);
+        }
         if input.srrdb_filename_recovery_enabled.is_some() {
             self.upsert_system_setting_json(
                 SRRDB_FILENAME_RECOVERY_ENABLED_KEY,
@@ -927,6 +943,7 @@ impl AppUseCase {
             disabled_facets,
             hidden_subsystems,
             personalized_discovery_enabled,
+            discovery_country,
             srrdb_filename_recovery_enabled,
             thediscdb_lookup_enabled,
             keep_history_forever,

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Plus, Send, Sparkles } from "lucide-react";
+import { Plus, Send, Sparkles, type LucideIcon } from "lucide-react";
 
 import { HorizontalRail } from "@/components/common/horizontal-scroll-fade";
 import {
@@ -35,6 +35,9 @@ export type TitleMoreLikeThisStripActions = {
 type Props = TitleMoreLikeThisStripActions & {
   items: CatalogDiscoveryItem[];
   fallbackYearLabel: string;
+  /** The strip's heading; "More like this" when omitted. */
+  title?: string;
+  icon?: LucideIcon;
 };
 
 /** The menu is a card's; the space around the cards keeps the browser's. */
@@ -43,6 +46,8 @@ const STRIP_MENU_ITEMS = { items: "[data-more-like-this-id]" };
 export function TitleMoreLikeThisStrip({
   items,
   fallbackYearLabel,
+  title,
+  icon = Sparkles,
   canAddItem,
   canRequestItem,
   onOpenResolved,
@@ -119,8 +124,8 @@ export function TitleMoreLikeThisStrip({
   return (
     <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
       <TitleWorkspaceSectionHeader
-        icon={Sparkles}
-        title={t("title.contextMoreLikeThis")}
+        icon={icon}
+        title={title ?? t("title.contextMoreLikeThis")}
       />
       {itemMenu.element}
       <div {...menuGesture}>

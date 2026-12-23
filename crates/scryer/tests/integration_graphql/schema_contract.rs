@@ -1003,8 +1003,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"opticalStartCheck"));
     // The transcode queue at a glance adds `transcodeSummary`: 292->293.
     assert!(query_field_names.contains(&"transcodeSummary"));
+    // The other films of a discovery title's collection add
+    // `discoveryCollectionMembers`: 293->294.
+    assert!(query_field_names.contains(&"discoveryCollectionMembers"));
     assert_eq!(
-        query_field_count, 293,
+        query_field_count, 294,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2316,10 +2319,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalDiscPlace and OpticalUploadReason: 1523. A disc title made of a
     // run of another title's chapters adds OpticalChapterRangePayload,
     // OpticalTitleChapterPayload, OpticalTitlePiecesInput, OpticalPieceOrigin,
-    // OpticalChapterCut and OpticalSplitStatus: 1529.
+    // OpticalChapterCut and OpticalSplitStatus: 1529. A discovery title's
+    // collection adds DiscoveryCollectionMembersInput: 1530->1531.
     assert_eq!(
         public_types.len(),
-        1530,
+        1531,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2598,7 +2602,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalImportAnswersInput: 338->339.
     // OpticalTitlePiecesInput: 339->340.
     assert!(public_type_names.contains(&"OpticalTitlePiecesInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 340);
+    // DiscoveryCollectionMembersInput: 340->341.
+    assert!(public_type_names.contains(&"DiscoveryCollectionMembersInput"));
+    assert_eq!(kind_count("INPUT_OBJECT"), 341);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule

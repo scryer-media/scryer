@@ -426,6 +426,15 @@ pub struct DiscoveryDashboardResult {
     pub sections: Vec<DiscoveryDashboardSection>,
 }
 
+/// A relation recommendations can be narrowed to, spelled as the gateway
+/// names relation types.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TitleRecommendationRelation {
+    /// Members of the movie collection the subject belongs to.
+    Collection,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct TitleRecommendationsInput {
     pub subject: DiscoverySubjectInput,
@@ -434,6 +443,11 @@ pub struct TitleRecommendationsInput {
     pub limit: i32,
     pub language: String,
     pub include_unresolved: bool,
+    /// Ask only for titles related this way, ungrouped. The gateway may still
+    /// mix in others, so a caller checks each result's own relations. `None`
+    /// asks for every kind of related title, grouped.
+    #[serde(default)]
+    pub relation: Option<TitleRecommendationRelation>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]

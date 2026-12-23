@@ -233,6 +233,8 @@ const sr: LocaleDictionary = {
     "Scryer већ користи ово мрежно подешавање, па поновно покретање није потребно.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer овде не може сам себе поново да покрене. Поново га покрените на исти начин на који сте га покренули.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Изаберите земљу према њеном двословном коду.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Каталог профила одлагања није важећи.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -6682,6 +6684,14 @@ const sr: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Укључи експерименталне функције",
   "settings.experimentalFeaturesHelp":
     "Експерименталне функције могу да се промене у било ком тренутку без најаве. Трудимо се да сачувамо компатибилност са претходним изменама, али то не можемо да гарантујемо.",
+  "settings.discoveryCountryLabel": "Земља за откривање",
+  "settings.discoveryCountryHelp":
+    "Земља која се користи за листе откривања и за то где наслов може да се гледа. Промена освежава откривање.",
+  "settings.discoveryCountrySearch": "Претражи земље...",
+  "settings.discoveryCountryNoMatch": "Нема пронађених земаља",
+  "settings.discoveryCountryLoadFailed":
+    "Земља за откривање није могла да се учита. Поново учитајте страницу да бисте покушали опет.",
+  "settings.discoveryCountrySaveFailed": "Земља за откривање није сачувана.",
   "settings.personalizedDiscoveryLabel": "Персонализовано откривање",
   "settings.personalizedDiscoveryHelp":
     "Шаље сажетак ваше библиотеке мрежном пролазу за метаподатке да би Откривање могло да препоручује наслове на основу онога што имате. Подаци о гледању се НЕ шаљу мрежном пролазу: оно што гледате ви и ваши корисници остаје на вашем серверу. Искључите да би Откривање користило само јавне фидове.",
@@ -6781,6 +6791,11 @@ const sr: LocaleDictionary = {
   "discovery.panel.partOfCollection": "Део колекције {{collection}}",
   "discovery.panel.detailFailed": "Није могуће учитати више о овом наслову.",
   "discovery.panel.seasonCount": "Сезона: {{count}}",
+  "discovery.panel.titleUnavailable":
+    "Откривање још нема детаље о овом наслову.",
+  "discovery.panel.collectionFilms": "Још из колекције {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "Остали филмови нису могли да се учитају.",
   "discovery.panel.whereToWatch": "Где гледати",
   "discovery.panel.watchStream": "Стриминг",
   "discovery.panel.watchRent": "Изнајмљивање",
@@ -7048,7 +7063,8 @@ const sr: LocaleDictionary = {
   "label.copy": "Копирај",
   "label.copied": "Копирано",
   "pwa.offline": "Ван мреже сте. Неке функције можда нису доступне.",
-  "pwa.updateAvailable": "Нова верзија Scryer-а је спремна. Поново учитајте страницу да бисте је користили.",
+  "pwa.updateAvailable":
+    "Нова верзија Scryer-а је спремна. Поново учитајте страницу да бисте је користили.",
   "pwa.reload": "Учитај поново",
   "pwa.installApp": "Инсталирај Scryer",
   "pwa.iosInstallHint":
@@ -9101,28 +9117,18 @@ const sr: LocaleDictionary = {
     "Називи верзија, одвојени зарезима, на пример Director's Cut, Extended. Оставите „Прикажи када“ празно да се приказује за сваку верзију. Сакривање има предност.",
   "settings.overlays.genreValuesHelp":
     "Називи жанрова онако како их Scryer приказује, одвојени зарезима, на пример Science Fiction, Comedy. Оставите „Прикажи када“ празно да се приказује за сваки жанр. Сакривање има предност.",
-  "settings.overlays.badgeKindContentRating":
-    "Узрасна ознака",
-  "settings.overlays.badgeKindNetwork":
-    "Мрежа",
-  "settings.overlays.badgeKindStudio":
-    "Студио",
+  "settings.overlays.badgeKindContentRating": "Узрасна ознака",
+  "settings.overlays.badgeKindNetwork": "Мрежа",
+  "settings.overlays.badgeKindStudio": "Студио",
   "settings.overlays.badgeKindStreamingOriginal":
     "Оригинална продукција стриминг сервиса",
-  "settings.overlays.badgeKindAspectRatio":
-    "Однос страница",
-  "settings.overlays.badgeKindFrameRate":
-    "Брзина кадрова",
-  "settings.overlays.badgeKindBitDepth":
-    "Дубина боје",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Изворни језик",
-  "settings.overlays.conditionFieldCountry":
-    "Земља",
-  "settings.overlays.conditionFieldUserTag":
-    "Ознака",
-  "settings.overlays.conditionFieldList":
-    "Листа",
+  "settings.overlays.badgeKindAspectRatio": "Однос страница",
+  "settings.overlays.badgeKindFrameRate": "Брзина кадрова",
+  "settings.overlays.badgeKindBitDepth": "Дубина боје",
+  "settings.overlays.conditionFieldOriginalLanguage": "Изворни језик",
+  "settings.overlays.conditionFieldCountry": "Земља",
+  "settings.overlays.conditionFieldUserTag": "Ознака",
+  "settings.overlays.conditionFieldList": "Листа",
   "settings.overlays.namesValuesHelp":
     "Називи онако како их Scryer приказује, одвојени зарезима, на пример HBO, A24. Оставите „Прикажи када“ празно да се приказује за сваку вредност. Сакривање има предност.",
   "settings.overlays.codeValuesHelp":
@@ -16071,10 +16077,8 @@ const sr: LocaleDictionary = {
     "Scryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што Scryer захтева, па се не користи. И даље се користи {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer-ов ffmpeg није могао да се инсталира. Детаљи су у дневнику сервера.",
-  "transcoding.managedWorker.heading":
-    "Worker za transkodovanje",
-  "transcoding.managedWorker.install":
-    "Instaliraj worker {{version}}",
+  "transcoding.managedWorker.heading": "Worker za transkodovanje",
+  "transcoding.managedWorker.install": "Instaliraj worker {{version}}",
   "transcoding.managedWorker.installStarted":
     "Worker za transkodovanje se instalira u pozadini.",
   "transcoding.managedWorker.updateStarted":
@@ -17095,7 +17099,8 @@ const sr: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Изаберите аудио запис који има језик.",
   "settings.sub.cleanDownloaded": "Очисти преузете и отпремљене титлове",
-  "settings.sub.cleanDownloadedHelp": "Пре чувања пропушта преузети или отпремљени SRT титл кроз правила инсталираног додатка за чишћење за његов језик. Титлови који су већ на диску се не мењају.",
+  "settings.sub.cleanDownloadedHelp":
+    "Пре чувања пропушта преузети или отпремљени SRT титл кроз правила инсталираног додатка за чишћење за његов језик. Титлови који су већ на диску се не мењају.",
   "subtitle.generated": "Генерисано",
   "subtitle.generate.title": "Направи титлове од сликовних титлова",
   "subtitle.generate.hint":
@@ -17303,20 +17308,29 @@ const sr: LocaleDictionary = {
     "Повежите налог добављача у профилу пре него што њиме потврдите.",
   "settings.sub.ocrTitle": "OCR сликовних титлова",
   "settings.sub.ocrEnabled": "Прави текстуалне титлове од сликовних титлова",
-  "settings.sub.ocrEnabledHelp": "Када датотека има PGS или VobSub титл на траженом језику, инсталирани OCR додатак га чита и чува текст поред видеа уместо претраге код добављача. Нове и надограђене датотеке се читају одмах; датотеке које су већ у библиотеци чекају ноћно покретање.",
+  "settings.sub.ocrEnabledHelp":
+    "Када датотека има PGS или VobSub титл на траженом језику, инсталирани OCR додатак га чита и чува текст поред видеа уместо претраге код добављача. Нове и надограђене датотеке се читају одмах; датотеке које су већ у библиотеци чекају ноћно покретање.",
   "settings.sub.ocrLanguages": "Језици које може да чита: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "Инсталирани додатак чита сваки језик за који има модел.",
+  "settings.sub.ocrLanguagesAny":
+    "Инсталирани додатак чита сваки језик за који има модел.",
   "settings.sub.ocrBacklogTime": "Ноћно време почетка",
   "settings.sub.ocrBacklogHours": "Трајање покретања у сатима",
-  "settings.sub.ocrBacklogHelp": "Датотеке које су већ у библиотеци читају се једна по једна од времена почетка док не истекне трајање покретања. Остале чекају следећу ноћ.",
-  "settings.sub.ocrModelNote": "Прва датотека на неком језику преузима модел за тај језик, што може да потраје неколико минута.",
+  "settings.sub.ocrBacklogHelp":
+    "Датотеке које су већ у библиотеци читају се једна по једна од времена почетка док не истекне трајање покретања. Остале чекају следећу ноћ.",
+  "settings.sub.ocrModelNote":
+    "Прва датотека на неком језику преузима модел за тај језик, што може да потраје неколико минута.",
   "settings.sub.ocrPluginRequiredTitle": "Потребан је OCR додатак",
-  "settings.sub.ocrPluginRequiredDescription": "Инсталирајте {{plugin}} да бисте правили текстуалне титлове од сликовних титлова.",
-  "settings.sub.ocrPluginUnavailable": "OCR додатак није доступан у каталогу додатака.",
-  "settings.sub.ocrPluginDisabled": "OCR додатак је инсталиран, али искључен. Укључите га у Додацима да бисте правили текстуалне титлове од сликовних титлова.",
-  "settings.sub.ocrPluginBlocked": "OCR додатак не може да се инсталира: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Инсталирајте {{plugin}} да бисте правили текстуалне титлове од сликовних титлова.",
+  "settings.sub.ocrPluginUnavailable":
+    "OCR додатак није доступан у каталогу додатака.",
+  "settings.sub.ocrPluginDisabled":
+    "OCR додатак је инсталиран, али искључен. Укључите га у Додацима да бисте правили текстуалне титлове од сликовних титлова.",
+  "settings.sub.ocrPluginBlocked":
+    "OCR додатак не може да се инсталира: {{reason}}",
   "subtitle.tools.cleanup": "Исправи OCR грешке",
-  "subtitle.tools.cleanupHelp": "Пропушта овај титл кроз правила инсталираног додатка за чишћење за његов језик и приказује преглед резултата. Дугме Примени га задржава.",
+  "subtitle.tools.cleanupHelp":
+    "Пропушта овај титл кроз правила инсталираног додатка за чишћење за његов језик и приказује преглед резултата. Дугме Примени га задржава.",
   "subtitle.tools.cleanupChanges": "Измењени редови: {{count}}",
   "subtitleMissing.ocrImmediate": "Чека OCR",
   "subtitleMissing.ocrBacklog": "Ноћни OCR",
@@ -17325,21 +17339,35 @@ const sr: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Сва стања OCR-а",
   "subtitleMissing.ocrNone": "Без OCR-а",
   "jobs.builtin.SubtitleOcrBacklog.name": "OCR сликовних титлова",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Прави текстуалне титлове од сликовних титлова датотека које чекају OCR, једну по једну, док не истекне трајање покретања.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Дневно у време почетка OCR-а, током трајања OCR-а",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Прави текстуалне титлове од сликовних титлова датотека које чекају OCR, једну по једну, док не истекне трајање покретања.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Дневно у време почетка OCR-а, током трајања OCR-а",
   "activity.jobs.services.subtitleOcrSchedule": "OCR сликовних титлова",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Заустављено када је истекло трајање покретања; остало чека следеће покретање",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Неке датотеке нису успеле; за њих се уместо тога претражују добављачи",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR сликовних титлова је искључен у подешавањима титлова.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "У овом сликовном титлу није препознат текст.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Препознати титл је већи од дозвољене величине.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Читање овог сликовног титла је трајало предуго и заустављено је.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR додатак није могао да направи титлове од овог сликовног титла.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Ниједан инсталирани додатак за чишћење нема правила за језик овог титла.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Могу да се очисте само SRT титлови.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "Додатак за чишћење није могао да очисти овај титл.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Време почетка OCR-а мора бити доба дана у облику HH:MM.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Трајање покретања OCR-а мора бити од 1 до 24 сата.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Заустављено када је истекло трајање покретања; остало чека следеће покретање",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Неке датотеке нису успеле; за њих се уместо тога претражују добављачи",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "OCR сликовних титлова је искључен у подешавањима титлова.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "У овом сликовном титлу није препознат текст.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Препознати титл је већи од дозвољене величине.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Читање овог сликовног титла је трајало предуго и заустављено је.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "OCR додатак није могао да направи титлове од овог сликовног титла.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Ниједан инсталирани додатак за чишћење нема правила за језик овог титла.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Могу да се очисте само SRT титлови.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Додатак за чишћење није могао да очисти овај титл.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "Време почетка OCR-а мора бити доба дана у облику HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "Трајање покретања OCR-а мора бити од 1 до 24 сата.",
   "label.scrollDownIn": "{{label}}: помери надоле",
   "title.metadataInactive": "Метаподаци неактивни",
   "title.table.ratingScryer": "Scryer оцена",
@@ -17347,9 +17375,12 @@ const sr: LocaleDictionary = {
   "rulePacks.changesAdded": "Додато ({{count}})",
   "rulePacks.changesChanged": "Измењено ({{count}})",
   "rulePacks.changesRemoved": "Уклоњено ({{count}})",
-  "rulePacks.reviewChanges": "Прегледајте измене у пакету {{name}} пре него што их примените.",
-  "rulePacks.removeConfirm": "Уклонити {{name}} и његова праћена правила? Прилагођене копије остају.",
-  "manualImport.archivePluginRequired": "Овај увоз је блокиран јер преузимање садржи архиве. Инсталирајте, ажурирајте или омогућите додатак за распакивање архива, па увезите поново.",
+  "rulePacks.reviewChanges":
+    "Прегледајте измене у пакету {{name}} пре него што их примените.",
+  "rulePacks.removeConfirm":
+    "Уклонити {{name}} и његова праћена правила? Прилагођене копије остају.",
+  "manualImport.archivePluginRequired":
+    "Овај увоз је блокиран јер преузимање садржи архиве. Инсталирајте, ажурирајте или омогућите додатак за распакивање архива, па увезите поново.",
   "pending.status.waiting": "На чекању",
   "pending.status.standby": "У резерви",
   "pending.status.processing": "Обрађује се",
@@ -17918,10 +17949,8 @@ const sr: LocaleDictionary = {
   "optical.attempt.lastFailure": "Последња грешка: {{reason}}",
   "optical.read.hashesUnverified":
     "Контролни збирови диска нису могли да се провере при овом читању, па су његове датотеке прочитане без те провере.",
-  "optical.disc.removable":
-    "Диск се може извадити.",
-  "optical.disc.ejected":
-    "Диск је избачен и може се извадити.",
+  "optical.disc.removable": "Диск се може извадити.",
+  "optical.disc.ejected": "Диск је избачен и може се извадити.",
   "optical.disc.ejectFailed":
     "Диск није избачен: {{reason}} Може се извадити ручно.",
   "optical.mapping.intro":

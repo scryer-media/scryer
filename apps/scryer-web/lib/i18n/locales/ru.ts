@@ -470,7 +470,8 @@ const ru: LocaleDictionary = {
   "discovery.topReason.directRelation": "Связано с библиотекой",
   "discovery.topReason.audienceOverlap": "Фанаты также смотрят",
   "discovery.topReason.sameCollection": "Та же коллекция",
-  "discovery.topReason.sharedCollectionOrCreators": "Те же создатели или коллекция",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Те же создатели или коллекция",
   "discovery.topReason.similarTaste": "Соответствует вкусу",
   "discovery.topReason.sharedGenresAndTags": "Похожие жанры и теги",
   "discovery.topReason.similarStory": "Похожий сюжет",
@@ -1425,6 +1426,14 @@ const ru: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Включить экспериментальные функции",
   "settings.experimentalFeaturesHelp":
     "Показывает функции, которые ещё дорабатываются для всех на этом экземпляре: перемещение тайтлов между библиотеками и корневыми каталогами, а также правила жизненного цикла.",
+  "settings.discoveryCountryLabel": "Страна рекомендаций",
+  "settings.discoveryCountryHelp":
+    "Страна, для которой составляются списки рекомендаций и определяется, где можно посмотреть тайтл. При изменении рекомендации обновляются.",
+  "settings.discoveryCountrySearch": "Поиск стран...",
+  "settings.discoveryCountryNoMatch": "Страны не найдены",
+  "settings.discoveryCountryLoadFailed":
+    "Не удалось загрузить страну рекомендаций. Перезагрузите страницу, чтобы повторить попытку.",
+  "settings.discoveryCountrySaveFailed": "Страна рекомендаций не сохранена.",
   "settings.personalizedDiscoveryLabel": "Персонализированные рекомендации",
   "settings.personalizedDiscoveryHelp":
     "Отправляет сводку вашей библиотеки в шлюз метаданных, чтобы рекомендации могли предлагать тайтлы на основе того, что у вас есть. Данные о просмотрах НЕ отправляются в шлюз: то, что смотрите вы и ваши пользователи, остаётся на вашем сервере. Отключите, чтобы ограничить рекомендации только публичными лентами.",
@@ -1679,7 +1688,8 @@ const ru: LocaleDictionary = {
   "label.copied": "Скопировано",
   "label.dismiss": "Скрыть",
   "pwa.offline": "Вы не в сети. Некоторые функции могут быть недоступны.",
-  "pwa.updateAvailable": "Готова новая версия Scryer. Перезагрузите страницу, чтобы перейти на неё.",
+  "pwa.updateAvailable":
+    "Готова новая версия Scryer. Перезагрузите страницу, чтобы перейти на неё.",
   "pwa.reload": "Перезагрузить",
   "pwa.installApp": "Установить Scryer",
   "pwa.iosInstallHint":
@@ -7554,6 +7564,8 @@ const ru: LocaleDictionary = {
   "error.reason.EXTERNAL_ACCOUNT_LINK_FAILED":
     "Не удалось привязать внешнюю учётную запись.",
   "error.reason.CATALOG_TAG_INVALID": "Недопустимый тег тайтла.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Выберите страну по её двухбуквенному коду.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Недопустимый каталог профилей задержки.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -15063,13 +15075,20 @@ const ru: LocaleDictionary = {
   "discovery.panel.watchTrailer": "Смотреть трейлер",
   "discovery.panel.becauseOf": "Рекомендовано из-за: {{titles}}",
   "discovery.panel.partOfCollection": "Входит в коллекцию «{{collection}}»",
-  "discovery.panel.detailFailed": "Не удалось загрузить дополнительные сведения об этом тайтле.",
+  "discovery.panel.detailFailed":
+    "Не удалось загрузить дополнительные сведения об этом тайтле.",
   "discovery.panel.seasonCount": "Сезонов: {{count}}",
+  "discovery.panel.titleUnavailable":
+    "В рекомендациях пока нет сведений об этом тайтле.",
+  "discovery.panel.collectionFilms": "Ещё из коллекции «{{collection}}»",
+  "discovery.panel.collectionFilmsFailed":
+    "Не удалось загрузить остальные фильмы.",
   "discovery.panel.whereToWatch": "Где смотреть",
   "discovery.panel.watchStream": "По подписке",
   "discovery.panel.watchRent": "Аренда",
   "discovery.panel.watchBuy": "Покупка",
-  "discovery.panel.watchAttribution": "Данные о доступности предоставлены JustWatch.",
+  "discovery.panel.watchAttribution":
+    "Данные о доступности предоставлены JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Не удалось сохранить настройку сетки.",
   "title.contextReleaseSearchUnroutable.noUsenetClient":
@@ -15602,28 +15621,18 @@ const ru: LocaleDictionary = {
     "Названия изданий через запятую, например Director's Cut, Extended. Оставьте «Показывать, когда» пустым, чтобы показывать для любого издания. Скрытие важнее.",
   "settings.overlays.genreValuesHelp":
     "Названия жанров так, как их показывает Scryer, через запятую, например Science Fiction, Comedy. Оставьте «Показывать, когда» пустым, чтобы показывать для любого жанра. Скрытие важнее.",
-  "settings.overlays.badgeKindContentRating":
-    "Возрастной рейтинг",
-  "settings.overlays.badgeKindNetwork":
-    "Телеканал",
-  "settings.overlays.badgeKindStudio":
-    "Студия",
+  "settings.overlays.badgeKindContentRating": "Возрастной рейтинг",
+  "settings.overlays.badgeKindNetwork": "Телеканал",
+  "settings.overlays.badgeKindStudio": "Студия",
   "settings.overlays.badgeKindStreamingOriginal":
     "Оригинальный проект стримингового сервиса",
-  "settings.overlays.badgeKindAspectRatio":
-    "Соотношение сторон",
-  "settings.overlays.badgeKindFrameRate":
-    "Частота кадров",
-  "settings.overlays.badgeKindBitDepth":
-    "Глубина цвета",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Язык оригинала",
-  "settings.overlays.conditionFieldCountry":
-    "Страна",
-  "settings.overlays.conditionFieldUserTag":
-    "Тег",
-  "settings.overlays.conditionFieldList":
-    "Список",
+  "settings.overlays.badgeKindAspectRatio": "Соотношение сторон",
+  "settings.overlays.badgeKindFrameRate": "Частота кадров",
+  "settings.overlays.badgeKindBitDepth": "Глубина цвета",
+  "settings.overlays.conditionFieldOriginalLanguage": "Язык оригинала",
+  "settings.overlays.conditionFieldCountry": "Страна",
+  "settings.overlays.conditionFieldUserTag": "Тег",
+  "settings.overlays.conditionFieldList": "Список",
   "settings.overlays.namesValuesHelp":
     "Названия так, как их показывает Scryer, через запятую, например HBO, A24. Оставьте «Показывать, когда» пустым, чтобы показывать для любого значения. Скрытие важнее.",
   "settings.overlays.codeValuesHelp":
@@ -16216,10 +16225,8 @@ const ru: LocaleDictionary = {
     "ffmpeg {{version}} от Scryer загружен, но сообщает версию старше, чем нужна Scryer, поэтому не используется. По-прежнему используется {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Не удалось установить ffmpeg от Scryer. Подробности — в журнале сервера.",
-  "transcoding.managedWorker.heading":
-    "Воркер перекодирования",
-  "transcoding.managedWorker.install":
-    "Установить воркер {{version}}",
+  "transcoding.managedWorker.heading": "Воркер перекодирования",
+  "transcoding.managedWorker.install": "Установить воркер {{version}}",
   "transcoding.managedWorker.installStarted":
     "Воркер перекодирования устанавливается в фоне.",
   "transcoding.managedWorker.updateStarted":
@@ -17254,7 +17261,8 @@ const ru: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Выберите звуковую дорожку с указанным языком.",
   "settings.sub.cleanDownloaded": "Очищать загруженные и отправленные субтитры",
-  "settings.sub.cleanDownloadedHelp": "Перед сохранением пропускает загруженные или отправленные субтитры SRT через правила установленного плагина очистки для их языка. Субтитры, которые уже есть на диске, не изменяются.",
+  "settings.sub.cleanDownloadedHelp":
+    "Перед сохранением пропускает загруженные или отправленные субтитры SRT через правила установленного плагина очистки для их языка. Субтитры, которые уже есть на диске, не изменяются.",
   "subtitle.generated": "Создано",
   "subtitle.generate.title": "Создать субтитры из графических субтитров",
   "subtitle.generate.hint":
@@ -17464,20 +17472,29 @@ const ru: LocaleDictionary = {
     "Свяжите учётную запись поставщика в профиле, прежде чем подтверждать через неё.",
   "settings.sub.ocrTitle": "OCR графических субтитров",
   "settings.sub.ocrEnabled": "Создавать текстовые субтитры из графических",
-  "settings.sub.ocrEnabledHelp": "Если у файла есть субтитры PGS или VobSub на нужном языке, установленный плагин OCR распознаёт их и сохраняет текст рядом с видео вместо поиска у поставщиков. Новые и улучшенные файлы распознаются сразу; файлы, которые уже есть в библиотеке, ждут ночного запуска.",
+  "settings.sub.ocrEnabledHelp":
+    "Если у файла есть субтитры PGS или VobSub на нужном языке, установленный плагин OCR распознаёт их и сохраняет текст рядом с видео вместо поиска у поставщиков. Новые и улучшенные файлы распознаются сразу; файлы, которые уже есть в библиотеке, ждут ночного запуска.",
   "settings.sub.ocrLanguages": "Языки, которые он распознаёт: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "Установленный плагин распознаёт все языки, для которых у него есть модель.",
+  "settings.sub.ocrLanguagesAny":
+    "Установленный плагин распознаёт все языки, для которых у него есть модель.",
   "settings.sub.ocrBacklogTime": "Время начала ночью",
   "settings.sub.ocrBacklogHours": "Длительность запуска в часах",
-  "settings.sub.ocrBacklogHelp": "Файлы, которые уже есть в библиотеке, распознаются по одному с времени начала, пока не истечёт длительность запуска. Остальные ждут следующей ночи.",
-  "settings.sub.ocrModelNote": "Первый файл на каком-либо языке загружает модель для этого языка, что может занять несколько минут.",
+  "settings.sub.ocrBacklogHelp":
+    "Файлы, которые уже есть в библиотеке, распознаются по одному с времени начала, пока не истечёт длительность запуска. Остальные ждут следующей ночи.",
+  "settings.sub.ocrModelNote":
+    "Первый файл на каком-либо языке загружает модель для этого языка, что может занять несколько минут.",
   "settings.sub.ocrPluginRequiredTitle": "Требуется плагин OCR",
-  "settings.sub.ocrPluginRequiredDescription": "Установите {{plugin}}, чтобы создавать текстовые субтитры из графических.",
-  "settings.sub.ocrPluginUnavailable": "Плагин OCR недоступен в каталоге плагинов.",
-  "settings.sub.ocrPluginDisabled": "Плагин OCR установлен, но отключён. Включите его в разделе «Плагины», чтобы создавать текстовые субтитры из графических.",
-  "settings.sub.ocrPluginBlocked": "Не удаётся установить плагин OCR: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Установите {{plugin}}, чтобы создавать текстовые субтитры из графических.",
+  "settings.sub.ocrPluginUnavailable":
+    "Плагин OCR недоступен в каталоге плагинов.",
+  "settings.sub.ocrPluginDisabled":
+    "Плагин OCR установлен, но отключён. Включите его в разделе «Плагины», чтобы создавать текстовые субтитры из графических.",
+  "settings.sub.ocrPluginBlocked":
+    "Не удаётся установить плагин OCR: {{reason}}",
   "subtitle.tools.cleanup": "Исправить ошибки OCR",
-  "subtitle.tools.cleanupHelp": "Пропускает эти субтитры через правила установленного плагина очистки для их языка и показывает предпросмотр результата. «Применить» сохраняет его.",
+  "subtitle.tools.cleanupHelp":
+    "Пропускает эти субтитры через правила установленного плагина очистки для их языка и показывает предпросмотр результата. «Применить» сохраняет его.",
   "subtitle.tools.cleanupChanges": "Изменено строк: {{count}}",
   "subtitleMissing.ocrImmediate": "Ожидает OCR",
   "subtitleMissing.ocrBacklog": "Ночной OCR",
@@ -17486,21 +17503,35 @@ const ru: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Все состояния OCR",
   "subtitleMissing.ocrNone": "Без OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "OCR графических субтитров",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Создаёт текстовые субтитры из дорожек графических субтитров файлов, ожидающих OCR, по одному, пока не истечёт длительность запуска.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Ежедневно во время начала OCR, на длительность запуска OCR",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Создаёт текстовые субтитры из дорожек графических субтитров файлов, ожидающих OCR, по одному, пока не истечёт длительность запуска.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Ежедневно во время начала OCR, на длительность запуска OCR",
   "activity.jobs.services.subtitleOcrSchedule": "OCR графических субтитров",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Остановлено по истечении длительности запуска; остальное ждёт следующего запуска",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Некоторые файлы не удалось обработать; для них вместо этого выполняется поиск у поставщиков",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR графических субтитров отключён в настройках субтитров.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "В этих графических субтитрах не распознан текст.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Распознанные субтитры больше допустимого размера.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Распознавание этих графических субтитров заняло слишком много времени и было остановлено.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "Плагину OCR не удалось создать субтитры из этих графических субтитров.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Ни у одного установленного плагина очистки нет правил для языка этих субтитров.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Очищать можно только субтитры SRT.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "Плагину очистки не удалось очистить эти субтитры.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Время начала OCR должно быть временем суток в формате ЧЧ:ММ (HH:MM).",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Длительность запуска OCR должна быть от 1 до 24 часов.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Остановлено по истечении длительности запуска; остальное ждёт следующего запуска",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Некоторые файлы не удалось обработать; для них вместо этого выполняется поиск у поставщиков",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "OCR графических субтитров отключён в настройках субтитров.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "В этих графических субтитрах не распознан текст.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Распознанные субтитры больше допустимого размера.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Распознавание этих графических субтитров заняло слишком много времени и было остановлено.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "Плагину OCR не удалось создать субтитры из этих графических субтитров.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Ни у одного установленного плагина очистки нет правил для языка этих субтитров.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Очищать можно только субтитры SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Плагину очистки не удалось очистить эти субтитры.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "Время начала OCR должно быть временем суток в формате ЧЧ:ММ (HH:MM).",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "Длительность запуска OCR должна быть от 1 до 24 часов.",
   "label.scrollDownIn": "{{label}}: прокрутить вниз",
   "title.metadataInactive": "Метаданные неактивны",
   "title.table.ratingScryer": "Оценка Scryer",
@@ -17508,9 +17539,12 @@ const ru: LocaleDictionary = {
   "rulePacks.changesAdded": "Добавлено ({{count}})",
   "rulePacks.changesChanged": "Изменено ({{count}})",
   "rulePacks.changesRemoved": "Удалено ({{count}})",
-  "rulePacks.reviewChanges": "Проверьте изменения в наборе {{name}}, прежде чем применять их.",
-  "rulePacks.removeConfirm": "Удалить {{name}} и его отслеживаемые правила? Пользовательские копии останутся.",
-  "manualImport.archivePluginRequired": "Этот импорт заблокирован, так как загрузка содержит архивы. Установите, обновите или включите плагин распаковки архивов и повторите импорт.",
+  "rulePacks.reviewChanges":
+    "Проверьте изменения в наборе {{name}}, прежде чем применять их.",
+  "rulePacks.removeConfirm":
+    "Удалить {{name}} и его отслеживаемые правила? Пользовательские копии останутся.",
+  "manualImport.archivePluginRequired":
+    "Этот импорт заблокирован, так как загрузка содержит архивы. Установите, обновите или включите плагин распаковки архивов и повторите импорт.",
   "pending.status.waiting": "Ожидает",
   "pending.status.standby": "В резерве",
   "pending.status.processing": "Обрабатывается",
@@ -18093,10 +18127,8 @@ const ru: LocaleDictionary = {
   "optical.attempt.lastFailure": "Последняя ошибка: {{reason}}",
   "optical.read.hashesUnverified":
     "Контрольные суммы диска не удалось проверить при этом чтении, поэтому его файлы прочитаны без этой проверки.",
-  "optical.disc.removable":
-    "Диск можно извлечь.",
-  "optical.disc.ejected":
-    "Диск извлечён из привода, его можно забрать.",
+  "optical.disc.removable": "Диск можно извлечь.",
+  "optical.disc.ejected": "Диск извлечён из привода, его можно забрать.",
   "optical.disc.ejectFailed":
     "Диск не был извлечён: {{reason}} Его можно извлечь вручную.",
   "optical.mapping.intro":

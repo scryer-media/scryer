@@ -19,9 +19,9 @@ use scryer_application::{
     MovieTitleRef, MultiMetadataSearchResult, RateLimitCooldownAction, RichMetadataSearchItem,
     SeasonMetadata, SeriesArtworkUrls, SeriesMetadata, SeriesTitleBulkResult, SeriesTitleRef,
     SettingsRepository, SmgScryerUpdateNotice, TitleArtworkUrls, TitleAward, TitleCredit,
-    TitleExternalRating, TitleExternalRef, TitleRatingSummary, TitleRecommendationsInput,
-    TitleResolution, TitleTrailer, TitleTrailerKind, TitleTrailerSite, TitleWatchAccess,
-    TitleWatchProvider,
+    TitleExternalRating, TitleExternalRef, TitleRatingSummary, TitleRecommendationRelation,
+    TitleRecommendationsInput, TitleResolution, TitleTrailer, TitleTrailerKind, TitleTrailerSite,
+    TitleWatchAccess, TitleWatchProvider,
 };
 use scryer_domain::{
     AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, CanonicalMediaTag,
@@ -2532,6 +2532,9 @@ struct TitleRecommendationsVariables<'a> {
     limit: i32,
     language: &'a str,
     include_unresolved: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    relation_types: Option<[TitleRecommendationRelation; 1]>,
+    include_groups: bool,
 }
 
 /// `{"requestId": ...}`, with the page for a snapshot page read.
@@ -3042,8 +3045,9 @@ mod tests {
     use scryer_application::{
         AppError, DiscoveryContextChangeType, DiscoveryContextChangedSubjectInput,
         DiscoveryContextChangesInput, DiscoveryContextMediumMixInput, DiscoveryPublicFeedInput,
-        DiscoverySubjectInput, MetadataGateway, TitleCredit, TitleTrailer, TitleTrailerKind,
-        TitleTrailerSite, TitleWatchAccess, TitleWatchProvider,
+        DiscoverySubjectInput, MetadataGateway, TitleCredit, TitleRecommendationRelation,
+        TitleRecommendationsInput, TitleTrailer, TitleTrailerKind, TitleTrailerSite,
+        TitleWatchAccess, TitleWatchProvider,
     };
     use serde_json::json;
     use std::assert_matches;
@@ -3129,7 +3133,7 @@ mod tests {
                 json!({ "input": { "region": "US", "language": "eng", "sectionTypes": [], "limitPerSection": 100, "includeUnresolved": false, "fullSections": true } })
             }
             "title_recommendations" => {
-                json!({ "subject": { "key": "tvdb:series:1", "kind": "series" }, "query": "Fixture", "limit": 25, "language": "eng", "includeUnresolved": false })
+                json!({ "subject": { "key": "tvdb:series:1", "kind": "series" }, "query": "Fixture", "limit": 25, "language": "eng", "includeUnresolved": false, "includeGroups": true })
             }
             "submit_discovery_context_snapshot" => {
                 json!({ "input": { "subjects": (1..=30_000).map(|id| json!({ "key": format!("tvdb:series:{id}"), "kind": "series" })).collect::<Vec<_>>(), "region": "US", "language": "eng", "maxItems": 50, "includeOwned": true, "includeUnresolved": false } })
@@ -5225,10 +5229,83 @@ mod tests {
         assert!(!graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("external_ratings"));
     }
 
+    #[tokio::test]
+    async fn title_recommendations_asks_for_one_relation_ungrouped() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .respond_with(|request: &Request| {
+                let payload: serde_json::Value = serde_json::from_slice(&request.body)
+                    .expect("recommendations request should contain JSON");
+                assert_eq!(payload["operationName"], super::OP_TITLE_RECOMMENDATIONS);
+                assert_eq!(payload["variables"]["relationTypes"], json!(["collection"]));
+                assert_eq!(payload["variables"]["includeGroups"], json!(false));
+                assert_eq!(payload["variables"]["limit"], json!(100));
+                ResponseTemplate::new(200).set_body_json(json!({
+                    "data": { "titleRecommendations": {
+                        "subject_key": "tmdb:movie:1",
+                        "query": "",
+                        "generated_at": "2026-01-02T00:00:00Z",
+                        "results": [{
+                            "target_key": "tmdb:movie:2",
+                            "target_kind": "movie",
+                            "resolved": true,
+                            "display_title": "Synthetic Second Film",
+                            "original_title": "",
+                            "year": 2004,
+                            "poster_path": "",
+                            "poster_url": "",
+                            "overview": "",
+                            "content_type": "movie",
+                            "rating": null,
+                            "background_url": "",
+                            "relation_types": ["collection"],
+                            "relation_subtypes": ["collection:tmdb:500"],
+                            "source_count": 1,
+                            "edge_count": 1,
+                            "relation_count": 1,
+                            "source_subject_count": 1,
+                            "rank_score": 0.5,
+                            "best_source": "tmdb.collection"
+                        }]
+                    } }
+                }))
+            })
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
+
+        let answer = client
+            .title_recommendations(&TitleRecommendationsInput {
+                subject: DiscoverySubjectInput {
+                    key: Some("tmdb:movie:1".to_string()),
+                    ..Default::default()
+                },
+                query: String::new(),
+                limit: 100,
+                language: "eng".to_string(),
+                include_unresolved: true,
+                relation: Some(TitleRecommendationRelation::Collection),
+            })
+            .await
+            .expect("recommendations request should succeed");
+
+        assert_eq!(answer.results.len(), 1);
+        assert_eq!(answer.results[0].target_key, "tmdb:movie:2");
+        assert_eq!(answer.results[0].year, Some(2004));
+        assert_eq!(
+            answer.results[0].relation_subtypes,
+            vec!["collection:tmdb:500".to_string()]
+        );
+        assert_eq!(answer.results[0].group_id, None);
+        assert!(answer.groups.is_empty());
+    }
+
     #[test]
     fn title_recommendations_response_maps_groups_and_group_ids() {
         assert!(graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("group_id"));
-        assert!(graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("groups {"));
+        assert!(graphql_docs::TITLE_RECOMMENDATIONS_QUERY.contains("groups @include"));
         let title = |target_key: &str, group_id: serde_json::Value| {
             json!({
                 "target_key": target_key,
@@ -9039,6 +9116,10 @@ impl MetadataGateway for MetadataGatewayClient {
                     limit: input.limit,
                     language: &input.language,
                     include_unresolved: input.include_unresolved,
+                    relation_types: input.relation.map(|relation| [relation]),
+                    // Grouping costs the gateway work, and titles that share
+                    // one relation are already one group.
+                    include_groups: input.relation.is_none(),
                 },
             )
             .await?;

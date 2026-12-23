@@ -233,6 +233,8 @@ const da: LocaleDictionary = {
     "Scryer bruger allerede denne netværksindstilling, så der kræves ingen genstart.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer kan ikke genstarte sig selv her. Genstart den på samme måde, som du startede den.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Vælg et land ud fra dets kode på to bogstaver.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Kataloget over forsinkelsesprofiler er ugyldigt.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -5355,7 +5357,8 @@ const da: LocaleDictionary = {
   "discovery.topReason.directRelation": "Relateret til biblioteket",
   "discovery.topReason.audienceOverlap": "Fans ser også",
   "discovery.topReason.sameCollection": "Samme samling",
-  "discovery.topReason.sharedCollectionOrCreators": "Samme skabere eller samling",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Samme skabere eller samling",
   "discovery.topReason.similarTaste": "Passer til smagen",
   "discovery.topReason.sharedGenresAndTags": "Lignende genrer og tags",
   "discovery.topReason.similarStory": "Lignende historie",
@@ -6652,6 +6655,14 @@ const da: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Aktivér eksperimentelle funktioner",
   "settings.experimentalFeaturesHelp":
     "Eksperimentelle funktioner kan ændres når som helst uden varsel. Vi gør vores bedste for at bevare kompatibiliteten med tidligere ændringer, men kan ikke garantere den.",
+  "settings.discoveryCountryLabel": "Land for opdagelse",
+  "settings.discoveryCountryHelp":
+    "Landet, der bruges til opdagelseslister og til, hvor en titel kan ses. Når det ændres, opdateres opdagelse.",
+  "settings.discoveryCountrySearch": "Søg efter lande...",
+  "settings.discoveryCountryNoMatch": "Ingen lande fundet",
+  "settings.discoveryCountryLoadFailed":
+    "Landet for opdagelse kunne ikke indlæses. Genindlæs siden for at prøve igen.",
+  "settings.discoveryCountrySaveFailed": "Landet for opdagelse blev ikke gemt.",
   "settings.personalizedDiscoveryLabel": "Personlig opdagelse",
   "settings.personalizedDiscoveryHelp":
     "Sender et resumé af dit bibliotek til metadatagatewayen, så Opdagelse kan anbefale titler ud fra det, du har. Visningsdata sendes IKKE til gatewayen: Det, du og dine brugere ser, bliver på din server. Slå fra for kun at bruge offentlige feeds i Opdagelse.",
@@ -6749,6 +6760,10 @@ const da: LocaleDictionary = {
   "discovery.panel.partOfCollection": "En del af {{collection}}",
   "discovery.panel.detailFailed": "Kunne ikke indlæse mere om denne titel.",
   "discovery.panel.seasonCount": "{{count}} sæsoner",
+  "discovery.panel.titleUnavailable":
+    "Opdagelse har endnu ingen oplysninger om denne titel.",
+  "discovery.panel.collectionFilms": "Mere fra {{collection}}",
+  "discovery.panel.collectionFilmsFailed": "De andre film kunne ikke indlæses.",
   "discovery.panel.whereToWatch": "Hvor kan den ses",
   "discovery.panel.watchStream": "Streaming",
   "discovery.panel.watchRent": "Leje",
@@ -7012,7 +7027,8 @@ const da: LocaleDictionary = {
   "label.copied": "Kopieret",
   "pwa.offline":
     "Du er offline. Nogle funktioner er muligvis ikke tilgængelige.",
-  "pwa.updateAvailable": "En ny version af Scryer er klar. Genindlæs for at bruge den.",
+  "pwa.updateAvailable":
+    "En ny version af Scryer er klar. Genindlæs for at bruge den.",
   "pwa.reload": "Genindlæs",
   "pwa.installApp": "Installer Scryer",
   "pwa.iosInstallHint":
@@ -9101,28 +9117,18 @@ const da: LocaleDictionary = {
     "Udgavenavne adskilt af kommaer, for eksempel Director's Cut, Extended. Lad »Vis når« være tom for at vise for alle udgaver. »Skjul« vinder.",
   "settings.overlays.genreValuesHelp":
     "Genrenavne som Scryer viser dem, adskilt af kommaer, for eksempel Science Fiction, Comedy. Lad »Vis når« være tom for at vise for alle genrer. »Skjul« vinder.",
-  "settings.overlays.badgeKindContentRating":
-    "Aldersgrænse",
-  "settings.overlays.badgeKindNetwork":
-    "Netværk",
-  "settings.overlays.badgeKindStudio":
-    "Studie",
+  "settings.overlays.badgeKindContentRating": "Aldersgrænse",
+  "settings.overlays.badgeKindNetwork": "Netværk",
+  "settings.overlays.badgeKindStudio": "Studie",
   "settings.overlays.badgeKindStreamingOriginal":
     "Streamingtjenestens egenproduktion",
-  "settings.overlays.badgeKindAspectRatio":
-    "Billedformat",
-  "settings.overlays.badgeKindFrameRate":
-    "Billedhastighed",
-  "settings.overlays.badgeKindBitDepth":
-    "Bitdybde",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Originalsprog",
-  "settings.overlays.conditionFieldCountry":
-    "Land",
-  "settings.overlays.conditionFieldUserTag":
-    "Tag",
-  "settings.overlays.conditionFieldList":
-    "Liste",
+  "settings.overlays.badgeKindAspectRatio": "Billedformat",
+  "settings.overlays.badgeKindFrameRate": "Billedhastighed",
+  "settings.overlays.badgeKindBitDepth": "Bitdybde",
+  "settings.overlays.conditionFieldOriginalLanguage": "Originalsprog",
+  "settings.overlays.conditionFieldCountry": "Land",
+  "settings.overlays.conditionFieldUserTag": "Tag",
+  "settings.overlays.conditionFieldList": "Liste",
   "settings.overlays.namesValuesHelp":
     "Navne som Scryer viser dem, adskilt af kommaer, for eksempel HBO, A24. Lad »Vis når« være tom for at vise for alle værdier. »Skjul« vinder.",
   "settings.overlays.codeValuesHelp":
@@ -16045,10 +16051,8 @@ const da: LocaleDictionary = {
     "Scryers ffmpeg {{version}} blev hentet, men angiver en ældre version, end Scryer kræver, så den blev ikke brugt. {{kept}} bruges fortsat.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunne ikke installeres. Serverloggen indeholder detaljerne.",
-  "transcoding.managedWorker.heading":
-    "Transkodningsworker",
-  "transcoding.managedWorker.install":
-    "Installér worker {{version}}",
+  "transcoding.managedWorker.heading": "Transkodningsworker",
+  "transcoding.managedWorker.install": "Installér worker {{version}}",
   "transcoding.managedWorker.installStarted":
     "Transkodningsworkeren installeres i baggrunden.",
   "transcoding.managedWorker.updateStarted":
@@ -17079,7 +17083,8 @@ const da: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Vælg et lydspor, der har et sprog.",
   "settings.sub.cleanDownloaded": "Rens downloadede og uploadede undertekster",
-  "settings.sub.cleanDownloadedHelp": "Kører en downloadet eller uploadet SRT-undertekst gennem et installeret rense-plugins regler for sproget, før den gemmes. Undertekster, der allerede ligger på disken, ændres ikke.",
+  "settings.sub.cleanDownloadedHelp":
+    "Kører en downloadet eller uploadet SRT-undertekst gennem et installeret rense-plugins regler for sproget, før den gemmes. Undertekster, der allerede ligger på disken, ændres ikke.",
   "subtitle.generated": "Genereret",
   "subtitle.generate.title": "Lav undertekster ud fra billedundertekster",
   "subtitle.generate.hint":
@@ -17288,20 +17293,29 @@ const da: LocaleDictionary = {
     "Tilknyt en udbyderkonto i din profil, før du bekræfter med den.",
   "settings.sub.ocrTitle": "OCR af billedundertekster",
   "settings.sub.ocrEnabled": "Lav tekstundertekster ud fra billedundertekster",
-  "settings.sub.ocrEnabledHelp": "Når en fil har en PGS- eller VobSub-undertekst på et ønsket sprog, læser et installeret OCR-plugin den og gemmer teksten ved siden af videoen i stedet for at søge hos udbyderne. Nye og opgraderede filer læses med det samme; filer, der allerede er i biblioteket, venter på den natlige kørsel.",
+  "settings.sub.ocrEnabledHelp":
+    "Når en fil har en PGS- eller VobSub-undertekst på et ønsket sprog, læser et installeret OCR-plugin den og gemmer teksten ved siden af videoen i stedet for at søge hos udbyderne. Nye og opgraderede filer læses med det samme; filer, der allerede er i biblioteket, venter på den natlige kørsel.",
   "settings.sub.ocrLanguages": "Sprog, det kan læse: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "Det installerede plugin læser alle sprog, det har en model til.",
+  "settings.sub.ocrLanguagesAny":
+    "Det installerede plugin læser alle sprog, det har en model til.",
   "settings.sub.ocrBacklogTime": "Starttidspunkt om natten",
   "settings.sub.ocrBacklogHours": "Kørselslængde i timer",
-  "settings.sub.ocrBacklogHelp": "Filer, der allerede er i biblioteket, læses én ad gangen fra starttidspunktet, indtil kørselslængden er gået. Resten venter til næste nat.",
-  "settings.sub.ocrModelNote": "Den første fil på et sprog downloader modellen til det sprog, hvilket kan tage et par minutter.",
+  "settings.sub.ocrBacklogHelp":
+    "Filer, der allerede er i biblioteket, læses én ad gangen fra starttidspunktet, indtil kørselslængden er gået. Resten venter til næste nat.",
+  "settings.sub.ocrModelNote":
+    "Den første fil på et sprog downloader modellen til det sprog, hvilket kan tage et par minutter.",
   "settings.sub.ocrPluginRequiredTitle": "OCR-plugin påkrævet",
-  "settings.sub.ocrPluginRequiredDescription": "Installer {{plugin}} for at lave tekstundertekster ud fra billedundertekster.",
-  "settings.sub.ocrPluginUnavailable": "OCR-pluginnet er ikke tilgængeligt i plugin-kataloget.",
-  "settings.sub.ocrPluginDisabled": "OCR-pluginnet er installeret, men deaktiveret. Aktivér det under Plugins for at lave tekstundertekster ud fra billedundertekster.",
-  "settings.sub.ocrPluginBlocked": "OCR-pluginnet kan ikke installeres: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Installer {{plugin}} for at lave tekstundertekster ud fra billedundertekster.",
+  "settings.sub.ocrPluginUnavailable":
+    "OCR-pluginnet er ikke tilgængeligt i plugin-kataloget.",
+  "settings.sub.ocrPluginDisabled":
+    "OCR-pluginnet er installeret, men deaktiveret. Aktivér det under Plugins for at lave tekstundertekster ud fra billedundertekster.",
+  "settings.sub.ocrPluginBlocked":
+    "OCR-pluginnet kan ikke installeres: {{reason}}",
   "subtitle.tools.cleanup": "Ret OCR-fejl",
-  "subtitle.tools.cleanupHelp": "Kører denne undertekst gennem et installeret rense-plugins regler for sproget og viser en forhåndsvisning af resultatet. Knappen Anvend gemmer det.",
+  "subtitle.tools.cleanupHelp":
+    "Kører denne undertekst gennem et installeret rense-plugins regler for sproget og viser en forhåndsvisning af resultatet. Knappen Anvend gemmer det.",
   "subtitle.tools.cleanupChanges": "Ændrede linjer: {{count}}",
   "subtitleMissing.ocrImmediate": "Venter på OCR",
   "subtitleMissing.ocrBacklog": "Natlig OCR",
@@ -17310,21 +17324,35 @@ const da: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Alle OCR-statusser",
   "subtitleMissing.ocrNone": "Ingen OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "OCR af billedundertekster",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Laver tekstundertekster ud fra billedunderteksterne i filer, der venter på OCR, én ad gangen, indtil kørselslængden er gået.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Dagligt på OCR-starttidspunktet, i OCR-kørselslængden",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Laver tekstundertekster ud fra billedunderteksterne i filer, der venter på OCR, én ad gangen, indtil kørselslængden er gået.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Dagligt på OCR-starttidspunktet, i OCR-kørselslængden",
   "activity.jobs.services.subtitleOcrSchedule": "OCR af billedundertekster",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Stoppede, da kørselslængden var gået; resten venter på næste kørsel",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Nogle filer mislykkedes; der søges i stedet hos udbyderne efter dem",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR af billedundertekster er slået fra i undertekstindstillingerne.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Der blev ikke genkendt nogen tekst i denne billedundertekst.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Den genkendte undertekst er større end den tilladte størrelse.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Læsningen af denne billedundertekst tog for lang tid og blev stoppet.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR-pluginnet kunne ikke lave undertekster ud fra denne billedundertekst.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Intet installeret rense-plugin har regler for denne underteksts sprog.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Kun SRT-undertekster kan renses.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "Rense-pluginnet kunne ikke rense denne undertekst.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR-starttidspunktet skal være et klokkeslæt i formatet HH:MM.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR-kørselslængden skal være fra 1 til 24 timer.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Stoppede, da kørselslængden var gået; resten venter på næste kørsel",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Nogle filer mislykkedes; der søges i stedet hos udbyderne efter dem",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "OCR af billedundertekster er slået fra i undertekstindstillingerne.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Der blev ikke genkendt nogen tekst i denne billedundertekst.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Den genkendte undertekst er større end den tilladte størrelse.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Læsningen af denne billedundertekst tog for lang tid og blev stoppet.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "OCR-pluginnet kunne ikke lave undertekster ud fra denne billedundertekst.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Intet installeret rense-plugin har regler for denne underteksts sprog.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Kun SRT-undertekster kan renses.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Rense-pluginnet kunne ikke rense denne undertekst.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "OCR-starttidspunktet skal være et klokkeslæt i formatet HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "OCR-kørselslængden skal være fra 1 til 24 timer.",
   "label.scrollDownIn": "{{label}}: rul ned",
   "title.metadataInactive": "Metadata inaktive",
   "title.table.ratingScryer": "Scryer-vurdering",
@@ -17332,9 +17360,12 @@ const da: LocaleDictionary = {
   "rulePacks.changesAdded": "Tilføjet ({{count}})",
   "rulePacks.changesChanged": "Ændret ({{count}})",
   "rulePacks.changesRemoved": "Fjernet ({{count}})",
-  "rulePacks.reviewChanges": "Gennemgå ændringerne i {{name}}, før du anvender dem.",
-  "rulePacks.removeConfirm": "Fjern {{name}} og dens sporede regler? Tilpassede kopier bevares.",
-  "manualImport.archivePluginRequired": "Importen er blokeret, fordi downloadet indeholder arkivfiler. Installer, opdater eller aktivér pluginnet til arkivudpakning, og importér igen.",
+  "rulePacks.reviewChanges":
+    "Gennemgå ændringerne i {{name}}, før du anvender dem.",
+  "rulePacks.removeConfirm":
+    "Fjern {{name}} og dens sporede regler? Tilpassede kopier bevares.",
+  "manualImport.archivePluginRequired":
+    "Importen er blokeret, fordi downloadet indeholder arkivfiler. Installer, opdater eller aktivér pluginnet til arkivudpakning, og importér igen.",
   "pending.status.waiting": "Venter",
   "pending.status.standby": "I reserve",
   "pending.status.processing": "Behandles",
@@ -17905,10 +17936,8 @@ const da: LocaleDictionary = {
   "optical.attempt.lastFailure": "Seneste fejl: {{reason}}",
   "optical.read.hashesUnverified":
     "Diskens kontrolsummer kunne ikke kontrolleres ved denne læsning, så filerne blev læst uden den kontrol.",
-  "optical.disc.removable":
-    "Disken kan tages ud.",
-  "optical.disc.ejected":
-    "Disken blev skubbet ud og kan tages ud.",
+  "optical.disc.removable": "Disken kan tages ud.",
+  "optical.disc.ejected": "Disken blev skubbet ud og kan tages ud.",
   "optical.disc.ejectFailed":
     "Disken blev ikke skubbet ud: {{reason}} Den kan tages ud manuelt.",
   "optical.mapping.intro":

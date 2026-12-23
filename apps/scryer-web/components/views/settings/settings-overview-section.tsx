@@ -15,6 +15,7 @@ import {
 } from "@/components/common/feature-toggle-card";
 import { InfoHelp } from "@/components/common/info-help";
 import { Panel } from "@/components/common/panel";
+import { SubtitleLanguagePicker } from "@/components/common/subtitle-language-picker";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ import {
   useRecordMenuGesture,
 } from "@/components/views/settings/record-menu";
 import { cn } from "@/lib/utils";
+import { countryOptions } from "@/lib/constants/countries";
 import { useTranslate } from "@/lib/context/translate-context";
 // eslint-disable-next-line no-restricted-imports -- the instance switch lists every facet so a turned-off one can be turned back on
 import { FACET_REGISTRY } from "@/lib/facets/registry";
@@ -85,6 +87,8 @@ type SettingsOverviewSectionProps = {
   onClearImageCache: () => void;
   onExperimentalFeaturesChange: (enabled: boolean) => void;
   onGeneralSettingsCommit: (update: GeneralSettingsUpdate) => void;
+  discoveryCountrySaveFailed: boolean;
+  onDiscoveryCountryChange: (country: string) => void;
   verificationDepth: VerificationDepth;
   verificationLoading: boolean;
   verificationSaving: boolean;
@@ -112,12 +116,18 @@ export function SettingsOverviewSection({
   onClearImageCache,
   onExperimentalFeaturesChange,
   onGeneralSettingsCommit,
+  discoveryCountrySaveFailed,
+  onDiscoveryCountryChange,
   verificationDepth,
   verificationLoading,
   verificationSaving,
   onVerificationDepthChange,
 }: SettingsOverviewSectionProps) {
   const t = useTranslate();
+  const countries = React.useMemo(
+    () => countryOptions(uiLanguage),
+    [uiLanguage],
+  );
   const transcodingDisabledByEnvironment =
     useTranscodingDisabledByEnvironment();
   const [advancedTrustOpen, setAdvancedTrustOpen] = React.useState(false);
@@ -353,6 +363,51 @@ export function SettingsOverviewSection({
                   });
                 }}
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Label>{t("settings.discoveryCountryLabel")}</Label>
+                <InfoHelp
+                  text={t("settings.discoveryCountryHelp")}
+                  ariaLabel={t("settings.discoveryCountryLabel")}
+                />
+              </div>
+              {/* Empty only when the settings could not be read. */}
+              {generalSettings.discoveryCountry ? (
+                <SubtitleLanguagePicker
+                  singleSelect
+                  compact
+                  className="max-w-xs"
+                  triggerId="settings-general-discovery-country"
+                  panelId="settings-general-discovery-country-panel"
+                  searchInputId="settings-general-discovery-country-search"
+                  optionIdPrefix="settings-general-discovery-country"
+                  ariaLabel={t("settings.discoveryCountryLabel")}
+                  searchPlaceholder={t("settings.discoveryCountrySearch")}
+                  emptyMessage={t("settings.discoveryCountryNoMatch")}
+                  languageOptions={countries}
+                  value={[generalSettings.discoveryCountry]}
+                  disabled={generalSaving}
+                  onChange={([country]) => {
+                    if (
+                      country &&
+                      country !== generalSettings.discoveryCountry
+                    ) {
+                      onDiscoveryCountryChange(country);
+                    }
+                  }}
+                />
+              ) : (
+                <p role="alert" className="text-destructive">
+                  {t("settings.discoveryCountryLoadFailed")}
+                </p>
+              )}
+              {discoveryCountrySaveFailed ? (
+                <p role="alert" className="text-destructive">
+                  {t("settings.discoveryCountrySaveFailed")}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-3">

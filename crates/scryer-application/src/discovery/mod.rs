@@ -131,7 +131,7 @@ pub(crate) struct DiscoveryLibraryProvenance {
 impl Default for DiscoveryContextDefaults {
     fn default() -> Self {
         Self {
-            region: "US".to_string(),
+            region: crate::DiscoveryCountry::default().as_str().to_string(),
             language: "eng".to_string(),
             max_items: 5_000,
             include_owned: true,
@@ -259,6 +259,7 @@ struct DiscoverySubjectParts {
 
 mod affinity_cache;
 mod catalog;
+mod collection_members;
 pub(crate) use catalog::canonical_genre_tag_is_corroborated;
 mod context;
 mod dismissals;
@@ -307,6 +308,9 @@ pub(crate) use affinity_cache::DiscoveryAffinityCache;
 pub(crate) use catalog::discovery_library_growth_warrants_snapshot;
 pub use catalog::{
     CatalogOwnershipDecisions, catalog_owned_probe_for_targets, catalog_ownership_decisions,
+};
+pub use collection_members::{
+    DISCOVERY_COLLECTION_MEMBERS_DEFAULT_LIMIT, DiscoveryCollectionMembersQuery,
 };
 pub(crate) use context::{
     SnapshotRecords, build_projected_discovery_library_context, coalesce_pending_context_change,

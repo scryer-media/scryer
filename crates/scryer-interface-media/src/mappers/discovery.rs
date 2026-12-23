@@ -1095,6 +1095,19 @@ pub fn discovery_neighbors_query_from_input(
     }
 }
 
+pub fn discovery_collection_members_query_from_input(
+    input: DiscoveryCollectionMembersInput,
+) -> scryer_application::DiscoveryCollectionMembersQuery {
+    scryer_application::DiscoveryCollectionMembersQuery {
+        target_key: input.target_key,
+        facet: input.facet.into_domain(),
+        limit: input.limit.map_or(
+            scryer_application::DISCOVERY_COLLECTION_MEMBERS_DEFAULT_LIMIT,
+            i64::from,
+        ),
+    }
+}
+
 pub fn library_graph_query_from_input(
     input: LibraryGraphInput,
 ) -> scryer_application::LibraryGraphQuery {

@@ -4877,6 +4877,24 @@ type DiscoveryBrowseLabelPayload {
 }
 
 """
+One film whose movie collection is returned.
+"""
+input DiscoveryCollectionMembersInput {
+	"""
+	The discovery target key of the film, in the same vocabulary as `DiscoveryNeighborsInput.targetKey`.
+	"""
+	targetKey: String!
+	"""
+	Media facet of the film. A movie key fits MOVIE or ANIME.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Maximum films to return; defaults to 24, which is also the most ever returned. Values outside 0 through 24 are clamped.
+	"""
+	limit: Int = 24
+}
+
+"""
 Content certification for one country and release type.
 """
 type DiscoveryContentCertificationPayload {
@@ -10032,6 +10050,10 @@ type GeneralSettingsPayload {
 	Whether this instance sends its library context to the metadata gateway for personalized discovery.
 	"""
 	personalizedDiscoveryEnabled: Boolean!
+	"""
+	Country (ISO 3166-1 alpha-2) that discovery lists and watch availability are read for.
+	"""
+	discoveryCountry: String!
 	"""
 	Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames.
 	"""
@@ -36056,6 +36078,15 @@ type QueryRoot {
 		input: DiscoveryNeighborsInput!
 	): DiscoveryNeighborsPayload!
 	"""
+	The other films of the movie collection one film belongs to, oldest first and undated films last; empty when it belongs to none. Films in a library the caller can view carry resolvedTitleId and ownedInInput.
+	"""
+	discoveryCollectionMembers(
+		"""
+		Film whose collection is returned.
+		"""
+		input: DiscoveryCollectionMembersInput!
+	): [DiscoveryItemPayload!]!
+	"""
 	Titles the signed-in user left out of discovery, newest first.
 	"""
 	myDismissedDiscoveryItems(
@@ -52560,6 +52591,10 @@ input UpdateGeneralSettingsInput {
 	Whether this instance sends its library context to the metadata gateway for personalized discovery. Omission preserves the saved setting.
 	"""
 	personalizedDiscoveryEnabled: Boolean
+	"""
+	Country (ISO 3166-1 alpha-2) that discovery lists and watch availability are read for. Omission preserves the saved country.
+	"""
+	discoveryCountry: String
 	"""
 	Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames. Omission preserves the saved setting.
 	"""

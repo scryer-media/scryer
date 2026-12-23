@@ -2503,6 +2503,102 @@ fn neighbor_discovery_title(target_key: &str, display_title: &str) -> DiscoveryT
 }
 
 #[tokio::test]
+async fn discovery_collection_members_serves_only_the_collection_by_year_and_marks_owned_films() {
+    let gateway = Arc::new(SnapshotMetadataGateway::default());
+    let (app, _admin, titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
+    let discovery = Arc::new(RecordingDiscoveryRepository::default());
+    let app = app.with_test_overrides(|builder| builder.with_discovery_store(discovery.clone()));
+    let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let viewer = library_permission_user_with_grants(
+        "discovery-collection-viewer",
+        &[(
+            &movie_library_id,
+            &[
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::Request,
+            ],
+        )],
+    );
+    let mut owned_title = test_title(
+        "owned-title",
+        "Synthetic Second Film",
+        MediaFacet::Movie,
+        vec![("tmdb_movie", "602")],
+    );
+    owned_title.library_id = movie_library_id;
+    titles.store.lock().await.push(owned_title);
+    let film = |target_key: &str, year: Option<i32>, relation_subtypes: &[&str]| DiscoveryTitle {
+        year,
+        relation_subtypes: relation_subtypes
+            .iter()
+            .map(|value| value.to_string())
+            .collect(),
+        ..neighbor_discovery_title(target_key, target_key)
+    };
+    *gateway.title_recommendation_results.lock().await = vec![
+        film("tmdb:movie:604", None, &["collection:tmdb:500"]),
+        film("tmdb:movie:603", Some(2009), &["collection:tmdb:500"]),
+        // The gateway may mix in titles that are only alike.
+        film("tmdb:movie:900", Some(1990), &[]),
+        film("tmdb:movie:602", Some(2004), &["collection:tmdb:500"]),
+        film("tmdb:movie:601", Some(1999), &["collection:tmdb:500"]),
+    ];
+
+    let query = crate::DiscoveryCollectionMembersQuery {
+        target_key: "tmdb:movie:601".to_string(),
+        facet: MediaFacet::Movie,
+        limit: crate::DISCOVERY_COLLECTION_MEMBERS_DEFAULT_LIMIT,
+    };
+    let members = app
+        .discovery_collection_members(&viewer, query.clone())
+        .await
+        .expect("collection members should load");
+    assert_eq!(
+        members
+            .iter()
+            .map(|item| (
+                item.target_key.as_str(),
+                item.resolved_title_id.as_deref(),
+                item.owned_in_input,
+            ))
+            .collect::<Vec<_>>(),
+        vec![
+            ("tmdb:movie:602", Some("owned-title"), true),
+            ("tmdb:movie:603", None, false),
+            ("tmdb:movie:604", None, false),
+        ]
+    );
+    let inputs = gateway.title_recommendation_inputs.lock().await.clone();
+    assert_eq!(inputs.len(), 1);
+    assert_eq!(
+        inputs[0].relation,
+        Some(crate::TitleRecommendationRelation::Collection)
+    );
+
+    // Opening the same film again asks the gateway for nothing.
+    let again = app
+        .discovery_collection_members(&viewer, query)
+        .await
+        .expect("cached collection members should load");
+    assert_eq!(again, members);
+    assert_eq!(gateway.title_recommendation_inputs.lock().await.len(), 1);
+
+    // The same film's related titles are a separate entry.
+    let neighbors = app
+        .discovery_neighbors(
+            &viewer,
+            crate::DiscoveryNeighborsQuery {
+                target_key: "tmdb:movie:601".to_string(),
+                facet: MediaFacet::Movie,
+                limit: crate::DISCOVERY_NEIGHBORS_DEFAULT_LIMIT,
+            },
+        )
+        .await
+        .expect("discovery neighbors should load");
+    assert_eq!(neighbors.items.len(), 4);
+}
+
+#[tokio::test]
 async fn discovery_neighbors_returns_owned_neighbors_with_their_title_while_more_like_this_filters_them()
  {
     let gateway = Arc::new(SnapshotMetadataGateway::default());
@@ -3464,6 +3560,133 @@ async fn metadata_language_change_refreshes_public_discovery_feed() {
     assert_eq!(
         public_run.trigger_source,
         JobTriggerSource::SystemInternal.as_str()
+    );
+}
+
+fn update_discovery_country(country: &str) -> crate::UpdateGeneralSettings {
+    crate::UpdateGeneralSettings {
+        api_explorer_enabled: None,
+        experimental_features_enabled: None,
+        disabled_facets: None,
+        hidden_subsystems: None,
+        personalized_discovery_enabled: None,
+        discovery_country: Some(
+            crate::DiscoveryCountry::parse(country).expect("assigned country code"),
+        ),
+        srrdb_filename_recovery_enabled: None,
+        thediscdb_lookup_enabled: None,
+        keep_history_forever: None,
+        history_retention_days: None,
+        image_cache_max_size_mb: None,
+        plugin_http_ca_bundle_pem: None,
+    }
+}
+
+#[tokio::test]
+async fn the_discovery_country_defaults_when_unset_or_not_a_country_code() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let (app, _admin, _titles) = bootstrap_with_metadata_gateway_settings_and_titles(
+        Arc::new(SnapshotMetadataGateway::default()),
+        settings.clone(),
+    );
+    let read = || async { app.discovery_country().await.expect("setting reads") };
+    assert_eq!(read().await.as_str(), "US");
+
+    settings
+        .set_value(SETTINGS_SCOPE_SYSTEM, DISCOVERY_REGION_KEY, "\"Canada\"")
+        .await;
+    assert_eq!(read().await.as_str(), "US");
+
+    settings
+        .set_value(SETTINGS_SCOPE_SYSTEM, DISCOVERY_REGION_KEY, "\"CA\"")
+        .await;
+    assert_eq!(read().await.as_str(), "CA");
+}
+
+#[tokio::test]
+async fn changing_the_discovery_country_fetches_the_feed_for_the_new_country() {
+    let gateway = Arc::new(SnapshotMetadataGateway::default());
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let (app, admin, _titles) =
+        bootstrap_with_metadata_gateway_settings_and_titles(gateway.clone(), settings.clone());
+    let discovery = Arc::new(RecordingDiscoveryRepository::default());
+    let app = app.with_test_overrides(|builder| builder.with_discovery_store(discovery.clone()));
+    let now = Utc::now();
+    *discovery.state.lock().await = Some(DiscoverySyncStateRecord {
+        last_public_feed_generation_id: Some("public-old".to_string()),
+        next_public_feed_eligible_at: Some(now + chrono::Duration::hours(24)),
+        updated_at: now,
+        ..DiscoverySyncStateRecord::default()
+    });
+
+    // The country already in use changes nothing.
+    app.update_general_settings(&admin, update_discovery_country("us"))
+        .await
+        .expect("saving the same country");
+    assert_eq!(
+        settings
+            .get_value(SETTINGS_SCOPE_SYSTEM, DISCOVERY_REGION_KEY)
+            .await,
+        None
+    );
+
+    let saved = app
+        .update_general_settings(&admin, update_discovery_country("ca"))
+        .await
+        .expect("saving a new country");
+    assert_eq!(saved.discovery_country.as_str(), "CA");
+    wait_until("the feed for the new country to be stored", || async {
+        !discovery.public_feed_commits.lock().await.is_empty()
+    })
+    .await;
+
+    let inputs = gateway.public_feed_inputs.lock().await;
+    assert_eq!(inputs.len(), 1);
+    assert_eq!(inputs[0].region, "CA");
+    drop(inputs);
+    assert_eq!(
+        discovery.public_feed_commits.lock().await[0].run.region,
+        "CA"
+    );
+}
+
+/// A change that landed while a run was building, or just before the process
+/// stopped, leaves the previous country's feed stored on a full schedule.
+#[tokio::test]
+async fn a_feed_stored_for_another_country_is_due_at_the_next_evaluation() {
+    let gateway = Arc::new(SnapshotMetadataGateway::default());
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let (app, _admin, _titles) =
+        bootstrap_with_metadata_gateway_settings_and_titles(gateway.clone(), settings.clone());
+    let discovery = Arc::new(RecordingDiscoveryRepository::default());
+    let app = app.with_test_overrides(|builder| builder.with_discovery_store(discovery.clone()));
+
+    app.run_scheduled_job_now(JobKey::DiscoverySync, JobTriggerSource::ScheduledInterval)
+        .await
+        .expect("first evaluation");
+    app.run_scheduled_job_now(JobKey::DiscoverySync, JobTriggerSource::ScheduledInterval)
+        .await
+        .expect("second evaluation");
+    assert_eq!(
+        gateway.public_feed_inputs.lock().await.len(),
+        1,
+        "a feed for the current country keeps its schedule"
+    );
+
+    settings
+        .set_value(SETTINGS_SCOPE_SYSTEM, DISCOVERY_REGION_KEY, "\"CA\"")
+        .await;
+    app.run_scheduled_job_now(JobKey::DiscoverySync, JobTriggerSource::ScheduledInterval)
+        .await
+        .expect("third evaluation");
+
+    let inputs = gateway.public_feed_inputs.lock().await;
+    assert_eq!(
+        inputs
+            .iter()
+            .map(|input| input.region.as_str())
+            .collect::<Vec<_>>(),
+        ["US", "CA"]
     );
 }
 

@@ -119,6 +119,7 @@ import type {
 import { LoadingMark } from "@/components/common/loading-mark";
 import { DiscoveryTitlePanel } from "@/components/views/discovery-title-panel";
 import { discoveryPanelSubjectQuery } from "@/lib/graphql/queries";
+import { DISCOVERY_PANEL_PARAM } from "@/lib/utils/discovery-target-keys";
 
 /** One section opened as a full grid, paged by the container. */
 export type DiscoverySectionGridModel = {
@@ -265,9 +266,6 @@ const DISCOVERY_MENU_ITEMS = { items: "[data-discovery-item-key]" };
  * Opens a card in the title panel. Cards read it from here so that every rail
  * and grid opens the same panel; outside the view a card has nothing to open.
  */
-/** The address parameter that names the title the panel is open on. */
-const DISCOVERY_PANEL_PARAM = "title";
-
 const DiscoveryOpenItemContext = React.createContext<
   ((item: DiscoveryHomeCard) => void) | null
 >(null);
@@ -289,7 +287,8 @@ function relatedItemCard(item: CatalogDiscoveryItem): DiscoveryHomeCard | null {
     posterUrl: item.posterUrl,
     contentType,
     isAdult: item.isAdult,
-    ownedInInput: item.ownedInInput,
+    // A related title in a library the viewer can read carries its title id.
+    ownedInInput: item.ownedInInput || Boolean(item.resolvedTitleId),
     topReason: null,
   };
 }
@@ -2178,6 +2177,9 @@ export function DiscoveryView({
     item: CatalogDiscoveryItem,
     facets: ReadonlySet<Facet>,
   ) => {
+    // A title already in a library the viewer can read is neither added
+    // nor requested again.
+    if (item.resolvedTitleId) return false;
     const facet = itemFacet(item);
     return facet !== null && facets.has(facet);
   };

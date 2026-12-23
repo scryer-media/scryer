@@ -381,6 +381,7 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
             .map(SubsystemValue::from_domain)
             .collect(),
         personalized_discovery_enabled: settings.personalized_discovery_enabled,
+        discovery_country: settings.discovery_country.as_str().to_string(),
         srrdb_filename_recovery_enabled: settings.srrdb_filename_recovery_enabled,
         thediscdb_lookup_enabled: settings.thediscdb_lookup_enabled,
         keep_history_forever: settings.keep_history_forever,

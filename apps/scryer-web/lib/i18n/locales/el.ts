@@ -239,6 +239,8 @@ const el: LocaleDictionary = {
     "Το Scryer χρησιμοποιεί ήδη αυτή τη ρύθμιση δικτύου, οπότε δεν χρειάζεται επανεκκίνηση.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Το Scryer δεν μπορεί να επανεκκινηθεί μόνο του εδώ. Επανεκκινήστε το με τον τρόπο που το ξεκινήσατε.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Επιλέξτε μια χώρα με τον διψήφιο κωδικό της.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Ο κατάλογος προφίλ καθυστέρησης δεν είναι έγκυρος.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -5458,7 +5460,8 @@ const el: LocaleDictionary = {
   "discovery.topReason.directRelation": "Σχετίζεται με τη βιβλιοθήκη",
   "discovery.topReason.audienceOverlap": "Οι θαυμαστές βλέπουν επίσης",
   "discovery.topReason.sameCollection": "Ίδια συλλογή",
-  "discovery.topReason.sharedCollectionOrCreators": "Ίδιοι δημιουργοί ή συλλογή",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Ίδιοι δημιουργοί ή συλλογή",
   "discovery.topReason.similarTaste": "Ταιριάζει στο γούστο",
   "discovery.topReason.sharedGenresAndTags": "Παρόμοια είδη και ετικέτες",
   "discovery.topReason.similarStory": "Παρόμοια ιστορία",
@@ -6809,6 +6812,14 @@ const el: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Ενεργοποίηση πειραματικών λειτουργιών",
   "settings.experimentalFeaturesHelp":
     "Οι πειραματικές λειτουργίες μπορεί να αλλάξουν ανά πάσα στιγμή χωρίς ειδοποίηση. Καταβάλλουμε κάθε προσπάθεια να διατηρούμε τη συμβατότητα με προηγούμενες αλλαγές, αλλά δεν μπορούμε να την εγγυηθούμε.",
+  "settings.discoveryCountryLabel": "Χώρα ανακάλυψης",
+  "settings.discoveryCountryHelp":
+    "Η χώρα που χρησιμοποιείται για τις λίστες ανακάλυψης και για το πού μπορεί να προβληθεί ένας τίτλος. Η αλλαγή της ανανεώνει την ανακάλυψη.",
+  "settings.discoveryCountrySearch": "Αναζήτηση χωρών...",
+  "settings.discoveryCountryNoMatch": "Δεν βρέθηκαν χώρες",
+  "settings.discoveryCountryLoadFailed":
+    "Δεν ήταν δυνατή η φόρτωση της χώρας ανακάλυψης. Φορτώστε ξανά τη σελίδα για να δοκιμάσετε πάλι.",
+  "settings.discoveryCountrySaveFailed": "Η χώρα ανακάλυψης δεν αποθηκεύτηκε.",
   "settings.personalizedDiscoveryLabel": "Εξατομικευμένη ανακάλυψη",
   "settings.personalizedDiscoveryHelp":
     "Στέλνει μια σύνοψη της βιβλιοθήκης σας στην πύλη μεταδεδομένων, ώστε η Ανακάλυψη να προτείνει τίτλους με βάση όσα έχετε. Τα δεδομένα παρακολούθησης ΔΕΝ αποστέλλονται στην πύλη: ό,τι παρακολουθείτε εσείς και οι χρήστες σας παραμένει στον διακομιστή σας. Απενεργοποιήστε το για να περιορίσετε την Ανακάλυψη μόνο σε δημόσιες ροές.",
@@ -6904,13 +6915,21 @@ const el: LocaleDictionary = {
   "discovery.panel.watchTrailer": "Προβολή τρέιλερ",
   "discovery.panel.becauseOf": "Προτείνεται λόγω: {{titles}}",
   "discovery.panel.partOfCollection": "Μέρος της συλλογής {{collection}}",
-  "discovery.panel.detailFailed": "Δεν ήταν δυνατή η φόρτωση περισσότερων στοιχείων για αυτόν τον τίτλο.",
+  "discovery.panel.detailFailed":
+    "Δεν ήταν δυνατή η φόρτωση περισσότερων στοιχείων για αυτόν τον τίτλο.",
   "discovery.panel.seasonCount": "Σεζόν: {{count}}",
+  "discovery.panel.titleUnavailable":
+    "Η ανακάλυψη δεν έχει ακόμη λεπτομέρειες για αυτόν τον τίτλο.",
+  "discovery.panel.collectionFilms":
+    "Περισσότερα από τη συλλογή {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "Δεν ήταν δυνατή η φόρτωση των άλλων ταινιών.",
   "discovery.panel.whereToWatch": "Πού να το δείτε",
   "discovery.panel.watchStream": "Ροή",
   "discovery.panel.watchRent": "Ενοικίαση",
   "discovery.panel.watchBuy": "Αγορά",
-  "discovery.panel.watchAttribution": "Δεδομένα διαθεσιμότητας από το JustWatch.",
+  "discovery.panel.watchAttribution":
+    "Δεδομένα διαθεσιμότητας από το JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της προτίμησης πλέγματος.",
   "discovery.rail.becauseYouLike.action": "Επειδή σας αρέσει η δράση",
@@ -7187,7 +7206,8 @@ const el: LocaleDictionary = {
   "label.copied": "Αντιγράφηκε",
   "pwa.offline":
     "Είστε εκτός σύνδεσης. Ορισμένες λειτουργίες μπορεί να μην είναι διαθέσιμες.",
-  "pwa.updateAvailable": "Μια νέα έκδοση του Scryer είναι έτοιμη. Φορτώστε ξανά τη σελίδα για να τη χρησιμοποιήσετε.",
+  "pwa.updateAvailable":
+    "Μια νέα έκδοση του Scryer είναι έτοιμη. Φορτώστε ξανά τη σελίδα για να τη χρησιμοποιήσετε.",
   "pwa.reload": "Επαναφόρτωση",
   "pwa.installApp": "Εγκατάσταση του Scryer",
   "pwa.iosInstallHint":
@@ -9294,28 +9314,18 @@ const el: LocaleDictionary = {
     "Ονόματα εκδόσεων, διαχωρισμένα με κόμματα, για παράδειγμα Director's Cut, Extended. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε έκδοση. Η απόκρυψη υπερισχύει.",
   "settings.overlays.genreValuesHelp":
     "Ονόματα ειδών όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα Science Fiction, Comedy. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε είδος. Η απόκρυψη υπερισχύει.",
-  "settings.overlays.badgeKindContentRating":
-    "Κατάταξη ηλικίας",
-  "settings.overlays.badgeKindNetwork":
-    "Δίκτυο",
-  "settings.overlays.badgeKindStudio":
-    "Στούντιο",
+  "settings.overlays.badgeKindContentRating": "Κατάταξη ηλικίας",
+  "settings.overlays.badgeKindNetwork": "Δίκτυο",
+  "settings.overlays.badgeKindStudio": "Στούντιο",
   "settings.overlays.badgeKindStreamingOriginal":
     "Πρωτότυπη παραγωγή streaming",
-  "settings.overlays.badgeKindAspectRatio":
-    "Αναλογία διαστάσεων",
-  "settings.overlays.badgeKindFrameRate":
-    "Ρυθμός καρέ",
-  "settings.overlays.badgeKindBitDepth":
-    "Βάθος bit",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Αρχική γλώσσα",
-  "settings.overlays.conditionFieldCountry":
-    "Χώρα",
-  "settings.overlays.conditionFieldUserTag":
-    "Ετικέτα",
-  "settings.overlays.conditionFieldList":
-    "Λίστα",
+  "settings.overlays.badgeKindAspectRatio": "Αναλογία διαστάσεων",
+  "settings.overlays.badgeKindFrameRate": "Ρυθμός καρέ",
+  "settings.overlays.badgeKindBitDepth": "Βάθος bit",
+  "settings.overlays.conditionFieldOriginalLanguage": "Αρχική γλώσσα",
+  "settings.overlays.conditionFieldCountry": "Χώρα",
+  "settings.overlays.conditionFieldUserTag": "Ετικέτα",
+  "settings.overlays.conditionFieldList": "Λίστα",
   "settings.overlays.namesValuesHelp":
     "Ονόματα όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα HBO, A24. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
   "settings.overlays.codeValuesHelp":
@@ -16406,10 +16416,8 @@ const el: LocaleDictionary = {
     "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Δεν ήταν δυνατή η εγκατάσταση του ffmpeg του Scryer. Οι λεπτομέρειες υπάρχουν στο αρχείο καταγραφής του διακομιστή.",
-  "transcoding.managedWorker.heading":
-    "Worker μετακωδικοποίησης",
-  "transcoding.managedWorker.install":
-    "Εγκατάσταση worker {{version}}",
+  "transcoding.managedWorker.heading": "Worker μετακωδικοποίησης",
+  "transcoding.managedWorker.install": "Εγκατάσταση worker {{version}}",
   "transcoding.managedWorker.installStarted":
     "Ο worker μετακωδικοποίησης εγκαθίσταται στο παρασκήνιο.",
   "transcoding.managedWorker.updateStarted":
@@ -17470,8 +17478,10 @@ const el: LocaleDictionary = {
     "Αυτή η αναφορά δεν μπορεί να χρησιμοποιηθεί για αυτούς τους υπότιτλους.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Επιλέξτε ένα κομμάτι ήχου που έχει γλώσσα.",
-  "settings.sub.cleanDownloaded": "Καθαρισμός υποτίτλων που λήφθηκαν ή μεταφορτώθηκαν",
-  "settings.sub.cleanDownloadedHelp": "Περνά έναν υπότιτλο SRT που λήφθηκε ή μεταφορτώθηκε από τους κανόνες ενός εγκατεστημένου plugin καθαρισμού για τη γλώσσα του πριν αποθηκευτεί. Οι υπότιτλοι που υπάρχουν ήδη στον δίσκο δεν αλλάζουν.",
+  "settings.sub.cleanDownloaded":
+    "Καθαρισμός υποτίτλων που λήφθηκαν ή μεταφορτώθηκαν",
+  "settings.sub.cleanDownloadedHelp":
+    "Περνά έναν υπότιτλο SRT που λήφθηκε ή μεταφορτώθηκε από τους κανόνες ενός εγκατεστημένου plugin καθαρισμού για τη γλώσσα του πριν αποθηκευτεί. Οι υπότιτλοι που υπάρχουν ήδη στον δίσκο δεν αλλάζουν.",
   "subtitle.generated": "Δημιουργήθηκε",
   "subtitle.generate.title": "Δημιουργία υποτίτλων από υποτίτλους εικόνας",
   "subtitle.generate.hint":
@@ -17683,21 +17693,31 @@ const el: LocaleDictionary = {
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Συνδέστε έναν λογαριασμό παρόχου στο προφίλ σας πριν επιβεβαιώσετε με αυτόν.",
   "settings.sub.ocrTitle": "OCR υποτίτλων εικόνας",
-  "settings.sub.ocrEnabled": "Δημιουργία υποτίτλων κειμένου από υποτίτλους εικόνας",
-  "settings.sub.ocrEnabledHelp": "Όταν ένα αρχείο έχει υπότιτλο PGS ή VobSub σε μια ζητούμενη γλώσσα, ένα εγκατεστημένο plugin OCR τον διαβάζει και αποθηκεύει το κείμενο δίπλα στο βίντεο, αντί για αναζήτηση στους παρόχους. Τα νέα και αναβαθμισμένα αρχεία διαβάζονται αμέσως· τα αρχεία που είναι ήδη στη βιβλιοθήκη περιμένουν τη νυχτερινή εκτέλεση.",
+  "settings.sub.ocrEnabled":
+    "Δημιουργία υποτίτλων κειμένου από υποτίτλους εικόνας",
+  "settings.sub.ocrEnabledHelp":
+    "Όταν ένα αρχείο έχει υπότιτλο PGS ή VobSub σε μια ζητούμενη γλώσσα, ένα εγκατεστημένο plugin OCR τον διαβάζει και αποθηκεύει το κείμενο δίπλα στο βίντεο, αντί για αναζήτηση στους παρόχους. Τα νέα και αναβαθμισμένα αρχεία διαβάζονται αμέσως· τα αρχεία που είναι ήδη στη βιβλιοθήκη περιμένουν τη νυχτερινή εκτέλεση.",
   "settings.sub.ocrLanguages": "Γλώσσες που μπορεί να διαβάσει: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "Το εγκατεστημένο plugin διαβάζει κάθε γλώσσα για την οποία έχει μοντέλο.",
+  "settings.sub.ocrLanguagesAny":
+    "Το εγκατεστημένο plugin διαβάζει κάθε γλώσσα για την οποία έχει μοντέλο.",
   "settings.sub.ocrBacklogTime": "Ώρα έναρξης τη νύχτα",
   "settings.sub.ocrBacklogHours": "Διάρκεια εκτέλεσης σε ώρες",
-  "settings.sub.ocrBacklogHelp": "Τα αρχεία που είναι ήδη στη βιβλιοθήκη διαβάζονται ένα ένα από την ώρα έναρξης μέχρι να λήξει η διάρκεια εκτέλεσης. Τα υπόλοιπα περιμένουν την επόμενη νύχτα.",
-  "settings.sub.ocrModelNote": "Το πρώτο αρχείο σε μια γλώσσα κατεβάζει το μοντέλο για αυτή τη γλώσσα, κάτι που μπορεί να πάρει μερικά λεπτά.",
+  "settings.sub.ocrBacklogHelp":
+    "Τα αρχεία που είναι ήδη στη βιβλιοθήκη διαβάζονται ένα ένα από την ώρα έναρξης μέχρι να λήξει η διάρκεια εκτέλεσης. Τα υπόλοιπα περιμένουν την επόμενη νύχτα.",
+  "settings.sub.ocrModelNote":
+    "Το πρώτο αρχείο σε μια γλώσσα κατεβάζει το μοντέλο για αυτή τη γλώσσα, κάτι που μπορεί να πάρει μερικά λεπτά.",
   "settings.sub.ocrPluginRequiredTitle": "Απαιτείται plugin OCR",
-  "settings.sub.ocrPluginRequiredDescription": "Εγκαταστήστε το {{plugin}} για να δημιουργείτε υποτίτλους κειμένου από υποτίτλους εικόνας.",
-  "settings.sub.ocrPluginUnavailable": "Το plugin OCR δεν είναι διαθέσιμο στον κατάλογο plugin.",
-  "settings.sub.ocrPluginDisabled": "Το plugin OCR είναι εγκατεστημένο αλλά ανενεργό. Ενεργοποιήστε το στα Πρόσθετα για να δημιουργείτε υποτίτλους κειμένου από υποτίτλους εικόνας.",
-  "settings.sub.ocrPluginBlocked": "Το plugin OCR δεν μπορεί να εγκατασταθεί: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Εγκαταστήστε το {{plugin}} για να δημιουργείτε υποτίτλους κειμένου από υποτίτλους εικόνας.",
+  "settings.sub.ocrPluginUnavailable":
+    "Το plugin OCR δεν είναι διαθέσιμο στον κατάλογο plugin.",
+  "settings.sub.ocrPluginDisabled":
+    "Το plugin OCR είναι εγκατεστημένο αλλά ανενεργό. Ενεργοποιήστε το στα Πρόσθετα για να δημιουργείτε υποτίτλους κειμένου από υποτίτλους εικόνας.",
+  "settings.sub.ocrPluginBlocked":
+    "Το plugin OCR δεν μπορεί να εγκατασταθεί: {{reason}}",
   "subtitle.tools.cleanup": "Διόρθωση σφαλμάτων OCR",
-  "subtitle.tools.cleanupHelp": "Περνά αυτόν τον υπότιτλο από τους κανόνες ενός εγκατεστημένου plugin καθαρισμού για τη γλώσσα του και δείχνει προεπισκόπηση του αποτελέσματος. Το κουμπί Εφαρμογή το κρατά.",
+  "subtitle.tools.cleanupHelp":
+    "Περνά αυτόν τον υπότιτλο από τους κανόνες ενός εγκατεστημένου plugin καθαρισμού για τη γλώσσα του και δείχνει προεπισκόπηση του αποτελέσματος. Το κουμπί Εφαρμογή το κρατά.",
   "subtitle.tools.cleanupChanges": "Γραμμές που άλλαξαν: {{count}}",
   "subtitleMissing.ocrImmediate": "Σε αναμονή για OCR",
   "subtitleMissing.ocrBacklog": "Νυχτερινό OCR",
@@ -17706,21 +17726,35 @@ const el: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Όλες οι καταστάσεις OCR",
   "subtitleMissing.ocrNone": "Χωρίς OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "OCR υποτίτλων εικόνας",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Δημιουργεί υποτίτλους κειμένου από τα κομμάτια υποτίτλων εικόνας των αρχείων που περιμένουν OCR, ένα ένα, μέχρι να λήξει η διάρκεια εκτέλεσης.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Καθημερινά στην ώρα έναρξης του OCR, για τη διάρκεια εκτέλεσης του OCR",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Δημιουργεί υποτίτλους κειμένου από τα κομμάτια υποτίτλων εικόνας των αρχείων που περιμένουν OCR, ένα ένα, μέχρι να λήξει η διάρκεια εκτέλεσης.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Καθημερινά στην ώρα έναρξης του OCR, για τη διάρκεια εκτέλεσης του OCR",
   "activity.jobs.services.subtitleOcrSchedule": "OCR υποτίτλων εικόνας",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Σταμάτησε όταν έληξε η διάρκεια εκτέλεσης· τα υπόλοιπα περιμένουν την επόμενη εκτέλεση",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Ορισμένα αρχεία απέτυχαν· για αυτά γίνεται αντί γι' αυτό αναζήτηση στους παρόχους",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "Το OCR υποτίτλων εικόνας είναι απενεργοποιημένο στις ρυθμίσεις υποτίτλων.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Δεν αναγνωρίστηκε κείμενο σε αυτόν τον υπότιτλο εικόνας.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Ο υπότιτλος που αναγνωρίστηκε είναι μεγαλύτερος από το επιτρεπόμενο μέγεθος.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Η ανάγνωση αυτού του υπότιτλου εικόνας κράτησε πολύ και διακόπηκε.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "Το plugin OCR δεν μπόρεσε να δημιουργήσει υποτίτλους από αυτόν τον υπότιτλο εικόνας.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Κανένα εγκατεστημένο plugin καθαρισμού δεν έχει κανόνες για τη γλώσσα αυτού του υπότιτλου.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Μόνο υπότιτλοι SRT μπορούν να καθαριστούν.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "Το plugin καθαρισμού δεν μπόρεσε να καθαρίσει αυτόν τον υπότιτλο.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Η ώρα έναρξης του OCR πρέπει να είναι ώρα της ημέρας στη μορφή HH:MM.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Η διάρκεια εκτέλεσης του OCR πρέπει να είναι από 1 έως 24 ώρες.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Σταμάτησε όταν έληξε η διάρκεια εκτέλεσης· τα υπόλοιπα περιμένουν την επόμενη εκτέλεση",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Ορισμένα αρχεία απέτυχαν· για αυτά γίνεται αντί γι' αυτό αναζήτηση στους παρόχους",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "Το OCR υποτίτλων εικόνας είναι απενεργοποιημένο στις ρυθμίσεις υποτίτλων.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Δεν αναγνωρίστηκε κείμενο σε αυτόν τον υπότιτλο εικόνας.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Ο υπότιτλος που αναγνωρίστηκε είναι μεγαλύτερος από το επιτρεπόμενο μέγεθος.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Η ανάγνωση αυτού του υπότιτλου εικόνας κράτησε πολύ και διακόπηκε.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "Το plugin OCR δεν μπόρεσε να δημιουργήσει υποτίτλους από αυτόν τον υπότιτλο εικόνας.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Κανένα εγκατεστημένο plugin καθαρισμού δεν έχει κανόνες για τη γλώσσα αυτού του υπότιτλου.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Μόνο υπότιτλοι SRT μπορούν να καθαριστούν.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Το plugin καθαρισμού δεν μπόρεσε να καθαρίσει αυτόν τον υπότιτλο.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "Η ώρα έναρξης του OCR πρέπει να είναι ώρα της ημέρας στη μορφή HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "Η διάρκεια εκτέλεσης του OCR πρέπει να είναι από 1 έως 24 ώρες.",
   "label.scrollDownIn": "{{label}}: κύλιση κάτω",
   "title.metadataInactive": "Ανενεργά μεταδεδομένα",
   "title.table.ratingScryer": "Βαθμολογία Scryer",
@@ -17728,9 +17762,12 @@ const el: LocaleDictionary = {
   "rulePacks.changesAdded": "Προστέθηκαν ({{count}})",
   "rulePacks.changesChanged": "Άλλαξαν ({{count}})",
   "rulePacks.changesRemoved": "Αφαιρέθηκαν ({{count}})",
-  "rulePacks.reviewChanges": "Ελέγξτε τις αλλαγές στο {{name}} πριν τις εφαρμόσετε.",
-  "rulePacks.removeConfirm": "Να αφαιρεθεί το {{name}} και οι κανόνες του που παρακολουθούνται; Τα προσαρμοσμένα αντίγραφα παραμένουν.",
-  "manualImport.archivePluginRequired": "Αυτή η εισαγωγή έχει αποκλειστεί επειδή η λήψη περιέχει συμπιεσμένα αρχεία. Εγκαταστήστε, ενημερώστε ή ενεργοποιήστε το πρόσθετο εξαγωγής συμπιεσμένων αρχείων και εισαγάγετε ξανά.",
+  "rulePacks.reviewChanges":
+    "Ελέγξτε τις αλλαγές στο {{name}} πριν τις εφαρμόσετε.",
+  "rulePacks.removeConfirm":
+    "Να αφαιρεθεί το {{name}} και οι κανόνες του που παρακολουθούνται; Τα προσαρμοσμένα αντίγραφα παραμένουν.",
+  "manualImport.archivePluginRequired":
+    "Αυτή η εισαγωγή έχει αποκλειστεί επειδή η λήψη περιέχει συμπιεσμένα αρχεία. Εγκαταστήστε, ενημερώστε ή ενεργοποιήστε το πρόσθετο εξαγωγής συμπιεσμένων αρχείων και εισαγάγετε ξανά.",
   "pending.status.waiting": "Σε αναμονή",
   "pending.status.standby": "Εφεδρικό",
   "pending.status.processing": "Σε επεξεργασία",
@@ -18331,10 +18368,8 @@ const el: LocaleDictionary = {
   "optical.attempt.lastFailure": "Τελευταία αποτυχία: {{reason}}",
   "optical.read.hashesUnverified":
     "Τα αθροίσματα ελέγχου του δίσκου δεν ελέγχθηκαν σε αυτή την ανάγνωση, οπότε τα αρχεία του διαβάστηκαν χωρίς αυτόν τον έλεγχο.",
-  "optical.disc.removable":
-    "Ο δίσκος μπορεί να αφαιρεθεί.",
-  "optical.disc.ejected":
-    "Ο δίσκος εξήχθη και μπορεί να αφαιρεθεί.",
+  "optical.disc.removable": "Ο δίσκος μπορεί να αφαιρεθεί.",
+  "optical.disc.ejected": "Ο δίσκος εξήχθη και μπορεί να αφαιρεθεί.",
   "optical.disc.ejectFailed":
     "Ο δίσκος δεν εξήχθη: {{reason}} Μπορεί να αφαιρεθεί χειροκίνητα.",
   "optical.mapping.intro":

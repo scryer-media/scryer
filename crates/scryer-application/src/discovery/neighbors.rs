@@ -115,14 +115,7 @@ impl AppUseCase {
         actor: &User,
         query: DiscoveryNeighborsQuery,
     ) -> AppResult<DiscoveryNeighborsView> {
-        let visibility = self.discovery_visibility(actor).await?;
-        if !visibility.allows_facet(&query.facet) {
-            return Ok(DiscoveryNeighborsView::default());
-        }
-        let effective_library_ids = self
-            .discovery_effective_library_ids(actor, &query.facet, &[])
-            .await?;
-        if effective_library_ids.is_empty() || !self.personalized_discovery_enabled().await? {
+        if !self.discovery_anchor_is_open(actor, &query.facet).await? {
             return Ok(DiscoveryNeighborsView::default());
         }
         let (target_key, subject) = discovery_neighbor_subject(&query.target_key, &query.facet)?;
@@ -141,24 +134,57 @@ impl AppUseCase {
         let mut items = cached.items;
         items.retain(|neighbor| !exclusions.item_is_dismissed(&neighbor.item));
         items.truncate(requested_limit);
+        let records = items
+            .iter()
+            .map(|neighbor| neighbor.item.clone())
+            .collect::<Vec<_>>();
+        let title_ids = self
+            .discovery_items_readable_title_ids(actor, &records)
+            .await?;
+        for (neighbor, title_id) in items.iter_mut().zip(title_ids) {
+            neighbor.item.resolved_title_id = title_id;
+            neighbor.item.owned_in_input = false;
+        }
+        let groups = discovery_neighbor_served_groups(&mut items, cached.groups);
+        Ok(DiscoveryNeighborsView { items, groups })
+    }
+
+    /// Whether `actor` may expand an anchor of `facet` at all: the facet is
+    /// visible, the actor may view a library of it, and personalized
+    /// discovery is on.
+    pub(super) async fn discovery_anchor_is_open(
+        &self,
+        actor: &User,
+        facet: &MediaFacet,
+    ) -> AppResult<bool> {
+        let visibility = self.discovery_visibility(actor).await?;
+        if !visibility.allows_facet(facet) {
+            return Ok(false);
+        }
+        let effective_library_ids = self
+            .discovery_effective_library_ids(actor, facet, &[])
+            .await?;
+        Ok(!effective_library_ids.is_empty() && self.personalized_discovery_enabled().await?)
+    }
+
+    /// The title standing for each item in a library `actor` can read, if
+    /// any. One entry per item, in order.
+    pub(super) async fn discovery_items_readable_title_ids(
+        &self,
+        actor: &User,
+        items: &[DiscoveryItemRecord],
+    ) -> AppResult<Vec<Option<String>>> {
         let readable_library_ids = self
             .authorized_library_ids(actor, None, LibraryPermission::View)
             .await?
             .into_iter()
             .collect::<HashSet<_>>();
-        let records = items
-            .iter()
-            .map(|neighbor| neighbor.item.clone())
-            .collect::<Vec<_>>();
-        let ownership = self
-            .discovery_items_readable_ownership(&records, &readable_library_ids)
-            .await?;
-        for (neighbor, owned) in items.iter_mut().zip(ownership) {
-            neighbor.item.resolved_title_id = owned.readable_title_id;
-            neighbor.item.owned_in_input = false;
-        }
-        let groups = discovery_neighbor_served_groups(&mut items, cached.groups);
-        Ok(DiscoveryNeighborsView { items, groups })
+        Ok(self
+            .discovery_items_readable_ownership(items, &readable_library_ids)
+            .await?
+            .into_iter()
+            .map(|owned| owned.readable_title_id)
+            .collect())
     }
 
     /// The anchor's related titles from the cache while it is fresh, else
@@ -202,6 +228,7 @@ impl AppUseCase {
             limit: TITLE_MORE_LIKE_THIS_HYDRATION_LIMIT as i32,
             language: language.clone(),
             include_unresolved: true,
+            relation: None,
         };
         let recommendations = match self
             .services
@@ -256,9 +283,21 @@ impl AppUseCase {
             fetched_at: now,
             regroup_attempted,
         };
+        self.cache_discovery_neighbors(record, now - ttl).await
+    }
+
+    /// Caches `record`, dropping entries fetched before `expire_before`, and
+    /// serves what the cache then holds. A failed cache write is logged and
+    /// `record` is served as it is.
+    pub(super) async fn cache_discovery_neighbors(
+        &self,
+        record: DiscoveryNeighborCacheRecord,
+        expire_before: DateTime<Utc>,
+    ) -> AppResult<DiscoveryNeighborCacheRecord> {
         let discovery = &self.services.library.discovery;
+        let target_key = record.target_key.as_str();
         if let Err(error) = discovery
-            .replace_discovery_neighbor_cache(&record, now - ttl)
+            .replace_discovery_neighbor_cache(&record, expire_before)
             .await
         {
             warn!(

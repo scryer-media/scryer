@@ -3829,6 +3829,8 @@ pub mod settings {
     pub const ALL_FACETS_DISABLED: &str = "SETTINGS_ALL_FACETS_DISABLED";
     /// The work belongs to a facet an administrator turned off for this instance.
     pub const FACET_DISABLED: &str = "SETTINGS_FACET_DISABLED";
+    /// The discovery country is not an assigned ISO 3166-1 alpha-2 country code.
+    pub const DISCOVERY_COUNTRY_INVALID: &str = "SETTINGS_DISCOVERY_COUNTRY_INVALID";
     /// A tour progress update names no tour, or more tours than one update may record.
     pub const UI_TOUR_COUNT_OUT_OF_RANGE: &str = "SETTINGS_UI_TOUR_COUNT_OUT_OF_RANGE";
     /// The color must be a #RRGGBB hex color.
@@ -4153,6 +4155,7 @@ pub mod settings {
         UI_ALL_FACETS_HIDDEN,
         ALL_FACETS_DISABLED,
         FACET_DISABLED,
+        DISCOVERY_COUNTRY_INVALID,
         UI_TOUR_COUNT_OUT_OF_RANGE,
         MUST_RRGGBB_HEX_COLOR,
         UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED,

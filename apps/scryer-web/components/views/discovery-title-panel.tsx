@@ -89,6 +89,27 @@ type Props = {
   className?: string;
 };
 
+/** Stands in for a strip of cards while they load. */
+function LoadingStrip({ title }: { title: string }) {
+  return (
+    <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
+      <TitleWorkspaceSectionHeader icon={Layers} title={title} />
+      <div
+        aria-busy="true"
+        aria-label={title}
+        className="flex h-36 gap-[11px] overflow-hidden"
+      >
+        {[0, 1, 2, 3].map((index) => (
+          <div
+            key={index}
+            className="h-36 w-24 shrink-0 animate-pulse rounded-[10px] bg-white/[0.06]"
+          />
+        ))}
+      </div>
+    </TitleWorkspaceSectionCard>
+  );
+}
+
 /**
  * The title panel in its discovery form: what a title is and why it is being
  * suggested, for a title that need not be in the library. It is built from the
@@ -119,7 +140,9 @@ export function DiscoveryTitlePanel({
     trailer,
     watchProviders,
     related,
+    collection,
     retry,
+    retryCollection,
   } = useDiscoveryTitlePanel(subject);
   const scrollRef = React.useRef<HTMLDivElement | null>(null);
   React.useEffect(() => {
@@ -161,6 +184,9 @@ export function DiscoveryTitlePanel({
   const reasonKey = discoveryTopReasonKey(subject.topReason ?? null);
   const matchedTitles = (detail?.matchedSubjectTitles ?? []).slice(0, 3);
   const collectionName = detail?.tmdbCollectionName?.trim() || null;
+  const collectionTitle = t("discovery.panel.collectionFilms", {
+    collection: collectionName ?? "",
+  });
   const credits = facts?.credits ?? [];
 
   return (
@@ -415,25 +441,40 @@ export function DiscoveryTitlePanel({
               </p>
             </TitleWorkspaceSectionCard>
           ) : null}
-          {related === null ? (
+          {!collectionName ? null : collection.state === "loading" ? (
+            <LoadingStrip title={collectionTitle} />
+          ) : collection.state === "failed" ? (
             <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
               <TitleWorkspaceSectionHeader
                 icon={Layers}
-                title={t("title.contextMoreLikeThis")}
+                title={collectionTitle}
               />
-              <div
-                aria-busy="true"
-                aria-label={t("title.contextMoreLikeThis")}
-                className="flex h-36 gap-[11px] overflow-hidden"
-              >
-                {[0, 1, 2, 3].map((index) => (
-                  <div
-                    key={index}
-                    className="h-36 w-24 shrink-0 animate-pulse rounded-[10px] bg-white/[0.06]"
-                  />
-                ))}
+              <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--scry-muted2)]">
+                <span>{t("discovery.panel.collectionFilmsFailed")}</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={retryCollection}
+                >
+                  {t("label.retry")}
+                </Button>
               </div>
             </TitleWorkspaceSectionCard>
+          ) : collection.state === "ready" ? (
+            <TitleMoreLikeThisStrip
+              title={collectionTitle}
+              icon={Layers}
+              items={collection.items}
+              fallbackYearLabel=""
+              canAddItem={canAddRelated}
+              canRequestItem={canRequestRelated}
+              onAction={onRelatedAction}
+              onOpenItem={onOpenRelated}
+            />
+          ) : null}
+          {related === null ? (
+            <LoadingStrip title={t("title.contextMoreLikeThis")} />
           ) : (
             <TitleMoreLikeThisStrip
               items={related}

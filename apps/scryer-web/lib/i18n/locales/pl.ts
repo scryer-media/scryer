@@ -240,6 +240,8 @@ const pl: LocaleDictionary = {
     "Scryer już używa tego ustawienia sieci, więc ponowne uruchomienie nie jest potrzebne.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer nie może się tutaj sam uruchomić ponownie. Uruchom go ponownie w taki sam sposób, w jaki go uruchomiono.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Wybierz kraj według dwuliterowego kodu.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Katalog profili opóźnień jest nieprawidłowy.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -5399,7 +5401,8 @@ const pl: LocaleDictionary = {
   "discovery.section.streamingFavorites": "Ulubione w streamingu",
   "discovery.section.rightNow": "W tej chwili",
   "discovery.section.fromYourTaste": "W twoim guście",
-  "discovery.section.becauseYouWatched": "Na podstawie obejrzanego tytułu {{title}}",
+  "discovery.section.becauseYouWatched":
+    "Na podstawie obejrzanego tytułu {{title}}",
   "discovery.section.fromYourWatchlist": "Z twojej listy do obejrzenia",
   "discovery.section.almostComplete": "Prawie kompletne",
   "discovery.section.nextAnimeSeason": "Następny sezon anime",
@@ -5415,7 +5418,8 @@ const pl: LocaleDictionary = {
   "discovery.topReason.directRelation": "Powiązane z biblioteką",
   "discovery.topReason.audienceOverlap": "Fani oglądają też",
   "discovery.topReason.sameCollection": "Ta sama kolekcja",
-  "discovery.topReason.sharedCollectionOrCreators": "Ci sami twórcy lub kolekcja",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Ci sami twórcy lub kolekcja",
   "discovery.topReason.similarTaste": "Pasuje do gustu",
   "discovery.topReason.sharedGenresAndTags": "Podobne gatunki i tagi",
   "discovery.topReason.similarStory": "Podobna fabuła",
@@ -6748,6 +6752,14 @@ const pl: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Włącz funkcje eksperymentalne",
   "settings.experimentalFeaturesHelp":
     "Funkcje eksperymentalne mogą się zmienić w dowolnej chwili bez uprzedzenia. Staramy się zachować zgodność z wcześniejszymi zmianami, ale nie możemy jej zagwarantować.",
+  "settings.discoveryCountryLabel": "Kraj odkrywania",
+  "settings.discoveryCountryHelp":
+    "Kraj używany do list odkrywania i do ustalania, gdzie można obejrzeć tytuł. Zmiana odświeża odkrywanie.",
+  "settings.discoveryCountrySearch": "Szukaj krajów...",
+  "settings.discoveryCountryNoMatch": "Nie znaleziono krajów",
+  "settings.discoveryCountryLoadFailed":
+    "Nie udało się wczytać kraju odkrywania. Wczytaj stronę ponownie, aby spróbować jeszcze raz.",
+  "settings.discoveryCountrySaveFailed": "Kraj odkrywania nie został zapisany.",
   "settings.personalizedDiscoveryLabel": "Spersonalizowane odkrywanie",
   "settings.personalizedDiscoveryHelp":
     "Wysyła podsumowanie twojej biblioteki do bramy metadanych, aby Odkrywanie mogło polecać tytuły na podstawie tego, co masz. Dane o oglądaniu NIE są wysyłane do bramy: to, co oglądasz ty i twoi użytkownicy, pozostaje na twoim serwerze. Wyłącz, aby Odkrywanie korzystało tylko z publicznych kanałów.",
@@ -6847,8 +6859,14 @@ const pl: LocaleDictionary = {
   "discovery.panel.watchTrailer": "Obejrzyj zwiastun",
   "discovery.panel.becauseOf": "Sugerowane ze względu na: {{titles}}",
   "discovery.panel.partOfCollection": "Część kolekcji {{collection}}",
-  "discovery.panel.detailFailed": "Nie udało się wczytać więcej informacji o tym tytule.",
+  "discovery.panel.detailFailed":
+    "Nie udało się wczytać więcej informacji o tym tytule.",
   "discovery.panel.seasonCount": "Sezony: {{count}}",
+  "discovery.panel.titleUnavailable":
+    "Odkrywanie nie ma jeszcze szczegółów tego tytułu.",
+  "discovery.panel.collectionFilms": "Więcej z kolekcji {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "Nie udało się wczytać pozostałych filmów.",
   "discovery.panel.whereToWatch": "Gdzie obejrzeć",
   "discovery.panel.watchStream": "Streaming",
   "discovery.panel.watchRent": "Wypożyczenie",
@@ -7109,7 +7127,8 @@ const pl: LocaleDictionary = {
   "label.copy": "Kopiuj",
   "label.copied": "Skopiowano",
   "pwa.offline": "Jesteś offline. Niektóre funkcje mogą być niedostępne.",
-  "pwa.updateAvailable": "Nowa wersja Scryer jest gotowa. Załaduj stronę ponownie, aby z niej korzystać.",
+  "pwa.updateAvailable":
+    "Nowa wersja Scryer jest gotowa. Załaduj stronę ponownie, aby z niej korzystać.",
   "pwa.reload": "Załaduj ponownie",
   "pwa.installApp": "Zainstaluj Scryer",
   "pwa.iosInstallHint":
@@ -9192,28 +9211,18 @@ const pl: LocaleDictionary = {
     "Nazwy edycji oddzielone przecinkami, na przykład Director's Cut, Extended. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej edycji. Ukrywanie ma pierwszeństwo.",
   "settings.overlays.genreValuesHelp":
     "Nazwy gatunków w postaci, w jakiej pokazuje je Scryer, oddzielone przecinkami, na przykład Science Fiction, Comedy. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdego gatunku. Ukrywanie ma pierwszeństwo.",
-  "settings.overlays.badgeKindContentRating":
-    "Kategoria wiekowa",
-  "settings.overlays.badgeKindNetwork":
-    "Stacja",
-  "settings.overlays.badgeKindStudio":
-    "Studio",
+  "settings.overlays.badgeKindContentRating": "Kategoria wiekowa",
+  "settings.overlays.badgeKindNetwork": "Stacja",
+  "settings.overlays.badgeKindStudio": "Studio",
   "settings.overlays.badgeKindStreamingOriginal":
     "Oryginalna produkcja serwisu streamingowego",
-  "settings.overlays.badgeKindAspectRatio":
-    "Proporcje obrazu",
-  "settings.overlays.badgeKindFrameRate":
-    "Liczba klatek",
-  "settings.overlays.badgeKindBitDepth":
-    "Głębia bitowa",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Język oryginalny",
-  "settings.overlays.conditionFieldCountry":
-    "Kraj",
-  "settings.overlays.conditionFieldUserTag":
-    "Tag",
-  "settings.overlays.conditionFieldList":
-    "Lista",
+  "settings.overlays.badgeKindAspectRatio": "Proporcje obrazu",
+  "settings.overlays.badgeKindFrameRate": "Liczba klatek",
+  "settings.overlays.badgeKindBitDepth": "Głębia bitowa",
+  "settings.overlays.conditionFieldOriginalLanguage": "Język oryginalny",
+  "settings.overlays.conditionFieldCountry": "Kraj",
+  "settings.overlays.conditionFieldUserTag": "Tag",
+  "settings.overlays.conditionFieldList": "Lista",
   "settings.overlays.namesValuesHelp":
     "Nazwy w postaci, w jakiej pokazuje je Scryer, oddzielone przecinkami, na przykład HBO, A24. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej wartości. Ukrywanie ma pierwszeństwo.",
   "settings.overlays.codeValuesHelp":
@@ -16187,10 +16196,8 @@ const pl: LocaleDictionary = {
     "ffmpeg Scryera {{version}} został pobrany, ale zgłasza wersję starszą, niż wymaga Scryer, więc nie jest używany. Nadal używany jest {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Nie udało się zainstalować ffmpeg Scryera. Szczegóły są w dzienniku serwera.",
-  "transcoding.managedWorker.heading":
-    "Worker transkodowania",
-  "transcoding.managedWorker.install":
-    "Zainstaluj workera {{version}}",
+  "transcoding.managedWorker.heading": "Worker transkodowania",
+  "transcoding.managedWorker.install": "Zainstaluj workera {{version}}",
   "transcoding.managedWorker.installStarted":
     "Worker transkodowania jest instalowany w tle.",
   "transcoding.managedWorker.updateStarted":
@@ -17228,7 +17235,8 @@ const pl: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Wybierz ścieżkę dźwiękową z określonym językiem.",
   "settings.sub.cleanDownloaded": "Czyść pobrane i przesłane napisy",
-  "settings.sub.cleanDownloadedHelp": "Przed zapisaniem przepuszcza pobrane lub przesłane napisy SRT przez reguły zainstalowanej wtyczki czyszczącej dla ich języka. Napisy, które już są na dysku, nie są zmieniane.",
+  "settings.sub.cleanDownloadedHelp":
+    "Przed zapisaniem przepuszcza pobrane lub przesłane napisy SRT przez reguły zainstalowanej wtyczki czyszczącej dla ich języka. Napisy, które już są na dysku, nie są zmieniane.",
   "subtitle.generated": "Wygenerowane",
   "subtitle.generate.title": "Utwórz napisy z napisów obrazkowych",
   "subtitle.generate.hint":
@@ -17440,20 +17448,29 @@ const pl: LocaleDictionary = {
     "Połącz konto dostawcy w swoim profilu, zanim nim potwierdzisz.",
   "settings.sub.ocrTitle": "OCR napisów obrazkowych",
   "settings.sub.ocrEnabled": "Twórz napisy tekstowe z napisów obrazkowych",
-  "settings.sub.ocrEnabledHelp": "Gdy plik ma napisy PGS lub VobSub w poszukiwanym języku, zainstalowana wtyczka OCR je odczytuje i zapisuje tekst obok wideo zamiast szukać u dostawców. Nowe i ulepszone pliki są odczytywane od razu; pliki, które już są w bibliotece, czekają na nocne uruchomienie.",
+  "settings.sub.ocrEnabledHelp":
+    "Gdy plik ma napisy PGS lub VobSub w poszukiwanym języku, zainstalowana wtyczka OCR je odczytuje i zapisuje tekst obok wideo zamiast szukać u dostawców. Nowe i ulepszone pliki są odczytywane od razu; pliki, które już są w bibliotece, czekają na nocne uruchomienie.",
   "settings.sub.ocrLanguages": "Języki, które potrafi odczytać: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "Zainstalowana wtyczka odczytuje każdy język, dla którego ma model.",
+  "settings.sub.ocrLanguagesAny":
+    "Zainstalowana wtyczka odczytuje każdy język, dla którego ma model.",
   "settings.sub.ocrBacklogTime": "Godzina rozpoczęcia w nocy",
   "settings.sub.ocrBacklogHours": "Czas działania w godzinach",
-  "settings.sub.ocrBacklogHelp": "Pliki, które już są w bibliotece, są odczytywane po jednym od godziny rozpoczęcia, aż minie czas działania. Pozostałe czekają na następną noc.",
-  "settings.sub.ocrModelNote": "Pierwszy plik w danym języku pobiera model dla tego języka, co może potrwać kilka minut.",
+  "settings.sub.ocrBacklogHelp":
+    "Pliki, które już są w bibliotece, są odczytywane po jednym od godziny rozpoczęcia, aż minie czas działania. Pozostałe czekają na następną noc.",
+  "settings.sub.ocrModelNote":
+    "Pierwszy plik w danym języku pobiera model dla tego języka, co może potrwać kilka minut.",
   "settings.sub.ocrPluginRequiredTitle": "Wymagana wtyczka OCR",
-  "settings.sub.ocrPluginRequiredDescription": "Zainstaluj {{plugin}}, aby tworzyć napisy tekstowe z napisów obrazkowych.",
-  "settings.sub.ocrPluginUnavailable": "Wtyczka OCR nie jest dostępna w katalogu wtyczek.",
-  "settings.sub.ocrPluginDisabled": "Wtyczka OCR jest zainstalowana, ale wyłączona. Włącz ją w sekcji „Wtyczki”, aby tworzyć napisy tekstowe z napisów obrazkowych.",
-  "settings.sub.ocrPluginBlocked": "Nie można zainstalować wtyczki OCR: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Zainstaluj {{plugin}}, aby tworzyć napisy tekstowe z napisów obrazkowych.",
+  "settings.sub.ocrPluginUnavailable":
+    "Wtyczka OCR nie jest dostępna w katalogu wtyczek.",
+  "settings.sub.ocrPluginDisabled":
+    "Wtyczka OCR jest zainstalowana, ale wyłączona. Włącz ją w sekcji „Wtyczki”, aby tworzyć napisy tekstowe z napisów obrazkowych.",
+  "settings.sub.ocrPluginBlocked":
+    "Nie można zainstalować wtyczki OCR: {{reason}}",
   "subtitle.tools.cleanup": "Popraw błędy OCR",
-  "subtitle.tools.cleanupHelp": "Przepuszcza te napisy przez reguły zainstalowanej wtyczki czyszczącej dla ich języka i pokazuje podgląd wyniku. Przycisk Zastosuj go zachowuje.",
+  "subtitle.tools.cleanupHelp":
+    "Przepuszcza te napisy przez reguły zainstalowanej wtyczki czyszczącej dla ich języka i pokazuje podgląd wyniku. Przycisk Zastosuj go zachowuje.",
   "subtitle.tools.cleanupChanges": "Zmienione wiersze: {{count}}",
   "subtitleMissing.ocrImmediate": "Czeka na OCR",
   "subtitleMissing.ocrBacklog": "Nocny OCR",
@@ -17462,21 +17479,35 @@ const pl: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Wszystkie stany OCR",
   "subtitleMissing.ocrNone": "Bez OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "OCR napisów obrazkowych",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Tworzy napisy tekstowe ze ścieżek napisów obrazkowych plików czekających na OCR, po jednym, aż minie czas działania.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Codziennie o godzinie rozpoczęcia OCR, przez czas działania OCR",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Tworzy napisy tekstowe ze ścieżek napisów obrazkowych plików czekających na OCR, po jednym, aż minie czas działania.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Codziennie o godzinie rozpoczęcia OCR, przez czas działania OCR",
   "activity.jobs.services.subtitleOcrSchedule": "OCR napisów obrazkowych",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Zatrzymano po upływie czasu działania; pozostałe czekają na następne uruchomienie",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Niektóre pliki się nie powiodły; zamiast tego szuka się dla nich napisów u dostawców",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR napisów obrazkowych jest wyłączony w ustawieniach napisów.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "W tych napisach obrazkowych nie rozpoznano tekstu.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Rozpoznane napisy są większe niż dozwolony rozmiar.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Odczyt tych napisów obrazkowych trwał zbyt długo i został przerwany.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "Wtyczka OCR nie zdołała utworzyć napisów z tych napisów obrazkowych.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Żadna zainstalowana wtyczka czyszcząca nie ma reguł dla języka tych napisów.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Czyścić można tylko napisy SRT.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "Wtyczka czyszcząca nie zdołała wyczyścić tych napisów.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Godzina rozpoczęcia OCR musi być porą dnia w formacie HH:MM.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Czas działania OCR musi wynosić od 1 do 24 godzin.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Zatrzymano po upływie czasu działania; pozostałe czekają na następne uruchomienie",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Niektóre pliki się nie powiodły; zamiast tego szuka się dla nich napisów u dostawców",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "OCR napisów obrazkowych jest wyłączony w ustawieniach napisów.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "W tych napisach obrazkowych nie rozpoznano tekstu.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Rozpoznane napisy są większe niż dozwolony rozmiar.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Odczyt tych napisów obrazkowych trwał zbyt długo i został przerwany.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "Wtyczka OCR nie zdołała utworzyć napisów z tych napisów obrazkowych.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Żadna zainstalowana wtyczka czyszcząca nie ma reguł dla języka tych napisów.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Czyścić można tylko napisy SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Wtyczka czyszcząca nie zdołała wyczyścić tych napisów.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "Godzina rozpoczęcia OCR musi być porą dnia w formacie HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "Czas działania OCR musi wynosić od 1 do 24 godzin.",
   "label.scrollDownIn": "{{label}}: przewiń w dół",
   "title.metadataInactive": "Metadane nieaktywne",
   "title.table.ratingScryer": "Ocena Scryer",
@@ -17484,9 +17515,12 @@ const pl: LocaleDictionary = {
   "rulePacks.changesAdded": "Dodane ({{count}})",
   "rulePacks.changesChanged": "Zmienione ({{count}})",
   "rulePacks.changesRemoved": "Usunięte ({{count}})",
-  "rulePacks.reviewChanges": "Przejrzyj zmiany w pakiecie {{name}} przed ich zastosowaniem.",
-  "rulePacks.removeConfirm": "Usunąć {{name}} i śledzone reguły? Własne kopie pozostaną.",
-  "manualImport.archivePluginRequired": "Ten import jest zablokowany, ponieważ pobrane pliki zawierają archiwa. Zainstaluj, zaktualizuj lub włącz wtyczkę do rozpakowywania archiwów, a potem zaimportuj ponownie.",
+  "rulePacks.reviewChanges":
+    "Przejrzyj zmiany w pakiecie {{name}} przed ich zastosowaniem.",
+  "rulePacks.removeConfirm":
+    "Usunąć {{name}} i śledzone reguły? Własne kopie pozostaną.",
+  "manualImport.archivePluginRequired":
+    "Ten import jest zablokowany, ponieważ pobrane pliki zawierają archiwa. Zainstaluj, zaktualizuj lub włącz wtyczkę do rozpakowywania archiwów, a potem zaimportuj ponownie.",
   "pending.status.waiting": "Oczekuje",
   "pending.status.standby": "W rezerwie",
   "pending.status.processing": "Przetwarzanie",
@@ -18069,10 +18103,8 @@ const pl: LocaleDictionary = {
   "optical.attempt.lastFailure": "Ostatni błąd: {{reason}}",
   "optical.read.hashesUnverified":
     "Sum kontrolnych płyty nie udało się sprawdzić przy tym odczycie, więc jej pliki odczytano bez tej kontroli.",
-  "optical.disc.removable":
-    "Płytę można wyjąć.",
-  "optical.disc.ejected":
-    "Płyta została wysunięta i można ją wyjąć.",
+  "optical.disc.removable": "Płytę można wyjąć.",
+  "optical.disc.ejected": "Płyta została wysunięta i można ją wyjąć.",
   "optical.disc.ejectFailed":
     "Płyta nie została wysunięta: {{reason}} Można ją wyjąć ręcznie.",
   "optical.mapping.intro":

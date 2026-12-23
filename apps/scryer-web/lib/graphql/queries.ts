@@ -2426,6 +2426,28 @@ export const discoveryPanelSubjectQuery = `query DiscoveryPanelSubject($input: D
   }
 }`;
 
+/** The cards of the other films in a film's collection, oldest first. */
+export const discoveryCollectionMemberCardsQuery = `query DiscoveryCollectionMemberCards($input: DiscoveryCollectionMembersInput!) {
+  discoveryCollectionMembers(input: $input) {
+    id
+    targetKey
+    targetKind
+    resolved
+    resolvedTitleId
+    displayTitle
+    originalTitle
+    sortTitle
+    year
+    posterUrl
+    contentType
+    isAdult
+    statusTags
+    sourceTags
+    rankScore
+    ownedInInput
+  }
+}`;
+
 /** The cards of an anchor's related titles, for a strip that shows posters only. */
 export const discoveryNeighborCardsQuery = `query DiscoveryNeighborCards($input: DiscoveryNeighborsInput!) {
   discoveryNeighbors(input: $input) {
@@ -3957,6 +3979,7 @@ export const generalSettingsQuery = `query GeneralSettings {
     apiExplorerEnabled
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
+    discoveryCountry
     srrdbFilenameRecoveryEnabled
     thediscdbLookupEnabled
     keepHistoryForever
@@ -6316,6 +6339,7 @@ export const mediaRequestsQuery = `query MediaRequests($facet: MediaFacetValue, 
     approvedQualityProfileName
     externalIds {
       source
+      kind
       value
     }
     requesters {
@@ -6393,6 +6417,7 @@ export const myMediaRequestsQuery = `query MyMediaRequests($facet: MediaFacetVal
     approvedQualityProfileName
     externalIds {
       source
+      kind
       value
     }
     requesters {

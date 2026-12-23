@@ -35,24 +35,25 @@ use scryer_interface_media::mappers::title_catalog_filter::{
 };
 use scryer_interface_media::mappers::{
     ExplanationSelection, catalog_discovery_query_from_input,
-    discovery_home_filter_options_query_from_input, discovery_home_query_from_input,
-    discovery_item_detail_query_from_input, discovery_items_query_from_input,
-    discovery_neighbors_query_from_input, from_active_import_stream, from_activity_event,
-    from_application_upgrade_status, from_backup_info, from_catalog_discovery,
-    from_change_title_folder_preview, from_collection, from_dashboard_activity_stats,
-    from_delete_episode_files_preview, from_delete_preview, from_delete_titles_preview,
-    from_discovery_dismissal_page, from_discovery_home, from_discovery_home_cards,
-    from_discovery_home_filter_options, from_discovery_item, from_discovery_items_result,
-    from_discovery_neighbors, from_domain_event, from_download_queue_item, from_episode,
-    from_external_import_monitor_warmup_progress, from_job_definition, from_job_run, from_library,
-    from_library_graph, from_library_scan_session, from_library_settings, from_linked_account,
-    from_location_operation, from_location_operation_asset_listing, from_location_retry_selection,
-    from_media_rename_plan, from_media_request, from_media_request_counts,
-    from_pending_import_connection, from_pending_import_counts, from_pending_release,
-    from_provider_type, from_root_move_preview, from_root_scope_preview, from_runtime_path_style,
-    from_smg_scryer_update_notice, from_smg_version_compatibility_notice, from_storage_root_usage,
-    from_system_health, from_title, from_title_acquisition_diagnostics_selecting,
-    from_title_history_page, from_title_release_blocklist_entry, from_user_with_auth_factor_status,
+    discovery_collection_members_query_from_input, discovery_home_filter_options_query_from_input,
+    discovery_home_query_from_input, discovery_item_detail_query_from_input,
+    discovery_items_query_from_input, discovery_neighbors_query_from_input,
+    from_active_import_stream, from_activity_event, from_application_upgrade_status,
+    from_backup_info, from_catalog_discovery, from_change_title_folder_preview, from_collection,
+    from_dashboard_activity_stats, from_delete_episode_files_preview, from_delete_preview,
+    from_delete_titles_preview, from_discovery_dismissal_page, from_discovery_home,
+    from_discovery_home_cards, from_discovery_home_filter_options, from_discovery_item,
+    from_discovery_items_result, from_discovery_neighbors, from_domain_event,
+    from_download_queue_item, from_episode, from_external_import_monitor_warmup_progress,
+    from_job_definition, from_job_run, from_library, from_library_graph, from_library_scan_session,
+    from_library_settings, from_linked_account, from_location_operation,
+    from_location_operation_asset_listing, from_location_retry_selection, from_media_rename_plan,
+    from_media_request, from_media_request_counts, from_pending_import_connection,
+    from_pending_import_counts, from_pending_release, from_provider_type, from_root_move_preview,
+    from_root_scope_preview, from_runtime_path_style, from_smg_scryer_update_notice,
+    from_smg_version_compatibility_notice, from_storage_root_usage, from_system_health, from_title,
+    from_title_acquisition_diagnostics_selecting, from_title_history_page,
+    from_title_release_blocklist_entry, from_user_with_auth_factor_status,
     from_wanted_item_selecting, from_wanted_scope_view_selecting, library_graph_query_from_input,
     location_destination_into_application, location_execution_mode_into_application,
     name_history_quality_profiles, root_scope_destination,
@@ -4114,6 +4115,28 @@ impl JobAndDownloadQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(from_discovery_neighbors(&app, neighbors))
+    }
+
+    /// The other films of the movie collection one film belongs to, oldest first and undated films last; empty when it belongs to none. Films in a library the caller can view carry resolvedTitleId and ownedInInput.
+    async fn discovery_collection_members(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Film whose collection is returned.")]
+        input: DiscoveryCollectionMembersInput,
+    ) -> GqlResult<Vec<DiscoveryItemPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let members = app
+            .discovery_collection_members(
+                &actor,
+                discovery_collection_members_query_from_input(input),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(members
+            .into_iter()
+            .map(|item| from_discovery_item(&app, item))
+            .collect())
     }
 
     /// Titles the signed-in user left out of discovery, newest first.

@@ -4,6 +4,8 @@ query TitleRecommendations(
   $limit: Int!
   $language: String!
   $includeUnresolved: Boolean!
+  $relationTypes: [String!]
+  $includeGroups: Boolean!
 ) {
   titleRecommendations(
     subject: $subject
@@ -11,6 +13,7 @@ query TitleRecommendations(
     limit: $limit
     language: $language
     includeUnresolved: $includeUnresolved
+    relationTypes: $relationTypes
   ) {
     subject_key
     query
@@ -102,9 +105,9 @@ query TitleRecommendations(
       source_subject_count
       rank_score
       best_source
-      group_id
+      group_id @include(if: $includeGroups)
     }
-    groups {
+    groups @include(if: $includeGroups) {
       id
       label_key
       label

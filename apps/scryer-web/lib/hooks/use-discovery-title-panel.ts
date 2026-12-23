@@ -2,6 +2,7 @@ import * as React from "react";
 import { useClient } from "urql";
 
 import {
+  discoveryCollectionMemberCardsQuery,
   discoveryItemDetailQuery,
   discoveryNeighborCardsQuery,
   metadataMoviePanelQuery,
@@ -81,6 +82,14 @@ export type DiscoveryPanelFacts = {
   credits: TitleCreditRecord[];
 };
 
+/** The other films of the collection a film belongs to. */
+export type DiscoveryPanelCollection =
+  /** Not a film of a known collection, or not known yet. */
+  | { state: "none" }
+  | { state: "loading" }
+  | { state: "failed" }
+  | { state: "ready"; items: CatalogDiscoveryItem[] };
+
 export type DiscoveryTitlePanelData = {
   /** The item's own detail; null until read, and when it cannot be read. */
   detail: DiscoveryItem | null;
@@ -93,8 +102,16 @@ export type DiscoveryTitlePanelData = {
   watchProviders: TitleWatchProvider[];
   /** Related titles; null while they load. */
   related: CatalogDiscoveryItem[] | null;
+  collection: DiscoveryPanelCollection;
   retry: () => void;
+  /** Asks again for the collection's films only. */
+  retryCollection: () => void;
 };
+
+type PanelState = Omit<
+  DiscoveryTitlePanelData,
+  "retry" | "collection" | "retryCollection"
+>;
 
 type MetadataInput = {
   smgId?: number;
@@ -104,6 +121,7 @@ type MetadataInput = {
 };
 
 const RELATED_LIMIT = 12;
+const NO_COLLECTION: DiscoveryPanelCollection = { state: "none" };
 
 /**
  * The first official full trailer, then any full trailer, then an official
@@ -160,7 +178,7 @@ const EMPTY = {
   trailer: null,
   watchProviders: [],
   related: null,
-} satisfies Omit<DiscoveryTitlePanelData, "retry">;
+} satisfies PanelState;
 
 /**
  * Everything the discovery title panel shows beyond the card it opened on.
@@ -172,20 +190,28 @@ export function useDiscoveryTitlePanel(
   subject: DiscoveryPanelSubject | null,
 ): DiscoveryTitlePanelData {
   const client = useClient();
-  const [state, setState] =
-    React.useState<Omit<DiscoveryTitlePanelData, "retry">>(EMPTY);
+  const [state, setState] = React.useState<PanelState>(EMPTY);
+  // The film whose detail names a collection. It outlives a change of subject
+  // by one render, so it counts only while it is still the open one.
+  const [collectionFilmKey, setCollectionFilmKey] = React.useState<
+    string | null
+  >(null);
+  const [collection, setCollection] =
+    React.useState<DiscoveryPanelCollection>(NO_COLLECTION);
+  const [collectionAttempt, setCollectionAttempt] = React.useState(0);
   const [attempt, setAttempt] = React.useState(0);
   const targetKey = subject?.targetKey ?? null;
   const targetKind = subject?.targetKind ?? null;
   const contentType = subject?.contentType ?? null;
 
   React.useEffect(() => {
+    setCollectionFilmKey(null);
     if (targetKey === null || targetKind === null) {
       setState(EMPTY);
       return;
     }
     let current = true;
-    const apply = (patch: Partial<Omit<DiscoveryTitlePanelData, "retry">>) => {
+    const apply = (patch: Partial<PanelState>) => {
       if (current) setState((previous) => ({ ...previous, ...patch }));
     };
     setState({ ...EMPTY, detailLoading: true });
@@ -225,6 +251,9 @@ export function useDiscoveryTitlePanel(
           detailLoading: false,
           detailFailed: Boolean(error) && !detail,
         });
+        if (current && movie && detail?.tmdbCollectionId) {
+          setCollectionFilmKey(targetKey);
+        }
         const input = detail ? discoveryMetadataInput(detail) : null;
         if (!input || !current) return;
 
@@ -291,6 +320,54 @@ export function useDiscoveryTitlePanel(
     };
   }, [attempt, client, contentType, targetKey, targetKind]);
 
+  React.useEffect(() => {
+    const facet =
+      targetKind === null
+        ? null
+        : discoveryItemFacet({ contentType, targetKind });
+    if (targetKey === null || collectionFilmKey !== targetKey || !facet) {
+      setCollection(NO_COLLECTION);
+      return;
+    }
+    let current = true;
+    setCollection({ state: "loading" });
+    void client
+      .query(
+        discoveryCollectionMemberCardsQuery,
+        { input: { targetKey, facet } },
+        // Read afresh for the same reason as the related titles.
+        { requestPolicy: "network-only" },
+      )
+      .toPromise()
+      .then(({ data }) => {
+        if (!current) return;
+        const items: CatalogDiscoveryItem[] | undefined =
+          data?.discoveryCollectionMembers;
+        setCollection(
+          items
+            ? {
+                state: "ready",
+                items: items.filter((item) => item.targetKey !== targetKey),
+              }
+            : { state: "failed" },
+        );
+      });
+    return () => {
+      current = false;
+    };
+  }, [
+    client,
+    collectionAttempt,
+    collectionFilmKey,
+    contentType,
+    targetKey,
+    targetKind,
+  ]);
+
   const retry = React.useCallback(() => setAttempt((value) => value + 1), []);
-  return { ...state, retry };
+  const retryCollection = React.useCallback(
+    () => setCollectionAttempt((value) => value + 1),
+    [],
+  );
+  return { ...state, collection, retry, retryCollection };
 }
