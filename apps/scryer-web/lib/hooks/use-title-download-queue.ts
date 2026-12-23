@@ -8,6 +8,10 @@ import {
   mergeLiveQueueItems,
   sortDownloadQueueItems,
 } from "@/lib/utils/download-queue";
+import {
+  type DownloadQueueItemWire,
+  downloadQueueItemsFromWire,
+} from "@/lib/utils/download-queue-wire";
 
 type UseTitleDownloadQueueArgs = {
   enabled: boolean;
@@ -50,34 +54,35 @@ export function useTitleDownloadQueue({
     });
   }, [initialItems, titleId]);
 
-  useDeferredWsSubscription<{ data?: { downloadQueue?: DownloadQueueItem[] } }>(
-    {
-      enabled: enabled && Boolean(titleId),
-      requestKey: `titleDownloadQueue:${titleId ?? "none"}`,
-      request: {
-        query: downloadQueueSubscription,
-        variables: {
-          titleId,
-          includeAllActivity: true,
-          includeImportActivity: true,
-          activityFilter: "ALL",
-        },
-      },
-      onNext(result) {
-        const items = result.data?.downloadQueue;
-        if (!items) {
-          return;
-        }
-        streamStartedRef.current = true;
-        setQueueItems((previousItems) =>
-          mergeLiveQueueItems(items, previousItems),
-        );
-      },
-      onError(error) {
-        console.error("[title-download-queue] subscription error:", error);
+  useDeferredWsSubscription<{
+    data?: { downloadQueue?: DownloadQueueItemWire[] };
+  }>({
+    enabled: enabled && Boolean(titleId),
+    requestKey: `titleDownloadQueue:${titleId ?? "none"}`,
+    request: {
+      query: downloadQueueSubscription,
+      variables: {
+        titleId,
+        includeAllActivity: true,
+        includeImportActivity: true,
+        activityFilter: "ALL",
       },
     },
-  );
+    onNext(result) {
+      const wireItems = result.data?.downloadQueue;
+      if (!wireItems) {
+        return;
+      }
+      const items = downloadQueueItemsFromWire(wireItems);
+      streamStartedRef.current = true;
+      setQueueItems((previousItems) =>
+        mergeLiveQueueItems(items, previousItems),
+      );
+    },
+    onError(error) {
+      console.error("[title-download-queue] subscription error:", error);
+    },
+  });
 
   return queueItems;
 }

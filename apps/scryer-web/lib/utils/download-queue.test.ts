@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { DownloadQueueItem } from "../types/download-queue.ts";
 import * as downloadQueue from "./download-queue.ts";
+import { attentionReasonCodeFromWire } from "./download-queue-wire.ts";
 
 function queueItem(
   overrides: Partial<DownloadQueueItem> = {},
@@ -169,7 +170,7 @@ test("a stalled torrent translates its code instead of the tracked sentence", ()
   for (const code of [
     "DOWNLOAD_FAILURE_STALLED",
     "DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT",
-  ]) {
+  ] as const) {
     const item = queueItem({
       attentionReasonCode: code,
       attentionReason: "changed server wording",
@@ -193,7 +194,7 @@ test("import blocks translate the code and suppress duplicated server prose", ()
     "IMPORT_DESTINATION_PARENT_CHANGED",
     "IMPORT_DISC_TITLE_UNCLEAR",
     "IMPORT_DISC_FORMAT_UNSUPPORTED",
-  ]) {
+  ] as const) {
     const item = queueItem({
       attentionReasonCode: code,
       attentionReason: "changed server wording",
@@ -209,7 +210,7 @@ test("import blocks translate the code and suppress duplicated server prose", ()
 
 test("unknown queue codes preserve explanations and code changes invalidate equality", () => {
   const item = queueItem({
-    attentionReasonCode: "HTTP_FUTURE",
+    attentionReasonCode: attentionReasonCodeFromWire("HTTP_FUTURE"),
     attentionReason: "future explanation",
     trackedStatusMessages: ["future explanation"],
   });
@@ -220,7 +221,7 @@ test("unknown queue codes preserve explanations and code changes invalidate equa
   assert.equal(
     downloadQueue.sameDownloadQueueItem(item, {
       ...item,
-      attentionReasonCode: "HTTP_OTHER",
+      attentionReasonCode: "HTTP_RELEASE_REMOVED",
     }),
     false,
   );

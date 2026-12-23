@@ -46,11 +46,15 @@ import {
   shouldRefreshDownloadQueueSync,
   shouldSurfaceRefreshBehind,
 } from "@/lib/utils/download-queue-page";
+import {
+  type DownloadQueueItemWire,
+  downloadQueueItemsFromWire,
+} from "@/lib/utils/download-queue-wire";
 
 const SYNC_DEBOUNCE_MS = 300;
 
 type DownloadQueuePagePayload = {
-  items: DownloadQueueItem[];
+  items: DownloadQueueItemWire[];
   hasMore: boolean;
   totalCount: number;
   availableClients: DownloadClientFilterOption[];
@@ -159,7 +163,7 @@ export function useDownloadQueuePage({
       consecutiveBehindRef.current = 0;
       const next = mergeDownloadQueuePageRange(
         pagesRef.current,
-        payload.items,
+        downloadQueueItemsFromWire(payload.items),
         offset,
         limit,
         {

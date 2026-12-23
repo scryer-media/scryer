@@ -2,7 +2,7 @@ import { Hint } from "@/components/common/hint";
 import { ChevronDown, ChevronUp, Lock } from "lucide-react";
 import { Link } from "react-router";
 
-import type { DownloadQueueItem } from "@/lib/types";
+import type { DownloadDisplayState, DownloadQueueItem } from "@/lib/types";
 import {
   queueStateClasses,
   type TranslateFn,
@@ -22,7 +22,7 @@ export function ActivityQueueStatusBadge({
   expandLabel,
   onToggle,
 }: {
-  stateKey: string;
+  stateKey: DownloadDisplayState;
   statusLabel: string;
   isExpandable: boolean;
   isExpanded: boolean;
@@ -30,7 +30,7 @@ export function ActivityQueueStatusBadge({
   expandLabel: string;
   onToggle: () => void;
 }) {
-  const className = `inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium ${queueStateClasses[stateKey.toLowerCase()] ?? "border-border bg-muted text-card-foreground"}`;
+  const className = `inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium ${queueStateClasses[stateKey]}`;
 
   if (!isExpandable) {
     return <span className={className}>{statusLabel}</span>;

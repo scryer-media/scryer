@@ -411,7 +411,7 @@ export function TranscodeSshHostsPane({
     <Link
       id="settings-transcoding-ssh-proxies-link"
       to={buildViewPath("settings", "proxies")}
-      className="font-medium text-[var(--scry-accent-text,inherit)] underline-offset-4 hover:underline"
+      className="touch-target font-medium text-[var(--scry-accent-text,inherit)] underline-offset-4 hover:underline"
     >
       {t("transcoding.sshHosts.openProxies")}
     </Link>

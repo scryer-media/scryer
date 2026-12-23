@@ -4,6 +4,7 @@ import type {
   DownloadImportStatus,
   DownloadQueueItem,
 } from "@/lib/types";
+import type { KnownDownloadAttentionReasonCode } from "@/lib/constants/download-attention-reasons";
 import type { Translate } from "@/components/root/types";
 import {
   MEDIA_REFUSAL_KEYS,
@@ -492,8 +493,22 @@ export function mergeAuthoritativeQueueItems(
   return sortDownloadQueueItems(merged);
 }
 
+type AttentionReasonKeys = Readonly<
+  Partial<Record<KnownDownloadAttentionReasonCode, string>>
+>;
+
+/** The i18n key a table holds for a code, or null for a code it does not hold. */
+function attentionReasonKey(
+  keys: AttentionReasonKeys,
+  code: string,
+): string | null {
+  return Object.hasOwn(keys, code)
+    ? (keys[code as KnownDownloadAttentionReasonCode] ?? null)
+    : null;
+}
+
 /** Import refusals that block a download for reconciliation. */
-const IMPORT_ATTENTION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+const IMPORT_ATTENTION_REFUSAL_KEYS: AttentionReasonKeys = {
   IMPORT_DESTINATION_IS_SOURCE: "error.reason.IMPORT_DESTINATION_IS_SOURCE",
   IMPORT_DESTINATION_ALIAS_UNKNOWN:
     "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN",
@@ -554,19 +569,17 @@ const IMPORT_ATTENTION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
 
 /** The i18n key for an import hold's reason code, or null for a code the web does not know. */
 export function importHoldReasonKey(code: string): string | null {
-  return Object.hasOwn(IMPORT_ATTENTION_REFUSAL_KEYS, code)
-    ? IMPORT_ATTENTION_REFUSAL_KEYS[code]
-    : null;
+  return attentionReasonKey(IMPORT_ATTENTION_REFUSAL_KEYS, code);
 }
 
 /** Scryer's own verdicts on a download that has not been imported. */
-const DOWNLOAD_FAILURE_KEYS: Readonly<Record<string, string>> = {
+const DOWNLOAD_FAILURE_KEYS: AttentionReasonKeys = {
   DOWNLOAD_FAILURE_STALLED: "error.reason.DOWNLOAD_FAILURE_STALLED",
   DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT:
     "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT",
 };
 
-const QUEUE_ATTENTION_REASON_KEYS: Readonly<Record<string, string>> = {
+const QUEUE_ATTENTION_REASON_KEYS: AttentionReasonKeys = {
   ...HTTP_RELEASE_REFUSAL_KEYS,
   ...TORBOX_REFUSAL_KEYS,
   ...MEDIA_REFUSAL_KEYS,
@@ -581,10 +594,9 @@ export function buildQueueStatusDetail(
 ): string {
   const reason = queueItem.attentionReason;
   const code = queueItem.attentionReasonCode;
-  const key =
-    code && Object.hasOwn(QUEUE_ATTENTION_REASON_KEYS, code)
-      ? QUEUE_ATTENTION_REASON_KEYS[code]
-      : null;
+  const key = code
+    ? attentionReasonKey(QUEUE_ATTENTION_REASON_KEYS, code)
+    : null;
   const truncated =
     code === "MEDIA_PROBE_CONTAINER_TRUNCATED" && t
       ? containerTruncatedDetail(queueItem.attentionDeclaredExtent, t)

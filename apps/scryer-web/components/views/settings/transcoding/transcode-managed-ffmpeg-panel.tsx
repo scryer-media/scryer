@@ -1,8 +1,4 @@
-import {
-  RefreshCw,
-  ArrowUpCircle,
-  PackagePlus,
-} from "lucide-react";
+import { RefreshCw, ArrowUpCircle, PackagePlus } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
 import { InfoHelp } from "@/components/common/info-help";
@@ -268,8 +264,8 @@ export function TranscodeManagedFfmpegPanel() {
             </p>
           ) : null}
         </div>
-        <div className="flex shrink-0 flex-col items-start gap-3 sm:items-end">
-          <div className="flex flex-wrap gap-2 sm:justify-end">
+        <div className="flex shrink-0 flex-col items-start gap-3 pointer-coarse:gap-6 sm:items-end">
+          <div className="flex flex-wrap gap-2 pointer-coarse:gap-y-3 sm:justify-end">
             {state.installedVersion ? (
               <>
                 {state.updateVersion ? (
@@ -350,14 +346,16 @@ export function TranscodeManagedFfmpegPanel() {
               </Button>
             )}
           </div>
-          <span className="flex items-center gap-2 text-sm font-medium leading-none">
-            <label htmlFor="settings-transcoding-managed-ffmpeg-auto-update">
-              {t("transcoding.managedFfmpeg.autoUpdate")}
-            </label>
-            <InfoHelp
-              text={t("transcoding.managedFfmpeg.autoUpdateHelp")}
-              ariaLabel={t("transcoding.managedFfmpeg.autoUpdate")}
-            />
+          <div className="flex items-center gap-2 pointer-coarse:gap-4 text-sm font-medium leading-none">
+            <span className="flex items-center gap-2">
+              <label htmlFor="settings-transcoding-managed-ffmpeg-auto-update">
+                {t("transcoding.managedFfmpeg.autoUpdate")}
+              </label>
+              <InfoHelp
+                text={t("transcoding.managedFfmpeg.autoUpdateHelp")}
+                ariaLabel={t("transcoding.managedFfmpeg.autoUpdate")}
+              />
+            </span>
             <SettingsToggleSwitch
               id="settings-transcoding-managed-ffmpeg-auto-update"
               checked={state.autoUpdate}
@@ -370,7 +368,7 @@ export function TranscodeManagedFfmpegPanel() {
                 )
               }
             />
-          </span>
+          </div>
         </div>
       </div>
 

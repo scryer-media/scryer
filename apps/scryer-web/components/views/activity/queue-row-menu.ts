@@ -146,7 +146,7 @@ export function queueRowMenuContents({
       kind: "action",
       id: "assign-title",
       label: t(
-        row.trackedMatchTypeKey === "unmatched" || !queueItem.titleId
+        row.trackedMatchTypeKey === "UNMATCHED" || !queueItem.titleId
           ? "queue.assignTitle"
           : "queue.reassignTitle",
       ),

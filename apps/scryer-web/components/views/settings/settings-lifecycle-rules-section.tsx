@@ -1020,7 +1020,7 @@ export function SettingsLifecycleRulesSection({
           title={t("settings.lifecycleRules")}
           actions={
             <>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 pointer-coarse:gap-y-3">
                 <RegoAiPromptDialog
                   id="settings-lifecycle-rules-ai-prompt"
                   ruleKind="lifecycle"
@@ -1285,7 +1285,7 @@ export function SettingsLifecycleRulesSection({
             <CardContent>
               <form
                 id="settings-lifecycle-rule-form"
-                className="space-y-3"
+                className="space-y-3 pointer-coarse:space-y-4"
                 onSubmit={(event) => {
                   if (editingSystemOwned) {
                     event.preventDefault();
@@ -1306,7 +1306,8 @@ export function SettingsLifecycleRulesSection({
                     shown but disabled, and there is nothing to save. */}
                 <fieldset
                   disabled={editingSystemOwned}
-                  className="min-w-0 space-y-3"
+                  // On touch, room for each info icon's tap area above its label.
+                  className="min-w-0 space-y-3 pointer-coarse:space-y-6"
                 >
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <label>
@@ -1408,7 +1409,7 @@ export function SettingsLifecycleRulesSection({
                     warnings={validationResult?.warnings ?? []}
                   />
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 pointer-coarse:gap-y-6 sm:grid-cols-2">
                     <label className="block">
                       <Label className="mb-2 block">
                         <HelpLabel
@@ -1492,7 +1493,7 @@ export function SettingsLifecycleRulesSection({
                   </div>
                 </fieldset>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 pointer-coarse:gap-y-3">
                   {editingSystemOwned ? null : editingRuleSetId ? (
                     <Button
                       id="settings-lifecycle-rule-save"

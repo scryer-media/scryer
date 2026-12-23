@@ -29,6 +29,10 @@ import type {
   TitleOverviewDownloadFeedbackSnapshot,
   TitleSidePanelOverviewSnapshot,
 } from "@/lib/title-overview-loader";
+import {
+  type DownloadQueueItemWire,
+  downloadQueueItemsFromWire,
+} from "@/lib/utils/download-queue-wire";
 
 type CatalogTitlesAction = {
   key: string;
@@ -212,12 +216,14 @@ function applyReactiveRefreshActionResult(
         { kind: "titleOverviewDownloadFeedback" }
       >;
       action.apply({
-        downloadQueueItems: (payload[typedActionPlan.downloadQueueItemsAlias] ??
-          []) as TitleOverviewDownloadFeedbackSnapshot["downloadQueueItems"],
-        completedDownloadQueueItems: (payload[
-          typedActionPlan.completedDownloadQueueItemsAlias
-        ] ??
-          []) as TitleOverviewDownloadFeedbackSnapshot["completedDownloadQueueItems"],
+        downloadQueueItems: downloadQueueItemsFromWire(
+          payload[typedActionPlan.downloadQueueItemsAlias] as
+            DownloadQueueItemWire[] | undefined,
+        ),
+        completedDownloadQueueItems: downloadQueueItemsFromWire(
+          payload[typedActionPlan.completedDownloadQueueItemsAlias] as
+            DownloadQueueItemWire[] | undefined,
+        ),
         downloadFeedbackWarning,
       });
       return;
