@@ -203,7 +203,7 @@ test("linking keeps the same controls above the menu and its status below", () =
   );
 });
 
-test("a followed suggestion keeps its line's room without being offered", () => {
+test("a followed suggestion's line takes no room", () => {
   const over = {
     suggestions: {
       status: "AVAILABLE",
@@ -214,11 +214,10 @@ test("a followed suggestion keeps its line's room without being offered", () => 
   };
   const line = (html: string) =>
     element(html, "map-titles-title-0-suggestion", "div");
-  assert.doesNotMatch(line(renderMapping([], over)), /\binvisible\b/);
-  assert.match(
-    line(renderMapping([["t1", ["e1"]]], over)),
-    /class="[^"]*\binvisible\b/,
-  );
+  // The line's own class list, not its children's.
+  const takesNoRoom = /^<div[^>]*\sclass="(?:[^"]* )?hidden(?: [^"]*)?"/;
+  assert.doesNotMatch(line(renderMapping([], over)), takesNoRoom);
+  assert.match(line(renderMapping([["t1", ["e1"]]], over)), takesNoRoom);
 });
 
 test("a button's tag stays inside its own button and takes no clicks", () => {
