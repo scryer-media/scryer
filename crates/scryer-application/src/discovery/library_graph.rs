@@ -495,7 +495,9 @@ impl AppUseCase {
         actor: &User,
         query: LibraryGraphQuery,
     ) -> AppResult<Option<LibraryGraphView>> {
-        let visibility = self.discovery_visibility(actor).await?;
+        // The graph shows titles the library holds, so a facet turned off for
+        // the instance keeps its graph.
+        let visibility = self.discovery_record_visibility(actor).await?;
         if !visibility.allows_facet(&query.facet) {
             return Ok(None);
         }

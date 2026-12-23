@@ -5215,6 +5215,13 @@ input DiscoveryHomeInput {
 	Optional content, tag, studio, year, and rating filters.
 	"""
 	filters: DiscoveryHomeFiltersInput
+	"""
+	Leave out the facets the caller hid in their own display settings, so
+	other titles take their places. With Anime hidden, an anime film is
+	listed as a Movie. Defaults to false; facets turned off for the
+	instance are always left out.
+	"""
+	applyMyHiddenFacets: Boolean
 }
 
 """
@@ -5538,6 +5545,13 @@ input DiscoveryItemsInput {
 	"""
 	includePublic: Boolean
 	"""
+	Leave out the facets the caller hid in their own display settings, so
+	other titles take their places. With Anime hidden, an anime film is
+	listed as a Movie. Defaults to false; facets turned off for the
+	instance are always left out.
+	"""
+	applyMyHiddenFacets: Boolean
+	"""
 	Page size; defaults to 50 and values below 1 become 1.
 	"""
 	limit: Int
@@ -5550,8 +5564,8 @@ input DiscoveryItemsInput {
 	With the same `sectionRailLimit`, home filters and `includeOwned` as
 	the home and the default sort, the first `sectionRailLimit` items are
 	the rail as the dashboard renders it, after titles earlier rails
-	showed. When set, only `includeOwned`, `includeUnresolved`, `limit`,
-	`offset` and the section fields below apply. A blank id is refused;
+	showed. When set, only `includeOwned`, `includeUnresolved`,
+	`applyMyHiddenFacets`, `limit`, `offset` and the section fields below apply. A blank id is refused;
 	an unknown or empty section returns no items and no section.
 	"""
 	sectionId: String

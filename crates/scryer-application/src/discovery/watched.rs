@@ -161,11 +161,11 @@ pub(super) fn watched_section_page_shelf(
 }
 
 /// The seeds among `played` (latest first): titles the context submitted from
-/// a library the viewer may read, with a name, in a facet that is switched on.
+/// a library the viewer may read, with a name, in a facet the answer shows.
 pub(super) fn watched_seeds_from_plays(
     played: Vec<crate::ports::RecentlyPlayedTitle>,
     submitted_subjects: &[DiscoverySubmittedSubjectRecord],
-    disabled_facets: &[MediaFacet],
+    presentation: &DiscoveryPresentation,
 ) -> Vec<DiscoveryWatchedSeed> {
     let mut subjects_by_title_id = HashMap::<&str, Vec<&DiscoverySubmittedSubjectRecord>>::new();
     for subject in submitted_subjects {
@@ -190,7 +190,7 @@ pub(super) fn watched_seeds_from_plays(
             let facet = subjects
                 .iter()
                 .find_map(|subject| MediaFacet::parse(subject.library_facet.as_deref()?))
-                .filter(|facet| !disabled_facets.contains(facet))?;
+                .filter(|facet| presentation.shows_facet(facet))?;
             Some(DiscoveryWatchedSeed {
                 title: title.to_string(),
                 facet,
@@ -215,6 +215,7 @@ impl AppUseCase {
         &self,
         actor: &User,
         submitted_subjects: &[DiscoverySubmittedSubjectRecord],
+        presentation: &DiscoveryPresentation,
         now: DateTime<Utc>,
     ) -> AppResult<Vec<DiscoveryWatchedSeed>> {
         let Some(since) =
@@ -241,11 +242,10 @@ impl AppUseCase {
         if played.is_empty() {
             return Ok(Vec::new());
         }
-        let disabled_facets = self.disabled_facets().await?;
         Ok(watched_seeds_from_plays(
             played,
             submitted_subjects,
-            &disabled_facets,
+            presentation,
         ))
     }
 }

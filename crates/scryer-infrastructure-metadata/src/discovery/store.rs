@@ -2879,6 +2879,7 @@ async fn fetch_public_section_item_rows(
         &mut args,
         "t",
         allowed_media_kinds,
+        filters.anime_films_as_movies,
     );
     let mut home_filter_clauses = Vec::new();
     append_discovery_home_filters(datastore, &mut home_filter_clauses, &mut args, filters);
@@ -3050,7 +3051,13 @@ fn personalized_home_candidates_query(
     if !include_unresolved {
         clauses.push("t.resolved = TRUE".to_string());
     }
-    append_authoritative_media_kind_filter(&mut clauses, &mut args, "t", allowed_media_kinds);
+    append_authoritative_media_kind_filter(
+        &mut clauses,
+        &mut args,
+        "t",
+        allowed_media_kinds,
+        filters.anime_films_as_movies,
+    );
     clauses.push(library_provenance_exists_clause(
         "i",
         readable_library_ids,
@@ -3111,7 +3118,13 @@ async fn fetch_discovery_home_top_rated_candidates(
         ];
         args.push(SqlArg::Text(run_id.to_string()));
         args.push(SqlArg::Text(run_id.to_string()));
-        append_authoritative_media_kind_filter(&mut clauses, &mut args, "t", allowed_media_kinds);
+        append_authoritative_media_kind_filter(
+            &mut clauses,
+            &mut args,
+            "t",
+            allowed_media_kinds,
+            filters.anime_films_as_movies,
+        );
         if !include_unresolved {
             clauses.push("t.resolved = TRUE".to_string());
         }
@@ -3172,7 +3185,13 @@ async fn fetch_discovery_home_top_rated_candidates(
             displayable_discovery_title_clause(datastore, "t"),
         ];
         args.push(SqlArg::Text(run_id.to_string()));
-        append_authoritative_media_kind_filter(&mut clauses, &mut args, "t", allowed_media_kinds);
+        append_authoritative_media_kind_filter(
+            &mut clauses,
+            &mut args,
+            "t",
+            allowed_media_kinds,
+            filters.anime_films_as_movies,
+        );
         if !include_unresolved {
             clauses.push("t.resolved = TRUE".to_string());
         }
@@ -3306,7 +3325,7 @@ fn discovery_filter_option_title_branches(
         if !include_unresolved {
             clauses.push("t.resolved = TRUE".to_string());
         }
-        append_authoritative_media_kind_filter(&mut clauses, args, "t", allowed_media_kinds);
+        append_authoritative_media_kind_filter(&mut clauses, args, "t", allowed_media_kinds, false);
         branches.push(format!(
             "SELECT DISTINCT i.discovery_title_id
              FROM discovery_items i
@@ -3326,7 +3345,7 @@ fn discovery_filter_option_title_branches(
         if !include_unresolved {
             clauses.push("t.resolved = TRUE".to_string());
         }
-        append_authoritative_media_kind_filter(&mut clauses, args, "t", allowed_media_kinds);
+        append_authoritative_media_kind_filter(&mut clauses, args, "t", allowed_media_kinds, false);
         clauses.push(library_provenance_exists_clause(
             "i",
             readable_library_ids,
@@ -3811,6 +3830,7 @@ async fn fetch_personalized_facets(
         &mut title_args,
         "dt",
         allowed_media_kinds,
+        false,
     );
     let mut args = item_args;
     args.extend(title_args);
@@ -4065,6 +4085,7 @@ fn build_discovery_items_sql(
         &mut args,
         "i",
         &query.allowed_media_kinds,
+        query.home_filters.anime_films_as_movies,
     );
     append_discovery_items_filters(&mut clauses, &mut args, &query.filters);
     if !query.excluded_identity_keys.is_empty() {
@@ -4162,7 +4183,13 @@ fn append_discovery_home_filters(
     filters: &DiscoveryHomeFilters,
 ) {
     let clause_count = clauses.len();
-    append_authoritative_media_kind_filter(clauses, args, "t", &filters.content_types);
+    append_authoritative_media_kind_filter(
+        clauses,
+        args,
+        "t",
+        &filters.content_types,
+        filters.anime_films_as_movies,
+    );
     append_canonical_tag_key_filter(clauses, args, "genre", &filters.genre_tag_keys);
     append_canonical_tag_key_filter(clauses, args, "theme", &filters.theme_tag_keys);
     append_term_filter(clauses, args, "studio", &filters.studio_slugs);
@@ -4436,16 +4463,27 @@ fn append_authoritative_media_kind_filter(
     args: &mut Vec<SqlArg>,
     item_alias: &str,
     media_kinds: &[String],
+    anime_films_as_movies: bool,
 ) {
     let media_kinds = normalized_filter_values(media_kinds);
     if media_kinds.is_empty() {
         return;
     }
+    let lists = |wanted: &str| media_kinds.iter().any(|media_kind| media_kind == wanted);
+    let anime_films = anime_films_as_movies && lists("movie") && !lists("anime");
     let placeholders = placeholders(media_kinds.len());
     args.extend(media_kinds.into_iter().map(SqlArg::Text));
-    clauses.push(format!(
-        "LOWER(COALESCE(NULLIF(TRIM({item_alias}.content_type), ''), {item_alias}.target_kind)) IN ({placeholders})"
-    ));
+    let kind = format!(
+        "LOWER(COALESCE(NULLIF(TRIM({item_alias}.content_type), ''), {item_alias}.target_kind))"
+    );
+    clauses.push(if anime_films {
+        format!(
+            "({kind} IN ({placeholders})
+              OR ({kind} = 'anime' AND LOWER(TRIM({item_alias}.target_kind)) = 'movie'))"
+        )
+    } else {
+        format!("{kind} IN ({placeholders})")
+    });
 }
 
 fn collection_signal_clause(item_alias: &str, title_alias: &str) -> String {
@@ -7889,6 +7927,7 @@ mod tests {
             minimum_year: Some(2020),
             maximum_year: Some(2024),
             minimum_rating: Some(8.5),
+            anime_films_as_movies: false,
             conditions: Default::default(),
         };
         let candidates = fetch_personalized_home_candidates(
@@ -7935,6 +7974,123 @@ mod tests {
             .collect::<Vec<_>>();
         assert!(candidate_keys_without_minimum.contains(&"tmdb:movie:102"));
         assert!(candidate_keys_without_minimum.contains(&"tmdb:movie:103"));
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    #[tokio::test]
+    async fn anime_films_are_read_as_movies_only_when_asked() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_discovery_anime_films_{}.db",
+            Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("sqlite services should initialize");
+        let store = DiscoveryStore::new(services.datastore());
+        let now = Utc::now();
+        let run_id = "run-anime-films";
+        let library_id = "movie-library";
+        store
+            .upsert_discovery_sync_run(&discovery_prune_run(
+                run_id,
+                "context_snapshot",
+                "complete",
+                now,
+            ))
+            .await
+            .expect("run should upsert");
+        let item = |target_key: &str, target_kind: &str, content_type: &str| {
+            let mut item = discovery_prune_item(run_id, now);
+            item.id = format!("{run_id}:{target_key}");
+            item.target_key = target_key.to_string();
+            item.target_kind = target_kind.to_string();
+            item.content_type = Some(content_type.to_string());
+            item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
+                subject_key: "tmdb:movie:1".to_string(),
+                title_id: Some("library-title-1".to_string()),
+                library_id: Some(library_id.to_string()),
+            }];
+            item
+        };
+        store
+            .replace_discovery_items(
+                run_id,
+                &[
+                    item("tmdb:movie:200", "movie", "movie"),
+                    item("tmdb:movie:201", "movie", "anime"),
+                    item("tvdb:series:202", "series", "anime"),
+                ],
+            )
+            .await
+            .expect("items should upsert");
+
+        for (anime_films_as_movies, kinds, chips, expected) in [
+            (false, vec!["movie"], vec![], vec!["tmdb:movie:200"]),
+            (
+                true,
+                vec!["movie"],
+                vec![],
+                vec!["tmdb:movie:200", "tmdb:movie:201"],
+            ),
+            (
+                true,
+                vec!["movie", "series"],
+                vec!["movie"],
+                vec!["tmdb:movie:200", "tmdb:movie:201"],
+            ),
+            (true, vec!["series"], vec![], vec![]),
+        ] {
+            let kinds = kinds.into_iter().map(str::to_string).collect::<Vec<_>>();
+            let filters = DiscoveryHomeFilters {
+                content_types: chips.into_iter().map(str::to_string).collect(),
+                anime_films_as_movies,
+                ..DiscoveryHomeFilters::default()
+            };
+            let home = store
+                .list_personalized_discovery_home_items(
+                    run_id,
+                    &[library_id.to_string()],
+                    &kinds,
+                    true,
+                    false,
+                    &filters,
+                    25,
+                )
+                .await
+                .expect("home candidates should load");
+            let page = store
+                .query_discovery_items(&DiscoveryItemsStorageQuery {
+                    context_run_id: Some(run_id.to_string()),
+                    readable_library_ids: vec![library_id.to_string()],
+                    allowed_media_kinds: kinds,
+                    home_filters: filters,
+                    filters: scryer_application::DiscoveryItemsQuery {
+                        include_unresolved: true,
+                        ..Default::default()
+                    },
+                    limit: 25,
+                    ..DiscoveryItemsStorageQuery::default()
+                })
+                .await
+                .expect("items should load");
+            let sorted = |mut keys: Vec<String>| {
+                keys.sort();
+                keys
+            };
+            assert_eq!(
+                sorted(
+                    home.into_iter()
+                        .map(|candidate| candidate.item.target_key)
+                        .collect()
+                ),
+                expected
+            );
+            assert_eq!(
+                sorted(page.items.into_iter().map(|item| item.target_key).collect()),
+                expected
+            );
+        }
 
         let _ = std::fs::remove_file(db);
     }

@@ -148,7 +148,7 @@ async fn add_seed(
     }
 }
 
-async fn home_for(
+pub(super) async fn home_for(
     fixture: &DiscoverySectionFixture,
     viewer: &User,
 ) -> crate::ports::DiscoveryHomeResult {
@@ -162,6 +162,7 @@ async fn home_for(
                 include_unresolved: true,
                 limit_per_section: 25,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -176,7 +177,7 @@ fn watched_rail_ids(home: &crate::ports::DiscoveryHomeResult) -> Vec<&str> {
         .collect()
 }
 
-async fn store_setting(fixture: &DiscoverySectionFixture, key: &str, value: &str) {
+pub(super) async fn store_setting(fixture: &DiscoverySectionFixture, key: &str, value: &str) {
     fixture
         .app
         .services

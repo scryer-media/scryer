@@ -50,6 +50,11 @@ pub struct DiscoveryHomeInput {
     pub limit_per_section: Option<i32>,
     /// Optional content, tag, studio, year, and rating filters.
     pub filters: Option<DiscoveryHomeFiltersInput>,
+    /// Leave out the facets the caller hid in their own display settings, so
+    /// other titles take their places. With Anime hidden, an anime film is
+    /// listed as a Movie. Defaults to false; facets turned off for the
+    /// instance are always left out.
+    pub apply_my_hidden_facets: Option<bool>,
 }
 
 #[derive(InputObject, Clone, Default)]
@@ -192,6 +197,11 @@ pub struct DiscoveryItemsInput {
     pub include_unresolved: Option<bool>,
     /// Include public-source items; defaults to false.
     pub include_public: Option<bool>,
+    /// Leave out the facets the caller hid in their own display settings, so
+    /// other titles take their places. With Anime hidden, an anime film is
+    /// listed as a Movie. Defaults to false; facets turned off for the
+    /// instance are always left out.
+    pub apply_my_hidden_facets: Option<bool>,
     /// Page size; defaults to 50 and values below 1 become 1.
     pub limit: Option<i32>,
     /// Zero-based offset; defaults to 0 and negative values become 0.
@@ -200,8 +210,8 @@ pub struct DiscoveryItemsInput {
     /// With the same `sectionRailLimit`, home filters and `includeOwned` as
     /// the home and the default sort, the first `sectionRailLimit` items are
     /// the rail as the dashboard renders it, after titles earlier rails
-    /// showed. When set, only `includeOwned`, `includeUnresolved`, `limit`,
-    /// `offset` and the section fields below apply. A blank id is refused;
+    /// showed. When set, only `includeOwned`, `includeUnresolved`,
+    /// `applyMyHiddenFacets`, `limit`, `offset` and the section fields below apply. A blank id is refused;
     /// an unknown or empty section returns no items and no section.
     pub section_id: Option<String>,
     /// The home's `limitPerSection` the section was opened from; defaults to

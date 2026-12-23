@@ -87,6 +87,7 @@ const DISCOVERY_HOME_INPUT: DiscoveryHomeInput = {
   includePersonalized: true,
   includeUnresolved: true,
   limitPerSection: DISCOVERY_HOME_LIMIT_PER_SECTION,
+  applyMyHiddenFacets: true,
 };
 
 /** The scope filter options, and the value lists, are read in. */
@@ -282,9 +283,13 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     };
   }, []);
 
+  // The server leaves out the facets this user hid, so a change to them asks
+  // for a new home and grid.
+  const visibleFacetKey = visibleFacetIds.join(",");
   const homeInput = useMemo<DiscoveryHomeInput>(
     () => ({ ...DISCOVERY_HOME_INPUT, filters }),
-    [filters],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new input object is what reloads the home
+    [filters, visibleFacetKey],
   );
 
   const refreshHome = useCallback(async () => {
@@ -314,6 +319,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
       userId,
       uiLanguage,
       authorizationSignature,
+      visibleFacetKey,
       filters,
     );
     const store = cacheKey ? browserCacheStore() : null;
@@ -376,7 +382,14 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
         setLoading(false);
       }
     }
-  }, [authorizationSignature, filters, homeInput, uiLanguage, userId]);
+  }, [
+    authorizationSignature,
+    filters,
+    homeInput,
+    uiLanguage,
+    userId,
+    visibleFacetKey,
+  ]);
 
   const refresh = useCallback(async () => {
     // Before the opening restore settles, the first load is still to come.
@@ -415,6 +428,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
           userId ?? null,
           uiLanguage,
           authorizationSignature,
+          visibleFacetKey,
           sectionReload,
         ])}`;
   const sectionQueryKeyRef = useRef(sectionQueryKey);
@@ -448,6 +462,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
               sectionId,
               sectionRailLimit: DISCOVERY_HOME_LIMIT_PER_SECTION,
               includeUnresolved: DISCOVERY_HOME_INPUT.includeUnresolved,
+              applyMyHiddenFacets: DISCOVERY_HOME_INPUT.applyMyHiddenFacets,
               includeOwned: !hideOwned,
               hideRequested,
               homeFilters: filters,

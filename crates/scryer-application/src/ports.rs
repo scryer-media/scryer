@@ -550,6 +550,8 @@ pub struct DiscoveryHomeQuery {
     pub include_unresolved: bool,
     pub limit_per_section: usize,
     pub filters: DiscoveryHomeFilters,
+    /// Leave out the facets the viewer hid in their own display settings.
+    pub apply_my_hidden_facets: bool,
 }
 
 impl Default for DiscoveryHomeQuery {
@@ -560,6 +562,7 @@ impl Default for DiscoveryHomeQuery {
             include_unresolved: false,
             limit_per_section: 25,
             filters: DiscoveryHomeFilters::default(),
+            apply_my_hidden_facets: false,
         }
     }
 }
@@ -573,6 +576,11 @@ pub struct DiscoveryHomeFilters {
     pub minimum_year: Option<i32>,
     pub maximum_year: Option<i32>,
     pub minimum_rating: Option<f64>,
+    /// Anime films are listed as Movies: a read that allows or asks for the
+    /// movie kind and not the anime kind returns them too. The use cases set
+    /// it when the Anime facet is left out of the answer; a caller's own value
+    /// is replaced.
+    pub anime_films_as_movies: bool,
     /// The filter builder's finer conditions, ANDed with the fields above.
     pub conditions: DiscoveryConditions,
 }
@@ -788,11 +796,13 @@ pub struct DiscoveryItemsQuery {
     pub include_owned: bool,
     pub include_unresolved: bool,
     pub include_public: bool,
+    /// Leave out the facets the viewer hid in their own display settings.
+    pub apply_my_hidden_facets: bool,
     pub limit: usize,
     pub offset: usize,
     /// Page one discovery home section in full instead of the general
     /// listing. The other filters above are ignored except `include_owned`,
-    /// `include_unresolved`, `limit` and `offset`.
+    /// `include_unresolved`, `apply_my_hidden_facets`, `limit` and `offset`.
     pub section: Option<DiscoverySectionItemsQuery>,
 }
 

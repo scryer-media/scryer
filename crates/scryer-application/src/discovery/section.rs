@@ -927,7 +927,7 @@ impl AppUseCase {
             CatalogOwnedVisibility::default()
         } else {
             self.discovery_home_owned_visibility(
-                &sorted_discovery_library_ids(&visibility.readable_library_ids),
+                &sorted_discovery_library_ids(&visibility.owned_library_ids),
                 state,
             )
             .await?
@@ -1033,7 +1033,13 @@ impl AppUseCase {
         query: &DiscoveryItemsQuery,
         section_query: &DiscoverySectionItemsQuery,
     ) -> AppResult<DiscoveryItemsResult> {
-        let visibility = self.discovery_visibility(actor).await?;
+        let mut visibility = self.discovery_visibility(actor).await?;
+        self.apply_viewer_hidden_facets(actor, &mut visibility, query.apply_my_hidden_facets)
+            .await?;
+        let mut section_query = section_query.clone();
+        section_query.filters.anime_films_as_movies =
+            visibility.presentation.anime_films_as_movies();
+        let section_query = &section_query;
         let can_view_personalized = !visibility.readable_library_ids.is_empty()
             && self.personalized_discovery_enabled().await?;
         let status = self
@@ -1236,6 +1242,8 @@ impl AppUseCase {
                     include_unresolved,
                     limit_per_section: discovery_section_limit(section_query.rail_limit),
                     filters: section_query.filters.clone(),
+                    // `visibility` already leaves them out.
+                    apply_my_hidden_facets: false,
                 },
                 // The hero is selected so the section leaves out the title the
                 // home's hero shows, as the home's rails do.
@@ -1360,7 +1368,12 @@ impl AppUseCase {
                     .await?;
                 resolve_discovery_matched_subjects(&mut items, &submitted_subjects)?;
                 let watched_seeds = self
-                    .discovery_watched_seeds(actor, &submitted_subjects, chrono::Utc::now())
+                    .discovery_watched_seeds(
+                        actor,
+                        &submitted_subjects,
+                        &visibility.presentation,
+                        chrono::Utc::now(),
+                    )
                     .await?;
                 let rail_settings = self.discovery_rail_composition_settings().await;
                 let library_profile = self

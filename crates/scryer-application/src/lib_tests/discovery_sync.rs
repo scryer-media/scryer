@@ -44,6 +44,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use tokio::sync::{Mutex, Notify};
 
+mod hidden_facets;
 mod watched_rails;
 
 fn canonical_genre_tags(labels: &[&str]) -> Vec<CanonicalMediaTag> {
@@ -824,6 +825,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
                 // The feed holds one title; a longer rail would be too thin.
                 limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -863,6 +865,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
                 include_unresolved: false,
                 limit_per_section: 10,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -1181,6 +1184,7 @@ async fn discovery_filters_every_read_path_by_request_or_manage_facet() {
                 // The rails hold a single title each once the hero takes one.
                 limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -1421,6 +1425,7 @@ async fn discovery_home_hydrates_only_selected_cards_from_large_candidate_set() 
                 include_unresolved: true,
                 limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -1465,6 +1470,7 @@ async fn discovery_home_hydrates_only_selected_cards_from_large_candidate_set() 
                 include_unresolved: true,
                 limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -1517,6 +1523,7 @@ async fn discovery_home_hydrates_only_selected_cards_from_large_candidate_set() 
                 include_unresolved: true,
                 limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
             crate::DiscoveryHomeProjection::default(),
         )
@@ -1638,6 +1645,7 @@ async fn discovery_home_cards_personalized_hero_keeps_presentation_hydration() {
                 include_unresolved: true,
                 limit_per_section: 5,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -2321,6 +2329,7 @@ async fn catalog_discovery_excludes_public_rows_owned_by_normalized_external_id(
                 // The feed holds one title; a longer rail would be too thin.
                 limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -3195,6 +3204,7 @@ async fn discovery_home_never_uses_live_public_feed_when_snapshots_are_missing()
                 include_unresolved: true,
                 limit_per_section: 18,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -3214,6 +3224,7 @@ async fn discovery_home_never_uses_live_public_feed_when_snapshots_are_missing()
                 include_unresolved: true,
                 limit_per_section: 18,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -7034,7 +7045,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
-        _filters: &DiscoveryHomeFilters,
+        filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
         let sections = self.list_discovery_sections(run_id, Some("public")).await?;
@@ -7058,7 +7069,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                 .filter(|item| item.section_id.as_deref() == Some(section.section_id.as_str()))
                 .filter(|item| !item.owned_in_input)
                 .filter(|item| include_unresolved || item.resolved)
-                .filter(|item| recording_item_is_allowed(item, allowed_media_kinds))
+                .filter(|item| recording_item_is_listed(item, allowed_media_kinds, filters))
                 .cloned()
                 .collect::<Vec<_>>();
             recording_dedupe_preserving_order(&mut items);
@@ -7082,7 +7093,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         allowed_media_kinds: &[String],
         include_unresolved: bool,
         include_owned: bool,
-        _filters: &DiscoveryHomeFilters,
+        filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
         let mut items = recording_visible_personalized_items(
@@ -7093,7 +7104,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         )
         .into_iter()
         .filter(|item| include_owned || !item.owned_in_input)
-        .filter(|item| recording_item_is_allowed(item, allowed_media_kinds))
+        .filter(|item| recording_item_is_listed(item, allowed_media_kinds, filters))
         .collect::<Vec<_>>();
         recording_dedupe_and_sort(&mut items);
         items.truncate(limit.max(1) as usize);
@@ -7106,7 +7117,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
-        _filters: &DiscoveryHomeFilters,
+        filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
         let mut items = recording_visible_personalized_items(
@@ -7116,7 +7127,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
             include_unresolved,
         )
         .into_iter()
-        .filter(|item| recording_item_is_allowed(item, allowed_media_kinds))
+        .filter(|item| recording_item_is_listed(item, allowed_media_kinds, filters))
         .filter(|item| recording_item_media_kind(item) == Some("movie"))
         .filter(|item| !item.owned_in_input)
         .filter(recording_item_has_collection_signal)
@@ -7155,7 +7166,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         _owned_library_ids: &[String],
         excluded_identity_keys: &[String],
         include_unresolved: bool,
-        _filters: &DiscoveryHomeFilters,
+        filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
         let excluded_identity_keys = excluded_identity_keys
@@ -7172,7 +7183,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                     .filter(|item| item.tombstoned_at.is_none())
                     .filter(|item| !item.owned_in_input)
                     .filter(|item| include_unresolved || item.resolved)
-                    .filter(|item| recording_item_is_allowed(item, allowed_media_kinds))
+                    .filter(|item| recording_item_is_listed(item, allowed_media_kinds, filters))
                     .filter(|item| {
                         !excluded_identity_keys.contains(
                             &recording_item_identity_key(item)
@@ -7193,7 +7204,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                 )
                 .into_iter()
                 .filter(|item| !item.owned_in_input)
-                .filter(|item| recording_item_is_allowed(item, allowed_media_kinds))
+                .filter(|item| recording_item_is_listed(item, allowed_media_kinds, filters))
                 .filter(|item| {
                     !excluded_identity_keys.contains(
                         &recording_item_identity_key(item)
@@ -7416,6 +7427,11 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                     .allowed_media_kinds
                     .iter()
                     .any(|allowed| allowed.eq_ignore_ascii_case(&media_kind))
+                    || recording_item_is_listed(
+                        item,
+                        &query.allowed_media_kinds,
+                        &query.home_filters,
+                    )
             }) && recording_item_matches_query(item, &query.filters)
                 && query.browse_label.as_ref().is_none_or(|(kind, label)| {
                     recording_canonical_facet_values_match(item, kind, std::slice::from_ref(label))
@@ -8022,6 +8038,20 @@ fn recording_item_media_kind(item: &DiscoveryItemRecord) -> Option<&str> {
         }
         _ => recording_normalized_media_kind(Some(item.target_kind.as_str())),
     }
+}
+
+/// [`recording_item_is_allowed`], listing anime films as Movies when the
+/// filters say so.
+fn recording_item_is_listed(
+    item: &DiscoveryItemRecord,
+    allowed_media_kinds: &[String],
+    filters: &DiscoveryHomeFilters,
+) -> bool {
+    recording_item_is_allowed(item, allowed_media_kinds)
+        || (filters.anime_films_as_movies
+            && recording_item_media_kind(item) == Some("anime")
+            && item.target_kind.eq_ignore_ascii_case("movie")
+            && allowed_media_kinds.iter().any(|kind| kind == "movie"))
 }
 
 fn recording_item_is_allowed(item: &DiscoveryItemRecord, allowed_media_kinds: &[String]) -> bool {
@@ -8873,6 +8903,7 @@ async fn discovery_reads_with_personalized_disabled_serve_public_rows_only() {
                 // The feed holds one title; a longer rail would be too thin.
                 limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -8899,6 +8930,7 @@ async fn discovery_reads_with_personalized_disabled_serve_public_rows_only() {
                 include_unresolved: true,
                 limit_per_section: 10,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -8914,6 +8946,7 @@ async fn discovery_reads_with_personalized_disabled_serve_public_rows_only() {
             include_unresolved: true,
             limit_per_section: 10,
             filters: DiscoveryHomeFilters::default(),
+            apply_my_hidden_facets: false,
         },
     )
     .await
@@ -9198,6 +9231,7 @@ fn watchlist_home_query() -> DiscoveryHomeQuery {
         include_unresolved: true,
         limit_per_section: 10,
         filters: DiscoveryHomeFilters::default(),
+        apply_my_hidden_facets: false,
     }
 }
 
@@ -9547,6 +9581,7 @@ async fn discovery_home_watchlist_claims_its_titles_from_the_library_rails() {
         include_unresolved: true,
         limit_per_section: 10,
         filters: DiscoveryHomeFilters::default(),
+        apply_my_hidden_facets: false,
     };
 
     let before = app
@@ -9843,6 +9878,7 @@ async fn discovery_section_pages_start_with_the_home_rail_and_never_repeat() {
                 include_unresolved: true,
                 limit_per_section: 25,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -10028,6 +10064,7 @@ async fn discovery_browse_includes_public_and_weak_candidates_without_rail_limit
                 include_unresolved: true,
                 limit_per_section: 25,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -10075,6 +10112,7 @@ async fn discovery_browse_labels_open_a_section_of_every_matching_pool_title() {
                 include_unresolved: true,
                 limit_per_section: 25,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -10390,6 +10428,7 @@ async fn discovery_public_section_pages_leave_out_the_home_hero() {
                 include_unresolved: true,
                 limit_per_section: 25,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await
@@ -10700,6 +10739,7 @@ async fn discovery_watchlist_section_pages_the_rail_and_no_reason_rail_repeats_i
                 include_unresolved: true,
                 limit_per_section: 25,
                 filters: DiscoveryHomeFilters::default(),
+                apply_my_hidden_facets: false,
             },
         )
         .await

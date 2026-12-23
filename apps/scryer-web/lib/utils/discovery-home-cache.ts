@@ -24,13 +24,15 @@ function unfiltered(filters: DiscoveryHomeFilters) {
 
 /**
  * The key the viewer's home is kept under, or null when it is not kept: with
- * no viewer, or while filters narrow it. The language and the viewer's
- * permissions pick the variant, so a change to either never shows the old one.
+ * no viewer, or while filters narrow it. The language, the viewer's
+ * permissions and the facets they show pick the variant, so a change to any of
+ * them never shows the old one.
  */
 export function discoveryHomeCacheKey(
   viewer: string | null | undefined,
   uiLanguage: string,
   authorizationSignature: string,
+  visibleFacets: string,
   filters: DiscoveryHomeFilters,
 ): string | null {
   if (!viewer || !unfiltered(filters)) return null;
@@ -38,7 +40,7 @@ export function discoveryHomeCacheKey(
     viewer,
     "DISCOVERY",
     "home",
-    JSON.stringify([uiLanguage, authorizationSignature]),
+    JSON.stringify([uiLanguage, authorizationSignature, visibleFacets]),
   );
 }
 

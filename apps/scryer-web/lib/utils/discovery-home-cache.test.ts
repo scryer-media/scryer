@@ -34,28 +34,32 @@ const home = {
 } as unknown as DiscoveryHomePayload;
 
 test("only an unfiltered home of a known viewer is kept", () => {
-  assert.equal(discoveryHomeCacheKey(null, "en", "sig", {}), null);
+  assert.equal(discoveryHomeCacheKey(null, "en", "sig", "MOVIE", {}), null);
   assert.equal(
-    discoveryHomeCacheKey("v", "en", "sig", { minimumYear: 1990 }),
+    discoveryHomeCacheKey("v", "en", "sig", "MOVIE", { minimumYear: 1990 }),
     null,
   );
   assert.notEqual(
-    discoveryHomeCacheKey("v", "en", "sig", {
+    discoveryHomeCacheKey("v", "en", "sig", "MOVIE", {
       genreTagKeys: [],
       minimumRating: null,
     }),
     null,
   );
   assert.notEqual(
-    discoveryHomeCacheKey("v", "en", "sig", {}),
-    discoveryHomeCacheKey("v", "de", "sig", {}),
+    discoveryHomeCacheKey("v", "en", "sig", "MOVIE", {}),
+    discoveryHomeCacheKey("v", "de", "sig", "MOVIE", {}),
+  );
+  assert.notEqual(
+    discoveryHomeCacheKey("v", "en", "sig", "MOVIE", {}),
+    discoveryHomeCacheKey("v", "en", "sig", "MOVIE,ANIME", {}),
   );
 });
 
 test("a stored home reads back, and another language replaces it", async () => {
   const store = memoryStore();
-  const english = discoveryHomeCacheKey("v", "en", "sig", {})!;
-  const german = discoveryHomeCacheKey("v", "de", "sig", {})!;
+  const english = discoveryHomeCacheKey("v", "en", "sig", "MOVIE", {})!;
+  const german = discoveryHomeCacheKey("v", "de", "sig", "MOVIE", {})!;
   await writeCachedDiscoveryHome(store, english, home, browserCacheZstdCodec);
   assert.deepEqual(
     await readCachedDiscoveryHome(store, english, browserCacheZstdCodec),

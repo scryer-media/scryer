@@ -348,7 +348,11 @@ fn seeds_are_played_titles_the_context_submitted_with_a_name_and_an_enabled_face
     .collect::<Vec<_>>();
 
     assert_eq!(
-        watched_seeds_from_plays(played, &subjects, &[MediaFacet::Anime]),
+        watched_seeds_from_plays(
+            played,
+            &subjects,
+            &DiscoveryPresentation::new(&[MediaFacet::Anime], &[])
+        ),
         vec![
             DiscoveryWatchedSeed {
                 title_id: "series".to_string(),

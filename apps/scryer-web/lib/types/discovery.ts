@@ -15,6 +15,8 @@ export type DiscoveryHomeInput = {
   includeUnresolved?: boolean | null;
   limitPerSection?: number | null;
   filters?: DiscoveryHomeFilters | null;
+  /** Leave out the facets the user hid in their display settings. */
+  applyMyHiddenFacets?: boolean | null;
 };
 
 export type DiscoveryHomeFilters = {
@@ -278,6 +280,8 @@ export type DiscoveryItemsInput = {
   includeOwned?: boolean | null;
   includeUnresolved?: boolean | null;
   includePublic?: boolean | null;
+  /** Leave out the facets the user hid in their display settings. */
+  applyMyHiddenFacets?: boolean | null;
   limit?: number | null;
   offset?: number | null;
   /** Page one home section in full; see `DiscoveryItemsPayload.section`. */
