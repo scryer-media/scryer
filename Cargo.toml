@@ -119,9 +119,15 @@ codegen-units = 1
 strip = true
 panic = "abort"
 
+# Dev and test builds keep no incremental state and no symbol table: the
+# incremental cache reached 39 GB in one target folder, and symbols were 59%
+# of each 0.85 GB integration test binary. Panic backtraces show addresses
+# instead of function names.
 [profile.dev]
 debug = 0
 split-debuginfo = "off"
+incremental = false
+strip = "symbols"
 
 # The library scan parses every file name with the release parser.
 [profile.dev.package.scryer-release-parser]
@@ -196,6 +202,7 @@ opt-level = 3
 debug = 0
 split-debuginfo = "off"
 incremental = false
+strip = "symbols"
 
 # Harness images: release semantics (panic = "abort", no debug assertions) with
 # a fast, incremental, debuginfo-free build.
