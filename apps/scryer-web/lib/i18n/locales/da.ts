@@ -10328,6 +10328,28 @@ const da: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Opgradering afvist",
   "wanted.decision.pendingDelay": "Afventer forsinkelse",
   "wanted.decision.alreadyActive": "Allerede aktiv",
+  "wanted.decision.parseAmbiguous": "Tvetydigt udgivelsesnavn",
+  "wanted.decision.parseUnparseable": "Udgivelsesnavnet blev ikke genkendt",
+  "wanted.decision.numberingPackUnresolved":
+    "Uklart hvilke afsnit pakken indeholder",
+  "wanted.decision.episodeNotMonitored": "Afsnittet overvåges ikke",
+  "wanted.decision.acquisitionPaused": "Anskaffelse sat på pause",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Anskaffelsens status kunne ikke kontrolleres",
+  "wanted.decision.negativeScore": "Negativ score",
+  "wanted.decision.cutoffReached": "Kvalitetsgrænse nået",
+  "wanted.decision.properForOldFile":
+    "Den eksisterende fil er for gammel til en PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "En lige så god eller bedre udgivelse downloades",
+  "wanted.decision.protocolDisabled":
+    "Protokollen er slået fra af forsinkelsesprofilen",
+  "wanted.decision.downloadSourceGone": "Findes ikke længere hos indekseren",
+  "wanted.decision.repackGroupMismatch": "REPACK fra en anden gruppe",
+  "wanted.decision.movieAvailabilityBlocked":
+    "Venter på filmens tilgængelighed",
+  "wanted.decision.subtitlesOnly": "Kun undertekster, ingen video",
+  "wanted.decision.animeNumberingAmbiguous": "Tvetydig afsnitsnummerering",
   "wanted.decision.queuedItemBlocksUpgrade": "Venter på den aktuelle download",
   "wanted.decision.acceptInitial": "Accepter første",
   "wanted.decision.acceptUpgrade": "Accepter opgradering",

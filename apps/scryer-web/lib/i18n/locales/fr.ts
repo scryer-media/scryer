@@ -10395,6 +10395,28 @@ const fr: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Mise à niveau rejetée",
   "wanted.decision.pendingDelay": "Délai en attente",
   "wanted.decision.alreadyActive": "Déjà actif",
+  "wanted.decision.parseAmbiguous": "Nom de release ambigu",
+  "wanted.decision.parseUnparseable": "Nom de release non reconnu",
+  "wanted.decision.numberingPackUnresolved": "Épisodes du pack incertains",
+  "wanted.decision.episodeNotMonitored": "Épisode non surveillé",
+  "wanted.decision.acquisitionPaused": "Acquisition en pause",
+  "wanted.decision.acquisitionStateUnavailable":
+    "L'état de l'acquisition n'a pas pu être vérifié",
+  "wanted.decision.negativeScore": "Score négatif",
+  "wanted.decision.cutoffReached": "Cutoff atteint",
+  "wanted.decision.properForOldFile":
+    "Fichier existant trop ancien pour un PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Une release égale ou meilleure est en cours de téléchargement",
+  "wanted.decision.protocolDisabled":
+    "Protocole désactivé par le profil de délai",
+  "wanted.decision.downloadSourceGone": "N'est plus sur l'indexeur",
+  "wanted.decision.repackGroupMismatch": "REPACK d'un autre groupe",
+  "wanted.decision.movieAvailabilityBlocked":
+    "En attente de disponibilité du film",
+  "wanted.decision.subtitlesOnly": "Sous-titres uniquement, sans vidéo",
+  "wanted.decision.animeNumberingAmbiguous":
+    "Numérotation des épisodes ambiguë",
   "wanted.decision.queuedItemBlocksUpgrade":
     "En attente du téléchargement en cours",
   "wanted.decision.acceptInitial": "Accepter initial",

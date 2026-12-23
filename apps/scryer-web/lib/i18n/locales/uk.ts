@@ -10323,6 +10323,25 @@ const uk: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Покращення відхилено",
   "wanted.decision.pendingDelay": "Очікує затримки",
   "wanted.decision.alreadyActive": "Уже активний",
+  "wanted.decision.parseAmbiguous": "Неоднозначна назва релізу",
+  "wanted.decision.parseUnparseable": "Назву релізу не розпізнано",
+  "wanted.decision.numberingPackUnresolved":
+    "Незрозуміло, які епізоди в пакеті",
+  "wanted.decision.episodeNotMonitored": "Епізод не відстежується",
+  "wanted.decision.acquisitionPaused": "Отримання призупинено",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Не вдалося перевірити стан отримання",
+  "wanted.decision.negativeScore": "Від'ємна оцінка",
+  "wanted.decision.cutoffReached": "Цільовий рівень досягнуто",
+  "wanted.decision.properForOldFile": "Наявний файл застарий для PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Завантажується рівноцінний або кращий реліз",
+  "wanted.decision.protocolDisabled": "Протокол вимкнено профілем затримки",
+  "wanted.decision.downloadSourceGone": "Більше немає в індексаторі",
+  "wanted.decision.repackGroupMismatch": "REPACK від іншої групи",
+  "wanted.decision.movieAvailabilityBlocked": "Очікування доступності фільму",
+  "wanted.decision.subtitlesOnly": "Лише субтитри, без відео",
+  "wanted.decision.animeNumberingAmbiguous": "Неоднозначна нумерація епізодів",
   "wanted.decision.queuedItemBlocksUpgrade":
     "Очікування поточного завантаження",
   "wanted.decision.acceptInitial": "Прийняти перший",

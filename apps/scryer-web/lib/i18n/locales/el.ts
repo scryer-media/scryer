@@ -10534,6 +10534,26 @@ const el: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Η αναβάθμιση απορρίφθηκε",
   "wanted.decision.pendingDelay": "Σε καθυστέρηση",
   "wanted.decision.alreadyActive": "Ήδη ενεργή",
+  "wanted.decision.parseAmbiguous": "Ασαφές όνομα κυκλοφορίας",
+  "wanted.decision.parseUnparseable": "Το όνομα κυκλοφορίας δεν αναγνωρίστηκε",
+  "wanted.decision.numberingPackUnresolved": "Ασαφή επεισόδια πακέτου",
+  "wanted.decision.episodeNotMonitored": "Το επεισόδιο δεν παρακολουθείται",
+  "wanted.decision.acquisitionPaused": "Απόκτηση σε παύση",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Δεν ήταν δυνατός ο έλεγχος της κατάστασης απόκτησης",
+  "wanted.decision.negativeScore": "Αρνητική βαθμολογία",
+  "wanted.decision.cutoffReached": "Επιτεύχθηκε το όριο αναβάθμισης",
+  "wanted.decision.properForOldFile":
+    "Το υπάρχον αρχείο είναι πολύ παλιό για PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Γίνεται λήψη ισάξιας ή καλύτερης κυκλοφορίας",
+  "wanted.decision.protocolDisabled":
+    "Πρωτόκολλο απενεργοποιημένο από το προφίλ καθυστέρησης",
+  "wanted.decision.downloadSourceGone": "Δεν υπάρχει πλέον στον indexer",
+  "wanted.decision.repackGroupMismatch": "REPACK από άλλη ομάδα",
+  "wanted.decision.movieAvailabilityBlocked": "Αναμονή διαθεσιμότητας ταινίας",
+  "wanted.decision.subtitlesOnly": "Μόνο υπότιτλοι, χωρίς βίντεο",
+  "wanted.decision.animeNumberingAmbiguous": "Ασαφής αρίθμηση επεισοδίων",
   "wanted.decision.queuedItemBlocksUpgrade": "Αναμονή για την τρέχουσα λήψη",
   "wanted.decision.acceptInitial": "Αποδοχή αρχικής",
   "wanted.decision.acceptUpgrade": "Αποδοχή αναβάθμισης",

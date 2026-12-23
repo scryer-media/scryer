@@ -10351,6 +10351,28 @@ const es: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Actualización rechazada",
   "wanted.decision.pendingDelay": "Retraso pendiente",
   "wanted.decision.alreadyActive": "Ya activo",
+  "wanted.decision.parseAmbiguous": "Nombre de lanzamiento ambiguo",
+  "wanted.decision.parseUnparseable": "Nombre de lanzamiento no reconocido",
+  "wanted.decision.numberingPackUnresolved":
+    "Episodios del paquete poco claros",
+  "wanted.decision.episodeNotMonitored": "Episodio sin monitorizar",
+  "wanted.decision.acquisitionPaused": "Adquisición en pausa",
+  "wanted.decision.acquisitionStateUnavailable":
+    "No se pudo comprobar el estado de adquisición",
+  "wanted.decision.negativeScore": "Puntuación negativa",
+  "wanted.decision.cutoffReached": "Límite alcanzado",
+  "wanted.decision.properForOldFile":
+    "El archivo existente es demasiado antiguo para un PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Descargando un lanzamiento igual o mejor",
+  "wanted.decision.protocolDisabled":
+    "Protocolo desactivado por el perfil de retraso",
+  "wanted.decision.downloadSourceGone": "Ya no está en el indexador",
+  "wanted.decision.repackGroupMismatch": "REPACK de otro grupo",
+  "wanted.decision.movieAvailabilityBlocked":
+    "En espera de disponibilidad de la película",
+  "wanted.decision.subtitlesOnly": "Solo subtítulos, sin vídeo",
+  "wanted.decision.animeNumberingAmbiguous": "Numeración de episodios ambigua",
   "wanted.decision.queuedItemBlocksUpgrade": "Esperando a la descarga actual",
   "wanted.decision.acceptInitial": "Aceptar inicial",
   "wanted.decision.acceptUpgrade": "Aceptar mejora",

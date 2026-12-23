@@ -10411,6 +10411,27 @@ const pl: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Ulepszenie odrzucone",
   "wanted.decision.pendingDelay": "Oczekuje (opóźnienie)",
   "wanted.decision.alreadyActive": "Już aktywne",
+  "wanted.decision.parseAmbiguous": "Niejednoznaczna nazwa wydania",
+  "wanted.decision.parseUnparseable": "Nie rozpoznano nazwy wydania",
+  "wanted.decision.numberingPackUnresolved": "Niejasne odcinki w paczce",
+  "wanted.decision.episodeNotMonitored": "Odcinek niemonitorowany",
+  "wanted.decision.acquisitionPaused": "Pozyskiwanie wstrzymane",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Nie udało się sprawdzić stanu pozyskiwania",
+  "wanted.decision.negativeScore": "Ujemny wynik",
+  "wanted.decision.cutoffReached": "Osiągnięto poziom docelowy",
+  "wanted.decision.properForOldFile":
+    "Istniejący plik jest zbyt stary na PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Trwa pobieranie równego lub lepszego wydania",
+  "wanted.decision.protocolDisabled":
+    "Protokół wyłączony przez profil opóźnienia",
+  "wanted.decision.downloadSourceGone": "Niedostępne już w indekserze",
+  "wanted.decision.repackGroupMismatch": "REPACK innej grupy",
+  "wanted.decision.movieAvailabilityBlocked": "Oczekiwanie na dostępność filmu",
+  "wanted.decision.subtitlesOnly": "Tylko napisy, bez wideo",
+  "wanted.decision.animeNumberingAmbiguous":
+    "Niejednoznaczna numeracja odcinków",
   "wanted.decision.queuedItemBlocksUpgrade": "Oczekiwanie na bieżące pobranie",
   "wanted.decision.acceptInitial": "Akceptacja początkowa",
   "wanted.decision.acceptUpgrade": "Akceptacja ulepszenia",

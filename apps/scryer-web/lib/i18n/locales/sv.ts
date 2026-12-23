@@ -10344,6 +10344,28 @@ const sv: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Uppgraderingen avvisad",
   "wanted.decision.pendingDelay": "Väntande fördröjning",
   "wanted.decision.alreadyActive": "Redan aktiv",
+  "wanted.decision.parseAmbiguous": "Tvetydigt utgåvenamn",
+  "wanted.decision.parseUnparseable": "Utgåvans namn kändes inte igen",
+  "wanted.decision.numberingPackUnresolved":
+    "Oklart vilka avsnitt paketet innehåller",
+  "wanted.decision.episodeNotMonitored": "Avsnittet bevakas inte",
+  "wanted.decision.acquisitionPaused": "Anskaffning pausad",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Anskaffningens status kunde inte kontrolleras",
+  "wanted.decision.negativeScore": "Negativ poäng",
+  "wanted.decision.cutoffReached": "Gräns uppnådd",
+  "wanted.decision.properForOldFile":
+    "Den befintliga filen är för gammal för en PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "En likvärdig eller bättre utgåva laddas ned",
+  "wanted.decision.protocolDisabled":
+    "Protokollet är inaktiverat av fördröjningsprofilen",
+  "wanted.decision.downloadSourceGone": "Finns inte längre hos indexeraren",
+  "wanted.decision.repackGroupMismatch": "REPACK från en annan grupp",
+  "wanted.decision.movieAvailabilityBlocked":
+    "Väntar på filmens tillgänglighet",
+  "wanted.decision.subtitlesOnly": "Endast undertexter, ingen video",
+  "wanted.decision.animeNumberingAmbiguous": "Tvetydig avsnittsnumrering",
   "wanted.decision.queuedItemBlocksUpgrade":
     "Väntar på den aktuella nedladdningen",
   "wanted.decision.acceptInitial": "Godta första",
