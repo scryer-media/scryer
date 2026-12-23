@@ -24,12 +24,7 @@ fn import_facet_from_payload(payload: &Value) -> Option<MediaFacetValue> {
         let Some(value) = value else {
             continue;
         };
-        return match value.trim().to_ascii_lowercase().as_str() {
-            "movie" => Some(MediaFacetValue::Movie),
-            "series" => Some(MediaFacetValue::Series),
-            "anime" => Some(MediaFacetValue::Anime),
-            _ => None,
-        };
+        return MediaFacetValue::parse(value);
     }
     None
 }
@@ -102,10 +97,11 @@ pub fn from_title_projected(
     let options = &title.options;
     let quality_profile_id = options.quality_profile_id.clone();
     let monitor_type = options.monitor_type.and_then(MonitorTypeValue::from_domain);
-    let use_season_folders = if title.facet == MediaFacet::Movie {
-        None
-    } else {
+    let has_episodes = scryer_application::facet_definition(&title.facet).has_episodes;
+    let use_season_folders = if has_episodes {
         options.use_season_folders
+    } else {
+        None
     };
     let monitor_specials = options.monitor_specials;
     let inter_season_movies = options.inter_season_movies;
@@ -116,19 +112,18 @@ pub fn from_title_projected(
         .map(ReleaseNumberingValue::from_domain);
     let search_languages = options.search_languages.clone();
     let search_aliases = options.search_aliases.clone();
-    let (library_numbering, community_layout_available, library_layout_applied) =
-        if title.facet == MediaFacet::Movie {
-            (None, false, false)
-        } else {
-            (
-                options
-                    .library_numbering
-                    .map(LibraryNumberingValue::from_domain),
-                options.community_layout_available,
-                options.effective_library_numbering() == scryer_domain::LibraryNumbering::Community
-                    && options.library_layout_applied,
-            )
-        };
+    let (library_numbering, community_layout_available, library_layout_applied) = if !has_episodes {
+        (None, false, false)
+    } else {
+        (
+            options
+                .library_numbering
+                .map(LibraryNumberingValue::from_domain),
+            options.community_layout_available,
+            options.effective_library_numbering() == scryer_domain::LibraryNumbering::Community
+                && options.library_layout_applied,
+        )
+    };
     let anime_facts = title.anime_facts.clone();
     let poster_upstream = title.poster_source_url.as_deref().or(title
         .poster_url
@@ -1032,7 +1027,8 @@ pub fn from_calendar_episode(
     let media_availability = availability
         .map(from_episode_media_availability)
         .unwrap_or_else(|| fallback_episode_media_availability(ep.monitored));
-    let is_movie = ep.title_facet == "movie";
+    let is_movie = scryer_application::facet_definition_by_id(&ep.title_facet)
+        .is_some_and(|definition| !definition.has_episodes);
     let image_url = app.media_image_url(
         ep.image_url.as_deref(),
         Some(if is_movie {

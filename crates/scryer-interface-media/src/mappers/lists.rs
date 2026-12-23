@@ -411,35 +411,36 @@ fn filter_from_input(input: ListFilterInput) -> Result<ListFilter, AppError> {
                 })?
                 .into_domain();
             let selected = values();
-            if selected.len() != 1 || facet == MediaFacet::Movie {
+            let definition = scryer_application::facet_definition(&facet);
+            if selected.len() != 1 || !definition.has_episodes {
                 return Err(AppError::validation_refused(
                     scryer_interface_core::refusal::INTERFACE_LIST_EPISODE_POLICY_INVALID,
                     "episode policies need one value and a series or anime facet",
                 ));
             }
-            match (input.kind, facet.clone(), selected[0].as_str()) {
-                (ListFilterKindValue::MonitorSpecials, _, "true" | "false") => {
+            match (input.kind, selected[0].as_str()) {
+                (ListFilterKindValue::MonitorSpecials, "true" | "false") => {
                     ListFilter::MonitorSpecials {
                         facet,
                         enabled: selected[0] == "true",
                     }
                 }
-                (
-                    ListFilterKindValue::FillerPolicy,
-                    MediaFacet::Anime,
-                    "DOWNLOAD_ALL" | "SKIP_FILLER",
-                ) => ListFilter::FillerPolicy {
-                    facet,
-                    skip: selected[0] == "SKIP_FILLER",
-                },
-                (
-                    ListFilterKindValue::RecapPolicy,
-                    MediaFacet::Anime,
-                    "DOWNLOAD_ALL" | "SKIP_RECAP",
-                ) => ListFilter::RecapPolicy {
-                    facet,
-                    skip: selected[0] == "SKIP_RECAP",
-                },
+                (ListFilterKindValue::FillerPolicy, "DOWNLOAD_ALL" | "SKIP_FILLER")
+                    if definition.has_filler_policies =>
+                {
+                    ListFilter::FillerPolicy {
+                        facet,
+                        skip: selected[0] == "SKIP_FILLER",
+                    }
+                }
+                (ListFilterKindValue::RecapPolicy, "DOWNLOAD_ALL" | "SKIP_RECAP")
+                    if definition.has_filler_policies =>
+                {
+                    ListFilter::RecapPolicy {
+                        facet,
+                        skip: selected[0] == "SKIP_RECAP",
+                    }
+                }
                 _ => {
                     return Err(AppError::validation_refused(
                         scryer_interface_core::refusal::INTERFACE_LIST_EPISODE_POLICY_INVALID,
