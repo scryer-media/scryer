@@ -7,11 +7,12 @@ use scryer_infrastructure_metadata::discovery::store::DiscoveryStore;
 
 const PUBLIC_RUN_ID: &str = "dismissal-public-run";
 const FIRST_FILM: &str = "tmdb:movie:7001";
-const SECOND_FILM: &str = "tmdb:movie:7002";
+/// More films, so the rail stays long enough to show without the first.
+const OTHER_FILMS: std::ops::Range<i32> = 7100..7120;
 const A_SERIES: &str = "tvdb:series:7003";
 
 /// A test context whose app reads discovery and dismissals from the real
-/// SQLite store, with two public films and a series.
+/// SQLite store, with a public rail of films and a series.
 async fn dismissal_context() -> TestContext {
     let mut ctx = TestContext::new().await;
     let store = DiscoveryStore::new(ctx.db.datastore());
@@ -47,7 +48,7 @@ async fn seed_public_feed(store: &DiscoveryStore) {
             smg_status: Some("complete".to_string()),
             discovery_index_watermark: None,
             page_count: None,
-            item_count: Some(3),
+            item_count: Some(22),
             facet_count: Some(0),
             acknowledged_at: None,
             error_text: None,
@@ -75,15 +76,17 @@ async fn seed_public_feed(store: &DiscoveryStore) {
         )
         .await
         .expect("seed section");
+    let mut items = vec![
+        public_item(FIRST_FILM, "movie", 0),
+        public_item(A_SERIES, "series", 1),
+    ];
+    items.extend(
+        OTHER_FILMS
+            .zip(2..)
+            .map(|(id, index)| public_item(&format!("tmdb:movie:{id}"), "movie", index)),
+    );
     store
-        .replace_discovery_items(
-            PUBLIC_RUN_ID,
-            &[
-                public_item(FIRST_FILM, "movie", 0),
-                public_item(SECOND_FILM, "movie", 1),
-                public_item(A_SERIES, "series", 2),
-            ],
-        )
+        .replace_discovery_items(PUBLIC_RUN_ID, &items)
         .await
         .expect("seed items");
     store
@@ -112,7 +115,7 @@ fn public_item(target_key: &str, kind: &str, sort_index: i32) -> DiscoveryItemRe
         "resolved": true,
         "display_title": format!("Synthetic Title {sort_index}"),
         "sort_title": format!("Synthetic Title {sort_index}"),
-        "year": 2020 + sort_index,
+        "year": 2000 + sort_index,
         "poster_url": format!("https://images.example.test/{sort_index}.jpg"),
         "canonical_tags": [],
         "is_adult": false,
@@ -179,17 +182,31 @@ async fn film_viewer(ctx: &TestContext, username: &str) -> User {
     user
 }
 
-async fn public_rail(ctx: &TestContext, viewer: &User) -> Value {
+/// Every title the viewer's home shows, featured one included.
+async fn shown_on_home(ctx: &TestContext, viewer: &User) -> Vec<String> {
     let body = schema_exec(
         ctx,
         "{ discoveryHomeCards(input: { includePersonalized: false }) {
+            heroItem { targetKey }
             publicSections { items { targetKey } }
         } }",
         Some(viewer.clone()),
     )
     .await;
     assert_no_errors(&body);
-    body["data"]["discoveryHomeCards"]["publicSections"][0]["items"].clone()
+    let home = &body["data"]["discoveryHomeCards"];
+    let sections = home["publicSections"].as_array().expect("public sections");
+    assert!(!sections.is_empty(), "the rail is long enough to show");
+    let mut keys = sections
+        .iter()
+        .flat_map(|section| section["items"].as_array().expect("items"))
+        .chain([&home["heroItem"]])
+        .filter_map(|item| item["targetKey"].as_str())
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    keys.sort();
+    keys.dedup();
+    keys
 }
 
 async fn dismissed_list(ctx: &TestContext, viewer: &User) -> Value {
@@ -210,8 +227,8 @@ async fn graphql_dismissals_belong_to_the_signed_in_user() {
     let ctx = dismissal_context().await;
     let viewer = film_viewer(&ctx, "dismissal-viewer").await;
     let other = film_viewer(&ctx, "dismissal-other").await;
-    let both = json!([{ "targetKey": FIRST_FILM }, { "targetKey": SECOND_FILM }]);
-    assert_eq!(public_rail(&ctx, &viewer).await, both);
+    let everything = shown_on_home(&ctx, &viewer).await;
+    assert!(everything.iter().any(|key| key == FIRST_FILM));
 
     let body = schema_exec(
         &ctx,
@@ -226,9 +243,11 @@ async fn graphql_dismissals_belong_to_the_signed_in_user() {
         body["data"]["dismissMyDiscoveryItems"],
         json!({ "dismissedTargetKeys": [FIRST_FILM], "unknownTargetKeys": [] })
     );
-    assert_eq!(
-        public_rail(&ctx, &viewer).await,
-        json!([{ "targetKey": SECOND_FILM }])
+    assert!(
+        !shown_on_home(&ctx, &viewer)
+            .await
+            .iter()
+            .any(|key| key == FIRST_FILM)
     );
     assert_eq!(
         dismissed_list(&ctx, &viewer).await,
@@ -236,13 +255,13 @@ async fn graphql_dismissals_belong_to_the_signed_in_user() {
             "targetKey": FIRST_FILM,
             "facet": "MOVIE",
             "displayTitle": "Synthetic Title 0",
-            "year": 2020,
+            "year": 2000,
         }] })
     );
 
     // Another user keeps the title, sees an empty list, and cannot restore
     // what is not theirs.
-    assert_eq!(public_rail(&ctx, &other).await, both);
+    assert_eq!(shown_on_home(&ctx, &other).await, everything);
     assert_eq!(
         dismissed_list(&ctx, &other).await,
         json!({ "totalCount": 0, "items": [] })
@@ -267,7 +286,7 @@ async fn graphql_dismissals_belong_to_the_signed_in_user() {
         body["data"]["restoreMyDiscoveryItems"]["restoredCount"], 1,
         "{body}"
     );
-    assert_eq!(public_rail(&ctx, &viewer).await, both);
+    assert_eq!(shown_on_home(&ctx, &viewer).await, everything);
 }
 
 #[tokio::test]
