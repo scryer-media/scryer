@@ -1007,7 +1007,7 @@ export function MobileSearchOverlay({
           {!loading && hiddenItemCount > 0 ? (
             <button
               type="button"
-              className="text-xs font-medium text-[var(--scry-accent-ring)]"
+              className="touch-target text-xs font-medium text-[var(--scry-accent-ring)]"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 setActiveFilters([facet]);
@@ -1131,7 +1131,7 @@ export function MobileSearchOverlay({
           ) : null}
           <kbd
             aria-hidden="true"
-            className="flex h-[30px] flex-none items-center rounded-[7px] border border-[var(--scry-kbdbd)] bg-[var(--scry-kbdbg)] px-2 text-[11px] font-medium leading-none text-[var(--scry-faint2)]"
+            className="flex h-[30px] flex-none items-center rounded-[7px] border border-[var(--scry-kbdbd)] max-sm:hidden no-hover:hidden bg-[var(--scry-kbdbg)] px-2 text-[11px] font-medium leading-none text-[var(--scry-faint2)]"
           >
             ESC
           </kbd>
@@ -1149,7 +1149,7 @@ export function MobileSearchOverlay({
 
         <div
           data-slot="mobile-global-search-tabs"
-          className="flex flex-wrap gap-x-1 gap-y-1 border-b border-[var(--scry-border)] px-[14px] py-2"
+          className="flex flex-wrap gap-x-1 gap-y-1 border-b border-[var(--scry-border)] px-[14px] py-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:py-0 max-sm:[scrollbar-width:none] max-sm:[&>button]:min-h-11 max-sm:[&>button]:shrink-0"
           role="group"
           aria-label={t("search.title")}
         >
@@ -1200,7 +1200,7 @@ export function MobileSearchOverlay({
                       {!catalogSearchLoading && hiddenCatalogResultCount > 0 ? (
                         <button
                           type="button"
-                          className="text-xs font-medium text-[var(--scry-accent-ring)]"
+                          className="touch-target text-xs font-medium text-[var(--scry-accent-ring)]"
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => {
                             setActiveFilters(["library"]);
