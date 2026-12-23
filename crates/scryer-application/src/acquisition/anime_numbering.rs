@@ -1958,7 +1958,7 @@ pub(crate) fn apply_scene_season_name(
     scene_names: &[(String, u32)],
     parsed: &mut crate::ParsedReleaseMetadata,
 ) -> bool {
-    if title.facet != scryer_domain::MediaFacet::Anime || scene_names.is_empty() {
+    if !crate::facet_definition(&title.facet).uses_absolute_numbering || scene_names.is_empty() {
         return false;
     }
     let Some(episode) = parsed.episode.as_ref() else {

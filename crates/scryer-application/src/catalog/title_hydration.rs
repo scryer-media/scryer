@@ -558,11 +558,9 @@ async fn title_hydration_loop(
                 (due_title.attempt_count, due_title.title.facet.clone()),
             );
             let requested_movie_ref = movie_title_ref(&due_title.title);
-            let hydratable = match due_title.title.facet {
-                MediaFacet::Movie => requested_movie_ref.is_some(),
-                MediaFacet::Series | MediaFacet::Anime => {
-                    series_title_ref(&due_title.title).is_some()
-                }
+            let hydratable = match crate::facet_definition(&due_title.title.facet).metadata_entity {
+                crate::MetadataEntity::Movie => requested_movie_ref.is_some(),
+                crate::MetadataEntity::Series => series_title_ref(&due_title.title).is_some(),
             };
             if !hydratable {
                 warn!(

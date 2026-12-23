@@ -482,7 +482,7 @@ impl AppUseCase {
         title: &Title,
         title_files: &[TitleMediaFile],
     ) -> AppResult<Vec<LifecycleSubject>> {
-        if title.facet == scryer_domain::MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             return Ok((kind == Scope::Title)
                 .then(|| LifecycleSubject {
                     kind,
@@ -550,7 +550,7 @@ impl AppUseCase {
     ) -> HashMap<String, Arc<LifecycleTitleEpisodeInventory>> {
         let shows: Vec<&Title> = titles
             .iter()
-            .filter(|title| title.facet != scryer_domain::MediaFacet::Movie)
+            .filter(|title| crate::facet_definition(&title.facet).has_episodes)
             .collect();
         let mut inventories = HashMap::new();
         if shows.is_empty() {
@@ -778,7 +778,7 @@ impl AppUseCase {
         title: &Title,
     ) -> AppResult<LifecycleSubject> {
         let kind = subject_coordinates_kind(kind, subject_id)?;
-        let subjects = if title.facet == scryer_domain::MediaFacet::Movie {
+        let subjects = if !crate::facet_definition(&title.facet).has_episodes {
             self.lifecycle_subjects_for_title(kind, title, &[]).await?
         } else {
             let inventory = self
@@ -842,7 +842,7 @@ impl AppUseCase {
         Option<(LifecycleSubject, Option<AppResult<LifecycleSubject>>)>,
     )> {
         let scope = subject_coordinates_kind(kind, subject_id)?;
-        if title.facet == scryer_domain::MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             // A movie's only subject is its title, read without an inventory.
             let subject = self
                 .lifecycle_resolve_subject(kind, subject_id, title, files)
@@ -906,7 +906,7 @@ impl AppUseCase {
         title: &Title,
     ) -> AppResult<LifecycleSubject> {
         let kind = subject_coordinates_kind(kind, subject_id)?;
-        let subjects = if title.facet == scryer_domain::MediaFacet::Movie {
+        let subjects = if !crate::facet_definition(&title.facet).has_episodes {
             self.lifecycle_subjects_for_title(kind, title, &[]).await?
         } else {
             let collections = self
@@ -949,7 +949,7 @@ impl AppUseCase {
         title_files: &[TitleMediaFile],
         inventories: &mut LifecycleListingInventories,
     ) -> AppResult<Vec<LifecycleListingSubject>> {
-        let subjects = if title.facet == scryer_domain::MediaFacet::Movie {
+        let subjects = if !crate::facet_definition(&title.facet).has_episodes {
             self.lifecycle_subjects_for_title(kind, title, title_files)
                 .await?
         } else {
@@ -1328,7 +1328,7 @@ fn subjects_from_episode_inventory(
             "lifecycle episode inventory title mismatch".into(),
         ));
     }
-    if title.facet == scryer_domain::MediaFacet::Movie {
+    if !crate::facet_definition(&title.facet).has_episodes {
         return Err(AppError::validation_refused(
             crate::error_reasons::lifecycle::MOVIE_HAS_NO_EPISODES,
             "movie titles do not have an episode inventory",

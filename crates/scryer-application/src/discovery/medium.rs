@@ -159,7 +159,7 @@ pub(super) fn discovery_medium_from_genres<'a>(
     facet: &MediaFacet,
     genres: impl Iterator<Item = &'a str>,
 ) -> DiscoveryMedium {
-    if *facet == MediaFacet::Anime {
+    if crate::facet_definition(facet).has_anime_entries {
         return DiscoveryMedium::Anime;
     }
     let mut medium = DiscoveryMedium::LiveAction;

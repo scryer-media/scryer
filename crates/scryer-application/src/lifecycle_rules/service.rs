@@ -1095,7 +1095,7 @@ impl AppUseCase {
             )
             .await;
         for title in &titles {
-            if title.facet != MediaFacet::Movie
+            if crate::facet_definition(&title.facet).has_episodes
                 && !episode_inventories_by_title.contains_key(&title.id)
             {
                 episode_inventories_by_title.insert(
@@ -1227,7 +1227,7 @@ impl AppUseCase {
                 let evaluation_files = evaluation.files_of(files);
                 let files = evaluation_files.as_ref();
                 let mut subjects = Vec::new();
-                if title.facet == MediaFacet::Movie {
+                if !crate::facet_definition(&title.facet).has_episodes {
                     if evaluates_titles {
                         subjects = self
                             .lifecycle_subjects_for_title(

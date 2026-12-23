@@ -1706,6 +1706,27 @@ mod tests {
     }
 
     #[test]
+    fn manual_import_is_offered_the_way_the_facet_takes_files() {
+        for (facet, interactive, direct) in [
+            (Some("movie"), false, true),
+            (Some(" Movie "), false, true),
+            (Some("series"), true, false),
+            (Some(" ANIME "), true, false),
+            (Some("tv"), false, false),
+            (Some(""), false, false),
+            (None, false, false),
+        ] {
+            let mut blocked = item("job-facet", DownloadQueueState::Completed);
+            blocked.title_id = Some("title-1".to_string());
+            blocked.facet = facet.map(str::to_string);
+            blocked.tracked_state = Some(TrackedDownloadState::ImportBlocked);
+            let actions = derive_download_queue_import_actions(&blocked);
+            assert_eq!(actions.manual_import_interactive, interactive, "{facet:?}");
+            assert_eq!(actions.manual_import_direct, direct, "{facet:?}");
+        }
+    }
+
+    #[test]
     fn import_actions_follow_the_state_the_download_is_actually_in() {
         // A blocked series download offers the mapping dialog, plus the
         // tracked-state actions the activity row has always shown.

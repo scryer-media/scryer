@@ -1,11 +1,17 @@
-const MANAGED_INDEXER_SCOPE_IDS: &[&str] = &["movie", "series", "anime"];
+/// The routing scopes a managed indexer's categories are kept under, one per
+/// facet.
+fn managed_indexer_scope_ids() -> impl Iterator<Item = &'static str> {
+    crate::facet_definitions()
+        .iter()
+        .map(|definition| definition.id)
+}
 fn normalize_managed_child_routing_scopes(
     scopes: Vec<ManagedIndexerRoutingScope>,
 ) -> AppResult<HashMap<String, Vec<String>>> {
     let mut routing_by_scope = HashMap::new();
     for scope in scopes {
         let scope_id = scope.scope_id.trim().to_ascii_lowercase();
-        if !MANAGED_INDEXER_SCOPE_IDS.contains(&scope_id.as_str()) {
+        if !managed_indexer_scope_ids().any(|id| id == scope_id) {
             return Err(AppError::validation_refused(
                 crate::error_reasons::integration::MANAGED_CHILD_ROUTING_SCOPE_UNSUPPORTED,
                 format!(
@@ -32,15 +38,15 @@ fn apply_managed_child_routing(
     indexer_id: &str,
     desired_scopes: &HashMap<String, Vec<String>>,
 ) {
-    for scope_id in MANAGED_INDEXER_SCOPE_IDS {
-        let Some(categories) = desired_scopes.get(*scope_id).cloned() else {
-            if let Some(entries) = routing_by_scope.get_mut(*scope_id) {
+    for scope_id in managed_indexer_scope_ids() {
+        let Some(categories) = desired_scopes.get(scope_id).cloned() else {
+            if let Some(entries) = routing_by_scope.get_mut(scope_id) {
                 entries.retain(|entry| entry.indexer_id != indexer_id || !entry.enabled);
             }
             continue;
         };
         upsert_indexer_routing_entry(
-            routing_by_scope.entry((*scope_id).to_string()).or_default(),
+            routing_by_scope.entry(scope_id.to_string()).or_default(),
             indexer_id,
             categories,
         );
@@ -50,8 +56,8 @@ fn remove_indexer_routing_entries(
     routing_by_scope: &mut HashMap<String, Vec<IndexerRoutingSettingsEntry>>,
     indexer_id: &str,
 ) {
-    for scope_id in MANAGED_INDEXER_SCOPE_IDS {
-        if let Some(entries) = routing_by_scope.get_mut(*scope_id) {
+    for scope_id in managed_indexer_scope_ids() {
+        if let Some(entries) = routing_by_scope.get_mut(scope_id) {
             entries.retain(|entry| entry.indexer_id != indexer_id);
         }
     }

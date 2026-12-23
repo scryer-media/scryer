@@ -361,12 +361,11 @@ fn hidden_subsystems_from_stored(stored: &[String]) -> Vec<Subsystem> {
     )
 }
 
-const FACET_ORDER: [MediaFacet; 3] = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
-
 /// Facets in facet order without duplicates.
 fn normalize_disabled_facets(facets: &[MediaFacet]) -> Vec<MediaFacet> {
-    FACET_ORDER
+    crate::facet_definitions()
         .iter()
+        .map(|definition| &definition.facet)
         .filter(|facet| facets.contains(facet))
         .cloned()
         .collect()
@@ -380,7 +379,7 @@ fn normalize_disabled_facets(facets: &[MediaFacet]) -> Vec<MediaFacet> {
 fn episode_facet_turned_on(before: &[MediaFacet], after: &[MediaFacet]) -> bool {
     before
         .iter()
-        .any(|facet| matches!(facet, MediaFacet::Series | MediaFacet::Anime) && !after.contains(facet))
+        .any(|facet| crate::facet_definition(facet).has_episodes && !after.contains(facet))
 }
 
 fn disabled_facets_from_stored(stored: &[String]) -> Vec<MediaFacet> {
@@ -390,7 +389,7 @@ fn disabled_facets_from_stored(stored: &[String]) -> Vec<MediaFacet> {
             .filter_map(|value| MediaFacet::parse(value))
             .collect::<Vec<_>>(),
     );
-    if facets.len() >= FACET_ORDER.len() {
+    if facets.len() >= crate::facet_definitions().len() {
         Vec::new()
     } else {
         facets
@@ -710,7 +709,7 @@ impl AppUseCase {
             .map(normalize_disabled_facets);
         if disabled_facets_update
             .as_ref()
-            .is_some_and(|facets| facets.len() >= FACET_ORDER.len())
+            .is_some_and(|facets| facets.len() >= crate::facet_definitions().len())
         {
             return Err(AppError::validation_refused(
                 crate::error_reasons::settings::ALL_FACETS_DISABLED,

@@ -523,7 +523,7 @@ export const RootHeader = React.memo(function RootHeader({
     ) => {
       // The panel stays open so a second title can go straight in; the success
       // toast owns the jump to the one that was just added.
-      const selectedLibrary = librariesByFacet[facet].find(
+      const selectedLibrary = (librariesByFacet[facet] ?? []).find(
         (library) => library.id === options.libraryId,
       );
       const view = viewFromFacet(facet);
@@ -1117,8 +1117,8 @@ export const RootHeader = React.memo(function RootHeader({
       const presentation = buildCatalogResultPresentation({
         title,
         libraryMembers: catalogLibraryMembers,
-        manageableLibraries: librariesByFacet[facet],
-        requestableLibraries: requestableLibrariesByFacet[facet],
+        manageableLibraries: librariesByFacet[facet] ?? [],
+        requestableLibraries: requestableLibrariesByFacet[facet] ?? [],
         canAdd: catalogQualityProfileOptions.length > 0,
       });
       const searchItem = presentation.action
@@ -1317,7 +1317,7 @@ export const RootHeader = React.memo(function RootHeader({
       return items.map((result) => {
         const requestPresentation = buildMetadataResultRequestPresentation(
           result,
-          requestableLibrariesByFacet[facet],
+          requestableLibrariesByFacet[facet] ?? [],
         );
         const {
           actionTitle,
@@ -1329,8 +1329,8 @@ export const RootHeader = React.memo(function RootHeader({
           isInCatalog: isMetadataSearchResultInCatalog(facet, result),
           canAdd:
             catalogQualityProfileOptions.length > 0 &&
-            (librariesByFacet[facet].length > 0 ||
-              rootFoldersByFacet[facet].some((rootFolder) =>
+            ((librariesByFacet[facet] ?? []).length > 0 ||
+              (rootFoldersByFacet[facet] ?? []).some((rootFolder) =>
                 Boolean(rootFolder.path.trim()),
               )),
           canRequest: requestPresentation.requestableLibraries.length > 0,

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { discoveryItemFacet } from "../utils/discovery-actions.ts";
+import { FACET_REGISTRY } from "./registry.ts";
 import {
   catalogRedirectView,
   combineHiddenFacets,
@@ -185,4 +186,7 @@ test("an unknown or hidden catalog opens the first visible one instead", () => {
   assert.equal(catalogRedirectView("anime", ANIME_HIDDEN), "movies");
   assert.equal(catalogRedirectView("music", NO_HIDDEN_FACETS), "movies");
   assert.equal(catalogRedirectView("music", moviesHidden), "series");
+  // Nothing visible to open: the shell shows its empty state.
+  const allHidden = new Set(FACET_REGISTRY.map((facet) => facet.id));
+  assert.equal(catalogRedirectView("music", allHidden), null);
 });

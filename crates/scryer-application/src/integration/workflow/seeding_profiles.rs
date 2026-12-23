@@ -2,10 +2,6 @@
 // resolver consumes. Resolution precedence itself lives with the acquisition
 // pipeline, not here.
 
-/// Facet routing scopes plus every library scope, i.e. every scope id that can
-/// hold a download-client routing override.
-const GLOBAL_ROUTING_SCOPE_IDS: &[&str] = &["movie", "series", "anime"];
-
 impl AppUseCase {
     pub async fn list_seeding_profiles(
         &self,
@@ -503,9 +499,11 @@ impl AppUseCase {
             }
         }
 
-        let mut scope_ids = GLOBAL_ROUTING_SCOPE_IDS
+        // Facet routing scopes plus every library scope, i.e. every scope id
+        // that can hold a download-client routing override.
+        let mut scope_ids = crate::facet_definitions()
             .iter()
-            .map(|scope_id| (*scope_id).to_string())
+            .map(|definition| definition.id.to_string())
             .collect::<Vec<_>>();
         for library in self.services.catalog.libraries.list(None).await? {
             scope_ids.push(library.id);

@@ -759,10 +759,10 @@ export function useGlobalSearch({
 
   const isCatalogConfigReady = useCallback(
     (facet: Facet) =>
-      visibleRequestableLibrariesByFacet[facet].length > 0 ||
+      (visibleRequestableLibrariesByFacet[facet] ?? []).length > 0 ||
       (catalogQualityProfileOptions.length > 0 &&
-        (visibleLibrariesByFacet[facet].length > 0 ||
-          rootFoldersByFacet[facet].length > 0)),
+        ((visibleLibrariesByFacet[facet] ?? []).length > 0 ||
+          (rootFoldersByFacet[facet] ?? []).length > 0)),
     [
       catalogQualityProfileOptions,
       visibleLibrariesByFacet,
@@ -1068,7 +1068,7 @@ export function useGlobalSearch({
         inCatalogMerge:
           canViewCatalog && isMetadataSearchResultInAnyCatalog(result),
         result,
-        requestableLibraries: visibleRequestableLibrariesByFacet[facet],
+        requestableLibraries: visibleRequestableLibrariesByFacet[facet] ?? [],
       }),
     [
       canViewCatalog,
@@ -1251,7 +1251,7 @@ export function useGlobalSearch({
               inCatalogMerge: isMetadataResultCataloged(catalogLookup, item),
               result: item,
               requestableLibraries:
-                visibleRequestableLibrariesByFacet[queueFacet],
+                visibleRequestableLibrariesByFacet[queueFacet] ?? [],
             }),
         );
         setTvdbCandidates(matches);

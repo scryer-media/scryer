@@ -173,7 +173,7 @@ impl AppUseCase {
                     format!("title {}", file.title_id),
                 )
             })?;
-        if title.facet == scryer_domain::MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             return Ok(Vec::new());
         }
         self.services
@@ -370,7 +370,7 @@ impl AppUseCase {
                     format!("title {}", expected.title_id),
                 )
             })?;
-        if title.facet == scryer_domain::MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             return Err(AppError::validation_refused(
                 crate::error_reasons::media::EPISODE_MAPPINGS_REQUIRE_SERIES_TITLE,
                 "episode mappings require a series title",

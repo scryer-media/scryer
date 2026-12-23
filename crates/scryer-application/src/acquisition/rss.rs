@@ -1420,7 +1420,7 @@ fn decide_release_match(
         if let Some(year) = candidate.evidence.episode_release_years.iter().max() {
             latest_air_year.insert(candidate.info.title_id.as_str(), *year);
         }
-        if candidate.evidence.spelling_identity.facet == scryer_domain::MediaFacet::Movie.as_str() {
+        if !crate::acquisition_release_search::evidence_has_episodes(&candidate.evidence) {
             movie_ids.insert(candidate.info.title_id.as_str());
         }
         // The target-biased parse supplies year/projection semantics (it knows
@@ -1459,12 +1459,12 @@ fn decide_release_match(
         let mut year_tolerated = false;
         // A year range in the name that covers
         // a series' catalog year is that year (`Медный фонарь (2017-2024)`).
-        let range_covers = candidate.evidence.spelling_identity.facet
-            != scryer_domain::MediaFacet::Movie.as_str()
-            && candidate.info.year.is_some_and(|title_year| {
-                crate::acquisition_release_search::name_year_range(release_title)
-                    .is_some_and(|(start, end)| start <= title_year && title_year <= end)
-            });
+        let range_covers =
+            crate::acquisition_release_search::evidence_has_episodes(&candidate.evidence)
+                && candidate.info.year.is_some_and(|title_year| {
+                    crate::acquisition_release_search::name_year_range(release_title)
+                        .is_some_and(|(start, end)| start <= title_year && title_year <= end)
+                });
         if let (Some(parsed_year), Some(title_year)) = (parsed.year, candidate.info.year)
             && parsed_year != title_year
             && !range_covers
@@ -2070,7 +2070,12 @@ fn decide_release_match(
         let anime_mark = [" ova ", " oad ", " at x ", " bs11 "]
             .iter()
             .any(|mark| release_words.contains(mark));
-        let anime = scryer_domain::MediaFacet::Anime.as_str();
+        let anime = |id: &str| {
+            facet_of
+                .get(id)
+                .and_then(|facet| crate::facet_definition_by_id(facet))
+                .is_some_and(|facet| facet.has_anime_entries)
+        };
         for (key, ids) in &titles_per_matched_key {
             let mains: Vec<&str> = ids
                 .iter()
@@ -2079,10 +2084,9 @@ fn decide_release_match(
                 .collect();
             if anime_mark
                 && mains.len() == 1
-                && facet_of.get(mains[0]).is_some_and(|facet| *facet != anime)
-                && ids.iter().any(|id| {
-                    *id != mains[0] && facet_of.get(id).is_some_and(|facet| *facet == anime)
-                })
+                && facet_of.contains_key(mains[0])
+                && !anime(mains[0])
+                && ids.iter().any(|id| *id != mains[0] && anime(id))
             {
                 continue;
             }
@@ -2263,11 +2267,14 @@ fn decide_release_match(
                     // vale 1978` against `copper vale`) does not: the bare name
                     // goes to the bare entry, as the scene names it.
                     let open = |id: &str| facts.season_fit(id, &seasons, top);
-                    let movie = MediaFacet::Movie.as_str();
                     fitting.extend(
                         candidates
                             .iter()
-                            .filter(|candidate| candidate.evidence.spelling_identity.facet != movie)
+                            .filter(|candidate| {
+                                crate::acquisition_release_search::evidence_has_episodes(
+                                    &candidate.evidence,
+                                )
+                            })
                             .filter(|candidate| {
                                 colliding_titles.contains(candidate.info.title_id.as_str())
                                     || (compact(
@@ -4489,7 +4496,7 @@ impl AppUseCase {
         };
         let asked = titles
             .iter()
-            .filter(|title| title.facet != scryer_domain::MediaFacet::Movie)
+            .filter(|title| crate::facet_definition(&title.facet).has_episodes)
             .filter_map(|title| {
                 tvdb_id_from_external_ids(&title.external_ids).and_then(|id| id.parse::<i64>().ok())
             })
@@ -4555,7 +4562,7 @@ impl AppUseCase {
         // The series' scene names, read once per title: the season each
         // season-scoped name stands for, and an anime's per-season names.
         let scene_numbering = match (
-            title.facet != scryer_domain::MediaFacet::Movie,
+            crate::facet_definition(&title.facet).has_episodes,
             tvdb_id_from_external_ids(&title.external_ids).and_then(|id| id.parse::<i64>().ok()),
         ) {
             (true, Some(tvdb)) => match pass
@@ -4602,7 +4609,7 @@ impl AppUseCase {
             .unwrap_or_default();
         let scene_season_names = scene_numbering
             .as_ref()
-            .filter(|_| title.facet == scryer_domain::MediaFacet::Anime)
+            .filter(|_| crate::facet_definition(&title.facet).uses_absolute_numbering)
             .map(crate::acquisition::match_facts::scene_season_names)
             .unwrap_or_default();
 
@@ -5414,14 +5421,15 @@ impl AppUseCase {
         // the same repository reads for every release in the feed.
         // One catalog read per scope, shared by the unmonitored-episode refusal
         // (D21) and by the queued pseudo-incumbents' D4 runtime basis (D18).
-        let (catalog_episodes, catalog_collections) = if title.facet == MediaFacet::Movie {
-            (Arc::default(), Arc::default())
-        } else {
-            (
-                reads.episodes(self).await.unwrap_or_default(),
-                reads.collections(self).await.unwrap_or_default(),
-            )
-        };
+        let (catalog_episodes, catalog_collections) =
+            if !crate::facet_definition(&title.facet).has_episodes {
+                (Arc::default(), Arc::default())
+            } else {
+                (
+                    reads.episodes(self).await.unwrap_or_default(),
+                    reads.collections(self).await.unwrap_or_default(),
+                )
+            };
         let unmonitored_episode_ids: HashSet<String> = catalog_episodes
             .iter()
             .filter(|episode| !episode.monitored)

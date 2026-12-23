@@ -325,7 +325,10 @@ fn edition_tokens(files: &[OverlayMediaFacts]) -> HashSet<String> {
 /// Whether Plex may show the title as several versions: a movie with files
 /// in two or more editions, counting "no edition" as one.
 pub(super) fn may_have_plex_versions(inputs: &PosterOverlayInputs) -> bool {
-    inputs.facet == Some(MediaFacet::Movie)
+    inputs
+        .facet
+        .as_ref()
+        .is_some_and(|facet| crate::facet_definition(facet).naming == crate::NamingFamily::Edition)
         && inputs.title_name.is_some()
         && inputs.tmdb_id.is_some()
         && edition_tokens(&inputs.files).len() >= 2

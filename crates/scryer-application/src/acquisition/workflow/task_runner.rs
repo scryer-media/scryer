@@ -5191,7 +5191,7 @@ async fn process_single_target(
     // A season-scoped walk skips it: a whole-series release answers for seasons
     // the operator never asked about.
     if target.media_type == "episode"
-        && title.facet != MediaFacet::Movie
+        && crate::facet_definition(&title.facet).has_episodes
         && session.options.season_filter.is_none()
         && let Some(target_episode) = episode.as_ref()
         && cycle.begin_title_pack(&profile_title_key(&title.id, profile_slot))

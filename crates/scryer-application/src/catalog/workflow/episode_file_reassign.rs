@@ -73,7 +73,7 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
-        if !matches!(title.facet, MediaFacet::Series | MediaFacet::Anime) {
+        if !crate::facet_definition(&title.facet).has_episodes {
             return Err(AppError::validation_refused(
                 refusal::NOT_EPISODIC_TITLE,
                 "only series and anime files can be assigned to episodes",

@@ -1133,8 +1133,8 @@ impl AppUseCase {
                 .await;
 
                 for target in chunk.iter().cloned() {
-                    match target.title.facet {
-                        MediaFacet::Movie => {
+                    match crate::facet_definition(&target.title.facet).metadata_entity {
+                        crate::MetadataEntity::Movie => {
                             let movie_ref = target
                                 .requested_movie_ref
                                 .clone()
@@ -1153,7 +1153,7 @@ impl AppUseCase {
                             };
                             movie_targets.push((target, movie_ref));
                         }
-                        MediaFacet::Series | MediaFacet::Anime => {
+                        crate::MetadataEntity::Series => {
                             let Some(series_ref) = series_hydration_ref(&target) else {
                                 self.emit_hydration_failed(
                                     &target.title,
@@ -1361,8 +1361,8 @@ impl AppUseCase {
         language: &str,
     ) -> AppResult<Title> {
         self.emit_hydration_started(&target.title).await;
-        match target.title.facet {
-            MediaFacet::Movie => {
+        match crate::facet_definition(&target.title.facet).metadata_entity {
+            crate::MetadataEntity::Movie => {
                 let movie_ref = target
                     .requested_movie_ref
                     .clone()
@@ -1392,7 +1392,7 @@ impl AppUseCase {
                     ))
                 }
             }
-            MediaFacet::Series | MediaFacet::Anime => {
+            crate::MetadataEntity::Series => {
                 let series_ref = series_hydration_ref(&target)
                     .ok_or_else(|| AppError::Repository("no tvdb external id found".to_string()))?;
                 let (series, redirects) = self
@@ -2057,7 +2057,7 @@ impl AppUseCase {
                 title.external_ids.clone(),
                 &metadata_update,
             );
-        let movie_availability_metadata_changed = title.facet == MediaFacet::Movie
+        let movie_availability_metadata_changed = crate::facet_definition(&title.facet).has_release_windows
             && (metadata_update
                 .movie_release_dates
                 .as_ref()
@@ -2100,7 +2100,7 @@ impl AppUseCase {
                 // A settings change may have queued a refresh while this
                 // request was in flight. The metadata write clears retry
                 // state, so restore it after persisting an old-market result.
-                if updated.facet == MediaFacet::Movie
+                if crate::facet_definition(&updated.facet).has_release_windows
                     && let Some(dates) = updated.movie_release_dates.as_ref()
                     && !dates.market.eq_ignore_ascii_case(
                         &self

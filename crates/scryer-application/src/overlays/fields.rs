@@ -584,9 +584,8 @@ impl OverlaySeriesStatus {
     /// anime have one: movies use some of the same words (`Planned`,
     /// `Canceled`) for their release state, which is not this field.
     pub fn resolve(facet: Option<&MediaFacet>, content_status: Option<&str>) -> Option<Self> {
-        match facet {
-            Some(MediaFacet::Series | MediaFacet::Anime) => {}
-            Some(MediaFacet::Movie) | None => return None,
+        if !crate::facet_definition(facet?).has_episodes {
+            return None;
         }
         match content_status?.trim().to_ascii_lowercase().as_str() {
             "continuing" | "returning" | "returning series" | "airing" => Some(Self::Continuing),

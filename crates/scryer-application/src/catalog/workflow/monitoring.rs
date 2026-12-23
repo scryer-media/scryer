@@ -123,7 +123,7 @@ fn title_policy_monitors_series_movie(
     monitor_selection: Option<&MonitorSelection>,
     movie_external_ids: &[ExternalId],
 ) -> bool {
-    if title.facet != MediaFacet::Anime || !title.monitored || !metadata_active {
+    if !crate::facet_definition(&title.facet).has_filler_policies || !title.monitored || !metadata_active {
         return false;
     }
     if !continuity_status.eq_ignore_ascii_case("canon") {
@@ -142,7 +142,7 @@ impl AppUseCase {
         &self,
         title: &Title,
     ) -> AppResult<()> {
-        if title.facet != MediaFacet::Anime {
+        if !crate::facet_definition(&title.facet).has_filler_policies {
             return Ok(());
         }
 
@@ -412,11 +412,12 @@ impl AppUseCase {
             .await?;
         let mut primary = HashMap::<String, Vec<Title>>::new();
         let mut imdb = HashMap::<String, Vec<Title>>::new();
-        let movie = *facet == MediaFacet::Movie;
+        let definition = crate::facet_definition(facet);
+        let movie = definition.metadata_entity == crate::MetadataEntity::Movie;
         for title in &titles {
             push_title_external_id_index(
                 &mut primary,
-                title_external_id_value(title, if movie { "tmdb" } else { "tvdb" }),
+                title_external_id_value(title, definition.primary_id_source.as_str()),
                 title,
             );
             if movie {
@@ -688,10 +689,9 @@ impl AppUseCase {
         facet: &MediaFacet,
         library_id: &str,
     ) -> AppResult<bool> {
-        let entry_kind = if *facet == MediaFacet::Movie {
-            ExternalImportMonitorSnapshotEntryKind::Movie
-        } else {
-            ExternalImportMonitorSnapshotEntryKind::Series
+        let entry_kind = match crate::facet_definition(facet).metadata_entity {
+            crate::MetadataEntity::Movie => ExternalImportMonitorSnapshotEntryKind::Movie,
+            crate::MetadataEntity::Series => ExternalImportMonitorSnapshotEntryKind::Series,
         };
         let chunks = self
             .services
@@ -1989,7 +1989,7 @@ impl AppUseCase {
         // before it carried a monitor type gets one now, and that is a change.
         let explicit_change = title.options.monitor_type != previous_monitor_type
             || (monitor_type.uses_selection() && selection_supplied);
-        if title.facet == MediaFacet::Movie || !explicit_change {
+        if !crate::facet_definition(&title.facet).has_episodes || !explicit_change {
             return Ok(title);
         }
         let _location_guard = self
@@ -2169,7 +2169,7 @@ impl AppUseCase {
         title: &Title,
         added: &MonitorSelection,
     ) -> AppResult<()> {
-        if title.facet == MediaFacet::Movie
+        if !crate::facet_definition(&title.facet).has_episodes
             || !title.options.effective_monitor_type().uses_selection()
             || added.is_empty()
         {

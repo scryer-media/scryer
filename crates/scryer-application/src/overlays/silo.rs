@@ -4,15 +4,16 @@
 //! found in Silo by building the ids from its own TMDB, TVDB and IMDb ids in
 //! Silo's order and asking which of them Silo has.
 
-use scryer_domain::MediaFacet;
-
 use super::ports::PosterOverlayInputs;
 
 /// Silo content IDs the title can have, most likely first: TMDB, IMDb, TVDB
 /// for a movie; TVDB, TMDB, IMDb for a series. This mirrors Silo's own anchor
 /// order, and the rest cover a title Silo matched through another provider.
 pub fn silo_content_ids(inputs: &PosterOverlayInputs) -> Vec<String> {
-    let movie = inputs.facet == Some(MediaFacet::Movie);
+    // A title whose facet is not known is looked for as a series.
+    let movie = inputs.facet.as_ref().is_some_and(|facet| {
+        crate::facet_definition(facet).metadata_entity == crate::MetadataEntity::Movie
+    });
     let tmdb = digits(inputs.tmdb_id.as_deref()).map(|id| ("tmdb", id));
     let tvdb = digits(inputs.tvdb_id.as_deref()).map(|id| ("tvdb", id));
     let imdb = inputs
@@ -61,6 +62,7 @@ fn digits(id: Option<&str>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use scryer_domain::MediaFacet;
 
     fn inputs(
         facet: MediaFacet,
@@ -101,6 +103,15 @@ mod tests {
         assert_eq!(
             silo_content_ids(&inputs(MediaFacet::Anime, None, Some("5005"), None)),
             ["series-tvdb-5005"]
+        );
+        // So is a title whose facet is not known.
+        let unknown = PosterOverlayInputs {
+            facet: None,
+            ..inputs(MediaFacet::Movie, Some("6006"), Some("7007"), None)
+        };
+        assert_eq!(
+            silo_content_ids(&unknown),
+            ["series-tvdb-7007", "series-tmdb-6006"]
         );
     }
 

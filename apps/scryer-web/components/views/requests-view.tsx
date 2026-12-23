@@ -93,6 +93,7 @@ import { formatAudioLanguageLabels } from "@/lib/constants/audio-languages";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
+  facetPassesToggles,
   requestCountByFacet,
   requestCountByStatus,
   requestsWithStatus,
@@ -843,7 +844,9 @@ export function RequestsView({
       !showTitleRequests
         ? []
         : mode === "admin"
-          ? statusRequests.filter((request) => adminFacetFilters[request.facet])
+          ? statusRequests.filter((request) =>
+              facetPassesToggles(adminFacetFilters, request.facet),
+            )
           : statusRequests,
     [adminFacetFilters, mode, showTitleRequests, statusRequests],
   );
@@ -865,7 +868,8 @@ export function RequestsView({
   const reportLibraries = libraries.filter(
     (library) =>
       (selectedLibraries.size === 0 || selectedLibraries.has(library.id)) &&
-      (!canFilterFacet(library.facet) || adminFacetFilters[library.facet]),
+      (!canFilterFacet(library.facet) ||
+        facetPassesToggles(adminFacetFilters, library.facet)),
   );
   const [approvalRequest, setApprovalRequest] =
     React.useState<MediaRequestRecord | null>(null);

@@ -2673,7 +2673,7 @@ impl AppUseCase {
         season: Option<&str>,
         episode: Option<&str>,
     ) -> AppResult<(Title, ResolvedReleaseSearchSubject, bool)> {
-        if season.is_some() && title.facet == MediaFacet::Movie {
+        if season.is_some() && !crate::facet_definition(&title.facet).has_episodes {
             return Err(AppError::validation_refused(
                 crate::error_reasons::catalog::MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE,
                 "movie searches cannot include season or episode".to_string(),

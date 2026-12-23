@@ -2126,7 +2126,7 @@ impl AppUseCase {
         actor: &User,
     ) -> AppResult<HashMap<String, Vec<IndexerRoutingSettingsEntry>>> {
         let mut routing_by_scope = HashMap::new();
-        for scope_id in MANAGED_INDEXER_SCOPE_IDS {
+        for scope_id in managed_indexer_scope_ids() {
             routing_by_scope.insert(
                 scope_id.to_string(),
                 self.get_indexer_routing(actor, scope_id).await?,
@@ -2141,8 +2141,8 @@ impl AppUseCase {
         actor: &User,
         mut routing_by_scope: HashMap<String, Vec<IndexerRoutingSettingsEntry>>,
     ) -> AppResult<()> {
-        for scope_id in MANAGED_INDEXER_SCOPE_IDS {
-            let Some(entries) = routing_by_scope.remove(*scope_id) else {
+        for scope_id in managed_indexer_scope_ids() {
+            let Some(entries) = routing_by_scope.remove(scope_id) else {
                 continue;
             };
             self.update_indexer_routing_without_sync_lock(actor, scope_id, entries)
