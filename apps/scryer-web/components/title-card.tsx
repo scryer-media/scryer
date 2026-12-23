@@ -212,6 +212,9 @@ function TitleCardImpl({
   // Reveal the centered action on the same hover/focus/selected cue.
   const revealClass = cn(
     "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100",
+    // With one action a tap anywhere on the card runs it, so the cue stays
+    // hidden on touch. With two, the buttons are the only way to reach them.
+    actionCount > 1 && "no-hover:opacity-100",
     selected && "opacity-100",
   );
   const actionBaseClass = cn(
@@ -223,7 +226,7 @@ function TitleCardImpl({
   // Individually interactive buttons (the rare add+request case).
   const actionButtonClass = cn(
     actionBaseClass,
-    "pointer-events-none hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:pointer-events-auto group-focus-within:pointer-events-auto",
+    "pointer-events-none hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:pointer-events-auto group-focus-within:pointer-events-auto no-hover:pointer-events-auto",
     selected && "pointer-events-auto",
   );
   const plusIconClass = compact ? "h-5 w-5" : "h-6 w-6";
@@ -259,7 +262,7 @@ function TitleCardImpl({
           className={cn(
             "absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent",
             revealBaseTextOnHover &&
-              "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100",
+              "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:opacity-100",
           )}
         />
       </div>
@@ -373,7 +376,7 @@ function TitleCardImpl({
                       onDismiss();
                     }}
                     className={cn(
-                      "pointer-events-auto flex items-center justify-center rounded-full border border-white/15 bg-[rgba(4,6,12,0.82)] text-white/80 opacity-0 transition hover:border-[var(--scry-accent)] hover:bg-[var(--scry-accent)] hover:text-primary-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:opacity-100 group-focus-within:opacity-100",
+                      "pointer-events-auto flex items-center justify-center rounded-full border border-white/15 bg-[rgba(4,6,12,0.82)] text-white/80 opacity-0 transition hover:border-[var(--scry-accent)] hover:bg-[var(--scry-accent)] hover:text-primary-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:size-9 no-hover:opacity-100",
                       compact ? "h-6 w-6" : "h-7 w-7",
                       selected && "opacity-100",
                     )}
@@ -478,7 +481,7 @@ function TitleCardImpl({
           "pointer-events-none absolute inset-x-0 bottom-0 z-10 text-center",
           compact ? "px-2.5 pb-2.5" : "px-3 pb-3.5",
           revealBaseTextOnHover &&
-            "translate-y-2 opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100",
+            "translate-y-2 opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 no-hover:translate-y-0 no-hover:opacity-100",
         )}
       >
         <p
