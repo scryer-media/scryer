@@ -1501,10 +1501,12 @@ impl AppUseCase {
             .into_iter()
             .map(|library| (library.id, library.facet))
             .collect::<HashMap<_, _>>();
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        for definition in crate::facet_definitions() {
             facets_by_library_id
-                .entry(scryer_domain::default_library_id_for_facet(&facet))
-                .or_insert(facet);
+                .entry(scryer_domain::default_library_id_for_facet(
+                    &definition.facet,
+                ))
+                .or_insert_with(|| definition.facet.clone());
         }
 
         let mut visibility = DiscoveryVisibility {

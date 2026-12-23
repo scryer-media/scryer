@@ -30,7 +30,7 @@ const BASELINE: &[(&str, usize)] = &[
     ("scryer-application/arr_compat", 1),
     ("scryer-application/catalog", 56),
     ("scryer-application/diagnostics", 1),
-    ("scryer-application/discovery", 39),
+    ("scryer-application/discovery", 23),
     ("scryer-application/events", 3),
     ("scryer-application/health", 4),
     ("scryer-application/identity", 3),

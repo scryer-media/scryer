@@ -472,13 +472,11 @@ fn discovery_watchlist_row_card_media_kinds(
         .collect()
 }
 
-fn discovery_facet_for_media_kind(media_kind: &str) -> Option<MediaFacet> {
-    match media_kind {
-        "movie" => Some(MediaFacet::Movie),
-        "series" => Some(MediaFacet::Series),
-        "anime" => Some(MediaFacet::Anime),
-        _ => None,
-    }
+pub(super) fn discovery_facet_for_media_kind(media_kind: &str) -> Option<MediaFacet> {
+    crate::facet_definitions()
+        .iter()
+        .find(|definition| definition.gateway_kind == media_kind)
+        .map(|definition| definition.facet.clone())
 }
 
 /// Target keys every pending request names, built with the same id
@@ -822,12 +820,10 @@ fn discovery_watchlist_row_card(
         section_id: Some(DISCOVERY_WATCHLIST_SECTION_ID.to_string()),
         sort_index: 0,
         target_key: target_key.to_string(),
-        target_kind: if *kind == MediaFacet::Movie {
-            "movie"
-        } else {
-            "series"
-        }
-        .to_string(),
+        target_kind: crate::facet_definition(kind)
+            .metadata_entity
+            .as_str()
+            .to_string(),
         resolved: false,
         resolved_title_id: None,
         sort_title: Some(display_title.clone()),

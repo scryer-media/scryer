@@ -651,8 +651,11 @@ impl DiscoveryRequestedVisibility {
         for request in requests {
             let mut kinds = vec![discovery_media_kind_for_facet(request.facet.clone())];
             // An anime title can arrive as a series without a content type.
-            if request.facet == MediaFacet::Anime {
-                kinds.push("series");
+            let entity = crate::facet_definition(&request.facet)
+                .metadata_entity
+                .as_str();
+            if !kinds.contains(&entity) {
+                kinds.push(entity);
             }
             for external_id in &request.external_ids {
                 for source in discovery_requested_source_aliases(&external_id.source) {

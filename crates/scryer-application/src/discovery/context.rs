@@ -482,10 +482,10 @@ pub(super) fn normalized_supported_domain_external_ids(
 }
 
 pub(super) fn discovery_resolver_kind_from_facet(facet: &MediaFacet) -> String {
-    match facet {
-        MediaFacet::Anime => "series".to_string(),
-        _ => facet.as_str().to_string(),
-    }
+    crate::facet_definition(facet)
+        .metadata_entity
+        .as_str()
+        .to_string()
 }
 
 pub(super) fn normalize_supported_external_id(

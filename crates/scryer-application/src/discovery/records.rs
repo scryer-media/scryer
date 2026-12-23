@@ -299,10 +299,7 @@ pub(super) fn title_recommendations_preferred_subject_key(
 }
 
 pub(super) fn keyed_discovery_target_key(source: &str, facet: &MediaFacet, value: &str) -> String {
-    let kind = match facet {
-        MediaFacet::Movie => "movie",
-        MediaFacet::Series | MediaFacet::Anime => "series",
-    };
+    let kind = crate::facet_definition(facet).metadata_entity.as_str();
     format!("{source}:{kind}:{value}")
 }
 
