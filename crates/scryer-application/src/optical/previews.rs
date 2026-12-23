@@ -754,7 +754,7 @@ fn read_kept_blocking(
             hook();
         }
         match Disk::process().read_blocking(&index) {
-            Ok(bytes) => serde_json::from_slice(&bytes)
+            Ok(bytes) => scryer_codec::json::from_slice(&bytes)
                 .map(|kept| Some(std::sync::Arc::new(kept)))
                 .map_err(|_| refusal::READ_INCOMPLETE),
             Err(error) if error.reason() == scryer_disk::reason::DISK_PATH_MISSING => Ok(None),
@@ -966,7 +966,7 @@ fn write_kept_blocking(
 ) -> Result<(), &'static str> {
     let written = (|| {
         let previews = ensure_previews_folder_blocking(scratch, id)?;
-        let encoded = serde_json::to_vec(&kept).map_err(|_| refusal::READ_INCOMPLETE)?;
+        let encoded = scryer_codec::json::to_vec(&kept).map_err(|_| refusal::READ_INCOMPLETE)?;
         Disk::process()
             .write_durable_blocking(
                 &previews.join(PREVIEW_INDEX_FILE),

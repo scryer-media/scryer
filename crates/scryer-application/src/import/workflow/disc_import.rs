@@ -199,7 +199,7 @@ async fn note_title_placed(
         job_id: None,
         reason_code: None,
         reason_facts_json: None,
-        result_json: serde_json::to_string(result).ok(),
+        result_json: scryer_codec::json::to_string(result).ok(),
         at: Utc::now(),
     };
     if let Err(error) = app
@@ -1554,8 +1554,8 @@ async fn complete_optical_title(
     if disc_title_placed(app, import_id, disc_title_id).await? {
         return Ok(DiscImportPlacement::Placed { released: false });
     }
-    let payload: OpticalImportPayload =
-        serde_json::from_str(&record.payload_json).map_err(|error| {
+    let payload: OpticalImportPayload = scryer_codec::json::from_str(&record.payload_json)
+        .map_err(|error| {
             AppError::Repository(format!("reading an optical import's record: {error}"))
         })?;
     let title = app
@@ -1974,7 +1974,8 @@ pub(crate) async fn finish_optical_import(app: &AppUseCase, import_id: &str) {
             return Ok(());
         }
         if !titles.iter().all(|title| title.state.is_ended()) {
-            if let Ok(payload) = serde_json::from_str::<OpticalImportPayload>(&record.payload_json)
+            if let Ok(payload) =
+                scryer_codec::json::from_str::<OpticalImportPayload>(&record.payload_json)
             {
                 app.announce_optical_import(&payload.optical_import_id)
                     .await;
@@ -2003,8 +2004,8 @@ pub(crate) async fn finish_optical_import(app: &AppUseCase, import_id: &str) {
             app.refresh_import_record_queue_snapshot(import_id).await;
             let _ = app.runtime.events.import_history_broadcast.send(());
         }
-        let payload: OpticalImportPayload =
-            serde_json::from_str(&record.payload_json).map_err(|error| {
+        let payload: OpticalImportPayload = scryer_codec::json::from_str(&record.payload_json)
+            .map_err(|error| {
                 AppError::Repository(format!("reading an optical import's record: {error}"))
             })?;
         let optical_id = payload.optical_import_id;

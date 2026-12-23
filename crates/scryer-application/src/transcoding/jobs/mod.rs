@@ -876,8 +876,8 @@ impl OpticalRead {
     }
 
     /// Decode a stored read; the resource is derived from its drive.
-    pub fn from_stored(json: &str) -> Result<Self, serde_json::Error> {
-        let mut read: Self = serde_json::from_str(json)?;
+    pub fn from_stored(json: &str) -> Result<Self, scryer_codec::json::JsonError> {
+        let mut read: Self = scryer_codec::json::from_str(json)?;
         read.resource = format!("drive:{}", read.drive_id);
         Ok(read)
     }

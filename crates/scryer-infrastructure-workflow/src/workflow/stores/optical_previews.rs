@@ -33,7 +33,7 @@ fn invalid(field: &str) -> AppError {
 
 fn decode(row: &SqlRow) -> AppResult<OpticalPreviewRecord> {
     let request: OpticalPreviewRequest =
-        serde_json::from_str(&row.text("request_json")?).map_err(|_| invalid("request"))?;
+        scryer_codec::json::from_str(&row.text("request_json")?).map_err(|_| invalid("request"))?;
     Ok(OpticalPreviewRecord {
         job_id: row.text("job_id")?,
         optical_import_id: row.text("optical_import_id")?,
@@ -53,7 +53,8 @@ fn limit(bound: usize) -> SqlArg {
 }
 
 pub(super) async fn insert(db: &StoreDatastore, preview: &OpticalPreviewRecord) -> AppResult<()> {
-    let request = serde_json::to_string(&preview.request).map_err(|_| invalid("request"))?;
+    let request =
+        scryer_codec::json::to_string(&preview.request).map_err(|_| invalid("request"))?;
     SqlRuntime::execute_write(
         db,
         "insert_optical_preview",

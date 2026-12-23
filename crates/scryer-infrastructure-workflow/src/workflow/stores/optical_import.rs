@@ -921,12 +921,12 @@ pub(super) async fn note_read_report(
     delivered: bool,
     at: chrono::DateTime<chrono::Utc>,
 ) -> AppResult<bool> {
-    let tried = serde_json::to_string(&report.tried)
+    let tried = scryer_codec::json::to_string(&report.tried)
         .map_err(|error| AppError::Repository(format!("encoding readers tried: {error}")))?;
     let cause = report
         .cause
         .as_ref()
-        .map(serde_json::to_string)
+        .map(scryer_codec::json::to_string)
         .transpose()
         .map_err(|error| AppError::Repository(format!("encoding a read's cause: {error}")))?;
     let over_earlier = vec![
@@ -1310,7 +1310,7 @@ pub(super) async fn finish(db: &StoreDatastore, row: &OpticalImport) -> AppResul
                 "Disc selection exceeds the 1 MiB limit.",
             ));
         }
-        serde_json::from_str::<serde::de::IgnoredAny>(selection)
+        scryer_codec::json::from_str::<serde::de::IgnoredAny>(selection)
             .map_err(|_| invalid("selection"))?;
     }
     let changed = SqlRuntime::execute_write(
@@ -1611,7 +1611,7 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
         read_detail: row.opt_text("read_detail")?,
         read_cause: row
             .opt_text("read_cause_json")?
-            .map(|cause| serde_json::from_str(&cause).map_err(|_| invalid("read cause")))
+            .map(|cause| scryer_codec::json::from_str(&cause).map_err(|_| invalid("read cause")))
             .transpose()?,
         hashes_unverified: row.bool("hashes_unverified")?,
         total_bytes: bytes("total_bytes")?,

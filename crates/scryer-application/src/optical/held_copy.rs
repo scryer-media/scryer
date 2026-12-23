@@ -21,7 +21,7 @@ pub(crate) fn keep_blocking(
 ) -> Result<(), &'static str> {
     let folder = folder::import_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
     folder::create_parents_blocking(&folder, [HELD_FILE])?;
-    let encoded = serde_json::to_vec(held).map_err(|_| refusal::READ_INCOMPLETE)?;
+    let encoded = scryer_codec::json::to_vec(held).map_err(|_| refusal::READ_INCOMPLETE)?;
     Disk::process()
         .write_durable_blocking(
             &folder.join(HELD_FILE),
@@ -40,7 +40,7 @@ pub(crate) fn read_blocking(scratch: &Path, id: &str) -> Result<OpticalHeldCopy,
     Disk::process()
         .read_blocking(&file)
         .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .and_then(|bytes| scryer_codec::json::from_slice(&bytes).ok())
         .ok_or(refusal::READ_INCOMPLETE)
 }
 

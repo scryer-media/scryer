@@ -76,7 +76,9 @@ fn insert_args(title: &DiscImportTitle) -> AppResult<Vec<SqlArg>> {
     Ok(vec![
         SqlArg::Text(title.import_id.clone()),
         SqlArg::Text(title.disc_title_id.clone()),
-        SqlArg::Text(serde_json::to_string(&title.episode_ids).map_err(|_| invalid("episodes"))?),
+        SqlArg::Text(
+            scryer_codec::json::to_string(&title.episode_ids).map_err(|_| invalid("episodes"))?,
+        ),
         SqlArg::OptText(title.job_id.clone()),
         SqlArg::Text(title.state.as_str().to_owned()),
         SqlArg::OptText(title.reason_code.clone()),
@@ -517,7 +519,7 @@ fn decode(row: SqlRow) -> AppResult<DiscImportTitle> {
     Ok(DiscImportTitle {
         import_id: row.text("import_id")?,
         disc_title_id: row.text("disc_title_id")?,
-        episode_ids: serde_json::from_str(&row.text("episode_ids_json")?)
+        episode_ids: scryer_codec::json::from_str(&row.text("episode_ids_json")?)
             .map_err(|_| invalid("episodes"))?,
         job_id: row.opt_text("job_id")?,
         state: DiscImportTitleState::parse(&state).ok_or_else(|| invalid("state"))?,

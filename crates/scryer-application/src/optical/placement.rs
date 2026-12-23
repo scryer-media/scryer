@@ -107,7 +107,7 @@ impl AppUseCase {
             source_ref: row.id.clone(),
             import_type: ImportType::OpticalDisc,
             status: ImportStatus::Running,
-            payload_json: serde_json::to_string(&payload).map_err(|error| {
+            payload_json: scryer_codec::json::to_string(&payload).map_err(|error| {
                 AppError::Repository(format!("writing an optical import's record: {error}"))
             })?,
             result_json: None,
@@ -544,8 +544,8 @@ impl AppUseCase {
         let Some(record) = imports.get_import_by_id(&import_id).await? else {
             return Ok(());
         };
-        let payload: OpticalImportPayload =
-            serde_json::from_str(&record.payload_json).map_err(|error| {
+        let payload: OpticalImportPayload = scryer_codec::json::from_str(&record.payload_json)
+            .map_err(|error| {
                 AppError::Repository(format!("reading an optical import's record: {error}"))
             })?;
         let Some(scratch) = self.transcode_scratch().map(std::path::Path::to_path_buf) else {

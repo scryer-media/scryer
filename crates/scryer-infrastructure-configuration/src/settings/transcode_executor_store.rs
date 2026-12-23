@@ -333,7 +333,7 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
             };
             let windows = row
                 .opt_text("windows_json")?
-                .and_then(|json| serde_json::from_str(&json).ok());
+                .and_then(|json| scryer_codec::json::from_str(&json).ok());
             schedules.push((
                 executor,
                 WorkerSchedule::from_stored(&row.text("mode")?, windows),
@@ -349,7 +349,7 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
     ) -> AppResult<()> {
         let windows_json = schedule
             .own_windows()
-            .map(serde_json::to_string)
+            .map(scryer_codec::json::to_string)
             .transpose()
             .map_err(|error| AppError::Repository(error.to_string()))?;
         let executor = executor.clone();

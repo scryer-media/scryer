@@ -121,7 +121,7 @@ impl AppUseCase {
         Ok(self
             .read_setting_string_value(DISABLED_WORKERS, None)
             .await?
-            .and_then(|json| serde_json::from_str(&json).ok())
+            .and_then(|json| scryer_codec::json::from_str(&json).ok())
             .unwrap_or_default())
     }
 

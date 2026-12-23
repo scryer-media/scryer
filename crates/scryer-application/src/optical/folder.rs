@@ -231,7 +231,7 @@ pub fn store_navigation_blocking(
             })
             .collect(),
     };
-    let encoded = serde_json::to_vec(&listing).map_err(|_| refusal::READ_INCOMPLETE)?;
+    let encoded = scryer_codec::json::to_vec(&listing).map_err(|_| refusal::READ_INCOMPLETE)?;
     disk.write_durable_blocking(
         &nav.join(LISTING_FILE),
         &encoded,
@@ -248,7 +248,8 @@ pub fn read_listing_blocking(scratch: &Path, id: &str) -> Result<Listing, &'stat
     let bytes = Disk::process()
         .read_blocking(&folder.join(NAV_FOLDER).join(LISTING_FILE))
         .map_err(|_| refusal::READ_INCOMPLETE)?;
-    let listing: Listing = serde_json::from_slice(&bytes).map_err(|_| refusal::READ_INCOMPLETE)?;
+    let listing: Listing =
+        scryer_codec::json::from_slice(&bytes).map_err(|_| refusal::READ_INCOMPLETE)?;
     if listing
         .files
         .iter()

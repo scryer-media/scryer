@@ -382,7 +382,7 @@ pub fn cached_menu_blocking(
         .join(MENU_INDEX_FILE);
     previews.menus.read_through(id, || {
         match scryer_disk::Disk::process().read_blocking(&index) {
-            Ok(bytes) => serde_json::from_slice(&bytes)
+            Ok(bytes) => scryer_codec::json::from_slice(&bytes)
                 .map(|menu| Some(Arc::new(menu)))
                 .map_err(|_| refusal::READ_INCOMPLETE),
             Err(error) if error.reason() == scryer_disk::reason::DISK_PATH_MISSING => Ok(None),
@@ -403,7 +403,7 @@ pub(super) fn write_index_blocking(
     let index = menu_folder(scratch, id)
         .ok_or(refusal::IMPORT_NOT_FOUND)?
         .join(MENU_INDEX_FILE);
-    let encoded = serde_json::to_vec(&menu).map_err(|_| refusal::READ_INCOMPLETE)?;
+    let encoded = scryer_codec::json::to_vec(&menu).map_err(|_| refusal::READ_INCOMPLETE)?;
     let written = scryer_disk::Disk::process().write_durable_blocking(
         &index,
         &encoded,
@@ -745,7 +745,7 @@ pub(super) mod reading {
     /// The BLAKE3 of a menu as it was read, hashed as it is encoded.
     fn read_hash(menu: &DiscMenu) -> Option<String> {
         let mut hasher = std::io::BufWriter::new(blake3::Hasher::new());
-        serde_json::to_writer(&mut hasher, menu).ok()?;
+        scryer_codec::json::to_writer(&mut hasher, menu).ok()?;
         let hasher = hasher.into_inner().ok()?;
         Some(hasher.finalize().to_hex().to_string())
     }

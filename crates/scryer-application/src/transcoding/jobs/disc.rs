@@ -126,7 +126,7 @@ fn ycrcb_to_rgb(y: u8, cr: u8, cb: u8) -> [u8; 3] {
 impl DiscRemux {
     /// The title as bytes that name it: the same title gives the same bytes.
     pub fn identity(&self) -> Vec<u8> {
-        serde_json::to_vec(self).unwrap_or_default()
+        scryer_codec::json::to_vec(self).unwrap_or_default()
     }
 
     /// Record each clip the title plays, through any links, once per

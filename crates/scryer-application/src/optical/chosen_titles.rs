@@ -85,14 +85,14 @@ pub(super) fn read_scan_blocking(scratch: &Path, id: &str) -> Result<TitleScan, 
     let bytes = Disk::process()
         .read_blocking(&file)
         .map_err(|_| refusal::ReadReason::TitleScanRequired.code())?;
-    serde_json::from_slice::<TitleScan>(&bytes)
+    scryer_codec::json::from_slice::<TitleScan>(&bytes)
         .ok()
         .filter(|scan| scan.validate().is_ok())
         .ok_or(refusal::ReadReason::TitleScanRequired.code())
 }
 
 fn write_blocking<T: Serialize>(path: &Path, value: &T) -> Result<(), &'static str> {
-    let encoded = serde_json::to_vec(value).map_err(|_| refusal::READ_INCOMPLETE)?;
+    let encoded = scryer_codec::json::to_vec(value).map_err(|_| refusal::READ_INCOMPLETE)?;
     Disk::process()
         .write_durable_blocking(path, &encoded, Replace::Allowed, Access::OwnerOnly)
         .map_err(|_| refusal::READ_INCOMPLETE)
@@ -140,7 +140,9 @@ pub fn titles_read_blocking(scratch: &Path, id: &str) -> Result<TitlesRead, &'st
         .join(TITLES_FOLDER)
         .join(ARRIVED_FILE);
     match Disk::process().read_blocking(&file).if_present() {
-        Ok(Some(bytes)) => serde_json::from_slice(&bytes).map_err(|_| refusal::READ_INCOMPLETE),
+        Ok(Some(bytes)) => {
+            scryer_codec::json::from_slice(&bytes).map_err(|_| refusal::READ_INCOMPLETE)
+        }
         Ok(None) => Ok(TitlesRead::default()),
         Err(_) => Err(refusal::READ_INCOMPLETE),
     }

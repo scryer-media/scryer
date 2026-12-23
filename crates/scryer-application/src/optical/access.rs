@@ -118,7 +118,7 @@ pub struct OpticalDiscTitlePage {
 /// The readers an import's read tried, in order. A stored list that does
 /// not read is no list.
 pub fn optical_readers_tried(row: &OpticalImport) -> Vec<OpticalReaderTried> {
-    serde_json::from_str(&row.readers_tried_json).unwrap_or_default()
+    scryer_codec::json::from_str(&row.readers_tried_json).unwrap_or_default()
 }
 
 /// The names a stored fact may have: those the optical codes carry.
@@ -134,25 +134,31 @@ const FACT_KEYS: &[&str] = &[
     "titleIds",
 ];
 
+/// A stored fact's value, by its shape.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum StoredFact {
+    Text(String),
+    List(Vec<String>),
+    /// A shape no fact has.
+    Other(serde::de::IgnoredAny),
+}
+
 /// The facts stored with a code, as a JSON object of name to a string or a
 /// list of strings. A name no code carries, or a value of another shape,
 /// is left out.
 fn stored_facts(json: Option<&str>) -> Vec<RefusalFact> {
-    let Some(object) = json.and_then(|json| {
-        serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(json).ok()
+    let Some(mut facts) = json.and_then(|json| {
+        scryer_codec::json::from_str::<std::collections::HashMap<String, StoredFact>>(json).ok()
     }) else {
         return Vec::new();
     };
     FACT_KEYS
         .iter()
-        .filter_map(|key| match object.get(*key)? {
-            serde_json::Value::String(value) => Some(RefusalFact::new(key, value.clone())),
-            serde_json::Value::Array(values) => values
-                .iter()
-                .map(|value| value.as_str().map(str::to_owned))
-                .collect::<Option<Vec<_>>>()
-                .map(|values| RefusalFact::list(key, values)),
-            _ => None,
+        .filter_map(|key| match facts.remove(*key)? {
+            StoredFact::Text(value) => Some(RefusalFact::new(key, value)),
+            StoredFact::List(values) => Some(RefusalFact::list(key, values)),
+            StoredFact::Other(_) => None,
         })
         .collect()
 }
@@ -1050,6 +1056,22 @@ mod tests {
             "drive".into(),
             DateTime::from_timestamp(1_750_000_000, 123_456_789).unwrap(),
         )
+    }
+
+    #[test]
+    fn stored_facts_keep_known_names_with_text_or_a_list_of_text() {
+        let stored = r#"{"other":"x","titleIds":["1","2"],"driveId":"sr0","files":["a",1],
+            "bytes":7,"reader":null,"discType":{"a":[1]}}"#;
+        assert_eq!(
+            stored_facts(Some(stored)),
+            [
+                RefusalFact::new("driveId", "sr0"),
+                RefusalFact::list("titleIds", vec!["1".into(), "2".into()]),
+            ]
+        );
+        for none in [None, Some("[]"), Some("not json")] {
+            assert!(stored_facts(none).is_empty());
+        }
     }
 
     #[test]
