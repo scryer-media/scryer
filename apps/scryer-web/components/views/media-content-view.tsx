@@ -1964,6 +1964,8 @@ export function MediaContentView({
 }: {
   state: {
     view: ViewId;
+    /** The facet whose catalog this view shows. */
+    facet: Facet;
     contentSettingsSection: ContentSettingsSection;
     canManageConfig: boolean;
     canManageSystemSettings: boolean;
@@ -2343,6 +2345,7 @@ export function MediaContentView({
   );
   const {
     view,
+    facet: catalogFacet,
     contentSettingsSection,
     canManageConfig,
     canManageSystemSettings,
@@ -3588,11 +3591,9 @@ export function MediaContentView({
     [scanLibrary],
   );
 
-  const quickFilterView =
-    view === "movies" ? "movies" : view === "series" ? "series" : "anime";
   const hasActiveTitleDisplayFilters =
     titleFilter.trim().length > 0 ||
-    hasActiveTitleQuickFilters(titleQuickFilters, quickFilterView);
+    hasActiveTitleQuickFilters(titleQuickFilters, view);
   const showEmptyStateActions = !hasActiveTitleDisplayFilters;
   const knownCatalogTitleCount = Math.max(
     titleQuickFilterCounts.all,
@@ -4094,13 +4095,7 @@ export function MediaContentView({
           ) : effectiveContentSettingsSection === "library" ? (
             view === "movies" || view === "series" || view === "anime" ? (
               <MediaLibrarySettingsPanel
-                facet={
-                  view === "movies"
-                    ? "MOVIE"
-                    : view === "series"
-                      ? "SERIES"
-                      : "ANIME"
-                }
+                facet={catalogFacet}
                 settingsTitle={mediaLibrarySettingsTitle}
                 libraries={libraries}
                 librariesLoading={librariesLoading}
@@ -4196,12 +4191,7 @@ export function MediaContentView({
               )}
             >
               {(() => {
-                const isMovieView = view === "movies";
-                const overviewTargetView = isMovieView
-                  ? ("movies" as const)
-                  : view === "anime"
-                    ? ("anime" as const)
-                    : ("series" as const);
+                const overviewTargetView = view;
                 const titleCatalogControlBar = (
                   <>
                     {catalogDiscoveryFlyoutAvailable ? (
@@ -4421,13 +4411,7 @@ export function MediaContentView({
                       <LibraryGraphView
                         key={`${view}-library-graph`}
                         controlsRef={graphControlsRef}
-                        facet={
-                          isMovieView
-                            ? "MOVIE"
-                            : view === "anime"
-                              ? "ANIME"
-                              : "SERIES"
-                        }
+                        facet={catalogFacet}
                         titles={monitoredTitles}
                         titlesComplete={graphTitlesAreComplete}
                         allowOverviewPreview={

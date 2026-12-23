@@ -1,5 +1,4 @@
 import type { ViewCategoryId } from "@/lib/types/quality-profiles";
-import type { Facet } from "@/lib/types/titles";
 import { FACET_REGISTRY, SCOPE_IDS } from "@/lib/facets/registry";
 
 // --- Non-facet constants (unchanged) ---
@@ -86,10 +85,3 @@ export const URL_PARAM_LANGUAGE = "lang";
 export const URL_PARAM_VIEW_DEPRECATED = "view";
 export const URL_PARAM_SETTINGS_SECTION_DEPRECATED = "settingsSection";
 export const URL_PARAM_CONTENT_SECTION_DEPRECATED = "contentSection";
-
-export const viewToFacet: Record<string, Facet> = Object.fromEntries(
-  FACET_REGISTRY.map((f) => [f.viewId, f.id]),
-);
-
-export const CATEGORY_SCOPE_MAP: Record<string, ViewCategoryId> =
-  Object.fromEntries(FACET_REGISTRY.map((f) => [f.viewId, f.scopeId]));

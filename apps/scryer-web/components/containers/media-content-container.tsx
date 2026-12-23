@@ -14,10 +14,10 @@ import { loadCatalogBulk } from "@/lib/utils/catalog-bulk-load";
 import { useAutomaticSearch } from "@/lib/hooks/use-automatic-search";
 import { MediaContentView } from "@/components/views/media-content-view";
 import {
-  AddToCatalogDialog,
-  EMPTY_SEARCH_RESULT,
-} from "@/components/root/add-to-catalog-dialog";
-import { RequestMediaDialog } from "@/components/root/request-media-dialog";
+  CatalogAddDialog,
+  CatalogRequestDialog,
+} from "@/components/root/catalog-action-dialogs";
+import type { CatalogDialogTarget } from "@/lib/utils/catalog-dialog-target";
 import {
   addListExclusionMutation,
   addTitleMutation,
@@ -74,11 +74,7 @@ import {
   upsertCatalogTitleRecord,
 } from "@/lib/utils/catalog-title-merge";
 import { selectedOverviewUsesMovieRecord } from "@/lib/utils/selected-overview-policy";
-import {
-  CATEGORY_SCOPE_MAP,
-  QUALITY_PROFILE_INHERIT_VALUE,
-  viewToFacet,
-} from "@/lib/constants/settings";
+import { QUALITY_PROFILE_INHERIT_VALUE } from "@/lib/constants/settings";
 import {
   CATALOG_TITLES_REFRESH_EVENT,
   catalogTitlesRefreshDetail,
@@ -98,6 +94,7 @@ import type {
 } from "@/components/root/types";
 import { toProfileOptions } from "@/lib/utils/quality-profiles";
 import { metadataResultForDiscoveryItem } from "@/lib/utils/discovery-actions";
+import type { FacetDefinition } from "@/lib/facets/registry";
 import { useDiscoveryItemFacet, useFacets } from "@/lib/facets/use-facets";
 import {
   normalizeLibraryFilterSelection,
@@ -279,6 +276,8 @@ type CatalogBootstrapState = {
 
 type MediaContentContainerProps = {
   view: ViewId;
+  /** The facet whose catalog `view` is. */
+  facet: FacetDefinition;
   contentSettingsSection: ContentSettingsSection;
   canManageConfig: boolean;
   canManageSystemSettings: boolean;
@@ -650,6 +649,7 @@ function aggregateDeletePreviews(
 
 export const MediaContentContainer = React.memo(function MediaContentContainer({
   view,
+  facet,
   contentSettingsSection,
   canManageConfig,
   canManageSystemSettings,
@@ -666,21 +666,18 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   routeOverviewEpisodeId,
   onCloseOverview,
 }: MediaContentContainerProps) {
+  const { id: activeFacet, scopeId: activeQualityScopeId } = facet;
   const searchState = useSearchContext();
   const { ids: visibleFacetIds } = useFacets();
   const itemFacet = useDiscoveryItemFacet();
   const {
     addMetadataSearchResultToCatalog,
     catalogConfigLoading,
-    catalogQualityProfileOptions,
     ensureCatalogConfigReady,
     librariesByFacet,
     queueFacet,
     requestableLibrariesByFacet,
     requestMetadataSearchResult,
-    resolveDefaultQualityProfileIdForFacet,
-    rootFoldersByFacet,
-    catalogAddDefaults,
     runTvdbSearch,
     setQueueFacet,
     tvdbCandidates,
@@ -741,7 +738,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       }
     >(),
   );
-  const activeFacet = viewToFacet[view as keyof typeof viewToFacet] ?? "MOVIE";
   const canManageCatalogDiscovery =
     (librariesByFacet[activeFacet] ?? []).length > 0;
   const canRequestCatalogDiscovery =
@@ -834,13 +830,9 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     CatalogDiscoveryGroup[]
   >([]);
   const [addDiscoveryDialogTarget, setAddDiscoveryDialogTarget] =
-    React.useState<{ result: MetadataTvdbSearchItem; facet: Facet } | null>(
-      null,
-    );
+    React.useState<CatalogDialogTarget | null>(null);
   const [requestDiscoveryDialogTarget, setRequestDiscoveryDialogTarget] =
-    React.useState<{ result: MetadataTvdbSearchItem; facet: Facet } | null>(
-      null,
-    );
+    React.useState<CatalogDialogTarget | null>(null);
   const authorizationSignatureRef = React.useRef(authorizationSignature);
   React.useLayoutEffect(() => {
     authorizationSignatureRef.current = authorizationSignature;
@@ -857,8 +849,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     refreshSessions: refreshLibraryScanSessions,
   } = useLibraryScanProgress();
   const isMobile = useIsMobile();
-  const activeQualityScopeId =
-    CATEGORY_SCOPE_MAP[view as keyof typeof CATEGORY_SCOPE_MAP] ?? "movie";
   const isMediaView =
     view === "movies" || view === "series" || view === "anime";
   const shouldLoadCatalogTitles =
@@ -3691,6 +3681,10 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         setGlobalStatus(t("status.titleRequired"));
         return;
       }
+      if (!queueFacet) {
+        setGlobalStatus(t("status.facetRequired"));
+        return;
+      }
 
       const tvdbId = String(candidate.tvdbId).trim();
       const imdbId = candidate.imdbId?.trim();
@@ -5673,29 +5667,12 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     view,
   ]);
 
-  const addDiscoveryFacet = addDiscoveryDialogTarget?.facet ?? activeFacet;
-  const addDiscoveryResult =
-    addDiscoveryDialogTarget?.result ?? EMPTY_SEARCH_RESULT;
-  const requestDiscoveryFacet =
-    requestDiscoveryDialogTarget?.facet ?? activeFacet;
-  const requestDiscoveryResult =
-    requestDiscoveryDialogTarget?.result ?? EMPTY_SEARCH_RESULT;
-  const handleAddDiscoveryDialogOpenChange = (open: boolean) => {
-    if (!open) {
-      setAddDiscoveryDialogTarget(null);
-    }
-  };
-  const handleRequestDiscoveryDialogOpenChange = (open: boolean) => {
-    if (!open) {
-      setRequestDiscoveryDialogTarget(null);
-    }
-  };
-
   return (
     <>
       <MediaContentView
         state={{
           view,
+          facet: activeFacet,
           contentSettingsSection,
           canManageConfig,
           canManageSystemSettings,
@@ -5771,7 +5748,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           mediaSettingsSaving,
           titleNameForQueue,
           setTitleNameForQueue,
-          queueFacet,
+          queueFacet: queueFacet ?? activeFacet,
           setQueueFacet,
           addTvdbCandidateToCatalog: addTvdbToCatalog,
           monitoredForQueue,
@@ -5924,19 +5901,10 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         }}
       />
       {canManageTitle ? (
-        <AddToCatalogDialog
-          open={addDiscoveryDialogTarget !== null}
-          onOpenChange={handleAddDiscoveryDialogOpenChange}
-          result={addDiscoveryResult}
-          facet={addDiscoveryFacet}
-          catalogQualityProfileOptions={catalogQualityProfileOptions}
+        <CatalogAddDialog
+          target={addDiscoveryDialogTarget}
           catalogConfigLoading={catalogConfigLoading}
-          defaultQualityProfileId={resolveDefaultQualityProfileIdForFacet(
-            addDiscoveryFacet,
-          )}
-          manageableLibraries={librariesByFacet[addDiscoveryFacet] ?? []}
-          rootFolderOptions={rootFoldersByFacet[addDiscoveryFacet] ?? []}
-          monitorSpecialsByFacet={catalogAddDefaults.monitorSpecials}
+          onClose={() => setAddDiscoveryDialogTarget(null)}
           onAdd={(result, facet, options) =>
             // The catalog reload rides the catalog-titles event, same as an add
             // made from global search.
@@ -5945,15 +5913,9 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         />
       ) : null}
       {canRequestMedia ? (
-        <RequestMediaDialog
-          open={requestDiscoveryDialogTarget !== null}
-          onOpenChange={handleRequestDiscoveryDialogOpenChange}
-          result={requestDiscoveryResult}
-          facet={requestDiscoveryFacet}
-          requestableLibraries={
-            requestableLibrariesByFacet[requestDiscoveryFacet] ?? []
-          }
-          qualityProfileOptions={catalogQualityProfileOptions}
+        <CatalogRequestDialog
+          target={requestDiscoveryDialogTarget}
+          onClose={() => setRequestDiscoveryDialogTarget(null)}
           onRequest={async (result, facet, options) => {
             const accepted = await requestMetadataSearchResult(
               result,

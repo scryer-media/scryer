@@ -61,7 +61,6 @@ import {
   formatTitleDate,
   resolveMediaQualityColumnLabel,
   resolveQualityProfileColumnLabel,
-  resolveOverviewTargetView,
   StatusBadge,
   TitleEpisodeProgressBar,
   TitleCollectionEmptyState,
@@ -95,7 +94,7 @@ const NO_MENU_SELECTION: TitleMenuSelection = {
 };
 
 type TitleTableProps = {
-  view: string;
+  view: ViewId;
   titles: TitleRecord[];
   titleLoading: boolean;
   catalogHasMoreTitles?: boolean;
@@ -206,7 +205,6 @@ export const TitleTable = React.memo(function TitleTable({
   const { isSearching } = useAutomaticSearch();
   const dateTimeFormat = useUiDateTimeFormat();
   const isMovieView = view === "movies";
-  const overviewTargetView: ViewId = resolveOverviewTargetView(view);
   const showActionsColumn = visibleColumns.actions;
   const showMonitoredColumn = visibleColumns.monitored;
   const showQualityColumn = isMovieView && visibleColumns.quality;
@@ -223,8 +221,7 @@ export const TitleTable = React.memo(function TitleTable({
   const showResolutionColumn = isMovieView && visibleColumns.resolution;
   const showHdrColumn = isMovieView && visibleColumns.hdr;
   const showAudioCodecColumn = isMovieView && visibleColumns.audioCodec;
-  const supportedRatingColumns =
-    titleTableSupportedRatingColumnsForView(overviewTargetView);
+  const supportedRatingColumns = titleTableSupportedRatingColumnsForView(view);
   const showRatingColumns = supportedRatingColumns.filter(
     (key) => visibleColumns[key],
   );
@@ -399,7 +396,7 @@ export const TitleTable = React.memo(function TitleTable({
         scrollStorageKeySuffix,
         titleTableScrollRef.current?.scrollTop,
       );
-      onOpenOverview(resolveOverviewTargetView(view), item);
+      onOpenOverview(view, item);
     },
     [location.pathname, onOpenOverview, scrollStorageKeySuffix, view],
   );

@@ -26,7 +26,12 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import {
+  Navigate,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router";
 import { useAuth, type AuthUser } from "@/lib/hooks/use-auth";
 import { usePermissions } from "@/lib/hooks/use-permissions";
 import {
@@ -91,7 +96,6 @@ import type {
   SystemSection,
   WantedSection,
 } from "@/components/root/types";
-import type { Facet } from "@/lib/types";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
 import { formatUiDate } from "@/lib/utils/date-format";
 import {
@@ -416,6 +420,16 @@ const ApiExplorerContainer = lazy(
   () => import("@/components/containers/api-explorer-container"),
 );
 
+/** Sends a view that is not a catalog to the first visible catalog. */
+function CatalogRedirect({ view }: { view: string }) {
+  const target = useCatalogFacets().redirectFor(view);
+  return target ? (
+    <Navigate replace to={buildViewPath(target as ViewId)} />
+  ) : (
+    <ViewLoadingFallback />
+  );
+}
+
 function MainContent({
   view,
   overviewTitleId,
@@ -681,6 +695,11 @@ function MainContent({
       />
     );
   }
+  // Only a catalog is left. A view no facet owns has none to show.
+  const facet = facetForView(view);
+  if (!facet) {
+    return <CatalogRedirect view={view} />;
+  }
   const effectiveContentSettingsSection = canAccessMediaSettingsSection(
     contentSettingsSection,
     canManageConfig,
@@ -698,6 +717,7 @@ function MainContent({
     <MediaContentContainer
       key={`${view}-${effectiveContentSettingsSection}`}
       view={view}
+      facet={facet}
       contentSettingsSection={effectiveContentSettingsSection}
       canManageConfig={canManageConfig}
       canManageSystemSettings={canManageSystemSettings}
@@ -1024,10 +1044,8 @@ function AuthenticatedHomePage({
     }
   }, []);
 
-  const activeFacet = useMemo<Facet>(
-    () => facetForView(view)?.id ?? "MOVIE",
-    [view],
-  );
+  // The facet whose catalog is open; null on every other page.
+  const activeFacet = facetForView(view)?.id ?? null;
   const queueFacet = activeFacet;
 
   // The Files page's filters are its own: they stay behind on the way out.
@@ -1667,7 +1685,6 @@ function AuthenticatedHomePage({
     if (
       !routeIsCanonical ||
       !isMediaView(view) ||
-      facetVisibility.isVisible(view) ||
       (contentSettingsSection !== "overview" &&
         contentSettingsSection !== "files") ||
       parsedOverviewSlug ||
@@ -1676,11 +1693,8 @@ function AuthenticatedHomePage({
     ) {
       return;
     }
-    const facet = facetForView(view)?.id;
-    const target = facet
-      ? facetById(facetVisibility.visibleOr(facet))?.viewId
-      : undefined;
-    if (target && target !== view) {
+    const target = facetVisibility.redirectFor(view);
+    if (target) {
       navigate(buildViewPath(target as ViewId), { replace: true });
     }
   }, [

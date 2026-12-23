@@ -8,8 +8,9 @@ import { SearchContext } from "@/lib/context/search-context";
 import type { AuthUser } from "@/lib/hooks/use-auth";
 
 type GlobalSearchProviderProps = {
-  activeFacet: Facet;
-  queueFacet: Facet;
+  /** The facet whose catalog is open, null on every other page. */
+  activeFacet: Facet | null;
+  queueFacet: Facet | null;
   uiLanguage: LocaleCode;
   authenticatedUser: AuthUser;
   onOpenOverview?: (

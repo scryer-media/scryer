@@ -65,7 +65,6 @@ import {
   resolveDisplayedQualityLabel,
   resolveMediaQualityColumnLabel,
   resolveQualityProfileColumnLabel,
-  resolveOverviewTargetView,
   StatusBadge,
   TitleEpisodeProgressBar,
   TitleCollectionEmptyState,
@@ -102,7 +101,7 @@ const NO_MENU_SELECTION: TitleMenuSelection = {
 const TITLE_ROW_SELECTOR = '[data-ui="compact-title-table-row"][data-title-id]';
 
 type CompactTitleTableProps = {
-  view: string;
+  view: ViewId;
   titles: TitleRecord[];
   titleLoading: boolean;
   catalogHasMoreTitles?: boolean;
@@ -219,7 +218,6 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
   const { isSearching } = useAutomaticSearch();
   const dateTimeFormat = useUiDateTimeFormat();
   const isMovieView = view === "movies";
-  const overviewTargetView: ViewId = resolveOverviewTargetView(view);
   const selectedPaneMode =
     selectedTitleId !== null && onSelectTitle !== undefined;
   const showActionsColumn = !selectedDrawerMode && visibleColumns.actions;
@@ -246,8 +244,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
     !selectedDrawerMode && isMovieView && visibleColumns.hdr;
   const showAudioCodecColumn =
     !selectedDrawerMode && isMovieView && visibleColumns.audioCodec;
-  const supportedRatingColumns =
-    titleTableSupportedRatingColumnsForView(overviewTargetView);
+  const supportedRatingColumns = titleTableSupportedRatingColumnsForView(view);
   const showRatingColumns = selectedDrawerMode
     ? []
     : supportedRatingColumns.filter((key) => visibleColumns[key]);
@@ -437,7 +434,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
         scrollStorageKeySuffix,
         titleTableScrollRef.current?.scrollTop,
       );
-      onOpenOverview(resolveOverviewTargetView(view), item);
+      onOpenOverview(view, item);
     },
     [location.pathname, onOpenOverview, scrollStorageKeySuffix, view],
   );

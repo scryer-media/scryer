@@ -123,7 +123,7 @@ export type CatalogAddFeedback = {
    */
   onViewInCatalog?: (titleId: string) => void;
   /** The new title's page, kept with the notification for later. */
-  titlePath?: (titleId: string) => string;
+  titlePath?: (titleId: string) => string | null;
 };
 
 export type MetadataCatalogRequestOptions = {
@@ -359,7 +359,7 @@ const EMPTY_QUERY_CATALOG_LIMIT = 12;
 
 type UseGlobalSearchArgs = {
   authenticatedUser: AuthUser;
-  queueFacet: Facet;
+  queueFacet: Facet | null;
   uiLanguage: LocaleCode;
 };
 
@@ -414,8 +414,9 @@ export interface UseGlobalSearchResult {
   rootFoldersByFacet: Record<Facet, RootFolderOption[]>;
   librariesByFacet: Record<Facet, LibraryRecord[]>;
   requestableLibrariesByFacet: Record<Facet, LibraryRecord[]>;
-  queueFacet: Facet;
-  setQueueFacet: (value: Facet) => void;
+  /** The facet a manual add searches; null while no catalog is open. */
+  queueFacet: Facet | null;
+  setQueueFacet: (value: Facet | null) => void;
   catalogChangeSignal: number;
 }
 
@@ -609,7 +610,7 @@ export function useGlobalSearch({
   // is one they cannot View, so the catalog merge cannot see it.
   const needsLibraryPresence =
     selectMetadataSearchQueryVariant(authenticatedUser) === "requester";
-  const [queueFacet, setQueueFacet] = useState<Facet>(initialQueueFacet);
+  const [queueFacet, setQueueFacet] = useState<Facet | null>(initialQueueFacet);
   const catalogChangeSignal = 0;
 
   const [globalSearch, setGlobalSearch] = useState("");
@@ -723,10 +724,10 @@ export function useGlobalSearch({
 
   const resolveDefaultQualityProfileIdForFacet = useCallback(
     (facet: Facet) => {
-      const scopeId = facetById(facet)?.scopeId ?? "MOVIE";
-      const overrideProfileId = coerceProfileSetting(
-        categoryQualityProfileOverrides[scopeId],
-      );
+      const scopeId = facetById(facet)?.scopeId;
+      const overrideProfileId = scopeId
+        ? coerceProfileSetting(categoryQualityProfileOverrides[scopeId])
+        : null;
       if (
         overrideProfileId &&
         overrideProfileId !== QUALITY_PROFILE_INHERIT_VALUE &&
@@ -1076,10 +1077,6 @@ export function useGlobalSearch({
     ],
   );
 
-  const mapFacetToTvdbType = useCallback((facet: Facet) => {
-    return facetById(facet)?.tvdbSearchType ?? "series";
-  }, []);
-
   const resolveCatalogPosterUrl = useCallback(
     async (title: TitleRecord): Promise<TitleRecord> => {
       if (title.posterUrl) {
@@ -1219,6 +1216,12 @@ export function useGlobalSearch({
 
   const runTvdbSearch = useCallback(
     async (query: string) => {
+      const searchType = queueFacet && facetById(queueFacet)?.tvdbSearchType;
+      if (!searchType) {
+        setGlobalStatus(t("status.facetRequired"));
+        setTvdbCandidates([]);
+        return [];
+      }
       setGlobalStatus(t("status.searchingTvdb", { query }));
       try {
         const { data: searchData, error: searchError } = await client
@@ -1228,7 +1231,7 @@ export function useGlobalSearch({
               : searchMetadataQuery,
             {
               query,
-              type: mapFacetToTvdbType(queueFacet),
+              type: searchType,
               limit: 12,
               language: metadataLanguageForUi(uiLanguage),
             },
@@ -1271,7 +1274,6 @@ export function useGlobalSearch({
       client,
       canViewCatalog,
       lookupCatalogTitlesForMetadataResults,
-      mapFacetToTvdbType,
       needsLibraryPresence,
       queueFacet,
       setGlobalStatus,
