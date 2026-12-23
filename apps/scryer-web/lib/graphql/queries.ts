@@ -7445,3 +7445,119 @@ export const pairedDevicesQuery = `query PairedDevices {
     createdAt
   }
 }`;
+
+// ── The app on a television ─────────────────────────────────
+// Each TV screen reads only what it draws.
+
+/** A row or a grid page of posters. The totals are read with a page that asks. */
+export const tvTitlesQuery = `query TvTitles(
+  $facet: MediaFacetValue!, $filter: TitleCatalogFilterInput,
+  $sort: TitleCatalogSortInput, $limit: Int!, $offset: Int!,
+  $withTotals: Boolean! = false
+) {
+  titles(facet: $facet, filter: $filter, sort: $sort, limit: $limit, offset: $offset) {
+    items {
+      id
+      name
+      year
+      posterUrl
+      backgroundUrl
+      createdAt
+      runtimeMinutes
+      mediaResolution
+      mediaHdr
+      sizeBytes
+    }
+    hasMore
+    totalCount @include(if: $withTotals)
+    managedBytes @include(if: $withTotals)
+  }
+}`;
+
+/** One title as the TV shows it. Files are read for a film, seasons for a show. */
+export const tvTitleQuery = `query TvTitle($id: ID!, $withFiles: Boolean!, $withSeasons: Boolean!) {
+  title(id: $id) {
+    id
+    name
+    facet
+    libraryId
+    libraryName
+    year
+    overview
+    posterUrl
+    backgroundUrl
+    runtimeMinutes
+    monitored
+    certificationLabel
+    createdAt
+    sizeBytes
+    mediaResolution
+    mediaHdr
+    mediaAudioCodec
+    episodesOnDisk
+    episodesExpected
+    ratings {
+      rating
+    }
+    playbackLinks {
+      connectionId
+      displayName
+      provider
+      href
+    }
+    mediaFiles @include(if: $withFiles) {
+      id
+      filePath
+      sizeBytes
+      qualityLabel
+      videoCodec
+      videoHeight
+      videoHdrFormat
+      audioCodec
+      audioChannels
+      subtitleLanguages
+    }
+    collections @include(if: $withSeasons) {
+      id
+      collectionType
+      collectionIndex
+      label
+      monitored
+      episodesOnDisk
+      episodesExpected
+    }
+  }
+}`;
+
+/** What is downloading, for the home screen's row. */
+export const tvDownloadsQuery = `query TvDownloads($limit: Int!, $filters: [DownloadActivityFilterValue!]) {
+  downloadQueuePage(limit: $limit, filters: $filters) {
+    items {
+      id
+      titleId
+      titleName
+      facet
+      displayState
+      progressPercent
+      remainingSeconds
+    }
+    totalCount
+  }
+}`;
+
+export const tvActivityQuery = `query TvActivity($limit: Int!, $filters: [DownloadActivityFilterValue!]) {
+  downloadQueuePage(limit: $limit, filters: $filters) {
+    items {
+      id
+      titleId
+      titleName
+      facet
+      displayState
+      progressPercent
+      sizeBytes
+      remainingSeconds
+      clientName
+    }
+    totalCount
+  }
+}`;

@@ -12,7 +12,7 @@ import {
 } from "@/lib/utils/tv-setup";
 
 /** What a remote can land on. Everything the flow offers is one of these. */
-const FOCUSABLE = "button[data-tvf]";
+const FOCUSABLE = "button[data-tvf], input[data-tvf]";
 
 const DIRECTIONS: Readonly<Record<string, FocusDirection>> = {
   ArrowUp: "up",
@@ -58,6 +58,15 @@ export function useRemoteFocus(stage: React.RefObject<HTMLElement | null>) {
       const direction = DIRECTIONS[event.key];
       const root = stage.current;
       if (!direction || !root) return;
+      // In a field with text, left and right move through the text.
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLInputElement &&
+        active.value !== "" &&
+        (direction === "left" || direction === "right")
+      ) {
+        return;
+      }
       event.preventDefault();
       const items = focusables(root);
       const from = items.indexOf(document.activeElement as HTMLElement);
@@ -196,6 +205,45 @@ export function TvRow({
         </span>
       ) : null}
     </Choice>
+  );
+}
+
+/**
+ * A line of text the remote can land on. OK opens the keyboard; the
+ * keyboard's own enter key does `onEnter`.
+ */
+export function TvField({
+  label,
+  first,
+  onEnter,
+  onChange,
+  ...rest
+}: Omit<React.ComponentProps<"input">, "onChange"> & {
+  label: string;
+  first?: boolean;
+  onEnter?: () => void;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="tvs-field">
+      <span>{label}</span>
+      <input
+        data-tvf=""
+        data-tvf-auto={first ? "" : undefined}
+        autoCapitalize="none"
+        autoComplete="off"
+        spellCheck={false}
+        enterKeyHint="go"
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && onEnter) {
+            event.preventDefault();
+            onEnter();
+          }
+        }}
+        {...rest}
+      />
+    </label>
   );
 }
 

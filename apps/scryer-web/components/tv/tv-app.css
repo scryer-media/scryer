@@ -1,0 +1,857 @@
+/*
+ * The app on a TV. It is drawn on the same 1920x1080 stage as setup (see
+ * tv-setup.css for the stage, the buttons and what focus looks like), so
+ * every size here is a design pixel.
+ */
+.tva-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--tvs-bg);
+}
+
+.tva-backdrop img {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 1500px;
+  height: 844px;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 500ms ease-out;
+}
+
+.tva-backdrop img.is-shown {
+  opacity: 0.9;
+}
+
+.tva-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      var(--tvs-bg) 0%,
+      var(--tvs-bg) 22%,
+      rgba(7, 13, 28, 0.82) 44%,
+      rgba(7, 13, 28, 0.2) 78%,
+      rgba(7, 13, 28, 0.35) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(7, 13, 28, 0.25) 0%,
+      rgba(7, 13, 28, 0) 30%,
+      rgba(7, 13, 28, 0.85) 66%,
+      var(--tvs-bg) 78%
+    );
+}
+
+/* ── The rail ─────────────────────────────────────────────── */
+.tva-rail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  width: 112px;
+  height: 1080px;
+  padding: 44px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+  background: rgba(7, 13, 28, 0.55);
+  transition:
+    width 160ms ease-out,
+    background-color 160ms ease-out;
+}
+
+.tva-rail:focus-within {
+  width: 380px;
+  background: rgba(8, 13, 28, 0.97);
+  box-shadow: 40px 0 90px rgba(0, 0, 0, 0.6);
+}
+
+.tva-rail-mark {
+  width: 68px;
+  height: 68px;
+  padding: 8px;
+  margin-bottom: 28px;
+  flex-shrink: 0;
+}
+
+.tva-stage .tva-rail-item {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  width: 100%;
+  height: 68px;
+  padding: 0 19px;
+  border-radius: 18px;
+  flex-shrink: 0;
+  font-size: 26px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--tvs-mute);
+}
+
+.tva-rail-item svg {
+  flex-shrink: 0;
+}
+
+.tva-rail-item span {
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.tva-rail:focus-within .tva-rail-item span {
+  opacity: 1;
+}
+
+.tva-stage .tva-rail-item[aria-current="page"] {
+  background: var(--tvs-surf2);
+  color: var(--tvs-hi);
+}
+
+.tva-stage .tva-rail-item:focus {
+  background: var(--tvs-hi);
+  color: var(--tvs-bg);
+  font-weight: 700;
+}
+
+.tva-rail-grow {
+  flex-grow: 1;
+}
+
+.tva-clock {
+  position: absolute;
+  right: 96px;
+  top: 52px;
+  z-index: 4;
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--tvs-hi);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+/* ── A screen ─────────────────────────────────────────────── */
+.tva-screen {
+  position: absolute;
+  left: 112px;
+  top: 0;
+  width: 1808px;
+  height: 1080px;
+}
+
+.tva-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+  padding: 0 96px 80px 56px;
+}
+
+.tva-scroll::-webkit-scrollbar,
+.tva-strip::-webkit-scrollbar,
+.tva-grid::-webkit-scrollbar {
+  display: none;
+}
+
+.tva-hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 624px;
+  padding-bottom: 36px;
+}
+
+.tva-hero.is-tall {
+  height: 560px;
+}
+
+.tva-tags {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+
+.tva-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 21px;
+  font-weight: 600;
+  background: rgba(219, 229, 255, 0.12);
+  color: var(--tvs-hi);
+}
+
+.tva-tag.is-ok {
+  background: rgba(110, 231, 183, 0.14);
+  color: var(--tvs-ok);
+}
+
+.tva-name {
+  margin: 0;
+  max-width: 1100px;
+  font-family: var(--font-space-grotesk);
+  font-weight: 700;
+  font-size: 92px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--tvs-hi);
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tva-name.is-long {
+  font-size: 68px;
+}
+
+.tva-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 28px;
+  font-size: 26px;
+  color: var(--tvs-hi);
+}
+
+.tva-meta .tva-sep {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tvs-mute);
+}
+
+.tva-meta .tva-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tva-meta .tva-rating svg {
+  color: var(--tvs-warn);
+  fill: var(--tvs-warn);
+}
+
+.tva-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 2px solid rgba(219, 229, 255, 0.55);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.tva-overview {
+  margin: 18px 0 0;
+  max-width: 780px;
+  font-size: 27px;
+  line-height: 1.42;
+  color: var(--tvs-txt);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tva-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 34px;
+}
+
+/* Going back up to these brings the whole top of the screen back. */
+.tva-actions .tvs-btn {
+  scroll-margin-top: 900px;
+}
+
+.tva-stage .tvs-btn svg {
+  flex-shrink: 0;
+}
+
+/* ── Rows of posters ──────────────────────────────────────── */
+.tva-row-head {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  margin: 18px 0 0;
+}
+
+.tva-row-head h2 {
+  margin: 0;
+  font-family: var(--font-space-grotesk);
+  font-weight: 700;
+  font-size: 32px;
+  color: var(--tvs-hi);
+}
+
+.tva-row-head span {
+  font-size: 23px;
+  color: var(--tvs-mute);
+}
+
+.tva-row-head .tva-row-end {
+  margin-left: auto;
+}
+
+.tva-strip {
+  display: flex;
+  gap: 27px;
+  margin: 0 -96px 0 -24px;
+  padding: 24px 96px 30px 24px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+
+.tva-stage .tva-poster {
+  position: relative;
+  display: block;
+  width: 213px;
+  height: 320px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--tvs-surf2);
+  scroll-margin: 60px 96px 36px 24px;
+  transition: transform 120ms ease-out;
+}
+
+.tva-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tva-poster-name {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 18px;
+  font-family: var(--font-space-grotesk);
+  font-weight: 700;
+  font-size: 25px;
+  line-height: 1.15;
+  color: var(--tvs-hi);
+  background: linear-gradient(160deg, #1a2752 0%, #0c1428 100%);
+}
+
+.tva-stage .tva-poster:focus,
+.tva-stage .tva-card:focus,
+.tva-stage .tva-season:focus {
+  outline: 4px solid var(--tvs-hi);
+  outline-offset: 5px;
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, 0.65),
+    0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+.tva-stage .tva-poster:focus {
+  transform: scale(1.04);
+}
+
+.tva-ghost {
+  width: 213px;
+  height: 320px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  background: var(--tvs-surf);
+  animation: tva-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes tva-pulse {
+  50% {
+    background: var(--tvs-surf2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tva-ghost {
+    animation: none;
+  }
+  .tva-scroll,
+  .tva-strip,
+  .tva-grid {
+    scroll-behavior: auto;
+  }
+}
+
+/* A download on the home screen. */
+.tva-stage .tva-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 453px;
+  height: 150px;
+  flex-shrink: 0;
+  padding: 24px 26px;
+  border-radius: 18px;
+  background: var(--tvs-surf);
+  border: 1px solid var(--tvs-line);
+  scroll-margin: 60px 96px 60px 24px;
+}
+
+.tva-card-name {
+  font-size: 25px;
+  font-weight: 600;
+  color: var(--tvs-hi);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tva-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--tvs-txt);
+}
+
+.tva-bar i {
+  flex-grow: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(219, 229, 255, 0.14);
+  overflow: hidden;
+}
+
+.tva-bar b {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--tvs-acc);
+}
+
+/* ── The library ──────────────────────────────────────────── */
+.tva-lib {
+  position: absolute;
+  inset: 0;
+  padding: 44px 96px 0 56px;
+  display: flex;
+  flex-direction: column;
+}
+
+.tva-lib-head {
+  display: flex;
+  align-items: baseline;
+  gap: 26px;
+  height: 76px;
+  flex-shrink: 0;
+}
+
+.tva-lib-head h1 {
+  margin: 0;
+  font-family: var(--font-space-grotesk);
+  font-weight: 700;
+  font-size: 64px;
+  line-height: 1;
+  color: var(--tvs-hi);
+}
+
+.tva-lib-head span {
+  font-size: 24px;
+  color: var(--tvs-mute);
+}
+
+.tva-chips {
+  display: flex;
+  gap: 14px;
+  margin-top: 22px;
+  flex-shrink: 0;
+}
+
+.tva-stage .tva-chip {
+  height: 56px;
+  padding: 0 24px;
+  border-radius: 28px;
+  font-size: 24px;
+}
+
+.tva-stage .tva-chip.is-on:not(:focus) {
+  background: var(--tvs-acc);
+  color: #ffffff;
+}
+
+.tva-chips .tva-chip-end {
+  margin-left: auto;
+}
+
+.tva-focused {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  height: 40px;
+  margin-top: 24px;
+  flex-shrink: 0;
+  font-size: 24px;
+  color: var(--tvs-mute);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.tva-focused strong {
+  font-size: 27px;
+  font-weight: 700;
+  color: var(--tvs-hi);
+}
+
+.tva-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 213px);
+  gap: 30px 27px;
+  align-content: start;
+  flex-grow: 1;
+  min-height: 0;
+  margin: 0 -96px 0 -24px;
+  padding: 22px 96px 60px 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+
+.tva-grid .tva-poster {
+  scroll-margin: 40px 0 60px;
+}
+
+/* ── Nothing, loading, failed ─────────────────────────────── */
+.tva-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 18px;
+  height: 100%;
+  max-width: 1000px;
+}
+
+.tva-state.is-centred {
+  position: absolute;
+  inset: 0;
+  padding-left: 56px;
+}
+
+.tva-state .tvs-btn {
+  margin-top: 16px;
+}
+
+/* ── A title ──────────────────────────────────────────────── */
+.tva-panels {
+  display: flex;
+  gap: 27px;
+  margin-top: 8px;
+}
+
+.tva-panel {
+  padding: 30px 34px;
+  border-radius: 22px;
+  background: rgba(12, 20, 40, 0.86);
+  border: 1px solid var(--tvs-line);
+}
+
+.tva-panel.is-file {
+  flex-grow: 1;
+  min-width: 0;
+}
+
+.tva-panel.is-facts {
+  width: 520px;
+  flex-shrink: 0;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.tva-panel h2 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 700;
+  color: var(--tvs-hi);
+}
+
+.tva-file-name {
+  margin-top: 12px;
+  font-family: var(--font-code);
+  font-size: 21px;
+  color: var(--tvs-txt);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tva-specs {
+  display: flex;
+  gap: 56px;
+  margin-top: 26px;
+}
+
+.tva-spec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tva-spec span {
+  font-size: 21px;
+  color: var(--tvs-mute);
+}
+
+.tva-spec strong {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--tvs-hi);
+  white-space: nowrap;
+}
+
+.tva-fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 0;
+  font-size: 25px;
+  color: var(--tvs-mute);
+  border-bottom: 1px solid var(--tvs-line);
+}
+
+.tva-fact:last-child {
+  border-bottom: 0;
+}
+
+.tva-fact strong {
+  font-weight: 700;
+  color: var(--tvs-hi);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tva-stage .tva-season {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 333px;
+  height: 160px;
+  flex-shrink: 0;
+  padding: 24px 26px;
+  border-radius: 18px;
+  background: rgba(12, 20, 40, 0.86);
+  border: 1px solid var(--tvs-line);
+  scroll-margin: 60px 96px 60px 24px;
+}
+
+.tva-season-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--tvs-hi);
+}
+
+.tva-season-name svg {
+  color: var(--tvs-mute);
+}
+
+.tva-season.is-full .tva-bar b {
+  background: var(--tvs-ok);
+}
+
+.tva-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 56px;
+  z-index: 6;
+  transform: translateX(-50%);
+  max-width: 1200px;
+  padding: 18px 30px;
+  border-radius: 16px;
+  font-size: 25px;
+  font-weight: 600;
+  background: var(--tvs-hi);
+  color: var(--tvs-bg);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tva-toast.is-bad {
+  background: #3a1220;
+  color: var(--tvs-bad);
+}
+
+.tva-stage .tva-poster-more {
+  align-self: center;
+  flex-shrink: 0;
+  margin: 0 30px;
+  scroll-margin: 60px 96px 60px 24px;
+}
+
+/* A scrolled screen: its artwork and the clock step back. */
+.tva-backdrop,
+.tva-clock {
+  transition: opacity 240ms ease-out;
+}
+
+.tva-stage.is-scrolled .tva-backdrop {
+  opacity: 0.3;
+}
+
+.tva-stage.is-scrolled .tva-clock {
+  opacity: 0;
+}
+
+/* Rows leaving the top of the grid fade out instead of being cut. */
+.tva-grid {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22px);
+  mask-image: linear-gradient(180deg, transparent 0, #000 22px);
+}
+
+/* ── Activity ─────────────────────────────────────────────── */
+.tva-act-wait {
+  margin-top: 40px;
+}
+
+.tva-act-list {
+  margin: 26px -14px 0;
+  padding: 14px 14px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.tva-stage .tva-act {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  width: 100%;
+  height: 128px;
+  flex-shrink: 0;
+  padding: 0 36px;
+  border-radius: 22px;
+  background: var(--tvs-surf);
+  border: 1px solid var(--tvs-line);
+  color: var(--tvs-hi);
+  text-align: left;
+}
+
+.tva-act-text {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tva-act-name {
+  font-size: 30px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tva-act-sub {
+  font-size: 22px;
+  color: var(--tvs-mute);
+  white-space: nowrap;
+}
+
+.tva-act i {
+  display: block;
+  height: 8px;
+  max-width: 900px;
+  border-radius: 4px;
+  background: rgba(219, 229, 255, 0.14);
+  overflow: hidden;
+}
+
+.tva-act b {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--tvs-acc);
+}
+
+.tva-act.is-done b {
+  background: var(--tvs-ok);
+}
+
+.tva-act.is-idle b {
+  background: var(--tvs-mute);
+}
+
+.tva-act-end {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.tva-act-state {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.tva-act.is-idle .tva-act-state {
+  color: var(--tvs-mute);
+}
+
+.tva-act.is-done .tva-act-state {
+  color: var(--tvs-ok);
+}
+
+.tva-act.is-warn .tva-act-state {
+  color: var(--tvs-warn);
+}
+
+.tva-act.is-bad .tva-act-state {
+  color: var(--tvs-bad);
+}
+
+.tva-stage .tva-act:focus {
+  background: var(--tvs-hi);
+  color: var(--tvs-bg);
+  outline: 4px solid var(--tvs-hi);
+  outline-offset: 5px;
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, 0.65),
+    0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+.tva-act:focus .tva-act-sub,
+.tva-act:focus .tva-act-state {
+  color: rgba(7, 13, 28, 0.72);
+}
+
+.tva-act:focus i {
+  background: rgba(7, 13, 28, 0.16);
+}
+
+.tva-stage .tva-act[aria-disabled="true"]:focus {
+  background: var(--tvs-surf2);
+  color: var(--tvs-hi);
+}

@@ -1181,3 +1181,51 @@
     transition: none !important;
   }
 }
+
+/* ── Text fields ──────────────────────────────────────────── */
+.tvs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--tvs-mute);
+}
+
+.tvs-stage .tvs-field input {
+  height: 76px;
+  padding: 0 26px;
+  border-radius: 18px;
+  border: 1px solid var(--tvs-line);
+  background: var(--tvs-surf2);
+  font-size: 28px;
+  font-weight: 500;
+  color: var(--tvs-hi);
+  caret-color: var(--tvs-acc);
+}
+
+.tvs-stage .tvs-field input::placeholder {
+  color: var(--tvs-mute);
+  opacity: 0.7;
+}
+
+.tvs-stage .tvs-field input:focus {
+  outline: 4px solid var(--tvs-hi);
+  outline-offset: 5px;
+  background: rgba(219, 229, 255, 0.18);
+}
+
+/* A list longer than the screen scrolls inside its own box. */
+.tvs-scroll {
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 10px;
+  margin: -10px;
+}
+
+.tvs-share-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
