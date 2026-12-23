@@ -25,6 +25,7 @@ import "@fontsource-variable/space-grotesk";
 
 import "@/app/globals.css";
 
+import { trackKeyboardViewport } from "@/lib/pwa/keyboard-viewport";
 import { registerServiceWorker } from "@/lib/pwa/register-service-worker";
 import { router } from "./router";
 
@@ -82,6 +83,7 @@ async function bootstrap() {
 
   registerServiceWorker();
   installShiftClickRange();
+  trackKeyboardViewport();
 }
 
 void bootstrap();

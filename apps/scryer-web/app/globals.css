@@ -2280,3 +2280,29 @@ body {
     font-size: 16px;
   }
 }
+
+/* While an on-screen keyboard is up (lib/pwa/keyboard-viewport.ts), dialogs
+   and sheets sit in the strip above it. Unlayered, so it wins over each one's
+   own size and position. */
+html[data-keyboard="open"] {
+  [data-slot="dialog-content"] {
+    top: calc(var(--visible-top) + var(--visible-height) / 2);
+    max-height: calc(var(--visible-height) - 1rem);
+  }
+  [data-slot="confirm-overlay"] {
+    top: var(--visible-top);
+    bottom: auto;
+    height: var(--visible-height);
+  }
+  [data-slot="sheet-content"] {
+    max-height: var(--visible-height);
+  }
+  [data-slot="sheet-content"]:is([data-side="left"], [data-side="right"]) {
+    top: var(--visible-top);
+    bottom: auto;
+    height: var(--visible-height);
+  }
+  [data-slot="sheet-content"][data-side="bottom"] {
+    bottom: calc(100% - var(--visible-top) - var(--visible-height));
+  }
+}
