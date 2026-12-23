@@ -17582,6 +17582,7 @@ const el: LocaleDictionary = {
   "tvApp.timeLeft": "απομένουν {{time}}",
   "tvApp.searchPrompt": "Βρείτε έναν τίτλο στη βιβλιοθήκη σας ή έναν νέο για προσθήκη",
   "tvApp.searchNew": "Δεν υπάρχει ακόμη στη βιβλιοθήκη σας",
+  "tvApp.addOptions": "Επιλογές",
   "tvApp.addTo": "Προσθήκη σε: {{library}}",
   "tvApp.alreadyInLibrary": "Το {{name}} υπάρχει ήδη στη βιβλιοθήκη σας",
   "tvApp.addFailed": "Δεν ήταν δυνατή η προσθήκη",

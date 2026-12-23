@@ -17170,6 +17170,7 @@ const fi: LocaleDictionary = {
   "tvApp.timeLeft": "{{time}} jäljellä",
   "tvApp.searchPrompt": "Etsi nimike kirjastostasi tai uusi lisättäväksi",
   "tvApp.searchNew": "Ei vielä kirjastossasi",
+  "tvApp.addOptions": "Valinnat",
   "tvApp.addTo": "Lisää kohteeseen {{library}}",
   "tvApp.alreadyInLibrary": "{{name}} on jo kirjastossasi",
   "tvApp.addFailed": "Lisääminen ei onnistunut",

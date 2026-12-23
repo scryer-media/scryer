@@ -862,6 +862,52 @@
   color: var(--tvs-hi);
 }
 
+/* ── The options of adding a title ────────────────────────── */
+.tva-add-list {
+  margin-top: 20px;
+}
+
+.tva-add-actions {
+  flex-shrink: 0;
+  margin: 0 0 14px;
+}
+
+.tva-stage .tva-opt {
+  height: 104px;
+  scroll-margin-top: 30px;
+  scroll-margin-bottom: 60px;
+}
+
+.tva-opt-end {
+  flex-direction: row;
+  align-items: center;
+  gap: 22px;
+  max-width: 55%;
+}
+
+.tva-opt .tva-act-state {
+  font-weight: 600;
+  color: var(--tvs-mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tva-opt svg {
+  flex-shrink: 0;
+  color: var(--tvs-ok);
+}
+
+.tva-opt:focus:not([aria-disabled="true"]) svg {
+  color: var(--tvs-bg);
+}
+
+.tva-add-note {
+  margin: 22px 0 0;
+  font-size: 24px;
+  color: var(--tvs-mute);
+}
+
 /* ── Adding a network share ───────────────────────────────── */
 .tva-share {
   position: absolute;

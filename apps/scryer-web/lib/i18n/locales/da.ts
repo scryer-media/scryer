@@ -17196,6 +17196,7 @@ const da: LocaleDictionary = {
   "tvApp.timeLeft": "{{time}} tilbage",
   "tvApp.searchPrompt": "Find en titel i dit bibliotek, eller en ny at tilføje",
   "tvApp.searchNew": "Endnu ikke i dit bibliotek",
+  "tvApp.addOptions": "Muligheder",
   "tvApp.addTo": "Føj til {{library}}",
   "tvApp.alreadyInLibrary": "{{name}} er allerede i dit bibliotek",
   "tvApp.addFailed": "Det kunne ikke tilføjes",

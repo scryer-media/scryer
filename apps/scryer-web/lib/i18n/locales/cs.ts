@@ -17006,6 +17006,7 @@ const cs: LocaleDictionary = {
   "tvApp.timeLeft": "zbývá {{time}}",
   "tvApp.searchPrompt": "Najděte titul ve své knihovně nebo nový k přidání",
   "tvApp.searchNew": "Zatím není ve vaší knihovně",
+  "tvApp.addOptions": "Možnosti",
   "tvApp.addTo": "Přidat do: {{library}}",
   "tvApp.alreadyInLibrary": "{{name}} už je ve vaší knihovně",
   "tvApp.addFailed": "Nepodařilo se to přidat",

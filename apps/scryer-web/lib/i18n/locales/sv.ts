@@ -17250,6 +17250,7 @@ const sv: LocaleDictionary = {
   "tvApp.timeLeft": "{{time}} kvar",
   "tvApp.searchPrompt": "Hitta en titel i ditt bibliotek, eller en ny att lägga till",
   "tvApp.searchNew": "Inte i ditt bibliotek än",
+  "tvApp.addOptions": "Alternativ",
   "tvApp.addTo": "Lägg till i {{library}}",
   "tvApp.alreadyInLibrary": "{{name}} finns redan i ditt bibliotek",
   "tvApp.addFailed": "Det gick inte att lägga till",

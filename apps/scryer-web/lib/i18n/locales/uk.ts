@@ -17240,6 +17240,7 @@ const uk: LocaleDictionary = {
   "tvApp.timeLeft": "залишилося {{time}}",
   "tvApp.searchPrompt": "Знайдіть тайтл у своїй бібліотеці або новий, щоб додати",
   "tvApp.searchNew": "Ще немає у вашій бібліотеці",
+  "tvApp.addOptions": "Параметри",
   "tvApp.addTo": "Додати до розділу «{{library}}»",
   "tvApp.alreadyInLibrary": "«{{name}}» уже є у вашій бібліотеці",
   "tvApp.addFailed": "Не вдалося додати",

@@ -1,12 +1,9 @@
 import * as React from "react";
-import { ArrowLeft, Plus } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import { useClient } from "urql";
 
-import { TvButton, TvField, useLanding } from "@/components/setup/tv/tv-kit";
-import { formatRuntimeFromMinutes } from "@/components/views/series-overview/helpers";
+import { TvField, useLanding } from "@/components/setup/tv/tv-kit";
 import { useTranslate } from "@/lib/context/translate-context";
-import { defaultMonitorTypeForFacet } from "@/lib/facets/helpers";
 import { facetById } from "@/lib/facets/registry";
 import { useCatalogFacets } from "@/lib/facets/use-facets";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
@@ -20,10 +17,11 @@ import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import type { AuthUser } from "@/lib/hooks/use-auth";
 import { metadataLanguageForUi } from "@/lib/i18n";
 import type { Facet } from "@/lib/types";
+import type { MetadataCatalogAddOptions } from "@/lib/hooks/use-global-search";
 import { addTitleInput } from "@/lib/utils/add-title-input";
 import { metadataResultIdentityKey } from "@/lib/utils/metadata-result-identity";
 import { hasAnyPrivilegedLibraryAccess } from "@/lib/utils/permissions";
-import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
+import { tvAddStep } from "@/lib/utils/tv-add";
 import { tvTitlePath } from "@/lib/utils/tv-app";
 import {
   TV_SEARCH_LIMIT,
@@ -37,8 +35,8 @@ import {
   type TvSearchSection,
 } from "@/lib/utils/tv-search";
 
+import { TvAdd } from "./tv-add";
 import {
-  Meta,
   Poster,
   PosterGhosts,
   ScreenState,
@@ -89,60 +87,6 @@ function asPoster(facet: Facet, item: MetadataTvdbSearchItem): TvPosterTitle {
     mediaHdr: null,
     sizeBytes: null,
   };
-}
-
-/** One found title, large, with the one thing to do about it. */
-function Pick({
-  facet,
-  item,
-  busy,
-  onAdd,
-  onBack,
-}: {
-  facet: Facet;
-  item: MetadataTvdbSearchItem;
-  busy: boolean;
-  onAdd: () => void;
-  onBack: () => void;
-}) {
-  const t = useTranslate();
-  const definition = facetById(facet);
-  const poster = selectPosterVariantUrl(item.posterUrl, "w250") ?? null;
-  return (
-    <div className="tva-find-pick">
-      <div className="tva-find-art">
-        {poster ? <img src={poster} alt="" /> : <span>{item.name}</span>}
-      </div>
-      <div className="tva-find-text">
-        <h1 className={`tva-name${item.name.length > 28 ? " is-long" : ""}`}>
-          {item.name}
-        </h1>
-        <Meta
-          facts={[
-            item.year ? String(item.year) : null,
-            formatRuntimeFromMinutes(item.runtimeMinutes),
-          ]}
-        />
-        {item.overview ? <p className="tva-overview">{item.overview}</p> : null}
-        <div className="tva-actions">
-          <TvButton
-            kind="primary"
-            icon={Plus}
-            first
-            unavailable={busy}
-            onClick={onAdd}
-          >
-            {t("tvApp.addTo", {
-              library: definition ? t(definition.navLabelKey) : facet,
-            })}
-          </TvButton>
-          <TvButton icon={ArrowLeft} onClick={onBack}>
-            {t("label.back")}
-          </TvButton>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 /** Search the library and, for someone who may add, everything else. */
@@ -315,6 +259,7 @@ export function TvSearch({
   // A chosen title is a step in the history, so BACK returns to the results.
   const pickId =
     typeof location.state?.tvPick === "string" ? location.state.tvPick : null;
+  const addStep = tvAddStep(location.state?.tvAdd);
   const picked = React.useMemo(() => {
     if (!pickId || search.state !== "found") return null;
     for (const section of search.sections) {
@@ -328,7 +273,11 @@ export function TvSearch({
   }, [pickId, search]);
 
   const [adding, setAdding] = React.useState(false);
-  const add = async (facet: Facet, item: MetadataTvdbSearchItem) => {
+  const add = async (
+    facet: Facet,
+    item: MetadataTvdbSearchItem,
+    options: MetadataCatalogAddOptions,
+  ) => {
     if (adding) return;
     setAdding(true);
     const result = await client
@@ -338,10 +287,7 @@ export function TvSearch({
           reusedExistingTitle: boolean;
         };
       }>(tvAddTitleMutation, {
-        input: addTitleInput(item, facet, {
-          seasonFolder: facet !== "MOVIE",
-          monitorType: defaultMonitorTypeForFacet(facet),
-        }),
+        input: addTitleInput(item, facet, options),
       })
       .toPromise();
     setAdding(false);
@@ -375,17 +321,20 @@ export function TvSearch({
     }
   };
 
-  useLanding(`search:${pickId ?? "results"}`);
+  useLanding(`search:${pickId ?? "results"}:${addStep ?? ""}`);
 
   if (picked) {
     return (
       <div className="tva-lib">
-        <Pick
+        <TvAdd
+          key={pickId}
+          pickId={pickId ?? ""}
+          step={addStep}
           facet={picked.facet}
           item={picked.item}
+          user={user}
           busy={adding}
-          onAdd={() => void add(picked.facet, picked.item)}
-          onBack={() => navigate(-1)}
+          onAdd={(options) => void add(picked.facet, picked.item, options)}
         />
       </div>
     );

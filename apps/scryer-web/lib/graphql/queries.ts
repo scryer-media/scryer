@@ -7534,6 +7534,40 @@ export const tvTitleQuery = `query TvTitle($id: ID!, $withFiles: Boolean!, $with
   }
 }`;
 
+/**
+ * What a TV offers when adding a title to one facet: the quality profiles by
+ * name, the default the server resolved for each scope, and the libraries
+ * the viewer may add to with their folders.
+ */
+export const tvAddConfigQuery = `query TvAddConfig($facet: MediaFacetValue!) {
+  qualityProfileSettings {
+    globalProfileId
+    profiles {
+      id
+      name
+    }
+    categorySelections {
+      scope
+      effectiveProfileId
+    }
+  }
+  libraries(facet: $facet, permission: MANAGE_TITLES) {
+    id
+    name
+    isDefault
+    qualityProfileId
+    defaultMonitorType
+    inheritedRequiredAudioLanguages
+    inheritedPreferredAudioLanguages
+    roots {
+      id
+      path
+      isDefault
+      availableBytes
+    }
+  }
+}`;
+
 /** What is downloading, for the home screen's row. */
 export const tvDownloadsQuery = `query TvDownloads($limit: Int!, $filters: [DownloadActivityFilterValue!]) {
   downloadQueuePage(limit: $limit, filters: $filters) {

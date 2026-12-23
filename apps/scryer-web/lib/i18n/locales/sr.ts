@@ -17218,6 +17218,7 @@ const sr: LocaleDictionary = {
   "tvApp.timeLeft": "преостало {{time}}",
   "tvApp.searchPrompt": "Пронађите наслов у својој библиотеци или нови за додавање",
   "tvApp.searchNew": "Још није у вашој библиотеци",
+  "tvApp.addOptions": "Опције",
   "tvApp.addTo": "Додај у: {{library}}",
   "tvApp.alreadyInLibrary": "{{name}} је већ у вашој библиотеци",
   "tvApp.addFailed": "Није могуће додати",

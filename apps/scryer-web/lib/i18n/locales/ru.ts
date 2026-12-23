@@ -17375,6 +17375,7 @@ const ru: LocaleDictionary = {
   "tvApp.timeLeft": "осталось {{time}}",
   "tvApp.searchPrompt": "Найдите тайтл в своей библиотеке или новый, чтобы добавить",
   "tvApp.searchNew": "Пока нет в вашей библиотеке",
+  "tvApp.addOptions": "Параметры",
   "tvApp.addTo": "Добавить в раздел «{{library}}»",
   "tvApp.alreadyInLibrary": "«{{name}}» уже есть в вашей библиотеке",
   "tvApp.addFailed": "Не удалось добавить",

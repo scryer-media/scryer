@@ -17236,6 +17236,7 @@ const hu: LocaleDictionary = {
   "tvApp.timeLeft": "{{time}} van hátra",
   "tvApp.searchPrompt": "Keressen egy címet a könyvtárában, vagy egy újat a hozzáadáshoz",
   "tvApp.searchNew": "Még nincs a könyvtárában",
+  "tvApp.addOptions": "Lehetőségek",
   "tvApp.addTo": "Hozzáadás ide: {{library}}",
   "tvApp.alreadyInLibrary": "A(z) {{name}} már szerepel a könyvtárában",
   "tvApp.addFailed": "Nem sikerült hozzáadni",

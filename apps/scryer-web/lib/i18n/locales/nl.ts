@@ -17279,6 +17279,7 @@ const nl: LocaleDictionary = {
   "tvApp.timeLeft": "nog {{time}}",
   "tvApp.searchPrompt": "Zoek een titel in je bibliotheek, of een nieuwe om toe te voegen",
   "tvApp.searchNew": "Nog niet in je bibliotheek",
+  "tvApp.addOptions": "Opties",
   "tvApp.addTo": "Toevoegen aan {{library}}",
   "tvApp.alreadyInLibrary": "{{name}} staat al in je bibliotheek",
   "tvApp.addFailed": "Dat kon niet worden toegevoegd",

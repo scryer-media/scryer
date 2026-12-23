@@ -17392,6 +17392,7 @@ const pt_BR: LocaleDictionary = {
   "tvApp.timeLeft": "{{time}} restantes",
   "tvApp.searchPrompt": "Encontre um título na sua biblioteca ou um novo para adicionar",
   "tvApp.searchNew": "Ainda não está na sua biblioteca",
+  "tvApp.addOptions": "Opções",
   "tvApp.addTo": "Adicionar a {{library}}",
   "tvApp.alreadyInLibrary": "{{name}} já está na sua biblioteca",
   "tvApp.addFailed": "Não foi possível adicionar",

@@ -15527,6 +15527,7 @@ const zh_CN: LocaleDictionary = {
   "tvApp.timeLeft": "剩余 {{time}}",
   "tvApp.searchPrompt": "在你的媒体库中查找影片，或查找要添加的新影片",
   "tvApp.searchNew": "尚未在你的媒体库中",
+  "tvApp.addOptions": "选项",
   "tvApp.addTo": "添加到{{library}}",
   "tvApp.alreadyInLibrary": "{{name}}已在你的媒体库中",
   "tvApp.addFailed": "无法添加",

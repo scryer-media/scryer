@@ -17227,6 +17227,7 @@ const nb: LocaleDictionary = {
   "tvApp.timeLeft": "{{time}} igjen",
   "tvApp.searchPrompt": "Finn en tittel i biblioteket ditt, eller en ny å legge til",
   "tvApp.searchNew": "Ikke i biblioteket ditt ennå",
+  "tvApp.addOptions": "Alternativer",
   "tvApp.addTo": "Legg til i {{library}}",
   "tvApp.alreadyInLibrary": "{{name}} er allerede i biblioteket ditt",
   "tvApp.addFailed": "Det kunne ikke legges til",

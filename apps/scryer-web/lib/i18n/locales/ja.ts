@@ -17204,6 +17204,7 @@ const ja: LocaleDictionary = {
   "tvApp.timeLeft": "残り {{time}}",
   "tvApp.searchPrompt": "ライブラリのタイトル、または追加する新しいタイトルを検索",
   "tvApp.searchNew": "まだライブラリにありません",
+  "tvApp.addOptions": "オプション",
   "tvApp.addTo": "{{library}}に追加",
   "tvApp.alreadyInLibrary": "{{name}}はすでにライブラリにあります",
   "tvApp.addFailed": "追加できませんでした",

@@ -17535,6 +17535,7 @@ const ro: LocaleDictionary = {
   "tvApp.timeLeft": "{{time}} rămase",
   "tvApp.searchPrompt": "Găsește un titlu în biblioteca ta sau unul nou de adăugat",
   "tvApp.searchNew": "Încă nu este în biblioteca ta",
+  "tvApp.addOptions": "Opțiuni",
   "tvApp.addTo": "Adaugă în {{library}}",
   "tvApp.alreadyInLibrary": "{{name}} este deja în biblioteca ta",
   "tvApp.addFailed": "Nu s-a putut adăuga",

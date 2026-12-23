@@ -16798,6 +16798,7 @@ const ko: LocaleDictionary = {
   "tvApp.timeLeft": "{{time}} 남음",
   "tvApp.searchPrompt": "라이브러리의 타이틀이나 추가할 새 타이틀 찾기",
   "tvApp.searchNew": "아직 라이브러리에 없음",
+  "tvApp.addOptions": "옵션",
   "tvApp.addTo": "{{library}}에 추가",
   "tvApp.alreadyInLibrary": "{{name}}은(는) 이미 라이브러리에 있습니다",
   "tvApp.addFailed": "추가할 수 없습니다",

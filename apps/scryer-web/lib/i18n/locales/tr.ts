@@ -16950,6 +16950,7 @@ const tr: LocaleDictionary = {
   "tvApp.timeLeft": "{{time}} kaldı",
   "tvApp.searchPrompt": "Kitaplığınızda bir içerik veya eklenecek yeni bir içerik bulun",
   "tvApp.searchNew": "Henüz kitaplığınızda değil",
+  "tvApp.addOptions": "Seçenekler",
   "tvApp.addTo": "Şuraya ekle: {{library}}",
   "tvApp.alreadyInLibrary": "{{name}} zaten kitaplığınızda",
   "tvApp.addFailed": "Eklenemedi",

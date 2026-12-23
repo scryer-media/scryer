@@ -16895,6 +16895,7 @@ const en: LocaleDictionary = {
   "tvApp.timeLeft": "{{time}} left",
   "tvApp.searchPrompt": "Find a title in your library, or a new one to add",
   "tvApp.searchNew": "Not in your library yet",
+  "tvApp.addOptions": "Options",
   "tvApp.addTo": "Add to {{library}}",
   "tvApp.alreadyInLibrary": "{{name}} is already in your library",
   "tvApp.addFailed": "That could not be added",
