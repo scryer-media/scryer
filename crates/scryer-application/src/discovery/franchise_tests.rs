@@ -162,6 +162,7 @@ fn a_lean_card_is_judged_by_its_candidate() {
         affinity_terms: Vec::new(),
         relation_kinds: vec![DiscoveryRelationKind::Sequel],
         relation_subtypes: vec![DiscoveryRelationSubtype::from_wire("collection:tmdb:500")],
+        release_states: Vec::new(),
         has_hero_backdrop: false,
         rating_source_count: 0,
         best_external_rating: None,

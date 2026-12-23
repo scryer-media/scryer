@@ -298,12 +298,22 @@ fn discovery_section_item_rating(
 /// The window of a section's members one page shows, with the section's
 /// total before paging.
 /// The key the dashboard dedupes rails by: media kind and target key.
-fn discovery_presented_item_key(item: &DiscoveryItemRecord) -> String {
+pub(super) fn discovery_presented_item_key(item: &DiscoveryItemRecord) -> String {
     format!(
         "{}:{}",
         item.target_kind.trim().to_ascii_uppercase(),
         item.target_key
     )
+}
+
+/// The presented keys of every title `sections` show.
+pub(super) fn discovery_shown_item_keys<'a>(
+    sections: impl Iterator<Item = &'a DiscoverySectionResult>,
+) -> HashSet<String> {
+    sections
+        .flat_map(|section| section.items.iter())
+        .map(discovery_presented_item_key)
+        .collect()
 }
 
 fn discovery_section_type_key(section: &DiscoverySectionResult) -> String {
@@ -1514,6 +1524,13 @@ impl AppUseCase {
                     &candidates_by_id,
                     include_unresolved,
                     include_owned,
+                    DiscoveryTopRatedAdmission {
+                        rating_floor: self
+                            .discovery_rail_composition_settings()
+                            .await
+                            .rating_floor,
+                        now: Utc::now(),
+                    },
                 );
                 let full = (!items.is_empty()).then(|| DiscoverySectionResult {
                     section_id: DISCOVERY_TOP_RATED_SECTION_ID.to_string(),
@@ -1869,6 +1886,7 @@ mod cache_tests {
             affinity_terms: Vec::new(),
             relation_kinds: Vec::new(),
             relation_subtypes: Vec::new(),
+            release_states: Vec::new(),
             has_hero_backdrop: false,
             rating_source_count: 0,
             best_external_rating: None,

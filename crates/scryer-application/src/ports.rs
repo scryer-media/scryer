@@ -1115,6 +1115,9 @@ pub struct DiscoveryHomeCandidate {
     pub relation_kinds: Vec<DiscoveryRelationKind>,
     /// The same relations in more detail, merged the same way.
     pub relation_subtypes: Vec<DiscoveryRelationSubtype>,
+    /// Every release state stored for this title. Sources disagree, so more
+    /// than one may be named.
+    pub release_states: Vec<DiscoveryReleaseState>,
     pub has_hero_backdrop: bool,
     pub rating_source_count: i32,
     pub best_external_rating: Option<f64>,
@@ -1153,6 +1156,46 @@ impl DiscoveryRelationKind {
             "shared_universe" => Self::SharedUniverse,
             "alternative" => Self::Alternative,
             _ => Self::Unknown,
+        }
+    }
+}
+
+/// How far along its release a stored status tag says a title is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryReleaseState {
+    /// Announced, in production or not yet aired.
+    Upcoming,
+    /// A series still running.
+    Continuing,
+    /// A series that has finished.
+    Ended,
+    /// Out, with nothing more said.
+    Released,
+}
+
+impl DiscoveryReleaseState {
+    /// The state a stored status tag names, or `None` for a tag that names
+    /// none. Tags are either the gateway's own words or a provider's.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "upcoming"
+            | "announced"
+            | "planned"
+            | "rumored"
+            | "in production"
+            | "post production"
+            | "filming / post-production"
+            | "pre-production"
+            | "not yet aired"
+            | "not yet released" => Some(Self::Upcoming),
+            "continuing" | "returning series" | "airing" | "currently airing" => {
+                Some(Self::Continuing)
+            }
+            "ended" | "finished" | "finished airing" | "canceled" | "cancelled" => {
+                Some(Self::Ended)
+            }
+            "released" | "available" => Some(Self::Released),
+            _ => None,
         }
     }
 }

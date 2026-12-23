@@ -8,7 +8,8 @@ use crate::ports::{
     CatalogDiscoveryCandidatesRecord, CatalogDiscoverySectionCandidatesRecord,
     DiscoveryHomeCandidate, DiscoveryHomeSectionCandidatesRecord,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemsPageRecord, DiscoveryItemsStorageQuery,
-    DiscoveryRelationKind, DiscoveryRelationSubtype, DiscoverySourceTagRecord,
+    DiscoveryRelationKind, DiscoveryRelationSubtype, DiscoveryReleaseState,
+    DiscoverySourceTagRecord,
 };
 use crate::settings::keys::{
     DISCOVERY_PERSONALIZED_ENABLED_KEY, DISCOVERY_REGION_KEY, METADATA_LANGUAGE_KEY,
@@ -44,6 +45,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use tokio::sync::{Mutex, Notify};
 
+mod rail_screening;
 mod watched_rails;
 
 fn canonical_genre_tags(labels: &[&str]) -> Vec<CanonicalMediaTag> {
@@ -7895,6 +7897,11 @@ fn recording_home_candidate(item: DiscoveryItemRecord) -> DiscoveryHomeCandidate
             .relation_subtypes
             .iter()
             .map(|value| DiscoveryRelationSubtype::from_wire(value))
+            .collect(),
+        release_states: item
+            .status_tags
+            .iter()
+            .filter_map(|value| DiscoveryReleaseState::from_wire(value))
             .collect(),
         has_hero_backdrop,
         rating_source_count,

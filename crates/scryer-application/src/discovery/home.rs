@@ -330,6 +330,10 @@ pub(super) fn top_rated_discovery_home_section(
         live_public_sections,
         &HashMap::new(),
         include_unresolved,
+        DiscoveryTopRatedAdmission {
+            rating_floor: true,
+            now: Utc::now(),
+        },
         limit,
     )
 }
@@ -339,6 +343,7 @@ pub(super) fn top_rated_discovery_home_section_with_candidates(
     live_public_sections: &[DiscoverySectionResult],
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
     include_unresolved: bool,
+    admission: DiscoveryTopRatedAdmission,
     limit: usize,
 ) -> Option<DiscoverySectionResult> {
     let candidates = ranked_top_rated_discovery_items(
@@ -350,6 +355,7 @@ pub(super) fn top_rated_discovery_home_section_with_candidates(
         candidates_by_id,
         include_unresolved,
         false,
+        admission,
     );
     section_result(
         "top_rated".to_string(),
@@ -361,17 +367,21 @@ pub(super) fn top_rated_discovery_home_section_with_candidates(
     )
 }
 
-/// Top-rated order over `items`, distinct by identity. Owned titles take part
+/// Top-rated order over the `items` that `admission` lets in, distinct by
+/// identity. Owned titles take part
 /// only when `include_owned` is set.
 pub(super) fn ranked_top_rated_discovery_items<'a>(
     items: impl Iterator<Item = &'a DiscoveryItemRecord>,
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
     include_unresolved: bool,
     include_owned: bool,
+    admission: DiscoveryTopRatedAdmission,
 ) -> Vec<DiscoveryItemRecord> {
     let mut candidates = items
         .filter(|item| {
-            (include_owned || !item.owned_in_input) && (include_unresolved || item.resolved)
+            (include_owned || !item.owned_in_input)
+                && (include_unresolved || item.resolved)
+                && admission.admits(item, candidates_by_id)
         })
         .cloned()
         .collect::<Vec<_>>();
@@ -914,6 +924,7 @@ pub(crate) struct DiscoveryRailCompositionSettings {
     pub(super) evidence_gate: bool,
     pub(super) rail_order: DiscoveryRailOrder,
     pub(super) viewer_weighting: bool,
+    pub(super) rating_floor: bool,
 }
 
 impl Default for DiscoveryRailCompositionSettings {
@@ -924,6 +935,7 @@ impl Default for DiscoveryRailCompositionSettings {
             evidence_gate: true,
             rail_order: DiscoveryRailOrder::Relevance,
             viewer_weighting: true,
+            rating_floor: true,
         }
     }
 }
@@ -957,6 +969,7 @@ pub(super) struct DiscoveryRailStats {
     pub(super) medium_cap_dropped: usize,
     pub(super) franchise_cap_dropped: usize,
     pub(super) evidence_floor_dropped: usize,
+    pub(super) rating_floor_dropped: usize,
 }
 
 impl DiscoveryRailStats {
@@ -1044,7 +1057,7 @@ pub(super) fn compose_personalized_section(
 }
 
 /// The items a rail may hold, in rail order: unclaimed, distinct, through the
-/// medium gate and the evidence floor.
+/// medium gate, the evidence floor and the rating floor.
 fn eligible_discovery_rail_items(
     items: Vec<DiscoveryItemRecord>,
     context: &DiscoveryRailContext<'_>,
@@ -1073,6 +1086,13 @@ fn eligible_discovery_rail_items(
             )
         {
             stats.evidence_floor_dropped += 1;
+            continue;
+        }
+        if context.settings.rating_floor
+            && discovery_item_shown_rating(&item, context.candidates_by_id)
+                .is_some_and(|rating| rating < DISCOVERY_RAIL_RATING_FLOOR)
+        {
+            stats.rating_floor_dropped += 1;
             continue;
         }
         eligible.push((key, item));
@@ -1393,6 +1413,7 @@ fn log_discovery_rail_stats(
         medium_cap_dropped = stats.medium_cap_dropped,
         franchise_cap_dropped = stats.franchise_cap_dropped,
         evidence_floor_dropped = stats.evidence_floor_dropped,
+        rating_floor_dropped = stats.rating_floor_dropped,
         "composed personalized discovery rail"
     );
 }

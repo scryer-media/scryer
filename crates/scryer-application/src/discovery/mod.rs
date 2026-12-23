@@ -14,14 +14,14 @@ use crate::ports::{
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemTargetRecord,
     DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
     DiscoveryPendingContextChangeRecord, DiscoveryRankComponentRecord, DiscoveryRelationKind,
-    DiscoveryRelationSubtype, DiscoverySectionItemsRecord, DiscoverySectionRecord,
-    DiscoverySectionResult, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
-    DiscoverySyncStatus, TitleExternalIdLookup,
+    DiscoveryRelationSubtype, DiscoveryReleaseState, DiscoverySectionItemsRecord,
+    DiscoverySectionRecord, DiscoverySectionResult, DiscoverySourceTagRecord,
+    DiscoverySubmittedSubjectRecord, DiscoverySyncStatus, TitleExternalIdLookup,
 };
 use crate::settings::keys::{
     DISCOVERY_GENRE_RAIL_CORROBORATION_KEY, DISCOVERY_GENRE_RAIL_CREDIBILITY_GATE_KEY,
     DISCOVERY_MEDIUM_AFFINITY_GATE_KEY, DISCOVERY_RAIL_ORDER_KEY, DISCOVERY_RAIL_ORDER_LEGACY,
-    DISCOVERY_VIEWER_WEIGHTING_KEY, SETTINGS_SCOPE_SYSTEM,
+    DISCOVERY_RATING_FLOOR_KEY, DISCOVERY_VIEWER_WEIGHTING_KEY, SETTINGS_SCOPE_SYSTEM,
 };
 use crate::{AppError, AppResult, AppUseCase};
 use chrono::{DateTime, Utc};
@@ -87,6 +87,9 @@ const DISCOVERY_LIBRARY_GROWTH_RESNAPSHOT_SHARE: f64 = 0.25;
 /// say the system knows little yet. Padding to `limit` from the evidence-less
 /// tail is what produced the alphabetical junk this floor exists to stop.
 const DISCOVERY_RAIL_MIN_ITEMS: usize = 8;
+/// A personalized rail and Top Rated leave out a title whose rating is known
+/// and below this, out of ten.
+const DISCOVERY_RAIL_RATING_FLOOR: f64 = 6.0;
 /// `rank_score` at or below this is the evidence-less band: SMG's semantic
 /// floor (~1.0) and the affiliation-key-only 0. Anything above it was reached
 /// by a real relation edge.
@@ -255,6 +258,7 @@ mod medium;
 mod neighbors;
 mod rail_labels;
 mod records;
+mod screening;
 mod section;
 mod viewer_taste;
 mod watched;
@@ -269,10 +273,13 @@ use language::*;
 use medium::*;
 use rail_labels::*;
 use records::*;
+use screening::*;
 pub(crate) use section::DiscoverySectionCache;
-use section::fill_discovery_public_rails;
 #[cfg(test)]
 use section::*;
+use section::{
+    discovery_presented_item_key, discovery_shown_item_keys, fill_discovery_public_rails,
+};
 use viewer_taste::*;
 use watched::*;
 use watchlist::*;
@@ -666,6 +673,7 @@ impl AppUseCase {
             .discovery_home_owned_visibility(&owned_library_id_list, &status.state)
             .await?;
         let candidate_load_started_at = Instant::now();
+        let composed_at = Utc::now();
         let mut candidates_by_id = HashMap::<String, DiscoveryHomeCandidate>::new();
         let mut home_submitted_subjects = Vec::new();
         let mut home_subject_run_id = None;
@@ -681,7 +689,7 @@ impl AppUseCase {
             .flatten();
         let library_profile_needed = !readable_library_ids.is_empty()
             && (query.include_public || personalized_context_run_id.is_some());
-        let rail_settings = if library_profile_needed {
+        let rail_settings = if library_profile_needed || query.include_public {
             self.discovery_rail_composition_settings().await
         } else {
             DiscoveryRailCompositionSettings::default()
@@ -955,8 +963,25 @@ impl AppUseCase {
             &[],
             &candidates_by_id,
             include_unresolved,
+            DiscoveryTopRatedAdmission {
+                rating_floor: rail_settings.rating_floor,
+                now: composed_at,
+            },
             public_candidate_limit,
         ) {
+            // Top Rated is composed last, so it takes what the rails before it
+            // left. A public one is filled with the other public rails below.
+            let shown_above = discovery_shown_item_keys(
+                watchlist
+                    .section
+                    .iter()
+                    .chain(&personalized_sections)
+                    .chain(&complete_collection),
+            );
+            top_rated_section
+                .items
+                .retain(|item| !shown_above.contains(&discovery_presented_item_key(item)));
+            top_rated_section.total_count = top_rated_section.items.len() as i64;
             if top_rated_section
                 .items
                 .iter()
@@ -969,7 +994,7 @@ impl AppUseCase {
                     &library_profile.language_profile,
                 );
                 personalized_sections.push(top_rated_section);
-            } else {
+            } else if !top_rated_section.items.is_empty() {
                 // A public rail is never refilled with a title found through
                 // the viewer's library.
                 top_rated_section
@@ -1846,7 +1871,7 @@ impl AppUseCase {
         ))
     }
 
-    /// Reads the five rail-quality rollback levers. They are unseeded, so an
+    /// Reads the six rail-quality rollback levers. They are unseeded, so an
     /// absent row is the default and a fresh install needs no data change.
     pub(crate) async fn discovery_rail_composition_settings(
         &self,
@@ -1893,6 +1918,9 @@ impl AppUseCase {
                     DISCOVERY_VIEWER_WEIGHTING_KEY,
                     defaults.viewer_weighting,
                 )
+                .await,
+            rating_floor: self
+                .read_discovery_rail_switch(DISCOVERY_RATING_FLOOR_KEY, defaults.rating_floor)
                 .await,
         }
     }

@@ -10,7 +10,7 @@ use scryer_application::{
     DiscoveryItemsStorageQuery, DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord,
     DiscoveryPendingContextChangeRecord, DiscoveryPruneReport, DiscoveryPublicFeedCommit,
     DiscoveryRankComponentRecord, DiscoveryRelatedGroup, DiscoveryRelationKind,
-    DiscoveryRelationSubtype, DiscoveryRepository, DiscoverySectionRecord,
+    DiscoveryRelationSubtype, DiscoveryReleaseState, DiscoveryRepository, DiscoverySectionRecord,
     DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord,
     DiscoverySyncStateRecord, DiscoveryValueField, LibraryGraphRunRecord,
     LibraryGraphSnapshotRecord, TitleRatingSummary,
@@ -2962,6 +2962,7 @@ async fn section_candidates_from_rows(
         candidates.push(home_candidate_from_row(row)?);
     }
     hydrate_discovery_home_candidate_ratings(datastore, &mut candidates).await?;
+    hydrate_discovery_home_candidate_facts(datastore, &mut candidates).await?;
 
     let mut items_by_section = HashMap::<String, Vec<DiscoveryHomeCandidate>>::new();
     let mut totals_by_section = HashMap::<String, i64>::new();
@@ -4533,6 +4534,7 @@ async fn fetch_discovery_home_rating_candidates_with_sql(
         .map(home_candidate_from_row)
         .collect::<AppResult<Vec<_>>>()?;
     hydrate_discovery_home_candidate_ratings(datastore, &mut candidates).await?;
+    hydrate_discovery_home_candidate_facts(datastore, &mut candidates).await?;
     Ok(candidates)
 }
 
@@ -4544,6 +4546,7 @@ fn home_candidate_from_row(row: &SqlRow) -> AppResult<DiscoveryHomeCandidate> {
         affinity_terms: Vec::new(),
         relation_kinds: Vec::new(),
         relation_subtypes: Vec::new(),
+        release_states: Vec::new(),
         has_hero_backdrop: row.bool("has_hero_backdrop")?,
         rating_source_count: 0,
         best_external_rating: None,
@@ -4559,6 +4562,8 @@ enum SelectionTermKind {
     RelationType,
     /// For what shares a collection with a library title.
     RelationSubtype,
+    /// For whether the title is out yet.
+    StatusTag,
 }
 
 impl SelectionTermKind {
@@ -4567,6 +4572,7 @@ impl SelectionTermKind {
             "facet_term" => Some(Self::FacetTerm),
             "relation_type" => Some(Self::RelationType),
             "relation_subtype" => Some(Self::RelationSubtype),
+            "status_tag" => Some(Self::StatusTag),
             _ => None,
         }
     }
@@ -4579,7 +4585,7 @@ const HOME_CANDIDATE_SELECTION_TERMS_SQL: &str =
     "SELECT discovery_title_id, term_kind, term_value, sort_index
      FROM discovery_title_terms
      WHERE discovery_title_id IN ({})
-       AND term_kind IN ('facet_term', 'relation_type', 'relation_subtype')
+       AND term_kind IN ('facet_term', 'relation_type', 'relation_subtype', 'status_tag')
      ORDER BY discovery_title_id ASC, term_kind ASC, sort_index ASC, term_value ASC";
 
 async fn hydrate_discovery_home_candidate_selection(
@@ -4636,6 +4642,13 @@ async fn hydrate_discovery_home_candidate_selection(
                     candidates[*index].relation_subtypes.push(subtype.clone());
                 }
             }
+            SelectionTermKind::StatusTag => {
+                if let Some(state) = DiscoveryReleaseState::from_wire(&term_value) {
+                    for index in indexes {
+                        candidates[*index].release_states.push(state);
+                    }
+                }
+            }
         }
     }
 
@@ -4677,6 +4690,47 @@ async fn hydrate_discovery_home_candidate_selection(
             candidates[*index]
                 .matched_subject_keys
                 .push(subject_key.clone());
+        }
+    }
+    Ok(())
+}
+
+/// The terms a public or Top Rated candidate is screened by. Served by
+/// `idx_discovery_title_terms_title`.
+const HOME_CANDIDATE_FACT_TERMS_SQL: &str = "SELECT discovery_title_id, term_value
+     FROM discovery_title_terms
+     WHERE discovery_title_id IN ({})
+       AND term_kind = 'status_tag'
+     ORDER BY discovery_title_id ASC, sort_index ASC";
+
+/// What candidates outside the personalized pool are screened by, which needs
+/// a handful of their terms.
+async fn hydrate_discovery_home_candidate_facts(
+    datastore: &StoreDatastore,
+    candidates: &mut [DiscoveryHomeCandidate],
+) -> AppResult<()> {
+    if candidates.is_empty() {
+        return Ok(());
+    }
+    let mut title_indexes = HashMap::<String, Vec<usize>>::new();
+    for (index, candidate) in candidates.iter().enumerate() {
+        title_indexes
+            .entry(candidate.discovery_title_id.clone())
+            .or_default()
+            .push(index);
+    }
+    let mut title_ids = title_indexes.keys().cloned().collect::<Vec<_>>();
+    title_ids.sort();
+    for row in fetch_child_rows(datastore, HOME_CANDIDATE_FACT_TERMS_SQL, &title_ids).await? {
+        let title_id = row.text("discovery_title_id")?;
+        let Some(indexes) = title_indexes.get(&title_id) else {
+            continue;
+        };
+        let Some(state) = DiscoveryReleaseState::from_wire(&row.text("term_value")?) else {
+            continue;
+        };
+        for index in indexes {
+            candidates[*index].release_states.push(state);
         }
     }
     Ok(())
@@ -12117,6 +12171,7 @@ mod tests {
                 affinity_terms: Vec::new(),
                 relation_kinds: Vec::new(),
                 relation_subtypes: Vec::new(),
+                release_states: Vec::new(),
                 has_hero_backdrop: false,
                 rating_source_count: 0,
                 best_external_rating: None,
@@ -12172,6 +12227,7 @@ mod tests {
         item.poster_url = Some("https://example.com/poster.jpg".to_string());
         item.facet_terms = vec!["canonical:genre:drama".to_string()];
         item.relation_types = vec!["sequel".to_string(), "co_watch".to_string()];
+        item.status_tags = vec!["Ended".to_string(), "a new status".to_string()];
         item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
             subject_key: "tmdb:movie:10".to_string(),
             title_id: Some("library-title-10".to_string()),
@@ -12208,28 +12264,34 @@ mod tests {
                 DiscoveryRelationKind::Unknown
             ]
         );
-        // One index range per title and term kind, not a scan of the terms.
-        let plan = SqlRuntime::fetch_all(
-            store.datastore.read_exec(),
-            &format!(
-                "EXPLAIN QUERY PLAN {}",
-                HOME_CANDIDATE_SELECTION_TERMS_SQL.replace("{}", "{}, {}")
-            ),
-            &[
-                SqlArg::Text("title-1".to_string()),
-                SqlArg::Text("title-2".to_string()),
-            ],
-        )
-        .await
-        .expect("query plan")
-        .iter()
-        .map(|row| row.text("detail").expect("plan detail"))
-        .collect::<Vec<_>>();
-        assert!(
-            plan.iter()
-                .any(|step| step.contains("(discovery_title_id=? AND term_kind=?")),
-            "{plan:?}"
+        assert_eq!(
+            candidates[0].release_states,
+            vec![DiscoveryReleaseState::Ended]
         );
+        // One index range per title and term kind, not a scan of the terms.
+        for sql in [
+            HOME_CANDIDATE_SELECTION_TERMS_SQL,
+            HOME_CANDIDATE_FACT_TERMS_SQL,
+        ] {
+            let plan = SqlRuntime::fetch_all(
+                store.datastore.read_exec(),
+                &format!("EXPLAIN QUERY PLAN {}", sql.replace("{}", "{}, {}")),
+                &[
+                    SqlArg::Text("title-1".to_string()),
+                    SqlArg::Text("title-2".to_string()),
+                ],
+            )
+            .await
+            .expect("query plan")
+            .iter()
+            .map(|row| row.text("detail").expect("plan detail"))
+            .collect::<Vec<_>>();
+            assert!(
+                plan.iter()
+                    .any(|step| step.contains("(discovery_title_id=? AND term_kind=?")),
+                "{plan:?}"
+            );
+        }
 
         let _ = std::fs::remove_file(db);
     }
