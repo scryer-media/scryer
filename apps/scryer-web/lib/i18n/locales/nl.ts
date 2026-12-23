@@ -8111,6 +8111,9 @@ const nl: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Importdoel",
   "queue.manualImportTargetNoMatches": "Geen overeenkomende doelen.",
   "queue.manualImportTargetSelectPlaceholder": "Kies een doel…",
+  "queue.manualImportScanningFiles": "Bestanden scannen…",
+  "queue.manualImportExtractingArchives":
+    "Archieven uitpakken. Dit kan even duren…",
   "queue.manualImportVerdict.UPGRADE": "Upgrade",
   "queue.manualImportVerdict.EQUAL": "Zelfde kwaliteit",
   "queue.manualImportVerdict.DOWNGRADE": "Downgrade",

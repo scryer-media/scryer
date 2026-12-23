@@ -7893,6 +7893,9 @@ const sr: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Циљ увоза",
   "queue.manualImportTargetNoMatches": "Нема одговарајућих циљева.",
   "queue.manualImportTargetSelectPlaceholder": "Изаберите циљ…",
+  "queue.manualImportScanningFiles": "Скенирање датотека…",
+  "queue.manualImportExtractingArchives":
+    "Распакивање архива. Ово може потрајати…",
   "queue.removeFailed": "Уклони неуспела",
   "queue.manualImportTooltip":
     "Ручни увоз је доступан за ставке реда које захтевају пажњу.",

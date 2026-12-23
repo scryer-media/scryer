@@ -8240,6 +8240,9 @@ const de: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Importziel",
   "queue.manualImportTargetNoMatches": "Keine passenden Ziele.",
   "queue.manualImportTargetSelectPlaceholder": "Ziel auswählen…",
+  "queue.manualImportScanningFiles": "Dateien werden gescannt…",
+  "queue.manualImportExtractingArchives":
+    "Archive werden entpackt. Das kann eine Weile dauern…",
   "queue.manualImportVerdict.UPGRADE": "Upgrade",
   "queue.manualImportVerdict.EQUAL": "Gleiche Qualität",
   "queue.manualImportVerdict.DOWNGRADE": "Downgrade",

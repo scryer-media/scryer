@@ -7754,6 +7754,9 @@ const en: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Import target",
   "queue.manualImportTargetNoMatches": "No matching targets.",
   "queue.manualImportTargetSelectPlaceholder": "Select target…",
+  "queue.manualImportScanningFiles": "Scanning files…",
+  "queue.manualImportExtractingArchives":
+    "Extracting archives. This can take a while…",
   "queue.removeFailed": "Remove Failed",
   "queue.manualImportTooltip":
     "Manual import is available for attention-required queue items.",

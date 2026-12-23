@@ -8299,6 +8299,9 @@ const fr: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Cible d’importation",
   "queue.manualImportTargetNoMatches": "Aucune cible correspondante.",
   "queue.manualImportTargetSelectPlaceholder": "Sélectionner une cible…",
+  "queue.manualImportScanningFiles": "Analyse des fichiers en cours…",
+  "queue.manualImportExtractingArchives":
+    "Extraction des archives en cours. Cela peut prendre un certain temps…",
   "queue.manualImportVerdict.UPGRADE": "Amélioration",
   "queue.manualImportVerdict.EQUAL": "Même qualité",
   "queue.manualImportVerdict.DOWNGRADE": "Dégradation",

@@ -7901,6 +7901,9 @@ const uk: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Ціль імпорту",
   "queue.manualImportTargetNoMatches": "Немає відповідних цілей.",
   "queue.manualImportTargetSelectPlaceholder": "Виберіть ціль…",
+  "queue.manualImportScanningFiles": "Сканування файлів…",
+  "queue.manualImportExtractingArchives":
+    "Розпакування архівів. Це може тривати певний час…",
   "queue.removeFailed": "Вилучити невдалі",
   "queue.manualImportTooltip":
     "Ручний імпорт доступний для елементів черги, що потребують уваги.",

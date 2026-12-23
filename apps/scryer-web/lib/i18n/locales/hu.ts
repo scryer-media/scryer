@@ -7920,6 +7920,9 @@ const hu: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Importálási cél",
   "queue.manualImportTargetNoMatches": "Nincs egyező cél.",
   "queue.manualImportTargetSelectPlaceholder": "Válasszon célt…",
+  "queue.manualImportScanningFiles": "Fájlok átvizsgálása…",
+  "queue.manualImportExtractingArchives":
+    "Archívumok kibontása. Ez eltarthat egy ideig…",
   "queue.removeFailed": "Sikertelenek eltávolítása",
   "queue.manualImportTooltip":
     "Kézi importálás a figyelmet igénylő sorelemeknél érhető el.",

@@ -4985,6 +4985,9 @@ const cs: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Cíl importu",
   "queue.manualImportTargetNoMatches": "Žádné odpovídající cíle.",
   "queue.manualImportTargetSelectPlaceholder": "Vyberte cíl…",
+  "queue.manualImportScanningFiles": "Prohledávají se soubory…",
+  "queue.manualImportExtractingArchives":
+    "Rozbalují se archivy. Může to chvíli trvat…",
   "queue.manualImportVerdict.UPGRADE": "Vylepšení",
   "queue.manualImportVerdict.EQUAL": "Stejná kvalita",
   "queue.manualImportVerdict.DOWNGRADE": "Zhoršení",

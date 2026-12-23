@@ -8178,6 +8178,9 @@ const ja: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "インポート対象",
   "queue.manualImportTargetNoMatches": "一致する対象はありません。",
   "queue.manualImportTargetSelectPlaceholder": "対象を選択…",
+  "queue.manualImportScanningFiles": "ファイルをスキャン中…",
+  "queue.manualImportExtractingArchives":
+    "アーカイブを展開中です。しばらく時間がかかることがあります…",
   "queue.manualImportVerdict.UPGRADE": "アップグレード",
   "queue.manualImportVerdict.EQUAL": "同等の品質",
   "queue.manualImportVerdict.DOWNGRADE": "ダウングレード",

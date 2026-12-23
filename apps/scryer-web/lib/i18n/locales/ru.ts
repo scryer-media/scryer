@@ -2539,6 +2539,9 @@ const ru: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Цель импорта",
   "queue.manualImportTargetNoMatches": "Подходящих целей нет.",
   "queue.manualImportTargetSelectPlaceholder": "Выберите цель…",
+  "queue.manualImportScanningFiles": "Сканирование файлов…",
+  "queue.manualImportExtractingArchives":
+    "Распаковка архивов. Это может занять некоторое время…",
   "queue.manualImportVerdict.UPGRADE": "Улучшение",
   "queue.manualImportVerdict.EQUAL": "То же качество",
   "queue.manualImportVerdict.DOWNGRADE": "Ухудшение",

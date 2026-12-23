@@ -8058,6 +8058,9 @@ const el: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Προορισμός εισαγωγής",
   "queue.manualImportTargetNoMatches": "Δεν βρέθηκαν προορισμοί.",
   "queue.manualImportTargetSelectPlaceholder": "Επιλέξτε προορισμό…",
+  "queue.manualImportScanningFiles": "Σάρωση αρχείων…",
+  "queue.manualImportExtractingArchives":
+    "Αποσυμπίεση αρχειοθηκών. Αυτό μπορεί να διαρκέσει αρκετή ώρα…",
   "queue.removeFailed": "Αφαίρεση αποτυχημένων",
   "queue.manualImportTooltip":
     "Η χειροκίνητη εισαγωγή είναι διαθέσιμη για στοιχεία ουράς που χρειάζονται προσοχή.",

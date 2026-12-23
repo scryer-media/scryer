@@ -474,7 +474,7 @@ export function ManualImportDialog({
         })
         .catch((err: unknown) => {
           setArchiveExtractionNeeded(false);
-          setImportError(err, "Failed to load preview");
+          setImportError(err, t("error.fallback.failedToLoadPreview"));
         })
         .finally(() => {
           setLoading(false);
@@ -487,6 +487,7 @@ export function ManualImportDialog({
       clientType,
       downloadClientItemId,
       setImportError,
+      t,
       titleId,
     ],
   );
@@ -717,8 +718,8 @@ export function ManualImportDialog({
             <LoadingMark className="h-5 w-5 text-[var(--scry-accent-text)]" />
             <span className="text-sm text-muted-foreground">
               {extractingArchives
-                ? "Extracting archives. This can take a while..."
-                : "Scanning files..."}
+                ? t("queue.manualImportExtractingArchives")
+                : t("queue.manualImportScanningFiles")}
             </span>
           </div>
         ) : error && files.length === 0 ? (

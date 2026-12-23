@@ -8011,6 +8011,9 @@ const ko: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "가져오기 대상",
   "queue.manualImportTargetNoMatches": "일치하는 대상이 없습니다.",
   "queue.manualImportTargetSelectPlaceholder": "대상 선택…",
+  "queue.manualImportScanningFiles": "파일 스캔 중…",
+  "queue.manualImportExtractingArchives":
+    "압축 파일을 해제하는 중입니다. 시간이 걸릴 수 있습니다…",
   "queue.manualImportVerdict.UPGRADE": "업그레이드",
   "queue.manualImportVerdict.EQUAL": "동일한 품질",
   "queue.manualImportVerdict.DOWNGRADE": "다운그레이드",

@@ -7757,6 +7757,9 @@ const tr: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "İçe aktarma hedefi",
   "queue.manualImportTargetNoMatches": "Eşleşen hedef yok.",
   "queue.manualImportTargetSelectPlaceholder": "Bir hedef seçin…",
+  "queue.manualImportScanningFiles": "Dosyalar taranıyor…",
+  "queue.manualImportExtractingArchives":
+    "Arşivler çıkarılıyor. Bu biraz zaman alabilir…",
   "queue.removeFailed": "Başarısız olanları kaldır",
   "queue.manualImportTooltip":
     "Elle içe aktarma, ilgi gerektiren kuyruk öğeleri için kullanılabilir.",

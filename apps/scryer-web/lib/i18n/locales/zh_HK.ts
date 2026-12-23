@@ -4674,6 +4674,9 @@ const zh_HK: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "匯入目標",
   "queue.manualImportTargetNoMatches": "沒有相符的目標。",
   "queue.manualImportTargetSelectPlaceholder": "選擇目標…",
+  "queue.manualImportScanningFiles": "正在掃描檔案…",
+  "queue.manualImportExtractingArchives":
+    "正在解壓縮壓縮檔。這可能需要一些時間…",
   "queue.manualImportVerdict.UPGRADE": "升級",
   "queue.manualImportVerdict.EQUAL": "質素相同",
   "queue.manualImportVerdict.DOWNGRADE": "降級",

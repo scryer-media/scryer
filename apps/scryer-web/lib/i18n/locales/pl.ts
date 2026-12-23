@@ -7971,6 +7971,9 @@ const pl: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Cel importu",
   "queue.manualImportTargetNoMatches": "Brak pasujących celów.",
   "queue.manualImportTargetSelectPlaceholder": "Wybierz cel…",
+  "queue.manualImportScanningFiles": "Skanowanie plików…",
+  "queue.manualImportExtractingArchives":
+    "Rozpakowywanie archiwów. To może chwilę potrwać…",
   "queue.removeFailed": "Usuń nieudane",
   "queue.manualImportTooltip":
     "Import ręczny jest dostępny dla elementów kolejki wymagających uwagi.",

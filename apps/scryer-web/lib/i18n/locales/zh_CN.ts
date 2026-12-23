@@ -7649,6 +7649,9 @@ const zh_CN: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "导入目标",
   "queue.manualImportTargetNoMatches": "没有匹配的目标。",
   "queue.manualImportTargetSelectPlaceholder": "选择目标…",
+  "queue.manualImportScanningFiles": "正在扫描文件…",
+  "queue.manualImportExtractingArchives":
+    "正在解压缩压缩包。这可能需要一些时间…",
   "queue.manualImportVerdict.UPGRADE": "升级",
   "queue.manualImportVerdict.EQUAL": "质量相同",
   "queue.manualImportVerdict.DOWNGRADE": "降级",

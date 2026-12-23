@@ -8039,6 +8039,9 @@ const ro: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Ținta importului",
   "queue.manualImportTargetNoMatches": "Nicio țintă potrivită.",
   "queue.manualImportTargetSelectPlaceholder": "Selectează o țintă…",
+  "queue.manualImportScanningFiles": "Se scanează fișierele…",
+  "queue.manualImportExtractingArchives":
+    "Se extrag arhivele. Acest lucru poate dura ceva timp…",
   "queue.removeFailed": "Elimină eșuatele",
   "queue.manualImportTooltip":
     "Importul manual este disponibil pentru elementele din coadă care necesită atenție.",

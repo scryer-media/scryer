@@ -7891,6 +7891,9 @@ const sv: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Importmål",
   "queue.manualImportTargetNoMatches": "Inga matchande mål.",
   "queue.manualImportTargetSelectPlaceholder": "Välj mål…",
+  "queue.manualImportScanningFiles": "Söker igenom filer…",
+  "queue.manualImportExtractingArchives":
+    "Packar upp arkiv. Det kan ta en stund…",
   "queue.removeFailed": "Ta bort misslyckade",
   "queue.manualImportTooltip":
     "Manuell import är tillgänglig för köobjekt som behöver åtgärdas.",

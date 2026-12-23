@@ -7869,6 +7869,9 @@ const fi: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Tuontikohde",
   "queue.manualImportTargetNoMatches": "Ei vastaavia kohteita.",
   "queue.manualImportTargetSelectPlaceholder": "Valitse kohde…",
+  "queue.manualImportScanningFiles": "Tarkistetaan tiedostoja…",
+  "queue.manualImportExtractingArchives":
+    "Puretaan arkistoja. Tämä voi kestää hetken…",
   "queue.removeFailed": "Poista epäonnistuneet",
   "queue.manualImportTooltip":
     "Manuaalinen tuonti on käytettävissä huomiota vaativille jonon kohteille.",

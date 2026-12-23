@@ -7886,6 +7886,9 @@ const da: LocaleDictionary = {
   "queue.manualImportTargetListLabel": "Importmål",
   "queue.manualImportTargetNoMatches": "Ingen matchende mål.",
   "queue.manualImportTargetSelectPlaceholder": "Vælg mål…",
+  "queue.manualImportScanningFiles": "Scanner filer…",
+  "queue.manualImportExtractingArchives":
+    "Udpakker arkiver. Det kan tage et stykke tid…",
   "queue.removeFailed": "Fjern mislykkede",
   "queue.manualImportTooltip":
     "Manuel import er tilgængelig for køelementer, der kræver opmærksomhed.",
