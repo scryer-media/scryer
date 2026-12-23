@@ -238,7 +238,7 @@ impl ProjectedFacet {
 
     /// Whether the reference bundle's scene names are for this title.
     fn has_scene_names(&self) -> bool {
-        matches!(self, Self::Known(MediaFacet::Series | MediaFacet::Anime))
+        matches!(self, Self::Known(facet) if scryer_application::facet_definition(facet).has_episodes)
     }
 
     /// The facet whose written forms the title's names take. An unreadable one
@@ -408,9 +408,12 @@ pub fn build_title_search_plan(facet: Option<MediaFacet>, query: &str) -> Option
         .take(MAX_TYPO_QUERY_TOKENS)
         .map(str::to_string)
         .collect::<Vec<_>>();
-    let facets = facet
-        .map(|facet| vec![facet])
-        .unwrap_or_else(|| vec![MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]);
+    let facets = facet.map(|facet| vec![facet]).unwrap_or_else(|| {
+        scryer_application::facet_definitions()
+            .iter()
+            .map(|definition| definition.facet.clone())
+            .collect()
+    });
 
     Some(TitleSearchPlan {
         normalized_query,

@@ -226,7 +226,9 @@ impl MonitoredTitleMatcher {
         let mut tvdb_ids = Vec::<i64>::new();
         let mut seen_tvdb = HashSet::<i64>::new();
         for title in titles {
-            if title.facet == scryer_domain::MediaFacet::Movie || !seen.insert(title.id.as_str()) {
+            if !crate::facet_definition(&title.facet).has_episodes
+                || !seen.insert(title.id.as_str())
+            {
                 continue;
             }
             ids.push(title.id.clone());
@@ -753,7 +755,7 @@ impl MonitoredTitleMatcher {
                 .monitored_by_external_id(source, value)
                 .await?
                 .into_iter()
-                .filter(|title| title.facet == MediaFacet::Movie)
+                .filter(|title| is_movie(title))
                 .collect::<Vec<_>>();
             if matches.len() == 1
                 && let Some(title) = matches.pop()
@@ -765,9 +767,7 @@ impl MonitoredTitleMatcher {
             }
         }
 
-        let (year_matches, any_matches) = self
-            .collect_name_matches(parsed, None, |title| title.facet == MediaFacet::Movie)
-            .await?;
+        let (year_matches, any_matches) = self.collect_name_matches(parsed, None, is_movie).await?;
 
         if let Some(title) = year_matches.only().or_else(|| any_matches.only()) {
             return Ok(Some(ResolvedMonitoredTitle {
@@ -952,12 +952,19 @@ impl NameMatches {
 /// The facet a hint names, when it names exactly one. `None` searches all
 /// three, which is what an unhinted release gets.
 fn canonical_facet_hint(hint: &str) -> Option<&'static str> {
+    hinted_facet(hint).map(|definition| definition.id)
+}
+
+fn hinted_facet(hint: &str) -> Option<&'static crate::FacetDefinition> {
     match hint.trim().to_ascii_lowercase().as_str() {
-        "anime" => Some("anime"),
-        "series" | "tv" => Some("series"),
-        "movie" => Some("movie"),
-        _ => None,
+        "tv" => Some(crate::facet_definition(&MediaFacet::Series)),
+        id => crate::facet_definition_by_id(id),
     }
+}
+
+/// Whether releases of the title are looked up as films.
+fn is_movie(title: &Title) -> bool {
+    crate::facet_definition(&title.facet).metadata_entity == crate::MetadataEntity::Movie
 }
 
 #[cfg(test)]
@@ -992,7 +999,7 @@ pub(crate) async fn resolve_monitored_movie_title_from_release(
 ) -> Option<ResolvedMonitoredTitle> {
     let monitored_movies = titles
         .iter()
-        .filter(|title| title.monitored && title.facet == MediaFacet::Movie)
+        .filter(|title| title.monitored && is_movie(title))
         .collect::<Vec<_>>();
 
     if let Some(title) = find_title_by_external_ids(&monitored_movies, parsed) {
@@ -1098,10 +1105,13 @@ fn monitored_external_id_claimants(
 }
 
 fn episodic_facet_matches_hint(facet: MediaFacet, facet_hint: Option<&str>) -> bool {
-    match facet_hint.map(|value| value.trim().to_ascii_lowercase()) {
-        Some(hint) if hint == "anime" => facet == MediaFacet::Anime,
-        Some(hint) if matches!(hint.as_str(), "series" | "tv") => facet == MediaFacet::Series,
-        _ => matches!(facet, MediaFacet::Series | MediaFacet::Anime),
+    // A hint that names no episodic facet narrows nothing.
+    match facet_hint
+        .and_then(hinted_facet)
+        .filter(|hinted| hinted.has_episodes)
+    {
+        Some(hinted) => facet == hinted.facet,
+        None => crate::facet_definition(&facet).has_episodes,
     }
 }
 
@@ -1344,6 +1354,34 @@ mod tests {
     use super::*;
     use chrono::Utc;
     use scryer_domain::{ExternalId, Id, TitleMatchType};
+
+    #[test]
+    fn a_facet_hint_narrows_the_episodic_facets_only_when_it_names_one() {
+        let matches = |hint| {
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+                .map(|facet| episodic_facet_matches_hint(facet, hint))
+        };
+        for hint in [Some("anime"), Some(" ANIME ")] {
+            assert_eq!(matches(hint), [false, false, true], "{hint:?}");
+        }
+        for hint in [Some("series"), Some("tv"), Some(" Tv ")] {
+            assert_eq!(matches(hint), [false, true, false], "{hint:?}");
+        }
+        for hint in [None, Some(""), Some("movie"), Some("movies"), Some("other")] {
+            assert_eq!(matches(hint), [false, true, true], "{hint:?}");
+        }
+        assert_eq!(
+            ["Movie", "series", " TV ", "anime", "", "movies"].map(canonical_facet_hint),
+            [
+                Some("movie"),
+                Some("series"),
+                Some("series"),
+                Some("anime"),
+                None,
+                None
+            ]
+        );
+    }
 
     fn test_title(name: &str, facet: MediaFacet, year: Option<i32>, aliases: &[&str]) -> Title {
         Title {

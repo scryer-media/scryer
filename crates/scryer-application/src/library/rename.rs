@@ -27,10 +27,10 @@ use crate::media::release_labels::resolve_release_labels_from_analysis;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{
     AppError, AppResult, AppUseCase, ClientJobLocator, CollectionUpdate,
-    DEFAULT_FOLDER_TEMPLATE_ANIME, DEFAULT_FOLDER_TEMPLATE_MOVIE, DEFAULT_FOLDER_TEMPLATE_SERIES,
-    DEFAULT_SEASON_FOLDER_TEMPLATE, DEFAULT_SPECIALS_FOLDER_TEMPLATE, FOLDER_TEMPLATE_KEY,
-    ParsedEpisodeMetadata, ParsedReleaseMetadata, SEASON_FOLDER_TEMPLATE_KEY,
-    SPECIALS_FOLDER_TEMPLATE_KEY, TitleMediaFile, parse_release_metadata,
+    DEFAULT_FOLDER_TEMPLATE_MOVIE, DEFAULT_SEASON_FOLDER_TEMPLATE,
+    DEFAULT_SPECIALS_FOLDER_TEMPLATE, FOLDER_TEMPLATE_KEY, ParsedEpisodeMetadata,
+    ParsedReleaseMetadata, SEASON_FOLDER_TEMPLATE_KEY, SPECIALS_FOLDER_TEMPLATE_KEY,
+    TitleMediaFile, parse_release_metadata,
 };
 
 /// Every library root's path, read when a check first needs it and then shared
@@ -3502,7 +3502,7 @@ impl AppUseCase {
             // A movie whose folder move would strand an Additional is blocked
             // here, per title, so the preview names it and applying leaves it
             // alone while the rest of the plan goes ahead.
-            if facet == MediaFacet::Movie
+            if crate::facet_definition(&facet).title_files == crate::TitleFiles::OnePrimary
                 && let Some(planned) = title_folder.as_ref()
                 && self
                     .additional_movie_folder_move_blocked(planned, &title_items)
@@ -3779,7 +3779,7 @@ impl AppUseCase {
                 let mut items = rename_items_outside_library_roots(
                     &all_media_files
                         .into_iter()
-                        .filter(|file| title.facet != MediaFacet::Movie || file.role.is_primary())
+                        .filter(|file| rename_plans_file(&title.facet, file.role))
                         .collect::<Vec<_>>(),
                 );
                 for item in &mut items {
@@ -3799,7 +3799,7 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         let media_files = all_media_files
             .iter()
-            .filter(|file| title.facet != MediaFacet::Movie || file.role.is_primary())
+            .filter(|file| rename_plans_file(&title.facet, file.role))
             .cloned()
             .collect::<Vec<_>>();
         if let Some(error) = rendering_error {
@@ -3834,15 +3834,14 @@ impl AppUseCase {
                 title.year,
             )),
         };
-        let mut episodes = match title.facet {
-            MediaFacet::Movie => Vec::new(),
-            MediaFacet::Series | MediaFacet::Anime => {
-                self.services
-                    .catalog
-                    .shows
-                    .list_episodes_for_title(&title.id)
-                    .await?
-            }
+        let mut episodes = if crate::facet_definition(&title.facet).has_episodes {
+            self.services
+                .catalog
+                .shows
+                .list_episodes_for_title(&title.id)
+                .await?
+        } else {
+            Vec::new()
         };
         // A numbering switch plans against the layout it would write.
         if let Some(proposed) = proposed_layouts {
@@ -3873,8 +3872,8 @@ impl AppUseCase {
             let settings = settings.clone();
             let mut owned_planning = std::mem::take(planning);
             let (built, returned_planning) = tokio::task::spawn_blocking(move || {
-                let items = match title.facet.clone() {
-                    MediaFacet::Movie => {
+                let items = match crate::facet_definition(&title.facet).title_files {
+                    crate::TitleFiles::OnePrimary => {
                         let mut options = MovieRenamePlanOptions {
                             media_root: &media_root,
                             folder_template: &settings.folder_template,
@@ -3890,7 +3889,7 @@ impl AppUseCase {
                             &mut options,
                         )
                     }
-                    MediaFacet::Series | MediaFacet::Anime => {
+                    crate::TitleFiles::OnePerEpisode => {
                         build_series_rename_plan_items_from_media_files(
                             &title,
                             use_season_folders,
@@ -4236,7 +4235,7 @@ impl AppUseCase {
     /// Preview already marks such a title's moving items blocked, so this only
     /// refuses a plan that predates an Additional appearing outside the folder.
     async fn preflight_additional_movie_folder_moves(&self, plan: &RenamePlan) -> AppResult<()> {
-        if plan.facet != MediaFacet::Movie {
+        if crate::facet_definition(&plan.facet).title_files != crate::TitleFiles::OnePrimary {
             return Ok(());
         }
         let moving_paths = rename_items_moving_to_another_folder(&plan.items);
@@ -4401,12 +4400,10 @@ impl AppUseCase {
     }
 
     async fn read_folder_template(&self, facet_settings: RenameFacetSettings) -> AppResult<String> {
-        let default_template = match facet_settings.scope_id {
-            "movie" => DEFAULT_FOLDER_TEMPLATE_MOVIE,
-            "series" => DEFAULT_FOLDER_TEMPLATE_SERIES,
-            "anime" => DEFAULT_FOLDER_TEMPLATE_ANIME,
-            _ => DEFAULT_FOLDER_TEMPLATE_MOVIE,
-        };
+        let default_template = crate::facet_definition_by_id(facet_settings.scope_id)
+            .map_or(DEFAULT_FOLDER_TEMPLATE_MOVIE, |definition| {
+                definition.settings.default_folder_template
+            });
         Ok(normalize_title_folder_template_or_default(
             self.read_setting_string_value(FOLDER_TEMPLATE_KEY, Some(facet_settings.scope_id))
                 .await?,
@@ -6349,6 +6346,12 @@ fn is_supported_rename_template_token(token: &str) -> bool {
         .any(|(token_name, _)| *token_name == token)
 }
 
+/// Whether a rename plan of a title of the facet takes a file of the role. A
+/// title with one primary file renames only that one.
+fn rename_plans_file(facet: &MediaFacet, role: crate::MediaFileRole) -> bool {
+    crate::facet_definition(facet).title_files != crate::TitleFiles::OnePrimary || role.is_primary()
+}
+
 fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet) -> bool {
     let common = matches!(
         token,
@@ -6375,9 +6378,9 @@ fn is_supported_rename_template_token_for_facet(token: &str, facet: &MediaFacet)
 
     common
         || matches!(token, "title_with_article" | "title_first_character")
-        || match facet {
-            MediaFacet::Movie => token == "edition",
-            MediaFacet::Series | MediaFacet::Anime => matches!(
+        || match crate::facet_definition(facet).naming {
+            crate::NamingFamily::Edition => token == "edition",
+            crate::NamingFamily::Episode => matches!(
                 token,
                 "season"
                     | "season_order"
@@ -6769,7 +6772,7 @@ pub(crate) fn title_rename_tokens(
     extension: &str,
 ) -> (BTreeMap<String, String>, String) {
     let (split_title, year_token) = split_title_and_year_hint(&title.name);
-    let title_token = if title.facet == MediaFacet::Movie {
+    let title_token = if crate::facet_definition(&title.facet).title_token_drops_year {
         split_title
     } else {
         title.name.trim().to_string()

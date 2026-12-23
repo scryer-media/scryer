@@ -844,7 +844,7 @@ fn plan_episode_pack_member(
     };
 
     plan_parsed_pack_identity(
-        title.facet == scryer_domain::MediaFacet::Anime,
+        crate::facet_definition(&title.facet).uses_absolute_numbering,
         &identity,
         absolute_source,
         folder_season,
