@@ -64,6 +64,20 @@ export const STACKED_WIDE_CELL_CLASS =
 /** A cell that spans every column: a message, or a row's expanded detail. */
 export const STACKED_SPAN_CELL_CLASS =
   "max-sm:flow-root max-sm:w-auto max-sm:max-w-none max-sm:whitespace-normal max-sm:py-1 max-sm:text-left max-sm:[&>div]:justify-start";
+/**
+ * A name / value / control row in a fixed-layout settings table. Below `sm`
+ * the three parts stand on their own lines, each the row's full width.
+ */
+export const SETTINGS_GRID_TABLE_CLASS =
+  "w-full min-w-[560px] table-fixed border-collapse align-middle max-sm:block max-sm:min-w-0";
+export const SETTINGS_GRID_ROW_CLASS =
+  "border-b border-border/70 last:border-b-0 max-sm:grid max-sm:grid-cols-1 max-sm:gap-2 max-sm:px-3 max-sm:py-3";
+export const SETTINGS_GRID_NAME_CELL_CLASS =
+  "w-[24%] px-4 py-3 text-left align-middle max-sm:w-auto max-sm:p-0 sm:px-5";
+export const SETTINGS_GRID_VALUE_CELL_CLASS =
+  "w-[38%] px-4 py-3 align-middle text-sm text-foreground max-sm:w-auto max-sm:p-0 sm:px-5";
+export const SETTINGS_GRID_CONTROL_CELL_CLASS =
+  "w-[38%] px-4 py-3 align-middle max-sm:w-auto max-sm:p-0 max-sm:[&_.max-w-72]:max-w-none sm:px-5";
 /** A small control ahead of the record's name, on the name's line. */
 export const STACKED_LEAD_CELL_CLASS =
   "max-sm:float-left max-sm:block max-sm:me-2 max-sm:w-auto max-sm:py-1 max-sm:pe-0";

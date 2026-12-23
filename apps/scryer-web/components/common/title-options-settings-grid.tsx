@@ -50,7 +50,14 @@ import type {
   LibraryRootRecord,
   MovieAvailabilityRecord,
 } from "@/lib/types/titles";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import {
+  SETTINGS_GRID_CONTROL_CELL_CLASS,
+  SETTINGS_GRID_NAME_CELL_CLASS,
+  SETTINGS_GRID_ROW_CLASS,
+  SETTINGS_GRID_TABLE_CLASS,
+  SETTINGS_GRID_VALUE_CELL_CLASS,
+  TABLE_FRAME_CLASS,
+} from "@/lib/utils/panel-styles";
 import { cn } from "@/lib/utils";
 
 const INHERIT_VALUE = "__inherit__";
@@ -161,22 +168,19 @@ export function SettingsRow({
       {...rowAttributes}
       ref={rowRef}
       id={id}
-      className={cn("border-b border-border/70 last:border-b-0", className)}
+      className={cn(SETTINGS_GRID_ROW_CLASS, className)}
     >
-      <th
-        scope="row"
-        className="w-[24%] px-4 py-3 text-left align-middle sm:px-5"
-      >
+      <th scope="row" className={SETTINGS_GRID_NAME_CELL_CLASS}>
         <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
           <Icon aria-hidden="true" className="size-4 shrink-0" />
           {label}
           {help ? <InfoHelp text={help} ariaLabel={label} /> : null}
         </span>
       </th>
-      <td className="w-[38%] px-4 py-3 align-middle text-sm text-foreground sm:px-5">
+      <td className={SETTINGS_GRID_VALUE_CELL_CLASS}>
         <div className="min-w-0 break-words">{effective}</div>
       </td>
-      <td className="w-[38%] px-4 py-3 align-middle sm:px-5">
+      <td className={SETTINGS_GRID_CONTROL_CELL_CLASS}>
         <div className="min-w-40">{children}</div>
       </td>
     </tr>
@@ -477,13 +481,13 @@ export function TitleOptionsSettingsGrid({
 
   return (
     <div className={`overflow-x-auto ${TABLE_FRAME_CLASS}`}>
-      <table className="w-full min-w-[560px] table-fixed border-collapse align-middle">
-        <colgroup>
+      <table className={SETTINGS_GRID_TABLE_CLASS}>
+        <colgroup className="max-sm:hidden">
           <col className="w-[24%]" />
           <col className="w-[38%]" />
           <col className="w-[38%]" />
         </colgroup>
-        <tbody>
+        <tbody className="max-sm:block">
           {leadingRows}
           {title.facet === "MOVIE" ? (
             <SettingsRow
@@ -1004,11 +1008,8 @@ export function TitleOptionsSettingsGrid({
             </>
           ) : null}
 
-          <tr className="border-b border-border/70 last:border-b-0">
-            <th
-              scope="row"
-              className="w-[24%] px-4 py-3 text-left align-middle sm:px-5"
-            >
+          <tr className={SETTINGS_GRID_ROW_CLASS}>
+            <th scope="row" className={SETTINGS_GRID_NAME_CELL_CLASS}>
               <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                 <Tag aria-hidden="true" className="size-4 shrink-0" />
                 {t("title.tagsLabel")}

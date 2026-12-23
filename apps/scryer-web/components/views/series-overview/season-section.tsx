@@ -657,7 +657,7 @@ function SeasonSectionImpl({
           // inset and the header takes the section's corner radius, keeping the
           // ring whole at the corners.
           className={cn(
-            "flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 bg-card/60 px-4 py-2 text-left transition hover:bg-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--scry-focus)]",
+            "flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 bg-card/60 px-4 py-2 max-sm:gap-y-1 max-sm:px-3 text-left transition hover:bg-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--scry-focus)]",
             expanded ? "rounded-t-[inherit]" : "rounded-[inherit]",
             registerItemMenu && ITEM_MENU_HOLD_CLASS,
           )}
@@ -714,7 +714,7 @@ function SeasonSectionImpl({
             </button>
             <Chevron className="h-4 w-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">
+              <p className="truncate text-sm font-semibold text-foreground max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]">
                 {seasonHeading(collection, t)}
               </p>
               {episodeRangeLabel ? (
@@ -727,21 +727,34 @@ function SeasonSectionImpl({
           <div
             className={cn(
               "ml-auto flex shrink-0 items-center gap-2 empty:hidden",
-              actionsInMenu && "gap-1.5",
+              actionsInMenu && "gap-1.5 max-sm:contents",
             )}
           >
-            {collectionSizeLabel ? (
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {collectionSizeLabel}
-              </span>
-            ) : null}
-            {!isSpecials && collectionEpisodeProgress ? (
-              <EpisodeProgressBar
-                progress={collectionEpisodeProgress}
-                compact
-                className={actionsInMenu ? "w-20" : "w-[6.75rem]"}
-              />
-            ) : null}
+            {/* On a phone the name keeps its line; size and count sit below. */}
+            <div
+              className={cn(
+                "contents",
+                actionsInMenu &&
+                  "max-sm:order-last max-sm:flex max-sm:basis-full max-sm:items-center max-sm:gap-3 max-sm:empty:hidden",
+              )}
+            >
+              {collectionSizeLabel ? (
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {collectionSizeLabel}
+                </span>
+              ) : null}
+              {!isSpecials && collectionEpisodeProgress ? (
+                <EpisodeProgressBar
+                  progress={collectionEpisodeProgress}
+                  compact
+                  className={
+                    actionsInMenu
+                      ? "w-20 max-sm:mx-0 max-sm:w-28"
+                      : "w-[6.75rem]"
+                  }
+                />
+              ) : null}
+            </div>
             {actionsInMenu && onOpenItemMenu ? (
               // The header's own click and keys expand the season.
               <span
@@ -917,7 +930,7 @@ function SeasonSectionImpl({
             <div
               className={cn(
                 showCollectionHeader && "border-t border-border",
-                "p-2",
+                "p-2 max-sm:p-1.5",
               )}
             >
               <div className="space-y-2">

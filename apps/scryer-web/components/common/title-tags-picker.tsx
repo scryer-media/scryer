@@ -1,3 +1,7 @@
+import {
+  SETTINGS_GRID_CONTROL_CELL_CLASS,
+  SETTINGS_GRID_VALUE_CELL_CLASS,
+} from "@/lib/utils/panel-styles";
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import { hasGraphQlErrorReason } from "@/lib/graphql/error-message";
 import * as React from "react";
@@ -241,7 +245,9 @@ export function TitleTagsPicker({
             disabled={disabled || loading || creating}
             className={selectTriggerClassName({
               className:
-                layout === "table" ? "ml-auto h-9 w-[70%]" : "h-9 w-full",
+                layout === "table"
+                  ? "ml-auto h-9 w-[70%] max-sm:w-full"
+                  : "h-9 w-full",
             })}
           >
             {layout === "compact" && applied.length ? (
@@ -346,12 +352,12 @@ export function TitleTagsPicker({
   if (layout === "table") {
     return (
       <>
-        <td className="w-[38%] px-4 py-3 align-middle text-sm text-foreground sm:px-5">
+        <td className={SETTINGS_GRID_VALUE_CELL_CLASS}>
           <div id={`${idPrefix}-tags`} className="flex min-w-0 items-center">
             {appliedTags}
           </div>
         </td>
-        <td className="w-[38%] px-4 py-3 align-middle sm:px-5">
+        <td className={SETTINGS_GRID_CONTROL_CELL_CLASS}>
           <div className="min-w-40">{selector}</div>
         </td>
       </>

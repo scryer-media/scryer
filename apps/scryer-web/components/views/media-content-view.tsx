@@ -1291,7 +1291,7 @@ function TitleContextPanel({
   const [discoverCollapsed, toggleDiscoverCollapsed] =
     useCatalogDiscoverCollapsed();
   const panelClassName = cn(
-    "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1024px]:overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+    "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1024px]:overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)] max-sm:rounded-none max-sm:border-x-0",
     className,
   );
   const itemFacet = useDiscoveryItemFacet();
@@ -4193,7 +4193,7 @@ export function MediaContentView({
               className={cn(
                 "flex min-h-0 flex-1 flex-col bg-transparent p-3 sm:p-4 lg:p-5",
                 selectedTitleLayoutActive
-                  ? "overflow-hidden"
+                  ? "overflow-hidden max-sm:px-0"
                   : collectionViewMode === "poster"
                     ? "overflow-visible sm:overflow-hidden"
                     : undefined,
@@ -4612,7 +4612,7 @@ export function MediaContentView({
                     id={selectedTitleContextPanelId}
                     aria-label={t("title.bulkSelectionPanelTitle")}
                     className={cn(
-                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)] max-sm:rounded-none max-sm:border-x-0",
                       titleOverviewPaneClassName,
                     )}
                   >
@@ -4711,7 +4711,7 @@ export function MediaContentView({
                     id={selectedTitleContextPanelId}
                     aria-label={t("title.contextPanelTitle")}
                     className={cn(
-                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)] max-sm:rounded-none max-sm:border-x-0",
                       titleOverviewPaneClassName,
                     )}
                   >

@@ -425,7 +425,7 @@ export function SeriesMovieTimelineSection(
           <Chevron className="h-4 w-4 shrink-0 text-muted-foreground" />
           <Film className="h-4 w-4 shrink-0 text-muted-foreground" />
           <div className="flex min-w-0 items-center gap-1.5">
-            <p className="truncate text-sm font-semibold text-foreground">
+            <p className="truncate text-sm font-semibold text-foreground max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]">
               {link.movie.title}
             </p>
             {(props.sameFilmPlaces?.length ?? 0) > 0 ? (

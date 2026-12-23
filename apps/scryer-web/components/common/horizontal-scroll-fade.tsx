@@ -38,6 +38,7 @@ type HorizontalRailProps = {
   scrollBackControlLabel?: string;
 };
 
+/** A sideways strip. A touch screen swipes it, so the arrows are for a mouse. */
 export function HorizontalRail({
   children,
   className,
@@ -155,7 +156,7 @@ export function HorizontalRail({
             style={{ borderColor: "var(--scry-ink2)" }}
             className={cn(
               SCROLL_FADE_CONTROL_CLASS,
-              "top-1/2 left-3 -translate-y-1/2",
+              "top-1/2 left-3 -translate-y-1/2 no-hover:hidden",
             )}
           >
             <ChevronLeft className="size-7 stroke-[3]" aria-hidden="true" />
@@ -180,7 +181,7 @@ export function HorizontalRail({
             style={{ borderColor: "var(--scry-ink2)" }}
             className={cn(
               SCROLL_FADE_CONTROL_CLASS,
-              "top-1/2 right-3 -translate-y-1/2",
+              "top-1/2 right-3 -translate-y-1/2 no-hover:hidden",
             )}
           >
             <ChevronRight className="size-7 stroke-[3]" aria-hidden="true" />
