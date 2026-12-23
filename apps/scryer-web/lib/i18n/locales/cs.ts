@@ -4812,6 +4812,8 @@ const cs: LocaleDictionary = {
     "Čeká, až bude jeho disk vrácen do mechaniky.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Čeká na worker, který má kopii jeho disku.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Čeká na volné místo na workeru, který má kopii jeho disku.",
   "transcoding.job.reason.waitingToReadAgain":
     "Čeká na opětovné přečtení disku po neúspěšném pokusu.",
   "transcoding.job.reason.notWorthEncoding":
@@ -4874,6 +4876,8 @@ const cs: LocaleDictionary = {
     "Videosoubory disku se po zařazení úlohy změnily, proto nevznikl žádný soubor filmu. Import čeká na kontrolu.",
   "transcoding.job.reason.discCopyGone":
     "Worker už svou kopii disku nemá, takže žádný soubor nevznikl. Přečtěte disk znovu.",
+  "transcoding.job.reason.discTitleChanged":
+    "Soubor titulu na workeru se během překódování změnil, takže žádný soubor nevznikl. Zkuste import znovu.",
   "transcoding.job.reason.discCopyDamaged":
     "Kopie disku na workeru je poškozená, takže žádný soubor nevznikl. Přečtěte disk znovu.",
   "transcoding.job.reason.discAppendFailed":
@@ -17140,9 +17144,9 @@ const cs: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Zkopíruje vše, co na disku je. Tituly můžete vybírat během čtení i později bez disku.",
   "optical.place.worker":
-    "Disk zůstává na workeru, který ho čte. Ten z něj zkopíruje tituly a do Scryeru pošle jen je.",
+    "Disk zůstává na workeru, který ho čte. Ten vytvoří tituly a do Scryeru pošle jen je.",
   "optical.place.profileEncodes":
-    "Celý disk se posílá do Scryeru, protože profil kvality jeho tituly překódovává.",
+    "Celý disk se posílá do Scryeru, protože worker, který ho čte, neumí jeho tituly překódovat podle profilu kvality.",
   "optical.place.discFormat":
     "Celý disk se posílá do Scryeru, protože jde o DVD.",
   "optical.place.titlesNotChosen":

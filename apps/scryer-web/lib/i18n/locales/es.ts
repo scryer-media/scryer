@@ -8080,6 +8080,8 @@ const es: LocaleDictionary = {
     "Esperando a que se vuelva a introducir su disco en la unidad.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Esperando al worker que tiene la copia de su disco.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Esperando espacio libre en el worker que tiene la copia de su disco.",
   "transcoding.job.reason.waitingToReadAgain":
     "Esperando a leer de nuevo su disco tras un intento fallido.",
   "transcoding.job.reason.notWorthEncoding":
@@ -8142,6 +8144,8 @@ const es: LocaleDictionary = {
     "Los archivos de vídeo del disco cambiaron después de poner el trabajo en cola, así que no se creó ningún archivo de película. La importación queda retenida para revisión.",
   "transcoding.job.reason.discCopyGone":
     "El worker ya no tiene su copia del disco, así que no se creó ningún archivo. Lee el disco de nuevo.",
+  "transcoding.job.reason.discTitleChanged":
+    "El archivo del título en el worker cambió durante la codificación, así que no se creó ningún archivo. Reintenta la importación.",
   "transcoding.job.reason.discCopyDamaged":
     "La copia del disco en el worker está dañada, así que no se creó ningún archivo. Lee el disco de nuevo.",
   "transcoding.job.reason.discAppendFailed":
@@ -17648,9 +17652,9 @@ const es: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Copia todo lo que hay en el disco. Puedes elegir sus títulos mientras se lee y también después, sin el disco.",
   "optical.place.worker":
-    "El disco se queda en el worker que lo lee. Este copia los títulos y envía solo esos a Scryer.",
+    "El disco se queda en el worker que lo lee. Este crea los títulos y envía solo esos a Scryer.",
   "optical.place.profileEncodes":
-    "Se envía el disco completo a Scryer porque el perfil de calidad codifica sus títulos.",
+    "Se envía el disco completo a Scryer porque el worker que lo lee no puede codificar sus títulos con el perfil de calidad.",
   "optical.place.discFormat":
     "Se envía el disco completo a Scryer porque es un DVD.",
   "optical.place.titlesNotChosen":

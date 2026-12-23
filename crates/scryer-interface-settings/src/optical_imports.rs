@@ -395,8 +395,8 @@ impl From<OpticalDiscPlace> for OpticalDiscPlaceValue {
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalUploadReason")]
 pub enum OpticalUploadReasonValue {
-    /// The quality profile encodes the titles, which Scryer does from its
-    /// own file.
+    /// The quality profile encodes the titles, and the worker that reads the
+    /// disc cannot encode them from its own copy.
     #[graphql(name = "OPTICAL_UPLOAD_PROFILE_ENCODES")]
     ProfileEncodes,
     /// A DVD's titles are copied from the disc folder Scryer has.

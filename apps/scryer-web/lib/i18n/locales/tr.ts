@@ -7572,6 +7572,8 @@ const tr: LocaleDictionary = {
     "Diskinin sürücüye geri takılmasını bekliyor.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Diskinin kopyasını tutan çalışan bekleniyor.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Diskinin kopyasını tutan çalışanda boş alan bekleniyor.",
   "transcoding.job.reason.waitingToReadAgain":
     "Başarısız bir denemeden sonra diskini yeniden okumayı bekliyor.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7634,6 +7636,8 @@ const tr: LocaleDictionary = {
     "Diskin video dosyaları iş kuyruğa alındıktan sonra değişti, bu yüzden film dosyası oluşturulmadı. İçe aktarma inceleme için bekletiliyor.",
   "transcoding.job.reason.discCopyGone":
     "Çalışanda diskin kopyası artık yok, bu yüzden dosya oluşturulmadı. Diski tekrar okuyun.",
+  "transcoding.job.reason.discTitleChanged":
+    "Başlığın çalışandaki dosyası kodlama sırasında değişti, bu yüzden dosya oluşturulmadı. İçe aktarmayı yeniden deneyin.",
   "transcoding.job.reason.discCopyDamaged":
     "Çalışandaki diskin kopyası hasarlı, bu yüzden dosya oluşturulmadı. Diski tekrar okuyun.",
   "transcoding.job.reason.discAppendFailed":
@@ -17089,9 +17093,9 @@ const tr: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Diskteki her şeyi kopyalar. Başlıkları disk okunurken ve daha sonra disk olmadan seçebilirsiniz.",
   "optical.place.worker":
-    "Disk, onu okuyan çalışanda kalır. Çalışan başlıkları kopyalar ve Scryer'a yalnızca onları gönderir.",
+    "Disk, onu okuyan çalışanda kalır. Çalışan başlıkları oluşturur ve Scryer'a yalnızca onları gönderir.",
   "optical.place.profileEncodes":
-    "Kalite profili başlıklarını kodladığı için diskin tamamı Scryer'a gönderilir.",
+    "Diski okuyan çalışan başlıklarını kalite profiliyle kodlayamadığı için diskin tamamı Scryer'a gönderilir.",
   "optical.place.discFormat":
     "DVD olduğu için diskin tamamı Scryer'a gönderilir.",
   "optical.place.titlesNotChosen":

@@ -8053,6 +8053,8 @@ const de: LocaleDictionary = {
     "Wartet, bis seine Disc wieder ins Laufwerk eingelegt wird.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Wartet auf den Worker, der die Kopie seiner Disc hat.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Wartet auf freien Speicherplatz auf dem Worker, der die Kopie seiner Disc hat.",
   "transcoding.job.reason.waitingToReadAgain":
     "Wartet darauf, seine Disc nach einem fehlgeschlagenen Versuch erneut zu lesen.",
   "transcoding.job.reason.notWorthEncoding":
@@ -8115,6 +8117,8 @@ const de: LocaleDictionary = {
     "Die Videodateien der Disc haben sich geändert, nachdem der Auftrag eingereiht wurde, daher wurde keine Filmdatei erstellt. Der Import wartet auf Prüfung.",
   "transcoding.job.reason.discCopyGone":
     "Der Worker hat seine Kopie der Disc nicht mehr, daher wurde keine Datei erstellt. Lesen Sie die Disc erneut.",
+  "transcoding.job.reason.discTitleChanged":
+    "Die Datei des Titels auf dem Worker hat sich während der Kodierung geändert, daher wurde keine Datei erstellt. Wiederholen Sie den Import.",
   "transcoding.job.reason.discCopyDamaged":
     "Die Kopie der Disc auf dem Worker ist beschädigt, daher wurde keine Datei erstellt. Lesen Sie die Disc erneut.",
   "transcoding.job.reason.discAppendFailed":
@@ -17599,9 +17603,9 @@ const de: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Kopiert alles auf der Disc. Titel können während des Lesens und später ohne die Disc gewählt werden.",
   "optical.place.worker":
-    "Die Disc bleibt auf dem Worker, der sie liest. Er kopiert die Titel heraus und sendet nur diese an Scryer.",
+    "Die Disc bleibt auf dem Worker, der sie liest. Er erstellt die Titel und sendet nur diese an Scryer.",
   "optical.place.profileEncodes":
-    "Die ganze Disc wird an Scryer gesendet, weil das Qualitätsprofil ihre Titel kodiert.",
+    "Die ganze Disc wird an Scryer gesendet, weil der Worker, der sie liest, ihre Titel nicht mit dem Qualitätsprofil kodieren kann.",
   "optical.place.discFormat":
     "Die ganze Disc wird an Scryer gesendet, weil sie eine DVD ist.",
   "optical.place.titlesNotChosen":

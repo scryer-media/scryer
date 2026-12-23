@@ -8110,6 +8110,8 @@ const fr: LocaleDictionary = {
     "En attente de la remise de son disque dans le lecteur.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "En attente du worker qui a la copie de son disque.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "En attente d'espace libre sur le worker qui a la copie de son disque.",
   "transcoding.job.reason.waitingToReadAgain":
     "En attente de relire son disque après une tentative échouée.",
   "transcoding.job.reason.notWorthEncoding":
@@ -8172,6 +8174,8 @@ const fr: LocaleDictionary = {
     "Les fichiers vidéo du disque ont changé après la mise en file de la tâche ; aucun fichier de film n'a donc été créé. L'importation est mise en attente pour vérification.",
   "transcoding.job.reason.discCopyGone":
     "Le worker n'a plus sa copie du disque, donc aucun fichier n'a été créé. Relisez le disque.",
+  "transcoding.job.reason.discTitleChanged":
+    "Le fichier du titre sur le worker a changé pendant l'encodage, donc aucun fichier n'a été créé. Relancez l'importation.",
   "transcoding.job.reason.discCopyDamaged":
     "La copie du disque sur le worker est endommagée, donc aucun fichier n'a été créé. Relisez le disque.",
   "transcoding.job.reason.discAppendFailed":
@@ -17725,9 +17729,9 @@ const fr: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Copie tout le contenu du disque. Vous pouvez choisir ses titres pendant la lecture, et plus tard sans le disque.",
   "optical.place.worker":
-    "Le disque reste sur le worker qui le lit. Celui-ci copie les titres et n'envoie qu'eux à Scryer.",
+    "Le disque reste sur le worker qui le lit. Celui-ci crée les titres et n'envoie qu'eux à Scryer.",
   "optical.place.profileEncodes":
-    "Le disque entier est envoyé à Scryer, car le profil de qualité encode ses titres.",
+    "Le disque entier est envoyé à Scryer, car le worker qui le lit ne peut pas encoder ses titres avec le profil de qualité.",
   "optical.place.discFormat":
     "Le disque entier est envoyé à Scryer, car c'est un DVD.",
   "optical.place.titlesNotChosen":

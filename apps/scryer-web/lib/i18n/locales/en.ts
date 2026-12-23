@@ -7570,6 +7570,8 @@ const en: LocaleDictionary = {
     "Waiting for its disc to be put back in the drive.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Waiting for the worker that has the copy of its disc.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Waiting for free space on the worker that has the copy of its disc.",
   "transcoding.job.reason.waitingToReadAgain":
     "Waiting to read its disc again after a failed attempt.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7632,6 +7634,8 @@ const en: LocaleDictionary = {
     "The disc's video files changed after the job was queued, so no movie file was made. The import is held for review.",
   "transcoding.job.reason.discCopyGone":
     "The worker no longer has its copy of the disc, so no file was made. Read the disc again.",
+  "transcoding.job.reason.discTitleChanged":
+    "The title's file on the worker changed while it was being encoded, so no file was made. Retry the import.",
   "transcoding.job.reason.discCopyDamaged":
     "The worker's copy of the disc is damaged, so no file was made. Read the disc again.",
   "transcoding.job.reason.discAppendFailed":
@@ -17032,9 +17036,9 @@ const en: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Copies everything on the disc. You can choose its titles while it is read, and later without the disc.",
   "optical.place.worker":
-    "The disc stays on the worker that reads it. That worker copies the titles out and sends only them to Scryer.",
+    "The disc stays on the worker that reads it. That worker makes the titles and sends only them to Scryer.",
   "optical.place.profileEncodes":
-    "The whole disc is sent to Scryer, because the quality profile encodes its titles.",
+    "The whole disc is sent to Scryer, because the worker that reads it cannot encode its titles with the quality profile.",
   "optical.place.discFormat":
     "The whole disc is sent to Scryer, because it is a DVD.",
   "optical.place.titlesNotChosen":

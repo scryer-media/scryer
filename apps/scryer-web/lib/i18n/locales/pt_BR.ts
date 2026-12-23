@@ -8058,6 +8058,8 @@ const pt_BR: LocaleDictionary = {
     "Aguardando que o disco seja colocado de volta na unidade.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Aguardando o worker que tem a cópia do disco.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Aguardando espaço livre no worker que tem a cópia do disco.",
   "transcoding.job.reason.waitingToReadAgain":
     "Aguardando para ler o disco de novo após uma tentativa que falhou.",
   "transcoding.job.reason.notWorthEncoding":
@@ -8120,6 +8122,8 @@ const pt_BR: LocaleDictionary = {
     "Os arquivos de vídeo do disco mudaram depois que a tarefa entrou na fila, então nenhum arquivo de filme foi criado. A importação está retida para revisão.",
   "transcoding.job.reason.discCopyGone":
     "O worker não tem mais a cópia do disco, então nenhum arquivo foi criado. Leia o disco de novo.",
+  "transcoding.job.reason.discTitleChanged":
+    "O arquivo do título no worker mudou durante a codificação, então nenhum arquivo foi criado. Tente a importação novamente.",
   "transcoding.job.reason.discCopyDamaged":
     "A cópia do disco no worker está danificada, então nenhum arquivo foi criado. Leia o disco de novo.",
   "transcoding.job.reason.discAppendFailed":
@@ -17544,9 +17548,9 @@ const pt_BR: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Copia tudo o que há no disco. Você pode escolher os títulos durante a leitura e também depois, sem o disco.",
   "optical.place.worker":
-    "O disco fica no worker que o lê. Ele copia os títulos e envia somente eles ao Scryer.",
+    "O disco fica no worker que o lê. Ele cria os títulos e envia somente eles ao Scryer.",
   "optical.place.profileEncodes":
-    "O disco inteiro é enviado ao Scryer porque o perfil de qualidade codifica os títulos.",
+    "O disco inteiro é enviado ao Scryer porque o worker que o lê não consegue codificar os títulos com o perfil de qualidade.",
   "optical.place.discFormat":
     "O disco inteiro é enviado ao Scryer porque é um DVD.",
   "optical.place.titlesNotChosen":

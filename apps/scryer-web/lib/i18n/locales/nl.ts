@@ -7923,6 +7923,8 @@ const nl: LocaleDictionary = {
     "Wacht tot de schijf weer in het station wordt geplaatst.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Wacht op de worker die de kopie van de schijf heeft.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Wacht op vrije ruimte op de worker die de kopie van de schijf heeft.",
   "transcoding.job.reason.waitingToReadAgain":
     "Wacht om de schijf opnieuw te lezen na een mislukte poging.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7985,6 +7987,8 @@ const nl: LocaleDictionary = {
     "De videobestanden van de schijf zijn veranderd nadat de taak in de wachtrij is gezet, dus er is geen filmbestand gemaakt. De import wacht op controle.",
   "transcoding.job.reason.discCopyGone":
     "De worker heeft zijn kopie van de schijf niet meer, dus er is geen bestand gemaakt. Lees de schijf opnieuw.",
+  "transcoding.job.reason.discTitleChanged":
+    "Het bestand van de titel op de worker is tijdens het coderen gewijzigd, dus er is geen bestand gemaakt. Probeer de import opnieuw.",
   "transcoding.job.reason.discCopyDamaged":
     "De kopie van de schijf op de worker is beschadigd, dus er is geen bestand gemaakt. Lees de schijf opnieuw.",
   "transcoding.job.reason.discAppendFailed":
@@ -17440,9 +17444,9 @@ const nl: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Kopieert alles op de schijf. Je kunt de titels kiezen terwijl de schijf wordt gelezen, en later zonder de schijf.",
   "optical.place.worker":
-    "De schijf blijft op de worker die hem leest. Die kopieert de titels en stuurt alleen die naar Scryer.",
+    "De schijf blijft op de worker die hem leest. Die maakt de titels en stuurt alleen die naar Scryer.",
   "optical.place.profileEncodes":
-    "De hele schijf wordt naar Scryer gestuurd, omdat het kwaliteitsprofiel de titels codeert.",
+    "De hele schijf wordt naar Scryer gestuurd, omdat de worker die hem leest de titels niet met het kwaliteitsprofiel kan coderen.",
   "optical.place.discFormat":
     "De hele schijf wordt naar Scryer gestuurd, omdat het een dvd is.",
   "optical.place.titlesNotChosen":

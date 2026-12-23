@@ -2352,6 +2352,8 @@ const ru: LocaleDictionary = {
     "Ожидает, пока диск снова вставят в привод.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Ожидает обработчика, у которого есть копия его диска.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Ожидает свободного места на обработчике, у которого есть копия его диска.",
   "transcoding.job.reason.waitingToReadAgain":
     "Ожидает повторного чтения диска после неудачной попытки.",
   "transcoding.job.reason.notWorthEncoding":
@@ -2414,6 +2416,8 @@ const ru: LocaleDictionary = {
     "Видеофайлы диска изменились после постановки задания в очередь, поэтому файл фильма не создан. Импорт ожидает проверки.",
   "transcoding.job.reason.discCopyGone":
     "У обработчика больше нет копии диска, поэтому файл не был создан. Прочитайте диск ещё раз.",
+  "transcoding.job.reason.discTitleChanged":
+    "Файл заголовка на обработчике изменился во время перекодирования, поэтому файл не был создан. Повторите импорт.",
   "transcoding.job.reason.discCopyDamaged":
     "Копия диска на обработчике повреждена, поэтому файл не был создан. Прочитайте диск ещё раз.",
   "transcoding.job.reason.discAppendFailed":
@@ -17520,9 +17524,9 @@ const ru: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Копирует всё содержимое диска. Заголовки можно выбрать во время чтения и позже, уже без диска.",
   "optical.place.worker":
-    "Диск остаётся на обработчике, который его читает. Он копирует заголовки и отправляет в Scryer только их.",
+    "Диск остаётся на обработчике, который его читает. Он создаёт файлы заголовков и отправляет в Scryer только их.",
   "optical.place.profileEncodes":
-    "Весь диск отправляется в Scryer, потому что профиль качества перекодирует его заголовки.",
+    "Весь диск отправляется в Scryer, потому что обработчик, который его читает, не может перекодировать его заголовки с профилем качества.",
   "optical.place.discFormat":
     "Весь диск отправляется в Scryer, потому что это DVD.",
   "optical.place.titlesNotChosen":

@@ -7994,6 +7994,8 @@ const ja: LocaleDictionary = {
     "ディスクがドライブに戻されるのを待っています。",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "ディスクのコピーを持つワーカーを待っています。",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "ディスクのコピーを持つワーカーの空き容量を待っています。",
   "transcoding.job.reason.waitingToReadAgain":
     "試行の失敗後、ディスクをもう一度読み取るのを待っています。",
   "transcoding.job.reason.notWorthEncoding":
@@ -8056,6 +8058,8 @@ const ja: LocaleDictionary = {
     "ジョブを登録した後にディスクの動画ファイルが変わったため、動画ファイルは作成されませんでした。インポートは確認待ちで保留されています。",
   "transcoding.job.reason.discCopyGone":
     "ワーカーにディスクのコピーがもうないため、ファイルは作成されませんでした。ディスクをもう一度読み取ってください。",
+  "transcoding.job.reason.discTitleChanged":
+    "エンコード中にワーカー上のタイトルのファイルが変わったため、ファイルは作成されませんでした。インポートを再試行してください。",
   "transcoding.job.reason.discCopyDamaged":
     "ワーカーにあるディスクのコピーが破損しているため、ファイルは作成されませんでした。ディスクをもう一度読み取ってください。",
   "transcoding.job.reason.discAppendFailed":
@@ -17359,9 +17363,9 @@ const ja: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "ディスクの内容をすべてコピーします。タイトルは読み取り中にも、後からディスクなしでも選択できます。",
   "optical.place.worker":
-    "ディスクは読み取ったワーカーに残ります。そのワーカーがタイトルをコピーし、タイトルだけを Scryer に送ります。",
+    "ディスクは読み取ったワーカーに残ります。そのワーカーがタイトルを作成し、タイトルだけを Scryer に送ります。",
   "optical.place.profileEncodes":
-    "品質プロファイルでタイトルをエンコードするため、ディスク全体を Scryer に送ります。",
+    "ディスクを読み取るワーカーが品質プロファイルでタイトルをエンコードできないため、ディスク全体を Scryer に送ります。",
   "optical.place.discFormat": "DVD のため、ディスク全体を Scryer に送ります。",
   "optical.place.titlesNotChosen":
     "読み取り前にタイトルが選択されていないため、ディスク全体を Scryer に送ります。",

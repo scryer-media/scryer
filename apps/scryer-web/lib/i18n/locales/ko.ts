@@ -7832,6 +7832,8 @@ const ko: LocaleDictionary = {
     "디스크가 드라이브에 다시 넣어지기를 기다리는 중입니다.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "디스크 사본이 있는 워커를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "디스크 사본이 있는 워커에 여유 공간이 생기기를 기다리는 중입니다.",
   "transcoding.job.reason.waitingToReadAgain":
     "시도가 실패한 뒤 디스크를 다시 읽기를 기다리는 중입니다.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7894,6 +7896,8 @@ const ko: LocaleDictionary = {
     "작업을 대기열에 넣은 뒤 디스크의 비디오 파일이 바뀌어 영화 파일을 만들지 않았습니다. 가져오기는 검토를 위해 보류되었습니다.",
   "transcoding.job.reason.discCopyGone":
     "워커에 디스크 사본이 더 이상 없어 파일을 만들지 못했습니다. 디스크를 다시 읽으세요.",
+  "transcoding.job.reason.discTitleChanged":
+    "인코딩하는 동안 워커에 있는 타이틀 파일이 바뀌어 파일을 만들지 못했습니다. 가져오기를 다시 시도하세요.",
   "transcoding.job.reason.discCopyDamaged":
     "워커에 있는 디스크 사본이 손상되어 파일을 만들지 못했습니다. 디스크를 다시 읽으세요.",
   "transcoding.job.reason.discAppendFailed":
@@ -16943,9 +16947,9 @@ const ko: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "디스크의 모든 내용을 복사합니다. 읽는 동안은 물론 나중에 디스크 없이도 타이틀을 선택할 수 있습니다.",
   "optical.place.worker":
-    "디스크는 읽은 워커에 남습니다. 그 워커가 타이틀을 복사하여 타이틀만 Scryer로 보냅니다.",
+    "디스크는 읽은 워커에 남습니다. 그 워커가 타이틀을 만들어 타이틀만 Scryer로 보냅니다.",
   "optical.place.profileEncodes":
-    "품질 프로필이 타이틀을 인코딩하므로 디스크 전체를 Scryer로 보냅니다.",
+    "디스크를 읽는 워커가 품질 프로필로 타이틀을 인코딩할 수 없어 디스크 전체를 Scryer로 보냅니다.",
   "optical.place.discFormat": "DVD이므로 디스크 전체를 Scryer로 보냅니다.",
   "optical.place.titlesNotChosen":
     "읽기 전에 선택한 타이틀이 없으므로 디스크 전체를 Scryer로 보냅니다.",

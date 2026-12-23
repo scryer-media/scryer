@@ -7713,6 +7713,8 @@ const uk: LocaleDictionary = {
     "Очікує, поки диск знову вставлять у привід.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Очікує на обробника, який має копію його диска.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Очікує на вільне місце на обробнику, який має копію його диска.",
   "transcoding.job.reason.waitingToReadAgain":
     "Очікує повторного читання диска після невдалої спроби.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7775,6 +7777,8 @@ const uk: LocaleDictionary = {
     "Відеофайли диска змінилися після того, як завдання поставили в чергу, тому файл фільму не створено. Імпорт затримано для перевірки.",
   "transcoding.job.reason.discCopyGone":
     "Обробник більше не має копії диска, тому файл не створено. Прочитайте диск ще раз.",
+  "transcoding.job.reason.discTitleChanged":
+    "Файл заголовка на обробнику змінився під час перекодування, тому файл не створено. Повторіть імпорт.",
   "transcoding.job.reason.discCopyDamaged":
     "Копію диска на обробнику пошкоджено, тому файл не створено. Прочитайте диск ще раз.",
   "transcoding.job.reason.discAppendFailed":
@@ -17385,9 +17389,9 @@ const uk: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Копіює весь вміст диска. Заголовки можна вибрати під час читання та пізніше, вже без диска.",
   "optical.place.worker":
-    "Диск залишається на обробнику, який його читає. Він копіює заголовки й надсилає до Scryer лише їх.",
+    "Диск залишається на обробнику, який його читає. Він створює файли заголовків і надсилає до Scryer лише їх.",
   "optical.place.profileEncodes":
-    "Увесь диск надсилається до Scryer, бо профіль якості перекодовує його заголовки.",
+    "Увесь диск надсилається до Scryer, бо обробник, який його читає, не може перекодувати його заголовки з профілем якості.",
   "optical.place.discFormat": "Увесь диск надсилається до Scryer, бо це DVD.",
   "optical.place.titlesNotChosen":
     "Увесь диск надсилається до Scryer, бо до читання не було вибрано жодного заголовка.",

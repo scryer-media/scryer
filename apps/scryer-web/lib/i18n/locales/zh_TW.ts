@@ -4512,6 +4512,8 @@ const zh_TW: LocaleDictionary = {
     "正在等待將其光碟放回光碟機。",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "正在等待擁有其光碟副本的工作節點。",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "正在等待擁有其光碟副本的工作節點騰出可用空間。",
   "transcoding.job.reason.waitingToReadAgain":
     "嘗試失敗後，正在等待重新讀取其光碟。",
   "transcoding.job.reason.notWorthEncoding":
@@ -4573,6 +4575,8 @@ const zh_TW: LocaleDictionary = {
     "工作加入佇列後，光碟的視訊檔案已變更，因此沒有產生影片檔案。匯入已暫停，等待檢查。",
   "transcoding.job.reason.discCopyGone":
     "工作節點已沒有光碟的副本，因此未產生檔案。請再次讀取光碟。",
+  "transcoding.job.reason.discTitleChanged":
+    "編碼期間，工作節點上的標題檔案發生變更，因此未產生檔案。請重試匯入。",
   "transcoding.job.reason.discCopyDamaged":
     "工作節點上的光碟副本已損毀，因此未產生檔案。請再次讀取光碟。",
   "transcoding.job.reason.discAppendFailed":
@@ -15660,9 +15664,9 @@ const zh_TW: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "複製光碟上的所有內容。可以在讀取時選擇標題，之後沒有光碟也能選擇。",
   "optical.place.worker":
-    "光碟會留在讀取它的工作節點上。該節點複製標題，並且只將標題傳送到 Scryer。",
+    "光碟會留在讀取它的工作節點上。該節點製作標題，並且只將標題傳送到 Scryer。",
   "optical.place.profileEncodes":
-    "由於品質設定檔會將標題編碼，整張光碟會傳送到 Scryer。",
+    "由於讀取光碟的工作節點無法依品質設定檔將標題編碼，整張光碟會傳送到 Scryer。",
   "optical.place.discFormat": "由於這是 DVD，整張光碟會傳送到 Scryer。",
   "optical.place.titlesNotChosen":
     "由於讀取前未選擇標題，整張光碟會傳送到 Scryer。",

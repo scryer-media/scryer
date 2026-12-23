@@ -7705,6 +7705,8 @@ const nb: LocaleDictionary = {
     "Venter på at platen settes tilbake i stasjonen.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Venter på arbeideren som har kopien av platen.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Venter på ledig plass på arbeideren som har kopien av platen.",
   "transcoding.job.reason.waitingToReadAgain":
     "Venter på å lese platen på nytt etter et mislykket forsøk.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7767,6 +7769,8 @@ const nb: LocaleDictionary = {
     "Diskens videofiler endret seg etter at jobben ble satt i kø, så ingen filmfil ble laget. Importen holdes tilbake for gjennomgang.",
   "transcoding.job.reason.discCopyGone":
     "Arbeideren har ikke lenger kopien sin av platen, så ingen fil ble laget. Les platen på nytt.",
+  "transcoding.job.reason.discTitleChanged":
+    "Filen til tittelen på arbeideren endret seg under kodingen, så ingen fil ble laget. Prøv importen på nytt.",
   "transcoding.job.reason.discCopyDamaged":
     "Arbeiderens kopi av platen er skadet, så ingen fil ble laget. Les platen på nytt.",
   "transcoding.job.reason.discAppendFailed":
@@ -17372,9 +17376,9 @@ const nb: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Kopierer alt på platen. Du kan velge titler mens den leses, og senere uten platen.",
   "optical.place.worker":
-    "Platen blir på arbeideren som leser den. Den kopierer ut titlene og sender bare dem til Scryer.",
+    "Platen blir på arbeideren som leser den. Den lager titlene og sender bare dem til Scryer.",
   "optical.place.profileEncodes":
-    "Hele platen sendes til Scryer fordi kvalitetsprofilen koder titlene.",
+    "Hele platen sendes til Scryer fordi arbeideren som leser den, ikke kan kode titlene med kvalitetsprofilen.",
   "optical.place.discFormat":
     "Hele platen sendes til Scryer fordi det er en DVD.",
   "optical.place.titlesNotChosen":

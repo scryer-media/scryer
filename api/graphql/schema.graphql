@@ -29837,8 +29837,8 @@ reads it. Each value is the `OPTICAL_*` code Scryer stores.
 """
 enum OpticalUploadReason {
 	"""
-	The quality profile encodes the titles, which Scryer does from its
-	own file.
+	The quality profile encodes the titles, and the worker that reads the
+	disc cannot encode them from its own copy.
 	"""
 	OPTICAL_UPLOAD_PROFILE_ENCODES
 	"""

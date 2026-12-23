@@ -7703,6 +7703,8 @@ const sv: LocaleDictionary = {
     "Väntar på att dess skiva sätts tillbaka i enheten.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Väntar på arbetaren som har kopian av skivan.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Väntar på ledigt utrymme på arbetaren som har kopian av skivan.",
   "transcoding.job.reason.waitingToReadAgain":
     "Väntar på att läsa sin skiva igen efter ett misslyckat försök.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7765,6 +7767,8 @@ const sv: LocaleDictionary = {
     "Skivans videofiler ändrades efter att jobbet köades, så ingen filmfil skapades. Importen hålls kvar för granskning.",
   "transcoding.job.reason.discCopyGone":
     "Arbetaren har inte längre sin kopia av skivan, så ingen fil skapades. Läs skivan igen.",
+  "transcoding.job.reason.discTitleChanged":
+    "Titelns fil på arbetaren ändrades under kodningen, så ingen fil skapades. Försök importera igen.",
   "transcoding.job.reason.discCopyDamaged":
     "Arbetarens kopia av skivan är skadad, så ingen fil skapades. Läs skivan igen.",
   "transcoding.job.reason.discAppendFailed":
@@ -17393,9 +17397,9 @@ const sv: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Kopierar allt på skivan. Du kan välja titlar medan den läses, och senare utan skivan.",
   "optical.place.worker":
-    "Skivan stannar på arbetaren som läser den. Den kopierar ut titlarna och skickar bara dem till Scryer.",
+    "Skivan stannar på arbetaren som läser den. Den skapar titlarna och skickar bara dem till Scryer.",
   "optical.place.profileEncodes":
-    "Hela skivan skickas till Scryer eftersom kvalitetsprofilen kodar titlarna.",
+    "Hela skivan skickas till Scryer eftersom arbetaren som läser den inte kan koda titlarna med kvalitetsprofilen.",
   "optical.place.discFormat":
     "Hela skivan skickas till Scryer eftersom det är en DVD.",
   "optical.place.titlesNotChosen":

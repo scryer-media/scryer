@@ -7733,6 +7733,8 @@ const hu: LocaleDictionary = {
     "Várja, hogy a lemezét visszategyék a meghajtóba.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Várakozás arra a feldolgozóra, amelyiknél a lemezének másolata van.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Várakozás szabad helyre azon a feldolgozón, amelyiknél a lemezének másolata van.",
   "transcoding.job.reason.waitingToReadAgain":
     "Várja, hogy egy sikertelen próbálkozás után újra beolvashassa a lemezét.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7795,6 +7797,8 @@ const hu: LocaleDictionary = {
     "A lemez videofájljai megváltoztak, miután a feladat sorba került, ezért nem készült filmfájl. Az importálás ellenőrzésre vár.",
   "transcoding.job.reason.discCopyGone":
     "A feldolgozónak már nincs meg a másolata a lemezről, ezért nem készült fájl. Olvassa be újra a lemezt.",
+  "transcoding.job.reason.discTitleChanged":
+    "A cím fájlja a feldolgozón megváltozott a kódolás közben, ezért nem készült fájl. Próbálja újra az importálást.",
   "transcoding.job.reason.discCopyDamaged":
     "A feldolgozó másolata a lemezről sérült, ezért nem készült fájl. Olvassa be újra a lemezt.",
   "transcoding.job.reason.discAppendFailed":
@@ -17388,9 +17392,9 @@ const hu: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "A lemez teljes tartalmát átmásolja. A címeket olvasás közben és később, a lemez nélkül is kiválaszthatja.",
   "optical.place.worker":
-    "A lemez azon a feldolgozón marad, amelyik beolvassa. Az kimásolja a címeket, és csak azokat küldi el a Scryernek.",
+    "A lemez azon a feldolgozón marad, amelyik beolvassa. Az elkészíti a címeket, és csak azokat küldi el a Scryernek.",
   "optical.place.profileEncodes":
-    "A teljes lemez a Scryerhez kerül, mert a minőségi profil kódolja a címeit.",
+    "A teljes lemez a Scryerhez kerül, mert az azt beolvasó feldolgozó nem tudja a címeit a minőségi profillal kódolni.",
   "optical.place.discFormat":
     "A teljes lemez a Scryerhez kerül, mert ez egy DVD.",
   "optical.place.titlesNotChosen":

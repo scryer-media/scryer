@@ -7698,6 +7698,8 @@ const da: LocaleDictionary = {
     "Venter på, at dens disk bliver sat tilbage i drevet.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Venter på den arbejder, der har kopien af dens disk.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Venter på ledig plads på den arbejder, der har kopien af dens disk.",
   "transcoding.job.reason.waitingToReadAgain":
     "Venter på at læse sin disk igen efter et mislykket forsøg.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7760,6 +7762,8 @@ const da: LocaleDictionary = {
     "Diskens videofiler ændrede sig, efter at jobbet blev sat i kø, så der blev ikke lavet nogen filmfil. Importen holdes tilbage til gennemgang.",
   "transcoding.job.reason.discCopyGone":
     "Arbejderen har ikke længere sin kopi af disken, så der blev ikke lavet nogen fil. Læs disken igen.",
+  "transcoding.job.reason.discTitleChanged":
+    "Titlens fil på arbejderen ændrede sig under kodningen, så der blev ikke lavet nogen fil. Prøv importen igen.",
   "transcoding.job.reason.discCopyDamaged":
     "Arbejderens kopi af disken er beskadiget, så der blev ikke lavet nogen fil. Læs disken igen.",
   "transcoding.job.reason.discAppendFailed":
@@ -17345,9 +17349,9 @@ const da: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Kopierer alt på disken. Du kan vælge titler, mens den læses, og senere uden disken.",
   "optical.place.worker":
-    "Disken bliver på den arbejder, der læser den. Den kopierer titlerne ud og sender kun dem til Scryer.",
+    "Disken bliver på den arbejder, der læser den. Den laver titlerne og sender kun dem til Scryer.",
   "optical.place.profileEncodes":
-    "Hele disken sendes til Scryer, fordi kvalitetsprofilen koder dens titler.",
+    "Hele disken sendes til Scryer, fordi arbejderen, der læser den, ikke kan kode dens titler med kvalitetsprofilen.",
   "optical.place.discFormat":
     "Hele disken sendes til Scryer, fordi det er en DVD.",
   "optical.place.titlesNotChosen":

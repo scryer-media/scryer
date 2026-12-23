@@ -7469,6 +7469,8 @@ const zh_CN: LocaleDictionary = {
     "正在等待将其光盘放回驱动器。",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "正在等待拥有其光盘副本的工作节点。",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "正在等待拥有其光盘副本的工作节点腾出可用空间。",
   "transcoding.job.reason.waitingToReadAgain":
     "尝试失败后，正在等待重新读取其光盘。",
   "transcoding.job.reason.notWorthEncoding":
@@ -7530,6 +7532,8 @@ const zh_CN: LocaleDictionary = {
     "任务加入队列后，光盘的视频文件发生了变化，因此没有生成影片文件。导入已暂停，等待检查。",
   "transcoding.job.reason.discCopyGone":
     "工作节点已没有光盘的副本，因此未生成文件。请再次读取光盘。",
+  "transcoding.job.reason.discTitleChanged":
+    "编码期间，工作节点上的标题文件发生了变化，因此未生成文件。请重试导入。",
   "transcoding.job.reason.discCopyDamaged":
     "工作节点上的光盘副本已损坏，因此未生成文件。请再次读取光盘。",
   "transcoding.job.reason.discAppendFailed":
@@ -15617,9 +15621,9 @@ const zh_CN: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "复制光盘上的全部内容。可以在读取时选择标题，之后没有光盘也可以选择。",
   "optical.place.worker":
-    "光盘保留在读取它的工作节点上。该节点复制标题，并且只将标题发送到 Scryer。",
+    "光盘保留在读取它的工作节点上。该节点制作标题，并且只将标题发送到 Scryer。",
   "optical.place.profileEncodes":
-    "由于质量配置文件会对标题进行编码，整张光盘将发送到 Scryer。",
+    "由于读取光盘的工作节点无法按质量配置文件对标题进行编码，整张光盘将发送到 Scryer。",
   "optical.place.discFormat": "由于这是 DVD，整张光盘将发送到 Scryer。",
   "optical.place.titlesNotChosen":
     "由于读取前未选择标题，整张光盘将发送到 Scryer。",

@@ -76,14 +76,16 @@ which Scryer decides when the read starts (`discPlace` on
 `OpticalImport.graphql`):
 
 - `WORKER`: the disc stays on the worker that read it. That worker copies
-  each title out and sends only the titles to Scryer. This is so when the
-  title's transcode profile keeps the video as it is, the disc is a Blu-ray
-  or UHD, its titles were chosen before the read, and the worker can do it.
-  There are then no previews once the read has started, and the only menu is
-  one fetched before the read (step 7). The titles wait for that one worker
-  whenever it is away.
+  or encodes each title and sends only the results to Scryer, piece by
+  piece. This is so when the disc is a Blu-ray or UHD, its titles were
+  chosen before the read, and the worker can do what the title's transcode
+  profile asks. An encode follows that worker's schedule and the pause
+  switch. There are then no previews once the read has started, and the
+  only menu is one fetched before the read (step 7). The titles wait for
+  that one worker whenever it is away.
 - `SCRYER`: the whole disc is sent to Scryer, and any worker can go on from
-  there. `discUploadReason` says why: `OPTICAL_UPLOAD_PROFILE_ENCODES`,
+  there. `discUploadReason` says why: `OPTICAL_UPLOAD_PROFILE_ENCODES` (the
+  worker cannot encode the titles with the profile from its own copy),
   `OPTICAL_UPLOAD_DISC_FORMAT` (a DVD), `OPTICAL_UPLOAD_TITLES_NOT_CHOSEN`,
   `OPTICAL_UPLOAD_WORKER_TOO_OLD` (update the worker),
   `OPTICAL_UPLOAD_WORKER_CANNOT_COPY` or `OPTICAL_UPLOAD_ALREADY_STARTED`
@@ -474,10 +476,14 @@ which Scryer decides when the read starts (`discPlace` on
   ffmpeg could not seek the disc copy to where the preview starts) or
   `TRANSCODE_JOB_INPUT_SEEK_LANDED_LATE` (its seek landed past the time
   asked for, twice); asking again may land differently.
-- Copying a title from its worker's own copy of the disc (`reasonCode` on
+- Making a title from its worker's own copy of the disc (`reasonCode` on
   its transcode job): `TRANSCODE_JOB_WAITING_FOR_DISC_COPY_WORKER` (the
   worker with the copy is away or off; the job goes on when it is back, and
-  no other worker can take it), `TRANSCODE_JOB_DISC_COPY_GONE` and
+  no other worker can take it), `TRANSCODE_JOB_WAITING_FOR_WORKER_SCRATCH`
+  (that worker has no room for the title's file beside its copy; the job
+  tries again by itself), `TRANSCODE_JOB_DISC_TITLE_CHANGED` (the title's
+  file was not the same when the worker made it again after a restart;
+  retry the import), `TRANSCODE_JOB_DISC_COPY_GONE` and
   `TRANSCODE_JOB_DISC_COPY_DAMAGED` (read the disc again, step 9). The
   import's title then carries `OPTICAL_WORKER_COPY_GONE` or
   `OPTICAL_WORKER_COPY_DAMAGED`.

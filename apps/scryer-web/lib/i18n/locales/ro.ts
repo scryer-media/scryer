@@ -7851,6 +7851,8 @@ const ro: LocaleDictionary = {
     "Așteaptă ca discul său să fie pus înapoi în unitate.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Se așteaptă lucrătorul care are copia discului său.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Se așteaptă spațiu liber pe lucrătorul care are copia discului său.",
   "transcoding.job.reason.waitingToReadAgain":
     "Așteaptă să citească din nou discul după o încercare eșuată.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7913,6 +7915,8 @@ const ro: LocaleDictionary = {
     "Fișierele video ale discului s-au schimbat după ce lucrarea a fost pusă în coadă, așa că nu s-a creat niciun fișier film. Importul este reținut pentru revizuire.",
   "transcoding.job.reason.discCopyGone":
     "Lucrătorul nu mai are copia discului, așa că nu a fost creat niciun fișier. Citiți din nou discul.",
+  "transcoding.job.reason.discTitleChanged":
+    "Fișierul titlului de pe lucrător s-a schimbat în timpul codificării, așa că nu a fost creat niciun fișier. Reîncercați importul.",
   "transcoding.job.reason.discCopyDamaged":
     "Copia discului de pe lucrător este deteriorată, așa că nu a fost creat niciun fișier. Citiți din nou discul.",
   "transcoding.job.reason.discAppendFailed":
@@ -17690,9 +17694,9 @@ const ro: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Copiază tot ce se află pe disc. Puteți alege titlurile în timpul citirii și mai târziu, fără disc.",
   "optical.place.worker":
-    "Discul rămâne pe lucrătorul care îl citește. Acesta copiază titlurile și le trimite doar pe ele către Scryer.",
+    "Discul rămâne pe lucrătorul care îl citește. Acesta creează titlurile și le trimite doar pe ele către Scryer.",
   "optical.place.profileEncodes":
-    "Întregul disc este trimis către Scryer, deoarece profilul de calitate îi codifică titlurile.",
+    "Întregul disc este trimis către Scryer, deoarece lucrătorul care îl citește nu poate codifica titlurile cu profilul de calitate.",
   "optical.place.discFormat":
     "Întregul disc este trimis către Scryer, deoarece este un DVD.",
   "optical.place.titlesNotChosen":

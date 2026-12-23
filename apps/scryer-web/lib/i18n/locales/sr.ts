@@ -7710,6 +7710,8 @@ const sr: LocaleDictionary = {
     "Чека да се његов диск врати у уређај.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Чека радника који има копију његовог диска.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Чека слободан простор на раднику који има копију његовог диска.",
   "transcoding.job.reason.waitingToReadAgain":
     "Чека да поново прочита свој диск после неуспелог покушаја.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7772,6 +7774,8 @@ const sr: LocaleDictionary = {
     "Видео датотеке диска су се промениле након што је посао стављен у ред, па датотека филма није направљена. Увоз је задржан ради прегледа.",
   "transcoding.job.reason.discCopyGone":
     "Радник више нема своју копију диска, па датотека није направљена. Прочитајте диск поново.",
+  "transcoding.job.reason.discTitleChanged":
+    "Датотека наслова на раднику се променила током кодирања, па датотека није направљена. Покушајте увоз поново.",
   "transcoding.job.reason.discCopyDamaged":
     "Копија диска на раднику је оштећена, па датотека није направљена. Прочитајте диск поново.",
   "transcoding.job.reason.discAppendFailed":
@@ -17357,9 +17361,9 @@ const sr: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Копира све што је на диску. Наслове можете изабрати током читања, а и касније, без диска.",
   "optical.place.worker":
-    "Диск остаје на раднику који га чита. Он копира наслове и само њих шаље у Scryer.",
+    "Диск остаје на раднику који га чита. Он прави наслове и само њих шаље у Scryer.",
   "optical.place.profileEncodes":
-    "Цео диск се шаље у Scryer јер профил квалитета кодира његове наслове.",
+    "Цео диск се шаље у Scryer јер радник који га чита не може да кодира његове наслове са профилом квалитета.",
   "optical.place.discFormat": "Цео диск се шаље у Scryer јер је DVD.",
   "optical.place.titlesNotChosen":
     "Цео диск се шаље у Scryer јер пре читања није изабран ниједан наслов.",

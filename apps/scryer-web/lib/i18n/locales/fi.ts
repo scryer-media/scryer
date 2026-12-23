@@ -7679,6 +7679,8 @@ const fi: LocaleDictionary = {
     "Odottaa, että sen levy asetetaan takaisin asemaan.",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "Odotetaan työntekijää, jolla on kopio sen levystä.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Odotetaan vapaata tilaa työntekijällä, jolla on kopio sen levystä.",
   "transcoding.job.reason.waitingToReadAgain":
     "Odottaa levynsä lukemista uudelleen epäonnistuneen yrityksen jälkeen.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7741,6 +7743,8 @@ const fi: LocaleDictionary = {
     "Levyn videotiedostot muuttuivat sen jälkeen, kun työ lisättiin jonoon, joten elokuvatiedostoa ei tehty. Tuonti odottaa tarkastusta.",
   "transcoding.job.reason.discCopyGone":
     "Työntekijällä ei ole enää kopiota levystä, joten tiedostoa ei tehty. Lue levy uudelleen.",
+  "transcoding.job.reason.discTitleChanged":
+    "Nimikkeen tiedosto työntekijällä muuttui koodauksen aikana, joten tiedostoa ei tehty. Yritä tuontia uudelleen.",
   "transcoding.job.reason.discCopyDamaged":
     "Työntekijän kopio levystä on vioittunut, joten tiedostoa ei tehty. Lue levy uudelleen.",
   "transcoding.job.reason.discAppendFailed":
@@ -17319,9 +17323,9 @@ const fi: LocaleDictionary = {
   "optical.copy.wholeDiscHelp":
     "Kopioi kaiken levyllä olevan. Voit valita nimikkeet lukemisen aikana ja myöhemmin ilman levyä.",
   "optical.place.worker":
-    "Levy pysyy työntekijällä, joka lukee sen. Työntekijä kopioi nimikkeet ja lähettää vain ne Scryeriin.",
+    "Levy pysyy työntekijällä, joka lukee sen. Työntekijä tekee nimikkeet ja lähettää vain ne Scryeriin.",
   "optical.place.profileEncodes":
-    "Koko levy lähetetään Scryeriin, koska laatuprofiili koodaa sen nimikkeet.",
+    "Koko levy lähetetään Scryeriin, koska sen lukeva työntekijä ei voi koodata sen nimikkeitä laatuprofiililla.",
   "optical.place.discFormat":
     "Koko levy lähetetään Scryeriin, koska se on DVD.",
   "optical.place.titlesNotChosen":
