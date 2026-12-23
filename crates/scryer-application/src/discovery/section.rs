@@ -1574,6 +1574,7 @@ impl AppUseCase {
                     window,
                     complete_collection_section(
                         &items,
+                        &candidates_by_id,
                         include_unresolved,
                         usize::MAX,
                         &viewer_taste,
@@ -1867,6 +1868,7 @@ mod cache_tests {
             matched_subject_keys: Vec::new(),
             affinity_terms: Vec::new(),
             relation_kinds: Vec::new(),
+            relation_subtypes: Vec::new(),
             has_hero_backdrop: false,
             rating_source_count: 0,
             best_external_rating: None,

@@ -559,7 +559,7 @@ pub(super) fn catalog_personalized_groups(
     if groups.len() < max_groups {
         let mut section_items = items
             .iter()
-            .filter(|item| discovery_item_has_collection_signal(item))
+            .filter(|item| discovery_item_shares_collection(item, &HashMap::new()))
             .cloned()
             .collect::<Vec<_>>();
         dedupe_and_sort_discovery_items(&mut section_items);
@@ -980,8 +980,10 @@ pub(super) fn slugify_discovery_section_part(value: &str) -> String {
     }
 }
 
+/// The films that share a collection with a library title.
 pub(super) fn complete_collection_section(
     items: &[DiscoveryItemRecord],
+    candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
     include_unresolved: bool,
     limit: usize,
     viewer: &DiscoveryViewerTaste,
@@ -992,7 +994,7 @@ pub(super) fn complete_collection_section(
             discovery_item_media_kind(item) == Some("movie")
                 && !item.owned_in_input
                 && (include_unresolved || item.resolved)
-                && discovery_item_has_collection_signal(item)
+                && discovery_item_shares_collection(item, candidates_by_id)
         })
         .cloned()
         .collect::<Vec<_>>();
@@ -1011,27 +1013,6 @@ pub(super) fn complete_collection_section(
         items,
         limit,
     )
-}
-
-pub(super) fn discovery_item_has_collection_signal(item: &DiscoveryItemRecord) -> bool {
-    if item.tmdb_collection_id.is_some()
-        || item
-            .tmdb_collection_name
-            .as_deref()
-            .is_some_and(|name| !name.trim().is_empty())
-    {
-        return true;
-    }
-
-    item.relation_types
-        .iter()
-        .chain(item.relation_subtypes.iter())
-        .any(|value| {
-            matches!(
-                DiscoveryRelationKind::from_wire(value),
-                DiscoveryRelationKind::Collection | DiscoveryRelationKind::Franchise
-            )
-        })
 }
 
 pub(super) fn section_result(

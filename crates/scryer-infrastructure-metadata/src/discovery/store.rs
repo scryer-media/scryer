@@ -10,9 +10,10 @@ use scryer_application::{
     DiscoveryItemsStorageQuery, DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord,
     DiscoveryPendingContextChangeRecord, DiscoveryPruneReport, DiscoveryPublicFeedCommit,
     DiscoveryRankComponentRecord, DiscoveryRelatedGroup, DiscoveryRelationKind,
-    DiscoveryRepository, DiscoverySectionRecord, DiscoverySourceTagRecord,
-    DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
-    DiscoveryValueField, LibraryGraphRunRecord, LibraryGraphSnapshotRecord, TitleRatingSummary,
+    DiscoveryRelationSubtype, DiscoveryRepository, DiscoverySectionRecord,
+    DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord,
+    DiscoverySyncStateRecord, DiscoveryValueField, LibraryGraphRunRecord,
+    LibraryGraphSnapshotRecord, TitleRatingSummary,
 };
 use scryer_infrastructure_sql::json::{decode_compressed_json, encode_compressed_json};
 use serde_json::Value as JsonValue;
@@ -3059,7 +3060,11 @@ fn personalized_home_candidates_query(
     append_discovery_home_filters(datastore, &mut clauses, &mut args, filters);
     if matches!(subset, Some(PersonalizedItemSubset::CompleteCollection)) {
         clauses.push(authoritative_media_kind_clause("t", "movie"));
-        clauses.push(collection_signal_clause("i", "t"));
+        clauses.push(shared_collection_clause(
+            "i",
+            readable_library_ids,
+            &mut args,
+        ));
     }
     args.push(SqlArg::I64(limit));
 
@@ -4448,21 +4453,43 @@ fn append_authoritative_media_kind_filter(
     ));
 }
 
-fn collection_signal_clause(item_alias: &str, title_alias: &str) -> String {
+/// The items that share a movie collection with a title of a readable library.
+///
+/// The gateway names the collection (`collection:tmdb:<id>`) only when a title
+/// it was sent is in it, but merges that over everything the item matched. An
+/// item that also matched a title outside the readable libraries is left out:
+/// the shared collection may be that title's.
+fn shared_collection_clause(
+    item_alias: &str,
+    readable_library_ids: &[String],
+    args: &mut Vec<SqlArg>,
+) -> String {
+    let placeholders = placeholders(readable_library_ids.len());
+    for _ in 0..2 {
+        args.extend(readable_library_ids.iter().cloned().map(SqlArg::Text));
+    }
     format!(
-        "({title_alias}.tmdb_collection_id IS NOT NULL
-          OR TRIM(COALESCE({title_alias}.tmdb_collection_name, '')) <> ''
-          OR EXISTS (
+        "EXISTS (
             SELECT 1
             FROM discovery_title_terms t
             WHERE t.discovery_title_id = {item_alias}.discovery_title_id
-              AND t.term_kind IN ('relation_type', 'relation_subtype')
-              AND (
-                LOWER(t.term_value) = 'tmdb.collection'
-                OR LOWER(t.term_value) LIKE '%collection%'
-                OR LOWER(t.term_value) LIKE '%franchise%'
+              AND t.term_kind = 'relation_subtype'
+              AND t.term_value LIKE 'collection:tmdb:_%'
+         )
+         AND NOT EXISTS (
+            SELECT 1
+            FROM discovery_item_library_provenance unread
+            WHERE unread.item_id = {item_alias}.id
+              AND unread.library_id <> ''
+              AND unread.library_id NOT IN ({placeholders})
+              AND NOT EXISTS (
+                SELECT 1
+                FROM discovery_item_library_provenance readable
+                WHERE readable.item_id = unread.item_id
+                  AND readable.subject_key = unread.subject_key
+                  AND readable.library_id IN ({placeholders})
               )
-          ))"
+         )"
     )
 }
 
@@ -4516,6 +4543,7 @@ fn home_candidate_from_row(row: &SqlRow) -> AppResult<DiscoveryHomeCandidate> {
         matched_subject_keys: Vec::new(),
         affinity_terms: Vec::new(),
         relation_kinds: Vec::new(),
+        relation_subtypes: Vec::new(),
         has_hero_backdrop: row.bool("has_hero_backdrop")?,
         rating_source_count: 0,
         best_external_rating: None,
@@ -4523,15 +4551,35 @@ fn home_candidate_from_row(row: &SqlRow) -> AppResult<DiscoveryHomeCandidate> {
     })
 }
 
-/// The terms selection reads for a pool: facet terms for affinity, relation
-/// types for what continues a watched title. One title and term kind at a
-/// time, in the order `idx_discovery_title_terms_title` keeps them.
+/// The kinds of term selection reads for a pool.
+enum SelectionTermKind {
+    /// For affinity.
+    FacetTerm,
+    /// For what continues a watched title.
+    RelationType,
+    /// For what shares a collection with a library title.
+    RelationSubtype,
+}
+
+impl SelectionTermKind {
+    fn from_stored(value: &str) -> Option<Self> {
+        match value {
+            "facet_term" => Some(Self::FacetTerm),
+            "relation_type" => Some(Self::RelationType),
+            "relation_subtype" => Some(Self::RelationSubtype),
+            _ => None,
+        }
+    }
+}
+
+/// The terms selection reads for a pool, one for each [`SelectionTermKind`].
+/// One title and term kind at a time, in the order
+/// `idx_discovery_title_terms_title` keeps them.
 const HOME_CANDIDATE_SELECTION_TERMS_SQL: &str =
-    "SELECT discovery_title_id, term_value, sort_index,
-            (term_kind = 'relation_type') AS is_relation
+    "SELECT discovery_title_id, term_kind, term_value, sort_index
      FROM discovery_title_terms
      WHERE discovery_title_id IN ({})
-       AND term_kind IN ('facet_term', 'relation_type')
+       AND term_kind IN ('facet_term', 'relation_type', 'relation_subtype')
      ORDER BY discovery_title_id ASC, term_kind ASC, sort_index ASC, term_value ASC";
 
 async fn hydrate_discovery_home_candidate_selection(
@@ -4567,14 +4615,26 @@ async fn hydrate_discovery_home_candidate_selection(
             continue;
         };
         let term_value = row.text("term_value")?;
-        if row.bool("is_relation")? {
-            let relation_kind = DiscoveryRelationKind::from_wire(&term_value);
-            for index in indexes {
-                candidates[*index].relation_kinds.push(relation_kind);
+        let Some(kind) = SelectionTermKind::from_stored(&row.text("term_kind")?) else {
+            continue;
+        };
+        match kind {
+            SelectionTermKind::FacetTerm => {
+                for index in indexes {
+                    candidates[*index].affinity_terms.push(term_value.clone());
+                }
             }
-        } else {
-            for index in indexes {
-                candidates[*index].affinity_terms.push(term_value.clone());
+            SelectionTermKind::RelationType => {
+                let relation_kind = DiscoveryRelationKind::from_wire(&term_value);
+                for index in indexes {
+                    candidates[*index].relation_kinds.push(relation_kind);
+                }
+            }
+            SelectionTermKind::RelationSubtype => {
+                let subtype = DiscoveryRelationSubtype::from_wire(&term_value);
+                for index in indexes {
+                    candidates[*index].relation_subtypes.push(subtype.clone());
+                }
             }
         }
     }
@@ -12056,6 +12116,7 @@ mod tests {
                 matched_subject_keys: Vec::new(),
                 affinity_terms: Vec::new(),
                 relation_kinds: Vec::new(),
+                relation_subtypes: Vec::new(),
                 has_hero_backdrop: false,
                 rating_source_count: 0,
                 best_external_rating: None,
@@ -12168,6 +12229,112 @@ mod tests {
             plan.iter()
                 .any(|step| step.contains("(discovery_title_id=? AND term_kind=?")),
             "{plan:?}"
+        );
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    #[tokio::test]
+    async fn sqlite_complete_collection_needs_a_collection_a_readable_title_shares() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_discovery_complete_collection_{}.db",
+            Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("sqlite services should initialize");
+        let store = DiscoveryStore::new(services.datastore());
+        let now = Utc::now();
+        let run_id = "run-complete-collection";
+        store
+            .upsert_discovery_sync_run(&discovery_prune_run(
+                run_id,
+                "context_snapshot",
+                "complete",
+                now,
+            ))
+            .await
+            .expect("run should upsert");
+
+        let provenance = |subject: &str, library: &str| DiscoveryItemLibraryProvenanceRecord {
+            subject_key: format!("tmdb:movie:{subject}"),
+            title_id: Some(format!("library-title-{subject}")),
+            library_id: Some(library.to_string()),
+        };
+        let film = |id: usize, subtypes: &[&str], found_through: &[(&str, &str)]| {
+            let mut item = discovery_prune_item(run_id, now);
+            item.id = format!("{run_id}:{id}");
+            item.target_key = format!("tmdb:movie:{id}");
+            item.poster_url = Some("https://example.com/poster.jpg".to_string());
+            item.relation_subtypes = subtypes.iter().map(|value| value.to_string()).collect();
+            item.library_provenance = found_through
+                .iter()
+                .map(|(subject, library)| provenance(subject, library))
+                .collect();
+            item
+        };
+        let mut own_collection_only = film(103, &[], &[("1", "movies")]);
+        own_collection_only.tmdb_collection_id = Some("77".to_string());
+        let mut named_collection = film(104, &["franchise"], &[("1", "movies")]);
+        named_collection.relation_types = vec!["collection".to_string()];
+        store
+            .replace_discovery_items(
+                run_id,
+                &[
+                    film(101, &["collection:tmdb:77"], &[("1", "movies")]),
+                    // The collection may be the unreadable title's.
+                    film(
+                        102,
+                        &["collection:tmdb:77"],
+                        &[("1", "movies"), ("2", "private")],
+                    ),
+                    own_collection_only,
+                    named_collection,
+                    // One title in both libraries is a readable title.
+                    film(
+                        105,
+                        &["collection:tmdb:77"],
+                        &[("1", "movies"), ("1", "private")],
+                    ),
+                ],
+            )
+            .await
+            .expect("items should upsert");
+
+        let listed = async |readable: &[&str]| {
+            let readable = readable.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+            let mut keys = store
+                .list_personalized_complete_collection_items(
+                    run_id,
+                    &readable,
+                    &["movie".to_string()],
+                    true,
+                    &DiscoveryHomeFilters::default(),
+                    18,
+                )
+                .await
+                .expect("collection candidates should load")
+                .into_iter()
+                .map(|candidate| {
+                    assert_eq!(
+                        candidate.relation_subtypes,
+                        [DiscoveryRelationSubtype::SharedTmdbCollection(
+                            "77".to_string()
+                        )]
+                    );
+                    candidate.item.target_key
+                })
+                .collect::<Vec<_>>();
+            keys.sort();
+            keys
+        };
+        assert_eq!(
+            listed(&["movies"]).await,
+            ["tmdb:movie:101", "tmdb:movie:105"]
+        );
+        assert_eq!(
+            listed(&["movies", "private"]).await,
+            ["tmdb:movie:101", "tmdb:movie:102", "tmdb:movie:105"]
         );
 
         let _ = std::fs::remove_file(db);

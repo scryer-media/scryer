@@ -1113,6 +1113,8 @@ pub struct DiscoveryHomeCandidate {
     /// How the gateway related this title to the titles it matched, merged
     /// over all of them: which relation belongs to which title is not known.
     pub relation_kinds: Vec<DiscoveryRelationKind>,
+    /// The same relations in more detail, merged the same way.
+    pub relation_subtypes: Vec<DiscoveryRelationSubtype>,
     pub has_hero_backdrop: bool,
     pub rating_source_count: i32,
     pub best_external_rating: Option<f64>,
@@ -1151,6 +1153,43 @@ impl DiscoveryRelationKind {
             "shared_universe" => Self::SharedUniverse,
             "alternative" => Self::Alternative,
             _ => Self::Unknown,
+        }
+    }
+}
+
+/// What a relation subtype adds to its [`DiscoveryRelationKind`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DiscoveryRelationSubtype {
+    /// Both belong to the TMDB collection with this id. The gateway names it
+    /// only when a library title it was sent is in that same collection.
+    SharedTmdbCollection(String),
+    /// Any other subtype.
+    Unknown,
+}
+
+impl DiscoveryRelationSubtype {
+    const TMDB_COLLECTION_PREFIX: &'static str = "collection:tmdb:";
+
+    /// The subtype a stored relation subtype names.
+    pub fn from_wire(value: &str) -> Self {
+        match Self::tmdb_collection_id(value) {
+            Some(id) => Self::SharedTmdbCollection(id.to_string()),
+            None => Self::Unknown,
+        }
+    }
+
+    /// The collection id a stored subtype names, when it names one.
+    pub fn tmdb_collection_id(value: &str) -> Option<&str> {
+        value
+            .trim()
+            .strip_prefix(Self::TMDB_COLLECTION_PREFIX)
+            .filter(|id| !id.is_empty())
+    }
+
+    pub fn shared_tmdb_collection(&self) -> Option<&str> {
+        match self {
+            Self::SharedTmdbCollection(id) => Some(id),
+            Self::Unknown => None,
         }
     }
 }

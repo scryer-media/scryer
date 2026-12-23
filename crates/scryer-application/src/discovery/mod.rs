@@ -14,9 +14,9 @@ use crate::ports::{
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemTargetRecord,
     DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
     DiscoveryPendingContextChangeRecord, DiscoveryRankComponentRecord, DiscoveryRelationKind,
-    DiscoverySectionItemsRecord, DiscoverySectionRecord, DiscoverySectionResult,
-    DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord, DiscoverySyncStatus,
-    TitleExternalIdLookup,
+    DiscoveryRelationSubtype, DiscoverySectionItemsRecord, DiscoverySectionRecord,
+    DiscoverySectionResult, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
+    DiscoverySyncStatus, TitleExternalIdLookup,
 };
 use crate::settings::keys::{
     DISCOVERY_GENRE_RAIL_CORROBORATION_KEY, DISCOVERY_GENRE_RAIL_CREDIBILITY_GATE_KEY,
@@ -247,6 +247,7 @@ mod affinity_cache;
 mod catalog;
 pub(crate) use catalog::canonical_genre_tag_is_corroborated;
 mod context;
+mod franchise;
 mod home;
 mod language;
 mod library_graph;
@@ -262,6 +263,7 @@ pub(crate) use watchlist::discovery_watchlist_source_matches;
 
 use catalog::*;
 use context::*;
+use franchise::*;
 use home::*;
 use language::*;
 use medium::*;
@@ -834,6 +836,7 @@ impl AppUseCase {
             );
             complete_collection = complete_collection_section(
                 &complete_collection_items,
+                &candidates_by_id,
                 include_unresolved,
                 limit,
                 &viewer_taste,

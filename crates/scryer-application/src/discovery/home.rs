@@ -955,6 +955,7 @@ pub(super) struct DiscoveryRailStats {
     pub(super) anime: usize,
     pub(super) medium_gate_dropped: usize,
     pub(super) medium_cap_dropped: usize,
+    pub(super) franchise_cap_dropped: usize,
     pub(super) evidence_floor_dropped: usize,
 }
 
@@ -1003,8 +1004,13 @@ pub(super) fn compose_personalized_section(
     let eligible = eligible_discovery_rail_items(items, context, emitted_item_keys, &mut stats);
 
     let total_count = eligible.len() as i64;
-    let (first_window, _) =
-        take_discovery_rail_window(eligible, context, rail.medium_policy(), Some(&mut stats));
+    let (first_window, _) = take_discovery_rail_window(
+        eligible,
+        context,
+        rail.medium_policy(),
+        DiscoveryFranchiseCap::Always,
+        Some(&mut stats),
+    );
     let rail_len = first_window.len();
     let mut emitted = Vec::with_capacity(rail_len);
     for (key, item) in first_window {
@@ -1089,7 +1095,13 @@ pub(super) fn compose_discovery_browse_items(
     let mut pending = eligible_discovery_rail_items(items, context, claimed_item_keys, &mut stats);
     let mut emitted = Vec::with_capacity(pending.len());
     while !pending.is_empty() {
-        let (window, rest) = take_discovery_rail_window(pending, context, medium_policy, None);
+        let (window, rest) = take_discovery_rail_window(
+            pending,
+            context,
+            medium_policy,
+            DiscoveryFranchiseCap::WhileOthersRemain,
+            None,
+        );
         if window.is_empty() {
             break;
         }
@@ -1099,8 +1111,18 @@ pub(super) fn compose_discovery_browse_items(
     emitted
 }
 
+/// What a rail window does with a third card of one franchise.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DiscoveryFranchiseCap {
+    /// The home's rail: leave it out, even from a rail with room for it.
+    Always,
+    /// A page that lists everything: put it off while anything else is left.
+    WhileOthersRemain,
+}
+
 /// One rail window: up to `context.limit` items in order, each medium held to
-/// its slot cap where `medium_policy` sets one. Items the window could not take
+/// its slot cap where `medium_policy` sets one and each franchise to
+/// [`DISCOVERY_RAIL_FRANCHISE_MAX_ITEMS`]. Items the window could not take
 /// keep their order and are returned for the next window.
 ///
 /// Refills rather than truncates: a capped item is passed over for the next one
@@ -1111,6 +1133,7 @@ fn take_discovery_rail_window(
     eligible: Vec<(String, DiscoveryItemRecord)>,
     context: &DiscoveryRailContext<'_>,
     medium_policy: DiscoveryRailMediumPolicy,
+    franchise_cap: DiscoveryFranchiseCap,
     stats: Option<&mut DiscoveryRailStats>,
 ) -> (
     Vec<(String, DiscoveryItemRecord)>,
@@ -1120,29 +1143,31 @@ fn take_discovery_rail_window(
         DiscoveryRailMediumPolicy::ShareCapped => context.settings.medium_affinity_gate,
         DiscoveryRailMediumPolicy::AdmittedOnly => false,
     };
-    let mut selection = DiscoveryWindowSelection::new(&eligible, context.limit);
-    let passed_over = if share_capped {
-        let library_caps = context.medium_mix.slot_caps(context.limit);
-        match context
+    let library_caps = share_capped.then(|| context.medium_mix.slot_caps(context.limit));
+    let viewer_caps = library_caps.and_then(|_| {
+        context
             .viewer_mediums
             .slot_caps(&context.medium_mix, context.limit)
-        {
-            Some(viewer_caps) => {
-                let passed_over = selection.take(&eligible, Some(viewer_caps));
-                selection.take(&eligible, Some(library_caps));
-                passed_over
-            }
-            None => selection.take(&eligible, Some(library_caps)),
+    });
+    let (taken, len) = {
+        let mut selection = DiscoveryWindowSelection::new(&eligible, context);
+        selection.take(viewer_caps.or(library_caps), true);
+        if let Some(stats) = stats {
+            stats.medium_cap_dropped += selection.passed_over_medium;
+            stats.franchise_cap_dropped += selection.passed_over_franchise;
         }
-    } else {
-        selection.take(&eligible, None)
+        if viewer_caps.is_some() {
+            selection.take(library_caps, true);
+        }
+        match franchise_cap {
+            DiscoveryFranchiseCap::Always => {}
+            DiscoveryFranchiseCap::WhileOthersRemain => selection.take(library_caps, false),
+        }
+        (selection.taken, selection.len)
     };
-    if let Some(stats) = stats {
-        stats.medium_cap_dropped += passed_over;
-    }
-    let mut window = Vec::with_capacity(selection.len);
-    let mut deferred = Vec::with_capacity(eligible.len() - selection.len);
-    for (entry, taken) in eligible.into_iter().zip(selection.taken) {
+    let mut window = Vec::with_capacity(len);
+    let mut deferred = Vec::with_capacity(eligible.len() - len);
+    for (entry, taken) in eligible.into_iter().zip(taken) {
         if taken {
             window.push(entry);
         } else {
@@ -1153,33 +1178,40 @@ fn take_discovery_rail_window(
 }
 
 /// Which of a rail's eligible items its window holds so far.
-struct DiscoveryWindowSelection {
+struct DiscoveryWindowSelection<'a> {
+    eligible: &'a [(String, DiscoveryItemRecord)],
+    context: &'a DiscoveryRailContext<'a>,
     taken: Vec<bool>,
     len: usize,
-    limit: usize,
     taken_per_medium: DiscoveryMediumSlots,
+    /// At most the franchises of `context.limit` items.
+    taken_per_franchise: HashMap<DiscoveryFranchiseKey<'a>, usize>,
+    passed_over_medium: usize,
+    passed_over_franchise: usize,
 }
 
-impl DiscoveryWindowSelection {
-    fn new(eligible: &[(String, DiscoveryItemRecord)], limit: usize) -> Self {
+impl<'a> DiscoveryWindowSelection<'a> {
+    fn new(
+        eligible: &'a [(String, DiscoveryItemRecord)],
+        context: &'a DiscoveryRailContext<'a>,
+    ) -> Self {
         Self {
+            eligible,
+            context,
             taken: vec![false; eligible.len()],
             len: 0,
-            limit,
             taken_per_medium: DiscoveryMediumSlots::default(),
+            taken_per_franchise: HashMap::new(),
+            passed_over_medium: 0,
+            passed_over_franchise: 0,
         }
     }
 
-    /// Takes the next items `medium_caps` leaves room for until the window is
-    /// full, and says how many it passed over on the way.
-    fn take(
-        &mut self,
-        eligible: &[(String, DiscoveryItemRecord)],
-        medium_caps: Option<DiscoveryMediumSlots>,
-    ) -> usize {
-        let mut passed_over = 0;
-        for ((_, item), taken) in eligible.iter().zip(&mut self.taken) {
-            if self.len >= self.limit {
+    /// Takes the next items `medium_caps` and, if `cap_franchises`, the
+    /// franchise cap leave room for, until the window is full.
+    fn take(&mut self, medium_caps: Option<DiscoveryMediumSlots>, cap_franchises: bool) {
+        for ((_, item), taken) in self.eligible.iter().zip(&mut self.taken) {
+            if self.len >= self.context.limit {
                 break;
             }
             if *taken {
@@ -1189,14 +1221,27 @@ impl DiscoveryWindowSelection {
             if medium_caps
                 .is_some_and(|caps| self.taken_per_medium.count(medium) >= caps.count(medium))
             {
-                passed_over += 1;
+                self.passed_over_medium += 1;
                 continue;
+            }
+            let franchises = discovery_item_franchises(item, self.context.candidates_by_id);
+            if cap_franchises
+                && franchises.iter().any(|franchise| {
+                    self.taken_per_franchise
+                        .get(franchise)
+                        .is_some_and(|count| *count >= DISCOVERY_RAIL_FRANCHISE_MAX_ITEMS)
+                })
+            {
+                self.passed_over_franchise += 1;
+                continue;
+            }
+            for franchise in franchises {
+                *self.taken_per_franchise.entry(franchise).or_default() += 1;
             }
             self.taken_per_medium.add(medium);
             *taken = true;
             self.len += 1;
         }
-        passed_over
     }
 }
 
@@ -1346,6 +1391,7 @@ fn log_discovery_rail_stats(
         library_anime = context.medium_mix.anime,
         medium_gate_dropped = stats.medium_gate_dropped,
         medium_cap_dropped = stats.medium_cap_dropped,
+        franchise_cap_dropped = stats.franchise_cap_dropped,
         evidence_floor_dropped = stats.evidence_floor_dropped,
         "composed personalized discovery rail"
     );

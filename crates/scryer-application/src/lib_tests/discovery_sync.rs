@@ -8,7 +8,7 @@ use crate::ports::{
     CatalogDiscoveryCandidatesRecord, CatalogDiscoverySectionCandidatesRecord,
     DiscoveryHomeCandidate, DiscoveryHomeSectionCandidatesRecord,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemsPageRecord, DiscoveryItemsStorageQuery,
-    DiscoveryRelationKind, DiscoverySourceTagRecord,
+    DiscoveryRelationKind, DiscoveryRelationSubtype, DiscoverySourceTagRecord,
 };
 use crate::settings::keys::{
     DISCOVERY_PERSONALIZED_ENABLED_KEY, DISCOVERY_REGION_KEY, METADATA_LANGUAGE_KEY,
@@ -709,7 +709,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         "movie",
         82.0,
         &["Adventure"],
-        &["tmdb.collection"],
+        &["collection:tmdb:123"],
         false,
         true,
     );
@@ -772,7 +772,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
             "movie",
             95.0,
             &["Adventure"],
-            &["tmdb.collection"],
+            &["collection:tmdb:123"],
             false,
             true,
         ),
@@ -936,7 +936,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         .discovery_items(
             &viewer_actor,
             DiscoveryItemsQuery {
-                relation_subtypes: vec!["tmdb.collection".to_string()],
+                relation_subtypes: vec!["collection:tmdb:123".to_string()],
                 ..DiscoveryItemsQuery::default()
             },
         )
@@ -7119,7 +7119,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         .filter(|item| recording_item_is_allowed(item, allowed_media_kinds))
         .filter(|item| recording_item_media_kind(item) == Some("movie"))
         .filter(|item| !item.owned_in_input)
-        .filter(recording_item_has_collection_signal)
+        .filter(recording_item_shares_collection)
         .collect::<Vec<_>>();
         recording_dedupe_and_sort(&mut items);
         items.truncate(limit.max(1) as usize);
@@ -7891,6 +7891,11 @@ fn recording_home_candidate(item: DiscoveryItemRecord) -> DiscoveryHomeCandidate
             .iter()
             .map(|value| DiscoveryRelationKind::from_wire(value))
             .collect(),
+        relation_subtypes: item
+            .relation_subtypes
+            .iter()
+            .map(|value| DiscoveryRelationSubtype::from_wire(value))
+            .collect(),
         has_hero_backdrop,
         rating_source_count,
         best_external_rating,
@@ -8046,22 +8051,10 @@ fn recording_normalized_media_kind(value: Option<&str>) -> Option<&'static str> 
     }
 }
 
-fn recording_item_has_collection_signal(item: &DiscoveryItemRecord) -> bool {
-    item.tmdb_collection_id.is_some()
-        || item
-            .tmdb_collection_name
-            .as_deref()
-            .is_some_and(|name| !name.trim().is_empty())
-        || item
-            .relation_types
-            .iter()
-            .chain(item.relation_subtypes.iter())
-            .any(|value| {
-                let value = value.trim().to_ascii_lowercase();
-                value == "tmdb.collection"
-                    || value.contains("collection")
-                    || value.contains("franchise")
-            })
+fn recording_item_shares_collection(item: &DiscoveryItemRecord) -> bool {
+    item.relation_subtypes
+        .iter()
+        .any(|value| DiscoveryRelationSubtype::tmdb_collection_id(value).is_some())
 }
 
 fn recording_canonical_facet_records(
@@ -8330,10 +8323,10 @@ fn discovery_item_record(
         matched_subject_count: 0,
         library_provenance,
         tmdb_collection_id: relation_subtypes
-            .contains(&"tmdb.collection")
+            .contains(&"collection:tmdb:123")
             .then(|| "123".to_string()),
         tmdb_collection_name: relation_subtypes
-            .contains(&"tmdb.collection")
+            .contains(&"collection:tmdb:123")
             .then(|| "Example Collection".to_string()),
         owned_in_input,
         studio_slug: None,

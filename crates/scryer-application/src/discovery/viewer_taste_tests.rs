@@ -408,6 +408,11 @@ fn related(item: &DiscoveryItemRecord, relations: &[&str]) -> (String, Discovery
                 .iter()
                 .map(|value| DiscoveryRelationKind::from_wire(value))
                 .collect(),
+            relation_subtypes: item
+                .relation_subtypes
+                .iter()
+                .map(|value| DiscoveryRelationSubtype::from_wire(value))
+                .collect(),
             has_hero_backdrop: false,
             rating_source_count: 0,
             best_external_rating: None,
@@ -418,6 +423,7 @@ fn related(item: &DiscoveryItemRecord, relations: &[&str]) -> (String, Discovery
 
 fn in_collection(mut item: DiscoveryItemRecord) -> DiscoveryItemRecord {
     item.tmdb_collection_id = Some("77".to_string());
+    item.relation_subtypes = vec!["collection:tmdb:77".to_string()];
     item
 }
 
@@ -537,7 +543,7 @@ fn complete_the_collection_starts_with_what_the_viewer_watched() {
         in_collection(card(id, 5.0, &[matched]))
     });
     let listed = |viewer: &DiscoveryViewerTaste| {
-        complete_collection_section(&items, true, usize::MAX, viewer)
+        complete_collection_section(&items, &HashMap::new(), true, usize::MAX, viewer)
             .expect("four collection titles")
             .items
             .into_iter()
