@@ -253,9 +253,7 @@ impl TrayCommandRunner {
 
 #[cfg(unix)]
 mod platform {
-    use std::fs::File;
     use std::os::fd::{AsFd, OwnedFd};
-    use std::os::unix::fs::FileTypeExt;
     use std::os::unix::net::UnixStream;
 
     use super::{InputEnd, REPLY_WRITE_TIMEOUT, TrayChannel};
@@ -291,11 +289,8 @@ mod platform {
     /// sockets. A terminal, a pipe, a file, a null device and a network socket
     /// are none.
     pub(super) fn wrapper_stream(input: OwnedFd) -> Option<UnixStream> {
-        let input = File::from(input);
-        if !input.metadata().ok()?.file_type().is_socket() {
-            return None;
-        }
-        let stream = UnixStream::from(OwnedFd::from(input));
+        // Anything but a local socket has no local peer address to give.
+        let stream = UnixStream::from(input);
         stream.peer_addr().ok()?.is_unnamed().then_some(stream)
     }
 }
