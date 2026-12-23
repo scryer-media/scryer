@@ -736,6 +736,10 @@ impl AppUseCase {
                         .iter()
                         .map(|code| RequestDecisionReason {
                             code: code.clone(),
+                            origin: crate::request_rules::evaluation::RequestReasonOrigin::of(
+                                code,
+                                record.decision.held,
+                            ),
                             rule_name: record.rule_set_name.clone(),
                         })
                         .collect(),
@@ -890,6 +894,10 @@ impl AppUseCase {
                     .iter()
                     .map(|code| RequestDecisionReason {
                         code: code.clone(),
+                        origin: crate::request_rules::evaluation::RequestReasonOrigin::of(
+                            code,
+                            record.decision.held,
+                        ),
                         rule_name: record.rule_set_name.clone(),
                     })
                     .collect()

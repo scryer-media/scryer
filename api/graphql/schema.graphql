@@ -35549,6 +35549,117 @@ type RequestDeclaredActions {
 }
 
 """
+Why a decision is a fallback rather than a rule's own approve or deny.
+"""
+enum RequestFallbackValue {
+	"""
+	The rule voted `manual` in its own source.
+	"""
+	RULE_MANUAL
+	"""
+	The host held the rule because a fact it reads was unobservable.
+	"""
+	HELD
+	"""
+	A rule failed to evaluate (compile fault, timeout, malformed output).
+	"""
+	ERROR
+	"""
+	Nothing voted, and the requester holds no Auto-Approve permission.
+	"""
+	NO_RULE_MATCHED
+	"""
+	No rule decided, and the requester's Auto-Approve permission approved. A
+	verdict no rule reached is a fallback like any other, and naming it is what
+	lets the trace, the pre-flight and the requests view say the permission
+	approved rather than showing an approval with nothing behind it.
+	"""
+	LIBRARY_PERMISSION
+	"""
+	The rules would have approved, but two of them set one shaping head to
+	different values, so a person picks.
+	"""
+	SHAPING_CONFLICT
+	"""
+	The rules would have approved, but a shaping value cannot apply to this
+	request: a quality profile that no longer exists, a monitor value the
+	facet does not have, or an audio language Scryer does not know.
+	"""
+	SHAPING_INVALID
+	"""
+	Report rules disagreed: one marked the file bad and another rejected the
+	report, or one rule did both, so a person decides.
+	"""
+	REPORT_CONFLICT
+}
+
+"""
+What Scryer could not read, so it held the rules that use it.
+"""
+enum RequestHoldReasonValue {
+	"""
+	A snapshot group the enrichment could not establish.
+	"""
+	METADATA_UNAVAILABLE
+	"""
+	The source has not been read for this title yet.
+	"""
+	NOT_YET_COLLECTED
+	"""
+	A catalog read failed.
+	"""
+	CATALOG_UNAVAILABLE
+	"""
+	The requester's created titles could not be counted.
+	"""
+	REQUESTER_TITLES_UNAVAILABLE
+	"""
+	The requester's earlier requests could not be read.
+	"""
+	REQUEST_HISTORY_UNAVAILABLE
+	"""
+	The requester's leases could not be read.
+	"""
+	LIFECYCLE_CLAIMS_UNAVAILABLE
+	"""
+	The draft's quality profile could not be read.
+	"""
+	QUALITY_PROFILE_UNAVAILABLE
+	"""
+	A watch-later list has not completed a sync, or its last one failed.
+	"""
+	WATCHLIST_NOT_SYNCED
+	"""
+	A watch-later list's last sync is older than its freshness window.
+	"""
+	WATCHLIST_STALE
+	"""
+	The list store could not be read.
+	"""
+	LIST_STORE_UNREADABLE
+	"""
+	The list exclusion store could not be read.
+	"""
+	LIST_EXCLUSIONS_UNAVAILABLE
+	"""
+	The target library has no usable root.
+	"""
+	STORAGE_ROOT_UNAVAILABLE
+	"""
+	No capacity sample of the root since startup.
+	"""
+	STORAGE_NOT_SAMPLED
+	"""
+	The root's capacity sample is older than two sampling intervals.
+	"""
+	STORAGE_SAMPLE_STALE
+	"""
+	The root's newest capacity sample could not read the filesystem.
+	"""
+	STORAGE_CAPACITY_UNAVAILABLE
+}
+
+"""
 Requester-side pre-flight: what would happen if this draft were submitted
 now.
 
@@ -35585,6 +35696,10 @@ type RequestPreflightPayload {
 	"""
 	fallbackReason: String
 	"""
+	`fallbackReason` as a closed set. Null when a rule decided outright.
+	"""
+	fallback: RequestFallbackValue
+	"""
 	What an approval would be changed to, or null when nothing would be.
 	Never carries a notification.
 	"""
@@ -35598,13 +35713,37 @@ Rule bodies never reach this surface.
 """
 type RequestPreflightReason {
 	"""
-	Stable reason code the rule emitted.
+	Stable reason code the rule emitted, or the one Scryer held it for; see
+	`kind`.
 	"""
 	code: String!
+	"""
+	Whether the rule's author or Scryer itself wrote `code`.
+	"""
+	kind: RequestReasonKindValue!
+	"""
+	What Scryer could not read. Null when `kind` is `RULE`, and for a hold
+	whose code this version does not know.
+	"""
+	holdReason: RequestHoldReasonValue
 	"""
 	Name of the rule that emitted it.
 	"""
 	ruleName: String!
+}
+
+"""
+Who a decision's reason code comes from.
+"""
+enum RequestReasonKindValue {
+	"""
+	The rule's author wrote the code.
+	"""
+	RULE
+	"""
+	Scryer held the rule because it could not read a fact the rule uses.
+	"""
+	HOLD
 }
 
 """
@@ -35686,9 +35825,15 @@ type RequestRuleDecision {
 	Why the decision fell back rather than following a rule's own
 	`approve` or `deny`: `rule_manual`, `held`, `error`, `no_rule_matched`,
 	`library_permission` (the Auto-Approve permission approved),
-	`shaping_conflict` or `shaping_invalid`. Null when a rule decided.
+	`shaping_conflict`, `shaping_invalid` or `report_conflict`. Null when a
+	rule decided.
 	"""
 	fallbackReason: String
+	"""
+	`fallbackReason` as a closed set. Null when a rule decided, and for a
+	code this version does not know.
+	"""
+	fallback: RequestFallbackValue
 	"""
 	Per-rule votes. **Empty for a requester reading their own request's
 	decision**, who sees `reasons` instead.

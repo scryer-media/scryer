@@ -25,6 +25,7 @@ use serde::Serialize;
 
 use crate::helpers::{HashDomain, blake3_identity_hex};
 use crate::media_requests::snapshot::MediaRequestMetadataSnapshot;
+use crate::request_rules::RequestHoldReason;
 use crate::request_rules::arbitration::{
     ArbitratedShaping, Arbitration, FALLBACK_ERROR, ScopedError, ScopedVote, arbitrate,
 };
@@ -67,7 +68,30 @@ impl RequestEvaluationPurpose {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RequestDecisionReason {
     pub code: String,
+    pub origin: RequestReasonOrigin,
     pub rule_name: String,
+}
+
+/// Who a reason comes from. Both kinds travel as one list of codes, and an
+/// author may write any text, one of Scryer's own codes included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RequestReasonOrigin {
+    /// The rule's author wrote the code.
+    Rule,
+    /// Scryer held the rule. `None` for a code this build does not know, which
+    /// a stored decision may carry.
+    Hold(Option<RequestHoldReason>),
+}
+
+impl RequestReasonOrigin {
+    /// `held` is the vote's own flag; the code alone does not tell.
+    pub fn of(code: &str, held: bool) -> Self {
+        if held {
+            Self::Hold(RequestHoldReason::parse(code))
+        } else {
+            Self::Rule
+        }
+    }
 }
 
 /// The answer, plus everything the caller needs to act on it and everything the
@@ -851,6 +875,7 @@ fn reason_views(arbitration: &Arbitration) -> Vec<RequestDecisionReason> {
         .iter()
         .map(|reason| RequestDecisionReason {
             code: reason.code.clone(),
+            origin: RequestReasonOrigin::of(&reason.code, reason.held),
             rule_name: reason.rule_set_name.clone(),
         })
         .collect()

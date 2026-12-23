@@ -97,7 +97,7 @@ import {
   requestDecisionOutcomeBadgeTone,
   requestDecisionOutcomeLabelKey,
   requestDecisionOutcomeText,
-  requestFallbackReasonLabelKey,
+  requestFallbackText,
   isPersonTargetingRefusal,
   requestRuleReadsRequester,
   partitionRequestVotes,
@@ -528,14 +528,9 @@ function DecisionRow({
     .map((vote) => vote.ruleSetName)
     .sort((a, b) => a.localeCompare(b));
   const fallbackText =
-    decision.fallbackReason === "error" && failedRules.length > 0
+    decision.fallback === "ERROR" && failedRules.length > 0
       ? t("requests.fallbackErrorRules", { rules: failedRules.join(", ") })
-      : decision.fallbackReason
-        ? (() => {
-            const key = requestFallbackReasonLabelKey(decision.fallbackReason);
-            return key ? t(key) : decision.fallbackReason;
-          })()
-        : null;
+      : requestFallbackText(decision, t);
   const rowId = settingsRequestDecisionRowId(index);
   return (
     <TableRow

@@ -2181,9 +2181,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Typed anime settings add AnimeMediaTypeValue and AnimeStatusValue: 1412.
     // Typed job schedules add JobScheduleWindowPayload, JobHostClockPayload,
     // JobScheduleBasisValue and JobWaitReasonValue: 1416.
+    // Typed request reasons add RequestReasonKindValue, RequestHoldReasonValue
+    // and RequestFallbackValue: 1419.
     assert_eq!(
         public_types.len(),
-        1416,
+        1419,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2506,7 +2508,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // JobScheduleBasisValue and JobWaitReasonValue: 333->335.
     assert!(public_type_names.contains(&"JobScheduleBasisValue"));
     assert!(public_type_names.contains(&"JobWaitReasonValue"));
-    assert_eq!(kind_count("ENUM"), 335);
+    // The request reason kind, hold reason and fallback: 335->338.
+    assert!(public_type_names.contains(&"RequestReasonKindValue"));
+    assert!(public_type_names.contains(&"RequestHoldReasonValue"));
+    assert!(public_type_names.contains(&"RequestFallbackValue"));
+    assert_eq!(kind_count("ENUM"), 338);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

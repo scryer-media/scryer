@@ -43,8 +43,7 @@ import {
   REQUEST_LEASE_DAYS_MIN,
   REQUEST_LEASE_DAY_CHOICES,
   clampRequestLeaseDays,
-  requestFallbackReasonIsInformative,
-  requestFallbackReasonLabelKey,
+  requestFallbackText,
   requestReasonsText,
 } from "@/lib/utils/request-rule-sets";
 import type { MonitorSelectionDraft } from "@/lib/types/titles";
@@ -100,18 +99,15 @@ function RequestPreflightBanner({
   }
 
   const reasonCodes = requestReasonsText(preflight.reasons, t);
-  // The server's own word for why the verdict fell back to needing approval.
-  const fallbackReason = preflight.fallbackReason;
-  const fallbackLabelKey = fallbackReason
-    ? requestFallbackReasonLabelKey(fallbackReason)
-    : null;
-  // A known fallback code reads as plain English; anything else falls back to
-  // the reason codes the rules emitted, which is what a requester can act on.
-  const manualReviewReason = !requestFallbackReasonIsInformative(fallbackReason)
-    ? null
-    : fallbackLabelKey
-      ? t(fallbackLabelKey)
-      : reasonCodes || fallbackReason;
+  // A known fallback reads as plain English; anything else falls back to the
+  // reason codes the rules emitted, which is what a requester can act on. "No
+  // rule matched" only means the request took the ordinary path.
+  const manualReviewReason =
+    preflight.fallbackReason === null ||
+    preflight.fallback === "NO_RULE_MATCHED"
+      ? null
+      : (!preflight.fallback && reasonCodes) ||
+        requestFallbackText(preflight, t);
 
   const { Icon, className, title, body } =
     preflight.outcome === "AUTO_APPROVE"

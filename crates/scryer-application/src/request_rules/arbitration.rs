@@ -31,29 +31,89 @@ use serde::{Deserialize, Serialize};
 /// answer for every instance that has no rules at all.
 pub const LIBRARY_PERMISSION_DECIDER: &str = "library_permission";
 
+/// Why a decision is a fallback rather than a rule's own `approve` or `deny`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RequestFallback {
+    /// The rule voted `manual` in its own source.
+    RuleManual,
+    /// The host held the rule because a fact it reads was unobservable.
+    Held,
+    /// A rule failed to evaluate (compile fault, timeout, malformed output).
+    Error,
+    /// Nothing voted, and the requester holds no Auto-Approve permission.
+    NoRuleMatched,
+    /// No rule decided, and the requester's Auto-Approve permission approved. A
+    /// verdict no rule reached is a fallback like any other, and naming it is what
+    /// lets the trace, the pre-flight and the requests view say the permission
+    /// approved rather than showing an approval with nothing behind it.
+    LibraryPermission,
+    /// The rules would have approved, but two of them set one shaping head to
+    /// different values, so a person picks.
+    ShapingConflict,
+    /// The rules would have approved, but a shaping value cannot apply to this
+    /// request: a quality profile that no longer exists, a monitor value the
+    /// facet does not have, or an audio language Scryer does not know.
+    ShapingInvalid,
+    /// Report rules disagreed: one marked the file bad and another rejected the
+    /// report, or one rule did both, so a person decides.
+    ReportConflict,
+}
+
+impl RequestFallback {
+    pub const ALL: [Self; 8] = [
+        Self::RuleManual,
+        Self::Held,
+        Self::Error,
+        Self::NoRuleMatched,
+        Self::LibraryPermission,
+        Self::ShapingConflict,
+        Self::ShapingInvalid,
+        Self::ReportConflict,
+    ];
+
+    /// The code as stored and sent. Released codes are API.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::RuleManual => "rule_manual",
+            Self::Held => "held",
+            Self::Error => "error",
+            Self::NoRuleMatched => "no_rule_matched",
+            Self::LibraryPermission => LIBRARY_PERMISSION_DECIDER,
+            Self::ShapingConflict => "shaping_conflict",
+            Self::ShapingInvalid => "shaping_invalid",
+            Self::ReportConflict => "report_conflict",
+        }
+    }
+
+    /// `None` for a code this build does not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|known| known.as_str() == code)
+    }
+}
+
 /// The rule voted `manual` in its own source.
-pub const FALLBACK_RULE_MANUAL: &str = "rule_manual";
+pub const FALLBACK_RULE_MANUAL: &str = RequestFallback::RuleManual.as_str();
 /// The host held the rule because a fact it reads was unobservable.
-pub const FALLBACK_HELD: &str = "held";
+pub const FALLBACK_HELD: &str = RequestFallback::Held.as_str();
 /// A rule failed to evaluate (compile fault, timeout, malformed output).
-pub const FALLBACK_ERROR: &str = "error";
+pub const FALLBACK_ERROR: &str = RequestFallback::Error.as_str();
 /// Nothing voted, and the requester holds no Auto-Approve permission.
-pub const FALLBACK_NO_RULE_MATCHED: &str = "no_rule_matched";
+pub const FALLBACK_NO_RULE_MATCHED: &str = RequestFallback::NoRuleMatched.as_str();
 /// No rule decided, and the requester's Auto-Approve permission approved. A
 /// verdict no rule reached is a fallback like any other, and naming it is what
 /// lets the trace, the pre-flight and the requests view say the permission
 /// approved rather than showing an approval with nothing behind it.
-pub const FALLBACK_LIBRARY_PERMISSION: &str = LIBRARY_PERMISSION_DECIDER;
+pub const FALLBACK_LIBRARY_PERMISSION: &str = RequestFallback::LibraryPermission.as_str();
 /// The rules would have approved, but two of them set one shaping head to
 /// different values, so a person picks.
-pub const FALLBACK_SHAPING_CONFLICT: &str = "shaping_conflict";
+pub const FALLBACK_SHAPING_CONFLICT: &str = RequestFallback::ShapingConflict.as_str();
 /// The rules would have approved, but a shaping value cannot apply to this
 /// request: a quality profile that no longer exists, a monitor value the
 /// facet does not have, or an audio language Scryer does not know.
-pub const FALLBACK_SHAPING_INVALID: &str = "shaping_invalid";
+pub const FALLBACK_SHAPING_INVALID: &str = RequestFallback::ShapingInvalid.as_str();
 /// Report rules disagreed: one marked the file bad and another rejected the
 /// report, or one rule did both, so a person decides.
-pub const FALLBACK_REPORT_CONFLICT: &str = "report_conflict";
+pub const FALLBACK_REPORT_CONFLICT: &str = RequestFallback::ReportConflict.as_str();
 
 /// Every fallback code a decision can carry. Released codes are API: never
 /// renamed, reused or repurposed.
@@ -333,6 +393,8 @@ fn refuse_exclusive_heads(shaping: &mut ArbitratedShaping) {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArbitrationReason {
     pub code: String,
+    /// True when Scryer held the rule, so the code is Scryer's own.
+    pub held: bool,
     pub rule_set_id: String,
     pub rule_set_name: String,
 }
@@ -506,6 +568,7 @@ fn reasons_from(votes: &[&ScopedVote]) -> Vec<ArbitrationReason> {
             }
             reasons.push(ArbitrationReason {
                 code: code.clone(),
+                held: vote.decision.held,
                 rule_set_id: vote.rule_set_id.clone(),
                 rule_set_name: vote.rule_set_name.clone(),
             });
