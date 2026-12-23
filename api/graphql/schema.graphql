@@ -10719,6 +10719,10 @@ enum ImportTypeValue {
 	Rename plan was stale.
 	"""
 	RENAME_STALE_PLAN
+	"""
+	The titles of a disc read from a worker's drive.
+	"""
+	OPTICAL_DISC
 }
 
 """
@@ -19642,6 +19646,38 @@ type ManualImportDiscFolderTitlePayload {
 	Among this title and those in sameClipsAs, the one whose streams hold every other's, which automatic import copies; null when no listed title does or the title shares its clips with none.
 	"""
 	sameClipsCopiedTitleId: String
+	"""
+	The title this one is a part of, when it is one play item of a playlist or a run of another title's chapters; null otherwise.
+	"""
+	partOf: ManualImportDiscTitlePartPayload
+	"""
+	How many titles the disc reader made of this title's play items; a series' play-all lists its episodes this way. Runs of chapters are not counted.
+	"""
+	partCount: Int!
+	"""
+	A series disc's play-all: it plays two or more of the listed titles one after another, is not offered, and is refused with OPTICAL_TITLE_PLAY_ALL. Always false for a film's list.
+	"""
+	playAll: Boolean!
+	"""
+	A series disc's title that plays two of the listed titles one after another: a play-all of two episodes, or one long episode the disc also lists in two halves. It can be chosen, but not together with a title it plays.
+	"""
+	possiblePlayAll: Boolean!
+	"""
+	Who said where the title's runs of chapters start, on the title and on each of its runs; null for a title that is not split by chapters.
+	"""
+	pieceOrigin: OpticalPieceOrigin
+	"""
+	The chapters of a title split by chapters that are in none of its runs; they are not copied. Empty for a run and for a title that is not split.
+	"""
+	unusedChapters: [OpticalChapterRangePayload!]!
+	"""
+	Every chapter of an optical import's title, in order, and how the title can be cut where it starts; empty for a title that is a part of another, for a film and for a Blu-ray folder.
+	"""
+	chapters: [OpticalTitleChapterPayload!]!
+	"""
+	What the disc's menu says about splitting the title into episodes, whether or not it is split otherwise; null for a title that is a part of another, for a film and for a Blu-ray folder.
+	"""
+	splitStatus: OpticalSplitStatus
 }
 
 """
@@ -19652,6 +19688,24 @@ type ManualImportDiscSubtitleTrackPayload {
 	ISO 639-2 language code, or null when the disc states none.
 	"""
 	language: String
+}
+
+"""
+What a disc title that is a part of another comes from: one play item, or a run of chapters.
+"""
+type ManualImportDiscTitlePartPayload {
+	"""
+	The title it is a part of.
+	"""
+	titleId: String!
+	"""
+	The play item, from 0; null for a run of chapters.
+	"""
+	item: Int
+	"""
+	The chapters; null for a play item.
+	"""
+	chapters: OpticalChapterRangePayload
 }
 
 """
@@ -20366,6 +20420,60 @@ type MediaDolbyVisionPayload {
 }
 
 """
+What about a DVD title's navigation the disc reader could not follow.
+"""
+enum MediaDvdNavigationWarningValue {
+	"""
+	The disc's own commands choose what the title plays.
+	"""
+	DYNAMIC_NAVIGATION
+	"""
+	The title's parts are not linked in the order the disc lists them, so
+	its play order is not known.
+	Automatic import then chooses a film only when a disc lookup names it.
+	"""
+	PROGRAM_CHAINS_NOT_LINKED
+	"""
+	The title returns to a part it has left, so its play order is not
+	known.
+	Automatic import then chooses a film only when a disc lookup names it.
+	"""
+	PROGRAM_CHAIN_REVISITED
+	"""
+	The title's last part links back into the title, so it has no clear
+	end.
+	Automatic import then chooses a film only when a disc lookup names it.
+	"""
+	PROGRAM_CHAIN_LOOP
+	"""
+	The title has several parts and several camera angles.
+	Automatic import then chooses a film only when a disc lookup names it.
+	"""
+	PROGRAM_CHAIN_ANGLES
+	"""
+	The title's parts differ in their streams or subtitle colours.
+	Automatic import then chooses a film only when a disc lookup names it.
+	"""
+	PROGRAM_CHAIN_STREAMS_DIFFER
+	"""
+	The title holds on a still or does not play in order.
+	"""
+	INTERACTIVE_PROGRAM_CHAIN
+	"""
+	The disc's own commands can change what the title plays.
+	"""
+	PROGRAM_CHAIN_COMMANDS
+	"""
+	The title's camera angles are interleaved.
+	"""
+	INTERLEAVED_ANGLES
+	"""
+	Part of the title holds on a still or runs a command.
+	"""
+	CELL_NAVIGATION
+}
+
+"""
 The container structure behind a declared extent.
 """
 enum MediaExtentStructureValue {
@@ -20956,6 +21064,11 @@ type MediaProbeWarningPayload {
 	file reaches further than it does; null for any other warning.
 	"""
 	declaredExtent: MediaDeclaredExtentPayload
+	"""
+	For a warning about a DVD title's navigation, what could not be
+	followed; null for any other warning.
+	"""
+	dvdNavigation: MediaDvdNavigationWarningValue
 }
 
 """
@@ -26683,6 +26796,23 @@ type MutationRoot {
 		id: ID!
 	): TranscodeWorker!
 	"""
+	Set when a transcode worker may run jobs: on the instance's schedule,
+	in its own weekly windows, or at any time. A pass running when its
+	worker's window ends is paused, and the job goes on when a worker that
+	can run it is allowed to. Disc reads keep to no schedule. Takes the
+	permission that changing the worker takes.
+	"""
+	setTranscodeWorkerSchedule(
+		"""
+		The worker, by the `workerId` of its schedule.
+		"""
+		workerId: ID!,
+		"""
+		The schedule to give it.
+		"""
+		schedule: TranscodeWorkerScheduleInput!
+	): TranscodeWorkerSchedule!
+	"""
 	Release a job a transcode worker parked: it no longer counts against
 	the worker, and the worker may take it again. A connected worker is
 	told now, one that is not when it next connects.
@@ -26807,6 +26937,14 @@ type MutationRoot {
 		threads: TranscodeExecutorThreadsInput!
 	): TranscodeExecutorThreads!
 	"""
+	Stop Scryer's own transcode worker and start it again at once. It is
+	carried out in the background; `localTranscodeWorkerChanged` rings as
+	it goes. A job the worker is running goes back to the queue and
+	starts over. Refused when the managed worker or ffmpeg is not
+	installed, or transcoding on this machine is off.
+	"""
+	restartTranscodeLocalWorker: TranscodeLocalWorker!
+	"""
 	Install Scryer's ffmpeg: download the default release of the
 	scryer-ffmpeg fork from its GitHub releases, verify its signature and
 	digests, and keep the binary in Scryer's managed folder. It runs in
@@ -26838,9 +26976,39 @@ type MutationRoot {
 		enabled: Boolean!
 	): TranscodeManagedFfmpeg!
 	"""
+	Install the managed transcode worker: download the release this build
+	of Scryer is made against from the scryer-transcode GitHub releases,
+	verify its signature and digests, and keep the worker and its helper
+	in Scryer's managed folder. It runs in the background; `progress` and
+	`lastFailure` follow it. Refused when one is installed, one is
+	running, or no build is made for this platform.
+	"""
+	installTranscodeManagedWorker: TranscodeManagedWorker!
+	"""
+	Look the newest release of the managed worker up now; an answer under
+	a minute old is reused.
+	"""
+	checkTranscodeManagedWorkerUpdate: TranscodeManagedWorker!
+	"""
+	Update the managed worker to `updateVersion`. It runs in the
+	background; the installed worker stays in use until the new one is
+	verified and in place, and stays installed if the update fails.
+	"""
+	updateTranscodeManagedWorker: TranscodeManagedWorker!
+	"""
+	Turn auto-update of the managed worker on or off.
+	"""
+	setTranscodeManagedWorkerAutoUpdate(
+		"""
+		Whether newer releases are installed without being asked.
+		"""
+		enabled: Boolean!
+	): TranscodeManagedWorker!
+	"""
 	Turn Scryer's own ffmpeg on or off as a transcode executor. Jobs
 	dispatched afterwards see the change; turning it off puts a job it
-	runs back in the queue.
+	runs back in the queue. Turning it on installs the managed worker
+	when it is missing.
 	"""
 	setTranscodeLocalFfmpegEnabled(
 		"""
@@ -26903,6 +27071,317 @@ type MutationRoot {
 		The SSH host to remove.
 		"""
 		id: ID!
+	): Boolean!
+	"""
+	Save the optical import settings. Needs the system settings
+	permission. Paths are refused with `OPTICAL_SETTING_INVALID` when
+	they are too long or hold control characters.
+	"""
+	updateOpticalSettings(
+		"""
+		Every optical setting, saved together.
+		"""
+		input: UpdateOpticalSettingsInput!
+	): OpticalSettings!
+	"""
+	Turn disc reading on or off for one worker, Scryer's own included.
+	Off, none of its drives is listed, inspected or read. Needs the
+	system settings permission; refused with `OPTICAL_SETTING_INVALID`
+	for an id no worker can have.
+	"""
+	setOpticalWorkerEnabled(
+		"""
+		The worker.
+		"""
+		workerId: ID!,
+		"""
+		Whether Scryer reads discs on it.
+		"""
+		enabled: Boolean!
+	): Boolean!
+	"""
+	Stop keeping a key file; every worker is told to drop it. One without
+	a record is removed from Scryer's key folder. Needs the system settings
+	permission. Refused with `OPTICAL_KEY_FILE_NOT_FOUND`.
+	"""
+	removeOpticalKeyFile(
+		"""
+		The key file.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Keep a MakeMKV registration key, replacing the one kept, and hand it
+	to every connected worker that reads discs with MakeMKV and has no
+	key of its own. It is never returned. Needs the system settings
+	permission. Refused with `OPTICAL_MAKEMKV_KEY_INVALID` for what
+	cannot be a key.
+	"""
+	setOpticalMakemkvKey(
+		"""
+		The registration key.
+		"""
+		registrationKey: String!
+	): OpticalSettings!
+	"""
+	Stop keeping the MakeMKV registration key; every worker it was
+	handed to is told to drop it. Needs the system settings permission.
+	Changes nothing when none is kept.
+	"""
+	removeOpticalMakemkvKey: OpticalSettings!
+	"""
+	Start inspecting the disc in a drive: its navigation files are read
+	and the disc recorded, without reading its streams. Returns the
+	optical import's id at once; `opticalImportChanged` names it when
+	the inspection ends. Refusals carry an `OPTICAL_*` reason with
+	`driveId` or `workerId` beside it.
+	"""
+	inspectOpticalDisc(
+		"""
+		The drive, as `opticalDrives` names it.
+		"""
+		driveId: ID!
+	): ID!
+	"""
+	Have MakeMKV list the titles of an inspected disc, which a read of
+	`SELECTED_TITLES` needs first. It opens the disc, which takes about a
+	minute, and MakeMKV contacts its vendor over the network. Returns at
+	once; `titleScan` tells when it ended and `opticalImportChanged`
+	names the import then. A scan already running is left to run.
+	Refused as `startOpticalImport` refuses that mode, with
+	`OPTICAL_IMPORT_NOT_READY` while the disc is read, and with
+	`OPTICAL_DRIVE_BUSY` while something else holds the drive.
+	"""
+	scanOpticalTitles(
+		"""
+		The optical import.
+		"""
+		importId: ID!
+	): OpticalImport!
+	"""
+	Queue the read of an inspected disc for a library title and return
+	the read job's id. Scryer's share of the space is reserved first. A
+	start while the read is queued or running returns that read's job.
+	Needs the import resolving permission in the title's library.
+	Refusals carry an `OPTICAL_*` reason; a space refusal has
+	`requiredBytes` and `availableBytes` beside it, and a quality
+	profile with no transcode policy is refused with
+	`OPTICAL_NO_TRANSCODE_POLICY`.
+	
+	`titles` and `answers` are stored before the read is queued, with the
+	refusals of `confirmOpticalImport`: once the read ends the titles are
+	copied with nothing more asked. Nothing starts, and nothing is
+	stored, when `titleIds` names titles whose Dolby Vision the quality
+	profile would lose (`OPTICAL_DOLBY_VISION_LOST`), when no connected
+	worker can encode with it (`OPTICAL_PROFILE_NOT_ENCODABLE`), or when
+	the drive's worker reports that no reader of the read is ready.
+	`opticalStartCheck` answers the same without starting.
+	
+	A read of `SELECTED_TITLES` needs the disc scanned first
+	(`scanOpticalTitles`, else `OPTICAL_TITLE_SCAN_REQUIRED`);
+	`OPTICAL_TITLE_NOT_OFFERED` names in
+	`titleIds` the titles MakeMKV cannot deliver. It is refused with
+	`OPTICAL_TITLES_MODE_UNAVAILABLE`,
+	`OPTICAL_READER_REGISTRATION_REQUIRED` or
+	`OPTICAL_WORKER_DISCONNECTED` when the drive's worker cannot do it.
+	"""
+	startOpticalImport(
+		"""
+		The optical import, as `inspectOpticalDisc` returned it.
+		"""
+		importId: ID!,
+		"""
+		The library title the disc is read for.
+		"""
+		titleId: ID!,
+		"""
+		The quality profile whose transcode policy copies the chosen titles. Absent: the one the import was started with before, else the profile the title resolves to, its own or the one it inherits.
+		"""
+		qualityProfileId: ID,
+		"""
+		What the read copies. Absent: as the optical settings say, or the whole disc where the disc or its worker does not allow reading titles alone.
+		"""
+		copyMode: OpticalCopyMode,
+		"""
+		The titles to import, each once, and all that a read of `SELECTED_TITLES` reads. Absent: those already chosen; a whole disc can then be read and its titles confirmed later.
+		"""
+		titles: [OpticalSelectedTitleInput!],
+		"""
+		What is answered ahead, in place of what the import has. Absent: the import's answers stay.
+		"""
+		answers: OpticalImportAnswersInput
+	): ID!
+	"""
+	Confirm which titles of an import's disc go into the library, and
+	the episodes each holds. Nothing is copied by the confirmation
+	itself: the copies queue once the read has left the disc ready.
+	Needs the import resolving permission in the title's library.
+	Refused with `OPTICAL_SELECTION_INVALID` (with `titleIds` for a title
+	the disc does not have) or `OPTICAL_SELECTION_TOO_LARGE` for a
+	selection of the wrong shape, `OPTICAL_TITLE_UNSUPPORTED` (with
+	`titleIds`) for a title whose contents the disc reader could not
+	describe, `OPTICAL_IMPORT_NOT_READY` before the read was started,
+	`OPTICAL_IMPORT_ENDED` for an import that ended,
+	`OPTICAL_EXISTING_FILES_UNANSWERED` (with `titleIds`) when a chosen
+	episode or film has a file and `existingFiles` was never answered,
+	and `OPTICAL_SELECTION_LOCKED` once a chosen title runs or was
+	placed.
+	"""
+	confirmOpticalImport(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The chosen titles, each once.
+		"""
+		titles: [OpticalSelectedTitleInput!]!,
+		"""
+		What is answered ahead, in place of what the import has. Absent: the import's answers stay.
+		"""
+		answers: OpticalImportAnswersInput
+	): OpticalImport!
+	"""
+	Change what was answered ahead for an open import whose read was
+	started. A title held for want of an answer now given goes on: one
+	held with `OPTICAL_READ_UNVOUCHED` when `acceptUnvouched` is true,
+	and one held with `OPTICAL_EXISTING_FILE_KEPT` when `existingFiles`
+	is `REPLACE`. Needs the import resolving permission in the title's
+	library. Refused with `OPTICAL_IMPORT_NOT_READY` before the read was
+	started and with `OPTICAL_IMPORT_ENDED` for an import that ended.
+	"""
+	answerOpticalImport(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The answers, in place of those the import has.
+		"""
+		answers: OpticalImportAnswersInput!
+	): OpticalImport!
+	"""
+	Try again a chosen title that is held, failed or cancelled, or every
+	such title when `discTitleId` is omitted. Needs the import resolving
+	permission in the title's library. Refused with
+	`OPTICAL_TITLE_NOT_RETRYABLE` when there is no such title, and with
+	`OPTICAL_IMPORT_ENDED` for an import that ended.
+	"""
+	retryOpticalTitles(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The disc title to try again; every one that ended without its file when omitted.
+		"""
+		discTitleId: ID
+	): OpticalImport!
+	"""
+	Accept the disc's read for a chosen title held because it plays a
+	file the read could not read whole, or for every such title when
+	`discTitleId` is omitted. The title then goes on as the others do;
+	accepting places nothing by itself. Needs the import resolving
+	permission in the title's library. Refused with
+	`OPTICAL_READ_NOT_ACCEPTABLE` when no such title is held, and with
+	`OPTICAL_IMPORT_ENDED` for an import that ended.
+	"""
+	acceptOpticalRead(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The disc title to accept the read for; every one held for an unreadable file when omitted.
+		"""
+		discTitleId: ID
+	): OpticalImport!
+	"""
+	Name the reader the import's next read uses, alone and without
+	fallback, or go back to the default order when `reader` is omitted.
+	Only while no read is queued or running (`OPTICAL_IMPORT_NOT_READY`
+	otherwise). MakeMKV is refused while the import's worker lacks its
+	registration with `OPTICAL_READER_REGISTRATION_REQUIRED`.
+	"""
+	selectOpticalReader(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The reader to use; the default order when omitted.
+		"""
+		reader: OpticalReaderKind
+	): OpticalImport!
+	"""
+	Cancel an optical import: its read ends, it closes cancelled and its
+	copy is removed. Cancelling a cancelled import returns it as it is;
+	a completed or expired one is refused with `OPTICAL_IMPORT_ENDED`.
+	"""
+	cancelOpticalImport(
+		"""
+		The optical import.
+		"""
+		id: ID!
+	): OpticalImport!
+	"""
+	Ask for a preview of an import's disc, made on a connected worker that
+	makes previews. A preview kept or open for the same request is
+	returned as it is; one that failed, or that browsers cannot draw, is
+	asked for again. The oldest kept previews of the import are dropped
+	to make room for a new one, so a file of a preview listed earlier may
+	since be gone. Refused with `OPTICAL_PREVIEW_CANNOT_BE_REMADE` when
+	one browsers cannot draw lost the disc's copy it was made from,
+	`OPTICAL_PREVIEW_UNAVAILABLE` when no such worker is connected,
+	`OPTICAL_PREVIEW_LIMIT` when the open previews alone leave no room,
+	`OPTICAL_PREVIEW_NOT_FOUND` for a page or title the disc does not
+	have, and `OPTICAL_IMPORT_NOT_READY` before every file the preview
+	reads has arrived, as `opticalPreviewAvailability` tells.
+	"""
+	requestOpticalPreview(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The preview to make.
+		"""
+		request: OpticalPreviewRequestInput!
+	): OpticalPreview!
+	"""
+	A short-lived ticket that opens file `index` of the ready preview
+	`number` of an import, for a player that cannot send the session:
+	the file's route takes it as its `ticket` query parameter, for every
+	range asked until `expiresAt`. It opens that file only, and goes once
+	the import's previews end. Visible to whoever may see the import;
+	refused with `OPTICAL_PREVIEW_NOT_FOUND` for a file the import does
+	not keep.
+	"""
+	requestOpticalPreviewTicket(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The preview's number, as `opticalPreviews` gives it.
+		"""
+		number: Int!,
+		"""
+		The file's index in the preview's `files`.
+		"""
+		index: Int!
+	): OpticalPreviewTicket!
+	"""
+	Open a drive's tray and return true once the worker says it opened.
+	While an import is open on the drive only its owner or an
+	administrator may, and no one while the disc is inspected or read
+	(`OPTICAL_DRIVE_BUSY`). Refusals carry `driveId`.
+	"""
+	ejectOpticalDisc(
+		"""
+		The drive, as `opticalDrives` names it.
+		"""
+		driveId: ID!
 	): Boolean!
 	"""
 	Checks and saves the single sign-on provider. The provider's discovery document and keys must load. A new issuer removes every account link and the memberships the provider set, and is refused when that would leave no administrator. Requires the manage-users and manage-permissions permissions.
@@ -27894,6 +28373,2594 @@ type OidcSettingsPayload {
 	lose single sign-on when it is removed or its issuer changes.
 	"""
 	linkedAccountCount: Int!
+}
+
+"""
+The frame a menu page is drawn over.
+"""
+input OpticalBackgroundPreviewInput {
+	"""
+	The page's number in the menu's pages.
+	"""
+	page: Int!
+}
+
+"""
+How a disc title can be cut where a chapter starts.
+"""
+enum OpticalChapterCut {
+	"""
+	The chapter starts a video object (DVD) or play item (Blu-ray).
+	"""
+	CLEAN
+	"""
+	The chapter starts a cell inside a video object of a DVD: it can be cut, and the picture and sound run on there.
+	"""
+	INSIDE_VIDEO_OBJECT
+	"""
+	Nothing the disc can be cut at starts there.
+	"""
+	NOT_POSSIBLE
+}
+
+"""
+A run of a disc title's chapters, both ends included.
+"""
+type OpticalChapterRangePayload {
+	"""
+	The first chapter, from 1.
+	"""
+	first: Int!
+	"""
+	The last chapter.
+	"""
+	last: Int!
+}
+
+"""
+A clip of one disc title.
+"""
+input OpticalClipPreviewInput {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	titleId: String!
+	"""
+	Where the clip starts in the title, in milliseconds.
+	"""
+	startMs: Long!
+}
+
+"""
+How an import's disc can be read.
+"""
+type OpticalCopyChoices {
+	"""
+	What a read copies when its start names no mode.
+	"""
+	default: OpticalCopyMode!
+	"""
+	The modes a start may name now. `SELECTED_TITLES` is missing
+	without a connected worker whose MakeMKV is registered and reads
+	titles.
+	"""
+	available: [OpticalCopyMode!]!
+}
+
+"""
+What a disc's read copies.
+"""
+enum OpticalCopyMode {
+	"""
+	The whole disc, decrypted; titles are copied from it after the read.
+	"""
+	WHOLE_DISC
+	"""
+	Only the titles chosen before the read, each remuxed by MakeMKV.
+	"""
+	SELECTED_TITLES
+}
+
+"""
+A disc format a drive reads.
+"""
+enum OpticalDiscFormat {
+	"""
+	Blu-ray.
+	"""
+	BLU_RAY
+	"""
+	UHD Blu-ray.
+	"""
+	UHD
+	"""
+	DVD.
+	"""
+	DVD
+	"""
+	A format this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+An import's disc menu.
+"""
+type OpticalDiscMenu {
+	"""
+	What Scryer knows of the menu.
+	"""
+	status: OpticalMenuStatus!
+	"""
+	The menu's pages, in order; empty unless `AVAILABLE`.
+	"""
+	pages: [OpticalMenuPage!]!
+	"""
+	For each disc title a button leads to, those buttons.
+	"""
+	titles: [OpticalMenuTitleButtons!]!
+	"""
+	The menu language it was read and drawn in, a two-letter code: the
+	instance's metadata language where the disc has it, else the disc's
+	first. Null when the disc names none.
+	"""
+	language: String
+	"""
+	What the menu was drawn from. Null before it is drawn, and for one
+	drawn before Scryer kept this.
+	"""
+	origin: OpticalMenuOrigin
+	"""
+	Whether the menu is being fetched from the disc ahead of its read
+	now.
+	"""
+	fetchingAhead: Boolean!
+	"""
+	How the last fetch ahead of the read ended. Null when none ended.
+	"""
+	aheadFetch: OpticalMenuFetch
+}
+
+"""
+Where a read leaves the disc its titles are made from.
+"""
+enum OpticalDiscPlace {
+	"""
+	In Scryer's scratch: the worker sends every file it read.
+	"""
+	SCRYER
+	"""
+	On the worker that read it, which makes the titles from its own copy
+	and sends only those.
+	"""
+	WORKER
+}
+
+"""
+Whether an import still needs its disc in the drive.
+"""
+enum OpticalDiscRelease {
+	"""
+	The import may still read the disc: leave it in the drive.
+	"""
+	NEEDED
+	"""
+	The read ended with every file: the disc can be removed.
+	"""
+	REMOVABLE
+	"""
+	The read ended and Scryer ejected the disc.
+	"""
+	EJECTED
+	"""
+	The read ended; ejecting the disc after it failed, for the reason
+	in `discEjectCode`. The disc can still be removed by hand.
+	"""
+	EJECT_FAILED
+}
+
+"""
+A page of the titles an operator picks from on an inspected disc.
+"""
+type OpticalDiscTitleConnection {
+	"""
+	Why automatic selection holds the disc, as an import reason code;
+	null when the disc names its film on its own.
+	"""
+	holdReasonCode: String
+	"""
+	The title automatic selection chooses; null when it holds.
+	"""
+	automaticTitleId: String
+	"""
+	How many titles the disc has, listed or not.
+	"""
+	titleCount: Int!
+	"""
+	The listed titles of this page: a film's longest first, a series'
+	in disc order.
+	"""
+	titles: [ManualImportDiscFolderTitlePayload!]!
+	"""
+	The cursor to pass as `after` for the next page.
+	"""
+	endCursor: String
+	"""
+	Whether another page follows.
+	"""
+	hasNextPage: Boolean!
+}
+
+"""
+The kind of disc an import holds.
+"""
+enum OpticalDiscType {
+	"""
+	Blu-ray.
+	"""
+	BLU_RAY
+	"""
+	UHD Blu-ray.
+	"""
+	UHD
+	"""
+	DVD.
+	"""
+	DVD
+}
+
+"""
+An optical drive on a connected transcode worker. Holds no device path.
+"""
+type OpticalDrive {
+	"""
+	Identifies the drive to the mutations; not for display.
+	"""
+	id: ID!
+	"""
+	The worker the drive is attached to; not for display.
+	"""
+	workerId: ID!
+	"""
+	The worker's name.
+	"""
+	workerName: String!
+	"""
+	What the drive reports.
+	"""
+	state: OpticalDriveState!
+	"""
+	The disc formats the drive reads.
+	"""
+	formats: [OpticalDiscFormat!]!
+	"""
+	The label of the disc in the drive, when it has one.
+	"""
+	label: String
+}
+
+"""
+What a drive reports about the disc in it.
+"""
+enum OpticalDriveState {
+	"""
+	No disc.
+	"""
+	EMPTY
+	"""
+	A disc was inserted and is spinning up.
+	"""
+	LOADING
+	"""
+	A disc is in the drive and can be inspected.
+	"""
+	READY
+	"""
+	A job is reading the disc.
+	"""
+	READING
+	"""
+	The worker may not open the drive's device nodes.
+	"""
+	PERMISSION_DENIED
+	"""
+	The drive does not answer.
+	"""
+	UNAVAILABLE
+	"""
+	The drive reported a fault.
+	"""
+	FAULTED
+	"""
+	A state this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+Why the disc of an import was not ejected. Each value is the refusal
+reason of the same name.
+"""
+enum OpticalEjectCode {
+	"""
+	Disc reading is off on the worker.
+	"""
+	OPTICAL_DISABLED
+	"""
+	The worker no longer has the drive, or its system gave no reason.
+	"""
+	OPTICAL_DRIVE_NOT_FOUND
+	"""
+	Something else holds the drive.
+	"""
+	OPTICAL_DRIVE_BUSY
+	"""
+	The worker may not open the drive.
+	"""
+	OPTICAL_DRIVE_PERMISSION_DENIED
+	"""
+	The drive holds another disc by now.
+	"""
+	OPTICAL_DISC_CHANGED
+	"""
+	The drive is empty.
+	"""
+	OPTICAL_DISC_REMOVED
+	"""
+	The drive is not ready.
+	"""
+	OPTICAL_DISC_UNREADABLE
+	"""
+	The worker disconnected or did not answer in time.
+	"""
+	OPTICAL_WORKER_DISCONNECTED
+	"""
+	The eject failed for a reason Scryer does not know, or Scryer
+	stopped before it was done.
+	"""
+	OPTICAL_EJECT_FAILED
+}
+
+"""
+The series episode suggested for a disc title. A suggestion only:
+nothing is linked until the operator links it.
+"""
+type OpticalEpisodeSuggestion {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	titleId: String!
+	"""
+	The series episode suggested for it.
+	"""
+	episodeId: ID!
+	"""
+	Every source that says so; at least one.
+	"""
+	sources: [OpticalEpisodeSuggestionSource!]!
+}
+
+"""
+A page of an import's episode suggestions, in disc title order.
+"""
+type OpticalEpisodeSuggestionConnection {
+	"""
+	Where TheDiscDB's suggestions stand. Those from the menu's text are
+	listed whatever this says.
+	"""
+	status: OpticalEpisodeSuggestionStatus!
+	"""
+	Where the text of the disc's menu buttons stands.
+	"""
+	menuText: OpticalMenuTextStatus!
+	"""
+	The suggestions of this page.
+	"""
+	suggestions: [OpticalEpisodeSuggestion!]!
+	"""
+	The cursor to pass as `after` for the next page.
+	"""
+	endCursor: String
+	"""
+	Whether another page follows.
+	"""
+	hasNextPage: Boolean!
+}
+
+"""
+What an episode suggestion rests on.
+"""
+enum OpticalEpisodeSuggestionSource {
+	"""
+	TheDiscDB's record of the disc.
+	"""
+	THE_DISC_DB
+	"""
+	The text of the disc's menu buttons that lead to the title.
+	"""
+	MENU_TEXT
+}
+
+"""
+Where TheDiscDB's episode suggestions for an import stand.
+"""
+enum OpticalEpisodeSuggestionStatus {
+	"""
+	The TheDiscDB lookup is off; nothing was sent.
+	"""
+	OFF
+	"""
+	The import is not for a series.
+	"""
+	NOT_SERIES
+	"""
+	TheDiscDB has no record of this disc, or the disc is not one it
+	keys (a DVD).
+	"""
+	NO_RECORD
+	"""
+	Scryer holds neither a TMDB nor an IMDb id for this series, which a
+	record is matched on; nothing was sent.
+	"""
+	NO_COMPARABLE_ID
+	"""
+	TheDiscDB's record of this disc is for another title.
+	"""
+	OTHER_TITLE
+	"""
+	TheDiscDB could not be reached; asking again may succeed.
+	"""
+	UNAVAILABLE
+	"""
+	The record is for this series; its suggestions are listed.
+	"""
+	AVAILABLE
+}
+
+"""
+What becomes of a chosen episode or film that has a file already.
+"""
+enum OpticalExistingFiles {
+	"""
+	The disc's copy replaces the file, as any upgrade does.
+	"""
+	REPLACE
+	"""
+	The file stays, and the disc title is held with
+	`OPTICAL_EXISTING_FILE_KEPT`.
+	"""
+	KEEP
+}
+
+"""
+An optical import: a disc inspected in a drive, its read, and where it
+stands. Carries no selection.
+"""
+type OpticalImport {
+	"""
+	Identifies the import to the queries and mutations; not for display.
+	"""
+	id: ID!
+	"""
+	The drive the disc is in, as `opticalDrives` names it; not for
+	display.
+	"""
+	driveId: ID!
+	"""
+	The worker the drive is attached to; not for display.
+	"""
+	workerId: ID!
+	"""
+	The disc's label, when it has one.
+	"""
+	discLabel: String
+	"""
+	The kind of disc; null until it is inspected.
+	"""
+	discType: OpticalDiscType
+	"""
+	Whether the import is still live.
+	"""
+	state: OpticalImportState!
+	"""
+	Where the read stands.
+	"""
+	readPhase: OpticalReadPhase!
+	"""
+	Whether the titles to import are confirmed.
+	"""
+	selectionPhase: OpticalSelectionPhase!
+	"""
+	How many times the read was started.
+	"""
+	attempt: Int!
+	"""
+	How far the read came over its attempts; null before one is started.
+	"""
+	readAttempts: OpticalReadAttempts
+	"""
+	Why the import needs attention, as an `OPTICAL_*` code; null when it
+	needs none.
+	"""
+	attentionCode: String
+	"""
+	The facts beside `attentionCode`, as an object of fact name to a
+	string or a list of strings; null when there are none.
+	"""
+	attentionFacts: JSON
+	"""
+	The reader of the current or last read; null before one ran.
+	"""
+	readerKind: OpticalReaderKind
+	"""
+	The readers the read tried, in order.
+	"""
+	readersTried: [OpticalReaderTried!]!
+	"""
+	What the worker said of a read that did not end well, in its own
+	words and untranslated: a line for each reader it has a cause for,
+	at most 4096 bytes. For people; `attentionCode` and `readersTried`
+	say what happened. Null when it said nothing.
+	"""
+	readDetail: String
+	"""
+	What ended the last read before any reader took part, and the facts
+	of it; null when a reader ended it (see `readersTried`) or the worker
+	told nothing.
+	"""
+	readCause: OpticalReadCause
+	"""
+	The reader named for the next read, which then runs alone without
+	fallback; null reads with the default order.
+	"""
+	readerChoice: OpticalReaderKind
+	"""
+	The last read's reader could not check the disc's hashes, so its
+	files were read without that check. Not a failure.
+	"""
+	hashesUnverified: Boolean!
+	"""
+	Reading the disc again failed before it delivered its files, and the
+	import went back to the read before it: `readPhase` is `READY` with
+	that read's files, which can still be accepted. `attentionCode`,
+	`readersTried`, `readDetail` and `readCause` tell of the read that
+	failed.
+	"""
+	earlierReadKept: Boolean!
+	"""
+	Whether the import still needs its disc in the drive.
+	"""
+	discRelease: OpticalDiscRelease!
+	"""
+	Why ejecting the disc after its read failed; null unless
+	`discRelease` is `EJECT_FAILED`.
+	"""
+	discEjectCode: OpticalEjectCode
+	"""
+	What the last started read copies; the whole disc before one started.
+	"""
+	copyMode: OpticalCopyMode!
+	"""
+	Where the last started read leaves the disc; `SCRYER` before one
+	started.
+	"""
+	discPlace: OpticalDiscPlace!
+	"""
+	Why the whole disc is sent to Scryer; null when it stays on its
+	worker, when only chosen titles are read, and before a read started.
+	"""
+	discUploadReason: OpticalUploadReason
+	"""
+	Where MakeMKV's scan of the disc for its titles stands, which a read
+	of chosen titles needs first.
+	"""
+	titleScan: OpticalTitleScan!
+	"""
+	Why that scan failed, as an `OPTICAL_*` code; null unless
+	`titleScan` is `FAILED`.
+	"""
+	titleScanCode: String
+	"""
+	The disc's size in bytes; 0 while it is unknown.
+	"""
+	totalBytes: Long!
+	"""
+	Bytes Scryer has received from the worker so far.
+	"""
+	receivedBytes: Long!
+	"""
+	Bytes the worker's reader has read of the disc, when it says; null
+	when unknown. A reader that copies the disc on the worker first, as
+	MakeMKV, reads it all before Scryer receives a byte.
+	"""
+	readerReadBytes: Long
+	"""
+	Bytes the worker's reader will read; null when unknown.
+	"""
+	readerTotalBytes: Long
+	"""
+	Whether that reader still reads the disc; null when unknown. It can
+	finish with `readerReadBytes` short of `readerTotalBytes`.
+	"""
+	readerPhase: OpticalReaderPhase
+	"""
+	The library title the read was started for; null until it starts.
+	"""
+	titleId: ID
+	"""
+	That library title's name; null until the read starts.
+	"""
+	titleName: String
+	"""
+	That library title's facet; null until the read starts.
+	"""
+	titleFacet: MediaFacetValue
+	"""
+	The quality profile the read was started with, which decides how
+	each title is copied; null until the read starts.
+	"""
+	qualityProfileId: ID
+	"""
+	That quality profile's name; null until the read starts.
+	"""
+	qualityProfileName: String
+	"""
+	What the operator answered ahead. Cleared when the titles go back to
+	be chosen again.
+	"""
+	answers: OpticalImportAnswers!
+	"""
+	When the disc's copy is removed if nothing changes.
+	"""
+	expiresAt: DateTime!
+	"""
+	When the disc was first inspected.
+	"""
+	createdAt: DateTime!
+	"""
+	When the import last changed.
+	"""
+	updatedAt: DateTime!
+	"""
+	Whether the caller may cancel the import: its owner or an
+	administrator. `cancelOpticalImport` refuses anyone else with
+	`ACTION_PERMISSION_DENIED`.
+	"""
+	viewerCanCancel: Boolean!
+	"""
+	How far the import has come, from its disc to the library.
+	`opticalImportChanged` tells when to read it again.
+	"""
+	progress: OpticalImportProgress!
+}
+
+"""
+What the operator answered ahead for an import.
+"""
+type OpticalImportAnswers {
+	"""
+	Files a reader reports nothing wrong with and cannot vouch for are
+	used. Never covers damage a reader reports, or a file two attempts
+	got different bytes of.
+	"""
+	acceptUnvouched: Boolean!
+	"""
+	Who accepted those; null when nobody did or the user is gone.
+	"""
+	acceptedBy: String
+	"""
+	When they were accepted; null when they were not.
+	"""
+	acceptedAt: DateTime
+	"""
+	What becomes of a chosen episode or film with a file; null when it
+	was not asked.
+	"""
+	existingFiles: OpticalExistingFiles
+	"""
+	What to offer as `acceptUnvouched` while nobody answered it: true when
+	the import's worker has MakeMKV with a registration, its own or the key
+	kept in Scryer. Null once it was answered, or the import ended.
+	Nothing is accepted until the answer is sent.
+	"""
+	acceptUnvouchedDefault: Boolean
+}
+
+"""
+What the operator answers ahead, so an import can be left alone.
+"""
+input OpticalImportAnswersInput {
+	"""
+	Use files a reader reports nothing wrong with and cannot vouch for,
+	as every file MakeMKV reads. Damage a reader reports still holds the
+	titles that play it.
+	"""
+	acceptUnvouched: Boolean!
+	"""
+	What becomes of a chosen episode or film that has a file already.
+	Absent: not answered, which a selection with such a title refuses.
+	"""
+	existingFiles: OpticalExistingFiles
+}
+
+"""
+A page of optical imports, newest first.
+"""
+type OpticalImportConnection {
+	"""
+	The imports of this page.
+	"""
+	items: [OpticalImport!]!
+	"""
+	The cursor to pass as `after` for the next page; null when the page
+	is empty.
+	"""
+	endCursor: String
+	"""
+	Whether another page follows.
+	"""
+	hasNextPage: Boolean!
+}
+
+"""
+How far an optical import has come, from its disc to the library.
+"""
+type OpticalImportProgress {
+	"""
+	Where the import stands as a whole.
+	"""
+	state: OpticalImportProgressState!
+	"""
+	How many chosen titles stand at each stage, in the order a title goes
+	through them, one entry for each stage a title is at; empty before
+	titles are confirmed.
+	"""
+	stageCounts: [OpticalImportStageCount!]!
+}
+
+"""
+Where an optical import stands as a whole.
+"""
+enum OpticalImportProgressState {
+	"""
+	It goes on by itself.
+	"""
+	RUNNING
+	"""
+	Some of it goes no further until the operator does something, though
+	other titles may still go on.
+	"""
+	NEEDS_YOU
+	"""
+	Every chosen title is in the library, but for those the operator
+	cancelled.
+	"""
+	DONE
+	"""
+	It was cancelled, expired or failed, or every chosen title was
+	cancelled.
+	"""
+	ENDED
+}
+
+"""
+How many of an import's chosen titles stand at one stage.
+"""
+type OpticalImportStageCount {
+	"""
+	The stage.
+	"""
+	stage: OpticalTitleStage!
+	"""
+	How many titles are at it, never 0.
+	"""
+	count: Int!
+}
+
+"""
+Whether an optical import is still live.
+"""
+enum OpticalImportState {
+	"""
+	The import is inspected, read or waits for its titles to be picked.
+	"""
+	OPEN
+	"""
+	Every picked title was imported.
+	"""
+	COMPLETED
+	"""
+	Someone cancelled it.
+	"""
+	CANCELLED
+	"""
+	Its copy was idle for too long and was removed.
+	"""
+	EXPIRED
+	"""
+	It ended on a failure.
+	"""
+	FAILED
+}
+
+"""
+One title chosen from a read disc. Each is copied and placed on its own.
+"""
+type OpticalImportTitle {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	discTitleId: ID!
+	"""
+	The episodes it holds; empty for a film.
+	"""
+	episodeIds: [ID!]!
+	"""
+	How far it has come.
+	"""
+	state: OpticalImportTitleState!
+	"""
+	Why it is held or failed, as a reason code; null otherwise.
+	"""
+	reasonCode: String
+	"""
+	The facts beside `reasonCode`, as an object of fact name to a
+	string or a list of strings; null when there are none. With
+	`OPTICAL_DISC_UNREADABLE`, `files` names the disc's stream files the
+	title plays that its read reported damage in, and those two attempts
+	got different bytes of; with `OPTICAL_READS_DISAGREE`, only such; and
+	with `OPTICAL_READ_UNVOUCHED`, those its reader cannot vouch for. With
+	`IMPORT_DISC_NAVIGATION_INCOMPLETE`, it names the file or folder
+	missing from what was read, where one is known.
+	"""
+	reasonFacts: JSON
+	"""
+	The operator accepted the disc's read for this title though it
+	plays a file the read could not read whole.
+	"""
+	unreadableAccepted: Boolean!
+	"""
+	When it last changed.
+	"""
+	updatedAt: DateTime!
+	"""
+	Where it stands now. `opticalImportChanged` tells when to read it
+	again.
+	"""
+	progress: OpticalImportTitleProgress!
+}
+
+"""
+Where one chosen title stands, and how far that stage has come.
+"""
+type OpticalImportTitleProgress {
+	"""
+	The stage it is at.
+	"""
+	stage: OpticalTitleStage!
+	"""
+	What its copy last reported, kept in memory; null while no copy of
+	it runs.
+	"""
+	copy: JobRunProgressPayload
+}
+
+"""
+How far one chosen title of a read disc has come.
+"""
+enum OpticalImportTitleState {
+	"""
+	Waiting for its copy to be queued.
+	"""
+	PENDING
+	"""
+	Its copy is queued or running.
+	"""
+	RUNNING
+	"""
+	It is in the library.
+	"""
+	PLACED
+	"""
+	It cannot be copied as things stand; `reasonCode` says why.
+	"""
+	HELD
+	"""
+	Its copy or placement failed; `reasonCode` says why.
+	"""
+	FAILED
+	"""
+	Its copy was cancelled.
+	"""
+	CANCELLED
+}
+
+"""
+One of the operator's own disc key files: never its bytes.
+"""
+type OpticalKeyFile {
+	"""
+	The key file, for removing it.
+	"""
+	id: ID!
+	"""
+	Whether Scryer has a record of it.
+	"""
+	state: OpticalKeyFileState!
+	"""
+	What the operator named the file; null without a record.
+	"""
+	name: String
+	"""
+	Its size in bytes; null when it could not be read.
+	"""
+	sizeBytes: Long
+	"""
+	When it was added; null without a record.
+	"""
+	createdAt: DateTime
+	"""
+	Connected workers that hold the file and use it.
+	"""
+	heldBy: Int!
+}
+
+"""
+Whether Scryer has a record of a key file.
+"""
+enum OpticalKeyFileState {
+	"""
+	The operator added it, and workers that read discs are sent it.
+	"""
+	RECORDED
+	"""
+	It is in Scryer's key folder and not in its database, for example
+	after an older backup was restored. No worker is sent it, and it stays
+	until it is removed with `removeOpticalKeyFile`.
+	"""
+	UNRECORDED
+}
+
+"""
+One button of a menu page.
+"""
+type OpticalMenuButton {
+	"""
+	The button's number in its page's buttons, from 0.
+	"""
+	number: Int!
+	"""
+	Whether the button acts as soon as it is selected: a page whose
+	buttons all do only passes on.
+	"""
+	autoAction: Boolean!
+	"""
+	Its hot zone on the page.
+	"""
+	rect: OpticalMenuRect!
+	"""
+	The part of the page that shows the button once it is cut from the
+	page's `BACKGROUND` preview: where its words were read, else its own
+	place. Null when a picture of its own shows it. The disc painted such
+	a button's words into the page, and its pictures are only a
+	highlight.
+	"""
+	backgroundArea: OpticalMenuRect
+	"""
+	Its pictures, one per state it has one in. A picture may be fully
+	transparent when the disc draws the button into the video.
+	"""
+	pictures: [OpticalMenuPicture!]!
+	"""
+	What it leads to, in the order the disc names them.
+	"""
+	targets: [OpticalMenuTarget!]!
+}
+
+"""
+A button, by its page's number and its own.
+"""
+type OpticalMenuButtonRef {
+	"""
+	The page's number.
+	"""
+	page: Int!
+	"""
+	The button's number in the page.
+	"""
+	button: Int!
+}
+
+"""
+A button's state, as its pictures are drawn.
+"""
+enum OpticalMenuButtonState {
+	"""
+	As the menu shows it.
+	"""
+	NORMAL
+	"""
+	While it is highlighted.
+	"""
+	SELECTED
+	"""
+	While it is pressed.
+	"""
+	ACTIVATED
+}
+
+"""
+How fetching a disc's menu ahead of its read ended. After every end but
+`FETCHED` the menu comes with the read.
+"""
+enum OpticalMenuFetch {
+	"""
+	The menu was fetched.
+	"""
+	FETCHED
+	"""
+	The worker's MakeMKV has no registration.
+	"""
+	NO_REGISTRATION
+	"""
+	The worker does not fetch menus.
+	"""
+	NOT_SUPPORTED
+	"""
+	MakeMKV's library is not installed on the worker.
+	"""
+	LIBRARY_MISSING
+	"""
+	MakeMKV did not open the disc.
+	"""
+	OPEN_FAILED
+	"""
+	It took too long.
+	"""
+	TIMED_OUT
+	"""
+	A clip the menu plays was not found on the disc.
+	"""
+	CLIP_NOT_FOUND
+	"""
+	MakeMKV did not decrypt a clip.
+	"""
+	DECRYPT_FAILED
+	"""
+	The menu is encrypted, and MakeMKV could not decrypt it before the read.
+	"""
+	SCRAMBLED
+	"""
+	The disc could not be read.
+	"""
+	DISC_UNREADABLE
+	"""
+	The menu's clips are larger than Scryer takes.
+	"""
+	TOO_LARGE
+	"""
+	No clip of the disc carries a menu.
+	"""
+	NO_MENU
+	"""
+	Another job had the drive.
+	"""
+	DRIVE_BUSY
+	"""
+	The worker's fetch ended without an answer.
+	"""
+	HELPER_FAILED
+	"""
+	It was stopped, because the drive was needed for something else.
+	"""
+	DRIVE_NEEDED
+	"""
+	The clips came, but no menu could be drawn from them.
+	"""
+	UNDRAWABLE
+	"""
+	It failed for no named reason.
+	"""
+	FAILED
+}
+
+"""
+What the menu shown was drawn from.
+"""
+enum OpticalMenuOrigin {
+	"""
+	The menu's own clips, fetched from the disc ahead of its read. The
+	read's files replace it once they arrive.
+	"""
+	LIBRARY_FETCH
+	"""
+	Files of a read still under way.
+	"""
+	PARTIAL_READ
+	"""
+	The whole read.
+	"""
+	FULL_READ
+}
+
+"""
+One page of a disc menu.
+"""
+type OpticalMenuPage {
+	"""
+	The page's number in the menu's pages, from 0.
+	"""
+	number: Int!
+	"""
+	Whether the page only passes on to another: it has buttons and every
+	one acts as soon as it is selected. It is never shown for a choice.
+	"""
+	passesOn: Boolean!
+	"""
+	The page's width in pixels.
+	"""
+	width: Int!
+	"""
+	The page's height in pixels.
+	"""
+	height: Int!
+	"""
+	Whether the disc names a frame the page is drawn over, which a
+	`BACKGROUND` preview makes.
+	"""
+	hasBackground: Boolean!
+	"""
+	Every button drawn at page size over a transparent page, one per
+	state.
+	"""
+	composites: [OpticalMenuPicture!]!
+	"""
+	The page's buttons.
+	"""
+	buttons: [OpticalMenuButton!]!
+}
+
+"""
+One PNG of the menu and where it is drawn on its page.
+"""
+type OpticalMenuPicture {
+	"""
+	The button state it shows.
+	"""
+	state: OpticalMenuButtonState!
+	"""
+	Where it is drawn on the page.
+	"""
+	rect: OpticalMenuRect!
+	"""
+	Where it is served, from the server's root: a same-origin route that
+	needs the caller's session in the `Authorization` header. It changes
+	when the menu is drawn again from other clips.
+	"""
+	url: String!
+}
+
+"""
+A rectangle on a menu page, in the page's pixels.
+"""
+type OpticalMenuRect {
+	"""
+	From the page's left edge.
+	"""
+	x: Int!
+	"""
+	From the page's top edge.
+	"""
+	y: Int!
+	"""
+	Its width.
+	"""
+	width: Int!
+	"""
+	Its height.
+	"""
+	height: Int!
+}
+
+"""
+What a button's target resolves to.
+"""
+enum OpticalMenuResolvedKind {
+	"""
+	Disc titles, named in `titleIds`.
+	"""
+	TITLES
+	"""
+	Another page of the menu, named in `page`.
+	"""
+	PAGE
+	"""
+	A menu that is not one of the pages: the top menu, first play, or a
+	DVD menu program chain.
+	"""
+	MENU
+	"""
+	The disc computes the target, or names something it does not have.
+	"""
+	UNRESOLVED
+}
+
+"""
+What one target of a button resolves to.
+"""
+type OpticalMenuResolvedTarget {
+	"""
+	What it resolves to.
+	"""
+	kind: OpticalMenuResolvedKind!
+	"""
+	For `TITLES`, the disc titles it plays, by the ids
+	`opticalDiscTitles` gives them, in the order the disc names them.
+	"""
+	titleIds: [String!]!
+	"""
+	For `TITLES` on a chapter target, the chapter, from 1, it starts at,
+	counted within the title in `titleIds`.
+	"""
+	chapter: Int
+	"""
+	For `PAGE`, the page's number in the menu's pages.
+	"""
+	page: Int
+	"""
+	For `TITLES`, whether the titles play one after another as a "play
+	all": the button stands for none of them alone.
+	"""
+	playAll: Boolean!
+}
+
+"""
+What Scryer knows of an import's menu.
+"""
+enum OpticalMenuStatus {
+	"""
+	The menu was read; its pages are listed.
+	"""
+	AVAILABLE
+	"""
+	The disc runs a Java menu, which Scryer does not read.
+	"""
+	JAVA
+	"""
+	The disc has no menu.
+	"""
+	NONE
+	"""
+	The menu could not be read or drawn within its bounds.
+	"""
+	UNREADABLE
+	"""
+	The disc's files have not all arrived yet.
+	"""
+	NOT_READY
+}
+
+"""
+One target of a button: what the menu names, and what it resolves to.
+"""
+type OpticalMenuTarget {
+	"""
+	What the menu names.
+	"""
+	kind: OpticalMenuTargetKind!
+	"""
+	The playlist, title, page, object or chapter's title number the menu
+	names; null when it names none.
+	"""
+	number: Int
+	"""
+	The chapter a chapter target names.
+	"""
+	chapter: Int
+	"""
+	The DVD title set a menu target names.
+	"""
+	titleSet: Int
+	"""
+	Whether the disc computes the target while it plays.
+	"""
+	computed: Boolean!
+	"""
+	What it resolves to.
+	"""
+	resolved: OpticalMenuResolvedTarget!
+}
+
+"""
+What the disc's menu calls a target, as it reads it.
+"""
+enum OpticalMenuTargetKind {
+	"""
+	A Blu-ray playlist.
+	"""
+	PLAYLIST
+	"""
+	A disc or index title.
+	"""
+	TITLE
+	"""
+	A page of the menu.
+	"""
+	PAGE
+	"""
+	A Blu-ray movie object.
+	"""
+	OBJECT
+	"""
+	A chapter of a title.
+	"""
+	CHAPTER
+	"""
+	A menu that is not a page.
+	"""
+	MENU
+}
+
+"""
+Where the text of an import's menu buttons stands, which a connected
+worker reads for matching with the series' episode titles.
+"""
+enum OpticalMenuTextStatus {
+	"""
+	The import is not for a series.
+	"""
+	NOT_SERIES
+	"""
+	The disc has no menu Scryer reads, or none of its buttons leads to a
+	title.
+	"""
+	NO_MENU
+	"""
+	The menu is not there yet: the disc is still being read, or its menu
+	drawn.
+	"""
+	NOT_READY
+	"""
+	No connected worker reads this menu's text; asking again may succeed.
+	"""
+	UNAVAILABLE
+	"""
+	A worker is reading it; ask again.
+	"""
+	READING
+	"""
+	It was read; what it suggests is listed.
+	"""
+	READ
+	"""
+	The worker could not read it.
+	"""
+	FAILED
+}
+
+"""
+The buttons that lead to one disc title.
+"""
+type OpticalMenuTitleButtons {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	titleId: String!
+	"""
+	The buttons that play it.
+	"""
+	buttons: [OpticalMenuButtonRef!]!
+}
+
+"""
+Who said where a disc title's runs of chapters start.
+"""
+enum OpticalPieceOrigin {
+	"""
+	The buttons of the disc's menu.
+	"""
+	MENU
+	"""
+	The `pieces` the caller sent.
+	"""
+	OPERATOR
+}
+
+"""
+One preview of an import.
+"""
+type OpticalPreview {
+	"""
+	The preview's number in its import.
+	"""
+	number: Int!
+	"""
+	What it shows.
+	"""
+	kind: OpticalPreviewKind!
+	"""
+	For `BACKGROUND`, the menu page's number.
+	"""
+	page: Int
+	"""
+	For a title's preview, the disc title, as `opticalDiscTitles` names
+	it.
+	"""
+	titleId: String
+	"""
+	For `CLIP`, where it starts in the title, in milliseconds.
+	"""
+	startMs: Long
+	"""
+	Where it is.
+	"""
+	state: OpticalPreviewState!
+	"""
+	The `OPTICAL_*` code a failed preview ended with.
+	"""
+	reasonCode: String
+	"""
+	The media type of its files: `image/avif` for stills, `video/mp4`
+	for a clip.
+	"""
+	mediaType: String!
+	"""
+	Its files once `READY`, by index; empty before.
+	"""
+	files: [OpticalPreviewFile!]!
+}
+
+"""
+Whether a title of an import's disc can be previewed, and why not.
+"""
+enum OpticalPreviewAvailability {
+	"""
+	Every file the title plays is here.
+	"""
+	AVAILABLE
+	"""
+	A file the title plays has not arrived yet.
+	"""
+	NOT_COPIED_YET
+	"""
+	The disc could not be read.
+	"""
+	READ_FAILED
+	"""
+	Only chosen titles are read, so the disc's own files never arrive.
+	"""
+	SELECTED_TITLES_ONLY
+	"""
+	The disc stays on the worker that read it, so its files never arrive.
+	"""
+	DISC_ON_WORKER
+	"""
+	The import completed, expired or was cancelled.
+	"""
+	IMPORT_ENDED
+}
+
+"""
+One file of a finished preview.
+"""
+type OpticalPreviewFile {
+	"""
+	The file's index in its preview: a sheet or frame in order, or 0 for
+	a clip.
+	"""
+	index: Int!
+	"""
+	Its size in bytes.
+	"""
+	sizeBytes: Long!
+	"""
+	Where it is served, from the server's root: a same-origin route that
+	needs the caller's session in the `Authorization` header and answers
+	byte ranges.
+	"""
+	url: String!
+}
+
+"""
+What a preview shows.
+"""
+enum OpticalPreviewKind {
+	"""
+	The frame a menu page is drawn over, at full size.
+	"""
+	BACKGROUND
+	"""
+	Four frames after each chapter mark of a disc title, in sheets.
+	"""
+	CHAPTER_FRAMES
+	"""
+	A frame every 2 seconds over a disc title's first 4 minutes and last
+	2, in sheets of at most 60.
+	"""
+	SCRUB_STRIP
+	"""
+	Up to 60 seconds of a disc title.
+	"""
+	CLIP
+}
+
+"""
+Which preview to make: exactly one.
+"""
+input OpticalPreviewRequestInput @oneOf {
+	"""
+	The frame a menu page is drawn over.
+	"""
+	background: OpticalBackgroundPreviewInput
+	"""
+	Four frames after each chapter mark of a disc title.
+	"""
+	chapterFrames: OpticalTitlePreviewInput
+	"""
+	A frame every 2 seconds over a title's first 4 minutes and last 2.
+	"""
+	scrubStrip: OpticalTitlePreviewInput
+	"""
+	Up to 60 seconds of a disc title.
+	"""
+	clip: OpticalClipPreviewInput
+}
+
+"""
+Where a preview is.
+"""
+enum OpticalPreviewState {
+	"""
+	Waiting for a worker that makes previews.
+	"""
+	WAITING
+	"""
+	Being made.
+	"""
+	RUNNING
+	"""
+	Its files arrived.
+	"""
+	READY
+	"""
+	It ended without them; `reasonCode` says why.
+	"""
+	FAILED
+}
+
+"""
+A ticket that opens one preview file for a player that cannot send the
+session, until it lapses.
+"""
+type OpticalPreviewTicket {
+	"""
+	The ticket, sent as the file route's `ticket` query parameter.
+	"""
+	ticket: String!
+	"""
+	When it lapses; a new one is asked for then.
+	"""
+	expiresAt: DateTime!
+}
+
+"""
+How far a read has come over its attempts. A failed attempt leaves the
+files it finished to the next one, which sends only the others.
+"""
+type OpticalReadAttempts {
+	"""
+	The attempt under way, waiting or last ended, counted from 1.
+	"""
+	attempt: Int!
+	"""
+	The most attempts a read gets before it pauses.
+	"""
+	mostAttempts: Int!
+	"""
+	Files, or chosen titles, Scryer holds whole of the read.
+	"""
+	finishedFiles: Int!
+	"""
+	Of how many the read is for; 0 while that is unknown.
+	"""
+	totalFiles: Int!
+	"""
+	How the last attempt that failed ended; null when none did.
+	"""
+	lastFailure: OpticalReadFailure
+	"""
+	When the next attempt starts at the earliest; null unless the read
+	waits to be tried again.
+	"""
+	retryAt: DateTime
+}
+
+"""
+What ended a disc read, or one of its readers, and its facts. A fact is
+null when it does not apply or is not known.
+"""
+type OpticalReadCause {
+	"""
+	What happened.
+	"""
+	kind: OpticalReadCauseKind!
+	"""
+	The path on the disc of the first file affected.
+	"""
+	file: String
+	"""
+	How many files or titles are affected.
+	"""
+	count: Long
+	"""
+	Of how many looked at.
+	"""
+	of: Long
+	"""
+	The length listed, the room needed or the most asked for, in bytes.
+	"""
+	expectedBytes: Long
+	"""
+	The length, room or size found instead, in bytes.
+	"""
+	actualBytes: Long
+	"""
+	The reader's own number for the message it gave.
+	"""
+	message: Long
+	"""
+	The error code of the reader's library.
+	"""
+	error: Long
+	"""
+	The status the reader exited with.
+	"""
+	exitStatus: Int
+	"""
+	With `READ_UPLOAD_FAILED`: which part of the upload failed. With another
+	kind: that of an earlier upload that was not made good.
+	"""
+	uploadStage: OpticalUploadStage
+	"""
+	With `READ_UPLOAD_FAILED`: how it failed. With another
+	kind: that of an earlier upload that was not made good.
+	"""
+	uploadFault: OpticalUploadFaultKind
+	"""
+	With `READ_UPLOAD_FAILED`: the HTTP status Scryer answered. With another
+	kind: that of an earlier upload that was not made good.
+	"""
+	uploadStatus: Int
+	"""
+	With `READ_UPLOAD_FAILED`: why Scryer did not take the file, where
+	that has a name of its own. With another kind: that of an earlier
+	upload that was not made good.
+	"""
+	uploadRefusal: OpticalUploadRefusal
+}
+
+"""
+What ended a disc read, or one of its readers.
+"""
+enum OpticalReadCauseKind {
+	"""
+	The drive's check before any reader started failed.
+	"""
+	READ_DRIVE_CHECK_FAILED
+	"""
+	The disc's navigation files could not be read.
+	"""
+	READ_NAVIGATION_FAILED
+	"""
+	The worker's scratch folder is short of room: `expectedBytes` needed, `actualBytes` free.
+	"""
+	READ_SCRATCH_ROOM
+	"""
+	The worker's scratch folder is short of room to read the disc again
+	beside what is kept of an earlier attempt: `expectedBytes` needed,
+	`actualBytes` free.
+	"""
+	READ_REREAD_ROOM
+	"""
+	The reader's scratch folder could not be cleared or made.
+	"""
+	READ_SCRATCH_FOLDER
+	"""
+	The reader cannot be used for this disc and was not started.
+	"""
+	READ_READER_NOT_STARTED
+	"""
+	The reader wrote a line longer than the worker takes.
+	"""
+	READ_READER_OUTPUT_OVERLONG
+	"""
+	The reader's output is out of its form.
+	"""
+	READ_READER_OUTPUT_GARBLED
+	"""
+	The reader gave the message `message`, MakeMKV's own number for it.
+	"""
+	READ_READER_MESSAGE
+	"""
+	The reader said it failed; `error` is its library's code, when it gave one.
+	"""
+	READ_READER_ERROR
+	"""
+	The reader exited with `exitStatus`.
+	"""
+	READ_READER_EXITED
+	"""
+	A signal ended the reader.
+	"""
+	READ_READER_KILLED
+	"""
+	The reader exited well without saying how it ended.
+	"""
+	READ_READER_NO_END
+	"""
+	The reader exited well and left no copy the worker can use.
+	"""
+	READ_READER_NO_TREE
+	"""
+	The reader's copy is a disc image the worker could not read.
+	"""
+	READ_IMAGE_UNREADABLE
+	"""
+	The files of the reader's disc image could not be written to the worker's scratch.
+	"""
+	READ_IMAGE_NOT_UNPACKED
+	"""
+	Listing the disc's titles ran past its time bound.
+	"""
+	READ_SCAN_TIMED_OUT
+	"""
+	The list of the disc's titles has too many lines.
+	"""
+	READ_SCAN_TOO_LONG
+	"""
+	The list of the disc's titles has too many titles or clips, or no count.
+	"""
+	READ_SCAN_TOO_MANY
+	"""
+	The reader ended well without naming the file in its result.
+	"""
+	READ_FILE_NOT_REPORTED
+	"""
+	The reader called the file incomplete.
+	"""
+	READ_FILE_INCOMPLETE
+	"""
+	The file is not in the reader's copy.
+	"""
+	READ_FILE_MISSING
+	"""
+	Several files of the reader's copy have the file's name in other letter cases.
+	"""
+	READ_FILE_AMBIGUOUS
+	"""
+	The one file with the file's name is also another listed file's.
+	"""
+	READ_FILE_SHARED
+	"""
+	The file is `actualBytes` long, not `expectedBytes`.
+	"""
+	READ_FILE_LENGTH
+	"""
+	The file cannot be opened as a regular file.
+	"""
+	READ_FILE_UNOPENED
+	"""
+	The reader's copy holds too many entries to look for the file in.
+	"""
+	READ_FOLDER_TOO_MANY
+	"""
+	A folder on the way to the file cannot be listed.
+	"""
+	READ_FOLDER_UNLISTABLE
+	"""
+	A file's upload to Scryer did not complete: `uploadStage` and `uploadFault`.
+	"""
+	READ_UPLOAD_FAILED
+	"""
+	The file was sent and could not be removed from the worker's scratch.
+	"""
+	READ_FILE_KEPT
+	"""
+	Another pass still used what was kept of this read when this one had
+	waited as long as it may.
+	"""
+	READ_KEPT_IN_USE
+	"""
+	Everything was sent, `count` files with damage.
+	"""
+	READ_DAMAGED
+	"""
+	Two reads of `count` of `of` files got different bytes from the disc.
+	"""
+	READ_READS_DISAGREE
+	"""
+	The drive's disc is no longer the one being read.
+	"""
+	READ_DISC_NOT_HELD
+	"""
+	`count` of `of` requested titles were not sent.
+	"""
+	READ_TITLE_NOT_SENT
+	"""
+	The title is no single title of MakeMKV's.
+	"""
+	READ_TITLE_NOT_MAPPED
+	"""
+	MakeMKV estimates the title at `actualBytes`, past the `expectedBytes` asked for at most.
+	"""
+	READ_TITLE_ESTIMATE_TOO_LARGE
+	"""
+	The title's file is `actualBytes`, past the `expectedBytes` asked for at most.
+	"""
+	READ_TITLE_TOO_LARGE
+	"""
+	MakeMKV's list names no file for the title.
+	"""
+	READ_TITLE_UNNAMED
+	"""
+	The reader exited well without writing the title's file.
+	"""
+	READ_TITLE_NO_FILE
+	"""
+	A cause this version does not know; the worker's own words say it.
+	"""
+	UNKNOWN
+}
+
+"""
+How an attempt at reading a disc failed, where another may do better.
+"""
+enum OpticalReadFailure {
+	"""
+	Files of the disc could not be read whole.
+	"""
+	OPTICAL_DISC_UNREADABLE
+	"""
+	The drive reported an error reading the disc.
+	"""
+	OPTICAL_DRIVE_READ_ERROR
+	"""
+	What was read does not match the disc's own hashes.
+	"""
+	OPTICAL_READ_HASH_MISMATCH
+	"""
+	The reader stopped making progress.
+	"""
+	OPTICAL_READER_STALLED
+	"""
+	The reader failed or crashed.
+	"""
+	OPTICAL_READER_FAILED
+}
+
+"""
+Where the disc's read stands.
+"""
+enum OpticalReadPhase {
+	"""
+	Inspected; no read was started.
+	"""
+	NONE
+	"""
+	The disc's navigation files are being read.
+	"""
+	NAVIGATING
+	"""
+	Reading the navigation files failed.
+	"""
+	NAVIGATION_FAILED
+	"""
+	The read waits for its turn.
+	"""
+	QUEUED
+	"""
+	The disc is being read.
+	"""
+	READING
+	"""
+	The read waits for the disc to be put back.
+	"""
+	HELD_FOR_DISC
+	"""
+	The read waits for its worker to connect.
+	"""
+	WAITING_FOR_WORKER
+	"""
+	The disc is read into Scryer's scratch.
+	"""
+	READY
+	"""
+	The read failed.
+	"""
+	FAILED
+	"""
+	Every attempt of the read failed on its reader, and the read waits
+	for someone: `startOpticalImport` gives it a new set of attempts and
+	`cancelOpticalImport` ends it. The files it finished are kept.
+	"""
+	PAUSED
+}
+
+"""
+A program that reads a disc's streams.
+"""
+enum OpticalReaderKind {
+	"""
+	FreeMKV.
+	"""
+	FREE_MKV
+	"""
+	MakeMKV.
+	"""
+	MAKE_MKV
+}
+
+"""
+What a worker's reader misses before it can read.
+"""
+enum OpticalReaderMissing {
+	"""
+	Nothing: the reader is ready.
+	"""
+	NONE
+	"""
+	The disc keys it needs.
+	"""
+	KEYS
+	"""
+	A registration.
+	"""
+	REGISTRATION
+	"""
+	Its executable.
+	"""
+	EXECUTABLE
+	"""
+	Something this build does not name.
+	"""
+	UNKNOWN
+}
+
+"""
+Whether the worker's reader still reads the disc of a running read.
+"""
+enum OpticalReaderPhase {
+	"""
+	The reader is reading the disc.
+	"""
+	READING
+	"""
+	The reader has ended, however far it read; what it read may still be
+	on its way to Scryer.
+	"""
+	FINISHED
+}
+
+"""
+Where a worker's MakeMKV registration comes from.
+"""
+enum OpticalReaderRegistration {
+	"""
+	A key of the worker's own, which wins over the one Scryer keeps.
+	"""
+	WORKER
+	"""
+	The key kept in Scryer, handed to the worker.
+	"""
+	SCRYER
+	"""
+	It has none, and takes one from Scryer.
+	"""
+	UNREGISTERED
+	"""
+	The worker takes no key from Scryer; it needs one of its own.
+	"""
+	UNSUPPORTED
+	"""
+	Something this build does not name.
+	"""
+	UNKNOWN
+}
+
+"""
+One reader a read tried, and how it ended.
+"""
+type OpticalReaderTried {
+	"""
+	The reader.
+	"""
+	reader: OpticalReaderKind!
+	"""
+	The code it ended with; null while it runs or when its files were
+	used.
+	"""
+	endCode: String
+	"""
+	What made it end so and the facts of it, when the worker told.
+	"""
+	cause: OpticalReadCause
+	"""
+	Bytes it said it had read, never more than `totalBytes`; null when
+	it did not start to read or that is not known.
+	"""
+	readBytes: Long
+	"""
+	Bytes there were for it to read, null with `readBytes`. Of a read of
+	chosen titles the most they may take, so a reader that ends well can
+	stay below it.
+	"""
+	totalBytes: Long
+}
+
+"""
+One disc title chosen for the library.
+"""
+input OpticalSelectedTitleInput {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	discTitleId: ID!
+	"""
+	The episodes it holds; none for a film.
+	"""
+	episodeIds: [ID!]! = []
+}
+
+"""
+Whether the titles to import are confirmed.
+"""
+enum OpticalSelectionPhase {
+	"""
+	No titles are confirmed yet.
+	"""
+	AWAITING
+	"""
+	The titles to import are confirmed.
+	"""
+	CONFIRMED
+}
+
+"""
+Optical import settings. A reader's own files and paths are the
+worker's: each worker takes them from its command line, Scryer's own
+included.
+"""
+type OpticalSettings {
+	"""
+	Whether optical imports are on. Off by default; while off no disc is
+	offered and no drive is listed.
+	"""
+	enabled: Boolean!
+	"""
+	Whether a worker falls back to MakeMKV by itself when FreeMKV cannot
+	read a disc and a MakeMKV registration is present.
+	"""
+	autoFallback: Boolean!
+	"""
+	Whether the tray opens once a read ends well.
+	"""
+	ejectAfterRead: Boolean!
+	"""
+	What a disc read copies unless its start says otherwise; the whole
+	disc by default.
+	"""
+	copyMode: OpticalCopyMode!
+	"""
+	Whether a MakeMKV registration key is kept. The key itself is never
+	returned.
+	"""
+	makemkvKeySet: Boolean!
+}
+
+"""
+What a disc's menu says about splitting a title into episodes.
+"""
+enum OpticalSplitStatus {
+	"""
+	Its buttons say where the episodes start.
+	"""
+	SPLIT
+	"""
+	The disc has no menu that says anything.
+	"""
+	NO_MENU
+	"""
+	The menu is not read yet, or could not be.
+	"""
+	MENU_NOT_READ
+	"""
+	No button leads to a chapter of the title.
+	"""
+	NO_CHAPTER_BUTTONS
+	"""
+	Buttons lead to its chapters without telling where two episodes start.
+	"""
+	STARTS_UNCLEAR
+	"""
+	The disc lists the episodes as titles of their own.
+	"""
+	SEPARATE_TITLES
+	"""
+	The title cannot be split: it has more than one camera angle, fewer than two chapters, or was not described.
+	"""
+	NOT_SPLITTABLE
+}
+
+"""
+What starting an import as mapped and answered would meet.
+"""
+type OpticalStartCheck {
+	"""
+	Why the start would be refused, as the reason it would carry; null
+	when the read would start.
+	"""
+	refusalCode: String
+	"""
+	The facts beside `refusalCode`, as an object of fact name to a
+	string or a list of strings; null when there are none.
+	"""
+	refusalFacts: JSON
+	"""
+	What does not stop the start and makes its encodes wait.
+	"""
+	warnings: [OpticalStartWarning!]!
+	"""
+	The chosen disc titles whose episode or film has a file already, so
+	that `existingFiles` needs an answer.
+	"""
+	titleIdsWithFiles: [ID!]!
+	"""
+	The chosen disc titles whose Dolby Vision the quality profile would
+	lose.
+	"""
+	titleIdsLosingDolbyVision: [ID!]!
+}
+
+"""
+Something to know before starting an import.
+"""
+type OpticalStartWarning {
+	"""
+	What it is.
+	"""
+	kind: OpticalStartWarningKind!
+	"""
+	When that worker's schedule next allows encodes; null when it never
+	does, and for another kind.
+	"""
+	opensAt: DateTime
+}
+
+"""
+What does not stop a start, and makes its encodes wait.
+"""
+enum OpticalStartWarningKind {
+	"""
+	Transcoding is paused.
+	"""
+	TRANSCODING_PAUSED
+	"""
+	The schedule of the worker that has the disc, its own or the
+	instance's, allows nothing now.
+	"""
+	OUTSIDE_SCHEDULE
+}
+
+"""
+A chapter of a disc title.
+"""
+type OpticalTitleChapterPayload {
+	"""
+	The chapter, from 1.
+	"""
+	number: Int!
+	"""
+	Where it starts, in seconds from the title's start.
+	"""
+	start: Float!
+	"""
+	How the title can be cut there.
+	"""
+	cut: OpticalChapterCut!
+}
+
+"""
+A title of a disc MakeMKV cannot deliver alone.
+"""
+type OpticalTitleNotOffered {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	discTitleId: ID!
+	"""
+	Why MakeMKV cannot deliver it.
+	"""
+	reason: OpticalTitleReason!
+}
+
+"""
+How to list one title of a disc: split into runs of chapters, or whole.
+"""
+input OpticalTitlePiecesInput {
+	"""
+	The title, as `opticalDiscTitles` names it; not a part of another.
+	"""
+	titleId: String!
+	"""
+	The chapter each run starts at, from 1; each ends where the next
+	starts. None keeps the title whole.
+	"""
+	firstChapters: [Int!]!
+	"""
+	The last chapter of the last run; the title's own last when null.
+	"""
+	lastChapter: Int
+}
+
+"""
+Whether one title of an import's disc can be previewed.
+"""
+type OpticalTitlePreviewAvailability {
+	"""
+	The disc title.
+	"""
+	titleId: String!
+	"""
+	Whether it can be previewed now, or why not.
+	"""
+	availability: OpticalPreviewAvailability!
+}
+
+"""
+A preview of one disc title.
+"""
+input OpticalTitlePreviewInput {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	titleId: String!
+}
+
+"""
+Why a title of a disc cannot be, or was not, read alone. Each value is
+the title reason of the same name.
+"""
+enum OpticalTitleReason {
+	"""
+	MakeMKV has no title that matches it.
+	"""
+	OPTICAL_TITLE_NOT_MAPPED
+	"""
+	MakeMKV does not list its playlist.
+	"""
+	OPTICAL_TITLE_NOT_LISTED
+	"""
+	MakeMKV offers it only as part of a longer title.
+	"""
+	OPTICAL_TITLE_CLIP_NOT_OFFERED
+	"""
+	MakeMKV lists its playlist as more than one title.
+	"""
+	OPTICAL_TITLE_LISTED_MORE_THAN_ONCE
+	"""
+	MakeMKV's title plays other clips.
+	"""
+	OPTICAL_TITLE_CLIPS_DIFFER
+	"""
+	MakeMKV does not say which clips its title plays.
+	"""
+	OPTICAL_TITLE_CLIPS_UNKNOWN
+	"""
+	MakeMKV does not name the file it would write.
+	"""
+	OPTICAL_TITLE_OUTPUT_UNNAMED
+	"""
+	It plays only a part of its clip.
+	"""
+	OPTICAL_TITLE_PART_OF_CLIP
+	"""
+	Its file grew larger than it may.
+	"""
+	OPTICAL_TITLE_TOO_LARGE
+	"""
+	The disc could not be read where it is.
+	"""
+	OPTICAL_TITLE_READ_ERROR
+	"""
+	The disc's hashes do not match where it is.
+	"""
+	OPTICAL_TITLE_HASH_MISMATCH
+	"""
+	MakeMKV did not make its file.
+	"""
+	OPTICAL_TITLE_READ_FAILED
+	"""
+	The read ended before its turn.
+	"""
+	OPTICAL_TITLE_READ_SKIPPED
+	"""
+	No read delivered it yet.
+	"""
+	OPTICAL_TITLE_NOT_READ
+}
+
+"""
+Where MakeMKV's scan of a disc for its titles stands.
+"""
+enum OpticalTitleScan {
+	"""
+	The disc was not scanned.
+	"""
+	NONE
+	"""
+	MakeMKV scans the disc now.
+	"""
+	SCANNING
+	"""
+	The scan ended: `opticalTitlesNotOffered` tells what it found.
+	"""
+	READY
+	"""
+	The scan failed, for the reason in `titleScanCode`.
+	"""
+	FAILED
+}
+
+"""
+Where one chosen title stands on its way from the disc to the library.
+"""
+enum OpticalTitleStage {
+	"""
+	What it plays is not read from the disc yet.
+	"""
+	WAITING_FOR_DISC
+	"""
+	Its disc is read and it waits for its turn.
+	"""
+	QUEUED
+	"""
+	Its copy is paused and goes on when it is resumed.
+	"""
+	PAUSED
+	"""
+	Its streams are copied out of the disc into one file.
+	"""
+	COPYING
+	"""
+	Its file is encoded as the quality profile says.
+	"""
+	ENCODING
+	"""
+	Its finished parts are joined and checked.
+	"""
+	JOINING
+	"""
+	Its file is verified and moved into the library.
+	"""
+	PLACING
+	"""
+	It is in the library.
+	"""
+	PLACED
+	"""
+	It waits for the operator; the title's `reasonCode` says why.
+	"""
+	HELD
+	"""
+	It ended without its file; the title's `reasonCode` says why.
+	"""
+	FAILED
+	"""
+	Its copy was cancelled.
+	"""
+	CANCELLED
+}
+
+"""
+How a file's upload to Scryer failed.
+"""
+enum OpticalUploadFaultKind {
+	"""
+	Scryer refused it for good.
+	"""
+	UPLOAD_REFUSED
+	"""
+	Scryer still could not take it when the worker stopped trying.
+	"""
+	UPLOAD_BUSY
+	"""
+	Scryer did not answer in time.
+	"""
+	UPLOAD_TIMED_OUT
+	"""
+	The connection failed.
+	"""
+	UPLOAD_CONNECTION_FAILED
+	"""
+	The worker could not read what it was sending.
+	"""
+	UPLOAD_SOURCE_UNREADABLE
+	"""
+	What the worker kept to send is no longer what it read from the disc.
+	"""
+	UPLOAD_SOURCE_DAMAGED
+	"""
+	The worker stopped sending.
+	"""
+	UPLOAD_STOPPED
+	"""
+	A fault of the worker's own.
+	"""
+	UPLOAD_WORKER_FAILED
+	"""
+	A fault this version does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+Why a whole disc is sent to Scryer and does not stay on the worker that
+reads it. Each value is the `OPTICAL_*` code Scryer stores.
+"""
+enum OpticalUploadReason {
+	"""
+	The quality profile encodes the titles, and the worker that reads the
+	disc cannot encode them from its own copy.
+	"""
+	OPTICAL_UPLOAD_PROFILE_ENCODES
+	"""
+	A DVD's titles are copied from the disc folder Scryer has.
+	"""
+	OPTICAL_UPLOAD_DISC_FORMAT
+	"""
+	No title was chosen before the read, and they are chosen with
+	previews of the disc Scryer has.
+	"""
+	OPTICAL_UPLOAD_TITLES_NOT_CHOSEN
+	"""
+	The worker's version cannot make titles from its own copy.
+	"""
+	OPTICAL_UPLOAD_WORKER_TOO_OLD
+	"""
+	The worker reads discs, but cannot copy a title's streams.
+	"""
+	OPTICAL_UPLOAD_WORKER_CANNOT_COPY
+	"""
+	Scryer has some of the disc from an earlier read already.
+	"""
+	OPTICAL_UPLOAD_ALREADY_STARTED
+}
+
+"""
+Why Scryer did not take a file of a disc read.
+"""
+enum OpticalUploadRefusal {
+	"""
+	Scryer's transcode scratch folder is full.
+	"""
+	UPLOAD_STORE_FULL
+	"""
+	Scryer's transcode scratch folder could not be read or written.
+	"""
+	UPLOAD_STORE_FAILED
+	"""
+	A part of the file did not arrive as it was sent.
+	"""
+	UPLOAD_CHUNK_MISMATCH
+	"""
+	Parts of the file were missing when the worker said it was sent.
+	"""
+	UPLOAD_INCOMPLETE
+	"""
+	A reason this version does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+Which part of a file's upload to Scryer failed.
+"""
+enum OpticalUploadStage {
+	"""
+	Before a byte was sent, while the worker asked what Scryer already held.
+	"""
+	UPLOAD_ASK
+	"""
+	While the file's bytes were sent.
+	"""
+	UPLOAD_BLOCK
+	"""
+	After every byte was sent, while Scryer checked the file.
+	"""
+	UPLOAD_FINISH
+	"""
+	A stage this version does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+One worker's disc reading.
+"""
+type OpticalWorker {
+	"""
+	The worker.
+	"""
+	workerId: ID!
+	"""
+	The worker's name, as it reports it or as its record keeps it while
+	it is not connected; null for a worker Scryer has no record of.
+	"""
+	name: String
+	"""
+	Whether it is Scryer's own worker.
+	"""
+	own: Boolean!
+	"""
+	Scryer's own switch: whether it reads discs on this worker.
+	"""
+	enabled: Boolean!
+	"""
+	Whether the worker reads discs, as it reports it.
+	"""
+	reading: OpticalWorkerReading!
+	"""
+	The worker's readers. Empty unless `reading` is `ON`.
+	"""
+	readers: [OpticalWorkerReader!]!
+}
+
+"""
+One reader a worker has.
+"""
+type OpticalWorkerReader {
+	"""
+	Which reader it is.
+	"""
+	kind: OpticalReaderKind!
+	"""
+	The version the worker reports, when it reports one.
+	"""
+	version: String
+	"""
+	Whether it can read a disc now.
+	"""
+	ready: Boolean!
+	"""
+	What it misses before it can, `NONE` when ready.
+	"""
+	missing: OpticalReaderMissing!
+	"""
+	Where its registration comes from; null for a reader that needs none.
+	"""
+	registration: OpticalReaderRegistration
+}
+
+"""
+Whether a worker reads discs, as the worker reports it.
+"""
+enum OpticalWorkerReading {
+	"""
+	The worker reads discs.
+	"""
+	ON
+	"""
+	The worker understands disc reading and has it turned off.
+	"""
+	OFF
+	"""
+	The worker does not report disc reading in a form this build reads.
+	"""
+	NOT_UNDERSTOOD
+	"""
+	The worker is not connected.
+	"""
+	DISCONNECTED
 }
 
 """
@@ -33141,6 +36208,11 @@ type QueryRoot {
 		offset: Int! = 0
 	): WaitingTranscodeJobPage!
 	"""
+	The transcode queue at a glance: counts, the jobs that run now and
+	the workers. Each field checks its own permission.
+	"""
+	transcodeSummary: TranscodeSummary!
+	"""
 	One transcode job.
 	"""
 	transcodeJob(
@@ -33185,6 +36257,11 @@ type QueryRoot {
 	"""
 	transcodeManagedFfmpeg: TranscodeManagedFfmpeg!
 	"""
+	The managed transcode worker. Reads the settings and memory only; it
+	never looks a release up.
+	"""
+	transcodeManagedWorker: TranscodeManagedWorker!
+	"""
 	A transcode executor's storage mappings, in the order they were saved.
 	"""
 	transcodeStorageMappings(
@@ -33197,6 +36274,257 @@ type QueryRoot {
 		"""
 		executorId: ID!
 	): [TranscodeStorageMapping!]!
+	"""
+	The optical import settings. Needs the system settings permission.
+	"""
+	opticalSettings: OpticalSettings!
+	"""
+	The operator's own key files, oldest first, each with how many
+	connected workers hold it, then up to 64 files of Scryer's key folder
+	without a record. Needs the system settings permission.
+	"""
+	opticalKeyFiles: [OpticalKeyFile!]!
+	"""
+	One worker's disc reading: Scryer's switch and what the worker
+	reports. Needs the transcode worker admin permission.
+	"""
+	opticalWorker(
+		"""
+		The worker.
+		"""
+		workerId: ID!
+	): OpticalWorker!
+	"""
+	The disc reading of every connected worker that reports any, Scryer's
+	own worker included, by worker id, each as `opticalWorker` gives it.
+	Needs the transcode worker admin permission. Changes ride on
+	`transcodeWorkersChanged`.
+	"""
+	opticalWorkers: [OpticalWorker!]!
+	"""
+	Every optical drive on every connected worker that reads discs, by
+	worker and drive. Empty while optical imports are off. Changes ride
+	on `transcodeWorkersChanged`.
+	"""
+	opticalDrives: [OpticalDrive!]!
+	"""
+	One optical import. Before its read starts it is visible to anyone
+	who may resolve imports in some library; after, only in its title's
+	library. Refused with `OPTICAL_IMPORT_NOT_FOUND` otherwise. Changes
+	ride on `opticalImportChanged`.
+	"""
+	opticalImport(
+		"""
+		The optical import.
+		"""
+		id: ID!
+	): OpticalImport!
+	"""
+	What `startOpticalImport` would do with the same arguments, starting
+	nothing: why it would be refused, what would make its encodes wait,
+	and which titles need an answer. Scratch space other reads reserve
+	meanwhile can still refuse the start. Needs the import resolving
+	permission in the title's library.
+	"""
+	opticalStartCheck(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The library title the disc would be read for.
+		"""
+		titleId: ID!,
+		"""
+		As in `startOpticalImport`.
+		"""
+		qualityProfileId: ID,
+		"""
+		As in `startOpticalImport`.
+		"""
+		copyMode: OpticalCopyMode,
+		"""
+		As in `startOpticalImport`.
+		"""
+		titles: [OpticalSelectedTitleInput!],
+		"""
+		As in `startOpticalImport`.
+		"""
+		answers: OpticalImportAnswersInput
+	): OpticalStartCheck!
+	"""
+	The optical imports the caller may see, newest first. A cursor no
+	listing gave is refused with `OPTICAL_CURSOR_INVALID`.
+	"""
+	opticalImports(
+		"""
+		How many imports to list: 50 when omitted, at most 200.
+		"""
+		first: Int,
+		"""
+		The `endCursor` of the page before.
+		"""
+		after: String,
+		"""
+		Only imports in this state; every state when omitted.
+		"""
+		state: OpticalImportState
+	): OpticalImportConnection!
+	"""
+	The titles of an import's disc to pick from, from its navigation
+	files, or from the read once it is ready: for a film, those that
+	could be the film, longest first; for a series, those that could
+	hold an episode, in disc order, each play item's title and each run
+	of chapters after the title it is a part of. For a series, a title
+	whose chapters the disc's menu gives to several episodes is listed
+	with a run of chapters for each, whose id can be chosen, confirmed and
+	previewed as any title's; `pieces` says otherwise for the titles it
+	names. Refused with `OPTICAL_IMPORT_NOT_READY` before the disc is
+	inspected, `OPTICAL_SELECTION_TOO_LARGE` for more than 200 ids or
+	runs, and `OPTICAL_PIECE_RANGE_INVALID`, `OPTICAL_PIECE_MULTI_ANGLE`,
+	`OPTICAL_PIECE_CUT_INSIDE_CLIP` or `OPTICAL_PIECE_START_UNCLEAR` for
+	`pieces` the disc cannot be cut into, with `titleIds`.
+	"""
+	opticalDiscTitles(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		Titles to list: 50 when omitted, at most 200.
+		"""
+		first: Int,
+		"""
+		The `endCursor` of the page before.
+		"""
+		after: String,
+		"""
+		List only these titles, by id, whatever their length; at most 200. Unsupported titles and ids the disc lacks are left out.
+		"""
+		ids: [String!],
+		"""
+		List as for this library title until the import has one of its own. Needs `RESOLVE_IMPORTS` in the title's library.
+		"""
+		titleId: ID,
+		"""
+		How to split these titles by chapters, in place of what the disc's menu says; for a series only.
+		"""
+		pieces: [OpticalTitlePiecesInput!]
+	): OpticalDiscTitleConnection!
+	"""
+	The episode suggestions for the titles of a series import's disc,
+	from TheDiscDB and from the text of the disc's menu buttons, in disc
+	title order. A title the two place on different episodes gets none.
+	Sends TheDiscDB nothing while its lookup is off (`OFF`). Its answer
+	is kept for a while; an outage is not, so asking again retries. A
+	menu whose text was not read yet is given to a connected worker, and
+	`menuText` says when to ask again. Refused as `opticalDiscTitles` is.
+	Visible to whoever may see the import.
+	"""
+	opticalEpisodeSuggestions(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		Suggestions to list: 50 when omitted, at most 200.
+		"""
+		first: Int,
+		"""
+		The `endCursor` of the page before.
+		"""
+		after: String,
+		"""
+		Suggest for this library title until the import has one of its own. Needs `RESOLVE_IMPORTS` in the title's library.
+		"""
+		titleId: ID
+	): OpticalEpisodeSuggestionConnection!
+	"""
+	The titles chosen from an import's disc, with how far each has come;
+	empty before a selection is confirmed. Visible to whoever may see
+	the import.
+	"""
+	opticalImportTitles(
+		"""
+		The optical import.
+		"""
+		importId: ID!
+	): [OpticalImportTitle!]!
+	"""
+	How an import's disc can be read, by its drive's worker as it is
+	now, and how it is unless the start says otherwise.
+	"""
+	opticalCopyChoices(
+		"""
+		The optical import.
+		"""
+		importId: ID!
+	): OpticalCopyChoices!
+	"""
+	The titles of an import's disc MakeMKV cannot deliver alone, each
+	with why, as its scan of the disc says; every other title it can.
+	Null before `scanOpticalTitles` left `titleScan` `READY`.
+	"""
+	opticalTitlesNotOffered(
+		"""
+		The optical import.
+		"""
+		importId: ID!
+	): [OpticalTitleNotOffered!]
+	"""
+	An import's disc menu: its pages, their buttons with hot zones and
+	pictures, and what each button leads to. Drawn when the read ends,
+	in the menu language `language` names; a call made while it is
+	drawn, or after the metadata language changed, waits for the
+	drawing. During a read of the whole disc it is drawn as soon as
+	every file it shows has arrived, and on a worker that can, it is
+	fetched from an inspected disc ahead of its read; `origin` tells
+	which one is shown. Before that, a Java menu or none is
+	known from the navigation files and anything else is `NOT_READY`.
+	Once the import is for a series, a button to a chapter leads to the
+	run of chapters `opticalDiscTitles` lists for the episode that holds
+	it, and a button to the whole title to all of its runs. Before that
+	it leads to the title and the chapter itself.
+	Visible to whoever may see the import.
+	"""
+	opticalDiscMenu(
+		"""
+		The optical import.
+		"""
+		importId: ID!
+	): OpticalDiscMenu!
+	"""
+	Whether each of some titles of an import's disc can be previewed
+	now, in the order asked. A title can be once every file it plays has
+	arrived, which may be before the rest of the disc has;
+	`opticalImportChanged` names the import as files arrive. Ids the disc
+	lacks are left out. Refused with `OPTICAL_PREVIEW_LIMIT` for more
+	than 200 ids. Visible to whoever may see the import.
+	"""
+	opticalPreviewAvailability(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The disc titles' ids; at most 200.
+		"""
+		ids: [String!]!
+	): [OpticalTitlePreviewAvailability!]!
+	"""
+	An import's previews: those kept, in the order they finished, then
+	those waiting, running or failed, in request order. A kept still
+	browsers cannot draw is made again when this is read, and is
+	reported until then as waiting or as failed, with
+	`OPTICAL_PREVIEW_CANNOT_BE_REMADE` once the disc's copy is gone.
+	Visible to whoever may see the import.
+	"""
+	opticalPreviews(
+		"""
+		The optical import.
+		"""
+		importId: ID!
+	): [OpticalPreview!]!
 	"""
 	Whether the sign-in page offers single sign-on, and under which name. Null when it is not set up or turned off.
 	"""
@@ -37136,6 +40464,33 @@ type RuleValidationResultPayload {
 }
 
 """
+A transcode job that runs now.
+"""
+type RunningTranscodeJob {
+	"""
+	The job's id.
+	"""
+	id: ID!
+	"""
+	The job run Activity shows it under.
+	"""
+	jobRunId: ID
+	"""
+	What it does now.
+	"""
+	stage: TranscodeJobStage!
+	"""
+	What its run last reported; null before the first report.
+	"""
+	progress: JobRunProgressPayload
+	"""
+	The title and episode it works on, or null when they are not
+	available to the caller.
+	"""
+	subject: JobSubject
+}
+
+"""
 Runtime path information used by clients interpreting filesystem values.
 """
 type RuntimeInfoPayload {
@@ -39814,6 +43169,16 @@ type SubscriptionRoot {
 	changed. Carries nothing else.
 	"""
 	transcodeWorkersChanged: Long!
+	"""
+	The id of an optical import each time it or one of its chosen titles
+	changes: inspection, read, a title's copy, cancel or expiry. Read the
+	import again to see what changed. Needs the import resolving
+	permission in some library, and carries only the imports in a
+	library where the caller has it, or with no library yet, the
+	caller's own (every one for an administrator), as the caller's
+	permissions stood when it subscribed.
+	"""
+	opticalImportChanged: ID!
 	"""
 	Each background service's status as it changes, starting with every
 	service's current status. Carries nothing for callers without the
@@ -44543,6 +47908,29 @@ type TranscodeJob {
 }
 
 """
+How many open transcode jobs are in each state.
+"""
+type TranscodeJobCounts {
+	"""
+	Jobs being encoded, copied, joined or placed.
+	"""
+	running: Long!
+	"""
+	Jobs in the queue.
+	"""
+	queued: Long!
+	"""
+	Jobs that wait to be resumed.
+	"""
+	paused: Long!
+	"""
+	What the queued jobs wait for, most jobs first. A job the dispatcher
+	has not looked at yet is in no entry.
+	"""
+	waiting: [TranscodeWaitingCount!]!
+}
+
+"""
 One fact behind a transcode job's reason code.
 """
 type TranscodeJobFact {
@@ -44587,6 +47975,36 @@ type TranscodeJobPage {
 	Whether more jobs follow this page.
 	"""
 	hasMore: Boolean!
+}
+
+"""
+What an open transcode job does now.
+"""
+enum TranscodeJobStage {
+	"""
+	It waits for a worker, the schedule or the jobs ahead of it.
+	"""
+	QUEUED
+	"""
+	It waits to be resumed.
+	"""
+	PAUSED
+	"""
+	A disc title's streams are copied out of the disc into its file.
+	"""
+	COPYING
+	"""
+	A worker encodes its source.
+	"""
+	ENCODING
+	"""
+	Its finished parts are joined and the file is checked.
+	"""
+	JOINING
+	"""
+	Its joined file is verified and placed in the library.
+	"""
+	PLACING
 }
 
 """
@@ -44669,7 +48087,7 @@ enum TranscodeLevelValue {
 
 """
 Scryer's own transcode worker, which runs while transcoding on this
-machine is on and a managed ffmpeg is installed. Its encoders, hardware
+machine is on and the managed ffmpeg and worker are installed. Its encoders, hardware
 and problems come from its check-in, as any worker's do.
 """
 type TranscodeLocalWorker {
@@ -44687,6 +48105,11 @@ type TranscodeLocalWorker {
 	When it is started again, while it waits after ending.
 	"""
 	restartingAt: DateTime
+	"""
+	When it may run jobs, and whether it may now. It is there before the
+	worker first starts.
+	"""
+	schedule: TranscodeWorkerSchedule!
 }
 
 """
@@ -44850,6 +48273,72 @@ type TranscodeManagedFfmpegProgress {
 	The archive's size; 0 until the manifest is read.
 	"""
 	totalBytes: Int!
+}
+
+"""
+The managed transcode worker Scryer installs and runs for "Transcode on
+this machine": what is installed, what an install or update would take,
+and how the last one went. Scryer installs it on its own while
+transcoding on this machine is on and it is missing; local jobs wait
+until it is in place. Progress, the last check and the last failure are
+kept in memory and forgotten on restart; failures carry
+`TRANSCODE_MANAGED_WORKER_*` codes.
+"""
+type TranscodeManagedWorker {
+	"""
+	The release target of Scryer's platform; null where no build of the
+	worker is made.
+	"""
+	target: String
+	"""
+	The installed release; null when none is.
+	"""
+	installedVersion: String
+	"""
+	The installed binary.
+	"""
+	path: String
+	"""
+	The installed release's binary, or the helper it runs beside itself,
+	is gone from the managed folder; an install or update puts it back.
+	"""
+	binaryMissing: Boolean!
+	"""
+	The release this build of Scryer is made against; an install takes
+	it, and an older installed release is replaced by it.
+	"""
+	defaultVersion: String!
+	"""
+	Why the installed worker is not started, as a stable code:
+	`TRANSCODE_MANAGED_WORKER_OUTDATED` while it is older than
+	`defaultVersion`. Installing `defaultVersion` clears it. Null when the
+	installed worker is started.
+	"""
+	heldReason: String
+	"""
+	The newest published release, from the last lookup that succeeded.
+	"""
+	latestVersion: String
+	"""
+	The release an update would install; null when none is newer.
+	"""
+	updateVersion: String
+	"""
+	Whether newer releases are installed without being asked.
+	"""
+	autoUpdate: Boolean!
+	"""
+	The install or update running; null when none is.
+	"""
+	progress: TranscodeManagedFfmpegProgress
+	"""
+	When the published releases were last looked up.
+	"""
+	lastCheckedAt: DateTime
+	"""
+	The last install, update or check that failed.
+	"""
+	lastFailure: TranscodeManagedFfmpegFailure
 }
 
 """
@@ -45112,6 +48601,12 @@ type TranscodeRecordChoices {
 	"""
 	hdr: TranscodeRecordHdr
 	"""
+	What the worker found the source's pictures to be when it sampled
+	them, and so what the encode did with its fields; null when it did
+	not sample them.
+	"""
+	fields: TranscodeRecordFields
+	"""
 	The depth the encode writes.
 	"""
 	bitDepth: TranscodeRecordBitDepth
@@ -45229,6 +48724,39 @@ enum TranscodeRecordFfmpegDistribution {
 	JELLYFIN
 	"""
 	The executor did not say.
+	"""
+	UNKNOWN
+}
+
+"""
+What the worker's samples of the source's pictures found, and so what
+the encode did with its fields.
+"""
+enum TranscodeRecordFields {
+	"""
+	Whole frames: nothing was done.
+	"""
+	PROGRESSIVE
+	"""
+	Film flagged for 3:2 pulldown: decoded at film rate, nothing done.
+	"""
+	SOFT_TELECINE
+	"""
+	Film with the pulldown in its pictures: inverse telecined to film
+	rate.
+	"""
+	HARD_TELECINE
+	"""
+	Interlaced video: deinterlaced at field rate.
+	"""
+	INTERLACED
+	"""
+	Telecined film and interlaced video, or too little to tell:
+	deinterlaced at field rate.
+	"""
+	MIXED
+	"""
+	A class this version does not know.
 	"""
 	UNKNOWN
 }
@@ -45599,6 +49127,11 @@ type TranscodeSshHost {
 	"""
 	cpuThreads: TranscodeExecutorThreads!
 	"""
+	When the host's worker may run jobs, and whether it may now. It is the
+	host's own, there before the worker first starts.
+	"""
+	schedule: TranscodeWorkerSchedule!
+	"""
 	The worker Scryer starts on the host, once it has started there:
 	whether it is connected, its status and its check-in. Read only when
 	asked for; the host list reads every host's in one go.
@@ -45681,6 +49214,39 @@ input TranscodeStorageMappingInput {
 	or a UNC share.
 	"""
 	hostPrefix: String!
+}
+
+"""
+The transcode queue at a glance. Each field is read only when asked for
+and checks the permission it names. Reads of discs are left out of the
+jobs: `opticalImports` shows them.
+"""
+type TranscodeSummary {
+	"""
+	How many open jobs are in each state. Needs the system settings
+	permission.
+	"""
+	jobs: TranscodeJobCounts!
+	"""
+	The jobs that run now, longest running first; `jobs.running` counts
+	them all. Needs the system settings permission.
+	"""
+	runningJobs(
+		"""
+		At most this many; 5 when not given, and never more than 25.
+		"""
+		limit: Int
+	): [RunningTranscodeJob!]!
+	"""
+	How many failed transcode and disc read runs nobody dismissed, as
+	Activity lists them. Needs the system settings permission.
+	"""
+	failedCount: Long!
+	"""
+	How many enrolled workers are connected and how many are not, those
+	Scryer starts itself included. Needs the catalog settings permission.
+	"""
+	workers: TranscodeWorkerCounts!
 }
 
 """
@@ -45877,6 +49443,111 @@ type TranscodeVideoPayload {
 }
 
 """
+How many queued transcode jobs wait for the same thing.
+"""
+type TranscodeWaitingCount {
+	"""
+	What they wait for.
+	"""
+	waitingFor: TranscodeWaitingFor!
+	"""
+	The jobs that wait for it.
+	"""
+	jobs: Long!
+}
+
+"""
+What a queued transcode job waits for.
+"""
+enum TranscodeWaitingFor {
+	"""
+	An allowed weekly window, of Scryer or of the workers that could run it.
+	"""
+	SCHEDULE
+	"""
+	The pause switch to be turned off.
+	"""
+	PAUSE_SWITCH
+	"""
+	A worker that is connected and takes jobs.
+	"""
+	WORKER
+	"""
+	A worker that could run it to be free.
+	"""
+	FREE_WORKER
+	"""
+	A worker that can run the profile's encoder.
+	"""
+	CAPABLE_WORKER
+	"""
+	A worker whose encoder lists 10-bit output.
+	"""
+	TEN_BIT_ENCODER
+	"""
+	A worker whose encoder lists Dolby Vision coding.
+	"""
+	DOLBY_VISION_ENCODER
+	"""
+	A worker new enough to read what the job asks of it.
+	"""
+	NEWER_WORKER
+	"""
+	A worker whose ffmpeg has the fixes the job needs.
+	"""
+	FFMPEG_FIX
+	"""
+	The jobs ahead of it in the queue.
+	"""
+	EARLIER_JOBS
+	"""
+	Its own worker to connect again.
+	"""
+	WORKER_RETURN
+	"""
+	Free space in the transcode scratch folder.
+	"""
+	SCRATCH_SPACE
+	"""
+	Its next run, after the last one lost its host or connection.
+	"""
+	LOST_RUN_RETRY
+	"""
+	Its disc to be put back in the drive.
+	"""
+	DISC
+	"""
+	The next attempt of a disc read that failed.
+	"""
+	DISC_READ_RETRY
+	"""
+	The worker that holds its disc to connect and offer the copy.
+	"""
+	DISC_COPY_WORKER
+	"""
+	Room in the scratch folder of the worker that holds its disc.
+	"""
+	WORKER_SCRATCH
+	"""
+	Free space in the library folder its file goes to.
+	"""
+	PLACEMENT_SPACE
+	"""
+	The next try at placing its file in the library.
+	"""
+	PLACEMENT_RETRY
+	"""
+	Transcoding to be allowed: the host turned it off.
+	"""
+	TRANSCODING_DISABLED
+	"""
+	A reason this list does not name, or one its next look at the queue
+	replaces.
+	"""
+	UNKNOWN
+}
+
+"""
 One weekly window transcoding may run in, in the instance's local time.
 An end not after the start runs past midnight into the next day; an end
 equal to the start lasts a full day.
@@ -45957,6 +49628,12 @@ type TranscodeWorker {
 	"""
 	connected: Boolean!
 	"""
+	Bytes of disc reads it keeps in its scratch folder, so that a read
+	started again does not begin from nothing. They make way for a job
+	that needs the room. 0 while it is not connected.
+	"""
+	scratchKeptBytes: Long!
+	"""
 	The version it reported.
 	"""
 	workerVersion: String
@@ -46013,6 +49690,10 @@ type TranscodeWorker {
 	The CPU threads the worker gives a pass's software work.
 	"""
 	cpuThreads: TranscodeExecutorThreads!
+	"""
+	When it may run jobs, and whether it may now.
+	"""
+	schedule: TranscodeWorkerSchedule!
 	"""
 	What its ffmpeg and hardware can do, as it reported at its last
 	check-in: codecs, formats, filters, the ffmpeg build, GPUs and every
@@ -46169,6 +49850,20 @@ type TranscodeWorkerCodec {
 	ffmpeg's description of it.
 	"""
 	description: String!
+}
+
+"""
+How many enrolled transcode workers are connected.
+"""
+type TranscodeWorkerCounts {
+	"""
+	Workers with a connection now.
+	"""
+	online: Long!
+	"""
+	Enrolled workers with none.
+	"""
+	offline: Long!
 }
 
 """
@@ -46716,6 +50411,71 @@ enum TranscodeWorkerRuntimeValue {
 	Not reported.
 	"""
 	UNKNOWN
+}
+
+"""
+When a transcode worker may run jobs, and whether it may at the moment
+this was read. The pause switch holds every worker, whatever its schedule.
+"""
+type TranscodeWorkerSchedule {
+	"""
+	Identifies the worker to `setTranscodeWorkerSchedule`; not for
+	display.
+	"""
+	workerId: ID!
+	"""
+	Which schedule it keeps to.
+	"""
+	mode: TranscodeWorkerScheduleModeValue!
+	"""
+	Its own weekly windows, with `OWN_WINDOWS`; empty otherwise.
+	"""
+	windows: [TranscodeWindow!]!
+	"""
+	Whether it may run jobs at the moment this was read.
+	"""
+	allowedNow: Boolean!
+	"""
+	Null while allowed.
+	"""
+	blockedBy: TranscodeBlockValue
+	"""
+	When the answer next changes on its own; null when it never does.
+	"""
+	changesAt: DateTime
+}
+
+"""
+The schedule to give a transcode worker.
+"""
+input TranscodeWorkerScheduleInput {
+	"""
+	Which schedule it keeps to.
+	"""
+	mode: TranscodeWorkerScheduleModeValue!
+	"""
+	With `OWN_WINDOWS`, 1 to 28 windows in the instance's local time;
+	omitted or empty otherwise.
+	"""
+	windows: [TranscodeWindowInput!]
+}
+
+"""
+Which schedule a transcode worker keeps to.
+"""
+enum TranscodeWorkerScheduleModeValue {
+	"""
+	The instance's transcoding schedule.
+	"""
+	FOLLOW_INSTANCE
+	"""
+	The worker's own weekly windows.
+	"""
+	OWN_WINDOWS
+	"""
+	Allowed at any time.
+	"""
+	ALWAYS
 }
 
 """
@@ -48497,6 +52257,28 @@ input UpdateOAuthClientRegistrationInput {
 	Whether the application is active. Disabling revokes its existing grants.
 	"""
 	enabled: Boolean!
+}
+
+"""
+The optical settings to save, all of them at once.
+"""
+input UpdateOpticalSettingsInput {
+	"""
+	Whether optical imports are on.
+	"""
+	enabled: Boolean!
+	"""
+	Whether a worker falls back to MakeMKV by itself.
+	"""
+	autoFallback: Boolean!
+	"""
+	Whether the tray opens once a read ends well.
+	"""
+	ejectAfterRead: Boolean!
+	"""
+	What a disc read copies unless its start says otherwise.
+	"""
+	copyMode: OpticalCopyMode!
 }
 
 """

@@ -121,8 +121,377 @@ async fn active_binding_download_id(
     .transpose()
 }
 
+#[path = "disc_import_titles.rs"]
+mod disc_import_titles;
+#[path = "optical_import.rs"]
+mod optical_import;
+#[path = "optical_key_files.rs"]
+mod optical_key_files;
+#[path = "optical_previews.rs"]
+mod optical_previews;
+
 #[async_trait]
 impl ImportRepository for ImportStore {
+    async fn create_optical_import(&self, row: &scryer_domain::OpticalImport) -> AppResult<bool> {
+        optical_import::create(&self.datastore, row).await
+    }
+
+    async fn optical_import(&self, id: &str) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        optical_import::get(&self.datastore, id).await
+    }
+
+    async fn optical_drive_busy(&self, worker_id: &str, drive_id: &str) -> AppResult<bool> {
+        optical_import::busy(&self.datastore, worker_id, drive_id).await
+    }
+
+    async fn finish_optical_navigation(
+        &self,
+        row: &scryer_domain::OpticalImport,
+    ) -> AppResult<bool> {
+        optical_import::finish(&self.datastore, row).await
+    }
+
+    async fn end_stale_optical_navigation(
+        &self,
+        worker_id: Option<&str>,
+        running: &std::collections::HashSet<String>,
+        code: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<scryer_domain::EndedOpticalNavigation>> {
+        optical_import::end_stale_navigation(&self.datastore, worker_id, running, code, at).await
+    }
+
+    async fn start_optical_title_scan(
+        &self,
+        id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<scryer_domain::OpticalTitleScanStart> {
+        optical_import::start_title_scan(&self.datastore, id, at).await
+    }
+
+    async fn finish_optical_title_scan(
+        &self,
+        id: &str,
+        failed: Option<&str>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::finish_title_scan(&self.datastore, id, failed, at).await
+    }
+
+    async fn queue_optical_read(
+        &self,
+        reservation: &scryer_domain::OpticalReadReservation,
+    ) -> AppResult<scryer_domain::OpticalReadQueued> {
+        optical_import::queue_read(&self.datastore, reservation).await
+    }
+
+    async fn change_optical_read(
+        &self,
+        change: &scryer_domain::OpticalReadChange,
+    ) -> AppResult<bool> {
+        optical_import::change_read(&self.datastore, change).await
+    }
+
+    async fn note_optical_read_held(
+        &self,
+        id: &str,
+        job_id: &str,
+        held_bytes: u64,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::note_read_held(&self.datastore, id, job_id, held_bytes, at).await
+    }
+
+    async fn unqueue_optical_read(
+        &self,
+        id: &str,
+        job_id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::unqueue_read(&self.datastore, id, job_id, at).await
+    }
+
+    async fn expire_optical_imports(
+        &self,
+        now: chrono::DateTime<chrono::Utc>,
+        code: &str,
+    ) -> AppResult<Vec<String>> {
+        optical_import::expire(&self.datastore, now, code).await
+    }
+
+    async fn optical_reads_without_job(&self) -> AppResult<Vec<String>> {
+        optical_import::reads_without_job(&self.datastore).await
+    }
+
+    async fn fail_optical_reads_without_job(
+        &self,
+        ids: &[String],
+        code: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<String>> {
+        optical_import::fail_reads_without_job(&self.datastore, ids, code, at).await
+    }
+
+    async fn insert_optical_preview(
+        &self,
+        preview: &scryer_application::optical::previews::OpticalPreviewRecord,
+    ) -> AppResult<()> {
+        optical_previews::insert(&self.datastore, preview).await
+    }
+
+    async fn change_optical_previews(
+        &self,
+        changes: &[scryer_application::optical::previews::OpticalPreviewChange],
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<usize> {
+        optical_previews::change(&self.datastore, changes, at).await
+    }
+
+    async fn delete_optical_preview(&self, job_id: &str) -> AppResult<()> {
+        optical_previews::delete(&self.datastore, job_id).await
+    }
+
+    async fn delete_optical_previews_of(&self, import_id: &str) -> AppResult<()> {
+        optical_previews::delete_of(&self.datastore, import_id).await
+    }
+
+    async fn end_open_optical_previews(
+        &self,
+        code: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<scryer_application::optical::previews::OpticalPreviewRecord>> {
+        optical_previews::end_open(&self.datastore, code, at).await
+    }
+
+    async fn optical_previews(
+        &self,
+    ) -> AppResult<Vec<scryer_application::optical::previews::OpticalPreviewRecord>> {
+        optical_previews::list(&self.datastore).await
+    }
+
+    async fn optical_import_summary(
+        &self,
+        id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        optical_import::summary(&self.datastore, id).await
+    }
+
+    async fn list_optical_imports(
+        &self,
+        listing: &scryer_domain::OpticalImportListing,
+    ) -> AppResult<Vec<scryer_domain::OpticalImport>> {
+        optical_import::list(&self.datastore, listing).await
+    }
+
+    async fn open_optical_import_on_drive(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+    ) -> AppResult<Option<(String, String, scryer_domain::OpticalReadPhase)>> {
+        optical_import::open_on_drive(&self.datastore, worker_id, drive_id).await
+    }
+
+    async fn cancel_optical_import(
+        &self,
+        id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::cancel(&self.datastore, id, at).await
+    }
+
+    async fn note_optical_read_report(
+        &self,
+        job_id: &str,
+        report: &scryer_domain::OpticalReadReport,
+        delivered: bool,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::note_read_report(&self.datastore, job_id, report, delivered, at).await
+    }
+
+    async fn select_optical_reader(
+        &self,
+        id: &str,
+        reader: Option<scryer_domain::OpticalReaderKind>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::select_reader(&self.datastore, id, reader, at).await
+    }
+
+    async fn optical_key_files(&self) -> AppResult<Vec<scryer_domain::OpticalKeyFile>> {
+        optical_key_files::list(&self.datastore).await
+    }
+
+    async fn insert_optical_key_file(
+        &self,
+        file: &scryer_domain::OpticalKeyFile,
+    ) -> AppResult<bool> {
+        optical_key_files::insert(&self.datastore, file).await
+    }
+
+    async fn delete_optical_key_file(&self, id: &str) -> AppResult<bool> {
+        optical_key_files::delete(&self.datastore, id).await
+    }
+
+    async fn ready_optical_imports(
+        &self,
+    ) -> AppResult<Vec<scryer_application::ReadyOpticalImport>> {
+        optical_import::ready(&self.datastore).await
+    }
+
+    async fn ended_optical_imports_among(&self, ids: &[String]) -> AppResult<Vec<String>> {
+        optical_import::ended_among(&self.datastore, ids).await
+    }
+
+    async fn disc_import_titles(
+        &self,
+        import_id: &str,
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitle>> {
+        disc_import_titles::list(&self.datastore, import_id).await
+    }
+
+    async fn insert_disc_import_title(
+        &self,
+        title: &scryer_domain::DiscImportTitle,
+    ) -> AppResult<bool> {
+        disc_import_titles::insert(&self.datastore, title).await
+    }
+
+    async fn confirm_optical_selection(
+        &self,
+        optical_id: &str,
+        import_id: &str,
+        titles: &[scryer_domain::DiscImportTitle],
+        answers: Option<&scryer_domain::OpticalAnswersGiven>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        disc_import_titles::confirm_selection(
+            &self.datastore,
+            optical_id,
+            import_id,
+            titles,
+            answers,
+            at,
+        )
+        .await
+    }
+
+    async fn disc_import_title_counts(
+        &self,
+        import_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitleCount>> {
+        disc_import_titles::count_states(&self.datastore, import_ids).await
+    }
+
+    async fn optical_import_of_record(
+        &self,
+        import_id: &str,
+    ) -> AppResult<Option<scryer_application::optical::OpticalImportChanged>> {
+        optical_import::of_record(&self.datastore, import_id).await
+    }
+
+    async fn answer_optical_import(
+        &self,
+        optical_id: &str,
+        answers: &scryer_domain::OpticalAnswersGiven,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Option<u64>> {
+        disc_import_titles::answer(&self.datastore, optical_id, answers, at).await
+    }
+
+    async fn return_optical_selection(
+        &self,
+        optical_id: &str,
+        code: &str,
+        facts_json: Option<String>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        disc_import_titles::return_to_review(&self.datastore, optical_id, code, facts_json, at)
+            .await
+    }
+
+    async fn change_disc_import_title(
+        &self,
+        change: &scryer_domain::DiscImportTitleChange,
+    ) -> AppResult<bool> {
+        disc_import_titles::change(&self.datastore, change).await
+    }
+
+    async fn change_disc_import_titles(
+        &self,
+        changes: &[scryer_domain::DiscImportTitleChange],
+    ) -> AppResult<Vec<bool>> {
+        disc_import_titles::change_many(&self.datastore, changes).await
+    }
+
+    async fn reset_disc_import_titles(
+        &self,
+        import_id: &str,
+        disc_title_id: Option<&str>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        disc_import_titles::reset(&self.datastore, import_id, disc_title_id, at).await
+    }
+
+    async fn accept_unreadable_disc_import_titles(
+        &self,
+        import_id: &str,
+        disc_title_id: Option<&str>,
+        accepted_by: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        disc_import_titles::accept_unreadable(
+            &self.datastore,
+            import_id,
+            disc_title_id,
+            accepted_by,
+            at,
+        )
+        .await
+    }
+
+    async fn note_optical_disc_eject(
+        &self,
+        id: &str,
+        eject: scryer_domain::OpticalDiscEject,
+        code: Option<scryer_domain::OpticalEjectCode>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::note_disc_eject(&self.datastore, id, eject, code, at).await
+    }
+
+    async fn note_optical_menu_fetch(
+        &self,
+        id: &str,
+        outcome: scryer_domain::OpticalMenuFetch,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::note_menu_fetch(&self.datastore, id, outcome, at).await
+    }
+
+    async fn optical_unreadable_files(
+        &self,
+        optical_id: &str,
+    ) -> AppResult<Vec<scryer_domain::OpticalUnreadableFile>> {
+        optical_import::unreadable_files(&self.datastore, optical_id).await
+    }
+
+    async fn complete_optical_import(
+        &self,
+        optical_id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        disc_import_titles::complete_optical(&self.datastore, optical_id, at).await
+    }
+
+    async fn link_optical_import_record(
+        &self,
+        optical_id: &str,
+        record: &scryer_domain::ImportRecord,
+    ) -> AppResult<Option<String>> {
+        disc_import_titles::link_record(&self.datastore, optical_id, record).await
+    }
+
     async fn set_archive_processing_pending(
         &self,
         import_id: &str,

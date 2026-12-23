@@ -174,6 +174,12 @@ const ActivityContainer = lazy(() =>
   })),
 );
 
+const OpticalDiscsContainer = lazy(() =>
+  import("@/components/containers/optical-discs-container").then((m) => ({
+    default: m.OpticalDiscsContainer,
+  })),
+);
+
 const TitleHistoryContainer = lazy(() =>
   import("@/components/containers/title-history-container").then((m) => ({
     default: m.TitleHistoryContainer,
@@ -524,6 +530,10 @@ function MainContent({
     if (!canAccessActivity) {
       return <ViewLoadingFallback />;
     }
+    // Optical drives are for anyone who resolves imports.
+    if (activitySection === "optical" && canResolveImports) {
+      return <OpticalDiscsContainer key="activity-optical" />;
+    }
     // Download activity and history are privileged; a caller who can only
     // resolve imports lands on the import queue instead.
     if (!canViewLibraryInternals) {
@@ -539,10 +549,13 @@ function MainContent({
         />
       );
     }
+    // Without import rights the optical page has nothing to show.
+    const downloadSection =
+      activitySection === "optical" ? "activity" : activitySection;
     return (
       <ActivityContainer
-        key={`activity-${activitySection}`}
-        activitySection={activitySection}
+        key={`activity-${downloadSection}`}
+        activitySection={downloadSection}
         canManageSystemSettings={canManageSystemSettings}
       />
     );

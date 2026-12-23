@@ -3,7 +3,7 @@
 //! A transcode profile is one of two kinds. An Encode profile says how a file
 //! is re-encoded: which encoder, at which level of detail the profile was
 //! written, and what happens to its video and its audio, or at Expert the
-//! ffmpeg arguments for each. A Remux profile copies a Blu-ray disc's title
+//! ffmpeg arguments for each. A Remux profile copies a Blu-ray or DVD disc's title
 //! into one Matroska file and changes nothing else; it applies to discs only.
 //! A quality profile may name one, with a choice to keep or delete the
 //! original. This module stores and validates both; nothing here runs an
@@ -36,7 +36,7 @@ pub const AUDIO_BITRATES_PER_CHANNEL_KBPS: &[u16] = &[32, 48, 64, 80, 96, 128, 1
 pub enum TranscodeProfileKind {
     /// Re-encodes the video, the audio, or both, at the profile's level.
     Encode,
-    /// Copies a Blu-ray disc's title into one Matroska file, every stream
+    /// Copies a Blu-ray or DVD disc's title into one Matroska file, every stream
     /// in its original codec. Any other file gets no job.
     Remux,
 }
@@ -211,6 +211,15 @@ pub enum TranscodeVideoFormat {
 
 impl TranscodeVideoFormat {
     pub const ALL: [Self; 3] = [Self::Av1, Self::Hevc, Self::H264];
+
+    /// The token this value is stored as.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Av1 => "av1",
+            Self::Hevc => "hevc",
+            Self::H264 => "h264",
+        }
+    }
 
     /// Whether the format is written as 8-bit SDR only.
     pub fn sdr_only(self) -> bool {

@@ -368,6 +368,70 @@ pub enum PlannedTonemapSource {
     Hlg,
 }
 
+/// A source whose pictures may be interlaced or telecined: the worker
+/// samples them before the encode and treats them by what it finds. A hard
+/// telecine is inverse telecined to film rate; interlaced or mixed
+/// pictures are deinterlaced into one frame per field; progressive
+/// pictures are left alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct PlannedFields {
+    /// The source's duration, which places the samples.
+    pub duration_us: u64,
+    /// What the job's first pass to sample the pictures found. Every later
+    /// pass of the job (a resume, a retry, another machine) takes this
+    /// treatment instead of sampling again, so all of the job's segments
+    /// are treated alike.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub found: Option<FoundFields>,
+}
+
+impl PlannedFields {
+    /// Whether the pass treats the pictures' fields: it samples them, or a
+    /// pass before it found a treatment.
+    pub fn treats(&self) -> bool {
+        self.found
+            .is_none_or(|found| found.treatment != FieldTreatment::None)
+    }
+
+    /// Keep what a pass's samples found, unless a pass before it already
+    /// did. Whether the plan changed.
+    pub fn keep_found(&mut self, found: FoundFields) -> bool {
+        if self
+            .found
+            .is_some_and(|kept| kept.treatment != FieldTreatment::Unknown)
+            || found.treatment == FieldTreatment::Unknown
+        {
+            return false;
+        }
+        self.found = Some(found);
+        true
+    }
+}
+
+/// What a pass's samples found the source's pictures to be, and the
+/// treatment its worker gave them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct FoundFields {
+    pub class: crate::transcoding::record::FieldsOutcome,
+    pub treatment: FieldTreatment,
+}
+
+/// A treatment of a source's fields, named so a later pass repeats it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum FieldTreatment {
+    /// Whole frames: left as they are.
+    None,
+    /// Deinterlaced into one frame per field.
+    Deinterlace,
+    /// Inverse telecined to film rate, its film frames counted from the
+    /// source's first frame at `first_frame_us`.
+    InverseTelecine { first_frame_us: u64 },
+    /// A treatment this version does not know: the pass samples again.
+    #[serde(other)]
+    Unknown,
+}
+
 /// An HDR picture tone mapped to SDR before the encoder, after any scale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PlannedTonemap {
@@ -424,6 +488,12 @@ pub struct PlannedVideo {
     /// own; the worker tags it BT.709.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tonemap: Option<PlannedTonemap>,
+    /// Sample the source's pictures and treat their fields before the
+    /// scale: its stream declares interlaced pictures, or the analysis
+    /// found some. Only a worker whose ffmpeg has the field filters runs
+    /// the pass.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fields: Option<PlannedFields>,
     /// The Expert profile's maximum bit rate; only an encoder that keeps it
     /// is chosen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -830,6 +900,10 @@ pub struct PlanRemux {
     /// A track is Blu-ray LPCM, written as FLAC.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lpcm: bool,
+    /// A DVD title's video codec, which each copy reads its program stream's
+    /// video as; `None` for a Blu-ray title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dvd_video: Option<super::disc::DvdVideoCodec>,
 }
 
 /// The source duration a plan's progress is measured against, in
@@ -847,6 +921,43 @@ fn is_zero(value: &u32) -> bool {
 }
 
 impl TranscodePlan {
+    /// The plan of an optical read, which encodes nothing: it names no
+    /// profile, no streams and no duration.
+    pub fn optical_read() -> Self {
+        Self {
+            remux: None,
+            source_timing: None,
+            scan_pending: None,
+            profile: crate::transcoding::record::ProfileSnapshot {
+                profile_id: String::new(),
+                name: String::new(),
+                kind: crate::transcode_profiles::TranscodeProfileKind::Remux,
+                level: None,
+                video: None,
+                audio: None,
+                expert: None,
+                revision: 0,
+            },
+            source_format: PlannedSourceFormat::Mpegts,
+            video: None,
+            tracks: Vec::new(),
+            attachments: 0,
+            covers: 0,
+            covers_convertible: false,
+            carry_covers: false,
+            videotoolbox_hdr: false,
+            variance_boost: false,
+            hardware_quality: false,
+            scryer_ffmpeg: false,
+            content: None,
+            stream_ids: Default::default(),
+            notices: Vec::new(),
+            duration_us: None,
+            audio_arguments: Vec::new(),
+            keep_languages: Vec::new(),
+        }
+    }
+
     /// Whether an Expert profile's arguments encode a side of the plan.
     pub fn is_expert(&self) -> bool {
         self.video
@@ -918,6 +1029,10 @@ pub struct PassVideo {
     /// scale.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tonemap: Option<PlannedTonemap>,
+    /// [`PlannedVideo::fields`]: sample the source's pictures and treat
+    /// their fields.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fields: Option<PlannedFields>,
     /// Turn the encoder's Dolby Vision on: the plan's
     /// [`PlannedVideo::dolby_vision`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -976,6 +1091,10 @@ pub struct TranscodePass {
     /// its first frame ([`expert_length_us`]); `None` for a modelled video.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub length_us: Option<u64>,
+    /// What the pass is of a title only its worker has; `None` for a source
+    /// Scryer has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<super::worker_title::PassTitle>,
 }
 
 /// How long an Expert video's output may run: the source's duration and a
@@ -1022,6 +1141,9 @@ pub struct RemuxSide {
     /// which names no track.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lpcm: bool,
+    /// The plan's [`PlanRemux::dvd_video`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dvd_video: Option<super::disc::DvdVideoCodec>,
 }
 
 impl RemuxSide {
@@ -1041,6 +1163,10 @@ impl TranscodePass {
     /// field ignores it without saying so.
     pub fn fields_used(&self) -> Vec<&'static str> {
         use scryer_transcode_command::fields;
+        if self.builds_title() {
+            // The copy of each play item, which the worker runs itself.
+            return vec![fields::REMUX, fields::PROBE, fields::STREAM_ID];
+        }
         let mut used = Vec::new();
         if let Some(video) = &self.video {
             if video.bit_depth != PlannedBitDepth::Source {
@@ -1055,9 +1181,10 @@ impl TranscodePass {
             &self.tracks,
             self.attachments,
             &self.stream_ids,
-            self.remux
-                .as_ref()
-                .map(|side| PlanRemux { lpcm: side.lpcm() }),
+            self.remux.as_ref().map(|side| PlanRemux {
+                lpcm: side.lpcm(),
+                dvd_video: side.dvd_video,
+            }),
         );
         if streams.attachments {
             used.push(fields::ATTACHMENTS);
@@ -1117,6 +1244,14 @@ impl TranscodePass {
         {
             used.push(fields::TONEMAP);
         }
+        if self
+            .video
+            .as_ref()
+            .and_then(|video| video.fields)
+            .is_some_and(|fields| fields.treats())
+        {
+            used.push(fields::FIELDS);
+        }
         if self.covers {
             used.push(fields::COVERS);
         }
@@ -1155,6 +1290,11 @@ impl TranscodePass {
             }
         }
         used
+    }
+
+    /// Whether the pass only makes a title's file on its worker.
+    pub fn builds_title(&self) -> bool {
+        self.title == Some(super::worker_title::PassTitle::Build)
     }
 
     /// Give the pass the executor's thread count, when the executor reads
@@ -1227,7 +1367,8 @@ impl StreamDemands {
             .iter()
             .any(|track| matches!(track, PlannedTrack::Opus { added: true, .. }));
         Self {
-            probe: source_format == PlannedSourceFormat::Mpegts,
+            // A copy always tells ffmpeg how far to look for its streams.
+            probe: source_format == PlannedSourceFormat::Mpegts || remux.is_some(),
             attachments,
             // A copy names every stream it takes by its packet id.
             stream_ids: !stream_ids.is_empty() || remux.is_some(),
@@ -1281,6 +1422,9 @@ pub struct EncoderNeeds {
     /// [`PlannedVideo::tonemap`] is set: only a worker whose ffmpeg lists
     /// the tone map's filters runs the plan.
     pub tonemap: bool,
+    /// [`PlannedVideo::fields`] is set: only a worker whose ffmpeg lists
+    /// the field treatments' filters runs the plan.
+    pub fields: bool,
     /// The maximum bit rate, by whether it names its own buffer; `None`
     /// with no maximum.
     pub rate_cap_buffer: Option<bool>,
@@ -1294,6 +1438,45 @@ pub struct EncoderNeeds {
 }
 
 impl EncoderNeeds {
+    /// The least an encode with `profile` asks of a worker, whatever its
+    /// source: a worker without it runs none of them. `None` when the
+    /// profile copies the video.
+    pub fn least_of(
+        profile: &crate::transcode_profiles::TranscodeProfile,
+    ) -> AppResult<Option<Self>> {
+        let (pinned_encoder, format, hardware) =
+            match (super::expert::profile_arguments(profile)?, &profile.video) {
+                (Some(expert), _) if expert.video.is_empty() => return Ok(None),
+                (Some(expert), _) => {
+                    let encoder = super::expert::video_encoder(&expert.video)?;
+                    let hardware = if encoder.is_software() {
+                        TranscodeHardware::CpuOnly
+                    } else {
+                        TranscodeHardware::GpuOnly
+                    };
+                    (Some(encoder), encoder.format(), hardware)
+                }
+                (None, Some(video)) => (None, video.format, video.hardware),
+                (None, None) => return Ok(None),
+            };
+        Ok(Some(Self {
+            pinned_encoder,
+            format,
+            hardware,
+            film_grain: false,
+            bit_depth: PlannedBitDepth::Source,
+            deep_depth: None,
+            odd_size: false,
+            scales: false,
+            tonemap: false,
+            fields: false,
+            rate_cap_buffer: None,
+            dolby_vision: false,
+            aom_first: false,
+            expert: pinned_encoder.is_some(),
+        }))
+    }
+
     pub fn of(video: &PlannedVideo) -> Self {
         Self {
             pinned_encoder: video.pinned_encoder,
@@ -1306,6 +1489,7 @@ impl EncoderNeeds {
             odd_size: video.odd_size,
             scales: video.scale.is_some(),
             tonemap: video.tonemap.is_some(),
+            fields: video.fields.is_some_and(|fields| fields.treats()),
             rate_cap_buffer: video.rate_cap.map(|cap| cap.buffer_kbits.is_some()),
             dolby_vision: video.dolby_vision,
             aom_first: tries_aom_first(video),
@@ -1360,6 +1544,12 @@ impl FixNeeds {
             odd_size: video.is_some_and(|video| video.odd_size),
         }
     }
+}
+
+/// Whether a worker can copy a disc's titles into their own files: a copy
+/// uses no encoder, which a worker that takes hardware jobs only refuses.
+pub(crate) fn copies_disc_titles(check_in: &WorkerCheckIn) -> bool {
+    !check_in.hardware_only && reads_field(check_in, scryer_transcode_command::fields::REMUX)
 }
 
 pub(crate) fn reads_field(check_in: &WorkerCheckIn, field: &str) -> bool {
@@ -1461,7 +1651,16 @@ pub fn settle_picture_scan(
             vec![RefusalFact::new(refusal::STREAM_FACT, index.to_string())],
         )
     })?;
-    plan.notices.extend(picture_scan_check(index, stream)?);
+    let treat = plan
+        .video
+        .as_ref()
+        .is_some_and(|video| video.expert.is_none())
+        && duration_us(source).is_some();
+    let (fields, notice) = scan_outcome(picture_scan_check(index, stream, treat)?, source);
+    if let Some(video) = plan.video.as_mut() {
+        video.fields = fields;
+    }
+    plan.notices.extend(notice);
     Ok(plan)
 }
 
@@ -1544,34 +1743,41 @@ fn compose_scanned(
                     tracks.push(PlannedTrack::copy(index));
                 }
                 (Some(expert), _) => {
-                    let scan = match picture_scan_check(index, stream) {
+                    let scan = match picture_scan_check(index, stream, false) {
                         Err(error)
                             if scan_later
                                 && error.validation_reason()
                                     == Some(refusal::SOURCE_SCAN_UNKNOWN) =>
                         {
                             scan_pending = Some(index);
-                            None
+                            PictureScan::Progressive
                         }
                         other => other?,
                     };
+                    let (_, scan) = scan_outcome(scan, source);
                     video = Some(plan_expert_video(index, stream, &expert.video, source)?);
                     notices.extend(encode_notices(stream, source));
                     notices.extend(scan);
                 }
                 (None, Some(settings)) => {
-                    let scan = match picture_scan_check(index, stream) {
+                    // Treated whenever the source's duration places the
+                    // samples, so no scan is left pending.
+                    let treat = duration_us(source).is_some();
+                    let scan = match picture_scan_check(index, stream, treat) {
                         Err(error)
                             if scan_later
                                 && error.validation_reason()
                                     == Some(refusal::SOURCE_SCAN_UNKNOWN) =>
                         {
                             scan_pending = Some(index);
-                            None
+                            PictureScan::Progressive
                         }
                         other => other?,
                     };
-                    video = Some(plan_video(index, stream, settings, source)?);
+                    let (fields, scan) = scan_outcome(scan, source);
+                    let mut planned = plan_video(index, stream, settings, source)?;
+                    planned.fields = fields;
+                    video = Some(planned);
                     notices.extend(encode_notices(stream, source));
                     notices.extend(scan);
                 }
@@ -1677,7 +1883,7 @@ fn compose_scanned(
 
 /// Whether `profile` leaves the media file as it is, so the file gets no
 /// job and its original-file setting never acts on it. A Remux profile
-/// applies to Blu-ray discs only, which an import queues as disc jobs: it
+/// applies to Blu-ray and DVD discs only, which an import queues as disc jobs: it
 /// leaves every media file as it is, whatever its container. An Encode
 /// profile always converts something.
 pub fn changes_nothing(profile: &TranscodeProfile) -> bool {
@@ -1990,24 +2196,54 @@ fn main_video_index(source: &AnalysisDetails) -> Option<u32> {
         .and_then(|index| u32::try_from(index).ok())
 }
 
+/// What a video's scanned pictures ask of its encode
+/// ([`picture_scan_check`]).
+#[derive(Debug)]
+enum PictureScan {
+    /// Every picture read is progressive, or the stream states it is: the
+    /// encode takes the frames as they are.
+    Progressive,
+    /// The encode goes ahead as it is, with a notice that not every picture
+    /// could be told apart.
+    Undecided(PlanNotice),
+    /// The worker samples the pictures and treats their fields
+    /// ([`PlannedVideo::fields`]).
+    Treat,
+}
+
 /// Whether an encode of the video may start, by how its pictures are
-/// scanned: an encode does not deinterlace, so interlaced pictures would
-/// keep their combing and the job is refused for review instead. The
-/// analysis counts the coded pictures it read: most of those it could
-/// decide being interlaced refuses; otherwise the encode goes ahead, with a
-/// notice when not every picture read is progressive. Without pictures
-/// read, a declared interlaced order refuses, as unknown when the codec's
-/// pictures are ones the analysis reads (an older analysis, whose order
-/// came from the sequence header alone), and no order at all gets the
-/// notice.
-fn picture_scan_check(index: u32, stream: &StreamDetail) -> AppResult<Option<PlanNotice>> {
+/// scanned. A video the analysis did not find wholly progressive, whether
+/// by the pictures it read or the field order the stream states, is
+/// treated when `treat` says the encode can: the worker samples its
+/// pictures and inverse telecines or deinterlaces them by what it finds.
+///
+/// An encode that cannot treat them (an Expert encode, whose arguments
+/// stand in for every modelled setting, or a source with no duration to
+/// place samples by) keeps the earlier rules: most pictures it could decide
+/// being interlaced refuses; otherwise the encode goes ahead, with a notice
+/// when not every picture read is progressive. Without pictures read, a
+/// declared interlaced order refuses, as unknown when the codec's pictures
+/// are ones the analysis reads (an older analysis, whose order came from
+/// the sequence header alone), and no order at all gets the notice.
+fn picture_scan_check(index: u32, stream: &StreamDetail, treat: bool) -> AppResult<PictureScan> {
     use scryer_media_types::Codec;
     let codec = stream.codec.as_ref();
     if matches!(codec, Some(Codec::Av1 | Codec::Vp8 | Codec::Vp9)) {
         // These codecs have no field coding.
-        return Ok(None);
+        return Ok(PictureScan::Progressive);
     }
     let order = stream.metadata.field_order.as_deref();
+    let scan = stream.metadata.picture_scan.as_ref();
+    let progressive = match scan {
+        Some(scan) => scan.progressive == scan.pictures,
+        None => order == Some("progressive"),
+    };
+    if progressive {
+        return Ok(PictureScan::Progressive);
+    }
+    if treat {
+        return Ok(PictureScan::Treat);
+    }
     let interlaced_order = order.filter(|order| *order != "progressive");
     let interlaced = |pictures: &[RefusalFact]| {
         let mut facts = vec![
@@ -2020,7 +2256,7 @@ fn picture_scan_check(index: u32, stream: &StreamDetail) -> AppResult<Option<Pla
         facts.extend_from_slice(pictures);
         AppError::validation_refused_with_facts(
             refusal::SOURCE_INTERLACED,
-            "The source video is interlaced, and a transcode does not deinterlace yet.",
+            "The source video is interlaced, and this encode cannot treat its fields.",
             facts,
         )
     };
@@ -2039,9 +2275,9 @@ fn picture_scan_check(index: u32, stream: &StreamDetail) -> AppResult<Option<Pla
                     scan.interlaced.to_string(),
                 );
         }
-        notice
+        PictureScan::Undecided(notice)
     };
-    match &stream.metadata.picture_scan {
+    match scan {
         Some(scan) if scan.interlaced > 0 && scan.interlaced >= scan.progressive => {
             Err(interlaced(&[
                 RefusalFact::new(refusal::PICTURES_FACT, scan.pictures.to_string()),
@@ -2051,9 +2287,7 @@ fn picture_scan_check(index: u32, stream: &StreamDetail) -> AppResult<Option<Pla
                 ),
             ]))
         }
-        Some(scan) if scan.progressive == scan.pictures => Ok(None),
-        Some(scan) => Ok(Some(undecided(Some(scan)))),
-        None if order == Some("progressive") => Ok(None),
+        Some(scan) => Ok(undecided(Some(scan))),
         None if interlaced_order.is_some()
             && matches!(
                 codec,
@@ -2073,7 +2307,25 @@ fn picture_scan_check(index: u32, stream: &StreamDetail) -> AppResult<Option<Pla
             ))
         }
         None if interlaced_order.is_some() => Err(interlaced(&[])),
-        None => Ok(Some(undecided(None))),
+        None => Ok(undecided(None)),
+    }
+}
+
+/// The field treatment a scan asks of an encode, and the notice it gives.
+fn scan_outcome(
+    scan: PictureScan,
+    source: &AnalysisDetails,
+) -> (Option<PlannedFields>, Option<PlanNotice>) {
+    match scan {
+        PictureScan::Progressive => (None, None),
+        PictureScan::Undecided(notice) => (None, Some(notice)),
+        PictureScan::Treat => (
+            duration_us(source).map(|duration_us| PlannedFields {
+                duration_us,
+                found: None,
+            }),
+            None,
+        ),
     }
 }
 
@@ -2148,6 +2400,7 @@ fn plan_expert_video(
         odd_size: false,
         scale: None,
         tonemap: None,
+        fields: None,
         rate_cap: None,
         dolby_vision: false,
         dolby_vision_ipt: false,
@@ -2367,6 +2620,8 @@ fn plan_video(
         odd_size: width.is_some_and(|w| w % 2 != 0) || height.is_some_and(|h| h % 2 != 0),
         scale,
         tonemap,
+        // Set by the picture scan ([`picture_scan_check`]).
+        fields: None,
         rate_cap: None,
         dolby_vision,
         dolby_vision_ipt,
@@ -3091,14 +3346,40 @@ pub fn lists_tone_map_filters(capabilities: &WorkerFfmpegCapabilities) -> bool {
         .all(|wanted| capabilities.filters.iter().any(|filter| filter == wanted))
 }
 
+/// Whether a worker's ffmpeg lists everything a field treatment
+/// ([`PlannedVideo::fields`]) runs: the filters that sample the pictures
+/// and both treatments' filters, and the encoder and muxer the samples are
+/// written through.
+pub fn lists_field_filters(capabilities: &WorkerFfmpegCapabilities) -> bool {
+    use scryer_transcode_command::translate::{
+        DEINTERLACE_FILTERS, FIELD_SCAN_ENCODER, FIELD_SCAN_FILTERS, FIELD_SCAN_MUXER,
+        INVERSE_TELECINE_FILTERS,
+    };
+    FIELD_SCAN_FILTERS
+        .iter()
+        .chain(DEINTERLACE_FILTERS.iter())
+        .chain(INVERSE_TELECINE_FILTERS.iter())
+        .all(|wanted| capabilities.filters.iter().any(|filter| filter == wanted))
+        && capabilities
+            .muxers
+            .iter()
+            .any(|muxer| muxer == FIELD_SCAN_MUXER)
+        && capabilities
+            .encoders
+            .iter()
+            .any(|encoder| encoder.name == FIELD_SCAN_ENCODER)
+}
+
 /// The bit depths each of a worker's video encoders writes, by ffmpeg name,
 /// as its capabilities list them, the encoders that list a Dolby Vision
-/// option, and whether its ffmpeg lists the tone map's filters.
+/// option, and whether its ffmpeg lists the tone map's filters and the
+/// field treatments'.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EncoderDepths {
     depths: BTreeMap<String, Vec<u8>>,
     dolby_vision: BTreeSet<String>,
     tone_maps: bool,
+    treats_fields: bool,
 }
 
 impl EncoderDepths {
@@ -3115,6 +3396,7 @@ impl EncoderDepths {
                 .map(|detail| detail.name.clone())
                 .collect(),
             tone_maps: lists_tone_map_filters(capabilities),
+            treats_fields: lists_field_filters(capabilities),
         }
     }
 
@@ -3128,6 +3410,21 @@ impl EncoderDepths {
     pub fn with_tone_maps(&self) -> Self {
         Self {
             tone_maps: true,
+            ..self.clone()
+        }
+    }
+
+    /// Whether the worker's ffmpeg lists everything a field treatment runs
+    /// ([`lists_field_filters`]).
+    pub fn treats_fields(&self) -> bool {
+        self.treats_fields
+    }
+
+    /// These depths with the field treatments' filters listed, to tell a
+    /// worker that lacks only those from one that cannot run the job.
+    pub fn with_field_filters(&self) -> Self {
+        Self {
+            treats_fields: true,
             ..self.clone()
         }
     }
@@ -3151,6 +3448,7 @@ impl EncoderDepths {
             depths: self.depths.clone(),
             dolby_vision: self.depths.keys().cloned().collect(),
             tone_maps: self.tone_maps,
+            treats_fields: self.treats_fields,
         }
     }
 }
@@ -3223,6 +3521,14 @@ pub fn choose_encoder_for(
     // A tone map runs only on an ffmpeg that lists its filters. Leaving the
     // depths out leaves the listing out too.
     if video.tonemap && depths.is_some_and(|depths| !depths.tone_maps) {
+        return None;
+    }
+    // So does a field treatment, and only on a worker that reads the
+    // field: one that does not would encode the fields as they are.
+    if video.fields
+        && (depths.is_some_and(|depths| !depths.treats_fields)
+            || !reads_field(check_in, scryer_transcode_command::fields::FIELDS))
+    {
         return None;
     }
     let deep = video.deep_depth;
@@ -3453,6 +3759,7 @@ fn resolve_with(
             crop_even: video.odd_size && encoder.is_x26x(),
             scale: video.scale,
             tonemap: video.tonemap,
+            fields: video.fields,
             // Set whatever the encoder: one that cannot write it refuses
             // the pass rather than dropping it.
             dolby_vision: video.dolby_vision,
@@ -3473,6 +3780,7 @@ fn resolve_with(
         remux: plan.remux.map(|remux| RemuxSide {
             tracks: Vec::new(),
             lpcm: remux.lpcm,
+            dvd_video: remux.dvd_video,
         }),
         // Set where the run is started, from what the job holds.
         resume: None,
@@ -3483,14 +3791,16 @@ fn resolve_with(
             .then_some(plan.duration_us)
             .flatten()
             .map(expert_length_us),
+        title: None,
     }
 }
 
 /// A disc job's copy pass for one play item: its streams by packet id,
-/// read from the item's byte range of its clip.
+/// read from the item's byte ranges, as the plan's source format (MPEG-TS
+/// for a Blu-ray, an MPEG program stream for a DVD).
 pub fn remux_pass(plan: &TranscodePlan, item: &super::disc::DiscItem) -> TranscodePass {
     TranscodePass {
-        source_format: PlannedSourceFormat::Mpegts,
+        source_format: plan.source_format,
         video: None,
         tracks: Vec::new(),
         attachments: false,
@@ -3500,11 +3810,33 @@ pub fn remux_pass(plan: &TranscodePlan, item: &super::disc::DiscItem) -> Transco
         remux: Some(RemuxSide {
             tracks: item.tracks.clone(),
             lpcm: plan.remux.is_some_and(|remux| remux.lpcm),
+            dvd_video: plan.remux.and_then(|remux| remux.dvd_video),
         }),
         resume: None,
         opus: Default::default(),
         audio_arguments: Vec::new(),
         length_us: None,
+        title: None,
+    }
+}
+
+/// The pass in which a title's worker makes its file: the title's play
+/// items and how they join travel with the job's source.
+pub fn title_build_pass(plan: &TranscodePlan) -> TranscodePass {
+    TranscodePass {
+        source_format: plan.source_format,
+        video: None,
+        tracks: Vec::new(),
+        attachments: false,
+        covers: false,
+        stream_ids: BTreeMap::new(),
+        threads: None,
+        remux: None,
+        resume: None,
+        opus: Default::default(),
+        audio_arguments: Vec::new(),
+        length_us: None,
+        title: Some(super::worker_title::PassTitle::Build),
     }
 }
 
@@ -3524,7 +3856,12 @@ pub fn compose_disc(
     });
     Ok(TranscodePlan {
         profile: crate::transcoding::record::ProfileSnapshot::of(profile),
-        source_format: PlannedSourceFormat::Mpegts,
+        // A DVD title's video object files are an MPEG program stream.
+        source_format: if disc.dvd.is_some() {
+            PlannedSourceFormat::Mpeg
+        } else {
+            PlannedSourceFormat::Mpegts
+        },
         video: None,
         tracks: Vec::new(),
         attachments: 0,
@@ -3539,7 +3876,10 @@ pub fn compose_disc(
         stream_ids: BTreeMap::new(),
         notices: Vec::new(),
         duration_us: (ticks > 0).then(|| ticks.saturating_mul(1_000_000) / 45_000),
-        remux: Some(PlanRemux { lpcm }),
+        remux: Some(PlanRemux {
+            lpcm,
+            dvd_video: disc.dvd.as_ref().map(|dvd| dvd.video),
+        }),
         source_timing: None,
         scan_pending: None,
         audio_arguments: Vec::new(),
@@ -4142,9 +4482,11 @@ mod tests {
         use super::super::disc::{DiscItem, DiscRemux, DiscStage, RemuxTrack};
         use scryer_transcode_command::fields;
         let item = |in_45k: u32, out_45k: u32, tracks: Vec<RemuxTrack>| DiscItem {
+            carried: None,
             clip_path: "BDMV/STREAM/00001.m2ts".into(),
             offset: 0,
             length: 6144,
+            continued: Vec::new(),
             in_45k,
             out_45k,
             connection: 1,
@@ -4168,6 +4510,10 @@ mod tests {
             clip_records: Default::default(),
             appended: 0,
             dolby_vision_layer: None,
+            dvd: None,
+            delivered: false,
+            worker_copy: None,
+            worker_title: None,
         };
         let profile = profile(
             intermediate_video(),
@@ -4175,7 +4521,13 @@ mod tests {
         );
         let plan = compose_disc(&profile, &disc).unwrap();
         assert_eq!(plan.duration_us, Some(3_000_000));
-        assert_eq!(plan.remux, Some(PlanRemux { lpcm: true }));
+        assert_eq!(
+            plan.remux,
+            Some(PlanRemux {
+                lpcm: true,
+                dvd_video: None
+            })
+        );
         assert_eq!(plan.source_format, PlannedSourceFormat::Mpegts);
 
         let pass = remux_pass(&plan, &disc.items[0]);
@@ -4189,6 +4541,44 @@ mod tests {
             ..WorkerCheckIn::default()
         };
         assert!(pass.read_by(&knows_all));
+
+        // A DVD title's copy reads its video objects as a program stream,
+        // and still tells ffmpeg how far to look for its streams.
+        let mut dvd = disc.clone();
+        dvd.dvd = Some(super::super::disc::DvdPicture {
+            video: super::super::disc::DvdVideoCodec::Mpeg2,
+            width: 720,
+            height: 480,
+            palette: vec![0; 16],
+        });
+        let plan = compose_disc(&profile, &dvd).unwrap();
+        assert_eq!(plan.source_format, PlannedSourceFormat::Mpeg);
+        let pass = remux_pass(&plan, &dvd.items[0]);
+        assert_eq!(pass.source_format, PlannedSourceFormat::Mpeg);
+        assert!(pass.fields_used().contains(&fields::PROBE));
+        let spec = super::super::pass_spec::pass_spec(&pass);
+        assert_eq!(
+            spec.source.as_ref().map(|source| source.format),
+            Some(scryer_transcode_command::SourceFormat::Mpeg)
+        );
+        // Its video is read as the IFO names it; a Blu-ray's is probed.
+        assert_eq!(
+            spec.source.and_then(|source| source.video_codec),
+            Some(scryer_transcode_command::InputVideoCodec::Mpeg2video)
+        );
+        let mut mpeg1 = dvd.clone();
+        if let Some(picture) = mpeg1.dvd.as_mut() {
+            picture.video = super::super::disc::DvdVideoCodec::Mpeg1;
+        }
+        let plan = compose_disc(&profile, &mpeg1).unwrap();
+        let spec = super::super::pass_spec::pass_spec(&remux_pass(&plan, &mpeg1.items[0]));
+        assert_eq!(
+            spec.source.and_then(|source| source.video_codec),
+            Some(scryer_transcode_command::InputVideoCodec::Mpeg1video)
+        );
+        let plan = compose_disc(&profile, &disc).unwrap();
+        let spec = super::super::pass_spec::pass_spec(&remux_pass(&plan, &disc.items[0]));
+        assert_eq!(spec.source.and_then(|source| source.video_codec), None);
     }
 
     fn check_in_offering(encoders: &[&str], hardware: &[&str]) -> WorkerCheckIn {
@@ -4249,6 +4639,7 @@ mod tests {
             odd_size: false,
             scale: None,
             tonemap: None,
+            fields: None,
             rate_cap: None,
             dolby_vision: false,
             dolby_vision_ipt: false,
@@ -4643,6 +5034,7 @@ mod tests {
                 .collect(),
             dolby_vision: BTreeSet::new(),
             tone_maps: true,
+            treats_fields: true,
         }
     }
 
@@ -5082,6 +5474,83 @@ mod tests {
         assert!(!lists_tone_map_filters(&capabilities));
         capabilities.filters.push("sidedata".into());
         assert!(lists_tone_map_filters(&capabilities));
+    }
+
+    #[test]
+    fn a_field_treatment_runs_only_where_ffmpeg_lists_its_filters_and_the_worker_reads_it() {
+        let mut picture = video_stream(Some(8));
+        picture.codec = Some("mpeg2video".into());
+        picture.metadata.field_order = Some("top_first".into());
+        let mut source = source(vec![picture, audio_stream(None)]);
+        source.duration_seconds = Some(60.0);
+        let plan = compose(
+            &profile(
+                intermediate_video(),
+                crate::transcode_profiles::tests::simple_audio(),
+            ),
+            &source,
+            &[],
+        )
+        .unwrap();
+        let needs = EncoderNeeds::of(plan.video.as_ref().unwrap());
+        assert!(needs.fields);
+        let mut check_in = WorkerCheckIn::default();
+        check_in.ffmpeg.found = true;
+        check_in.ffmpeg.encoders = vec!["libsvtav1".into()];
+        check_in.pass_fields = vec![fields::FIELDS.to_string()];
+        let mut lacking = depths(&[("libsvtav1", &[8, 10])]);
+        lacking.treats_fields = false;
+        assert_eq!(
+            choose_encoder_for(Some(&needs), &check_in, Some(&lacking)),
+            None
+        );
+        let listing = lacking.with_field_filters();
+        assert_eq!(
+            choose_encoder_for(Some(&needs), &check_in, Some(&listing)),
+            Some(Some(PlannedEncoder::SvtAv1))
+        );
+        // A worker that does not read the treatment would encode the fields
+        // as they are.
+        check_in.pass_fields.clear();
+        assert_eq!(
+            choose_encoder_for(Some(&needs), &check_in, Some(&listing)),
+            None
+        );
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        assert!(pass.fields_used().contains(&fields::FIELDS));
+
+        let filters = [
+            "idet",
+            "metadata",
+            "bwdif",
+            "fieldmatch",
+            "yadif",
+            "decimate",
+            "settb",
+            "setpts",
+            "trim",
+        ];
+        let full = WorkerFfmpegCapabilities {
+            filters: filters.iter().map(|filter| filter.to_string()).collect(),
+            muxers: vec!["null".into()],
+            encoders: vec![crate::transcoding::workers::capabilities::WorkerCodec {
+                name: "rawvideo".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        assert!(lists_field_filters(&full));
+        for missing in filters {
+            let mut short = full.clone();
+            short.filters.retain(|filter| filter != missing);
+            assert!(!lists_field_filters(&short), "{missing}");
+        }
+        let mut no_null = full.clone();
+        no_null.muxers.clear();
+        assert!(!lists_field_filters(&no_null));
+        let mut no_rawvideo = full;
+        no_rawvideo.encoders.clear();
+        assert!(!lists_field_filters(&no_rawvideo));
     }
 
     fn hevc_video() -> TranscodeVideo {
@@ -6172,6 +6641,7 @@ mod tests {
             odd_size: false,
             scale: None,
             tonemap: None,
+            fields: None,
             rate_cap: None,
             dolby_vision: false,
             dolby_vision_ipt: false,
@@ -6699,6 +7169,205 @@ mod tests {
         );
     }
 
+    #[test]
+    fn an_encode_of_pictures_not_known_progressive_treats_their_fields() {
+        let encode = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        let scan = |pictures, progressive, interlaced| {
+            let mut scan = scryer_media_types::PictureScan::default();
+            scan.pictures = pictures;
+            scan.progressive = progressive;
+            scan.interlaced = interlaced;
+            scan
+        };
+        let with =
+            |codec: &str, order: Option<&str>, read: Option<scryer_media_types::PictureScan>| {
+                let mut picture = video_stream(Some(10));
+                picture.codec = Some(codec.into());
+                picture.metadata.field_order = order.map(str::to_string);
+                picture.metadata.picture_scan = read;
+                let mut source = source(vec![picture, audio_stream(None)]);
+                source.duration_seconds = Some(1331.5);
+                source
+            };
+        let measure = Some(PlannedFields {
+            duration_us: 1_331_500_000,
+            found: None,
+        });
+        let planned = |source: &AnalysisDetails| {
+            let plan = compose(&encode, source, &[]).expect("planned");
+            assert!(
+                plan.notices
+                    .iter()
+                    .all(|notice| notice.code != notice::SCAN_UNDECIDED),
+                "{:?}",
+                plan.notices
+            );
+            plan.video.expect("encoded").fields
+        };
+
+        // Pictures read or declared progressive are taken as they are.
+        assert_eq!(
+            planned(&with("h264", Some("interlaced"), Some(scan(16, 16, 0)))),
+            None
+        );
+        assert_eq!(planned(&with("vc1", Some("progressive"), None)), None);
+        for codec in ["av1", "vp8", "vp9"] {
+            assert_eq!(planned(&with(codec, None, None)), None, "{codec}");
+        }
+        // Anything else is sampled and treated: interlaced pictures, a few
+        // of them, pictures left open, a declared interlaced order with no
+        // pictures read (whatever the codec), and no order at all.
+        for source in [
+            with("h264", Some("top_first"), Some(scan(16, 4, 12))),
+            with("mpeg2video", Some("interlaced"), Some(scan(4, 2, 2))),
+            with("h264", Some("interlaced"), Some(scan(16, 15, 1))),
+            with("h264", Some("interlaced"), Some(scan(16, 0, 0))),
+            with("vc1", Some("bottom_first"), None),
+            with("h264", Some("interlaced"), None),
+            with("mpeg2video", None, None),
+        ] {
+            assert_eq!(planned(&source), measure);
+        }
+
+        // A treated plan needs a worker whose ffmpeg lists the filters, and
+        // its pass carries the treatment.
+        let plan = compose(&encode, &with("mpeg2video", Some("top_first"), None), &[]).unwrap();
+        assert!(CapabilityKey::of(&plan).video.unwrap().fields);
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        assert_eq!(pass.video.as_ref().unwrap().fields, measure);
+        assert_eq!(
+            super::super::pass_spec::pass_spec(&pass)
+                .video
+                .unwrap()
+                .fields,
+            Some(scryer_transcode_command::Fields::Measure {
+                duration_us: 1_331_500_000
+            })
+        );
+
+        // An Expert encode's arguments own the picture: it is not treated,
+        // and interlaced pictures are refused as before.
+        let refused = expert_plan(
+            "-c:v libsvtav1 -crf 28",
+            "-c:a copy",
+            &with("h264", Some("top_first"), Some(scan(16, 4, 12))),
+        )
+        .expect_err("refused");
+        assert_eq!(
+            refused.validation_reason(),
+            Some(refusal::SOURCE_INTERLACED)
+        );
+    }
+
+    /// What the first pass's samples found is kept on the plan, and the
+    /// job's later passes repeat its treatment instead of sampling again.
+    #[test]
+    fn a_found_treatment_is_carried_into_later_passes() {
+        use crate::transcoding::record::FieldsOutcome;
+        use scryer_transcode_command::Fields;
+
+        let encode = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        let mut source = source(vec![video_stream(Some(10)), audio_stream(None)]);
+        source.streams[0].codec = Some("mpeg2video".into());
+        source.streams[0].metadata.field_order = Some("top_first".into());
+        source.duration_seconds = Some(1331.5);
+        let plan = compose(&encode, &source, &[]).expect("planned");
+        let spec_fields = |plan: &TranscodePlan| {
+            let pass = resolve(plan, Some(PlannedEncoder::SvtAv1));
+            let used = pass.fields_used().contains(&fields::FIELDS);
+            let needs = plan
+                .video
+                .as_ref()
+                .map(|video| EncoderNeeds::of(video).fields);
+            (
+                super::super::pass_spec::pass_spec(&pass)
+                    .video
+                    .and_then(|video| video.fields),
+                used,
+                needs,
+            )
+        };
+        assert_eq!(
+            spec_fields(&plan),
+            (
+                Some(Fields::Measure {
+                    duration_us: 1_331_500_000
+                }),
+                true,
+                Some(true)
+            )
+        );
+
+        let found = |class, treatment| FoundFields { class, treatment };
+        let telecine = found(
+            FieldsOutcome::HardTelecine,
+            FieldTreatment::InverseTelecine {
+                first_frame_us: 66_733,
+            },
+        );
+        for (kept, spec) in [
+            (
+                telecine,
+                (
+                    Some(Fields::InverseTelecine {
+                        first_frame_us: 66_733,
+                    }),
+                    true,
+                    Some(true),
+                ),
+            ),
+            (
+                found(FieldsOutcome::Mixed, FieldTreatment::Deinterlace),
+                (Some(Fields::Deinterlace), true, Some(true)),
+            ),
+            // Whole frames: later passes neither sample nor need the
+            // filters.
+            (
+                found(FieldsOutcome::Progressive, FieldTreatment::None),
+                (None, false, Some(false)),
+            ),
+        ] {
+            let mut plan = plan.clone();
+            let fields = plan.video.as_mut().and_then(|video| video.fields.as_mut());
+            assert!(fields.unwrap().keep_found(kept), "{kept:?}");
+            assert_eq!(spec_fields(&plan), spec, "{kept:?}");
+            // The plan stores the treatment by name.
+            let stored: TranscodePlan =
+                serde_json::from_value(serde_json::to_value(&plan).unwrap()).unwrap();
+            assert_eq!(stored, plan);
+        }
+
+        // The first found is kept; an unknown one is never kept, and one
+        // kept from a newer worker gives way.
+        let mut fields = PlannedFields {
+            duration_us: 1,
+            found: None,
+        };
+        let unknown = found(FieldsOutcome::Unknown, FieldTreatment::Unknown);
+        assert!(!fields.keep_found(unknown));
+        assert!(fields.keep_found(telecine));
+        assert!(!fields.keep_found(found(
+            FieldsOutcome::Interlaced,
+            FieldTreatment::Deinterlace
+        )));
+        assert_eq!(fields.found, Some(telecine));
+        fields.found = Some(unknown);
+        assert!(fields.treats());
+        assert_eq!(
+            super::super::pass_spec::field_treatment(fields),
+            Some(Fields::Measure { duration_us: 1 })
+        );
+        assert!(fields.keep_found(telecine));
+    }
+
+    /// Without a duration to place the samples by, an encode keeps the
+    /// rules of an encode that does not treat fields.
     #[test]
     fn an_encode_of_interlaced_pictures_is_refused_and_one_left_open_noted() {
         let encode = profile(

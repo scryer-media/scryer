@@ -11,6 +11,10 @@ pub mod download_identity;
 pub mod import_space;
 pub mod lists;
 pub mod newznab_categories;
+mod optical;
+mod optical_read_cause;
+pub use optical::*;
+pub use optical_read_cause::*;
 pub mod publish_time;
 pub mod title_naming;
 pub mod title_normalization;
@@ -4288,6 +4292,9 @@ pub enum ImportType {
     RenameIoFailed,
     RenameMove,
     RenameStalePlan,
+    /// The titles of a disc read from a worker's drive, each placed as its
+    /// own library file. No download is involved.
+    OpticalDisc,
 }
 
 impl ImportType {
@@ -4303,6 +4310,7 @@ impl ImportType {
             Self::RenameIoFailed => "rename_io_failed",
             Self::RenameMove => "rename_move",
             Self::RenameStalePlan => "rename_stale_plan",
+            Self::OpticalDisc => "optical_disc",
         }
     }
 
@@ -4318,6 +4326,7 @@ impl ImportType {
             "rename_io_failed" => Some(Self::RenameIoFailed),
             "rename_move" => Some(Self::RenameMove),
             "rename_stale_plan" => Some(Self::RenameStalePlan),
+            "optical_disc" => Some(Self::OpticalDisc),
             _ => None,
         }
     }

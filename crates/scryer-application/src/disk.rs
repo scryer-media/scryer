@@ -14,6 +14,9 @@ pub mod placement;
 pub(crate) use hash_store::MediaFileHashStore;
 
 pub(crate) use scryer_disk::CONTENT_SAMPLE_BYTES;
+#[doc(hidden)]
+#[cfg(windows)]
+pub use scryer_disk::drive_roots;
 #[cfg(test)]
 pub(crate) use scryer_disk::open_cache_bypassed;
 pub use scryer_disk::{
@@ -29,7 +32,6 @@ pub use scryer_disk::{
     BuiltFolderRemoval, LinkFolderPlan, LinkRead, LinkRemoval, LinkResolution, LinkSwap,
     LinkSwapNames, LinkSwapSettle, MissingPath, MissingPathPass, ResolvedLink, VolumeToken,
 };
-#[doc(hidden)]
 pub use scryer_disk::{CacheBypass, ReadBackHandle, ReadBackOpener};
 pub use scryer_disk::{
     Cancel, Check, ContentHasher, ContentHashes, ContentSample, Copied, CopyAdmission, CrcKind,

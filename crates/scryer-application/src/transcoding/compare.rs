@@ -350,7 +350,13 @@ fn ending_of(end: &TranscodePassEnd, both_halves: bool) -> Ending {
             reason: refusal::CONNECTION_LOST.to_string(),
             error_output: None,
         },
-        TranscodePassOutcome::MappedReadFailed | TranscodePassOutcome::Failed => Ending::Failed {
+        TranscodePassOutcome::MappedReadFailed
+        | TranscodePassOutcome::CopyLost(_)
+        | TranscodePassOutcome::TitleChanged
+        | TranscodePassOutcome::TitleNoRoom
+        | TranscodePassOutcome::TitleJoinFailed(_)
+        | TranscodePassOutcome::AudioPhase
+        | TranscodePassOutcome::Failed => Ending::Failed {
             reason: end.code.clone(),
             error_output: detail(),
         },
@@ -389,7 +395,10 @@ pub fn compare_spec(
     source_codec: CompareCodec,
 ) -> scryer_transcode_command::PassSpec {
     spec.kind = scryer_transcode_command::PassKind::Compare;
-    spec.source.seek_cs = seek_cs;
+    // A job's pass always carries its file source.
+    if let Some(source) = spec.source.as_mut() {
+        source.seek_cs = seek_cs;
+    }
     spec.tracks.clear();
     spec.attachments = false;
     spec.covers = false;

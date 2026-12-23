@@ -465,6 +465,10 @@ impl AppUseCase {
             "scripts-dir",
             &self.services.config.scripts_dir.to_string_lossy(),
         );
+        known.path(
+            "optical-keys-dir",
+            &self.services.config.optical_keys_dir.to_string_lossy(),
+        );
         if let Some(secret) = &self.services.config.smg_registration_secret {
             known.secret(secret);
         }
@@ -527,6 +531,7 @@ impl AppUseCase {
             .recent_parked_jobs(MAX_DIAGNOSTICS_PARKED_JOBS)
             .await?;
         let latest = self.transcode_worker_metrics().latest();
+        let schedules = self.transcode_worker_schedules().await?;
         let ids = listed
             .workers
             .iter()
@@ -538,6 +543,7 @@ impl AppUseCase {
             .iter()
             .map(|view| {
                 let worker = &view.worker;
+                let schedule = schedules.of(&worker.id);
                 json!({
                     "worker": worker.id,
                     "status": format!("{:?}", view.status),
@@ -546,7 +552,11 @@ impl AppUseCase {
                     "connected": view.connected,
                     "parked_jobs": view.parked_jobs,
                     "dispatch_refusal_reason": view.dispatch_refusal_reason(),
-                    "problems": view.problems.iter().map(|problem| problem.code).collect::<Vec<_>>(),
+                    "schedule_mode": schedule.schedule.mode().code(),
+                    "allowed_now": schedule.allowance.allowed,
+                    "blocked_by": schedule.allowance.blocked_by.map(|block| format!("{block:?}")),
+                    "allowance_changes_at": schedule.allowance.changes_at,
+                    "problems": view.problems.iter().map(|problem| problem.code.code()).collect::<Vec<_>>(),
                     "worker_version": worker.worker_version,
                     "protocol_version": worker.protocol_version,
                     "protocol_min_version": worker.protocol_min_version,

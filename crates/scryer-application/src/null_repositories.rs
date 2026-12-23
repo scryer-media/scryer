@@ -3730,6 +3730,14 @@ impl JobRunRepository for NullJobRunRepository {
         Ok(Vec::new())
     }
 
+    async fn count_undismissed_failed_job_runs(
+        &self,
+        _job_keys: &[JobKey],
+        _actor_user_id: Option<&str>,
+    ) -> AppResult<u64> {
+        Ok(0)
+    }
+
     async fn dismiss_failed_job_runs(
         &self,
         _run_ids: &[String],

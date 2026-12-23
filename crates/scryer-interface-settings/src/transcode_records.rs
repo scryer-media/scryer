@@ -6,8 +6,8 @@ use scryer_application::transcoding::jobs::plan::{
     PassPreset, PassRate, PlannedBitDepth, PlannedQuality, TranscodePass,
 };
 use scryer_application::transcoding::record::{
-    ArgumentsOrigin, EncoderInput, FfmpegDistribution, HdrOutcome, PresetSource, ProfileSnapshot,
-    RecordChoices, RecordExecutor, ToolIdentity, TranscodeRecord,
+    ArgumentsOrigin, EncoderInput, FfmpegDistribution, FieldsOutcome, HdrOutcome, PresetSource,
+    ProfileSnapshot, RecordChoices, RecordExecutor, ToolIdentity, TranscodeRecord,
 };
 use scryer_application::transcoding::tuning::{TuningChange, TuningSkip};
 use scryer_interface_media::types::Long;
@@ -188,6 +188,40 @@ impl From<HdrOutcome> for TranscodeRecordHdr {
     }
 }
 
+/// What the worker's samples of the source's pictures found, and so what
+/// the encode did with its fields.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "TranscodeRecordFields")]
+pub enum TranscodeRecordFields {
+    /// Whole frames: nothing was done.
+    Progressive,
+    /// Film flagged for 3:2 pulldown: decoded at film rate, nothing done.
+    SoftTelecine,
+    /// Film with the pulldown in its pictures: inverse telecined to film
+    /// rate.
+    HardTelecine,
+    /// Interlaced video: deinterlaced at field rate.
+    Interlaced,
+    /// Telecined film and interlaced video, or too little to tell:
+    /// deinterlaced at field rate.
+    Mixed,
+    /// A class this version does not know.
+    Unknown,
+}
+
+impl From<FieldsOutcome> for TranscodeRecordFields {
+    fn from(value: FieldsOutcome) -> Self {
+        match value {
+            FieldsOutcome::Progressive => Self::Progressive,
+            FieldsOutcome::SoftTelecine => Self::SoftTelecine,
+            FieldsOutcome::HardTelecine => Self::HardTelecine,
+            FieldsOutcome::Interlaced => Self::Interlaced,
+            FieldsOutcome::Mixed => Self::Mixed,
+            FieldsOutcome::Unknown => Self::Unknown,
+        }
+    }
+}
+
 /// The depth an encode writes.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(name = "TranscodeRecordBitDepth")]
@@ -316,6 +350,10 @@ pub struct TranscodeRecordChoicesPayload {
     preset_source: Option<TranscodeRecordPresetSource>,
     /// What became of the source's HDR.
     hdr: Option<TranscodeRecordHdr>,
+    /// What the worker found the source's pictures to be when it sampled
+    /// them, and so what the encode did with its fields; null when it did
+    /// not sample them.
+    fields: Option<TranscodeRecordFields>,
     /// The depth the encode writes.
     bit_depth: Option<TranscodeRecordBitDepth>,
     /// The source's depth, when the analysis read it.
@@ -358,6 +396,7 @@ impl From<RecordChoices> for TranscodeRecordChoicesPayload {
             preset: value.preset.map(preset_words),
             preset_source: value.preset_source.map(Into::into),
             hdr: value.hdr.map(Into::into),
+            fields: value.fields.map(Into::into),
             bit_depth: value.bit_depth.map(Into::into),
             source_bit_depth: value.source_bit_depth.map(i32::from),
             notices: value.notices.into_iter().map(Into::into).collect(),

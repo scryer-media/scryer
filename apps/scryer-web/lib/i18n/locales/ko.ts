@@ -121,25 +121,34 @@ const ko: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "API 키 소유자가 더 이상 존재하지 않습니다.",
   "error.reason.API_KEY_VALUE_INVALID": "API 키가 올바르지 않습니다.",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "API 키에는 보유한 권한만 부여할 수 있습니다.",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "API 키는 사용자나 권한을 관리할 수 없습니다.",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "이 API 키에 선택한 라이브러리가 존재하지 않습니다.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "API 키에는 보유한 권한만 부여할 수 있습니다.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "API 키는 사용자나 권한을 관리할 수 없습니다.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "이 API 키에 선택한 라이브러리가 존재하지 않습니다.",
   "error.reason.API_KEY_NOT_FOUND": "이 ID의 활성 API 키가 없습니다.",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "이 API 키에는 이 작업 권한이 부여되지 않았습니다.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "이 API 키에는 이 작업 권한이 부여되지 않았습니다.",
   "apiKeys.permissions.selectEverything": "모두 부여",
-  "apiKeys.permissions.description": "키는 여기서 부여한 작업 중 사용자 본인도 할 수 있는 작업만 할 수 있습니다. 키는 사용자나 권한을 관리할 수 없습니다.",
+  "apiKeys.permissions.description":
+    "키는 여기서 부여한 작업 중 사용자 본인도 할 수 있는 작업만 할 수 있습니다. 키는 사용자나 권한을 관리할 수 없습니다.",
   "apiKeys.permissions.mcpAccess": "MCP 허용",
-  "apiKeys.permissions.mcpAccessDescription": "AI 어시스턴트가 Scryer의 MCP 엔드포인트를 통해 이 키를 사용할 수 있게 합니다.",
+  "apiKeys.permissions.mcpAccessDescription":
+    "AI 어시스턴트가 Scryer의 MCP 엔드포인트를 통해 이 키를 사용할 수 있게 합니다.",
   "apiKeys.permissions.chooseSome": "이 API 키에 권한을 하나 이상 선택하세요.",
-  "apiKeys.permissions.unableToSave": "이 API 키의 접근 권한을 저장할 수 없습니다.",
+  "apiKeys.permissions.unableToSave":
+    "이 API 키의 접근 권한을 저장할 수 없습니다.",
   "apiKeys.permissions.fullAccess": "전체 접근",
   "apiKeys.permissions.limited": "제한됨",
   "apiKeys.permissions.mcp": "MCP",
   "apiKeys.permissions.editAccess": "접근 권한 편집",
   "apiKeys.permissions.editTitle": "API 키 접근 권한",
-  "apiKeys.permissions.editDescription": "“{{label}}”이(가) 할 수 있는 작업을 선택하세요.",
+  "apiKeys.permissions.editDescription":
+    "“{{label}}”이(가) 할 수 있는 작업을 선택하세요.",
   "apiKeys.permissions.limitKey": "이 키를 선택한 권한으로 제한",
-  "apiKeys.permissions.limitKeyDescription": "제한된 키에는 다시 전체 접근 권한을 줄 수 없습니다.",
+  "apiKeys.permissions.limitKeyDescription":
+    "제한된 키에는 다시 전체 접근 권한을 줄 수 없습니다.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "애플리케이션 업데이트 알림을 사용할 수 없습니다.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -4335,6 +4344,26 @@ const ko: LocaleDictionary = {
     "신뢰할 수 있는 프록시 설정을 저장할 수 없습니다.",
   "mediaInfo.discIntactImport":
     "디스크 이미지는 하나의 파일로 가져옵니다. 에피소드로 쓰려면 각 디스크 타이틀을 명시적으로 매핑하세요.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "디스크의 명령이 이 타이틀의 재생 내용을 정하므로 내용을 알 수 없습니다.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "이 타이틀의 파트가 디스크에 나열된 순서대로 연결되어 있지 않아 재생 순서를 알 수 없습니다.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "이 타이틀은 이미 지나간 파트로 되돌아가므로 재생 순서를 알 수 없습니다.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "이 타이틀의 마지막 파트가 타이틀 안으로 다시 연결되어 끝이 분명하지 않습니다.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "이 타이틀에는 여러 파트와 여러 카메라 앵글이 있어 재생 순서를 알 수 없습니다.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "이 타이틀의 파트마다 트랙이나 자막 색상이 달라 하나의 타이틀로 읽을 수 없습니다.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "이 타이틀은 정지 화면에서 멈추거나 순서대로 재생되지 않습니다.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "디스크의 명령에 따라 이 타이틀의 재생 내용이 달라질 수 있습니다.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "이 타이틀의 카메라 앵글이 서로 섞여 기록되어 있어 구분할 수 없습니다.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "이 타이틀의 일부가 정지 화면에서 멈추거나 디스크의 명령을 실행합니다.",
   "mediaInfo.discReviewRequired": "디스크 분석 검토 필요",
   "mediaInfo.discImportMovie": "영화 가져오기",
   "mediaInfo.discSkip": "건너뛰기(할당 안 함)",
@@ -4346,8 +4375,10 @@ const ko: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "자동 가져오기가 이 디스크를 보류했습니다: {{reason}}",
   "mediaInfo.discFolderAutomatic": "자동 선택",
-  "mediaInfo.discFolderMoreTitles":
-    "디스크의 타이틀 {{count}}개 중 영화 본편이 될 만큼 긴 것은 {{shown}}개입니다. 나머지는 표시되지 않습니다.",
+  "mediaInfo.discFolderListedTitles":
+    "디스크의 타이틀 {{total}}개 중 영화 본편이 될 만큼 긴 것은 {{count}}개입니다. 나머지는 표시되지 않습니다.",
+  "mediaInfo.discFolderListedTitles.one":
+    "디스크의 타이틀 {{total}}개 중 영화 본편이 될 만큼 긴 것은 {{count}}개입니다. 나머지는 표시되지 않습니다.",
   "mediaInfo.discFolderTitleFacts":
     "챕터 {{chapters}} · 클립 {{clips}} · 앵글 {{angles}}",
   "mediaInfo.discFolderAudio": "오디오: {{tracks}}",
@@ -4883,6 +4914,21 @@ const ko: LocaleDictionary = {
   "dashboard.recycleBinWindow": "앞으로 72시간",
   "dashboard.recycleBinDueNow": "지금 삭제",
   "dashboard.recycleBinDueIn": "{{hours}}시간 후",
+  "dashboard.panel.transcodingDescription":
+    "트랜스코딩 중인 파일, 대기 중이거나 실패한 수, 온라인 워커 수를 표시합니다.",
+  "dashboard.transcodingEmpty":
+    "트랜스코딩 중이거나 대기 중인 항목이 없습니다.",
+  "dashboard.transcodingOff": "트랜스코딩이 꺼져 있습니다.",
+  "dashboard.transcodingWorkers": "온라인 워커: {{total}}개 중 {{online}}개",
+  "dashboard.moreRows": "외 {{count}}개",
+  "dashboard.discReading": "디스크 읽기",
+  "dashboard.panel.discReadingDescription":
+    "읽고 가져오는 중인 디스크, 조치가 필요한 디스크, 검사를 기다리는 디스크를 표시합니다.",
+  "dashboard.discReadingEmpty": "읽거나 가져오는 중인 디스크가 없습니다.",
+  "dashboard.discReadingMore": "더 많은 가져오기는 광 디스크에 있습니다.",
+  "dashboard.discReadingWaiting": "검사 대기 중",
+  "dashboard.discReadingStart": "가져오기 시작",
+  "dashboard.discReadingInsert": "디스크를 다시 넣으세요",
   "dashboard.lifecycleUpcoming": "예정된 수명 주기 작업",
   "dashboard.panel.lifecycleUpcomingDescription":
     "활성화된 수명 주기 규칙이 곧 실행할 작업이며 가까운 순으로 표시됩니다. 서로 다른 작업을 따라가려면 여러 번 추가하세요.",
@@ -7716,12 +7762,14 @@ const ko: LocaleDictionary = {
     "Scryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "인코딩이 계속 실패했습니다: 중지하라고 지시했지만 ffmpeg가 멈추지 않았습니다. 종료될 때까지 작업자는 다른 인코딩을 받지 않습니다.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "인코딩이 계속 실패했습니다: 소스 화면이 인터레이스인지 확인하는 샘플링이 제시간에 끝나지 않았습니다.",
   "transcoding.job.reason.sourceInterlaced":
-    "소스 영상이 인터레이스이고 트랜스코딩은 아직 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
+    "소스 영상이 인터레이스입니다. 전문가 프로필의 인코딩이나 길이를 알 수 없는 소스의 인코딩은 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "소스 영상이 인터레이스({{order}})이고 트랜스코딩은 아직 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
+    "소스 영상이 인터레이스({{order}})입니다. 전문가 프로필의 인코딩이나 길이를 알 수 없는 소스의 인코딩은 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "소스 영상이 인터레이스입니다: 읽은 픽처 {{pictures}}개 중 {{interlaced}}개가 인터레이스입니다. 트랜스코딩은 아직 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
+    "소스 영상이 인터레이스입니다: 읽은 픽처 {{pictures}}개 중 {{interlaced}}개가 인터레이스입니다. 전문가 프로필의 인코딩이나 길이를 알 수 없는 소스의 인코딩은 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
   "transcoding.job.reason.sourceScanUnknown":
     "분석에서 소스 영상의 픽처를 읽지 않아 인터레이스인지 판단할 수 없습니다. 파일을 다시 분석하면 판단할 수 있습니다.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -7745,7 +7793,7 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "트랜스코딩으로 이 파일의 컨테이너를 읽을 수 없습니다.",
   "transcoding.job.reason.nothingToChange":
-    "리먹스 프로필이며 Blu-ray 디스크만 복사합니다. 미디어 파일은 그대로 둡니다.",
+    "리먹스 프로필이며 Blu-ray 또는 DVD 디스크만 복사합니다. 미디어 파일은 그대로 둡니다.",
   "transcoding.job.reason.expertEncoderUnknown":
     "전문가 비디오 인수에 트랜스코딩이 실행하는 인코더가 지정되어 있지 않습니다. -c:v로 AV1 또는 HEVC 인코더를 지정하세요.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -7824,6 +7872,14 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "앞선 작업을 기다리는 중입니다.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "담당 워커가 다시 연결되기를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForDisc":
+    "디스크가 드라이브에 다시 넣어지기를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "디스크 사본이 있는 워커를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "디스크 사본이 있는 워커에 여유 공간이 생기기를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "시도가 실패한 뒤 디스크를 다시 읽기를 기다리는 중입니다.",
   "transcoding.job.reason.notWorthEncoding":
     "트랜스코딩 결과가 원본보다 작지 않아 라이브러리에 추가하지 않았습니다.",
   "transcoding.job.reason.outputRejected":
@@ -7882,10 +7938,20 @@ const ko: LocaleDictionary = {
     "디스크 본편의 한 부분에 나머지와 같은 트랙이 없어 영화 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
   "transcoding.job.reason.discSourceChanged":
     "작업을 대기열에 넣은 뒤 디스크의 비디오 파일이 바뀌어 영화 파일을 만들지 않았습니다. 가져오기는 검토를 위해 보류되었습니다.",
+  "transcoding.job.reason.discCopyGone":
+    "워커에 디스크 사본이 더 이상 없어 파일을 만들지 못했습니다. 디스크를 다시 읽으세요.",
+  "transcoding.job.reason.discTitleChanged":
+    "인코딩하는 동안 워커에 있는 타이틀 파일이 바뀌어 파일을 만들지 못했습니다. 가져오기를 다시 시도하세요.",
+  "transcoding.job.reason.discCopyDamaged":
+    "워커에 있는 디스크 사본이 손상되어 파일을 만들지 못했습니다. 디스크를 다시 읽으세요.",
   "transcoding.job.reason.discAppendFailed":
     "디스크 본편의 한 부분을 영화 파일에 추가하지 못했습니다. 디스크는 그대로 두었습니다.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "디스크 본편의 Dolby Vision을 영화 파일로 옮기지 못했습니다. 레이어를 합치지 못했거나 트랜스코딩 프로필이 오디오만 변환합니다. 영화 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "DVD 타이틀의 일부에 영상이 없어 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "DVD 타이틀의 오디오 트랙이 영상 파일에 하나도 없어 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "이 파일의 Dolby Vision은 이 인코딩으로 옮길 수 없습니다. HEVC의 Dolby Vision 프로필 7과 8은 AV1이나 HEVC로 옮길 수 있고, 프로필 5는 HEVC로만 옮길 수 있습니다. HDR은 유지하고 Dolby Vision은 버리는 트랜스코딩 프로필을 선택하세요.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
@@ -7898,6 +7964,10 @@ const ko: LocaleDictionary = {
     "소스가 HDR이지만 분석 결과에 PQ인지 HLG인지 나와 있지 않아 SDR로 변환할 수 없습니다.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265는 HDR10 마스터링 디스플레이 정보가 있을 때만 이 파일의 Dolby Vision을 쓸 수 있는데, 소스에는 없습니다. 원본은 그대로 두었습니다. 이 타이틀에는 HDR은 유지하고 Dolby Vision은 버리는 트랜스코딩 프로필이나 AV1로 인코딩하는 프로필을 선택하세요.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg가 소스의 시작 지점으로 탐색하지 못해 출력이 잘못된 시점에서 시작될 뻔했습니다.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "ffmpeg의 소스 탐색이 두 번 모두 요청한 시점보다 뒤에 도달해 프레임이 요청한 것과 달랐을 것입니다.",
   "transcoding.job.reason.guardDolbyVision":
     "인코더가 Dolby Vision을 쓸 수 없습니다: SVT-AV1, libaom, x265만 10비트로 쓸 수 있습니다.",
   "transcoding.job.phase.encoding": "인코딩 중",
@@ -10265,7 +10335,7 @@ const ko: LocaleDictionary = {
   "setup.addMediaFolder": "폴더 추가",
   "setup.removeMediaFolder": "폴더 제거",
   "setup.mediaPathsNoneChosen":
-    "선택한 폴더가 없으므로 이 라이브러리는 기존 폴더를 유지합니다.",
+    "선택한 폴더가 없으므로 이 라이브러리는 그대로 유지됩니다.",
   "setup.mediaPathNotReachable": "아직 접근할 수 없음",
   "setup.mediaPathsNotReachableWarning":
     "일부 미디어 경로에 아직 접근할 수 없습니다. 저장되었으며 나중에 설정에서 변경할 수 있습니다.",
@@ -10289,6 +10359,7 @@ const ko: LocaleDictionary = {
   "setup.summaryMediaPaths": "미디어 경로",
   "setup.summaryDownloadClient": "다운로드 클라이언트",
   "setup.summaryIndexer": "인덱서",
+  "setup.summarySkipped": "건너뜀",
   "setup.next": "다음",
   "setup.back": "뒤로",
   "setup.finish": "설정 완료",
@@ -15248,7 +15319,7 @@ const ko: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "이 디스크의 긴 타이틀은 모두 정지 화면에서 멈추거나 입력을 기다립니다.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "이 디스크는 Blu-ray가 아닙니다. Blu-ray 디스크만 영화 파일로 변환할 수 있습니다.",
+    "이 디스크는 Blu-ray도 DVD도 아닙니다. Blu-ray와 DVD 디스크만 영화 파일로 변환할 수 있습니다.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "디스크를 영화 파일로 만드는 중입니다. 완료되면 가져오기가 계속됩니다.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -15427,6 +15498,11 @@ const ko: LocaleDictionary = {
   "transcoding.localWorker.heading": "이 컴퓨터의 워커",
   "transcoding.localWorker.notStarted": "아직 시작되지 않음",
   "transcoding.localWorker.restartingAt": "{{time}}에 다시 시작합니다.",
+  "transcoding.localWorker.restart": "워커 다시 시작",
+  "transcoding.localWorker.restartStarted": "워커를 다시 시작하는 중입니다.",
+  "transcoding.localWorker.restartConfirmTitle": "워커를 다시 시작할까요?",
+  "transcoding.localWorker.restartConfirm":
+    "작업을 처리하는 중입니다. 작업은 대기열로 돌아가 처음부터 다시 시작됩니다.",
   "transcoding.localWorker.exit.ended": "중지되었습니다.",
   "transcoding.localWorker.exit.usage":
     "중지되었습니다: Scryer가 시작할 때 준 인수를 거부했습니다.",
@@ -15440,6 +15516,8 @@ const ko: LocaleDictionary = {
     "오류 후 중지되었습니다. 자세한 내용은 Scryer 로그에 있습니다.",
   "transcoding.localWorker.exit.killed":
     "갑자기 종료되었습니다. 자세한 내용은 Scryer 로그에 있습니다.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "연결에서 제시간에 응답하지 않아 Scryer가 중지했습니다.",
   "transcoding.localWorker.exit.startFailed":
     "시작할 수 없습니다. 자세한 내용은 Scryer 로그에 있습니다.",
   "transcoding.managedFfmpeg.title": "Scryer ffmpeg",
@@ -15517,6 +15595,64 @@ const ko: LocaleDictionary = {
     "Scryer ffmpeg {{version}}을(를) 다운로드했지만 Scryer에 필요한 것보다 오래된 버전으로 보고되어 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer ffmpeg를 설치할 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
+  "transcoding.managedWorker.heading":
+    "트랜스코딩 워커",
+  "transcoding.managedWorker.install":
+    "워커 {{version}} 설치",
+  "transcoding.managedWorker.installStarted":
+    "트랜스코딩 워커를 백그라운드에서 설치하는 중입니다.",
+  "transcoding.managedWorker.updateStarted":
+    "트랜스코딩 워커를 백그라운드에서 업데이트하는 중입니다.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "트랜스코딩 워커의 새 릴리스가 게시되면 설치합니다. 새 워커가 검증될 때까지 설치된 워커를 계속 사용합니다.",
+  "transcoding.managedWorker.binaryMissing":
+    "이 릴리스의 워커가 없습니다. 이 컴퓨터에서 다시 트랜스코딩하려면 다시 설치하세요.",
+  "transcoding.managedWorker.waiting":
+    "이 컴퓨터의 트랜스코딩 작업은 워커가 설치될 때까지 대기합니다.",
+  "transcoding.managedWorker.unavailable":
+    "이 플랫폼용 트랜스코딩 워커 빌드는 제공되지 않습니다.",
+  "transcoding.managedWorker.outdated":
+    "워커 {{installed}}은(는) 이 버전의 Scryer에 필요한 {{required}}보다 오래되어 시작되지 않습니다. 이 컴퓨터에서 트랜스코딩하려면 {{required}}을(를) 설치하세요.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "트랜스코딩 워커가 설치되어 있지 않습니다.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "이 컴퓨터에서의 트랜스코딩이 꺼져 있어 다시 시작할 워커가 없습니다.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer에 트랜스코딩용 작업 폴더가 없어 이 컴퓨터의 워커를 실행할 수 없습니다.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "트랜스코딩 워커의 설치 또는 업데이트가 이미 진행 중입니다.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "트랜스코딩 워커가 이미 설치되어 있습니다. 변경하려면 업데이트를 사용하세요.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "트랜스코딩 워커의 더 새로운 릴리스가 알려져 있지 않습니다.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "트랜스코딩 워커 릴리스를 다운로드할 수 없습니다. 나중에 다시 시도하세요.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "트랜스코딩 워커 릴리스의 서명을 검증할 수 없어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer가 트랜스코딩 워커 릴리스의 매니페스트를 읽을 수 없어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "다운로드한 트랜스코딩 워커 아카이브가 릴리스와 일치하지 않아 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "트랜스코딩 워커 아카이브에 안전하지 않은 항목이 있어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "트랜스코딩 워커 아카이브의 프로그램이 릴리스와 일치하지 않아 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "트랜스코딩 워커를 이 컴퓨터에 저장할 수 없습니다.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "이 Scryer 빌드는 트랜스코딩 워커 릴리스를 검증할 수 없어 설치하지 않습니다.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "이 트랜스코딩 워커 빌드에는 glibc {{required}} 이상이 필요하지만 이 컴퓨터에는 glibc {{host}}가 있어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "트랜스코딩 워커를 설치할 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "트랜스코딩 워커 {{version}}을(를) 다운로드했지만 실행되지 않아 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "트랜스코딩 워커 {{version}}을(를) 다운로드했지만 실행되지 않아 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "트랜스코딩 워커 {{version}}을(를) 다운로드했지만 다른 버전을 보고하여 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "트랜스코딩 워커 {{version}}을(를) 다운로드했지만 다른 버전을 보고하여 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
   "transcoding.settings.addWindow": "시간대 추가",
   "transcoding.settings.allowedAlways": "지금 트랜스코딩을 실행할 수 있습니다.",
   "transcoding.settings.allowedUntil":
@@ -15535,7 +15671,7 @@ const ko: LocaleDictionary = {
   "transcoding.settings.saved": "트랜스코딩 설정을 저장했습니다.",
   "transcoding.settings.schedule": "일정",
   "transcoding.settings.scheduleHelp":
-    "트랜스코딩은 이 인스턴스의 현지 시간 기준으로 이 시간대 안에서만 실행됩니다.",
+    "트랜스코딩은 이 인스턴스의 현지 시간 기준으로 이 시간대 안에서만 실행됩니다. 워커마다 자체 일정을 지정할 수 있습니다.",
   "transcoding.settings.windowEnd": "종료",
   "transcoding.settings.windowHelp":
     "종료가 시작보다 늦지 않은 시간대는 자정을 넘어 이어집니다. 시작과 종료가 같으면 시작부터 꼬박 24시간입니다.",
@@ -15571,12 +15707,12 @@ const ko: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "비디오, 오디오 또는 둘 다 다시 인코딩합니다.",
   "transcoding.profile.kindHelp.REMUX":
-    "Blu-ray 디스크를 MKV 파일 하나로 복사합니다. 다시 인코딩하지 않으며 다른 파일은 그대로 둡니다.",
+    "Blu-ray 또는 DVD 디스크를 MKV 파일 하나로 복사합니다. 다시 인코딩하지 않으며 다른 파일은 그대로 둡니다.",
   "transcoding.profile.videoOffHelp": "끄면 비디오를 그대로 복사합니다.",
   "transcoding.profile.audioOffHelp":
     "끄면 모든 오디오 트랙을 그대로 복사합니다.",
   "transcoding.profile.appliesTo": "적용 대상",
-  "transcoding.profile.blurayDiscs": "Blu-ray 디스크",
+  "transcoding.profile.blurayDiscs": "Blu-ray 또는 DVD 디스크",
   "transcoding.profile.remuxDiscs": "MKV 하나로 복사",
   "transcoding.profile.otherFiles": "그 밖의 모든 파일",
   "transcoding.profile.otherFilesLeft": "그대로 둠",
@@ -15722,6 +15858,17 @@ const ko: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR 유지, 마스터링 메타데이터 없음",
   "transcoding.record.hdr.TONE_MAPPED": "HDR을 SDR로 변환함",
+  "transcoding.record.fields": "인터레이스",
+  "transcoding.record.fields.PROGRESSIVE": "프로그레시브, 그대로 유지",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "풀다운 플래그가 있는 필름, 그대로 유지",
+  "transcoding.record.fields.HARD_TELECINE":
+    "텔레시네된 필름, 필름 프레임 속도로 역텔레시네",
+  "transcoding.record.fields.INTERLACED":
+    "인터레이스, 필드 속도로 디인터레이스",
+  "transcoding.record.fields.MIXED":
+    "혼합 또는 불확실, 필드 속도로 디인터레이스",
+  "transcoding.record.fields.UNKNOWN": "이 버전에서 알 수 없음",
   "transcoding.record.bitDepth.SOURCE": "원본과 동일",
   "transcoding.record.sourceBitDepth": "원본 비트 심도",
   "transcoding.record.bits": "{{count}}비트",
@@ -15972,6 +16119,8 @@ const ko: LocaleDictionary = {
     "시간대 {{window}}의 시작 또는 종료 시간이 올바르지 않습니다.",
   "transcoding.refusal.windowWithoutDays":
     "시간대 {{window}}에 선택된 요일이 없습니다.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "여기서는 워커의 자체 시간대만 설정할 수 있습니다.",
   "transcoding.refusal.workerAlreadyRevoked": "이 워커는 이미 해지되었습니다.",
   "transcoding.refusal.workerLimitReached":
     "워커는 최대 {{max}}개까지 등록할 수 있습니다.",
@@ -15994,6 +16143,8 @@ const ko: LocaleDictionary = {
     "워커의 시계가 Scryer의 시계와 연결이 허용하는 범위보다 더 차이 납니다.",
   "transcoding.health.sourceGuardUnavailable":
     "워커가 ffmpeg의 소스 파일 읽기를 보호할 수 없어 작업을 받지 않습니다.",
+  "transcoding.health.probing":
+    "워커가 시작 중이며 작업 폴더와 ffmpeg를 아직 테스트하고 있습니다. 테스트가 끝나면 작업을 받습니다.",
   "transcoding.health.ffmpegTooOld":
     "워커의 ffmpeg {{release}}은(는) Scryer가 사용하는 가장 오래된 버전인 {{minimum}}보다 오래되어 작업을 받지 않습니다.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16016,8 +16167,14 @@ const ko: LocaleDictionary = {
   "transcoding.workers.holdsJob": "작업을 보유 중",
   "transcoding.workers.tokenExpires": "토큰 만료: {{time}}",
   "transcoding.workers.lastSeen": "마지막 확인: {{time}}",
+  "transcoding.workers.lastSeenLabel": "마지막 확인",
+  "transcoding.workers.linkProtocol": "연결 프로토콜",
+  "transcoding.workers.health": "상태",
+  "transcoding.workers.healthOk": "보고된 문제 없음",
+  "transcoding.workers.lastExit": "마지막 중지",
   "transcoding.workers.busy": "인코딩 중",
   "transcoding.workers.idle": "대기 중",
+  "transcoding.workers.startingUp": "시작 중",
   "transcoding.workers.takesNoJobs": "작업을 받지 않음",
   "transcoding.workers.rename": "이름 바꾸기",
   "transcoding.workers.revoke": "해지",
@@ -16042,6 +16199,7 @@ const ko: LocaleDictionary = {
   "transcoding.workers.memory": "메모리",
   "transcoding.workers.scratch": "작업 공간",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 중 {{free}} 여유",
+  "transcoding.workers.scratchKept": "디스크 읽기에서 {{kept}} 보관 중",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "찾을 수 없음",
   "transcoding.workers.ffmpegNoRelease": "버전 번호 없음",
@@ -16228,6 +16386,8 @@ const ko: LocaleDictionary = {
     "워커가 이 Scryer가 지원하지 않는 연결 버전을 사용합니다. 맞는 scryer-transcode-worker를 설치하세요.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "워커와의 연결 핸드셰이크에 실패했습니다.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "워커가 연결에서 제시간에 응답하지 않았습니다.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer가 이 워커를 실행하고 있지 않습니다.",
   "transcoding.refusal.sshWorkerStreamsMissing":
@@ -16280,6 +16440,16 @@ const ko: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer의 경로",
   "transcoding.mappings.hostPath": "이 컴퓨터의 경로",
   "transcoding.mappings.path": "경로",
+  "transcoding.workerSchedule.title": "{{name}}의 일정",
+  "transcoding.workerSchedule.help":
+    "이 워커가 인코딩을 실행할 수 있는 시간입니다. 트랜스코딩을 일시 중지하면 여전히 모든 워커가 멈추며, 디스크 읽기는 언제든 실행됩니다.",
+  "transcoding.workerSchedule.followInstance": "인스턴스 일정 따르기",
+  "transcoding.workerSchedule.ownWindows": "자체 시간대",
+  "transcoding.workerSchedule.always": "항상 허용",
+  "transcoding.workerSchedule.noWindows":
+    "아직 시간대가 없습니다. 하나 이상 추가하세요.",
+  "transcoding.workerSchedule.outside": "지금은 일정 밖입니다",
+  "transcoding.workerSchedule.outsideUntil": "{{time}}까지 일정 밖입니다",
   "transcoding.threads.open": "CPU 스레드",
   "transcoding.threads.openCount": "CPU 스레드: {{count}}",
   "transcoding.threads.title": "{{name}}의 CPU 스레드",
@@ -16374,28 +16544,35 @@ const ko: LocaleDictionary = {
   "subtitleMissing.totalCount": "자막이 없는 파일: {{count}}",
   "subtitleMissing.searchSelected": "선택 항목 검색 ({{count}})",
   "subtitleMissing.searchAll": "모두 검색",
-  "subtitleMissing.searchAllHint": "이 목록의 처음 1000개 파일을 백그라운드에서 검색합니다.",
+  "subtitleMissing.searchAllHint":
+    "이 목록의 처음 1000개 파일을 백그라운드에서 검색합니다.",
   "subtitleMissing.selectPage": "이 페이지의 모든 파일 선택",
   "subtitleMissing.selectFile": "{{name}} 선택",
   "subtitleMissing.columnFile": "파일",
   "subtitleMissing.columnMissing": "누락된 언어",
   "subtitleMissing.stateSearchDue": "검색 예정",
-  "subtitleMissing.stateNothingFound": "아직 찾지 못했습니다. 다음 검색: {{time}}",
-  "subtitleMissing.selectionInvalid": "이 목록에서 1개에서 1000개 사이의 파일을 선택하세요.",
+  "subtitleMissing.stateNothingFound":
+    "아직 찾지 못했습니다. 다음 검색: {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "이 목록에서 1개에서 1000개 사이의 파일을 선택하세요.",
   "subtitleMissing.alreadyRunning": "자막 검색 배치가 이미 실행 중입니다.",
   "subtitle.titleProfileHeading": "자막 프로필",
   "subtitle.titleProfileHelp": "이 타이틀에 대해 검색하는 자막 언어입니다.",
   "subtitle.titleProfileFromLibrary": "라이브러리 프로필",
   "subtitle.titleProfileFromLibraryNamed": "라이브러리 프로필 ({{name}})",
   "subtitle.titleProfileSaveFailed": "자막 프로필을 변경하지 못했습니다.",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "이 목록은 오래되었습니다. 다시 불러오세요.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "이 목록은 오래되었습니다. 다시 불러오세요.",
   "settings.sub.upgradeEnabled": "완전히 일치하지 않는 자막 업그레이드",
-  "settings.sub.upgradeEnabledHelp": "Scryer가 완전 일치 없이 선택한 자막에 대해 12시간마다 더 나은 자막을 다시 검색하고, 확실히 더 나은 자막으로만 교체합니다. 이전 파일은 휴지통으로 이동하며, 휴지통이 꺼져 있으면 아무것도 교체하지 않습니다. 직접 선택하거나 가져오거나 편집한 자막은 절대 건드리지 않습니다.",
+  "settings.sub.upgradeEnabledHelp":
+    "Scryer가 완전 일치 없이 선택한 자막에 대해 12시간마다 더 나은 자막을 다시 검색하고, 확실히 더 나은 자막으로만 교체합니다. 이전 파일은 휴지통으로 이동하며, 휴지통이 꺼져 있으면 아무것도 교체하지 않습니다. 직접 선택하거나 가져오거나 편집한 자막은 절대 건드리지 않습니다.",
   "settings.sub.upgradeWindowDays": "업그레이드 검색 기간 (일)",
   "settings.recycleBinReasonSubtitleUpgrade": "자막 업그레이드",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "자막 업그레이드 기간은 1일에서 30일 사이여야 합니다.",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "자막 업그레이드 기간은 1일에서 30일 사이여야 합니다.",
   "subtitle.tools.upload": "자막 업로드",
-  "subtitle.tools.uploadHint": "자막은 Scryer의 자막 이름으로 동영상 옆에 저장됩니다. 기존 자막은 절대 바뀌지 않습니다.",
+  "subtitle.tools.uploadHint":
+    "자막은 Scryer의 자막 이름으로 동영상 옆에 저장됩니다. 기존 자막은 절대 바뀌지 않습니다.",
   "subtitle.tools.file": "자막 파일",
   "subtitle.tools.language": "언어 코드",
   "subtitle.tools.uploaded": "자막을 업로드했습니다.",
@@ -16404,7 +16581,8 @@ const ko: LocaleDictionary = {
   "subtitle.tools.shift": "이동",
   "subtitle.tools.resync": "다시 동기화",
   "subtitle.tools.offsetMs": "오프셋(밀리초)",
-  "subtitle.tools.previewOnly": "미리 보기만 합니다. 디스크의 파일은 바뀌지 않습니다.",
+  "subtitle.tools.previewOnly":
+    "미리 보기만 합니다. 디스크의 파일은 바뀌지 않습니다.",
   "subtitle.tools.runPreview": "미리 보기",
   "subtitle.tools.truncated": "자막의 앞부분만 표시됩니다.",
   "subtitle.tools.shiftedCues": "이동한 대사: {{count}}",
@@ -16417,24 +16595,34 @@ const ko: LocaleDictionary = {
   "subtitle.tools.skip.alreadyInSync": "자막이 이미 동기화되어 있습니다.",
   "subtitle.tools.skip.offsetTooLarge": "찾은 오프셋이 허용 최대값보다 큽니다.",
   "subtitle.tools.skip.audioUnreadable": "오디오 트랙을 읽을 수 없습니다.",
-  "subtitle.tools.skip.formatUnsupported": "동기화 엔진이 이 자막 형식을 읽을 수 없습니다.",
-  "subtitle.tools.skip.pluginMissing": "자막 동기화 플러그인이 설치되지 않았거나 너무 오래되었습니다.",
+  "subtitle.tools.skip.formatUnsupported":
+    "동기화 엔진이 이 자막 형식을 읽을 수 없습니다.",
+  "subtitle.tools.skip.pluginMissing":
+    "자막 동기화 플러그인이 설치되지 않았거나 너무 오래되었습니다.",
   "subtitle.tools.skip.noMatch": "신뢰할 수 있는 정렬을 찾지 못했습니다.",
   "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "자막을 찾을 수 없습니다.",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "업로드한 파일이 비어 있습니다.",
-  "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "업로드한 파일을 읽을 수 없습니다.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "업로드한 파일을 읽을 수 없습니다.",
   "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "자막이 8MiB보다 큽니다.",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "SRT, ASS, SSA 또는 WebVTT 자막을 업로드하세요.",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "이 파일에는 이 언어와 플래그의 자막이 이미 있습니다.",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "SRT, WebVTT, ASS, SSA 자막만 이동할 수 있습니다.",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "이동은 어느 방향이든 최대 10시간입니다.",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "이 참조는 이 자막에 사용할 수 없습니다.",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "언어가 있는 오디오 트랙을 선택하세요.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "SRT, ASS, SSA 또는 WebVTT 자막을 업로드하세요.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "이 파일에는 이 언어와 플래그의 자막이 이미 있습니다.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "SRT, WebVTT, ASS, SSA 자막만 이동할 수 있습니다.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "이동은 어느 방향이든 최대 10시간입니다.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "이 참조는 이 자막에 사용할 수 없습니다.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "언어가 있는 오디오 트랙을 선택하세요.",
   "settings.sub.cleanDownloaded": "다운로드하거나 업로드한 자막 정리",
   "settings.sub.cleanDownloadedHelp": "다운로드하거나 업로드한 SRT 자막을 저장하기 전에 해당 언어용으로 설치된 정리 플러그인의 규칙으로 처리합니다. 이미 디스크에 있는 자막은 변경되지 않습니다.",
   "subtitle.generated": "생성됨",
   "subtitle.generate.title": "이미지 자막으로 자막 만들기",
-  "subtitle.generate.hint": "PGS 또는 VobSub 자막을 읽고 인식된 텍스트를 동영상 옆에 저장합니다. 기존 파일은 절대 대체되지 않습니다.",
+  "subtitle.generate.hint":
+    "PGS 또는 VobSub 자막을 읽고 인식된 텍스트를 동영상 옆에 저장합니다. 기존 파일은 절대 대체되지 않습니다.",
   "subtitle.generate.none": "이 파일에는 이미지 자막이 없습니다.",
   "subtitle.generate.source": "이미지 자막",
   "subtitle.generate.start": "시작",
@@ -16443,32 +16631,55 @@ const ko: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "트랙",
   "subtitle.generate.kindSup": "SUP 파일",
   "subtitle.generate.kindIdxSub": "IDX/SUB 파일",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "해당 이미지 자막은 이 파일에서 사용할 수 없습니다.",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "이 이미지 자막 트랙은 읽을 수 없는 방식으로 저장되어 있습니다.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "이미지 자막을 읽을 수 없습니다.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "이미지 자막에 인식할 텍스트가 없습니다.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "이미지 자막이 너무 커서 처리할 수 없습니다.",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "이 트랙을 읽으려면 허용된 것보다 더 많은 동영상을 읽어야 합니다.",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "이 이미지 자막에서 이 언어의 자막을 만들 수 있는 플러그인이 설치되어 있지 않습니다.",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "이 파일의 자막을 이미 만들고 있습니다.",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "이 파일에는 이 언어와 플래그의 자막이 이미 있습니다.",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "생성된 자막을 기록할 수 없습니다.",
-  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "자막 언어를 선택하세요.",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "플러그인의 인식 데이터를 다운로드할 수 없습니다.",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "플러그인 설명자에 잘못된 리소스가 선언되어 있습니다.",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "자막을 다시 동기화하려면 자막 동기화 플러그인을 설치하세요.",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "내장 트랙이 다시 동기화할 때 읽는 동영상 범위를 넘어갑니다. 대신 오디오 트랙이나 외부 자막을 선택하세요.",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "자막을 저장할 수 없습니다. 다시 시도하세요.",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "해당 이미지 자막은 이 파일에서 사용할 수 없습니다.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "이 이미지 자막 트랙은 읽을 수 없는 방식으로 저장되어 있습니다.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "이미지 자막을 읽을 수 없습니다.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "이미지 자막에 인식할 텍스트가 없습니다.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "이미지 자막이 너무 커서 처리할 수 없습니다.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "이 트랙을 읽으려면 허용된 것보다 더 많은 동영상을 읽어야 합니다.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "이 이미지 자막에서 이 언어의 자막을 만들 수 있는 플러그인이 설치되어 있지 않습니다.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "이 파일의 자막을 이미 만들고 있습니다.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "이 파일에는 이 언어와 플래그의 자막이 이미 있습니다.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "생성된 자막을 기록할 수 없습니다.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "자막 언어를 선택하세요.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "플러그인의 인식 데이터를 다운로드할 수 없습니다.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "플러그인 설명자에 잘못된 리소스가 선언되어 있습니다.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "자막을 다시 동기화하려면 자막 동기화 플러그인을 설치하세요.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "내장 트랙이 다시 동기화할 때 읽는 동영상 범위를 넘어갑니다. 대신 오디오 트랙이나 외부 자막을 선택하세요.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "자막을 저장할 수 없습니다. 다시 시도하세요.",
   "subtitle.tools.apply": "적용",
-  "subtitle.tools.applyConfirm": "현재 자막 파일은 휴지통으로 이동하고 이 버전이 같은 이름으로 그 자리를 대신합니다.",
-  "subtitle.tools.applied": "자막이 변경되었습니다. 이전 파일은 휴지통에 있습니다.",
+  "subtitle.tools.applyConfirm":
+    "현재 자막 파일은 휴지통으로 이동하고 이 버전이 같은 이름으로 그 자리를 대신합니다.",
+  "subtitle.tools.applied":
+    "자막이 변경되었습니다. 이전 파일은 휴지통에 있습니다.",
   "settings.recycleBinReasonSubtitleAdjusted": "자막 이동 또는 재동기화",
-  "error.reason.SUBTITLES_APPLY_BUSY": "다른 자막 작업이 이 파일을 처리 중입니다. 잠시 후 다시 시도하세요.",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "휴지통이 꺼져 있거나 파일을 받을 수 없어 이전 자막을 보관할 수 없습니다. 아무것도 변경되지 않았습니다.",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "변경을 적용하는 동안 자막 파일이 바뀌었습니다. 아무것도 교체되지 않았습니다. 다시 미리 보세요.",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "다른 자막 작업이 이 파일을 처리 중입니다. 잠시 후 다시 시도하세요.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "휴지통이 꺼져 있거나 파일을 받을 수 없어 이전 자막을 보관할 수 없습니다. 아무것도 변경되지 않았습니다.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "변경을 적용하는 동안 자막 파일이 바뀌었습니다. 아무것도 교체되지 않았습니다. 다시 미리 보세요.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "자막이 전혀 바뀌지 않습니다.",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "동기화 엔진이 새 타이밍을 찾지 못해 적용할 것이 없습니다.",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "결과가 더 이상 미리 보기와 같지 않습니다. 적용하기 전에 다시 미리 보기하세요.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "동기화 엔진이 새 타이밍을 찾지 못해 적용할 것이 없습니다.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "결과가 더 이상 미리 보기와 같지 않습니다. 적용하기 전에 다시 미리 보기하세요.",
   "settings.groups.title": "그룹",
   "settings.groups.description":
     "그룹은 구성원 자신의 계정 권한에 더해 권한을 부여합니다. 그룹은 접근 권한을 추가하기만 합니다.",
@@ -16537,26 +16748,33 @@ const ko: LocaleDictionary = {
   "sso.startingGroups": "새 계정의 그룹",
   "sso.requireSecondFactor": "Scryer 2단계 인증도 요구",
   "sso.caCertificate": "공급자 CA 인증서(PEM, 선택 사항)",
-  "sso.backChannelNote": "공급자의 백채널 로그아웃 URL을 /auth/oidc/backchannel-logout으로 설정하면 그곳에서 로그아웃할 때 Scryer 세션도 종료됩니다. API 키에는 영향이 없습니다.",
+  "sso.backChannelNote":
+    "공급자의 백채널 로그아웃 URL을 /auth/oidc/backchannel-logout으로 설정하면 그곳에서 로그아웃할 때 Scryer 세션도 종료됩니다. API 키에는 영향이 없습니다.",
   "sso.test": "테스트",
   "sso.testPassed": "공급자의 검색 문서와 키를 불러왔습니다.",
   "sso.testFailed": "공급자를 확인할 수 없습니다.",
   "sso.saved": "통합 인증을 저장했습니다.",
   "sso.delete": "공급자 제거",
-  "sso.deleteConfirm": "통합 인증 공급자를 제거할까요? 이것으로만 로그인하는 사람은 다른 로그인 방법이 필요합니다.",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "대신 인증 앱이나 패스키로 확인하세요.",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "로그인을 시작한 브라우저에서 마치세요.",
+  "sso.deleteConfirm":
+    "통합 인증 공급자를 제거할까요? 이것으로만 로그인하는 사람은 다른 로그인 방법이 필요합니다.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "대신 인증 앱이나 패스키로 확인하세요.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "로그인을 시작한 브라우저에서 마치세요.",
   "sso.issuerChangeTitle": "발급자를 변경할까요?",
-  "sso.issuerChangeConfirm": "새 발급자는 다른 사람들입니다. 모든 통합 인증 연결과 공급자가 부여한 모든 그룹 멤버십이 제거됩니다.",
+  "sso.issuerChangeConfirm":
+    "새 발급자는 다른 사람들입니다. 모든 통합 인증 연결과 공급자가 부여한 모든 그룹 멤버십이 제거됩니다.",
   "sso.linkedAccountCount": "통합 인증을 잃는 사람: {{count}}",
   "sso.mappings": "그룹 매핑",
-  "sso.mappingsHint": "각 공급자 그룹은 Scryer 그룹을 부여합니다. 새 매핑은 각 사용자의 다음 로그인부터 적용됩니다. 매핑을 제거하면 그 매핑이 준 접근 권한만 사라지며, 수동으로 준 접근 권한은 바뀌지 않습니다.",
+  "sso.mappingsHint":
+    "각 공급자 그룹은 Scryer 그룹을 부여합니다. 새 매핑은 각 사용자의 다음 로그인부터 적용됩니다. 매핑을 제거하면 그 매핑이 준 접근 권한만 사라지며, 수동으로 준 접근 권한은 바뀌지 않습니다.",
   "sso.mappingProviderGroup": "공급자 그룹",
   "sso.mappingGroup": "Scryer 그룹",
   "sso.signInWith": "{{name}}(으)로 로그인",
   "sso.signInFailed": "통합 인증을 완료하지 못했습니다. 다시 시도하세요.",
   "sso.claimTitle": "계정 연결",
-  "sso.claimDescription": "{{name}}(으)로 로그인해 기존 Scryer 계정에 연결하세요. 이 링크는 한 번만 사용할 수 있습니다.",
+  "sso.claimDescription":
+    "{{name}}(으)로 로그인해 기존 Scryer 계정에 연결하세요. 이 링크는 한 번만 사용할 수 있습니다.",
   "sso.confirmWith": "{{name}}(으)로 확인",
   "sso.linkWith": "{{name}} 연결",
   "sso.linkFailed": "연결을 시작할 수 없습니다.",
@@ -16564,27 +16782,46 @@ const ko: LocaleDictionary = {
   "sso.claimLinkCreate": "통합 인증 링크 만들기",
   "sso.claimLinkFailed": "링크를 만들 수 없습니다.",
   "sso.claimLinkCopied": "링크를 복사했습니다.",
-  "sso.claimLinkHint": "이 일회용 링크를 해당 사용자에게 보내세요. 다음 통합 인증 로그인이 이 계정에 연결됩니다.",
-  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "통합 인증이 설정되지 않았습니다.",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "통합 인증에는 공개 URL이 필요합니다. 설정 → 일반에서 설정하세요.",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "공급자 이름을 100자 이하로 입력하세요.",
+  "sso.claimLinkHint":
+    "이 일회용 링크를 해당 사용자에게 보내세요. 다음 통합 인증 로그인이 이 계정에 연결됩니다.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
+    "통합 인증이 설정되지 않았습니다.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "통합 인증에는 공개 URL이 필요합니다. 설정 → 일반에서 설정하세요.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "공급자 이름을 100자 이하로 입력하세요.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "클라이언트 시크릿을 입력하세요.",
-  "error.reason.OIDC_REQUIRED_GROUP_INVALID": "필수 그룹 이름이 올바르지 않습니다.",
-  "error.reason.OIDC_GROUP_MAPPING_INVALID": "이 그룹 매핑이 올바르지 않습니다.",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "로그인이 너무 오래 걸렸거나 다른 브라우저에서 시작되었습니다. 다시 시도하세요.",
-  "error.reason.OIDC_SIGN_IN_BUSY": "진행 중인 로그인이 너무 많습니다. 잠시 후 다시 시도하세요.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "필수 그룹 이름이 올바르지 않습니다.",
+  "error.reason.OIDC_GROUP_MAPPING_INVALID":
+    "이 그룹 매핑이 올바르지 않습니다.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "로그인이 너무 오래 걸렸거나 다른 브라우저에서 시작되었습니다. 다시 시도하세요.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "진행 중인 로그인이 너무 많습니다. 잠시 후 다시 시도하세요.",
   "error.reason.OIDC_RETURN_PATH_INVALID": "돌아갈 페이지가 올바르지 않습니다.",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "이 로그인에 연결된 Scryer 계정이 없습니다. 관리자에게 링크를 요청하세요.",
-  "error.reason.OIDC_ACCOUNT_DISABLED": "이 Scryer 계정은 로그인할 수 없습니다.",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "공급자 계정이 Scryer 로그인이 허용된 그룹에 속해 있지 않습니다.",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "공급자 계정이 속한 그룹이 너무 많아 Scryer가 읽을 수 없습니다.",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "이 링크는 만료되었거나 이미 사용되었습니다. 새 링크를 요청하세요.",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "이 공급자 계정은 이미 다른 Scryer 계정에 연결되어 있습니다.",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "이 Scryer 계정은 이미 공급자 계정에 연결되어 있습니다.",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "이 Scryer 계정에 연결된 공급자 계정으로 확인하세요.",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "공급자가 로그인 시각을 알려 주지 않아 확인할 수 없습니다.",
-  "error.reason.OIDC_CODE_INVALID": "이 로그인이 만료되었습니다. 다시 로그인하세요.",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "확인에 사용하기 전에 프로필에서 공급자 계정을 연결하세요.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "이 로그인에 연결된 Scryer 계정이 없습니다. 관리자에게 링크를 요청하세요.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "이 Scryer 계정은 로그인할 수 없습니다.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "공급자 계정이 Scryer 로그인이 허용된 그룹에 속해 있지 않습니다.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "공급자 계정이 속한 그룹이 너무 많아 Scryer가 읽을 수 없습니다.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "이 링크는 만료되었거나 이미 사용되었습니다. 새 링크를 요청하세요.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "이 공급자 계정은 이미 다른 Scryer 계정에 연결되어 있습니다.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "이 Scryer 계정은 이미 공급자 계정에 연결되어 있습니다.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "이 Scryer 계정에 연결된 공급자 계정으로 확인하세요.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "공급자가 로그인 시각을 알려 주지 않아 확인할 수 없습니다.",
+  "error.reason.OIDC_CODE_INVALID":
+    "이 로그인이 만료되었습니다. 다시 로그인하세요.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "확인에 사용하기 전에 프로필에서 공급자 계정을 연결하세요.",
   "settings.sub.ocrTitle": "이미지 자막 OCR",
   "settings.sub.ocrEnabled": "이미지 자막으로 텍스트 자막 만들기",
   "settings.sub.ocrEnabledHelp": "파일에 원하는 언어의 PGS 또는 VobSub 자막이 있으면, 제공자를 검색하는 대신 설치된 OCR 플러그인이 이를 읽고 텍스트를 동영상 옆에 저장합니다. 새 파일과 업그레이드된 파일은 바로 읽고, 이미 라이브러리에 있는 파일은 야간 실행을 기다립니다.",
@@ -16644,6 +16881,698 @@ const ko: LocaleDictionary = {
   "pending.phase.scheduled": "예약됨",
   "label.scrollRight": "오른쪽으로 스크롤",
   "label.scrollLeft": "왼쪽으로 스크롤",
+  "transcoding.tab.optical": "광 디스크",
+  "activity.optical": "광 디스크",
+  "optical.settings.title": "광 디스크",
+  "optical.settings.help":
+    "트랜스코딩 워커의 드라이브에 있는 Blu-ray 및 DVD 디스크에서 영화와 에피소드를 가져옵니다.",
+  "optical.settings.needsPermission":
+    "시스템 설정을 관리하는 관리자만 광 디스크 설정을 변경할 수 있습니다.",
+  "optical.settings.saved": "광 디스크 설정을 저장했습니다.",
+  "optical.settings.enabled": "광 디스크에서 가져오기",
+  "optical.settings.enabledHelp":
+    "꺼져 있는 동안에는 드라이브가 표시되지 않고 디스크를 읽을 수 없습니다.",
+  "optical.settings.autoFallback": "MakeMKV로 대체",
+  "optical.settings.autoFallbackHelp":
+    "FreeMKV가 디스크를 읽지 못하면 MakeMKV 등록이 있는 워커가 스스로 MakeMKV를 시도합니다.",
+  "optical.settings.ejectAfterRead": "읽은 후 꺼내기",
+  "optical.settings.ejectAfterReadHelp":
+    "디스크를 성공적으로 읽으면 트레이를 엽니다.",
+  "optical.workerDrives": "광 드라이브",
+  "optical.driveNumber": "드라이브 {{number}}",
+  "optical.inspecting": "검사 중…",
+  "optical.noDrives": "연결된 광 드라이브가 없습니다.",
+  "optical.noDrivesHelp":
+    "광 디스크에서 가져오기가 켜져 있고 드라이브가 있는 워커가 연결되면 여기에 드라이브가 표시됩니다.",
+  "optical.driveState.EMPTY": "디스크 없음",
+  "optical.driveState.LOADING": "디스크 로드 중",
+  "optical.driveState.READY": "디스크 준비됨",
+  "optical.driveState.READING": "읽는 중",
+  "optical.driveState.PERMISSION_DENIED": "드라이브에 접근할 수 없음",
+  "optical.driveState.UNAVAILABLE": "응답 없음",
+  "optical.driveState.FAULTED": "드라이브 오류",
+  "optical.driveState.UNKNOWN": "알 수 없음",
+  "optical.discFormat.UNKNOWN": "기타 형식",
+  "optical.refusal.disabled": "광 디스크에서 가져오기가 꺼져 있습니다.",
+  "optical.refusal.driveNotFound":
+    "해당 드라이브는 더 이상 연결되어 있지 않습니다.",
+  "optical.refusal.driveBusy": "드라이브가 디스크를 읽는 중입니다.",
+  "optical.refusal.drivePermissionDenied":
+    "워커가 광 드라이브에 접근할 수 없습니다.",
+  "optical.refusal.discChanged":
+    "드라이브의 디스크가 바뀌었습니다. 다시 검사하세요.",
+  "optical.refusal.discRemoved": "드라이브가 비어 있습니다.",
+  "optical.refusal.anotherDisc":
+    "드라이브에 다른 디스크가 있습니다. 이 가져오기가 읽던 디스크를 다시 넣으세요.",
+  "optical.refusal.discUnreadable": "디스크를 읽을 수 없습니다.",
+  "optical.refusal.discFormatUnsupported": "지원하지 않는 디스크 형식입니다.",
+  "optical.refusal.navigationTooLarge":
+    "디스크의 탐색 파일이 너무 커서 읽을 수 없습니다.",
+  "optical.refusal.readerUnavailable":
+    "워커에서 사용할 수 있는 디스크 리더가 없습니다.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV가 이 디스크의 암호를 해독할 수 없습니다. 등록된 MakeMKV로 읽거나, Blu-ray인 경우 FreeMKV에 키 파일을 제공하세요.",
+  "optical.refusal.readerRegistrationRequired":
+    "이 디스크를 읽으려면 MakeMKV에 등록 키가 필요합니다.",
+  "optical.refusal.readerCannotOpen": "리더가 디스크를 열지 못했습니다.",
+  "optical.refusal.readerFailed": "리더가 오류로 중지되었습니다.",
+  "optical.refusal.workerScratchInsufficient":
+    "워커에 디스크를 읽을 여유 공간이 부족합니다.",
+  "optical.refusal.scratchInsufficient":
+    "Scryer에 디스크를 받을 여유 공간이 부족합니다.",
+  "optical.refusal.workerDisconnected": "워커 연결이 끊어졌습니다.",
+  "optical.refusal.workerBusy":
+    "워커가 다른 작업을 처리하느라 거부했습니다. 다시 시도하세요.",
+  "optical.refusal.readIncomplete":
+    "디스크 전체를 읽기 전에 읽기가 끝났습니다.",
+  "optical.refusal.uploadFailed":
+    "워커에서 Scryer로 복사하지 못했습니다. 다시 시도하세요.",
+  "optical.refusal.readerStalled":
+    "디스크 리더가 더 이상 진행하지 못했습니다. 필요하면 디스크를 닦은 뒤 다시 시도하세요.",
+  "optical.refusal.workerFailed":
+    "드라이브의 워커에서 내부 오류가 발생했습니다. 다시 시도하세요.",
+  "optical.refusal.workerRefused":
+    "드라이브의 워커가 자체 문제로 거부했습니다. 워커를 확인한 뒤 다시 시도하세요.",
+  "optical.refusal.uploadVerificationFailed":
+    "워커에서 받은 사본이 검증에 실패했습니다.",
+  "optical.refusal.selectionStale":
+    "디스크의 타이틀이 바뀌었습니다. 선택을 다시 확인하세요.",
+  "optical.refusal.selectionTooLarge": "선택한 타이틀이 너무 많습니다.",
+  "optical.refusal.copyExpired": "이 디스크의 사본이 만료되었습니다.",
+  "optical.refusal.previewUnavailable":
+    "지금은 미리 보기를 만들 수 있는 워커가 없습니다. 잠시 후 다시 시도하세요.",
+  "optical.refusal.previewLimit":
+    "실행 중인 미리 보기가 너무 많습니다. 잠시 후 다시 시도하세요.",
+  "optical.refusal.settingInvalid":
+    "경로가 너무 길거나 제어 문자가 포함되어 있습니다.",
+  "optical.discFormat.BLU_RAY": "Blu-ray",
+  "optical.discFormat.UHD": "UHD Blu-ray",
+  "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut":
+    "워커가 디스크의 탐색 파일을 제시간에 읽지 못했습니다.",
+  "optical.refusal.importNotFound":
+    "이 디스크 가져오기가 더 이상 존재하지 않습니다.",
+  "optical.refusal.importNotReady":
+    "디스크가 아직 검사되지 않았거나 읽기가 이미 시작되었습니다.",
+  "optical.refusal.importEnded": "이 디스크 가져오기는 이미 끝났습니다.",
+  "optical.refusal.cursorInvalid": "목록이 바뀌었습니다. 다시 불러오세요.",
+  "optical.refusal.ejectFailed": "드라이브 트레이를 열 수 없습니다.",
+  "optical.refusal.workerDisabled":
+    "이 워커에서는 디스크 읽기가 꺼져 있습니다.",
+  "optical.refusal.keyFileNameInvalid":
+    "키 파일에 일반 파일 이름을 지정하세요.",
+  "optical.refusal.makemkvKeyInvalid":
+    "MakeMKV 등록 키가 아닙니다. 전체가 복사되었는지 확인하세요.",
+  "optical.refusal.keyFileEmpty": "키 파일이 비어 있습니다.",
+  "optical.refusal.keyFileTooLarge": "키 파일은 최대 256MiB까지 가능합니다.",
+  "optical.refusal.keyFileLimit":
+    "Scryer는 키 파일을 최대 16개까지 보관합니다. 먼저 하나를 제거하세요.",
+  "optical.refusal.keyFileNotFound":
+    "해당 키 파일은 더 이상 보관되지 않습니다.",
+  "optical.refusal.keyFileUploadBusy":
+    "다른 키 파일을 업로드하는 중입니다. 완료된 후 다시 시도하세요.",
+  "optical.refusal.menuPictureNotFound":
+    "디스크 메뉴에 해당 이미지가 없습니다.",
+  "optical.refusal.previewNotFound": "가져오기에 해당 미리 보기가 없습니다.",
+  "optical.refusal.previewCannotBeRemade":
+    "이 미리 보기는 다시 만들 수 없습니다. 디스크의 사본이 더 이상 보관되어 있지 않습니다.",
+  "optical.refusal.previewTimedOut":
+    "미리 보기가 제시간에 만들어지지 않았습니다.",
+  "optical.refusal.previewTicketInvalid":
+    "이 클립을 더 이상 열 수 없습니다. 다시 여세요.",
+  "optical.refusal.previewTicketExpired":
+    "이 클립에 대한 접근이 만료되었습니다. 다시 여세요.",
+  "optical.refusal.menuTimedOut": "메뉴를 제시간에 그리지 못했습니다.",
+  "optical.drive.import": "가져오기",
+  "optical.drive.viewImport": "가져오기 보기",
+  "optical.drive.viewTitleImport": "이 타이틀의 가져오기 보기",
+  "optical.drive.eject": "꺼내기",
+  "optical.ejected": "드라이브 트레이가 열렸습니다.",
+  "optical.importCancelled": "디스크 가져오기가 취소되었습니다.",
+  "optical.imports.title": "디스크 가져오기",
+  "optical.imports.empty": "아직 디스크 가져오기가 없습니다.",
+  "optical.importView.title": "디스크 가져오기",
+  "optical.discImport.action": "디스크에서 가져오기",
+  "optical.discImport.chooseDrive": "디스크가 들어 있는 드라이브를 선택하세요.",
+  "optical.discImport.noReadyDrive":
+    "읽을 준비가 된 디스크가 있는 드라이브가 없습니다.",
+  "optical.discImport.titleHeading": "디스크 가져오기",
+  "optical.discImport.chooseTitle":
+    "이 디스크를 가져올 라이브러리 타이틀을 선택하세요.",
+  "optical.discImport.titlePlaceholder": "라이브러리 검색",
+  "optical.menu.pending":
+    "메뉴 파일이 디스크에서 복사되는 대로 디스크 메뉴가 표시됩니다.",
+  "optical.menu.fetchingAhead": "디스크에서 메뉴를 가져오는 중…",
+  "optical.menu.aheadNoRegistration":
+    "메뉴는 복사 중에 표시됩니다. 워커의 MakeMKV가 등록되어 있으면 복사 전에 표시될 수 있습니다.",
+  "optical.menu.aheadLibraryMissing":
+    "메뉴는 복사 중에 표시됩니다. 워커에 MakeMKV 라이브러리가 설치되어 있지 않습니다.",
+  "optical.menu.drawing": "디스크 메뉴를 그리는 중…",
+  "optical.menu.restNotDrawn":
+    "메뉴의 나머지 부분은 제시간에 그리지 못했습니다.",
+  "optical.menu.language": "메뉴 언어: {{language}}",
+  "optical.menu.java":
+    "이 디스크의 메뉴는 Java 메뉴라서 읽을 수 없습니다. 재생 순서, 챕터 프레임, 클립은 계속 사용할 수 있습니다.",
+  "optical.menu.none": "이 디스크에는 메뉴가 없습니다.",
+  "optical.menu.unreadable":
+    "디스크 메뉴를 읽지 못했습니다. 재생 순서, 챕터 프레임, 클립은 계속 사용할 수 있습니다.",
+  "optical.menu.page": "{{count}}페이지 중 {{number}}페이지",
+  "optical.menu.buttonLabel": "버튼 {{number}}: {{action}}",
+  "optical.menu.opensPage": "메뉴 페이지 {{number}} 열기",
+  "optical.menu.heading": "디스크 메뉴",
+  "optical.menu.hint":
+    "버튼을 선택하면 그 버튼이 재생하는 타이틀이 선택됩니다. 아무것도 선택하지 않는 버튼은 표시되지만 동작하지 않습니다.",
+  "optical.menu.selectsTitle": "{{title}} 선택",
+  "optical.menu.selectsTitleChapter": "{{title}}, 챕터 {{chapter}}부터 선택",
+  "optical.menu.playAll":
+    "타이틀 {{count}}개를 차례로 재생하며 아무것도 선택하지 않습니다",
+  "optical.menu.playAllAs":
+    "{{title}}(으)로 모두 재생하며 아무것도 선택하지 않습니다",
+  "optical.menu.titleNotOffered": "가져오기 대상이 아닌 타이틀을 재생합니다",
+  "optical.menu.selectsNothing": "이 디스크에서 아무것도 선택하지 않습니다",
+  "optical.preview.showFrames": "챕터 프레임 보기",
+  "optical.preview.show": "미리 보기",
+  "optical.preview.hide": "미리 보기 숨기기",
+  "optical.preview.notReadYet":
+    "디스크를 읽고 나면 미리 보기를 사용할 수 있습니다.",
+  "optical.preview.titleNotCopiedYet":
+    "이 타이틀이 디스크에서 복사되면 미리 보기를 사용할 수 있습니다.",
+  "optical.preview.readFailed":
+    "디스크를 읽지 못해 미리 보기를 만들 사본이 없습니다.",
+  "optical.preview.selectedTitlesOnly":
+    "미리 보기에는 디스크 전체의 사본이 필요합니다. 이 가져오기는 선택한 타이틀만 복사합니다.",
+  "optical.preview.discOnWorker":
+    "미리 보기에는 Scryer에 있는 디스크 사본이 필요합니다. 이 디스크는 읽은 워커에 남습니다.",
+  "optical.preview.waiting": "미리 보기를 만드는 워커를 기다리는 중…",
+  "optical.preview.running": "미리 보기를 만드는 중…",
+  "optical.preview.failed": "미리 보기를 만들 수 없습니다.",
+  "optical.preview.remake": "다시 만들기",
+  "optical.preview.gone": "이 미리 보기는 더 이상 보관되지 않습니다.",
+  "optical.preview.readIncomplete":
+    "이 미리 보기를 만들 수 없습니다. 디스크 사본에 필요한 파일이 없습니다.",
+  "optical.preview.sheet": "프레임, 시트 {{number}}",
+  "optical.status.inspecting": "검사 중",
+  "optical.status.inspectionFailed": "검사 실패",
+  "optical.status.inspected": "검사 완료",
+  "optical.status.queued": "대기 중",
+  "optical.status.reading": "읽는 중",
+  "optical.status.heldForDisc": "디스크 대기 중",
+  "optical.status.waitingForWorker": "워커 대기 중",
+  "optical.status.readFailed": "읽기 실패",
+  "optical.status.readPaused": "일시 중지됨",
+  "optical.status.awaitingSelection": "타이틀 선택",
+  "optical.status.importing": "가져오는 중",
+  "optical.status.titleFailed": "타이틀 하나가 실패함",
+  "optical.status.completed": "완료",
+  "optical.status.cancelled": "취소됨",
+  "optical.status.expired": "만료됨",
+  "optical.status.failed": "실패",
+  "optical.status.attentionUnknown": "이 가져오기는 확인이 필요합니다.",
+  "optical.progress.needsYou": "조치 필요",
+  "optical.progress.starting": "워커에서 디스크 읽기를 시작하는 중",
+  "optical.progress.workerReadOf": "워커에서 디스크 읽는 중: {{total}} 중 {{read}}",
+  "optical.progress.copyOf": "Scryer로 복사 중: {{total}} 중 {{received}}",
+  "optical.progress.copySoFar": "Scryer로 복사 중: 지금까지 {{received}}",
+  "optical.progress.resuming":
+    "이전 읽기를 이어서 진행 중: {{total}} 중 {{received}} 이미 수신됨",
+  "optical.action.view": "보기",
+  "optical.action.review": "검토",
+  "optical.action.tryMakemkv": "MakeMKV 시도",
+  "optical.reader.freemkv": "FreeMKV",
+  "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV는 실행될 때 네트워크를 통해 제작사에 연결하며, Scryer는 이를 끌 수 없습니다.",
+  "optical.copy.heading": "디스크에서 복사할 항목",
+  "optical.copy.settingHelp":
+    "가져오기에서 다르게 선택하지 않으면 사용됩니다. 타이틀별로 읽을 수 없는 디스크는 전체를 복사합니다.",
+  "optical.copy.wholeDisc": "디스크 전체",
+  "optical.copy.wholeDiscHelp":
+    "디스크의 모든 내용을 복사합니다. 읽는 동안은 물론 나중에 디스크 없이도 타이틀을 선택할 수 있습니다.",
+  "optical.place.worker":
+    "디스크는 읽은 워커에 남습니다. 그 워커가 타이틀을 만들어 타이틀만 Scryer로 보냅니다.",
+  "optical.place.profileEncodes":
+    "디스크를 읽는 워커가 품질 프로필로 타이틀을 인코딩할 수 없어 디스크 전체를 Scryer로 보냅니다.",
+  "optical.place.discFormat": "DVD이므로 디스크 전체를 Scryer로 보냅니다.",
+  "optical.place.titlesNotChosen":
+    "읽기 전에 선택한 타이틀이 없으므로 디스크 전체를 Scryer로 보냅니다.",
+  "optical.place.workerTooOld":
+    "이 워커 버전은 자체 사본에서 타이틀을 만들 수 없으므로 디스크 전체를 Scryer로 보냅니다.",
+  "optical.place.workerCannotCopy":
+    "워커가 타이틀을 복사할 수 없으므로 디스크 전체를 Scryer로 보냅니다.",
+  "optical.place.alreadyStarted":
+    "이전 읽기에서 이미 일부를 보냈으므로 디스크 전체를 Scryer로 보냅니다.",
+  "optical.copy.selectedTitles": "선택한 타이틀만(MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "읽기 전에 타이틀을 선택합니다. 디스크 메뉴, 이미지, 클립에는 디스크 전체가 필요하며, 나중에 타이틀을 추가하려면 디스크가 다시 필요합니다.",
+  "optical.copy.chosenBanner":
+    "선택한 타이틀만 읽습니다. 나중에 다른 타이틀을 추가하려면 디스크가 다시 필요합니다.",
+  "optical.copy.scan": "타이틀 목록 가져오기",
+  "optical.copy.scanIntro":
+    "먼저 MakeMKV가 이 디스크에서 읽을 수 있는 타이틀을 나열합니다. 디스크를 열어야 하므로 1분 정도 걸립니다.",
+  "optical.copy.scanning": "MakeMKV가 디스크의 타이틀을 나열하는 중…",
+  "optical.copy.scanFailed": "타이틀을 나열하지 못했습니다: {{reason}}",
+  "optical.copy.notOffered": "단독으로 읽을 수 없는 타이틀",
+  "optical.copy.notOfferedHelp":
+    "이 타이틀을 가져오려면 디스크 전체를 복사하세요. MakeMKV가 하나의 긴 타이틀로만 제공하는 에피소드 등이 해당됩니다.",
+  "optical.copy.noneOffered":
+    "이 디스크에는 단독으로 읽을 수 있는 타이틀이 없습니다. 가져오려면 디스크 전체를 선택하세요.",
+  "optical.reader.ready": "{{reader}} 준비됨",
+  "optical.reader.missingExecutable": "{{reader}}: 설치되지 않음",
+  "optical.reader.missingKeys": "{{reader}}: 키 파일 없음",
+  "optical.reader.missingRegistration": "{{reader}}: 등록 없음",
+  "optical.import.disc": "디스크",
+  "optical.import.unlabelled": "레이블 없는 디스크",
+  "optical.import.noTitle": "아직 선택한 타이틀이 없음",
+  "optical.import.copyKeptUntil": "{{date}}까지 사본 보관",
+  "optical.film.target": "가져올 대상",
+  "optical.film.qualityProfile": "품질 프로필: {{profile}}",
+  "optical.film.readBanner":
+    "디스크를 읽는 동안에도 타이틀을 선택할 수 있습니다. 읽기가 끝나고 선택을 확정하면 가져오기가 시작됩니다.",
+  "optical.film.readDone": "디스크를 읽었습니다.",
+  "optical.film.chooseTitle":
+    "이 디스크에서 영화인 타이틀을 선택하세요. 그 타이틀만 가져옵니다.",
+  "optical.mapping.discTitle": "디스크 타이틀",
+  "optical.mapping.episodes": "에피소드",
+  "optical.mapping.overlap": "다른 타이틀에도 있는 에피소드",
+  "optical.split.chaptersOf": "{{title}}, 챕터 {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, 챕터 {{chapters}}",
+  "optical.split.open": "챕터로 나누기",
+  "optical.split.heading": "{{title}}을(를) 챕터로 나누기",
+  "optical.split.intro":
+    "에피소드가 시작되는 챕터를 모두 선택하세요. 에피소드마다 별도의 파일이 됩니다.",
+  "optical.split.chapterAt": "챕터 {{chapter}} · {{time}}",
+  "optical.split.cutClean": "깔끔한 시작",
+  "optical.split.cutInside":
+    "여기서 에피소드를 시작할 수 있지만 잘리는 지점이 덜 깔끔합니다.",
+  "optical.split.cutNotPossible":
+    "여기서는 에피소드를 시작할 수 없습니다. 디스크의 이 챕터에는 안전하게 자를 지점이 없습니다.",
+  "optical.split.lastChapter": "사용할 마지막 챕터",
+  "optical.split.useWhole": "타이틀 전체 사용",
+  "optical.split.followMenu": "디스크 메뉴대로 나누기",
+  "optical.split.listing": "타이틀을 업데이트하는 중…",
+  "optical.split.unused": "사용하지 않는 챕터: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "챕터로 나누었습니다. 에피소드는 아래 각 부분에 지정하세요.",
+  "optical.split.cleared":
+    "타이틀이 다르게 나뉘었거나 더 이상 목록에 없어 연결이 해제됨: {{episodes}}",
+  "optical.split.noMenu":
+    "나누지 않음: 디스크에 에피소드 시작 위치를 보여 주는 메뉴가 없습니다.",
+  "optical.split.menuNotRead":
+    "아직 나누지 않음: 디스크 메뉴를 읽지 않았습니다.",
+  "optical.split.noChapterButtons":
+    "나누지 않음: 디스크 메뉴에 이 타이틀의 챕터로 이동하는 버튼이 없습니다.",
+  "optical.split.startsUnclear":
+    "나누지 않음: 디스크 메뉴에서 각 에피소드가 시작되는 위치가 분명하지 않습니다.",
+  "optical.split.separateTitles":
+    "나누지 않음: 디스크에 에피소드가 각각 별도의 타이틀로 있습니다.",
+  "optical.split.notSplittable": "이 타이틀은 챕터로 나눌 수 없습니다.",
+  "optical.mapping.partOf": "{{title}}의 항목 {{number}}",
+  "optical.mapping.playsParts": "{{count}}개 항목을 차례로 재생합니다",
+  "optical.mapping.playAllNotOffered":
+    "모두 재생: 디스크의 다른 타이틀을 차례로 재생하며 가져오지 않습니다. 에피소드는 해당 타이틀에 지정하세요.",
+  "optical.mapping.possiblePlayAll":
+    "목록의 타이틀 두 개를 이어서 재생합니다. 이 타이틀 또는 그 두 개 중 하나만 연결하세요.",
+  "optical.mapping.menuButton": "{{title}}의 메뉴 버튼",
+  "optical.mapping.chooseEpisodes": "{{title}}의 에피소드",
+  "optical.mapping.chooseEpisodesPlaceholder": "에피소드 선택",
+  "optical.mapping.playClip": "클립 재생",
+  "optical.makemkvKey.title": "MakeMKV 등록 키",
+  "optical.makemkvKey.help":
+    "선택 사항. MakeMKV로 디스크를 읽고 자체 등록이 없는 모든 워커에 전송됩니다. 워커 자체의 등록이 우선합니다.",
+  "optical.makemkvKey.label": "등록 키",
+  "optical.makemkvKey.note":
+    "암호화되어 저장됩니다. Scryer는 다시 표시하지 않습니다.",
+  "optical.makemkvKey.set": "등록 키가 저장되어 있습니다.",
+  "optical.makemkvKey.replace": "교체",
+  "optical.makemkvKey.savedStatus": "MakeMKV 등록 키를 저장했습니다.",
+  "optical.makemkvKey.removedStatus": "MakeMKV 등록 키를 제거했습니다.",
+  "optical.registration.worker": "MakeMKV 등록: 워커 자체 등록",
+  "optical.registration.scryer": "MakeMKV 등록: Scryer의 키",
+  "optical.registration.unregistered": "MakeMKV 등록: 없음",
+  "optical.registration.unsupported":
+    "MakeMKV 등록: 워커에서만 설정 가능하며 Scryer의 키를 받지 않음",
+  "optical.registration.unknown": "MakeMKV 등록: 출처 알 수 없음",
+  "optical.registration.enter": "키 입력",
+  "optical.keyFiles.title": "내 키 파일",
+  "optical.keyFiles.help":
+    "선택 사항. 추가한 키 파일은 디스크를 읽는 모든 워커에 워커가 이미 가진 키와 함께 전송됩니다.",
+  "optical.keyFiles.never":
+    "Scryer는 키를 다운로드하지 않습니다. 여기에 추가한 파일만 전송됩니다.",
+  "optical.keyFiles.add": "키 파일 추가",
+  "optical.keyFiles.empty":
+    "추가된 키 파일이 없습니다. 워커는 이미 가진 키를 사용합니다.",
+  "optical.keyFiles.added": "{{date}}에 추가됨",
+  "optical.keyFiles.heldBy": "보유한 워커: {{count}}",
+  "optical.keyFiles.unrecorded": "기록이 없는 키 파일",
+  "optical.keyFiles.unrecordedHelp":
+    "Scryer의 키 폴더에는 있지만 데이터베이스에는 없습니다. 예를 들어 이전 백업을 복원한 뒤에 생길 수 있습니다. 워커로 전송되지 않으며, 제거할 때까지 Scryer가 보관합니다.",
+  "optical.keyFiles.addedStatus": "키 파일을 추가했습니다.",
+  "optical.keyFiles.removedStatus": "키 파일을 제거했습니다.",
+  "optical.keyFiles.uploading": "키 파일 업로드 중… {{percent}}%",
+  "optical.workers.startedWithout":
+    "이 워커는 디스크 읽기 없이 시작되어 여기서 켤 수 없습니다.",
+  "optical.workers.readDiscs": "디스크 읽기",
+  "optical.refusal.selectionLocked":
+    "선택한 타이틀이 이미 복사 중이거나 라이브러리에 있어 선택을 더 이상 바꿀 수 없습니다.",
+  "optical.refusal.selectionInvalid":
+    "이 타이틀들은 함께 가져올 수 없습니다. 이 디스크에 있는 타이틀을 각각 한 번씩 선택하세요.",
+  "optical.refusal.episodesRequired":
+    "선택한 각 타이틀에 에피소드를 지정하거나 해당 타이틀을 제외하세요.",
+  "optical.refusal.episodeChosenTwice":
+    "이 타이틀에는 다른 타이틀에도 있는 에피소드가 있습니다. 각 에피소드는 한 타이틀에만 지정하세요.",
+  "optical.refusal.episodeNotInTitle":
+    "이 타이틀의 에피소드 중 시리즈의 에피소드가 아닌 것이 있습니다. 에피소드를 다시 선택하세요.",
+  "optical.refusal.episodeSeasonsMixed":
+    "이 타이틀의 에피소드가 서로 다른 시즌에 속해 있습니다. 한 타이틀에는 한 시즌의 에피소드만 지정합니다.",
+  "optical.refusal.titlePlayAll":
+    "이 타이틀은 선택한 다른 타이틀을 차례로 재생합니다. 이 타이틀을 제외하세요.",
+  "optical.refusal.titleDuplicate":
+    "이 타이틀은 선택한 다른 타이틀과 같은 내용을 재생합니다. 둘 중 하나를 선택하세요.",
+  "optical.refusal.titleUnsupported":
+    "Scryer는 이 타이틀을 복사할 수 없습니다. 디스크 리더가 내용을 파악하지 못했습니다. 이 타이틀을 제외하세요.",
+  "optical.refusal.titleDeleted":
+    "이 타이틀이 배치되기 전에 라이브러리 타이틀이 삭제되었습니다.",
+  "optical.refusal.importCancelled":
+    "이 타이틀이 배치되기 전에 가져오기가 취소되었습니다.",
+  "optical.refusal.titleNotRetryable":
+    "파일 없이 끝난 타이틀이 없어 다시 시도할 것이 없습니다.",
+  "optical.refusal.readNotAcceptable":
+    "읽기에서 완전히 읽지 못한 파일을 기다리는 선택된 타이틀이 없어 승인할 읽기가 없습니다.",
+  "optical.refusal.noTranscodePolicy":
+    "타이틀의 품질 프로필에 트랜스코딩 정책이 없어 디스크의 타이틀을 복사할 수 없습니다.",
+  "optical.workers.title": "디스크 읽기",
+  "optical.workers.help":
+    "각 워커에서 Scryer가 디스크를 읽는지 여부와 각 워커에 있는 리더.",
+  "optical.workers.empty": "디스크를 읽는 연결된 워커가 없습니다.",
+  "optical.workers.unnamed": "이름 없는 워커",
+  "optical.workers.builtIn": "내장",
+  "optical.title.running": "복사 중",
+  "optical.title.placed": "라이브러리에 있음",
+  "optical.title.held": "보류됨",
+  "optical.title.failed": "실패",
+  "optical.title.cancelled": "취소됨",
+  "optical.import.chosenTitles": "선택한 타이틀",
+  "optical.import.titlesPlaced":
+    "{{total}}개 중 {{placed}}개가 라이브러리에 있음",
+  "optical.import.confirm": "선택 확인",
+  "optical.import.retry": "다시 시도",
+  "optical.import.retryAll": "모두 다시 시도",
+  "optical.import.unreadableHeld":
+    "이 타이틀의 일부를 읽지 못했을 수 있습니다: {{files}}. 이 읽기를 그대로 사용하거나 디스크를 닦은 뒤 다시 읽으세요.",
+  "optical.import.readsDisagreeHeld":
+    "디스크를 두 번 읽은 결과 데이터가 서로 달랐습니다: {{files}}. 첫 번째 사본을 그대로 사용하거나 디스크를 닦은 뒤 다시 읽으세요.",
+  "optical.import.acceptRead": "이 읽기 사용",
+  "optical.import.acceptReadAll": "모두에 이 읽기 사용",
+  "optical.import.unlistedTitle": "디스크에 더 이상 없는 타이틀",
+  "optical.refusal.driveReadError":
+    "디스크의 일부를 읽지 못했습니다. 원인은 디스크(긁힘, 얼룩 또는 먼지)일 수도 있고 드라이브 자체일 수도 있습니다. 디스크를 중심에서 바깥쪽으로 부드럽게 닦은 뒤 다시 읽어 보세요. 또 멈추면 다른 드라이브를 사용해 보세요.",
+  "optical.refusal.readHashMismatch":
+    "읽은 내용의 일부가 디스크의 체크섬과 일치하지 않았습니다. 디스크를 다시 읽으면 대개 해결됩니다.",
+  "optical.refusal.readsDisagree":
+    "디스크를 두 번 읽은 결과 같은 파일의 데이터가 서로 달랐습니다.",
+  "optical.refusal.readerAuthRefused":
+    "드라이브가 리더의 디스크 잠금 해제를 허용하지 않았습니다. 다시 읽거나 아래에서 다른 리더를 선택하세요.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV가 이 디스크가 든 드라이브를 확인하지 못해 아무것도 읽지 않았습니다. 다시 읽거나 아래에서 다른 리더를 선택하세요.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV가 이 타이틀을 단독으로 제공하지 않습니다. 가져오려면 디스크 전체를 복사하세요.",
+  "optical.refusal.titleTooLarge":
+    "이 타이틀이 확보해 둔 공간보다 커서 전송되지 않았습니다. 다시 읽으세요.",
+  "optical.refusal.titlesModeUnavailable":
+    "워커의 MakeMKV는 개별 타이틀을 읽을 수 없습니다. 대신 디스크 전체를 복사하세요.",
+  "optical.refusal.titleScanRequired":
+    "먼저 MakeMKV로 디스크의 타이틀을 나열하세요.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV가 디스크의 타이틀을 나열하는 데 너무 오래 걸렸습니다. 다시 시도하거나 디스크 전체를 복사하세요.",
+  "optical.refusal.titleNotOffered":
+    "선택한 타이틀 중 단독으로 읽을 수 없는 것이 있습니다. 다른 타이틀을 선택하거나 디스크 전체를 복사하세요.",
+  "optical.refusal.titleNotListed": "MakeMKV 목록에 이 타이틀이 없습니다.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV는 이것을 더 긴 타이틀의 일부로만 제공합니다.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV 목록에 이 타이틀일 수 있는 항목이 둘 이상 있습니다.",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV의 이 타이틀은 다른 비디오 파일을 재생합니다.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV가 이 타이틀에 대해 제공하는 정보가 너무 적어 단독으로 읽을 수 없습니다.",
+  "optical.refusal.pieceRangeInvalid": "이 챕터는 이 타이틀에 없습니다.",
+  "optical.refusal.piecesOverlap":
+    "선택한 타이틀의 두 부분에 같은 챕터가 있습니다. 각 챕터는 한 부분에만 들어갈 수 있습니다.",
+  "optical.refusal.pieceMultiAngle":
+    "이 타이틀에는 카메라 앵글이 여러 개 있어 나눌 수 없습니다.",
+  "optical.refusal.pieceCutInsideClip":
+    "이 챕터 중 하나에는 디스크에서 안전하게 자를 지점이 없습니다. 다른 챕터에서 에피소드를 시작하세요.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer가 이 챕터 중 하나가 디스크의 어디에서 시작되는지 알 수 없습니다. 다른 챕터를 선택하세요.",
+  "optical.refusal.titlePartOfClip":
+    "이 타이틀은 비디오 파일의 일부만 재생하며, MakeMKV는 그 부분만 읽을 수 없습니다.",
+  "optical.refusal.titleReadError":
+    "이 타이틀을 디스크에서 읽지 못했습니다. 디스크를 닦은 다음 다시 읽으세요.",
+  "optical.refusal.titleHashMismatch":
+    "이 타이틀이 워커가 읽은 그대로 도착하지 않았습니다. 다시 읽으세요.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV가 이 타이틀로 파일을 만들지 못했습니다. 다시 읽거나 디스크 전체를 복사하세요.",
+  "optical.refusal.titleNotRead":
+    "이 타이틀을 읽지 않았습니다. 디스크를 다시 넣고 다시 읽으세요.",
+  "optical.refusal.workerCopyGone":
+    "워커에 이 디스크의 사본이 더 이상 없습니다. 디스크를 다시 넣고 다시 읽으세요.",
+  "optical.refusal.workerCopyDamaged":
+    "워커에 있는 이 디스크의 사본이 손상되었습니다. 디스크를 다시 넣고 다시 읽으세요.",
+  "optical.read.stoppedTitle": "읽기가 끝나기 전에 멈췄습니다",
+  "optical.read.stoppedUnknown":
+    "Scryer가 알 수 없는 이유로 읽기가 멈췄습니다.",
+  "optical.read.nothingLost":
+    "잃은 것은 없습니다. 디스크와 선택 내용은 그대로이며 읽기를 다시 시작할 수 있습니다.",
+  "optical.read.earlierKept":
+    "이전 읽기는 모든 파일과 함께 그대로 보관됩니다. 아래 타이틀에 계속 사용하거나 디스크를 다시 읽을 수 있습니다.",
+  "optical.read.triedHeading": "시도한 리더",
+  "optical.read.triedFinished": "완료",
+  "optical.read.triedSame": "위의 이유로 멈췄습니다",
+  "optical.read.workerSaid": "워커가 보낸 메시지",
+  "optical.cause.driveCheck":
+    "읽기를 시작하기 전에 드라이브를 확인하지 못했습니다.",
+  "optical.cause.navigation": "디스크의 탐색 파일을 읽지 못했습니다.",
+  "optical.cause.scratchRoom":
+    "워커에 디스크를 복사할 여유 공간이 부족했습니다.",
+  "optical.cause.rereadRoom":
+    "워커에 보관 중인 파일과 함께 디스크를 다시 복사할 여유 공간이 부족했습니다.",
+  "optical.cause.scratchFolder": "워커가 작업 폴더를 준비하지 못했습니다.",
+  "optical.cause.notStarted":
+    "이 리더는 이 디스크에 사용할 수 없어 시작되지 않았습니다.",
+  "optical.cause.output": "워커가 리더의 보고 내용을 이해하지 못했습니다.",
+  "optical.cause.message": "리더가 자체 메시지를 내고 중지되었습니다.",
+  "optical.cause.error": "리더가 오류를 보고했습니다.",
+  "optical.cause.exited": "리더가 오류와 함께 종료되었습니다.",
+  "optical.cause.killed": "워커의 시스템이 리더를 종료했습니다.",
+  "optical.cause.noEnd": "리더가 결과를 알리지 않고 중지되었습니다.",
+  "optical.cause.noTree":
+    "리더가 끝났지만 사용할 수 있는 디스크 사본이 없습니다.",
+  "optical.cause.imageNotUnpacked":
+    "워커가 리더가 만든 디스크 사본의 압축을 풀지 못했습니다.",
+  "optical.cause.scanTimedOut":
+    "디스크의 타이틀 목록을 만드는 데 너무 오래 걸렸습니다.",
+  "optical.cause.scanTooLarge":
+    "MakeMKV의 디스크 타이틀 목록이 너무 크거나 불완전했습니다.",
+  "optical.cause.fileNotReported":
+    "리더가 디스크의 파일 하나를 복사했다고 보고하지 않았습니다.",
+  "optical.cause.fileIncomplete": "리더가 파일의 일부만 복사했습니다.",
+  "optical.cause.fileMissing": "리더의 사본에 파일이 하나 없습니다.",
+  "optical.cause.fileAmbiguous":
+    "워커가 복사된 파일 중 어느 것이 필요한 파일인지 구별하지 못했습니다.",
+  "optical.cause.fileLength": "복사된 파일의 크기가 올바르지 않습니다.",
+  "optical.cause.fileUnopened": "워커가 복사된 파일을 열지 못했습니다.",
+  "optical.cause.folder": "워커가 리더의 사본에서 파일을 찾아볼 수 없었습니다.",
+  "optical.cause.upload": "워커에서 Scryer로 파일을 보내지 못했습니다.",
+  "optical.cause.fileKept":
+    "워커가 이미 보낸 파일의 자체 사본을 제거하지 못했습니다.",
+  "optical.cause.keptInUse":
+    "워커가 이 읽기의 이전 시도에서 보관한 파일을 아직 사용하고 있었습니다.",
+  "optical.cause.damaged": "일부 파일에 리더가 읽지 못한 부분이 있습니다.",
+  "optical.cause.readsDisagree":
+    "디스크를 두 번 읽은 결과 일부 파일의 데이터가 서로 달랐습니다.",
+  "optical.cause.notHeld": "읽고 있던 디스크가 더 이상 드라이브에 없었습니다.",
+  "optical.cause.titleNotSent": "선택한 타이틀 중 일부가 복사되지 않았습니다.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV에 이 타이틀과 일치하는 단일 타이틀이 없습니다.",
+  "optical.cause.titleTooLarge": "타이틀이 확보해 둔 공간보다 큽니다.",
+  "optical.cause.titleNoFile":
+    "MakeMKV가 이 타이틀의 파일을 만들지 않았습니다.",
+  "optical.upload.refused": "Scryer가 파일을 거부했습니다.",
+  "optical.upload.busy": "Scryer가 너무 바빠서 파일을 받지 못했습니다.",
+  "optical.upload.timedOut": "Scryer가 제시간에 응답하지 않았습니다.",
+  "optical.upload.connection": "Scryer에 연결하지 못했습니다.",
+  "optical.upload.sourceUnreadable": "워커가 보내던 파일을 읽지 못했습니다.",
+  "optical.upload.sourceDamaged":
+    "워커가 보내려고 보관한 파일이 디스크에서 읽은 뒤에 변경되었습니다.",
+  "optical.upload.storeFull": "Scryer의 트랜스코딩 임시 폴더가 가득 찼습니다.",
+  "optical.upload.storeFailed":
+    "Scryer가 트랜스코딩 임시 폴더에 쓰지 못했습니다.",
+  "optical.upload.chunkMismatch":
+    "파일의 일부가 보낸 내용과 다르게 도착했습니다.",
+  "optical.upload.incomplete": "파일의 일부가 도착하지 않았습니다.",
+  "optical.upload.stopped": "워커가 전송을 중지했습니다.",
+  "optical.upload.workerFailed": "워커에서 내부 오류가 발생했습니다.",
+  "optical.fact.file": "파일: {{file}}",
+  "optical.fact.affected": "해당: {{total}}개 중 {{count}}개",
+  "optical.fact.files": "해당 파일 수: {{count}}",
+  "optical.fact.read": "디스크에서 읽음: {{total}} 중 {{read}}",
+  "optical.fact.expected": "예상: {{size}}",
+  "optical.fact.found": "실제: {{size}}",
+  "optical.fact.needed": "필요: {{size}}",
+  "optical.fact.free": "여유: {{size}}",
+  "optical.fact.code": "코드: {{code}}",
+  "optical.read.gotAsFar":
+    "읽기가 멈췄을 때 {{total}} 중 {{received}}이(가) Scryer에 도착했습니다.",
+  "optical.read.readerLabel": "다음 읽기에 사용할 리더",
+  "optical.read.readerAutomatic": "자동",
+  "optical.read.readerAutomaticHelp":
+    "먼저 FreeMKV, 자동 전환이 켜져 있으면 다음으로 MakeMKV.",
+  "optical.read.readerAlone": "이 리더만 사용하며 전환하지 않습니다.",
+  "optical.read.again": "다시 읽기",
+  "optical.attempt.of": "시도 {{attempt}}/{{most}}",
+  "optical.attempt.filesKept":
+    "완료되어 보관 중인 파일: {{finished}}/{{total}}",
+  "optical.attempt.nextAt": "다음 시도: {{time}}",
+  "optical.attempt.paused":
+    "모든 시도가 실패했습니다. 완료된 파일은 보관됩니다. 다시 시도하여 이어서 진행하거나 가져오기를 취소하세요.",
+  "optical.attempt.lastFailure": "마지막 실패: {{reason}}",
+  "optical.read.hashesUnverified":
+    "이번 읽기에서는 디스크의 체크섬을 확인할 수 없어 파일을 확인 없이 읽었습니다.",
+  "optical.disc.removable":
+    "디스크를 꺼낼 수 있습니다.",
+  "optical.disc.ejected":
+    "디스크가 배출되었으며 꺼낼 수 있습니다.",
+  "optical.disc.ejectFailed":
+    "디스크가 배출되지 않았습니다: {{reason}} 직접 꺼낼 수 있습니다.",
+  "optical.mapping.intro":
+    "가져올 디스크 타이틀마다 에피소드를 지정하세요. 에피소드가 없는 타이틀은 가져오지 않습니다.",
+  "optical.mapping.season": "시즌",
+  "optical.mapping.allSeasons": "모든 시즌",
+  "optical.import.cancelDescription":
+    "읽기가 멈추고 지금까지 디스크에서 읽은 사본이 삭제됩니다. 이미 라이브러리에 배치된 타이틀은 그대로 남습니다.",
+  "optical.import.keepImport": "가져오기 유지",
+  "optical.mapping.confirmed":
+    "이 에피소드들은 디스크 타이틀에 확정되었습니다.",
+  "optical.refusal.readUnvouched":
+    "리더가 문제를 보고하지 않고 끝났지만 이 타이틀을 전부 읽었는지 확인할 수 없습니다.",
+  "optical.refusal.existingFilesUnanswered":
+    "선택한 에피소드 또는 영화에 이미 파일이 있습니다. 교체할지 지정하세요.",
+  "optical.refusal.existingFileKept":
+    "라이브러리에 이 타이틀의 파일이 이미 있으며 유지하도록 답했습니다.",
+  "optical.refusal.dolbyVisionLost":
+    "이 품질 프로필을 쓰면 선택한 타이틀의 Dolby Vision이 사라집니다. 비디오를 그대로 복사하는 품질 프로필을 선택하거나 타이틀을 제외하세요.",
+  "optical.refusal.profileNotEncodable":
+    "이 품질 프로필로 인코딩할 수 있는 연결된 워커가 없습니다. 가능한 워커를 연결하거나 다른 프로필을 선택하세요.",
+  "optical.refusal.titleFailed":
+    "이 타이틀이 실패했지만 Scryer에 원인이 기록되지 않았습니다. 다시 시도하세요.",
+  "optical.status.titleHeld": "확인이 필요한 타이틀이 있음",
+  "optical.import.unvouchedHeld":
+    "리더가 문제를 보고하지 않았지만 이 타이틀을 전부 읽었는지 확인할 수 없습니다: {{files}}. 이 읽기를 그대로 사용하거나 디스크를 다시 읽으세요.",
+  "optical.film.inspectingNoTitle":
+    "이 디스크가 속한 라이브러리 타이틀을 선택하세요. 그런 다음 디스크에서 가져올 항목을 선택하세요.",
+  "optical.start.intro":
+    "가져올 항목을 선택하고 아래 질문에 답한 다음 시작하세요. 그 뒤에는 문제가 생길 때만 Scryer가 묻습니다.",
+  "optical.start.underWay":
+    "선택 내용이 저장되었습니다. 디스크를 다 읽으면 타이틀이 자동으로 인코딩되고 가져와집니다.",
+  "optical.start.series": "디스크를 읽고 타이틀 가져오기 ({{count}})",
+  "optical.start.chosenTitles": "이 타이틀만 읽고 가져오기 ({{count}})",
+  "optical.start.film": "디스크를 읽고 영화 가져오기",
+  "optical.start.readOnly": "지금 디스크를 읽고 타이틀은 나중에 선택",
+  "optical.start.cannot": "이 가져오기는 아직 시작할 수 없습니다. {{reason}}",
+  "optical.start.profileNotEncodable":
+    '트랜스코딩 프로필 "{{profile}}"은(는) {{format}}(으)로 인코딩하는데, 이를 할 수 있는 연결된 워커가 없습니다. 가능한 워커를 연결하거나 다른 품질 프로필을 선택하세요.',
+  "optical.start.paused":
+    "트랜스코딩이 일시 중지되었습니다. 디스크는 읽을 수 있지만 타이틀은 트랜스코딩이 재개될 때까지 기다립니다.",
+  "optical.start.scheduleOpens":
+    "이 워커의 트랜스코딩 일정은 {{time}}에 열립니다. 디스크는 지금 읽을 수 있으며 타이틀은 그때부터 인코딩됩니다.",
+  "optical.start.scheduleNever":
+    "이 워커의 트랜스코딩 일정에 인코딩이 허용되는 시간이 없습니다. 디스크는 읽을 수 있지만 타이틀은 일정이 바뀔 때까지 기다립니다.",
+  "optical.answers.heading": "이 가져오기에 대한 질문",
+  "optical.answers.profileOfTitle": "타이틀 자체 프로필",
+  "optical.answers.dolbyVision":
+    "이 품질 프로필을 쓰면 다음 타이틀의 Dolby Vision이 사라집니다: {{titles}}. 비디오를 그대로 복사하는 프로필을 선택하거나 이 타이틀들을 제외하세요.",
+  "optical.answers.unvouched": "리더가 문제를 보고하지 않으면 읽기 사용",
+  "optical.answers.unvouchedHelp":
+    "일부 리더는 모든 파일을 전부 읽었는지 확인할 수 없습니다. 손상이 보고된 타이틀은 여전히 사용자의 확인을 기다립니다.",
+  "optical.answers.existing": "라이브러리에 이미 파일이 있음: {{titles}}",
+  "optical.answers.replace": "기존 파일 교체",
+  "optical.answers.replaceHelp":
+    "모든 업그레이드와 마찬가지로 새 파일이 자리를 잡은 뒤에만 이전 파일이 제거됩니다.",
+  "optical.answers.keep": "기존 파일 유지",
+  "optical.answers.keepHelp":
+    "이 답을 바꾸지 않으면 디스크의 타이틀을 가져오지 않습니다.",
+  "optical.answers.given": "내 답변",
+  "optical.answers.unvouchedHeld":
+    "리더가 전부 읽었는지 확인할 수 없는 타이틀은 사용자의 확인을 기다립니다.",
+  "optical.answers.unvouchedUsed":
+    "리더가 문제를 보고하지 않으면 그 읽기를 사용합니다.",
+  "optical.answers.unvouchedUsedBy":
+    "리더가 문제를 보고하지 않으면 그 읽기를 사용합니다. 승인: {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "기존 파일을 교체합니다.",
+  "optical.answers.existingKept": "기존 파일을 유지합니다.",
+  "optical.answers.save": "답변 저장",
+  "optical.mapping.change": "변경",
+  "optical.mapping.notImported": "가져오지 않음",
+  "optical.assign.episode": "연결할 에피소드",
+  "optical.assign.choose": "에피소드 선택",
+  "optical.assign.allLinked": "모든 에피소드가 연결되었습니다",
+  "optical.assign.instructions":
+    "에피소드를 선택한 다음 메뉴를 따라가 그 에피소드를 재생하는 버튼을 클릭하세요. 클릭할 때마다 연결되고 연결되지 않은 다음 에피소드로 넘어갑니다.",
+  "optical.assign.onTitle": "· {{title}}에 연결됨",
+  "optical.assign.unlink": "연결 해제",
+  "optical.assign.undo": "실행 취소",
+  "optical.assign.linked": "{{episode}}이(가) {{title}}에 연결되었습니다.",
+  "optical.assign.added":
+    "이제 {{title}}에 {{others}}와(과) {{episode}}이(가) 하나의 파일로 함께 들어 있습니다.",
+  "optical.assign.moved":
+    "{{episode}}을(를) {{from}}에서 {{title}}(으)로 옮겼습니다.",
+  "optical.assign.already": "{{title}}에 이미 {{episode}}이(가) 있습니다.",
+  "optical.assign.otherSeason":
+    "{{title}}에는 다른 시즌의 에피소드가 있으며, 타이틀 하나는 시즌 폴더 하나에 들어가는 파일 하나입니다. 아무것도 연결하지 않았습니다.",
+  "optical.assign.playAll":
+    "이 버튼은 모든 에피소드를 차례로 재생하므로 에피소드 하나에 연결할 수 없습니다. 에피소드 자체의 버튼을 클릭하세요.",
+  "optical.assign.listing": "연결하기 전에 {{title}}을(를) 목록에 추가하는 중…",
+  "optical.assign.notImportable":
+    "{{title}}은(는) 가져올 수 없어 아무것도 연결하지 않았습니다.",
+  "optical.assign.unlinked": "{{episode}}의 연결이 해제되었습니다.",
+  "optical.assign.undone":
+    "실행 취소됨: {{episode}}이(가) 원래 자리로 돌아갔습니다.",
+  "optical.assign.buttonHolds": "{{action}}; {{episodes}} 포함",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests": "{{action}}; 제안: {{episode}}",
+  "optical.suggestions.suggested": "제안: {{episode}}",
+  "optical.suggestions.accept": "수락",
+  "optical.suggestions.acceptLabel":
+    "제안대로 {{episode}}을(를) {{title}}에 연결",
+  "optical.suggestions.loading": "TheDiscDB에 이 디스크의 에피소드를 묻는 중…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB에 이 디스크의 에피소드가 없습니다.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB가 이 디스크를 알고 있지만 이 시리즈로는 아니므로 제안이 없습니다.",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB 제안을 사용할 수 없습니다: 이 시리즈에는 Scryer에 TMDB 또는 IMDb ID가 없습니다.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB에 연결할 수 없습니다. 다음에 이 가져오기를 열 때 다시 묻습니다.",
+  "optical.suggestions.available":
+    "TheDiscDB가 이 디스크의 타이틀에 에피소드를 제안합니다. 제안을 수락하기 전에는 아무것도 연결되지 않습니다.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB가 이 디스크를 알고 있지만 어떤 에피소드도 이 시리즈의 에피소드와 일치하지 않습니다.",
+  "optical.suggestions.sourceTheDiscDb": "TheDiscDB 기준",
+  "optical.suggestions.sourceMenuText": "디스크 메뉴 기준",
+  "optical.suggestions.sourceBoth": "TheDiscDB 및 디스크 메뉴 기준",
+  "optical.suggestions.menuReading": "디스크 메뉴 버튼의 글자를 읽는 중…",
+  "optical.suggestions.menuAvailable":
+    "디스크 메뉴 버튼의 글자를 바탕으로 타이틀에 에피소드를 제안합니다. 제안을 수락하기 전에는 아무것도 연결되지 않습니다.",
+  "optical.suggestions.menuNoMatch":
+    "디스크 메뉴 버튼의 글자가 이 시리즈의 에피소드 제목과 명확하게 일치하지 않습니다.",
+  "optical.suggestions.menuUnavailable":
+    "디스크 메뉴 버튼의 글자를 읽을 수 있는 연결된 워커가 없습니다.",
+  "optical.suggestions.menuFailed":
+    "디스크 메뉴 버튼의 글자를 읽지 못했습니다.",
+  "optical.suggestions.useAll": "제안 사용",
+  "optical.suggestions.used":
+    "제안된 에피소드를 에피소드가 없던 타이틀에 연결했습니다.",
+  "optical.suggestions.undone": "실행 취소됨: 제안된 연결을 제거했습니다.",
 };
 
 export default ko;

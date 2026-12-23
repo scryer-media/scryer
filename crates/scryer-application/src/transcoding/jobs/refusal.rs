@@ -19,7 +19,7 @@ pub const QUEUE_FULL: &str = "TRANSCODE_JOB_QUEUE_FULL";
 pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
 /// The media file's container is not one a transcode reads.
 pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";
-/// The profile is a Remux profile, which applies to Blu-ray discs only, so
+/// The profile is a Remux profile, which applies to Blu-ray and DVD discs only, so
 /// a transcode of a media file would change nothing.
 pub const NOTHING_TO_CHANGE: &str = "TRANSCODE_JOB_NOTHING_TO_CHANGE";
 /// The media file has attachments, no track beside the video to carry them
@@ -114,7 +114,9 @@ pub const WAITING_FOR_NEWER_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_NEWER_WORK
 /// (profile 7) source, colour only the container states, or an odd-sized
 /// picture for x265 or x264. A stock ffmpeg runs the last two. A tone map
 /// to SDR needs an ffmpeg that lists the `zscale`, `tonemap` and
-/// `sidedata` filters.
+/// `sidedata` filters, and a source whose fields are treated one that
+/// lists the filters that sample and treat them (`idet`, `bwdif`,
+/// `fieldmatch`, `yadif`, `decimate` and the rest).
 pub const WAITING_FOR_FFMPEG_FIX: &str = "TRANSCODE_JOB_WAITING_FOR_FFMPEG_FIX";
 /// Waiting: an earlier job is ahead of it in the queue.
 pub const WAITING_IN_QUEUE: &str = "TRANSCODE_JOB_WAITING_IN_QUEUE";
@@ -200,6 +202,14 @@ pub const DISC_APPEND_FAILED: &str = "TRANSCODE_JOB_DISC_APPEND_FAILED";
 /// that may drop the enhancement layer's configuration. Nothing is written
 /// without it; the job is not run again.
 pub const DISC_DOLBY_VISION_NOT_CARRIED: &str = "TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED";
+/// A play item of a DVD title carries no video: its video objects hold no
+/// picture stream to copy. The `discItem` fact names the item. The job is
+/// not run again.
+pub const DISC_VIDEO_NOT_CARRIED: &str = "TRANSCODE_JOB_DISC_VIDEO_NOT_CARRIED";
+/// A DVD title's IFO names audio tracks, and no play item's video objects
+/// carry any of them, so the title would be written without sound. The job
+/// is not run again.
+pub const DISC_AUDIO_NOT_CARRIED: &str = "TRANSCODE_JOB_DISC_AUDIO_NOT_CARRIED";
 /// The source has Dolby Vision that an encode cannot carry: a profile or
 /// base layer other than an HDR10, HLG or SDR compatible one (profile 7 or
 /// 8 HEVC), or one whose colour tags do not say which, or profile 5 for an
@@ -238,9 +248,12 @@ pub const RETRY_UNSUPPORTED_SUBJECT: &str = "TRANSCODE_JOB_RETRY_UNSUPPORTED_SUB
 /// started from the beginning. Kept on the job beside the run it names.
 pub const RESUME_SETTINGS_CHANGED: &str = "TRANSCODE_JOB_RESUME_SETTINGS_CHANGED";
 
-/// The source video is interlaced, and an encode does not deinterlace yet,
-/// so it would keep the combing. The job is not started; copying the video
-/// is unaffected. `stream` names the video and `fieldOrder` gives its
+/// The source video is interlaced, and the encode cannot treat its fields:
+/// an Expert profile's arguments stand in for every modelled setting, or
+/// the source has no duration to place the samples by. It would keep the
+/// combing, so the job is not started; copying the video is unaffected.
+/// Any other encode samples the pictures and deinterlaces or inverse
+/// telecines them instead. `stream` names the video and `fieldOrder` gives its
 /// order. When the analysis read the pictures, `pictures` and
 /// `interlacedPictures` say how many it read and how many were interlaced:
 /// at least as many as were progressive.
@@ -258,6 +271,15 @@ pub const SOURCE_SCAN_UNKNOWN: &str = "TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN";
 /// "Keep HDR, drop Dolby Vision", or encode AV1.
 pub const DOLBY_VISION_NEEDS_MASTERING_DISPLAY: &str =
     "TRANSCODE_JOB_DOLBY_VISION_NEEDS_MASTERING_DISPLAY";
+/// ffmpeg could not seek the source to where the pass starts. It would go
+/// on from wherever the source was, so what it wrote would start at the
+/// wrong time; the worker failed the pass instead. A pass of a job or an
+/// optical preview can end this way.
+pub const INPUT_SEEK_FAILED: &str = "TRANSCODE_JOB_INPUT_SEEK_FAILED";
+/// A preview's seek landed past the first time it was to show, twice (the
+/// second time with a wider lead-in), so the frames it would show are not
+/// the ones asked for; the worker failed the pass instead.
+pub const INPUT_SEEK_LANDED_LATE: &str = "TRANSCODE_JOB_INPUT_SEEK_LANDED_LATE";
 
 /// The packets of the source audio stream an Opus track is made from give
 /// no place a decoder can start, so after a stop that track alone is made
@@ -283,6 +305,84 @@ pub const EXPERT_DURATION_UNKNOWN: &str = "TRANSCODE_JOB_EXPERT_DURATION_UNKNOWN
 /// An Expert profile's encode whose output mediaprobe does not read as
 /// AV1, HEVC or H.264 video in Matroska; the original is left as it was.
 pub const EXPERT_OUTPUT_FORMAT: &str = "TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT";
+
+/// Reasons owned by transcode jobs, as variants; the constants above are
+/// the older ones. [`JobReason::code`] and [`JobReason::parse`] are the one
+/// conversion each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum JobReason {
+    /// Waiting: a disc read's disc left its drive, or another took its
+    /// place, and the read waits for its own disc to be put back.
+    WaitingForDisc,
+    /// Waiting: a disc read's last attempt failed, and the next one starts
+    /// after a short wait.
+    WaitingToReadAgain,
+    /// Waiting: only the worker that holds the title's disc can copy the
+    /// title, and it is not connected or does not offer the copy.
+    WaitingForDiscCopyWorker,
+    /// Waiting: the worker that holds the title's disc has no room in its
+    /// scratch for the title's file, which it makes to encode the title.
+    /// `availableBytes` and `requiredBytes` give the sizes when known.
+    WaitingForWorkerScratch,
+    /// The title's file, made again by its worker, is not the one the
+    /// pieces Scryer already has were encoded from.
+    DiscTitleChanged,
+    /// The worker that read the title's disc holds no copy of it any more.
+    DiscCopyGone,
+    /// The worker's copy of the title's disc is not as it was read.
+    DiscCopyDamaged,
+}
+
+impl JobReason {
+    pub const EACH: [Self; 7] = [
+        Self::WaitingForDisc,
+        Self::WaitingToReadAgain,
+        Self::WaitingForDiscCopyWorker,
+        Self::WaitingForWorkerScratch,
+        Self::DiscTitleChanged,
+        Self::DiscCopyGone,
+        Self::DiscCopyDamaged,
+    ];
+
+    /// The reason's stored and wire form.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::WaitingForDisc => "TRANSCODE_JOB_WAITING_FOR_DISC",
+            Self::WaitingToReadAgain => "TRANSCODE_JOB_WAITING_TO_READ_AGAIN",
+            Self::WaitingForDiscCopyWorker => "TRANSCODE_JOB_WAITING_FOR_DISC_COPY_WORKER",
+            Self::WaitingForWorkerScratch => "TRANSCODE_JOB_WAITING_FOR_WORKER_SCRATCH",
+            Self::DiscTitleChanged => "TRANSCODE_JOB_DISC_TITLE_CHANGED",
+            Self::DiscCopyGone => "TRANSCODE_JOB_DISC_COPY_GONE",
+            Self::DiscCopyDamaged => "TRANSCODE_JOB_DISC_COPY_DAMAGED",
+        }
+    }
+
+    /// The reason a code names; `None` for any other code.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::EACH.into_iter().find(|reason| reason.code() == code)
+    }
+
+    /// Why the job of a title ends whose worker lost its copy of the disc.
+    pub const fn of_lost_copy(lost: crate::optical::refusal::CopyLost) -> Self {
+        match lost {
+            crate::optical::refusal::CopyLost::Gone => Self::DiscCopyGone,
+            crate::optical::refusal::CopyLost::Damaged => Self::DiscCopyDamaged,
+        }
+    }
+
+    /// What happened to the worker's copy, for a job that ended by it.
+    pub const fn lost_copy(self) -> Option<crate::optical::refusal::CopyLost> {
+        match self {
+            Self::DiscCopyGone => Some(crate::optical::refusal::CopyLost::Gone),
+            Self::DiscCopyDamaged => Some(crate::optical::refusal::CopyLost::Damaged),
+            Self::WaitingForDisc
+            | Self::WaitingToReadAgain
+            | Self::WaitingForDiscCopyWorker
+            | Self::WaitingForWorkerScratch
+            | Self::DiscTitleChanged => None,
+        }
+    }
+}
 
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
@@ -325,6 +425,13 @@ pub const ALL: &[&str] = &[
     WAITING_FOR_FFMPEG_FIX,
     WAITING_IN_QUEUE,
     WAITING_FOR_WORKER_RETURN,
+    JobReason::WaitingForDisc.code(),
+    JobReason::WaitingToReadAgain.code(),
+    JobReason::WaitingForDiscCopyWorker.code(),
+    JobReason::WaitingForWorkerScratch.code(),
+    JobReason::DiscTitleChanged.code(),
+    JobReason::DiscCopyGone.code(),
+    JobReason::DiscCopyDamaged.code(),
     WAITING_AFTER_LOST_RUN,
     RUNS_KEPT_BEING_LOST,
     WORKER_AWAY_TOO_LONG,
@@ -344,6 +451,8 @@ pub const ALL: &[&str] = &[
     DISC_SOURCE_CHANGED,
     DISC_APPEND_FAILED,
     DISC_DOLBY_VISION_NOT_CARRIED,
+    DISC_VIDEO_NOT_CARRIED,
+    DISC_AUDIO_NOT_CARRIED,
     DOLBY_VISION_SOURCE_UNSUPPORTED,
     DOLBY_VISION_SETTING_UNSUPPORTED,
     DOLBY_VISION_LOST,
@@ -354,6 +463,8 @@ pub const ALL: &[&str] = &[
     SOURCE_INTERLACED,
     SOURCE_SCAN_UNKNOWN,
     DOLBY_VISION_NEEDS_MASTERING_DISPLAY,
+    INPUT_SEEK_FAILED,
+    INPUT_SEEK_LANDED_LATE,
     RESUME_OPUS_NO_GRID,
     RESUME_OPUS_NO_CUES,
     RESUME_OPUS_PHASE_BREAK,
@@ -363,10 +474,17 @@ pub const ALL: &[&str] = &[
 ];
 
 /// The job's reason for a fault an executor's ffmpeg log named (one of
-/// [`scryer_transcode_command::faults`]), when Scryer knows it.
+/// [`scryer_transcode_command::faults`]), when Scryer knows it. A fault a
+/// newer worker names and Scryer does not know is `None`: the pass keeps
+/// its own end code.
 pub fn for_ffmpeg_fault(fault: &str) -> Option<&'static str> {
-    (fault == scryer_transcode_command::faults::DOLBY_VISION_NEEDS_MASTERING_DISPLAY)
-        .then_some(DOLBY_VISION_NEEDS_MASTERING_DISPLAY)
+    use scryer_transcode_command::faults;
+    match fault {
+        faults::DOLBY_VISION_NEEDS_MASTERING_DISPLAY => Some(DOLBY_VISION_NEEDS_MASTERING_DISPLAY),
+        faults::INPUT_SEEK_FAILED => Some(INPUT_SEEK_FAILED),
+        faults::INPUT_SEEK_LANDED_LATE => Some(INPUT_SEEK_LANDED_LATE),
+        _ => None,
+    }
 }
 
 /// The profile setting a transcode cannot carry out yet.
@@ -572,6 +690,10 @@ mod tests {
                 "{reason}"
             );
             assert!(unique.insert(reason), "{reason} is listed twice");
+        }
+        for reason in JobReason::EACH {
+            assert!(unique.contains(&reason.code()));
+            assert_eq!(JobReason::parse(reason.code()), Some(reason));
         }
     }
 

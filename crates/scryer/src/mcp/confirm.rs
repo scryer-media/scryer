@@ -70,6 +70,7 @@ const SECRET_NAMES: &[&str] = &[
     "token",
     "clientsecret",
     "client_secret",
+    "registrationkey",
 ];
 
 /// Whether running `operation` needs a confirmed second call.
@@ -472,7 +473,7 @@ mod tests {
             "connection": {"baseUrl": "http://fixture.invalid", "apiKey": "fixture-key"},
             "config": [{"password": "fixture-password", "name": "x"}],
             "clientSecret": null,
-        }}));
+        }, "registrationKey": "T-synthetic-fixture-key"}));
         assert_eq!(shown["input"]["connection"]["apiKey"], "<redacted>");
         assert_eq!(
             shown["input"]["connection"]["baseUrl"],
@@ -480,6 +481,7 @@ mod tests {
         );
         assert_eq!(shown["input"]["config"][0]["password"], "<redacted>");
         assert_eq!(shown["input"]["clientSecret"], Value::Null);
+        assert_eq!(shown["registrationKey"], "<redacted>");
     }
 
     #[test]

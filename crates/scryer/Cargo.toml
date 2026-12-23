@@ -21,9 +21,6 @@ jemalloc-prof = ["dep:tikv-jemalloc-ctl"]
 scryer-codec = { path = "../scryer-codec" }
 application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.6" }
 scryer-application = { path = "../scryer-application", features = ["runtime"] }
-# The transcode worker Scryer runs as its own child for "Transcode on this
-# machine" (`__transcode-worker`); tests also start it over SSH.
-scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-interface = { path = "../scryer-interface" }
 scryer-infrastructure-acquisition = { path = "../scryer-infrastructure-acquisition" }
@@ -104,8 +101,11 @@ tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"] }
 
 [dev-dependencies]
 async-trait = { workspace = true }
+# The transcode worker, which tests start as Scryer's own worker and over
+# SSH. Scryer itself installs the worker's release and does not link it.
+scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5ec69782de2760d62d0b6a6e4f5265f7bee18511" }
 # Synthetic Matroska pieces a test worker uploads for the join.
-scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
+scryer-matroska-join = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5ec69782de2760d62d0b6a6e4f5265f7bee18511", features = ["test-support"] }
 # The in-process SSH server the worker is started through.
 scryer-tunnel = { workspace = true, features = ["test-support"] }
 scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow", features = ["test-support"] }
@@ -160,6 +160,8 @@ windows-sys = { version = "0.61.2", features = [
   # but this crate must not compile only by that accident of feature
   # unification.
   "Win32_Security",
+  # `GetFileType`, to tell the tray's pipes from a console or a file.
+  "Win32_Storage_FileSystem",
   # `WM_MOUSELEAVE`, which the tray flyout tracks the pointer with. The message
   # is defined beside the common controls that first raised it, not beside the
   # `TrackMouseEvent` that asks for it.

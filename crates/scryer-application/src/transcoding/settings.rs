@@ -103,6 +103,8 @@ impl AppUseCase {
             .await?;
 
         self.ring_transcode_queue();
+        // A worker on the instance schedule may run at other times now.
+        self.transcode_queue().note_workers_changed();
         self.emit_configuration_changed_event(
             actor,
             "transcode_settings",
@@ -119,7 +121,8 @@ impl AppUseCase {
     }
 }
 
-fn schedule_refusal((problem, index): (ScheduleProblem, usize)) -> AppError {
+/// The refusal of a schedule with a problem in one of its windows.
+pub(super) fn schedule_refusal((problem, index): (ScheduleProblem, usize)) -> AppError {
     match problem {
         ScheduleProblem::TooManyWindows => AppError::validation_refused_with_facts(
             refusal::TOO_MANY_WINDOWS,

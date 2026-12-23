@@ -4,7 +4,7 @@ use async_graphql::{
 use chrono::{DateTime, Utc};
 use scryer_application::transcoding::executors::ExecutorRef;
 use scryer_application::transcoding::local_ffmpeg::install::{
-    InstallFailure, InstallPhase, InstallProgress, ManagedFfmpegStatus,
+    InstallFailure, InstallPhase, InstallProgress, ManagedInstallStatus,
 };
 use scryer_application::transcoding::ssh_hosts::{TranscodeSshHostInput, TranscodeSshHostView};
 use scryer_application::transcoding::storage_mappings::{StorageMapping, StorageMappingInput};
@@ -12,6 +12,7 @@ use scryer_application::transcoding::threads::{ExecutorThreads, ExecutorThreadsI
 use scryer_application::transcoding::workers::TranscodeWorkerView;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 
+use crate::transcode_worker_schedules::TranscodeWorkerSchedulePayload;
 use crate::transcode_workers::TranscodeWorkerPayload;
 
 /// Which kind of transcode executor.
@@ -154,6 +155,13 @@ pub struct TranscodeSshHostPayload {
 
 #[ComplexObject]
 impl TranscodeSshHostPayload {
+    /// When the host's worker may run jobs, and whether it may now. It is the
+    /// host's own, there before the worker first starts.
+    async fn schedule(&self, ctx: &Context<'_>) -> GqlResult<TranscodeWorkerSchedulePayload> {
+        let worker_id = scryer_application::transcoding::ssh_workers::executor_id(self.id.as_str());
+        TranscodeWorkerSchedulePayload::load(ctx, worker_id).await
+    }
+
     /// The worker Scryer starts on the host, once it has started there:
     /// whether it is connected, its status and its check-in. Read only when
     /// asked for; the host list reads every host's in one go.
@@ -383,8 +391,8 @@ pub struct TranscodeManagedFfmpegPayload {
     available: bool,
 }
 
-impl From<ManagedFfmpegStatus> for TranscodeManagedFfmpegPayload {
-    fn from(status: ManagedFfmpegStatus) -> Self {
+impl From<ManagedInstallStatus> for TranscodeManagedFfmpegPayload {
+    fn from(status: ManagedInstallStatus) -> Self {
         Self {
             target: status.target.map(str::to_string),
             installed_version: status.installed_version,
@@ -403,11 +411,72 @@ impl From<ManagedFfmpegStatus> for TranscodeManagedFfmpegPayload {
     }
 }
 
+/// The managed transcode worker Scryer installs and runs for "Transcode on
+/// this machine": what is installed, what an install or update would take,
+/// and how the last one went. Scryer installs it on its own while
+/// transcoding on this machine is on and it is missing; local jobs wait
+/// until it is in place. Progress, the last check and the last failure are
+/// kept in memory and forgotten on restart; failures carry
+/// `TRANSCODE_MANAGED_WORKER_*` codes.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeManagedWorker")]
+pub struct TranscodeManagedWorkerPayload {
+    /// The release target of Scryer's platform; null where no build of the
+    /// worker is made.
+    target: Option<String>,
+    /// The installed release; null when none is.
+    installed_version: Option<String>,
+    /// The installed binary.
+    path: Option<String>,
+    /// The installed release's binary, or the helper it runs beside itself,
+    /// is gone from the managed folder; an install or update puts it back.
+    binary_missing: bool,
+    /// The release this build of Scryer is made against; an install takes
+    /// it, and an older installed release is replaced by it.
+    default_version: String,
+    /// Why the installed worker is not started, as a stable code:
+    /// `TRANSCODE_MANAGED_WORKER_OUTDATED` while it is older than
+    /// `defaultVersion`. Installing `defaultVersion` clears it. Null when the
+    /// installed worker is started.
+    held_reason: Option<String>,
+    /// The newest published release, from the last lookup that succeeded.
+    latest_version: Option<String>,
+    /// The release an update would install; null when none is newer.
+    update_version: Option<String>,
+    /// Whether newer releases are installed without being asked.
+    auto_update: bool,
+    /// The install or update running; null when none is.
+    progress: Option<TranscodeManagedFfmpegProgressPayload>,
+    /// When the published releases were last looked up.
+    last_checked_at: Option<DateTime<Utc>>,
+    /// The last install, update or check that failed.
+    last_failure: Option<TranscodeManagedFfmpegFailurePayload>,
+}
+
+impl From<ManagedInstallStatus> for TranscodeManagedWorkerPayload {
+    fn from(status: ManagedInstallStatus) -> Self {
+        Self {
+            target: status.target.map(str::to_string),
+            installed_version: status.installed_version,
+            path: status.path.map(|path| path.display().to_string()),
+            binary_missing: status.binary_missing,
+            default_version: status.default_version,
+            held_reason: status.held_reason.map(str::to_string),
+            latest_version: status.latest_version,
+            update_version: status.update_version,
+            auto_update: status.auto_update,
+            progress: status.progress.map(Into::into),
+            last_checked_at: status.last_checked_at,
+            last_failure: status.last_failure.map(Into::into),
+        }
+    }
+}
+
 /// Scryer's own transcode worker, which runs while transcoding on this
-/// machine is on and a managed ffmpeg is installed. Its encoders, hardware
+/// machine is on and the managed ffmpeg and worker are installed. Its encoders, hardware
 /// and problems come from its check-in, as any worker's do.
 #[derive(SimpleObject)]
-#[graphql(name = "TranscodeLocalWorker")]
+#[graphql(name = "TranscodeLocalWorker", complex)]
 pub struct TranscodeLocalWorkerPayload {
     /// Its worker record; null before it first started.
     worker: Option<crate::transcode_workers::TranscodeWorkerPayload>,
@@ -417,6 +486,16 @@ pub struct TranscodeLocalWorkerPayload {
     last_exit_reason: Option<String>,
     /// When it is started again, while it waits after ending.
     restarting_at: Option<DateTime<Utc>>,
+}
+
+#[ComplexObject]
+impl TranscodeLocalWorkerPayload {
+    /// When it may run jobs, and whether it may now. It is there before the
+    /// worker first starts.
+    async fn schedule(&self, ctx: &Context<'_>) -> GqlResult<TranscodeWorkerSchedulePayload> {
+        let worker_id = scryer_application::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID;
+        TranscodeWorkerSchedulePayload::load(ctx, worker_id.to_string()).await
+    }
 }
 
 impl From<scryer_application::transcoding::workers::LocalWorkerStatus>
@@ -498,6 +577,20 @@ impl TranscodeExecutorQueries {
             .map_err(to_gql_error)
     }
 
+    /// The managed transcode worker. Reads the settings and memory only; it
+    /// never looks a release up.
+    async fn transcode_managed_worker(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<TranscodeManagedWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.transcode_managed_worker_status(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
     /// A transcode executor's storage mappings, in the order they were saved.
     async fn transcode_storage_mappings(
         &self,
@@ -568,6 +661,23 @@ impl TranscodeExecutorMutations {
         .map_err(to_gql_error)
     }
 
+    /// Stop Scryer's own transcode worker and start it again at once. It is
+    /// carried out in the background; `localTranscodeWorkerChanged` rings as
+    /// it goes. A job the worker is running goes back to the queue and
+    /// starts over. Refused when the managed worker or ffmpeg is not
+    /// installed, or transcoding on this machine is off.
+    async fn restart_transcode_local_worker(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<TranscodeLocalWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.restart_transcode_local_worker(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
     /// Install Scryer's ffmpeg: download the default release of the
     /// scryer-ffmpeg fork from its GitHub releases, verify its signature and
     /// digests, and keep the binary in Scryer's managed folder. It runs in
@@ -632,9 +742,72 @@ impl TranscodeExecutorMutations {
             .map_err(to_gql_error)
     }
 
+    /// Install the managed transcode worker: download the release this build
+    /// of Scryer is made against from the scryer-transcode GitHub releases,
+    /// verify its signature and digests, and keep the worker and its helper
+    /// in Scryer's managed folder. It runs in the background; `progress` and
+    /// `lastFailure` follow it. Refused when one is installed, one is
+    /// running, or no build is made for this platform.
+    async fn install_transcode_managed_worker(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<TranscodeManagedWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.install_transcode_managed_worker(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Look the newest release of the managed worker up now; an answer under
+    /// a minute old is reused.
+    async fn check_transcode_managed_worker_update(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<TranscodeManagedWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.check_transcode_managed_worker_update(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Update the managed worker to `updateVersion`. It runs in the
+    /// background; the installed worker stays in use until the new one is
+    /// verified and in place, and stays installed if the update fails.
+    async fn update_transcode_managed_worker(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<TranscodeManagedWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.update_transcode_managed_worker(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Turn auto-update of the managed worker on or off.
+    async fn set_transcode_managed_worker_auto_update(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Whether newer releases are installed without being asked.")]
+        enabled: bool,
+    ) -> GqlResult<TranscodeManagedWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.set_transcode_managed_worker_auto_update(&actor, enabled)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
     /// Turn Scryer's own ffmpeg on or off as a transcode executor. Jobs
     /// dispatched afterwards see the change; turning it off puts a job it
-    /// runs back in the queue.
+    /// runs back in the queue. Turning it on installs the managed worker
+    /// when it is missing.
     async fn set_transcode_local_ffmpeg_enabled(
         &self,
         ctx: &Context<'_>,

@@ -164,6 +164,9 @@ pub async fn run_script_cancellable(
         cmd.env(name, value);
     }
     cmd.current_dir(&invocation.cwd);
+    // Scryer's own input can be the desktop app's control channel, which no
+    // script may read from or write to.
+    cmd.stdin(Stdio::null());
 
     if invocation.capture_output {
         cmd.stdout(Stdio::piped()).stderr(Stdio::piped());

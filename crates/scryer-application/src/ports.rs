@@ -5274,6 +5274,27 @@ pub trait ShowRepository: Send + Sync {
         Ok(episodes)
     }
     async fn list_episodes_for_title(&self, title_id: &str) -> AppResult<Vec<Episode>>;
+    /// Each season of `title_id` with the shortest runtime, in seconds, of
+    /// its episodes whose runtime is known and above zero: the season number
+    /// as stored, once per season. A season with no such episode is absent.
+    /// The default decodes every episode; SQL stores override it with one
+    /// grouped read.
+    async fn shortest_episode_runtime_by_season(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<(Option<String>, i64)>> {
+        let mut shortest: HashMap<Option<String>, i64> = HashMap::new();
+        for episode in self.list_episodes_for_title(title_id).await? {
+            let Some(runtime) = episode.duration_seconds.filter(|seconds| *seconds > 0) else {
+                continue;
+            };
+            shortest
+                .entry(episode.season_number)
+                .and_modify(|known| *known = (*known).min(runtime))
+                .or_insert(runtime);
+        }
+        Ok(shortest.into_iter().collect())
+    }
     /// Batch-load episodes for many titles. Returns a flat list (each episode
     /// carries `title_id`), in `list_episodes_for_title` order within a title;
     /// callers group by that field. The default fans out to
@@ -9770,6 +9791,14 @@ pub trait JobRunRepository: Send + Sync {
         limit: usize,
     ) -> AppResult<Vec<JobRunRecord>>;
 
+    /// How many runs [`Self::list_undismissed_failed_job_runs`] lists with
+    /// no limit.
+    async fn count_undismissed_failed_job_runs(
+        &self,
+        job_keys: &[JobKey],
+        actor_user_id: Option<&str>,
+    ) -> AppResult<u64>;
+
     /// Dismiss the failed runs among `run_ids`, and only those
     /// `actor_user_id` started when given. Returns how many were dismissed;
     /// an id that is not an undismissed failed run changes nothing.
@@ -10629,8 +10658,580 @@ pub struct PendingImportCursor {
     pub import_id: String,
 }
 
+/// An open optical import whose read delivered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReadyOpticalImport {
+    pub id: String,
+    pub read_job_id: Option<String>,
+    pub copy_mode: scryer_domain::OpticalCopyMode,
+    pub disc_place: scryer_domain::OpticalDiscPlace,
+}
+
 #[async_trait]
 pub trait ImportRepository: Send + Sync {
+    /// Claim this worker's drive for navigation, without starting an import.
+    /// False when another active job owns the drive.
+    async fn create_optical_import(&self, _row: &scryer_domain::OpticalImport) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    async fn optical_import(&self, _id: &str) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// An advisory check. The unique drive claim still decides concurrent requests.
+    async fn optical_drive_busy(&self, _worker_id: &str, _drive_id: &str) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Apply the navigation result only while this inspection still owns
+    /// the drive. A late result cannot reopen it or overwrite a later phase.
+    async fn finish_optical_navigation(
+        &self,
+        _row: &scryer_domain::OpticalImport,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// End the navigations that no task of this process still runs, on
+    /// `worker_id`'s drives or on every drive, failing them with `code`.
+    /// One that only scanned MakeMKV's titles stays open, its scan failed.
+    /// Returns those that were ended.
+    async fn end_stale_optical_navigation(
+        &self,
+        _worker_id: Option<&str>,
+        _running: &std::collections::HashSet<String>,
+        _code: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<scryer_domain::EndedOpticalNavigation>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Take the drive of the open import `id` to scan MakeMKV's titles of
+    /// its disc, while no read of it is queued, running or done: the import
+    /// is `navigating` until the scan ends.
+    async fn start_optical_title_scan(
+        &self,
+        _id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<scryer_domain::OpticalTitleScanStart> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// End the scan of the import `id`, its titles known or `failed` with a
+    /// code, and let its drive go. Returns whether the scan was still the
+    /// import's: not once it was cancelled or ended as stale.
+    async fn finish_optical_title_scan(
+        &self,
+        _id: &str,
+        _failed: Option<&str>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Queue the read of an open inspection that waits for one, in one
+    /// write transaction: the drive must be free, and the free space less
+    /// what every other open read still reserves must cover the read. The
+    /// row then names the job, holds the reservation and is `queued`.
+    async fn queue_optical_read(
+        &self,
+        _reservation: &scryer_domain::OpticalReadReservation,
+    ) -> AppResult<scryer_domain::OpticalReadQueued> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Write a change to a read while the inspection is open and its read
+    /// is `job_id`'s. Returns whether it was written. A change to a read
+    /// that ends without its files (`Failed` or `None`) goes back to the
+    /// earlier read it was started over instead, when there is one: that one
+    /// is ready again, and a failure's code stays with it.
+    async fn change_optical_read(
+        &self,
+        _change: &scryer_domain::OpticalReadChange,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Note that `held_bytes` of the failed read `job_id` of the open import
+    /// `id` are held for its next one, when that is more than it shows.
+    /// Returns whether it was written.
+    async fn note_optical_read_held(
+        &self,
+        _id: &str,
+        _job_id: &str,
+        _held_bytes: u64,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Take back the read `job_id` of `id`, whose job was never queued: the
+    /// import goes back to the earlier read it was started over, or has no
+    /// read, and names the job no more. Returns whether it was taken back.
+    async fn unqueue_optical_read(
+        &self,
+        _id: &str,
+        _job_id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Close the open inspections whose copy lapsed before `now`, with
+    /// `code`, unless a read or a navigation still runs or a disc title of
+    /// the import has a copy job open. Returns their ids.
+    /// Reads once and writes only when one has lapsed.
+    async fn expire_optical_imports(
+        &self,
+        _now: chrono::DateTime<chrono::Utc>,
+        _code: &str,
+    ) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// The open inspections whose read is queued or reading with no read
+    /// job open: one an earlier write left so. At most 500.
+    async fn optical_reads_without_job(&self) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    /// Fail the reads of `ids` that still have no read job open, with
+    /// `code`, ending their space reservations; one started over an earlier
+    /// read goes back to that one, with `code`. Returns those it changed.
+    async fn fail_optical_reads_without_job(
+        &self,
+        _ids: &[String],
+        _code: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    /// Record a preview that waits for a worker.
+    async fn insert_optical_preview(
+        &self,
+        _preview: &crate::optical::previews::OpticalPreviewRecord,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Move each waiting or running preview of `changes` as it says, in one
+    /// transaction; a preview no longer open is left as it is. Failures past
+    /// the 64 that ended last remove the oldest. Returns how many changed.
+    async fn change_optical_previews(
+        &self,
+        _changes: &[crate::optical::previews::OpticalPreviewChange],
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<usize> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Forget the preview `job_id`: it finished, or was asked for again.
+    async fn delete_optical_preview(&self, _job_id: &str) -> AppResult<()> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Forget every preview of the optical import `import_id`.
+    async fn delete_optical_previews_of(&self, _import_id: &str) -> AppResult<()> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Fail every waiting or running preview with `code`, in one statement,
+    /// and return them as they were. At start-up: no pass outlives the
+    /// process.
+    async fn end_open_optical_previews(
+        &self,
+        _code: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<crate::optical::previews::OpticalPreviewRecord>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Every recorded preview, oldest first.
+    async fn optical_previews(
+        &self,
+    ) -> AppResult<Vec<crate::optical::previews::OpticalPreviewRecord>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// The open inspections whose read has ended well, with the id of the
+    /// read that left each so.
+    /// One optical import without its selection.
+    async fn optical_import_summary(
+        &self,
+        _id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// A page of optical imports, newest first, without their selections.
+    async fn list_optical_imports(
+        &self,
+        _listing: &scryer_domain::OpticalImportListing,
+    ) -> AppResult<Vec<scryer_domain::OpticalImport>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// The newest open optical import on a drive: its id, owner and read
+    /// phase.
+    async fn open_optical_import_on_drive(
+        &self,
+        _worker_id: &str,
+        _drive_id: &str,
+    ) -> AppResult<Option<(String, String, scryer_domain::OpticalReadPhase)>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Keep what the worker said of the read job `job_id`'s pass on the
+    /// open import it reads. Returns whether an import took it. When the
+    /// pass `delivered` its files they replace an earlier read's, and what
+    /// was kept of that one ends here, before any file moves; until then a
+    /// pass started over an earlier read changes only what tells of the
+    /// pass itself. A pass that did not read the disc
+    /// ([`scryer_domain::OpticalReadReport::read_the_disc`]) leaves the
+    /// reader, the readers tried, the unverified hashes and the unreadable
+    /// files as an earlier pass told them.
+    async fn note_optical_read_report(
+        &self,
+        _job_id: &str,
+        _report: &scryer_domain::OpticalReadReport,
+        _delivered: bool,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Name the reader of the open import `id`'s next read, or clear it
+    /// with `None`, while no read is queued or running. Returns whether the
+    /// import took it.
+    async fn select_optical_reader(
+        &self,
+        _id: &str,
+        _reader: Option<scryer_domain::OpticalReaderKind>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Close an open or failed optical import as cancelled and end its
+    /// reservation. Returns whether this call closed it.
+    async fn cancel_optical_import(
+        &self,
+        _id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// The operator's own disc key files, oldest first.
+    async fn optical_key_files(&self) -> AppResult<Vec<scryer_domain::OpticalKeyFile>> {
+        Err(AppError::Repository(
+            "optical key files are unavailable".into(),
+        ))
+    }
+
+    /// Keep one more key file; `false` when as many as Scryer keeps are
+    /// there already.
+    async fn insert_optical_key_file(
+        &self,
+        _file: &scryer_domain::OpticalKeyFile,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical key files are unavailable".into(),
+        ))
+    }
+
+    /// Forget a key file; `false` when none has this id.
+    async fn delete_optical_key_file(&self, _id: &str) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical key files are unavailable".into(),
+        ))
+    }
+
+    /// The titles of a disc import, by disc title id.
+    async fn disc_import_titles(
+        &self,
+        _import_id: &str,
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitle>> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Store a disc import's title unless it has it already.
+    async fn insert_disc_import_title(
+        &self,
+        _title: &scryer_domain::DiscImportTitle,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Replace the chosen titles of an optical import and confirm its
+    /// selection. `false` when it is not open with that record, or one of
+    /// its titles already runs or was placed. `answers` replace the import's
+    /// in the same transaction; `None` keeps them.
+    async fn confirm_optical_selection(
+        &self,
+        _optical_id: &str,
+        _import_id: &str,
+        _titles: &[scryer_domain::DiscImportTitle],
+        _answers: Option<&scryer_domain::OpticalAnswersGiven>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Replace the answers of the open optical import `optical_id`, and
+    /// return its titles held for want of one now given to pending: those
+    /// nobody vouches for when they are accepted, and those whose existing
+    /// file was kept when it is to be replaced. Returns how many titles, or
+    /// `None` when the import is not open.
+    async fn answer_optical_import(
+        &self,
+        _optical_id: &str,
+        _answers: &scryer_domain::OpticalAnswersGiven,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Option<u64>> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Return a confirmed selection to review with a code and its facts.
+    async fn return_optical_selection(
+        &self,
+        _optical_id: &str,
+        _code: &str,
+        _facts_json: Option<String>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Write a change to one title of a disc import; `false` when the title
+    /// is not in a state the change is from, or is another job's.
+    async fn change_disc_import_title(
+        &self,
+        _change: &scryer_domain::DiscImportTitleChange,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// [`Self::change_disc_import_title`] for each of `changes`, in one
+    /// unit of work. Returns which changed their title, in order.
+    async fn change_disc_import_titles(
+        &self,
+        changes: &[scryer_domain::DiscImportTitleChange],
+    ) -> AppResult<Vec<bool>> {
+        let mut changed = Vec::with_capacity(changes.len());
+        for change in changes {
+            changed.push(self.change_disc_import_title(change).await?);
+        }
+        Ok(changed)
+    }
+
+    /// Return the ended titles of a disc import that hold no file to
+    /// pending: `disc_title_id`'s, or every one. Returns how many.
+    async fn reset_disc_import_titles(
+        &self,
+        _import_id: &str,
+        _disc_title_id: Option<&str>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Return the titles of a disc import held because they play a file
+    /// its read could not read whole to pending, accepted so they are not
+    /// held for that again: `disc_title_id`'s, or every one. Keeps which
+    /// user accepted and when. Returns how many.
+    async fn accept_unreadable_disc_import_titles(
+        &self,
+        _import_id: &str,
+        _disc_title_id: Option<&str>,
+        _accepted_by: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Keep what became of the disc of the open optical import `id` whose
+    /// read ended with every file: ejected, or not with `code`. Returns
+    /// whether the import took it.
+    async fn note_optical_disc_eject(
+        &self,
+        _id: &str,
+        _eject: scryer_domain::OpticalDiscEject,
+        _code: Option<scryer_domain::OpticalEjectCode>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Record how fetching the menu of the open import `id` ahead of its read
+    /// ended. Returns whether the import was still open.
+    async fn note_optical_menu_fetch(
+        &self,
+        _id: &str,
+        _outcome: scryer_domain::OpticalMenuFetch,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// How many chosen titles each of `import_ids` has in each state, the
+    /// running ones for each job that copies them. An import with none has
+    /// no entry.
+    async fn disc_import_title_counts(
+        &self,
+        import_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitleCount>> {
+        let mut counts: Vec<scryer_domain::DiscImportTitleCount> = Vec::new();
+        for import_id in import_ids {
+            let first = counts.len();
+            for title in self.disc_import_titles(import_id).await? {
+                let running_job_id = title
+                    .job_id
+                    .filter(|_| title.state == scryer_domain::DiscImportTitleState::Running);
+                match counts[first..].iter_mut().find(|count| {
+                    count.state == title.state && count.running_job_id == running_job_id
+                }) {
+                    Some(count) => count.titles += 1,
+                    None => counts.push(scryer_domain::DiscImportTitleCount {
+                        import_id: import_id.clone(),
+                        state: title.state,
+                        running_job_id,
+                        titles: 1,
+                    }),
+                }
+            }
+        }
+        Ok(counts)
+    }
+
+    /// The optical import whose import record is `import_id`, as its changes
+    /// are announced; `None` for a record of another kind of import.
+    async fn optical_import_of_record(
+        &self,
+        _import_id: &str,
+    ) -> AppResult<Option<crate::optical::OpticalImportChanged>> {
+        Ok(None)
+    }
+
+    /// The stream files the last read of the optical import `optical_id`
+    /// delivered that are not known whole, in path order.
+    async fn optical_unreadable_files(
+        &self,
+        _optical_id: &str,
+    ) -> AppResult<Vec<scryer_domain::OpticalUnreadableFile>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Close an open optical import whose titles were all placed.
+    async fn complete_optical_import(
+        &self,
+        _optical_id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// The import record of an optical import: the linked one, else
+    /// `record`, stored and linked. `None` when the optical import is gone.
+    async fn link_optical_import_record(
+        &self,
+        _optical_id: &str,
+        _record: &scryer_domain::ImportRecord,
+    ) -> AppResult<Option<String>> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    async fn ready_optical_imports(&self) -> AppResult<Vec<ReadyOpticalImport>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Of the optical import ids `ids`, those whose import has ended
+    /// (completed, cancelled, expired or failed). An id no import has is not
+    /// among them.
+    async fn ended_optical_imports_among(&self, _ids: &[String]) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     async fn set_archive_processing_pending(
         &self,
         _import_id: &str,
@@ -16760,14 +17361,51 @@ pub struct DiscDbRecord {
     pub tmdb_id: Option<String>,
     /// The IMDb id of the film or series the disc belongs to.
     pub imdb_id: Option<String>,
+    /// Whether the disc belongs to a film or a series.
+    pub media_kind: DiscDbMediaKind,
     pub titles: Vec<DiscDbTitle>,
+}
+
+/// What a disc database record is for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum DiscDbMediaKind {
+    /// A film.
+    Movie,
+    /// A series.
+    Series,
+    /// Absent, or a kind this client does not know.
+    #[default]
+    Unknown,
+}
+
+/// What one title of a disc is, as the disc database classes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiscDbItemKind {
+    /// The film itself.
+    MainMovie,
+    /// An episode of the series.
+    Episode,
+    /// Bonus material.
+    Extra,
+    /// A trailer.
+    Trailer,
+    /// A deleted scene.
+    DeletedScene,
+    /// A class this client does not know.
+    Unknown,
 }
 
 /// One title of a disc, as the disc database describes it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DiscDbTitle {
-    /// What the title is, in the database's words: `MainMovie`, `Extra`...
-    pub item_type: Option<String>,
+    /// What the title is; `None` when the database does not say.
+    pub item_kind: Option<DiscDbItemKind>,
+    /// The season of an episode title, when the database gives one.
+    pub season: Option<u32>,
+    /// The episode number of an episode title, when the database gives one.
+    pub episode: Option<u32>,
+    /// The item's name, such as an episode's title.
+    pub name: Option<String>,
     /// The playlist file the title was read from, for example `00800.mpls`.
     pub source_file: Option<String>,
     /// The clips the title plays, as the database writes them.

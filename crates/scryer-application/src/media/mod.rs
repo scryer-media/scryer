@@ -3,8 +3,13 @@ pub(crate) mod analysis_summary;
 pub(crate) mod analyzer;
 pub(crate) mod audio_requirements;
 pub(crate) mod disc_analysis;
+#[cfg(any(feature = "runtime-media-analysis", test))]
+pub(crate) mod disc_files;
 #[cfg(feature = "runtime-media-analysis")]
 pub(crate) mod disc_folder;
+#[cfg(any(feature = "runtime-media-analysis", test))]
+pub(crate) mod disc_pieces;
+pub(crate) mod disc_segments;
 #[cfg(any(feature = "runtime-media-analysis", test))]
 pub(crate) mod disc_selection;
 pub(crate) mod discs;

@@ -4,9 +4,10 @@
 //! same supervised server, the same rule about which links leave the window —
 //! with two deliberate differences that come from the platform:
 //!
-//! * There is no restart IPC. On Unix the server restarts by replacing its own
-//!   process image, so its PID never changes and this wrapper never sees an
-//!   exit to react to. A message channel would have nothing to carry.
+//! * The server never asks this wrapper to restart it. On Unix it restarts by
+//!   replacing its own process image, so its PID never changes and this
+//!   wrapper never sees an exit to react to. Messages go the other way only:
+//!   the wrapper's commands, and the server's replies to them.
 //! * There is no "start at sign-in" item. macOS login items are registered
 //!   through a service that has its own approval UI, and a checkbox that
 //!   silently did nothing would be worse than no checkbox.
@@ -45,6 +46,8 @@ use objc2_web_kit::{
     WKFrameInfo, WKNavigation, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate,
     WKOpenPanelParameters, WKUIDelegate, WKWebView, WKWebViewConfiguration, WKWindowFeatures,
 };
+
+use super::tray_control::LocalWorkerActivity;
 
 use super::shared::{
     self, DEFAULT_PORT, POPOVER_WIDTH, PopoverContent, SERVER_READY_TIMEOUT, SMOKE_SUCCESS_LINE,
@@ -248,6 +251,8 @@ struct DelegateState {
     window: RefCell<Option<Retained<NSWindow>>>,
     webview: RefCell<Option<Retained<WKWebView>>>,
     status_item: RefCell<Option<Retained<NSStatusItem>>>,
+    /// Shown while the server keeps a transcode worker of its own.
+    restart_worker_item: RefCell<Option<Retained<NSMenuItem>>>,
     ready_timer: RefCell<Option<Retained<NSTimer>>>,
     ready_probe: RefCell<Option<Arc<AtomicU8>>>,
     /// Watches the supervised server for the bundle-upgrade relaunch request.
@@ -314,6 +319,23 @@ define_class!(
         fn menu_restart_scryer(&self, _sender: Option<&AnyObject>) {
             let result = self.ivars().supervisor.borrow_mut().restart();
             self.report(result);
+        }
+
+        #[unsafe(method(restartTranscodeWorker:))]
+        fn menu_restart_transcode_worker(&self, _sender: Option<&AnyObject>) {
+            // Asked again: a job may have started since the menu opened. The
+            // supervisor is not held while the question is up, because timers
+            // that use it still run.
+            let activity = self
+                .ivars()
+                .supervisor
+                .borrow_mut()
+                .local_worker_activity();
+            if activity == LocalWorkerActivity::Busy && !self.confirm_worker_restart() {
+                return;
+            }
+            let result = self.ivars().supervisor.borrow_mut().restart_local_worker();
+            self.report(result.map_err(|error| error.sentence().to_string()));
         }
 
         #[unsafe(method(openLogs:))]
@@ -425,6 +447,21 @@ define_class!(
     unsafe impl NSObjectProtocol for ScryerDelegate {}
 
     unsafe impl NSMenuDelegate for ScryerDelegate {
+        /// Runs before the menu is laid out, so the item comes and goes with
+        /// the worker.
+        #[unsafe(method(menuNeedsUpdate:))]
+        fn menu_needs_update(&self, _menu: &NSMenu) {
+            // Never waits for the supervisor: this may run while a menu
+            // action still holds it.
+            let activity = match self.ivars().supervisor.try_borrow_mut() {
+                Ok(mut supervisor) => supervisor.local_worker_activity(),
+                Err(_) => LocalWorkerActivity::Absent,
+            };
+            if let Some(item) = self.ivars().restart_worker_item.borrow().as_ref() {
+                item.setHidden(activity == LocalWorkerActivity::Absent);
+            }
+        }
+
         /// A click on the status item opens the menu. The popover the same
         /// pointer just opened would sit under it, so it goes first.
         #[unsafe(method(menuWillOpen:))]
@@ -610,6 +647,7 @@ impl ScryerDelegate {
             window: RefCell::new(None),
             webview: RefCell::new(None),
             status_item: RefCell::new(None),
+            restart_worker_item: RefCell::new(None),
             ready_timer: RefCell::new(None),
             ready_probe: RefCell::new(None),
             supervision_timer: RefCell::new(None),
@@ -663,6 +701,14 @@ impl ScryerDelegate {
         self.append_item(&menu, mtm, "Start Scryer", sel!(startScryer:));
         self.append_item(&menu, mtm, "Stop Scryer", sel!(stopScryer:));
         self.append_item(&menu, mtm, "Restart Scryer", sel!(restartScryer:));
+        let restart_worker = self.append_item(
+            &menu,
+            mtm,
+            shared::RESTART_WORKER_LABEL,
+            sel!(restartTranscodeWorker:),
+        );
+        restart_worker.setHidden(true);
+        *self.ivars().restart_worker_item.borrow_mut() = Some(restart_worker);
         menu.addItem(&NSMenuItem::separatorItem(mtm));
         self.append_item(&menu, mtm, "Open Logs", sel!(openLogs:));
         menu.addItem(&NSMenuItem::separatorItem(mtm));
@@ -670,7 +716,26 @@ impl ScryerDelegate {
         menu
     }
 
-    fn append_item(&self, menu: &NSMenu, mtm: MainThreadMarker, title: &str, action: Sel) {
+    /// Ask before a restart that sends a running transcode back to the queue.
+    fn confirm_worker_restart(&self) -> bool {
+        // A menu-bar app is not in front when its menu closes, and the
+        // question would open behind the app that is.
+        NSApplication::sharedApplication(self.mtm()).activate();
+        let alert = NSAlert::new(self.mtm());
+        alert.setMessageText(&NSString::from_str(shared::RESTART_WORKER_QUESTION));
+        alert.setInformativeText(&NSString::from_str(shared::RESTART_WORKER_WARNING));
+        alert.addButtonWithTitle(&NSString::from_str("Restart Worker"));
+        alert.addButtonWithTitle(&NSString::from_str("Cancel"));
+        alert.runModal() == NSAlertFirstButtonReturn
+    }
+
+    fn append_item(
+        &self,
+        menu: &NSMenu,
+        mtm: MainThreadMarker,
+        title: &str,
+        action: Sel,
+    ) -> Retained<NSMenuItem> {
         let title = NSString::from_str(title);
         let key = NSString::from_str("");
         // SAFETY: The selector is implemented by this class, which is also the
@@ -687,6 +752,7 @@ impl ScryerDelegate {
         unsafe { item.setTarget(Some(self.as_any())) };
         item.setEnabled(true);
         menu.addItem(&item);
+        item
     }
 
     fn observe_open_notifications(&self) {

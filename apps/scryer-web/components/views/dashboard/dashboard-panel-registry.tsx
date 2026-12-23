@@ -1,6 +1,8 @@
 import type * as React from "react";
+import { DiscReadingPanel } from "./disc-reading-panel";
 import { LifecycleUpcomingPanel } from "./lifecycle-upcoming-panel";
 import { RecycleBinPanel } from "./recycle-bin-panel";
+import { TranscodingPanel } from "./transcoding-panel";
 
 import {
   ActiveQueuePanel,
@@ -50,6 +52,8 @@ export const DASHBOARD_PANEL_RENDERERS: Readonly<
   "lifecycle-upcoming": ({ tier, panelId, settings }) => (
     <LifecycleUpcomingPanel panelId={panelId} settings={settings} tier={tier} />
   ),
+  transcoding: ({ tier }) => <TranscodingPanel tier={tier} />,
+  "disc-reading": ({ tier }) => <DiscReadingPanel tier={tier} />,
   stats: ({ data, tier, breakpoint }) => (
     <DashboardPanelLoad state={data.panels.overview}>
       <StatsPanel

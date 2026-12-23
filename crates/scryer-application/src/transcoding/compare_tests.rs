@@ -24,6 +24,8 @@ fn comparison(id: &str, worker_id: &str) -> Comparison {
 
 fn end(outcome: TranscodePassOutcome, code: &str, guard: Option<&str>) -> TranscodePassEnd {
     TranscodePassEnd {
+        title: None,
+        phases: Vec::new(),
         outcome,
         code: code.to_string(),
         facts: Vec::new(),
@@ -31,10 +33,13 @@ fn end(outcome: TranscodePassOutcome, code: &str, guard: Option<&str>) -> Transc
         detail: "ffmpeg said no".to_string(),
         source: None,
         attachments: None,
+        carried: None,
         guard_filter: None,
         guard_stream: None,
         exit_code: None,
         ran: None,
+        fields_found: None,
+        menu_text: None,
     }
 }
 
@@ -180,7 +185,7 @@ fn a_comparison_made_of_a_jobs_pass_carries_only_its_video() {
     );
     let spec = compare_spec(spec, 1234, COMPARE_LENGTH_US, CompareCodec::Hevc);
     assert_eq!(spec.kind, command::PassKind::Compare);
-    assert_eq!(spec.source.seek_cs, 1234);
+    assert_eq!(spec.source.unwrap().seek_cs, 1234);
     assert_eq!(spec.length_us, Some(COMPARE_LENGTH_US));
     assert!(spec.tracks.is_empty() && spec.audio_arguments.is_empty());
     spec.validate().expect("a comparison pass the worker takes");

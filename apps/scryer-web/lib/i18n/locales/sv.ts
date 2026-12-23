@@ -666,17 +666,26 @@ const sv: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "API-nyckelns ägare finns inte längre.",
   "error.reason.API_KEY_VALUE_INVALID": "Ogiltig API-nyckel.",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "En API-nyckel kan bara få behörigheter som du har.",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "En API-nyckel kan inte hantera användare eller behörigheter.",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "Ett bibliotek som valts för den här API-nyckeln finns inte.",
-  "error.reason.API_KEY_NOT_FOUND": "Du har ingen aktiv API-nyckel med detta ID.",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "Den här API-nyckeln har inte fått behörighet till detta.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "En API-nyckel kan bara få behörigheter som du har.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "En API-nyckel kan inte hantera användare eller behörigheter.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "Ett bibliotek som valts för den här API-nyckeln finns inte.",
+  "error.reason.API_KEY_NOT_FOUND":
+    "Du har ingen aktiv API-nyckel med detta ID.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Den här API-nyckeln har inte fått behörighet till detta.",
   "apiKeys.permissions.selectEverything": "Markera allt",
-  "apiKeys.permissions.description": "En nyckel kan bara göra det den får här och det du själv får göra. En nyckel kan aldrig hantera användare eller behörigheter.",
+  "apiKeys.permissions.description":
+    "En nyckel kan bara göra det den får här och det du själv får göra. En nyckel kan aldrig hantera användare eller behörigheter.",
   "apiKeys.permissions.mcpAccess": "Tillåt MCP",
-  "apiKeys.permissions.mcpAccessDescription": "Låt AI-assistenter använda nyckeln via Scryers MCP-slutpunkt.",
-  "apiKeys.permissions.chooseSome": "Välj minst en behörighet för den här API-nyckeln.",
-  "apiKeys.permissions.unableToSave": "Det gick inte att spara den här API-nyckelns åtkomst.",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Låt AI-assistenter använda nyckeln via Scryers MCP-slutpunkt.",
+  "apiKeys.permissions.chooseSome":
+    "Välj minst en behörighet för den här API-nyckeln.",
+  "apiKeys.permissions.unableToSave":
+    "Det gick inte att spara den här API-nyckelns åtkomst.",
   "apiKeys.permissions.fullAccess": "Full åtkomst",
   "apiKeys.permissions.limited": "Begränsad",
   "apiKeys.permissions.mcp": "MCP",
@@ -684,7 +693,8 @@ const sv: LocaleDictionary = {
   "apiKeys.permissions.editTitle": "API-nyckelns åtkomst",
   "apiKeys.permissions.editDescription": "Välj vad ”{{label}}” får göra.",
   "apiKeys.permissions.limitKey": "Begränsa nyckeln till valda behörigheter",
-  "apiKeys.permissions.limitKeyDescription": "En begränsad nyckel kan inte få full åtkomst igen.",
+  "apiKeys.permissions.limitKeyDescription":
+    "En begränsad nyckel kan inte få full åtkomst igen.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "Meddelandet om programuppdatering är inte tillgängligt.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -4953,6 +4963,26 @@ const sv: LocaleDictionary = {
     "Det gick inte att spara inställningarna för betrodda proxyservrar.",
   "mediaInfo.discIntactImport":
     "Skivavbilden importeras som en fil. Mappa varje titel på skivan uttryckligen för avsnitt.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Skivans egna kommandon avgör vad den här titeln spelar upp, så innehållet är okänt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Titelns delar är inte länkade i den ordning som skivan anger, så uppspelningsordningen är okänd.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Titeln återvänder till en del som den redan har lämnat, så uppspelningsordningen är okänd.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Titelns sista del leder tillbaka in i titeln, så den har inget tydligt slut.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Titeln har flera delar och flera kameravinklar, så uppspelningsordningen är okänd.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Titelns delar har olika spår eller undertextfärger, så de kan inte läsas som en enda titel.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Titeln stannar på en stillbild eller spelas inte upp i ordning.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Skivans egna kommandon kan ändra vad den här titeln spelar upp.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Titelns kameravinklar är sammanflätade, så de kan inte skiljas åt.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "En del av titeln stannar på en stillbild eller kör ett av skivans kommandon.",
   "mediaInfo.discReviewRequired": "Skivanalysen behöver granskas",
   "mediaInfo.discImportMovie": "Importera film",
   "mediaInfo.discSkip": "Hoppa över (ej tilldelad)",
@@ -4964,8 +4994,10 @@ const sv: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Automatisk import håller kvar den här skivan: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatiskt val",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} av skivans {{count}} titlar är tillräckligt långa för att vara filmen; resten visas inte.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} av skivans {{total}} titlar är tillräckligt långa för att vara filmen; resten visas inte.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} av skivans {{total}} titlar är tillräckligt lång för att vara filmen; resten visas inte.",
   "mediaInfo.discFolderTitleFacts":
     "Kapitel {{chapters}} · Klipp {{clips}} · Vinklar {{angles}}",
   "mediaInfo.discFolderAudio": "Ljud: {{tracks}}",
@@ -5207,6 +5239,20 @@ const sv: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Närmaste 72 timmarna",
   "dashboard.recycleBinDueNow": "Nu",
   "dashboard.recycleBinDueIn": "Om {{hours}} h",
+  "dashboard.panel.transcodingDescription":
+    "Filer som omkodas, hur många som väntar eller misslyckades och hur många arbetare som är online.",
+  "dashboard.transcodingEmpty": "Inget omkodas och inget väntar.",
+  "dashboard.transcodingOff": "Omkodning är avstängd.",
+  "dashboard.transcodingWorkers": "Arbetare online: {{online}} av {{total}}",
+  "dashboard.moreRows": "Och {{count}} till",
+  "dashboard.discReading": "Skivläsning",
+  "dashboard.panel.discReadingDescription":
+    "Skivor som läses och importeras, de som behöver dig och skivor som väntar på att undersökas.",
+  "dashboard.discReadingEmpty": "Ingen skiva läses eller importeras.",
+  "dashboard.discReadingMore": "Fler importer visas under Optiska skivor.",
+  "dashboard.discReadingWaiting": "Väntar på att undersökas",
+  "dashboard.discReadingStart": "Starta import",
+  "dashboard.discReadingInsert": "Sätt tillbaka skivan",
   "dashboard.lifecycleUpcoming": "Kommande livscykelåtgärder",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Åtgärder som aktiverade livscykelregler snart utför, närmaste först. Lägg till panelen flera gånger för att följa olika åtgärder.",
@@ -7587,12 +7633,14 @@ const sv: LocaleDictionary = {
     "Väntar på ledigt utrymme i Scryers mellanlagringsmapp för omkodning.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodningen misslyckades upprepade gånger: ffmpeg stannade inte när den ombads. Arbetaren tar ingen annan kodning förrän den har avslutats.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Kodningen misslyckades upprepade gånger: stickproven av källans bilder, som ska visa om de är sammanflätade, blev inte klara i tid.",
   "transcoding.job.reason.sourceInterlaced":
-    "Källvideon är sammanflätad, och en omkodning avflätar inte ännu, så jobbet startades inte.",
+    "Källvideon är sammanflätad. En kodning med en Expert-profil, eller av en källa med okänd längd, avflätas inte, så jobbet startades inte.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Källvideon är sammanflätad ({{order}}), och en omkodning avflätar inte ännu, så jobbet startades inte.",
+    "Källvideon är sammanflätad ({{order}}). En kodning med en Expert-profil, eller av en källa med okänd längd, avflätas inte, så jobbet startades inte.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Källvideon är sammanflätad: {{interlaced}} av de {{pictures}} lästa bilderna är sammanflätade. En omkodning avflätar inte ännu, så jobbet startades inte.",
+    "Källvideon är sammanflätad: {{interlaced}} av de {{pictures}} lästa bilderna är sammanflätade. En kodning med en Expert-profil, eller av en källa med okänd längd, avflätas inte, så jobbet startades inte.",
   "transcoding.job.reason.sourceScanUnknown":
     "Analysen läste inte källvideons bilder, så den kan inte avgöra om de är sammanflätade. Analysera filen igen för att avgöra det.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -7616,7 +7664,7 @@ const sv: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "En omkodning kan inte läsa den här filens behållare.",
   "transcoding.job.reason.nothingToChange":
-    "Det här är en Remux-profil, som bara kopierar Blu-ray-skivor. Den lämnar en mediefil som den är.",
+    "Det här är en Remux-profil, som bara kopierar Blu-ray- och dvd-skivor. Den lämnar en mediefil som den är.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Expert-videoargumenten anger ingen kodare som en omkodning kör. Ange en AV1- eller HEVC-kodare med -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -7693,6 +7741,14 @@ const sv: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Väntar på tidigare jobb.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Väntar på att dess arbetare ska ansluta igen.",
+  "transcoding.job.reason.waitingForDisc":
+    "Väntar på att dess skiva sätts tillbaka i enheten.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Väntar på arbetaren som har kopian av skivan.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Väntar på ledigt utrymme på arbetaren som har kopian av skivan.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Väntar på att läsa sin skiva igen efter ett misslyckat försök.",
   "transcoding.job.reason.notWorthEncoding":
     "Omkodningen är inte mindre än originalet, så den lades inte till i biblioteket.",
   "transcoding.job.reason.outputRejected":
@@ -7751,10 +7807,20 @@ const sv: LocaleDictionary = {
     "En del av skivans film har inte samma spår som resten, så ingen filmfil skapades. Skivan lämnades som den var.",
   "transcoding.job.reason.discSourceChanged":
     "Skivans videofiler ändrades efter att jobbet köades, så ingen filmfil skapades. Importen hålls kvar för granskning.",
+  "transcoding.job.reason.discCopyGone":
+    "Arbetaren har inte längre sin kopia av skivan, så ingen fil skapades. Läs skivan igen.",
+  "transcoding.job.reason.discTitleChanged":
+    "Titelns fil på arbetaren ändrades under kodningen, så ingen fil skapades. Försök importera igen.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Arbetarens kopia av skivan är skadad, så ingen fil skapades. Läs skivan igen.",
   "transcoding.job.reason.discAppendFailed":
     "Det gick inte att lägga till en del av skivans film i filmfilen. Skivan lämnades som den var.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Skivans film har Dolby Vision som inte kunde föras över till filmfilen: dess lager kunde inte fogas ihop, eller så konverterar omkodningsprofilen bara ljudet. Ingen filmfil skapades. Skivan lämnades som den var.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "En del av dvd:ns titel innehåller ingen video, så ingen fil skapades. Skivan lämnades som den var.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Inget av dvd-titelns ljudspår finns i dess videofiler, så ingen fil skapades. Skivan lämnades som den var.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Den här filens Dolby Vision kan inte föras över till den här kodningen. Dolby Vision-profil 7 och 8 i HEVC kan föras över till AV1 eller HEVC, och profil 5 bara till HEVC. Välj en omkodningsprofil som behåller HDR och tar bort Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
@@ -7767,6 +7833,10 @@ const sv: LocaleDictionary = {
     "Källan är HDR, men analysen säger inte om den är PQ eller HLG, så den kan inte konverteras till SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 skriver bara den här filens Dolby Vision med en HDR10-masteringskärm, och källan har ingen. Originalet behölls. Välj för den här titeln en omkodningsprofil som behåller HDR och tar bort Dolby Vision, eller en som kodar AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg kunde inte hoppa till startpunkten i källan, så utdata skulle ha börjat vid fel tidpunkt.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "ffmpegs hopp i källan landade två gånger efter den begärda tidpunkten, så bildrutorna skulle inte ha varit de begärda.",
   "transcoding.job.reason.guardDolbyVision":
     "Kodaren kan inte skriva Dolby Vision: bara SVT-AV1, libaom och x265 skriver det, med 10 bitar.",
   "transcoding.job.phase.encoding": "Kodar",
@@ -10687,7 +10757,7 @@ const sv: LocaleDictionary = {
   "setup.addMediaFolder": "Lägg till mapp",
   "setup.removeMediaFolder": "Ta bort mapp",
   "setup.mediaPathsNoneChosen":
-    "Inga mappar valda, så det här biblioteket behåller de mappar det har.",
+    "Ingen mapp vald, så det här biblioteket förblir som det är.",
   "setup.mediaPathNotReachable": "Går inte att nå än",
   "setup.mediaPathsNotReachableWarning":
     "Vissa mediesökvägar går inte att nå än. De har sparats och kan ändras senare under Inställningar.",
@@ -10711,6 +10781,7 @@ const sv: LocaleDictionary = {
   "setup.summaryMediaPaths": "Mediesökvägar",
   "setup.summaryDownloadClient": "Nedladdningsklient",
   "setup.summaryIndexer": "Indexerare",
+  "setup.summarySkipped": "Överhoppat",
   "setup.next": "Nästa",
   "setup.back": "Tillbaka",
   "setup.finish": "Slutför konfigurationen",
@@ -15700,7 +15771,7 @@ const sv: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "De enda långa titlarna på den här skivan stannar på en stillbild eller väntar på inmatning.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Den här skivan är inte en Blu-ray. Bara Blu-ray-skivor kan göras om till en filmfil.",
+    "Den här skivan är varken en Blu-ray eller en DVD. Bara Blu-ray- och DVD-skivor kan göras om till en filmfil.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Skivan görs om till en filmfil. Importen fortsätter när det är klart.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
@@ -15881,6 +15952,11 @@ const sv: LocaleDictionary = {
   "transcoding.localWorker.heading": "Den här datorns arbetare",
   "transcoding.localWorker.notStarted": "Inte startad än",
   "transcoding.localWorker.restartingAt": "Startar igen kl. {{time}}.",
+  "transcoding.localWorker.restart": "Starta om arbetaren",
+  "transcoding.localWorker.restartStarted": "Arbetaren startas om.",
+  "transcoding.localWorker.restartConfirmTitle": "Starta om arbetaren?",
+  "transcoding.localWorker.restartConfirm":
+    "Den arbetar med ett jobb. Jobbet går tillbaka till kön och börjar om från början.",
   "transcoding.localWorker.exit.ended": "Den stoppades.",
   "transcoding.localWorker.exit.usage":
     "Den stoppades: den avvisade argumenten som Scryer startade den med.",
@@ -15894,6 +15970,8 @@ const sv: LocaleDictionary = {
     "Den stoppades efter ett fel. Scryers logg har detaljerna.",
   "transcoding.localWorker.exit.killed":
     "Den stoppades abrupt. Scryers logg har detaljerna.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer stoppade den: den svarade inte på sin anslutning i tid.",
   "transcoding.localWorker.exit.startFailed":
     "Den kunde inte startas. Scryers logg har detaljerna.",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
@@ -15971,6 +16049,64 @@ const sv: LocaleDictionary = {
     "Scryers ffmpeg {{version}} laddades ned men anger en äldre version än Scryer behöver, så den används inte. {{kept}} används fortfarande.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunde inte installeras. Serverloggen innehåller detaljerna.",
+  "transcoding.managedWorker.heading":
+    "Omkodningsworker",
+  "transcoding.managedWorker.install":
+    "Installera worker {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Omkodningsworkern installeras i bakgrunden.",
+  "transcoding.managedWorker.updateStarted":
+    "Omkodningsworkern uppdateras i bakgrunden.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Installera nyare versioner av omkodningsworkern när de publiceras. Den installerade workern används tills den nya är verifierad.",
+  "transcoding.managedWorker.binaryMissing":
+    "Workern för den här versionen saknas. Installera om den för att omkoda på den här datorn igen.",
+  "transcoding.managedWorker.waiting":
+    "Omkodningsjobb för den här datorn väntar tills workern är installerad.",
+  "transcoding.managedWorker.unavailable":
+    "Ingen version av omkodningsworkern byggs för den här plattformen.",
+  "transcoding.managedWorker.outdated":
+    "Worker {{installed}} är äldre än {{required}}, den version som den här versionen av Scryer behöver, så den startas inte. Installera {{required}} för att omkoda på den här datorn.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Omkodningsworkern är inte installerad.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Omkodning på den här datorn är avstängd, så det finns ingen arbetare att starta om.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer har ingen arbetsmapp för omkodning, så den här datorns arbetare kan inte köras.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "En installation eller uppdatering av omkodningsworkern pågår redan.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Omkodningsworkern är redan installerad. Använd en uppdatering för att ändra den.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Ingen nyare version av omkodningsworkern är känd.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Omkodningsworkerns version kunde inte laddas ned. Försök igen senare.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Signaturen för omkodningsworkerns version kunde inte verifieras, så inget installerades.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer kan inte läsa manifestet för omkodningsworkerns version, så inget installerades.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Det nedladdade arkivet för omkodningsworkern stämmer inte med sin version, så inget installerades.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Arkivet för omkodningsworkern innehåller en osäker post, så inget installerades.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Ett program i omkodningsworkerns arkiv stämmer inte med sin version, så inget installerades.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Omkodningsworkern kunde inte sparas på den här datorn.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Den här versionen av Scryer kan inte verifiera versioner av omkodningsworkern och installerar därför inga.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Den här versionen av omkodningsworkern kräver glibc {{required}} eller nyare, och den här datorn har glibc {{host}}, så inget installerades.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Omkodningsworkern kunde inte installeras. Serverloggen har detaljerna.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Omkodningsworker {{version}} laddades ned men startade inte, så den installerades inte.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Omkodningsworker {{version}} laddades ned men startade inte, så den används inte. {{kept}} används fortfarande.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Omkodningsworker {{version}} laddades ned men anger en annan version, så den installerades inte.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Omkodningsworker {{version}} laddades ned men anger en annan version, så den används inte. {{kept}} används fortfarande.",
   "transcoding.settings.addWindow": "Lägg till fönster",
   "transcoding.settings.allowedAlways": "Omkodning får köras nu.",
   "transcoding.settings.allowedUntil":
@@ -15989,7 +16125,7 @@ const sv: LocaleDictionary = {
   "transcoding.settings.saved": "Omkodningsinställningarna har sparats.",
   "transcoding.settings.schedule": "Schema",
   "transcoding.settings.scheduleHelp":
-    "Omkodning körs bara inom de här fönstren, i instansens lokala tid.",
+    "Omkodning körs bara inom de här fönstren, i instansens lokala tid. En arbetare kan få ett eget schema.",
   "transcoding.settings.windowEnd": "Slut",
   "transcoding.settings.windowHelp":
     "Ett fönster vars slut inte ligger efter dess start går över midnatt; samma start och slut betyder hela 24 timmar från starten.",
@@ -16024,11 +16160,11 @@ const sv: LocaleDictionary = {
   "transcoding.profile.kind.REMUX": "Remux",
   "transcoding.profile.kindHelp.ENCODE": "Koda om videon, ljudet eller båda.",
   "transcoding.profile.kindHelp.REMUX":
-    "Kopiera en Blu-ray-skiva till en enda MKV-fil. Inget kodas om och andra filer lämnas orörda.",
+    "Kopiera en Blu-ray- eller dvd-skiva till en enda MKV-fil. Inget kodas om och andra filer lämnas orörda.",
   "transcoding.profile.videoOffHelp": "Av kopierar videon oförändrad.",
   "transcoding.profile.audioOffHelp": "Av kopierar varje ljudspår oförändrat.",
   "transcoding.profile.appliesTo": "Gäller",
-  "transcoding.profile.blurayDiscs": "Blu-ray-skivor",
+  "transcoding.profile.blurayDiscs": "Blu-ray- och dvd-skivor",
   "transcoding.profile.remuxDiscs": "Kopieras till en MKV",
   "transcoding.profile.otherFiles": "Alla andra filer",
   "transcoding.profile.otherFilesLeft": "Lämnas som de är",
@@ -16172,6 +16308,17 @@ const sv: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR behållen, utan masteringmetadata",
   "transcoding.record.hdr.TONE_MAPPED": "HDR konverterat till SDR",
+  "transcoding.record.fields": "Sammanflätning",
+  "transcoding.record.fields.PROGRESSIVE": "Progressiv, oförändrad",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Film med pulldown-flaggor, oförändrad",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Telecinad film, omvänd telecine till filmens bildfrekvens",
+  "transcoding.record.fields.INTERLACED":
+    "Sammanflätad, avflätad med fälthastighet",
+  "transcoding.record.fields.MIXED":
+    "Blandad eller oklar, avflätad med fälthastighet",
+  "transcoding.record.fields.UNKNOWN": "Okänd för den här versionen",
   "transcoding.record.bitDepth.SOURCE": "Samma som källan",
   "transcoding.record.sourceBitDepth": "Källans bitdjup",
   "transcoding.record.bits": "{{count}} bitar",
@@ -16426,6 +16573,8 @@ const sv: LocaleDictionary = {
     "Fönster {{window}} har en start- eller sluttid som inte är giltig.",
   "transcoding.refusal.windowWithoutDays":
     "Fönster {{window}} har inga valda dagar.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Här kan bara en arbetares egna fönster anges.",
   "transcoding.refusal.workerAlreadyRevoked": "Arbetaren är redan återkallad.",
   "transcoding.refusal.workerLimitReached":
     "Du kan registrera högst {{max}} arbetare.",
@@ -16449,6 +16598,8 @@ const sv: LocaleDictionary = {
     "Arbetarens klocka skiljer sig från Scryers med mer än anslutningen tillåter.",
   "transcoding.health.sourceGuardUnavailable":
     "Arbetaren kunde inte säkra hur ffmpeg läser källfiler, så den tar inga jobb.",
+  "transcoding.health.probing":
+    "Arbetaren startar och testar fortfarande sin arbetsmapp och ffmpeg. Den får jobb när testerna är klara.",
   "transcoding.health.ffmpegTooOld":
     "Arbetarens ffmpeg {{release}} är äldre än {{minimum}}, den äldsta utgåva Scryer använder, så den får inga jobb.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16471,8 +16622,14 @@ const sv: LocaleDictionary = {
   "transcoding.workers.holdsJob": "Håller ett jobb",
   "transcoding.workers.tokenExpires": "Token går ut {{time}}",
   "transcoding.workers.lastSeen": "Senast sedd {{time}}",
+  "transcoding.workers.lastSeenLabel": "Senast sedd",
+  "transcoding.workers.linkProtocol": "Anslutningsprotokoll",
+  "transcoding.workers.health": "Hälsa",
+  "transcoding.workers.healthOk": "Inga problem rapporterade",
+  "transcoding.workers.lastExit": "Senaste stopp",
   "transcoding.workers.busy": "Kodar",
   "transcoding.workers.idle": "Inaktiv",
+  "transcoding.workers.startingUp": "Startar",
   "transcoding.workers.takesNoJobs": "Får inga jobb",
   "transcoding.workers.rename": "Byt namn",
   "transcoding.workers.revoke": "Återkalla",
@@ -16497,6 +16654,7 @@ const sv: LocaleDictionary = {
   "transcoding.workers.memory": "Minne",
   "transcoding.workers.scratch": "Arbetsutrymme",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ledigt av {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} behållet från skivläsningar",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Hittades inte",
   "transcoding.workers.ffmpegNoRelease": "Inget utgåvenummer",
@@ -16684,6 +16842,8 @@ const sv: LocaleDictionary = {
     "Arbetaren använder en anslutningsversion som den här Scryer inte stöder. Installera en matchande scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Handskakningen för arbetarens anslutning misslyckades.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Arbetaren svarade inte på sin anslutning i tid.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer kör inte den här arbetaren.",
   "transcoding.refusal.sshWorkerStreamsMissing":
@@ -16735,6 +16895,17 @@ const sv: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Sökväg i Scryer",
   "transcoding.mappings.hostPath": "Sökväg på den här datorn",
   "transcoding.mappings.path": "Sökväg",
+  "transcoding.workerSchedule.title": "Schema för {{name}}",
+  "transcoding.workerSchedule.help":
+    "När den här arbetaren får köra kodningar. Att pausa omkodningen stoppar fortfarande alla arbetare, och skivor läses när som helst.",
+  "transcoding.workerSchedule.followInstance": "Följ instansens schema",
+  "transcoding.workerSchedule.ownWindows": "Egna fönster",
+  "transcoding.workerSchedule.always": "Alltid tillåten",
+  "transcoding.workerSchedule.noWindows":
+    "Inga fönster ännu: lägg till minst ett.",
+  "transcoding.workerSchedule.outside": "Utanför sitt schema nu",
+  "transcoding.workerSchedule.outsideUntil":
+    "Utanför sitt schema fram till {{time}}",
   "transcoding.threads.open": "CPU-trådar",
   "transcoding.threads.openCount": "CPU-trådar: {{count}}",
   "transcoding.threads.title": "CPU-trådar för {{name}}",
@@ -16826,32 +16997,41 @@ const sv: LocaleDictionary = {
     "Det gick inte att hämta bilden just nu. Inget ändrades; försök igen om en stund.",
   "wanted.tabSubtitles": "Undertexter",
   "subtitleMissing.noItems": "Inga bevakade filer saknar en önskad undertext.",
-  "subtitleMissing.loadFailed": "Det gick inte att läsa in filerna som saknar undertexter.",
+  "subtitleMissing.loadFailed":
+    "Det gick inte att läsa in filerna som saknar undertexter.",
   "subtitleMissing.totalCount": "Filer utan undertexter: {{count}}",
   "subtitleMissing.searchSelected": "Sök valda ({{count}})",
   "subtitleMissing.searchAll": "Sök alla",
-  "subtitleMissing.searchAllHint": "Söker i bakgrunden efter de första 1000 filerna i listan.",
+  "subtitleMissing.searchAllHint":
+    "Söker i bakgrunden efter de första 1000 filerna i listan.",
   "subtitleMissing.selectPage": "Markera alla filer på den här sidan",
   "subtitleMissing.selectFile": "Markera {{name}}",
   "subtitleMissing.columnFile": "Fil",
   "subtitleMissing.columnMissing": "Saknade språk",
   "subtitleMissing.stateSearchDue": "Sökning väntar",
   "subtitleMissing.stateNothingFound": "Inget hittat ännu; söker igen {{time}}",
-  "subtitleMissing.selectionInvalid": "Välj mellan en och 1000 filer från listan.",
+  "subtitleMissing.selectionInvalid":
+    "Välj mellan en och 1000 filer från listan.",
   "subtitleMissing.alreadyRunning": "En sökning efter undertexter pågår redan.",
   "subtitle.titleProfileHeading": "Undertextprofil",
   "subtitle.titleProfileHelp": "Undertextspråken som söks för den här titeln.",
   "subtitle.titleProfileFromLibrary": "Bibliotekets profil",
   "subtitle.titleProfileFromLibraryNamed": "Bibliotekets profil ({{name}})",
-  "subtitle.titleProfileSaveFailed": "Det gick inte att ändra undertextprofilen.",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Listan är inaktuell. Läs in den igen.",
-  "settings.sub.upgradeEnabled": "Uppgradera undertexter utan fullständig matchning",
-  "settings.sub.upgradeEnabledHelp": "Var 12:e timme söker Scryer på nytt efter en bättre undertext för dem som valdes utan fullständig matchning och ersätter den bara med en tydligt bättre. Den gamla filen flyttas till papperskorgen; är papperskorgen avstängd ersätts ingenting. Undertexter du själv har valt, importerat eller redigerat rörs aldrig.",
+  "subtitle.titleProfileSaveFailed":
+    "Det gick inte att ändra undertextprofilen.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Listan är inaktuell. Läs in den igen.",
+  "settings.sub.upgradeEnabled":
+    "Uppgradera undertexter utan fullständig matchning",
+  "settings.sub.upgradeEnabledHelp":
+    "Var 12:e timme söker Scryer på nytt efter en bättre undertext för dem som valdes utan fullständig matchning och ersätter den bara med en tydligt bättre. Den gamla filen flyttas till papperskorgen; är papperskorgen avstängd ersätts ingenting. Undertexter du själv har valt, importerat eller redigerat rörs aldrig.",
   "settings.sub.upgradeWindowDays": "Sök efter uppgraderingar i (dagar)",
   "settings.recycleBinReasonSubtitleUpgrade": "Uppgradering av undertext",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Perioden för uppgradering av undertexter måste vara mellan 1 och 30 dagar.",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Perioden för uppgradering av undertexter måste vara mellan 1 och 30 dagar.",
   "subtitle.tools.upload": "Ladda upp undertext",
-  "subtitle.tools.uploadHint": "Undertexten sparas bredvid videon under Scryers undertextnamn. En befintlig undertext ersätts aldrig.",
+  "subtitle.tools.uploadHint":
+    "Undertexten sparas bredvid videon under Scryers undertextnamn. En befintlig undertext ersätts aldrig.",
   "subtitle.tools.file": "Undertextfil",
   "subtitle.tools.language": "Språkkod",
   "subtitle.tools.uploaded": "Undertexten har laddats upp.",
@@ -16860,7 +17040,8 @@ const sv: LocaleDictionary = {
   "subtitle.tools.shift": "Förskjut",
   "subtitle.tools.resync": "Synkronisera om",
   "subtitle.tools.offsetMs": "Förskjutning i millisekunder",
-  "subtitle.tools.previewOnly": "Endast förhandsvisning. Filen på disken ändras inte.",
+  "subtitle.tools.previewOnly":
+    "Endast förhandsvisning. Filen på disken ändras inte.",
   "subtitle.tools.runPreview": "Förhandsvisa",
   "subtitle.tools.truncated": "Endast början av undertexten visas.",
   "subtitle.tools.shiftedCues": "Förskjutna repliker: {{count}}",
@@ -16871,26 +17052,37 @@ const sv: LocaleDictionary = {
   "subtitle.tools.embeddedTrack": "Inbäddat spår {{number}}",
   "subtitle.tools.aligned": "Justerad med en förskjutning på {{offset}} ms.",
   "subtitle.tools.skip.alreadyInSync": "Undertexten är redan synkroniserad.",
-  "subtitle.tools.skip.offsetTooLarge": "Den hittade förskjutningen är större än tillåtet maximum.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Den hittade förskjutningen är större än tillåtet maximum.",
   "subtitle.tools.skip.audioUnreadable": "Ljudspåret kunde inte läsas.",
-  "subtitle.tools.skip.formatUnsupported": "Synkroniseringen kan inte läsa detta undertextformat.",
-  "subtitle.tools.skip.pluginMissing": "Pluginet för undertextsynkronisering är inte installerat eller är för gammalt.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Synkroniseringen kan inte läsa detta undertextformat.",
+  "subtitle.tools.skip.pluginMissing":
+    "Pluginet för undertextsynkronisering är inte installerat eller är för gammalt.",
   "subtitle.tools.skip.noMatch": "Ingen tillförlitlig justering hittades.",
   "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Undertexten hittades inte.",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "Den uppladdade filen är tom.",
-  "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "Den uppladdade filen kunde inte läsas.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Den uppladdade filen kunde inte läsas.",
   "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "Undertexten är större än 8 MiB.",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "Ladda upp en undertext i SRT, ASS, SSA eller WebVTT.",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "Det finns redan en undertext med detta språk och dessa flaggor för filen.",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "Endast undertexter i SRT, WebVTT, ASS och SSA kan förskjutas.",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "Förskjutningen får vara högst tio timmar åt något håll.",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "Den referensen kan inte användas för denna undertext.",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "Välj ett ljudspår som har ett språk.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Ladda upp en undertext i SRT, ASS, SSA eller WebVTT.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Det finns redan en undertext med detta språk och dessa flaggor för filen.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Endast undertexter i SRT, WebVTT, ASS och SSA kan förskjutas.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Förskjutningen får vara högst tio timmar åt något håll.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Den referensen kan inte användas för denna undertext.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Välj ett ljudspår som har ett språk.",
   "settings.sub.cleanDownloaded": "Rensa nedladdade och uppladdade undertexter",
   "settings.sub.cleanDownloadedHelp": "Kör en nedladdad eller uppladdad SRT-undertext genom reglerna i ett installerat rensningsplugin för språket innan den sparas. Undertexter som redan finns på disken ändras inte.",
   "subtitle.generated": "Genererad",
   "subtitle.generate.title": "Skapa undertexter från bildundertexter",
-  "subtitle.generate.hint": "Läser en PGS- eller VobSub-undertext och sparar den igenkända texten bredvid videon. En befintlig fil ersätts aldrig.",
+  "subtitle.generate.hint":
+    "Läser en PGS- eller VobSub-undertext och sparar den igenkända texten bredvid videon. En befintlig fil ersätts aldrig.",
   "subtitle.generate.none": "Den här filen har inga bildundertexter.",
   "subtitle.generate.source": "Bildundertext",
   "subtitle.generate.start": "Starta",
@@ -16899,32 +17091,57 @@ const sv: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "Spår",
   "subtitle.generate.kindSup": "SUP-fil",
   "subtitle.generate.kindIdxSub": "IDX/SUB-fil",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "Den bildundertexten är inte tillgänglig för den här filen.",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "Det här bildundertextspåret är lagrat på ett sätt som inte kan läsas.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "Bildundertexten kunde inte läsas.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "Bildundertexten innehåller ingen text att känna igen.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "Bildundertexten är för stor för att bearbetas.",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "Att läsa det här spåret kräver mer av videon än vad som är tillåtet.",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "Inget installerat plugin kan skapa undertexter på det här språket från den här bildundertexten.",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "Undertexter för den här filen skapas redan.",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "Det finns redan en undertext med detta språk och dessa flaggor för filen.",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "Den genererade undertexten kunde inte registreras.",
-  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "Välj undertextens språk.",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "Pluginets igenkänningsdata kunde inte laddas ned.",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "Pluginbeskrivningen anger ogiltiga resurser.",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Installera pluginet för undertextsynkronisering för att synkronisera om undertexter.",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Det inbäddade spåret fortsätter förbi den del av videon som en omsynkronisering läser. Välj ett ljudspår eller en extern undertext i stället.",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Undertexten kunde inte sparas. Försök igen.",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Den bildundertexten är inte tillgänglig för den här filen.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Det här bildundertextspåret är lagrat på ett sätt som inte kan läsas.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Bildundertexten kunde inte läsas.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "Bildundertexten innehåller ingen text att känna igen.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Bildundertexten är för stor för att bearbetas.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Att läsa det här spåret kräver mer av videon än vad som är tillåtet.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Inget installerat plugin kan skapa undertexter på det här språket från den här bildundertexten.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Undertexter för den här filen skapas redan.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Det finns redan en undertext med detta språk och dessa flaggor för filen.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Den genererade undertexten kunde inte registreras.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "Välj undertextens språk.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Pluginets igenkänningsdata kunde inte laddas ned.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Pluginbeskrivningen anger ogiltiga resurser.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Installera pluginet för undertextsynkronisering för att synkronisera om undertexter.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Det inbäddade spåret fortsätter förbi den del av videon som en omsynkronisering läser. Välj ett ljudspår eller en extern undertext i stället.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Undertexten kunde inte sparas. Försök igen.",
   "subtitle.tools.apply": "Verkställ",
-  "subtitle.tools.applyConfirm": "Den nuvarande undertextfilen flyttas till papperskorgen och den här versionen tar dess plats under samma namn.",
-  "subtitle.tools.applied": "Undertexten har ändrats. Den gamla filen ligger i papperskorgen.",
-  "settings.recycleBinReasonSubtitleAdjusted": "Förskjuten eller omsynkroniserad undertext",
-  "error.reason.SUBTITLES_APPLY_BUSY": "En annan undertextåtgärd arbetar med den här filen. Försök igen strax.",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Papperskorgen är avstängd eller kan inte ta emot filer, så den gamla undertexten kan inte behållas. Inget ändrades.",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Undertextfilen ändrades medan ändringen verkställdes. Inget ersattes; förhandsgranska igen.",
-  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Undertexten skulle bli exakt som den är.",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Synkroniseringen hittade ingen ny tidsättning, så det finns inget att verkställa.",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Resultatet är inte längre det som förhandsgranskades. Förhandsgranska igen innan du verkställer.",
+  "subtitle.tools.applyConfirm":
+    "Den nuvarande undertextfilen flyttas till papperskorgen och den här versionen tar dess plats under samma namn.",
+  "subtitle.tools.applied":
+    "Undertexten har ändrats. Den gamla filen ligger i papperskorgen.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Förskjuten eller omsynkroniserad undertext",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "En annan undertextåtgärd arbetar med den här filen. Försök igen strax.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Papperskorgen är avstängd eller kan inte ta emot filer, så den gamla undertexten kan inte behållas. Inget ändrades.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Undertextfilen ändrades medan ändringen verkställdes. Inget ersattes; förhandsgranska igen.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "Undertexten skulle bli exakt som den är.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Synkroniseringen hittade ingen ny tidsättning, så det finns inget att verkställa.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Resultatet är inte längre det som förhandsgranskades. Förhandsgranska igen innan du verkställer.",
   "settings.groups.title": "Grupper",
   "settings.groups.description":
     "En grupp ger sina medlemmar behörigheter utöver dem på deras eget konto. En grupp lägger bara till åtkomst.",
@@ -16986,33 +17203,42 @@ const sv: LocaleDictionary = {
   "sso.clientSecret": "Klienthemlighet",
   "sso.clientSecretKept": "Sparad. Lämna tomt för att behålla den.",
   "sso.requiredGroup": "Obligatorisk leverantörsgrupp",
-  "sso.requiredGroupHint": "När fältet är tomt kan alla hos leverantören logga in.",
+  "sso.requiredGroupHint":
+    "När fältet är tomt kan alla hos leverantören logga in.",
   "sso.callbackUrl": "Omdirigerings-URL för leverantören",
-  "sso.callbackUrlMissing": "Ange först den offentliga URL:en under Inställningar → Allmänt.",
+  "sso.callbackUrlMissing":
+    "Ange först den offentliga URL:en under Inställningar → Allmänt.",
   "sso.addNewUsers": "Skapa ett konto vid en persons första inloggning",
   "sso.startingGroups": "Grupper för nya konton",
   "sso.requireSecondFactor": "Kräv även Scryers andra faktor",
   "sso.caCertificate": "Leverantörens CA-certifikat (PEM, valfritt)",
-  "sso.backChannelNote": "Ställ in leverantörens back-channel-utloggnings-URL på /auth/oidc/backchannel-logout så att utloggning där även avslutar Scryer-sessioner. API-nycklar påverkas inte.",
+  "sso.backChannelNote":
+    "Ställ in leverantörens back-channel-utloggnings-URL på /auth/oidc/backchannel-logout så att utloggning där även avslutar Scryer-sessioner. API-nycklar påverkas inte.",
   "sso.test": "Testa",
   "sso.testPassed": "Leverantörens discovery-dokument och nycklar lästes in.",
   "sso.testFailed": "Leverantören kunde inte kontrolleras.",
   "sso.saved": "Enkel inloggning sparad.",
   "sso.delete": "Ta bort leverantör",
-  "sso.deleteConfirm": "Ta bort leverantören för enkel inloggning? De som bara loggar in via den behöver ett annat sätt att logga in.",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Bekräfta hellre med din autentiseringsapp eller lösenordsnyckel.",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Slutför inloggningen i webbläsaren där du började.",
+  "sso.deleteConfirm":
+    "Ta bort leverantören för enkel inloggning? De som bara loggar in via den behöver ett annat sätt att logga in.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Bekräfta hellre med din autentiseringsapp eller lösenordsnyckel.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Slutför inloggningen i webbläsaren där du började.",
   "sso.issuerChangeTitle": "Byta utfärdare?",
-  "sso.issuerChangeConfirm": "En ny utfärdare är en annan grupp personer. Alla kopplingar för enkel inloggning och alla gruppmedlemskap som leverantören gett tas bort.",
+  "sso.issuerChangeConfirm":
+    "En ny utfärdare är en annan grupp personer. Alla kopplingar för enkel inloggning och alla gruppmedlemskap som leverantören gett tas bort.",
   "sso.linkedAccountCount": "Personer som förlorar enkel inloggning: {{count}}",
   "sso.mappings": "Gruppkopplingar",
-  "sso.mappingsHint": "Varje leverantörsgrupp ger en Scryer-grupp. Nya kopplingar gäller från varje persons nästa inloggning. Att ta bort en koppling tar bara bort den åtkomst den gav; manuellt tilldelad åtkomst ändras aldrig.",
+  "sso.mappingsHint":
+    "Varje leverantörsgrupp ger en Scryer-grupp. Nya kopplingar gäller från varje persons nästa inloggning. Att ta bort en koppling tar bara bort den åtkomst den gav; manuellt tilldelad åtkomst ändras aldrig.",
   "sso.mappingProviderGroup": "Leverantörsgrupp",
   "sso.mappingGroup": "Scryer-grupp",
   "sso.signInWith": "Logga in med {{name}}",
   "sso.signInFailed": "Den enkla inloggningen slutfördes inte. Försök igen.",
   "sso.claimTitle": "Koppla ditt konto",
-  "sso.claimDescription": "Logga in med {{name}} för att koppla det till ditt befintliga Scryer-konto. Länken fungerar en gång.",
+  "sso.claimDescription":
+    "Logga in med {{name}} för att koppla det till ditt befintliga Scryer-konto. Länken fungerar en gång.",
   "sso.confirmWith": "Bekräfta med {{name}}",
   "sso.linkWith": "Koppla {{name}}",
   "sso.linkFailed": "Kopplingen kunde inte startas.",
@@ -17020,27 +17246,46 @@ const sv: LocaleDictionary = {
   "sso.claimLinkCreate": "Skapa länk för enkel inloggning",
   "sso.claimLinkFailed": "Länken kunde inte skapas.",
   "sso.claimLinkCopied": "Länken kopierades.",
-  "sso.claimLinkHint": "Skicka den här engångslänken till personen. Personens nästa enkla inloggning kopplas till det här kontot.",
-  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Enkel inloggning är inte konfigurerad.",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "Enkel inloggning kräver den offentliga URL:en. Ange den under Inställningar → Allmänt.",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "Ange ett leverantörsnamn på högst 100 tecken.",
+  "sso.claimLinkHint":
+    "Skicka den här engångslänken till personen. Personens nästa enkla inloggning kopplas till det här kontot.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
+    "Enkel inloggning är inte konfigurerad.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Enkel inloggning kräver den offentliga URL:en. Ange den under Inställningar → Allmänt.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Ange ett leverantörsnamn på högst 100 tecken.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Ange klienthemligheten.",
-  "error.reason.OIDC_REQUIRED_GROUP_INVALID": "Namnet på den obligatoriska gruppen är ogiltigt.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "Namnet på den obligatoriska gruppen är ogiltigt.",
   "error.reason.OIDC_GROUP_MAPPING_INVALID": "Den gruppkopplingen är ogiltig.",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "Inloggningen tog för lång tid eller startades i en annan webbläsare. Försök igen.",
-  "error.reason.OIDC_SIGN_IN_BUSY": "För många inloggningar pågår. Försök igen strax.",
-  "error.reason.OIDC_RETURN_PATH_INVALID": "Sidan att återvända till är ogiltig.",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "Inget Scryer-konto är kopplat till den här inloggningen. Be en administratör om en länk.",
-  "error.reason.OIDC_ACCOUNT_DISABLED": "Det här Scryer-kontot kan inte logga in.",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "Ditt leverantörskonto är inte med i gruppen som får logga in i Scryer.",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "Ditt leverantörskonto är med i för många grupper för att Scryer ska kunna läsa dem.",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "Länken har gått ut eller har redan använts. Be om en ny.",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "Det leverantörskontot är redan kopplat till ett annat Scryer-konto.",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "Det här Scryer-kontot är redan kopplat till ett leverantörskonto.",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "Bekräfta med leverantörskontot som är kopplat till det här Scryer-kontot.",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "Leverantören angav inte när du loggade in och kan därför inte bekräfta dig.",
-  "error.reason.OIDC_CODE_INVALID": "Den här inloggningen har gått ut. Logga in igen.",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "Koppla ett leverantörskonto i din profil innan du bekräftar med det.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Inloggningen tog för lång tid eller startades i en annan webbläsare. Försök igen.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "För många inloggningar pågår. Försök igen strax.",
+  "error.reason.OIDC_RETURN_PATH_INVALID":
+    "Sidan att återvända till är ogiltig.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "Inget Scryer-konto är kopplat till den här inloggningen. Be en administratör om en länk.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "Det här Scryer-kontot kan inte logga in.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Ditt leverantörskonto är inte med i gruppen som får logga in i Scryer.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Ditt leverantörskonto är med i för många grupper för att Scryer ska kunna läsa dem.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Länken har gått ut eller har redan använts. Be om en ny.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Det leverantörskontot är redan kopplat till ett annat Scryer-konto.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Det här Scryer-kontot är redan kopplat till ett leverantörskonto.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Bekräfta med leverantörskontot som är kopplat till det här Scryer-kontot.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Leverantören angav inte när du loggade in och kan därför inte bekräfta dig.",
+  "error.reason.OIDC_CODE_INVALID":
+    "Den här inloggningen har gått ut. Logga in igen.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Koppla ett leverantörskonto i din profil innan du bekräftar med det.",
   "settings.sub.ocrTitle": "OCR av bildundertexter",
   "settings.sub.ocrEnabled": "Skapa textundertexter från bildundertexter",
   "settings.sub.ocrEnabledHelp": "När en fil har en PGS- eller VobSub-undertext på ett önskat språk läser ett installerat OCR-plugin den och sparar texten bredvid videon i stället för att söka hos leverantörerna. Nya och uppgraderade filer läses direkt; filer som redan finns i biblioteket väntar på den nattliga körningen.",
@@ -17100,6 +17345,705 @@ const sv: LocaleDictionary = {
   "pending.phase.scheduled": "Schemalagd",
   "label.scrollRight": "Rulla åt höger",
   "label.scrollLeft": "Rulla åt vänster",
+  "transcoding.tab.optical": "Optiska skivor",
+  "activity.optical": "Optiska skivor",
+  "optical.settings.title": "Optiska skivor",
+  "optical.settings.help":
+    "Importera filmer och avsnitt från Blu-ray- och dvd-skivor i enheten på en omkodningsarbetare.",
+  "optical.settings.needsPermission":
+    "Endast administratörer som hanterar systeminställningar kan ändra inställningarna för optiska skivor.",
+  "optical.settings.saved": "Inställningarna för optiska skivor har sparats.",
+  "optical.settings.enabled": "Importera från optiska skivor",
+  "optical.settings.enabledHelp":
+    "Så länge detta är avstängt visas ingen enhet och ingen skiva kan läsas.",
+  "optical.settings.autoFallback": "Fall tillbaka på MakeMKV",
+  "optical.settings.autoFallbackHelp":
+    "När FreeMKV inte kan läsa en skiva provar en arbetare med MakeMKV-registrering MakeMKV på egen hand.",
+  "optical.settings.ejectAfterRead": "Mata ut efter läsning",
+  "optical.settings.ejectAfterReadHelp":
+    "Öppna luckan när en skiva har lästs utan fel.",
+  "optical.workerDrives": "Optiska enheter",
+  "optical.driveNumber": "Enhet {{number}}",
+  "optical.inspecting": "Undersöker…",
+  "optical.noDrives": "Inga optiska enheter är anslutna.",
+  "optical.noDrivesHelp":
+    "Enheter visas här när import från optiska skivor är på och en arbetare med en enhet hör av sig.",
+  "optical.driveState.EMPTY": "Ingen skiva",
+  "optical.driveState.LOADING": "Läser in skiva",
+  "optical.driveState.READY": "Skivan är redo",
+  "optical.driveState.READING": "Läser",
+  "optical.driveState.PERMISSION_DENIED": "Ingen åtkomst till enheten",
+  "optical.driveState.UNAVAILABLE": "Svarar inte",
+  "optical.driveState.FAULTED": "Enhetsfel",
+  "optical.driveState.UNKNOWN": "Okänd",
+  "optical.discFormat.UNKNOWN": "Annat format",
+  "optical.refusal.disabled": "Import från optiska skivor är avstängd.",
+  "optical.refusal.driveNotFound": "Den enheten är inte längre ansluten.",
+  "optical.refusal.driveBusy": "Enheten är upptagen med att läsa en skiva.",
+  "optical.refusal.drivePermissionDenied":
+    "Arbetaren har ingen åtkomst till den optiska enheten.",
+  "optical.refusal.discChanged":
+    "Skivan i enheten har bytts. Undersök den igen.",
+  "optical.refusal.discRemoved": "Enheten är tom.",
+  "optical.refusal.anotherDisc":
+    "En annan skiva ligger i enheten. Sätt tillbaka skivan som den här importen läste.",
+  "optical.refusal.discUnreadable": "Skivan kan inte läsas.",
+  "optical.refusal.discFormatUnsupported": "Det här skivformatet stöds inte.",
+  "optical.refusal.navigationTooLarge":
+    "Skivans navigeringsfiler är för stora för att läsas.",
+  "optical.refusal.readerUnavailable":
+    "Ingen skivläsare är tillgänglig på arbetaren.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV kan inte dekryptera den här skivan. Läs den med ett registrerat MakeMKV, eller ge FreeMKV en nyckelfil om det är en Blu-ray.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV behöver en registreringsnyckel för att läsa den här skivan.",
+  "optical.refusal.readerCannotOpen": "Läsaren kunde inte öppna skivan.",
+  "optical.refusal.readerFailed": "Läsaren stoppade med ett fel.",
+  "optical.refusal.workerScratchInsufficient":
+    "Arbetaren har inte tillräckligt med ledigt utrymme för att läsa skivan.",
+  "optical.refusal.scratchInsufficient":
+    "Scryer har inte tillräckligt med ledigt utrymme för att ta emot skivan.",
+  "optical.refusal.workerDisconnected": "Arbetaren kopplades från.",
+  "optical.refusal.workerBusy":
+    "Arbetaren avvisade detta eftersom den var upptagen med ett annat jobb. Försök igen.",
+  "optical.refusal.readIncomplete":
+    "Läsningen slutade innan hela skivan hade lästs.",
+  "optical.refusal.uploadFailed":
+    "Kopieringen från arbetaren till Scryer misslyckades. Försök igen.",
+  "optical.refusal.readerStalled":
+    "Skivläsaren slutade göra framsteg. Rengör skivan vid behov och försök igen.",
+  "optical.refusal.workerFailed":
+    "Enhetens arbetare fick ett internt fel. Försök igen.",
+  "optical.refusal.workerRefused":
+    "Enhetens arbetare avvisade på grund av ett eget problem. Kontrollera arbetaren och försök igen.",
+  "optical.refusal.uploadVerificationFailed":
+    "Kopian som togs emot från arbetaren klarade inte kontrollen.",
+  "optical.refusal.selectionStale":
+    "Skivans titlar har ändrats. Gå igenom urvalet igen.",
+  "optical.refusal.selectionTooLarge": "För många titlar är valda.",
+  "optical.refusal.copyExpired": "Kopian av den här skivan har gått ut.",
+  "optical.refusal.previewUnavailable":
+    "Ingen arbetare kan göra förhandsvisningar just nu. Försök igen om en stund.",
+  "optical.refusal.previewLimit":
+    "För många förhandsvisningar pågår. Försök igen om en stund.",
+  "optical.refusal.settingInvalid":
+    "En sökväg är för lång eller innehåller styrtecken.",
+  "optical.discFormat.BLU_RAY": "Blu-ray",
+  "optical.discFormat.UHD": "UHD Blu-ray",
+  "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut":
+    "Workern hann inte läsa skivans navigeringsfiler i tid.",
+  "optical.refusal.importNotFound": "Den här skivimporten finns inte längre.",
+  "optical.refusal.importNotReady":
+    "Skivan är inte undersökt ännu, eller så har läsningen redan börjat.",
+  "optical.refusal.importEnded": "Den här skivimporten har redan avslutats.",
+  "optical.refusal.cursorInvalid": "Listan har ändrats. Läs in den igen.",
+  "optical.refusal.ejectFailed": "Enhetens lucka kunde inte öppnas.",
+  "optical.refusal.workerDisabled": "Skivläsning är avstängd för denna worker.",
+  "optical.refusal.keyFileNameInvalid": "Ge nyckelfilen ett vanligt filnamn.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Det är inte en MakeMKV-registreringsnyckel. Kontrollera att hela nyckeln har kopierats.",
+  "optical.refusal.keyFileEmpty": "Nyckelfilen är tom.",
+  "optical.refusal.keyFileTooLarge": "En nyckelfil får vara högst 256 MiB.",
+  "optical.refusal.keyFileLimit":
+    "Scryer sparar högst 16 nyckelfiler. Ta bort en först.",
+  "optical.refusal.keyFileNotFound": "Den nyckelfilen sparas inte längre.",
+  "optical.refusal.keyFileUploadBusy":
+    "En annan nyckelfil laddas upp. Försök igen när den är klar.",
+  "optical.refusal.menuPictureNotFound": "Skivmenyn har ingen sådan bild.",
+  "optical.refusal.previewNotFound":
+    "Importen har ingen sådan förhandsvisning.",
+  "optical.refusal.previewCannotBeRemade":
+    "Den här förhandsvisningen kan inte göras om: kopian av skivan finns inte längre kvar.",
+  "optical.refusal.previewTimedOut": "Förhandsvisningen gjordes inte i tid.",
+  "optical.refusal.previewTicketInvalid":
+    "Det här klippet kan inte längre öppnas. Öppna det igen.",
+  "optical.refusal.previewTicketExpired":
+    "Åtkomsten till det här klippet har gått ut. Öppna det igen.",
+  "optical.refusal.menuTimedOut": "Menyn kunde inte ritas i tid.",
+  "optical.drive.import": "Importera",
+  "optical.drive.viewImport": "Visa import",
+  "optical.drive.viewTitleImport": "Visa den här titelns import",
+  "optical.drive.eject": "Mata ut",
+  "optical.ejected": "Enhetens lucka öppnades.",
+  "optical.importCancelled": "Skivimporten avbröts.",
+  "optical.imports.title": "Skivimporter",
+  "optical.imports.empty": "Inga skivimporter ännu.",
+  "optical.importView.title": "Skivimport",
+  "optical.discImport.action": "Importera från skiva",
+  "optical.discImport.chooseDrive": "Välj enheten som har skivan.",
+  "optical.discImport.noReadyDrive": "Ingen enhet har en skiva redo att läsas.",
+  "optical.discImport.titleHeading": "Importera en skiva",
+  "optical.discImport.chooseTitle":
+    "Välj titeln i biblioteket som skivan ska importeras till.",
+  "optical.discImport.titlePlaceholder": "Sök i biblioteket",
+  "optical.menu.pending":
+    "Skivans meny visas så snart dess filer har kopierats från skivan.",
+  "optical.menu.fetchingAhead": "Hämtar menyn från skivan…",
+  "optical.menu.aheadNoRegistration":
+    "Menyn visas under kopieringen. Den kan komma före kopieringen när MakeMKV på workern är registrerat.",
+  "optical.menu.aheadLibraryMissing":
+    "Menyn visas under kopieringen: MakeMKV:s bibliotek är inte installerat på workern.",
+  "optical.menu.drawing": "Skivmenyn ritas…",
+  "optical.menu.restNotDrawn": "Resten av menyn kunde inte ritas i tid.",
+  "optical.menu.language": "Menyspråk: {{language}}",
+  "optical.menu.java":
+    "Menyn på den här skivan är en Java-meny och kan inte läsas. Uppspelningsordning, kapitelbilder och klipp finns fortfarande.",
+  "optical.menu.none": "Den här skivan har ingen meny.",
+  "optical.menu.unreadable":
+    "Skivans meny kunde inte läsas. Uppspelningsordning, kapitelbilder och klipp finns fortfarande.",
+  "optical.menu.page": "Sida {{number}} av {{count}}",
+  "optical.menu.buttonLabel": "Knapp {{number}}: {{action}}",
+  "optical.menu.opensPage": "Öppnar menysida {{number}}",
+  "optical.menu.heading": "Skivmeny",
+  "optical.menu.hint":
+    "Välj en knapp för att välja titeln den spelar upp. Knappar som inte väljer något visas men gör ingenting.",
+  "optical.menu.selectsTitle": "Väljer {{title}}",
+  "optical.menu.selectsTitleChapter":
+    "Väljer {{title}} från kapitel {{chapter}}",
+  "optical.menu.playAll":
+    "Spelar upp {{count}} titlar i följd och väljer ingenting",
+  "optical.menu.playAllAs":
+    "Spelar upp allt som {{title}} och väljer ingenting",
+  "optical.menu.titleNotOffered":
+    "Spelar upp en titel som inte erbjuds för import",
+  "optical.menu.selectsNothing": "Väljer ingenting på den här skivan",
+  "optical.preview.showFrames": "Visa kapitelbilder",
+  "optical.preview.show": "Förhandsvisning",
+  "optical.preview.hide": "Dölj förhandsvisning",
+  "optical.preview.notReadYet":
+    "Förhandsvisningar är tillgängliga när skivan har lästs.",
+  "optical.preview.titleNotCopiedYet":
+    "Förhandsvisning är tillgänglig när den här titeln har kopierats från skivan.",
+  "optical.preview.readFailed":
+    "Skivan kunde inte läsas, så det finns ingen kopia att göra förhandsvisningar av.",
+  "optical.preview.selectedTitlesOnly":
+    "Förhandsvisningar kräver en kopia av hela skivan. Den här importen kopierar bara titlarna du väljer.",
+  "optical.preview.discOnWorker":
+    "Förhandsvisningar kräver en kopia av skivan i Scryer. Den här skivan stannar på arbetaren som läste den.",
+  "optical.preview.waiting": "Väntar på en worker som gör förhandsvisningar…",
+  "optical.preview.running": "Förhandsvisningen görs…",
+  "optical.preview.failed": "Förhandsvisningen kunde inte göras.",
+  "optical.preview.remake": "Gör den igen",
+  "optical.preview.gone": "Den här förhandsvisningen sparas inte längre.",
+  "optical.preview.readIncomplete":
+    "Den här förhandsvisningen kunde inte göras: skivans kopia saknar filer som den behöver.",
+  "optical.preview.sheet": "Bilder, ark {{number}}",
+  "optical.status.inspecting": "Undersöks",
+  "optical.status.inspectionFailed": "Undersökningen misslyckades",
+  "optical.status.inspected": "Undersökt",
+  "optical.status.queued": "I kö",
+  "optical.status.reading": "Läses",
+  "optical.status.heldForDisc": "Väntar på skivan",
+  "optical.status.waitingForWorker": "Väntar på workern",
+  "optical.status.readFailed": "Läsningen misslyckades",
+  "optical.status.readPaused": "Pausad",
+  "optical.status.awaitingSelection": "Välj titlar",
+  "optical.status.importing": "Importeras",
+  "optical.status.titleFailed": "En titel misslyckades",
+  "optical.status.completed": "Slutförd",
+  "optical.status.cancelled": "Avbruten",
+  "optical.status.expired": "Utgången",
+  "optical.status.failed": "Misslyckades",
+  "optical.status.attentionUnknown": "Den här importen behöver uppmärksamhet.",
+  "optical.progress.needsYou": "Väntar på dig",
+  "optical.progress.starting": "Startar läsning av skivan på arbetaren",
+  "optical.progress.workerReadOf":
+    "Läser skivan på arbetaren: {{read}} av {{total}}",
+  "optical.progress.copyOf": "Kopierar till Scryer: {{received}} av {{total}}",
+  "optical.progress.copySoFar": "Kopierar till Scryer: {{received}} hittills",
+  "optical.progress.resuming":
+    "Fortsätter den tidigare läsningen: {{received}} av {{total}} redan mottaget",
+  "optical.action.view": "Visa",
+  "optical.action.review": "Granska",
+  "optical.action.tryMakemkv": "Prova MakeMKV",
+  "optical.reader.freemkv": "FreeMKV",
+  "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV kontaktar sin leverantör över nätverket när det körs, och Scryer kan inte stänga av det.",
+  "optical.copy.heading": "Vad som ska kopieras från en skiva",
+  "optical.copy.settingHelp":
+    "Används om inte en import väljer annat. En skiva som inte kan läsas titel för titel kopieras i sin helhet.",
+  "optical.copy.wholeDisc": "Hela skivan",
+  "optical.copy.wholeDiscHelp":
+    "Kopierar allt på skivan. Du kan välja titlar medan den läses, och senare utan skivan.",
+  "optical.place.worker":
+    "Skivan stannar på arbetaren som läser den. Den skapar titlarna och skickar bara dem till Scryer.",
+  "optical.place.profileEncodes":
+    "Hela skivan skickas till Scryer eftersom arbetaren som läser den inte kan koda titlarna med kvalitetsprofilen.",
+  "optical.place.discFormat":
+    "Hela skivan skickas till Scryer eftersom det är en DVD.",
+  "optical.place.titlesNotChosen":
+    "Hela skivan skickas till Scryer eftersom ingen titel valdes före läsningen.",
+  "optical.place.workerTooOld":
+    "Hela skivan skickas till Scryer eftersom arbetarens version inte kan skapa titlar från sin egen kopia.",
+  "optical.place.workerCannotCopy":
+    "Hela skivan skickas till Scryer eftersom arbetaren inte kan kopiera titlarna.",
+  "optical.place.alreadyStarted":
+    "Hela skivan skickas till Scryer eftersom en tidigare läsning redan har skickat en del av den.",
+  "optical.copy.selectedTitles": "Bara titlarna jag väljer (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Du väljer titlarna före läsningen. Skivmenyn, bilder och klipp kräver hela skivan, och att lägga till en titel senare kräver skivan igen.",
+  "optical.copy.chosenBanner":
+    "Bara titlarna du valde läses. Att lägga till en annan titel senare kräver skivan igen.",
+  "optical.copy.scan": "Lista titlar",
+  "optical.copy.scanIntro":
+    "MakeMKV listar först de titlar det kan läsa från den här skivan. Då öppnas skivan, vilket tar ungefär en minut.",
+  "optical.copy.scanning": "MakeMKV listar skivans titlar…",
+  "optical.copy.scanFailed": "Titlarna kunde inte listas: {{reason}}",
+  "optical.copy.notOffered": "Titlar som inte kan läsas för sig",
+  "optical.copy.notOfferedHelp":
+    "Kopiera hela skivan för att importera dem, till exempel avsnitt som MakeMKV bara erbjuder som en enda lång titel.",
+  "optical.copy.noneOffered":
+    "Ingen av skivans titlar kan läsas för sig. Välj hela skivan för att importera dem.",
+  "optical.reader.ready": "{{reader}} redo",
+  "optical.reader.missingExecutable": "{{reader}}: inte installerad",
+  "optical.reader.missingKeys": "{{reader}}: nyckelfil saknas",
+  "optical.reader.missingRegistration": "{{reader}}: registrering saknas",
+  "optical.import.disc": "Skiva",
+  "optical.import.unlabelled": "Skiva utan namn",
+  "optical.import.noTitle": "Ingen titel vald ännu",
+  "optical.import.copyKeptUntil": "Kopian sparas till {{date}}",
+  "optical.film.target": "Importerar till",
+  "optical.film.qualityProfile": "Kvalitetsprofil: {{profile}}",
+  "optical.film.readBanner":
+    "Du kan välja titeln medan skivan fortfarande läses. Importen börjar när läsningen är klar och ditt val är bekräftat.",
+  "optical.film.readDone": "Skivan har lästs.",
+  "optical.film.chooseTitle":
+    "Välj vilken titel på den här skivan som är filmen. Bara den titeln importeras.",
+  "optical.mapping.discTitle": "Skivtitel",
+  "optical.mapping.episodes": "Avsnitt",
+  "optical.mapping.overlap": "Avsnittet finns även på en annan titel",
+  "optical.split.chaptersOf": "{{title}}, kapitel {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, kapitel {{chapters}}",
+  "optical.split.open": "Dela upp efter kapitel",
+  "optical.split.heading": "Dela upp {{title}} efter kapitel",
+  "optical.split.intro":
+    "Markera varje kapitel där ett avsnitt börjar. Varje avsnitt blir en egen fil.",
+  "optical.split.chapterAt": "Kapitel {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Ren start",
+  "optical.split.cutInside":
+    "Ett avsnitt kan börja här, men klippet är mindre rent.",
+  "optical.split.cutNotPossible":
+    "Ett avsnitt kan inte börja här: skivan har ingen säker klippunkt vid det här kapitlet.",
+  "optical.split.lastChapter": "Sista kapitlet som används",
+  "optical.split.useWhole": "Använd hela titeln",
+  "optical.split.followMenu": "Dela upp som skivans meny",
+  "optical.split.listing": "Uppdaterar titlarna…",
+  "optical.split.unused": "Kapitel som inte används: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Uppdelad efter kapitel. Ge avsnitten till delarna nedan.",
+  "optical.split.cleared":
+    "Inte längre länkade, eftersom deras titel har delats upp på annat sätt eller inte längre finns i listan: {{episodes}}",
+  "optical.split.noMenu":
+    "Inte uppdelad: skivan har ingen meny som visar var avsnitt börjar.",
+  "optical.split.menuNotRead": "Inte uppdelad än: skivans meny har inte lästs.",
+  "optical.split.noChapterButtons":
+    "Inte uppdelad: ingen knapp i skivans meny leder till ett kapitel i den här titeln.",
+  "optical.split.startsUnclear":
+    "Inte uppdelad: skivans meny visar inte tydligt var varje avsnitt börjar.",
+  "optical.split.separateTitles":
+    "Inte uppdelad: skivan har avsnitten som egna titlar.",
+  "optical.split.notSplittable":
+    "Den här titeln kan inte delas upp efter kapitel.",
+  "optical.mapping.partOf": "Objekt {{number}} av {{title}}",
+  "optical.mapping.playsParts":
+    "Spelar upp sina {{count}} objekt i tur och ordning",
+  "optical.mapping.playAllNotOffered":
+    "Spela alla: den spelar skivans andra titlar efter varandra och importeras inte. Ge avsnitten till de titlarna.",
+  "optical.mapping.possiblePlayAll":
+    "Spelar två av titlarna i listan efter varandra. Koppla antingen den här titeln eller de två.",
+  "optical.mapping.menuButton": "Menyknapp för {{title}}",
+  "optical.mapping.chooseEpisodes": "Avsnitt för {{title}}",
+  "optical.mapping.chooseEpisodesPlaceholder": "Välj avsnitt",
+  "optical.mapping.playClip": "Spela klipp",
+  "optical.makemkvKey.title": "MakeMKV-registreringsnyckel",
+  "optical.makemkvKey.help":
+    "Valfritt. Skickas till varje worker som läser skivor med MakeMKV och saknar egen registrering. Workerns egen registrering går först.",
+  "optical.makemkvKey.label": "Registreringsnyckel",
+  "optical.makemkvKey.note": "Lagras krypterad. Scryer visar den aldrig igen.",
+  "optical.makemkvKey.set": "En registreringsnyckel är sparad.",
+  "optical.makemkvKey.replace": "Ersätt",
+  "optical.makemkvKey.savedStatus": "MakeMKV-registreringsnyckeln har sparats.",
+  "optical.makemkvKey.removedStatus":
+    "MakeMKV-registreringsnyckeln har tagits bort.",
+  "optical.registration.worker": "MakeMKV-registrering: workerns egen",
+  "optical.registration.scryer": "MakeMKV-registrering: nyckeln från Scryer",
+  "optical.registration.unregistered": "MakeMKV-registrering: ingen",
+  "optical.registration.unsupported":
+    "MakeMKV-registrering: bara på själva workern, som inte tar emot någon nyckel från Scryer",
+  "optical.registration.unknown": "MakeMKV-registrering: okänd källa",
+  "optical.registration.enter": "Ange en nyckel",
+  "optical.keyFiles.title": "Dina nyckelfiler",
+  "optical.keyFiles.help":
+    "Valfritt. Nyckelfiler du lägger till skickas till varje worker som läser skivor, utöver dem workern redan har.",
+  "optical.keyFiles.never":
+    "Scryer laddar aldrig ned nycklar. Bara filer du lägger till här skickas.",
+  "optical.keyFiles.add": "Lägg till nyckelfil",
+  "optical.keyFiles.empty":
+    "Inga nyckelfiler tillagda. Workrarna använder de nycklar de redan har.",
+  "optical.keyFiles.added": "Tillagd {{date}}",
+  "optical.keyFiles.heldBy": "Finns hos workers: {{count}}",
+  "optical.keyFiles.unrecorded": "Nyckelfil utan post",
+  "optical.keyFiles.unrecordedHelp":
+    "Den finns i Scryers nyckelmapp men inte i databasen, till exempel efter att en äldre säkerhetskopia har återställts. Den skickas inte till workers. Scryer behåller den tills du tar bort den.",
+  "optical.keyFiles.addedStatus": "Nyckelfilen har lagts till.",
+  "optical.keyFiles.removedStatus": "Nyckelfilen har tagits bort.",
+  "optical.keyFiles.uploading": "Laddar upp nyckelfil … {{percent}} %",
+  "optical.workers.startedWithout":
+    "Den här workern startades utan skivläsning och kan därför inte slås på här.",
+  "optical.workers.readDiscs": "Läs skivor",
+  "optical.refusal.selectionLocked":
+    "En vald titel kopieras redan eller finns i biblioteket, så valet kan inte längre ändras.",
+  "optical.refusal.selectionInvalid":
+    "De här titlarna kan inte importeras tillsammans. Välj titlar som skivan har, var och en en gång.",
+  "optical.refusal.episodesRequired":
+    "Ge varje vald titel dess avsnitt, eller utelämna den.",
+  "optical.refusal.episodeChosenTwice":
+    "Den här titeln har ett avsnitt som en annan titel också har. Ge varje avsnitt till en titel.",
+  "optical.refusal.episodeNotInTitle":
+    "Ett avsnitt på den här titeln hör inte till seriens avsnitt. Välj dess avsnitt igen.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Avsnitten på den här titeln är från olika säsonger. En titel rymmer avsnitt från en säsong.",
+  "optical.refusal.titlePlayAll":
+    "Den här titeln spelar de andra valda titlarna efter varandra. Utelämna den.",
+  "optical.refusal.titleDuplicate":
+    "Den här titeln spelar samma sak som en annan vald titel. Välj en av dem.",
+  "optical.refusal.titleUnsupported":
+    "Scryer kan inte kopiera den här titeln: skivläsaren kunde inte beskriva dess innehåll. Utelämna den.",
+  "optical.refusal.titleDeleted":
+    "Titeln i biblioteket togs bort innan den här titeln placerades.",
+  "optical.refusal.importCancelled":
+    "Importen avbröts innan den här titeln placerades.",
+  "optical.refusal.titleNotRetryable":
+    "Ingen titel slutade utan sin fil, så det finns inget att försöka igen.",
+  "optical.refusal.readNotAcceptable":
+    "Ingen vald titel väntar på en fil som läsningen inte kunde läsa helt, så det finns ingen läsning att godkänna.",
+  "optical.refusal.noTranscodePolicy":
+    "Titelns kvalitetsprofil saknar transkodningspolicy, så ingen av skivans titlar kan kopieras.",
+  "optical.workers.title": "Skivläsning",
+  "optical.workers.help":
+    "Om Scryer läser skivor på varje worker, och vilka läsare varje worker har.",
+  "optical.workers.empty": "Ingen ansluten worker läser skivor.",
+  "optical.workers.unnamed": "Namnlös worker",
+  "optical.workers.builtIn": "Inbyggd",
+  "optical.title.running": "Kopierar",
+  "optical.title.placed": "I biblioteket",
+  "optical.title.held": "Kvarhållen",
+  "optical.title.failed": "Misslyckades",
+  "optical.title.cancelled": "Avbruten",
+  "optical.import.chosenTitles": "Valda titlar",
+  "optical.import.titlesPlaced": "{{placed}} av {{total}} i biblioteket",
+  "optical.import.confirm": "Bekräfta val",
+  "optical.import.retry": "Försök igen",
+  "optical.import.retryAll": "Försök alla igen",
+  "optical.import.unreadableHeld":
+    "En del av den här titeln kanske inte lästes: {{files}}. Använd den här läsningen som den är, eller rengör skivan och läs den igen.",
+  "optical.import.readsDisagreeHeld":
+    "Två läsningar av skivan gav olika data för: {{files}}. Använd den första kopian som den är, eller rengör skivan och läs den igen.",
+  "optical.import.acceptRead": "Använd den här läsningen",
+  "optical.import.acceptReadAll": "Använd läsningen för alla",
+  "optical.import.unlistedTitle": "En titel som skivan inte längre listar",
+  "optical.refusal.driveReadError":
+    "En del av skivan kunde inte läsas. Orsaken kan vara skivan (en repa, en fläck eller damm) eller själva enheten. Rengör skivan försiktigt från mitten och utåt och läs den igen. Stannar den igen, prova en annan enhet.",
+  "optical.refusal.readHashMismatch":
+    "En del av det som lästes stämde inte med skivans egna kontrollsummor. Att läsa skivan igen brukar lösa det.",
+  "optical.refusal.readsDisagree":
+    "Två läsningar av skivan gav olika data för samma fil.",
+  "optical.refusal.readerAuthRefused":
+    "Enheten lät inte läsaren låsa upp skivan. Läs den igen, eller välj en annan läsare nedan.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV kunde inte avgöra vilken enhet som innehåller den här skivan, så ingenting lästes. Läs den igen eller välj en annan läsare nedan.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV erbjuder inte den här titeln för sig. Kopiera hela skivan för att importera den.",
+  "optical.refusal.titleTooLarge":
+    "Den här titeln blev större än utrymmet som avsatts för den, så den skickades inte. Läs den igen.",
+  "optical.refusal.titlesModeUnavailable":
+    "Arbetarens MakeMKV kan inte läsa enskilda titlar. Kopiera hela skivan i stället.",
+  "optical.refusal.titleScanRequired":
+    "Lista först skivans titlar med MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV tog för lång tid på sig att lista skivans titlar. Försök igen eller kopiera hela skivan.",
+  "optical.refusal.titleNotOffered":
+    "En vald titel kan inte läsas för sig. Välj andra eller kopiera hela skivan.",
+  "optical.refusal.titleNotListed": "MakeMKV listar inte den här titeln.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV erbjuder detta bara som en del av en längre titel.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV listar mer än en titel som kan vara den här.",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV:s version av den här titeln spelar upp andra videofiler.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV uppger för lite om den här titeln för att läsa den för sig.",
+  "optical.refusal.pieceRangeInvalid":
+    "De här kapitlen finns inte i den här titeln.",
+  "optical.refusal.piecesOverlap":
+    "Två valda delar av titeln har ett gemensamt kapitel. Varje kapitel kan bara vara i en del.",
+  "optical.refusal.pieceMultiAngle":
+    "Den här titeln har flera kameravinklar och kan inte delas upp.",
+  "optical.refusal.pieceCutInsideClip":
+    "Skivan har ingen säker klippunkt vid ett av de här kapitlen. Låt avsnittet börja vid ett annat kapitel.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer kan inte avgöra var ett av de här kapitlen börjar på skivan. Välj ett annat kapitel.",
+  "optical.refusal.titlePartOfClip":
+    "Den här titeln spelar bara upp en del av en videofil, som MakeMKV inte kan läsa för sig.",
+  "optical.refusal.titleReadError":
+    "Skivan kunde inte läsas för den här titeln. Rengör skivan och läs den igen.",
+  "optical.refusal.titleHashMismatch":
+    "Den här titeln kom inte fram så som arbetaren läste den. Läs den igen.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV kunde inte skapa en fil av den här titeln. Läs den igen eller kopiera hela skivan.",
+  "optical.refusal.titleNotRead":
+    "Den här titeln lästes inte. Sätt in skivan igen och läs den på nytt.",
+  "optical.refusal.workerCopyGone":
+    "Arbetaren har inte längre sin kopia av den här skivan. Sätt in skivan igen och läs den på nytt.",
+  "optical.refusal.workerCopyDamaged":
+    "Arbetarens kopia av den här skivan är skadad. Sätt in skivan igen och läs den på nytt.",
+  "optical.read.stoppedTitle": "Läsningen stannade före slutet",
+  "optical.read.stoppedUnknown":
+    "Läsningen stannade av ett skäl som Scryer inte kunde ange.",
+  "optical.read.nothingLost":
+    "Inget har gått förlorat: skivan och dina val är som de var, och läsningen kan börja om.",
+  "optical.read.earlierKept":
+    "Den föregående läsningen finns kvar med alla sina filer. Du kan fortfarande använda den för titlarna nedan eller läsa skivan igen.",
+  "optical.read.triedHeading": "Läsare som provats",
+  "optical.read.triedFinished": "Klar",
+  "optical.read.triedSame": "Stannade av skälet ovan",
+  "optical.read.workerSaid": "Det här sade arbetaren",
+  "optical.cause.driveCheck":
+    "Enheten kunde inte kontrolleras innan läsningen började.",
+  "optical.cause.navigation": "Skivans navigeringsfiler kunde inte läsas.",
+  "optical.cause.scratchRoom":
+    "Arbetaren hade inte tillräckligt med ledigt utrymme för att kopiera skivan.",
+  "optical.cause.rereadRoom":
+    "Arbetaren hade inte tillräckligt med ledigt utrymme för att kopiera skivan igen bredvid filerna den behöll.",
+  "optical.cause.scratchFolder":
+    "Arbetaren kunde inte förbereda sin arbetsmapp.",
+  "optical.cause.notStarted":
+    "Den här läsaren kan inte användas för den här skivan, så den startades inte.",
+  "optical.cause.output":
+    "Arbetaren kunde inte förstå vad läsaren rapporterade.",
+  "optical.cause.message": "Läsaren stannade med ett eget meddelande.",
+  "optical.cause.error": "Läsaren rapporterade ett fel.",
+  "optical.cause.exited": "Läsaren avslutades med ett fel.",
+  "optical.cause.killed": "Arbetarens system avslutade läsaren.",
+  "optical.cause.noEnd": "Läsaren stannade utan att säga hur det slutade.",
+  "optical.cause.noTree":
+    "Läsaren blev klar men lämnade ingen användbar kopia av skivan.",
+  "optical.cause.imageNotUnpacked":
+    "Arbetaren kunde inte packa upp läsarens kopia av skivan.",
+  "optical.cause.scanTimedOut":
+    "Det tog för lång tid att lista skivans titlar.",
+  "optical.cause.scanTooLarge":
+    "MakeMKV:s lista över skivans titlar var för stor eller ofullständig.",
+  "optical.cause.fileNotReported":
+    "Läsaren rapporterade aldrig en av skivans filer som kopierad.",
+  "optical.cause.fileIncomplete": "Läsaren kopierade bara en del av en fil.",
+  "optical.cause.fileMissing": "En fil saknas i läsarens kopia.",
+  "optical.cause.fileAmbiguous":
+    "Arbetaren kunde inte avgöra vilken kopierad fil som är den rätta.",
+  "optical.cause.fileLength": "En kopierad fil har fel storlek.",
+  "optical.cause.fileUnopened": "Arbetaren kunde inte öppna en kopierad fil.",
+  "optical.cause.folder":
+    "Arbetaren kunde inte söka efter en fil i läsarens kopia.",
+  "optical.cause.upload":
+    "En fil kunde inte skickas från arbetaren till Scryer.",
+  "optical.cause.fileKept":
+    "Arbetaren kunde inte ta bort sin kopia av en redan skickad fil.",
+  "optical.cause.keptInUse":
+    "Arbetaren använde fortfarande filerna den hade behållit från ett tidigare försök till denna läsning.",
+  "optical.cause.damaged":
+    "Vissa filer innehåller delar som läsaren inte kunde läsa.",
+  "optical.cause.readsDisagree":
+    "Två läsningar av skivan gav olika data för vissa filer.",
+  "optical.cause.notHeld": "Skivan som lästes fanns inte längre i enheten.",
+  "optical.cause.titleNotSent": "Några av de valda titlarna kopierades inte.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV erbjuder ingen enskild titel som motsvarar den här.",
+  "optical.cause.titleTooLarge":
+    "Titeln är större än utrymmet som avsatts för den.",
+  "optical.cause.titleNoFile": "MakeMKV skapade ingen fil för den här titeln.",
+  "optical.upload.refused": "Scryer avvisade filen.",
+  "optical.upload.busy": "Scryer var för upptagen för att ta emot filen.",
+  "optical.upload.timedOut": "Scryer svarade inte i tid.",
+  "optical.upload.connection": "Anslutningen till Scryer misslyckades.",
+  "optical.upload.sourceUnreadable":
+    "Arbetaren kunde inte läsa filen den skickade.",
+  "optical.upload.sourceDamaged":
+    "Filen som arbetaren hade behållit för att skicka hade ändrats sedan den lästes från skivan.",
+  "optical.upload.storeFull":
+    "Scryers mellanlagringsmapp för omkodning är full.",
+  "optical.upload.storeFailed":
+    "Scryer kunde inte skriva till sin mellanlagringsmapp för omkodning.",
+  "optical.upload.chunkMismatch":
+    "En del av filen kom inte fram som den skickades.",
+  "optical.upload.incomplete": "Delar av filen kom inte fram.",
+  "optical.upload.stopped": "Arbetaren slutade skicka.",
+  "optical.upload.workerFailed": "Arbetaren fick ett internt fel.",
+  "optical.fact.file": "Fil: {{file}}",
+  "optical.fact.affected": "Berörda: {{count}} av {{total}}",
+  "optical.fact.files": "Berörda filer: {{count}}",
+  "optical.fact.read": "Läst från skivan: {{read}} av {{total}}",
+  "optical.fact.expected": "Förväntat: {{size}}",
+  "optical.fact.found": "Hittat: {{size}}",
+  "optical.fact.needed": "Behövs: {{size}}",
+  "optical.fact.free": "Ledigt: {{size}}",
+  "optical.fact.code": "Kod: {{code}}",
+  "optical.read.gotAsFar":
+    "{{received}} av {{total}} hade nått Scryer när läsningen stannade.",
+  "optical.read.readerLabel": "Läsare för nästa läsning",
+  "optical.read.readerAutomatic": "Automatiskt",
+  "optical.read.readerAutomaticHelp":
+    "FreeMKV först, sedan MakeMKV när automatisk reserv är på.",
+  "optical.read.readerAlone": "Bara den här läsaren används, utan reserv.",
+  "optical.read.again": "Läs igen",
+  "optical.attempt.of": "Försök {{attempt}} av {{most}}",
+  "optical.attempt.filesKept":
+    "Klara filer som behållits: {{finished}} av {{total}}",
+  "optical.attempt.nextAt": "Nästa försök: {{time}}",
+  "optical.attempt.paused":
+    "Alla försök misslyckades. De klara filerna behålls: försök igen för att fortsätta från dem, eller avbryt importen.",
+  "optical.attempt.lastFailure": "Senaste fel: {{reason}}",
+  "optical.read.hashesUnverified":
+    "Skivans kontrollsummor kunde inte kontrolleras vid den här läsningen, så filerna lästes utan den kontrollen.",
+  "optical.disc.removable":
+    "Skivan kan tas ut.",
+  "optical.disc.ejected":
+    "Skivan matades ut och kan tas ut.",
+  "optical.disc.ejectFailed":
+    "Skivan matades inte ut: {{reason}} Den kan tas ut för hand.",
+  "optical.mapping.intro":
+    "Ge varje skivtitel du vill importera dess avsnitt. Titlar utan avsnitt importeras inte.",
+  "optical.mapping.season": "Säsong",
+  "optical.mapping.allSeasons": "Alla säsonger",
+  "optical.import.cancelDescription":
+    "Läsningen stoppas och kopian som hittills lästs från skivan tas bort. Titlar som redan finns i ditt bibliotek stannar där de är.",
+  "optical.import.keepImport": "Behåll importen",
+  "optical.mapping.confirmed":
+    "Dessa avsnitt är bekräftade för skivans titlar.",
+  "optical.refusal.readUnvouched":
+    "Läsaren blev klar utan att rapportera något problem, men kan inte bekräfta att den läste hela den här titeln.",
+  "optical.refusal.existingFilesUnanswered":
+    "Ett valt avsnitt eller en vald film har redan en fil. Ange om den ska ersättas.",
+  "optical.refusal.existingFileKept":
+    "Biblioteket har redan en fil för den här titeln, och svaret var att behålla den.",
+  "optical.refusal.dolbyVisionLost":
+    "Med den här kvalitetsprofilen skulle en vald titel förlora Dolby Vision. Välj en kvalitetsprofil som kopierar videon oförändrad, eller utelämna titeln.",
+  "optical.refusal.profileNotEncodable":
+    "Ingen ansluten arbetare kan koda med den här kvalitetsprofilen. Anslut en som kan, eller välj en annan profil.",
+  "optical.refusal.titleFailed":
+    "Den här titeln misslyckades, och Scryer registrerade ingen orsak. Försök igen.",
+  "optical.status.titleHeld": "En titel behöver uppmärksamhet",
+  "optical.import.unvouchedHeld":
+    "Läsaren rapporterade inget problem, men kan inte bekräfta att den läste hela den här titeln: {{files}}. Använd den här läsningen som den är, eller läs skivan igen.",
+  "optical.film.inspectingNoTitle":
+    "Välj den titel i biblioteket som skivan hör till. Välj sedan vad som ska importeras från skivan.",
+  "optical.start.intro":
+    "Välj vad som ska importeras, svara på frågorna nedan och starta. Därefter frågar Scryer bara om något går fel.",
+  "optical.start.underWay":
+    "Dina val är sparade. När skivan har lästs kodas och importeras titlarna av sig själva.",
+  "optical.start.series": "Läs skiva och importera titlar ({{count}})",
+  "optical.start.chosenTitles":
+    "Läs bara dessa titlar och importera ({{count}})",
+  "optical.start.film": "Läs skiva och importera film",
+  "optical.start.readOnly": "Läs skivan nu, välj titlar senare",
+  "optical.start.cannot": "Den här importen kan inte starta än. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Transkodningsprofilen ”{{profile}}” kodar till {{format}}, och det kan ingen ansluten arbetare. Anslut en som kan, eller välj en annan kvalitetsprofil.",
+  "optical.start.paused":
+    "Transkodningen är pausad. Skivan kan läsas, men titlarna väntar tills transkodningen återupptas.",
+  "optical.start.scheduleOpens":
+    "Den här arbetarens transkodningsschema öppnar {{time}}. Skivan kan läsas nu; titlarna kodas från och med då.",
+  "optical.start.scheduleNever":
+    "Den här arbetarens transkodningsschema tillåter aldrig kodning. Skivan kan läsas, men titlarna väntar tills schemat ändras.",
+  "optical.answers.heading": "Frågor om den här importen",
+  "optical.answers.profileOfTitle": "Titelns egen profil",
+  "optical.answers.dolbyVision":
+    "Med den här kvalitetsprofilen skulle dessa titlar förlora Dolby Vision: {{titles}}. Välj en som kopierar videon oförändrad, eller utelämna titlarna.",
+  "optical.answers.unvouched":
+    "Använd läsningen om läsaren inte rapporterar något problem",
+  "optical.answers.unvouchedHelp":
+    "Vissa läsare kan inte bekräfta att de läste varje fil i sin helhet. Titlar med rapporterade skador väntar fortfarande på dig.",
+  "optical.answers.existing": "Biblioteket har redan en fil för: {{titles}}",
+  "optical.answers.replace": "Ersätt den befintliga filen",
+  "optical.answers.replaceHelp":
+    "Den gamla filen tas bort först när den nya är på plats, som vid varje uppgradering.",
+  "optical.answers.keep": "Behåll den befintliga filen",
+  "optical.answers.keepHelp":
+    "Skivans titel importeras inte om du inte ändrar det här svaret.",
+  "optical.answers.given": "Dina svar",
+  "optical.answers.unvouchedHeld":
+    "En titel som läsaren inte kan bekräfta att den läste i sin helhet väntar på dig.",
+  "optical.answers.unvouchedUsed":
+    "Om läsaren inte rapporterar något problem används läsningen.",
+  "optical.answers.unvouchedUsedBy":
+    "Om läsaren inte rapporterar något problem används läsningen. Godkänt av {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Befintliga filer ersätts.",
+  "optical.answers.existingKept": "Befintliga filer behålls.",
+  "optical.answers.save": "Spara svar",
+  "optical.mapping.change": "Ändra",
+  "optical.mapping.notImported": "Importeras inte",
+  "optical.assign.episode": "Avsnitt att länka",
+  "optical.assign.choose": "Välj ett avsnitt",
+  "optical.assign.allLinked": "Alla avsnitt är länkade",
+  "optical.assign.instructions":
+    "Välj ett avsnitt och klicka dig sedan genom menyn till knappen som spelar det. Varje klick länkar det och går vidare till nästa olänkade avsnitt.",
+  "optical.assign.onTitle": "· på {{title}}",
+  "optical.assign.unlink": "Ta bort länk",
+  "optical.assign.undo": "Ångra",
+  "optical.assign.linked": "{{episode}} är länkat till {{title}}.",
+  "optical.assign.added":
+    "{{title}} innehåller nu {{others}} och {{episode}} tillsammans, som en fil.",
+  "optical.assign.moved": "{{episode}} flyttades från {{from}} till {{title}}.",
+  "optical.assign.already": "{{title}} innehåller redan {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} innehåller avsnitt från en annan säsong, och en titel är en fil i en säsongsmapp. Inget länkades.",
+  "optical.assign.playAll":
+    "Den här knappen spelar alla avsnitt i tur och ordning och kan därför inte länkas till ett enskilt avsnitt. Klicka på avsnittets egen knapp.",
+  "optical.assign.listing": "Listar {{title}} innan det länkas…",
+  "optical.assign.notImportable":
+    "{{title}} kan inte importeras, så inget länkades.",
+  "optical.assign.unlinked": "{{episode}} är inte längre länkat.",
+  "optical.assign.undone": "Ångrat: {{episode}} är tillbaka där det var.",
+  "optical.assign.buttonHolds": "{{action}}; innehåller {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests": "{{action}}; förslag: {{episode}}",
+  "optical.suggestions.suggested": "Förslag: {{episode}}",
+  "optical.suggestions.accept": "Godkänn",
+  "optical.suggestions.acceptLabel":
+    "Koppla {{episode}} till {{title}} enligt förslaget",
+  "optical.suggestions.loading":
+    "Frågar TheDiscDB vilka avsnitt skivan innehåller…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB har inga avsnitt för den här skivan.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB känner till skivan, men inte som den här serien, så inget föreslås.",
+  "optical.suggestions.noComparableId":
+    "Förslag från TheDiscDB är inte tillgängliga: den här serien har inget TMDB- eller IMDb-id i Scryer.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB gick inte att nå. Frågan ställs igen nästa gång den här importen öppnas.",
+  "optical.suggestions.available":
+    "TheDiscDB föreslår avsnitt för skivans titlar. Inget kopplas förrän du godkänner ett förslag.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB känner till skivan, men inget av dess avsnitt matchar seriens avsnitt.",
+  "optical.suggestions.sourceTheDiscDb": "från TheDiscDB",
+  "optical.suggestions.sourceMenuText": "från skivans meny",
+  "optical.suggestions.sourceBoth": "från TheDiscDB och skivans meny",
+  "optical.suggestions.menuReading":
+    "Läser texten på knapparna i skivans meny…",
+  "optical.suggestions.menuAvailable":
+    "Texten på knapparna i skivans meny föreslår avsnitt för dess titlar. Inget kopplas förrän du godkänner ett förslag.",
+  "optical.suggestions.menuNoMatch":
+    "Texten på knapparna i skivans meny matchar inte tydligt seriens avsnittstitlar.",
+  "optical.suggestions.menuUnavailable":
+    "Ingen ansluten worker kan läsa texten på knapparna i skivans meny.",
+  "optical.suggestions.menuFailed":
+    "Texten på knapparna i skivans meny kunde inte läsas.",
+  "optical.suggestions.useAll": "Använd förslag",
+  "optical.suggestions.used":
+    "De föreslagna avsnitten är kopplade till titlarna som saknade avsnitt.",
+  "optical.suggestions.undone":
+    "Ångrat: de föreslagna kopplingarna är borttagna.",
 };
 
 export default sv;

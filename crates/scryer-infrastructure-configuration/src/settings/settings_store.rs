@@ -1275,6 +1275,15 @@ async fn upsert_setting_value_tx(
         ));
     }
 
+    // Never kept in the clear, whatever the definition or the instance say.
+    if key_name == scryer_application::optical::makemkv_key::SETTING
+        && (!is_sensitive || encryption_key.is_none())
+    {
+        return Err(AppError::Repository(
+            "the MakeMKV registration key requires an encryption key".into(),
+        ));
+    }
+
     let stored_value = stored_setting_value(value_json, is_sensitive, encryption_key)?;
     if key_name == "plugins.config" {
         if !is_sensitive || encryption_key.is_none() {

@@ -33,6 +33,7 @@ pub mod read_progress;
 pub mod refusal;
 pub mod resume;
 pub mod served_taps;
+pub mod worker_title;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
@@ -47,19 +48,22 @@ pub(crate) use place::transcode_destination;
 #[cfg(all(test, unix))]
 pub(crate) use place::{PlacedTranscode, PlacementFailure, place_transcode_output};
 pub(crate) use place::{PlacementRequest, placement_error_may_pass};
+pub(crate) use plan::copies_disc_titles;
 pub use plan::{TranscodePass, TranscodePlan};
-#[cfg_attr(not(feature = "runtime-media-analysis"), allow(unused_imports))]
-pub(crate) use queue::DiscImportJob;
 #[cfg(test)]
 pub(crate) use queue::ProofGate;
 pub(crate) use queue::TranscodeJobOrigin;
 pub(crate) use queue::executor_ref;
+pub(crate) use queue::scratch_free_bytes;
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(unused_imports))]
+pub(crate) use queue::{DeliveredTitle, DiscImportJob};
 #[cfg(test)]
 pub(crate) use queue::{LOST_RUN_LIMIT, SCRYER_DEATHS_ALLOWED};
 pub use queue::{
-    TranscodeAssignment, TranscodeJobList, TranscodeJobQuery, TranscodePassEnd,
-    TranscodePassOutcome, TranscodeQueue, TranscodeRunAnswer, TranscodeStart,
-    TranscodeWorkerRefusal, WORKER_FAILED_PASS_LIMIT, WaitingTranscodeJobList,
+    RunningTranscodeJob, TranscodeAssignment, TranscodeJobCounts, TranscodeJobList,
+    TranscodeJobQuery, TranscodePassEnd, TranscodePassOutcome, TranscodeQueue, TranscodeRunAnswer,
+    TranscodeStart, TranscodeWaitingCount, TranscodeWaitingFor, TranscodeWorkerRefusal,
+    WORKER_FAILED_PASS_LIMIT, WaitingTranscodeJobList,
 };
 
 use crate::transcode_profiles::TranscodeOriginal;
@@ -194,6 +198,10 @@ pub struct TranscodePiece {
     /// piece.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item: Option<u32>,
+    /// The BLAKE3 of a chosen disc title's MKV in hex, as the worker sent
+    /// and Scryer checked it; `None` for every other piece.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blake3: Option<String>,
 }
 
 /// Where a pass read its source.
@@ -204,6 +212,8 @@ pub enum TranscodeSourceMode {
     Link,
     /// The mapped file on the worker's own host.
     Mapped,
+    /// The worker's own copy of the disc the title is on.
+    Kept,
     /// A mode a newer worker reported that this build does not know.
     #[serde(other)]
     Unknown,
@@ -398,9 +408,16 @@ impl TranscodeLedger {
 pub enum TranscodeSubject {
     /// A media file in the library, encoded into its replacement.
     MediaFile { media_file_id: String },
-    /// A held disc import, whose title is copied into one file that the
-    /// import then places.
-    DiscImport { import_id: String },
+    /// A disc import's title, copied into one file that the import then
+    /// places. One import may copy several titles, each by its own job.
+    DiscImport {
+        import_id: String,
+        disc_title_id: String,
+    },
+    /// An inspected optical disc, read from its drive into Scryer's scratch.
+    /// The job makes no file of its own: the disc folder it leaves is what
+    /// the import's later jobs read.
+    OpticalDisc { optical_import_id: String },
 }
 
 impl TranscodeSubject {
@@ -413,15 +430,493 @@ impl TranscodeSubject {
     pub fn media_file_id(&self) -> Option<&str> {
         match self {
             Self::MediaFile { media_file_id } => Some(media_file_id),
-            Self::DiscImport { .. } => None,
+            Self::DiscImport { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
     pub fn import_id(&self) -> Option<&str> {
         match self {
-            Self::DiscImport { import_id } => Some(import_id),
-            Self::MediaFile { .. } => None,
+            Self::DiscImport { import_id, .. } => Some(import_id),
+            Self::MediaFile { .. } | Self::OpticalDisc { .. } => None,
         }
+    }
+
+    /// The disc title a disc import's job copies.
+    pub fn disc_title_id(&self) -> Option<&str> {
+        match self {
+            Self::DiscImport { disc_title_id, .. } => Some(disc_title_id),
+            Self::MediaFile { .. } | Self::OpticalDisc { .. } => None,
+        }
+    }
+
+    pub fn optical_import_id(&self) -> Option<&str> {
+        match self {
+            Self::OpticalDisc { optical_import_id } => Some(optical_import_id),
+            Self::MediaFile { .. } | Self::DiscImport { .. } => None,
+        }
+    }
+}
+
+/// What the read of an optical disc needs from its drive. A read runs only
+/// on the worker that holds the drive.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpticalRead {
+    pub worker_id: String,
+    pub drive_id: String,
+    /// The disc's BLAKE3 fingerprint as it was inspected, hex. The worker
+    /// refuses a read of any other disc.
+    pub fingerprint: String,
+    /// The readers to try, in order.
+    pub readers: Vec<scryer_domain::OpticalReaderKind>,
+    /// The files the read uploads, in their order: the disc's stream files,
+    /// or one for each of `titles`.
+    pub files: Vec<OpticalReadFile>,
+    /// What MakeMKV is asked for when only chosen titles are read, one for
+    /// each of `files`, whose path is then the disc title's id and whose
+    /// length is the most its MKV may hold. Empty when the read takes the
+    /// whole disc.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub titles: Vec<scryer_transcode_command::TitleRequest>,
+    /// Whether the files are sent to Scryer, or stay on the worker that
+    /// reads them.
+    #[serde(default, skip_serializing_if = "sends_its_files")]
+    pub place: scryer_domain::OpticalDiscPlace,
+    /// What the worker said it holds, at the end of the last run of a read
+    /// whose files stay there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<scryer_domain::OpticalHeldCopy>,
+    /// Set while the read waits for its disc: a run stopped because the
+    /// disc left the drive or another took its place. No run starts until
+    /// the disc in the drive is found to be the read's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disc_hold: Option<DiscHold>,
+    /// Runs started because the read's own disc came back to its drive.
+    /// They are not among the [`Self::MOST_AUTOMATIC_RUNS`].
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub disc_returns: u32,
+    /// Runs the worker did not take because it held another job: nothing of
+    /// them ran, so they are not among the [`Self::MOST_AUTOMATIC_RUNS`].
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub refused_runs: u32,
+    /// Attempts at the read that ended with a reader's own failure, at most
+    /// [`scryer_domain::MOST_OPTICAL_READ_ATTEMPTS`]. The runs that followed
+    /// them are not among the [`Self::MOST_AUTOMATIC_RUNS`].
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub failed_attempts: u32,
+    /// How the last of them failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_failure: Option<scryer_domain::OpticalReadFailure>,
+    /// When the next attempt may start; `None` unless one waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_at: Option<DateTime<Utc>>,
+    /// The drive's disc generation the last run started at: the disc the
+    /// read's files came from. Only that disc is ejected after the read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_generation: Option<u64>,
+    /// Bytes of the disc's files its import holds from earlier runs, as last
+    /// counted: the next run goes on from them.
+    #[serde(default, skip_serializing_if = "is_no_bytes")]
+    pub held_bytes: u64,
+    /// The files of those held whole.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub held_files: u32,
+    /// Set once every file was delivered, or for chosen titles what will be
+    /// was, and they go into the import's folder: a start that finds it
+    /// finishes that instead of reading again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement: Option<OpticalPlacement>,
+    /// How each chosen title ended, kept while its files are placed: what a
+    /// start that finishes the placement goes by.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub title_ends: Vec<scryer_domain::OpticalTitleRead>,
+    /// The resource the read holds on its worker, `drive:<drive id>`.
+    #[serde(skip)]
+    resource: String,
+}
+
+/// How far a delivered read's files are on their way into its import's
+/// folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpticalPlacement {
+    /// Some may be there already, the others where they were accepted.
+    Moving,
+    /// All are there.
+    Moved,
+}
+
+fn sends_its_files(place: &scryer_domain::OpticalDiscPlace) -> bool {
+    *place == scryer_domain::OpticalDiscPlace::Scryer
+}
+
+fn is_no_bytes(bytes: &u64) -> bool {
+    *bytes == 0
+}
+
+fn is_zero(count: &u32) -> bool {
+    *count == 0
+}
+
+/// Why a read waits for its disc, and the drive's insertion already found
+/// not to be it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiscHold {
+    pub cause: DiscHoldCause,
+}
+
+/// What a read waiting for its disc last found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscHoldCause {
+    /// The disc left the drive during a run.
+    Removed,
+    /// Another disc took the place of the read's own during a run.
+    Changed,
+    /// The disc put in the drive since is another disc.
+    OtherDisc,
+    /// The disc put in the drive since could not be checked.
+    Unchecked,
+}
+
+impl DiscHoldCause {
+    /// The optical import's attention code while its read waits.
+    pub fn code(self) -> &'static str {
+        use crate::optical::refusal;
+        match self {
+            Self::Removed => refusal::DISC_REMOVED,
+            Self::Changed => refusal::DISC_CHANGED,
+            Self::OtherDisc => refusal::ReadReason::AnotherDisc.code(),
+            Self::Unchecked => refusal::DISC_UNREADABLE,
+        }
+    }
+}
+
+/// One file a read uploads: a stream file by its path on the disc, or a
+/// chosen title's MKV by the title's id.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpticalReadFile {
+    pub path: String,
+    pub length: u64,
+}
+
+/// One run of an optical read, as the link gives it to the drive's worker.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpticalReadStart {
+    pub job_id: String,
+    pub run: u32,
+    pub drive_id: String,
+    /// The drive's disc generation the worker reports now.
+    pub generation: u64,
+    pub fingerprint: [u8; 32],
+    pub readers: Vec<scryer_domain::OpticalReaderKind>,
+    pub files: Vec<OpticalReadFile>,
+    /// As the read's own `titles`.
+    pub titles: Vec<scryer_transcode_command::TitleRequest>,
+    /// As the read's own `place`.
+    pub place: scryer_domain::OpticalDiscPlace,
+    /// The import whose scratch folder keeps what the read sends across its
+    /// runs; `None` keeps nothing past the run.
+    pub keep: Option<OpticalReadKeep>,
+}
+
+/// Whose and until when what a disc read sent is kept.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpticalReadKeep {
+    pub import_id: String,
+    /// When the import expires, and what is kept for it with it.
+    pub expires_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// What a disc read's worker sent of what it kept from an earlier run.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OpticalReadKept {
+    /// Files sent whole from the worker's copy.
+    pub files: u32,
+    /// Files whose copy no longer matched and were read from the disc again.
+    pub damaged: u32,
+    pub chunks_sent: u64,
+    /// Chunks Scryer already held.
+    pub chunks_held: u64,
+}
+
+/// What an import holds of its read's files.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OpticalReadHeld {
+    /// Bytes, those of unfinished files included.
+    pub bytes: u64,
+    /// Files held whole.
+    pub files: u32,
+}
+
+impl OpticalReadStart {
+    /// The most bytes the run uploads: every stream file once, or every
+    /// title at its largest.
+    pub fn total_bytes(&self) -> u64 {
+        self.files.iter().map(|file| file.length).sum()
+    }
+}
+
+impl OpticalRead {
+    /// The run `run` of this read of job `job_id`, at the drive's current
+    /// `generation`. What it sends is kept for the import `import_id` until
+    /// that expires, which every change of a read puts off from `now`.
+    /// `None` when the stored fingerprint is not a BLAKE3 digest in hex.
+    pub fn start(
+        &self,
+        job_id: &str,
+        import_id: &str,
+        run: u32,
+        generation: u64,
+        now: DateTime<Utc>,
+    ) -> Option<OpticalReadStart> {
+        let mut fingerprint = [0u8; 32];
+        if self.fingerprint.len() != 64 {
+            return None;
+        }
+        for (byte, pair) in fingerprint
+            .iter_mut()
+            .zip(self.fingerprint.as_bytes().chunks(2))
+        {
+            *byte = u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()?;
+        }
+        Some(OpticalReadStart {
+            job_id: job_id.to_string(),
+            run,
+            drive_id: self.drive_id.clone(),
+            generation,
+            fingerprint,
+            readers: self.readers.clone(),
+            files: self.files.clone(),
+            titles: self.titles.clone(),
+            place: self.place,
+            keep: Some(OpticalReadKeep {
+                import_id: import_id.to_owned(),
+                expires_at: scryer_domain::optical_copy_expires_at(now),
+            }),
+        })
+    }
+
+    /// Most new runs Scryer starts by itself for one read, after the
+    /// worker restarted or the link was lost. The operator starts the first.
+    pub const MOST_AUTOMATIC_RUNS: u32 = 2;
+
+    /// Most runs Scryer starts by itself because the read's disc came back.
+    /// A drive that keeps losing its disc ends the read after them.
+    pub const MOST_DISC_RETURNS: u32 = 5;
+
+    /// Whether the read may wait for its disc once more.
+    pub fn may_wait_for_disc(&self) -> bool {
+        self.disc_returns < Self::MOST_DISC_RETURNS
+    }
+
+    /// Most runs the worker may refuse as busy before the read ends. Each
+    /// waits for the worker to report the drive free, so only a worker that
+    /// reports it free and refuses it again and again gets there.
+    pub const MOST_REFUSED_RUNS: u32 = 50;
+
+    /// Whether the job's run `run` may start: the first, one started
+    /// because the read's disc came back, one in place of a run the worker
+    /// refused, the next attempt after a failed one, or one of the automatic
+    /// ones.
+    pub fn may_start(&self, run: u32) -> bool {
+        u64::from(run)
+            <= 1 + u64::from(self.disc_returns)
+                + u64::from(self.refused_runs)
+                + u64::from(self.failed_attempts)
+                + u64::from(Self::MOST_AUTOMATIC_RUNS)
+    }
+
+    /// Count an attempt that ended with `failure` at `now`. Returns whether
+    /// another may follow, which then waits a short while: a drive that
+    /// failed is left to settle, longer the second time.
+    pub fn attempt_failed(
+        &mut self,
+        failure: scryer_domain::OpticalReadFailure,
+        now: DateTime<Utc>,
+    ) -> bool {
+        self.failed_attempts = self.failed_attempts.saturating_add(1);
+        self.last_failure = Some(failure);
+        let again = !self.out_of_attempts();
+        self.retry_at = again.then(|| {
+            now + if self.failed_attempts == 1 {
+                chrono::Duration::seconds(30)
+            } else {
+                chrono::Duration::minutes(2)
+            }
+        });
+        again
+    }
+
+    /// Whether every attempt of the read failed: only the operator starts
+    /// another.
+    pub fn out_of_attempts(&self) -> bool {
+        self.failed_attempts >= scryer_domain::MOST_OPTICAL_READ_ATTEMPTS
+    }
+
+    /// Where the read stands over its attempts, with `finished` of its files
+    /// here.
+    pub fn attempts(&self, finished: u32) -> scryer_domain::OpticalReadAttempts {
+        scryer_domain::OpticalReadAttempts {
+            attempt: self
+                .failed_attempts
+                .saturating_add(1)
+                .min(scryer_domain::MOST_OPTICAL_READ_ATTEMPTS),
+            finished_files: finished,
+            total_files: u32::try_from(self.files.len()).unwrap_or(u32::MAX),
+            last_failure: self.last_failure,
+            retry_at: self.retry_at,
+        }
+    }
+
+    pub fn new(
+        worker_id: String,
+        drive_id: String,
+        fingerprint: String,
+        readers: Vec<scryer_domain::OpticalReaderKind>,
+        files: Vec<OpticalReadFile>,
+    ) -> Self {
+        let resource = format!("drive:{drive_id}");
+        Self {
+            worker_id,
+            drive_id,
+            fingerprint,
+            readers,
+            files,
+            titles: Vec::new(),
+            place: scryer_domain::OpticalDiscPlace::Scryer,
+            held: None,
+            disc_hold: None,
+            disc_returns: 0,
+            refused_runs: 0,
+            failed_attempts: 0,
+            last_failure: None,
+            retry_at: None,
+            read_generation: None,
+            held_bytes: 0,
+            held_files: 0,
+            placement: None,
+            title_ends: Vec::new(),
+            resource,
+        }
+    }
+
+    /// The same read, of chosen titles alone: each its id, what MakeMKV is
+    /// asked for and, with that, the most its MKV may hold.
+    pub fn of_titles(
+        worker_id: String,
+        drive_id: String,
+        fingerprint: String,
+        titles: Vec<(String, scryer_transcode_command::TitleRequest)>,
+    ) -> Self {
+        let (files, titles) = titles
+            .into_iter()
+            .map(|(id, request)| {
+                (
+                    OpticalReadFile {
+                        path: id,
+                        length: request.max_bytes,
+                    },
+                    request,
+                )
+            })
+            .unzip();
+        Self {
+            titles,
+            ..Self::new(
+                worker_id,
+                drive_id,
+                fingerprint,
+                vec![scryer_domain::OpticalReaderKind::MakeMkv],
+                files,
+            )
+        }
+    }
+
+    /// Whether only chosen titles of the disc are read.
+    pub fn reads_titles(&self) -> bool {
+        !self.titles.is_empty()
+    }
+
+    /// Whether the files stay on the worker that reads them.
+    pub fn stays_on_worker(&self) -> bool {
+        match self.place {
+            scryer_domain::OpticalDiscPlace::Worker => true,
+            scryer_domain::OpticalDiscPlace::Scryer => false,
+        }
+    }
+
+    /// Take what the worker says it holds, with its counts.
+    pub fn hold(&mut self, held: Option<scryer_domain::OpticalHeldCopy>) {
+        let files = held.as_ref().map_or(&[][..], |held| held.files.as_slice());
+        self.held_bytes = files
+            .iter()
+            .fold(0u64, |sum, file| sum.saturating_add(file.size))
+            .min(self.total_bytes());
+        self.held_files = u32::try_from(files.len().min(self.files.len())).unwrap_or(u32::MAX);
+        self.held = held;
+    }
+
+    /// Whether the worker said it holds every file of the read whole.
+    pub fn held_whole(&self) -> bool {
+        let Some(held) = self.held.as_ref() else {
+            return false;
+        };
+        let sizes: std::collections::HashMap<u32, (&str, u64)> = held
+            .files
+            .iter()
+            .map(|file| (file.index, (file.path.as_str(), file.size)))
+            .collect();
+        !self.files.is_empty()
+            && self.files.iter().enumerate().all(|(index, file)| {
+                u32::try_from(index)
+                    .ok()
+                    .and_then(|index| sizes.get(&index))
+                    == Some(&(file.path.as_str(), file.length))
+            })
+    }
+
+    /// Decode a stored read; the resource is derived from its drive.
+    pub fn from_stored(json: &str) -> Result<Self, serde_json::Error> {
+        let mut read: Self = serde_json::from_str(json)?;
+        read.resource = format!("drive:{}", read.drive_id);
+        Ok(read)
+    }
+
+    pub fn resource(&self) -> &str {
+        &self.resource
+    }
+
+    /// Bytes every stream file holds together, or the most the chosen
+    /// titles may.
+    pub fn total_bytes(&self) -> u64 {
+        self.files.iter().map(|file| file.length).sum()
+    }
+}
+
+/// How a disc read's run ends when all of its files are held already and
+/// nothing more is to be said of them.
+#[derive(Clone, Debug)]
+pub struct SettledOpticalRead {
+    /// Every file, as the run's accepted pieces.
+    pub pieces: Vec<TranscodePiece>,
+    pub end: TranscodePassEnd,
+    /// The import's reason; `None` for a read that ended well.
+    pub reason: Option<crate::optical::refusal::PassReason>,
+    /// What was said of the files when they were read.
+    pub report: scryer_domain::OpticalReadReport,
+}
+
+impl TranscodeJob {
+    /// The current run of the disc read this job is, at the drive's current
+    /// `generation`; `None` for any other job.
+    pub fn optical_start(&self, generation: u64) -> Option<OpticalReadStart> {
+        self.optical.as_ref()?.start(
+            &self.id,
+            self.subject.optical_import_id()?,
+            self.run,
+            generation,
+            Utc::now(),
+        )
     }
 }
 
@@ -452,6 +947,8 @@ pub struct TranscodeJob {
     pub ledger: TranscodeLedger,
     /// A disc job's title and play items; `None` for a media file's job.
     pub disc: Option<disc::DiscRemux>,
+    /// An optical read's drive and files; `None` for every other job.
+    pub optical: Option<OpticalRead>,
     /// The catalog path the source is read from.
     pub source_path: String,
     pub source_size: u64,
@@ -510,6 +1007,57 @@ pub struct TranscodeJobFilter {
     /// Only jobs in these states; all states when empty.
     pub states: Vec<TranscodeJobState>,
     pub media_file_id: Option<String>,
+}
+
+/// What an open job does now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TranscodeJobStage {
+    /// It waits for a worker.
+    Queued,
+    /// It waits to be resumed.
+    Paused,
+    /// A disc title's streams are copied out of the disc and added to its
+    /// file.
+    Copying,
+    /// A worker encodes its source.
+    Encoding,
+    /// Scryer joins its finished parts and checks the file.
+    Joining,
+    /// Its joined file is verified and placed, or waits to be tried again.
+    Placing,
+}
+
+impl TranscodeJobStage {
+    /// What `job` does; `None` for a job that has ended.
+    pub(crate) fn of(job: &TranscodeJob) -> Option<Self> {
+        let copies = job
+            .disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == disc::DiscStage::Remux);
+        match job.state {
+            TranscodeJobState::Queued => Some(Self::Queued),
+            TranscodeJobState::Paused => Some(Self::Paused),
+            TranscodeJobState::Running if copies => Some(Self::Copying),
+            TranscodeJobState::Running => Some(Self::Encoding),
+            TranscodeJobState::Assembling if job.output_blake3.is_some() => Some(Self::Placing),
+            // Each copied item is added to the title's file before the next
+            // one is copied.
+            TranscodeJobState::Assembling if copies => Some(Self::Copying),
+            TranscodeJobState::Assembling => Some(Self::Joining),
+            TranscodeJobState::Placed
+            | TranscodeJobState::Failed
+            | TranscodeJobState::Refused
+            | TranscodeJobState::Cancelled => None,
+        }
+    }
+}
+
+/// What an open job does now, and what its run last reported of it.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct TranscodeJobStanding {
+    pub(crate) stage: TranscodeJobStage,
+    /// `None` before the job's first run.
+    pub(crate) progress: Option<crate::JobRunProgress>,
 }
 
 /// The title and episode a job transcodes.
@@ -810,6 +1358,9 @@ pub struct AssemblyCheck {
     pub check: output_check::OutputCheck,
     /// The catalog path of the source; read, never written.
     pub source: PathBuf,
+    /// The source's edges as its worker measured them, for a source only
+    /// the worker has: [`Self::source`] is then not read.
+    pub worker_edges: Option<output_check::SourceEdges>,
     /// The run whose served source bytes the copied tracks are checked
     /// against.
     pub run: u32,
@@ -860,14 +1411,20 @@ impl AssemblySide {
     }
 }
 
-/// A source the join reads only the header of: a Matroska file whose pass
-/// wrote no side stream (FFmpeg cannot write one with no track).
+/// Where the joined file's chapters and attachments come from when no side
+/// stream carries them: FFmpeg cannot write one with no track.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AssemblyMetadata {
-    /// The catalog path of the source; read, never written.
-    pub source: PathBuf,
-    /// The source has attachments the joined file must carry.
-    pub attachments: bool,
+pub enum AssemblyMetadata {
+    /// A Matroska source, which the join reads only the header of.
+    File {
+        /// The catalog path of the source; read, never written.
+        source: PathBuf,
+        /// The source has attachments the joined file must carry.
+        attachments: bool,
+    },
+    /// The chapters of a disc's title whose file only its worker has. Such a
+    /// file has no attachments.
+    Chapters(Vec<disc::DiscChapter>),
 }
 
 /// The joined file.
@@ -907,6 +1464,10 @@ pub struct DiscAppendRequest {
     /// The piece; `None` when no piece of the item is held, which is
     /// right only when the title's file already holds the item.
     pub piece: Option<PathBuf>,
+    /// A DVD title's pieces, one per play item in order, appended together
+    /// once every item is copied; empty for a Blu-ray title, which adds
+    /// [`Self::piece`] alone.
+    pub title_pieces: Vec<PathBuf>,
     /// The title's file in Scryer's scratch; created when missing.
     pub output: PathBuf,
     /// The file's progress record beside it; created when missing.
@@ -1340,8 +1901,34 @@ pub struct SourceExtent {
 /// one source.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TranscodeSource {
-    File { path: PathBuf, size: u64 },
+    File {
+        path: PathBuf,
+        size: u64,
+    },
     Extents(Vec<SourceExtent>),
+    /// Extents of files the pass's own worker holds; Scryer has no byte of
+    /// them and serves none.
+    Kept(KeptDiscSource),
+}
+
+/// Extents of the copy of a disc its worker holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeptDiscSource {
+    /// The copy, with the files the extents are of.
+    pub copy: scryer_domain::OpticalHeldCopy,
+    pub extents: Vec<KeptDiscExtent>,
+    /// The title the worker makes of the extents, which are then those of
+    /// every play item in order; `None` when a pass reads them as they are.
+    pub title: Option<Box<disc::DiscRemux>>,
+}
+
+/// `length` bytes from `offset` of one file of a [`KeptDiscSource`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeptDiscExtent {
+    /// The file's place in the copy's `files`.
+    pub file: usize,
+    pub offset: u64,
+    pub length: u64,
 }
 
 impl TranscodeSource {
@@ -1354,18 +1941,24 @@ impl TranscodeSource {
             Self::Extents(extents) => extents
                 .iter()
                 .fold(0u64, |sum, extent| sum.saturating_add(extent.length)),
+            Self::Kept(source) => source
+                .extents
+                .iter()
+                .fold(0u64, |sum, extent| sum.saturating_add(extent.length)),
         }
     }
 
-    /// The source as extents: a file is the one extent that covers it.
-    pub fn extents(&self) -> std::borrow::Cow<'_, [SourceExtent]> {
+    /// The source as extents of Scryer's own files: a file is the one extent
+    /// that covers it. `None` for a source its worker holds.
+    pub fn extents(&self) -> Option<std::borrow::Cow<'_, [SourceExtent]>> {
         match self {
-            Self::File { path, size } => std::borrow::Cow::Owned(vec![SourceExtent {
+            Self::File { path, size } => Some(std::borrow::Cow::Owned(vec![SourceExtent {
                 path: path.clone(),
                 offset: 0,
                 length: *size,
-            }]),
-            Self::Extents(extents) => std::borrow::Cow::Borrowed(extents),
+            }])),
+            Self::Extents(extents) => Some(std::borrow::Cow::Borrowed(extents)),
+            Self::Kept(_) => None,
         }
     }
 }

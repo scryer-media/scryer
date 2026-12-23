@@ -582,6 +582,7 @@ impl AppServicesBuilder {
     );
     app_services_builder_setter!(with_backup_dir, config.backup_dir, PathBuf);
     app_services_builder_setter!(with_scripts_dir, config.scripts_dir, PathBuf);
+    app_services_builder_setter!(with_optical_keys_dir, config.optical_keys_dir, PathBuf);
     app_services_builder_setter!(
         with_smg_registration_secret,
         config.smg_registration_secret,
@@ -745,14 +746,14 @@ impl AppServicesBuilder {
         u64
     );
     app_services_builder_setter!(
-        with_transcode_worker_executable,
-        config.transcode_worker_executable,
-        Option<PathBuf>
-    );
-    app_services_builder_setter!(
         with_managed_ffmpeg,
         config.managed_ffmpeg,
-        Arc<dyn crate::transcoding::local_ffmpeg::ManagedFfmpeg>
+        Arc<dyn crate::transcoding::local_ffmpeg::ManagedBinary>
+    );
+    app_services_builder_setter!(
+        with_managed_worker,
+        config.managed_worker,
+        Arc<dyn crate::transcoding::local_ffmpeg::ManagedBinary>
     );
     app_services_builder_setter!(
         with_host_tier,

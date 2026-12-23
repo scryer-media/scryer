@@ -1,0 +1,8 @@
+# The disc titles MakeMKV cannot deliver alone, each with why; null before
+# its scan is READY. Variables: {"importId": "..."}
+query OpticalTitlesNotOffered($importId: ID!) {
+  opticalTitlesNotOffered(importId: $importId) {
+    discTitleId
+    reason
+  }
+}

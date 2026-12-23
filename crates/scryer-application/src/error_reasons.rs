@@ -6650,9 +6650,9 @@ pub mod import {
     pub const DESTINATION_OTHER_QUALITY_PROFILE: &str = "IMPORT_DESTINATION_OTHER_QUALITY_PROFILE";
     /// The import names a quality profile the title does not have, or no longer has, so it is held for manual import.
     pub const QUALITY_PROFILE_NOT_ON_TITLE: &str = "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE";
-    /// The disc does not say which of its titles is the film: no title, too many, or several of similar length. Carries [`DISC_CANDIDATE_COUNT_FACT`] and [`DISC_TOP_DURATIONS_FACT`].
+    /// The disc does not say which of its titles is the film: no title, too many, several of similar length, or a DVD title whose play order, and so whose length, is not known. Carries [`DISC_CANDIDATE_COUNT_FACT`] and [`DISC_TOP_DURATIONS_FACT`], and [`DISC_TITLE_FACT`] for such a DVD title.
     pub const DISC_TITLE_UNCLEAR: &str = "IMPORT_DISC_TITLE_UNCLEAR";
-    /// The chosen title's stream list is not the same for every clip it plays, or names a stream that cannot be carried over. Carries [`DISC_PLAY_ITEM_FACT`], [`DISC_STREAM_CATEGORY_FACT`] and [`DISC_STREAM_POSITION_FACT`].
+    /// The chosen title's stream list is not the same for every clip it plays, names a stream that cannot be carried over, or (on a DVD) has subpictures without a palette or a video object file missing from the folder. Carries [`DISC_PLAY_ITEM_FACT`], [`DISC_STREAM_CATEGORY_FACT`] and [`DISC_STREAM_POSITION_FACT`].
     pub const DISC_STREAMS_UNCLEAR: &str = "IMPORT_DISC_STREAMS_UNCLEAR";
     /// A title long enough to be the film is still scrambled. Carries [`DISC_TITLE_FACT`].
     pub const DISC_SCRAMBLED: &str = "IMPORT_DISC_SCRAMBLED";
@@ -6664,7 +6664,7 @@ pub mod import {
     pub const DISC_BDJ_UNRESOLVED: &str = "IMPORT_DISC_BDJ_UNRESOLVED";
     /// The only titles long enough to be the film hold on a still or wait for input. Carries [`DISC_TITLE_FACT`].
     pub const DISC_STILL_OR_INTERACTIVE: &str = "IMPORT_DISC_STILL_OR_INTERACTIVE";
-    /// The disc is not a Blu-ray, so it cannot be turned into one movie file. Carries [`DISC_FORMAT_FACT`].
+    /// The disc is not a Blu-ray or a DVD, so it cannot be turned into one movie file. Carries [`DISC_FORMAT_FACT`].
     pub const DISC_FORMAT_UNSUPPORTED: &str = "IMPORT_DISC_FORMAT_UNSUPPORTED";
     /// The disc's film is clear and its quality profile names a transcode profile, so a transcode job turns it into one Matroska file; the import is processing until that job places it.
     pub const DISC_REMUX_QUEUED: &str = "IMPORT_DISC_REMUX_QUEUED";
@@ -6672,7 +6672,7 @@ pub mod import {
     pub const DISC_REMUX_ENDED: &str = "IMPORT_DISC_REMUX_ENDED";
     /// The disc's film is clear, but the title's quality profile names no transcode profile, so nothing can turn the disc into one file and the import is held.
     pub const DISC_NO_REMUX_POLICY: &str = "IMPORT_DISC_NO_REMUX_POLICY";
-    /// A play item of the chosen title starts or ends inside a program sequence of its clip other than the one it plays, so it cannot be copied as one byte range. Carries [`DISC_PLAY_ITEM_FACT`].
+    /// A play item of the chosen title starts or ends inside a program sequence of its clip other than the one it plays, or a DVD cell of it has no presentation times, so it cannot be copied as one byte range. Carries [`DISC_PLAY_ITEM_FACT`].
     pub const DISC_SEAM_UNALIGNED: &str = "IMPORT_DISC_SEAM_UNALIGNED";
     /// The chosen title needs more byte ranges than one source carries, or a range that does not fit in 64 bits.
     pub const DISC_LAYOUT_TOO_LARGE: &str = "IMPORT_DISC_LAYOUT_TOO_LARGE";
@@ -7560,6 +7560,10 @@ mod tests {
                 "TRANSCODE_WORKER_",
                 crate::transcoding::workers::refusal::ALL,
             ),
+            (
+                "TRANSCODE_WORKER_SCHEDULE_",
+                crate::transcoding::worker_schedule::WorkerScheduleRefusal::CODES,
+            ),
             ("TRANSCODE_JOB_", crate::transcoding::jobs::refusal::ALL),
             (
                 "TRANSCODE_STORAGE_MAPPING_",
@@ -7586,18 +7590,23 @@ mod tests {
                 crate::transcoding::local_ffmpeg::refusal::ALL,
             ),
             (
+                "TRANSCODE_MANAGED_WORKER_",
+                crate::transcoding::local_ffmpeg::refusal::worker::ALL,
+            ),
+            (
                 "TRANSCODE_LOCAL_WORKER_EXIT_",
                 crate::transcoding::local_worker::exit_reason::ALL,
+            ),
+            (
+                "TRANSCODE_LOCAL_WORKER_",
+                crate::transcoding::local_worker::LocalWorkerRestartRefusal::CODES,
             ),
             (
                 "TRANSCODE_TEST_",
                 crate::transcode_profiles::arguments_test::refusal::ALL,
             ),
             // The worker link's own health codes, passed through unchanged.
-            (
-                "WORKER_",
-                crate::transcoding::workers::check_in::health::ALL,
-            ),
+            ("WORKER_", scryer_transcode_link::checkin::codes::ALL),
         ];
         let mut distinct = std::collections::BTreeSet::new();
         for (prefix, codes) in areas {

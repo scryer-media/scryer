@@ -1,0 +1,22 @@
+# The chosen disc titles and how far each has come.
+# Variables: {"importId": "..."}
+query OpticalImportTitles($importId: ID!) {
+  opticalImportTitles(importId: $importId) {
+    discTitleId
+    episodeIds
+    state
+    reasonCode
+    reasonFacts
+    unreadableAccepted
+    updatedAt
+    progress {
+      stage
+      copy {
+        done
+        total
+        unit
+        estimatedFinishAt
+      }
+    }
+  }
+}

@@ -1726,6 +1726,151 @@ pub struct ManualImportDiscFolderTitlePayload {
     pub same_clips_as: Vec<String>,
     /// Among this title and those in sameClipsAs, the one whose streams hold every other's, which automatic import copies; null when no listed title does or the title shares its clips with none.
     pub same_clips_copied_title_id: Option<String>,
+    /// The title this one is a part of, when it is one play item of a playlist or a run of another title's chapters; null otherwise.
+    pub part_of: Option<ManualImportDiscTitlePartPayload>,
+    /// How many titles the disc reader made of this title's play items; a series' play-all lists its episodes this way. Runs of chapters are not counted.
+    pub part_count: i32,
+    /// A series disc's play-all: it plays two or more of the listed titles one after another, is not offered, and is refused with OPTICAL_TITLE_PLAY_ALL. Always false for a film's list.
+    pub play_all: bool,
+    /// A series disc's title that plays two of the listed titles one after another: a play-all of two episodes, or one long episode the disc also lists in two halves. It can be chosen, but not together with a title it plays.
+    pub possible_play_all: bool,
+    /// Who said where the title's runs of chapters start, on the title and on each of its runs; null for a title that is not split by chapters.
+    pub piece_origin: Option<OpticalPieceOriginValue>,
+    /// The chapters of a title split by chapters that are in none of its runs; they are not copied. Empty for a run and for a title that is not split.
+    pub unused_chapters: Vec<OpticalChapterRangePayload>,
+    /// Every chapter of an optical import's title, in order, and how the title can be cut where it starts; empty for a title that is a part of another, for a film and for a Blu-ray folder.
+    pub chapters: Vec<OpticalTitleChapterPayload>,
+    /// What the disc's menu says about splitting the title into episodes, whether or not it is split otherwise; null for a title that is a part of another, for a film and for a Blu-ray folder.
+    pub split_status: Option<OpticalSplitStatusValue>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What a disc title that is a part of another comes from: one play item, or a run of chapters.
+pub struct ManualImportDiscTitlePartPayload {
+    /// The title it is a part of.
+    pub title_id: String,
+    /// The play item, from 0; null for a run of chapters.
+    pub item: Option<i32>,
+    /// The chapters; null for a play item.
+    pub chapters: Option<OpticalChapterRangePayload>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A run of a disc title's chapters, both ends included.
+pub struct OpticalChapterRangePayload {
+    /// The first chapter, from 1.
+    pub first: i32,
+    /// The last chapter.
+    pub last: i32,
+}
+
+impl From<scryer_domain::OpticalChapterRange> for OpticalChapterRangePayload {
+    fn from(value: scryer_domain::OpticalChapterRange) -> Self {
+        let chapter = |n: u32| i32::try_from(n).unwrap_or(i32::MAX);
+        Self {
+            first: chapter(value.first),
+            last: chapter(value.last),
+        }
+    }
+}
+
+#[derive(SimpleObject, Clone)]
+/// A chapter of a disc title.
+pub struct OpticalTitleChapterPayload {
+    /// The chapter, from 1.
+    pub number: i32,
+    /// Where it starts, in seconds from the title's start.
+    pub start: f64,
+    /// How the title can be cut there.
+    pub cut: OpticalChapterCutValue,
+}
+
+impl From<scryer_application::optical::OpticalTitleChapter> for OpticalTitleChapterPayload {
+    fn from(value: scryer_application::optical::OpticalTitleChapter) -> Self {
+        Self {
+            number: i32::try_from(value.number).unwrap_or(i32::MAX),
+            start: value.start_seconds,
+            cut: value.cut.into(),
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalPieceOrigin", rename_items = "SCREAMING_SNAKE_CASE")]
+/// Who said where a disc title's runs of chapters start.
+pub enum OpticalPieceOriginValue {
+    /// The buttons of the disc's menu.
+    Menu,
+    /// The `pieces` the caller sent.
+    Operator,
+}
+
+impl From<scryer_domain::OpticalPieceOrigin> for OpticalPieceOriginValue {
+    fn from(value: scryer_domain::OpticalPieceOrigin) -> Self {
+        use scryer_domain::OpticalPieceOrigin as Origin;
+        match value {
+            Origin::Menu => Self::Menu,
+            Origin::Operator => Self::Operator,
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalChapterCut", rename_items = "SCREAMING_SNAKE_CASE")]
+/// How a disc title can be cut where a chapter starts.
+pub enum OpticalChapterCutValue {
+    /// The chapter starts a video object (DVD) or play item (Blu-ray).
+    Clean,
+    /// The chapter starts a cell inside a video object of a DVD: it can be cut, and the picture and sound run on there.
+    InsideVideoObject,
+    /// Nothing the disc can be cut at starts there.
+    NotPossible,
+}
+
+impl From<scryer_domain::OpticalChapterCut> for OpticalChapterCutValue {
+    fn from(value: scryer_domain::OpticalChapterCut) -> Self {
+        use scryer_domain::OpticalChapterCut as Cut;
+        match value {
+            Cut::Clean => Self::Clean,
+            Cut::InsideVideoObject => Self::InsideVideoObject,
+            Cut::NotPossible => Self::NotPossible,
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalSplitStatus", rename_items = "SCREAMING_SNAKE_CASE")]
+/// What a disc's menu says about splitting a title into episodes.
+pub enum OpticalSplitStatusValue {
+    /// Its buttons say where the episodes start.
+    Split,
+    /// The disc has no menu that says anything.
+    NoMenu,
+    /// The menu is not read yet, or could not be.
+    MenuNotRead,
+    /// No button leads to a chapter of the title.
+    NoChapterButtons,
+    /// Buttons lead to its chapters without telling where two episodes start.
+    StartsUnclear,
+    /// The disc lists the episodes as titles of their own.
+    SeparateTitles,
+    /// The title cannot be split: it has more than one camera angle, fewer than two chapters, or was not described.
+    NotSplittable,
+}
+
+impl From<scryer_domain::OpticalSplitStatus> for OpticalSplitStatusValue {
+    fn from(value: scryer_domain::OpticalSplitStatus) -> Self {
+        use scryer_domain::OpticalSplitStatus as Status;
+        match value {
+            Status::Split => Self::Split,
+            Status::NoMenu => Self::NoMenu,
+            Status::MenuNotRead => Self::MenuNotRead,
+            Status::NoChapterButtons => Self::NoChapterButtons,
+            Status::StartsUnclear => Self::StartsUnclear,
+            Status::SeparateTitles => Self::SeparateTitles,
+            Status::NotSplittable => Self::NotSplittable,
+        }
+    }
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1748,37 +1893,59 @@ impl From<scryer_application::DiscFolderTitles> for ManualImportDiscFolderPayloa
             hold_reason_code: value.hold_reason.map(str::to_owned),
             automatic_title_id: value.automatic_title_id,
             title_count: count(value.title_count),
-            titles: value
-                .titles
+            titles: value.titles.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl From<scryer_application::DiscFolderTitle> for ManualImportDiscFolderTitlePayload {
+    fn from(title: scryer_application::DiscFolderTitle) -> Self {
+        let count = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
+        Self {
+            id: title.id,
+            duration_seconds: title.duration_seconds,
+            chapter_count: count(title.chapter_count),
+            clip_count: count(title.clip_count),
+            angle_count: i32::try_from(title.angle_count).unwrap_or(i32::MAX),
+            audio_tracks: title
+                .audio
                 .into_iter()
-                .map(|title| ManualImportDiscFolderTitlePayload {
-                    id: title.id,
-                    duration_seconds: title.duration_seconds,
-                    chapter_count: count(title.chapter_count),
-                    clip_count: count(title.clip_count),
-                    angle_count: i32::try_from(title.angle_count).unwrap_or(i32::MAX),
-                    audio_tracks: title
-                        .audio
-                        .into_iter()
-                        .map(|track| ManualImportDiscAudioTrackPayload {
-                            language: track.language,
-                            codec: track.codec.into(),
-                            channels: track.channels.map(i32::from),
-                            layout: track.layout.map(Into::into),
-                        })
-                        .collect(),
-                    subtitle_tracks: title
-                        .subtitles
-                        .into_iter()
-                        .map(|track| ManualImportDiscSubtitleTrackPayload {
-                            language: track.language,
-                        })
-                        .collect(),
-                    dolby_vision: title.dolby_vision,
-                    same_clips_as: title.same_clips_as,
-                    same_clips_copied_title_id: title.same_clips_copied_title_id,
+                .map(|track| ManualImportDiscAudioTrackPayload {
+                    language: track.language,
+                    codec: track.codec.into(),
+                    channels: track.channels.map(i32::from),
+                    layout: track.layout.map(Into::into),
                 })
                 .collect(),
+            subtitle_tracks: title
+                .subtitles
+                .into_iter()
+                .map(|track| ManualImportDiscSubtitleTrackPayload {
+                    language: track.language,
+                })
+                .collect(),
+            dolby_vision: title.dolby_vision,
+            same_clips_as: title.same_clips_as,
+            same_clips_copied_title_id: title.same_clips_copied_title_id,
+            part_of: title.part_of.map(|part| ManualImportDiscTitlePartPayload {
+                title_id: part.title_id,
+                item: part
+                    .item
+                    .map(|item| i32::try_from(item).unwrap_or(i32::MAX)),
+                chapters: part.chapters.map(Into::into),
+            }),
+            part_count: count(title.part_count),
+            play_all: title.play_all,
+            possible_play_all: title.possible_play_all,
+            piece_origin: title.split.origin.map(Into::into),
+            unused_chapters: title
+                .split
+                .unused_chapters
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+            chapters: title.split.chapters.into_iter().map(Into::into).collect(),
+            split_status: title.split.status.map(Into::into),
         }
     }
 }

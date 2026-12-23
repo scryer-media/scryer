@@ -556,6 +556,13 @@ impl ShowRepository for ShowStore {
         list_episodes_for_title_query(self.read_target(), title_id).await
     }
 
+    async fn shortest_episode_runtime_by_season(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<(Option<String>, i64)>> {
+        shortest_episode_runtime_by_season_query(self.read_target(), title_id).await
+    }
+
     async fn list_unmonitored_episode_ids(&self, title_id: &str) -> AppResult<Vec<String>> {
         list_unmonitored_episode_ids_query(self.read_target(), title_id).await
     }
@@ -1976,6 +1983,24 @@ async fn list_episodes_for_title_query(
     rows.iter().map(row_to_episode).collect()
 }
 
+/// One grouped read over the title's episodes, served by the
+/// `(title_id, season_number)` index: one row per season.
+async fn shortest_episode_runtime_by_season_query(
+    target: SqlTarget<'_>,
+    title_id: &str,
+) -> AppResult<Vec<(Option<String>, i64)>> {
+    let rows = SqlRuntime::fetch_all(
+        SqlExec::Target(target),
+        "SELECT season_number, MIN(duration_seconds) AS shortest FROM episodes \
+         WHERE title_id = {} AND duration_seconds > 0 GROUP BY season_number",
+        &[SqlArg::Text(title_id.to_string())],
+    )
+    .await?;
+    rows.iter()
+        .map(|row| Ok((row.opt_text("season_number")?, row.i64("shortest")?)))
+        .collect()
+}
+
 async fn list_episode_external_ids_query(
     target: SqlTarget<'_>,
     episode_id: &str,
@@ -3353,6 +3378,58 @@ mod tests {
     };
     use scryer_domain::CollectionType;
     use sqlx::sqlite::SqlitePoolOptions;
+
+    #[tokio::test]
+    async fn shortest_episode_runtime_is_read_once_per_season_of_one_title() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("open SQLite pool");
+        sqlx::query(
+            "CREATE TABLE episodes (id TEXT PRIMARY KEY, title_id TEXT NOT NULL, \
+             season_number TEXT, duration_seconds INTEGER)",
+        )
+        .execute(&pool)
+        .await
+        .expect("create episodes");
+        for (id, title_id, season, seconds) in [
+            ("e1", "series-a", Some("1"), Some(1440)),
+            ("e2", "series-a", Some("1"), Some(1380)),
+            ("e3", "series-a", Some("2"), Some(1500)),
+            ("e4", "series-a", Some("2"), None),
+            ("e5", "series-a", Some("0"), Some(90)),
+            ("e6", "series-a", Some("3"), Some(0)),
+            ("e7", "series-a", None, Some(1600)),
+            ("e8", "series-b", Some("1"), Some(60)),
+        ] {
+            sqlx::query(
+                "INSERT INTO episodes (id, title_id, season_number, duration_seconds) \
+                 VALUES (?, ?, ?, ?)",
+            )
+            .bind(id)
+            .bind(title_id)
+            .bind(season)
+            .bind(seconds)
+            .execute(&pool)
+            .await
+            .expect("insert episode");
+        }
+        let mut seasons =
+            super::shortest_episode_runtime_by_season_query(SqlTarget::Sqlite(&pool), "series-a")
+                .await
+                .expect("read shortest runtimes");
+        seasons.sort();
+        assert_eq!(
+            seasons,
+            vec![
+                (None, 1600),
+                (Some("0".to_string()), 90),
+                (Some("1".to_string()), 1380),
+                (Some("2".to_string()), 1500),
+            ]
+        );
+    }
 
     #[tokio::test]
     async fn series_movie_external_id_lookup_respects_parent_library_access() {

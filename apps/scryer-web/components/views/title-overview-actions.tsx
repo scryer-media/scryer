@@ -1,6 +1,7 @@
 import * as React from "react";
 import {
   ClipboardList,
+  Disc3,
   Edit,
   Eye,
   EyeOff,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { QualityProfileSearchMenu } from "@/components/common/quality-profile-search-menu";
+import { Button } from "@/components/ui/button";
 import {
   TitleWorkspaceActionButton,
   TitleWorkspaceActionGrid,
@@ -57,6 +59,7 @@ export function TitleOverviewActions({
   openSettingsRequest = null,
   deleteLoading,
   onDelete,
+  discImport,
   busy = false,
 }: {
   monitored: boolean;
@@ -84,6 +87,8 @@ export function TitleOverviewActions({
   openSettingsRequest?: number | null;
   deleteLoading: boolean;
   onDelete?: () => void;
+  /** Import from an optical disc; offered only while it can be used. */
+  discImport?: { onClick: () => void } | null;
   /** Another action on this title is running; hold the rest until it ends. */
   busy?: boolean;
 }) {
@@ -100,7 +105,10 @@ export function TitleOverviewActions({
     <>
       <TitleWorkspaceActionGrid
         id={TITLE_OVERVIEW_CONTROL_PANEL_ID}
-        columns={interactiveSearch || onManageFiles ? 7 : 6}
+        columns={
+          ((interactiveSearch || onManageFiles ? 7 : 6) +
+            (discImport ? 1 : 0)) as 6 | 7 | 8
+        }
       >
         <TitleWorkspaceActionButton
           id="title-overview-toggle-monitoring"
@@ -168,6 +176,15 @@ export function TitleOverviewActions({
             onClick={onManageFiles}
           />
         ) : null}
+        {discImport ? (
+          <TitleWorkspaceActionButton
+            id="title-overview-disc-import"
+            icon={Disc3}
+            label={t("optical.discImport.action")}
+            disabled={busy}
+            onClick={discImport.onClick}
+          />
+        ) : null}
         <TitleWorkspaceActionButton
           id="title-overview-edit-settings"
           icon={Edit}
@@ -206,5 +223,27 @@ export function TitleOverviewActions({
         </div>
       ) : null}
     </>
+  );
+}
+
+/**
+ * "Import from disc" on its own, for a viewer who may resolve imports in the
+ * title's library but not manage the title, so sees no action bar.
+ */
+export function TitleDiscImportAction({ onClick }: { onClick: () => void }) {
+  const t = useTranslate();
+  return (
+    <div className="mb-3 flex justify-end">
+      <Button
+        id="title-overview-disc-import"
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={onClick}
+      >
+        <Disc3 aria-hidden="true" />
+        {t("optical.discImport.action")}
+      </Button>
+    </div>
   );
 }

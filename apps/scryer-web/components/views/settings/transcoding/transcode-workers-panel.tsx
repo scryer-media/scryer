@@ -7,7 +7,7 @@ import {
   CircleMinus,
   ShieldX,
 } from "lucide-react";
-import { Fragment, useCallback, useRef, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import { useClient } from "urql";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -50,6 +50,10 @@ import { TranscodeWorkerCapabilitiesDialog } from "@/components/views/settings/t
 import { TranscodeStorageMappingsDialog } from "@/components/views/settings/transcoding/transcode-storage-mappings-dialog";
 import { TranscodeThreadsDialog } from "@/components/views/settings/transcoding/transcode-threads-dialog";
 import { TranscodeWorkerParkedJobsDialog } from "@/components/views/settings/transcoding/transcode-worker-parked-jobs-dialog";
+import {
+  TranscodeWorkerScheduleDialog,
+  TranscodeWorkerScheduleStatus,
+} from "@/components/views/settings/transcoding/transcode-worker-schedule-dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
 import {
@@ -64,29 +68,42 @@ import {
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
+  opticalDrivesForWorkersQuery,
+  type OpticalDrive,
+} from "@/lib/graphql/optical";
+import {
   registerTranscodeWorkerMutation,
   removeTranscodeWorkerMutation,
   renameTranscodeWorkerMutation,
   revokeTranscodeWorkerMutation,
   transcodeWorkersChangedSubscription,
   transcodeWorkersQuery,
+  type ListedTranscodeWorker,
   type TranscodeWorker,
   type TranscodeWorkers,
 } from "@/lib/graphql/transcoding";
+import { useAuth } from "@/lib/hooks/use-auth";
+import { useRefreshAt } from "@/lib/hooks/use-refresh-at";
 import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
 import { cn } from "@/lib/utils";
 import { copyText, selectFieldById } from "@/lib/utils/clipboard";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  hasAnyLibraryPermission,
+  LIBRARY_PERMISSIONS,
+} from "@/lib/utils/permissions";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
 import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
+import { nextScheduleChange } from "@/lib/utils/transcode-schedule-week";
+import { workerIsProbing } from "@/lib/utils/transcode-worker-state";
 
 type WorkersResult = { transcodeWorkers?: TranscodeWorkers | null };
 type RegisterResult = {
   registerTranscodeWorker?: {
     enrolmentToken: string;
     enrolmentString: string | null;
-    worker: TranscodeWorker;
+    worker: ListedTranscodeWorker;
   } | null;
 };
 
@@ -101,7 +118,7 @@ const TOKEN_FIELD_ID = "settings-transcoding-worker-token";
 const WORKER_COLUMNS = 6;
 
 const workerId = (worker: TranscodeWorker) => worker.id;
-const NO_WORKERS: readonly TranscodeWorker[] = [];
+const NO_WORKERS: readonly ListedTranscodeWorker[] = [];
 
 /**
  * The machines that run encodes: register one and hand it its token, then
@@ -113,6 +130,23 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
   const setGlobalStatus = useGlobalStatus();
   const dateTimeFormat = useUiDateTimeFormat();
   const [workers, setWorkers] = useState<TranscodeWorkers | null>(null);
+  const { user } = useAuth();
+  // Drives are listed to those who resolve imports, and only while optical
+  // imports are on; the list is empty otherwise.
+  const canSeeDrives = hasAnyLibraryPermission(
+    user,
+    LIBRARY_PERMISSIONS.resolveImports,
+  );
+  const [drives, setDrives] = useState<Omit<OpticalDrive, "workerName">[]>([]);
+  const drivesByWorker = useMemo(() => {
+    const byWorker = new Map<string, Omit<OpticalDrive, "workerName">[]>();
+    for (const drive of drives) {
+      const list = byWorker.get(drive.workerId);
+      if (list) list.push(drive);
+      else byWorker.set(drive.workerId, [drive]);
+    }
+    return byWorker;
+  }, [drives]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -151,6 +185,11 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
   const threadsWorker =
     workers?.workers.find((worker) => worker.id === threadsWorkerId) ?? null;
 
+  /** The worker whose schedule is open, by id. */
+  const [scheduleWorkerId, setScheduleWorkerId] = useState<string | null>(null);
+  const scheduleWorker =
+    workers?.workers.find((worker) => worker.id === scheduleWorkerId) ?? null;
+
   const shown = useRef(false);
 
   const load = useCallback(async () => {
@@ -165,6 +204,19 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
       if (error) throw error;
       setWorkers(data?.transcodeWorkers ?? null);
       shown.current = true;
+      if (canSeeDrives) {
+        // A drive check-in rings the same change; a failed read keeps the
+        // drives on screen.
+        const drivesResult = await client
+          .query<{ opticalDrives?: Omit<OpticalDrive, "workerName">[] }>(
+            opticalDrivesForWorkersQuery,
+            {},
+            { requestPolicy: "network-only" },
+          )
+          .toPromise();
+        if (!drivesResult.error)
+          setDrives(drivesResult.data?.opticalDrives ?? []);
+      }
     } catch (error) {
       // The list on screen stays, and the next change reads it again.
       if (shown.current) return;
@@ -177,7 +229,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
     } finally {
       setLoading(false);
     }
-  }, [client, setGlobalStatus, t]);
+  }, [canSeeDrives, client, setGlobalStatus, t]);
 
   useRefreshOnChange({
     subscription: transcodeWorkersChangedSubscription,
@@ -185,13 +237,21 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
     refresh: load,
   });
 
-  const replaceWorker = (worker: TranscodeWorker) =>
+  // A worker's schedule opens or closes without anything ringing.
+  useRefreshAt(
+    nextScheduleChange(workers?.workers.map((worker) => worker.schedule) ?? []),
+    load,
+  );
+
+  const replaceWorker = (
+    worker: TranscodeWorker & Partial<ListedTranscodeWorker>,
+  ) =>
     setWorkers((current) =>
       current
         ? {
             ...current,
             workers: current.workers.map((existing) =>
-              existing.id === worker.id ? worker : existing,
+              existing.id === worker.id ? { ...existing, ...worker } : existing,
             ),
           }
         : current,
@@ -377,6 +437,12 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
               : t("transcoding.threads.open"),
           onSelect: () => setThreadsWorkerId(worker.id),
         },
+        {
+          kind: "action",
+          id: "schedule",
+          label: t("transcoding.settings.schedule"),
+          onSelect: () => setScheduleWorkerId(worker.id),
+        },
       );
       if (worker.parkedJobCount > 0) {
         details.push({
@@ -434,6 +500,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
       worker={worker}
       idPrefix={idPrefix}
       t={t}
+      opticalDrives={drivesByWorker.get(worker.id)}
       actions={
         <>
           {worker.status === "SEEN" ? (
@@ -468,6 +535,15 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                   count: worker.cpuThreads.count ?? "?",
                 })
               : t("transcoding.threads.open")}
+          </Button>
+          <Button
+            id={selectorId(idPrefix, "schedule")}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setScheduleWorkerId(worker.id)}
+          >
+            {t("transcoding.settings.schedule")}
           </Button>
           {worker.parkedJobCount > 0 ? (
             <Button
@@ -638,6 +714,12 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                               {subLine}
                             </div>
                           ) : null}
+                          {worker.status !== "REVOKED" ? (
+                            <TranscodeWorkerScheduleStatus
+                              id={selectorId(idPrefix, "outside-schedule")}
+                              schedule={worker.schedule}
+                            />
+                          ) : null}
                           {worker.parkedJobCount > 0 ? (
                             <button
                               id={selectorId(idPrefix, "parked-count")}
@@ -675,7 +757,9 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                       <TableCell data-label={t("transcoding.workers.ffmpeg")}>
                         {worker.ffmpegRelease ? (
                           worker.ffmpegRelease
-                        ) : worker.checkIn && !worker.checkIn.ffmpegFound ? (
+                        ) : worker.checkIn &&
+                          !worker.checkIn.ffmpegFound &&
+                          !workerIsProbing(worker) ? (
                           <span className={STATUS_TONE_CLASS.bad}>
                             {t("transcoding.workers.ffmpegNotFound")}
                           </span>
@@ -986,6 +1070,17 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
           executorName={mappingsWorker.name}
           canManage={canManage}
           onClose={() => setMappingsWorkerId(null)}
+        />
+      ) : null}
+
+      {scheduleWorker ? (
+        <TranscodeWorkerScheduleDialog
+          key={scheduleWorker.id}
+          workerName={scheduleWorker.name}
+          schedule={scheduleWorker.schedule}
+          canManage={canManage}
+          onSaved={(schedule) => replaceWorker({ ...scheduleWorker, schedule })}
+          onClose={() => setScheduleWorkerId(null)}
         />
       ) : null}
 

@@ -44,6 +44,7 @@ import {
   Clock,
   Repeat2,
   Database,
+  Disc3,
   Download,
   FileText,
   FolderCog,
@@ -606,6 +607,7 @@ const ACTIVITY_SUB_PAGES: Array<{
   { id: "import", labelKey: "activity.import", icon: FolderInput },
   { id: "activity", labelKey: "activity.activity", icon: Activity },
   { id: "history", labelKey: "activity.history", icon: History },
+  { id: "optical", labelKey: "activity.optical", icon: Disc3 },
 ];
 
 const WANTED_SUB_PAGES: Array<{
@@ -1160,8 +1162,12 @@ function RootSidebarContent({
     () =>
       canViewLibraryInternals
         ? ACTIVITY_SUB_PAGES
-        : ACTIVITY_SUB_PAGES.filter((entry) => entry.id === "import"),
-    [canViewLibraryInternals],
+        : ACTIVITY_SUB_PAGES.filter(
+            (entry) =>
+              entry.id === "import" ||
+              (entry.id === "optical" && canResolveImports),
+          ),
+    [canResolveImports, canViewLibraryInternals],
   );
   const hasVisibleActivitySubnav = React.useMemo(
     () => visibleActivitySubPages.some((entry) => entry.id !== "activity"),

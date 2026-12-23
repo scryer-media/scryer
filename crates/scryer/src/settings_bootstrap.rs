@@ -1647,6 +1647,74 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "false",
             is_sensitive: false,
         },
+        // No managed worker until one is installed.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_WORKER_INSTALLED_KEY,
+            data_type: "json",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_WORKER_AUTO_UPDATE_KEY,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        // Optical imports are off until an administrator turns them on.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::ENABLED,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::AUTO_FALLBACK,
+            data_type: "boolean",
+            default_value_json: "true",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::EJECT_AFTER_READ,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::COPY_MODE,
+            data_type: "string",
+            default_value_json: "\"whole_disc\"",
+            is_sensitive: false,
+        },
+        // Empty: Scryer reads discs on every worker that offers them.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::DISABLED_WORKERS,
+            data_type: "json",
+            default_value_json: "[]",
+            is_sensitive: false,
+        },
+        // Null: no MakeMKV registration key is kept.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::makemkv_key::SETTING,
+            data_type: "string",
+            default_value_json: "null",
+            is_sensitive: true,
+        },
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_MEDIA,
             scope: SETTINGS_SCOPE_SYSTEM,
@@ -3039,6 +3107,74 @@ mod tests {
             .await
             .unwrap_or_else(|error| panic!("startup migration state should persist: {error}"));
         }
+    }
+
+    /// Every optical setting has a definition, so an update is stored and
+    /// reads back as written, and reseeding keeps it.
+    #[tokio::test]
+    async fn optical_settings_are_defined_and_saved() {
+        use scryer_application::optical::settings::OpticalSettings;
+        let (_temp, store) = bootstrap_settings_store().await;
+        let mut defaults = OpticalSettings::default().setting_values().unwrap();
+        defaults.push((
+            scryer_application::optical::settings::DISABLED_WORKERS.to_owned(),
+            "[]".to_owned(),
+        ));
+        for (key, value) in &defaults {
+            let stored = store
+                .get_setting_json(SETTINGS_SCOPE_SYSTEM, key, None)
+                .await
+                .expect("read default")
+                .unwrap_or_else(|| panic!("{key} has a default"));
+            assert_eq!(
+                serde_json::from_str::<Value>(&stored).unwrap(),
+                serde_json::from_str::<Value>(value).unwrap(),
+                "{key}"
+            );
+        }
+        let changed = OpticalSettings {
+            enabled: true,
+            auto_fallback: false,
+            eject_after_read: true,
+            copy_mode: scryer_application::optical::OpticalCopyMode::SelectedTitles,
+        };
+        let mut values = changed.setting_values().unwrap();
+        values.push((
+            scryer_application::optical::settings::DISABLED_WORKERS.to_owned(),
+            json!(["local", "worker-2"]).to_string(),
+        ));
+        store
+            .upsert_global_settings_json(SETTINGS_SCOPE_SYSTEM, &values, "typed_graphql", None)
+            .await
+            .unwrap_or_else(|error| panic!("optical settings should persist: {error}"));
+        seed_service_setting_definitions(store.clone())
+            .await
+            .expect("reseed definitions");
+        for (key, value) in &values {
+            let stored = store
+                .get_setting_json(SETTINGS_SCOPE_SYSTEM, key, None)
+                .await
+                .expect("read optical setting")
+                .unwrap_or_else(|| panic!("{key} was saved"));
+            assert_eq!(
+                serde_json::from_str::<Value>(&stored).unwrap(),
+                serde_json::from_str::<Value>(value).unwrap(),
+                "{key}"
+            );
+        }
+    }
+
+    /// The MakeMKV registration key has a definition that seals it, and none
+    /// is kept until the operator enters one.
+    #[test]
+    fn the_makemkv_key_definition_is_sensitive_and_empty() {
+        let seed = service_setting_seeds()
+            .iter()
+            .find(|seed| seed.key_name == scryer_application::optical::makemkv_key::SETTING)
+            .expect("the key has a definition");
+        assert!(seed.is_sensitive);
+        assert_eq!(seed.scope, SETTINGS_SCOPE_SYSTEM);
+        assert_eq!(seed.default_value_json, "null");
     }
 
     /// `updateVerificationSettings` writes `media.verification.depth` through the

@@ -4,7 +4,7 @@ use chrono::Utc;
 
 use super::*;
 use crate::transcoding::workers::check_in::{
-    MAX_CHECK_IN_JSON_BYTES, MAX_ENCODERS, MAX_TEXT_BYTES, WorkerFfmpeg, health,
+    MAX_CHECK_IN_JSON_BYTES, MAX_ENCODERS, MAX_TEXT_BYTES, WorkerFfmpeg, WorkerHealth,
 };
 use crate::transcoding::workers::{
     ENROLMENT_TOKEN_PREFIX, InMemoryTranscodeWorkerRepository, LatestWorkerRelease,
@@ -288,9 +288,9 @@ async fn a_check_in_is_bounded_before_it_is_stored() {
         },
         hardware_encoders_passed: (0..200).map(|n| format!("{n:0>64}")).collect(),
         health_problems: vec![
-            health::CLOCK_SKEW.to_string(),
-            "lower case; DROP".to_string(),
-            "WORKER_SOMETHING_NEWER".to_string(),
+            WorkerHealth::ClockSkew,
+            WorkerHealth::Other("lower case; DROP".to_string()),
+            WorkerHealth::Other("WORKER_SOMETHING_NEWER".to_string()),
         ],
         ..WorkerCheckIn::default()
     };
@@ -334,20 +334,16 @@ async fn a_check_in_is_bounded_before_it_is_stored() {
     assert!(
         stored
             .health_problems
-            .contains(&"WORKER_SOMETHING_NEWER".to_string()),
+            .contains(&WorkerHealth::Other("WORKER_SOMETHING_NEWER".to_string())),
         "a code a newer worker sends is kept"
     );
-    assert!(
-        stored
-            .health_problems
-            .contains(&health::CLOCK_SKEW.to_string())
-    );
-    assert!(
-        stored
-            .health_problems
-            .iter()
-            .all(|code| code.chars().all(|c| c.is_ascii_uppercase() || c == '_'))
-    );
+    assert!(stored.health_problems.contains(&WorkerHealth::ClockSkew));
+    assert!(stored.health_problems.iter().all(|problem| {
+        problem
+            .code()
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c == '_')
+    }));
 
     let error = f
         .app
@@ -473,7 +469,7 @@ async fn a_worker_is_given_jobs_only_with_ffmpeg_at_or_above_the_floor() {
     assert_eq!(
         old.problems,
         [WorkerProblem {
-            code: health::FFMPEG_TOO_OLD,
+            code: WorkerHealth::FfmpegTooOld,
             ffmpeg_release: Some(FfmpegRelease::new(8, 0)),
             minimum_ffmpeg_release: MIN_FFMPEG_RELEASE,
         }]
@@ -487,7 +483,7 @@ async fn a_worker_is_given_jobs_only_with_ffmpeg_at_or_above_the_floor() {
         "a build with no release number is blocked"
     );
     assert_eq!(unknown.problems.len(), 1);
-    assert_eq!(unknown.problems[0].code, health::FFMPEG_TOO_OLD);
+    assert_eq!(unknown.problems[0].code, WorkerHealth::FfmpegTooOld);
     assert_eq!(unknown.problems[0].ffmpeg_release, None);
 
     for release in [FfmpegRelease::new(8, 1), FfmpegRelease::new(9, 1)] {
@@ -548,7 +544,7 @@ async fn a_worker_without_ffmpeg_is_blocked_by_its_own_report_only() {
             None,
             None,
             WorkerCheckIn {
-                health_problems: vec![health::FFMPEG_MISSING.to_string()],
+                health_problems: vec![WorkerHealth::FfmpegMissing],
                 ..WorkerCheckIn::default()
             },
         )
@@ -686,7 +682,7 @@ async fn the_list_shows_what_the_link_holds_for_a_connected_worker() {
             status: Some(WorkerLiveStatus {
                 scratch_free_bytes: Some(1024),
                 scratch_below_floor: true,
-                health_problems: vec![health::SCRATCH_BELOW_FLOOR.to_string()],
+                health_problems: vec![WorkerHealth::ScratchBelowFloor],
                 ..WorkerLiveStatus::default()
             }),
             trials: false,
@@ -707,7 +703,7 @@ async fn the_list_shows_what_the_link_holds_for_a_connected_worker() {
     assert!(check_in.scratch_below_floor);
     assert_eq!(
         check_in.health_problems,
-        vec![health::SCRATCH_BELOW_FLOOR.to_string()]
+        vec![WorkerHealth::ScratchBelowFloor]
     );
 
     f.app
@@ -723,6 +719,71 @@ async fn the_list_shows_what_the_link_holds_for_a_connected_worker() {
         .remove(0);
     assert!(!revoked.connected, "a revoked worker is not shown as live");
     assert_eq!(revoked.worker.last_heartbeat_at, Some(stored_at));
+}
+
+#[tokio::test]
+async fn a_worker_still_probing_is_given_no_jobs_until_its_probes_end() {
+    let f = fixture();
+    let id = f
+        .app
+        .register_transcode_worker(&f.admin, "One")
+        .await
+        .expect("registered")
+        .worker
+        .worker
+        .id;
+    f.workers.mark_enrolled(&id).await;
+    // Even a stored ffmpeg that meets the floor says nothing while the
+    // worker's live status says it is probing.
+    let ready = checked_in_at(&f, &id, Some(MIN_FFMPEG_RELEASE)).await;
+    assert!(ready.takes_jobs);
+    let live = |health_problems| LiveTranscodeWorker {
+        last_seen_at: Utc::now(),
+        status: Some(WorkerLiveStatus {
+            health_problems,
+            ..WorkerLiveStatus::default()
+        }),
+        trials: false,
+    };
+    f.connections
+        .live
+        .lock()
+        .unwrap()
+        .insert(id.clone(), live(vec![WorkerHealth::Probing]));
+    let listed = f.app.list_transcode_workers(&f.admin).await;
+    let probing = listed.expect("listed").workers.remove(0);
+    assert!(probing.connected);
+    assert!(!probing.takes_jobs);
+    assert!(probing.problems.is_empty(), "nothing is judged yet");
+
+    f.connections
+        .live
+        .lock()
+        .unwrap()
+        .insert(id.clone(), live(Vec::new()));
+    let listed = f.app.list_transcode_workers(&f.admin).await;
+    assert!(listed.expect("listed").workers.remove(0).takes_jobs);
+}
+
+#[test]
+fn a_health_code_is_stored_and_read_back_as_its_wire_string() {
+    let check_in = WorkerCheckIn {
+        health_problems: vec![
+            WorkerHealth::Probing,
+            WorkerHealth::Other("WORKER_SOMETHING_NEWER".to_string()),
+        ],
+        ..WorkerCheckIn::default()
+    };
+    let json = check_in.to_stored_json().expect("fits");
+    let value: serde_json::Value = serde_json::from_str(&json).expect("json");
+    assert_eq!(
+        value["health_problems"],
+        serde_json::json!(["WORKER_PROBING", "WORKER_SOMETHING_NEWER"])
+    );
+    assert_eq!(
+        serde_json::from_str::<WorkerCheckIn>(&json).expect("read back"),
+        check_in
+    );
 }
 
 #[tokio::test]
@@ -932,4 +993,169 @@ async fn removing_a_worker_drops_its_parked_jobs() {
         .await
         .expect("removed");
     assert!(f.workers.parked_job_counts().await.unwrap().is_empty());
+}
+
+/// A fixture whose managed worker and ffmpeg are installed, with a scratch
+/// folder. The link gives no fingerprint, so each start of the worker fails
+/// before any process is spawned.
+fn local_worker_fixture() -> (Fixture, tempfile::TempDir) {
+    use crate::transcoding::local_ffmpeg::InMemoryManagedBinary;
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    let config = &mut f.app.services.config;
+    config.managed_worker = Arc::new(InMemoryManagedBinary::new(Some("worker".into())));
+    config.managed_ffmpeg = Arc::new(InMemoryManagedBinary::new(Some("ffmpeg".into())));
+    config.transcode_scratch = Some(scratch.path().to_path_buf());
+    (f, scratch)
+}
+
+#[tokio::test]
+async fn the_local_worker_s_activity_says_whether_scryer_keeps_one() {
+    use crate::transcoding::local_worker::{LocalWorkerActivity, LocalWorkerWanted};
+    let (f, _scratch) = local_worker_fixture();
+    let activity = || f.app.transcode_local_worker_activity(&f.admin);
+    assert_eq!(activity().await.expect("read"), LocalWorkerActivity::Absent);
+
+    let _ = f.app.sync_local_worker(Some(LocalWorkerWanted {
+        executable: "worker".into(),
+        ffmpeg: "ffmpeg".into(),
+        scratch: f.app.transcode_scratch().expect("scratch").to_path_buf(),
+        optical: false,
+    }));
+    assert_eq!(activity().await.expect("read"), LocalWorkerActivity::Idle);
+    f.app.stop_local_worker().await;
+    assert_eq!(activity().await.expect("read"), LocalWorkerActivity::Absent);
+
+    // Scryer itself may ask, and a user without the permission may not.
+    f.app
+        .transcode_local_worker_activity(&crate::identity::scryer_caller())
+        .await
+        .expect("Scryer's own caller");
+    let mut stranger = f.admin.clone();
+    stranger.authorization.app = scryer_domain::AppPermissionMask::NONE;
+    assert!(
+        f.app
+            .transcode_local_worker_activity(&stranger)
+            .await
+            .is_err()
+    );
+}
+
+/// Wait until the local worker's state answers `when`.
+async fn local_worker_state(
+    f: &Fixture,
+    mut when: impl FnMut(crate::transcoding::local_worker::LocalWorkerState) -> bool,
+) {
+    let worker = f.app.transcode_queue().local.worker.clone();
+    let mut changed = worker.subscribe();
+    tokio::time::timeout(std::time::Duration::from_secs(3600), async {
+        while !when(worker.state()) {
+            changed.changed().await.expect("the worker is kept");
+        }
+    })
+    .await
+    .expect("the local worker's state");
+}
+
+/// A restart does not wait for the time the worker's last end left, and is
+/// made although nothing the worker depends on changed.
+#[tokio::test(start_paused = true)]
+async fn restarting_the_local_worker_starts_it_at_once_and_forgets_its_wait() {
+    use crate::transcoding::local_worker::LocalWorkerExit;
+    let (f, _scratch) = local_worker_fixture();
+    let wanted = crate::transcoding::local_worker::LocalWorkerWanted {
+        executable: "worker".into(),
+        ffmpeg: "ffmpeg".into(),
+        scratch: f.app.transcode_scratch().expect("scratch").to_path_buf(),
+        optical: false,
+    };
+    // Written directly: turning it on through the action looks for a release
+    // to install.
+    f.app
+        .store_local_ffmpeg_setting(
+            &f.admin,
+            crate::transcoding::local_ffmpeg::LOCAL_FFMPEG_ENABLED_KEY,
+            "true".to_string(),
+        )
+        .await
+        .expect("enabled");
+    assert_eq!(
+        f.app.local_worker_wanted().await.expect("read"),
+        Some(wanted.clone())
+    );
+    let _ = f.app.sync_local_worker(Some(wanted.clone()));
+    // Each failed start doubles the wait: by the fifth it is 16 seconds.
+    let mut waits = std::collections::HashSet::new();
+    local_worker_state(&f, |state| {
+        waits.extend(state.restarting_at);
+        waits.len() == 5
+    })
+    .await;
+
+    let before = tokio::time::Instant::now();
+    let status = f
+        .app
+        .restart_transcode_local_worker(&f.admin)
+        .await
+        .expect("restarted");
+    assert_eq!(status.restarting_at, None);
+    local_worker_state(&f, |state| {
+        state.last_exit == Some(LocalWorkerExit::StartFailed)
+    })
+    .await;
+    assert!(
+        before.elapsed() < std::time::Duration::from_secs(1),
+        "started without the wait"
+    );
+    f.app.stop_local_worker().await;
+}
+
+#[tokio::test]
+async fn restarting_the_local_worker_is_refused_with_why_there_is_none() {
+    use crate::transcoding::local_ffmpeg::{NoManagedBinary, refusal};
+    use crate::transcoding::local_worker::LocalWorkerRestartRefusal;
+    let restart = |f: &Fixture| {
+        let (app, admin) = (f.app.clone(), f.admin.clone());
+        async move {
+            app.restart_transcode_local_worker(&admin)
+                .await
+                .map(|_| ())
+                .expect_err("refused")
+        }
+    };
+    // Installed, and never switched on.
+    let (mut f, _scratch) = local_worker_fixture();
+    assert_eq!(
+        restart(&f).await.validation_reason(),
+        Some(LocalWorkerRestartRefusal::SwitchedOff.code())
+    );
+    f.app.services.config.transcode_scratch = None;
+    assert_eq!(
+        restart(&f).await.validation_reason(),
+        Some(LocalWorkerRestartRefusal::NoScratch.code())
+    );
+    f.app.services.config.managed_ffmpeg = Arc::new(NoManagedBinary);
+    assert_eq!(
+        restart(&f).await.validation_reason(),
+        Some(refusal::NOT_INSTALLED)
+    );
+    f.app.services.config.managed_worker = Arc::new(NoManagedBinary);
+    assert_eq!(
+        restart(&f).await.validation_reason(),
+        Some(refusal::worker::NOT_INSTALLED)
+    );
+    assert!(!f.app.transcode_queue().local.worker.is_wanted());
+
+    let mut stranger = f.admin.clone();
+    stranger.authorization.app = scryer_domain::AppPermissionMask::NONE;
+    let denied = f
+        .app
+        .restart_transcode_local_worker(&stranger)
+        .await
+        .map(|_| ())
+        .expect_err("denied");
+    assert!(matches!(
+        denied,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
+    ));
 }

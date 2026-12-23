@@ -705,6 +705,19 @@ pub fn from_job_definition(definition: JobDefinition) -> JobDefinitionPayload {
     }
 }
 
+pub fn from_job_run_progress(
+    progress: scryer_application::JobRunProgress,
+) -> JobRunProgressPayload {
+    JobRunProgressPayload {
+        done: progress.done.map(Long),
+        total: progress.total.map(Long),
+        unit: progress.unit.map(JobProgressUnitValue::from_application),
+        rate: progress.rate,
+        estimated_finish_at: progress.estimated_finish_at,
+        phase: progress.phase,
+    }
+}
+
 pub fn from_job_run(run: JobRun) -> JobRunPayload {
     let custom_job_id = run.custom_job_id().map(|id| id.to_string().into());
     JobRunPayload {
@@ -731,18 +744,7 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
         runs_on: JobRunsOnPayload {
             worker: run.activity.runs_on.worker().map(str::to_owned),
         },
-        progress: JobRunProgressPayload {
-            done: run.activity.progress.done.map(Long),
-            total: run.activity.progress.total.map(Long),
-            unit: run
-                .activity
-                .progress
-                .unit
-                .map(JobProgressUnitValue::from_application),
-            rate: run.activity.progress.rate,
-            estimated_finish_at: run.activity.progress.estimated_finish_at,
-            phase: run.activity.progress.phase,
-        },
+        progress: from_job_run_progress(run.activity.progress),
         queue: run.activity.queue.map(|slot| JobRunQueuePayload {
             position: slot
                 .position

@@ -1754,6 +1754,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "transcode_worker_schedules",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "transcode_worker_parked_jobs",
         classification: BackupTableClassification::Export,
     },
@@ -1766,6 +1770,33 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     BackupTableCatalogEntry {
         table: "transcode_worker_enrolment_tokens",
         classification: BackupTableClassification::Ignore,
+    },
+    // Disc imports go with the import records and the jobs that read and
+    // transcode them. A restore checks at start-up that the disc copy each
+    // one names is still there.
+    BackupTableCatalogEntry {
+        table: "disc_import_titles",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_imports",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_unreadable_files",
+        classification: BackupTableClassification::Export,
+    },
+    // The operator's disc key files by name, size and digest. Their bytes are
+    // never in the database, so no backup holds a key.
+    BackupTableCatalogEntry {
+        table: "optical_key_files",
+        classification: BackupTableClassification::Export,
+    },
+    // Previews waiting, running or failed for a disc copy on this host; the
+    // operator asks for one again.
+    BackupTableCatalogEntry {
+        table: "optical_previews",
+        classification: BackupTableClassification::ResetOnRestore,
     },
 ];
 

@@ -2,6 +2,7 @@ import { memo, useMemo, useState } from "react";
 import { ChevronRight, Pause, Play, RotateCcw, XCircle } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 
+import { OpticalWorkerSaid } from "@/components/views/optical/optical-read-failure";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +24,7 @@ import {
   JOB_TRIGGER_SOURCE_KEYS,
   jobRunCancelOffered,
   jobRunOutcomeText,
+  jobRunWorkerSaid,
   jobRunPhaseKey,
   jobRunRetryOffered,
   jobRunResumeOffered,
@@ -374,6 +376,7 @@ const FailedJobRow = memo(function FailedJobRow({
     ) ??
     run.errorText ??
     run.summaryText;
+  const workerSaid = jobRunWorkerSaid(run);
   const endedAt = run.completedAt ?? run.startedAt;
   const rowId = selectorId("failed-job", run.id);
   return (
@@ -394,6 +397,11 @@ const FailedJobRow = memo(function FailedJobRow({
           <p className="mt-0.5 break-words text-xs text-[var(--scry-danger-text)]">
             {reason}
           </p>
+        )}
+        {workerSaid && (
+          <OpticalWorkerSaid id={`${rowId}-worker-said`}>
+            {workerSaid}
+          </OpticalWorkerSaid>
         )}
         <p className="mt-0.5 text-xs text-muted-foreground">
           {formatUiDateTime(endedAt, dateTimeFormat, { fallback: endedAt })}

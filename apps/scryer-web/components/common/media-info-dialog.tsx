@@ -30,6 +30,7 @@ import {
   type MediaInfoFileDetails,
   type MediaInfoSection,
 } from "@/lib/utils/media-info-format";
+import { probeWarningText } from "@/lib/utils/probe-warning";
 
 type Translate = (
   key: string,
@@ -445,7 +446,9 @@ export function MediaInfoDialog({
                 <p>{t("mediaFile.analysisBudgetExhausted")}</p>
               ) : null}
               {attempt.report.warnings.map((warning, index) => (
-                <p key={`${warning.code}-${index}`}>{warning.message}</p>
+                <p key={`${warning.code}-${index}`}>
+                  {probeWarningText(warning, t)}
+                </p>
               ))}
             </div>
           ) : null}

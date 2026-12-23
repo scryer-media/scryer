@@ -1164,18 +1164,21 @@ impl AppUseCase {
         &self,
         title: &scryer_domain::Title,
     ) -> AppResult<String> {
-        let handler = self.facet_registry.get(&title.facet);
-        let default_path = handler.map(|h| h.default_library_path()).unwrap_or("/data");
         let root_folders = self
             .root_folders_for_library(&title.library_id, &title.facet)
             .await?;
 
-        Ok(root_folders
+        root_folders
             .iter()
             .find(|entry| entry.is_default)
             .or_else(|| root_folders.first())
             .map(|entry| entry.path.clone())
-            .unwrap_or_else(|| default_path.to_string()))
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    crate::error_reasons::catalog::ROOT_REQUIRED,
+                    "title library must have at least one root folder",
+                )
+            })
     }
 }
 impl AppUseCase {

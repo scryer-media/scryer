@@ -6,14 +6,19 @@
 //! last-seen time reads the value kept here.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use chrono::{DateTime, Utc};
+use scryer_application::optical::OpticalEjectCode;
+use scryer_application::optical::makemkv_key::MakeMkvKeyOffer;
 use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
 use scryer_application::transcoding::workers::{LiveTranscodeWorker, WorkerLiveStatus};
 use scryer_transcode_command::{TrialEnd, TrialSpec};
 use scryer_transcode_link::accept::Closer;
-use scryer_transcode_link::messages::{Push, TRIAL_CANCELLED};
+use scryer_transcode_link::checkin::Registration;
+use scryer_transcode_link::chunks::ReadId;
+use scryer_transcode_link::keys::MakeMkvKey;
+use scryer_transcode_link::messages::{Push, ReaderKind, TRIAL_CANCELLED};
 use tokio::sync::{mpsc, oneshot};
 
 /// Pushes waiting to go down one control stream. Far more than a release
@@ -32,7 +37,58 @@ pub struct Known {
     pub name: String,
 }
 
+/// What a connection was last told of the operator's MakeMKV key.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+enum HandedMakeMkvKey {
+    #[default]
+    Nothing,
+    Key(MakeMkvKey),
+    Withdrawn,
+}
+
+impl HandedMakeMkvKey {
+    fn is(&self, key: &MakeMkvKey) -> bool {
+        matches!(self, Self::Key(handed) if handed == key)
+    }
+}
+
+impl Connection {
+    /// What the worker last said of its MakeMKV registration; `None` for a
+    /// worker that reads no discs, has no such reader or takes no key.
+    fn makemkv_registration(&self) -> Option<Registration> {
+        let worker = self.optical.as_ref().filter(|optical| !optical.off)?;
+        worker
+            .optical
+            .as_ref()?
+            .readers
+            .iter()
+            .find(|reader| reader.kind == ReaderKind::MakeMkv)?
+            .registration
+    }
+
+    /// What to send for the worker to hold `wanted`: a key, a withdrawal
+    /// (`Some(None)`), or nothing.
+    fn makemkv_key_change(&self, wanted: Option<&MakeMkvKey>) -> Option<Option<MakeMkvKey>> {
+        let handed = matches!(self.makemkv_key, HandedMakeMkvKey::Key(_));
+        match (self.makemkv_registration()?, wanted) {
+            // Its own key wins; it would drop another unread.
+            (Registration::Worker, _) => None,
+            (Registration::None | Registration::Core, Some(key)) => {
+                (!self.makemkv_key.is(key)).then(|| Some(key.clone()))
+            }
+            // Held from an earlier connection, so it is told once on this one.
+            (Registration::Core, None) => {
+                (self.makemkv_key != HandedMakeMkvKey::Withdrawn).then_some(None)
+            }
+            (Registration::None, None) | (Registration::Unknown, None) => handed.then_some(None),
+            // What it holds is not known: it is handed nothing.
+            (Registration::Unknown, Some(_)) => None,
+        }
+    }
+}
+
 struct Connection {
+    opened: u64,
     worker_id: String,
     name: String,
     closer: Closer,
@@ -43,6 +99,36 @@ struct Connection {
     /// Whether its last check-in said it runs trials; `None` before its
     /// first check-in.
     trials: Option<bool>,
+    optical: Option<scryer_application::optical::inventory::OpticalWorker>,
+    /// The key files last announced down its control stream.
+    key_files: Option<Vec<scryer_transcode_link::keys::KeyFile>>,
+    /// The announced key files it said it holds.
+    held_keys: Vec<String>,
+    /// What was last sent down its control stream of the MakeMKV key.
+    makemkv_key: HandedMakeMkvKey,
+    /// Its last check-in, kept only when that check-in says it makes
+    /// previews: preview passes are allowed from it.
+    preview_check_in: Option<Arc<scryer_transcode_link::checkin::CheckIn>>,
+    /// The drives whose last job ended here, by resource, with that job: the
+    /// worker frees a drive only once it has the answer to the job's end, so
+    /// it holds the drive until a status without the job says otherwise. At
+    /// most one entry per drive.
+    releasing: HashMap<String, String>,
+    /// Whether it was told which disc reads were released while its worker
+    /// was away.
+    released_offered: bool,
+}
+
+impl Connection {
+    /// Its control stream, when its worker keeps disc reads to resume them.
+    fn resumes_reads(&self) -> Option<&mpsc::Sender<Push>> {
+        self.optical
+            .as_ref()?
+            .optical
+            .as_ref()
+            .filter(|optical| optical.resume_reads)?;
+        self.control.as_ref().filter(|control| !control.is_closed())
+    }
 }
 
 /// A trial pushed down a connection, waiting for its end.
@@ -52,6 +138,20 @@ struct TrialWaiter {
     /// its closing ends the wait.
     connection: ConnectionId,
     answer: oneshot::Sender<TrialEnd>,
+}
+
+/// An eject pushed down a connection, waiting for the worker's outcome:
+/// `Ok` when the tray opened, else why it did not.
+struct EjectWaiter {
+    connection: ConnectionId,
+    answer: oneshot::Sender<Result<(), OpticalEjectCode>>,
+}
+
+/// An eject the registry pushed, and how to wait for its outcome.
+pub(crate) struct EjectRequest {
+    pub outcome: oneshot::Receiver<Result<(), OpticalEjectCode>>,
+    /// The connection's control stream: its closing ends the wait.
+    pub control: mpsc::Sender<Push>,
 }
 
 /// What was last written for a worker, so the same facts are not written
@@ -72,10 +172,70 @@ struct Inner {
     /// whose handshake was under way when that happened is closed as it
     /// opens.
     ended: HashSet<String>,
+    opened: u64,
     connections: HashMap<ConnectionId, Connection>,
     written: HashMap<String, Written>,
     /// Trials waiting for their end, by trial id.
     trials: HashMap<String, TrialWaiter>,
+    /// Ejects waiting for their outcome, by request id.
+    ejects: HashMap<String, EjectWaiter>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct OpticalControl<'a> {
+    pub id: ConnectionId,
+    pub worker: &'a scryer_application::optical::inventory::OpticalWorker,
+    pub control: &'a mpsc::Sender<Push>,
+    opened: u64,
+    releasing: &'a HashMap<String, String>,
+}
+
+impl OpticalControl<'_> {
+    /// Whether the worker has yet to say it let go of the last job of
+    /// `drive`: its reported state is from before then.
+    pub(crate) fn releasing(&self, drive: &str) -> bool {
+        self.releasing.contains_key(&drive_resource(drive))
+    }
+
+    /// The worker's report, with a drive it has yet to let go of shown as
+    /// the one being read that it is.
+    fn report(&self) -> scryer_application::optical::inventory::OpticalWorker {
+        use scryer_transcode_link::checkin::DriveState;
+        let mut worker = self.worker.clone();
+        for drive in worker
+            .optical
+            .iter_mut()
+            .flat_map(|optical| &mut optical.drives)
+        {
+            if drive.state == DriveState::Ready && self.releasing(&drive.id) {
+                drive.state = DriveState::Reading;
+            }
+        }
+        worker
+    }
+}
+
+/// The resource a job on `drive` holds on its worker.
+pub(crate) fn drive_resource(drive: &str) -> String {
+    format!("drive:{drive}")
+}
+
+impl Inner {
+    fn optical_controls(&self) -> impl Iterator<Item = OpticalControl<'_>> {
+        self.connections.iter().filter_map(|(&id, conn)| {
+            let control = conn.control.as_ref()?;
+            if control.is_closed() || self.ended.contains(&conn.worker_id) {
+                return None;
+            }
+            Some(OpticalControl {
+                id,
+                worker: conn.optical.as_ref()?,
+                control,
+                opened: conn.opened,
+                releasing: &conn.releasing,
+            })
+        })
+    }
 }
 
 #[derive(Default)]
@@ -119,9 +279,12 @@ impl Registry {
             closer.close();
             return None;
         };
+        inner.opened += 1;
+        let opened = inner.opened;
         inner.connections.insert(
             id,
             Connection {
+                opened,
                 worker_id: known.worker_id.clone(),
                 name: known.name.clone(),
                 closer,
@@ -129,6 +292,13 @@ impl Registry {
                 status: None,
                 control: None,
                 trials: None,
+                optical: None,
+                key_files: None,
+                held_keys: Vec::new(),
+                makemkv_key: HandedMakeMkvKey::Nothing,
+                preview_check_in: None,
+                releasing: HashMap::new(),
+                released_offered: false,
             },
         );
         Some(known)
@@ -141,6 +311,7 @@ impl Registry {
         let mut inner = self.lock();
         // A trial waiting on this connection has lost its way back.
         inner.trials.retain(|_, waiter| waiter.connection != id);
+        inner.ejects.retain(|_, waiter| waiter.connection != id);
         let connection = inner.connections.remove(&id)?;
         if inner.ended.contains(&connection.worker_id)
             || inner
@@ -242,6 +413,8 @@ impl Registry {
     pub fn set_control(&self, id: ConnectionId, sender: mpsc::Sender<Push>) {
         if let Some(connection) = self.lock().connections.get_mut(&id) {
             connection.control = Some(sender);
+            // Nothing has gone down this stream yet.
+            connection.makemkv_key = HandedMakeMkvKey::Nothing;
         }
     }
 
@@ -262,6 +435,423 @@ impl Registry {
             }
         }
         taken
+    }
+
+    /// Queue the release of these disc reads on every open control stream
+    /// whose worker keeps reads. One that cannot take it is offered all
+    /// released reads again at its next check-in.
+    pub fn release_reads(&self, reads: Vec<ReadId>) {
+        let push = Push::ReleaseReads { reads };
+        let mut inner = self.lock();
+        let Inner {
+            connections, ended, ..
+        } = &mut *inner;
+        for connection in connections.values_mut() {
+            if ended.contains(&connection.worker_id) {
+                continue;
+            }
+            if let Some(control) = connection.resumes_reads()
+                && control.try_send(push.clone()).is_err()
+            {
+                connection.released_offered = false;
+            }
+        }
+    }
+
+    /// Whether connection `id` keeps disc reads and was not yet told which
+    /// were released while its worker was away.
+    pub fn wants_released(&self, id: ConnectionId) -> bool {
+        self.lock().connections.get(&id).is_some_and(|connection| {
+            !connection.released_offered && connection.resumes_reads().is_some()
+        })
+    }
+
+    /// Tell connection `id`, unless it was told, which disc reads were
+    /// released while its worker was away; none is told by saying nothing.
+    pub fn offer_released(&self, id: ConnectionId, reads: Vec<ReadId>) {
+        if let Some(connection) = self.lock().connections.get_mut(&id)
+            && !connection.released_offered
+            && let Some(control) = connection.resumes_reads()
+        {
+            connection.released_offered =
+                reads.is_empty() || control.try_send(Push::ReleaseReads { reads }).is_ok();
+        }
+    }
+
+    /// Keep connection `id`'s check-in when it says the worker makes
+    /// previews or reads menu text, and forget it when it does neither.
+    pub fn note_previews(
+        &self,
+        id: ConnectionId,
+        check_in: &scryer_transcode_link::checkin::CheckIn,
+    ) {
+        if let Some(conn) = self.lock().connections.get_mut(&id) {
+            conn.preview_check_in =
+                (check_in.previews || check_in.menu_text).then(|| Arc::new(check_in.clone()));
+        }
+    }
+
+    /// Labels and insertion generations only live with their source connection.
+    pub fn note_optical(
+        &self,
+        id: ConnectionId,
+        off: bool,
+        optical: Option<scryer_transcode_link::checkin::Optical>,
+    ) {
+        if let Some(conn) = self.lock().connections.get_mut(&id) {
+            conn.optical = Some(scryer_application::optical::inventory::OpticalWorker {
+                worker_id: conn.worker_id.clone(),
+                name: conn.name.clone(),
+                off,
+                optical,
+            });
+        }
+    }
+
+    /// Announce the operator's key files down every open control stream
+    /// whose worker reports its drives: `files` where Scryer reads discs on
+    /// it, none where it does not or the worker reads none. A connection
+    /// already told the same set is not told again. `only` limits it to one
+    /// connection.
+    pub fn announce_key_files(
+        &self,
+        leases: &scryer_transcode_link::accept::Leases,
+        files: &[scryer_transcode_link::keys::KeyFile],
+        disabled: &std::collections::BTreeSet<String>,
+        only: Option<ConnectionId>,
+    ) {
+        let mut inner = self.lock();
+        let Inner {
+            connections, ended, ..
+        } = &mut *inner;
+        for (id, conn) in connections.iter_mut() {
+            if only.is_some_and(|only| only != *id) || ended.contains(&conn.worker_id) {
+                continue;
+            }
+            let Some(control) = conn.control.as_ref().filter(|control| !control.is_closed()) else {
+                continue;
+            };
+            let reads = conn
+                .optical
+                .as_ref()
+                .is_some_and(|optical| !optical.off && optical.optical.is_some());
+            let wanted: &[scryer_transcode_link::keys::KeyFile] =
+                if reads && !disabled.contains(&conn.worker_id) {
+                    files
+                } else {
+                    &[]
+                };
+            if conn.key_files.as_deref().unwrap_or(&[]) == wanted {
+                continue;
+            }
+            let Some(push) = leases.announce_key_files(&conn.worker_id, wanted.to_vec()) else {
+                continue;
+            };
+            if control.try_send(push).is_ok() {
+                conn.key_files = Some(wanted.to_vec());
+                conn.held_keys
+                    .retain(|held| wanted.iter().any(|file| file.id == *held));
+            }
+        }
+    }
+
+    /// Whether connection `id`'s worker says it takes a MakeMKV key.
+    pub fn takes_makemkv_key(&self, id: ConnectionId) -> bool {
+        self.lock()
+            .connections
+            .get(&id)
+            .is_some_and(|conn| match conn.makemkv_registration() {
+                None | Some(Registration::Worker) => false,
+                Some(Registration::None | Registration::Core | Registration::Unknown) => true,
+            })
+    }
+
+    /// Hand the MakeMKV key down every open control stream whose worker
+    /// takes one and is to hold it, and withdraw it from a worker that
+    /// holds it and is not to. A connection already told is not told again;
+    /// a worker with a key of its own is told nothing. `only` limits it to
+    /// one connection.
+    pub fn announce_makemkv_key(&self, offer: &MakeMkvKeyOffer, only: Option<ConnectionId>) {
+        let mut inner = self.lock();
+        let Inner {
+            connections, ended, ..
+        } = &mut *inner;
+        for (id, conn) in connections.iter_mut() {
+            if only.is_some_and(|only| only != *id) || ended.contains(&conn.worker_id) {
+                continue;
+            }
+            let Some(key) = conn.makemkv_key_change(offer.key_for(&conn.worker_id)) else {
+                continue;
+            };
+            let Some(control) = conn.control.as_ref().filter(|control| !control.is_closed()) else {
+                continue;
+            };
+            if control
+                .try_send(Push::MakeMkvKey { key: key.clone() })
+                .is_ok()
+            {
+                conn.makemkv_key = key.map_or(HandedMakeMkvKey::Withdrawn, HandedMakeMkvKey::Key);
+            }
+        }
+    }
+
+    /// Withdraw the key files the link lets connection `id`'s worker fetch,
+    /// when no other open connection of that worker reads discs. Nothing is
+    /// sent: the worker reports no drives and holds none.
+    pub fn forget_key_files(
+        &self,
+        leases: &scryer_transcode_link::accept::Leases,
+        id: ConnectionId,
+    ) {
+        let mut inner = self.lock();
+        let Some(worker) = inner
+            .connections
+            .get(&id)
+            .map(|conn| conn.worker_id.clone())
+        else {
+            return;
+        };
+        let reads_elsewhere = inner.connections.iter().any(|(other, conn)| {
+            *other != id
+                && conn.worker_id == worker
+                && conn
+                    .control
+                    .as_ref()
+                    .is_some_and(|control| !control.is_closed())
+                && conn
+                    .key_files
+                    .as_ref()
+                    .is_some_and(|files| !files.is_empty())
+        });
+        if reads_elsewhere {
+            return;
+        }
+        let _ = leases.announce_key_files(&worker, Vec::new());
+        if let Some(conn) = inner.connections.get_mut(&id) {
+            conn.key_files = Some(Vec::new());
+            conn.held_keys.clear();
+        }
+    }
+
+    /// Whether connection `id` reports drives or was handed key files.
+    pub fn may_hold_key_files(&self, id: ConnectionId) -> bool {
+        self.lock().connections.get(&id).is_some_and(|conn| {
+            conn.optical
+                .as_ref()
+                .is_some_and(|optical| optical.optical.is_some())
+                || conn
+                    .key_files
+                    .as_ref()
+                    .is_some_and(|files| !files.is_empty())
+        })
+    }
+
+    /// The worker on connection `id` holds these of the key files announced
+    /// to it.
+    pub fn key_files_held(&self, id: ConnectionId, ids: Vec<String>) {
+        if let Some(conn) = self.lock().connections.get_mut(&id) {
+            let announced = conn.key_files.as_deref().unwrap_or(&[]);
+            conn.held_keys = ids
+                .into_iter()
+                .filter(|held| announced.iter().any(|file| file.id == *held))
+                .collect();
+        }
+    }
+
+    /// The key file ids each connected worker holds, one entry a worker.
+    pub fn held_key_files(&self) -> Vec<(String, Vec<String>)> {
+        let inner = self.lock();
+        let mut held: HashMap<&str, Vec<String>> = HashMap::new();
+        for conn in inner.connections.values() {
+            if conn.control.is_none() || inner.ended.contains(&conn.worker_id) {
+                continue;
+            }
+            let ids = held.entry(&conn.worker_id).or_default();
+            for id in &conn.held_keys {
+                if !ids.contains(id) {
+                    ids.push(id.clone());
+                }
+            }
+        }
+        held.into_iter()
+            .map(|(worker, ids)| (worker.to_owned(), ids))
+            .collect()
+    }
+
+    /// The latest check-in of each worker whose latest open connection
+    /// says it makes previews or reads menu text, by worker id.
+    pub fn preview_check_ins(
+        &self,
+    ) -> HashMap<String, Arc<scryer_transcode_link::checkin::CheckIn>> {
+        let inner = self.lock();
+        let mut latest: HashMap<
+            &str,
+            (u64, Option<&Arc<scryer_transcode_link::checkin::CheckIn>>),
+        > = HashMap::new();
+        for conn in inner.connections.values() {
+            let open = conn
+                .control
+                .as_ref()
+                .is_some_and(|control| !control.is_closed());
+            if !open || inner.ended.contains(&conn.worker_id) {
+                continue;
+            }
+            let slot = latest
+                .entry(conn.worker_id.as_str())
+                .or_insert((conn.opened, conn.preview_check_in.as_ref()));
+            if conn.opened >= slot.0 {
+                *slot = (conn.opened, conn.preview_check_in.as_ref());
+            }
+        }
+        latest
+            .into_iter()
+            .filter_map(|(worker, (_, check_in))| Some((worker.to_owned(), check_in?.clone())))
+            .collect()
+    }
+
+    pub fn optical_workers(&self) -> Vec<scryer_application::optical::inventory::OpticalWorker> {
+        let inner = self.lock();
+        let mut latest = HashMap::new();
+        for conn in inner.optical_controls() {
+            let slot = latest.entry(&conn.worker.worker_id).or_insert(conn);
+            if conn.opened > slot.opened {
+                *slot = conn;
+            }
+        }
+        latest.into_values().map(|conn| conn.report()).collect()
+    }
+
+    /// The job `job` on the worker's `drive` ended here, or is about to:
+    /// the drive counts as held until the worker reports that it let go.
+    pub(crate) fn drive_job_ended(&self, worker: &str, drive: &str, job: &str) {
+        for conn in self.lock().connections.values_mut() {
+            if conn.worker_id == worker {
+                conn.releasing.insert(drive_resource(drive), job.to_owned());
+            }
+        }
+    }
+
+    /// The worker's `drive` was given a job.
+    pub(crate) fn drive_job_given(&self, worker: &str, drive: &str) {
+        for conn in self.lock().connections.values_mut() {
+            if conn.worker_id == worker {
+                conn.releasing.remove(&drive_resource(drive));
+            }
+        }
+    }
+
+    /// Take from a connection's status which drives its worker let go of.
+    /// Returns whether it let go of one. A held entry this core cannot read
+    /// may be any job, so with one nothing is let go.
+    pub fn note_held_jobs(
+        &self,
+        id: ConnectionId,
+        status: &scryer_transcode_link::checkin::Status,
+    ) -> bool {
+        use scryer_transcode_link::checkin::JobState;
+        let mut inner = self.lock();
+        let Some(conn) = inner.connections.get_mut(&id) else {
+            return false;
+        };
+        let held = status.held_jobs();
+        if conn.releasing.is_empty() || held.iter().any(|job| matches!(job, JobState::Unknown)) {
+            return false;
+        }
+        let before = conn.releasing.len();
+        conn.releasing.retain(|_, ended| {
+            held.iter()
+                .any(|state| matches!(state, JobState::Running { job, .. } if job == ended))
+        });
+        conn.releasing.len() != before
+    }
+
+    /// Submit only on the connection whose inventory we expose. Pin it
+    /// through dispatch so close and check-in cannot race the grant.
+    pub(crate) fn with_optical_control<T>(
+        &self,
+        worker: &str,
+        submit: impl FnOnce(OpticalControl<'_>) -> T,
+    ) -> Option<T> {
+        let inner = self.lock();
+        let conn = inner
+            .optical_controls()
+            .filter(|conn| conn.worker.worker_id == worker)
+            .max_by_key(|conn| conn.opened)?;
+        Some(submit(conn))
+    }
+
+    /// Ask the worker's latest optical connection to eject the disc of
+    /// generation `generation` from its drive `drive`. Refused with the
+    /// optical code when the worker or drive is not there, the disc
+    /// changed, or the push cannot go out.
+    pub(crate) fn begin_eject(
+        &self,
+        worker: &str,
+        drive: &str,
+        generation: u64,
+        request: &str,
+    ) -> Result<EjectRequest, OpticalEjectCode> {
+        let mut inner = self.lock();
+        let (connection, control) = {
+            let conn = inner
+                .optical_controls()
+                .filter(|conn| conn.worker.worker_id == worker)
+                .max_by_key(|conn| conn.opened)
+                .ok_or(OpticalEjectCode::WorkerDisconnected)?;
+            let found = conn
+                .worker
+                .optical
+                .as_ref()
+                .filter(|_| !conn.worker.off)
+                .and_then(|optical| optical.drives.iter().find(|known| known.id == drive))
+                .ok_or(OpticalEjectCode::DriveNotFound)?;
+            if found.generation != generation {
+                return Err(OpticalEjectCode::DiscChanged);
+            }
+            (conn.id, conn.control.clone())
+        };
+        if inner.ejects.contains_key(request) {
+            return Err(OpticalEjectCode::DriveBusy);
+        }
+        control
+            .try_send(Push::Eject {
+                drive: drive.to_string(),
+                generation,
+                request: request.to_string(),
+            })
+            .map_err(|_| OpticalEjectCode::WorkerDisconnected)?;
+        let (answer, outcome) = oneshot::channel();
+        inner
+            .ejects
+            .insert(request.to_string(), EjectWaiter { connection, answer });
+        Ok(EjectRequest { outcome, control })
+    }
+
+    /// An eject's outcome arrived on connection `id`. Returns whether a
+    /// waiter took it: one for that request, waiting on that connection.
+    pub fn ejected(
+        &self,
+        id: ConnectionId,
+        request: &str,
+        outcome: Result<(), OpticalEjectCode>,
+    ) -> bool {
+        let mut inner = self.lock();
+        if inner
+            .ejects
+            .get(request)
+            .is_none_or(|waiter| waiter.connection != id)
+        {
+            return false;
+        }
+        inner
+            .ejects
+            .remove(request)
+            .is_some_and(|waiter| waiter.answer.send(outcome).is_ok())
+    }
+
+    /// Stop waiting for an eject's outcome.
+    pub(crate) fn forget_eject(&self, request: &str) {
+        self.lock().ejects.remove(request);
     }
 
     /// How many workers hold a live connection.
@@ -567,6 +1157,36 @@ mod tests {
     }
 
     #[test]
+    fn optical_inventory_tracks_only_live_control_streams() {
+        let registry = Registry::default();
+        registry.remember("fp-a", known("worker-a"));
+        registry
+            .open(1, "fp-a", Closer::default(), Utc::now())
+            .unwrap();
+        registry.note_optical(1, true, None);
+        assert!(registry.optical_workers().is_empty());
+        let (send, _receive) = mpsc::channel(1);
+        registry.set_control(1, send);
+        assert!(registry.optical_workers()[0].off);
+        registry.note_optical(
+            1,
+            false,
+            Some(scryer_transcode_link::checkin::Optical {
+                menu_clips: false,
+                resume_reads: false,
+                hold_reads: false,
+                title_builds: None,
+                contract: 1,
+                readers: vec![],
+                drives: vec![],
+            }),
+        );
+        assert!(registry.optical_workers()[0].optical.is_some());
+        registry.close(1);
+        assert!(registry.optical_workers().is_empty());
+    }
+
+    #[test]
     fn the_same_check_in_is_not_written_twice() {
         let registry = Registry::default();
         let start = Utc::now();
@@ -867,5 +1487,308 @@ mod tests {
         registry.forget_trial("trial-1");
         assert_eq!(registry.waiting_trials(), 0);
         assert!(!registry.trial_ended(1, "trial-1", passed()));
+    }
+
+    /// Key files go only to a connected worker that reports drives and
+    /// that Scryer reads discs on; the same set is announced once, a
+    /// changed one again, and a worker turned off is told it holds none.
+    #[test]
+    fn key_files_are_offered_only_to_workers_that_read_discs() {
+        use scryer_transcode_link::api::Route;
+        use scryer_transcode_link::keys::KeyFile;
+        use std::collections::BTreeSet;
+
+        let registry = Registry::default();
+        let leases = scryer_transcode_link::accept::Leases::default();
+        let now = Utc::now();
+        let mut streams = Vec::new();
+        for (id, worker, drives) in [(1, "reader", true), (2, "plain", false)] {
+            let fingerprint = format!("fp-{worker}");
+            registry.remember(&fingerprint, known(worker));
+            registry
+                .open(id, &fingerprint, Closer::default(), now)
+                .unwrap();
+            let (sender, pushes) = mpsc::channel(8);
+            registry.set_control(id, sender);
+            let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
+                menu_clips: false,
+                resume_reads: false,
+                hold_reads: false,
+                title_builds: None,
+                contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
+                readers: vec![],
+                drives: vec![],
+            });
+            registry.note_optical(id, false, optical);
+            streams.push(pushes);
+        }
+        let file = KeyFile::new("k1", b"synthetic key bytes");
+        let fetch = |worker| {
+            leases.authorize(
+                worker,
+                Route::KeyFile {
+                    id: "k1".into(),
+                    offset: 0,
+                    length: 4,
+                },
+            )
+        };
+        let none = BTreeSet::new();
+        assert!(registry.may_hold_key_files(1));
+        assert!(!registry.may_hold_key_files(2));
+
+        registry.announce_key_files(&leases, std::slice::from_ref(&file), &none, None);
+        assert_eq!(
+            streams[0].try_recv().unwrap(),
+            Push::KeyFiles {
+                files: vec![file.clone()]
+            }
+        );
+        assert!(streams[1].try_recv().is_err());
+        assert!(fetch("reader").is_ok());
+        assert!(fetch("plain").is_err());
+
+        // The same set again is not pushed again.
+        registry.announce_key_files(&leases, std::slice::from_ref(&file), &none, Some(1));
+        assert!(streams[0].try_recv().is_err());
+
+        // Only announced ids count as held.
+        registry.key_files_held(1, vec!["k1".into(), "other".into()]);
+        assert_eq!(
+            registry
+                .held_key_files()
+                .into_iter()
+                .find(|(w, _)| w == "reader"),
+            Some(("reader".to_string(), vec!["k1".to_string()]))
+        );
+
+        // Turned off on Scryer's side: the worker is told it holds none.
+        let disabled = BTreeSet::from(["reader".to_string()]);
+        registry.announce_key_files(&leases, std::slice::from_ref(&file), &disabled, None);
+        assert_eq!(
+            streams[0].try_recv().unwrap(),
+            Push::KeyFiles { files: vec![] }
+        );
+        assert!(fetch("reader").is_err());
+        assert!(
+            registry
+                .held_key_files()
+                .iter()
+                .all(|(_, ids)| ids.is_empty())
+        );
+        assert!(registry.may_hold_key_files(1));
+    }
+
+    /// A worker handed key files that comes back reporting no drives can
+    /// no longer fetch them: its new connection withdraws the grant.
+    #[test]
+    fn a_worker_back_without_drives_loses_its_key_file_grant() {
+        use scryer_transcode_link::api::Route;
+        use scryer_transcode_link::keys::KeyFile;
+        use std::collections::BTreeSet;
+
+        let registry = Registry::default();
+        let leases = scryer_transcode_link::accept::Leases::default();
+        let now = Utc::now();
+        registry.remember("fp-reader", known("reader"));
+        let connect = |id, drives: bool| {
+            registry
+                .open(id, "fp-reader", Closer::default(), now)
+                .unwrap();
+            let (sender, pushes) = mpsc::channel(8);
+            registry.set_control(id, sender);
+            let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
+                menu_clips: false,
+                resume_reads: false,
+                hold_reads: false,
+                title_builds: None,
+                contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
+                readers: vec![],
+                drives: vec![],
+            });
+            registry.note_optical(id, false, optical);
+            pushes
+        };
+        let fetch = || {
+            leases.authorize(
+                "reader",
+                Route::KeyFile {
+                    id: "k1".into(),
+                    offset: 0,
+                    length: 4,
+                },
+            )
+        };
+        let first = connect(1, true);
+        let file = KeyFile::new("k1", b"synthetic key bytes");
+        registry.announce_key_files(&leases, std::slice::from_ref(&file), &BTreeSet::new(), None);
+        assert!(fetch().is_ok());
+        drop(first);
+        registry.close(1);
+
+        let mut second = connect(2, false);
+        assert!(!registry.may_hold_key_files(2));
+        registry.forget_key_files(&leases, 2);
+        assert!(fetch().is_err(), "the earlier grant is gone");
+        assert!(second.try_recv().is_err(), "nothing is pushed");
+        assert!(
+            registry
+                .held_key_files()
+                .iter()
+                .all(|(_, ids)| ids.is_empty())
+        );
+    }
+
+    const MAKEMKV_KEY: &str = "T-synthetic-fixture-key";
+
+    /// Connection `id` of `worker`, checked in with a MakeMKV reader that
+    /// says `registration`, and its control stream.
+    fn makemkv_worker(
+        registry: &Registry,
+        id: ConnectionId,
+        worker: &str,
+        registration: Option<Registration>,
+    ) -> mpsc::Receiver<Push> {
+        let fingerprint = format!("fp-{worker}");
+        registry.remember(&fingerprint, known(worker));
+        registry
+            .open(id, &fingerprint, Closer::default(), Utc::now())
+            .unwrap();
+        let (sender, pushes) = mpsc::channel(8);
+        registry.set_control(id, sender);
+        makemkv_says(registry, id, registration);
+        pushes
+    }
+
+    fn makemkv_says(registry: &Registry, id: ConnectionId, registration: Option<Registration>) {
+        use scryer_transcode_link::checkin::{OPTICAL_CONTRACT, Optical, Reader, ReaderMissing};
+        registry.note_optical(
+            id,
+            false,
+            Some(Optical {
+                menu_clips: false,
+                contract: OPTICAL_CONTRACT,
+                readers: vec![Reader {
+                    kind: ReaderKind::MakeMkv,
+                    version: None,
+                    ready: false,
+                    missing: ReaderMissing::Registration,
+                    registration,
+                    title_read: false,
+                }],
+                drives: vec![],
+                resume_reads: false,
+                hold_reads: false,
+                title_builds: None,
+            }),
+        );
+    }
+
+    fn offer(key: Option<&str>) -> MakeMkvKeyOffer {
+        MakeMkvKeyOffer {
+            key: key.map(|key| MakeMkvKey::parse(key).expect("a synthetic key")),
+            ..MakeMkvKeyOffer::default()
+        }
+    }
+
+    fn key_push(key: Option<&str>) -> Push {
+        Push::MakeMkvKey {
+            key: offer(key).key,
+        }
+    }
+
+    /// The key goes to a worker without one, once; a changed key goes
+    /// again, and a removed one is withdrawn, once.
+    #[test]
+    fn the_makemkv_key_is_handed_once_changed_and_withdrawn() {
+        let registry = Registry::default();
+        let mut pushes = makemkv_worker(&registry, 1, "reader", Some(Registration::None));
+        assert!(registry.takes_makemkv_key(1));
+
+        registry.announce_makemkv_key(&offer(None), Some(1));
+        assert!(pushes.try_recv().is_err(), "no key is kept");
+
+        registry.announce_makemkv_key(&offer(Some(MAKEMKV_KEY)), Some(1));
+        assert_eq!(pushes.try_recv().unwrap(), key_push(Some(MAKEMKV_KEY)));
+        // Its check-in answers the push; the next ones change nothing.
+        for said in [Registration::None, Registration::Core, Registration::Core] {
+            makemkv_says(&registry, 1, Some(said));
+            registry.announce_makemkv_key(&offer(Some(MAKEMKV_KEY)), Some(1));
+            assert!(pushes.try_recv().is_err(), "{said:?}");
+        }
+
+        let next = "T-synthetic-fixture-key-2";
+        registry.announce_makemkv_key(&offer(Some(next)), None);
+        assert_eq!(pushes.try_recv().unwrap(), key_push(Some(next)));
+
+        registry.announce_makemkv_key(&offer(None), None);
+        assert_eq!(pushes.try_recv().unwrap(), key_push(None));
+        for said in [Registration::Core, Registration::None] {
+            makemkv_says(&registry, 1, Some(said));
+            registry.announce_makemkv_key(&offer(None), Some(1));
+            assert!(pushes.try_recv().is_err(), "{said:?}");
+        }
+    }
+
+    /// A worker with its own key, one that takes none, one that reads no
+    /// discs and one Scryer reads no disc on are handed nothing.
+    #[test]
+    fn the_makemkv_key_goes_only_to_workers_that_take_it() {
+        let registry = Registry::default();
+        let mut own = makemkv_worker(&registry, 1, "own-key", Some(Registration::Worker));
+        let mut old = makemkv_worker(&registry, 2, "takes-none", None);
+        let mut plain = makemkv_worker(&registry, 3, "no-discs", Some(Registration::None));
+        registry.note_optical(3, false, None);
+        let mut off = makemkv_worker(&registry, 4, "turned-off", Some(Registration::None));
+        let mut takes = makemkv_worker(&registry, 5, "takes", Some(Registration::None));
+        for id in [1, 2, 3] {
+            assert!(!registry.takes_makemkv_key(id), "{id}");
+        }
+        let mut offered = offer(Some(MAKEMKV_KEY));
+        offered.disabled_workers.insert("turned-off".into());
+        registry.announce_makemkv_key(&offered, None);
+        for pushes in [&mut own, &mut old, &mut plain, &mut off] {
+            assert!(pushes.try_recv().is_err());
+        }
+        assert_eq!(takes.try_recv().unwrap(), key_push(Some(MAKEMKV_KEY)));
+
+        // Turned off after it was handed the key: withdrawn from it alone.
+        offered.disabled_workers.insert("takes".into());
+        registry.announce_makemkv_key(&offered, None);
+        assert_eq!(takes.try_recv().unwrap(), key_push(None));
+        assert!(off.try_recv().is_err());
+    }
+
+    /// A worker that links up again is handed the key again, or told to
+    /// drop the one an earlier connection left it.
+    #[test]
+    fn a_worker_back_is_told_of_the_makemkv_key_again() {
+        let registry = Registry::default();
+        let first = makemkv_worker(&registry, 1, "reader", Some(Registration::None));
+        registry.announce_makemkv_key(&offer(Some(MAKEMKV_KEY)), None);
+        drop(first);
+        registry.close(1);
+
+        let mut second = makemkv_worker(&registry, 2, "reader", Some(Registration::Core));
+        registry.announce_makemkv_key(&offer(Some(MAKEMKV_KEY)), Some(2));
+        assert_eq!(second.try_recv().unwrap(), key_push(Some(MAKEMKV_KEY)));
+        drop(second);
+        registry.close(2);
+
+        // The key was removed while it was away.
+        let mut third = makemkv_worker(&registry, 3, "reader", Some(Registration::Core));
+        registry.announce_makemkv_key(&offer(None), Some(3));
+        assert_eq!(third.try_recv().unwrap(), key_push(None));
+        registry.announce_makemkv_key(&offer(None), Some(3));
+        assert!(third.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_connection_does_not_print_the_makemkv_key() {
+        let key = MakeMkvKey::parse(MAKEMKV_KEY).unwrap();
+        let handed = HandedMakeMkvKey::Key(key.clone());
+        assert!(handed.is(&key));
+        let push = Push::MakeMkvKey { key: Some(key) };
+        assert!(!format!("{handed:?} {push:?}").contains(MAKEMKV_KEY));
     }
 }

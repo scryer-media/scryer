@@ -3703,9 +3703,9 @@ dependencies = [
 
 [[package]]
 name = "mediaprobe"
-version = "0.4.1"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5d008d6906e5866b866d499d3ceebb76d181ba1b85f5936d643351127ab4eb73"
+checksum = "10f2d4763348b5644ac80752ac696df9f3eef262911828449277b4d9c23234fe"
 dependencies = [
  "isolang",
  "mp4parse",
@@ -5872,6 +5872,7 @@ dependencies = [
  "scryer-runtime-info",
  "scryer-transcode-command",
  "scryer-transcode-link",
+ "scryer-transcode-menu",
  "scryer-transcode-run",
  "scryer-webauthn",
  "semver",
@@ -6426,6 +6427,7 @@ dependencies = [
  "scryer-domain",
  "scryer-interface-core",
  "scryer-interface-media",
+ "scryer-transcode-link",
  "serde_json",
 ]
 
@@ -6503,7 +6505,8 @@ dependencies = [
 
 [[package]]
 name = "scryer-matroska-join"
-version = "0.24.1"
+version = "0.2.4"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
 dependencies = [
  "blake3",
  "crc-turbo",
@@ -6562,6 +6565,15 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "wiremock",
+]
+
+[[package]]
+name = "scryer-optical-freemkv"
+version = "0.2.4"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -6673,7 +6685,7 @@ version = "0.24.1"
 [[package]]
 name = "scryer-transcode-command"
 version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb#c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
 dependencies = [
  "serde",
 ]
@@ -6681,7 +6693,7 @@ dependencies = [
 [[package]]
 name = "scryer-transcode-link"
 version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb#c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
 dependencies = [
  "aes-gcm",
  "blake3",
@@ -6700,9 +6712,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "scryer-transcode-menu"
+version = "0.2.4"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
+dependencies = [
+ "mediaprobe",
+ "png",
+ "serde",
+]
+
+[[package]]
+name = "scryer-transcode-optical"
+version = "0.2.4"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
+dependencies = [
+ "blake3",
+ "libc",
+ "mediaprobe",
+ "scryer-optical-freemkv",
+ "scryer-transcode-command",
+ "scryer-transcode-link",
+ "scryer-transcode-run",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "scryer-transcode-run"
 version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb#c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
 dependencies = [
  "anyhow",
  "crc-turbo",
@@ -6717,7 +6758,7 @@ dependencies = [
 [[package]]
 name = "scryer-transcode-worker"
 version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb#c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
 dependencies = [
  "anyhow",
  "blake3",
@@ -6726,8 +6767,11 @@ dependencies = [
  "h2",
  "http",
  "libc",
+ "mediaprobe",
+ "scryer-matroska-join",
  "scryer-transcode-command",
  "scryer-transcode-link",
+ "scryer-transcode-optical",
  "scryer-transcode-run",
  "serde",
  "serde_json",

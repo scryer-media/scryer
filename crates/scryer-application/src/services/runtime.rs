@@ -41,6 +41,9 @@ pub struct AppRuntimeEventState {
     pub indexers_changed_broadcast: broadcast::Sender<()>,
     pub provider_catalog_changed_broadcast: broadcast::Sender<Vec<ProviderCatalogFamily>>,
     pub settings_changed_broadcast: broadcast::Sender<Vec<String>>,
+    /// An optical import whose state changed, with who may see it. Lossy:
+    /// a receiver that lags reads the row again.
+    pub optical_import_changed_broadcast: broadcast::Sender<crate::optical::OpticalImportChanged>,
 }
 
 #[derive(Clone)]
@@ -2263,6 +2266,9 @@ struct ActiveImportStreamState {
     last_published_at: HashMap<String, std::time::Instant>,
     /// The job run of each import that runs as one, by import id.
     import_runs: HashMap<String, ImportRunLink>,
+    /// Imports closed without a run: every stream they start begins
+    /// cancelled, until the closing forgets them.
+    closed_imports: std::collections::HashSet<String>,
 }
 
 /// An import's job run, as its streams see it.
@@ -2354,10 +2360,11 @@ impl ActiveImportStreamTracker {
         };
         let mut state = self.state.lock().await;
         let mut stream = stream;
-        if state
-            .import_runs
-            .get(import_id)
-            .is_some_and(|link| link.cancel_requested)
+        if state.closed_imports.contains(import_id)
+            || state
+                .import_runs
+                .get(import_id)
+                .is_some_and(|link| link.cancel_requested)
         {
             // The import's run was cancelled: this stream stops at its
             // queued point, where a cancelled stream already stops.
@@ -2561,6 +2568,24 @@ impl ActiveImportStreamTracker {
         cancelled.len()
     }
 
+    /// Close an import that runs without a job run, as an optical import's
+    /// cancel does: its streams are cancelled as [`Self::cancel_import`]
+    /// cancels them, and every stream it starts until
+    /// [`Self::forget_closed_import`] begins cancelled.
+    pub(crate) async fn close_import(&self, import_id: &str) -> usize {
+        self.state
+            .lock()
+            .await
+            .closed_imports
+            .insert(import_id.to_string());
+        self.cancel_import(import_id).await
+    }
+
+    /// Forget a closed import once nothing of it can start a stream.
+    pub(crate) async fn forget_closed_import(&self, import_id: &str) {
+        self.state.lock().await.closed_imports.remove(import_id);
+    }
+
     /// The progress of the reporting stream's import run: bytes across all
     /// of the import's streams, in the phase of the stream that reported.
     fn run_progress(
@@ -2671,6 +2696,35 @@ pub struct AppRuntimeImportState {
     pub(crate) archive_extractions_in_flight:
         crate::import::archive_extraction::ArchiveExtractionsInFlight,
     pub(crate) archive_workspace_upkeep: crate::import::archive_extraction::ArchiveWorkspaceUpkeep,
+    /// The optical inspections a task of this process is running now, by id.
+    pub(crate) optical_inspections: Arc<std::sync::Mutex<HashSet<String>>>,
+    /// Ends the scan of an import's disc for MakeMKV's titles, by import.
+    pub(crate) optical_title_scans:
+        Arc<std::sync::Mutex<HashMap<String, tokio_util::sync::CancellationToken>>>,
+    /// The menu fetches this process runs, by import.
+    pub(crate) optical_menu_fetches: Arc<crate::optical::early_menu::MenuFetches>,
+    /// Held while a read's scratch space is checked and reserved.
+    pub(crate) optical_reservations: Arc<tokio::sync::Mutex<()>>,
+    /// Each optical import's lock over its titles.
+    pub(crate) optical_import_locks: Arc<crate::optical::ImportLocks>,
+    /// The operator's key files as workers are told of them, read once and
+    /// read again after each change; held while one is added or removed.
+    pub(crate) optical_key_files:
+        Arc<tokio::sync::Mutex<Option<Arc<Vec<scryer_transcode_link::keys::KeyFile>>>>>,
+    /// Held through one key file upload, from its count check to its row, so
+    /// uploads never stage more files than the count allows.
+    pub(crate) optical_key_file_upload: Arc<tokio::sync::Mutex<()>>,
+    /// Whether disc import is on and the workers Scryer reads no disc on,
+    /// as key file fetches check them: read once and read again after
+    /// each change of the optical settings; held while one is stored.
+    pub(crate) optical_key_access:
+        Arc<tokio::sync::Mutex<Option<Arc<crate::optical::settings::OpticalKeyAccess>>>>,
+    /// The operator's MakeMKV registration key as workers are handed it:
+    /// read once and read again after each change; held while one is stored.
+    pub(crate) optical_makemkv_key:
+        Arc<tokio::sync::Mutex<crate::optical::makemkv_key::KeptMakeMkvKey>>,
+    /// Optical previews waiting or running, and the menu drawing lock.
+    pub(crate) optical_previews: Arc<crate::optical::previews::OpticalPreviews>,
 }
 
 #[derive(Clone)]
@@ -3025,6 +3079,8 @@ impl AppRuntimeState {
         let (indexers_changed_tx, _) = broadcast::channel::<()>(16);
         let (provider_catalog_changed_tx, _) = broadcast::channel::<Vec<ProviderCatalogFamily>>(16);
         let (settings_changed_tx, _) = broadcast::channel::<Vec<String>>(16);
+        let (optical_import_changed_tx, _) =
+            broadcast::channel::<crate::optical::OpticalImportChanged>(64);
 
         Self {
             environment: AppRuntimeEnvironmentState::new(
@@ -3049,6 +3105,7 @@ impl AppRuntimeState {
                 indexers_changed_broadcast: indexers_changed_tx,
                 provider_catalog_changed_broadcast: provider_catalog_changed_tx,
                 settings_changed_broadcast: settings_changed_tx,
+                optical_import_changed_broadcast: optical_import_changed_tx,
             },
             catalog: AppRuntimeCatalogState {
                 quality_profile_reference_lock: Arc::new(tokio::sync::Mutex::new(())),
@@ -3134,6 +3191,16 @@ impl AppRuntimeState {
                 same_path_upgrade_guard_lock: Arc::new(tokio::sync::Mutex::new(())),
                 archive_extractions_in_flight: Default::default(),
                 archive_workspace_upkeep: Default::default(),
+                optical_inspections: Default::default(),
+                optical_title_scans: Default::default(),
+                optical_menu_fetches: Arc::default(),
+                optical_reservations: Default::default(),
+                optical_import_locks: Default::default(),
+                optical_key_files: Default::default(),
+                optical_key_file_upload: Default::default(),
+                optical_key_access: Default::default(),
+                optical_makemkv_key: Default::default(),
+                optical_previews: Default::default(),
             },
             library: AppRuntimeLibraryState {
                 library_scan_tracker: LibraryScanTracker::new(),

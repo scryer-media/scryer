@@ -178,6 +178,7 @@ pub fn live_status(status: &Status) -> WorkerLiveStatus {
         scratch_total_bytes: status.scratch.total_bytes,
         scratch_free_bytes: status.scratch.free_bytes,
         scratch_below_floor: status.scratch.below_floor,
+        scratch_kept_bytes: status.scratch.kept_bytes,
         scratch_write_test: match status.scratch.write_test {
             None => ScratchWriteTest::NotRun,
             Some(test) if test.failure.is_some() => ScratchWriteTest::Failed,
@@ -186,7 +187,7 @@ pub fn live_status(status: &Status) -> WorkerLiveStatus {
         health_problems: status
             .health
             .iter()
-            .map(|problem| problem.code.code().to_string())
+            .map(|problem| problem.code.clone())
             .collect(),
         parked_total: status.parked_total,
     }
@@ -280,6 +281,77 @@ pub fn log_batch(admitted: Admitted) -> WorkerLogBatch {
 /// which an SSH host's run uses too.
 pub use scryer_application::transcoding::jobs::pass_spec::pass_spec;
 
+/// The pass of a disc read's run: its readers in order and its stream
+/// files, or the chosen titles alone, in the order their uploads are
+/// numbered.
+pub fn disc_read_spec(
+    start: &scryer_application::transcoding::jobs::OpticalReadStart,
+) -> scryer_transcode_command::PassSpec {
+    use scryer_application::optical::OpticalReaderKind;
+    use scryer_transcode_command::{DiscFile, DiscRead, PassKind, PassSpec, ReaderKind, TitleRead};
+    let titles = !start.titles.is_empty();
+    PassSpec {
+        kind: if titles {
+            PassKind::DiscTitleRead
+        } else {
+            PassKind::DiscRead
+        },
+        source: None,
+        video: None,
+        tracks: vec![],
+        attachments: false,
+        covers: false,
+        threads: None,
+        audio_arguments: vec![],
+        length_us: None,
+        compare: None,
+        disc_read: (!titles).then(|| DiscRead {
+            readers: start
+                .readers
+                .iter()
+                .map(|reader| match reader {
+                    OpticalReaderKind::FreeMkv => ReaderKind::FreeMkv,
+                    OpticalReaderKind::MakeMkv => ReaderKind::MakeMkv,
+                })
+                .collect(),
+            files: start
+                .files
+                .iter()
+                .map(|file| DiscFile {
+                    path: file.path.clone(),
+                    length: file.length,
+                })
+                .collect(),
+        }),
+        stills: None,
+        preview_clip: None,
+        menu_text: None,
+        title_read: titles.then(|| TitleRead {
+            titles: start.titles.clone(),
+        }),
+    }
+}
+
+/// How a title of a title read ended, `None` when its file arrived.
+pub(crate) fn title_reason(
+    result: &scryer_transcode_link::titles::TitleResult,
+) -> Option<scryer_application::optical::OpticalTitleReason> {
+    use scryer_application::optical::OpticalTitleReason as Reason;
+    use scryer_transcode_link::titles::TitleOutcome;
+    Some(match result.outcome {
+        TitleOutcome::Done => return None,
+        TitleOutcome::NotMapped => result.unmapped.map_or(
+            Reason::NotMapped,
+            scryer_application::optical::unmapped_reason,
+        ),
+        TitleOutcome::TooLarge => Reason::TooLarge,
+        TitleOutcome::ReadError => Reason::ReadError,
+        TitleOutcome::HashMismatch => Reason::HashMismatch,
+        TitleOutcome::Failed | TitleOutcome::Unknown => Reason::Failed,
+        TitleOutcome::Skipped => Reason::Skipped,
+    })
+}
+
 /// Where a worker's ffmpeg came from, as the application names it.
 pub(crate) fn ffmpeg_source(source: checkin::FfmpegSource) -> FfmpegSource {
     match source {
@@ -288,6 +360,67 @@ pub(crate) fn ffmpeg_source(source: checkin::FfmpegSource) -> FfmpegSource {
         checkin::FfmpegSource::Path => FfmpegSource::Path,
         checkin::FfmpegSource::Jellyfin => FfmpegSource::Jellyfin,
         checkin::FfmpegSource::Unknown => FfmpegSource::Unknown,
+    }
+}
+
+/// Why a worker did not eject a disc, `None` when it gave no reason, as
+/// Scryer keeps it. A code this build does not know is an eject
+/// that failed for no named reason.
+pub(crate) fn eject_code(
+    reason: Option<&scryer_transcode_link::messages::EjectReason>,
+) -> scryer_application::optical::OpticalEjectCode {
+    use scryer_application::optical::OpticalEjectCode as Code;
+    use scryer_transcode_link::messages::{EjectReason, EjectRefusal};
+    let refusal = match reason {
+        Some(EjectReason::Refused(refusal)) => Some(*refusal),
+        Some(EjectReason::Unknown(_)) | None => None,
+    };
+    match refusal {
+        Some(EjectRefusal::Disabled) => Code::Disabled,
+        Some(EjectRefusal::DriveNotFound) => Code::DriveNotFound,
+        Some(EjectRefusal::DriveBusy) => Code::DriveBusy,
+        Some(EjectRefusal::DrivePermissionDenied) => Code::DrivePermissionDenied,
+        Some(EjectRefusal::DiscChanged) => Code::DiscChanged,
+        Some(EjectRefusal::DiscRemoved) => Code::DiscRemoved,
+        Some(EjectRefusal::DiscUnreadable) => Code::DiscUnreadable,
+        None => Code::Failed,
+    }
+}
+
+#[cfg(test)]
+mod eject_tests {
+    use scryer_application::optical::OpticalEjectCode;
+    use scryer_transcode_link::messages::{EjectReason, EjectRefusal};
+
+    /// Every refusal the worker sends keeps its wire code; one this build
+    /// does not know, or none, is a plain failure.
+    #[test]
+    fn a_workers_eject_refusal_keeps_its_code() {
+        for refusal in EjectRefusal::ALL {
+            let kept = super::eject_code(Some(&EjectReason::Refused(*refusal)));
+            assert_eq!(kept.as_str(), refusal.code());
+            assert_eq!(OpticalEjectCode::parse(kept.as_str()), Some(kept));
+        }
+        for unknown in [None, Some(EjectReason::Unknown("OPTICAL_LATER".into()))] {
+            assert_eq!(
+                super::eject_code(unknown.as_ref()),
+                OpticalEjectCode::Failed
+            );
+        }
+    }
+}
+
+/// What a worker says of its disc reader, as Scryer keeps it; `None` for a
+/// phase this Scryer does not know, which is as if it had said none.
+pub(crate) fn reader_phase(
+    phase: scryer_transcode_link::messages::ReaderPhase,
+) -> Option<scryer_application::optical::OpticalReaderPhase> {
+    use scryer_application::optical::OpticalReaderPhase;
+    use scryer_transcode_link::messages::ReaderPhase;
+    match phase {
+        ReaderPhase::Reading => Some(OpticalReaderPhase::Reading),
+        ReaderPhase::Finished => Some(OpticalReaderPhase::Finished),
+        ReaderPhase::Unknown => None,
     }
 }
 
@@ -321,5 +454,33 @@ mod tests {
         ]);
         assert_eq!(proven, ["hevc_qsv"]);
         assert!(super::proven_quality(&[]).is_empty());
+    }
+
+    /// The worker's word stands beside any count of bytes; a worker that
+    /// says none, or what this Scryer does not know, goes by its bytes.
+    #[test]
+    fn a_readers_phase_is_the_workers_word_or_else_its_bytes() {
+        use scryer_application::optical::{OpticalReaderPhase, OpticalReaderProgress};
+        use scryer_transcode_link::messages::ReaderPhase;
+        for (read, said, kept) in [
+            (
+                97,
+                Some(ReaderPhase::Finished),
+                OpticalReaderPhase::Finished,
+            ),
+            (100, Some(ReaderPhase::Reading), OpticalReaderPhase::Reading),
+            (97, None, OpticalReaderPhase::Reading),
+            (100, None, OpticalReaderPhase::Finished),
+            (97, Some(ReaderPhase::Unknown), OpticalReaderPhase::Reading),
+            (
+                100,
+                Some(ReaderPhase::Unknown),
+                OpticalReaderPhase::Finished,
+            ),
+        ] {
+            let progress =
+                OpticalReaderProgress::new(read, 100, said.and_then(super::reader_phase));
+            assert_eq!(progress.phase, kept, "{read} {said:?}");
+        }
     }
 }

@@ -3012,7 +3012,7 @@ async fn import_movie_download(
                 release_title: &prepared.parsed.raw_title,
                 source_title: source_title.as_deref(),
                 source_video: &source_video,
-                dest_path: &dest_path,
+                dest_path: &PathBuf::from(&existing_file.file_path),
                 source_size,
                 quality: prepared.parsed.quality.clone(),
                 episode_ids: &[],

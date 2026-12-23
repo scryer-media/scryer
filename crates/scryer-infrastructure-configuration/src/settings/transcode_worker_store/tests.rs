@@ -19,6 +19,7 @@ async fn store() -> (TranscodeWorkerStore, sqlx::SqlitePool) {
         crate::release_migration::section("transcode_worker_parked_jobs"),
         crate::release_migration::section("transcode_worker_capabilities"),
         crate::release_migration::section("transcode_executors"),
+        include_str!("../../../../scryer/src/db/migrations/0433_transcode_worker_schedules.sql"),
     ]
     .into_iter()
     // Comment lines go first: their prose may hold a semicolon.

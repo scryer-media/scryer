@@ -7,8 +7,10 @@ edition.workspace = true
 scryer-codec = { path = "../scryer-codec" }
 async-graphql = { workspace = true }
 chrono = { workspace = true }
-scryer-application = { path = "../scryer-application" }
+# Disc inspection reads navigation files with media analysis.
+scryer-application = { path = "../scryer-application", features = ["runtime-media-analysis"] }
 scryer-domain = { path = "../scryer-domain" }
 scryer-interface-core = { path = "../scryer-interface-core" }
 scryer-interface-media = { path = "../scryer-interface-media" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5ec69782de2760d62d0b6a6e4f5265f7bee18511" }
 serde_json = { workspace = true }

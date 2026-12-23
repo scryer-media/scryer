@@ -4,6 +4,7 @@ import {
   graphQlErrorExtension,
   userFacingGraphQlErrorMessage,
 } from "../graphql/error-message.ts";
+import { OPTICAL_REFUSAL_KEYS } from "./optical-error-message.ts";
 import {
   transcodeErrorMessage,
   transcodeJobReasonMessage,
@@ -649,6 +650,7 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   PASS_SCRATCH_LOW: "transcoding.job.reason.passEnd.scratchLow",
   PASS_WORKER_PANICKED: "transcoding.job.reason.passEnd.workerPanicked",
   PASS_STOP_TIMED_OUT: "transcoding.job.reason.passEnd.stopTimedOut",
+  PASS_FIELD_SCAN_TIMED_OUT: "transcoding.job.reason.passEnd.fieldScanTimedOut",
   TRANSCODE_JOB_PASS_REFUSED: "transcoding.job.reason.passRefused",
   TRANSCODE_JOB_WORKER_REFUSED: "transcoding.job.reason.workerRefused",
   TRANSCODE_JOB_SOURCE_SIZE_OUT_OF_RANGE:
@@ -694,6 +696,16 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_WAITING_IN_QUEUE: "transcoding.job.reason.waitingInQueue",
   TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN:
     "transcoding.job.reason.waitingForWorkerReturn",
+  TRANSCODE_JOB_WAITING_FOR_DISC: "transcoding.job.reason.waitingForDisc",
+  TRANSCODE_JOB_WAITING_FOR_DISC_COPY_WORKER:
+    "transcoding.job.reason.waitingForDiscCopyWorker",
+  TRANSCODE_JOB_WAITING_FOR_WORKER_SCRATCH:
+    "transcoding.job.reason.waitingForWorkerScratch",
+  TRANSCODE_JOB_DISC_TITLE_CHANGED: "transcoding.job.reason.discTitleChanged",
+  TRANSCODE_JOB_DISC_COPY_GONE: "transcoding.job.reason.discCopyGone",
+  TRANSCODE_JOB_DISC_COPY_DAMAGED: "transcoding.job.reason.discCopyDamaged",
+  TRANSCODE_JOB_WAITING_TO_READ_AGAIN:
+    "transcoding.job.reason.waitingToReadAgain",
   TRANSCODE_JOB_NOT_WORTH_ENCODING: "transcoding.job.reason.notWorthEncoding",
   TRANSCODE_JOB_OUTPUT_REJECTED: "transcoding.job.reason.outputRejected",
   TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH:
@@ -721,6 +733,10 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_DISC_APPEND_FAILED: "transcoding.job.reason.discAppendFailed",
   TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED:
     "transcoding.job.reason.discDolbyVisionNotCarried",
+  TRANSCODE_JOB_DISC_VIDEO_NOT_CARRIED:
+    "transcoding.job.reason.discVideoNotCarried",
+  TRANSCODE_JOB_DISC_AUDIO_NOT_CARRIED:
+    "transcoding.job.reason.discAudioNotCarried",
   TRANSCODE_JOB_DOLBY_VISION_SOURCE_UNSUPPORTED:
     "transcoding.job.reason.dolbyVisionSourceUnsupported",
   TRANSCODE_JOB_DOLBY_VISION_SETTING_UNSUPPORTED:
@@ -732,6 +748,9 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
     "transcoding.job.reason.tonemapSourceUnknown",
   TRANSCODE_JOB_DOLBY_VISION_NEEDS_MASTERING_DISPLAY:
     "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay",
+  TRANSCODE_JOB_INPUT_SEEK_FAILED: "transcoding.job.reason.inputSeekFailed",
+  TRANSCODE_JOB_INPUT_SEEK_LANDED_LATE:
+    "transcoding.job.reason.inputSeekLandedLate",
   TRANSCODE_JOB_NOT_FOUND: "transcoding.job.reason.notFound",
   TRANSCODE_JOB_MEDIA_FILE_NOT_FOUND:
     "transcoding.job.reason.mediaFileNotFound",
@@ -814,8 +833,22 @@ export function jobRunOutcomeKey(reason: string | null): string | null {
     keyFor(JOB_RUN_OUTCOME_KEYS, reason) ??
     keyFor(IMAGE_JOB_REASON_KEYS, reason) ??
     keyFor(SUBTITLE_OCR_JOB_REASON_KEYS, reason) ??
-    keyFor(TRANSCODE_JOB_REASON_KEYS, reason)
+    keyFor(TRANSCODE_JOB_REASON_KEYS, reason) ??
+    keyFor(OPTICAL_REFUSAL_KEYS, reason)
   );
+}
+
+/**
+ * The worker's own words on a disc read that failed, kept with the run's
+ * reason: shown as they are, and only when this client cannot name the
+ * reason. Null otherwise, and when it said nothing.
+ */
+export function jobRunWorkerSaid(
+  run: Pick<ActivityJobRun, "outcomeReason" | "outcomeFacts">,
+): string | null {
+  if (jobRunOutcomeKey(run.outcomeReason) !== null) return null;
+  const said = run.outcomeFacts.find((fact) => fact.key === "workerSaid");
+  return said?.values?.[0] || null;
 }
 
 /**

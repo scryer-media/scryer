@@ -27,6 +27,13 @@ import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { useFolderBrowserHistory } from "@/lib/hooks/use-folder-browser-history";
+import {
+  FOLDER_BROWSER_START,
+  folderPathSegments,
+  isDriveList,
+  isNoSuchFolderError,
+  parentFolderPath,
+} from "@/lib/utils/folder-browser-path";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
@@ -103,21 +110,36 @@ export function FolderBrowserDialog({
   }, []);
 
   const browse = useCallback(
-    async (path: string) => {
+    async (path: string, orStart = false) => {
       const nextPath = path.trim() || "/";
       const request = ++browseRequest.current;
       closeNewFolder();
       setCurrentPath(nextPath);
       setLoading(true);
       setError(null);
-      const { data, error: gqlError } = await client
-        .query(browsePathQuery, {
-          path: nextPath,
-          includeFiles: canSelectFiles,
-        })
-        .toPromise();
+      const list = (folder: string) =>
+        client
+          .query(browsePathQuery, {
+            path: folder,
+            includeFiles: canSelectFiles,
+          })
+          .toPromise();
+      let shownPath = nextPath;
+      let { data, error: gqlError } = await list(nextPath);
       if (request !== browseRequest.current) {
         return;
+      }
+      if (
+        orStart &&
+        nextPath !== FOLDER_BROWSER_START &&
+        isNoSuchFolderError(gqlError)
+      ) {
+        shownPath = FOLDER_BROWSER_START;
+        setCurrentPath(shownPath);
+        ({ data, error: gqlError } = await list(shownPath));
+        if (request !== browseRequest.current) {
+          return;
+        }
       }
       setLoading(false);
       if (gqlError) {
@@ -129,14 +151,16 @@ export function FolderBrowserDialog({
         return;
       }
       setEntries(data?.browsePath ?? []);
-      setBrowsedPath(nextPath);
+      setBrowsedPath(shownPath);
     },
     [canSelectFiles, client, closeNewFolder, t],
   );
 
   useEffect(() => {
     if (open) {
-      browse(initialPath || "/");
+      // The folder a setting holds may not exist on this machine: start where
+      // there is something to choose from.
+      browse(initialPath || FOLDER_BROWSER_START, true);
     } else {
       closeNewFolder();
     }
@@ -170,11 +194,13 @@ export function FolderBrowserDialog({
     row.scrollLeft = row.scrollWidth;
   }, [open, currentPath]);
 
-  const parentPath =
-    currentPath === "/" ? null : currentPath.replace(/\/[^/]+\/?$/, "") || "/";
-
-  const pathSegments = currentPath.split("/").filter(Boolean);
-  const canSelect = !loading && error === null && browsedPath === currentPath;
+  const parentPath = parentFolderPath(currentPath);
+  const pathSegments = folderPathSegments(currentPath);
+  const canSelect =
+    !loading &&
+    error === null &&
+    browsedPath === currentPath &&
+    !isDriveList(currentPath, entries);
 
   const createFolder = async () => {
     if (newFolderName === null || creatingFolder || browsedPath === null) {
@@ -285,8 +311,7 @@ export function FolderBrowserDialog({
               >
                 /
               </button>
-              {pathSegments.map((segment, i) => {
-                const segPath = "/" + pathSegments.slice(0, i + 1).join("/");
+              {pathSegments.map(({ label: segment, path: segPath }, i) => {
                 const isLast = i === pathSegments.length - 1;
                 return (
                   <span

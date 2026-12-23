@@ -187,11 +187,11 @@ pub struct AppConfigServices {
     /// Free bytes the transcode scratch keeps beyond what a job writes
     /// next; below it the job waits.
     pub(crate) transcode_scratch_floor: u64,
-    /// Scryer's own executable, started in the transcode worker mode for
-    /// "Transcode on this machine"; `None` where there is none to start.
-    pub(crate) transcode_worker_executable: Option<PathBuf>,
     /// The managed ffmpeg the local executor runs.
-    pub(crate) managed_ffmpeg: Arc<dyn crate::transcoding::local_ffmpeg::ManagedFfmpeg>,
+    pub(crate) managed_ffmpeg: Arc<dyn crate::transcoding::local_ffmpeg::ManagedBinary>,
+    /// The managed transcode worker Scryer starts for "Transcode on this
+    /// machine".
+    pub(crate) managed_worker: Arc<dyn crate::transcoding::local_ffmpeg::ManagedBinary>,
     /// The tier this host runs as, in place of the machine's: it sizes the
     /// artwork run and decides whether this host transcodes on its own
     /// hardware. `None` reads the machine.
@@ -202,6 +202,9 @@ pub struct AppConfigServices {
     pub(crate) backup_dir: PathBuf,
     /// Root directory inline scripts are materialized under.
     pub(crate) scripts_dir: PathBuf,
+    /// The folder the operator's own disc key files are kept in, each under
+    /// a name Scryer builds.
+    pub(crate) optical_keys_dir: PathBuf,
     pub(crate) smg_registration_secret: Option<String>,
     pub(crate) smg_gateway_url: Option<String>,
 }
@@ -551,15 +554,18 @@ impl AppServices {
                 ),
                 transcode_scratch: None,
                 transcode_scratch_floor: crate::transcoding::jobs::SCRATCH_FREE_FLOOR,
-                transcode_worker_executable: None,
                 managed_ffmpeg: Arc::new(
-                    crate::transcoding::local_ffmpeg::InMemoryManagedFfmpeg::default(),
+                    crate::transcoding::local_ffmpeg::InMemoryManagedBinary::default(),
+                ),
+                managed_worker: Arc::new(
+                    crate::transcoding::local_ffmpeg::InMemoryManagedBinary::default(),
                 ),
                 host_tier: None,
                 system_info: Arc::new(NullSystemInfoProvider),
                 plugin_http_trust_runtime: RuntimeFeature::Disabled,
                 logical_backup_exporter: Arc::new(NullLogicalBackupExporter),
                 scripts_dir: default_scripts_dir(&backup_dir),
+                optical_keys_dir: default_data_subdir(&backup_dir, "optical-keys"),
                 backup_dir,
                 smg_registration_secret: None,
                 smg_gateway_url: None,
@@ -596,8 +602,13 @@ impl AppServices {
 /// Scripts live beside backups under the data directory unless the assembly
 /// names another directory.
 fn default_scripts_dir(backup_dir: &std::path::Path) -> PathBuf {
+    default_data_subdir(backup_dir, "scripts")
+}
+
+/// A folder beside backups under the data directory.
+fn default_data_subdir(backup_dir: &std::path::Path, name: &str) -> PathBuf {
     backup_dir
         .parent()
-        .map(|data_dir| data_dir.join("scripts"))
-        .unwrap_or_else(|| backup_dir.join("scripts"))
+        .map(|data_dir| data_dir.join(name))
+        .unwrap_or_else(|| backup_dir.join(name))
 }

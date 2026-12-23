@@ -7,6 +7,9 @@ use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::Long;
 
 use crate::transcode_worker_capabilities::TranscodeWorkerCapabilitiesPayload;
+use crate::transcode_worker_schedules::{
+    TranscodeWorkerScheduleInput, TranscodeWorkerSchedulePayload,
+};
 
 /// A worker's state, from what Scryer has stored about it.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -227,7 +230,11 @@ impl From<domain::WorkerCheckIn> for TranscodeWorkerCheckInPayload {
             encoders_offered: value.ffmpeg.encoders,
             hardware_encoders_passed: value.hardware_encoders_passed,
             hardware_only: value.hardware_only,
-            health_problems: value.health_problems,
+            health_problems: value
+                .health_problems
+                .iter()
+                .map(|problem| problem.code().to_string())
+                .collect(),
             parked_total: Long(i64::try_from(value.parked_total).unwrap_or(i64::MAX)),
         }
     }
@@ -249,7 +256,7 @@ pub struct TranscodeWorkerProblemPayload {
 impl From<domain::WorkerProblem> for TranscodeWorkerProblemPayload {
     fn from(value: domain::WorkerProblem) -> Self {
         Self {
-            code: value.code.to_string(),
+            code: value.code.code().to_string(),
             ffmpeg_release: value.ffmpeg_release.map(|release| release.to_string()),
             minimum_ffmpeg_release: value.minimum_ffmpeg_release.to_string(),
         }
@@ -278,6 +285,10 @@ pub struct TranscodeWorkerPayload {
     last_seen_at: Option<chrono::DateTime<chrono::Utc>>,
     /// Whether it is connected to Scryer now.
     connected: bool,
+    /// Bytes of disc reads it keeps in its scratch folder, so that a read
+    /// started again does not begin from nothing. They make way for a job
+    /// that needs the room. 0 while it is not connected.
+    scratch_kept_bytes: Long,
     /// The version it reported.
     worker_version: Option<String>,
     /// The link protocol version it reported.
@@ -318,6 +329,11 @@ pub struct TranscodeWorkerPayload {
 
 #[ComplexObject]
 impl TranscodeWorkerPayload {
+    /// When it may run jobs, and whether it may now.
+    async fn schedule(&self, ctx: &Context<'_>) -> GqlResult<TranscodeWorkerSchedulePayload> {
+        TranscodeWorkerSchedulePayload::load(ctx, self.id.to_string()).await
+    }
+
     /// What its ffmpeg and hardware can do, as it reported at its last
     /// check-in: codecs, formats, filters, the ffmpeg build, GPUs and every
     /// hardware probe. Null before its first check-in that carried them.
@@ -355,6 +371,7 @@ impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
             revoked_at: worker.revoked_at,
             last_seen_at: worker.last_heartbeat_at,
             connected: value.connected,
+            scratch_kept_bytes: long(Some(value.scratch_kept_bytes)).unwrap_or(Long(0)),
             worker_version: worker.worker_version,
             protocol_version: worker.protocol_version.map(Long),
             busy: worker.current_run_id.is_some(),
@@ -635,6 +652,29 @@ impl TranscodeWorkerMutations {
             .await
             .map(Into::into)
             .map_err(to_gql_error)
+    }
+
+    /// Set when a transcode worker may run jobs: on the instance's schedule,
+    /// in its own weekly windows, or at any time. A pass running when its
+    /// worker's window ends is paused, and the job goes on when a worker that
+    /// can run it is allowed to. Disc reads keep to no schedule. Takes the
+    /// permission that changing the worker takes.
+    async fn set_transcode_worker_schedule(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The worker, by the `workerId` of its schedule.")] worker_id: ID,
+        #[graphql(desc = "The schedule to give it.")] schedule: TranscodeWorkerScheduleInput,
+    ) -> GqlResult<TranscodeWorkerSchedulePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let state = app
+            .set_transcode_worker_schedule(&actor, worker_id.as_str(), schedule.into())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(TranscodeWorkerSchedulePayload::new(
+            worker_id.to_string(),
+            state,
+        ))
     }
 
     /// Release a job a transcode worker parked: it no longer counts against

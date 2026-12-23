@@ -664,25 +664,35 @@ const uk: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "Власника ключа API більше не існує.",
   "error.reason.API_KEY_VALUE_INVALID": "Недійсний ключ API.",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "Ключу API можна надати лише дозволи, які маєте ви.",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "Ключ API не може керувати користувачами чи дозволами.",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "Бібліотека, вибрана для цього ключа API, не існує.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "Ключу API можна надати лише дозволи, які маєте ви.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "Ключ API не може керувати користувачами чи дозволами.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "Бібліотека, вибрана для цього ключа API, не існує.",
   "error.reason.API_KEY_NOT_FOUND": "У вас немає активного ключа API з цим ID.",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "Цьому ключу API не надано дозволу на цю дію.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Цьому ключу API не надано дозволу на цю дію.",
   "apiKeys.permissions.selectEverything": "Вибрати все доступне",
-  "apiKeys.permissions.description": "Ключ може робити лише те, що йому надано тут і що можете робити ви самі. Ключ ніколи не може керувати користувачами чи дозволами.",
+  "apiKeys.permissions.description":
+    "Ключ може робити лише те, що йому надано тут і що можете робити ви самі. Ключ ніколи не може керувати користувачами чи дозволами.",
   "apiKeys.permissions.mcpAccess": "Дозволити MCP",
-  "apiKeys.permissions.mcpAccessDescription": "Дозволяє ШІ-помічникам використовувати цей ключ через MCP-кінцеву точку Scryer.",
-  "apiKeys.permissions.chooseSome": "Виберіть принаймні один дозвіл для цього ключа API.",
-  "apiKeys.permissions.unableToSave": "Не вдалося зберегти доступ цього ключа API.",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Дозволяє ШІ-помічникам використовувати цей ключ через MCP-кінцеву точку Scryer.",
+  "apiKeys.permissions.chooseSome":
+    "Виберіть принаймні один дозвіл для цього ключа API.",
+  "apiKeys.permissions.unableToSave":
+    "Не вдалося зберегти доступ цього ключа API.",
   "apiKeys.permissions.fullAccess": "Повний доступ",
   "apiKeys.permissions.limited": "Обмежений",
   "apiKeys.permissions.mcp": "MCP",
   "apiKeys.permissions.editAccess": "Змінити доступ",
   "apiKeys.permissions.editTitle": "Доступ ключа API",
-  "apiKeys.permissions.editDescription": "Виберіть, що може робити «{{label}}».",
+  "apiKeys.permissions.editDescription":
+    "Виберіть, що може робити «{{label}}».",
   "apiKeys.permissions.limitKey": "Обмежити цей ключ вибраними дозволами",
-  "apiKeys.permissions.limitKeyDescription": "Обмеженому ключу не можна знову надати повний доступ.",
+  "apiKeys.permissions.limitKeyDescription":
+    "Обмеженому ключу не можна знову надати повний доступ.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "Повідомлення про оновлення застосунку недоступне.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -4949,6 +4959,26 @@ const uk: LocaleDictionary = {
     "Не вдалося зберегти налаштування довірених проксі.",
   "mediaInfo.discIntactImport":
     "Образ диска імпортується як один файл. Для епізодів явно зіставте кожен авторський заголовок.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Що відтворює цей тайтл, вирішують команди диска, тому його вміст невідомий.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Частини цього тайтлу пов'язані не в тому порядку, у якому їх перелічує диск, тому порядок відтворення невідомий.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Цей тайтл повертається до частини, яку вже залишив, тому порядок відтворення невідомий.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Остання частина цього тайтлу веде назад у нього ж, тому він не має чіткого кінця.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Цей тайтл має кілька частин і кілька ракурсів камери, тому порядок відтворення невідомий.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Частини цього тайтлу мають різні доріжки або кольори субтитрів, тому їх не можна прочитати як один тайтл.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Цей тайтл зупиняється на нерухомому зображенні або відтворюється не по порядку.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Команди диска можуть змінити те, що відтворює цей тайтл.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Ракурси камери цього тайтлу чергуються, тому їх не можна розрізнити.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Частина цього тайтлу зупиняється на нерухомому зображенні або виконує команду диска.",
   "mediaInfo.discReviewRequired": "Аналіз диска потребує перегляду",
   "mediaInfo.discImportMovie": "Імпортувати фільм",
   "mediaInfo.discSkip": "Пропустити (не призначено)",
@@ -4960,8 +4990,10 @@ const uk: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Автоматичний імпорт затримує цей диск: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Автоматичний вибір",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} із {{count}} тайтлів диска достатньо довгі, щоб бути фільмом; решту не показано.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} із {{total}} тайтлів диска достатньо довгі, щоб бути фільмом; решту не показано.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} із {{total}} тайтлів диска достатньо довгий, щоб бути фільмом; решту не показано.",
   "mediaInfo.discFolderTitleFacts":
     "Розділи {{chapters}} · Кліпи {{clips}} · Ракурси {{angles}}",
   "mediaInfo.discFolderAudio": "Аудіо: {{tracks}}",
@@ -5214,6 +5246,21 @@ const uk: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Наступні 72 години",
   "dashboard.recycleBinDueNow": "Зараз",
   "dashboard.recycleBinDueIn": "Через {{hours}} год",
+  "dashboard.panel.transcodingDescription":
+    "Файли, що перекодовуються, скільки очікує або завершилося помилкою та скільки обробників у мережі.",
+  "dashboard.transcodingEmpty": "Нічого не перекодовується й не очікує.",
+  "dashboard.transcodingOff": "Перекодування вимкнено.",
+  "dashboard.transcodingWorkers": "Обробники в мережі: {{online}} з {{total}}",
+  "dashboard.moreRows": "І ще {{count}}",
+  "dashboard.discReading": "Читання дисків",
+  "dashboard.panel.discReadingDescription":
+    "Диски, які читаються та імпортуються, ті, що потребують вашої уваги, і диски, що очікують перевірки.",
+  "dashboard.discReadingEmpty": "Жоден диск не читається й не імпортується.",
+  "dashboard.discReadingMore":
+    "Інші імпорти показано в розділі «Оптичні диски».",
+  "dashboard.discReadingWaiting": "Очікує перевірки",
+  "dashboard.discReadingStart": "Почати імпорт",
+  "dashboard.discReadingInsert": "Поверніть диск у привід",
   "dashboard.lifecycleUpcoming": "Найближчі дії життєвого циклу",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Дії, які невдовзі виконають увімкнені правила життєвого циклу, від найближчих. Додайте блок кілька разів, щоб стежити за різними діями.",
@@ -7595,12 +7642,14 @@ const uk: LocaleDictionary = {
     "Очікування вільного місця в тимчасовій папці транскодування Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Кодування постійно не вдавалося: ffmpeg не зупинився на команду. Обробник не візьме інше кодування, доки процес не завершиться.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Кодування раз у раз завершувалося помилкою: вибірка кадрів джерела, яка показує, чи вони черезрядкові, не завершилася вчасно.",
   "transcoding.job.reason.sourceInterlaced":
-    "Відео джерела черезрядкове, а транскодування поки не виконує деінтерлейсинг, тож завдання не запущено.",
+    "Відео джерела черезрядкове. Кодування з профілем «Експертний» або джерела невідомої тривалості не виконує деінтерлейсинг, тож завдання не запущено.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Відео джерела черезрядкове ({{order}}), а транскодування поки не виконує деінтерлейсинг, тож завдання не запущено.",
+    "Відео джерела черезрядкове ({{order}}). Кодування з профілем «Експертний» або джерела невідомої тривалості не виконує деінтерлейсинг, тож завдання не запущено.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Відео джерела черезрядкове: {{interlaced}} із {{pictures}} прочитаних кадрів черезрядкові. Транскодування поки не виконує деінтерлейсинг, тож завдання не запущено.",
+    "Відео джерела черезрядкове: {{interlaced}} із {{pictures}} прочитаних кадрів черезрядкові. Кодування з профілем «Експертний» або джерела невідомої тривалості не виконує деінтерлейсинг, тож завдання не запущено.",
   "transcoding.job.reason.sourceScanUnknown":
     "Аналіз не прочитав кадри відео джерела, тож не може визначити, чи вони черезрядкові. Повторний аналіз файлу це вирішить.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -7624,7 +7673,7 @@ const uk: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Транскодування не може прочитати контейнер цього файлу.",
   "transcoding.job.reason.nothingToChange":
-    "Це профіль Remux, який копіює лише диски Blu-ray. Медіафайл він залишає без змін.",
+    "Це профіль Remux, який копіює лише диски Blu-ray і DVD. Медіафайл він залишає без змін.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Експертні аргументи відео не вказують кодувальник, який запускає перекодування. Вкажіть кодувальник AV1 або HEVC через -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -7703,6 +7752,14 @@ const uk: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Очікування попередніх завдань.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Очікування повторного підключення свого обробника.",
+  "transcoding.job.reason.waitingForDisc":
+    "Очікує, поки диск знову вставлять у привід.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Очікує на обробника, який має копію його диска.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Очікує на вільне місце на обробнику, який має копію його диска.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Очікує повторного читання диска після невдалої спроби.",
   "transcoding.job.reason.notWorthEncoding":
     "Транскодований файл не менший за оригінал, тож його не додано до бібліотеки.",
   "transcoding.job.reason.outputRejected":
@@ -7761,10 +7818,20 @@ const uk: LocaleDictionary = {
     "Частина фільму з диска не має тих самих доріжок, що й решта, тому файл фільму не створено. Диск залишено без змін.",
   "transcoding.job.reason.discSourceChanged":
     "Відеофайли диска змінилися після того, як завдання поставили в чергу, тому файл фільму не створено. Імпорт затримано для перевірки.",
+  "transcoding.job.reason.discCopyGone":
+    "Обробник більше не має копії диска, тому файл не створено. Прочитайте диск ще раз.",
+  "transcoding.job.reason.discTitleChanged":
+    "Файл заголовка на обробнику змінився під час перекодування, тому файл не створено. Повторіть імпорт.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Копію диска на обробнику пошкоджено, тому файл не створено. Прочитайте диск ще раз.",
   "transcoding.job.reason.discAppendFailed":
     "Не вдалося додати частину фільму з диска до файлу фільму. Диск залишено без змін.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Фільм із диска має Dolby Vision, який не вдалося перенести у файл фільму: його шари не вдалося об'єднати або профіль перекодування перетворює лише аудіо. Файл фільму не створено. Диск залишено без змін.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "Частина заголовка DVD не містить відео, тому файл не створено. Диск залишено як був.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Жодної звукової доріжки заголовка DVD немає в його відеофайлах, тому файл не створено. Диск залишено як був.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Dolby Vision цього файлу не можна перенести в це кодування. Профілі Dolby Vision 7 і 8 у HEVC можна перенести в AV1 або HEVC, а профіль 5 — лише в HEVC. Виберіть профіль перекодування, який зберігає HDR і відкидає Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
@@ -7777,6 +7844,10 @@ const uk: LocaleDictionary = {
     "Джерело в HDR, але його аналіз не каже, PQ це чи HLG, тож конвертувати його в SDR не можна.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 записує Dolby Vision цього файлу лише з даними мастеринг-дисплея HDR10, а в джерелі їх немає. Оригінал збережено. Виберіть для цього тайтла профіль перекодування, який зберігає HDR і відкидає Dolby Vision, або профіль, який кодує AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg не зміг перейти до початкової точки в джерелі, тож результат почався б не в той час.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "Перехід ffmpeg у джерелі двічі опинився пізніше запитаного часу, тож кадри були б не тими, що запитано.",
   "transcoding.job.reason.guardDolbyVision":
     "Кодувальник не може записати Dolby Vision: його записують лише SVT-AV1, libaom і x265, у 10 бітах.",
   "transcoding.job.phase.encoding": "Кодування",
@@ -10655,7 +10726,7 @@ const uk: LocaleDictionary = {
   "setup.addMediaFolder": "Додати папку",
   "setup.removeMediaFolder": "Вилучити папку",
   "setup.mediaPathsNoneChosen":
-    "Папок не вибрано, тож ця бібліотека зберігає наявні папки.",
+    "Папку не вибрано, тож ця бібліотека залишається без змін.",
   "setup.mediaPathNotReachable": "Поки недосяжний",
   "setup.mediaPathsNotReachableWarning":
     "Деякі шляхи до медіа поки недосяжні. Їх збережено, і згодом їх можна змінити в налаштуваннях.",
@@ -10679,6 +10750,7 @@ const uk: LocaleDictionary = {
   "setup.summaryMediaPaths": "Шляхи до медіа",
   "setup.summaryDownloadClient": "Клієнт завантаження",
   "setup.summaryIndexer": "Індексатор",
+  "setup.summarySkipped": "Пропущено",
   "setup.next": "Далі",
   "setup.back": "Назад",
   "setup.finish": "Завершити налаштування",
@@ -15688,7 +15760,7 @@ const uk: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Єдині довгі тайтли на цьому диску зупиняються на нерухомому зображенні або чекають на введення.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Цей диск не є Blu-ray. Лише диски Blu-ray можна перетворити на файл фільму.",
+    "Цей диск не є ні Blu-ray, ні DVD. Лише диски Blu-ray і DVD можна перетворити на файл фільму.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Диск перетворюється на файл фільму. Імпорт продовжиться, коли це завершиться.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
@@ -15868,6 +15940,11 @@ const uk: LocaleDictionary = {
   "transcoding.localWorker.heading": "Обробник цього комп'ютера",
   "transcoding.localWorker.notStarted": "Ще не запущено",
   "transcoding.localWorker.restartingAt": "Перезапуск о {{time}}.",
+  "transcoding.localWorker.restart": "Перезапустити обробник",
+  "transcoding.localWorker.restartStarted": "Обробник перезапускається.",
+  "transcoding.localWorker.restartConfirmTitle": "Перезапустити обробник?",
+  "transcoding.localWorker.restartConfirm":
+    "Він виконує завдання. Завдання повернеться до черги й почнеться спочатку.",
   "transcoding.localWorker.exit.ended": "Він зупинився.",
   "transcoding.localWorker.exit.usage":
     "Він зупинився: він відхилив аргументи, з якими його запустив Scryer.",
@@ -15881,6 +15958,8 @@ const uk: LocaleDictionary = {
     "Він зупинився після помилки. Подробиці в журналі Scryer.",
   "transcoding.localWorker.exit.killed":
     "Його було раптово зупинено. Подробиці в журналі Scryer.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer зупинив його: він вчасно не відповів на зв'язку.",
   "transcoding.localWorker.exit.startFailed":
     "Його не вдалося запустити. Подробиці в журналі Scryer.",
   "transcoding.managedFfmpeg.title": "ffmpeg від Scryer",
@@ -15957,6 +16036,64 @@ const uk: LocaleDictionary = {
     "ffmpeg {{version}} від Scryer завантажено, але він повідомляє версію, старішу за потрібну Scryer, тому він не використовується. Далі використовується {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Не вдалося встановити ffmpeg від Scryer. Подробиці — в журналі сервера.",
+  "transcoding.managedWorker.heading":
+    "Воркер перекодування",
+  "transcoding.managedWorker.install":
+    "Встановити воркер {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Воркер перекодування встановлюється у фоні.",
+  "transcoding.managedWorker.updateStarted":
+    "Воркер перекодування оновлюється у фоні.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Встановлювати нові версії воркера перекодування, щойно вони виходять. Встановлений воркер працює, доки новий не буде перевірено.",
+  "transcoding.managedWorker.binaryMissing":
+    "Воркер цієї версії відсутній. Перевстановіть його, щоб знову перекодовувати на цій машині.",
+  "transcoding.managedWorker.waiting":
+    "Завдання перекодування для цієї машини чекають, доки воркер не буде встановлено.",
+  "transcoding.managedWorker.unavailable":
+    "Для цієї платформи воркер перекодування не збирається.",
+  "transcoding.managedWorker.outdated":
+    "Воркер {{installed}} старіший за {{required}} — випуск, потрібний цій версії Scryer, тому він не запускається. Встановіть {{required}}, щоб перекодовувати на цьому комп’ютері.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Воркер перекодування не встановлено.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Перекодування на цьому комп'ютері вимкнено, тому перезапускати нічого.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer не має робочої теки для перекодування, тому обробник цього комп'ютера не може працювати.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Встановлення або оновлення воркера перекодування вже виконується.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Воркер перекодування вже встановлено. Щоб змінити його, скористайтеся оновленням.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Новіша версія воркера перекодування невідома.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Не вдалося завантажити версію воркера перекодування. Спробуйте пізніше.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Не вдалося перевірити підпис версії воркера перекодування, тому нічого не встановлено.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer не може прочитати маніфест версії воркера перекодування, тому нічого не встановлено.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Завантажений архів воркера перекодування не відповідає своїй версії, тому нічого не встановлено.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Архів воркера перекодування містить небезпечний запис, тому нічого не встановлено.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Програма в архіві воркера перекодування не відповідає своїй версії, тому нічого не встановлено.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Не вдалося зберегти воркер перекодування на цій машині.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Ця збірка Scryer не може перевіряти версії воркера перекодування, тому не встановлює жодної.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Цій збірці воркера перекодування потрібна glibc {{required}} або новіша, а на цій машині glibc {{host}}, тому нічого не встановлено.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Не вдалося встановити воркер перекодування. Подробиці в журналі сервера.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Воркер перекодування {{version}} завантажено, але він не запустився, тому його не встановлено.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Воркер перекодування {{version}} завантажено, але він не запустився, тому не використовується. {{kept}} залишається в роботі.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Воркер перекодування {{version}} завантажено, але він повідомляє іншу версію, тому його не встановлено.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Воркер перекодування {{version}} завантажено, але він повідомляє іншу версію, тому не використовується. {{kept}} залишається в роботі.",
   "transcoding.settings.addWindow": "Додати вікно",
   "transcoding.settings.allowedAlways": "Перекодування зараз дозволено.",
   "transcoding.settings.allowedUntil":
@@ -15975,7 +16112,7 @@ const uk: LocaleDictionary = {
   "transcoding.settings.saved": "Налаштування перекодування збережено.",
   "transcoding.settings.schedule": "Розклад",
   "transcoding.settings.scheduleHelp":
-    "Перекодування виконується лише в межах цих вікон, за місцевим часом цього екземпляра.",
+    "Перекодування виконується лише в межах цих вікон, за місцевим часом цього екземпляра. Обробнику можна задати власний розклад.",
   "transcoding.settings.windowEnd": "Кінець",
   "transcoding.settings.windowHelp":
     "Вікно, кінець якого не пізніше за початок, триває після опівночі; однакові початок і кінець означають повні 24 години від початку.",
@@ -16011,13 +16148,13 @@ const uk: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Перекодувати відео, аудіо або обидва.",
   "transcoding.profile.kindHelp.REMUX":
-    "Скопіювати диск Blu-ray в один файл MKV. Нічого не перекодовується, а інші файли не змінюються.",
+    "Скопіювати диск Blu-ray або DVD в один файл MKV. Нічого не перекодовується, а інші файли не змінюються.",
   "transcoding.profile.videoOffHelp":
     "Коли вимкнено, відео копіюється без змін.",
   "transcoding.profile.audioOffHelp":
     "Коли вимкнено, кожна звукова доріжка копіюється без змін.",
   "transcoding.profile.appliesTo": "Застосовується до",
-  "transcoding.profile.blurayDiscs": "Диски Blu-ray",
+  "transcoding.profile.blurayDiscs": "Диски Blu-ray і DVD",
   "transcoding.profile.remuxDiscs": "Копіюються в один MKV",
   "transcoding.profile.otherFiles": "Будь-який інший файл",
   "transcoding.profile.otherFilesLeft": "Лишається як є",
@@ -16161,6 +16298,17 @@ const uk: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR збережено, без метаданих мастерингу",
   "transcoding.record.hdr.TONE_MAPPED": "HDR конвертовано в SDR",
+  "transcoding.record.fields": "Черезрядковість",
+  "transcoding.record.fields.PROGRESSIVE": "Прогресивне, без змін",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Фільм із прапорцями pulldown, без змін",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Фільм із телесине, зворотне телесине до частоти кадрів фільму",
+  "transcoding.record.fields.INTERLACED":
+    "Черезрядкове, деінтерлейсинг із частотою полів",
+  "transcoding.record.fields.MIXED":
+    "Змішане або неясне, деінтерлейсинг із частотою полів",
+  "transcoding.record.fields.UNKNOWN": "Невідомо цій версії",
   "transcoding.record.bitDepth.SOURCE": "Як у джерела",
   "transcoding.record.sourceBitDepth": "Глибина кольору джерела",
   "transcoding.record.bits": "{{count}} бітів",
@@ -16416,6 +16564,8 @@ const uk: LocaleDictionary = {
     "Вікно {{window}} має недійсний час початку чи кінця.",
   "transcoding.refusal.windowWithoutDays":
     "У вікні {{window}} не вибрано днів.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Тут можна задати лише власні вікна обробника.",
   "transcoding.refusal.workerAlreadyRevoked": "Цей обробник уже відкликано.",
   "transcoding.refusal.workerLimitReached":
     "Можна зареєструвати щонайбільше {{max}} обробників.",
@@ -16438,6 +16588,8 @@ const uk: LocaleDictionary = {
     "Годинник обробника відрізняється від годинника Scryer більше, ніж дозволяє з'єднання.",
   "transcoding.health.sourceGuardUnavailable":
     "Обробник не зміг захистити те, як ffmpeg читає вихідні файли, тож не бере завдань.",
+  "transcoding.health.probing":
+    "Обробник запускається і ще перевіряє тимчасову теку та ffmpeg. Він отримає завдання, коли перевірки завершаться.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} обробника старіший за {{minimum}} — найстаріший випуск, який використовує Scryer, тож обробник не отримує завдань.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16460,8 +16612,14 @@ const uk: LocaleDictionary = {
   "transcoding.workers.holdsJob": "Утримує завдання",
   "transcoding.workers.tokenExpires": "Токен спливає {{time}}",
   "transcoding.workers.lastSeen": "Востаннє в мережі {{time}}",
+  "transcoding.workers.lastSeenLabel": "Востаннє в мережі",
+  "transcoding.workers.linkProtocol": "Протокол зв'язку",
+  "transcoding.workers.health": "Стан",
+  "transcoding.workers.healthOk": "Про проблеми не повідомлялося",
+  "transcoding.workers.lastExit": "Остання зупинка",
   "transcoding.workers.busy": "Кодує",
   "transcoding.workers.idle": "Простоює",
+  "transcoding.workers.startingUp": "Запускається",
   "transcoding.workers.takesNoJobs": "Не отримує завдань",
   "transcoding.workers.rename": "Перейменувати",
   "transcoding.workers.revoke": "Відкликати",
@@ -16486,6 +16644,7 @@ const uk: LocaleDictionary = {
   "transcoding.workers.memory": "Пам'ять",
   "transcoding.workers.scratch": "Тимчасове місце",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} вільно з {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} збережено від читання дисків",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Не знайдено",
   "transcoding.workers.ffmpegNoRelease": "Без номера випуску",
@@ -16674,6 +16833,8 @@ const uk: LocaleDictionary = {
     "Обробник використовує версію зв'язку, яку цей Scryer не підтримує. Установіть відповідний scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Не вдалося встановити зв'язок з обробником.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Обробник вчасно не відповів на зв'язку.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer не запускає цього обробника.",
   "transcoding.refusal.sshWorkerStreamsMissing":
@@ -16724,6 +16885,16 @@ const uk: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Шлях у Scryer",
   "transcoding.mappings.hostPath": "Шлях на цій машині",
   "transcoding.mappings.path": "Шлях",
+  "transcoding.workerSchedule.title": "Розклад для {{name}}",
+  "transcoding.workerSchedule.help":
+    "Коли цей обробник може виконувати кодування. Призупинення перекодування, як і раніше, зупиняє всі обробники, а читання дисків виконується будь-коли.",
+  "transcoding.workerSchedule.followInstance": "За розкладом екземпляра",
+  "transcoding.workerSchedule.ownWindows": "Власні вікна",
+  "transcoding.workerSchedule.always": "Завжди дозволено",
+  "transcoding.workerSchedule.noWindows":
+    "Вікон ще немає: додайте принаймні одне.",
+  "transcoding.workerSchedule.outside": "Зараз поза розкладом",
+  "transcoding.workerSchedule.outsideUntil": "Поза розкладом до {{time}}",
   "transcoding.threads.open": "Потоки CPU",
   "transcoding.threads.openCount": "Потоки CPU: {{count}}",
   "transcoding.threads.title": "Потоки CPU для {{name}}",
@@ -16813,33 +16984,42 @@ const uk: LocaleDictionary = {
   "titleArtwork.refusal.fetchFailed":
     "Зараз не вдалося отримати це зображення. Нічого не змінено; спробуйте ще раз трохи згодом.",
   "wanted.tabSubtitles": "Субтитри",
-  "subtitleMissing.noItems": "Жодному відстежуваному файлу не бракує потрібних субтитрів.",
+  "subtitleMissing.noItems":
+    "Жодному відстежуваному файлу не бракує потрібних субтитрів.",
   "subtitleMissing.loadFailed": "Не вдалося завантажити файли без субтитрів.",
   "subtitleMissing.totalCount": "Файли без субтитрів: {{count}}",
   "subtitleMissing.searchSelected": "Шукати вибрані ({{count}})",
   "subtitleMissing.searchAll": "Шукати всі",
-  "subtitleMissing.searchAllHint": "Шукає у фоні перші 1000 файлів цього списку.",
+  "subtitleMissing.searchAllHint":
+    "Шукає у фоні перші 1000 файлів цього списку.",
   "subtitleMissing.selectPage": "Вибрати всі файли на цій сторінці",
   "subtitleMissing.selectFile": "Вибрати {{name}}",
   "subtitleMissing.columnFile": "Файл",
   "subtitleMissing.columnMissing": "Відсутні мови",
   "subtitleMissing.stateSearchDue": "Пошук очікується",
-  "subtitleMissing.stateNothingFound": "Поки нічого не знайдено; наступний пошук {{time}}",
-  "subtitleMissing.selectionInvalid": "Виберіть від одного до 1000 файлів із цього списку.",
+  "subtitleMissing.stateNothingFound":
+    "Поки нічого не знайдено; наступний пошук {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Виберіть від одного до 1000 файлів із цього списку.",
   "subtitleMissing.alreadyRunning": "Пошук субтитрів уже виконується.",
   "subtitle.titleProfileHeading": "Профіль субтитрів",
-  "subtitle.titleProfileHelp": "Мови субтитрів, які шукаються для цього тайтлу.",
+  "subtitle.titleProfileHelp":
+    "Мови субтитрів, які шукаються для цього тайтлу.",
   "subtitle.titleProfileFromLibrary": "Профіль бібліотеки",
   "subtitle.titleProfileFromLibraryNamed": "Профіль бібліотеки ({{name}})",
   "subtitle.titleProfileSaveFailed": "Не вдалося змінити профіль субтитрів.",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Цей список застарів. Завантажте його знову.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Цей список застарів. Завантажте його знову.",
   "settings.sub.upgradeEnabled": "Покращувати субтитри без повного збігу",
-  "settings.sub.upgradeEnabledHelp": "Кожні 12 годин знову шукає кращі субтитри для тих, що Scryer вибрав без повного збігу, і замінює їх лише явно кращими. Старий файл переміщується до кошика; коли кошик вимкнено, нічого не замінюється. Субтитри, які ви вибрали, імпортували або відредагували самі, ніколи не змінюються.",
+  "settings.sub.upgradeEnabledHelp":
+    "Кожні 12 годин знову шукає кращі субтитри для тих, що Scryer вибрав без повного збігу, і замінює їх лише явно кращими. Старий файл переміщується до кошика; коли кошик вимкнено, нічого не замінюється. Субтитри, які ви вибрали, імпортували або відредагували самі, ніколи не змінюються.",
   "settings.sub.upgradeWindowDays": "Шукати покращення протягом (днів)",
   "settings.recycleBinReasonSubtitleUpgrade": "Покращення субтитрів",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Період покращення субтитрів має становити від 1 до 30 днів.",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Період покращення субтитрів має становити від 1 до 30 днів.",
   "subtitle.tools.upload": "Завантажити субтитри",
-  "subtitle.tools.uploadHint": "Субтитри зберігаються поруч із відео під назвою субтитрів Scryer. Наявні субтитри ніколи не замінюються.",
+  "subtitle.tools.uploadHint":
+    "Субтитри зберігаються поруч із відео під назвою субтитрів Scryer. Наявні субтитри ніколи не замінюються.",
   "subtitle.tools.file": "Файл субтитрів",
   "subtitle.tools.language": "Код мови",
   "subtitle.tools.uploaded": "Субтитри завантажено.",
@@ -16848,7 +17028,8 @@ const uk: LocaleDictionary = {
   "subtitle.tools.shift": "Зсув",
   "subtitle.tools.resync": "Повторна синхронізація",
   "subtitle.tools.offsetMs": "Зсув у мілісекундах",
-  "subtitle.tools.previewOnly": "Лише попередній перегляд. Файл на диску не змінюється.",
+  "subtitle.tools.previewOnly":
+    "Лише попередній перегляд. Файл на диску не змінюється.",
   "subtitle.tools.runPreview": "Попередній перегляд",
   "subtitle.tools.truncated": "Показано лише початок субтитрів.",
   "subtitle.tools.shiftedCues": "Зсунуто реплік: {{count}}",
@@ -16859,26 +17040,38 @@ const uk: LocaleDictionary = {
   "subtitle.tools.embeddedTrack": "Вбудована доріжка {{number}}",
   "subtitle.tools.aligned": "Вирівняно зі зсувом {{offset}} мс.",
   "subtitle.tools.skip.alreadyInSync": "Субтитри вже синхронізовані.",
-  "subtitle.tools.skip.offsetTooLarge": "Знайдений зсув більший за дозволений максимум.",
-  "subtitle.tools.skip.audioUnreadable": "Не вдалося прочитати звукову доріжку.",
-  "subtitle.tools.skip.formatUnsupported": "Механізм синхронізації не може прочитати цей формат субтитрів.",
-  "subtitle.tools.skip.pluginMissing": "Плагін синхронізації субтитрів не встановлено або він застарий.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Знайдений зсув більший за дозволений максимум.",
+  "subtitle.tools.skip.audioUnreadable":
+    "Не вдалося прочитати звукову доріжку.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Механізм синхронізації не може прочитати цей формат субтитрів.",
+  "subtitle.tools.skip.pluginMissing":
+    "Плагін синхронізації субтитрів не встановлено або він застарий.",
   "subtitle.tools.skip.noMatch": "Надійного вирівнювання не знайдено.",
   "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Субтитри не знайдено.",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "Завантажений файл порожній.",
-  "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "Не вдалося прочитати завантажений файл.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Не вдалося прочитати завантажений файл.",
   "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "Субтитри більші за 8 МіБ.",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "Завантажте субтитри у форматі SRT, ASS, SSA або WebVTT.",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "Для цього файлу вже є субтитри з цією мовою та цими позначками.",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "Зсувати можна лише субтитри SRT, WebVTT, ASS і SSA.",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "Зсув не може перевищувати десять годин у будь-який бік.",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "Ці еталонні субтитри не можна використати для цих субтитрів.",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "Виберіть звукову доріжку із зазначеною мовою.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Завантажте субтитри у форматі SRT, ASS, SSA або WebVTT.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Для цього файлу вже є субтитри з цією мовою та цими позначками.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Зсувати можна лише субтитри SRT, WebVTT, ASS і SSA.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Зсув не може перевищувати десять годин у будь-який бік.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Ці еталонні субтитри не можна використати для цих субтитрів.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Виберіть звукову доріжку із зазначеною мовою.",
   "settings.sub.cleanDownloaded": "Очищати завантажені й надіслані субтитри",
   "settings.sub.cleanDownloadedHelp": "Перед збереженням пропускає завантажені або надіслані субтитри SRT через правила встановленого плагіна очищення для їхньої мови. Субтитри, які вже є на диску, не змінюються.",
   "subtitle.generated": "Створено",
   "subtitle.generate.title": "Створити субтитри з графічних субтитрів",
-  "subtitle.generate.hint": "Читає субтитри PGS або VobSub і зберігає розпізнаний текст поруч із відео. Наявний файл ніколи не замінюється.",
+  "subtitle.generate.hint":
+    "Читає субтитри PGS або VobSub і зберігає розпізнаний текст поруч із відео. Наявний файл ніколи не замінюється.",
   "subtitle.generate.none": "У цьому файлі немає графічних субтитрів.",
   "subtitle.generate.source": "Графічні субтитри",
   "subtitle.generate.start": "Запустити",
@@ -16887,32 +17080,56 @@ const uk: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "Доріжка",
   "subtitle.generate.kindSup": "Файл SUP",
   "subtitle.generate.kindIdxSub": "Файл IDX/SUB",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "Ці графічні субтитри недоступні для цього файлу.",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "Цю доріжку графічних субтитрів збережено так, що її неможливо прочитати.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "Не вдалося прочитати графічні субтитри.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "У графічних субтитрах немає тексту для розпізнавання.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "Графічні субтитри завеликі для обробки.",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "Для читання цієї доріжки потрібно прочитати більшу частину відео, ніж дозволено.",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "Жоден встановлений плагін не може створити субтитри цією мовою з цих графічних субтитрів.",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "Субтитри для цього файлу вже створюються.",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "Для цього файлу вже є субтитри з цією мовою та цими позначками.",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "Не вдалося записати створені субтитри.",
-  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "Виберіть мову субтитрів.",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "Не вдалося завантажити дані розпізнавання плагіна.",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "Дескриптор плагіна оголошує недійсні ресурси.",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Установіть плагін синхронізації субтитрів, щоб повторно синхронізувати субтитри.",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Вбудована доріжка виходить за межі частини відео, яку читає повторна синхронізація. Виберіть натомість звукову доріжку або зовнішні субтитри.",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Не вдалося зберегти субтитри. Спробуйте ще раз.",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Ці графічні субтитри недоступні для цього файлу.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Цю доріжку графічних субтитрів збережено так, що її неможливо прочитати.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Не вдалося прочитати графічні субтитри.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "У графічних субтитрах немає тексту для розпізнавання.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Графічні субтитри завеликі для обробки.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Для читання цієї доріжки потрібно прочитати більшу частину відео, ніж дозволено.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Жоден встановлений плагін не може створити субтитри цією мовою з цих графічних субтитрів.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Субтитри для цього файлу вже створюються.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Для цього файлу вже є субтитри з цією мовою та цими позначками.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Не вдалося записати створені субтитри.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "Виберіть мову субтитрів.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Не вдалося завантажити дані розпізнавання плагіна.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Дескриптор плагіна оголошує недійсні ресурси.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Установіть плагін синхронізації субтитрів, щоб повторно синхронізувати субтитри.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Вбудована доріжка виходить за межі частини відео, яку читає повторна синхронізація. Виберіть натомість звукову доріжку або зовнішні субтитри.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Не вдалося зберегти субтитри. Спробуйте ще раз.",
   "subtitle.tools.apply": "Застосувати",
-  "subtitle.tools.applyConfirm": "Поточний файл субтитрів буде переміщено до кошика, а ця версія займе його місце під тією самою назвою.",
+  "subtitle.tools.applyConfirm":
+    "Поточний файл субтитрів буде переміщено до кошика, а ця версія займе його місце під тією самою назвою.",
   "subtitle.tools.applied": "Субтитри змінено. Старий файл у кошику.",
-  "settings.recycleBinReasonSubtitleAdjusted": "Зсув або повторна синхронізація субтитрів",
-  "error.reason.SUBTITLES_APPLY_BUSY": "З цим файлом працює інше завдання субтитрів. Спробуйте трохи згодом.",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Кошик вимкнено або він не може приймати файли, тож старі субтитри зберегти неможливо. Нічого не змінено.",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Файл субтитрів змінився під час застосування. Нічого не замінено; повторіть попередній перегляд.",
-  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Субтитри залишилися б точно такими самими.",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Синхронізація не знайшла нового таймінгу, тож застосовувати нічого.",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Результат більше не збігається з попереднім переглядом. Перед застосуванням перегляньте його знову.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Зсув або повторна синхронізація субтитрів",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "З цим файлом працює інше завдання субтитрів. Спробуйте трохи згодом.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Кошик вимкнено або він не може приймати файли, тож старі субтитри зберегти неможливо. Нічого не змінено.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Файл субтитрів змінився під час застосування. Нічого не замінено; повторіть попередній перегляд.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "Субтитри залишилися б точно такими самими.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Синхронізація не знайшла нового таймінгу, тож застосовувати нічого.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Результат більше не збігається з попереднім переглядом. Перед застосуванням перегляньте його знову.",
   "settings.groups.title": "Групи",
   "settings.groups.description":
     "Група надає своїм учасникам дозволи на додачу до дозволів їхнього власного облікового запису. Група лише додає доступ.",
@@ -16975,33 +17192,42 @@ const uk: LocaleDictionary = {
   "sso.clientSecret": "Секрет клієнта",
   "sso.clientSecretKept": "Збережено. Залиште порожнім, щоб не змінювати.",
   "sso.requiredGroup": "Обов'язкова група в постачальника",
-  "sso.requiredGroupHint": "Якщо порожньо, увійти може будь-хто з постачальника.",
+  "sso.requiredGroupHint":
+    "Якщо порожньо, увійти може будь-хто з постачальника.",
   "sso.callbackUrl": "URL переспрямування для постачальника",
-  "sso.callbackUrlMissing": "Спочатку вкажіть публічний URL у розділі Налаштування → Загальні.",
+  "sso.callbackUrlMissing":
+    "Спочатку вкажіть публічний URL у розділі Налаштування → Загальні.",
   "sso.addNewUsers": "Створювати обліковий запис під час першого входу",
   "sso.startingGroups": "Групи для нових облікових записів",
   "sso.requireSecondFactor": "Також вимагати другий фактор Scryer",
   "sso.caCertificate": "Сертифікат ЦС постачальника (PEM, необов'язково)",
-  "sso.backChannelNote": "Укажіть у постачальника URL виходу back-channel /auth/oidc/backchannel-logout, щоб вихід там завершував і сеанси Scryer. Ключів API це не стосується.",
+  "sso.backChannelNote":
+    "Укажіть у постачальника URL виходу back-channel /auth/oidc/backchannel-logout, щоб вихід там завершував і сеанси Scryer. Ключів API це не стосується.",
   "sso.test": "Перевірити",
   "sso.testPassed": "Документ виявлення та ключі постачальника завантажено.",
   "sso.testFailed": "Не вдалося перевірити постачальника.",
   "sso.saved": "Єдиний вхід збережено.",
   "sso.delete": "Вилучити постачальника",
-  "sso.deleteConfirm": "Вилучити постачальника єдиного входу? Тим, хто входить лише через нього, знадобиться інший спосіб входу.",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Краще підтвердьте застосунком-автентифікатором або ключем доступу.",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Завершіть вхід у браузері, в якому ви його почали.",
+  "sso.deleteConfirm":
+    "Вилучити постачальника єдиного входу? Тим, хто входить лише через нього, знадобиться інший спосіб входу.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Краще підтвердьте застосунком-автентифікатором або ключем доступу.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Завершіть вхід у браузері, в якому ви його почали.",
   "sso.issuerChangeTitle": "Змінити видавця?",
-  "sso.issuerChangeConfirm": "Новий видавець — це інші люди. Усі прив'язки єдиного входу та всі членства в групах, надані постачальником, буде вилучено.",
+  "sso.issuerChangeConfirm":
+    "Новий видавець — це інші люди. Усі прив'язки єдиного входу та всі членства в групах, надані постачальником, буде вилучено.",
   "sso.linkedAccountCount": "Втратять єдиний вхід: {{count}}",
   "sso.mappings": "Зіставлення груп",
-  "sso.mappingsHint": "Кожна група постачальника надає групу Scryer. Нові зіставлення діють з наступного входу кожної людини. Вилучення зіставлення забирає лише доступ, який воно надавало; доступ, наданий вручну, ніколи не змінюється.",
+  "sso.mappingsHint":
+    "Кожна група постачальника надає групу Scryer. Нові зіставлення діють з наступного входу кожної людини. Вилучення зіставлення забирає лише доступ, який воно надавало; доступ, наданий вручну, ніколи не змінюється.",
   "sso.mappingProviderGroup": "Група постачальника",
   "sso.mappingGroup": "Група Scryer",
   "sso.signInWith": "Увійти через {{name}}",
   "sso.signInFailed": "Єдиний вхід не завершено. Спробуйте ще раз.",
   "sso.claimTitle": "Пов'яжіть обліковий запис",
-  "sso.claimDescription": "Увійдіть через {{name}}, щоб пов'язати його з наявним обліковим записом Scryer. Посилання працює один раз.",
+  "sso.claimDescription":
+    "Увійдіть через {{name}}, щоб пов'язати його з наявним обліковим записом Scryer. Посилання працює один раз.",
   "sso.confirmWith": "Підтвердити через {{name}}",
   "sso.linkWith": "Пов'язати {{name}}",
   "sso.linkFailed": "Не вдалося почати пов'язування.",
@@ -17009,27 +17235,44 @@ const uk: LocaleDictionary = {
   "sso.claimLinkCreate": "Створити посилання єдиного входу",
   "sso.claimLinkFailed": "Не вдалося створити посилання.",
   "sso.claimLinkCopied": "Посилання скопійовано.",
-  "sso.claimLinkHint": "Надішліть це одноразове посилання людині. Її наступний єдиний вхід буде пов'язано з цим обліковим записом.",
+  "sso.claimLinkHint":
+    "Надішліть це одноразове посилання людині. Її наступний єдиний вхід буде пов'язано з цим обліковим записом.",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Єдиний вхід не налаштовано.",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "Для єдиного входу потрібен публічний URL. Вкажіть його в розділі Налаштування → Загальні.",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "Введіть назву постачальника довжиною до 100 символів.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Для єдиного входу потрібен публічний URL. Вкажіть його в розділі Налаштування → Загальні.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Введіть назву постачальника довжиною до 100 символів.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Введіть секрет клієнта.",
-  "error.reason.OIDC_REQUIRED_GROUP_INVALID": "Назва обов'язкової групи недійсна.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "Назва обов'язкової групи недійсна.",
   "error.reason.OIDC_GROUP_MAPPING_INVALID": "Це зіставлення групи недійсне.",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "Вхід тривав надто довго або був розпочатий в іншому браузері. Спробуйте ще раз.",
-  "error.reason.OIDC_SIGN_IN_BUSY": "Триває забагато входів. Спробуйте трохи згодом.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Вхід тривав надто довго або був розпочатий в іншому браузері. Спробуйте ще раз.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "Триває забагато входів. Спробуйте трохи згодом.",
   "error.reason.OIDC_RETURN_PATH_INVALID": "Сторінка повернення недійсна.",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "З цим входом не пов'язано жодного облікового запису Scryer. Попросіть посилання в адміністратора.",
-  "error.reason.OIDC_ACCOUNT_DISABLED": "Цей обліковий запис Scryer не може увійти.",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "Ваш обліковий запис у постачальника не входить до групи, якій дозволено вхід у Scryer.",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "Ваш обліковий запис у постачальника входить до забагатьох груп, щоб Scryer міг їх прочитати.",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "Посилання прострочене або вже використане. Попросіть нове.",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "Цей обліковий запис постачальника вже пов'язано з іншим обліковим записом Scryer.",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "Цей обліковий запис Scryer вже пов'язано з обліковим записом постачальника.",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "Підтвердьте обліковим записом постачальника, пов'язаним із цим обліковим записом Scryer.",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "Постачальник не повідомив, коли ви ввійшли, тому не може вас підтвердити.",
-  "error.reason.OIDC_CODE_INVALID": "Термін дії цього входу минув. Увійдіть знову.",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "Пов'яжіть обліковий запис постачальника у своєму профілі, перш ніж підтверджувати ним.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "З цим входом не пов'язано жодного облікового запису Scryer. Попросіть посилання в адміністратора.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "Цей обліковий запис Scryer не може увійти.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Ваш обліковий запис у постачальника не входить до групи, якій дозволено вхід у Scryer.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Ваш обліковий запис у постачальника входить до забагатьох груп, щоб Scryer міг їх прочитати.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Посилання прострочене або вже використане. Попросіть нове.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Цей обліковий запис постачальника вже пов'язано з іншим обліковим записом Scryer.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Цей обліковий запис Scryer вже пов'язано з обліковим записом постачальника.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Підтвердьте обліковим записом постачальника, пов'язаним із цим обліковим записом Scryer.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Постачальник не повідомив, коли ви ввійшли, тому не може вас підтвердити.",
+  "error.reason.OIDC_CODE_INVALID":
+    "Термін дії цього входу минув. Увійдіть знову.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Пов'яжіть обліковий запис постачальника у своєму профілі, перш ніж підтверджувати ним.",
   "settings.sub.ocrTitle": "OCR графічних субтитрів",
   "settings.sub.ocrEnabled": "Створювати текстові субтитри з графічних",
   "settings.sub.ocrEnabledHelp": "Якщо файл має субтитри PGS або VobSub потрібною мовою, встановлений плагін OCR розпізнає їх і зберігає текст поруч із відео замість пошуку в постачальників. Нові й покращені файли розпізнаються одразу; файли, які вже є в бібліотеці, чекають нічного запуску.",
@@ -17089,6 +17332,709 @@ const uk: LocaleDictionary = {
   "pending.phase.scheduled": "Заплановано",
   "label.scrollRight": "Прокрутити праворуч",
   "label.scrollLeft": "Прокрутити ліворуч",
+  "transcoding.tab.optical": "Оптичні диски",
+  "activity.optical": "Оптичні диски",
+  "optical.settings.title": "Оптичні диски",
+  "optical.settings.help":
+    "Імпорт фільмів і епізодів із дисків Blu-ray і DVD у приводі обробника перекодування.",
+  "optical.settings.needsPermission":
+    "Змінювати налаштування оптичних дисків можуть лише адміністратори, які керують системними налаштуваннями.",
+  "optical.settings.saved": "Налаштування оптичних дисків збережено.",
+  "optical.settings.enabled": "Імпорт з оптичних дисків",
+  "optical.settings.enabledHelp":
+    "Поки це вимкнено, приводи не показуються і диски не читаються.",
+  "optical.settings.autoFallback": "Переходити на MakeMKV",
+  "optical.settings.autoFallbackHelp":
+    "Якщо FreeMKV не може прочитати диск, обробник із реєстрацією MakeMKV сам пробує MakeMKV.",
+  "optical.settings.ejectAfterRead": "Виймати після читання",
+  "optical.settings.ejectAfterReadHelp":
+    "Відкривати лоток, коли диск успішно прочитано.",
+  "optical.workerDrives": "Оптичні приводи",
+  "optical.driveNumber": "Привід {{number}}",
+  "optical.inspecting": "Перевірка…",
+  "optical.noDrives": "Немає підключених оптичних приводів.",
+  "optical.noDrivesHelp":
+    "Приводи з'являться тут, коли імпорт з оптичних дисків буде увімкнено і обробник із приводом вийде на зв'язок.",
+  "optical.driveState.EMPTY": "Немає диска",
+  "optical.driveState.LOADING": "Завантаження диска",
+  "optical.driveState.READY": "Диск готовий",
+  "optical.driveState.READING": "Читання",
+  "optical.driveState.PERMISSION_DENIED": "Немає доступу до приводу",
+  "optical.driveState.UNAVAILABLE": "Не відповідає",
+  "optical.driveState.FAULTED": "Збій приводу",
+  "optical.driveState.UNKNOWN": "Невідомо",
+  "optical.discFormat.UNKNOWN": "Інший формат",
+  "optical.refusal.disabled": "Імпорт з оптичних дисків вимкнено.",
+  "optical.refusal.driveNotFound": "Цей привід більше не підключено.",
+  "optical.refusal.driveBusy": "Привід зайнятий читанням диска.",
+  "optical.refusal.drivePermissionDenied":
+    "Обробник не має доступу до оптичного приводу.",
+  "optical.refusal.discChanged":
+    "Диск у приводі змінився. Перевірте його знову.",
+  "optical.refusal.discRemoved": "Привід порожній.",
+  "optical.refusal.anotherDisc":
+    "У приводі інший диск. Поверніть диск, який читав цей імпорт.",
+  "optical.refusal.discUnreadable": "Диск не читається.",
+  "optical.refusal.discFormatUnsupported": "Цей формат диска не підтримується.",
+  "optical.refusal.navigationTooLarge":
+    "Файли навігації диска завеликі для читання.",
+  "optical.refusal.readerUnavailable":
+    "На обробнику немає доступної програми читання дисків.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV не може розшифрувати цей диск. Прочитайте його за допомогою зареєстрованого MakeMKV або, якщо це Blu-ray, дайте FreeMKV файл ключів.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV потрібен реєстраційний ключ, щоб прочитати цей диск.",
+  "optical.refusal.readerCannotOpen":
+    "Програмі читання не вдалося відкрити диск.",
+  "optical.refusal.readerFailed": "Програма читання зупинилася з помилкою.",
+  "optical.refusal.workerScratchInsufficient":
+    "Обробнику бракує вільного місця для читання диска.",
+  "optical.refusal.scratchInsufficient":
+    "Scryer бракує вільного місця для прийому диска.",
+  "optical.refusal.workerDisconnected": "Обробник від'єднався.",
+  "optical.refusal.workerBusy":
+    "Обробник відмовив, бо був зайнятий іншим завданням. Спробуйте ще раз.",
+  "optical.refusal.readIncomplete":
+    "Читання завершилося до того, як було прочитано весь диск.",
+  "optical.refusal.uploadFailed":
+    "Не вдалося скопіювати дані з обробника до Scryer. Спробуйте ще раз.",
+  "optical.refusal.readerStalled":
+    "Програма читання диска перестала просуватися. За потреби протріть диск і спробуйте ще раз.",
+  "optical.refusal.workerFailed":
+    "В обробнику приводу сталася внутрішня помилка. Спробуйте ще раз.",
+  "optical.refusal.workerRefused":
+    "Обробник приводу відмовив через власну проблему. Перевірте обробник і спробуйте ще раз.",
+  "optical.refusal.uploadVerificationFailed":
+    "Копія, отримана від обробника, не пройшла перевірку.",
+  "optical.refusal.selectionStale":
+    "Заголовки диска змінилися. Перегляньте вибір знову.",
+  "optical.refusal.selectionTooLarge": "Вибрано забагато заголовків.",
+  "optical.refusal.copyExpired": "Строк дії копії цього диска минув.",
+  "optical.refusal.previewUnavailable":
+    "Зараз жоден обробник не може створювати попередні перегляди. Спробуйте трохи згодом.",
+  "optical.refusal.previewLimit":
+    "Запущено забагато попередніх переглядів. Спробуйте трохи згодом.",
+  "optical.refusal.settingInvalid":
+    "Шлях задовгий або містить керівні символи.",
+  "optical.discFormat.BLU_RAY": "Blu-ray",
+  "optical.discFormat.UHD": "UHD Blu-ray",
+  "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut":
+    "Воркер не встиг прочитати навігаційні файли диска.",
+  "optical.refusal.importNotFound": "Цього імпорту з диска більше не існує.",
+  "optical.refusal.importNotReady":
+    "Диск ще не перевірено, або його читання вже почалося.",
+  "optical.refusal.importEnded": "Цей імпорт диска вже завершено.",
+  "optical.refusal.cursorInvalid": "Список змінився. Завантажте його знову.",
+  "optical.refusal.ejectFailed": "Не вдалося відкрити лоток приводу.",
+  "optical.refusal.workerDisabled":
+    "Читання дисків для цього воркера вимкнено.",
+  "optical.refusal.keyFileNameInvalid":
+    "Назвіть файл ключів простою назвою файлу.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Це не реєстраційний ключ MakeMKV. Перевірте, чи його скопійовано повністю.",
+  "optical.refusal.keyFileEmpty": "Файл ключів порожній.",
+  "optical.refusal.keyFileTooLarge":
+    "Файл ключів може мати щонайбільше 256 МіБ.",
+  "optical.refusal.keyFileLimit":
+    "Scryer зберігає щонайбільше 16 файлів ключів. Спочатку видаліть один.",
+  "optical.refusal.keyFileNotFound": "Цей файл ключів більше не зберігається.",
+  "optical.refusal.keyFileUploadBusy":
+    "Зараз завантажується інший файл ключів. Спробуйте ще раз, коли завантаження завершиться.",
+  "optical.refusal.menuPictureNotFound":
+    "У меню диска немає такого зображення.",
+  "optical.refusal.previewNotFound":
+    "Імпорт не має такого попереднього перегляду.",
+  "optical.refusal.previewCannotBeRemade":
+    "Цей попередній перегляд не можна створити знову: копія диска більше не зберігається.",
+  "optical.refusal.previewTimedOut":
+    "Попередній перегляд не було створено вчасно.",
+  "optical.refusal.previewTicketInvalid":
+    "Цей фрагмент більше не можна відкрити. Відкрийте його знову.",
+  "optical.refusal.previewTicketExpired":
+    "Доступ до цього фрагмента закінчився. Відкрийте його знову.",
+  "optical.refusal.menuTimedOut": "Не вдалося вчасно намалювати меню.",
+  "optical.drive.import": "Імпортувати",
+  "optical.drive.viewImport": "Переглянути імпорт",
+  "optical.drive.viewTitleImport": "Переглянути імпорт цієї назви",
+  "optical.drive.eject": "Вийняти",
+  "optical.ejected": "Лоток приводу відкрито.",
+  "optical.importCancelled": "Імпорт диска скасовано.",
+  "optical.imports.title": "Імпорт дисків",
+  "optical.imports.empty": "Імпортів дисків поки немає.",
+  "optical.importView.title": "Імпорт диска",
+  "optical.discImport.action": "Імпорт з диска",
+  "optical.discImport.chooseDrive": "Виберіть привід, у якому є диск.",
+  "optical.discImport.noReadyDrive":
+    "У жодному приводі немає диска, готового до читання.",
+  "optical.discImport.titleHeading": "Імпорт диска",
+  "optical.discImport.chooseTitle":
+    "Виберіть заголовок бібліотеки, до якого імпортувати цей диск.",
+  "optical.discImport.titlePlaceholder": "Пошук у бібліотеці",
+  "optical.menu.pending":
+    "Меню диска з’явиться, щойно його файли буде скопійовано з диска.",
+  "optical.menu.fetchingAhead": "Отримання меню з диска…",
+  "optical.menu.aheadNoRegistration":
+    "Меню з’явиться під час копіювання. Воно може надійти до копіювання, якщо MakeMKV на воркері зареєстровано.",
+  "optical.menu.aheadLibraryMissing":
+    "Меню з’явиться під час копіювання: бібліотеку MakeMKV не встановлено на воркері.",
+  "optical.menu.drawing": "Меню диска малюється…",
+  "optical.menu.restNotDrawn": "Решту меню не вдалося вчасно намалювати.",
+  "optical.menu.language": "Мова меню: {{language}}",
+  "optical.menu.java":
+    "Меню цього диска — Java-меню, його неможливо прочитати. Порядок відтворення, кадри розділів і фрагменти й далі доступні.",
+  "optical.menu.none": "На цьому диску немає меню.",
+  "optical.menu.unreadable":
+    "Не вдалося прочитати меню диска. Порядок відтворення, кадри розділів і фрагменти й далі доступні.",
+  "optical.menu.page": "Сторінка {{number}} з {{count}}",
+  "optical.menu.buttonLabel": "Кнопка {{number}}: {{action}}",
+  "optical.menu.opensPage": "Відкриває сторінку меню {{number}}",
+  "optical.menu.heading": "Меню диска",
+  "optical.menu.hint":
+    "Виберіть кнопку, щоб вибрати тайтл, який вона відтворює. Кнопки, які нічого не вибирають, показано, але вони нічого не роблять.",
+  "optical.menu.selectsTitle": "Вибирає {{title}}",
+  "optical.menu.selectsTitleChapter": "Вибирає {{title}} з розділу {{chapter}}",
+  "optical.menu.playAll":
+    "Відтворює тайтли по черзі ({{count}}) і нічого не вибирає",
+  "optical.menu.playAllAs": "Відтворює все як {{title}} і нічого не вибирає",
+  "optical.menu.titleNotOffered":
+    "Відтворює тайтл, який не пропонується для імпорту",
+  "optical.menu.selectsNothing": "Нічого не вибирає на цьому диску",
+  "optical.preview.showFrames": "Показати кадри розділів",
+  "optical.preview.show": "Попередній перегляд",
+  "optical.preview.hide": "Сховати попередній перегляд",
+  "optical.preview.notReadYet":
+    "Попередній перегляд стане доступним після читання диска.",
+  "optical.preview.titleNotCopiedYet":
+    "Попередній перегляд стане доступним після копіювання цього заголовка з диска.",
+  "optical.preview.readFailed":
+    "Не вдалося прочитати диск, тому немає копії, з якої можна створити попередній перегляд.",
+  "optical.preview.selectedTitlesOnly":
+    "Для попереднього перегляду потрібна копія всього диска. Цей імпорт копіює лише вибрані заголовки.",
+  "optical.preview.discOnWorker":
+    "Для попереднього перегляду потрібна копія диска в Scryer. Цей диск залишається на обробнику, який його прочитав.",
+  "optical.preview.waiting":
+    "Очікування воркера, який робить попередні перегляди…",
+  "optical.preview.running": "Попередній перегляд створюється…",
+  "optical.preview.failed": "Не вдалося створити попередній перегляд.",
+  "optical.preview.remake": "Створити знову",
+  "optical.preview.gone": "Цей попередній перегляд більше не зберігається.",
+  "optical.preview.readIncomplete":
+    "Не вдалося створити цей попередній перегляд: у копії диска бракує потрібних йому файлів.",
+  "optical.preview.sheet": "Кадри, аркуш {{number}}",
+  "optical.status.inspecting": "Перевірка",
+  "optical.status.inspectionFailed": "Перевірка не вдалася",
+  "optical.status.inspected": "Перевірено",
+  "optical.status.queued": "У черзі",
+  "optical.status.reading": "Читання",
+  "optical.status.heldForDisc": "Очікування диска",
+  "optical.status.waitingForWorker": "Очікування воркера",
+  "optical.status.readFailed": "Читання не вдалося",
+  "optical.status.readPaused": "Призупинено",
+  "optical.status.awaitingSelection": "Виберіть назви",
+  "optical.status.importing": "Імпорт",
+  "optical.status.titleFailed": "Одна назва не вдалася",
+  "optical.status.completed": "Завершено",
+  "optical.status.cancelled": "Скасовано",
+  "optical.status.expired": "Термін минув",
+  "optical.status.failed": "Помилка",
+  "optical.status.attentionUnknown": "Цей імпорт потребує уваги.",
+  "optical.progress.needsYou": "Потрібна ваша участь",
+  "optical.progress.starting": "Запускається читання диска на воркері",
+  "optical.progress.workerReadOf":
+    "Читання диска на воркері: {{read}} з {{total}}",
+  "optical.progress.copyOf": "Копіювання до Scryer: {{received}} з {{total}}",
+  "optical.progress.copySoFar": "Копіювання до Scryer: поки {{received}}",
+  "optical.progress.resuming":
+    "Продовження попереднього читання: уже отримано {{received}} з {{total}}",
+  "optical.action.view": "Відкрити",
+  "optical.action.review": "Переглянути",
+  "optical.action.tryMakemkv": "Спробувати MakeMKV",
+  "optical.reader.freemkv": "FreeMKV",
+  "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV під час роботи зв'язується зі своїм розробником через мережу, і Scryer не може це вимкнути.",
+  "optical.copy.heading": "Що копіювати з диска",
+  "optical.copy.settingHelp":
+    "Використовується, якщо для імпорту не вибрано інше. Диск, який не можна прочитати за заголовками, копіюється повністю.",
+  "optical.copy.wholeDisc": "Увесь диск",
+  "optical.copy.wholeDiscHelp":
+    "Копіює весь вміст диска. Заголовки можна вибрати під час читання та пізніше, вже без диска.",
+  "optical.place.worker":
+    "Диск залишається на обробнику, який його читає. Він створює файли заголовків і надсилає до Scryer лише їх.",
+  "optical.place.profileEncodes":
+    "Увесь диск надсилається до Scryer, бо обробник, який його читає, не може перекодувати його заголовки з профілем якості.",
+  "optical.place.discFormat": "Увесь диск надсилається до Scryer, бо це DVD.",
+  "optical.place.titlesNotChosen":
+    "Увесь диск надсилається до Scryer, бо до читання не було вибрано жодного заголовка.",
+  "optical.place.workerTooOld":
+    "Увесь диск надсилається до Scryer, бо версія обробника не вміє створювати заголовки з власної копії.",
+  "optical.place.workerCannotCopy":
+    "Увесь диск надсилається до Scryer, бо обробник не може скопіювати його заголовки.",
+  "optical.place.alreadyStarted":
+    "Увесь диск надсилається до Scryer, бо попереднє читання вже надіслало його частину.",
+  "optical.copy.selectedTitles": "Лише вибрані мною заголовки (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Заголовки вибираються до читання. Для меню диска, кадрів і фрагментів потрібен увесь диск, а щоб додати заголовок пізніше, диск знадобиться знову.",
+  "optical.copy.chosenBanner":
+    "Читаються лише вибрані заголовки. Щоб додати ще один заголовок пізніше, диск знадобиться знову.",
+  "optical.copy.scan": "Показати заголовки",
+  "optical.copy.scanIntro":
+    "Спочатку MakeMKV складе список заголовків, які може прочитати з цього диска. Для цього він відкриє диск; це триває близько хвилини.",
+  "optical.copy.scanning": "MakeMKV складає список заголовків диска…",
+  "optical.copy.scanFailed":
+    "Не вдалося отримати список заголовків: {{reason}}",
+  "optical.copy.notOffered": "Заголовки, які не можна прочитати окремо",
+  "optical.copy.notOfferedHelp":
+    "Щоб імпортувати їх, скопіюйте весь диск. Наприклад, це епізоди, які MakeMKV пропонує лише одним довгим заголовком.",
+  "optical.copy.noneOffered":
+    "Жоден заголовок цього диска не можна прочитати окремо. Щоб імпортувати їх, виберіть увесь диск.",
+  "optical.reader.ready": "{{reader}} готовий",
+  "optical.reader.missingExecutable": "{{reader}}: не встановлено",
+  "optical.reader.missingKeys": "{{reader}}: немає файлу ключів",
+  "optical.reader.missingRegistration": "{{reader}}: немає реєстрації",
+  "optical.import.disc": "Диск",
+  "optical.import.unlabelled": "Диск без мітки",
+  "optical.import.noTitle": "Назву ще не вибрано",
+  "optical.import.copyKeptUntil": "Копія зберігається до {{date}}",
+  "optical.film.target": "Імпорт до",
+  "optical.film.qualityProfile": "Профіль якості: {{profile}}",
+  "optical.film.readBanner":
+    "Назву можна вибрати, поки диск ще читається. Імпорт почнеться, коли читання завершиться і вибір буде підтверджено.",
+  "optical.film.readDone": "Диск прочитано.",
+  "optical.film.chooseTitle":
+    "Виберіть, яка назва на цьому диску — фільм. Імпортується лише вона.",
+  "optical.mapping.discTitle": "Назва на диску",
+  "optical.mapping.episodes": "Епізоди",
+  "optical.mapping.overlap": "Епізод є й в іншої назви",
+  "optical.split.chaptersOf": "{{title}}, розділи {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, розділ {{chapters}}",
+  "optical.split.open": "Поділити за розділами",
+  "optical.split.heading": "Поділити за розділами: {{title}}",
+  "optical.split.intro":
+    "Позначте кожен розділ, з якого починається епізод. Кожен епізод стане окремим файлом.",
+  "optical.split.chapterAt": "Розділ {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Чистий початок",
+  "optical.split.cutInside":
+    "Епізод може починатися тут, але розріз менш чистий.",
+  "optical.split.cutNotPossible":
+    "Епізод не може починатися тут: на диску немає безпечного місця розрізу біля цього розділу.",
+  "optical.split.lastChapter": "Останній використаний розділ",
+  "optical.split.useWhole": "Використати весь заголовок",
+  "optical.split.followMenu": "Поділити як у меню диска",
+  "optical.split.listing": "Оновлення заголовків…",
+  "optical.split.unused": "Невикористані розділи: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Поділено за розділами. Призначте епізоди частинам нижче.",
+  "optical.split.cleared":
+    "Більше не пов'язані, бо їхній заголовок поділено інакше або його вже немає у списку: {{episodes}}",
+  "optical.split.noMenu":
+    "Не поділено: на диску немає меню, яке показує, де починаються епізоди.",
+  "optical.split.menuNotRead": "Ще не поділено: меню диска не прочитано.",
+  "optical.split.noChapterButtons":
+    "Не поділено: жодна кнопка меню диска не веде до розділу цього заголовка.",
+  "optical.split.startsUnclear":
+    "Не поділено: з меню диска неясно, де починається кожен епізод.",
+  "optical.split.separateTitles":
+    "Не поділено: епізоди на диску є окремими заголовками.",
+  "optical.split.notSplittable":
+    "Цей заголовок не можна поділити за розділами.",
+  "optical.mapping.partOf": "Елемент {{number}} з {{title}}",
+  "optical.mapping.playsParts": "Відтворює свої елементи по черзі: {{count}}",
+  "optical.mapping.playAllNotOffered":
+    "Відтворити все: відтворює інші тайтли диска один за одним і не імпортується. Призначте епізоди цим тайтлам.",
+  "optical.mapping.possiblePlayAll":
+    "Відтворює поспіль два заголовки зі списку. Пов’яжіть або цей заголовок, або ті два.",
+  "optical.mapping.menuButton": "Кнопка меню для {{title}}",
+  "optical.mapping.chooseEpisodes": "Епізоди для {{title}}",
+  "optical.mapping.chooseEpisodesPlaceholder": "Вибрати епізоди",
+  "optical.mapping.playClip": "Відтворити фрагмент",
+  "optical.makemkvKey.title": "Реєстраційний ключ MakeMKV",
+  "optical.makemkvKey.help":
+    "Необов’язково. Надсилається кожному воркеру, що читає диски через MakeMKV і не має власної реєстрації. Власна реєстрація воркера має пріоритет.",
+  "optical.makemkvKey.label": "Реєстраційний ключ",
+  "optical.makemkvKey.note":
+    "Зберігається зашифрованим. Scryer більше ніколи його не покаже.",
+  "optical.makemkvKey.set": "Реєстраційний ключ збережено.",
+  "optical.makemkvKey.replace": "Замінити",
+  "optical.makemkvKey.savedStatus": "Реєстраційний ключ MakeMKV збережено.",
+  "optical.makemkvKey.removedStatus": "Реєстраційний ключ MakeMKV вилучено.",
+  "optical.registration.worker":
+    "Реєстрація MakeMKV: власна реєстрація воркера",
+  "optical.registration.scryer": "Реєстрація MakeMKV: ключ зі Scryer",
+  "optical.registration.unregistered": "Реєстрація MakeMKV: немає",
+  "optical.registration.unsupported":
+    "Реєстрація MakeMKV: лише на самому воркері, він не приймає ключ від Scryer",
+  "optical.registration.unknown": "Реєстрація MakeMKV: джерело невідоме",
+  "optical.registration.enter": "Ввести ключ",
+  "optical.keyFiles.title": "Ваші файли ключів",
+  "optical.keyFiles.help":
+    "Необов’язково. Додані файли ключів надсилаються кожному воркеру, що читає диски, на додачу до наявних у нього.",
+  "optical.keyFiles.never":
+    "Scryer ніколи не завантажує ключі. Надсилаються лише файли, додані тут.",
+  "optical.keyFiles.add": "Додати файл ключів",
+  "optical.keyFiles.empty":
+    "Файли ключів не додано. Воркери використовують наявні ключі.",
+  "optical.keyFiles.added": "Додано {{date}}",
+  "optical.keyFiles.heldBy": "Є у воркерів: {{count}}",
+  "optical.keyFiles.unrecorded": "Файл ключів без запису",
+  "optical.keyFiles.unrecordedHelp":
+    "Він є в папці ключів Scryer, але не в базі даних, наприклад після відновлення старішої резервної копії. Воркерам він не надсилається. Scryer зберігає його, доки ви його не вилучите.",
+  "optical.keyFiles.addedStatus": "Файл ключів додано.",
+  "optical.keyFiles.removedStatus": "Файл ключів видалено.",
+  "optical.keyFiles.uploading": "Вивантаження файлу ключів… {{percent}}%",
+  "optical.workers.startedWithout":
+    "Цей воркер запущено без читання дисків, тому тут його не можна ввімкнути.",
+  "optical.workers.readDiscs": "Читати диски",
+  "optical.refusal.selectionLocked":
+    "Вибраний заголовок уже копіюється або є в бібліотеці, тому вибір більше не можна змінити.",
+  "optical.refusal.selectionInvalid":
+    "Ці заголовки не можна імпортувати разом. Виберіть заголовки цього диска, кожен по одному разу.",
+  "optical.refusal.episodesRequired":
+    "Призначте кожному вибраному заголовку його епізоди або виключіть його.",
+  "optical.refusal.episodeChosenTwice":
+    "Цей заголовок має епізод, який має й інший заголовок. Призначте кожен епізод одному заголовку.",
+  "optical.refusal.episodeNotInTitle":
+    "Епізод цього заголовка не належить до епізодів серіалу. Виберіть його епізоди знову.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Епізоди цього заголовка належать до різних сезонів. Один заголовок містить епізоди одного сезону.",
+  "optical.refusal.titlePlayAll":
+    "Цей заголовок відтворює інші вибрані заголовки один за одним. Виключіть його.",
+  "optical.refusal.titleDuplicate":
+    "Цей заголовок відтворює те саме, що й інший вибраний заголовок. Виберіть один із них.",
+  "optical.refusal.titleUnsupported":
+    "Scryer не може скопіювати цей заголовок: програма читання диска не змогла описати його вміст. Вилучіть його.",
+  "optical.refusal.titleDeleted":
+    "Тайтл у бібліотеці було видалено до того, як цей заголовок було розміщено.",
+  "optical.refusal.importCancelled":
+    "Імпорт було скасовано до того, як цей заголовок було розміщено.",
+  "optical.refusal.titleNotRetryable":
+    "Жоден заголовок не завершився без свого файлу, тому повторювати нічого.",
+  "optical.refusal.readNotAcceptable":
+    "Жоден вибраний тайтл не чекає на файл, який читання не змогло прочитати повністю, тож приймати нічого.",
+  "optical.refusal.noTranscodePolicy":
+    "Профіль якості цієї назви не має політики перекодування, тому жоден заголовок диска не можна скопіювати.",
+  "optical.workers.title": "Читання дисків",
+  "optical.workers.help":
+    "Чи читає Scryer диски на кожному воркері та які зчитувачі має кожен воркер.",
+  "optical.workers.empty": "Жоден підключений воркер не читає диски.",
+  "optical.workers.unnamed": "Воркер без назви",
+  "optical.workers.builtIn": "Вбудований",
+  "optical.title.running": "Копіюється",
+  "optical.title.placed": "У бібліотеці",
+  "optical.title.held": "Затримано",
+  "optical.title.failed": "Помилка",
+  "optical.title.cancelled": "Скасовано",
+  "optical.import.chosenTitles": "Вибрані заголовки",
+  "optical.import.titlesPlaced": "{{placed}} з {{total}} у бібліотеці",
+  "optical.import.confirm": "Підтвердити вибір",
+  "optical.import.retry": "Повторити",
+  "optical.import.retryAll": "Повторити всі",
+  "optical.import.unreadableHeld":
+    "Частину цього тайтла, можливо, не прочитано: {{files}}. Використайте це читання як є або очистьте диск і прочитайте його знову.",
+  "optical.import.readsDisagreeHeld":
+    "Два читання диска дали різні дані для: {{files}}. Використайте першу копію як є або очистьте диск і прочитайте його знову.",
+  "optical.import.acceptRead": "Використати це читання",
+  "optical.import.acceptReadAll": "Використати читання для всіх",
+  "optical.import.unlistedTitle":
+    "Заголовок, якого більше немає у списку диска",
+  "optical.refusal.driveReadError":
+    "Частину диска не вдалося прочитати. Причиною може бути диск (подряпина, пляма чи пил) або сам привід. Обережно протріть диск від центру до краю й прочитайте його знову. Якщо читання знову зупиниться, спробуйте інший привід.",
+  "optical.refusal.readHashMismatch":
+    "Частина прочитаного не збіглася з контрольними сумами диска. Повторне читання зазвичай це виправляє.",
+  "optical.refusal.readsDisagree":
+    "Два читання диска дали різні дані для того самого файлу.",
+  "optical.refusal.readerAuthRefused":
+    "Привід не дозволив зчитувачу розблокувати цей диск. Прочитайте його ще раз або виберіть нижче інший зчитувач.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV не зміг визначити, у якому приводі цей диск, тому нічого не прочитано. Прочитайте його ще раз або виберіть нижче іншу програму читання.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV не пропонує цей заголовок окремо. Щоб імпортувати його, скопіюйте весь диск.",
+  "optical.refusal.titleTooLarge":
+    "Цей заголовок виявився більшим за відведене для нього місце, тому його не надіслано. Прочитайте його ще раз.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV на обробнику не може читати окремі заголовки. Натомість скопіюйте весь диск.",
+  "optical.refusal.titleScanRequired":
+    "Спочатку отримайте список заголовків диска за допомогою MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV занадто довго складав список заголовків диска. Спробуйте ще раз або скопіюйте весь диск.",
+  "optical.refusal.titleNotOffered":
+    "Вибраний заголовок не можна прочитати окремо. Виберіть інші або скопіюйте весь диск.",
+  "optical.refusal.titleNotListed": "MakeMKV не показує цей заголовок.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV пропонує це лише як частину довшого заголовка.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV показує кілька заголовків, які можуть бути цим.",
+  "optical.refusal.titleClipsDiffer":
+    "Версія цього заголовка в MakeMKV відтворює інші відеофайли.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV повідомляє про цей заголовок замало, щоб прочитати його окремо.",
+  "optical.refusal.pieceRangeInvalid": "Цих розділів немає в цьому заголовку.",
+  "optical.refusal.piecesOverlap":
+    "Дві вибрані частини заголовка мають спільний розділ. Кожен розділ може бути лише в одній частині.",
+  "optical.refusal.pieceMultiAngle":
+    "Цей заголовок має кілька ракурсів камери, його не можна поділити.",
+  "optical.refusal.pieceCutInsideClip":
+    "На диску немає безпечного місця розрізу біля одного з цих розділів. Почніть епізод з іншого розділу.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer не може визначити, де на диску починається один із цих розділів. Виберіть інший розділ.",
+  "optical.refusal.titlePartOfClip":
+    "Цей заголовок відтворює лише частину відеофайлу, яку MakeMKV не може прочитати окремо.",
+  "optical.refusal.titleReadError":
+    "Не вдалося прочитати диск для цього заголовка. Очистьте диск і прочитайте його ще раз.",
+  "optical.refusal.titleHashMismatch":
+    "Цей заголовок надійшов не таким, яким його прочитав обробник. Прочитайте його ще раз.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV не зміг створити файл із цього заголовка. Прочитайте його ще раз або скопіюйте весь диск.",
+  "optical.refusal.titleNotRead":
+    "Цей заголовок не було прочитано. Вставте диск знову й прочитайте його ще раз.",
+  "optical.refusal.workerCopyGone":
+    "Обробник більше не має копії цього диска. Вставте диск знову й прочитайте його ще раз.",
+  "optical.refusal.workerCopyDamaged":
+    "Копію цього диска на обробнику пошкоджено. Вставте диск знову й прочитайте його ще раз.",
+  "optical.read.stoppedTitle": "Читання зупинилося до кінця",
+  "optical.read.stoppedUnknown":
+    "Читання зупинилося з причини, яку Scryer не зміг визначити.",
+  "optical.read.nothingLost":
+    "Нічого не втрачено: диск і ваш вибір лишаються як є, а читання можна почати знову.",
+  "optical.read.earlierKept":
+    "Попереднє читання збережено з усіма файлами. Його й далі можна використати для назв нижче або прочитати диск ще раз.",
+  "optical.read.triedHeading": "Випробувані зчитувачі",
+  "optical.read.triedFinished": "Готово",
+  "optical.read.triedSame": "Зупинено з причини, зазначеної вище",
+  "optical.read.workerSaid": "Що повідомив обробник",
+  "optical.cause.driveCheck":
+    "Не вдалося перевірити привід перед початком читання.",
+  "optical.cause.navigation": "Не вдалося прочитати навігаційні файли диска.",
+  "optical.cause.scratchRoom":
+    "Обробнику не вистачило вільного місця, щоб скопіювати диск.",
+  "optical.cause.rereadRoom":
+    "Обробнику не вистачило вільного місця, щоб знову скопіювати диск поруч зі збереженими файлами.",
+  "optical.cause.scratchFolder":
+    "Обробник не зміг підготувати свою робочу папку.",
+  "optical.cause.notStarted":
+    "Цю програму читання не можна використати для цього диска, тому її не запускали.",
+  "optical.cause.output":
+    "Обробник не зміг розібрати повідомлення програми читання.",
+  "optical.cause.message":
+    "Програма читання зупинилася з власним повідомленням.",
+  "optical.cause.error": "Програма читання повідомила про помилку.",
+  "optical.cause.exited": "Програма читання завершилася з помилкою.",
+  "optical.cause.killed": "Система обробника завершила програму читання.",
+  "optical.cause.noEnd":
+    "Програма читання зупинилася, не повідомивши результату.",
+  "optical.cause.noTree":
+    "Програма читання завершила роботу, але не залишила придатної копії диска.",
+  "optical.cause.imageNotUnpacked":
+    "Обробник не зміг розпакувати копію диска, створену програмою читання.",
+  "optical.cause.scanTimedOut":
+    "Складання списку заголовків диска тривало занадто довго.",
+  "optical.cause.scanTooLarge":
+    "Список заголовків диска від MakeMKV виявився завеликим або неповним.",
+  "optical.cause.fileNotReported":
+    "Програма читання так і не повідомила про копіювання одного з файлів диска.",
+  "optical.cause.fileIncomplete":
+    "Програма читання скопіювала файл лише частково.",
+  "optical.cause.fileMissing": "У копії програми читання бракує файлу.",
+  "optical.cause.fileAmbiguous":
+    "Обробник не зміг визначити, який зі скопійованих файлів потрібен.",
+  "optical.cause.fileLength": "Скопійований файл має неправильний розмір.",
+  "optical.cause.fileUnopened": "Обробник не зміг відкрити скопійований файл.",
+  "optical.cause.folder":
+    "Обробник не зміг виконати пошук файлу в копії програми читання.",
+  "optical.cause.upload": "Не вдалося надіслати файл з обробника до Scryer.",
+  "optical.cause.fileKept":
+    "Обробник не зміг видалити свою копію вже надісланого файлу.",
+  "optical.cause.keptInUse":
+    "Обробник усе ще використовував файли, збережені від попередньої спроби цього читання.",
+  "optical.cause.damaged":
+    "У деяких файлах є ділянки, які програма читання не змогла прочитати.",
+  "optical.cause.readsDisagree":
+    "Два читання диска дали різні дані для деяких файлів.",
+  "optical.cause.notHeld": "Диска, що читався, більше не було в приводі.",
+  "optical.cause.titleNotSent": "Деякі з вибраних заголовків не скопійовано.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV не пропонує одного заголовка, який відповідав би цьому.",
+  "optical.cause.titleTooLarge":
+    "Заголовок більший за відведене для нього місце.",
+  "optical.cause.titleNoFile": "MakeMKV не створив файл для цього заголовка.",
+  "optical.upload.refused": "Scryer відхилив файл.",
+  "optical.upload.busy": "Scryer був надто зайнятий, щоб прийняти файл.",
+  "optical.upload.timedOut": "Scryer не відповів вчасно.",
+  "optical.upload.connection": "З'єднання зі Scryer перервалося.",
+  "optical.upload.sourceUnreadable":
+    "Обробник не зміг прочитати файл, який надсилав.",
+  "optical.upload.sourceDamaged":
+    "Файл, який обробник зберіг для надсилання, змінився після читання з диска.",
+  "optical.upload.storeFull":
+    "Тимчасова папка транскодування Scryer заповнена.",
+  "optical.upload.storeFailed":
+    "Scryer не зміг записати до своєї тимчасової папки транскодування.",
+  "optical.upload.chunkMismatch":
+    "Частина файлу надійшла не такою, якою її надіслали.",
+  "optical.upload.incomplete": "Частини файлу не надійшли.",
+  "optical.upload.stopped": "Обробник припинив надсилання.",
+  "optical.upload.workerFailed": "В обробнику сталася внутрішня помилка.",
+  "optical.fact.file": "Файл: {{file}}",
+  "optical.fact.affected": "Стосується: {{count}} з {{total}}",
+  "optical.fact.files": "Стосується файлів: {{count}}",
+  "optical.fact.read": "Прочитано з диска: {{read}} з {{total}}",
+  "optical.fact.expected": "Очікувалося: {{size}}",
+  "optical.fact.found": "Виявлено: {{size}}",
+  "optical.fact.needed": "Потрібно: {{size}}",
+  "optical.fact.free": "Вільно: {{size}}",
+  "optical.fact.code": "Код: {{code}}",
+  "optical.read.gotAsFar":
+    "Коли читання зупинилося, до Scryer надійшло {{received}} з {{total}}.",
+  "optical.read.readerLabel": "Зчитувач для наступного читання",
+  "optical.read.readerAutomatic": "Автоматично",
+  "optical.read.readerAutomaticHelp":
+    "Спершу FreeMKV, потім MakeMKV, якщо автоматичне перемикання ввімкнене.",
+  "optical.read.readerAlone":
+    "Використовується лише цей зчитувач, без перемикання.",
+  "optical.read.again": "Прочитати ще раз",
+  "optical.attempt.of": "Спроба {{attempt}} з {{most}}",
+  "optical.attempt.filesKept":
+    "Готові та збережені файли: {{finished}} з {{total}}",
+  "optical.attempt.nextAt": "Наступна спроба: {{time}}",
+  "optical.attempt.paused":
+    "Усі спроби були невдалими. Готові файли збережено: повторіть, щоб продовжити з них, або скасуйте імпорт.",
+  "optical.attempt.lastFailure": "Остання помилка: {{reason}}",
+  "optical.read.hashesUnverified":
+    "Контрольні суми диска не вдалося перевірити під час цього читання, тому його файли прочитано без цієї перевірки.",
+  "optical.disc.removable":
+    "Диск можна вийняти.",
+  "optical.disc.ejected":
+    "Диск висунуто, його можна вийняти.",
+  "optical.disc.ejectFailed":
+    "Диск не висунуто: {{reason}} Його можна вийняти вручну.",
+  "optical.mapping.intro":
+    "Призначте кожному заголовку диска, який хочете імпортувати, його епізоди. Заголовки без епізоду не імпортуються.",
+  "optical.mapping.season": "Сезон",
+  "optical.mapping.allSeasons": "Усі сезони",
+  "optical.import.cancelDescription":
+    "Читання зупиниться, а вже прочитану копію диска буде видалено. Тайтли, які вже розміщено у вашій бібліотеці, залишаться на місці.",
+  "optical.import.keepImport": "Залишити імпорт",
+  "optical.mapping.confirmed": "Ці епізоди підтверджено для тайтлів диска.",
+  "optical.refusal.readUnvouched":
+    "Програма читання завершила без повідомлень про проблеми, але не може підтвердити, що прочитала цей заголовок повністю.",
+  "optical.refusal.existingFilesUnanswered":
+    "Вибраний епізод або фільм уже має файл. Укажіть, чи потрібно його замінити.",
+  "optical.refusal.existingFileKept":
+    "У бібліотеці вже є файл для цього тайтла, і у відповіді вказано його зберегти.",
+  "optical.refusal.dolbyVisionLost":
+    "Із цим профілем якості вибраний заголовок втратить Dolby Vision. Виберіть профіль, який копіює відео без змін, або вилучіть цей заголовок.",
+  "optical.refusal.profileNotEncodable":
+    "Жоден підключений обробник не може кодувати з цим профілем якості. Підключіть той, що може, або виберіть інший профіль.",
+  "optical.refusal.titleFailed":
+    "Цей заголовок не вдався, і Scryer не записав причини. Спробуйте ще раз.",
+  "optical.status.titleHeld": "Один заголовок потребує уваги",
+  "optical.import.unvouchedHeld":
+    "Програма читання не повідомила про проблеми, але не може підтвердити, що прочитала цей заголовок повністю: {{files}}. Використайте це читання як є або прочитайте диск знову.",
+  "optical.film.inspectingNoTitle":
+    "Виберіть тайтл у бібліотеці, до якого належить цей диск. Потім виберіть, що імпортувати з диска.",
+  "optical.start.intro":
+    "Виберіть, що імпортувати, дайте відповіді на запитання нижче й почніть. Після цього Scryer звернеться до вас, лише якщо щось піде не так.",
+  "optical.start.underWay":
+    "Ваш вибір збережено. Коли диск буде прочитано, його заголовки самі перекодуються та імпортуються.",
+  "optical.start.series": "Прочитати диск та імпортувати заголовки ({{count}})",
+  "optical.start.chosenTitles":
+    "Прочитати лише ці заголовки та імпортувати ({{count}})",
+  "optical.start.film": "Прочитати диск та імпортувати фільм",
+  "optical.start.readOnly": "Прочитати диск зараз, вибрати заголовки пізніше",
+  "optical.start.cannot": "Цей імпорт поки не можна почати. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Профіль перекодування «{{profile}}» кодує у {{format}}, а жоден підключений обробник цього не вміє. Підключіть той, що може, або виберіть інший профіль якості.",
+  "optical.start.paused":
+    "Перекодування призупинено. Диск можна прочитати, але його заголовки чекатимуть відновлення перекодування.",
+  "optical.start.scheduleOpens":
+    "Розклад перекодування цього обробника відкриється {{time}}. Диск можна прочитати зараз; його заголовки кодуватимуться від того часу.",
+  "optical.start.scheduleNever":
+    "Розклад перекодування цього обробника ніколи не дозволяє кодування. Диск можна прочитати, але його заголовки чекатимуть зміни розкладу.",
+  "optical.answers.heading": "Запитання щодо цього імпорту",
+  "optical.answers.profileOfTitle": "Власний профіль тайтла",
+  "optical.answers.dolbyVision":
+    "Із цим профілем якості втратять Dolby Vision: {{titles}}. Виберіть профіль, який копіює відео без змін, або вилучіть ці заголовки.",
+  "optical.answers.unvouched":
+    "Використати читання, якщо про проблеми не повідомлено",
+  "optical.answers.unvouchedHelp":
+    "Деякі програми читання не можуть підтвердити, що прочитали кожен файл повністю. Заголовки, про пошкодження яких повідомлено, і далі чекають на вас.",
+  "optical.answers.existing": "У бібліотеці вже є файл для: {{titles}}",
+  "optical.answers.replace": "Замінити наявний файл",
+  "optical.answers.replaceHelp":
+    "Старий файл прибирається, лише коли новий уже на місці, як під час будь-якого покращення.",
+  "optical.answers.keep": "Зберегти наявний файл",
+  "optical.answers.keepHelp":
+    "Заголовок із диска не буде імпортовано, доки ви не зміните цю відповідь.",
+  "optical.answers.given": "Ваші відповіді",
+  "optical.answers.unvouchedHeld":
+    "Заголовок, повне читання якого не вдається підтвердити, чекатиме на вас.",
+  "optical.answers.unvouchedUsed":
+    "Якщо про проблеми не повідомлено, читання використовується.",
+  "optical.answers.unvouchedUsedBy":
+    "Якщо про проблеми не повідомлено, читання використовується. Прийнято: {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Наявні файли замінюються.",
+  "optical.answers.existingKept": "Наявні файли зберігаються.",
+  "optical.answers.save": "Зберегти відповіді",
+  "optical.mapping.change": "Змінити",
+  "optical.mapping.notImported": "Не імпортується",
+  "optical.assign.episode": "Епізод для прив'язки",
+  "optical.assign.choose": "Виберіть епізод",
+  "optical.assign.allLinked": "Усі епізоди прив'язано",
+  "optical.assign.instructions":
+    "Виберіть епізод, потім пройдіть меню до кнопки, яка його відтворює. Кожне натискання прив'язує його й переходить до наступного неприв'язаного епізоду.",
+  "optical.assign.onTitle": "· у {{title}}",
+  "optical.assign.unlink": "Відв'язати",
+  "optical.assign.undo": "Скасувати",
+  "optical.assign.linked": "{{episode}} прив'язано до {{title}}.",
+  "optical.assign.added":
+    "{{title}} тепер містить {{others}} і {{episode}} разом, одним файлом.",
+  "optical.assign.moved": "{{episode}} переміщено з {{from}} до {{title}}.",
+  "optical.assign.already": "{{title}} уже містить {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} містить епізоди іншого сезону, а один заголовок — це один файл в одній теці сезону. Нічого не прив'язано.",
+  "optical.assign.playAll":
+    "Ця кнопка відтворює всі епізоди поспіль, тому її не можна прив'язати до одного епізоду. Натисніть кнопку самого епізоду.",
+  "optical.assign.listing": "Додавання {{title}} до списку перед прив'язкою…",
+  "optical.assign.notImportable":
+    "{{title}} не можна імпортувати, тому нічого не прив'язано.",
+  "optical.assign.unlinked": "{{episode}} більше не прив'язано.",
+  "optical.assign.undone": "Скасовано: {{episode}} знову там, де був.",
+  "optical.assign.buttonHolds": "{{action}}; містить {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests": "{{action}}; пропозиція: {{episode}}",
+  "optical.suggestions.suggested": "Пропозиція: {{episode}}",
+  "optical.suggestions.accept": "Прийняти",
+  "optical.suggestions.acceptLabel":
+    "Пов’язати {{episode}} з {{title}}, як запропоновано",
+  "optical.suggestions.loading": "Запит до TheDiscDB про епізоди на диску…",
+  "optical.suggestions.noRecord": "У TheDiscDB немає епізодів для цього диска.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB знає цей диск, але не як цей серіал, тож нічого не пропонує.",
+  "optical.suggestions.noComparableId":
+    "Пропозиції TheDiscDB недоступні: цей серіал не має ідентифікатора TMDB або IMDb у Scryer.",
+  "optical.suggestions.unavailable":
+    "Не вдалося зв’язатися з TheDiscDB. Запит повториться наступного разу, коли цей імпорт буде відкрито.",
+  "optical.suggestions.available":
+    "TheDiscDB пропонує епізоди для заголовків цього диска. Нічого не пов’язується, доки ви не приймете пропозицію.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB знає цей диск, але жоден його епізод не збігається з епізодами цього серіалу.",
+  "optical.suggestions.sourceTheDiscDb": "з TheDiscDB",
+  "optical.suggestions.sourceMenuText": "з меню диска",
+  "optical.suggestions.sourceBoth": "з TheDiscDB і меню диска",
+  "optical.suggestions.menuReading": "Читання тексту кнопок меню диска…",
+  "optical.suggestions.menuAvailable":
+    "Текст кнопок меню диска підказує епізоди для його заголовків. Нічого не пов’язується, доки ви не приймете пропозицію.",
+  "optical.suggestions.menuNoMatch":
+    "Текст кнопок меню диска не збігається однозначно з назвами епізодів цього серіалу.",
+  "optical.suggestions.menuUnavailable":
+    "Жоден підключений воркер не вміє читати текст кнопок меню диска.",
+  "optical.suggestions.menuFailed":
+    "Не вдалося прочитати текст кнопок меню диска.",
+  "optical.suggestions.useAll": "Використати пропозиції",
+  "optical.suggestions.used":
+    "Запропоновані епізоди пов’язано із заголовками, які їх не мали.",
+  "optical.suggestions.undone": "Скасовано: запропоновані зв’язки видалено.",
 };
 
 export default uk;

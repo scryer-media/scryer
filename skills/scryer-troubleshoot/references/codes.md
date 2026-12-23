@@ -177,7 +177,9 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   `IMPORT_DISC_TITLE_UNCLEAR`: no title, too many titles, several titles of
   similar length, or more than one disc in the download could be the film. A
   long title that holds on a still or cannot be read counts as a possible film
-  here; one that repeats a single clip does not.
+  here; one that repeats a single clip does not. So does a DVD title whose
+  play order the disc does not give, whatever the movie's runtime; the hold's
+  `discTitle` fact names it.
   `IMPORT_DISC_STREAMS_UNCLEAR`: the
   film's tracks differ between the clips it plays, or one cannot be carried
   over. `IMPORT_DISC_SCRAMBLED`: the disc is still copy-protected.
@@ -185,14 +187,14 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   film plays is missing or unreadable. `IMPORT_DISC_MULTI_ANGLE`: the film has several camera angles.
   `IMPORT_DISC_BDJ_UNRESOLVED`: the disc starts its titles from Java
   programs. `IMPORT_DISC_STILL_OR_INTERACTIVE`: the long titles hold on a
-  still or wait for input. `IMPORT_DISC_FORMAT_UNSUPPORTED`: the disc is a
-  DVD or HD DVD, not a Blu-ray. Nothing in the download is moved or removed.
-  For a Blu-ray folder, manual import lists the titles long enough to be the
+  still or wait for input. `IMPORT_DISC_FORMAT_UNSUPPORTED`: the disc is an
+  HD DVD, not a Blu-ray or a DVD. Nothing in the download is moved or removed.
+  For a Blu-ray or DVD folder, manual import lists the titles long enough to be the
   film, longest first, with the hold code and the one Scryer would choose
   marked, so the operator picks the film there. The picked title is copied by
   a transcode job exactly as a clear film is, and the same profile codes
-  apply. A title chosen for a file that is neither an ISO image nor a clip of
-  a Blu-ray folder is refused with `MEDIA_DISC_SELECTION_REQUIRES_DISC`.
+  apply. A title chosen for a file that is neither an ISO image nor a file of
+  a Blu-ray or DVD folder is refused with `MEDIA_DISC_SELECTION_REQUIRES_DISC`.
   One import copies one title at a time: while a copy of the download is
   queued or runs, opening Manual Import for it or queueing another pick is
   refused with `IMPORT_DISC_OTHER_TITLE_QUEUED`, and nothing is queued.
@@ -218,7 +220,9 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
 - `TRANSCODE_DISABLED_BY_ENVIRONMENT`: the server's host set
   `SCRYER_DISABLE_TRANSCODING` to a value other than `false`, `0`, `no`,
   `n`, `off` or empty. Starting, resuming or setting up transcoding is refused,
-  and so is a disc pick in manual import; reads, pause, cancel and removals
+  and so are a disc pick in manual import, starting the read of an
+  optical disc import (`startOpticalImport`) and making an optical disc
+  preview (`requestOpticalPreview`); reads, pause, cancel and removals
   still work. Open jobs stay as they are and continue after the host unsets
   the variable and restarts Scryer. No setting in Scryer turns it back on.
   `instanceFeatures.transcodingDisabledByEnvironment` reads it, and the

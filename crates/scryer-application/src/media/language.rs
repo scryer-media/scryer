@@ -213,6 +213,22 @@ pub fn normalize_metadata_language_code(code: &str) -> Option<String> {
         .then_some(normalized)
 }
 
+/// The two-letter ISO 639-1 code of an ISO 639-2 language, terminological
+/// or bibliographic, as a DVD names its menu languages; `None` for a
+/// language that has none.
+pub fn two_letter_language_code(code: &str) -> Option<&'static str> {
+    let code = code.trim();
+    crate::media_language_data::ISO6392_LANGUAGE_ENTRIES
+        .iter()
+        .find(|entry| {
+            entry.canonical.eq_ignore_ascii_case(code)
+                || (!entry.bibliographic.is_empty()
+                    && entry.bibliographic.eq_ignore_ascii_case(code))
+        })
+        .map(|entry| entry.two_letter.trim())
+        .filter(|two| two.len() == 2)
+}
+
 /// Languages a library or title may search release names under.
 ///
 /// This is the option list of Scryer's language picker
@@ -321,6 +337,23 @@ pub fn normalize_detected_subtitle_languages<'a>(
         }
     }
     normalized
+}
+
+#[cfg(test)]
+mod two_letter_tests {
+    use super::two_letter_language_code;
+
+    #[test]
+    fn every_metadata_language_has_the_two_letter_code_a_dvd_names() {
+        for code in super::METADATA_LANGUAGE_CODES {
+            assert!(two_letter_language_code(code).is_some(), "{code}");
+        }
+        assert_eq!(two_letter_language_code("eng"), Some("en"));
+        assert_eq!(two_letter_language_code("FRE"), Some("fr"));
+        assert_eq!(two_letter_language_code("deu"), Some("de"));
+        assert_eq!(two_letter_language_code("und"), None);
+        assert_eq!(two_letter_language_code(""), None);
+    }
 }
 
 #[cfg(test)]

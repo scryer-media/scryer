@@ -2,6 +2,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod acquisition;
+mod answer_cache;
 mod api_keys;
 pub mod application_upgrade;
 pub mod arr_compat;
@@ -155,6 +156,7 @@ mod metrics_support;
 mod notifications;
 mod null_repositories;
 mod oauth;
+pub mod optical;
 pub mod overlays;
 pub mod persisted_records;
 pub mod plugin_failure;
@@ -169,6 +171,7 @@ mod ports;
 pub use acquisition::anime_numbering::{ExactCourTitleMatch, exact_cour_title_match};
 pub use ports::ApprovalProfileChoices;
 pub use ports::ObservationTouch;
+pub use ports::ReadyOpticalImport;
 pub use ports::ReleaseDecisionCodeTally;
 pub use ports::UnfinishedLibraryScanSession;
 pub use ports::ensure_acquisition_scopes_grabbed_per_row;
@@ -560,7 +563,7 @@ pub use events::activity_api::{
 };
 pub use import::disc_folder_pick::{
     DiscAudioCodec, DiscAudioLayout, DiscFolderAudioTrack, DiscFolderSubtitleTrack,
-    DiscFolderTitle, DiscFolderTitles,
+    DiscFolderTitle, DiscFolderTitlePart, DiscFolderTitles,
 };
 pub use import_workflow::IMPORT_STALE_RECOVERY_SECONDS;
 pub use import_workflow::disc_import::{
@@ -827,7 +830,7 @@ pub use ports::{
     BackgroundIndexerSearchStrategyState, BlocklistRepository,
     BuiltinDownloadClientConnectionTester, CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY,
     DISC_DOWNLOAD_KEPT_PAYLOAD_KEY, DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY, DatastoreInfo,
-    DelayProfileRepository, DiscDbLookup, DiscDbOutage, DiscDbRecord, DiscDbTitle,
+    DelayProfileRepository, DiscDbItemKind, DiscDbLookup, DiscDbMediaKind, DiscDbOutage, DiscDbRecord, DiscDbTitle,
     DiscoveryAffinityTitle, DiscoveryContextTitle, DiscoveryHomeProjection, DomainEventRepository,
     DownloadClient, DownloadClientConfigRepository, DownloadClientFeedbackScope,
     DownloadClientListing, DownloadClientPluginProvider, DownloadClientSnapshotOutcome,

@@ -1289,7 +1289,7 @@ impl AppUseCase {
         self.require_library_settings_read_permission(actor).await?;
 
         let root_folders = self.root_folders_for_facet(&facet).await?;
-        let library_path = default_path_from_root_folders(&facet, &root_folders);
+        let library_path = default_path_from_root_folders(&root_folders);
         let rename_enabled = self.resolve_rename_enabled(&facet).await?;
         let rename_template = self.resolve_rename_template(&facet).await?;
         let folder_template = crate::normalize_title_folder_template_or_default(

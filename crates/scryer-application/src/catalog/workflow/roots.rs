@@ -137,16 +137,14 @@ impl AppUseCase {
 
     /// Return the configured root folders for a facet.
     ///
-    /// Reads canonical roots from the facet's default library. Legacy
+    /// Reads canonical roots from the facet's default library: none until the
+    /// operator chooses one on an install with no default folder. Legacy
     /// `<facet>.root_folders` and `<facet>.path` settings are maintained only
     /// as compatibility mirrors and are reconciled during startup.
     pub async fn root_folders_for_facet(
         &self,
         facet: &scryer_domain::MediaFacet,
     ) -> AppResult<Vec<scryer_domain::RootFolderEntry>> {
-        let handler = self.facet_registry.get(facet);
-        let default_path = handler.map(|h| h.default_library_path()).unwrap_or("/data");
-
         if let Some(library) = self
             .services
             .catalog
@@ -154,17 +152,10 @@ impl AppUseCase {
             .default_for_facet(facet.clone())
             .await?
         {
-            let entries = root_folder_entries_from_library_roots(&library.roots);
-
-            if !entries.is_empty() {
-                return Ok(entries);
-            }
+            return Ok(root_folder_entries_from_library_roots(&library.roots));
         }
 
-        Ok(vec![scryer_domain::RootFolderEntry {
-            path: default_path.to_string(),
-            is_default: true,
-        }])
+        Ok(Vec::new())
     }
 }
 impl AppUseCase {

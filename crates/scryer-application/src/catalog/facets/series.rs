@@ -46,13 +46,6 @@ impl FacetHandler for SeriesFacetHandler {
         }
     }
 
-    fn default_library_path(&self) -> &str {
-        match self.media_facet {
-            MediaFacet::Anime => "/data/anime",
-            _ => "/data/series",
-        }
-    }
-
     fn has_episodes(&self) -> bool {
         true
     }

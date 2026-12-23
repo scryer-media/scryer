@@ -60,6 +60,7 @@ pub struct MutationRoot(
     scryer_interface_settings::TranscodeWorkerMutations,
     scryer_interface_settings::TranscodeJobMutations,
     scryer_interface_settings::TranscodeExecutorMutations,
+    scryer_interface_settings::OpticalMutations,
     scryer_interface_settings::SingleSignOnMutations,
     lists::ListMutations,
     overlays::OverlayMutations,

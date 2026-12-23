@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   lifecycleRulePath,
   OPEN_ITEM_PARAM,
+  opticalImportPath,
   qualityProfilePath,
   resolveAppRoute,
 } from "./routing.ts";
@@ -35,8 +36,19 @@ test("lifecycleRulePath names the lifecycle rule list and the rule", () => {
   assert.equal(open, "rule-1");
 });
 
+test("opticalImportPath names the Optical discs page and the import", () => {
+  const { pathname, open } = splitPath(opticalImportPath("import-1"));
+  assert.equal(pathname, "/activity/optical");
+  const resolution = resolveAppRoute(pathname);
+  assert.equal(resolution.kind, "canonical");
+  if (resolution.kind !== "canonical") return;
+  assert.equal(resolution.route.activitySection, "optical");
+  assert.equal(open, "import-1");
+});
+
 test("item paths carry any id intact", () => {
   const id = "a b/c?d&e=f#g";
   assert.equal(splitPath(qualityProfilePath(id)).open, id);
   assert.equal(splitPath(lifecycleRulePath(id)).open, id);
+  assert.equal(splitPath(opticalImportPath(id)).open, id);
 });

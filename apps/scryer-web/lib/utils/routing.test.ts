@@ -67,6 +67,7 @@ test("canonical route families resolve to typed application state", () => {
     "/activity",
     "/activity/import",
     "/activity/history",
+    "/activity/optical",
     "/calendar",
     "/lists",
     "/lists/exclusions",
@@ -318,16 +319,17 @@ test("the indexers page carries its panes as a third path segment", () => {
   });
 });
 
-test("the transcoding page carries its profiles pane as a third path segment", () => {
+test("the transcoding page carries its other panes as a third path segment", () => {
   for (const path of [
     "/automation/transcoding",
     "/automation/transcoding/profiles",
+    "/automation/transcoding/optical",
   ]) {
     const route = canonical(path);
     assert.equal(route.canonicalPath, path, path);
     assert.equal(route.settingsSection, "transcoding", path);
   }
-  for (const section of ["settings", "profiles"] as const) {
+  for (const section of ["settings", "profiles", "optical"] as const) {
     assert.equal(
       transcodingSectionFromPath(buildTranscodingPath(section)),
       section,

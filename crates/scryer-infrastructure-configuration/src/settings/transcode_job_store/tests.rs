@@ -17,6 +17,12 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
         .expect("in-memory sqlite should open");
     for statement in [
         crate::release_migration::section("transcode_jobs"),
+        // The read jobs of optical imports.
+        include_str!("../../../../scryer/src/db/migrations/0417_optical_read_jobs.sql"),
+        // The imports a disc import's titles join, as far as they read them.
+        "CREATE TABLE imports (id TEXT PRIMARY KEY, result_json TEXT)",
+        // The titles of disc imports, one open job per import and title.
+        include_str!("../../../../scryer/src/db/migrations/0419_disc_import_titles.sql"),
         // The runs' table, as far as a pruned job reaches it.
         "CREATE TABLE workflow_operations (id TEXT PRIMARY KEY, transcode_job_id TEXT)",
     ]
@@ -89,6 +95,7 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         },
         ledger: TranscodeLedger::default(),
         disc: None,
+        optical: None,
         source_path: "/synthetic-library/film.mkv".to_string(),
         source_size: 4_000_000,
         output_path: None,
@@ -204,6 +211,73 @@ async fn a_media_file_holds_one_open_job_and_any_number_of_ended_ones() {
     );
 }
 
+/// A read job of an optical import: no profile and no source file.
+fn optical_job(id: &str, optical_import_id: &str) -> TranscodeJob {
+    use scryer_application::transcoding::jobs::{OpticalRead, OpticalReadFile};
+    TranscodeJob {
+        subject: TranscodeSubject::OpticalDisc {
+            optical_import_id: optical_import_id.to_string(),
+        },
+        profile_id: String::new(),
+        profile_revision: 0,
+        plan: TranscodePlan::optical_read(),
+        optical: Some(OpticalRead::new(
+            "worker-synthetic".to_string(),
+            "drive-synthetic".to_string(),
+            "cd".repeat(32),
+            vec![
+                scryer_domain::OpticalReaderKind::FreeMkv,
+                scryer_domain::OpticalReaderKind::MakeMkv,
+            ],
+            vec![OpticalReadFile {
+                path: "BDMV/STREAM/00001.m2ts".to_string(),
+                length: 6_144,
+            }],
+        )),
+        source_path: String::new(),
+        source_size: 0,
+        ..job(id, "unused", 0)
+    }
+}
+
+#[tokio::test]
+async fn an_optical_read_reads_back_and_holds_one_open_job_per_import() {
+    let (store, _pool) = store().await;
+    let written = optical_job("read-a", "optical-1");
+    assert!(store.insert_if_none_open(&written).await.unwrap());
+    assert!(
+        !store
+            .insert_if_none_open(&optical_job("read-b", "optical-1"))
+            .await
+            .unwrap(),
+        "a second open read of the import is refused"
+    );
+    assert!(
+        store
+            .insert_if_none_open(&optical_job("read-c", "optical-2"))
+            .await
+            .unwrap()
+    );
+    let read = store.get("read-a").await.unwrap().unwrap();
+    assert_eq!(read, written);
+    assert_eq!(
+        read.optical.as_ref().map(|read| read.resource()),
+        Some("drive:drive-synthetic")
+    );
+
+    let mut ended = read;
+    ended.state = TranscodeJobState::Failed;
+    ended.finished_at = Some(ended.queued_at);
+    store.update(&ended, None).await.unwrap();
+    assert_eq!(store.get("read-a").await.unwrap().unwrap(), ended);
+    assert!(
+        store
+            .insert_if_none_open(&optical_job("read-b", "optical-1"))
+            .await
+            .unwrap()
+    );
+}
+
 #[tokio::test]
 async fn every_column_reads_back_as_written() {
     let (store, _pool) = store().await;
@@ -221,6 +295,7 @@ async fn every_column_reads_back_as_written() {
         size: 15,
         crc: Some(u64::MAX),
         item: None,
+        blake3: None,
     });
     written.output_path = Some("/synthetic-scratch/job-a/r3-joined.mkv".to_string());
     written.output_size = Some(30);
@@ -273,6 +348,7 @@ async fn a_ledger_write_changes_only_the_ledger_its_count_and_the_update_time() 
             size: 15,
             crc: None,
             item: None,
+            blake3: None,
         },
         TranscodePiece {
             run: 2,
@@ -281,6 +357,7 @@ async fn a_ledger_write_changes_only_the_ledger_its_count_and_the_update_time() 
             size: 40,
             crc: Some(7),
             item: None,
+            blake3: None,
         },
     ];
     passed.updated_at = stored.queued_at + Duration::minutes(3);
@@ -821,6 +898,7 @@ async fn record_writes_for_a_superseded_run_change_nothing() {
     held.state = TranscodeJobState::Running;
     assert!(store.insert_if_none_open(&held).await.unwrap());
     let pass = TranscodePass {
+        title: None,
         remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,
@@ -935,6 +1013,7 @@ async fn an_ended_jobs_unreported_record_reads_as_not_reported() {
     held.state = TranscodeJobState::Running;
     assert!(store.insert_if_none_open(&held).await.unwrap());
     let pass = TranscodePass {
+        title: None,
         remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,
@@ -989,6 +1068,7 @@ async fn a_workers_report_is_kept_for_its_own_run_only() {
     held.state = TranscodeJobState::Running;
     assert!(store.insert_if_none_open(&held).await.unwrap());
     let pass = TranscodePass {
+        title: None,
         remux: None,
         source_format: PlannedSourceFormat::Matroska,
         video: None,
@@ -1083,6 +1163,7 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
     let mut disc = job(id, "unused", minute);
     disc.subject = TranscodeSubject::DiscImport {
         import_id: import_id.to_string(),
+        disc_title_id: "00800".to_string(),
     };
     disc.source_path = "/synthetic-downloads/synthetic-disc".to_string();
     disc.job_run_id = None;
@@ -1109,6 +1190,7 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
             clip_path: "BDMV/STREAM/00010.m2ts".to_string(),
             offset: 192 * 4,
             length: 192 * 1000,
+            continued: Vec::new(),
             in_45k: 900,
             out_45k: 45_900,
             connection: 1,
@@ -1116,6 +1198,7 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
                 RemuxTrack::Copy { stream_id: 0x1011 },
                 RemuxTrack::Truehd { stream_id: 0x1100 },
             ],
+            carried: None,
         }],
         chapters: vec![DiscChapter {
             at_45k: 0,
@@ -1130,6 +1213,10 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
         .into(),
         appended: 0,
         dolby_vision_layer: Some(0x1015),
+        dvd: None,
+        delivered: false,
+        worker_copy: None,
+        worker_title: None,
     });
     disc
 }
@@ -1172,7 +1259,8 @@ async fn a_disc_job_round_trips_and_its_import_holds_one_open_job() {
         open,
         [
             TranscodeSubject::DiscImport {
-                import_id: "import-synthetic".to_string()
+                import_id: "import-synthetic".to_string(),
+                disc_title_id: "00800".to_string(),
             },
             TranscodeSubject::media_file("file-1"),
         ]

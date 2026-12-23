@@ -1,4 +1,14 @@
-import type { MediaDiscMetadata } from "../types/media-analysis";
+import type {
+  MediaDiscMetadata,
+  MediaProbeWarning,
+} from "../types/media-analysis";
+import type {
+  OpticalChapterRange,
+  OpticalPieceOrigin,
+  OpticalSplitStatus,
+  OpticalTitleChapter,
+  OpticalTitlePart,
+} from "./optical-piece-types.ts";
 
 export type ManualDiscSelection = {
   titleId: string | null;
@@ -43,6 +53,28 @@ export type ManualDiscFolderTitle = {
   dolbyVision: boolean;
   sameClipsAs: string[];
   sameClipsCopiedTitleId: string | null;
+  /**
+   * The title this one is a play item or a run of chapters of; asked for
+   * only where it is shown.
+   */
+  partOf?: OpticalTitlePart | null;
+  /** Who split its title there, for a run of chapters. */
+  pieceOrigin?: OpticalPieceOrigin | null;
+  /** The chapters no listed run plays, for a split title. */
+  unusedChapters?: OpticalChapterRange[];
+  /** The chapters it can be split at; asked for only where it can be. */
+  chapters?: OpticalTitleChapter[];
+  /** What the disc's menu says about splitting it. */
+  splitStatus?: OpticalSplitStatus | null;
+  /** How many titles the disc reader made of this title's play items. */
+  partCount?: number;
+  /**
+   * A series disc's play-all, which plays listed titles one after another
+   * and is not offered; asked for only where it is shown.
+   */
+  playAll?: boolean;
+  /** A series disc's title that plays two others; it can be chosen. */
+  possiblePlayAll?: boolean;
 };
 
 /** The titles of a Blu-ray folder to pick the film from, longest first. */
@@ -61,7 +93,10 @@ export type ManualImportVideoFacts = {
   videoHeight: number | null;
   durationSeconds: number | null;
   disc?: ManualDiscInventory | null;
-  report?: { status: string; warnings: { code: string; message: string }[] };
+  report?: {
+    status: string;
+    warnings: Pick<MediaProbeWarning, "code" | "message" | "dvdNavigation">[];
+  };
 };
 
 function formatCodec(value: string): string {

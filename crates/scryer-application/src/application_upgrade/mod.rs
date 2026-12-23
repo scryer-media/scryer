@@ -18,6 +18,7 @@ pub use engine::{
     ApplicationUpgradeJobAccepted, ApplicationUpgradeJobRequest, ApplicationUpgradeJournal,
     ApplicationUpgradeProgress, application_upgrade_helper_update_journal, phases,
 };
+pub(crate) use product::runs_from_container_image;
 pub use product::{APPLICATION_UPGRADE_HELPER_PLAN_SCHEMA, SCRYER_PRODUCT};
 pub use shared::{map_updater_error, to_updater_error};
 

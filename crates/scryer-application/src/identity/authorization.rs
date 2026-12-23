@@ -127,6 +127,18 @@ pub(crate) fn effective_library_access_anywhere(
     allowed(&unnamed, "")
 }
 
+/// A caller whose permissions are loaded and are none.
+#[cfg(test)]
+pub(crate) fn caller_without_permissions(username: &str) -> User {
+    User {
+        authorization: UserAuthorization {
+            loaded: true,
+            ..Default::default()
+        },
+        ..User::new_admin(username)
+    }
+}
+
 /// The one administrator: every app permission, and every library
 /// permission on every library. Accounts and Scryer's own caller are built
 /// from this alone.

@@ -597,6 +597,15 @@ pub enum TranscodeBlockValue {
     OutsideWindow,
 }
 
+impl From<transcoding::schedule::TranscodeBlock> for TranscodeBlockValue {
+    fn from(block: transcoding::schedule::TranscodeBlock) -> Self {
+        match block {
+            transcoding::schedule::TranscodeBlock::Paused => Self::Paused,
+            transcoding::schedule::TranscodeBlock::OutsideWindow => Self::OutsideWindow,
+        }
+    }
+}
+
 /// The transcoding settings and whether they allow transcoding at the moment
 /// they were read.
 #[derive(SimpleObject)]
@@ -625,12 +634,7 @@ impl From<transcoding::TranscodeSettingsState> for TranscodeSettingsPayload {
                 .map(Into::into)
                 .collect(),
             allowed_now: value.allowance.allowed,
-            blocked_by: value.allowance.blocked_by.map(|block| match block {
-                transcoding::schedule::TranscodeBlock::Paused => TranscodeBlockValue::Paused,
-                transcoding::schedule::TranscodeBlock::OutsideWindow => {
-                    TranscodeBlockValue::OutsideWindow
-                }
-            }),
+            blocked_by: value.allowance.blocked_by.map(Into::into),
             changes_at: value.allowance.changes_at,
         }
     }

@@ -14,11 +14,14 @@ use super::super::resume::{
     ResumePoint, SegmentTimes, StartedOver, TrackMark, TranscodeResume, place_opus_tracks,
     starts_over,
 };
+use super::super::worker_title::{PassTitle, WorkerTitle, phase_check};
 use super::super::{
     AssemblySide, AssemblySideEnd, AssemblySideTrack, TranscodeAssembler, TranscodeJob,
     TranscodePiece, refusal,
 };
 use super::{TranscodeQueue, TranscodeRunAnswer, remove_scratch_file};
+use scryer_transcode_link::kept_title::PhaseCheck;
+
 use crate::disk::{Disk, Open};
 use crate::transcoding::workers::check_in::{FfmpegSource, WorkerFfmpeg};
 use crate::{AppResult, AppUseCase};
@@ -45,7 +48,8 @@ pub(crate) fn resume_basis(
     pass: &TranscodePass,
     ffmpeg: Option<&WorkerFfmpeg>,
 ) -> Result<String, crate::helpers::IdentityEncodeError> {
-    resume_basis_of(&job.source_path, job.source_size, pass, ffmpeg)
+    let title = worker_title(job).map(|title| title.file.blake3.as_slice());
+    resume_basis_of(&job.source_path, job.source_size, title, pass, ffmpeg)
 }
 
 #[expect(
@@ -55,12 +59,15 @@ pub(crate) fn resume_basis(
 fn resume_basis_of(
     source_path: &str,
     source_size: u64,
+    title: Option<&[u8]>,
     pass: &TranscodePass,
     ffmpeg: Option<&WorkerFfmpeg>,
 ) -> Result<String, crate::helpers::IdentityEncodeError> {
     let mut plain = pass.clone();
     plain.resume = None;
     plain.threads = None;
+    // The title's file is the source, hashed below.
+    plain.title = None;
     // Each Opus track's grid is the source's, and where it restarts is the
     // run's own.
     plain.opus.clear();
@@ -75,6 +82,9 @@ fn resume_basis_of(
     hasher.update(b"\0");
     hasher.update(source_path.as_bytes());
     hasher.update(&source_size.to_le_bytes());
+    if let Some(title) = title {
+        hasher.update(title);
+    }
     Ok(hasher.finalize().to_hex().to_string())
 }
 
@@ -102,6 +112,11 @@ fn ffmpeg_basis(ffmpeg: &WorkerFfmpeg) -> String {
         FfmpegSource::Unknown => "Unknown",
     };
     format!("{release}/{fork}/{source}")
+}
+
+/// The title `job` encodes that only its worker has.
+fn worker_title(job: &TranscodeJob) -> Option<&WorkerTitle> {
+    job.disc.as_ref()?.worker_title.as_ref()
 }
 
 /// The path of a run's side stream upload, as every executor names it.
@@ -224,6 +239,9 @@ pub(crate) struct ResumePlan {
     confirmed_segments: u32,
     pass_resume: Option<PassResume>,
     pass_opus: BTreeMap<usize, PassOpus>,
+    /// Where the run takes the decoders of a title only its worker has to
+    /// start, for the worker to check.
+    phases: Vec<PhaseCheck>,
     start: RunStart,
     remove: Vec<String>,
 }
@@ -258,6 +276,11 @@ fn resume_key(
     // serde_json on purpose: hashed.
     hasher.update(&serde_json::to_vec(&job.ledger.opus_grids)?);
     hasher.update(b"\0");
+    if let Some(title) = worker_title(job) {
+        // serde_json on purpose: hashed.
+        hasher.update(&serde_json::to_vec(&title.phases)?);
+        hasher.update(b"\0");
+    }
     hasher.update(resume_basis(job, pass, ffmpeg)?.as_bytes());
     Ok(hasher.finalize().to_hex().to_string())
 }
@@ -354,8 +377,8 @@ impl AppUseCase {
                 let mut state = queue.state.lock().await;
                 self.load_transcode_queue(&mut state).await?;
                 let Some(job) = state
-                    .job_of_worker(worker_id)
-                    .filter(|job| job.id == job_id && job.run == run)
+                    .running_job(worker_id, job_id)
+                    .filter(|job| job.run == run)
                     .cloned()
                 else {
                     return Ok(TranscodeRunAnswer::Drop {
@@ -370,8 +393,8 @@ impl AppUseCase {
             let mut state = queue.state.lock().await;
             self.load_transcode_queue(&mut state).await?;
             let Some(job) = state
-                .job_of_worker(worker_id)
-                .filter(|job| job.id == job_id && job.run == run)
+                .running_job(worker_id, job_id)
+                .filter(|job| job.run == run)
                 .cloned()
             else {
                 return Ok(TranscodeRunAnswer::Drop {
@@ -491,6 +514,10 @@ async fn plan_with(
         confirmed_segments: job.confirmed_segments,
         pass_resume: pass.resume,
         pass_opus: pass.opus,
+        phases: match pass.title {
+            Some(PassTitle::Use(title)) => title.phases,
+            Some(PassTitle::Build) | None => Vec::new(),
+        },
         start,
         remove,
     }
@@ -512,6 +539,16 @@ async fn apply_plan(
     job.confirmed_segments = plan.confirmed_segments;
     pass.resume = plan.pass_resume;
     pass.opus = plan.pass_opus;
+    if let Some(title) = job
+        .disc
+        .as_mut()
+        .and_then(|disc| disc.worker_title.as_mut())
+    {
+        title.ask(&plan.phases);
+    }
+    if let Some(PassTitle::Use(title)) = &mut pass.title {
+        title.phases = plan.phases;
+    }
     plan.start
 }
 
@@ -530,7 +567,8 @@ fn drop_pieces(job: &mut TranscodeJob, remove: &mut Vec<String>) {
 /// up to where every copied track in it can be continued. Everything else
 /// the job held is deleted by its recorded path. All of it is dropped, and
 /// the run starts over, when it was made with another pass, ffmpeg or
-/// source than this run's. A disc job's copy pass keeps nothing.
+/// source than this run's. A disc job's copy pass keeps nothing, and so
+/// does the pass in which a title's worker makes its file.
 async fn decide(
     reader: &Reader<'_>,
     scratch: Option<&Path>,
@@ -549,6 +587,9 @@ async fn decide(
     };
     pass.resume = None;
     pass.opus.clear();
+    if let Some(PassTitle::Use(title)) = &mut pass.title {
+        title.phases.clear();
+    }
     // A basis that cannot be taken matches nothing held: the run starts over
     // and records no basis.
     let basis = resume_basis(job, pass, ffmpeg)
@@ -565,7 +606,8 @@ async fn decide(
         // Another source, perhaps: its streams are measured again.
         job.ledger.opus_grids = None;
     }
-    if pass.remux.is_none() {
+    let copies = pass.remux.is_some() || pass.builds_title();
+    if !copies {
         let grids = opus_grids(reader, job, pass).await;
         pass.opus = grids
             .into_iter()
@@ -581,8 +623,17 @@ async fn decide(
             })
             .collect();
     }
-    if pass.remux.is_some() {
-        drop_pieces(job, remove);
+    if copies {
+        // A DVD title keeps the pieces of the items it copied; the item this
+        // run copies is copied from its start.
+        let kept = job.disc.as_ref().map_or(0, |disc| disc.copied_items());
+        let (keep, drop): (Vec<TranscodePiece>, Vec<TranscodePiece>) =
+            std::mem::take(&mut job.ledger.pieces)
+                .into_iter()
+                .partition(|piece| piece.item.is_some_and(|item| (item as usize) < kept));
+        remove.extend(drop.into_iter().map(|piece| piece.path));
+        job.ledger.pieces = keep;
+        job.confirmed_segments = 0;
         if let Some(root) = scratch {
             remove.push(
                 side_part(root, &job.id, prev)
@@ -714,7 +765,11 @@ async fn decide(
             info!(job_id = %job.id, run, track = index, "an Opus track of a transcode run is made again from the source's start");
         }
     }
+    let phases = asked_phases(job, pass, &point);
     pass.opus = point.opus;
+    if let Some(PassTitle::Use(title)) = &mut pass.title {
+        title.phases = phases;
+    }
     let starts = point.starts;
     let held_any = point.resume.is_some();
     pass.resume = point.resume;
@@ -744,13 +799,53 @@ async fn place_opus(
     video: Option<HeldVideo>,
     cuts: &mut [CutSide],
 ) -> ResumePoint {
-    let (point, over) = place_opus_tracks(reader, &job.source_path, pass, video, cuts).await;
+    let placed = match worker_title(job) {
+        Some(title) => place_opus_tracks(&title, &job.source_path, pass, video, cuts).await,
+        None => place_opus_tracks(reader, &job.source_path, pass, video, cuts).await,
+    };
+    let (point, over) = placed;
     if !reader.asked() {
         for (index, failure) in over {
             info!(job_id = %job.id, run = job.run, track = index, reason = failure.code.as_deref().unwrap_or_default(), detail = %failure.detail, "an Opus track of a transcode run is made again from the source's start: its source packets near where the run goes on lie on no one phase");
         }
     }
     point
+}
+
+/// Where a run that starts at `point` takes the decoder of each Opus track
+/// it goes on with to start.
+fn asked_phases(job: &TranscodeJob, pass: &TranscodePass, point: &ResumePoint) -> Vec<PhaseCheck> {
+    let (Some(resume), Some(origin)) = (point.resume, point.origin_ms) else {
+        return Vec::new();
+    };
+    // From the source's first packet the decoder starts where the track's
+    // own grid was measured.
+    if resume.seek_cs == 0 {
+        return Vec::new();
+    }
+    point
+        .opus
+        .iter()
+        .filter(|(_, entry)| entry.trim_samples.is_some())
+        .filter_map(|(index, entry)| {
+            let PlannedTrack::Opus { stream, .. } = pass.tracks.get(*index)? else {
+                return None;
+            };
+            let ask = PhaseAsk {
+                seek_ms: origin + i64::from(resume.seek_cs) * 10,
+                seam_ms: point.starts.get(*index).copied().flatten()?.ts(),
+                grid: *job.ledger.opus_grids.as_ref()?.get(index)?,
+            };
+            Some(phase_check(*stream, ask, entry.grid.key_offset))
+        })
+        .collect()
+}
+
+#[async_trait]
+impl PhaseReader for &WorkerTitle {
+    async fn phase(&self, _: PathBuf, stream: u32, ask: PhaseAsk) -> Result<i64, PhaseMiss> {
+        WorkerTitle::phase(self, stream, ask)
+    }
 }
 
 #[async_trait]
@@ -812,6 +907,7 @@ async fn adopt_cut_side(
         size: size.unwrap_or_default(),
         crc: None,
         item: None,
+        blake3: None,
     });
     Some(CutSide {
         run: prev,
@@ -853,7 +949,11 @@ async fn opus_grids(
         return grids;
     }
     for (index, stream) in opus {
-        match reader.grid(PathBuf::from(&job.source_path), stream).await {
+        let measured = match worker_title(job) {
+            Some(title) => title.grid(stream),
+            None => reader.grid(PathBuf::from(&job.source_path), stream).await,
+        };
+        match measured {
             Ok(grid) => {
                 grids.insert(index, grid);
             }
@@ -933,6 +1033,7 @@ mod tests {
             pieces: Vec::new(),
             resume: None,
             opus_grids: None,
+            phases: Vec::new(),
             confirmed_segments: 3,
             pass_resume: None,
             pass_opus: BTreeMap::new(),
@@ -1025,7 +1126,7 @@ mod tests {
         }
         let source = "/media/Source Film (2001).mkv";
         let basis = |pass: &TranscodePass, ffmpeg| {
-            resume_basis_of(source, 12_345_678_901, pass, ffmpeg).unwrap()
+            resume_basis_of(source, 12_345_678_901, None, pass, ffmpeg).unwrap()
         };
         assert_eq!(
             basis(&pass, Some(&full)),

@@ -1,6 +1,7 @@
-//! "Transcode on this machine": Scryer runs the transcode worker itself, as
-//! a child of its own executable in a hidden mode ([`WORKER_MODE`]), with
-//! the worker's link on the child's standard input and output. The child is
+//! "Transcode on this machine": Scryer runs the transcode worker itself,
+//! the managed worker it installs ([`crate::transcoding::local_ffmpeg::install`]),
+//! as a child process with the worker's link on the child's standard input
+//! and output. The child is
 //! pointed at the managed ffmpeg and at a folder of its own in Scryer's
 //! transcode scratch, and is served as one worker connection, so probing,
 //! encoder offers, supervision, cleanup and trials all come from the worker.
@@ -41,10 +42,6 @@ use crate::transcoding::started_workers::{
 };
 use crate::transcoding::threads::ExecutorThreads;
 
-/// The first argument that starts Scryer's executable as the transcode
-/// worker instead of as Scryer.
-pub const WORKER_MODE: &str = "__transcode-worker";
-
 /// The folder in Scryer's transcode scratch the local worker is given as
 /// its own scratch. It keeps its state (its key) inside it.
 pub const LOCAL_WORKER_SCRATCH: &str = "local-worker";
@@ -54,7 +51,7 @@ pub fn local_worker_scratch(scratch: &Path) -> PathBuf {
     scratch.join(LOCAL_WORKER_SCRATCH)
 }
 
-/// The arguments after [`WORKER_MODE`]: the link on the standard streams,
+/// The worker's arguments: the link on the standard streams,
 /// pinned to Scryer's key, with the managed ffmpeg, the local worker's
 /// scratch, and Scryer's scratch floor in whole GiB, rounded up. Its local
 /// log keeps warnings and errors only: what it logs once linked reaches
@@ -117,12 +114,11 @@ pub struct WorkerChild {
     _group: crate::child_process::ProcessGroup,
 }
 
-/// Start `executable` in [`WORKER_MODE`] with `args` and the environment
+/// Start the worker `executable` with `args` and the environment
 /// [`WORKER_ENV`] allows.
 pub fn spawn_worker(executable: &Path, args: &[OsString]) -> io::Result<WorkerChild> {
     let mut cmd = Command::new(executable);
-    cmd.arg(WORKER_MODE)
-        .args(args)
+    cmd.args(args)
         .env_clear()
         .envs(worker_env(std::env::vars_os()))
         .stdin(Stdio::piped())
@@ -165,12 +161,20 @@ const MAX_STDERR_LINE: u64 = 8 * 1024;
 /// What the local worker is started with. A change starts it again.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LocalWorkerWanted {
+    /// The managed worker's binary.
     pub executable: PathBuf,
     pub ffmpeg: PathBuf,
     /// Scryer's transcode scratch; the worker gets
     /// [`local_worker_scratch`] inside it.
     pub scratch: PathBuf,
+    /// Started with disc reading: optical imports are on and Scryer reads
+    /// discs on its own worker. The worker finds its drives and readers
+    /// itself.
+    pub optical: bool,
 }
+
+/// The one optical argument of the local worker.
+const OPTICAL_ARG: &str = "--optical";
 
 /// Reason codes for how the local worker last ended.
 pub mod exit_reason {
@@ -188,6 +192,8 @@ pub mod exit_reason {
     pub const FAILED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_FAILED";
     /// It was ended by a signal.
     pub const KILLED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_KILLED";
+    /// Scryer stopped it: it did not answer on its link in time.
+    pub const LINK_TIMEOUT: &str = "TRANSCODE_LOCAL_WORKER_EXIT_LINK_TIMEOUT";
     /// It could not be started.
     pub const START_FAILED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_START_FAILED";
     /// Its record was revoked, so it is not started again. The started
@@ -203,11 +209,12 @@ pub mod exit_reason {
         SCRATCH_LOCKED,
         FAILED,
         KILLED,
+        LINK_TIMEOUT,
         START_FAILED,
     ];
 }
 
-/// How a local worker process ended, from its exit code.
+/// How a local worker process ended, from its exit code and its link.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LocalWorkerExit {
     /// It ended cleanly: its link closed.
@@ -224,6 +231,8 @@ pub enum LocalWorkerExit {
     Failed,
     /// It was ended by a signal (a panic aborts it).
     Killed,
+    /// Scryer stopped it: it did not answer on its link in time.
+    LinkTimeout,
     /// It could not be started: its scratch folder could not be made, or
     /// the process could not be spawned or waited for.
     StartFailed,
@@ -246,6 +255,20 @@ impl LocalWorkerExit {
         }
     }
 
+    /// How a process ended whose link ended first, with `error` when it did
+    /// not end cleanly. A link that timed out is why Scryer stopped the
+    /// process, unless the process says it could not start at all.
+    fn of_served(status: ExitStatus, error: Option<&crate::AppError>) -> Self {
+        let timed_out = error.is_some_and(|error| {
+            error.validation_reason()
+                == Some(crate::transcoding::started_workers::refusal::LINK_TIMEOUT)
+        });
+        match Self::of(status) {
+            Self::Ended | Self::Failed | Self::Killed if timed_out => Self::LinkTimeout,
+            exit => exit,
+        }
+    }
+
     /// The reason code ([`exit_reason`]) for this end.
     pub fn code(self) -> &'static str {
         match self {
@@ -256,6 +279,7 @@ impl LocalWorkerExit {
             Self::ScratchLocked => exit_reason::SCRATCH_LOCKED,
             Self::Failed => exit_reason::FAILED,
             Self::Killed => exit_reason::KILLED,
+            Self::LinkTimeout => exit_reason::LINK_TIMEOUT,
             Self::StartFailed => exit_reason::START_FAILED,
             Self::Revoked => exit_reason::REVOKED,
         }
@@ -276,6 +300,98 @@ impl StartedWorkerExit for LocalWorkerExit {
             exit => Some(exit.code()),
         }
     }
+}
+
+/// Why the local worker was not started again on request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LocalWorkerRestartRefusal {
+    /// The host turned transcoding off for the whole instance.
+    TranscodingDisabled,
+    /// No managed worker is installed.
+    WorkerNotInstalled,
+    /// No managed ffmpeg is installed.
+    FfmpegNotInstalled,
+    /// Scryer has no transcode scratch folder to give it.
+    NoScratch,
+    /// Transcoding on this machine is switched off, so it does not run.
+    SwitchedOff,
+    /// The request failed for a cause that is none of the others and is in
+    /// Scryer's log. The desktop app is told this; the API answers with the
+    /// error itself.
+    Failed,
+}
+
+impl LocalWorkerRestartRefusal {
+    pub const ALL: [Self; 6] = [
+        Self::TranscodingDisabled,
+        Self::WorkerNotInstalled,
+        Self::FfmpegNotInstalled,
+        Self::NoScratch,
+        Self::SwitchedOff,
+        Self::Failed,
+    ];
+
+    /// The codes this area owns, for the registry of reasons. The others are
+    /// the codes of a missing install and of transcoding turned off.
+    pub const CODES: &'static [&'static str] = &[
+        Self::NoScratch.code(),
+        Self::SwitchedOff.code(),
+        Self::Failed.code(),
+    ];
+
+    pub const fn code(self) -> &'static str {
+        use crate::transcoding::{availability, local_ffmpeg::refusal};
+        match self {
+            Self::TranscodingDisabled => availability::refusal::DISABLED_BY_ENVIRONMENT,
+            Self::WorkerNotInstalled => refusal::worker::NOT_INSTALLED,
+            Self::FfmpegNotInstalled => refusal::NOT_INSTALLED,
+            Self::NoScratch => "TRANSCODE_LOCAL_WORKER_NO_SCRATCH",
+            Self::SwitchedOff => "TRANSCODE_LOCAL_WORKER_SWITCHED_OFF",
+            Self::Failed => "TRANSCODE_LOCAL_WORKER_RESTART_FAILED",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|refusal| refusal.code() == code)
+    }
+
+    /// What `error`, which a restart answered, says of it.
+    pub fn of(error: &crate::AppError) -> Self {
+        error
+            .validation_reason()
+            .and_then(Self::from_code)
+            .unwrap_or(Self::Failed)
+    }
+
+    fn error(self) -> crate::AppError {
+        let message = match self {
+            Self::TranscodingDisabled => {
+                return crate::transcoding::availability::transcoding_disabled_refusal();
+            }
+            Self::WorkerNotInstalled => "No managed transcode worker is installed.",
+            Self::FfmpegNotInstalled => "No managed ffmpeg is installed.",
+            Self::NoScratch => {
+                "Scryer has no transcode scratch folder, so its own worker cannot run."
+            }
+            Self::SwitchedOff => {
+                "Transcoding on this machine is switched off, so there is no worker to restart."
+            }
+            Self::Failed => "Scryer's own transcode worker could not be restarted.",
+        };
+        crate::AppError::validation_refused(self.code(), message)
+    }
+}
+
+/// Whether Scryer keeps a worker of its own now, and whether a restart of it
+/// would take a job off it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LocalWorkerActivity {
+    /// Scryer keeps no worker of its own: there is nothing to restart.
+    Absent,
+    /// It keeps one, and no job runs on it.
+    Idle,
+    /// It keeps one, and a job runs on it.
+    Busy,
 }
 
 /// What the local worker's supervisor knows besides its record: how the
@@ -341,6 +457,15 @@ impl LocalWorker {
         *self.task.lock().unwrap_or_else(|p| p.into_inner()) = Some(task);
     }
 
+    /// Whether the newest change is still being carried out.
+    fn is_replacing(&self) -> bool {
+        self.task
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .as_ref()
+            .is_some_and(|task| !task.is_finished())
+    }
+
     /// Rung whenever the local worker's state or record may have changed.
     pub fn subscribe(&self) -> watch::Receiver<u64> {
         self.changed.subscribe()
@@ -400,17 +525,29 @@ pub(crate) fn local_worker_seat(threads: ExecutorThreads) -> StartedWorkerSeat {
 
 /// What starting the local worker depends on; a change starts it again.
 fn launch_key(wanted: &LocalWorkerWanted) -> String {
-    [&wanted.executable, &wanted.ffmpeg, &wanted.scratch]
+    let mut key = [&wanted.executable, &wanted.ffmpeg, &wanted.scratch]
         .map(|path| path.to_string_lossy())
-        .join("\n")
+        .join("\n");
+    if wanted.optical {
+        key.push('\n');
+        key.push_str(OPTICAL_ARG);
+    }
+    key
+}
+
+fn append_optical_args(args: &mut Vec<OsString>, wanted: &LocalWorkerWanted) {
+    if wanted.optical {
+        args.push(OPTICAL_ARG.into());
+    }
 }
 
 impl AppUseCase {
-    /// What the local worker would be started with now: switched on, with a managed ffmpeg installed, a scratch
-    /// folder and an executable to start. `None` when it is not wanted.
+    /// What the local worker would be started with now: switched on, with
+    /// the managed ffmpeg and worker installed and a scratch folder. `None`
+    /// when it is not wanted; local jobs then wait in the queue.
     pub(crate) async fn local_worker_wanted(&self) -> crate::AppResult<Option<LocalWorkerWanted>> {
         let (Some(executable), Some(ffmpeg), Some(scratch)) = (
-            self.services.config.transcode_worker_executable.clone(),
+            self.managed_worker(),
             self.managed_ffmpeg(),
             self.transcode_scratch().map(Path::to_path_buf),
         ) else {
@@ -419,7 +556,12 @@ impl AppUseCase {
         if !self.local_ffmpeg_enabled().await? {
             return Ok(None);
         }
+        let optical = self.optical_enabled().await?
+            && self
+                .optical_worker_enabled(crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID)
+                .await?;
         Ok(Some(LocalWorkerWanted {
+            optical,
             executable,
             ffmpeg,
             scratch,
@@ -435,11 +577,21 @@ impl AppUseCase {
         &self,
         wanted: Option<LocalWorkerWanted>,
     ) -> Option<tokio::sync::oneshot::Receiver<()>> {
+        self.replace_local_worker(wanted, false)
+    }
+
+    /// [`Self::sync_local_worker`]; with `again`, also when nothing changed.
+    /// A replacement still being carried out is not made a second time.
+    fn replace_local_worker(
+        &self,
+        wanted: Option<LocalWorkerWanted>,
+        again: bool,
+    ) -> Option<tokio::sync::oneshot::Receiver<()>> {
         let queue = self.transcode_queue();
         let wanted = wanted.filter(|_| !queue.stopping.load(std::sync::atomic::Ordering::SeqCst));
         let supervisor = queue.local.worker.clone();
         let mut kept = supervisor.lock();
-        if *kept == wanted {
+        if *kept == wanted && (!again || wanted.is_none() || supervisor.is_replacing()) {
             return None;
         }
         match &wanted {
@@ -458,7 +610,9 @@ impl AppUseCase {
             match wanted {
                 Some(wanted) => {
                     let threads = app.local_worker_threads().await;
-                    let key = launch_key(&wanted);
+                    // A supervision of its own, so a worker started again on
+                    // the same settings is replaced too.
+                    let key = format!("{generation}\n{}", launch_key(&wanted));
                     let runner = Arc::new(LocalWorkerRunner {
                         app: app.clone(),
                         wanted,
@@ -493,6 +647,52 @@ impl AppUseCase {
         Ok(())
     }
 
+    /// Stop Scryer's own worker and start it again at once, whatever wait
+    /// its last end left. The stop and start are carried out in the
+    /// background, as a change of its settings is, and what the worker was
+    /// running goes back to the queue with no loss counted.
+    pub async fn restart_transcode_local_worker(
+        &self,
+        actor: &crate::User,
+    ) -> crate::AppResult<crate::transcoding::workers::LocalWorkerStatus> {
+        self.require_transcode_worker_admin(actor).await?;
+        self.ensure_transcoding_allowed()?;
+        let Some(wanted) = self.local_worker_wanted().await? else {
+            return Err(self.local_worker_not_wanted_refusal().error());
+        };
+        let _ = self.replace_local_worker(Some(wanted), true);
+        self.transcode_local_worker(actor).await
+    }
+
+    /// Whether Scryer keeps its own worker and whether a job runs on it,
+    /// from memory alone.
+    pub async fn transcode_local_worker_activity(
+        &self,
+        actor: &crate::User,
+    ) -> crate::AppResult<LocalWorkerActivity> {
+        self.require_transcode_worker_admin(actor).await?;
+        Ok(if !self.transcode_queue().local.worker.is_wanted() {
+            LocalWorkerActivity::Absent
+        } else if self.transcode_job_runs_on(LOCAL_EXECUTOR_ID).await {
+            LocalWorkerActivity::Busy
+        } else {
+            LocalWorkerActivity::Idle
+        })
+    }
+
+    /// Why [`Self::local_worker_wanted`] found none.
+    fn local_worker_not_wanted_refusal(&self) -> LocalWorkerRestartRefusal {
+        if self.managed_worker().is_none() {
+            LocalWorkerRestartRefusal::WorkerNotInstalled
+        } else if self.managed_ffmpeg().is_none() {
+            LocalWorkerRestartRefusal::FfmpegNotInstalled
+        } else if self.transcode_scratch().is_none() {
+            LocalWorkerRestartRefusal::NoScratch
+        } else {
+            LocalWorkerRestartRefusal::SwitchedOff
+        }
+    }
+
     /// Stop the local worker and wait for it to end. For Scryer's own
     /// shutdown, after `stopping` is set.
     pub(crate) async fn stop_local_worker(&self) {
@@ -523,8 +723,8 @@ impl AppUseCase {
     }
 }
 
-/// Runs Scryer's own worker as a child of Scryer's executable, linked over
-/// its standard streams.
+/// Runs Scryer's own worker, the managed worker's binary, as a child
+/// process linked over its standard streams.
 struct LocalWorkerRunner {
     app: AppUseCase,
     wanted: LocalWorkerWanted,
@@ -597,7 +797,8 @@ impl LocalWorkerRunner {
                 ))
             })?;
         let floor = app.services.config.transcode_scratch_floor;
-        let args = worker_args(&core, &scratch, &wanted.ffmpeg, floor);
+        let mut args = worker_args(&core, &scratch, &wanted.ffmpeg, floor);
+        append_optical_args(&mut args, wanted);
         let worker = spawn_worker(&wanted.executable, &args).map_err(|error| {
             crate::AppError::Repository(format!(
                 "could not start the local transcode worker: {error}"
@@ -636,7 +837,8 @@ impl LocalWorkerRunner {
                 "could not wait for the local transcode worker: {error}"
             ))
         })?;
-        Ok(LocalWorkerExit::of(status))
+        let link_error = served.as_ref().and_then(|served| served.as_ref().err());
+        Ok(LocalWorkerExit::of_served(status, link_error))
     }
 }
 
@@ -747,6 +949,59 @@ mod tests {
             LocalWorkerExit::of(ExitStatus::from_raw(9)),
             LocalWorkerExit::Killed
         );
+    }
+
+    #[test]
+    fn a_worker_stopped_for_a_timed_out_link_says_so() {
+        use crate::transcoding::started_workers::refusal;
+        let refused =
+            |reason: &'static str| crate::AppError::validation_refused(reason, "synthetic");
+        let timed_out = refused(refusal::LINK_TIMEOUT);
+        let handshake = refused(refusal::HANDSHAKE_FAILED);
+        let code = |code: u8| ExitStatus::from_raw(i32::from(code) << 8);
+        let killed = ExitStatus::from_raw(9);
+        for status in [code(0), code(exit::FAILURE), killed] {
+            assert_eq!(
+                LocalWorkerExit::of_served(status, Some(&timed_out)),
+                LocalWorkerExit::LinkTimeout
+            );
+        }
+        // The process's own reason for not starting is the better one.
+        assert_eq!(
+            LocalWorkerExit::of_served(code(exit::SCRATCH_LOCKED), Some(&timed_out)),
+            LocalWorkerExit::ScratchLocked
+        );
+        // Another link error, or none, leaves the exit code's reason.
+        assert_eq!(
+            LocalWorkerExit::of_served(killed, Some(&handshake)),
+            LocalWorkerExit::Killed
+        );
+        assert_eq!(
+            LocalWorkerExit::of_served(code(0), None),
+            LocalWorkerExit::Ended
+        );
+    }
+
+    #[test]
+    fn optical_launch_passes_only_the_disc_reading_flag() {
+        let mut wanted = LocalWorkerWanted {
+            executable: "worker".into(),
+            scratch: "scratch".into(),
+            ffmpeg: "ffmpeg".into(),
+            optical: false,
+        };
+        let mut args = Vec::new();
+        append_optical_args(&mut args, &wanted);
+        assert!(args.is_empty());
+        let off = launch_key(&wanted);
+        wanted.optical = true;
+        assert_ne!(
+            launch_key(&wanted),
+            off,
+            "turning it on starts the worker again"
+        );
+        append_optical_args(&mut args, &wanted);
+        assert_eq!(args, [OsString::from("--optical")]);
     }
 
     #[test]
@@ -866,6 +1121,7 @@ mod tests {
             LocalWorkerExit::ScratchLocked,
             LocalWorkerExit::Failed,
             LocalWorkerExit::Killed,
+            LocalWorkerExit::LinkTimeout,
             LocalWorkerExit::StartFailed,
             LocalWorkerExit::Revoked,
         ];
@@ -873,6 +1129,30 @@ mod tests {
         let mut own = exit_reason::ALL.to_vec();
         own.push(exit_reason::REVOKED);
         assert_eq!(codes, own);
+    }
+
+    #[test]
+    fn a_restart_refusal_is_read_back_from_its_code() {
+        for refusal in LocalWorkerRestartRefusal::ALL {
+            assert_eq!(
+                LocalWorkerRestartRefusal::from_code(refusal.code()),
+                Some(refusal)
+            );
+            assert_eq!(
+                LocalWorkerRestartRefusal::of(&refusal.error()),
+                refusal,
+                "read back from the error that carries it"
+            );
+        }
+        assert_eq!(
+            LocalWorkerRestartRefusal::from_code("SOMETHING_NEWER"),
+            None
+        );
+        assert_eq!(
+            LocalWorkerRestartRefusal::of(&crate::AppError::Repository("synthetic".into())),
+            LocalWorkerRestartRefusal::Failed,
+            "any other error"
+        );
     }
 
     #[test]

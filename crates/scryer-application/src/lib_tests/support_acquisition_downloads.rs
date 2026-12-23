@@ -430,6 +430,7 @@ pub(super) async fn title_blocklist_entries(
 }
 
 pub(super) type NotifyHandshake = (Arc<Notify>, Arc<Notify>);
+/// One download's stall record as written; `None` clears it.
 pub(super) type StallWrite = (
     scryer_domain::download_identity::DownloadId,
     Option<crate::DownloadStallRecord>,

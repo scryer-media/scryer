@@ -1,11 +1,15 @@
 use async_graphql::{ComplexObject, Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
 use scryer_application::transcoding::jobs::{
-    TranscodeExecutorKind, TranscodeJob, TranscodeJobQuery, TranscodeJobState, WaitingTranscodeJob,
+    RunningTranscodeJob, TranscodeExecutorKind, TranscodeJob, TranscodeJobCounts,
+    TranscodeJobQuery, TranscodeJobStage, TranscodeJobState, TranscodeWaitingFor,
+    WaitingTranscodeJob,
 };
+use scryer_application::transcoding::workers::TranscodeWorkerCounts;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
+use scryer_interface_media::mappers::from_job_run_progress;
 pub use scryer_interface_media::types::TranscodeJobFactPayload;
 use scryer_interface_media::types::{
-    FromApplication, JobSubjectPayload, JobTriggerSourceValue, Long,
+    FromApplication, JobRunProgressPayload, JobSubjectPayload, JobTriggerSourceValue, Long,
 };
 
 use crate::transcode_records::TranscodeRecordPayload;
@@ -342,6 +346,275 @@ impl WaitingTranscodeJobPagePayload {
     }
 }
 
+/// What an open transcode job does now.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "TranscodeJobStage")]
+pub enum TranscodeJobStageValue {
+    /// It waits for a worker, the schedule or the jobs ahead of it.
+    Queued,
+    /// It waits to be resumed.
+    Paused,
+    /// A disc title's streams are copied out of the disc into its file.
+    Copying,
+    /// A worker encodes its source.
+    Encoding,
+    /// Its finished parts are joined and the file is checked.
+    Joining,
+    /// Its joined file is verified and placed in the library.
+    Placing,
+}
+
+impl From<TranscodeJobStage> for TranscodeJobStageValue {
+    fn from(value: TranscodeJobStage) -> Self {
+        match value {
+            TranscodeJobStage::Queued => Self::Queued,
+            TranscodeJobStage::Paused => Self::Paused,
+            TranscodeJobStage::Copying => Self::Copying,
+            TranscodeJobStage::Encoding => Self::Encoding,
+            TranscodeJobStage::Joining => Self::Joining,
+            TranscodeJobStage::Placing => Self::Placing,
+        }
+    }
+}
+
+/// What a queued transcode job waits for.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "TranscodeWaitingFor")]
+pub enum TranscodeWaitingForValue {
+    /// An allowed weekly window, of Scryer or of the workers that could run it.
+    Schedule,
+    /// The pause switch to be turned off.
+    PauseSwitch,
+    /// A worker that is connected and takes jobs.
+    Worker,
+    /// A worker that could run it to be free.
+    FreeWorker,
+    /// A worker that can run the profile's encoder.
+    CapableWorker,
+    /// A worker whose encoder lists 10-bit output.
+    TenBitEncoder,
+    /// A worker whose encoder lists Dolby Vision coding.
+    DolbyVisionEncoder,
+    /// A worker new enough to read what the job asks of it.
+    NewerWorker,
+    /// A worker whose ffmpeg has the fixes the job needs.
+    FfmpegFix,
+    /// The jobs ahead of it in the queue.
+    EarlierJobs,
+    /// Its own worker to connect again.
+    WorkerReturn,
+    /// Free space in the transcode scratch folder.
+    ScratchSpace,
+    /// Its next run, after the last one lost its host or connection.
+    LostRunRetry,
+    /// Its disc to be put back in the drive.
+    Disc,
+    /// The next attempt of a disc read that failed.
+    DiscReadRetry,
+    /// The worker that holds its disc to connect and offer the copy.
+    DiscCopyWorker,
+    /// Room in the scratch folder of the worker that holds its disc.
+    WorkerScratch,
+    /// Free space in the library folder its file goes to.
+    PlacementSpace,
+    /// The next try at placing its file in the library.
+    PlacementRetry,
+    /// Transcoding to be allowed: the host turned it off.
+    TranscodingDisabled,
+    /// A reason this list does not name, or one its next look at the queue
+    /// replaces.
+    Unknown,
+}
+
+impl From<TranscodeWaitingFor> for TranscodeWaitingForValue {
+    fn from(value: TranscodeWaitingFor) -> Self {
+        match value {
+            TranscodeWaitingFor::Schedule => Self::Schedule,
+            TranscodeWaitingFor::PauseSwitch => Self::PauseSwitch,
+            TranscodeWaitingFor::Worker => Self::Worker,
+            TranscodeWaitingFor::FreeWorker => Self::FreeWorker,
+            TranscodeWaitingFor::CapableWorker => Self::CapableWorker,
+            TranscodeWaitingFor::TenBitEncoder => Self::TenBitEncoder,
+            TranscodeWaitingFor::DolbyVisionEncoder => Self::DolbyVisionEncoder,
+            TranscodeWaitingFor::NewerWorker => Self::NewerWorker,
+            TranscodeWaitingFor::FfmpegFix => Self::FfmpegFix,
+            TranscodeWaitingFor::EarlierJobs => Self::EarlierJobs,
+            TranscodeWaitingFor::WorkerReturn => Self::WorkerReturn,
+            TranscodeWaitingFor::ScratchSpace => Self::ScratchSpace,
+            TranscodeWaitingFor::LostRunRetry => Self::LostRunRetry,
+            TranscodeWaitingFor::Disc => Self::Disc,
+            TranscodeWaitingFor::DiscReadRetry => Self::DiscReadRetry,
+            TranscodeWaitingFor::DiscCopyWorker => Self::DiscCopyWorker,
+            TranscodeWaitingFor::WorkerScratch => Self::WorkerScratch,
+            TranscodeWaitingFor::PlacementSpace => Self::PlacementSpace,
+            TranscodeWaitingFor::PlacementRetry => Self::PlacementRetry,
+            TranscodeWaitingFor::TranscodingDisabled => Self::TranscodingDisabled,
+            TranscodeWaitingFor::Unknown => Self::Unknown,
+        }
+    }
+}
+
+/// How many queued transcode jobs wait for the same thing.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeWaitingCount")]
+pub struct TranscodeWaitingCountPayload {
+    /// What they wait for.
+    waiting_for: TranscodeWaitingForValue,
+    /// The jobs that wait for it.
+    jobs: Long,
+}
+
+/// How many open transcode jobs are in each state.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeJobCounts")]
+pub struct TranscodeJobCountsPayload {
+    /// Jobs being encoded, copied, joined or placed.
+    running: Long,
+    /// Jobs in the queue.
+    queued: Long,
+    /// Jobs that wait to be resumed.
+    paused: Long,
+    /// What the queued jobs wait for, most jobs first. A job the dispatcher
+    /// has not looked at yet is in no entry.
+    waiting: Vec<TranscodeWaitingCountPayload>,
+}
+
+impl From<TranscodeJobCounts> for TranscodeJobCountsPayload {
+    fn from(counts: TranscodeJobCounts) -> Self {
+        Self {
+            running: long(counts.running),
+            queued: long(counts.queued),
+            paused: long(counts.paused),
+            waiting: counts
+                .waiting
+                .into_iter()
+                .map(|entry| TranscodeWaitingCountPayload {
+                    waiting_for: entry.waiting_for.into(),
+                    jobs: long(entry.jobs),
+                })
+                .collect(),
+        }
+    }
+}
+
+/// A transcode job that runs now.
+#[derive(SimpleObject)]
+#[graphql(name = "RunningTranscodeJob", complex)]
+pub struct RunningTranscodeJobPayload {
+    /// The job's id.
+    id: ID,
+    /// The job run Activity shows it under.
+    job_run_id: Option<ID>,
+    /// What it does now.
+    stage: TranscodeJobStageValue,
+    /// What its run last reported; null before the first report.
+    progress: Option<JobRunProgressPayload>,
+    #[graphql(skip)]
+    title_id: String,
+    #[graphql(skip)]
+    episode_id: Option<String>,
+}
+
+impl From<RunningTranscodeJob> for RunningTranscodeJobPayload {
+    fn from(job: RunningTranscodeJob) -> Self {
+        Self {
+            id: ID(job.id),
+            job_run_id: job.job_run_id.map(ID),
+            stage: job.stage.into(),
+            progress: job.progress.map(from_job_run_progress),
+            title_id: job.title_id,
+            episode_id: job.episode_id,
+        }
+    }
+}
+
+#[ComplexObject]
+impl RunningTranscodeJobPayload {
+    /// The title and episode it works on, or null when they are not
+    /// available to the caller.
+    async fn subject(&self, ctx: &Context<'_>) -> GqlResult<Option<JobSubjectPayload>> {
+        JobSubjectPayload::load(ctx, Some(&self.title_id), self.episode_id.as_deref()).await
+    }
+}
+
+/// How many enrolled transcode workers are connected.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeWorkerCounts")]
+pub struct TranscodeWorkerCountsPayload {
+    /// Workers with a connection now.
+    online: Long,
+    /// Enrolled workers with none.
+    offline: Long,
+}
+
+impl From<TranscodeWorkerCounts> for TranscodeWorkerCountsPayload {
+    fn from(counts: TranscodeWorkerCounts) -> Self {
+        Self {
+            online: long(counts.online),
+            offline: long(counts.offline),
+        }
+    }
+}
+
+pub struct TranscodeSummaryPayload;
+
+/// The transcode queue at a glance. Each field is read only when asked for
+/// and checks the permission it names. Reads of discs are left out of the
+/// jobs: `opticalImports` shows them.
+#[Object(name = "TranscodeSummary")]
+impl TranscodeSummaryPayload {
+    /// How many open jobs are in each state. Needs the system settings
+    /// permission.
+    async fn jobs(&self, ctx: &Context<'_>) -> GqlResult<TranscodeJobCountsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.transcode_job_counts(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// The jobs that run now, longest running first; `jobs.running` counts
+    /// them all. Needs the system settings permission.
+    async fn running_jobs(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "At most this many; 5 when not given, and never more than 25.")]
+        limit: Option<i32>,
+    ) -> GqlResult<Vec<RunningTranscodeJobPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let limit = limit.map(|limit| usize::try_from(limit.max(1)).unwrap_or(1));
+        let jobs = app
+            .running_transcode_jobs(&actor, limit)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(jobs.into_iter().map(Into::into).collect())
+    }
+
+    /// How many failed transcode and disc read runs nobody dismissed, as
+    /// Activity lists them. Needs the system settings permission.
+    async fn failed_count(&self, ctx: &Context<'_>) -> GqlResult<Long> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.count_failed_transcode_runs(&actor)
+            .await
+            .map(long)
+            .map_err(to_gql_error)
+    }
+
+    /// How many enrolled workers are connected and how many are not, those
+    /// Scryer starts itself included. Needs the catalog settings permission.
+    async fn workers(&self, ctx: &Context<'_>) -> GqlResult<TranscodeWorkerCountsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.count_transcode_workers(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+}
+
 #[derive(Default)]
 pub struct TranscodeJobQueries;
 
@@ -404,6 +677,12 @@ impl TranscodeJobQueries {
             jobs: page.jobs.into_iter().map(Into::into).collect(),
             has_more: page.has_more,
         })
+    }
+
+    /// The transcode queue at a glance: counts, the jobs that run now and
+    /// the workers. Each field checks its own permission.
+    async fn transcode_summary(&self) -> TranscodeSummaryPayload {
+        TranscodeSummaryPayload
     }
 
     /// One transcode job.

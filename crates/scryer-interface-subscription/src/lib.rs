@@ -877,6 +877,54 @@ impl SubscriptionRoot {
         guard_subscription_stream(ctx, Box::pin(stream))
     }
 
+    /// The id of an optical import each time it or one of its chosen titles
+    /// changes: inspection, read, a title's copy, cancel or expiry. Read the
+    /// import again to see what changed. Needs the import resolving
+    /// permission in some library, and carries only the imports in a
+    /// library where the caller has it, or with no library yet, the
+    /// caller's own (every one for an administrator), as the caller's
+    /// permissions stood when it subscribed.
+    async fn optical_import_changed(&self, ctx: &Context<'_>) -> BoxStream<'static, ID> {
+        let app = match app_from_ctx(ctx) {
+            Ok(app) => app,
+            Err(error) => {
+                tracing::warn!("optical_import_changed: app_from_ctx failed: {error:?}");
+                return empty_box_stream();
+            }
+        };
+        let actor = match actor_from_ctx(ctx) {
+            Ok(actor) => actor,
+            Err(error) => {
+                tracing::warn!("optical_import_changed: actor_from_ctx failed: {error:?}");
+                return empty_box_stream();
+            }
+        };
+        // The actor's permissions are read once, here; each change is then
+        // passed or dropped against them without another read.
+        let (receiver, filter) = match app.subscribe_optical_import_changes(&actor).await {
+            Ok(subscribed) => subscribed,
+            Err(error) => {
+                tracing::warn!("optical_import_changed: subscribe failed: {error}");
+                return empty_box_stream();
+            }
+        };
+        let stream = unfold((receiver, filter), |(mut receiver, filter)| async move {
+            loop {
+                match receiver.recv().await {
+                    Ok(change) if filter.passes(&change) => {
+                        return Some((ID(change.id), (receiver, filter)));
+                    }
+                    Ok(_) => {}
+                    Err(RecvError::Lagged(n)) => {
+                        tracing::debug!("optical_import_changed: receiver lagged, skipped {n}");
+                    }
+                    Err(RecvError::Closed) => return None,
+                }
+            }
+        });
+        guard_subscription_stream(ctx, Box::pin(stream))
+    }
+
     /// Each background service's status as it changes, starting with every
     /// service's current status. Carries nothing for callers without the
     /// system-settings permission.

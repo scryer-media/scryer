@@ -12,6 +12,7 @@ pub mod schedule;
 mod settings;
 pub mod tuning;
 pub mod worker_logs;
+pub mod worker_schedule;
 pub mod workers;
 
 // Executors other than workers, and storage mappings for all of them.

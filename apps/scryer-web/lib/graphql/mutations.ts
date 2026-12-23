@@ -1905,7 +1905,7 @@ export const beginManualImportSelectionMutation = `mutation BeginManualImportSel
         videoWidth
         videoHeight
         durationSeconds
-        report { status warnings { code message } }
+        report { status warnings { code message dvdNavigation } }
         disc { ${MEDIA_DISC_FIELDS} }
       }
       discFolder {

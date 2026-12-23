@@ -13,7 +13,8 @@ use crate::transcode_profiles::TranscodeOriginal;
 use crate::{AppError, AppResult, AppUseCase, ClientJobLocator};
 use chrono::Utc;
 use scryer_domain::{
-    CompletedDownload, ImportDecision, ImportResult, ImportStatus, ImportType, User,
+    CompletedDownload, DiscImportTitleChange, DiscImportTitleState, ImportDecision, ImportResult,
+    ImportStatus, ImportType, User,
 };
 use std::path::Path;
 
@@ -28,14 +29,22 @@ pub(crate) enum DiscImportPlacement {
 }
 
 /// Place the copied title `output` of the disc import `import_id` in the
-/// title `title_id`. The file is Scryer's own, in its scratch, and is moved
-/// into the library. The download keeps its sources unless `original` lets
+/// title `title_id`. The file is Scryer's own, in the transcode job's scratch
+/// folder. A movie's file goes in as a move: linked or copied into the
+/// library, then removed from scratch by the import. A read disc's
+/// series title goes in by the library's import mode, so its file can stay
+/// in scratch after it is placed. Whatever is left of it there, the
+/// transcode job removes once it records the title placed, or once it ends
+/// without placing it. The download keeps its sources unless `original` lets
 /// them go once the title is placed.
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn complete_disc_import(
     app: &AppUseCase,
     import_id: &str,
+    disc_title_id: &str,
     title_id: &str,
     output: &Path,
+    disc: Option<&crate::transcoding::jobs::disc::DiscRemux>,
     original: &DiscOriginalChoice,
 ) -> AppResult<DiscImportPlacement> {
     let imports = &app.services.workflow.imports;
@@ -45,7 +54,17 @@ pub(crate) async fn complete_disc_import(
             format!("import {import_id}"),
         )
     })?;
-    if record.status == ImportStatus::Completed {
+    if record.import_type == ImportType::OpticalDisc {
+        return complete_optical_title(app, &record, disc_title_id, output, disc).await;
+    }
+    let title_placed = imports
+        .disc_import_titles(import_id)
+        .await?
+        .iter()
+        .any(|title| {
+            title.disc_title_id == disc_title_id && title.state == DiscImportTitleState::Placed
+        });
+    if title_placed || record.status == ImportStatus::Completed {
         // A stop after the import was written may have left the download
         // unmarked and its row unsettled; both are safe to repeat. One that
         // was already let go is not held again.
@@ -158,9 +177,134 @@ pub(crate) async fn complete_disc_import(
         }
         return Ok(DiscImportPlacement::NotPlaced(Box::new(result)));
     }
+    note_title_placed(app, import_id, disc_title_id, &result).await;
     let released = release_placed_disc_download(app, import_id, original).await;
     settle_placed_disc_download(app, import_id, SettleRow::Now).await;
     Ok(DiscImportPlacement::Placed { released })
+}
+
+/// Mark the title `disc_title_id` of the import placed, with its result. A
+/// failed write is logged: the import's own record still says it placed.
+async fn note_title_placed(
+    app: &AppUseCase,
+    import_id: &str,
+    disc_title_id: &str,
+    result: &ImportResult,
+) {
+    let change = DiscImportTitleChange {
+        import_id: import_id.to_string(),
+        disc_title_id: disc_title_id.to_string(),
+        from: vec![DiscImportTitleState::Pending, DiscImportTitleState::Running],
+        state: DiscImportTitleState::Placed,
+        job_id: None,
+        reason_code: None,
+        reason_facts_json: None,
+        result_json: serde_json::to_string(result).ok(),
+        at: Utc::now(),
+    };
+    if let Err(error) = app
+        .services
+        .workflow
+        .imports
+        .change_disc_import_title(&change)
+        .await
+    {
+        tracing::warn!(import_id, disc_title_id, error = %error, "could not mark a disc import's title placed");
+    }
+}
+
+/// Mark the title `disc_title_id` of the import cancelled, as a cancel of
+/// the optical import ends its titles. A failed write is logged: the
+/// cancel ends every title still open again once the placements stopped.
+async fn note_title_cancelled(app: &AppUseCase, import_id: &str, disc_title_id: &str) {
+    let change = DiscImportTitleChange {
+        import_id: import_id.to_string(),
+        disc_title_id: disc_title_id.to_string(),
+        from: vec![DiscImportTitleState::Pending, DiscImportTitleState::Running],
+        state: DiscImportTitleState::Cancelled,
+        job_id: None,
+        reason_code: Some(crate::optical::refusal::IMPORT_CANCELLED.to_string()),
+        reason_facts_json: None,
+        result_json: None,
+        at: Utc::now(),
+    };
+    if let Err(error) = app
+        .services
+        .workflow
+        .imports
+        .change_disc_import_title(&change)
+        .await
+    {
+        tracing::warn!(import_id, disc_title_id, error = %error, "could not mark a disc import's title cancelled");
+    }
+}
+
+/// The state of the optical import `id`, if it is stored.
+async fn optical_import_state(
+    app: &AppUseCase,
+    id: &str,
+) -> AppResult<Option<scryer_domain::OpticalImportState>> {
+    Ok(app
+        .services
+        .workflow
+        .imports
+        .optical_import(id)
+        .await?
+        .map(|row| row.state))
+}
+
+/// Keep that the import's copy of `disc_title_id` runs as `job_id`: a new
+/// title, or one an earlier copy ended.
+#[cfg(feature = "runtime-media-analysis")]
+pub(crate) async fn note_title_running(
+    app: &AppUseCase,
+    import_id: &str,
+    disc_title_id: &str,
+    episode_ids: Vec<String>,
+    job_id: &str,
+) {
+    let imports = &app.services.workflow.imports;
+    let now = Utc::now();
+    let title = scryer_domain::DiscImportTitle {
+        job_id: Some(job_id.to_string()),
+        state: DiscImportTitleState::Running,
+        ..scryer_domain::DiscImportTitle::pending(
+            import_id.to_string(),
+            scryer_domain::OpticalSelectedTitle {
+                disc_title_id: disc_title_id.to_string(),
+                episode_ids,
+            },
+            now,
+        )
+    };
+    let stored = match imports.insert_disc_import_title(&title).await {
+        Ok(true) => Ok(true),
+        Ok(false) => {
+            imports
+                .change_disc_import_title(&DiscImportTitleChange {
+                    import_id: import_id.to_string(),
+                    disc_title_id: disc_title_id.to_string(),
+                    from: vec![
+                        DiscImportTitleState::Pending,
+                        DiscImportTitleState::Running,
+                        DiscImportTitleState::Held,
+                        DiscImportTitleState::Failed,
+                        DiscImportTitleState::Cancelled,
+                    ],
+                    state: DiscImportTitleState::Running,
+                    job_id: Some(job_id.to_string()),
+                    reason_code: None,
+                    reason_facts_json: None,
+                    result_json: None,
+                    at: now,
+                })
+                .await
+        }
+        Err(error) => Err(error),
+    };
+    if let Err(error) = stored {
+        tracing::warn!(import_id, disc_title_id, error = %error, "could not keep a disc import's running title");
+    }
 }
 
 /// What was chosen for the disc a title is copied from.
@@ -430,6 +574,8 @@ const DISC_COPY_ENDED_MESSAGE: &str = "This download is a disc folder. Its film'
 #[derive(Debug, Clone)]
 pub(crate) struct EndedDiscCopy {
     pub import_id: String,
+    /// The disc title the copy was of.
+    pub disc_title_id: String,
     pub end: scryer_domain::DiscCopyEnd,
 }
 
@@ -458,6 +604,12 @@ pub(crate) async fn settle_ended_disc_copies(
         .imports
         .get_imports_by_ids(&ids)
         .await?;
+    end_disc_titles(app, ended).await;
+    for record in &records {
+        if record.import_type == ImportType::OpticalDisc {
+            finish_optical_import(app, &record.id).await;
+        }
+    }
     let ends: std::collections::HashMap<&str, &scryer_domain::DiscCopyEnd> = ended
         .iter()
         .map(|copy| (copy.import_id.as_str(), &copy.end))
@@ -490,6 +642,56 @@ pub(crate) async fn settle_ended_disc_copies(
         );
     }
     app.update_import_statuses_and_notify(updates).await
+}
+
+/// The titles whose copies ended without a file end with them: cancelled
+/// for a cancel, held for their disc to be read again when its worker lost
+/// its copy, failed with the job's reason otherwise. A title another job
+/// runs now is left as it is.
+async fn end_disc_titles(app: &AppUseCase, ended: &[EndedDiscCopy]) {
+    let at = Utc::now();
+    let changes: Vec<DiscImportTitleChange> = ended
+        .iter()
+        .map(|copy| {
+            let cancelled = copy.end.state == "cancelled";
+            let lost = copy
+                .end
+                .reason_code
+                .as_deref()
+                .and_then(crate::transcoding::jobs::refusal::JobReason::parse)
+                .and_then(crate::transcoding::jobs::refusal::JobReason::lost_copy)
+                .filter(|_| !cancelled);
+            // A failed title always says something of why.
+            let reason_code = copy.end.reason_code.clone().or_else(|| {
+                (!cancelled).then(|| crate::optical::ImportReason::TitleFailed.code().to_string())
+            });
+            let (state, reason_code) = match lost {
+                Some(lost) => (DiscImportTitleState::Held, Some(lost.code().to_string())),
+                None if cancelled => (DiscImportTitleState::Cancelled, reason_code),
+                None => (DiscImportTitleState::Failed, reason_code),
+            };
+            DiscImportTitleChange {
+                import_id: copy.import_id.clone(),
+                disc_title_id: copy.disc_title_id.clone(),
+                from: vec![DiscImportTitleState::Pending, DiscImportTitleState::Running],
+                state,
+                job_id: Some(copy.end.job_id.clone()),
+                reason_code,
+                reason_facts_json: None,
+                result_json: None,
+                at,
+            }
+        })
+        .collect();
+    if let Err(error) = app
+        .services
+        .workflow
+        .imports
+        .change_disc_import_titles(&changes)
+        .await
+    {
+        tracing::warn!(titles = changes.len(), error = %error, "could not end disc imports' titles");
+    }
 }
 
 /// Whether a stored reason waits for the import's disc copy: its copy is
@@ -626,7 +828,7 @@ const DISC_TITLE_ALREADY_PLACED_PICK_MESSAGE: &str = "This download's disc alrea
 /// - an import that waits for its disc copy, or runs a pick of a disc that
 ///   copies, takes no other pick until that ends.
 ///
-/// `pick_is_disc` says the new pick maps a clip of a Blu-ray folder; a
+/// `pick_is_disc` says the new pick maps a file of a disc folder; a
 /// running import is then refused before its own copy has started. An
 /// import whose copy failed or was cancelled takes a new pick as before.
 pub fn disc_pick_refusal(
@@ -663,12 +865,12 @@ pub fn disc_pick_refusal(
     None
 }
 
-/// Whether a manual pick payload maps a clip of a Blu-ray folder.
+/// Whether a manual pick payload maps a file of a Blu-ray or DVD folder.
 pub fn manual_pick_payload_is_disc(payload_json: &str) -> bool {
     scryer_codec::json::from_str::<ManualImportRequestPayload>(payload_json).is_ok_and(|payload| {
         payload.files.iter().any(|file| {
             let path = crate::stored_paths::stored_path_to_path_buf(&file.file_path);
-            crate::import::disc_folder_pick::blu_ray_folder_root(&path).is_some()
+            crate::import::disc_folder_pick::disc_folder_root(&path).is_some()
         })
     })
 }
@@ -719,7 +921,7 @@ use crate::import::disc_folder_pick::MAX_DISC_FOLDERS_READ;
 /// disc job when `quality_profile_id` names a transcode profile.
 ///
 /// The title is the one `disc_selection` picks, or the disc's own
-/// choice. Without a pick, every Blu-ray folder among `video_files` is read
+/// choice. Without a pick, every disc folder among `video_files` is read
 /// once, up to [`MAX_DISC_FOLDERS_READ`], and more than one that could hold
 /// the film is a hold. With a pick, only the picked clip's folder is read.
 /// The chosen folder's clip directory is then listed once. The disc download
@@ -736,8 +938,8 @@ pub(super) async fn start_disc_import(
     quality_profile_id: &str,
 ) -> AppResult<DiscStart> {
     use crate::error_reasons::import as reason;
-    let Some(root) = crate::import::disc_folder_pick::blu_ray_folder_root(clip) else {
-        // A DVD or HD DVD folder.
+    let Some(root) = crate::import::disc_folder_pick::disc_folder_root(clip) else {
+        // An HD DVD folder.
         return Ok(DiscStart::Held(Some(reason::DISC_FORMAT_UNSUPPORTED)));
     };
     // While the host turned transcoding off, no copy is queued and the disc
@@ -788,7 +990,7 @@ pub(super) async fn start_disc_import(
         let open = app.open_disc_import_copy(import_id).await?;
         let queued = match same_copy(open) {
             Some(false) => return Ok(DiscStart::Held(Some(reason::DISC_OTHER_TITLE_QUEUED))),
-            Some(true) => Ok(()),
+            Some(true) => Ok(None),
             // The download is kept before its copy can start, and no copy
             // starts without the mark.
             None => match app
@@ -806,6 +1008,8 @@ pub(super) async fn start_disc_import(
                             title_id: title.id.clone(),
                             facet: Some(title.facet.clone()),
                             disc: remux,
+                            sole_copy: true,
+                            delivered: None,
                         },
                         &policy.transcode_profile_id,
                         crate::transcoding::jobs::TranscodeJobOrigin {
@@ -816,11 +1020,14 @@ pub(super) async fn start_disc_import(
                         },
                     )
                     .await
-                    .map(drop),
+                    .map(|job| Some(job.id)),
             },
         };
         match queued {
-            Ok(()) => {}
+            Ok(Some(job_id)) => {
+                note_title_running(app, import_id, &wanted.1, Vec::new(), &job_id).await;
+            }
+            Ok(None) => {}
             // Another start of this import queued its copy meanwhile.
             Err(error)
                 if error.validation_reason()
@@ -913,24 +1120,19 @@ async fn disc_lookup_for_files(
     title: &scryer_domain::Title,
     files: &[(String, u64)],
 ) -> Option<crate::media::disc_selection::LookedUpTitle> {
-    if files.is_empty() {
+    // TheDiscDB keys Blu-rays by their clips; a DVD's listing has none.
+    let has_clips = files.iter().any(|(name, _)| {
+        name.rsplit_once('.')
+            .is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("m2ts"))
+    });
+    if !has_clips {
         return None;
     }
     let hash = crate::import::thediscdb::content_hash(files);
     // An outage is a miss: the disc is judged on its own evidence.
     let record = lookup.lookup(&hash).await.ok().flatten()?;
-    let external = |source: &str| {
-        title
-            .external_ids
-            .iter()
-            .find(|id| id.source.eq_ignore_ascii_case(source))
-            .map(|id| id.value.as_str())
-    };
-    crate::import::thediscdb::main_title(
-        &record,
-        external("tmdb"),
-        external("imdb").or(title.imdb_id.as_deref()),
-    )
+    let (tmdb_id, imdb_id) = crate::import::thediscdb::lookup_ids(title);
+    crate::import::thediscdb::main_title(&record, tmdb_id, imdb_id)
 }
 
 /// The movie's runtime as disc evidence, when Scryer knows one.
@@ -942,8 +1144,8 @@ pub(crate) fn title_runtime_seconds(title: &scryer_domain::Title) -> Option<f64>
         .map(|minutes| f64::from(minutes) * 60.0)
 }
 
-/// The disc folder's `BDMV/STREAM` directory as listed on disk, off the
-/// async runtime.
+/// The disc folder's `BDMV/STREAM` or `VIDEO_TS` directory as listed on
+/// disk, off the async runtime.
 #[cfg(feature = "runtime-media-analysis")]
 async fn stream_folder(root: &Path) -> Option<crate::media::disc_folder::StreamFolder> {
     let listed_root = root.to_path_buf();
@@ -973,8 +1175,7 @@ async fn film_remux(
     let mut roots: Vec<std::path::PathBuf> = vec![largest_root.to_path_buf()];
     if picked.is_none() {
         for video in video_files {
-            if let Some(root) =
-                crate::import::disc_folder_pick::blu_ray_folder_root(&video.physical)
+            if let Some(root) = crate::import::disc_folder_pick::disc_folder_root(&video.physical)
                 && !roots.iter().any(|known| known == root)
             {
                 if roots.len() == MAX_DISC_FOLDERS_READ {
@@ -1248,5 +1449,577 @@ mod ended_copy_tests {
         assert_eq!(unclear, plain);
         assert_ne!(other, plain);
         assert_ne!(other, queued);
+    }
+}
+
+/// The record of a disc read from a worker's drive, as its payload keeps it.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct OpticalImportPayload {
+    pub optical_import_id: String,
+    pub worker_id: String,
+    /// The library title the disc is for.
+    pub title_id: String,
+    pub facet: String,
+    pub quality_profile_id: String,
+    /// The disc's type, as the optical codes name it.
+    pub disc_type: String,
+}
+
+/// Whether the title `disc_title_id` of the import `import_id` was placed.
+pub(crate) async fn disc_title_placed(
+    app: &AppUseCase,
+    import_id: &str,
+    disc_title_id: &str,
+) -> AppResult<bool> {
+    Ok(app
+        .services
+        .workflow
+        .imports
+        .disc_import_titles(import_id)
+        .await?
+        .iter()
+        .any(|title| {
+            title.disc_title_id == disc_title_id && title.state == DiscImportTitleState::Placed
+        }))
+}
+
+/// A release name for a title copied from a read disc, from the disc's own
+/// facts: the film's name and year, the resolution and source its type
+/// implies, the remux marker and the copy's first video and audio codecs.
+/// It names no group.
+pub(crate) fn optical_release_name(
+    title: &scryer_domain::Title,
+    disc_type: &str,
+    disc: Option<&crate::transcoding::jobs::disc::DiscRemux>,
+) -> String {
+    use crate::transcoding::jobs::disc::DiscTrackKind;
+    let mut parts: Vec<String> = vec![title.name.clone()];
+    if let Some(year) = title.year {
+        parts.push(year.to_string());
+    }
+    let disc_type = scryer_domain::OpticalDiscType::parse(disc_type);
+    let (resolution, source) = match disc_type {
+        Some(scryer_domain::OpticalDiscType::Uhd) => (Some("2160p"), "UHD BluRay"),
+        Some(scryer_domain::OpticalDiscType::Dvd) => (None, "DVD"),
+        _ => (Some("1080p"), "BluRay"),
+    };
+    parts.extend(resolution.map(str::to_string));
+    parts.push(source.to_string());
+    parts.push("REMUX".to_string());
+    let codec = |kind: DiscTrackKind| {
+        disc.and_then(|disc| disc.tracks.iter().find(|track| track.kind == kind))
+            .and_then(|track| release_codec(&track.codec_id))
+    };
+    parts.extend(codec(DiscTrackKind::Video).map(str::to_string));
+    parts.extend(codec(DiscTrackKind::Audio).map(str::to_string));
+    parts
+        .iter()
+        .map(|part| part.split_whitespace().collect::<Vec<_>>().join("."))
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
+/// A Matroska codec id as release names spell it; `None` for one they do
+/// not name.
+fn release_codec(codec_id: &str) -> Option<&'static str> {
+    Some(match codec_id {
+        "V_MPEGH/ISO/HEVC" => "HEVC",
+        "V_MPEG4/ISO/AVC" => "AVC",
+        "V_MPEG2" => "MPEG2",
+        "V_MS/VFW/FOURCC" => "VC-1",
+        "A_TRUEHD" => "TrueHD",
+        "A_DTS" => "DTS",
+        "A_EAC3" => "DDP",
+        "A_AC3" => "DD",
+        "A_FLAC" => "FLAC",
+        id if id.starts_with("A_PCM") => "LPCM",
+        _ => return None,
+    })
+}
+
+/// Place the copied title `disc_title_id` of the read disc `record`. A
+/// title already placed is not placed again. The file goes in as an
+/// operator's import: no download stands behind it, so nothing of the disc
+/// enters download settlement, original removal or cleanup; the disc folder
+/// stays Scryer's until every chosen title has ended.
+async fn complete_optical_title(
+    app: &AppUseCase,
+    record: &crate::ImportRecord,
+    disc_title_id: &str,
+    output: &Path,
+    disc: Option<&crate::transcoding::jobs::disc::DiscRemux>,
+) -> AppResult<DiscImportPlacement> {
+    let import_id = record.id.as_str();
+    if disc_title_placed(app, import_id, disc_title_id).await? {
+        return Ok(DiscImportPlacement::Placed { released: false });
+    }
+    let payload: OpticalImportPayload =
+        serde_json::from_str(&record.payload_json).map_err(|error| {
+            AppError::Repository(format!("reading an optical import's record: {error}"))
+        })?;
+    let title = app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&payload.title_id)
+        .await?
+        .ok_or_else(|| {
+            AppError::not_found_reason(
+                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                format!("title {}", payload.title_id),
+            )
+        })?;
+    // The disc folder the read assembled, in the scratch in use now.
+    let folder_root = app
+        .transcode_scratch()
+        .and_then(|scratch| {
+            crate::optical::folder::tree_folder(scratch, &payload.optical_import_id)
+        })
+        .ok_or_else(|| {
+            AppError::validation_refused(
+                crate::optical::refusal::READ_INCOMPLETE,
+                "The optical import has no folder in the transcode scratch.",
+            )
+        })?;
+    let release_name = optical_release_name(&title, &payload.disc_type, disc);
+    let release_evidence = ReleaseEvidence::OpticalDisc {
+        release_name: release_name.clone(),
+        title_id: title.id.clone(),
+        facet: payload.facet.clone(),
+        profile_slot: scryer_domain::ProfileSlot::default(),
+    };
+    let completed = CompletedDownload {
+        client_type: crate::optical::OPTICAL_SOURCE_SYSTEM.to_string(),
+        client_id: payload.worker_id.clone(),
+        download_client_item_id: payload.optical_import_id.clone(),
+        download_id: None,
+        name: release_name.clone(),
+        release_name: Some(release_name.clone()),
+        dest_dir: crate::stored_paths::path_to_stored_string(&folder_root),
+        category: None,
+        size_bytes: None,
+        completed_at: Some(Utc::now()),
+        parameters: Vec::new(),
+        posted_file_names: Vec::new(),
+        subtitle_paths: Vec::new(),
+        client_job_protocol: None,
+    };
+    let ended = |reason: &str| {
+        DiscImportPlacement::NotPlaced(Box::new(ImportResult {
+            decision: ImportDecision::Failed,
+            reason_code: Some(reason.to_string()),
+            error_message: Some("The optical import has ended.".to_string()),
+            title_id: Some(title.id.clone()),
+            ..base_completed_import_result(import_id, &completed, &release_evidence, Utc::now())
+        }))
+    };
+    // The placement starts under the import's lock, from an open import,
+    // and runs outside it: a cancel closes the import at once and stops
+    // the copy, and waits only for this placement to stop or land.
+    let locks = &app.runtime.imports.optical_import_locks;
+    let _placement = {
+        let _titles = locks.lock(&payload.optical_import_id).await;
+        if optical_import_state(app, &payload.optical_import_id).await?
+            != Some(scryer_domain::OpticalImportState::Open)
+        {
+            return Ok(ended(crate::optical::refusal::IMPORT_ENDED));
+        }
+        locks.begin_placement(&payload.optical_import_id)
+    };
+    let _location_guard = app
+        .acquire_location_title_mutation(
+            &crate::location::ownership_guard::COMPLETED_IMPORT_ENTRY,
+            &title.id,
+        )
+        .await?;
+    let actor = crate::identity::scryer_caller();
+    let started_at = Utc::now();
+    let result = if title.facet == scryer_domain::MediaFacet::Movie {
+        let video = ImportVideoFile::working_file(
+            output.to_path_buf(),
+            Some(format!("{release_name}.mkv")),
+        );
+        Box::pin(import_movie_download(
+            app,
+            &actor,
+            &title,
+            import_id,
+            &completed,
+            &release_evidence,
+            std::slice::from_ref(&video),
+            started_at,
+            crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck,
+        ))
+        .await
+    } else {
+        Box::pin(place_optical_episodes(
+            app,
+            &actor,
+            &title,
+            import_id,
+            disc_title_id,
+            &completed,
+            &release_evidence,
+            output,
+            started_at,
+        ))
+        .await
+    };
+    if !matches!(&result, Ok(result) if result.decision == ImportDecision::Imported)
+        && optical_import_state(app, &payload.optical_import_id).await?
+            == Some(scryer_domain::OpticalImportState::Cancelled)
+    {
+        // The cancel stopped this placement before its file landed: the
+        // title ends cancelled with the rest of the import's.
+        note_title_cancelled(app, import_id, disc_title_id).await;
+        return Ok(ended(crate::optical::refusal::IMPORT_CANCELLED));
+    }
+    let result = match result {
+        Ok(result) => result,
+        Err(error) if crate::transcoding::jobs::placement_error_may_pass(&error) => {
+            return Err(error);
+        }
+        Err(error) => {
+            let failed = ImportResult {
+                decision: ImportDecision::Failed,
+                skip_reason: super::completed_import_error_skip_reason(&error),
+                error_message: Some(error.to_string()),
+                reason_code: error.reason().map(str::to_string),
+                title_id: Some(title.id.clone()),
+                ..base_completed_import_result(import_id, &completed, &release_evidence, started_at)
+            };
+            return Ok(DiscImportPlacement::NotPlaced(Box::new(failed)));
+        }
+    };
+    if result.decision != ImportDecision::Imported
+        && !library_already_holds(app, &title.id, &result).await?
+    {
+        return Ok(DiscImportPlacement::NotPlaced(Box::new(result)));
+    }
+    note_title_placed(app, import_id, disc_title_id, &result).await;
+    finish_optical_import(app, import_id).await;
+    Ok(DiscImportPlacement::Placed { released: false })
+}
+
+/// Whether the import left the library as it is because the title `title_id`
+/// already holds this copy: the result names the file, and the catalog lists
+/// it for the title. Nothing is left to place, so the disc's title is done.
+async fn library_already_holds(
+    app: &AppUseCase,
+    title_id: &str,
+    result: &ImportResult,
+) -> AppResult<bool> {
+    let (
+        ImportDecision::Skipped,
+        Some(scryer_domain::ImportSkipReason::AlreadyImported),
+        Some(held),
+    ) = (&result.decision, &result.skip_reason, &result.dest_path)
+    else {
+        return Ok(false);
+    };
+    Ok(app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_path(held)
+        .await?
+        .is_some_and(|file| file.title_id == title_id))
+}
+
+/// Place the copied title `disc_title_id` of a series disc as the episodes
+/// the operator assigned it, one file for all of them, through the same
+/// episode import an operator's manual mapping uses. An episode with no
+/// file gets it as its file. An episode's file of the same quality profile
+/// is replaced as that import replaces it: the old file is recycled only
+/// once the new one is in place, and the new one takes its role.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the placement keeps the disc's completion and release evidence apart"
+)]
+async fn place_optical_episodes(
+    app: &AppUseCase,
+    actor: &User,
+    title: &scryer_domain::Title,
+    import_id: &str,
+    disc_title_id: &str,
+    completed: &CompletedDownload,
+    release_evidence: &ReleaseEvidence,
+    output: &Path,
+    started_at: chrono::DateTime<Utc>,
+) -> AppResult<ImportResult> {
+    use super::EpisodeImportOutcome;
+    let failed = |reason: &str, message: &str| ImportResult {
+        decision: ImportDecision::Failed,
+        reason_code: Some(reason.to_string()),
+        error_message: Some(message.to_string()),
+        title_id: Some(title.id.clone()),
+        ..base_completed_import_result(import_id, completed, release_evidence, started_at)
+    };
+    let episode_ids = app
+        .services
+        .workflow
+        .imports
+        .disc_import_titles(import_id)
+        .await?
+        .into_iter()
+        .find(|row| row.disc_title_id == disc_title_id)
+        .map(|row| row.episode_ids)
+        .unwrap_or_default();
+    if episode_ids.is_empty() {
+        return Ok(failed(
+            crate::optical::refusal::EPISODES_REQUIRED,
+            "The disc title carries no episodes.",
+        ));
+    }
+    let mut episodes = app
+        .services
+        .catalog
+        .shows
+        .get_episodes_by_ids(&episode_ids)
+        .await?;
+    // The assignment's own order, which names the file.
+    episodes.sort_by_key(|episode| episode_ids.iter().position(|id| *id == episode.id));
+    if episodes.len() != episode_ids.len()
+        || episodes.iter().any(|episode| episode.title_id != title.id)
+    {
+        return Ok(failed(
+            crate::optical::refusal::EPISODE_NOT_IN_TITLE,
+            "An assigned episode is no longer one of the title's.",
+        ));
+    }
+    let seasons: std::collections::HashSet<&str> = episodes
+        .iter()
+        .map(|episode| episode.season_number.as_deref().unwrap_or_default().trim())
+        .collect();
+    if seasons.len() > 1 {
+        return Ok(failed(
+            crate::optical::refusal::EPISODE_SEASONS_MIXED,
+            "The title's episodes are in different seasons.",
+        ));
+    }
+    let first = episodes[0].clone();
+    let naming = app.title_for_naming(title).await;
+    let super::ImportPathSettings {
+        media_root,
+        rename_enabled,
+        rename_template,
+        folder_template,
+        season_folder_template,
+        specials_folder_template,
+    } = super::resolve_import_paths(app, &naming).await?;
+    let folder = super::effective_title_folder_path(&media_root, &naming, &folder_template, None);
+    super::ensure_import_title_folder_available(app, &naming, &folder).await?;
+    let profile_slot = release_evidence.profile_slot().clone();
+    let quality_profile =
+        super::resolve_import_quality_profile(app, &naming, &profile_slot).await?;
+    let placed_files =
+        super::DownloadPlacedFiles::load_for_manual_import(app, import_id, Some(completed)).await?;
+    let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&naming.id);
+    let parsed = super::build_augmented_episode_import_metadata_for_title(
+        output,
+        release_evidence,
+        &naming,
+        false,
+    );
+    let season: u32 = first
+        .season_number
+        .as_deref()
+        .and_then(|season| season.trim().parse().ok())
+        .unwrap_or(1);
+    let number = first.episode_number.clone().unwrap_or_default();
+    let outcome = super::execute_resolved_episode_import(
+        app,
+        actor,
+        &naming,
+        import_id,
+        Some(completed),
+        rename_enabled,
+        &rename_template,
+        &season_folder_template,
+        &specials_folder_template,
+        &folder,
+        output,
+        None,
+        &parsed,
+        &episodes,
+        &episodes,
+        season,
+        &number,
+        first.absolute_number.as_deref(),
+        first.title.as_deref(),
+        &quality_profile,
+        None,
+        crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck,
+        crate::import_decide::ImportOrigin::OperatorQueued,
+        None,
+        None,
+        false,
+        None,
+        &placed_files,
+        &bad_files,
+        &profile_slot,
+        false,
+        false,
+    )
+    .await?;
+    Ok(match outcome {
+        EpisodeImportOutcome::Imported {
+            dest_path,
+            episode_ids,
+            imported_media_file_id,
+            reason_code,
+            link_type,
+            source_cleanup,
+            size_bytes,
+            ..
+        } => {
+            super::finalize_deferred_import_source_cleanup(
+                app,
+                source_cleanup.map(|guard| *guard),
+                &crate::stored_paths::stored_path_to_path_buf(&dest_path),
+                Some(completed),
+            )
+            .await?;
+            // An additional file is not the episode and gets no sidecar,
+            // as with an operator's manual import.
+            if reason_code.as_deref() != Some("additional_file") {
+                super::write_imported_media_nfo(
+                    app,
+                    &naming,
+                    &crate::stored_paths::stored_path_to_path_buf(&dest_path),
+                    imported_media_file_id.as_deref(),
+                    super::ImportedSidecar::Episodes(&episodes),
+                    None,
+                )
+                .await;
+            }
+            ImportResult {
+                decision: ImportDecision::Imported,
+                title_id: Some(title.id.clone()),
+                dest_path: Some(dest_path),
+                quality: parsed.quality.clone(),
+                episode_ids,
+                file_size_bytes: size_bytes,
+                link_type,
+                reason_code,
+                ..base_completed_import_result(import_id, completed, release_evidence, started_at)
+            }
+        }
+        EpisodeImportOutcome::Skipped {
+            message,
+            reason_code,
+            skip_reason,
+            episode_ids,
+            already_present_destination,
+            declared_extent,
+            ..
+        } => ImportResult {
+            decision: ImportDecision::Skipped,
+            skip_reason,
+            // The library file that already covers every assigned episode.
+            dest_path: already_present_destination.map(|(path, _)| path),
+            error_message: Some(message),
+            reason_code,
+            episode_ids,
+            declared_extent,
+            title_id: Some(title.id.clone()),
+            ..base_completed_import_result(import_id, completed, release_evidence, started_at)
+        },
+        EpisodeImportOutcome::Ignored {
+            message,
+            reason_code,
+            episode_ids,
+        } => ImportResult {
+            decision: ImportDecision::Skipped,
+            error_message: Some(message),
+            reason_code: Some(reason_code),
+            episode_ids,
+            title_id: Some(title.id.clone()),
+            ..base_completed_import_result(import_id, completed, release_evidence, started_at)
+        },
+        EpisodeImportOutcome::Rejected {
+            rejection,
+            reason_code,
+            episode_ids,
+            ..
+        } => ImportResult {
+            decision: ImportDecision::Failed,
+            skip_reason: rejection.skip_reason.clone(),
+            error_message: Some(rejection.message.clone()),
+            reason_code,
+            episode_ids,
+            title_id: Some(title.id.clone()),
+            ..base_completed_import_result(import_id, completed, release_evidence, started_at)
+        },
+    })
+}
+
+/// A title of the read disc `import_id` changed: announce its optical
+/// import, and when every chosen title has ended, close its record:
+/// completed when every title was placed, failed otherwise, with how many
+/// of each. Every title placed also closes the optical import and removes
+/// its folder; a title held or failed keeps both, so it can be tried again.
+pub(crate) async fn finish_optical_import(app: &AppUseCase, import_id: &str) {
+    let finished = async {
+        let imports = &app.services.workflow.imports;
+        let titles = imports.disc_import_titles(import_id).await?;
+        if titles.is_empty() {
+            return Ok::<(), AppError>(());
+        }
+        let Some(record) = imports.get_import_by_id(import_id).await? else {
+            return Ok(());
+        };
+        if record.import_type != ImportType::OpticalDisc {
+            return Ok(());
+        }
+        if !titles.iter().all(|title| title.state.is_ended()) {
+            if let Ok(payload) = serde_json::from_str::<OpticalImportPayload>(&record.payload_json)
+            {
+                app.announce_optical_import(&payload.optical_import_id)
+                    .await;
+            }
+            return Ok(());
+        }
+        let placed = titles
+            .iter()
+            .filter(|title| title.state == DiscImportTitleState::Placed)
+            .count();
+        let all_placed = placed == titles.len();
+        let summary = serde_json::json!({
+            "placedTitles": placed,
+            "endedTitles": titles.len(),
+        })
+        .to_string();
+        let status = if all_placed {
+            ImportStatus::Completed
+        } else {
+            ImportStatus::Failed
+        };
+        if record.status != status {
+            imports
+                .update_import_status(import_id, status, Some(summary))
+                .await?;
+            app.refresh_import_record_queue_snapshot(import_id).await;
+            let _ = app.runtime.events.import_history_broadcast.send(());
+        }
+        let payload: OpticalImportPayload =
+            serde_json::from_str(&record.payload_json).map_err(|error| {
+                AppError::Repository(format!("reading an optical import's record: {error}"))
+            })?;
+        let optical_id = payload.optical_import_id;
+        if all_placed
+            && imports
+                .complete_optical_import(&optical_id, Utc::now())
+                .await?
+        {
+            app.remove_optical_folder(&optical_id).await;
+        }
+        app.announce_optical_import(&optical_id).await;
+        Ok(())
+    }
+    .await;
+    if let Err(error) = finished {
+        tracing::warn!(import_id, error = %error, "could not close a read disc's import");
     }
 }

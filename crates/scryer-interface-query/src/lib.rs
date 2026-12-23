@@ -117,12 +117,27 @@ fn from_metadata_search_item(
 }
 
 /// The non-hidden directories (and, when asked, regular files) under `path`,
-/// sorted by lowercased name. Links are not followed into. Blocking.
+/// sorted by lowercased name. Links are not followed into. Windows has no
+/// folder at `/`, so there it lists the drives. Blocking.
 fn browse_path_entries(
     path: &str,
     include_files: bool,
 ) -> Result<Vec<DirectoryEntryPayload>, AppError> {
     use scryer_application::disk::{Disk, EntryKind};
+    #[cfg(windows)]
+    if path == "/" {
+        return Ok(scryer_application::disk::drive_roots()
+            .into_iter()
+            .map(|root| {
+                let path = root.to_string_lossy().into_owned();
+                DirectoryEntryPayload {
+                    name: path.clone(),
+                    path,
+                    is_directory: true,
+                }
+            })
+            .collect());
+    }
     if !Path::new(path).is_absolute() {
         return Err(AppError::validation_refused(
             scryer_interface_core::refusal::INTERFACE_BROWSE_PATH_NOT_ABSOLUTE,
@@ -196,6 +211,10 @@ mod browse_path_tests {
         let file_path = root.join("Notes.txt").to_string_lossy().into_owned();
         assert!(browse_path_entries(&file_path, false).is_err());
         assert!(browse_path_entries("relative/path", false).is_err());
+
+        // Where a picker with no folder yet starts, on every platform.
+        let start = browse_path_entries("/", false).expect("list the start folder");
+        assert!(start.iter().all(|entry| entry.is_directory));
 
         let _ = std::fs::remove_dir_all(root);
     }
@@ -1036,6 +1055,7 @@ pub struct QueryRoot(
     scryer_interface_settings::TranscodeWorkerQueries,
     scryer_interface_settings::TranscodeJobQueries,
     scryer_interface_settings::TranscodeExecutorQueries,
+    scryer_interface_settings::OpticalQueries,
     scryer_interface_settings::SingleSignOnQueries,
     SystemQueries,
     AcquisitionQueries,

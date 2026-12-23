@@ -65,6 +65,8 @@ async fn powershell(
         include_str!("windows_installer_recovery.ps1"),
     ]);
     command
+        // Never the desktop app's control channel this process may hold.
+        .stdin(std::process::Stdio::null())
         .env("SCRYER_MSI_OPERATION", operation)
         .kill_on_drop(true);
     if let Some(path) = path {

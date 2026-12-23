@@ -400,3 +400,63 @@ async fn expert_arguments_take_the_system_settings_permission() {
         .await
         .expect("deleting takes catalog settings only");
 }
+
+/// A disc read for a title that inherits its quality profile copies with
+/// the profile the title resolves to, as acquisition does; a profile with no
+/// transcode policy is refused with its code, named or inherited.
+#[tokio::test]
+async fn a_disc_read_for_an_inheriting_title_uses_the_profile_it_resolves_to() {
+    let (app, admin) = bootstrap();
+    app.save_quality_profile_settings(
+        &admin,
+        crate::SaveQualityProfileSettings {
+            profiles: vec![
+                crate::builtin_default_quality_profile(),
+                test_quality_profile("synthetic-other"),
+            ],
+            replace_existing: true,
+            global_profile_id: Some(crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID.to_string()),
+            category_selections: Vec::new(),
+            global_scoring_persona: None,
+            category_persona_selections: Vec::new(),
+        },
+    )
+    .await
+    .expect("quality profiles saved");
+    let title = super::make_due_hydration_title("title-synthetic", MediaFacet::Movie, 1);
+
+    let error = app
+        .optical_quality_profile(&title, None)
+        .await
+        .expect_err("the inherited profile has no transcode policy yet");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::optical::refusal::NO_TRANSCODE_POLICY)
+    );
+
+    let profile = app
+        .create_transcode_profile(&admin, draft("Archive"))
+        .await
+        .expect("created");
+    app.set_quality_profile_transcoding(
+        &admin,
+        crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID,
+        Some((profile.id.clone(), Some(TranscodeOriginal::Keep))),
+    )
+    .await
+    .expect("stored");
+    assert_eq!(
+        app.optical_quality_profile(&title, None)
+            .await
+            .expect("the inherited profile copies discs"),
+        crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID
+    );
+    let error = app
+        .optical_quality_profile(&title, Some("synthetic-other"))
+        .await
+        .expect_err("a named profile without a policy");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::optical::refusal::NO_TRANSCODE_POLICY)
+    );
+}

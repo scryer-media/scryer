@@ -16,6 +16,7 @@ import {
   transcodeFieldLabel,
   transcodeJobReasonMessage,
   transcodeManagedFfmpegFailureMessage,
+  transcodeManagedWorkerHeldMessage,
   transcodeParkedReasonMessage,
   transcodePlanNoticeMessage,
   transcodeRefusalField,
@@ -91,6 +92,21 @@ test("a schedule refusal names the window by its position", () => {
   const message = transcodeErrorMessage(error, t, "Save failed");
   assert.ok(message.includes("3"), message);
   assert.ok(!message.includes("{{"), message);
+});
+
+test("a worker schedule's refusals have their own words", () => {
+  const messages = [
+    "TRANSCODE_WORKER_SCHEDULE_NO_WINDOWS",
+    "TRANSCODE_WORKER_SCHEDULE_WINDOWS_NOT_TAKEN",
+  ].map((reason) =>
+    transcodeErrorMessage(
+      refusal("validation: x", { code: "VALIDATION_ERROR", reason }),
+      t,
+      "Save failed",
+    ),
+  );
+  assert.equal(new Set(messages).size, 2);
+  assert.ok(!messages.includes("Save failed"), messages.join("\n"));
 });
 
 test("a not-found refusal is read from the NOT_FOUND code", () => {
@@ -411,7 +427,7 @@ test("a held or waiting transcode job is said from its code and facts", () => {
       t,
       at,
     ),
-    "The source video is interlaced: 1,200 of the 1,200 pictures read are interlaced. A transcode does not deinterlace yet, so the job was not started.",
+    "The source video is interlaced: 1,200 of the 1,200 pictures read are interlaced. An encode with an Expert profile, or of a source whose length is unknown, is not deinterlaced, so the job was not started.",
   );
   assert.equal(
     transcodeJobReasonMessage(
@@ -420,7 +436,7 @@ test("a held or waiting transcode job is said from its code and facts", () => {
       t,
       at,
     ),
-    "The source video is interlaced (bottom field first), and a transcode does not deinterlace yet, so the job was not started.",
+    "The source video is interlaced (bottom field first). An encode with an Expert profile, or of a source whose length is unknown, is not deinterlaced, so the job was not started.",
   );
   // `interlaced` names no order, so the sentence leaves it out.
   assert.equal(
@@ -1037,6 +1053,61 @@ test("Expert job refusals are said from their codes and facts", () => {
   );
   assert.equal(
     job("TRANSCODE_JOB_NOTHING_TO_CHANGE"),
-    "This is a Remux profile, which copies Blu-ray discs only. It leaves a media file as it is.",
+    "This is a Remux profile, which copies Blu-ray and DVD discs only. It leaves a media file as it is.",
+  );
+});
+
+test("a managed worker failure follows its stored code", () => {
+  const check = {
+    code: "TRANSCODE_MANAGED_WORKER_NEW_BINARY_CHECK_FAILED",
+    message: "server words",
+    hostGlibc: null,
+    requiredGlibc: null,
+    version: "0.2.5",
+    keptVersion: "0.2.4",
+    checkReason: "TRANSCODE_MANAGED_WORKER_NEW_BINARY_WRONG_VERSION",
+  };
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(check, t),
+    en["transcoding.refusal.managedWorkerNewBinaryWrongVersionKept"]
+      .replace("{{version}}", "0.2.5")
+      .replace("{{kept}}", "0.2.4"),
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      { ...check, keptVersion: null, checkReason: null },
+      t,
+    ),
+    en["transcoding.refusal.managedWorkerNewBinaryDidNotRun"].replace(
+      "{{version}}",
+      "0.2.5",
+    ),
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      { ...check, code: "TRANSCODE_MANAGED_WORKER_RELEASE_UNREACHABLE" },
+      t,
+    ),
+    en["transcoding.refusal.managedWorkerReleaseUnreachable"],
+  );
+});
+
+test("a managed worker Scryer does not start names both releases", () => {
+  const held = {
+    heldReason: "TRANSCODE_MANAGED_WORKER_OUTDATED",
+    installedVersion: "0.2.3",
+    defaultVersion: "0.2.4",
+  };
+  const expected = en["transcoding.managedWorker.outdated"]
+    .replace("{{installed}}", "0.2.3")
+    .replaceAll("{{required}}", "0.2.4");
+  assert.equal(transcodeManagedWorkerHeldMessage(held, t), expected);
+  // A code this client does not know still says the worker is held.
+  assert.equal(
+    transcodeManagedWorkerHeldMessage(
+      { ...held, heldReason: "TRANSCODE_MANAGED_WORKER_SOMETHING_NEW" },
+      t,
+    ),
+    expected,
   );
 });

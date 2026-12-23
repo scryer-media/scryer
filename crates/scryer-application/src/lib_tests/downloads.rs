@@ -20711,10 +20711,11 @@ async fn an_automatic_movie_import_of_a_disc_folder_is_held() {
             ["00001.m2ts", "00002.m2ts"],
             cfg!(feature = "runtime-media-analysis").then_some(reason::DISC_NAVIGATION_INCOMPLETE),
         ),
+        // A DVD folder with video objects and no navigation files.
         (
             &["VIDEO_TS"][..],
             ["VTS_01_1.VOB", "VTS_01_2.VOB"],
-            Some(reason::DISC_FORMAT_UNSUPPORTED),
+            cfg!(feature = "runtime-media-analysis").then_some(reason::DISC_NAVIGATION_INCOMPLETE),
         ),
     ] {
         let release_title = "Quillon.2026.1080p.BluRay-SYNTH";
@@ -31939,8 +31940,10 @@ async fn a_clear_disc_is_copied_by_a_job_and_its_title_placed_by_the_import() {
     let placed = crate::import_workflow::disc_import::complete_disc_import(
         &app,
         &result.import_id,
+        job.subject.disc_title_id().expect("a disc title"),
         &fixture.title.id,
         &title_file,
+        job.disc.as_ref(),
         &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
     )
     .await
@@ -32916,8 +32919,10 @@ async fn a_disc_placement_that_may_pass_keeps_its_import_open_until_the_job_ends
     let placed = crate::import_workflow::disc_import::complete_disc_import(
         &app,
         &queued.import_id,
+        job.subject.disc_title_id().expect("a disc title"),
         &fixture.title.id,
         &title_file,
+        job.disc.as_ref(),
         &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
     )
     .await;
@@ -32969,8 +32974,10 @@ async fn place_disc_copy(
     let placed = crate::import_workflow::disc_import::complete_disc_import(
         &app,
         import_id,
+        job.subject.disc_title_id().expect("a disc title"),
         &fixture.title.id,
         &title_file,
+        job.disc.as_ref(),
         &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
     )
     .await
@@ -34172,4 +34179,709 @@ async fn a_held_disc_import_lists_on_the_import_page_with_its_code() {
         row.attention_reason_code.as_deref(),
         Some(crate::error_reasons::import::DISC_NO_REMUX_POLICY)
     );
+}
+
+/// An optical import of the fixture's series, read and ready, whose titles
+/// copy as the episodes given.
+#[cfg(feature = "runtime-media-analysis")]
+async fn seed_optical_series_import(
+    fixture: &FailClosedPackFixture,
+    optical: &str,
+    import: &str,
+    titles: &[(&str, &[String])],
+) {
+    let FailClosedPackFixture {
+        import_repo,
+        user,
+        title,
+        ..
+    } = fixture;
+    seed_optical_import(import_repo, user, title, optical, import, titles).await;
+}
+
+/// An optical import of `title`, read and ready, whose titles copy as the
+/// episodes given; a film's carries none.
+#[cfg(feature = "runtime-media-analysis")]
+async fn seed_optical_import(
+    import_repo: &TrackingImportRepo,
+    user: &User,
+    title: &scryer_domain::Title,
+    optical: &str,
+    import: &str,
+    titles: &[(&str, &[String])],
+) {
+    use scryer_domain::{DiscImportTitle, DiscImportTitleState, OpticalImport, OpticalReadPhase};
+    let payload = crate::import::workflow::disc_import::OpticalImportPayload {
+        optical_import_id: optical.into(),
+        worker_id: "worker".into(),
+        title_id: title.id.clone(),
+        facet: title.facet.as_str().into(),
+        quality_profile_id: "profile".into(),
+        disc_type: "blu_ray".into(),
+    };
+    let now = Utc::now();
+    import_repo.records.lock().await.push(ImportRecord {
+        id: import.into(),
+        source_client_id: None,
+        source_system: crate::optical::OPTICAL_SOURCE_SYSTEM.into(),
+        source_ref: optical.into(),
+        import_type: ImportType::OpticalDisc,
+        status: ImportStatus::Running,
+        payload_json: serde_json::to_string(&payload).unwrap(),
+        result_json: None,
+        download_id: None,
+        import_transfer_phase: None,
+        import_transfer_bytes: None,
+        import_transfer_total_bytes: None,
+        import_transfer_started_at: None,
+        import_transfer_updated_at: None,
+        started_at: None,
+        finished_at: None,
+        created_at: now.to_rfc3339(),
+        updated_at: now.to_rfc3339(),
+    });
+    import_repo.optical_rows.lock().await.push(OpticalImport {
+        read_phase: OpticalReadPhase::Ready,
+        import_id: Some(import.into()),
+        title_id: Some(title.id.clone()),
+        ..OpticalImport::navigating(
+            optical.into(),
+            user.id.clone(),
+            "worker".into(),
+            "drive".into(),
+            now + chrono::Duration::days(1),
+        )
+    });
+    import_repo
+        .disc_titles
+        .lock()
+        .await
+        .extend(
+            titles
+                .iter()
+                .map(|(disc_title_id, episode_ids)| DiscImportTitle {
+                    state: DiscImportTitleState::Running,
+                    ..DiscImportTitle::pending(
+                        import.into(),
+                        scryer_domain::OpticalSelectedTitle {
+                            disc_title_id: (*disc_title_id).into(),
+                            episode_ids: episode_ids.to_vec(),
+                        },
+                        now,
+                    )
+                }),
+        );
+}
+
+/// Place the copied title `disc_title_id`, its file `bytes` in `scratch`.
+#[cfg(feature = "runtime-media-analysis")]
+async fn place_optical_title(
+    app: &AppUseCase,
+    import: &str,
+    title_id: &str,
+    scratch: &Path,
+    disc_title_id: &str,
+    bytes: &[u8],
+) -> AppResult<crate::import_workflow::disc_import::DiscImportPlacement> {
+    let output = scratch.join(import).join(disc_title_id).join("title.mkv");
+    std::fs::create_dir_all(output.parent().unwrap()).unwrap();
+    std::fs::write(&output, bytes).unwrap();
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    crate::import_workflow::disc_import::complete_disc_import(
+        app,
+        import,
+        disc_title_id,
+        title_id,
+        &output,
+        None,
+        &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
+    )
+    .await
+}
+
+/// Give the library file `file` another name in its folder, on disk and in
+/// its row: its id and new path.
+#[cfg(feature = "runtime-media-analysis")]
+async fn rename_library_file(
+    media_files: &MockMediaFileRepo,
+    file: &crate::TitleMediaFile,
+    name: &str,
+) -> (String, String) {
+    let path = Path::new(&file.file_path).with_file_name(name);
+    std::fs::rename(&file.file_path, &path).expect("renamed");
+    let path = path.to_string_lossy().into_owned();
+    for row in media_files.store.lock().await.iter_mut() {
+        if row.id == file.id {
+            row.file_path = path.clone();
+        }
+    }
+    (file.id.clone(), path)
+}
+
+/// The disc import titles of `import`, by id, with their state.
+#[cfg(feature = "runtime-media-analysis")]
+async fn optical_title_states(
+    fixture: &FailClosedPackFixture,
+    import: &str,
+) -> Vec<(String, scryer_domain::DiscImportTitleState)> {
+    fixture
+        .import_repo
+        .disc_titles
+        .lock()
+        .await
+        .iter()
+        .filter(|title| title.import_id == import)
+        .map(|title| (title.disc_title_id.clone(), title.state))
+        .collect()
+}
+
+/// A read disc of a series places each copied title as the episodes the
+/// operator assigned it: one title as one episode, another as two, one file
+/// on both. The files come in as any operator-mapped episode does, and
+/// nothing outside the library title's folder is touched.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_series_disc_places_each_title_as_its_assigned_episodes() {
+    use scryer_domain::DiscImportTitleState;
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let (mut fixture, _submissions) =
+        build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            media_files: media_files.clone(),
+            ..Default::default()
+        })
+        .await;
+    let transcode_scratch = tempfile::tempdir().expect("transcode scratch");
+    fixture.app.services.config.transcode_scratch = Some(transcode_scratch.path().to_path_buf());
+    let app = &fixture.app;
+    let season = app
+        .services
+        .catalog
+        .shows
+        .list_collections_for_title(&fixture.title.id)
+        .await
+        .expect("collections")
+        .remove(0);
+    let mut episodes = vec![fixture.episode.clone()];
+    for number in ["2", "3"] {
+        episodes.push(
+            app.create_episode(
+                &fixture.user,
+                fixture.title.id.clone(),
+                Some(season.id.clone()),
+                "standard".into(),
+                Some(number.into()),
+                Some("1".into()),
+                Some(format!("S01E0{number}")),
+                Some(format!("Part {number}")),
+                None,
+                Some(1_500),
+                false,
+                false,
+            )
+            .await
+            .expect("create episode"),
+        );
+    }
+    let ids: Vec<String> = episodes.iter().map(|episode| episode.id.clone()).collect();
+
+    // Optical import ids are UUIDs; the folder is named by one.
+    const OPTICAL: &str = "1c0d5f63-8e2b-4a4f-8b7c-3d9e6f2a5b81";
+    const IMPORT: &str = "import-optical-series";
+    seed_optical_series_import(
+        &fixture,
+        OPTICAL,
+        IMPORT,
+        &[("00801", &ids[..1]), ("00802", &ids[1..])],
+    )
+    .await;
+
+    let scratch = tempfile::tempdir().expect("scratch");
+    std::fs::write(scratch.path().join("neighbour.mkv"), b"kept").unwrap();
+    for (disc_title_id, bytes) in [
+        ("00801", &b"synthetic first"[..]),
+        ("00802", b"synthetic double"),
+    ] {
+        let placed = place_optical_title(
+            app,
+            IMPORT,
+            &fixture.title.id,
+            scratch.path(),
+            disc_title_id,
+            bytes,
+        )
+        .await
+        .expect("placed");
+        assert!(
+            matches!(
+                placed,
+                crate::import_workflow::disc_import::DiscImportPlacement::Placed {
+                    released: false
+                }
+            ),
+            "{disc_title_id}: {placed:?}"
+        );
+    }
+
+    let files = media_files.store.lock().await.clone();
+    let on = |episode: &str| -> Vec<&crate::TitleMediaFile> {
+        files
+            .iter()
+            .filter(|file| file.episode_id.as_deref() == Some(episode))
+            .collect()
+    };
+    let [first] = on(&ids[0])[..] else {
+        panic!("{files:#?}")
+    };
+    let [second] = on(&ids[1])[..] else {
+        panic!("{files:#?}")
+    };
+    let [third] = on(&ids[2])[..] else {
+        panic!("{files:#?}")
+    };
+    assert_ne!(first.id, second.id, "each title is its own file");
+    assert_eq!(second.id, third.id, "one file holds both its episodes");
+    assert_eq!(second.file_path, third.file_path);
+    let folder = fixture.library_dir.path().join("Fail Closed Pack");
+    for file in [first, second] {
+        assert!(
+            Path::new(&file.file_path).starts_with(&folder),
+            "{}",
+            file.file_path
+        );
+        assert!(Path::new(&file.file_path).exists(), "{}", file.file_path);
+    }
+    assert_eq!(std::fs::read(&first.file_path).unwrap(), b"synthetic first");
+    assert_eq!(
+        std::fs::read(&second.file_path).unwrap(),
+        b"synthetic double"
+    );
+    // Each episode had no file: its first comes in as its file, as any
+    // episode import into an empty slot does. No file is promoted.
+    assert!(
+        files.iter().all(|file| file.role.is_primary()),
+        "{files:#?}"
+    );
+    assert_eq!(
+        std::fs::read(scratch.path().join("neighbour.mkv")).unwrap(),
+        b"kept"
+    );
+    assert_eq!(
+        optical_title_states(&fixture, IMPORT).await,
+        [
+            ("00801".to_string(), DiscImportTitleState::Placed),
+            ("00802".to_string(), DiscImportTitleState::Placed),
+        ]
+    );
+}
+
+/// A disc title placed onto an episode that already has its file replaces
+/// that file as an operator's manual import of the same file does: the old
+/// file goes to the recycle bin once the new one is in place, the new one
+/// takes its place as the episode's file, and a neighbouring file the
+/// operator keeps in the same folder is not touched.
+#[cfg(all(unix, feature = "runtime-media-analysis"))]
+#[tokio::test]
+async fn a_series_disc_title_replaces_an_episodes_file_as_a_manual_import_does() {
+    use scryer_domain::DiscImportTitleState;
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let (mut fixture, _submissions) =
+        build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            media_files: media_files.clone(),
+            ..Default::default()
+        })
+        .await;
+    let transcode_scratch = tempfile::tempdir().expect("transcode scratch");
+    fixture.app.services.config.transcode_scratch = Some(transcode_scratch.path().to_path_buf());
+    let episode = vec![fixture.episode.id.clone()];
+    let scratch = tempfile::tempdir().expect("scratch");
+    let placed = |import: &'static str, bytes: &'static [u8]| {
+        let fixture = &fixture;
+        let scratch = scratch.path().to_path_buf();
+        let episode = episode.clone();
+        async move {
+            let optical = scryer_domain::Id::new().0;
+            let import = format!("import-{import}");
+            seed_optical_series_import(fixture, &optical, &import, &[("00801", &episode)]).await;
+            let placed = place_optical_title(
+                &fixture.app,
+                &import,
+                &fixture.title.id,
+                &scratch,
+                "00801",
+                bytes,
+            )
+            .await
+            .expect("placed");
+            assert!(
+                matches!(
+                    placed,
+                    crate::import_workflow::disc_import::DiscImportPlacement::Placed { .. }
+                ),
+                "{import}: {placed:?}"
+            );
+            assert_eq!(
+                optical_title_states(fixture, &import).await,
+                [("00801".to_string(), DiscImportTitleState::Placed)]
+            );
+        }
+    };
+    let on_episode = || async {
+        media_files
+            .store
+            .lock()
+            .await
+            .iter()
+            .filter(|file| file.episode_id.as_deref() == Some(fixture.episode.id.as_str()))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+
+    placed("first", b"synthetic first disc").await;
+    let [old] = &on_episode().await[..] else {
+        panic!("one file")
+    };
+    assert!(old.role.is_primary());
+    let old_path = PathBuf::from(&old.file_path);
+    let neighbour = old_path.with_file_name("Kept By The Operator.mkv");
+    std::fs::write(&neighbour, b"the operator's own file").unwrap();
+
+    placed("second", b"synthetic second disc").await;
+    let files = on_episode().await;
+    let [new] = &files[..] else {
+        panic!("{files:#?}")
+    };
+    assert_ne!(new.id, old.id, "the episode's file is the new one");
+    assert!(new.role.is_primary(), "it takes the replaced file's role");
+    assert_eq!(
+        std::fs::read(&new.file_path).unwrap(),
+        b"synthetic second disc"
+    );
+
+    // The old file is in the recycle bin, whole; nothing else is.
+    let bin = recycle_bin_beside(Path::new(&new.file_path)).expect("a recycle bin");
+    let recycled: Vec<Vec<u8>> = std::fs::read_dir(&bin)
+        .expect("read bin")
+        .map(|entry| entry.expect("bin entry").path())
+        .filter_map(|entry| std::fs::read(entry.join(old_path.file_name().unwrap())).ok())
+        .collect();
+    assert_eq!(recycled, [b"synthetic first disc".to_vec()]);
+    assert_eq!(
+        std::fs::read(&neighbour).unwrap(),
+        b"the operator's own file"
+    );
+}
+
+/// A disc title whose episode already has the same file, byte for byte, is
+/// placed on that file: the import finishes, the file stays as it is in the
+/// library with its role, and nothing is recycled.
+#[cfg(all(unix, feature = "runtime-media-analysis"))]
+#[tokio::test]
+async fn a_series_disc_title_the_library_already_holds_is_placed_on_its_file() {
+    use scryer_domain::DiscImportTitleState;
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let (mut fixture, _submissions) =
+        build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            media_files: media_files.clone(),
+            ..Default::default()
+        })
+        .await;
+    let transcode_scratch = tempfile::tempdir().expect("transcode scratch");
+    fixture.app.services.config.transcode_scratch = Some(transcode_scratch.path().to_path_buf());
+    let episode = vec![fixture.episode.id.clone()];
+    let scratch = tempfile::tempdir().expect("scratch");
+    let mut held = None;
+    for import in ["import-first", "import-again"] {
+        let optical = scryer_domain::Id::new().0;
+        seed_optical_series_import(&fixture, &optical, import, &[("00801", &episode)]).await;
+        let placed = place_optical_title(
+            &fixture.app,
+            import,
+            &fixture.title.id,
+            scratch.path(),
+            "00801",
+            b"synthetic disc",
+        )
+        .await
+        .expect("an outcome");
+        assert!(
+            matches!(
+                placed,
+                crate::import_workflow::disc_import::DiscImportPlacement::Placed { .. }
+            ),
+            "{import}: {placed:?}"
+        );
+        assert_eq!(
+            optical_title_states(&fixture, import).await,
+            [("00801".to_string(), DiscImportTitleState::Placed)]
+        );
+        let status = fixture
+            .import_repo
+            .records
+            .lock()
+            .await
+            .iter()
+            .find(|record| record.id == import)
+            .map(|record| record.status);
+        assert_eq!(status, Some(ImportStatus::Completed), "{import}");
+
+        let files = media_files.store.lock().await.clone();
+        let [file] = &files[..] else {
+            panic!("{import}: {files:#?}")
+        };
+        assert!(file.role.is_primary());
+        assert_eq!(std::fs::read(&file.file_path).unwrap(), b"synthetic disc");
+        let Some(held) = &held else {
+            held = Some(rename_library_file(&media_files, file, "Held.mkv").await);
+            continue;
+        };
+        assert_eq!(&(file.id.clone(), file.file_path.clone()), held);
+    }
+    let (_, path) = held.expect("placed");
+    let recycled = recycle_bin_beside(Path::new(&path))
+        .map(|bin| std::fs::read_dir(bin).expect("read bin").count())
+        .unwrap_or_default();
+    assert_eq!(recycled, 0, "nothing is recycled");
+}
+
+/// A film's disc title the library already holds, byte for byte, is placed
+/// on the film's file, which stays as it is.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_film_disc_title_the_library_already_holds_is_placed_on_its_file() {
+    let mut fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    fixture.app = fixture
+        .app
+        .with_test_overrides(|services| services.with_file_importer(Arc::new(GuardedMoveImporter)));
+    let media_files = fixture.media_files.clone();
+    let transcode_scratch = tempfile::tempdir().expect("transcode scratch");
+    fixture.app.services.config.transcode_scratch = Some(transcode_scratch.path().to_path_buf());
+    let scratch = tempfile::tempdir().expect("scratch");
+    let mut held = None;
+    for import in ["import-first", "import-again"] {
+        let optical = scryer_domain::Id::new().0;
+        seed_optical_import(
+            &fixture.import_repo,
+            &fixture.user,
+            &fixture.title,
+            &optical,
+            import,
+            &[("00801", &[])],
+        )
+        .await;
+        let placed = place_optical_title(
+            &fixture.app,
+            import,
+            &fixture.title.id,
+            scratch.path(),
+            "00801",
+            b"synthetic film",
+        )
+        .await
+        .expect("an outcome");
+        assert!(
+            matches!(
+                placed,
+                crate::import_workflow::disc_import::DiscImportPlacement::Placed { .. }
+            ),
+            "{import}: {placed:?}"
+        );
+        assert_eq!(
+            stored_record(&fixture, import).await.status,
+            ImportStatus::Completed,
+            "{import}"
+        );
+        let files = primary_movie_files(&fixture).await;
+        let [file] = &files[..] else {
+            panic!("{import}: {files:#?}")
+        };
+        assert_eq!(std::fs::read(&file.file_path).unwrap(), b"synthetic film");
+        let Some(held) = &held else {
+            held = Some(rename_library_file(&media_files, file, "Held.mkv").await);
+            continue;
+        };
+        assert_eq!(&(file.id.clone(), file.file_path.clone()), held);
+    }
+}
+
+/// Holds a copy at its copying point until the import is cancelled, as a
+/// long copy into the library would run. Says whether `folder` was still
+/// there when the copy stopped.
+#[cfg(feature = "runtime-media-analysis")]
+struct HeldCopyImporter {
+    reached: tokio::sync::mpsc::UnboundedSender<()>,
+    stopped: tokio::sync::mpsc::UnboundedSender<bool>,
+    folder: PathBuf,
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+#[async_trait]
+impl FileImporter for HeldCopyImporter {
+    async fn snapshot_import_source(
+        &self,
+        source: &Path,
+    ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
+        CopyingFileImporter.snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        _source: &Path,
+        _dest: &Path,
+        _mode: scryer_domain::ImportMode,
+        _expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        Err(AppError::Repository("not used".into()))
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        _guard: scryer_domain::ImportSourceCleanupGuard,
+        _dest: &Path,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn import_file_verified_with_execution_context(
+        &self,
+        _source: &Path,
+        _dest: &Path,
+        _mode: scryer_domain::ImportMode,
+        _expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+        _progress: Option<crate::ImportFileTransferProgressSender>,
+        _permissions: &crate::ImportFilePermissions,
+        context: &crate::ImportFileExecutionContext,
+        _depth: crate::location::model::VerificationDepth,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        context.mark_active_import_placing().await;
+        context.mark_active_import_copying().await;
+        self.reached.send(()).unwrap();
+        context
+            .cancellation_token()
+            .expect("an import stream carries its cancellation")
+            .cancelled()
+            .await;
+        self.stopped.send(self.folder.exists()).unwrap();
+        Err(AppError::Canceled("import cancelled".into()))
+    }
+}
+
+/// A cancel of an optical import does not wait behind a title's long
+/// placement: it closes the import at once, stops the copy, places
+/// nothing, ends the title cancelled, and removes the import's folder only
+/// once the copy has stopped.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn cancelling_an_optical_import_stops_a_running_placement_and_places_nothing() {
+    use scryer_domain::{DiscImportTitleState, OpticalImportState};
+    // Optical import ids are UUIDs; the folder is named by one.
+    const OPTICAL: &str = "0b9c4e52-7d1a-4f3e-9a6b-2c8d5e1f4a70";
+    const IMPORT: &str = "import-optical-held";
+    let bound = std::time::Duration::from_secs(60);
+    let transcode_scratch = tempfile::tempdir().expect("transcode scratch");
+    let optical_folder = transcode_scratch.path().join("optical").join(OPTICAL);
+    std::fs::create_dir_all(optical_folder.join("tree/BDMV/STREAM")).unwrap();
+    std::fs::write(optical_folder.join("tree/BDMV/STREAM/00801.m2ts"), b"disc").unwrap();
+    std::fs::write(transcode_scratch.path().join("optical/keep.txt"), b"keep").unwrap();
+    let (reached_tx, mut reached) = tokio::sync::mpsc::unbounded_channel();
+    let (stopped_tx, mut stopped) = tokio::sync::mpsc::unbounded_channel();
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let (mut fixture, _submissions) =
+        build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            media_files: media_files.clone(),
+            file_importer: Arc::new(HeldCopyImporter {
+                reached: reached_tx,
+                stopped: stopped_tx,
+                folder: optical_folder.clone(),
+            }),
+            ..Default::default()
+        })
+        .await;
+    fixture.app.services.config.transcode_scratch = Some(transcode_scratch.path().to_path_buf());
+    let episode = vec![fixture.episode.id.clone()];
+    seed_optical_series_import(&fixture, OPTICAL, IMPORT, &[("00801", &episode)]).await;
+    let scratch = tempfile::tempdir().expect("scratch");
+
+    let placement = {
+        let app = fixture.app.clone();
+        let title_id = fixture.title.id.clone();
+        let scratch = scratch.path().to_path_buf();
+        tokio::spawn(async move {
+            place_optical_title(
+                &app,
+                IMPORT,
+                &title_id,
+                &scratch,
+                "00801",
+                b"synthetic disc",
+            )
+            .await
+        })
+    };
+    tokio::time::timeout(bound, reached.recv())
+        .await
+        .expect("the copy starts")
+        .expect("reached");
+
+    let cancelled = tokio::time::timeout(
+        bound,
+        fixture.app.cancel_optical_import(&fixture.user, OPTICAL),
+    )
+    .await
+    .expect("the cancel does not wait behind the placement")
+    .expect("cancelled");
+    assert_eq!(cancelled.state, OpticalImportState::Cancelled);
+    assert_eq!(
+        stopped.recv().await,
+        Some(true),
+        "the folder stays until the copy has stopped"
+    );
+    let placed = tokio::time::timeout(bound, placement)
+        .await
+        .expect("the placement ends")
+        .unwrap()
+        .expect("an outcome");
+    let crate::import_workflow::disc_import::DiscImportPlacement::NotPlaced(result) = placed else {
+        panic!("{placed:?}");
+    };
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(crate::optical::refusal::IMPORT_CANCELLED)
+    );
+    assert!(
+        media_files.store.lock().await.is_empty(),
+        "nothing is placed"
+    );
+    assert_eq!(
+        optical_title_states(&fixture, IMPORT).await,
+        [("00801".to_string(), DiscImportTitleState::Cancelled)]
+    );
+    assert!(!optical_folder.exists(), "the import's folder goes");
+    assert_eq!(
+        std::fs::read(transcode_scratch.path().join("optical/keep.txt")).unwrap(),
+        b"keep"
+    );
+
+    // A placement after the cancel does not start.
+    let again = place_optical_title(
+        &fixture.app,
+        IMPORT,
+        &fixture.title.id,
+        scratch.path(),
+        "00801",
+        b"synthetic disc",
+    )
+    .await
+    .expect("an outcome");
+    assert!(
+        matches!(
+            again,
+            crate::import_workflow::disc_import::DiscImportPlacement::NotPlaced(_)
+        ),
+        "{again:?}"
+    );
+    assert!(media_files.store.lock().await.is_empty());
 }
