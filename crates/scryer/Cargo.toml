@@ -19,7 +19,7 @@ jemalloc-prof = ["dep:tikv-jemalloc-ctl"]
 
 [dependencies]
 scryer-codec = { path = "../scryer-codec" }
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.4" }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.5" }
 scryer-application = { path = "../scryer-application", features = ["runtime"] }
 # The transcode worker Scryer runs as its own child for "Transcode on this
 # machine" (`__transcode-worker`); tests also start it over SSH.
