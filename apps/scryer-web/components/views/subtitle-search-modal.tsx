@@ -321,7 +321,7 @@ export function SubtitleSearchModal({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           id="subtitle-search-dialog"
-          className="flex h-[min(92vh,58rem)] !w-[calc(100vw-1.5rem)] !max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden sm:!w-[min(98vw,96rem)] sm:!max-w-[min(98vw,96rem)]"
+          className="flex h-[min(92dvh,58rem)] !w-[calc(100vw-1.5rem)] !max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden sm:!w-[min(98vw,96rem)] sm:!max-w-[min(98vw,96rem)]"
         >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">

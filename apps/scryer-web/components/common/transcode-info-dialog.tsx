@@ -120,7 +120,7 @@ export function TranscodeInfoDialog({
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent
         id="transcode-info-dialog"
-        className="max-h-[85vh] overflow-y-auto sm:max-w-3xl"
+        className="sm:max-h-[85dvh] sm:max-w-3xl"
       >
         <DialogHeader>
           <DialogTitle>{t("transcoding.record.title")}</DialogTitle>

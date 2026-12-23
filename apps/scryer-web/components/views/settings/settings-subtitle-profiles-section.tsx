@@ -347,7 +347,7 @@ export function SubtitleProfileEditorDialog({
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent
         id="settings-subtitle-profile-dialog"
-        className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"
+        className="sm:max-h-[90dvh] sm:max-w-3xl"
       >
         <DialogHeader>
           <DialogTitle>

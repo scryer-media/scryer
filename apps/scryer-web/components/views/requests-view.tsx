@@ -1893,7 +1893,7 @@ export function RequestsView({
       >
         <DialogContent
           id="approve-media-request-dialog"
-          className="max-h-[85vh] overflow-y-auto sm:max-w-md"
+          className="sm:max-h-[85dvh] sm:max-w-md"
         >
           <DialogHeader>
             <DialogTitle>{t("requests.approveTitle")}</DialogTitle>

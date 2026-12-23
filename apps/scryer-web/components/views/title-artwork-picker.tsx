@@ -91,7 +91,7 @@ export function TitleArtworkPicker({
       <DialogContent
         id="title-artwork-picker"
         data-ui="title-artwork-picker"
-        className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[16px] border-[var(--scry-border2)] bg-[var(--scry-card2)] p-0 sm:max-w-[880px]"
+        className="flex w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[16px] border-[var(--scry-border2)] bg-[var(--scry-card2)] p-0 sm:max-w-[880px]"
       >
         {open ? (
           <TitleArtworkPickerBody

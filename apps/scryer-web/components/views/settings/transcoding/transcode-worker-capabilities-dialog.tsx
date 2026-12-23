@@ -653,7 +653,7 @@ function TranscodeCapabilitiesDialog<Result>({
     >
       <DialogContent
         id="settings-transcoding-capabilities-dialog"
-        className="max-h-[85vh] overflow-y-auto sm:max-w-4xl"
+        className="sm:max-h-[85dvh] sm:max-w-4xl"
       >
         <DialogHeader>
           <DialogTitle>

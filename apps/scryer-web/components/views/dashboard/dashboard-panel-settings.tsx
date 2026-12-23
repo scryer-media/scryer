@@ -101,10 +101,7 @@ function LifecycleUpcomingSettingsDialog({
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent
-        id={idPrefix}
-        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
-      >
+      <DialogContent id={idPrefix} className="sm:max-h-[90dvh] sm:max-w-lg">
         <form className="min-w-0 space-y-4" onSubmit={apply}>
           <DialogHeader>
             <DialogTitle>

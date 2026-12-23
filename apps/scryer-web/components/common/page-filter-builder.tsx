@@ -61,7 +61,7 @@ export function PageFilterBuilder({
       <PopoverContent
         align="start"
         sideOffset={8}
-        className="z-[80] max-h-[min(72vh,680px)] w-[min(27rem,calc(100vw-2rem))] overflow-y-auto p-4"
+        className="z-[80] max-h-[min(72dvh,680px)] w-[min(27rem,calc(100vw-2rem))] overflow-y-auto p-4"
       >
         <div className="mb-3 flex items-center justify-between gap-2">
           <span className="text-sm font-semibold text-[var(--scry-ink2)]">

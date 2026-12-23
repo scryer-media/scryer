@@ -756,7 +756,7 @@ function ComparisonPlayers({
           style={
             // The picture is as wide as the screen's height allows.
             fullScreen
-              ? { maxWidth: "calc((100vh - 7rem) * 16 / 9)" }
+              ? { maxWidth: "calc((100dvh - 7rem) * 16 / 9)" }
               : undefined
           }
         >

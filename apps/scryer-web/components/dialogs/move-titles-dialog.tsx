@@ -842,7 +842,7 @@ export function MoveTitlesDialog({
         ) : step === "manual" ? (
           <div
             id="move-titles-manual"
-            className="max-h-[65vh] min-h-64 space-y-4 overflow-y-auto"
+            className="max-h-[65dvh] min-h-64 space-y-4 overflow-y-auto"
           >
             <p className="font-medium">{t("move.manualInstructions")}</p>
             <p className="text-sm text-muted-foreground">
@@ -961,7 +961,7 @@ export function MoveTitlesDialog({
             ))}
           </div>
         ) : (
-          <div className="max-h-[65vh] min-h-64 space-y-4 overflow-y-auto pr-1">
+          <div className="max-h-[65dvh] min-h-64 space-y-4 overflow-y-auto pr-1">
             <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
               <div className="min-w-0 text-sm">
                 <p className="font-medium">

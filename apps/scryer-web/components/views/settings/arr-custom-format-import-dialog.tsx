@@ -268,7 +268,7 @@ export default function ArrCustomFormatImportDialog({
     >
       <DialogContent
         id="settings-rules-arr-custom-format-import-dialog"
-        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        className="sm:max-h-[90dvh] sm:max-w-2xl"
         onInteractOutside={(event) =>
           (translating || connectBusy) && event.preventDefault()
         }

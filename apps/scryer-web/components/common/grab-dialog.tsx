@@ -538,7 +538,7 @@ export function GrabDialog({
           id="grab-dialog"
           data-ui="grab-dialog"
           aria-describedby={undefined}
-          className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[16px] border-[var(--scry-border2)] bg-[var(--scry-card2)] p-0 sm:max-w-[660px]"
+          className="flex w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden rounded-[16px] border-[var(--scry-border2)] bg-[var(--scry-card2)] p-0 sm:max-w-[660px]"
         >
           <div className="flex shrink-0 items-start gap-3 border-b border-[var(--scry-border)] px-5 py-4">
             <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text-soft)]">
@@ -554,7 +554,7 @@ export function GrabDialog({
           </div>
 
           {/* The div scrolls: a fieldset does not clip its positioned children. */}
-          <div className="max-h-[62vh] min-h-0 min-w-0 overflow-y-auto px-4 py-4 sm:px-5">
+          <div className="max-h-[62dvh] min-h-0 min-w-0 overflow-y-auto px-4 py-4 sm:px-5">
             <fieldset disabled={locked} className="min-w-0 space-y-4">
               <ReleaseSummary releases={releases} />
               {loadingRouting ? (

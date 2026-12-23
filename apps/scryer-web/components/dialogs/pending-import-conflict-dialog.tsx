@@ -157,7 +157,7 @@ export function PendingImportConflictDialog({
     >
       <DialogContent
         id="pending-import-conflict-dialog"
-        className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl"
+        className="sm:max-h-[90dvh] sm:max-w-5xl"
         aria-describedby={undefined}
         showCloseButton={!applying}
         onEscapeKeyDown={(event) => {

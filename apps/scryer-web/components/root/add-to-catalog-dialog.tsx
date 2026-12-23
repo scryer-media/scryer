@@ -558,7 +558,7 @@ export function AddToCatalogDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="add-to-catalog-dialog"
-        className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-5xl"
+        className="gap-0 p-0 sm:max-h-[90dvh] sm:max-w-5xl"
       >
         <CatalogActionDialogSummary result={result} facet={facet} mode="add" />
 

@@ -705,7 +705,7 @@ export function ManualImportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="activity-manual-import-dialog"
-        className="sm:max-w-[67.2rem] max-h-[85vh] overflow-y-auto max-sm:max-h-[92dvh] max-sm:gap-3 max-sm:p-4"
+        className="sm:max-h-[85dvh] sm:max-w-[67.2rem] max-sm:gap-3 max-sm:p-4"
       >
         <DialogHeader>
           <DialogTitle>{t("queue.manualImport")}</DialogTitle>

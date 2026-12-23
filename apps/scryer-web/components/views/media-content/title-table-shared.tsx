@@ -260,7 +260,7 @@ export const COMPACT_TITLE_TABLE_ACTION_BUTTON_CLASS = "size-7 rounded-[7px]";
 export const TITLE_TABLE_INTERACTIVE_PANEL_ESTIMATED_HEIGHT = 448;
 
 export const TITLE_TABLE_INTERACTIVE_PANEL_BODY_CLASS =
-  "max-h-[min(28rem,calc(100vh-14rem))] overflow-y-auto overscroll-contain px-4 py-3";
+  "max-h-[min(28rem,calc(100dvh-14rem))] overflow-y-auto overscroll-contain px-4 py-3";
 
 export type TitleTableSortDirection = "asc" | "desc";
 

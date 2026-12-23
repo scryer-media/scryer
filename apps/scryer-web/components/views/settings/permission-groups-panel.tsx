@@ -185,7 +185,7 @@ function PermissionGroupEditorDialog({
     <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
       <DialogContent
         id="settings-group-editor-dialog"
-        className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"
+        className="sm:max-h-[90dvh] sm:max-w-3xl"
       >
         <form className="space-y-4" onSubmit={(event) => void submit(event)}>
           <DialogHeader>
@@ -356,7 +356,7 @@ function PermissionGroupMembersDialog({
     >
       <DialogContent
         id="settings-group-members-dialog"
-        className="max-h-[90vh] overflow-y-auto sm:max-w-xl"
+        className="sm:max-h-[90dvh] sm:max-w-xl"
       >
         <DialogHeader>
           <DialogTitle>

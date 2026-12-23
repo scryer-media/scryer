@@ -3656,7 +3656,7 @@ export function MediaContentView({
             <div className="px-2 pb-2 pt-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
               {t("title.toggleColumns")}
             </div>
-            <div className="max-h-[min(32rem,70vh)] overflow-y-auto pr-1">
+            <div className="max-h-[min(32rem,70dvh)] overflow-y-auto pr-1">
               {titleTableColumnGroups.map((group) => (
                 <div key={group.id} className="pb-1.5 last:pb-0">
                   <div className="px-2 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint3)]">
@@ -3710,7 +3710,7 @@ export function MediaContentView({
             <div
               role="radiogroup"
               aria-label={t("title.sortBy")}
-              className="max-h-[min(32rem,70vh)] overflow-y-auto pr-1"
+              className="max-h-[min(32rem,70dvh)] overflow-y-auto pr-1"
             >
               {posterSortKeys.map((sortKey) => {
                 const active = titleCatalogSortKey === sortKey;

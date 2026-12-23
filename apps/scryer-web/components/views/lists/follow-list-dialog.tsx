@@ -357,7 +357,7 @@ function FollowListDialogBody({
   return (
     <DialogContent
       id={`${ID}-dialog`}
-      className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-3xl"
+      className="gap-0 p-0 sm:max-h-[90dvh] sm:max-w-3xl"
     >
       <DialogHeader className="border-b border-[var(--scry-border3)] p-5 sm:p-6">
         <div className="flex items-center gap-3">

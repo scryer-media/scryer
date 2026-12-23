@@ -178,7 +178,7 @@ export function MediaInfoDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="media-info-dialog"
-        className="max-h-[85vh] overflow-y-auto sm:max-w-3xl"
+        className="sm:max-h-[85dvh] sm:max-w-3xl"
       >
         <DialogHeader className="min-w-0">
           <DialogTitle className="break-all">

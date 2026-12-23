@@ -192,7 +192,7 @@ export function TranscodeWorkerParkedJobsDialog({
     >
       <DialogContent
         id="settings-transcoding-parked-dialog"
-        className="max-h-[85vh] overflow-y-auto sm:max-w-4xl"
+        className="sm:max-h-[85dvh] sm:max-w-4xl"
       >
         <DialogHeader>
           <DialogTitle>

@@ -31,3 +31,10 @@ export const PANEL_ICON_TILE_CLASS =
 /** The frame around a data table, wherever the table stands. */
 export const TABLE_FRAME_CLASS =
   "rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]";
+/**
+ * The most height a centered dialog takes: the visible viewport less a 1rem
+ * margin at each end, clear of the notch and the home indicator. Both insets
+ * count twice because the dialog is centered.
+ */
+export const DIALOG_MAX_HEIGHT_CLASS =
+  "max-h-[calc(100dvh-2rem-2*max(env(safe-area-inset-top),env(safe-area-inset-bottom)))]";

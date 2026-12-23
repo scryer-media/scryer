@@ -2006,7 +2006,7 @@ body {
   border-radius: 0.875rem;
   box-shadow: var(--scry-hover-card-shadow);
   color: var(--popover-foreground);
-  max-height: calc(100vh - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
   overflow: hidden;
   pointer-events: auto;
   position: fixed;
