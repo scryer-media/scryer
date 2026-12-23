@@ -165,3 +165,70 @@ fn top_rated_lists_only_released_titles_with_a_rating_over_the_floor() {
     assert_eq!(ranked(true), ["good-0", "good-1"]);
     assert_eq!(ranked(false), ["good-0", "good-1", "poor-0"]);
 }
+
+fn related_as(item: &mut DiscoveryItemRecord, relation: &str, subtype: &str) {
+    item.relation_types = vec![relation.to_string()];
+    item.relation_subtypes = vec![subtype.to_string()];
+}
+
+#[test]
+fn a_rail_skips_other_versions_of_what_the_library_holds() {
+    let mut items = Vec::new();
+    for (prefix, relation, subtype, best_score) in [
+        ("remake", "relation", "alternative version", 100),
+        ("recap", "relation", "summary", 90),
+        ("retold", "adaptation", "", 80),
+        ("setting", "relation", "alternative setting", 70),
+        ("loose", "alternative", "", 60),
+        ("sequel", "sequel", "", 50),
+        ("alike", "relation", "", 40),
+    ] {
+        items.extend(films(prefix, 2, best_score, |item| {
+            related_as(item, relation, subtype);
+            // Each is found through its own library title.
+            item.matched_subject_keys = vec![format!("tmdb:movie:{}", item.id)];
+        }));
+    }
+    let (rail, page) = rail_and_page(&items, 8, DiscoveryRailCompositionSettings::default());
+    let expected = ["setting", "loose", "sequel", "alike"]
+        .into_iter()
+        .flat_map(|prefix| numbered(prefix, 2))
+        .collect::<Vec<_>>();
+    assert_eq!(rail, expected);
+    assert_eq!(page, expected);
+}
+
+#[test]
+fn top_rated_drops_another_version_in_every_copy() {
+    let mut found = films("found", 1, 10, |item| {
+        item.rating = Some(8.0);
+        item.target_key = "tmdb:movie:1".to_string();
+        related_as(item, "relation", "alternative version");
+    })
+    .remove(0);
+    found.source_run_kind = "context_snapshot".to_string();
+    let mut charted = found.clone();
+    charted.id = "charted".to_string();
+    charted.source_run_kind = "public_feed".to_string();
+    charted.relation_subtypes.clear();
+    let other = films("other", 1, 10, |item| item.rating = Some(7.0)).remove(0);
+    // A chart title nobody's library led to keeps its place.
+    let mut public_only = films("public", 1, 10, |item| {
+        item.rating = Some(6.5);
+        related_as(item, "relation", "alternative version");
+    })
+    .remove(0);
+    public_only.source_run_kind = "public_feed".to_string();
+
+    let ranked = ranked_top_rated_discovery_items(
+        [found, charted, other, public_only].iter(),
+        &HashMap::new(),
+        true,
+        false,
+        DiscoveryTopRatedAdmission {
+            rating_floor: true,
+            now: now(),
+        },
+    );
+    assert_eq!(ids(&ranked), ["other-0", "public-0"]);
+}

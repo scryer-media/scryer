@@ -1206,6 +1206,10 @@ pub enum DiscoveryRelationSubtype {
     /// Both belong to the TMDB collection with this id. The gateway names it
     /// only when a library title it was sent is in that same collection.
     SharedTmdbCollection(String),
+    /// The same story told again, as another adaptation or a remake.
+    AlternativeVersion,
+    /// A recap or compilation of the library title.
+    Summary,
     /// Any other subtype.
     Unknown,
 }
@@ -1217,7 +1221,11 @@ impl DiscoveryRelationSubtype {
     pub fn from_wire(value: &str) -> Self {
         match Self::tmdb_collection_id(value) {
             Some(id) => Self::SharedTmdbCollection(id.to_string()),
-            None => Self::Unknown,
+            None => match value.trim().to_ascii_lowercase().as_str() {
+                "alternative version" | "alternative_version" => Self::AlternativeVersion,
+                "summary" => Self::Summary,
+                _ => Self::Unknown,
+            },
         }
     }
 
@@ -1232,7 +1240,7 @@ impl DiscoveryRelationSubtype {
     pub fn shared_tmdb_collection(&self) -> Option<&str> {
         match self {
             Self::SharedTmdbCollection(id) => Some(id),
-            Self::Unknown => None,
+            Self::AlternativeVersion | Self::Summary | Self::Unknown => None,
         }
     }
 }

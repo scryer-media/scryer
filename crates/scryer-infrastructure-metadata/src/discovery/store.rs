@@ -4555,6 +4555,7 @@ fn home_candidate_from_row(row: &SqlRow) -> AppResult<DiscoveryHomeCandidate> {
 }
 
 /// The kinds of term selection reads for a pool.
+#[derive(Clone, Copy)]
 enum SelectionTermKind {
     /// For affinity.
     FacetTerm,
@@ -4574,6 +4575,26 @@ impl SelectionTermKind {
             "relation_subtype" => Some(Self::RelationSubtype),
             "status_tag" => Some(Self::StatusTag),
             _ => None,
+        }
+    }
+
+    /// Adds the term to every candidate in `indexes`, decoded where it has a
+    /// type.
+    fn record(self, value: &str, candidates: &mut [DiscoveryHomeCandidate], indexes: &[usize]) {
+        for index in indexes {
+            let candidate = &mut candidates[*index];
+            match self {
+                Self::FacetTerm => candidate.affinity_terms.push(value.to_string()),
+                Self::RelationType => candidate
+                    .relation_kinds
+                    .push(DiscoveryRelationKind::from_wire(value)),
+                Self::RelationSubtype => candidate
+                    .relation_subtypes
+                    .push(DiscoveryRelationSubtype::from_wire(value)),
+                Self::StatusTag => candidate
+                    .release_states
+                    .extend(DiscoveryReleaseState::from_wire(value)),
+            }
         }
     }
 }
@@ -4624,32 +4645,7 @@ async fn hydrate_discovery_home_candidate_selection(
         let Some(kind) = SelectionTermKind::from_stored(&row.text("term_kind")?) else {
             continue;
         };
-        match kind {
-            SelectionTermKind::FacetTerm => {
-                for index in indexes {
-                    candidates[*index].affinity_terms.push(term_value.clone());
-                }
-            }
-            SelectionTermKind::RelationType => {
-                let relation_kind = DiscoveryRelationKind::from_wire(&term_value);
-                for index in indexes {
-                    candidates[*index].relation_kinds.push(relation_kind);
-                }
-            }
-            SelectionTermKind::RelationSubtype => {
-                let subtype = DiscoveryRelationSubtype::from_wire(&term_value);
-                for index in indexes {
-                    candidates[*index].relation_subtypes.push(subtype.clone());
-                }
-            }
-            SelectionTermKind::StatusTag => {
-                if let Some(state) = DiscoveryReleaseState::from_wire(&term_value) {
-                    for index in indexes {
-                        candidates[*index].release_states.push(state);
-                    }
-                }
-            }
-        }
+        kind.record(&term_value, candidates, indexes);
     }
 
     // Genre provenance for the corroboration gate. A canonical genre facet term
@@ -4697,11 +4693,12 @@ async fn hydrate_discovery_home_candidate_selection(
 
 /// The terms a public or Top Rated candidate is screened by. Served by
 /// `idx_discovery_title_terms_title`.
-const HOME_CANDIDATE_FACT_TERMS_SQL: &str = "SELECT discovery_title_id, term_value
+const HOME_CANDIDATE_FACT_TERMS_SQL: &str =
+    "SELECT discovery_title_id, term_kind, term_value, sort_index
      FROM discovery_title_terms
      WHERE discovery_title_id IN ({})
-       AND term_kind = 'status_tag'
-     ORDER BY discovery_title_id ASC, sort_index ASC";
+       AND term_kind IN ('relation_type', 'relation_subtype', 'status_tag')
+     ORDER BY discovery_title_id ASC, term_kind ASC, sort_index ASC, term_value ASC";
 
 /// What candidates outside the personalized pool are screened by, which needs
 /// a handful of their terms.
@@ -4726,12 +4723,10 @@ async fn hydrate_discovery_home_candidate_facts(
         let Some(indexes) = title_indexes.get(&title_id) else {
             continue;
         };
-        let Some(state) = DiscoveryReleaseState::from_wire(&row.text("term_value")?) else {
+        let Some(kind) = SelectionTermKind::from_stored(&row.text("term_kind")?) else {
             continue;
         };
-        for index in indexes {
-            candidates[*index].release_states.push(state);
-        }
+        kind.record(&row.text("term_value")?, candidates, indexes);
     }
     Ok(())
 }

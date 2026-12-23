@@ -1,5 +1,5 @@
 //! What a rail leaves out whatever its order: titles rated too low, titles
-//! that are not out yet.
+//! that are not out yet, and other versions of what the library holds.
 //!
 //! Only stored, typed facts decide. A fact that is not stored never counts
 //! against a title.
@@ -60,6 +60,50 @@ pub(super) fn discovery_item_is_unreleased(
             | DiscoveryReleaseState::Ended
             | DiscoveryReleaseState::Released => false,
         })
+}
+
+/// Whether `item` is another version of a library title it matched: another
+/// adaptation or a remake of it, or a recap or compilation.
+///
+/// An `Alternative` relation alone does not say so: it also covers a story that
+/// only shares the library title's setting.
+pub(super) fn discovery_item_is_other_version(
+    item: &DiscoveryItemRecord,
+    candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
+) -> bool {
+    let names_a_version = |kind: DiscoveryRelationKind| match kind {
+        DiscoveryRelationKind::Adaptation => true,
+        DiscoveryRelationKind::Alternative
+        | DiscoveryRelationKind::Collection
+        | DiscoveryRelationKind::Franchise
+        | DiscoveryRelationKind::Sequel
+        | DiscoveryRelationKind::Prequel
+        | DiscoveryRelationKind::SideStory
+        | DiscoveryRelationKind::SpinOff
+        | DiscoveryRelationKind::SharedUniverse
+        | DiscoveryRelationKind::Unknown => false,
+    };
+    let related_as_a_version = match candidates_by_id.get(&item.id) {
+        Some(candidate) => candidate
+            .relation_kinds
+            .iter()
+            .copied()
+            .any(names_a_version),
+        None => item
+            .relation_types
+            .iter()
+            .map(|value| DiscoveryRelationKind::from_wire(value))
+            .any(names_a_version),
+    };
+    related_as_a_version
+        || discovery_item_relation_subtypes(item, candidates_by_id)
+            .iter()
+            .any(|subtype| match subtype {
+                DiscoveryRelationSubtype::AlternativeVersion
+                | DiscoveryRelationSubtype::Summary => true,
+                DiscoveryRelationSubtype::SharedTmdbCollection(_)
+                | DiscoveryRelationSubtype::Unknown => false,
+            })
 }
 
 /// What Top Rated lets in: a title that is out and has a rating. A score given

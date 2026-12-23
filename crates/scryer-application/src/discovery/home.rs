@@ -368,8 +368,9 @@ pub(super) fn top_rated_discovery_home_section_with_candidates(
 }
 
 /// Top-rated order over the `items` that `admission` lets in, distinct by
-/// identity. Owned titles take part
-/// only when `include_owned` is set.
+/// identity. Owned titles take part only when `include_owned` is set. A title
+/// found through the library as another version of one it holds takes no part,
+/// in any copy.
 pub(super) fn ranked_top_rated_discovery_items<'a>(
     items: impl Iterator<Item = &'a DiscoveryItemRecord>,
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
@@ -385,6 +386,15 @@ pub(super) fn ranked_top_rated_discovery_items<'a>(
         })
         .cloned()
         .collect::<Vec<_>>();
+    let other_versions = candidates
+        .iter()
+        .filter(|item| {
+            discovery_home_item_is_personalized(item)
+                && discovery_item_is_other_version(item, candidates_by_id)
+        })
+        .map(|item| discovery_item_identity_key(item).to_string())
+        .collect::<HashSet<_>>();
+    candidates.retain(|item| !other_versions.contains(discovery_item_identity_key(item)));
     candidates.sort_by(|left, right| {
         compare_top_rated_discovery_home_items(left, right, candidates_by_id)
     });
@@ -970,6 +980,7 @@ pub(super) struct DiscoveryRailStats {
     pub(super) franchise_cap_dropped: usize,
     pub(super) evidence_floor_dropped: usize,
     pub(super) rating_floor_dropped: usize,
+    pub(super) other_version_dropped: usize,
 }
 
 impl DiscoveryRailStats {
@@ -1057,7 +1068,8 @@ pub(super) fn compose_personalized_section(
 }
 
 /// The items a rail may hold, in rail order: unclaimed, distinct, through the
-/// medium gate, the evidence floor and the rating floor.
+/// medium gate, the evidence floor and the rating floor, and no other version
+/// of a library title.
 fn eligible_discovery_rail_items(
     items: Vec<DiscoveryItemRecord>,
     context: &DiscoveryRailContext<'_>,
@@ -1093,6 +1105,10 @@ fn eligible_discovery_rail_items(
                 .is_some_and(|rating| rating < DISCOVERY_RAIL_RATING_FLOOR)
         {
             stats.rating_floor_dropped += 1;
+            continue;
+        }
+        if discovery_item_is_other_version(&item, context.candidates_by_id) {
+            stats.other_version_dropped += 1;
             continue;
         }
         eligible.push((key, item));
@@ -1414,6 +1430,7 @@ fn log_discovery_rail_stats(
         franchise_cap_dropped = stats.franchise_cap_dropped,
         evidence_floor_dropped = stats.evidence_floor_dropped,
         rating_floor_dropped = stats.rating_floor_dropped,
+        other_version_dropped = stats.other_version_dropped,
         "composed personalized discovery rail"
     );
 }
