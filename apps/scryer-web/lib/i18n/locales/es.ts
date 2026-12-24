@@ -17500,6 +17500,8 @@ const es: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Esta cuenta no puede abrir el recurso compartido.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "La respuesta del servidor no se pudo leer o no es de confianza.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Esta compilación de Scryer no puede conectarse a recursos compartidos de red.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Las imágenes de disco y los diagnósticos multimedia no se pueden leer desde un recurso compartido de red.",
   "error.reason.NETWORK_SHARE_FAILED": "No se pudo usar el recurso compartido.",
   "networkShares.stepServer": "Servidor",
   "networkShares.stepAccount": "Cuenta",

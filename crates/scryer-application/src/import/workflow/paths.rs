@@ -978,28 +978,29 @@ fn opaque_video_probe_applies(path: &Path, len: u64) -> bool {
 
 /// Bounded content probe of `path`: the video facts when it is a valid video
 /// (or, with `disc_image`, any analyzable disc image), `Ok(None)` when its
-/// content is not video, and `Err` with the I/O failure. Blocking; it never
-/// renices the calling thread.
+/// content is not video, and a coded refusal when it could not be read or
+/// lies where it cannot be probed. `named` is what the refusal calls the
+/// file. Blocking; it never renices the calling thread.
 fn probe_video_content(
     path: &Path,
     disc_image: bool,
-) -> Result<Option<ManualImportVideoFacts>, String> {
+    named: &Path,
+) -> AppResult<Option<ManualImportVideoFacts>> {
     #[cfg(feature = "runtime-media-analysis")]
     {
         let started = std::time::Instant::now();
-        let result = if disc_image {
-            mediaprobe::probe_disc(
-                path,
-                Default::default(),
-                &mediaprobe::ProbeOptions::new(),
-            )
+        let options = mediaprobe::ProbeOptions::new();
+        let (disc, options) = if disc_image {
+            (Some(Default::default()), options)
         } else {
-            mediaprobe::probe_path(
-                path,
-                &mediaprobe::ProbeOptions::new()
-                    .with_depth(mediaprobe::ProbeDepth::Identify),
-            )
+            (None, options.with_depth(mediaprobe::ProbeDepth::Identify))
         };
+        let result = crate::media::probe::probe_blocking(
+            path,
+            disc,
+            &options,
+            crate::media::probe::ChangeCheck::Here,
+        )?;
         crate::media::metrics::record_probe(
             crate::media::metrics::ProbeOperation::Discovery,
             started.elapsed(),
@@ -1032,12 +1033,19 @@ fn probe_video_content(
             Ok(_)
             | Err(mediaprobe::ProbeError::Malformed(_))
             | Err(mediaprobe::ProbeError::Unsupported(_)) => Ok(None),
-            Err(error) => Err(error.message().to_owned()),
+            Err(error) => Err(AppError::validation_refused(
+                crate::error_reasons::import::MANUAL_IMPORT_FILE_UNAVAILABLE,
+                format!(
+                    "manual import file is not accessible: {} ({})",
+                    named.display(),
+                    error.message()
+                ),
+            )),
         }
     }
     #[cfg(not(feature = "runtime-media-analysis"))]
     {
-        let _ = (path, disc_image);
+        let _ = (path, disc_image, named);
         Ok(None)
     }
 }
@@ -1057,12 +1065,12 @@ fn content_qualify_opaque_video(path: &Path) -> Option<ContentQualifiedVideo> {
     if !opaque_video_probe_applies(path, len) {
         return None;
     }
-    match probe_video_content(path, false) {
+    match probe_video_content(path, false, path) {
         Ok(facts) => facts.as_ref().map(ContentQualifiedVideo::from_video_facts),
         Err(error) => {
             tracing::debug!(
                 path = %path.display(),
-                error,
+                %error,
                 "extensionless file could not be content-probed; not treated as video"
             );
             None

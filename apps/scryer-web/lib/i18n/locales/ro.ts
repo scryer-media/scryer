@@ -17546,6 +17546,8 @@ const ro: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Acest cont nu are voie să deschidă partajarea.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Răspunsul serverului nu a putut fi citit sau considerat de încredere.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Această versiune de Scryer nu se poate conecta la partajări de rețea.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Imaginile de disc și diagnosticarea media nu pot fi citite de pe o partajare de rețea.",
   "error.reason.NETWORK_SHARE_FAILED": "Partajarea nu a putut fi folosită.",
   "networkShares.stepServer": "Server",
   "networkShares.stepAccount": "Cont",

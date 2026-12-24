@@ -17593,6 +17593,8 @@ const el: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Αυτός ο λογαριασμός δεν επιτρέπεται να ανοίξει τον κοινόχρηστο φάκελο.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Η απάντηση του διακομιστή δεν ήταν δυνατό να διαβαστεί ή να θεωρηθεί αξιόπιστη.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Αυτή η έκδοση του Scryer δεν μπορεί να συνδεθεί σε κοινόχρηστους φακέλους δικτύου.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Τα είδωλα δίσκων και τα διαγνωστικά πολυμέσων δεν μπορούν να διαβαστούν από κοινόχρηστο φάκελο δικτύου.",
   "error.reason.NETWORK_SHARE_FAILED": "Ο κοινόχρηστος φάκελος δεν ήταν δυνατό να χρησιμοποιηθεί.",
   "networkShares.stepServer": "Διακομιστής",
   "networkShares.stepAccount": "Λογαριασμός",

@@ -16809,6 +16809,8 @@ const ko: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "이 계정은 공유를 열 수 없습니다.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "서버의 응답을 읽거나 신뢰할 수 없습니다.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "이 Scryer 빌드는 네트워크 공유에 연결할 수 없습니다.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "디스크 이미지와 미디어 진단은 네트워크 공유에서 읽을 수 없습니다.",
   "error.reason.NETWORK_SHARE_FAILED": "공유를 사용할 수 없습니다.",
   "networkShares.stepServer": "서버",
   "networkShares.stepAccount": "계정",

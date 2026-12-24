@@ -17568,6 +17568,8 @@ const fr: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Ce compte n'est pas autorisé à ouvrir le partage.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "La réponse du serveur n'a pas pu être lue ou jugée fiable.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Cette version de Scryer ne peut pas se connecter aux partages réseau.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Les images disque et les diagnostics multimédias ne peuvent pas être lus depuis un partage réseau.",
   "error.reason.NETWORK_SHARE_FAILED": "Le partage n'a pas pu être utilisé.",
   "networkShares.stepServer": "Serveur",
   "networkShares.stepAccount": "Compte",

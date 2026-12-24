@@ -136,13 +136,16 @@ pub enum NetworkShareRefusal {
     BadAnswer,
     /// This build has no network share client.
     NotBuiltIn,
+    /// The file on the share needs an inspection that reads only local files:
+    /// a disc image, or structural media diagnostics.
+    MediaInspectionUnsupported,
     /// The share could not be used, for a reason with no code of its own.
     Failed,
 }
 
 impl NetworkShareRefusal {
     /// Every refusal, for the test that keeps the wire strings distinct.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::HostInvalid,
         Self::ShareInvalid,
         Self::PortInvalid,
@@ -163,6 +166,7 @@ impl NetworkShareRefusal {
         Self::AccessDenied,
         Self::BadAnswer,
         Self::NotBuiltIn,
+        Self::MediaInspectionUnsupported,
         Self::Failed,
     ];
 
@@ -189,6 +193,7 @@ impl NetworkShareRefusal {
             Self::AccessDenied => "NETWORK_SHARE_ACCESS_DENIED",
             Self::BadAnswer => "NETWORK_SHARE_BAD_ANSWER",
             Self::NotBuiltIn => "NETWORK_SHARE_NOT_BUILT_IN",
+            Self::MediaInspectionUnsupported => "NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED",
             Self::Failed => "NETWORK_SHARE_FAILED",
         }
     }
@@ -215,6 +220,9 @@ impl NetworkShareRefusal {
             Self::AccessDenied => "the account may not open the share",
             Self::BadAnswer => "the server's answer could not be trusted or read",
             Self::NotBuiltIn => "this build has no network share client",
+            Self::MediaInspectionUnsupported => {
+                "this kind of media inspection cannot read a file on a network share"
+            }
             Self::Failed => "the share could not be used",
         }
     }
@@ -251,7 +259,7 @@ impl From<ShareProblem> for NetworkShareRefusal {
     }
 }
 
-fn refuse(refusal: NetworkShareRefusal) -> AppError {
+pub(crate) fn refuse(refusal: NetworkShareRefusal) -> AppError {
     match refusal {
         NetworkShareRefusal::NotFound => {
             AppError::not_found_reason(refusal.code(), refusal.message())
@@ -275,6 +283,7 @@ fn refuse(refusal: NetworkShareRefusal) -> AppError {
         | NetworkShareRefusal::AccessDenied
         | NetworkShareRefusal::BadAnswer
         | NetworkShareRefusal::NotBuiltIn
+        | NetworkShareRefusal::MediaInspectionUnsupported
         | NetworkShareRefusal::Failed => {
             AppError::validation_refused(refusal.code(), refusal.message())
         }

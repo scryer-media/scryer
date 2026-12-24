@@ -1262,18 +1262,15 @@ async fn qualify_manual_import_video_canonical(
     }
 
     let probe_path = canonical_path.clone();
+    let named = source_path.to_path_buf();
     let video_facts = tokio::task::spawn_blocking(move || {
         crate::nice_thread();
-        probe_video_content(&probe_path, is_disc_image)
+        probe_video_content(&probe_path, is_disc_image, &named)
     })
     .await
-    .map_err(|error| AppError::Repository(format!("manual import media probe failed: {error}")))?
     .map_err(|error| {
-        AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_FILE_UNAVAILABLE, format!(
-            "manual import file is not accessible: {} ({error})",
-            source_path.display()
-        ))
-    })?;
+        AppError::Repository(format!("manual import media probe failed: {error}"))
+    })??;
     let Some(video_facts) = video_facts else {
         return Ok(None);
     };

@@ -159,6 +159,11 @@ pub(crate) async fn probe_native_catalog(
     selection: scryer_media_types::DiscSelection,
     operation: crate::media::metrics::ProbeOperation,
 ) -> AppResult<Result<scryer_media_types::AnalysisDetails, mediaprobe::ProbeError>> {
+    let is_disc_image = scryer_domain::is_disc_image(&path);
+    if is_disc_image {
+        // Here, not in the shared probe, whose errors lose their reason.
+        super::probe::require_local_file(&path)?;
+    }
     let source_path = path.clone();
     // A metadata read that fails is an I/O failure for this file, not
     // evidence about the file's identity. Folding it into `None` and
@@ -186,10 +191,13 @@ pub(crate) async fn probe_native_catalog(
                         )),
                         Err(error) => Err(error.into()),
                     }
-                } else if scryer_domain::is_disc_image(&path) {
-                    mediaprobe::probe_disc(&path, selection, &mediaprobe::ProbeOptions::new())
                 } else {
-                    mediaprobe::probe(&path)
+                    super::probe::probe_blocking(
+                        &path,
+                        is_disc_image.then_some(selection),
+                        &mediaprobe::ProbeOptions::new(),
+                        super::probe::ChangeCheck::ByCaller,
+                    )?
                 };
             let result = match result {
                 Err(mediaprobe::ProbeError::Unsupported(_)) if permits_unavailable_probe(&path) => {
@@ -231,7 +239,12 @@ pub(crate) async fn hold_native_probe_for_test(
         // first drops the sender, which ends the wait too.
         held.recv()
             .map_err(|error| AppError::Repository(error.to_string()))?;
-        Ok(mediaprobe::probe(&path))
+        super::probe::probe_blocking(
+            &path,
+            None,
+            &mediaprobe::ProbeOptions::new(),
+            super::probe::ChangeCheck::ByCaller,
+        )
     });
     (release, move || std::sync::Arc::strong_count(&flight))
 }
@@ -245,6 +258,7 @@ impl MediaAnalyzer for NativeMediaAnalyzer {
     ) -> AppResult<scryer_media_types::StructuralDiagnostics> {
         #[cfg(feature = "runtime-media-analysis")]
         {
+            super::probe::require_local_file(&path)?;
             tokio::task::spawn_blocking(move || {
                 nice_thread();
                 let started = std::time::Instant::now();

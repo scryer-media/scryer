@@ -17251,6 +17251,8 @@ const uk: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Цьому обліковому запису не дозволено відкривати мережеву папку.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Відповідь сервера не вдалося прочитати або їй не можна довіряти.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Ця збірка Scryer не вміє підключатися до мережевих папок.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Образи дисків і діагностику медіа не можна читати з мережевої папки.",
   "error.reason.NETWORK_SHARE_FAILED": "Не вдалося використати мережеву папку.",
   "networkShares.stepServer": "Сервер",
   "networkShares.stepAccount": "Обліковий запис",

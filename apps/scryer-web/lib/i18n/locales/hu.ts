@@ -17247,6 +17247,8 @@ const hu: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Ez a fiók nem nyithatja meg a megosztást.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "A kiszolgáló válaszát nem lehetett beolvasni vagy megbízhatónak tekinteni.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "A Scryer ezen buildje nem tud hálózati megosztásokhoz csatlakozni.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "A lemezképek és a médiadiagnosztika nem olvasható hálózati megosztásról.",
   "error.reason.NETWORK_SHARE_FAILED": "A megosztást nem lehetett használni.",
   "networkShares.stepServer": "Kiszolgáló",
   "networkShares.stepAccount": "Fiók",

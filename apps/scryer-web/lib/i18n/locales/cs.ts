@@ -17017,6 +17017,8 @@ const cs: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Tento účet nesmí sdílenou složku otevřít.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Odpověď serveru nebylo možné přečíst nebo jí důvěřovat.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Toto sestavení Scryeru se k síťovým sdíleným složkám připojit neumí.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Obrazy disků a diagnostiku médií nelze číst ze síťové sdílené složky.",
   "error.reason.NETWORK_SHARE_FAILED": "Sdílenou složku nelze použít.",
   "networkShares.stepServer": "Server",
   "networkShares.stepAccount": "Účet",

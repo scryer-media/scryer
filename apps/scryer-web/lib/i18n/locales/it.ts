@@ -17442,6 +17442,8 @@ const it: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Questo account non può aprire la condivisione.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "La risposta del server non può essere letta o ritenuta attendibile.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Questa build di Scryer non può collegarsi alle condivisioni di rete.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Le immagini disco e la diagnostica multimediale non possono essere lette da una condivisione di rete.",
   "error.reason.NETWORK_SHARE_FAILED": "Non è stato possibile usare la condivisione.",
   "networkShares.stepServer": "Server",
   "networkShares.stepAccount": "Account",

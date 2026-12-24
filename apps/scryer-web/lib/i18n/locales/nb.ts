@@ -17238,6 +17238,8 @@ const nb: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Denne kontoen har ikke lov til å åpne den delte ressursen.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Svaret fra serveren kunne ikke leses eller stoles på.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Denne versjonen av Scryer kan ikke koble til nettverksressurser.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Diskbilder og mediediagnostikk kan ikke leses fra en nettverksressurs.",
   "error.reason.NETWORK_SHARE_FAILED": "Den delte ressursen kunne ikke brukes.",
   "networkShares.stepServer": "Server",
   "networkShares.stepAccount": "Konto",

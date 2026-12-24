@@ -15538,6 +15538,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "此账户无权打开该共享。",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "无法读取或信任服务器的响应。",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "此 Scryer 版本无法连接网络共享。",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "无法从网络共享读取光盘映像和媒体诊断。",
   "error.reason.NETWORK_SHARE_FAILED": "无法使用该共享。",
   "networkShares.stepServer": "服务器",
   "networkShares.stepAccount": "账户",

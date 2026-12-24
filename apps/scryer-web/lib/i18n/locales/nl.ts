@@ -17290,6 +17290,8 @@ const nl: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Dit account mag de share niet openen.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Het antwoord van de server kon niet worden gelezen of vertrouwd.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Deze build van Scryer kan geen verbinding maken met netwerkshares.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Schijfkopieën en mediadiagnostiek kunnen niet vanaf een netwerkshare worden gelezen.",
   "error.reason.NETWORK_SHARE_FAILED": "De share kon niet worden gebruikt.",
   "networkShares.stepServer": "Server",
   "networkShares.stepAccount": "Account",

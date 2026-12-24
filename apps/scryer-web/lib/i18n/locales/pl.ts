@@ -17353,6 +17353,8 @@ const pl: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "To konto nie może otworzyć udziału.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Odpowiedzi serwera nie udało się odczytać lub nie można jej ufać.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Ta kompilacja Scryera nie może łączyć się z udziałami sieciowymi.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Obrazów dysków i diagnostyki multimediów nie można odczytać z udziału sieciowego.",
   "error.reason.NETWORK_SHARE_FAILED": "Nie udało się użyć udziału.",
   "networkShares.stepServer": "Serwer",
   "networkShares.stepAccount": "Konto",

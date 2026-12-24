@@ -17386,6 +17386,8 @@ const ru: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Этой учётной записи нельзя открывать сетевую папку.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Ответ сервера не удалось прочитать или ему нельзя доверять.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Эта сборка Scryer не умеет подключаться к сетевым папкам.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Образы дисков и диагностику медиа нельзя читать из сетевой папки.",
   "error.reason.NETWORK_SHARE_FAILED": "Не удалось использовать сетевую папку.",
   "networkShares.stepServer": "Сервер",
   "networkShares.stepAccount": "Учётная запись",

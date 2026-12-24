@@ -16906,6 +16906,8 @@ const en: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "This account may not open the share.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "The server's answer could not be read or trusted.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "This build of Scryer cannot connect to network shares.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Disc images and media diagnostics cannot be read from a network share.",
   "error.reason.NETWORK_SHARE_FAILED": "The share could not be used.",
   "networkShares.stepServer": "Server",
   "networkShares.stepAccount": "Account",

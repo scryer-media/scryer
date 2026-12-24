@@ -17448,6 +17448,8 @@ const de: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Dieses Konto darf die Freigabe nicht öffnen.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Die Antwort des Servers konnte nicht gelesen oder ihr nicht vertraut werden.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Dieser Build von Scryer kann keine Verbindung zu Netzwerkfreigaben herstellen.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Disc-Images und Mediendiagnosen können nicht von einer Netzwerkfreigabe gelesen werden.",
   "error.reason.NETWORK_SHARE_FAILED": "Die Freigabe konnte nicht verwendet werden.",
   "networkShares.stepServer": "Server",
   "networkShares.stepAccount": "Konto",

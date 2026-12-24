@@ -17207,6 +17207,8 @@ const da: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Denne konto må ikke åbne sharet.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Serverens svar kunne ikke læses eller stoles på.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Denne udgave af Scryer kan ikke oprette forbindelse til netværksshares.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Diskbilleder og mediediagnostik kan ikke læses fra et netværksshare.",
   "error.reason.NETWORK_SHARE_FAILED": "Sharet kunne ikke bruges.",
   "networkShares.stepServer": "Server",
   "networkShares.stepAccount": "Konto",

@@ -17229,6 +17229,8 @@ const sr: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Овај налог не сме да отвори дељење.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Одговор сервера није могао да се прочита или му се не може веровати.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Ово издање Scryer-а не може да се повеже са мрежним дељењима.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Слике дискова и дијагностика медија не могу се читати са мрежног дељеног ресурса.",
   "error.reason.NETWORK_SHARE_FAILED": "Дељење није могло да се користи.",
   "networkShares.stepServer": "Сервер",
   "networkShares.stepAccount": "Налог",

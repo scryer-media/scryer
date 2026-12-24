@@ -15578,6 +15578,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "此帳戶無權開啟該共用資料夾。",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "無法讀取或信任伺服器的回應。",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "此 Scryer 版本無法連線到網路共用。",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "無法從網路共用讀取光碟映像檔與媒體診斷。",
   "error.reason.NETWORK_SHARE_FAILED": "無法使用該共用資料夾。",
   "networkShares.stepServer": "伺服器",
   "networkShares.stepAccount": "帳戶",

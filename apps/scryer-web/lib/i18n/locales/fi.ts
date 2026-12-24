@@ -17181,6 +17181,8 @@ const fi: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Tämä tili ei saa avata jakoa.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Palvelimen vastausta ei voitu lukea tai siihen ei voitu luottaa.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Tämä Scryerin koontiversio ei voi yhdistää verkkojakoihin.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Levykuvia ja mediadiagnostiikkaa ei voi lukea verkkojaosta.",
   "error.reason.NETWORK_SHARE_FAILED": "Jakoa ei voitu käyttää.",
   "networkShares.stepServer": "Palvelin",
   "networkShares.stepAccount": "Tili",

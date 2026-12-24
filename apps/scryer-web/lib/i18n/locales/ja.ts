@@ -17215,6 +17215,8 @@ const ja: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "このアカウントは共有を開くことができません。",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "サーバーの応答を読み取れないか、信頼できませんでした。",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "この Scryer のビルドはネットワーク共有に接続できません。",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "ディスクイメージとメディア診断はネットワーク共有から読み取れません。",
   "error.reason.NETWORK_SHARE_FAILED": "共有を使用できませんでした。",
   "networkShares.stepServer": "サーバー",
   "networkShares.stepAccount": "アカウント",

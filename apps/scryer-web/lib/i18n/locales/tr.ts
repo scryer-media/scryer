@@ -16961,6 +16961,8 @@ const tr: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Bu hesabın paylaşımı açma izni yok.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Sunucunun yanıtı okunamadı veya güvenilemedi.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Scryer'ın bu derlemesi ağ paylaşımlarına bağlanamaz.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Disk kalıpları ve medya tanılamaları ağ paylaşımından okunamaz.",
   "error.reason.NETWORK_SHARE_FAILED": "Paylaşım kullanılamadı.",
   "networkShares.stepServer": "Sunucu",
   "networkShares.stepAccount": "Hesap",

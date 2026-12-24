@@ -17261,6 +17261,8 @@ const sv: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Det här kontot får inte öppna den delade resursen.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Serverns svar kunde inte läsas eller litas på.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Den här versionen av Scryer kan inte ansluta till nätverksresurser.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Skivavbilder och mediediagnostik kan inte läsas från en nätverksresurs.",
   "error.reason.NETWORK_SHARE_FAILED": "Den delade resursen kunde inte användas.",
   "networkShares.stepServer": "Server",
   "networkShares.stepAccount": "Konto",
