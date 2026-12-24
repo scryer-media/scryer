@@ -68,7 +68,7 @@ mod derived {
     use std::collections::{BTreeSet, HashMap, HashSet};
     use std::sync::Arc;
 
-    use scryer_domain::{DiscTitleId, Episode, MediaFacet, OpticalImport, Title};
+    use scryer_domain::{DiscTitleId, Episode, OpticalImport, Title};
     use scryer_media_types::{DiscMetadata, DiscSegment, DiscTitle, ProbeStatus};
 
     use super::*;
