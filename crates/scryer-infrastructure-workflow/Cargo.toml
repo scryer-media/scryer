@@ -29,6 +29,8 @@ libc = "0.2"
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
+# The in-memory network share.
+scryer-disk = { path = "../scryer-disk", features = ["smb", "test-support"] }
 tempfile = "3"
 # Paused-clock tests (`start_paused`) run the runtime to idle.
 tokio = { workspace = true, features = ["test-util"] }

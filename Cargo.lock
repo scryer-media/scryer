@@ -6231,6 +6231,7 @@ dependencies = [
  "libc",
  "metrics",
  "scryer-application",
+ "scryer-disk",
  "scryer-domain",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-sql",
