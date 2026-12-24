@@ -77,8 +77,8 @@ use scryer_transcode_link::kept as link_kept;
 use scryer_transcode_link::kept_title as link_title;
 use scryer_transcode_link::mapped as link_mapped;
 use scryer_transcode_link::messages::{
-    CrcAnswer, CrcQuery, DriveSource, JobRefusal, PassEnd, PassReport, Push, SourceMode,
-    UploadFinish,
+    CrcAnswer, CrcQuery, DriveSource, JobRefusal, PROGRESS_NOTICE_EVERY_SECS, PassEnd, PassReport,
+    Push, SourceMode, UploadFinish,
 };
 use scryer_transcode_link::{ErrorKind, LinkError, crc64};
 use tokio::sync::{Semaphore, mpsc};
@@ -106,6 +106,9 @@ const CHECK_CHUNK: usize = 1 << 20;
 /// The source byte the worker keeps from for a restart of a run: the start,
 /// which a restart may read again.
 const KEEP_FROM: u64 = 0;
+/// The least time between two words to a disc read's job on how much of a
+/// file is here: as often as its worker tells how far its reader is.
+const ARRIVING_EVERY: Duration = Duration::from_secs(PROGRESS_NOTICE_EVERY_SECS);
 
 #[path = "held_reads.rs"]
 mod held_reads;
@@ -148,6 +151,11 @@ pub trait JobSink: Send + Sync {
     ) -> AppResult<()> {
         let _ = (worker_id, job_id, run, segment);
         Ok(())
+    }
+    /// `bytes` of file `index` of a disc read's run `run` are here, and the
+    /// rest is on its way. Not every block or chunk is told of.
+    async fn file_arriving(&self, worker_id: &str, job_id: &str, run: u32, index: u32, bytes: u64) {
+        let _ = (worker_id, job_id, run, index, bytes);
     }
     async fn pass_ended(
         &self,
@@ -237,6 +245,11 @@ impl JobSink for AppUseCase {
     ) -> AppResult<()> {
         self.withdraw_transcode_piece(worker_id, job_id, run, segment)
             .await
+    }
+
+    async fn file_arriving(&self, worker_id: &str, job_id: &str, run: u32, index: u32, bytes: u64) {
+        self.optical_file_arriving(worker_id, job_id, run, index, bytes)
+            .await;
     }
 
     async fn pass_ended(
@@ -674,6 +687,11 @@ impl Wanted {
     }
 }
 
+/// Whether a job last told at `told` of a file on its way is told again.
+fn arriving_due(told: Option<Instant>, now: Instant) -> bool {
+    told.is_none_or(|told| now.duration_since(told) >= ARRIVING_EVERY)
+}
+
 /// The place an upload has in the list its pass was given: a disc file's or a
 /// disc title's. Such an upload carries a BLAKE3 digest beside its transport
 /// checksum, and its size is held to what the list allows by its lease.
@@ -770,6 +788,8 @@ struct Served {
     parts: HashMap<Target, Part>,
     unchecked: HashMap<Target, Unchecked>,
     taken: HashMap<Target, Taken>,
+    /// When the job was last told how much of a file is here.
+    arriving_told: Option<Instant>,
     /// The grant that last gave the job, in the order grants were made.
     granted: u64,
     /// Watched by the job's file work, which stops once it ends.
@@ -1557,6 +1577,7 @@ impl LinkJobs {
                         parts: HashMap::new(),
                         unchecked: HashMap::new(),
                         taken: HashMap::new(),
+                        arriving_told: None,
                         granted,
                         lease,
                     },
@@ -1913,6 +1934,7 @@ impl LinkJobs {
                         parts: HashMap::new(),
                         unchecked: HashMap::new(),
                         taken: HashMap::new(),
+                        arriving_told: None,
                         granted,
                         lease,
                     },
@@ -2398,7 +2420,44 @@ impl LinkJobs {
             );
         }
         block.written();
+        if let Some(bytes) = self.leases.received(upload) {
+            self.tell_arriving(sink, worker_id, upload, bytes).await;
+        }
         Ok(())
+    }
+
+    /// Tell the job that `bytes` of a disc read's file are here, at most
+    /// once every [`ARRIVING_EVERY`]. Any other upload's are not told.
+    async fn tell_arriving(
+        &self,
+        sink: &dyn JobSink,
+        worker_id: &str,
+        upload: &UploadLease,
+        bytes: u64,
+    ) {
+        let target = upload.target();
+        let Some(index) = listed_index(target) else {
+            return;
+        };
+        let due = {
+            let now = Instant::now();
+            let mut inner = self.lock();
+            inner
+                .jobs
+                .get_mut(upload.job())
+                .filter(|served| served.worker == worker_id)
+                .is_some_and(|served| {
+                    let due = arriving_due(served.arriving_told, now);
+                    if due {
+                        served.arriving_told = Some(now);
+                    }
+                    due
+                })
+        };
+        if due {
+            sink.file_arriving(worker_id, upload.job(), target.run(), index, bytes)
+                .await;
+        }
     }
 
     /// The seal of an upload whose earlier finish, the same as this one,

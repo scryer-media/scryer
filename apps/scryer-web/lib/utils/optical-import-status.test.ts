@@ -336,6 +336,28 @@ test("a read is starting until its reader reports, with no bytes to show", () =>
   );
 });
 
+test("a reader that is still opening the disc shows as starting", () => {
+  const at = (receivedBytes: number, discPlace: "SCRYER" | "WORKER") =>
+    opticalReadProgress(
+      facts({
+        readPhase: "READING",
+        totalBytes: 40_000_000_000,
+        receivedBytes,
+        discPlace,
+        readerProgress: {
+          readBytes: 0,
+          totalBytes: 40_000_000_000,
+          phase: "PREPARING",
+        },
+      }),
+    );
+  assert.equal(at(0, "SCRYER")?.stage, "STARTING");
+  assert.equal(at(0, "SCRYER")?.fraction, null);
+  assert.equal(at(0, "WORKER")?.stage, "STARTING");
+  // What an earlier read left is still said.
+  assert.equal(at(1_000_000_000, "SCRYER")?.stage, "RESUMING");
+});
+
 test("the copy shows its own progress once the reader has finished", () => {
   const at = (readBytes: number, phase: OpticalReaderPhase) =>
     opticalReadProgress(

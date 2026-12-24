@@ -235,7 +235,10 @@ export function opticalReadProgress(
   >,
 ): OpticalReadProgress | null {
   if (facts.state !== "OPEN" || facts.readPhase !== "READING") return null;
-  const reader = facts.readerProgress;
+  // Opening the disc takes a reader up to a minute or so, in which it has
+  // nothing to show yet: the same as before it said anything.
+  const reader =
+    facts.readerProgress?.phase === "PREPARING" ? null : facts.readerProgress;
   if (reader && reader.phase === "READING" && reader.totalBytes > 0) {
     const read = Math.max(reader.readBytes, 0);
     return {

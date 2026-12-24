@@ -449,6 +449,14 @@ async fn a_run_after_a_failed_pass_is_sent_only_the_missing_chunks() {
     take_resumed(&mut second_pushes, &second);
     let sent = bounded(core.deliver(&worker(1), &second, &files)).await;
     assert_eq!(sent, [(1, 0), (1, 2)]);
+    // Each run's job is told of the bytes here before its file is whole,
+    // with those an earlier run left of it.
+    {
+        let told = core.sink.arriving.lock().unwrap();
+        let first_of = |run| told.iter().find(|told| told.1 == run).cloned();
+        assert_eq!(first_of(1), Some(("read-a".into(), 1, 0, 100)));
+        assert_eq!(first_of(2), Some(("read-a".into(), 2, 1, 2 * CHUNK)));
+    }
     for (index, bytes) in (0u32..).zip(&files) {
         let path = core.accepted(IMPORT, &second, index);
         assert_eq!(std::fs::read(&path).unwrap(), *bytes);
@@ -744,6 +752,16 @@ async fn one_lease_at_a_time_holds_a_read() {
     assert_eq!(core.jobs.leased_jobs(&worker(0)), [""; 0]);
 }
 
+/// A file is told of at once, and then no more often than the bound.
+#[test]
+fn a_job_is_told_of_its_arriving_files_at_a_bounded_rate() {
+    let start = std::time::Instant::now();
+    assert!(arriving_due(None, start));
+    assert!(!arriving_due(Some(start), start));
+    assert!(!arriving_due(Some(start), start + ARRIVING_EVERY / 2));
+    assert!(arriving_due(Some(start), start + ARRIVING_EVERY));
+}
+
 #[tokio::test]
 async fn a_worker_that_keeps_no_reads_sends_blocks_as_before() {
     let mut core = Keeping::new("resume-old-worker");
@@ -776,6 +794,10 @@ async fn a_worker_that_keeps_no_reads_sends_blocks_as_before() {
     .await
     .map_err(|refusal| refusal.error)
     .unwrap();
+    assert_eq!(
+        *core.sink.arriving.lock().unwrap(),
+        [("read-n".to_string(), 1, 0, 1500)]
+    );
     bounded(core.jobs.finish(
         core.sink.as_ref(),
         &worker(0),

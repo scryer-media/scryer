@@ -970,6 +970,60 @@ async fn a_paused_disc_read_is_started_again_by_who_may() {
     import.wire.stop().await;
 }
 
+/// Trying the titles of a paused read again reads the disc again, with what
+/// the import was started with, though no title had ended; a title that is
+/// not of the read starts nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_paused_disc_read_goes_on_when_its_titles_are_tried_again() {
+    let mut import = Import::inspected().await;
+    let choice = mapped("00001", true, Some(OpticalExistingFiles::Replace));
+    let queued = import.queue_as(choice).await.expect("the read starts");
+    let first = import.run_of(queued).await;
+    let failed = import
+        .end(
+            &first,
+            PassEnd::PassUploadFailed,
+            Vec::new(),
+            KeptUse::default(),
+            OpticalReadPhase::Failed,
+        )
+        .await;
+    pause(&import, &first, &failed).await;
+    assert_eq!(
+        import.titles().await,
+        [("00001".to_string(), DiscImportTitleState::Pending, None)]
+    );
+
+    let app = import.ctx.app.clone();
+    let refused = app
+        .retry_optical_titles(&import.admin, IMPORT, Some("00002"))
+        .await
+        .expect_err("not a title of the import");
+    assert_eq!(
+        refused.validation_reason(),
+        Some("OPTICAL_TITLE_NOT_RETRYABLE")
+    );
+    assert_eq!(import.row().await.read_phase, OpticalReadPhase::Paused);
+
+    let retried = app
+        .retry_optical_titles(&import.admin, IMPORT, None)
+        .await
+        .expect("the read goes on");
+    let job = retried.read_job_id.expect("a read");
+    assert_ne!(job, first.job);
+    import.run_of(job).await;
+    let running = import.until(OpticalReadPhase::Reading).await;
+    assert_eq!(running.attention_code, None);
+    assert_eq!(running.attempts.attempt, 1);
+    assert_eq!(running.answers, failed.answers);
+    assert_eq!(running.quality_profile_id, failed.quality_profile_id);
+    assert_eq!(running.copy_mode, failed.copy_mode);
+    app.cancel_optical_import(&import.admin, IMPORT)
+        .await
+        .expect("cancelled");
+    import.wire.stop().await;
+}
+
 /// Two attempts read a file to different bytes: the read stands, and the
 /// file is told apart from one with bytes that could not be read.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

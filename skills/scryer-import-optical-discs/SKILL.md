@@ -272,7 +272,8 @@ which Scryer decides when the read starts (`discPlace` on
    read, `SelectOpticalReader.graphql` first (`null` returns to the default
    order: FreeMKV, then MakeMKV when `autoFallback` is on).
    Follow `readPhase` (`QUEUED`, `READING`, then `READY`). While
-   `readerPhase` is `READING`, the worker's reader is still reading the
+   `readerPhase` is `PREPARING`, the worker's reader is opening the disc,
+   which can take a minute, and no byte count moves. While it is `READING`, the worker's reader is still reading the
    disc, `readerReadBytes` of `readerTotalBytes` (MakeMKV reads it all on
    the worker before Scryer receives a byte). Once it is `FINISHED`, which
    can be short of `readerTotalBytes`, follow `receivedBytes` of
@@ -293,8 +294,9 @@ which Scryer decides when the read starts (`discPlace` on
    nothing yourself meanwhile. After the third failure `readPhase` is
    `PAUSED`, with the reason in `attentionCode`: the operator can clean the
    disc and start the read again (`StartOpticalImport.graphql` with the same
-   import and library title, three new attempts that go on from the kept
-   files) or cancel the import (step 10). Ask which. The titles, the
+   import and library title, or `RetryOpticalTitles.graphql` with
+   `discTitleId: null` when nothing given before changes: three new attempts
+   that go on from the kept files) or cancel the import (step 10). Ask which. The titles, the
    `answers` and the quality profile stay as they were given, through every
    attempt and the pause: send only what the operator wants changed. A start
    after a pause is checked like the first, so run `OpticalStartCheck.graphql`
@@ -381,7 +383,8 @@ which Scryer decides when the read starts (`discPlace` on
    `total`. An import that ended has `state`
    `COMPLETED`, `CANCELLED`, `EXPIRED` or `FAILED`. A held, failed or cancelled title can
    be tried again with `RetryOpticalTitles.graphql` (`discTitleId: null`
-   for all of them). A title held with a `files` fact in `reasonFacts` plays
+   for all of them). While `readPhase` is `PAUSED` or `FAILED`, that starts
+   the read again instead, and is refused as a start is. A title held with a `files` fact in `reasonFacts` plays
    files its read did not surely read whole: `OPTICAL_DISC_UNREADABLE` when
    the reader reported damage, `OPTICAL_READS_DISAGREE` when two attempts at
    the read got different bytes of them, so neither copy is known to be

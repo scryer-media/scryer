@@ -11167,6 +11167,74 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
     );
 }
 
+/// The bytes of a file on its way count as received before it is whole:
+/// written at the same bounded rate as whole files, never twice once the
+/// file is accepted, and only for the run and worker that read.
+#[tokio::test]
+async fn a_file_being_sent_counts_as_received_before_it_is_whole() {
+    use scryer_domain::{OpticalReaderPhase, OpticalReaderProgress};
+    let mut f = fixture();
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    let worker =
+        queue_disc_read_with(&f, vec![scryer_domain::OpticalReaderKind::MakeMkv], vec![]).await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+    let received = || async {
+        let reads = imports.optical_reads.lock().await;
+        (
+            reads.len(),
+            reads.last().map_or(0, |read| read.received_bytes),
+        )
+    };
+    let (before, _) = received().await;
+    let arriving = |run, index, bytes| {
+        f.app
+            .optical_file_arriving(&worker, "read-job", run, index, bytes)
+    };
+    arriving(1, 0, 2048).await;
+    assert_eq!(received().await, (before + 1, 2048));
+    // Kept, not written: more within the minute, and less than is known.
+    arriving(1, 0, 3072).await;
+    arriving(1, 0, 1024).await;
+    // Another run's, another worker's, and no file of the read.
+    arriving(2, 0, 5120).await;
+    arriving(1, 1, 5120).await;
+    f.app
+        .optical_file_arriving("another-worker", "read-job", 1, 0, 5120)
+        .await;
+    assert_eq!(received().await, (before + 1, 2048));
+    // A change of the reader's phase is written, with what is here by then.
+    let reader = |read, phase| {
+        let said = OpticalReaderProgress::new(read, 8192, Some(phase));
+        f.app.optical_reader_progress(&worker, "read-job", 1, said)
+    };
+    reader(8192, OpticalReaderPhase::Finished).await;
+    assert_eq!(received().await, (before + 2, 3072));
+
+    let piece = TranscodePiece {
+        run: 1,
+        segment: Some(0),
+        path: "/synthetic-scratch/r1-00800.m2ts".into(),
+        size: 6144,
+        crc: None,
+        item: None,
+        blake3: None,
+    };
+    assert!(
+        f.app
+            .record_transcode_piece(&worker, "read-job", piece)
+            .await
+            .expect("recorded")
+    );
+    // Told late, after the file was accepted.
+    arriving(1, 0, 4096).await;
+    reader(4096, OpticalReaderPhase::Reading).await;
+    assert_eq!(received().await, (before + 3, 6144));
+}
+
 /// A confirmed import whose read runs as `read-job` with eject after read
 /// on, for [`end_seeded_read`].
 #[cfg(feature = "runtime-media-analysis")]
@@ -12835,6 +12903,78 @@ async fn a_read_of_chosen_titles_keeps_each_that_arrived_and_says_why_another_di
             ),
         ]
     );
+}
+
+/// Every chosen title arrived and MakeMKV only cannot vouch for them: its
+/// pass ends as an unreadable disc's, which the import does not repeat, as
+/// the disc was read. Damage a reader reports is still told as it was.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_that_sent_every_file_is_not_told_as_an_unreadable_disc() {
+    use crate::optical::refusal::PassReason;
+    use scryer_domain::{
+        OpticalFileDoubt, OpticalReadPhase, OpticalReadReport, OpticalReaderKind,
+        OpticalReaderTried, OpticalUnreadableFile,
+    };
+    let unreadable = PassReason::DiscUnreadable;
+    let told = |report: OpticalReadReport| OpticalReadReport {
+        tried: vec![OpticalReaderTried {
+            reader: OpticalReaderKind::MakeMkv,
+            end: Some(unreadable.code().into()),
+            cause: None,
+            read_bytes: None,
+            total_bytes: None,
+        }],
+        detail: Some("synthetic worker detail".into()),
+        ..report
+    };
+    let end = |read: RunningRead, report| async move {
+        read.end(
+            TranscodePassOutcome::Failed,
+            unreadable.code(),
+            Some(unreadable),
+            report,
+        )
+        .await;
+        assert_eq!(
+            last_read_change(&read.imports).await.0,
+            OpticalReadPhase::Ready
+        );
+        let (_, kept) = read.imports.read_reports.lock().await[0].clone();
+        assert_eq!(kept.tried.len(), 1);
+        (kept.detail, kept.tried[0].end.clone())
+    };
+    for accepted in [true, false] {
+        let read = running_titles_read().await;
+        if accepted {
+            accept_unvouched_ahead(&read.f, &read.imports).await;
+        }
+        read.accept_title(0).await;
+        read.accept_title(1).await;
+        let report = told(read.titles_report(&[("00001", None), ("00002", None)]));
+        assert_eq!(end(read, report).await, (None, None), "{accepted}");
+    }
+    let as_told = (
+        Some("synthetic worker detail".to_string()),
+        Some(unreadable.code().to_string()),
+    );
+    for (doubt, expected) in [
+        (OpticalFileDoubt::Unvouched, (None, None)),
+        (OpticalFileDoubt::Reported, as_told),
+    ] {
+        let read = running_read(OpticalReaderKind::MakeMkv).await;
+        read.accept_file().await;
+        let report = told(OpticalReadReport {
+            reader: Some(OpticalReaderKind::MakeMkv),
+            unreadable: vec![OpticalUnreadableFile {
+                path: "BDMV/STREAM/00001.m2ts".into(),
+                bytes: None,
+                doubt,
+            }],
+            ..Default::default()
+        });
+        assert_eq!(end(read, report).await, expected, "{doubt:?}");
+    }
 }
 
 /// A read of chosen titles that delivered none fails with its own reason,

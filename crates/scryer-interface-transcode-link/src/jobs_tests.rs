@@ -56,6 +56,8 @@ struct Sink {
     kept: Mutex<Vec<OpticalReadKept>>,
     /// Accepted files put back in progress: job, run and file.
     withdrawn: Mutex<Vec<(String, u32, u32)>>,
+    /// Files told of while they were sent: job, run, file and bytes here.
+    arriving: Mutex<Vec<(String, u32, u32, u64)>>,
     /// Recording a piece panics.
     broken: AtomicBool,
 }
@@ -94,6 +96,20 @@ impl JobSink for Sink {
             .unwrap()
             .push((job_id.to_string(), run, segment));
         Ok(())
+    }
+
+    async fn file_arriving(
+        &self,
+        _worker_id: &str,
+        job_id: &str,
+        run: u32,
+        index: u32,
+        bytes: u64,
+    ) {
+        self.arriving
+            .lock()
+            .unwrap()
+            .push((job_id.to_string(), run, index, bytes));
     }
 
     async fn pass_ended(
