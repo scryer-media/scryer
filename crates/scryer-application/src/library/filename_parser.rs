@@ -1,10 +1,11 @@
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::path::Path;
 use std::sync::OnceLock;
 
 use chrono::NaiveDate;
-use regex::Regex;
+use regex::{Captures, Regex};
 use scryer_domain::{
     MediaFacet, MovieEntity, SeriesMovieLink, is_standalone_video_file as is_video_file,
 };
@@ -43,19 +44,21 @@ pub(crate) struct LibraryTitleWalk {
     pub(crate) imdb_id: Option<String>,
     pub(crate) tmdb_id: Option<String>,
     pub(crate) tvdb_id: Option<String>,
+    /// Ids of every other provider the metadata gateway finds a title by, at
+    /// most one per provider, in the order the name gives them.
+    pub(crate) other_ids: Vec<ExternalIdHint>,
 }
 
 impl LibraryTitleWalk {
     pub(crate) fn has_external_ids(&self) -> bool {
-        self.imdb_id.is_some() || self.tmdb_id.is_some() || self.tvdb_id.is_some()
+        self.imdb_id.is_some()
+            || self.tmdb_id.is_some()
+            || self.tvdb_id.is_some()
+            || !self.other_ids.is_empty()
     }
 
     fn is_empty(&self) -> bool {
-        self.title.is_none()
-            && self.year.is_none()
-            && self.imdb_id.is_none()
-            && self.tmdb_id.is_none()
-            && self.tvdb_id.is_none()
+        self.title.is_none() && self.year.is_none() && !self.has_external_ids()
     }
 }
 
@@ -622,8 +625,12 @@ fn build_library_query_evidence(
         .descriptive_name(path)
         .map_or_default(|name| name.to_string_lossy().into_owned());
     let file_walk = library_title_walk(stem.as_str());
-    let parsed = allow_release_fallback
-        .then(|| normalize_release_title_signal(crate::parse_release_metadata(stem.as_str())));
+    let parsed = allow_release_fallback.then(|| {
+        normalize_release_title_signal(parse_without_id_tags(
+            stem.as_str(),
+            crate::parse_release_metadata,
+        ))
+    });
     let parsed_has_usable_title_signal =
         parsed.as_ref().is_some_and(has_usable_release_title_signal);
     let parsed_queries = parsed
@@ -651,8 +658,9 @@ fn build_library_query_evidence(
             .map(|name| name.to_string_lossy().into_owned())
             .filter(|name| !name.trim().is_empty())
     {
-        let clean = normalize_folder_name(&folder_name);
         folder_walk = library_title_walk(folder_name.as_str());
+        let folder_name = strip_parser_unknown_id_tags(&folder_name);
+        let clean = normalize_folder_name(&folder_name);
         let (clean_title, clean_year) = strip_year_suffix(&clean);
         let parsed_folder = allow_release_fallback
             .then(|| parse_usable_release_title(&folder_name))
@@ -1347,17 +1355,33 @@ fn parse_release_fallback_name(
     raw_name: &str,
     title_index: Option<&LibraryFilenameTitleIndex>,
 ) -> crate::ParsedReleaseMetadata {
-    if let Some(title_index) = title_index {
-        return match title_index.prepared(input).release_context.as_ref() {
-            Some(context) => crate::parse_release_metadata_for_target(raw_name, context),
-            None => crate::parse_release_metadata(raw_name),
-        };
+    parse_without_id_tags(raw_name, |name| {
+        if let Some(title_index) = title_index {
+            return match title_index.prepared(input).release_context.as_ref() {
+                Some(context) => crate::parse_release_metadata_for_target(name, context),
+                None => crate::parse_release_metadata(name),
+            };
+        }
+        if let Some(context) = build_release_parse_context_for_library_filename(input) {
+            crate::parse_release_metadata_for_target(name, &context)
+        } else {
+            crate::parse_release_metadata(name)
+        }
+    })
+}
+
+/// Parse `raw_name` as a release without the id tags the release parser does
+/// not read. The parse still names the whole raw name as its source.
+fn parse_without_id_tags(
+    raw_name: &str,
+    parse: impl FnOnce(&str) -> crate::ParsedReleaseMetadata,
+) -> crate::ParsedReleaseMetadata {
+    let name = strip_parser_unknown_id_tags(raw_name);
+    let mut parsed = parse(&name);
+    if let Cow::Owned(_) = name {
+        parsed.raw_title = raw_name.to_string();
     }
-    if let Some(context) = build_release_parse_context_for_library_filename(input) {
-        crate::parse_release_metadata_for_target(raw_name, &context)
-    } else {
-        crate::parse_release_metadata(raw_name)
-    }
+    parsed
 }
 
 fn build_release_parse_context_for_library_filename(
@@ -1645,42 +1669,128 @@ fn extract_library_title_ids(raw: &str) -> (String, LibraryTitleWalk, bool) {
     let mut conflicting_ids = false;
 
     for captures in library_id_token_regex().captures_iter(raw) {
-        conflicting_ids |= retain_first_id(
-            &mut walk.imdb_id,
-            captures
-                .name("imdb")
-                .and_then(|value| crate::normalize::normalize_imdb_id(value.as_str())),
-        );
-        conflicting_ids |= retain_first_id(
-            &mut walk.tmdb_id,
-            captures
-                .name("tmdb")
-                .and_then(|value| crate::normalize::normalize_numeric_id(value.as_str())),
-        );
-        conflicting_ids |= retain_first_id(
-            &mut walk.tvdb_id,
-            captures
-                .name("tvdb")
-                .and_then(|value| crate::normalize::normalize_numeric_id(value.as_str())),
-        );
+        let Some((provider, value)) = library_id_tag(&captures) else {
+            continue;
+        };
+        let current = match provider {
+            ExternalIdProvider::Imdb => {
+                conflicting_ids |= retain_first_id(
+                    &mut walk.imdb_id,
+                    crate::normalize::normalize_imdb_id(value),
+                );
+                continue;
+            }
+            ExternalIdProvider::Tmdb => &mut walk.tmdb_id,
+            ExternalIdProvider::Tvdb => &mut walk.tvdb_id,
+            ExternalIdProvider::AniDb
+            | ExternalIdProvider::AniList
+            | ExternalIdProvider::Mal
+            | ExternalIdProvider::Trakt
+            | ExternalIdProvider::Simkl
+            | ExternalIdProvider::Kitsu
+            | ExternalIdProvider::Smg
+            | ExternalIdProvider::TvMaze
+            | ExternalIdProvider::TvRage
+            | ExternalIdProvider::Douban => {
+                match provider.lookup() {
+                    ExternalIdLookup::Search | ExternalIdLookup::Resolve => {}
+                    ExternalIdLookup::Unsupported => continue,
+                }
+                let Some(incoming) = ExternalIdHint::normalized(provider, value) else {
+                    continue;
+                };
+                match walk.other_ids.iter().find(|id| id.provider == provider) {
+                    Some(current) => conflicting_ids |= *current != incoming,
+                    None => walk.other_ids.push(incoming),
+                }
+                continue;
+            }
+        };
+        conflicting_ids |= retain_first_id(current, crate::normalize::normalize_numeric_id(value));
     }
 
     let without_ids = library_id_token_regex().replace_all(raw, " ").to_string();
     (without_ids, walk, conflicting_ids)
 }
 
+/// `raw` without the id tags the release parser does not read, which it would
+/// otherwise take for title words or episode numbers. The IMDb, TMDB and TVDB
+/// tags it does read stay. Borrowed when there is nothing to strip.
+pub(crate) fn strip_parser_unknown_id_tags(raw: &str) -> Cow<'_, str> {
+    let parser_reads = |captures: &Captures<'_>| {
+        library_id_tag(captures).is_none_or(|(provider, _)| match provider {
+            ExternalIdProvider::Imdb | ExternalIdProvider::Tmdb | ExternalIdProvider::Tvdb => true,
+            ExternalIdProvider::AniDb
+            | ExternalIdProvider::AniList
+            | ExternalIdProvider::Mal
+            | ExternalIdProvider::Trakt
+            | ExternalIdProvider::Simkl
+            | ExternalIdProvider::Kitsu
+            | ExternalIdProvider::Smg
+            | ExternalIdProvider::TvMaze
+            | ExternalIdProvider::TvRage
+            | ExternalIdProvider::Douban => false,
+        })
+    };
+    if library_id_token_regex()
+        .captures_iter(raw)
+        .all(|captures| parser_reads(&captures))
+    {
+        return Cow::Borrowed(raw);
+    }
+    let stripped = library_id_token_regex().replace_all(raw, |captures: &Captures<'_>| {
+        if parser_reads(captures) {
+            captures
+                .get(0)
+                .map_or_default(|tag| tag.as_str().to_string())
+        } else {
+            " ".to_string()
+        }
+    });
+    Cow::Owned(stripped.trim().to_string())
+}
+
+/// The provider and value of one [`library_id_token_regex`] match.
+fn library_id_tag<'a>(captures: &Captures<'a>) -> Option<(ExternalIdProvider, &'a str)> {
+    if let Some(value) = captures.name("imdb") {
+        return Some((ExternalIdProvider::Imdb, value.as_str()));
+    }
+    [
+        ("label", "value"),
+        ("word", "word_value"),
+        ("bare", "bare_value"),
+    ]
+    .into_iter()
+    .find_map(|(label, value)| {
+        let provider = ExternalIdProvider::parse(captures.name(label)?.as_str())?;
+        Some((provider, captures.name(value)?.as_str()))
+    })
+}
+
+/// An id tag in a folder or file name.
+///
+/// `mal`, `kitsu` and the like are also words a title can end in ("... du Mal
+/// - 01"), so outside brackets those read as a tag only when they start a word
+/// and sit against their number with no space.
 fn library_id_token_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(
             r"(?ix)
-            (?:[\[\{\(]\s*)?
+            (?:[\[\{\(<]\s*)?
             (?:
                 imdb(?:id)?\s*(?:://|:|-|=)\s*\(?(?P<imdb>tt[0-9]{5,})\)?
-              | tmdb(?:id)?\s*(?:://|:|-|=)\s*\(?(?P<tmdb>[0-9]+)\)?
-              | tvdb(?:id)?\s*(?:://|:|-|=)\s*\(?(?P<tvdb>[0-9]+)\)?
+              | (?P<label>tmdb|tvdb|anidb|anilist|myanimelist|simkl|tvmaze|tvrage)
+                (?:id)?\s*(?:://|:|-|=)\s*\(?(?P<value>[0-9]+)\)?
             )
-            (?:\s*[\]\}\)])?
+            (?:\s*[\]\}\)>])?
+          | [\[\{\(<]\s*
+            (?P<word>mal|kitsu|trakt|douban|smg)
+            (?:id)?\s*(?:://|:|-|=)\s*\(?(?P<word_value>[0-9]+)\)?
+            \s*[\]\}\)>]
+          | (?:^|[\s_])
+            (?P<bare>mal|kitsu|trakt|douban|smg)
+            (?:id)?(?:://|:|-|=)(?P<bare_value>[1-9][0-9]*)\b
             ",
         )
         .expect("valid library id token regex")
@@ -2142,6 +2252,140 @@ mod tests {
         assert_eq!(walk.imdb_id.as_deref(), Some("tt12345"));
         assert_eq!(walk.tmdb_id.as_deref(), Some("123"));
         assert_eq!(walk.tvdb_id.as_deref(), Some("456"));
+    }
+
+    fn other_id(walk: &LibraryTitleWalk, provider: ExternalIdProvider) -> Option<&str> {
+        walk.other_ids
+            .iter()
+            .find(|id| id.provider == provider)
+            .map(|id| id.value.as_str())
+    }
+
+    #[test]
+    fn title_walk_reads_every_tag_form_of_every_resolvable_provider() {
+        for (label, provider) in [
+            ("anidb", ExternalIdProvider::AniDb),
+            ("anilist", ExternalIdProvider::AniList),
+            ("mal", ExternalIdProvider::Mal),
+            ("myanimelist", ExternalIdProvider::Mal),
+            ("trakt", ExternalIdProvider::Trakt),
+            ("simkl", ExternalIdProvider::Simkl),
+            ("kitsu", ExternalIdProvider::Kitsu),
+            ("smg", ExternalIdProvider::Smg),
+        ] {
+            for tag in [
+                format!("[{label}-1234]"),
+                format!("{{{label}-1234}}"),
+                format!("({label}-1234)"),
+                format!("<{label}-1234>"),
+                format!("[{label}id-1234]"),
+                format!("{label}-1234"),
+                format!("{label}id=1234"),
+                format!("{label}://1234"),
+                format!("{label}:1234"),
+                format!("[{}-1234]", label.to_ascii_uppercase()),
+            ] {
+                for (name, year) in [
+                    (format!("Copper Vale {tag}"), None),
+                    (format!("Copper Vale (2019) {tag}"), Some(2019)),
+                ] {
+                    let (walk, conflicting_ids) = library_title_walk_with_id_conflicts(&name);
+                    let walk = walk.expect(&name);
+                    assert_eq!(walk.title.as_deref(), Some("Copper Vale"), "{name}");
+                    assert_eq!(walk.year, year, "{name}");
+                    assert_eq!(other_id(&walk, provider), Some("1234"), "{name}");
+                    assert_eq!(walk.other_ids.len(), 1, "{name}");
+                    assert!(walk.has_external_ids(), "{name}");
+                    assert!(!conflicting_ids, "{name}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn title_walk_flags_conflicting_ids_of_one_other_provider() {
+        let (walk, conflicting_ids) =
+            library_title_walk_with_id_conflicts("Copper Vale [anidb-11] {anidb-22}");
+        assert!(conflicting_ids);
+        let walk = walk.expect("title walk");
+        assert_eq!(other_id(&walk, ExternalIdProvider::AniDb), Some("11"));
+
+        let (walk, conflicting_ids) = library_title_walk_with_id_conflicts(
+            "Copper Vale [anidb-11] {anidbid=11} [mal-22] [tvdb-33]",
+        );
+        assert!(!conflicting_ids);
+        let walk = walk.expect("title walk");
+        assert_eq!(walk.title.as_deref(), Some("Copper Vale"));
+        assert_eq!(walk.tvdb_id.as_deref(), Some("33"));
+        assert_eq!(other_id(&walk, ExternalIdProvider::AniDb), Some("11"));
+        assert_eq!(other_id(&walk, ExternalIdProvider::Mal), Some("22"));
+    }
+
+    #[test]
+    fn title_words_that_spell_a_provider_are_not_tags() {
+        for name in [
+            "Fleurs du Mal - 01",
+            "Kitsu - 02",
+            "Animal-7",
+            "Normal: 5",
+            "Fleurs.du.Mal-1080p",
+        ] {
+            assert_eq!(library_title_walk(name), None, "{name}");
+            assert_eq!(strip_parser_unknown_id_tags(name), name);
+        }
+    }
+
+    #[test]
+    fn tags_the_gateway_cannot_resolve_are_stripped_and_carry_no_id() {
+        for label in ["tvmaze", "tvrage", "douban"] {
+            let name = format!("Copper Vale (2019) [{label}-1234]");
+            let walk = library_title_walk(&name).expect("title walk");
+            assert_eq!(walk.title.as_deref(), Some("Copper Vale"), "{name}");
+            assert!(!walk.has_external_ids(), "{name}");
+        }
+    }
+
+    #[test]
+    fn title_queries_never_carry_an_id_tag() {
+        for tag in [
+            "anidb-1234",
+            "mal-1234",
+            "trakt-1234",
+            "tvmaze-1234",
+            "douban-1234",
+        ] {
+            let folder = format!("/library/Copper Vale [{tag}]");
+            for parse in [
+                parse_library_filename(&LibraryFilenameParseInput::title_folder(Path::new(
+                    &folder,
+                ))),
+                parse_library_filename(&LibraryFilenameParseInput::title_only(
+                    Path::new(&format!("{folder}/Copper Vale [{tag}].mkv")),
+                    Some(Path::new("/library")),
+                )),
+            ] {
+                let queries = parse.query_evidence.queries;
+                assert!(!queries.is_empty(), "{tag}");
+                assert!(
+                    queries
+                        .iter()
+                        .all(|query| query.eq_ignore_ascii_case("Copper Vale")),
+                    "{tag}: {queries:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn stripping_keeps_the_tags_the_release_parser_reads() {
+        assert_eq!(
+            strip_parser_unknown_id_tags("Copper Vale [tvdb-33] [anidb-11]"),
+            "Copper Vale [tvdb-33]"
+        );
+        assert!(matches!(
+            strip_parser_unknown_id_tags("Copper Vale [tvdb-33]"),
+            Cow::Borrowed(_)
+        ));
     }
 
     #[test]

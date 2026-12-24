@@ -2918,6 +2918,7 @@ mod tests {
         candidate.identity_hint = Some(crate::library_scan_metadata::MetadataIdentityHint {
             source: crate::library_scan_metadata::MetadataIdentitySource::ExternalImportSonarr,
             tvdb_id: Some("900002".into()),
+            other_ids: Vec::new(),
             imdb_id: None,
             tmdb_id: None,
             title: None,
@@ -2953,6 +2954,7 @@ mod tests {
         candidate.identity_hint = Some(crate::library_scan_metadata::MetadataIdentityHint {
             source: crate::library_scan_metadata::MetadataIdentitySource::ExternalImportSonarr,
             tvdb_id: Some("900001".into()),
+            other_ids: Vec::new(),
             imdb_id: Some("tt900001".into()),
             tmdb_id: Some("800001".into()),
             title: None,
@@ -3225,6 +3227,7 @@ mod tests {
             imdb_id: None,
             tmdb_id: Some(tmdb_id.to_string()),
             tvdb_id: None,
+            other_ids: Vec::new(),
             title: Some("Quiet Meridian".to_string()),
             year,
         }
@@ -3330,6 +3333,7 @@ mod tests {
             imdb_id: Some("tt9007770".to_string()),
             tmdb_id: None,
             tvdb_id: None,
+            other_ids: Vec::new(),
             title: None,
             year: None,
         });
@@ -3430,6 +3434,7 @@ mod tests {
             imdb_id: None,
             tmdb_id: None,
             tvdb_id: Some("700999".to_string()),
+            other_ids: Vec::new(),
             title: Some("Quiet Meridian".to_string()),
             year: None,
         });

@@ -2315,9 +2315,7 @@ fn build_search_tvdb_batch_query(queries: &[MetadataSearchQuery]) -> Vec<Metadat
     for query in queries {
         let trimmed_query = query.query.trim();
         let trimmed_type = query.type_hint.trim();
-        let has_external_id =
-            query.imdb_id.is_some() || query.tmdb_id.is_some() || query.tvdb_id.is_some();
-        if trimmed_type.is_empty() || (trimmed_query.is_empty() && !has_external_id) {
+        if trimmed_type.is_empty() || (trimmed_query.is_empty() && !query.has_external_id()) {
             continue;
         }
 
@@ -2328,6 +2326,7 @@ fn build_search_tvdb_batch_query(queries: &[MetadataSearchQuery]) -> Vec<Metadat
             imdb_id: query.imdb_id.clone(),
             tmdb_id: query.tmdb_id.clone(),
             tvdb_id: query.tvdb_id.clone(),
+            other_ids: query.other_ids.clone(),
         };
 
         if seen.insert(normalized_query.clone()) {
@@ -2351,7 +2350,16 @@ struct SearchTvdbBatchRequestInput<'a> {
     tmdb_id: Option<&'a str>,
     #[serde(rename = "tvdbId", skip_serializing_if = "Option::is_none")]
     tvdb_id: Option<&'a str>,
+    #[serde(rename = "externalIds", skip_serializing_if = "Vec::is_empty")]
+    external_ids: Vec<SearchExternalIdInput<'a>>,
     limit: i32,
+}
+
+/// One `MetadataSearchExternalIDInput`.
+#[derive(Serialize)]
+struct SearchExternalIdInput<'a> {
+    source: &'static str,
+    id: &'a str,
 }
 
 impl<'a> SearchTvdbBatchRequestInput<'a> {
@@ -2363,6 +2371,14 @@ impl<'a> SearchTvdbBatchRequestInput<'a> {
             imdb_id: query.imdb_id.as_deref(),
             tmdb_id: query.tmdb_id.as_deref(),
             tvdb_id: query.tvdb_id.as_deref(),
+            external_ids: query
+                .other_ids
+                .iter()
+                .map(|id| SearchExternalIdInput {
+                    source: id.provider.as_str(),
+                    id: &id.value,
+                })
+                .collect(),
             limit: 10,
         }
     }
@@ -3031,12 +3047,13 @@ mod tests {
         ArtworkItem, InstanceAuth, MetadataExternalIdItem, MetadataGatewayClient,
         MetadataSearchQuery, MovieItem, MovieTitleRef, MtlsState, OP_DISCOVER_PUBLIC_FEED,
         OP_GET_MOVIE, OP_METADATA_BULK, OP_SEARCH_TVDB, OP_SEARCH_TVDB_BATCH, OP_SEARCH_TVDB_MULTI,
-        OP_SEARCH_TVDB_RICH, SearchTvdbBatchResult, SearchTvdbResponse, SeriesItem, SeriesTitleRef,
-        SmgEnrollmentConfig, TaggedAliasItem, apply_instance_auth_headers_with_nonce,
-        apq_cache_key, apq_hash, build_bulk_artwork_url_query, build_search_tvdb_batch_query,
-        canonical_request_host, canonical_request_path_and_query, compatibility_poll_phase,
-        enrollment_retry_delay, external_ids_from_gateway, map_metadata_gateway_outbound_error,
-        movie_metadata_from_item, next_version_compatibility_poll_delay_at, normalize_artwork_url,
+        OP_SEARCH_TVDB_RICH, SearchTvdbBatchRequestInput, SearchTvdbBatchResult,
+        SearchTvdbResponse, SeriesItem, SeriesTitleRef, SmgEnrollmentConfig, TaggedAliasItem,
+        apply_instance_auth_headers_with_nonce, apq_cache_key, apq_hash,
+        build_bulk_artwork_url_query, build_search_tvdb_batch_query, canonical_request_host,
+        canonical_request_path_and_query, compatibility_poll_phase, enrollment_retry_delay,
+        external_ids_from_gateway, map_metadata_gateway_outbound_error, movie_metadata_from_item,
+        next_version_compatibility_poll_delay_at, normalize_artwork_url,
         normalize_optional_artwork_url, parse_version_compatibility_incompatible,
         parse_version_compatibility_success, pick_artwork_url, series_metadata_from_item,
         sha256_hex, validate_search_tvdb_batch_echo,
@@ -5564,6 +5581,7 @@ mod tests {
                 imdb_id: Some("tt1234567".to_string()),
                 tmdb_id: None,
                 tvdb_id: None,
+                other_ids: Vec::new(),
             },
             MetadataSearchQuery {
                 query: "Lantern Tide".to_string(),
@@ -5572,6 +5590,7 @@ mod tests {
                 imdb_id: Some("tt1234567".to_string()),
                 tmdb_id: None,
                 tvdb_id: None,
+                other_ids: Vec::new(),
             },
             MetadataSearchQuery {
                 query: "   ".to_string(),
@@ -5580,6 +5599,7 @@ mod tests {
                 imdb_id: None,
                 tmdb_id: None,
                 tvdb_id: None,
+                other_ids: Vec::new(),
             },
             MetadataSearchQuery {
                 query: "   ".to_string(),
@@ -5588,6 +5608,7 @@ mod tests {
                 imdb_id: None,
                 tmdb_id: Some("2502".to_string()),
                 tvdb_id: None,
+                other_ids: Vec::new(),
             },
             MetadataSearchQuery {
                 query: "Velvet Comet".to_string(),
@@ -5596,6 +5617,7 @@ mod tests {
                 imdb_id: None,
                 tmdb_id: None,
                 tvdb_id: Some("999".to_string()),
+                other_ids: Vec::new(),
             },
             MetadataSearchQuery {
                 query: "Lantern Tide".to_string(),
@@ -5604,6 +5626,7 @@ mod tests {
                 imdb_id: None,
                 tmdb_id: None,
                 tvdb_id: None,
+                other_ids: Vec::new(),
             },
         ];
 
@@ -5628,6 +5651,53 @@ mod tests {
     }
 
     #[test]
+    fn title_search_request_carries_other_provider_ids() {
+        use scryer_application::{ExternalIdHint, ExternalIdProvider};
+
+        let mut query = MetadataSearchQuery {
+            query: String::new(),
+            type_hint: "series".to_string(),
+            year: None,
+            imdb_id: None,
+            tmdb_id: None,
+            tvdb_id: None,
+            other_ids: [
+                (ExternalIdProvider::AniDb, "11"),
+                (ExternalIdProvider::AniList, "22"),
+                (ExternalIdProvider::Mal, "33"),
+            ]
+            .into_iter()
+            .map(|(provider, value)| ExternalIdHint {
+                provider,
+                value: value.to_string(),
+            })
+            .collect(),
+        };
+        let normalized = build_search_tvdb_batch_query(std::slice::from_ref(&query));
+        assert_eq!(normalized, vec![query.clone()]);
+        assert_eq!(
+            serde_json::to_value(SearchTvdbBatchRequestInput::from_query(&normalized[0])).unwrap(),
+            json!({
+                "query": "",
+                "type": "series",
+                "externalIds": [
+                    {"source": "anidb", "id": "11"},
+                    {"source": "anilist", "id": "22"},
+                    {"source": "mal", "id": "33"}
+                ],
+                "limit": 10
+            })
+        );
+
+        query.other_ids.clear();
+        query.tvdb_id = Some("44".to_string());
+        assert_eq!(
+            serde_json::to_value(SearchTvdbBatchRequestInput::from_query(&query)).unwrap(),
+            json!({"query": "", "type": "series", "tvdbId": "44", "limit": 10})
+        );
+    }
+
+    #[test]
     fn search_tvdb_batch_query_uses_dedicated_field() {
         assert!(graphql_docs::SEARCH_TVDB_BATCH_QUERY.contains("searchTvdbBatch"));
         assert!(!graphql_docs::SEARCH_TVDB_BATCH_QUERY.contains("searchTvdb(query:"));
@@ -5647,6 +5717,7 @@ mod tests {
             imdb_id: Some("tt1234567".to_string()),
             tmdb_id: None,
             tvdb_id: None,
+            other_ids: Vec::new(),
         };
         let actual = SearchTvdbBatchResult {
             query: "Lantern Tide".to_string(),
@@ -5667,6 +5738,7 @@ mod tests {
             imdb_id: None,
             tmdb_id: None,
             tvdb_id: None,
+            other_ids: Vec::new(),
         };
         let actual = SearchTvdbBatchResult {
             query: "Wrong Tide".to_string(),
@@ -6652,6 +6724,7 @@ mod tests {
             imdb_id: None,
             tmdb_id: None,
             tvdb_id: None,
+            other_ids: Vec::new(),
         }];
 
         // Each operation twice: the second call must reach the gateway too.
@@ -8557,12 +8630,7 @@ impl MetadataGateway for MetadataGatewayClient {
 
             let exact_id_count = chunk
                 .iter()
-                .filter(|query| {
-                    query.query.trim().is_empty()
-                        && (query.imdb_id.is_some()
-                            || query.tmdb_id.is_some()
-                            || query.tvdb_id.is_some())
-                })
+                .filter(|query| query.query.trim().is_empty() && query.has_external_id())
                 .count();
             let mut hit_count = 0usize;
             let mut safe_hit_count = 0usize;

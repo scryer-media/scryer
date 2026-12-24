@@ -1035,6 +1035,7 @@ async fn smg_search_tvdb_batch_uses_dedicated_post_query() {
                     imdb_id: None,
                     tmdb_id: None,
                     tvdb_id: None,
+                    other_ids: Vec::new(),
                 },
                 MetadataSearchQuery {
                     query: "Test Movie".to_string(),
@@ -1043,6 +1044,7 @@ async fn smg_search_tvdb_batch_uses_dedicated_post_query() {
                     imdb_id: None,
                     tmdb_id: None,
                     tvdb_id: None,
+                    other_ids: Vec::new(),
                 },
                 MetadataSearchQuery {
                     query: "Test Series".to_string(),
@@ -1051,6 +1053,7 @@ async fn smg_search_tvdb_batch_uses_dedicated_post_query() {
                     imdb_id: None,
                     tmdb_id: None,
                     tvdb_id: None,
+                    other_ids: Vec::new(),
                 },
                 MetadataSearchQuery {
                     query: "   ".to_string(),
@@ -1059,6 +1062,7 @@ async fn smg_search_tvdb_batch_uses_dedicated_post_query() {
                     imdb_id: None,
                     tmdb_id: None,
                     tvdb_id: None,
+                    other_ids: Vec::new(),
                 },
             ],
             "spa",
@@ -1075,6 +1079,7 @@ async fn smg_search_tvdb_batch_uses_dedicated_post_query() {
         imdb_id: None,
         tmdb_id: None,
         tvdb_id: None,
+        other_ids: Vec::new(),
     };
     let series_key = MetadataSearchQuery {
         query: "Test Series".to_string(),
@@ -1083,6 +1088,7 @@ async fn smg_search_tvdb_batch_uses_dedicated_post_query() {
         imdb_id: None,
         tmdb_id: None,
         tvdb_id: None,
+        other_ids: Vec::new(),
     };
 
     assert_eq!(results[&movie_key].len(), 2);

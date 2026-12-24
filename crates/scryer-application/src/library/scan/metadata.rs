@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use scryer_domain::MediaFacet;
+use scryer_domain::{ExternalId, MediaFacet};
 use tokio_util::sync::CancellationToken;
 use unicode_normalization::UnicodeNormalization;
 
@@ -12,14 +12,17 @@ use crate::library_discovery::{
     LibraryTitleWalk, MovieTopLevelEntry, is_sample_video_candidate, matching_movie_nfo_path_async,
     normalize_folder_name, strip_year_suffix,
 };
-use crate::library_filename_parser::{LibraryFilenameParseInput, parse_library_filename};
+use crate::library_filename_parser::{
+    LibraryFilenameParseInput, parse_library_filename, strip_parser_unknown_id_tags,
+};
 use crate::library_scan_coordinator::LibraryScanCoordinator;
 use crate::nfo::{NfoMetadata, NfoRootKind, parse_nfo, parse_plexmatch};
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{
-    AppError, AppResult, ExternalIdProvider, LibraryFile, LibraryScanHint, LibraryScanHintFacet,
-    LibraryScanHintSet, LibraryScanHintSource, LibraryScanUnmatchedSearchAttempt, LibraryScanner,
-    MetadataGateway, MetadataSearchItem, MetadataSearchQuery, await_cancellable_app_result,
+    AppError, AppResult, ExternalIdHint, ExternalIdLookup, ExternalIdProvider, LibraryFile,
+    LibraryScanHint, LibraryScanHintFacet, LibraryScanHintSet, LibraryScanHintSource,
+    LibraryScanUnmatchedSearchAttempt, LibraryScanner, MetadataGateway, MetadataSearchItem,
+    MetadataSearchQuery, TitleExternalRef, TitleResolution, await_cancellable_app_result,
 };
 
 pub(crate) const METADATA_TYPE_MOVIE: &str = "movie";
@@ -61,13 +64,18 @@ pub(crate) struct MetadataIdentityHint {
     pub(crate) imdb_id: Option<String>,
     pub(crate) tmdb_id: Option<String>,
     pub(crate) tvdb_id: Option<String>,
+    /// Ids of every other provider the metadata gateway finds a title by.
+    pub(crate) other_ids: Vec<ExternalIdHint>,
     pub(crate) title: Option<String>,
     pub(crate) year: Option<u32>,
 }
 
 impl MetadataIdentityHint {
     pub(crate) fn has_external_ids(&self) -> bool {
-        self.imdb_id.is_some() || self.tmdb_id.is_some() || self.tvdb_id.is_some()
+        self.imdb_id.is_some()
+            || self.tmdb_id.is_some()
+            || self.tvdb_id.is_some()
+            || !self.other_ids.is_empty()
     }
 
     pub(crate) fn is_external_import_hint(&self) -> bool {
@@ -87,6 +95,7 @@ pub(crate) struct BatchMetadataSearchKey {
     imdb_id: Option<String>,
     tmdb_id: Option<String>,
     tvdb_id: Option<String>,
+    other_ids: Vec<ExternalIdHint>,
 }
 
 impl BatchMetadataSearchKey {
@@ -109,11 +118,57 @@ impl BatchMetadataSearchKey {
             imdb_id: identity_hint.and_then(|hint| hint.imdb_id.clone()),
             tmdb_id: identity_hint.and_then(|hint| hint.tmdb_id.clone()),
             tvdb_id: identity_hint.and_then(|hint| hint.tvdb_id.clone()),
+            other_ids: identity_hint.map_or_default(|hint| hint.other_ids.clone()),
         })
     }
 
     pub(crate) fn has_external_id(&self) -> bool {
-        self.imdb_id.is_some() || self.tmdb_id.is_some() || self.tvdb_id.is_some()
+        self.imdb_id.is_some()
+            || self.tmdb_id.is_some()
+            || self.tvdb_id.is_some()
+            || !self.other_ids.is_empty()
+    }
+
+    /// Whether the title search takes none of the key's ids, so the title
+    /// resolver has to be asked for one it takes.
+    fn needs_id_resolution(&self) -> bool {
+        self.has_external_id() && !self.search_query(None).has_external_id()
+    }
+
+    /// The search request for this key. `resolved` is the id the title
+    /// resolver gave for a key that [needs one](Self::needs_id_resolution).
+    fn search_query(&self, resolved: Option<&ExternalIdHint>) -> MetadataSearchQuery {
+        let mut query = MetadataSearchQuery {
+            query: self.query.clone(),
+            type_hint: self.type_hint.to_string(),
+            year: self.year,
+            imdb_id: self.imdb_id.clone(),
+            tmdb_id: self.tmdb_id.clone(),
+            tvdb_id: self.tvdb_id.clone(),
+            other_ids: Vec::new(),
+        };
+        for id in self.other_ids.iter().chain(resolved) {
+            match id.provider {
+                ExternalIdProvider::Imdb => query.imdb_id = Some(id.value.clone()),
+                ExternalIdProvider::Tmdb => query.tmdb_id = Some(id.value.clone()),
+                ExternalIdProvider::Tvdb => query.tvdb_id = Some(id.value.clone()),
+                ExternalIdProvider::AniDb
+                | ExternalIdProvider::AniList
+                | ExternalIdProvider::Mal
+                | ExternalIdProvider::Trakt
+                | ExternalIdProvider::Simkl
+                | ExternalIdProvider::Kitsu
+                | ExternalIdProvider::Smg
+                | ExternalIdProvider::TvMaze
+                | ExternalIdProvider::TvRage
+                | ExternalIdProvider::Douban => {
+                    if id.provider.lookup() == ExternalIdLookup::Search {
+                        query.other_ids.push(id.clone());
+                    }
+                }
+            }
+        }
+        query
     }
 }
 
@@ -295,6 +350,7 @@ fn metadata_identity_hint_from_nfo(
             .tvdb_id
             .as_deref()
             .and_then(crate::normalize::normalize_numeric_id),
+        other_ids: Vec::new(),
         title: normalized_non_empty(meta.title.as_deref()),
         year: meta.year.map(|value| value as u32).or(fallback_year),
     };
@@ -322,6 +378,7 @@ fn metadata_identity_hint_from_filename(
             .tvdb_id
             .as_deref()
             .and_then(crate::normalize::normalize_numeric_id),
+        other_ids: Vec::new(),
         title,
         year: parsed.year.map(|value| value as u32).or(fallback_year),
     };
@@ -337,6 +394,7 @@ fn metadata_identity_hint_from_title_walk(
         imdb_id: walk.imdb_id.clone(),
         tmdb_id: walk.tmdb_id.clone(),
         tvdb_id: walk.tvdb_id.clone(),
+        other_ids: walk.other_ids.clone(),
         title: normalized_non_empty(walk.title.as_deref()),
         year: walk.year,
     };
@@ -359,6 +417,7 @@ fn metadata_identity_hint_from_library_scan_hint(
         imdb_id: None,
         tmdb_id: None,
         tvdb_id: None,
+        other_ids: Vec::new(),
         title: None,
         year: None,
     };
@@ -368,6 +427,21 @@ fn metadata_identity_hint_from_library_scan_hint(
             ExternalIdProvider::Imdb => identity_hint.imdb_id = Some(id.value.clone()),
             ExternalIdProvider::Tmdb => identity_hint.tmdb_id = Some(id.value.clone()),
             ExternalIdProvider::Tvdb => identity_hint.tvdb_id = Some(id.value.clone()),
+            ExternalIdProvider::AniDb
+            | ExternalIdProvider::AniList
+            | ExternalIdProvider::Mal
+            | ExternalIdProvider::Trakt
+            | ExternalIdProvider::Simkl
+            | ExternalIdProvider::Kitsu
+            | ExternalIdProvider::Smg
+            | ExternalIdProvider::TvMaze
+            | ExternalIdProvider::TvRage
+            | ExternalIdProvider::Douban => match id.provider.lookup() {
+                ExternalIdLookup::Search | ExternalIdLookup::Resolve => {
+                    identity_hint.other_ids.push(id.clone());
+                }
+                ExternalIdLookup::Unsupported => {}
+            },
         }
     }
 
@@ -409,11 +483,9 @@ fn select_metadata_identity_hint(
         fallback_year,
     } = selection;
 
-    metadata_identity_hint_from_library_scan_hint(library_scan_hint)
-        .or_else(|| {
-            nfo_meta.and_then(|meta| {
-                metadata_identity_hint_from_nfo(MetadataIdentitySource::Nfo, meta, fallback_year)
-            })
+    let sidecar_hint = nfo_meta
+        .and_then(|meta| {
+            metadata_identity_hint_from_nfo(MetadataIdentitySource::Nfo, meta, fallback_year)
         })
         .or_else(|| {
             plexmatch_meta.and_then(|meta| {
@@ -423,13 +495,21 @@ fn select_metadata_identity_hint(
                     fallback_year,
                 )
             })
-        })
+        });
+    let (sidecar_id_hint, sidecar_title_hint) = match sidecar_hint {
+        Some(hint) if hint.has_external_ids() => (Some(hint), None),
+        hint => (None, hint),
+    };
+
+    metadata_identity_hint_from_library_scan_hint(library_scan_hint)
+        .or(sidecar_id_hint)
         // A walk that carries an external id wins over one that only produced a
         // title. `Quiet Meridian (2019) {tmdb-900001}/Quiet Meridian (2019)
         // Bluray-1080p.mkv` parses a title out of the file name and the id out
         // of the folder; taking the file walk first would drop the id and send
         // the candidate to a title-text search, which is how a tagged folder
-        // ended up bound to a different film with the same name.
+        // ended up bound to a different film with the same name. The same holds
+        // against a sidecar that names a title and no id.
         .or_else(|| {
             [file_walk, folder_walk]
                 .into_iter()
@@ -437,6 +517,7 @@ fn select_metadata_identity_hint(
                 .find(|walk| walk.has_external_ids())
                 .and_then(|walk| metadata_identity_hint_from_title_walk(Some(walk)))
         })
+        .or(sidecar_title_hint)
         .or_else(|| metadata_identity_hint_from_title_walk(file_walk))
         .or_else(|| metadata_identity_hint_from_title_walk(folder_walk))
         .or_else(|| metadata_identity_hint_from_filename(parsed, fallback_query, fallback_year))
@@ -545,14 +626,20 @@ fn unmatched_search_attempt_query_label(
 /// matching the `{tmdb-NNN}` folder-tag spelling operators already recognise.
 pub(crate) fn external_id_hint_label(identity_hint: &MetadataIdentityHint) -> Option<String> {
     let label = [
-        ("tmdb", identity_hint.tmdb_id.as_deref()),
-        ("imdb", identity_hint.imdb_id.as_deref()),
-        ("tvdb", identity_hint.tvdb_id.as_deref()),
+        (ExternalIdProvider::Tmdb, identity_hint.tmdb_id.as_deref()),
+        (ExternalIdProvider::Imdb, identity_hint.imdb_id.as_deref()),
+        (ExternalIdProvider::Tvdb, identity_hint.tvdb_id.as_deref()),
     ]
     .into_iter()
+    .chain(
+        identity_hint
+            .other_ids
+            .iter()
+            .map(|id| (id.provider, Some(id.value.as_str()))),
+    )
     .filter_map(|(provider, value)| {
         let value = value?.trim();
-        (!value.is_empty()).then(|| format!("{provider}-{value}"))
+        (!value.is_empty()).then(|| format!("{}-{value}", provider.as_str()))
     })
     .collect::<Vec<_>>()
     .join(" ");
@@ -593,17 +680,28 @@ pub(crate) async fn execute_batch_metadata_searches(
         return Ok(HashMap::new());
     }
 
+    let Some(resolved_ids) =
+        resolve_search_key_ids(metadata_gateway.as_ref(), &search_keys, cancel_token).await?
+    else {
+        return Ok(HashMap::new());
+    };
+    // A key whose only ids name no title the gateway knows has no search: the
+    // empty result leaves it unmatched by id, never by its text.
+    let queries = search_keys
+        .iter()
+        .enumerate()
+        .map(|(index, key)| {
+            let resolved = resolved_ids.get(&index);
+            (resolved.is_some() || !key.needs_id_resolution()).then(|| key.search_query(resolved))
+        })
+        .collect::<Vec<_>>();
+
     let mut movie_queries_without_external_id = Vec::new();
     let mut movie_queries_with_external_id = Vec::new();
     let mut series_queries = Vec::new();
-    for key in &search_keys {
-        let query = MetadataSearchQuery {
-            query: key.query.clone(),
-            type_hint: key.type_hint.to_string(),
-            year: key.year,
-            imdb_id: key.imdb_id.clone(),
-            tmdb_id: key.tmdb_id.clone(),
-            tvdb_id: key.tvdb_id.clone(),
+    for (key, query) in search_keys.iter().zip(&queries) {
+        let Some(query) = query.clone() else {
+            continue;
         };
         match key.type_hint {
             METADATA_TYPE_MOVIE if key.has_external_id() => {
@@ -642,9 +740,9 @@ pub(crate) async fn execute_batch_metadata_searches(
     // TMDB has no TVDB id and is found nowhere else. Queries that carry an
     // external id may ask SMG to create the series, exactly like movies.
     let (series_queries_with_external_id, series_queries_without_external_id): (Vec<_>, Vec<_>) =
-        series_queries.into_iter().partition(|query| {
-            query.imdb_id.is_some() || query.tmdb_id.is_some() || query.tvdb_id.is_some()
-        });
+        series_queries
+            .into_iter()
+            .partition(MetadataSearchQuery::has_external_id);
     for (queries, create_missing) in [
         (series_queries_without_external_id, false),
         (series_queries_with_external_id, true),
@@ -669,23 +767,112 @@ pub(crate) async fn execute_batch_metadata_searches(
     }
 
     let mut results = HashMap::new();
-    for key in search_keys {
-        let result_key = MetadataSearchQuery {
-            query: key.query.clone(),
-            type_hint: key.type_hint.to_string(),
-            year: key.year,
-            imdb_id: key.imdb_id.clone(),
-            tmdb_id: key.tmdb_id.clone(),
-            tvdb_id: key.tvdb_id.clone(),
-        };
-        let items = batched_results
-            .get(&result_key)
-            .cloned()
+    for (key, query) in search_keys.into_iter().zip(queries) {
+        let items = query
+            .and_then(|query| batched_results.get(&query).cloned())
             .unwrap_or_default();
         results.insert(key, Arc::new(items));
     }
 
     Ok(results)
+}
+
+/// The searchable id behind each key whose own ids the title search does not
+/// take, by the key's position. Asked in one request per title type, and in
+/// none when no key needs it. `None` when the scan was cancelled.
+async fn resolve_search_key_ids(
+    metadata_gateway: &dyn MetadataGateway,
+    search_keys: &[BatchMetadataSearchKey],
+    cancel_token: Option<&CancellationToken>,
+) -> AppResult<Option<HashMap<usize, ExternalIdHint>>> {
+    let mut resolved_ids = HashMap::new();
+    for (type_hint, facet) in [
+        (METADATA_TYPE_MOVIE, MediaFacet::Movie),
+        (METADATA_TYPE_SERIES, MediaFacet::Series),
+    ] {
+        let (indexes, refs): (Vec<_>, Vec<_>) = search_keys
+            .iter()
+            .enumerate()
+            .filter(|(_, key)| key.type_hint == type_hint && key.needs_id_resolution())
+            .map(|(index, key)| {
+                let external_ids = key.other_ids.iter().map(resolver_external_id).collect();
+                (
+                    index,
+                    TitleExternalRef {
+                        smg_id: None,
+                        external_ids,
+                    },
+                )
+            })
+            .unzip();
+        if refs.is_empty() {
+            continue;
+        }
+        let Some(resolutions) = await_cancellable_app_result(
+            cancel_token,
+            metadata_gateway.resolve_titles(&refs, type_hint, false),
+        )
+        .await?
+        else {
+            return Ok(None);
+        };
+        for resolution in resolutions {
+            if let Some(&index) = indexes.get(resolution.ref_index)
+                && let Some(id) = searchable_id_of_resolution(&resolution, &facet)
+            {
+                resolved_ids.insert(index, id);
+            }
+        }
+    }
+    Ok(Some(resolved_ids))
+}
+
+fn resolver_external_id(id: &ExternalIdHint) -> ExternalId {
+    let source = id.provider.as_str();
+    match id.provider {
+        // The gateway resolves its own ids only when they are of kind `title`.
+        ExternalIdProvider::Smg => ExternalId::with_kind(source, "title", id.value.as_str()),
+        ExternalIdProvider::Imdb
+        | ExternalIdProvider::Tmdb
+        | ExternalIdProvider::Tvdb
+        | ExternalIdProvider::AniDb
+        | ExternalIdProvider::AniList
+        | ExternalIdProvider::Mal
+        | ExternalIdProvider::Trakt
+        | ExternalIdProvider::Simkl
+        | ExternalIdProvider::Kitsu
+        | ExternalIdProvider::TvMaze
+        | ExternalIdProvider::TvRage
+        | ExternalIdProvider::Douban => ExternalId::new(source, id.value.as_str()),
+    }
+}
+
+/// The TVDB, TMDB or IMDb id a resolved title is searched by: the one of the
+/// provider the title is built from when it has it.
+fn searchable_id_of_resolution(
+    resolution: &TitleResolution,
+    facet: &MediaFacet,
+) -> Option<ExternalIdHint> {
+    if !resolution.resolved {
+        return None;
+    }
+    let id_of = |provider: ExternalIdProvider| {
+        resolution
+            .external_ids
+            .iter()
+            .filter(|id| crate::normalize::external_id_kind_fits_facet(id, facet))
+            .filter(|id| ExternalIdProvider::parse(&id.source) == Some(provider))
+            .find_map(|id| ExternalIdHint::normalized(provider, &id.value))
+    };
+    ExternalIdProvider::parse(&resolution.primary_source)
+        .into_iter()
+        .chain([
+            ExternalIdProvider::Tvdb,
+            ExternalIdProvider::Tmdb,
+            ExternalIdProvider::Imdb,
+        ])
+        .filter(|provider| provider.lookup() == ExternalIdLookup::Search)
+        .find_map(id_of)
 }
 
 pub(crate) fn build_movie_metadata_batch_stats(
@@ -1667,7 +1854,7 @@ pub(crate) async fn prepare_series_library_scan_candidate(
 
     let nfo_meta = read_tvshow_nfo_metadata(folder.clone()).await;
     let plexmatch_meta = read_plexmatch_metadata(Some(folder.clone())).await;
-    let clean_name = normalize_folder_name(&folder_name_value);
+    let clean_name = normalize_folder_name(&strip_parser_unknown_id_tags(&folder_name_value));
     let (fallback_query, extracted_year_hint) = strip_year_suffix(&clean_name);
     let filename_parse =
         parse_library_filename(&LibraryFilenameParseInput::title_folder(folder.as_path()));
@@ -1834,8 +2021,8 @@ mod tests {
     use super::*;
     use crate::library_discovery::extract_library_queries;
     use crate::{
-        BulkMetadataResult, ExternalIdHint, LibraryFileBatchReceiver, MovieMetadata,
-        MultiMetadataSearchResult, RichMetadataSearchItem,
+        BulkMetadataResult, LibraryFileBatchReceiver, MovieMetadata, MultiMetadataSearchResult,
+        RichMetadataSearchItem,
     };
     use async_trait::async_trait;
     use std::assert_matches;
@@ -3090,6 +3277,7 @@ mod tests {
             imdb_id: Some("tt1234567".into()),
             tmdb_id: None,
             tvdb_id: None,
+            other_ids: Vec::new(),
             title: Some("Glass Harbor".into()),
             year: Some(2021),
         });
@@ -3130,6 +3318,7 @@ mod tests {
             imdb_id: Some("tt1234567".into()),
             tmdb_id: None,
             tvdb_id: None,
+            other_ids: Vec::new(),
             title: Some("Glass Harbor".into()),
             year: Some(2021),
         });
@@ -3174,6 +3363,7 @@ mod tests {
             imdb_id: Some("tt1234567".into()),
             tmdb_id: None,
             tvdb_id: None,
+            other_ids: Vec::new(),
             title: Some("Glass Harbor".into()),
             year: Some(2021),
         });
@@ -3214,6 +3404,7 @@ mod tests {
             imdb_id: Some("tt1234567".into()),
             tmdb_id: None,
             tvdb_id: None,
+            other_ids: Vec::new(),
             title: Some("Glass Harbor".into()),
             year: Some(2021),
         });
@@ -3254,6 +3445,7 @@ mod tests {
             imdb_id: None,
             tmdb_id: None,
             tvdb_id: Some("2502".into()),
+            other_ids: Vec::new(),
             title: Some("The Lantern Supremacy".into()),
             year: Some(2004),
         });
@@ -3294,6 +3486,7 @@ mod tests {
             imdb_id: Some("tt12037194".into()),
             tmdb_id: None,
             tvdb_id: None,
+            other_ids: Vec::new(),
             title: Some("Feranki A Sand Kettle Saga".into()),
             year: Some(2024),
         });
@@ -3360,6 +3553,7 @@ mod tests {
             imdb_id: Some("tt0123456".into()),
             tmdb_id: Some("98765".into()),
             tvdb_id: Some("54321".into()),
+            other_ids: Vec::new(),
             title: None,
             year: None,
         });
@@ -3387,6 +3581,7 @@ mod tests {
                 imdb_id: Some("tt7654321".into()),
                 tmdb_id: Some("12345".into()),
                 tvdb_id: Some("67890".into()),
+                other_ids: Vec::new(),
                 title: None,
                 year: None,
             }),
@@ -3415,6 +3610,7 @@ mod tests {
             imdb_id: Some("tt0000001".into()),
             tmdb_id: None,
             tvdb_id: None,
+            other_ids: Vec::new(),
             title: None,
             year: None,
         });
@@ -3425,6 +3621,7 @@ mod tests {
             imdb_id: Some("tt0000002".into()),
             tmdb_id: None,
             tvdb_id: None,
+            other_ids: Vec::new(),
             title: None,
             year: None,
         });
@@ -3479,6 +3676,7 @@ mod tests {
             imdb_id: Some("tt1234567".into()),
             tmdb_id: None,
             tvdb_id: None,
+            other_ids: Vec::new(),
             title: Some("Alpha".into()),
             year: Some(2024),
         });
@@ -4366,6 +4564,269 @@ mod tests {
             .expect("id-anchored match");
         assert_eq!(selected.name, "Quiet Meridian");
         assert_eq!(selected.year, Some(2019));
+    }
+
+    /// Answers a search by the AniDB or TVDB id it carries, and resolves Trakt
+    /// id 77 to a series with TVDB id 900031.
+    #[derive(Clone, Default)]
+    struct IdLookupGateway {
+        searches: Arc<Mutex<Vec<MetadataSearchQuery>>>,
+        resolved_refs: Arc<Mutex<Vec<(String, Vec<TitleExternalRef>)>>>,
+    }
+
+    #[async_trait]
+    impl MetadataGateway for IdLookupGateway {
+        async fn search_tvdb(
+            &self,
+            _query: &str,
+            _type_hint: &str,
+            _year: Option<i32>,
+        ) -> AppResult<Vec<MetadataSearchItem>> {
+            panic!("unused in test")
+        }
+
+        async fn search_tvdb_batch(
+            &self,
+            _queries: &[MetadataSearchQuery],
+            _language: &str,
+        ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
+            panic!("unused in test")
+        }
+
+        async fn search_titles_batch(
+            &self,
+            queries: &[MetadataSearchQuery],
+            _kind: &str,
+            _language: &str,
+            _create_missing: bool,
+        ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
+            self.searches.lock().unwrap().extend_from_slice(queries);
+            Ok(queries
+                .iter()
+                .map(|query| {
+                    let name =
+                        if query.other_ids.iter().any(|id| {
+                            id.provider == ExternalIdProvider::AniDb && id.value == "4321"
+                        }) {
+                            Some("Copper Vale")
+                        } else if query.tvdb_id.as_deref() == Some("900031") {
+                            Some("Lantern Reach")
+                        } else {
+                            None
+                        };
+                    let items = name
+                        .map(|name| safe_metadata_search_item(name, 2019, "900031"))
+                        .into_iter()
+                        .collect();
+                    (query.clone(), items)
+                })
+                .collect())
+        }
+
+        async fn resolve_titles(
+            &self,
+            refs: &[TitleExternalRef],
+            kind: &str,
+            create_missing: bool,
+        ) -> AppResult<Vec<TitleResolution>> {
+            assert!(!create_missing);
+            self.resolved_refs
+                .lock()
+                .unwrap()
+                .push((kind.to_string(), refs.to_vec()));
+            Ok(refs
+                .iter()
+                .enumerate()
+                .map(|(ref_index, reference)| {
+                    let resolved = reference.external_ids == [ExternalId::new("trakt", "77")];
+                    TitleResolution {
+                        ref_index,
+                        resolved,
+                        smg_id: resolved.then_some(5),
+                        kind: kind.to_string(),
+                        primary_source: "tvdb".to_string(),
+                        redirected_from: None,
+                        created: false,
+                        external_ids: if resolved {
+                            vec![
+                                ExternalId::with_kind("tmdb", "movie", "9"),
+                                ExternalId::with_kind("tvdb", "series", "900031"),
+                            ]
+                        } else {
+                            Vec::new()
+                        },
+                        reason: String::new(),
+                    }
+                })
+                .collect())
+        }
+
+        async fn search_tvdb_rich(
+            &self,
+            _query: &str,
+            _type_hint: &str,
+            _limit: i32,
+            _language: &str,
+            _year: Option<i32>,
+        ) -> AppResult<Vec<RichMetadataSearchItem>> {
+            panic!("unused in test")
+        }
+
+        async fn search_tvdb_multi(
+            &self,
+            _query: &str,
+            _limit: i32,
+            _language: &str,
+        ) -> AppResult<MultiMetadataSearchResult> {
+            panic!("unused in test")
+        }
+
+        async fn get_movie(&self, _tvdb_id: i64, _language: &str) -> AppResult<MovieMetadata> {
+            panic!("unused in test")
+        }
+
+        async fn get_metadata_bulk(
+            &self,
+            _movie_tvdb_ids: &[i64],
+            _series_tvdb_ids: &[i64],
+            _language: &str,
+        ) -> AppResult<BulkMetadataResult> {
+            panic!("unused in test")
+        }
+    }
+
+    async fn series_folder_candidate(
+        name: &str,
+        nfo: Option<&str>,
+    ) -> PreparedSeriesLibraryScanCandidate {
+        let tempdir = tempfile::tempdir().expect("tempdir");
+        let folder = tempdir.path().join(name);
+        std::fs::create_dir_all(&folder).expect("create series dir");
+        if let Some(nfo) = nfo {
+            std::fs::write(folder.join("tvshow.nfo"), nfo).expect("write nfo");
+        }
+        prepare_series_library_scan_candidate(folder, None)
+            .await
+            .expect("prepare series candidate")
+    }
+
+    fn series_candidate_key(
+        candidate: &PreparedSeriesLibraryScanCandidate,
+    ) -> BatchMetadataSearchKey {
+        assert_eq!(candidate.search_candidates, vec![String::new()]);
+        BatchMetadataSearchKey::new(
+            METADATA_TYPE_SERIES,
+            "",
+            candidate.year_hint,
+            candidate.identity_hint.as_ref(),
+        )
+        .expect("search key")
+    }
+
+    #[tokio::test]
+    async fn series_folder_id_tags_match_by_id_through_the_gateway() {
+        let gateway = IdLookupGateway::default();
+        let anidb = series_folder_candidate("Copper Vale [anidb-4321]", None).await;
+        let trakt = series_folder_candidate("Lantern Reach [trakt-77]", None).await;
+        let unknown = series_folder_candidate("Hollow Pier [kitsu-88]", None).await;
+
+        let results = execute_batch_metadata_searches(
+            Arc::new(gateway.clone()),
+            [&anidb, &trakt, &unknown]
+                .map(series_candidate_key)
+                .to_vec(),
+            "eng",
+            None,
+        )
+        .await
+        .expect("batch search");
+
+        let name_of = |candidate| {
+            select_series_metadata_from_batch_results(candidate, &results)
+                .expect("selection")
+                .map(|item| item.name)
+        };
+        assert_eq!(name_of(&anidb).as_deref(), Some("Copper Vale"));
+        assert_eq!(name_of(&trakt).as_deref(), Some("Lantern Reach"));
+        assert_eq!(name_of(&unknown), None);
+
+        // Ids the search does not take are resolved in one request, and an
+        // unresolved one is never searched for by its text.
+        let resolved_refs = gateway.resolved_refs.lock().unwrap().clone();
+        assert_eq!(resolved_refs.len(), 1);
+        assert_eq!(resolved_refs[0].0, METADATA_TYPE_SERIES);
+        assert_eq!(resolved_refs[0].1.len(), 2);
+        let searches = gateway.searches.lock().unwrap().clone();
+        assert_eq!(searches.len(), 2);
+        assert!(searches.iter().all(|query| query.query.is_empty()));
+        assert_eq!(
+            searches[0].other_ids,
+            vec![ExternalIdHint {
+                provider: ExternalIdProvider::AniDb,
+                value: "4321".to_string(),
+            }]
+        );
+        assert_eq!(searches[1].tvdb_id.as_deref(), Some("900031"));
+        assert!(searches[1].other_ids.is_empty());
+
+        assert_eq!(
+            unknown
+                .identity_hint
+                .as_ref()
+                .and_then(external_id_hint_label)
+                .as_deref(),
+            Some("kitsu-88")
+        );
+    }
+
+    #[tokio::test]
+    async fn searchable_id_tags_ask_the_resolver_for_nothing() {
+        let gateway = IdLookupGateway::default();
+        let candidate = series_folder_candidate("Copper Vale [anidb-4321] [trakt-77]", None).await;
+        execute_batch_metadata_searches(
+            Arc::new(gateway.clone()),
+            vec![series_candidate_key(&candidate)],
+            "eng",
+            None,
+        )
+        .await
+        .expect("batch search");
+
+        assert!(gateway.resolved_refs.lock().unwrap().is_empty());
+        assert_eq!(gateway.searches.lock().unwrap()[0].other_ids.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_folder_id_tag_beats_a_sidecar_that_names_only_a_title() {
+        let title_only = "<tvshow><title>Copper Vale</title></tvshow>";
+        let tagged = series_folder_candidate("Copper Vale [anidb-4321]", Some(title_only)).await;
+        assert!(series_candidate_key(&tagged).has_external_id());
+
+        let with_id = "<tvshow><title>Copper Vale</title><tvdbid>900031</tvdbid></tvshow>";
+        let sidecar = series_folder_candidate("Copper Vale [anidb-4321]", Some(with_id)).await;
+        let hint = sidecar.identity_hint.expect("identity hint");
+        assert_eq!(hint.source, MetadataIdentitySource::Nfo);
+        assert_eq!(hint.tvdb_id.as_deref(), Some("900031"));
+    }
+
+    #[tokio::test]
+    async fn an_unsupported_id_tag_leaves_a_clean_title_search() {
+        let candidate = series_folder_candidate("Copper Vale [tvmaze-55]", None).await;
+        assert!(
+            candidate
+                .identity_hint
+                .as_ref()
+                .is_none_or(|hint| !hint.has_external_ids())
+        );
+        assert!(!candidate.search_candidates.is_empty());
+        assert!(
+            candidate
+                .search_candidates
+                .iter()
+                .all(|query| query.eq_ignore_ascii_case("Copper Vale")),
+            "{:?}",
+            candidate.search_candidates
+        );
     }
 
     /// Regression guard for the ordinary path: with no external id there is

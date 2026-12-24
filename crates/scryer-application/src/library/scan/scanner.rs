@@ -98,6 +98,19 @@ pub struct MetadataSearchQuery {
     pub imdb_id: Option<String>,
     pub tmdb_id: Option<String>,
     pub tvdb_id: Option<String>,
+    /// Ids of the other providers the gateway's search takes: AniDB, AniList
+    /// and MyAnimeList.
+    pub other_ids: Vec<crate::ExternalIdHint>,
+}
+
+impl MetadataSearchQuery {
+    #[must_use]
+    pub fn has_external_id(&self) -> bool {
+        self.imdb_id.is_some()
+            || self.tmdb_id.is_some()
+            || self.tvdb_id.is_some()
+            || !self.other_ids.is_empty()
+    }
 }
 
 #[derive(Debug, Clone)]
