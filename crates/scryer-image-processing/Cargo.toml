@@ -28,7 +28,7 @@ required-features = ["harness"]
 # LOCAL DEVELOPMENT ONLY: a checkout beside this repository, reached from one
 # of its worktrees, to be replaced with a published revision before this is
 # merged.
-dav1fe = { path = "../../../../../dav1fe/.worktrees/avif-api", optional = true }
+dav1fe = { path = "../../../../../dav1fe/.worktrees/integration", optional = true }
 kamadak-exif = { version = "0.6", optional = true }
 png = { version = "0.18", optional = true }
 # WebP encode and decode in Rust, with no C code. Its SIMD (SSE4.1 and AVX2
