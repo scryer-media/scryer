@@ -137,11 +137,7 @@ fn decode_avif(
     if picture.width() == 0 || picture.height() == 0 {
         return Err(ImageError::DimensionsEmpty);
     }
-    let mut rgba = vec![0; picture.rgba_len()];
-    picture.write_rgba(&mut rgba, alpha)?;
-    Rgba8::from_vec(picture.width(), picture.height(), rgba)
-        .map(|pixels| (pixels, picture.is_turned()))
-        .ok_or(ImageError::DimensionsEmpty)
+    Ok((picture.to_rgba(alpha)?, picture.is_turned()))
 }
 
 /// Artwork decoded as premultiplied RGBA, the layout a tiny-skia canvas

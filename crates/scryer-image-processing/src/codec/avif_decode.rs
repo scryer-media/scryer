@@ -4,7 +4,7 @@
 
 use dav1fe::{Av1Error, DecodeError, Transform};
 
-use crate::{ImageError, ImageResult, decode_failed};
+use crate::{ImageError, ImageResult, Rgba8, decode_failed};
 
 /// How alpha lands in the output: straight, as `image` and the encoders
 /// expect, or multiplied into the colour, as tiny-skia's canvas holds it.
@@ -50,6 +50,21 @@ impl AvifStill<'_> {
     /// workers.
     pub fn write_rgba(&self, out: &mut [u8], alpha: AlphaOutput) -> ImageResult<()> {
         self.0.write_rgba(out, alpha).map_err(image_error)
+    }
+
+    /// Decode the picture into a buffer of its own, as [`Self::write_rgba`]
+    /// does. Without an alpha plane the picture is marked opaque, so
+    /// nothing has to read its pixels to find that out.
+    pub fn to_rgba(&self, alpha: AlphaOutput) -> ImageResult<Rgba8> {
+        let mut rgba = vec![0; self.rgba_len()];
+        self.write_rgba(&mut rgba, alpha)?;
+        let picture = Rgba8::from_vec(self.width(), self.height(), rgba)
+            .ok_or(ImageError::DimensionsEmpty)?;
+        Ok(if self.has_alpha() {
+            picture
+        } else {
+            picture.known_opaque()
+        })
     }
 }
 

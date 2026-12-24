@@ -694,6 +694,40 @@ fn an_avif_is_turned_by_its_container_or_else_by_its_exif() {
     }
 }
 
+/// A master decoded for drawing: one without alpha is straight RGBA and says
+/// so, a translucent one is multiplied and says it has alpha.
+#[test]
+fn a_premultiplied_master_reports_the_alpha_it_has() {
+    use scryer_image_processing::codec::avif_decode::{AlphaOutput, read_avif};
+
+    for translucent in [false, true] {
+        let source = Rgba8::from_vec(40, 60, pattern(40, 60, translucent).into_raw()).unwrap();
+        let avif = artwork_pool(1)
+            .install(|| encode_avif(source.view(), 10, 85))
+            .unwrap();
+        let still = read_avif(&avif, LIMIT).unwrap();
+        assert_eq!(still.has_alpha(), translucent);
+        let mut expected = vec![0; still.rgba_len()];
+        still
+            .write_rgba(&mut expected, AlphaOutput::Premultiplied)
+            .unwrap();
+        let any_alpha = expected
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[3] < 255);
+        assert_eq!(any_alpha, translucent);
+
+        let master = super::pixels::load_premultiplied(&avif).unwrap();
+        assert_eq!((master.width, master.height), (40, 60));
+        assert_eq!(master.has_alpha, translucent);
+        assert!(master.rgba == expected, "translucent {translucent}");
+        let straight = load_within(&avif, LIMIT).unwrap().1;
+        assert_eq!(straight.is_opaque(), !translucent);
+        assert_eq!(master.rgba == straight.as_bytes(), !translucent);
+    }
+}
+
 /// The artwork decoder reads AVIF and WebP through the image crate's
 /// codecs, and their refusals reach the application with their reason
 /// codes.
