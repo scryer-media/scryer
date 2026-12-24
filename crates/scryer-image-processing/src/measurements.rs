@@ -471,3 +471,228 @@ fn avif_encode_of_files() {
         }
     }
 }
+
+/// The least of `ITERATIONS` timed runs of `run`, after `WARMUP` untimed
+/// ones, in milliseconds; what `prepare` makes for each is not timed.
+fn least_of<I, T>(mut prepare: impl FnMut() -> I, mut run: impl FnMut(I) -> T) -> f64 {
+    let mut least = f64::INFINITY;
+    for at in 0..WARMUP + ITERATIONS {
+        let input = prepare();
+        let start = Instant::now();
+        std::hint::black_box(run(input));
+        let took = start.elapsed().as_secs_f64() * 1000.0;
+        if at >= WARMUP {
+            least = least.min(took);
+        }
+    }
+    least
+}
+
+/// A JPEG decoded to rows of `colours` that go nowhere.
+fn decode_to(
+    jpeg: &[u8],
+    colours: zune_core::colorspace::ColorSpace,
+    progressive: crate::jpeg::ProgressiveRows,
+) {
+    let options = zune_core::options::DecoderOptions::default()
+        .jpeg_set_out_colorspace(colours)
+        .set_max_width(usize::from(u16::MAX))
+        .set_max_height(usize::from(u16::MAX));
+    let mut decoder = zune_jpeg::JpegDecoder::new_with_options(
+        zune_core::bytestream::ZCursor::new(jpeg),
+        options,
+    );
+    decoder.set_refuse_truncated(true);
+    decoder.set_progressive_bands(progressive == crate::jpeg::ProgressiveRows::Banded);
+    decoder
+        .decode_rows(&mut |row| {
+            std::hint::black_box(row);
+        })
+        .unwrap();
+}
+
+/// What the encoder's conversion of an opaque RGBA picture costs, its scan
+/// for alpha included: a grey picture encoded from RGBA and from the planes
+/// it converts to, which are the same file.
+fn conversion_ms((width, height): (u32, u32)) -> (f64, f64) {
+    use dav1fe::{Cicp, EncodeOptions, InputPlane, Layout, PlanarImage, Samples};
+    let grey = [128, 128, 128, 255].repeat(width as usize * height as usize);
+    let plane = vec![128; width as usize * height as usize];
+    let planes = [InputPlane::new(Samples::U8(&plane), width as usize); 3];
+    let cicp = Cicp::new(1, 13, 6, true);
+    let options = EncodeOptions::new(10, 80);
+    let from_rgba = least_of(
+        || grey.clone(),
+        |rgba| dav1fe::encode_rgba8(rgba, width, height, &options).unwrap(),
+    );
+    let from_planes = least_of(
+        || (),
+        |()| {
+            let image = PlanarImage::new(width, height, Layout::I444, 8, cicp, &planes);
+            dav1fe::encode_planes(&image, &options).unwrap()
+        },
+    );
+    (from_rgba, from_planes)
+}
+
+/// Title artwork stage by stage: every JPEG in the subfolders `posters` and
+/// `backdrops` of the folder `SCRYER_MEASURE_JPEGS` names, through the calls
+/// the title image path makes for its variants, on an artwork pool of one
+/// thread. Each figure is the least of its runs. Peak heaps count what the
+/// stage's own inputs hold, except the JPEG's bytes, listed beside them.
+#[test]
+#[ignore = "timing run, not a check"]
+fn title_artwork_stages() {
+    use crate::artwork::{encode_avif_owned, scaled_height};
+    use crate::jpeg::{ProgressiveRows, decode_jpeg_rows, jpeg_dimensions, resize_jpeg_rows};
+    use crate::{Kernel, Lanes, OpaqueResize};
+    use zune_core::colorspace::ColorSpace;
+
+    let pools = [pool(1), pool(4)];
+    let ms = |from: Instant| from.elapsed().as_secs_f64() * 1000.0;
+    for (within, widths, speed, quality) in [
+        ("posters", &[250, 70][..], 4, 85),
+        ("backdrops", &[1280][..], 7, 80),
+    ] {
+        for (name, jpeg) in files("SCRYER_MEASURE_JPEGS", within) {
+            let source = jpeg_dimensions(&jpeg, u64::MAX).unwrap();
+            let sizes: Vec<(u32, u32)> = widths
+                .iter()
+                .map(|&width| (width, scaled_height(source.0, source.1, width)))
+                .collect();
+            println!(
+                "{within} {name}: {}x{}, {} bytes, to {sizes:?}",
+                source.0,
+                source.1,
+                jpeg.len()
+            );
+            let new_resize = |sizes: &[(u32, u32)]| {
+                OpaqueResize::new(Kernel::dispatched(), Lanes::Rgb, source, sizes).unwrap()
+            };
+
+            for progressive in [ProgressiveRows::WholePlanes, ProgressiveRows::Banded] {
+                let whole = || {
+                    jpeg_dimensions(&jpeg, u64::MAX).unwrap();
+                    resize_jpeg_rows(&jpeg, u64::MAX, progressive, false, &sizes)
+                        .unwrap()
+                        .into_iter()
+                        .map(|variant| encode_avif_owned(variant, speed, quality).unwrap())
+                        .collect::<Vec<_>>()
+                };
+                for pool in &pools {
+                    let least = pool.install(|| least_of(|| (), |()| whole()));
+                    let (_, peak) = counting::peak_every_thread(|| pool.install(whole));
+                    println!(
+                        "  {progressive:?} whole path, {} threads: {least:.2} ms, {}",
+                        pool.current_num_threads(),
+                        mib(peak)
+                    );
+                }
+                pools[0].install(|| {
+                    // Dimensions, decode, resize, then each encode.
+                    let mut stages = vec![f64::INFINITY; 3 + sizes.len()];
+                    for at in 0..WARMUP + ITERATIONS {
+                        let mut took = Vec::with_capacity(stages.len());
+                        let start = Instant::now();
+                        jpeg_dimensions(&jpeg, u64::MAX).unwrap();
+                        took.push(ms(start));
+                        let start = Instant::now();
+                        let mut resize = new_resize(&sizes);
+                        let mut resizing = start.elapsed();
+                        decode_jpeg_rows(&jpeg, u64::MAX, progressive, |row| {
+                            let start = Instant::now();
+                            let pushed = resize.push(row);
+                            resizing += start.elapsed();
+                            pushed
+                        })
+                        .unwrap();
+                        let finishing = Instant::now();
+                        let resized = resize.finish().unwrap();
+                        resizing += finishing.elapsed();
+                        let resizing = resizing.as_secs_f64() * 1000.0;
+                        took.extend([ms(start) - resizing, resizing]);
+                        for variant in resized {
+                            let start = Instant::now();
+                            std::hint::black_box(
+                                encode_avif_owned(variant, speed, quality).unwrap(),
+                            );
+                            took.push(ms(start));
+                        }
+                        if at >= WARMUP {
+                            for (least, took) in stages.iter_mut().zip(took) {
+                                *least = least.min(took);
+                            }
+                        }
+                    }
+                    println!(
+                        "  {progressive:?} dimensions, decode, resize, encodes: {stages:.2?} ms"
+                    );
+                    for colours in [ColorSpace::RGB, ColorSpace::YCbCr, ColorSpace::Luma] {
+                        let least = least_of(|| (), |()| decode_to(&jpeg, colours, progressive));
+                        let (_, peak) = counting::peak(|| decode_to(&jpeg, colours, progressive));
+                        println!(
+                            "  {progressive:?} decode alone to {colours:?}: {least:.2} ms, {}",
+                            mib(peak)
+                        );
+                    }
+                    let (_, peak) = counting::peak(|| {
+                        resize_jpeg_rows(&jpeg, u64::MAX, progressive, false, &sizes).unwrap()
+                    });
+                    println!("  {progressive:?} decode into resize: {}", mib(peak));
+                });
+            }
+
+            pools[0].install(|| {
+                let mut rgb = Vec::new();
+                decode_jpeg_rows(&jpeg, u64::MAX, ProgressiveRows::WholePlanes, |row| {
+                    rgb.extend_from_slice(row);
+                    Ok(())
+                })
+                .unwrap();
+                let resize = |sizes: &[(u32, u32)]| {
+                    let mut resize = new_resize(sizes);
+                    for row in rgb.chunks_exact(source.0 as usize * 3) {
+                        resize.push(row).unwrap();
+                    }
+                    resize.finish().unwrap()
+                };
+                for only in sizes.iter().map(std::slice::from_ref).chain([&sizes[..]]) {
+                    let least = least_of(|| (), |()| resize(only));
+                    let (_, peak) = counting::peak(|| resize(only));
+                    println!("  resize alone to {only:?}: {least:.2} ms, {}", mib(peak));
+                }
+                for variant in resize(&sizes) {
+                    let size = (variant.width(), variant.height());
+                    let (avif, peak) = counting::peak_every_thread(|| {
+                        encode_avif_owned(variant.clone(), speed, quality).unwrap()
+                    });
+                    // The container alone: a tiny file with and without a
+                    // payload as long as this one's.
+                    let grey = [128, 128, 128, 255].repeat(16 * 16);
+                    let tiny = |xmp: &[u8]| {
+                        let options = dav1fe::EncodeOptions::new(10, 80).with_xmp(xmp);
+                        least_of(
+                            || (),
+                            |()| dav1fe::encode_rgba8(&grey, 16, 16, &options).unwrap(),
+                        )
+                    };
+                    println!(
+                        "  encode {size:?} s{speed} q{quality}: {} with its input, {} bytes; tiny file {:.3} ms, with that payload {:.3} ms",
+                        mib(peak),
+                        avif.len(),
+                        tiny(&[0]),
+                        tiny(&avif)
+                    );
+                }
+            });
+        }
+    }
+    pools[0].install(|| {
+        for size in [(250, 375), (70, 105), (1280, 720)] {
+            let (rgba, planes) = conversion_ms(size);
+            println!(
+                "conversion {size:?}: grey from RGBA {rgba:.3} ms, from planes {planes:.3} ms"
+            );
+        }
+    });
+}
