@@ -5,8 +5,9 @@ edition.workspace = true
 
 [features]
 # Seams for other crates' tests: a hand-moved clock, installed roots and
-# silenced paths. Only dev-dependencies turn it on.
-test-support = []
+# silenced paths, and with `smb` a share held in memory. Only
+# dev-dependencies turn it on.
+test-support = ["smb-share?/test-support"]
 # Roots served from an SMB share.
 smb = ["dep:smb-share", "dep:async-trait", "dep:if-addrs"]
 

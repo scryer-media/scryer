@@ -72,6 +72,47 @@ impl ShareFailure {
         )
     }
 
+    /// Whether a call that failed so may still have changed the share: it
+    /// was sent, or may have been, and no answer that can be trusted came
+    /// back. A failure while connecting that reads like a lost answer counts
+    /// as one: the two are not told apart here.
+    pub(crate) fn leaves_change_unsettled(&self) -> bool {
+        match self {
+            Self::TimedOut | Self::NoDriver => true,
+            Self::Waiting | Self::Unsupported(_) | Self::Path(_) => false,
+            Self::Share(error) => match error {
+                ShareError::ConnectionLost
+                | ShareError::ServerUnresponsive
+                | ShareError::Tampered
+                | ShareError::Malformed => true,
+                ShareError::Dial(_)
+                | ShareError::SignInRefused
+                | ShareError::GuestRefused
+                | ShareError::EncryptionUnavailable
+                | ShareError::AccessDenied
+                | ShareError::NotFound
+                | ShareError::AlreadyExists
+                | ShareError::NotADirectory
+                | ShareError::IsADirectory
+                | ShareError::DirectoryNotEmpty
+                | ShareError::InUse
+                | ShareError::ReadOnly
+                | ShareError::NoRoom
+                | ShareError::QuotaExceeded
+                | ShareError::NameInvalid(_)
+                | ShareError::LinksUnsupported
+                | ShareError::CopyUnsupported
+                | ShareError::DifferentShare
+                | ShareError::TooLarge { .. }
+                | ShareError::VerifyFailed(_)
+                | ShareError::ResumeRefused(_)
+                | ShareError::CheckpointUnreadable
+                | ShareError::ShareNotFound
+                | ShareError::Protocol { .. } => false,
+            },
+        }
+    }
+
     /// The kind the rest of the disk service reads. A share that cannot be
     /// reached, signed in to or found is never `NotFound`: that would say a
     /// file is missing when nothing was learned about it.

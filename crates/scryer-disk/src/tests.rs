@@ -530,6 +530,7 @@ mod link;
 mod links;
 mod mark;
 mod mounts;
+mod name;
 mod place;
 #[cfg(feature = "smb")]
 mod share;

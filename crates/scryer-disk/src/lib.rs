@@ -63,6 +63,7 @@ mod handle;
 mod hashed;
 mod links;
 mod mark;
+mod name;
 mod network;
 mod place;
 mod reading;
@@ -110,6 +111,7 @@ pub use links::{
     ResolvedLink, VolumeToken,
 };
 pub use mark::{Drift, EntryAlias, Holding, Mark, Pair, Sameness, Witness};
+pub use name::{FreeNameRename, NameRead, PathFault, PathFaultCause};
 pub use network::{
     DEFAULT_SHARE_PORT, FoundServer, NETWORK_ROOT, NetworkShare, ShareAddressRefused, ShareProblem,
 };
@@ -118,7 +120,7 @@ pub use place::{
     Method, PlaceRefusal, Placed, Placement, ReadBefore, Refused, Side, Unproven, Verify,
 };
 pub use reading::{DiskError, EntryKind, FileIdentity, PathReading, reason};
-pub(crate) use reading::{DiskVerb, is_cross_device_error};
+pub(crate) use reading::{DiskVerb, is_cross_device_error, is_occupied_error};
 pub use sample::{CONTENT_SAMPLE_BYTES, ContentSample, SampleStep, sample_reader};
 pub use stored_version::{Since, StoredVersion, restore_target_state};
 pub use volume::VolumeClass;
@@ -2830,6 +2832,11 @@ fn fixed_staging_path_for(dest: &Path) -> PathBuf {
 #[doc(hidden)]
 pub mod test_support {
     use super::*;
+
+    #[cfg(feature = "smb")]
+    pub use crate::share::ShareCall;
+    #[cfg(feature = "smb")]
+    pub use crate::share::testing::{CallRefusal, ConnectRefusal, LostAnswer, TestShare};
 
     /// An owner of its own on the real filesystem and clock, for a test that
     /// installs its own hash table or counts its own reads.

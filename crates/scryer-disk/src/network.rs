@@ -13,7 +13,7 @@ use std::fmt;
 use std::hint::black_box;
 use std::io;
 use std::net::IpAddr;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
 use super::Disk;
@@ -338,6 +338,55 @@ impl Disk {
                 .mounted_roots()
                 .iter()
                 .any(|root| super::volume::path_is_under_configured_root(path, root))
+    }
+
+    /// The folder of the mounted share `path` lies on, or `None` when it lies
+    /// on none. Read from the mounts alone.
+    pub fn network_share_root_of(&self, path: &Path) -> Option<PathBuf> {
+        if !path.starts_with(NETWORK_ROOT) {
+            return None;
+        }
+        let mut roots = self.mounted_roots();
+        roots.retain(|root| {
+            root.starts_with(NETWORK_ROOT)
+                && super::volume::path_is_under_configured_root(path, root)
+        });
+        roots.into_iter().max_by_key(|root| root.as_os_str().len())
+    }
+
+    /// Whether both paths lie on one mounted share, so that a rename or a
+    /// hard link can join them; `false` for paths on two shares, and for any
+    /// path on none. One server reached under two names is two shares here.
+    /// Read from the mounts alone.
+    pub fn on_same_network_share(&self, one: &Path, other: &Path) -> bool {
+        self.network_share_root_of(one)
+            .is_some_and(|root| self.network_share_root_of(other) == Some(root))
+    }
+
+    /// Whether `path`, which was found to name nothing, names something on a
+    /// share that is not mounted, so that nothing is known of the file. A
+    /// real folder can stand where shares appear, and what is missing from
+    /// one is missing: only where the share's own folder is absent too is the
+    /// share the reason. One probe of the local disk, and only for a path
+    /// where shares appear that no mounted share holds.
+    pub(crate) fn share_is_not_mounted(&self, path: &Path) -> bool {
+        let Ok(below) = path.strip_prefix(NETWORK_ROOT) else {
+            return false;
+        };
+        let mut parts = below.components();
+        let (Some(Component::Normal(server)), Some(Component::Normal(share))) =
+            (parts.next(), parts.next())
+        else {
+            return false;
+        };
+        if self.is_on_network_share(path) {
+            return false;
+        }
+        let root = Path::new(NETWORK_ROOT).join(server).join(share);
+        root == path
+            || self
+                .call("lstat", || self.inner.backend.lstat(&root))
+                .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
     }
 
     /// Connect to the share once, on a connection of its own, and read its

@@ -15,7 +15,10 @@ use std::time::{Duration, Instant};
 use smb_share::{Share, ShareError};
 
 use super::ShareTimings;
+use super::calls::ShareCall;
 use super::failure::ShareFailure;
+#[cfg(any(test, feature = "test-support"))]
+use super::testing::Script;
 
 /// Opens a connection to the share. Called again after each one is lost.
 pub trait Connect: Send + Sync + 'static {
@@ -64,6 +67,9 @@ pub(crate) struct Link {
     timings: ShareTimings,
     state: tokio::sync::Mutex<State>,
     now: fn() -> Instant,
+    /// What a test has this share do, and its count of the calls made.
+    #[cfg(any(test, feature = "test-support"))]
+    script: Option<Arc<Script>>,
 }
 
 #[derive(Default)]
@@ -86,6 +92,8 @@ impl Link {
             timings,
             state: tokio::sync::Mutex::default(),
             now: Instant::now,
+            #[cfg(any(test, feature = "test-support"))]
+            script: None,
         }
     }
 
@@ -93,6 +101,10 @@ impl Link {
     /// caller connects; the rest wait for its answer.
     async fn share(&self) -> Result<(u64, Share), ShareFailure> {
         let mut state = self.state.lock().await;
+        #[cfg(any(test, feature = "test-support"))]
+        if self.script.as_ref().is_some_and(|script| script.cut()) {
+            state.share = None;
+        }
         if let Some((which, share)) = &state.share {
             return Ok((*which, share.clone_handle()));
         }
@@ -132,16 +144,61 @@ impl Link {
         }
     }
 
-    async fn once<T, F>(&self, call: impl FnOnce(Share) -> F) -> Result<T, ShareFailure>
+    /// `call`, as the share answers it; a test's share counts it first, and
+    /// may answer in its place.
+    fn answered<T, C>(
+        &self,
+        what: ShareCall,
+        call: C,
+    ) -> impl Future<Output = Result<T, ShareError>> + use<T, C>
+    where
+        C: Future<Output = Result<T, ShareError>>,
+    {
+        #[cfg(any(test, feature = "test-support"))]
+        let script = self.script.clone();
+        #[cfg(not(any(test, feature = "test-support")))]
+        let _ = what;
+        async move {
+            #[cfg(any(test, feature = "test-support"))]
+            if let Some(script) = script {
+                return script.answer(what, call).await;
+            }
+            call.await
+        }
+    }
+
+    /// The file numbers the share gave with a file; a test's share can be
+    /// one that gives none.
+    pub(super) fn numbers(
+        &self,
+        given: Option<smb_share::FileIdentity>,
+    ) -> Option<smb_share::FileIdentity> {
+        #[cfg(any(test, feature = "test-support"))]
+        if self
+            .script
+            .as_ref()
+            .is_some_and(|script| script.unnumbered())
+        {
+            return None;
+        }
+        given
+    }
+
+    async fn once<T, F>(
+        &self,
+        what: ShareCall,
+        call: impl FnOnce(Share) -> F,
+    ) -> Result<T, ShareFailure>
     where
         F: Future<Output = Result<T, ShareError>>,
     {
         let (which, share) = self.share().await?;
-        let failure = match tokio::time::timeout(self.timings.call, call(share)).await {
-            Ok(Ok(answer)) => return Ok(answer),
-            Ok(Err(error)) => ShareFailure::Share(error),
-            Err(_) => ShareFailure::TimedOut,
-        };
+        let failure =
+            match tokio::time::timeout(self.timings.call, self.answered(what, call(share))).await {
+                Ok(Ok(answer)) => return Ok(answer),
+                Ok(Err(error)) => ShareFailure::Share(error),
+                Err(_) => ShareFailure::TimedOut,
+            };
         if failure.lost_connection() {
             self.lost(which).await;
         }
@@ -157,6 +214,7 @@ impl Link {
     /// connection, when the connection it was asked on is lost.
     pub(crate) fn read<T, F>(
         self: &Arc<Self>,
+        what: ShareCall,
         call: impl Fn(Share) -> F + Send + Sync + 'static,
     ) -> io::Result<T>
     where
@@ -165,8 +223,8 @@ impl Link {
     {
         let link = Arc::clone(self);
         let answer = run(self.patience(), async move {
-            match link.once(&call).await {
-                Err(failure) if failure.lost_connection() => link.once(&call).await,
+            match link.once(what, &call).await {
+                Err(failure) if failure.lost_connection() => link.once(what, &call).await,
                 answer => answer,
             }
         });
@@ -176,6 +234,7 @@ impl Link {
     /// A call that changes the share: asked once, whatever happens to it.
     pub(crate) fn change<T, F>(
         self: &Arc<Self>,
+        what: ShareCall,
         call: impl FnOnce(Share) -> F + Send + 'static,
     ) -> io::Result<T>
     where
@@ -183,7 +242,7 @@ impl Link {
         F: Future<Output = Result<T, ShareError>> + Send,
     {
         let link = Arc::clone(self);
-        let answer = run(self.patience(), async move { link.once(call).await });
+        let answer = run(self.patience(), async move { link.once(what, call).await });
         Ok(answer??)
     }
 
@@ -191,17 +250,20 @@ impl Link {
     /// which lives and dies with the connection it was opened on.
     pub(crate) fn wait<T: Send + 'static>(
         &self,
+        what: ShareCall,
         call: impl Future<Output = Result<T, ShareError>> + Send + 'static,
     ) -> io::Result<T> {
-        Ok(self.hold(call)?.map_err(ShareFailure::Share)?)
+        Ok(self.hold(what, call)?.map_err(ShareFailure::Share)?)
     }
 
-    /// [`Self::wait`] for a call whose answer is not a share's result.
+    /// [`Self::wait`] with the share's own answer kept apart from a call
+    /// that got none.
     pub(crate) fn hold<T: Send + 'static>(
         &self,
-        call: impl Future<Output = T> + Send + 'static,
-    ) -> Result<T, ShareFailure> {
-        run(self.timings.call, call)
+        what: ShareCall,
+        call: impl Future<Output = Result<T, ShareError>> + Send + 'static,
+    ) -> Result<Result<T, ShareError>, ShareFailure> {
+        run(self.timings.call, self.answered(what, call))
     }
 }
 
@@ -219,6 +281,21 @@ fn backoff(timings: &ShareTimings, failures: u32) -> Duration {
         .finish()
         % 512;
     wait.mul_f64(1.0 - spread as f64 / 1024.0)
+}
+
+#[cfg(any(test, feature = "test-support"))]
+impl Link {
+    /// A link whose calls a test counts and answers through `script`.
+    pub(super) fn scripted(
+        connect: Arc<dyn Connect>,
+        timings: ShareTimings,
+        script: Arc<Script>,
+    ) -> Self {
+        Self {
+            script: Some(script),
+            ..Self::new(connect, timings)
+        }
+    }
 }
 
 #[cfg(test)]

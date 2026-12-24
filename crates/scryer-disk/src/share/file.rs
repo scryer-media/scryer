@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use smb_share::{Delivered, ReadHandle, SharePath, Upload, UploadOptions, Verify};
 
+use super::calls::ShareCall;
 use super::driver::Link;
 use super::failure::{ShareFailure, ShareUnsupported, unsupported};
 use crate::backend::{Extra, RawStat, SyncOutcome};
@@ -27,7 +28,7 @@ fn request_len(len: usize) -> u32 {
 
 /// Opens the file at `at`, already read as the regular file `stat`.
 pub(super) fn reading(link: &Arc<Link>, at: SharePath, stat: RawStat) -> io::Result<DiskFile> {
-    let handle = link.read(move |share| {
+    let handle = link.read(ShareCall::OpenToRead, move |share| {
         let at = at.clone();
         async move { share.open_read(&at).await }
     })?;
@@ -61,8 +62,9 @@ impl Reading {
     fn fetch(&self, offset: u64, len: usize) -> io::Result<Vec<u8>> {
         let handle = Arc::clone(&self.handle);
         let len = request_len(len);
-        self.link
-            .wait(async move { handle.read_at(offset, len).await })
+        self.link.wait(ShareCall::ReadBytes, async move {
+            handle.read_at(offset, len).await
+        })
     }
 }
 
@@ -155,7 +157,9 @@ pub(super) fn writing(link: &Arc<Link>, at: SharePath, replace: Replace) -> io::
         modified: None,
         replace: replace == Replace::Allowed,
     };
-    let upload = link.change(move |share| async move { share.upload(&at, options).await })?;
+    let upload = link.change(ShareCall::StartFile, move |share| async move {
+        share.upload(&at, options).await
+    })?;
     Ok(DiskFile::of_backend(Box::new(Writing {
         link: Arc::clone(link),
         pen: Mutex::new(Pen::Open {
@@ -227,7 +231,7 @@ impl Pen {
         else {
             return self.check();
         };
-        let failure = match link.hold(step(upload)) {
+        let failure = match link.hold(ShareCall::WriteBytes, step(upload)) {
             Ok(Ok(upload)) => {
                 *self = Self::Open {
                     upload,
@@ -261,7 +265,7 @@ impl Pen {
         let Self::Open { upload, .. } = std::mem::replace(self, Self::Failed(failed)) else {
             return self.check();
         };
-        *self = match link.hold(upload.finish()) {
+        *self = match link.hold(ShareCall::FinishFile, upload.finish()) {
             Ok(Ok(delivered)) => Self::Named(delivered),
             Ok(Err(error)) => Self::Failed(ShareFailure::Share(error)),
             Err(failure) => Self::Failed(failure),
@@ -340,7 +344,7 @@ impl BackendFile for Writing {
         let pen = lock(&self.pen);
         let (len, identity) = match &*pen {
             Pen::Open { written, .. } => (*written, None),
-            Pen::Named(delivered) => (delivered.size, delivered.identity),
+            Pen::Named(delivered) => (delivered.size, self.link.numbers(delivered.identity)),
             Pen::Failed(failure) => return Err(Pen::failure(failure)),
         };
         Ok(RawStat {
