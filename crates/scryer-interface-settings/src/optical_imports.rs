@@ -72,6 +72,8 @@ impl From<OpticalImportStateValue> for OpticalImportState {
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalReaderPhase", rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum OpticalReaderPhaseValue {
+    /// The reader is opening the disc and has read none of it yet.
+    Preparing,
     /// The reader is reading the disc.
     Reading,
     /// The reader has ended, however far it read; what it read may still be
@@ -82,6 +84,7 @@ pub enum OpticalReaderPhaseValue {
 impl From<OpticalReaderPhase> for OpticalReaderPhaseValue {
     fn from(value: OpticalReaderPhase) -> Self {
         match value {
+            OpticalReaderPhase::Preparing => Self::Preparing,
             OpticalReaderPhase::Reading => Self::Reading,
             OpticalReaderPhase::Finished => Self::Finished,
         }

@@ -98,6 +98,7 @@ pub struct OpticalReadAttempts {
 }
 
 optical_codes!(OpticalReaderPhase {
+    Preparing => "preparing",
     Reading => "reading",
     Finished => "finished",
 });
@@ -929,13 +930,21 @@ pub struct OpticalReaderProgress {
 impl OpticalReaderProgress {
     /// The progress of a reader whose worker said `phase` of it. A worker
     /// from before the phase says none: its reader has finished once it read
-    /// all it said it would.
+    /// all it said it would. One that runs and has read nothing yet is still
+    /// opening the disc, which can take a minute.
     pub fn new(read_bytes: u64, total_bytes: u64, phase: Option<OpticalReaderPhase>) -> Self {
-        let phase = phase.unwrap_or(if read_bytes >= total_bytes {
+        let finished = match phase {
+            Some(OpticalReaderPhase::Finished) => true,
+            Some(OpticalReaderPhase::Preparing | OpticalReaderPhase::Reading) => false,
+            None => read_bytes >= total_bytes,
+        };
+        let phase = if finished {
             OpticalReaderPhase::Finished
+        } else if read_bytes == 0 {
+            OpticalReaderPhase::Preparing
         } else {
             OpticalReaderPhase::Reading
-        });
+        };
         Self {
             read_bytes,
             total_bytes,

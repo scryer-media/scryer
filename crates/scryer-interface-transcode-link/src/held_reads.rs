@@ -759,13 +759,13 @@ impl LinkJobs {
         let (held, of) = self.held_upload(worker_id, file.upload())?;
         let admitted = self.leases.admit_chunk(file, index, data.len() as u64)?;
         let mut locked = self.store.lock(&held, of, file.size()).await;
-        let (stored, reopened) = self
+        let (stored, reopened, bytes) = self
             .blocking(move || {
                 let stored = locked.store(&admitted, index, hash, &data);
-                let reopened = locked.reopened();
+                let (reopened, bytes) = (locked.reopened(), locked.held_bytes());
                 drop(locked);
                 drop(admitted);
-                Ok((stored, reopened))
+                Ok((stored, reopened, bytes))
             })
             .await?;
         if reopened && let Some(sink) = self.sink.get() {
@@ -783,7 +783,12 @@ impl LinkJobs {
                 warn!(job_id, worker_id, run, file = of, error = %error, "could not withdraw a file of a disc read");
             }
         }
-        stored.map(drop)
+        stored?;
+        if let Some(sink) = self.sink.get() {
+            self.tell_arriving(sink.as_ref(), worker_id, file.upload(), bytes)
+                .await;
+        }
+        Ok(())
     }
 
     /// The finish of a file sent in chunks: accept it when every chunk is

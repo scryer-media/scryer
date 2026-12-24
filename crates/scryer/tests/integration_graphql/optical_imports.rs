@@ -258,6 +258,10 @@ async fn an_optical_import_says_when_its_reader_has_finished() {
     );
     for (read, phase, expected) in [
         (None, None, json!(null)),
+        // Open, but nothing read of it yet; also as stored before the phase
+        // had a name of its own.
+        (Some(0), Some("preparing"), json!("PREPARING")),
+        (Some(0), Some("reading"), json!("PREPARING")),
         (Some(97), Some("reading"), json!("READING")),
         (Some(97), Some("finished"), json!("FINISHED")),
         // Rows without a phase go by their bytes.

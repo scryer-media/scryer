@@ -18,7 +18,7 @@ use scryer_domain::{
 };
 use tracing::{info, warn};
 
-use super::{OPTICAL_SOURCE_SYSTEM, OpticalAnswersInput, folder, refusal};
+use super::{OPTICAL_SOURCE_SYSTEM, OpticalAnswersInput, OpticalReadChoice, folder, refusal};
 #[cfg(feature = "runtime-media-analysis")]
 use crate::error_reasons::disc::DiscImportReason;
 use crate::import::workflow::disc_import::OpticalImportPayload;
@@ -245,8 +245,11 @@ impl AppUseCase {
     }
 
     /// Try again the title `disc_title_id` of the disc `id`, or every title
-    /// that ended without a file when it is `None`. Refuses with
-    /// `OPTICAL_TITLE_NOT_RETRYABLE` when there is none such.
+    /// that ended without a file when it is `None`. A title that still waits
+    /// for a read which failed or was paused is tried again by reading the
+    /// disc, as [`Self::start_optical_import`] does when nothing new is said,
+    /// with its refusals: the read is of every title that waits for it.
+    /// Refuses with `OPTICAL_TITLE_NOT_RETRYABLE` when there is none such.
     pub async fn retry_optical_titles(
         &self,
         actor: &User,
@@ -268,11 +271,23 @@ impl AppUseCase {
         let reset = imports
             .reset_disc_import_titles(&import_id, disc_title_id, Utc::now())
             .await?;
-        if reset == 0 {
+        let waits_for_read = self.waits_for_an_ended_read(&row, disc_title_id).await?;
+        if reset == 0 && !waits_for_read {
             return Err(AppError::validation_refused(
                 refusal::OpticalReason::TitleNotRetryable.code(),
                 "No chosen title ended without its file.",
             ));
+        }
+        if waits_for_read {
+            let title_id = row.title_id.as_deref().ok_or_else(not_ready)?;
+            let as_before = OpticalReadChoice {
+                mode: Some(row.copy_mode),
+                titles: Vec::new(),
+                answers: None,
+            };
+            self.start_optical_import(actor, id, title_id, None, as_before)
+                .await?;
+            return self.optical_import(actor, id).await;
         }
         self.optical_import_record_runs_again(&import_id).await?;
         self.announce_optical_import(&row.id).await;

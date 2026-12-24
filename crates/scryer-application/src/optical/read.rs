@@ -612,6 +612,31 @@ impl AppUseCase {
             .collect())
     }
 
+    /// Whether the last read of `row` ended without its files and the chosen
+    /// title `disc_title_id`, or any when it is `None`, still waits for them.
+    pub(super) async fn waits_for_an_ended_read(
+        &self,
+        row: &OpticalImport,
+        disc_title_id: Option<&str>,
+    ) -> AppResult<bool> {
+        match row.read_phase {
+            OpticalReadPhase::Failed | OpticalReadPhase::Paused => {}
+            OpticalReadPhase::None
+            | OpticalReadPhase::Navigating
+            | OpticalReadPhase::NavigationFailed
+            | OpticalReadPhase::Queued
+            | OpticalReadPhase::Reading
+            | OpticalReadPhase::HeldForDisc
+            | OpticalReadPhase::WaitingForWorker
+            | OpticalReadPhase::Ready => return Ok(false),
+        }
+        Ok(self
+            .optical_titles_to_read(row)
+            .await?
+            .iter()
+            .any(|title| disc_title_id.is_none_or(|id| id == title.disc_title_id)))
+    }
+
     /// The read of every stream file of the disc, for the titles `named`,
     /// or for those the import has chosen already when none is named.
     async fn plan_whole_disc_read(

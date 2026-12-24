@@ -469,6 +469,8 @@ mod tests {
                 OpticalReaderPhase::Finished,
             ),
             (100, Some(ReaderPhase::Reading), OpticalReaderPhase::Reading),
+            (0, Some(ReaderPhase::Reading), OpticalReaderPhase::Preparing),
+            (0, None, OpticalReaderPhase::Preparing),
             (97, None, OpticalReaderPhase::Reading),
             (100, None, OpticalReaderPhase::Finished),
             (97, Some(ReaderPhase::Unknown), OpticalReaderPhase::Reading),

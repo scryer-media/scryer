@@ -1134,7 +1134,10 @@ impl OpticalMutations {
     }
 
     /// Try again a chosen title that is held, failed or cancelled, or every
-    /// such title when `discTitleId` is omitted. Needs the import resolving
+    /// such title when `discTitleId` is omitted. While `readPhase` is `PAUSED`
+    /// or `FAILED`, a title that waits for the disc starts its read again, for
+    /// every title that waits, with what the import was started with; refused
+    /// then as `startOpticalImport` is. Needs the import resolving
     /// permission in the title's library. Refused with
     /// `OPTICAL_TITLE_NOT_RETRYABLE` when there is no such title, and with
     /// `OPTICAL_IMPORT_ENDED` for an import that ended.

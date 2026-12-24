@@ -268,8 +268,11 @@ export type OpticalReadAttempts = {
 
 export type OpticalSelectionPhase = "AWAITING" | "CONFIRMED";
 
-/** Whether the worker's reader still reads the disc of a running read. */
-export type OpticalReaderPhase = "READING" | "FINISHED";
+/**
+ * What the worker's reader does in a running read: `PREPARING` while it opens
+ * the disc and has read none of it.
+ */
+export type OpticalReaderPhase = "PREPARING" | "READING" | "FINISHED";
 
 export type OpticalReaderKind = "FREE_MKV" | "MAKE_MKV";
 

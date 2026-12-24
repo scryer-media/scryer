@@ -50,7 +50,7 @@ use scryer_application::disk::{
 use scryer_application::optical::folder::{READS_FOLDER, import_folder, optical_root};
 use scryer_application::transcoding::jobs::OpticalReadHeld;
 use scryer_transcode_link::accept::{ChunkWrite, HeldFile};
-use scryer_transcode_link::chunks::{ChunkMap, Hash, ReadId, chunk_hash, chunk_span};
+use scryer_transcode_link::chunks::{CHUNK, ChunkMap, Hash, ReadId, chunk_hash, chunk_span};
 use scryer_transcode_link::{ErrorKind, LinkError};
 use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard};
 
@@ -518,6 +518,13 @@ impl Locked {
     /// when it then failed.
     pub fn reopened(&self) -> bool {
         self.reopened
+    }
+
+    /// The bytes held of the file, as far as they are known without the
+    /// disk: after [`Self::store`], all of them.
+    pub fn held_bytes(&self) -> u64 {
+        let held = self.noted.map.as_ref().map_or(0, ChunkMap::held);
+        u64::from(held).saturating_mul(CHUNK).min(self.size)
     }
 
     /// Write the chunks noted in memory alone to the map on the disk. What
