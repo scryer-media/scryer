@@ -17530,7 +17530,32 @@ const fi: LocaleDictionary = {
   "optical.menu.restNotDrawn": "Valikon loppua ei saatu piirrettyä ajoissa.",
   "optical.menu.language": "Valikon kieli: {{language}}",
   "optical.menu.java":
-    "Tämän levyn valikko on Java-valikko, eikä sitä voi lukea. Toistojärjestys, lukujen kuvat ja leikkeet ovat yhä käytettävissä.",
+    "Tämän levyn valikko on Java-valikko, eikä tiedetä, mitä sen kohteet toistavat. Toistojärjestys, lukujen kuvat ja leikkeet ovat yhä käytettävissä.",
+  "optical.menu.javaRunning":
+    "Haetaan ja suoritetaan tämän levyn Java-valikkoa… Tämä voi kestää useita minuutteja; nimikkeitä voi valita sillä välin.",
+  "optical.menu.javaFound":
+    "Tällä levyllä on Java-valikko. Jokaisen nimikkeen kohdalla, jonka sen kohteet toistavat, näkyvät kohde ja siihen johtavat näppäimet.",
+  "optical.menu.javaPartial":
+    "Tällä levyllä on Java-valikko. Jokaisen nimikkeen kohdalla, jonka sen kohteet toistavat, näkyvät kohde ja siihen johtavat näppäimet. Koko valikkoa ei kokeiltu, joten kohteita voi puuttua.",
+  "optical.menu.javaNothing":
+    "Tämän levyn Java-valikon suoritus ei löytänyt levyltä nimikettä, jonka se toistaisi.",
+  "optical.menu.javaTooLarge":
+    "Tämän levyn Java-valikon tiedostot ovat liian suuria, jotta Scryer voisi suorittaa sen.",
+  "optical.menu.javaUnreadable":
+    "Tämän levyn Java-valikon tiedostoja ei voitu lukea levyltä.",
+  "optical.menu.javaDamaged":
+    "Tämän levyn Java-valikkoa ei voitu suorittaa: sen tarvitsema tiedosto puuttuu tai on vioittunut.",
+  "optical.menu.javaLimit":
+    "Tämän levyn Java-valikkoa ei voitu suorittaa: se tarvitsee enemmän muistia tai aikaa kuin sille annetaan.",
+  "optical.menu.javaFailed": "Tämän levyn Java-valikkoa ei voitu suorittaa.",
+  "optical.menu.keyPath": "Näppäimet: {{keys}}",
+  "optical.menu.key.up": "Ylös",
+  "optical.menu.key.down": "Alas",
+  "optical.menu.key.left": "Vasen",
+  "optical.menu.key.right": "Oikea",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "Ponnahdusvalikko",
+  "optical.menu.key.topMenu": "Päävalikko",
   "optical.menu.none": "Tällä levyllä ei ole valikkoa.",
   "optical.menu.unreadable":
     "Levyn valikkoa ei voitu lukea. Toistojärjestys, lukujen kuvat ja leikkeet ovat yhä käytettävissä.",

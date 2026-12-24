@@ -17757,7 +17757,33 @@ const pt_BR: LocaleDictionary = {
     "O restante do menu não pôde ser desenhado a tempo.",
   "optical.menu.language": "Idioma do menu: {{language}}",
   "optical.menu.java":
-    "O menu deste disco é um menu Java e não pode ser lido. A ordem de reprodução, os quadros dos capítulos e os clipes continuam disponíveis.",
+    "O menu deste disco é um menu Java, e não se sabe o que seus itens reproduzem. A ordem de reprodução, os quadros dos capítulos e os clipes continuam disponíveis.",
+  "optical.menu.javaRunning":
+    "Obtendo e executando o menu Java deste disco… Isso pode levar vários minutos; enquanto isso, é possível escolher títulos.",
+  "optical.menu.javaFound":
+    "Este disco tem um menu Java. Cada título que seus itens reproduzem mostra o item e as teclas que levam a ele.",
+  "optical.menu.javaPartial":
+    "Este disco tem um menu Java. Cada título que seus itens reproduzem mostra o item e as teclas que levam a ele. Nem todo o menu foi testado, então podem faltar itens.",
+  "optical.menu.javaNothing":
+    "A execução do menu Java deste disco não encontrou nenhum título do disco que ele reproduza.",
+  "optical.menu.javaTooLarge":
+    "Os arquivos do menu Java deste disco são grandes demais para o Scryer executá-lo.",
+  "optical.menu.javaUnreadable":
+    "Não foi possível ler do disco os arquivos do menu Java.",
+  "optical.menu.javaDamaged":
+    "Não foi possível executar o menu Java deste disco: um arquivo necessário está faltando ou danificado.",
+  "optical.menu.javaLimit":
+    "Não foi possível executar o menu Java deste disco: ele precisa de mais memória ou tempo do que recebe.",
+  "optical.menu.javaFailed":
+    "Não foi possível executar o menu Java deste disco.",
+  "optical.menu.keyPath": "Teclas: {{keys}}",
+  "optical.menu.key.up": "Para cima",
+  "optical.menu.key.down": "Para baixo",
+  "optical.menu.key.left": "Esquerda",
+  "optical.menu.key.right": "Direita",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "Menu pop-up",
+  "optical.menu.key.topMenu": "Menu principal",
   "optical.menu.none": "Este disco não tem menu.",
   "optical.menu.unreadable":
     "Não foi possível ler o menu do disco. A ordem de reprodução, os quadros dos capítulos e os clipes continuam disponíveis.",

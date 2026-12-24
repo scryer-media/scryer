@@ -1068,6 +1068,7 @@ export function OpticalImportDialog({
     // Before a read it may be fetched ahead of it.
     row?.readPhase === "NONE" ? importChanges : arrivals,
     menuTextRead,
+    importChanges,
   );
   // The disc's menu, and the text of its buttons, may say where a title is
   // split: titles listed before either was read are listed again.
@@ -1988,6 +1989,7 @@ export function OpticalImportDialog({
                         drawing={menuBeingDrawn}
                         stopped={menuStopped}
                         titles={menuTitles}
+                        listsJavaItems
                         selected={selectedTitles}
                         backgroundPath={previews.backgroundPath}
                         onPageShown={

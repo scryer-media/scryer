@@ -714,6 +714,11 @@ export const opticalDiscMenuQuery = `query OpticalDiscMenu($importId: ID!) {
     origin
     fetchingAhead
     aheadFetch
+    javaMenu {
+      state
+      failure
+      items { titleId keys texts picture { url rect { width height } } }
+    }
   }
 }`;
 

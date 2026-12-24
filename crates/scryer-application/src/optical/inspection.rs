@@ -287,6 +287,7 @@ mod tests {
                         hold_reads: false,
                         title_builds: None,
                         menu_clips: false,
+                        java_menu: false,
                         contract: OPTICAL_CONTRACT,
                         readers: vec![],
                         drives: vec![Drive {

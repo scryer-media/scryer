@@ -17909,7 +17909,32 @@ const ro: LocaleDictionary = {
   "optical.menu.restNotDrawn": "Restul meniului nu a putut fi desenat la timp.",
   "optical.menu.language": "Limba meniului: {{language}}",
   "optical.menu.java":
-    "Meniul acestui disc este un meniu Java și nu poate fi citit. Ordinea de redare, cadrele capitolelor și clipurile rămân disponibile.",
+    "Meniul acestui disc este un meniu Java și nu se știe ce redau elementele lui. Ordinea de redare, cadrele capitolelor și clipurile rămân disponibile.",
+  "optical.menu.javaRunning":
+    "Se preia și se rulează meniul Java al acestui disc… Poate dura câteva minute; între timp se pot alege titluri.",
+  "optical.menu.javaFound":
+    "Acest disc are un meniu Java. La fiecare titlu redat de elementele lui apar elementul și tastele care duc la el.",
+  "optical.menu.javaPartial":
+    "Acest disc are un meniu Java. La fiecare titlu redat de elementele lui apar elementul și tastele care duc la el. Nu a fost încercat tot meniul, așa că pot lipsi elemente.",
+  "optical.menu.javaNothing":
+    "Rularea meniului Java al acestui disc nu a găsit niciun titlu de pe disc pe care să îl redea.",
+  "optical.menu.javaTooLarge":
+    "Fișierele meniului Java al acestui disc sunt prea mari pentru ca Scryer să îl ruleze.",
+  "optical.menu.javaUnreadable":
+    "Fișierele meniului Java nu au putut fi citite de pe disc.",
+  "optical.menu.javaDamaged":
+    "Meniul Java al acestui disc nu a putut fi rulat: un fișier necesar lipsește sau este deteriorat.",
+  "optical.menu.javaLimit":
+    "Meniul Java al acestui disc nu a putut fi rulat: are nevoie de mai multă memorie sau de mai mult timp decât primește.",
+  "optical.menu.javaFailed": "Meniul Java al acestui disc nu a putut fi rulat.",
+  "optical.menu.keyPath": "Taste: {{keys}}",
+  "optical.menu.key.up": "Sus",
+  "optical.menu.key.down": "Jos",
+  "optical.menu.key.left": "Stânga",
+  "optical.menu.key.right": "Dreapta",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "Meniu pop-up",
+  "optical.menu.key.topMenu": "Meniu principal",
   "optical.menu.none": "Acest disc nu are meniu.",
   "optical.menu.unreadable":
     "Meniul discului nu a putut fi citit. Ordinea de redare, cadrele capitolelor și clipurile rămân disponibile.",

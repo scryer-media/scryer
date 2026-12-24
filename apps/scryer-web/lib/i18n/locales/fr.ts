@@ -17944,7 +17944,33 @@ const fr: LocaleDictionary = {
     "Le reste du menu n’a pas pu être dessiné à temps.",
   "optical.menu.language": "Langue du menu : {{language}}",
   "optical.menu.java":
-    "Le menu de ce disque est un menu Java et ne peut pas être lu. L'ordre de lecture, les images de chapitres et les extraits restent disponibles.",
+    "Le menu de ce disque est un menu Java et ce que lisent ses éléments n'est pas connu. L'ordre de lecture, les images de chapitres et les extraits restent disponibles.",
+  "optical.menu.javaRunning":
+    "Récupération et exécution du menu Java de ce disque… Cela peut prendre plusieurs minutes ; les titres peuvent être choisis en attendant.",
+  "optical.menu.javaFound":
+    "Ce disque a un menu Java. Chaque titre que lisent ses éléments affiche l'élément et les touches qui y mènent.",
+  "optical.menu.javaPartial":
+    "Ce disque a un menu Java. Chaque titre que lisent ses éléments affiche l'élément et les touches qui y mènent. Le menu n'a pas été entièrement essayé, des éléments peuvent donc manquer.",
+  "optical.menu.javaNothing":
+    "L'exécution du menu Java de ce disque n'a trouvé aucun titre du disque qu'il lise.",
+  "optical.menu.javaTooLarge":
+    "Les fichiers du menu Java de ce disque sont trop volumineux pour que Scryer l'exécute.",
+  "optical.menu.javaUnreadable":
+    "Les fichiers du menu Java n'ont pas pu être lus sur le disque.",
+  "optical.menu.javaDamaged":
+    "Le menu Java de ce disque n'a pas pu être exécuté : un fichier dont il a besoin est absent ou endommagé.",
+  "optical.menu.javaLimit":
+    "Le menu Java de ce disque n'a pas pu être exécuté : il lui faut plus de mémoire ou de temps qu'il n'en reçoit.",
+  "optical.menu.javaFailed":
+    "Le menu Java de ce disque n'a pas pu être exécuté.",
+  "optical.menu.keyPath": "Touches : {{keys}}",
+  "optical.menu.key.up": "Haut",
+  "optical.menu.key.down": "Bas",
+  "optical.menu.key.left": "Gauche",
+  "optical.menu.key.right": "Droite",
+  "optical.menu.key.enter": "Entrée",
+  "optical.menu.key.popup": "Menu contextuel",
+  "optical.menu.key.topMenu": "Menu principal",
   "optical.menu.none": "Ce disque n'a pas de menu.",
   "optical.menu.unreadable":
     "Le menu du disque n'a pas pu être lu. L'ordre de lecture, les images de chapitres et les extraits restent disponibles.",

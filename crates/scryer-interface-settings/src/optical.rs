@@ -801,6 +801,7 @@ impl OpticalQueries {
     /// fetched from an inspected disc ahead of its read; `origin` tells
     /// which one is shown. Before that, a Java menu or none is
     /// known from the navigation files and anything else is `NOT_READY`.
+    /// A Java menu has no pages; `javaMenu` lists what running it found.
     /// Once the import is for a series, a button to a chapter leads to the
     /// run of chapters `opticalDiscTitles` lists for the episode that holds
     /// it, and a button to the whole title to all of its runs. Before that

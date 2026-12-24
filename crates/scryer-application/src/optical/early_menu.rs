@@ -8,6 +8,11 @@
 //! arrived file, and removed by that name once the read's own files drew the
 //! menu.
 //!
+//! A disc whose menu is a Java program has nothing to draw. Its worker sends
+//! the menu's own files in the same frame, and the menu is run from them
+//! ([`super::menu_java`]) once the drive is free again. Only what the run
+//! found is kept, not the files.
+//!
 //! A fetch holds the drive, so everything else that wants the drive stops it
 //! first ([`MenuFetches::stop_on`]): a read is never kept waiting past the
 //! worker letting go of the drive. How a fetch ended is kept on the import
@@ -57,7 +62,19 @@ pub fn faulted_fetch(reason: &MenuClipsReason) -> OpticalMenuFetch {
         MenuClipsFault::NoMenu => OpticalMenuFetch::NoMenu,
         MenuClipsFault::DriveBusy => OpticalMenuFetch::DriveBusy,
         MenuClipsFault::HelperFailed => OpticalMenuFetch::HelperFailed,
+        MenuClipsFault::JavaTooLarge => OpticalMenuFetch::JavaTooLarge,
+        MenuClipsFault::JavaUnreadable => OpticalMenuFetch::JavaUnreadable,
     }
+}
+
+/// What a worker brought of a disc's menu.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FetchedMenu {
+    /// One verified frame of [`scryer_transcode_link::menu_clips`].
+    pub frame: Vec<u8>,
+    /// Why the files of the disc's Java menu are not in it, when it has such
+    /// a menu and they are not.
+    pub java_left_out: Option<OpticalMenuFetch>,
 }
 
 /// How a fetch ended whose request of the drive failed before the worker
@@ -91,7 +108,7 @@ struct Fetch {
 pub struct MenuFetches(Mutex<HashMap<String, Fetch>>);
 
 impl MenuFetches {
-    /// Whether the menu of the import `id` is being fetched or drawn.
+    /// Whether the menu of the import `id` is being fetched, drawn or run.
     pub fn runs(&self, id: &str) -> bool {
         lock(&self.0).contains_key(id)
     }
@@ -296,6 +313,7 @@ mod fetching {
     use crate::optical::menu::{
         self, MENU_DRAW_DEADLINE, OpticalMenuOrigin, OpticalMenuStatus, reading,
     };
+    use crate::optical::menu_java::walking::{Walk, keep_walked_blocking, walk_frame_blocking};
     use crate::optical::titles::{ArrivingRead, StreamsHere};
     use crate::optical::{NAVIGATION_DEADLINE, navigation_job_id};
     use scryer_domain::{OpticalDiscType, OpticalImport, OpticalImportState, OpticalReadPhase};
@@ -307,6 +325,14 @@ mod fetching {
         /// The process stops, the import ended, or the disc has no menu
         /// Scryer draws: there is nothing to tell.
         Untold,
+    }
+
+    /// A menu's files, by what is done with them.
+    enum Brought {
+        /// The clips its pages are drawn from.
+        Pages(Vec<u8>),
+        /// The files of a Java menu, which is run.
+        Java(FetchedMenu),
     }
 
     impl AppUseCase {
@@ -358,18 +384,21 @@ mod fetching {
             // Whatever comes now leaves the drive alone.
             running.drive_free.cancel();
             match fetched {
-                Ok(frame) => self.draw_fetched_menu(&row.id, frame).await,
+                Ok(Brought::Pages(frame)) => self.draw_fetched_menu(&row.id, frame).await,
+                Ok(Brought::Java(menu)) => {
+                    self.run_fetched_menu(&row.id, menu, running, stop).await
+                }
                 Err(ended) => ended,
             }
         }
 
-        /// The clips' frame. Dropping the future has the worker let the
+        /// The menu's files. Dropping the future has the worker let the
         /// drive go.
         async fn ask_for_menu(
             &self,
             row: &OpticalImport,
             generation: u64,
-        ) -> Result<Vec<u8>, Ended> {
+        ) -> Result<Brought, Ended> {
             let known = |outcome| Err(Ended::Known(outcome));
             match row.disc_type {
                 Some(OpticalDiscType::BluRay | OpticalDiscType::Uhd | OpticalDiscType::Dvd) => {}
@@ -389,10 +418,10 @@ mod fetching {
                 .into_iter()
                 .find(|worker| worker.worker_id == row.worker_id)
                 .and_then(|worker| worker.optical)
-                .is_some_and(|optical| optical.menu_clips);
-            if !offered {
+                .filter(|optical| optical.menu_clips);
+            let Some(offered) = offered else {
                 return known(OpticalMenuFetch::NotSupported);
-            }
+            };
             let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
                 return known(OpticalMenuFetch::Failed);
             };
@@ -410,13 +439,23 @@ mod fetching {
                     .flatten()
             })
             .await;
-            match status {
-                Ok(Some(OpticalMenuStatus::Java | OpticalMenuStatus::None)) => {
+            let is_java = match status {
+                Ok(Some(OpticalMenuStatus::None)) => return Err(Ended::Untold),
+                // An older worker brings nothing of such a menu.
+                Ok(Some(OpticalMenuStatus::Java)) if !offered.java_menu => {
                     return Err(Ended::Untold);
                 }
-                Ok(_) => {}
+                Ok(Some(OpticalMenuStatus::Java)) => true,
+                Ok(
+                    Some(
+                        OpticalMenuStatus::Available
+                        | OpticalMenuStatus::Unreadable
+                        | OpticalMenuStatus::NotReady,
+                    )
+                    | None,
+                ) => false,
                 Err(_) => return known(OpticalMenuFetch::Failed),
-            }
+            };
             // The inspection's own pass may not have let the drive go yet.
             if !self
                 .drive_ready_after_read(&row.worker_id, &row.drive_id, generation)
@@ -453,7 +492,86 @@ mod fetching {
                     *fingerprint.as_bytes(),
                 )
                 .await
+                .map(|menu| {
+                    if is_java {
+                        Brought::Java(menu)
+                    } else {
+                        Brought::Pages(menu.frame)
+                    }
+                })
                 .map_err(Ended::Known)
+        }
+
+        /// Run the Java menu whose files came and keep what that found. The
+        /// run takes minutes, so it holds no lock but its own: one menu runs
+        /// at a time in the process, and one that waits holds its files.
+        /// Nothing is kept of a run the end of the import or of the process
+        /// stopped.
+        async fn run_fetched_menu(
+            &self,
+            id: &str,
+            fetched: FetchedMenu,
+            running: &Running,
+            stop: &CancellationToken,
+        ) -> Ended {
+            let FetchedMenu {
+                frame,
+                java_left_out,
+            } = fetched;
+            if let Some(outcome) = java_left_out {
+                return Ended::Known(outcome);
+            }
+            let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
+                return Ended::Known(OpticalMenuFetch::Failed);
+            };
+            let previews = self.runtime.imports.optical_previews.clone();
+            let walking = tokio::select! {
+                biased;
+                () = stop.cancelled() => return Ended::Untold,
+                () = running.cancel.cancelled() => return Ended::Untold,
+                walking = previews.walking.clone().lock_owned() => walking,
+            };
+            let (held, root, import) = (previews.clone(), scratch.clone(), id.to_owned());
+            let (stopped, cancelled) = (stop.clone(), running.cancel.clone());
+            let walked = tokio::task::spawn_blocking(move || {
+                let walked = walk_frame_blocking(&held, &root, &import, frame, &|| {
+                    stopped.is_cancelled() || cancelled.is_cancelled()
+                });
+                drop(walking);
+                walked
+            })
+            .await;
+            let walked = match walked {
+                Ok(Ok(Walk::Done(walked))) => walked,
+                Ok(Ok(Walk::KnownAlready)) => return Ended::Known(OpticalMenuFetch::Fetched),
+                Ok(Ok(Walk::Stopped)) => return Ended::Untold,
+                Ok(Err(reason)) => {
+                    tracing::warn!(
+                        optical_import_id = id,
+                        reason = reason.code(),
+                        "a Java menu fetched ahead of its disc's read was not run"
+                    );
+                    return Ended::Known(OpticalMenuFetch::Undrawable);
+                }
+                Err(_) => return Ended::Known(OpticalMenuFetch::Failed),
+            };
+            let folder_lock = previews.folders.lock(id).await;
+            match self.optical_import_under_lock(id).await {
+                Ok(row) if menu::is_ended(row.state) => return Ended::Untold,
+                Ok(_) => {}
+                Err(_) => return Ended::Known(OpticalMenuFetch::Failed),
+            }
+            let import = id.to_owned();
+            let kept = tokio::task::spawn_blocking(move || {
+                let kept = keep_walked_blocking(&previews, &scratch, &import, walked);
+                drop(folder_lock);
+                kept
+            })
+            .await;
+            Ended::Known(match kept {
+                Ok(Ok(())) => OpticalMenuFetch::Fetched,
+                Ok(Err(_)) | Err(_) => OpticalMenuFetch::Failed,
+            })
         }
 
         /// Keep the clips and draw the menu from them, under the import's

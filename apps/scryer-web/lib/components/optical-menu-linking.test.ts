@@ -349,3 +349,61 @@ test("a button painted into its page is shown by that part of the background", (
   const [cut] = shown(() => "/background.png");
   assert.match(cut ?? "", /aspect-ratio:1000 \/ 40/);
 });
+
+/** A Java menu that was run: one item with a picture, one with its text. */
+const javaMenu: DiscMenu = {
+  status: "JAVA",
+  pages: [],
+  javaMenu: {
+    state: "COMPLETE",
+    failure: null,
+    items: [
+      {
+        titleId: "t1",
+        keys: ["DOWN", "DOWN", "ENTER"],
+        texts: ["Not said beside a picture"],
+        picture: {
+          url: "/api/v1/optical/item.png",
+          rect: { width: 300, height: 40 },
+        },
+      },
+      { titleId: "t2", keys: ["ENTER"], texts: ["Second part"], picture: null },
+      { titleId: null, keys: ["UP"], texts: ["Nowhere"], picture: null },
+    ],
+  },
+};
+
+test("a Java menu's item is shown beside the title it plays", () => {
+  const html = renderMapping([], { menu: javaMenu });
+  assert.equal(html.match(/aria-label="Menu button for Title t1"/g)?.length, 1);
+  assert.ok(html.includes('aria-label="Keys: Down ×2, Enter"'));
+  assert.ok(html.includes("Second part"));
+  assert.ok(!html.includes("Menu button for Title t2"));
+  assert.ok(!html.includes("Menu button for Title t3"));
+  assert.ok(!html.includes("Nowhere"));
+  assert.ok(!html.includes("Not said beside a picture"));
+  assert.ok(html.includes(t("optical.menu.javaFound")));
+});
+
+test("a form without title rows lists a Java menu's items in the panel", () => {
+  const listed = renderPanel({
+    menu: javaMenu,
+    listsJavaItems: true,
+    selected: new Set(["t2"]),
+  });
+  assert.match(
+    listed,
+    /aria-pressed="false"[^>]*>(?:(?!<\/button>).)*Title t1/,
+  );
+  assert.match(listed, /aria-pressed="true"[^>]*>(?:(?!<\/button>).)*Title t2/);
+  assert.ok(!listed.includes("Title t3"));
+  assert.ok(!renderPanel({ menu: javaMenu }).includes("aria-pressed"));
+});
+
+test("the panel says when a Java menu is being run", () => {
+  const html = renderPanel({
+    menu: { status: "JAVA", pages: [], fetchingAhead: true },
+  });
+  assert.match(html, /role="status"/);
+  assert.ok(html.includes("running this disc"));
+});

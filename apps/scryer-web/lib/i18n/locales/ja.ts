@@ -17574,7 +17574,33 @@ const ja: LocaleDictionary = {
   "optical.menu.restNotDrawn": "メニューの残りは時間内に描画できませんでした。",
   "optical.menu.language": "メニューの言語: {{language}}",
   "optical.menu.java":
-    "このディスクのメニューは Java メニューのため読み取れません。再生順、チャプターのフレーム、クリップは引き続き利用できます。",
+    "このディスクのメニューは Java メニューで、各項目が何を再生するかは不明です。再生順、チャプターのフレーム、クリップは引き続き利用できます。",
+  "optical.menu.javaRunning":
+    "このディスクの Java メニューを取得して実行しています… 数分かかることがあります。その間もタイトルを選択できます。",
+  "optical.menu.javaFound":
+    "このディスクには Java メニューがあります。メニュー項目が再生する各タイトルに、その項目と、そこに到達するキーを表示します。",
+  "optical.menu.javaPartial":
+    "このディスクには Java メニューがあります。メニュー項目が再生する各タイトルに、その項目と、そこに到達するキーを表示します。メニュー全体は試されていないため、足りない項目があるかもしれません。",
+  "optical.menu.javaNothing":
+    "このディスクの Java メニューを実行しましたが、再生されるディスクのタイトルは見つかりませんでした。",
+  "optical.menu.javaTooLarge":
+    "このディスクの Java メニューのファイルが大きすぎるため、Scryer では実行できません。",
+  "optical.menu.javaUnreadable":
+    "このディスクの Java メニューのファイルをディスクから読み取れませんでした。",
+  "optical.menu.javaDamaged":
+    "このディスクの Java メニューを実行できませんでした。必要なファイルがないか、壊れています。",
+  "optical.menu.javaLimit":
+    "このディスクの Java メニューを実行できませんでした。割り当てを超えるメモリまたは時間が必要です。",
+  "optical.menu.javaFailed":
+    "このディスクの Java メニューを実行できませんでした。",
+  "optical.menu.keyPath": "キー: {{keys}}",
+  "optical.menu.key.up": "上",
+  "optical.menu.key.down": "下",
+  "optical.menu.key.left": "左",
+  "optical.menu.key.right": "右",
+  "optical.menu.key.enter": "決定",
+  "optical.menu.key.popup": "ポップアップメニュー",
+  "optical.menu.key.topMenu": "トップメニュー",
   "optical.menu.none": "このディスクにはメニューがありません。",
   "optical.menu.unreadable":
     "ディスクのメニューを読み取れませんでした。再生順、チャプターのフレーム、クリップは引き続き利用できます。",

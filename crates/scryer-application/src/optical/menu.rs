@@ -20,6 +20,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+use super::menu_java::{OpticalJavaMenu, java_picture_file_name};
 use super::menu_painted::OpticalPaintedWords;
 use super::menu_targets::ResolvedMenuTarget;
 use super::previews::OpticalPreviews;
@@ -45,7 +46,8 @@ pub const MENU_CACHE_BYTES: u64 = 256 << 20;
 pub enum OpticalMenuStatus {
     /// The menu was read; its pages are listed.
     Available,
-    /// The disc runs a Java menu, which Scryer does not read.
+    /// The disc runs a Java menu: it has no pages here, and what running it
+    /// found is in [`OpticalDiscMenu::java`].
     Java,
     /// The disc has no menu.
     None,
@@ -287,6 +289,10 @@ pub struct OpticalDiscMenu {
     /// again is drawn again only when it differs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_hash: Option<String>,
+    /// What running the disc's Java menu found; `None` while it has not been
+    /// run, and on every other disc.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub java: Option<OpticalJavaMenu>,
 }
 
 impl OpticalDiscMenu {
@@ -300,6 +306,7 @@ impl OpticalDiscMenu {
             text: None,
             origin: None,
             read_hash: None,
+            java: None,
         }
     }
 
@@ -320,6 +327,13 @@ impl OpticalDiscMenu {
                     .chain(page.buttons.iter().flat_map(|button| &button.pictures))
             })
             .map(|picture| picture_file_name(picture.page, picture.button, picture.state))
+            .chain(
+                self.java
+                    .iter()
+                    .flat_map(|java| &java.items)
+                    .filter(|item| item.picture.is_some())
+                    .map(|item| java_picture_file_name(item.playlist)),
+            )
             .collect()
     }
 
@@ -713,7 +727,12 @@ pub(super) mod reading {
                     draw_pages(&menus, &menu.pages, disc, &mut stale, deadline)?
                         .unwrap_or_else(|| OpticalDiscMenu::of(OpticalMenuStatus::Unreadable))
                 }
-                DiscMenuStatus::Java => OpticalDiscMenu::of(OpticalMenuStatus::Java),
+                // What running it found stays: that does not depend on how
+                // much of the disc was here, nor on the language.
+                DiscMenuStatus::Java => OpticalDiscMenu {
+                    java: before.as_ref().and_then(|before| before.java.clone()),
+                    ..OpticalDiscMenu::of(OpticalMenuStatus::Java)
+                },
                 DiscMenuStatus::None => OpticalDiscMenu::of(OpticalMenuStatus::None),
                 _ => OpticalDiscMenu::of(OpticalMenuStatus::Unreadable),
             },
@@ -917,6 +936,7 @@ pub(super) mod reading {
             text: None,
             origin: None,
             read_hash: None,
+            java: None,
         }))
     }
 }
@@ -1090,6 +1110,26 @@ impl AppUseCase {
         let (id, previews) = (row.id, self.runtime.imports.optical_previews.clone());
         tokio::task::spawn_blocking(move || {
             menu_picture_blocking(&previews, &scratch, &id, page, button, state)
+        })
+        .await
+        .map_err(|_| picture_not_found())?
+        .map_err(menu_refusal)
+    }
+
+    /// The PNG of the item of the import's Java menu that plays the playlist
+    /// `playlist`, for a caller who may see the import. Refused with
+    /// `OPTICAL_MENU_PICTURE_NOT_FOUND` for a playlist without one.
+    pub async fn optical_java_menu_picture(
+        &self,
+        actor: &User,
+        import_id: &str,
+        playlist: u32,
+    ) -> AppResult<Vec<u8>> {
+        let row = self.optical_import(actor, import_id).await?;
+        let scratch = self.optical_menu_scratch()?;
+        let (id, previews) = (row.id, self.runtime.imports.optical_previews.clone());
+        tokio::task::spawn_blocking(move || {
+            super::menu_java::java_picture_blocking(&previews, &scratch, &id, playlist)
         })
         .await
         .map_err(|_| picture_not_found())?

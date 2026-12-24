@@ -29010,13 +29010,20 @@ type OpticalDiscMenu {
 	origin: OpticalMenuOrigin
 	"""
 	Whether the menu is being fetched from the disc ahead of its read
-	now.
+	now, or run from what was fetched.
 	"""
 	fetchingAhead: Boolean!
 	"""
 	How the last fetch ahead of the read ended. Null when none ended.
 	"""
 	aheadFetch: OpticalMenuFetch
+	"""
+	For `JAVA`, what running the menu found. It is run once its files
+	were fetched ahead of the read, for some minutes, while
+	`fetchingAhead` is true. Null before it ended, and when the files
+	were not fetched.
+	"""
+	javaMenu: OpticalJavaMenu
 }
 
 """
@@ -29774,6 +29781,149 @@ enum OpticalImportTitleState {
 }
 
 """
+What running a disc's Java menu found. It names and assigns nothing.
+"""
+type OpticalJavaMenu {
+	"""
+	How the run ended.
+	"""
+	state: OpticalJavaMenuState!
+	"""
+	For `PARTIAL`, why it stopped early.
+	"""
+	stopReason: OpticalJavaMenuStop
+	"""
+	For `FAILED`, why the menu could not be run.
+	"""
+	failure: OpticalJavaMenuFault
+	"""
+	Its items by playlist, one for each playlist, at most 512.
+	"""
+	items: [OpticalJavaMenuItem!]!
+}
+
+"""
+Why a disc's Java menu could not be run.
+"""
+enum OpticalJavaMenuFault {
+	"""
+	The disc lacks a file the menu needs.
+	"""
+	FILE_MISSING
+	"""
+	A file of it could not be read.
+	"""
+	FILE_UNREADABLE
+	"""
+	A file of it is damaged.
+	"""
+	FILE_MALFORMED
+	"""
+	Its program is damaged.
+	"""
+	CODE_MALFORMED
+	"""
+	Its program does something Scryer does not run.
+	"""
+	CODE_UNSUPPORTED
+	"""
+	It needs more memory or time than one run is given.
+	"""
+	LIMIT_REACHED
+	"""
+	The disc names no Java program as its menu.
+	"""
+	NO_JAVA_TITLE
+	"""
+	Its program ended by itself before it showed anything.
+	"""
+	PROGRAM_ENDED
+	"""
+	It failed for no named reason.
+	"""
+	FAILED
+}
+
+"""
+The item of a Java menu that plays one playlist, by the fewest keys.
+"""
+type OpticalJavaMenuItem {
+	"""
+	The playlist it plays.
+	"""
+	playlist: Int!
+	"""
+	The disc title that is this playlist, as `opticalDiscTitles` names
+	it. Null when the disc lists none.
+	"""
+	titleId: String
+	"""
+	The keys that reach and choose it, from the menu's start.
+	"""
+	keys: [OpticalRemoteKey!]!
+	"""
+	The item as the menu highlights it. Null when the menu draws it
+	without an image or does not set it apart.
+	"""
+	picture: OpticalJavaMenuPicture
+	"""
+	What the item says, where the menu draws it as text.
+	"""
+	texts: [String!]!
+}
+
+"""
+The picture of one item of a Java menu.
+"""
+type OpticalJavaMenuPicture {
+	"""
+	Where it is on the menu's screen.
+	"""
+	rect: OpticalMenuRect!
+	"""
+	Where it is served, from the server's root: a same-origin route that
+	needs the caller's session in the `Authorization` header.
+	"""
+	url: String!
+}
+
+"""
+How running a disc's Java menu ended.
+"""
+enum OpticalJavaMenuState {
+	"""
+	Every screen was tried.
+	"""
+	COMPLETE
+	"""
+	It stopped early, as `stopReason` says; what it found is listed.
+	"""
+	PARTIAL
+	"""
+	The menu could not be run; `failure` says why.
+	"""
+	FAILED
+}
+
+"""
+Why running a disc's Java menu stopped before every screen was tried.
+"""
+enum OpticalJavaMenuStop {
+	"""
+	Its screens lie too many keys apart.
+	"""
+	DEPTH
+	"""
+	It has too many screens.
+	"""
+	SCREENS
+	"""
+	It took more steps than one menu is given.
+	"""
+	INSTRUCTIONS
+}
+
+"""
 One of the operator's own disc key files: never its bytes.
 """
 type OpticalKeyFile {
@@ -29957,6 +30107,14 @@ enum OpticalMenuFetch {
 	"""
 	UNDRAWABLE
 	"""
+	The files of the disc's Java menu are larger than Scryer takes.
+	"""
+	JAVA_TOO_LARGE
+	"""
+	The files of the disc's Java menu could not be read.
+	"""
+	JAVA_UNREADABLE
+	"""
 	It failed for no named reason.
 	"""
 	FAILED
@@ -30121,7 +30279,8 @@ enum OpticalMenuStatus {
 	"""
 	AVAILABLE
 	"""
-	The disc runs a Java menu, which Scryer does not read.
+	The disc's menu is a Java program: it has no pages, and what running
+	it found is in `javaMenu`.
 	"""
 	JAVA
 	"""
@@ -30897,6 +31056,40 @@ type OpticalReaderTried {
 	stay below it.
 	"""
 	totalBytes: Long
+}
+
+"""
+A key of the remote control a disc's menu is used with.
+"""
+enum OpticalRemoteKey {
+	"""
+	The up arrow.
+	"""
+	UP
+	"""
+	The down arrow.
+	"""
+	DOWN
+	"""
+	The left arrow.
+	"""
+	LEFT
+	"""
+	The right arrow.
+	"""
+	RIGHT
+	"""
+	Enter, which chooses what is highlighted.
+	"""
+	ENTER
+	"""
+	The popup menu key.
+	"""
+	POPUP
+	"""
+	The top menu key.
+	"""
+	TOP_MENU
 }
 
 """
@@ -37015,6 +37208,7 @@ type QueryRoot {
 	fetched from an inspected disc ahead of its read; `origin` tells
 	which one is shown. Before that, a Java menu or none is
 	known from the navigation files and anything else is `NOT_READY`.
+	A Java menu has no pages; `javaMenu` lists what running it found.
 	Once the import is for a series, a button to a chapter leads to the
 	run of chapters `opticalDiscTitles` lists for the episode that holds
 	it, and a button to the whole title to all of its runs. Before that

@@ -184,6 +184,12 @@ which Scryer decides when the read starts (`discPlace` on
      several titles in a row; do not choose it beside the titles it plays.
      Once the import is for a series, a button to a chapter leads to the run
      of chapters that holds it; before that, to the title and the `chapter`.
+     When `status` is `JAVA` there are no pages: `javaMenu` lists the items
+     Scryer found by running the menu, each with the `titleId` it plays, the
+     `keys` that reach it and the `texts` it is drawn with. It is null while
+     `fetchingAhead` is true, which can take several minutes. `PARTIAL` means
+     items may be missing, `FAILED` gives its reason in `failure`. An item
+     names no episode: ask the operator, who sees its picture in the web UI.
    - Find the library title: `FindTitle.graphql`. The read uses the
      quality profile the title resolves to: its own `qualityProfileId`, or
      the one it inherits from its library, facet or the global setting. For a series, `OpticalTitleEpisodes.graphql`
@@ -339,8 +345,10 @@ which Scryer decides when the read starts (`discPlace` on
    and its library, a disc's menu is fetched right after the inspection,
    before any read: `fetchingAhead` is true while that runs and `aheadFetch`
    says how it ended (`NO_REGISTRATION`, `LIBRARY_MISSING`, `SCRAMBLED` when
-   MakeMKV could not decrypt the menu early, and so on). It never fails the
-   read, and the menu is drawn from the read when the early fetch fails. `origin` says what the menu was drawn
+   MakeMKV could not decrypt the menu early, `JAVA_TOO_LARGE` or
+   `JAVA_UNREADABLE` when the files of a Java menu could not be brought, and
+   so on). It never fails the read, and the menu is drawn from the read when
+   the early fetch fails. `origin` says what the menu was drawn
    from: `LIBRARY_FETCH`, `PARTIAL_READ` or `FULL_READ`. Ask again after the
    read: buttons can change if the whole disc differs from the early files.
    `RequestOpticalPreview.graphql` asks a worker for `chapterFrames` or

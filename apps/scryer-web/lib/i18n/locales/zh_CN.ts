@@ -15790,7 +15790,30 @@ const zh_CN: LocaleDictionary = {
   "optical.menu.restNotDrawn": "菜单的其余部分未能及时绘制。",
   "optical.menu.language": "菜单语言：{{language}}",
   "optical.menu.java":
-    "此光盘的菜单是 Java 菜单，无法读取。播放顺序、章节画面和片段仍然可用。",
+    "此光盘的菜单是 Java 菜单，无法得知其菜单项播放什么。播放顺序、章节画面和片段仍然可用。",
+  "optical.menu.javaRunning":
+    "正在获取并运行此光盘的 Java 菜单… 这可能需要几分钟；期间可以选择标题。",
+  "optical.menu.javaFound":
+    "此光盘有 Java 菜单。菜单项所播放的每个标题旁会显示该菜单项以及到达它的按键。",
+  "optical.menu.javaPartial":
+    "此光盘有 Java 菜单。菜单项所播放的每个标题旁会显示该菜单项以及到达它的按键。并未尝试整个菜单，因此可能缺少一些菜单项。",
+  "optical.menu.javaNothing":
+    "运行此光盘的 Java 菜单后，未找到它所播放的光盘标题。",
+  "optical.menu.javaTooLarge": "此光盘的 Java 菜单文件过大，Scryer 无法运行。",
+  "optical.menu.javaUnreadable": "无法从光盘读取其 Java 菜单的文件。",
+  "optical.menu.javaDamaged":
+    "无法运行此光盘的 Java 菜单：所需的文件缺失或已损坏。",
+  "optical.menu.javaLimit":
+    "无法运行此光盘的 Java 菜单：它需要的内存或时间超出限额。",
+  "optical.menu.javaFailed": "无法运行此光盘的 Java 菜单。",
+  "optical.menu.keyPath": "按键：{{keys}}",
+  "optical.menu.key.up": "上",
+  "optical.menu.key.down": "下",
+  "optical.menu.key.left": "左",
+  "optical.menu.key.right": "右",
+  "optical.menu.key.enter": "确认",
+  "optical.menu.key.popup": "弹出菜单",
+  "optical.menu.key.topMenu": "主菜单",
   "optical.menu.none": "此光盘没有菜单。",
   "optical.menu.unreadable":
     "无法读取光盘菜单。播放顺序、章节画面和片段仍然可用。",

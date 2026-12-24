@@ -18,6 +18,8 @@ fn every_fault_a_worker_names_is_told_apart() {
         MenuClipsFault::NoMenu,
         MenuClipsFault::DriveBusy,
         MenuClipsFault::HelperFailed,
+        MenuClipsFault::JavaTooLarge,
+        MenuClipsFault::JavaUnreadable,
     ];
     let outcomes: HashSet<&str> = faults
         .into_iter()
@@ -58,6 +60,7 @@ pub(in crate::optical) mod with_the_reader {
         DVD_MENU, EPISODE_CLIP, MENU_CLIP, add_dvd_menu, dvd_menu, dvd_menu_disc, dvd_menu_of,
         java_files, menu_clip, menu_disc,
     };
+    use crate::optical::menu_java::OpticalJavaMenuState;
     use crate::optical::test_harness::{Harness, IMPORT_ID, piece, read_job, stranger};
     use crate::transcoding::jobs::{TranscodeJob, TranscodePiece};
     use crate::transcoding::workers::TranscodeWorkerConnections;
@@ -70,7 +73,8 @@ pub(in crate::optical) mod with_the_reader {
     /// `answer` once `gate` has a permit.
     struct MenuLink {
         menu_clips: bool,
-        answer: Result<Vec<u8>, OpticalMenuFetch>,
+        java_menu: bool,
+        answer: Result<FetchedMenu, OpticalMenuFetch>,
         gate: Semaphore,
         /// One permit per request the worker was given.
         asked: Semaphore,
@@ -100,6 +104,7 @@ pub(in crate::optical) mod with_the_reader {
                 off: false,
                 optical: Some(Optical {
                     menu_clips: self.menu_clips,
+                    java_menu: self.java_menu,
                     resume_reads: false,
                     hold_reads: false,
                     title_builds: None,
@@ -123,7 +128,7 @@ pub(in crate::optical) mod with_the_reader {
             drive_id: &str,
             generation: u64,
             fingerprint: [u8; 32],
-        ) -> Result<Vec<u8>, OpticalMenuFetch> {
+        ) -> Result<FetchedMenu, OpticalMenuFetch> {
             assert_eq!((worker_id, drive_id, generation), ("worker", "drive", 7));
             assert_eq!(fingerprint, [0xab; 32]);
             let mut ask = Ask(self, false);
@@ -156,9 +161,46 @@ pub(in crate::optical) mod with_the_reader {
         menu_clips: bool,
         answer: Result<Vec<u8>, OpticalMenuFetch>,
     ) -> Fixture {
+        let answer = answer.map(|frame| FetchedMenu {
+            frame,
+            java_left_out: None,
+        });
+        fixture_of(files, menu_clips, false, answer)
+    }
+
+    /// An inspected disc of `files` and a worker that sends Java menus too.
+    pub(in crate::optical) fn java_fixture(
+        files: &[(&'static str, Vec<u8>)],
+        answer: FetchedMenu,
+    ) -> Fixture {
+        fixture_of(files, true, true, Ok(answer))
+    }
+
+    /// The frame a worker sends for the Java menu of a disc of `files`, its
+    /// paths in upper case.
+    pub(in crate::optical) fn java_frame(files: &[(&'static str, Vec<u8>)]) -> FetchedMenu {
+        let mut sent: Vec<(String, u64, Vec<u8>)> = files
+            .iter()
+            .map(|(path, bytes)| (path.to_ascii_uppercase(), bytes.len() as u64, bytes.clone()))
+            .filter(|(path, ..)| scryer_transcode_link::menu_clips::is_java_menu_file(path))
+            .collect();
+        sent.sort();
+        FetchedMenu {
+            frame: scryer_transcode_link::menu_clips::encode(&sent).unwrap(),
+            java_left_out: None,
+        }
+    }
+
+    fn fixture_of(
+        files: &[(&'static str, Vec<u8>)],
+        menu_clips: bool,
+        java_menu: bool,
+        answer: Result<FetchedMenu, OpticalMenuFetch>,
+    ) -> Fixture {
         let mut harness = Harness::new(OpticalReadPhase::None);
         let link = Arc::new(MenuLink {
             menu_clips,
+            java_menu,
             answer,
             gate: Semaphore::new(0),
             asked: Semaphore::new(0),
@@ -236,12 +278,12 @@ pub(in crate::optical) mod with_the_reader {
             app.optical_menu_fetch(admin, IMPORT_ID).await.unwrap()
         }
 
-        async fn menu(&self) -> OpticalDiscMenu {
+        pub(in crate::optical) async fn menu(&self) -> OpticalDiscMenu {
             let Harness { app, admin, .. } = &self.harness;
             app.optical_disc_menu(admin, IMPORT_ID).await.unwrap()
         }
 
-        fn folder(&self) -> std::path::PathBuf {
+        pub(in crate::optical) fn folder(&self) -> std::path::PathBuf {
             folder::import_folder(self.harness.scratch(), IMPORT_ID).unwrap()
         }
 
@@ -286,7 +328,7 @@ pub(in crate::optical) mod with_the_reader {
         }
 
         /// The read ended with the disc `files`.
-        fn read_ends(&self, files: &[(&'static str, Vec<u8>)]) {
+        pub(in crate::optical) fn read_ends(&self, files: &[(&'static str, Vec<u8>)]) {
             for (path, bytes) in files {
                 put(&self.folder().join(TREE_FOLDER), path, bytes);
             }
@@ -596,6 +638,76 @@ pub(in crate::optical) mod with_the_reader {
         for f in [f, java] {
             assert_eq!(f.link.requests.load(Ordering::SeqCst), 0);
         }
+    }
+
+    /// A worker that sends Java menus is asked for one. A disc whose program
+    /// is missing keeps that as why nothing was found; nothing of the files
+    /// is kept.
+    #[tokio::test]
+    async fn a_java_menu_is_run_from_the_files_its_worker_sent() {
+        let f = java_fixture(&java_files(), java_frame(&java_files()));
+        f.fetch().await;
+        assert_eq!(f.told().await, (false, Some(OpticalMenuFetch::Fetched)));
+        let menu = f.menu().await;
+        assert_eq!(menu.status, OpticalMenuStatus::Java);
+        assert_eq!(menu.origin, Some(OpticalMenuOrigin::LibraryFetch));
+        let java = menu.java.unwrap();
+        assert!(matches!(java.state, OpticalJavaMenuState::Failed(_)));
+        assert!(java.items.is_empty());
+        assert!(!f.clips().exists());
+    }
+
+    #[tokio::test]
+    async fn why_java_menu_files_did_not_come_is_kept() {
+        for outcome in [
+            OpticalMenuFetch::JavaTooLarge,
+            OpticalMenuFetch::JavaUnreadable,
+        ] {
+            let answer = FetchedMenu {
+                frame: frame(8),
+                java_left_out: Some(outcome),
+            };
+            let f = java_fixture(&java_files(), answer);
+            f.fetch().await;
+            assert_eq!(f.told().await, (false, Some(outcome)));
+            let menu = f.menu().await;
+            assert_eq!((menu.status, menu.java), (OpticalMenuStatus::Java, None));
+        }
+    }
+
+    #[tokio::test]
+    async fn java_menu_files_of_another_disc_are_not_run() {
+        let mut other = java_files();
+        other[0].1.push(0);
+        let f = java_fixture(&java_files(), java_frame(&other));
+        f.fetch().await;
+        assert_eq!(f.told().await, (false, Some(OpticalMenuFetch::Undrawable)));
+        assert_eq!(f.menu().await.java, None);
+    }
+
+    /// A menu that waits for another to be run holds neither the drive nor
+    /// the import's folder, and ends with its import.
+    #[tokio::test]
+    async fn a_java_menu_waiting_to_be_run_ends_with_its_import() {
+        let f = java_fixture(&java_files(), java_frame(&java_files()));
+        let previews = f.harness.previews();
+        let another = previews.walking.clone().lock_owned().await;
+        f.start();
+        f.asked().await;
+        f.link.gate.add_permits(1);
+        let fetches = &f.harness.app.runtime.imports.optical_menu_fetches;
+        while lock(&fetches.0)
+            .values()
+            .any(|fetch| !fetch.drive_free.is_cancelled())
+        {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(f.menu().await.java, None);
+        fetches.cancel(IMPORT_ID);
+        f.ended().await;
+        drop(another);
+        assert_eq!(f.told().await, (false, None));
+        assert_eq!(f.menu().await.java, None);
     }
 
     #[tokio::test]

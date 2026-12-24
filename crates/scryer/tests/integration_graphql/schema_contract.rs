@@ -2324,10 +2324,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A title's trailers and where it can be watched add TitleTrailerPayload,
     // TitleTrailerSiteValue, TitleTrailerKindValue, TitleWatchProviderPayload
     // and TitleWatchAccessValue, and a discovery title's collection adds
-    // DiscoveryCollectionMembersInput: 1537.
+    // DiscoveryCollectionMembersInput: 1537. What a disc's Java menu plays
+    // adds three objects and four enums (listed with the counts below): 1544.
     assert_eq!(
         public_types.len(),
-        1537,
+        1544,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2549,7 +2550,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TitleTrailerPayload and TitleWatchProviderPayload: 789->791.
     assert!(public_type_names.contains(&"TitleTrailerPayload"));
     assert!(public_type_names.contains(&"TitleWatchProviderPayload"));
-    assert_eq!(kind_count("OBJECT"), 791);
+    // OpticalJavaMenu, OpticalJavaMenuItem and OpticalJavaMenuPicture:
+    // 791->794.
+    assert!(public_type_names.contains(&"OpticalJavaMenu"));
+    assert_eq!(kind_count("OBJECT"), 794);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2756,7 +2760,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"RuleDisabledReasonValue"));
     // TitleTrailerSiteValue, TitleTrailerKindValue and TitleWatchAccessValue:
     // 390->393.
-    assert_eq!(kind_count("ENUM"), 393);
+    // OpticalJavaMenuState, OpticalJavaMenuStop, OpticalJavaMenuFault and
+    // OpticalRemoteKey: 393->397.
+    assert!(public_type_names.contains(&"OpticalRemoteKey"));
+    assert_eq!(kind_count("ENUM"), 397);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

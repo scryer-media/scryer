@@ -489,6 +489,10 @@ pub struct OpticalPreviews {
     /// Held while a menu is drawn, under its import's folder lock, so the
     /// memory a page takes is held once in the process.
     pub(crate) drawing: std::sync::Arc<tokio::sync::Mutex<()>>,
+    /// Held while a disc's Java menu is run, which takes minutes and up to a
+    /// gigabyte: one runs at a time in the process, under no folder lock.
+    #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+    pub(crate) walking: std::sync::Arc<tokio::sync::Mutex<()>>,
     /// Set once the previews an earlier process left are restored; no
     /// preview is asked for before.
     restored: std::sync::atomic::AtomicBool,

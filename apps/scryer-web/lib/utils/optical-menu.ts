@@ -97,7 +97,43 @@ export type DiscMenuFetch =
   | "HELPER_FAILED"
   | "DRIVE_NEEDED"
   | "UNDRAWABLE"
+  | "JAVA_TOO_LARGE"
+  | "JAVA_UNREADABLE"
   | "FAILED";
+
+/** A key of the remote control a disc's menu is used with. */
+export type RemoteKey =
+  "UP" | "DOWN" | "LEFT" | "RIGHT" | "ENTER" | "POPUP" | "TOP_MENU";
+
+/** Why a disc's Java menu could not be run. */
+export type JavaMenuFault =
+  | "FILE_MISSING"
+  | "FILE_UNREADABLE"
+  | "FILE_MALFORMED"
+  | "CODE_MALFORMED"
+  | "CODE_UNSUPPORTED"
+  | "LIMIT_REACHED"
+  | "NO_JAVA_TITLE"
+  | "PROGRAM_ENDED"
+  | "FAILED";
+
+/** An item of a Java menu that plays one playlist, by the fewest keys. */
+export type JavaMenuItem = {
+  /** Null when the disc lists no title for what it plays. */
+  titleId: string | null;
+  keys: readonly RemoteKey[];
+  /** What it says, where the menu draws it as text. */
+  texts: readonly string[];
+  /** The item as the menu highlights it; null when there is no image. */
+  picture: { url: string; rect: Pick<MenuRect, "width" | "height"> } | null;
+};
+
+/** What running a disc's Java menu found. */
+export type JavaMenu = {
+  state: "COMPLETE" | "PARTIAL" | "FAILED";
+  failure: JavaMenuFault | null;
+  items: readonly JavaMenuItem[];
+};
 
 export type DiscMenu = {
   status: DiscMenuStatus;
@@ -110,6 +146,8 @@ export type DiscMenu = {
   fetchingAhead?: boolean;
   /** Null when no such fetch ended. */
   aheadFetch?: DiscMenuFetch | null;
+  /** For a Java menu, what running it found; null before it was run. */
+  javaMenu?: JavaMenu | null;
 };
 
 /** What a form without a menu yet says of when it comes. */
@@ -127,16 +165,88 @@ export function menuWaitKey(
   }
 }
 
+/** What a form says of a disc's Java menu, which has no pages to show. */
+export function javaMenuKey(
+  menu: Pick<DiscMenu, "fetchingAhead" | "aheadFetch" | "javaMenu">,
+): string {
+  const found = menu.javaMenu;
+  if (!found) {
+    if (menu.fetchingAhead) return "optical.menu.javaRunning";
+    switch (menu.aheadFetch) {
+      case "JAVA_TOO_LARGE":
+        return "optical.menu.javaTooLarge";
+      case "JAVA_UNREADABLE":
+        return "optical.menu.javaUnreadable";
+      default:
+        return "optical.menu.java";
+    }
+  }
+  if (found.state === "FAILED") return javaFaultKey(found.failure);
+  if (javaMenuItems(menu).size === 0) return "optical.menu.javaNothing";
+  return found.state === "PARTIAL"
+    ? "optical.menu.javaPartial"
+    : "optical.menu.javaFound";
+}
+
+function javaFaultKey(fault: JavaMenuFault | null): string {
+  switch (fault) {
+    case "FILE_MISSING":
+    case "FILE_UNREADABLE":
+    case "FILE_MALFORMED":
+    case "CODE_MALFORMED":
+    case "NO_JAVA_TITLE":
+      return "optical.menu.javaDamaged";
+    case "LIMIT_REACHED":
+      return "optical.menu.javaLimit";
+    case "CODE_UNSUPPORTED":
+    case "PROGRAM_ENDED":
+    case "FAILED":
+    case null:
+      return "optical.menu.javaFailed";
+    default:
+      // A reason this build does not know.
+      return "optical.menu.javaFailed";
+  }
+}
+
+/** The item of a disc's Java menu that plays each disc title, by title id. */
+export function javaMenuItems(
+  menu: Pick<DiscMenu, "javaMenu"> | null,
+): ReadonlyMap<string, JavaMenuItem> {
+  const found = new Map<string, JavaMenuItem>();
+  for (const item of menu?.javaMenu?.items ?? []) {
+    if (item.titleId !== null && !found.has(item.titleId)) {
+      found.set(item.titleId, item);
+    }
+  }
+  return found;
+}
+
+/** A key path with each run of one key as one step. */
+export function keySteps(
+  keys: readonly RemoteKey[],
+): readonly { key: RemoteKey; times: number }[] {
+  const steps: { key: RemoteKey; times: number }[] = [];
+  for (const key of keys) {
+    const last = steps.at(-1);
+    if (last?.key === key) last.times += 1;
+    else steps.push({ key, times: 1 });
+  }
+  return steps;
+}
+
 /**
  * Whether the menu can still change before the read ends: it is not here,
- * or it was fetched ahead and the read's own files draw it again.
+ * it is being fetched or run now, or it was fetched ahead and the read's own
+ * files draw it again.
  */
 export function menuMayChange(
-  menu: Pick<DiscMenu, "status" | "origin"> | null,
+  menu: Pick<DiscMenu, "status" | "origin" | "fetchingAhead"> | null,
 ): boolean {
   return (
     menu === null ||
     menu.status === "NOT_READY" ||
+    menu.fetchingAhead === true ||
     menu.origin === "LIBRARY_FETCH"
   );
 }

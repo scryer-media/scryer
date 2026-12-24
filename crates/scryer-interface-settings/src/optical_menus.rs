@@ -4,11 +4,13 @@
 
 use async_graphql::{Enum, InputObject, OneofObject, SimpleObject};
 use scryer_application::optical::{
-    OpticalDiscMenu, OpticalMenuButton, OpticalMenuButtonRef, OpticalMenuButtonState,
-    OpticalMenuFetch, OpticalMenuOrigin, OpticalMenuPage, OpticalMenuPicture, OpticalMenuRect,
-    OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind, OpticalMenuTitleButtons,
-    OpticalPreview, OpticalPreviewAvailability, OpticalPreviewRequest, OpticalPreviewState,
-    OpticalTitlePreviewAvailability, ResolvedMenuTarget,
+    OpticalDiscMenu, OpticalJavaMenu, OpticalJavaMenuFault, OpticalJavaMenuItem,
+    OpticalJavaMenuState, OpticalJavaMenuStop, OpticalMenuButton, OpticalMenuButtonRef,
+    OpticalMenuButtonState, OpticalMenuFetch, OpticalMenuOrigin, OpticalMenuPage,
+    OpticalMenuPicture, OpticalMenuRect, OpticalMenuStatus, OpticalMenuTarget,
+    OpticalMenuTargetKind, OpticalMenuTitleButtons, OpticalPreview, OpticalPreviewAvailability,
+    OpticalPreviewRequest, OpticalPreviewState, OpticalRemoteKey, OpticalTitlePreviewAvailability,
+    ResolvedMenuTarget,
 };
 use scryer_interface_media::types::Long;
 
@@ -39,6 +41,11 @@ pub fn optical_menu_picture_path(
         }
         None => format!("{OPTICAL_IMPORTS_PATH}/{import_id}/menu/{page}/{state}"),
     }
+}
+
+/// The route of the picture of the Java menu's item that plays `playlist`.
+pub fn optical_java_menu_picture_path(import_id: &str, playlist: u32) -> String {
+    format!("{OPTICAL_IMPORTS_PATH}/{import_id}/menu/java/{playlist}")
 }
 
 /// Whether a title of an import's disc can be previewed, and why not.
@@ -105,7 +112,8 @@ pub fn optical_preview_file_path(import_id: &str, number: u32, index: u32) -> St
 pub enum OpticalMenuStatusValue {
     /// The menu was read; its pages are listed.
     Available,
-    /// The disc runs a Java menu, which Scryer does not read.
+    /// The disc's menu is a Java program: it has no pages, and what running
+    /// it found is in `javaMenu`.
     Java,
     /// The disc has no menu.
     None,
@@ -530,6 +538,10 @@ pub enum OpticalMenuFetchValue {
     DriveNeeded,
     /// The clips came, but no menu could be drawn from them.
     Undrawable,
+    /// The files of the disc's Java menu are larger than Scryer takes.
+    JavaTooLarge,
+    /// The files of the disc's Java menu could not be read.
+    JavaUnreadable,
     /// It failed for no named reason.
     Failed,
 }
@@ -553,7 +565,204 @@ impl From<OpticalMenuFetch> for OpticalMenuFetchValue {
             OpticalMenuFetch::HelperFailed => Self::HelperFailed,
             OpticalMenuFetch::DriveNeeded => Self::DriveNeeded,
             OpticalMenuFetch::Undrawable => Self::Undrawable,
+            OpticalMenuFetch::JavaTooLarge => Self::JavaTooLarge,
+            OpticalMenuFetch::JavaUnreadable => Self::JavaUnreadable,
             OpticalMenuFetch::Failed => Self::Failed,
+        }
+    }
+}
+
+/// A key of the remote control a disc's menu is used with.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalRemoteKey")]
+pub enum OpticalRemoteKeyValue {
+    /// The up arrow.
+    Up,
+    /// The down arrow.
+    Down,
+    /// The left arrow.
+    Left,
+    /// The right arrow.
+    Right,
+    /// Enter, which chooses what is highlighted.
+    Enter,
+    /// The popup menu key.
+    Popup,
+    /// The top menu key.
+    TopMenu,
+}
+
+impl From<OpticalRemoteKey> for OpticalRemoteKeyValue {
+    fn from(value: OpticalRemoteKey) -> Self {
+        match value {
+            OpticalRemoteKey::Up => Self::Up,
+            OpticalRemoteKey::Down => Self::Down,
+            OpticalRemoteKey::Left => Self::Left,
+            OpticalRemoteKey::Right => Self::Right,
+            OpticalRemoteKey::Enter => Self::Enter,
+            OpticalRemoteKey::Popup => Self::Popup,
+            OpticalRemoteKey::TopMenu => Self::TopMenu,
+        }
+    }
+}
+
+/// How running a disc's Java menu ended.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalJavaMenuState")]
+pub enum OpticalJavaMenuStateValue {
+    /// Every screen was tried.
+    Complete,
+    /// It stopped early, as `stopReason` says; what it found is listed.
+    Partial,
+    /// The menu could not be run; `failure` says why.
+    Failed,
+}
+
+/// Why running a disc's Java menu stopped before every screen was tried.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalJavaMenuStop")]
+pub enum OpticalJavaMenuStopValue {
+    /// Its screens lie too many keys apart.
+    Depth,
+    /// It has too many screens.
+    Screens,
+    /// It took more steps than one menu is given.
+    Instructions,
+}
+
+impl From<OpticalJavaMenuStop> for OpticalJavaMenuStopValue {
+    fn from(value: OpticalJavaMenuStop) -> Self {
+        match value {
+            OpticalJavaMenuStop::Depth => Self::Depth,
+            OpticalJavaMenuStop::Screens => Self::Screens,
+            OpticalJavaMenuStop::Instructions => Self::Instructions,
+        }
+    }
+}
+
+/// Why a disc's Java menu could not be run.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalJavaMenuFault")]
+pub enum OpticalJavaMenuFaultValue {
+    /// The disc lacks a file the menu needs.
+    FileMissing,
+    /// A file of it could not be read.
+    FileUnreadable,
+    /// A file of it is damaged.
+    FileMalformed,
+    /// Its program is damaged.
+    CodeMalformed,
+    /// Its program does something Scryer does not run.
+    CodeUnsupported,
+    /// It needs more memory or time than one run is given.
+    LimitReached,
+    /// The disc names no Java program as its menu.
+    NoJavaTitle,
+    /// Its program ended by itself before it showed anything.
+    ProgramEnded,
+    /// It failed for no named reason.
+    Failed,
+}
+
+impl From<OpticalJavaMenuFault> for OpticalJavaMenuFaultValue {
+    fn from(value: OpticalJavaMenuFault) -> Self {
+        match value {
+            OpticalJavaMenuFault::FileMissing => Self::FileMissing,
+            OpticalJavaMenuFault::FileUnreadable => Self::FileUnreadable,
+            OpticalJavaMenuFault::FileMalformed => Self::FileMalformed,
+            OpticalJavaMenuFault::CodeMalformed => Self::CodeMalformed,
+            OpticalJavaMenuFault::CodeUnsupported => Self::CodeUnsupported,
+            OpticalJavaMenuFault::LimitReached => Self::LimitReached,
+            OpticalJavaMenuFault::NoJavaTitle => Self::NoJavaTitle,
+            OpticalJavaMenuFault::ProgramEnded => Self::ProgramEnded,
+            OpticalJavaMenuFault::Failed => Self::Failed,
+        }
+    }
+}
+
+/// The picture of one item of a Java menu.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalJavaMenuPicture")]
+pub struct OpticalJavaMenuPicturePayload {
+    /// Where it is on the menu's screen.
+    rect: OpticalMenuRectPayload,
+    /// Where it is served, from the server's root: a same-origin route that
+    /// needs the caller's session in the `Authorization` header.
+    url: String,
+}
+
+/// The item of a Java menu that plays one playlist, by the fewest keys.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalJavaMenuItem")]
+pub struct OpticalJavaMenuItemPayload {
+    /// The playlist it plays.
+    playlist: i32,
+    /// The disc title that is this playlist, as `opticalDiscTitles` names
+    /// it. Null when the disc lists none.
+    title_id: Option<String>,
+    /// The keys that reach and choose it, from the menu's start.
+    keys: Vec<OpticalRemoteKeyValue>,
+    /// The item as the menu highlights it. Null when the menu draws it
+    /// without an image or does not set it apart.
+    picture: Option<OpticalJavaMenuPicturePayload>,
+    /// What the item says, where the menu draws it as text.
+    texts: Vec<String>,
+}
+
+impl OpticalJavaMenuItemPayload {
+    fn new(import_id: &str, item: OpticalJavaMenuItem) -> Self {
+        Self {
+            playlist: int(item.playlist),
+            title_id: item.title_id,
+            keys: item.keys.into_iter().map(Into::into).collect(),
+            picture: item.picture.map(|at| OpticalJavaMenuPicturePayload {
+                rect: OpticalMenuRectPayload {
+                    x: at.x.into(),
+                    y: at.y.into(),
+                    width: at.width.into(),
+                    height: at.height.into(),
+                },
+                url: optical_java_menu_picture_path(import_id, item.playlist),
+            }),
+            texts: item.texts,
+        }
+    }
+}
+
+/// What running a disc's Java menu found. It names and assigns nothing.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalJavaMenu")]
+pub struct OpticalJavaMenuPayload {
+    /// How the run ended.
+    state: OpticalJavaMenuStateValue,
+    /// For `PARTIAL`, why it stopped early.
+    stop_reason: Option<OpticalJavaMenuStopValue>,
+    /// For `FAILED`, why the menu could not be run.
+    failure: Option<OpticalJavaMenuFaultValue>,
+    /// Its items by playlist, one for each playlist, at most 512.
+    items: Vec<OpticalJavaMenuItemPayload>,
+}
+
+impl OpticalJavaMenuPayload {
+    fn new(import_id: &str, menu: OpticalJavaMenu) -> Self {
+        let (state, stop_reason, failure) = match menu.state {
+            OpticalJavaMenuState::Complete => (OpticalJavaMenuStateValue::Complete, None, None),
+            OpticalJavaMenuState::Partial(stop) => {
+                (OpticalJavaMenuStateValue::Partial, Some(stop.into()), None)
+            }
+            OpticalJavaMenuState::Failed(fault) => {
+                (OpticalJavaMenuStateValue::Failed, None, Some(fault.into()))
+            }
+        };
+        Self {
+            state,
+            stop_reason,
+            failure,
+            items: menu
+                .items
+                .into_iter()
+                .map(|item| OpticalJavaMenuItemPayload::new(import_id, item))
+                .collect(),
         }
     }
 }
@@ -576,10 +785,15 @@ pub struct OpticalDiscMenuPayload {
     /// drawn before Scryer kept this.
     origin: Option<OpticalMenuOriginValue>,
     /// Whether the menu is being fetched from the disc ahead of its read
-    /// now.
+    /// now, or run from what was fetched.
     fetching_ahead: bool,
     /// How the last fetch ahead of the read ended. Null when none ended.
     ahead_fetch: Option<OpticalMenuFetchValue>,
+    /// For `JAVA`, what running the menu found. It is run once its files
+    /// were fetched ahead of the read, for some minutes, while
+    /// `fetchingAhead` is true. Null before it ended, and when the files
+    /// were not fetched.
+    java_menu: Option<OpticalJavaMenuPayload>,
 }
 
 impl OpticalDiscMenuPayload {
@@ -604,6 +818,9 @@ impl OpticalDiscMenuPayload {
                 .collect(),
             titles: menu.titles.into_iter().map(Into::into).collect(),
             language: menu.language,
+            java_menu: menu
+                .java
+                .map(|java| OpticalJavaMenuPayload::new(import_id, java)),
         }
     }
 }

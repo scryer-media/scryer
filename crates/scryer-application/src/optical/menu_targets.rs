@@ -90,7 +90,7 @@ impl<'a> MenuDisc<'a> {
 
     /// The disc title named `id`, itself or as an alias of the title kept
     /// for it.
-    fn title_of(&self, id: &str) -> Option<String> {
+    pub(super) fn title_of(&self, id: &str) -> Option<String> {
         self.named
             .get(id)
             .map(|at| self.disc.titles[*at].id.clone())

@@ -13,6 +13,7 @@ fn ready(jobs: &LinkJobs, id: ConnectionId, generation: u64) {
         false,
         Some(Optical {
             menu_clips: false,
+            java_menu: false,
             resume_reads: false,
             hold_reads: false,
             title_builds: None,
@@ -207,6 +208,7 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
             false,
             Some(Optical {
                 menu_clips: false,
+                java_menu: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -261,6 +263,7 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
 #[tokio::test]
 async fn menu_clips_answer_with_a_verified_frame_or_the_workers_fault() {
     use scryer_application::optical::OpticalMenuFetch;
+    use scryer_application::optical::early_menu::FetchedMenu;
     use scryer_transcode_link::menu_clips::{MenuClipsFault, MenuClipsReason};
     const DISC: [u8; 32] = [9; 32];
     let mut f = Fixture::new("menu-clips", 16);
@@ -273,9 +276,23 @@ async fn menu_clips_answer_with_a_verified_frame_or_the_workers_fault() {
     assert!(f.jobs.leased_jobs(WORKER).is_empty());
 
     let frame = b"synthetic clips";
-    let fault = |reason| Some((PassEnd::PassReaderFailed, reason));
+    let brought = |java_left_out| {
+        Ok(FetchedMenu {
+            frame: frame.to_vec(),
+            java_left_out,
+        })
+    };
+    let fault = |reason| (PassEnd::PassReaderFailed, Some(reason));
     for (end, wanted) in [
-        (None, Ok(frame.to_vec())),
+        ((PassEnd::PassDone, None), brought(None)),
+        // Its clips came without the files of its Java menu.
+        (
+            (
+                PassEnd::PassDone,
+                Some(MenuClipsReason::Known(MenuClipsFault::JavaTooLarge)),
+            ),
+            brought(Some(OpticalMenuFetch::JavaTooLarge)),
+        ),
         (
             fault(MenuClipsReason::Known(MenuClipsFault::LibraryMissing)),
             Err(OpticalMenuFetch::LibraryMissing),
@@ -291,6 +308,7 @@ async fn menu_clips_answer_with_a_verified_frame_or_the_workers_fault() {
             false,
             Some(Optical {
                 menu_clips: true,
+                java_menu: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -323,8 +341,9 @@ async fn menu_clips_answer_with_a_verified_frame_or_the_workers_fault() {
             Ok(Push::Pass { spec, .. })
                 if spec.kind == PassKind::DiscMenuClips && spec.validate().is_ok()
         ));
+        let (end, reason) = end;
         let told = match end {
-            None => {
+            PassEnd::PassDone => {
                 let target = Target::MenuClips { run: 0 };
                 let upload = bounded(f.upload(target, frame, 4)).await;
                 bounded(f.jobs.finish(
@@ -339,13 +358,13 @@ async fn menu_clips_answer_with_a_verified_frame_or_the_workers_fault() {
                 ))
                 .await
                 .unwrap();
-                report(PassEnd::PassDone)
+                report(end)
             }
-            Some((end, reason)) => {
-                let mut told = report(end);
-                told.menu_clips = Some(reason);
-                told
-            }
+            _ => report(end),
+        };
+        let told = PassReport {
+            menu_clips: reason,
+            ..told
         };
         bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
             .await

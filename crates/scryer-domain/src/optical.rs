@@ -228,6 +228,8 @@ optical_codes!(OpticalMenuFetch {
     HelperFailed => "helper_failed",
     DriveNeeded => "drive_needed",
     Undrawable => "undrawable",
+    JavaTooLarge => "java_too_large",
+    JavaUnreadable => "java_unreadable",
     Failed => "failed",
 });
 

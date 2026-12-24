@@ -17357,7 +17357,32 @@ const cs: LocaleDictionary = {
   "optical.menu.restNotDrawn": "Zbytek nabídky se nepodařilo včas vykreslit.",
   "optical.menu.language": "Jazyk nabídky: {{language}}",
   "optical.menu.java":
-    "Nabídka tohoto disku je nabídka Java a nelze ji přečíst. Pořadí přehrávání, snímky kapitol a klipy zůstávají k dispozici.",
+    "Nabídka tohoto disku je nabídka Java a není známo, co její položky přehrávají. Pořadí přehrávání, snímky kapitol a klipy zůstávají k dispozici.",
+  "optical.menu.javaRunning":
+    "Načítá a spouští se nabídka Java tohoto disku… Může to trvat několik minut; tituly lze mezitím vybírat.",
+  "optical.menu.javaFound":
+    "Tento disk má nabídku Java. U každého titulu, který její položky přehrávají, je položka a klávesy, které k ní vedou.",
+  "optical.menu.javaPartial":
+    "Tento disk má nabídku Java. U každého titulu, který její položky přehrávají, je položka a klávesy, které k ní vedou. Nebyla vyzkoušena celá nabídka, některé položky proto mohou chybět.",
+  "optical.menu.javaNothing":
+    "Spuštěním nabídky Java tohoto disku se nenašel žádný titul disku, který by přehrávala.",
+  "optical.menu.javaTooLarge":
+    "Soubory nabídky Java tohoto disku jsou příliš velké, aby ji Scryer mohl spustit.",
+  "optical.menu.javaUnreadable":
+    "Soubory nabídky Java tohoto disku se nepodařilo z disku přečíst.",
+  "optical.menu.javaDamaged":
+    "Nabídku Java tohoto disku nelze spustit: potřebný soubor chybí nebo je poškozený.",
+  "optical.menu.javaLimit":
+    "Nabídku Java tohoto disku nelze spustit: potřebuje více paměti nebo času, než má k dispozici.",
+  "optical.menu.javaFailed": "Nabídku Java tohoto disku nelze spustit.",
+  "optical.menu.keyPath": "Klávesy: {{keys}}",
+  "optical.menu.key.up": "Nahoru",
+  "optical.menu.key.down": "Dolů",
+  "optical.menu.key.left": "Vlevo",
+  "optical.menu.key.right": "Vpravo",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "Vyskakovací nabídka",
+  "optical.menu.key.topMenu": "Hlavní nabídka",
   "optical.menu.none": "Tento disk nemá nabídku.",
   "optical.menu.unreadable":
     "Nabídku disku se nepodařilo přečíst. Pořadí přehrávání, snímky kapitol a klipy zůstávají k dispozici.",

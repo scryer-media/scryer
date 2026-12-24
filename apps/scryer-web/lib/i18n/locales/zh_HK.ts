@@ -15810,7 +15810,30 @@ const zh_HK: LocaleDictionary = {
   "optical.menu.restNotDrawn": "選單的其餘部分未能及時繪製。",
   "optical.menu.language": "選單語言：{{language}}",
   "optical.menu.java":
-    "此光碟的選單是 Java 選單，無法讀取。播放次序、章節畫面和片段仍可使用。",
+    "此光碟的選單是 Java 選單，無法得知其選單項目播放甚麼。播放次序、章節畫面和片段仍可使用。",
+  "optical.menu.javaRunning":
+    "正在取得並執行此光碟的 Java 選單… 這可能需要幾分鐘；期間可以選擇標題。",
+  "optical.menu.javaFound":
+    "此光碟有 Java 選單。選單項目所播放的每個標題旁會顯示該項目以及到達它的按鍵。",
+  "optical.menu.javaPartial":
+    "此光碟有 Java 選單。選單項目所播放的每個標題旁會顯示該項目以及到達它的按鍵。並未嘗試整個選單，因此可能欠缺一些項目。",
+  "optical.menu.javaNothing":
+    "執行此光碟的 Java 選單後，找不到它所播放的光碟標題。",
+  "optical.menu.javaTooLarge": "此光碟的 Java 選單檔案過大，Scryer 無法執行。",
+  "optical.menu.javaUnreadable": "無法從光碟讀取其 Java 選單的檔案。",
+  "optical.menu.javaDamaged":
+    "無法執行此光碟的 Java 選單：所需的檔案遺失或已損壞。",
+  "optical.menu.javaLimit":
+    "無法執行此光碟的 Java 選單：它需要的記憶體或時間超出限額。",
+  "optical.menu.javaFailed": "無法執行此光碟的 Java 選單。",
+  "optical.menu.keyPath": "按鍵：{{keys}}",
+  "optical.menu.key.up": "上",
+  "optical.menu.key.down": "下",
+  "optical.menu.key.left": "左",
+  "optical.menu.key.right": "右",
+  "optical.menu.key.enter": "確定",
+  "optical.menu.key.popup": "彈出式選單",
+  "optical.menu.key.topMenu": "主選單",
   "optical.menu.none": "此光碟沒有選單。",
   "optical.menu.unreadable":
     "無法讀取光碟選單。播放次序、章節畫面和片段仍可使用。",

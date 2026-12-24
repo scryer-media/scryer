@@ -1,4 +1,12 @@
-import { ArrowLeft, Disc3 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  CornerDownLeft,
+  Disc3,
+  type LucideIcon,
+} from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +22,7 @@ import { opticalFileGone } from "@/lib/utils/optical-previews";
 import {
   type DiscMenu,
   type DiscMenuStop,
+  type JavaMenuItem,
   MENU_TIMED_OUT,
   type MenuButton,
   type MenuButtonChoice,
@@ -22,7 +31,11 @@ import {
   type MenuPage,
   type MenuRect,
   type MenuRectPercent,
+  type RemoteKey,
   choicePages,
+  javaMenuItems,
+  javaMenuKey,
+  keySteps,
   menuButtonChoice,
   menuChoiceActive,
   menuNavBack,
@@ -243,6 +256,87 @@ export function MenuButtonThumbnail({
   );
 }
 
+/** Each key's name, and the sign that stands for it where it has one. */
+const REMOTE_KEYS: Record<
+  RemoteKey,
+  { name: string; sign: LucideIcon | null }
+> = {
+  UP: { name: "optical.menu.key.up", sign: ArrowUp },
+  DOWN: { name: "optical.menu.key.down", sign: ArrowDown },
+  LEFT: { name: "optical.menu.key.left", sign: ArrowLeft },
+  RIGHT: { name: "optical.menu.key.right", sign: ArrowRight },
+  ENTER: { name: "optical.menu.key.enter", sign: CornerDownLeft },
+  POPUP: { name: "optical.menu.key.popup", sign: null },
+  TOP_MENU: { name: "optical.menu.key.topMenu", sign: null },
+};
+
+/**
+ * The item of a disc's Java menu that plays a title: its picture as the menu
+ * highlights it, or its text where it has none, and the keys that reach it.
+ */
+export function JavaMenuItemAid({
+  id,
+  item,
+  label,
+}: {
+  id: string;
+  item: JavaMenuItem;
+  /** What the picture shows, for assistive technology. */
+  label: string;
+}) {
+  const t = useTranslate();
+  const steps = keySteps(item.keys);
+  const names = steps
+    .map(({ key, times }) => {
+      const name = t(REMOTE_KEYS[key].name);
+      return times > 1 ? `${name} ×${times}` : name;
+    })
+    .join(", ");
+  const picture = item.picture;
+  return (
+    <span
+      id={id}
+      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
+    >
+      {picture ? (
+        <span
+          id={selectorId(id, "picture")}
+          role="img"
+          aria-label={label}
+          className="relative block max-w-full overflow-hidden rounded-[2px] bg-black/80"
+          style={{
+            aspectRatio: `${picture.rect.width} / ${picture.rect.height}`,
+            width: `${(2 * picture.rect.width) / picture.rect.height}rem`,
+          }}
+        >
+          <MenuImage path={picture.url} crop={null} />
+        </span>
+      ) : item.texts.length > 0 ? (
+        <span className="min-w-0 truncate text-sm">{item.texts.join(" ")}</span>
+      ) : null}
+      {steps.length > 0 ? (
+        <span
+          id={selectorId(id, "keys")}
+          role="img"
+          aria-label={t("optical.menu.keyPath", { keys: names })}
+          title={t("optical.menu.keyPath", { keys: names })}
+          className="flex flex-wrap items-center gap-1"
+        >
+          {steps.map(({ key, times }, index) => {
+            const { name, sign: Sign } = REMOTE_KEYS[key];
+            return (
+              <Badge key={index} className="px-1.5 tabular-nums">
+                {Sign ? <Sign aria-hidden="true" /> : t(name)}
+                {times > 1 ? `×${times}` : null}
+              </Badge>
+            );
+          })}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 /**
  * One menu page at any width: the frame it is drawn over, when there is
  * one, with its buttons over it. A button shows its selected look on hover
@@ -425,7 +519,10 @@ export function DiscMenuNotice({
   drawing = false,
   stopped = null,
 }: {
-  menu: Pick<DiscMenu, "status" | "fetchingAhead" | "aheadFetch"> | null;
+  menu: Pick<
+    DiscMenu,
+    "status" | "fetchingAhead" | "aheadFetch" | "javaMenu"
+  > | null;
   /** The menu is being drawn: the wait is not a failure. */
   drawing?: boolean;
   /** The menu's last read was refused. */
@@ -459,9 +556,20 @@ export function DiscMenuNotice({
       </div>
     );
   }
+  if (menu.status === "JAVA" && menu.fetchingAhead && !menu.javaMenu) {
+    return (
+      <div
+        role="status"
+        className="flex items-center gap-2 text-sm text-muted-foreground"
+      >
+        <LoadingMark className="h-4 w-4" />
+        {t(javaMenuKey(menu))}
+      </div>
+    );
+  }
   const key =
     menu.status === "JAVA"
-      ? "optical.menu.java"
+      ? javaMenuKey(menu)
       : menu.status === "UNREADABLE"
         ? "optical.menu.unreadable"
         : "optical.menu.none";
@@ -482,7 +590,9 @@ export type MenuButtonBadge = { text: string; suggested: boolean };
  * title the form offers reports it, so the form can select or highlight it;
  * a button that opens another page moves the panel there, with Back to
  * return. `selected` names the titles the form has selected or highlighted,
- * whose buttons are drawn in their selected look.
+ * whose buttons are drawn in their selected look. A Java menu has no pages:
+ * where the form has no rows to show its items beside, `listsJavaItems` has
+ * the panel list those that play a title the form offers.
  */
 export function DiscMenuPanel({
   menu,
@@ -493,6 +603,7 @@ export function DiscMenuPanel({
   backgroundPath,
   idPrefix = "optical-disc-menu",
   reachesUnlisted = false,
+  listsJavaItems = false,
   onPageShown,
   onBackgroundGone,
   tags,
@@ -516,6 +627,7 @@ export function DiscMenuPanel({
   /** The background still of a page, once its preview is ready. */
   backgroundPath: (page: MenuPage) => string | null;
   idPrefix?: string;
+  listsJavaItems?: boolean;
   /**
    * A button that selects a title not in `titles` still chooses it: the
    * form lists it once chosen.
@@ -591,13 +703,42 @@ export function DiscMenuPanel({
   }, [page, available, offered, reachesUnlisted]);
 
   if (!available || !page || pages.length === 0) {
+    const items =
+      listsJavaItems && menu?.status === "JAVA"
+        ? [...javaMenuItems(menu)].filter(([titleId]) => offered.has(titleId))
+        : [];
     return (
-      <div id={idPrefix}>
+      <div id={idPrefix} className="space-y-2">
         <DiscMenuNotice
           menu={available ? { status: "NONE" } : menu}
           drawing={drawing && !available}
           stopped={available ? null : stopped}
         />
+        {items.map(([titleId, item]) => {
+          const title = labels.get(titleId) ?? discTitleName(titleId, t);
+          return (
+            <Button
+              key={titleId}
+              id={selectorId(idPrefix, "item", titleId)}
+              type="button"
+              variant="outline"
+              aria-pressed={selected.has(titleId)}
+              onClick={() => onChooseTitle(titleId, null)}
+              className={cn(
+                "h-auto w-full flex-wrap justify-start gap-x-3 gap-y-1 py-2 text-left whitespace-normal",
+                selected.has(titleId) &&
+                  "ring-2 ring-[var(--scry-accent-ring)]",
+              )}
+            >
+              <span>{title}</span>
+              <JavaMenuItemAid
+                id={selectorId(idPrefix, "item", titleId, "aid")}
+                item={item}
+                label={t("optical.mapping.menuButton", { title })}
+              />
+            </Button>
+          );
+        })}
       </div>
     );
   }

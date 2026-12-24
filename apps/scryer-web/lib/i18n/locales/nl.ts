@@ -17652,7 +17652,33 @@ const nl: LocaleDictionary = {
     "De rest van het menu kon niet op tijd worden getekend.",
   "optical.menu.language": "Menutaal: {{language}}",
   "optical.menu.java":
-    "Het menu van deze schijf is een Java-menu en kan niet worden gelezen. Afspeelvolgorde, hoofdstukbeelden en clips blijven beschikbaar.",
+    "Het menu van deze schijf is een Java-menu en het is niet bekend wat de items afspelen. Afspeelvolgorde, hoofdstukbeelden en clips blijven beschikbaar.",
+  "optical.menu.javaRunning":
+    "Het Java-menu van deze schijf wordt opgehaald en uitgevoerd… Dit kan enkele minuten duren; intussen kunnen titels worden gekozen.",
+  "optical.menu.javaFound":
+    "Deze schijf heeft een Java-menu. Bij elke titel die de items afspelen staan het item en de toetsen die ernaartoe leiden.",
+  "optical.menu.javaPartial":
+    "Deze schijf heeft een Java-menu. Bij elke titel die de items afspelen staan het item en de toetsen die ernaartoe leiden. Niet het hele menu is geprobeerd, dus er kunnen items ontbreken.",
+  "optical.menu.javaNothing":
+    "Bij het uitvoeren van het Java-menu is geen titel van deze schijf gevonden die het afspeelt.",
+  "optical.menu.javaTooLarge":
+    "De bestanden van het Java-menu van deze schijf zijn te groot voor Scryer om het uit te voeren.",
+  "optical.menu.javaUnreadable":
+    "De bestanden van het Java-menu konden niet van de schijf worden gelezen.",
+  "optical.menu.javaDamaged":
+    "Het Java-menu van deze schijf kon niet worden uitgevoerd: een benodigd bestand ontbreekt of is beschadigd.",
+  "optical.menu.javaLimit":
+    "Het Java-menu van deze schijf kon niet worden uitgevoerd: het heeft meer geheugen of tijd nodig dan het krijgt.",
+  "optical.menu.javaFailed":
+    "Het Java-menu van deze schijf kon niet worden uitgevoerd.",
+  "optical.menu.keyPath": "Toetsen: {{keys}}",
+  "optical.menu.key.up": "Omhoog",
+  "optical.menu.key.down": "Omlaag",
+  "optical.menu.key.left": "Links",
+  "optical.menu.key.right": "Rechts",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "Pop-upmenu",
+  "optical.menu.key.topMenu": "Hoofdmenu",
   "optical.menu.none": "Deze schijf heeft geen menu.",
   "optical.menu.unreadable":
     "Het menu van de schijf kon niet worden gelezen. Afspeelvolgorde, hoofdstukbeelden en clips blijven beschikbaar.",

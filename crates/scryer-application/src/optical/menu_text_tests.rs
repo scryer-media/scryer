@@ -351,6 +351,21 @@ async fn nothing_is_read_of_a_disc_without_title_buttons_or_a_closed_import() {
     assert!(harness.link.started.lock().unwrap().is_empty());
 }
 
+/// A disc whose navigation files say its menu is a Java program has no text
+/// to wait for, before anything of its menu is kept.
+#[tokio::test]
+async fn a_java_menu_has_no_text_to_wait_for() {
+    use crate::optical::early_menu::tests::with_the_reader::fixture;
+    use crate::optical::menu_fixture::{java_files, menu_disc};
+    for (files, expected) in [
+        (java_files(), OpticalMenuTextStatus::NoMenu),
+        (menu_disc(8, 4), OpticalMenuTextStatus::NotReady),
+    ] {
+        let f = fixture(&files, false, Ok(Vec::new()));
+        assert_eq!(status(&f.harness).await, expected);
+    }
+}
+
 /// One of a worker's two uses of the resource runs at a time, and each goes
 /// only to a worker that does it.
 #[tokio::test]

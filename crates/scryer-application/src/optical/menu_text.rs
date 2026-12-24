@@ -28,7 +28,7 @@ use tracing::warn;
 
 use super::menu::{
     OpticalDiscMenu, OpticalMenuButtonRef, OpticalMenuStatus, OpticalMenuTextRead,
-    cached_menu_blocking, menu_folder, write_index_blocking,
+    cached_menu_blocking, menu_before_read_blocking, menu_folder, write_index_blocking,
 };
 use super::previews::{OpticalPreviews, is_preview_job};
 use super::refusal;
@@ -584,7 +584,8 @@ fn status_of(menu: Option<&OpticalDiscMenu>) -> Option<OpticalMenuTextStatus> {
 impl AppUseCase {
     /// Where the text of the import `id`'s menu stands, with the kept menu.
     /// A menu whose text was not read yet is given to a worker now; nothing
-    /// waits for it.
+    /// waits for it. Before a menu is kept, a disc whose navigation files say
+    /// it has none, or a Java one, has no text to wait for.
     pub(crate) async fn optical_menu_text(
         &self,
         id: &str,
@@ -594,13 +595,18 @@ impl AppUseCase {
         };
         let state = self.optical_previews_state();
         let (held, folder, owned) = (state.clone(), scratch.clone(), id.to_owned());
-        let menu =
-            tokio::task::spawn_blocking(move || cached_menu_blocking(&held, &folder, &owned))
-                .await
-                .unwrap_or(Err(refusal::OpticalReason::ReadIncomplete))
-                .ok()
-                .flatten();
-        if let Some(status) = status_of(menu.as_deref()) {
+        let (menu, known) = tokio::task::spawn_blocking(move || {
+            let menu = cached_menu_blocking(&held, &folder, &owned).ok().flatten();
+            // Read once for an import and then held.
+            let known = match &menu {
+                Some(_) => None,
+                None => menu_before_read_blocking(&held, &folder, &owned).ok(),
+            };
+            (menu, known)
+        })
+        .await
+        .unwrap_or_default();
+        if let Some(status) = status_of(menu.as_deref().or(known.as_ref())) {
             return (status, menu);
         }
         if state.menu_text_is_open(id) {

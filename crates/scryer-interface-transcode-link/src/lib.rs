@@ -322,7 +322,10 @@ impl TranscodeWorkerConnections for TranscodeLink {
         drive_id: &str,
         generation: u64,
         fingerprint: [u8; 32],
-    ) -> Result<Vec<u8>, scryer_application::optical::OpticalMenuFetch> {
+    ) -> Result<
+        scryer_application::optical::early_menu::FetchedMenu,
+        scryer_application::optical::OpticalMenuFetch,
+    > {
         self.jobs
             .optical_menu_clips(worker_id, job_id, drive_id, generation, fingerprint)
             .await

@@ -21,6 +21,7 @@ pub mod makemkv_key;
 pub mod menu;
 #[cfg(all(test, feature = "runtime-media-analysis"))]
 mod menu_fixture;
+pub mod menu_java;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 mod menu_match;
 mod menu_painted;
@@ -61,6 +62,10 @@ pub use menu::{
     OpticalMenuButtonState, OpticalMenuOrigin, OpticalMenuPage, OpticalMenuPicture,
     OpticalMenuRect, OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind,
     OpticalMenuTextRead, OpticalMenuTitleButtons,
+};
+pub use menu_java::{
+    OpticalJavaMenu, OpticalJavaMenuFault, OpticalJavaMenuItem, OpticalJavaMenuState,
+    OpticalJavaMenuStop, OpticalJavaPicture, OpticalRemoteKey,
 };
 pub use menu_painted::{OpticalMenuWordsPlace, OpticalPaintedWords};
 pub use menu_targets::ResolvedMenuTarget;

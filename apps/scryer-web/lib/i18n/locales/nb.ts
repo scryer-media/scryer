@@ -17584,7 +17584,32 @@ const nb: LocaleDictionary = {
   "optical.menu.restNotDrawn": "Resten av menyen kunne ikke tegnes i tide.",
   "optical.menu.language": "Menyspråk: {{language}}",
   "optical.menu.java":
-    "Menyen på denne platen er en Java-meny og kan ikke leses. Avspillingsrekkefølge, kapittelbilder og klipp er fortsatt tilgjengelige.",
+    "Menyen på denne platen er en Java-meny, og det er ikke kjent hva punktene spiller av. Avspillingsrekkefølge, kapittelbilder og klipp er fortsatt tilgjengelige.",
+  "optical.menu.javaRunning":
+    "Henter og kjører Java-menyen på denne platen… Dette kan ta flere minutter; titler kan velges i mellomtiden.",
+  "optical.menu.javaFound":
+    "Denne platen har en Java-meny. Ved hver tittel punktene spiller av, vises punktet og tastene som fører til det.",
+  "optical.menu.javaPartial":
+    "Denne platen har en Java-meny. Ved hver tittel punktene spiller av, vises punktet og tastene som fører til det. Ikke hele menyen ble prøvd, så punkter kan mangle.",
+  "optical.menu.javaNothing":
+    "Kjøringen av Java-menyen på denne platen fant ingen tittel på platen som den spiller av.",
+  "optical.menu.javaTooLarge":
+    "Filene til Java-menyen på denne platen er for store til at Scryer kan kjøre den.",
+  "optical.menu.javaUnreadable":
+    "Filene til Java-menyen kunne ikke leses fra platen.",
+  "optical.menu.javaDamaged":
+    "Java-menyen på denne platen kunne ikke kjøres: en fil den trenger, mangler eller er skadet.",
+  "optical.menu.javaLimit":
+    "Java-menyen på denne platen kunne ikke kjøres: den trenger mer minne eller tid enn den får.",
+  "optical.menu.javaFailed": "Java-menyen på denne platen kunne ikke kjøres.",
+  "optical.menu.keyPath": "Taster: {{keys}}",
+  "optical.menu.key.up": "Opp",
+  "optical.menu.key.down": "Ned",
+  "optical.menu.key.left": "Venstre",
+  "optical.menu.key.right": "Høyre",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "Popup-meny",
+  "optical.menu.key.topMenu": "Hovedmeny",
   "optical.menu.none": "Denne platen har ingen meny.",
   "optical.menu.unreadable":
     "Platens meny kunne ikke leses. Avspillingsrekkefølge, kapittelbilder og klipp er fortsatt tilgjengelige.",

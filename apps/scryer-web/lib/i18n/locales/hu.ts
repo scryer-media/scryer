@@ -17606,7 +17606,32 @@ const hu: LocaleDictionary = {
     "A menü többi részét nem sikerült időben megrajzolni.",
   "optical.menu.language": "Menü nyelve: {{language}}",
   "optical.menu.java":
-    "Ennek a lemeznek a menüje Java-menü, és nem olvasható be. A lejátszási sorrend, a fejezetképek és a klipek továbbra is elérhetők.",
+    "Ennek a lemeznek a menüje Java-menü, és nem ismert, hogy az elemei mit játszanak le. A lejátszási sorrend, a fejezetképek és a klipek továbbra is elérhetők.",
+  "optical.menu.javaRunning":
+    "A lemez Java-menüjének lekérése és futtatása… Ez több percig is tarthat; közben lehet címeket választani.",
+  "optical.menu.javaFound":
+    "Ennek a lemeznek Java-menüje van. Minden címnél, amelyet az elemei lejátszanak, látható az elem és a hozzá vezető gombok.",
+  "optical.menu.javaPartial":
+    "Ennek a lemeznek Java-menüje van. Minden címnél, amelyet az elemei lejátszanak, látható az elem és a hozzá vezető gombok. Nem a teljes menü lett kipróbálva, ezért elemek hiányozhatnak.",
+  "optical.menu.javaNothing":
+    "A lemez Java-menüjének futtatása nem talált olyan címet a lemezen, amelyet lejátszik.",
+  "optical.menu.javaTooLarge":
+    "A lemez Java-menüjének fájljai túl nagyok ahhoz, hogy a Scryer futtassa.",
+  "optical.menu.javaUnreadable":
+    "A lemez Java-menüjének fájljait nem sikerült beolvasni a lemezről.",
+  "optical.menu.javaDamaged":
+    "A lemez Java-menüjét nem sikerült futtatni: egy szükséges fájl hiányzik vagy sérült.",
+  "optical.menu.javaLimit":
+    "A lemez Java-menüjét nem sikerült futtatni: több memóriára vagy időre van szüksége, mint amennyit kap.",
+  "optical.menu.javaFailed": "A lemez Java-menüjét nem sikerült futtatni.",
+  "optical.menu.keyPath": "Gombok: {{keys}}",
+  "optical.menu.key.up": "Fel",
+  "optical.menu.key.down": "Le",
+  "optical.menu.key.left": "Balra",
+  "optical.menu.key.right": "Jobbra",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "Felugró menü",
+  "optical.menu.key.topMenu": "Főmenü",
   "optical.menu.none": "Ezen a lemezen nincs menü.",
   "optical.menu.unreadable":
     "A lemez menüjét nem sikerült beolvasni. A lejátszási sorrend, a fejezetképek és a klipek továbbra is elérhetők.",

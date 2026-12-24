@@ -17295,7 +17295,31 @@ const tr: LocaleDictionary = {
   "optical.menu.restNotDrawn": "Menünün geri kalanı zamanında çizilemedi.",
   "optical.menu.language": "Menü dili: {{language}}",
   "optical.menu.java":
-    "Bu diskin menüsü bir Java menüsüdür ve okunamaz. Oynatma sırası, bölüm kareleri ve klipler hâlâ kullanılabilir.",
+    "Bu diskin menüsü bir Java menüsüdür ve öğelerinin ne oynattığı bilinmiyor. Oynatma sırası, bölüm kareleri ve klipler hâlâ kullanılabilir.",
+  "optical.menu.javaRunning":
+    "Bu diskin Java menüsü alınıp çalıştırılıyor… Bu birkaç dakika sürebilir; bu sırada başlıklar seçilebilir.",
+  "optical.menu.javaFound":
+    "Bu diskte bir Java menüsü var. Öğelerinin oynattığı her başlıkta öğe ve ona ulaştıran tuşlar gösterilir.",
+  "optical.menu.javaPartial":
+    "Bu diskte bir Java menüsü var. Öğelerinin oynattığı her başlıkta öğe ve ona ulaştıran tuşlar gösterilir. Menünün tamamı denenmedi, bu yüzden eksik öğeler olabilir.",
+  "optical.menu.javaNothing":
+    "Bu diskin Java menüsü çalıştırıldığında, diskte oynattığı bir başlık bulunamadı.",
+  "optical.menu.javaTooLarge":
+    "Bu diskin Java menüsünün dosyaları, Scryer'ın çalıştıramayacağı kadar büyük.",
+  "optical.menu.javaUnreadable": "Java menüsünün dosyaları diskten okunamadı.",
+  "optical.menu.javaDamaged":
+    "Bu diskin Java menüsü çalıştırılamadı: gereken bir dosya eksik veya bozuk.",
+  "optical.menu.javaLimit":
+    "Bu diskin Java menüsü çalıştırılamadı: verilenden fazla bellek veya süre gerekiyor.",
+  "optical.menu.javaFailed": "Bu diskin Java menüsü çalıştırılamadı.",
+  "optical.menu.keyPath": "Tuşlar: {{keys}}",
+  "optical.menu.key.up": "Yukarı",
+  "optical.menu.key.down": "Aşağı",
+  "optical.menu.key.left": "Sol",
+  "optical.menu.key.right": "Sağ",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "Açılır menü",
+  "optical.menu.key.topMenu": "Ana menü",
   "optical.menu.none": "Bu diskin menüsü yok.",
   "optical.menu.unreadable":
     "Diskin menüsü okunamadı. Oynatma sırası, bölüm kareleri ve klipler hâlâ kullanılabilir.",

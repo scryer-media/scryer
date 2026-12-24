@@ -8626,6 +8626,7 @@ async fn queue_disc_read_as(
             off: false,
             optical: Some(Optical {
                 menu_clips: false,
+                java_menu: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -9366,6 +9367,7 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
             off: false,
             optical: Some(Optical {
                 menu_clips: false,
+                java_menu: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,

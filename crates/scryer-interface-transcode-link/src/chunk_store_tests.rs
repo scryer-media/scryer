@@ -59,6 +59,7 @@ impl Lab {
             &spec,
             &Optical {
                 menu_clips: false,
+                java_menu: false,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![],

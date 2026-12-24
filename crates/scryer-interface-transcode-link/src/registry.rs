@@ -1173,6 +1173,7 @@ mod tests {
             false,
             Some(scryer_transcode_link::checkin::Optical {
                 menu_clips: false,
+                java_menu: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -1512,6 +1513,7 @@ mod tests {
             registry.set_control(id, sender);
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
                 menu_clips: false,
+                java_menu: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -1599,6 +1601,7 @@ mod tests {
             registry.set_control(id, sender);
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
                 menu_clips: false,
+                java_menu: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -1667,6 +1670,7 @@ mod tests {
             false,
             Some(Optical {
                 menu_clips: false,
+                java_menu: false,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![Reader {
                     kind: ReaderKind::MakeMkv,

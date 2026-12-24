@@ -1,4 +1,5 @@
-# Which disc titles the disc's menu buttons play, and play-all buttons.
+# Which disc titles the disc's menu buttons play, and play-all buttons. For a
+# Java menu there are no pages: `javaMenu` lists the items that play a title.
 # Variables: {"importId": "..."}
 query OpticalDiscMenu($importId: ID!) {
   opticalDiscMenu(importId: $importId) {
@@ -6,6 +7,17 @@ query OpticalDiscMenu($importId: ID!) {
     origin
     fetchingAhead
     aheadFetch
+    javaMenu {
+      state
+      stopReason
+      failure
+      items {
+        playlist
+        titleId
+        keys
+        texts
+      }
+    }
     language
     titles {
       titleId

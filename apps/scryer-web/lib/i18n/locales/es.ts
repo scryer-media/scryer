@@ -17865,7 +17865,32 @@ const es: LocaleDictionary = {
   "optical.menu.restNotDrawn": "El resto del menú no se pudo dibujar a tiempo.",
   "optical.menu.language": "Idioma del menú: {{language}}",
   "optical.menu.java":
-    "El menú de este disco es un menú Java y no se puede leer. El orden de reproducción, los fotogramas de capítulos y los clips siguen disponibles.",
+    "El menú de este disco es un menú Java y no se sabe qué reproducen sus elementos. El orden de reproducción, los fotogramas de capítulos y los clips siguen disponibles.",
+  "optical.menu.javaRunning":
+    "Obteniendo y ejecutando el menú Java de este disco… Puede tardar varios minutos; mientras tanto se pueden elegir títulos.",
+  "optical.menu.javaFound":
+    "Este disco tiene un menú Java. Cada título que reproducen sus elementos muestra el elemento y las teclas que llevan a él.",
+  "optical.menu.javaPartial":
+    "Este disco tiene un menú Java. Cada título que reproducen sus elementos muestra el elemento y las teclas que llevan a él. No se probó todo el menú, así que pueden faltar elementos.",
+  "optical.menu.javaNothing":
+    "Al ejecutar el menú Java de este disco no se encontró ningún título del disco que reproduzca.",
+  "optical.menu.javaTooLarge":
+    "Los archivos del menú Java de este disco son demasiado grandes para que Scryer lo ejecute.",
+  "optical.menu.javaUnreadable":
+    "No se pudieron leer del disco los archivos de su menú Java.",
+  "optical.menu.javaDamaged":
+    "No se pudo ejecutar el menú Java de este disco: falta un archivo que necesita o está dañado.",
+  "optical.menu.javaLimit":
+    "No se pudo ejecutar el menú Java de este disco: necesita más memoria o tiempo del que se le da.",
+  "optical.menu.javaFailed": "No se pudo ejecutar el menú Java de este disco.",
+  "optical.menu.keyPath": "Teclas: {{keys}}",
+  "optical.menu.key.up": "Arriba",
+  "optical.menu.key.down": "Abajo",
+  "optical.menu.key.left": "Izquierda",
+  "optical.menu.key.right": "Derecha",
+  "optical.menu.key.enter": "Intro",
+  "optical.menu.key.popup": "Menú emergente",
+  "optical.menu.key.topMenu": "Menú principal",
   "optical.menu.none": "Este disco no tiene menú.",
   "optical.menu.unreadable":
     "No se pudo leer el menú del disco. El orden de reproducción, los fotogramas de capítulos y los clips siguen disponibles.",

@@ -17235,7 +17235,32 @@ const en: LocaleDictionary = {
     "The rest of the menu could not be drawn in time.",
   "optical.menu.language": "Menu language: {{language}}",
   "optical.menu.java":
-    "This disc's menu is a Java menu and cannot be read. Play order, chapter frames and clips are still available.",
+    "This disc's menu is a Java menu, and what its items play is not known. Play order, chapter frames and clips are still available.",
+  "optical.menu.javaRunning":
+    "Getting and running this disc's Java menu… This can take several minutes; titles can be chosen meanwhile.",
+  "optical.menu.javaFound":
+    "This disc has a Java menu. Each title its items play shows the item and the keys that reach it.",
+  "optical.menu.javaPartial":
+    "This disc has a Java menu. Each title its items play shows the item and the keys that reach it. Not all of the menu was tried, so items may be missing.",
+  "optical.menu.javaNothing":
+    "Running this disc's Java menu found no title of the disc that it plays.",
+  "optical.menu.javaTooLarge":
+    "The files of this disc's Java menu are too large for Scryer to run it.",
+  "optical.menu.javaUnreadable":
+    "The files of this disc's Java menu could not be read from the disc.",
+  "optical.menu.javaDamaged":
+    "This disc's Java menu could not be run: a file it needs is missing or damaged.",
+  "optical.menu.javaLimit":
+    "This disc's Java menu could not be run: it needs more memory or time than it is given.",
+  "optical.menu.javaFailed": "This disc's Java menu could not be run.",
+  "optical.menu.keyPath": "Keys: {{keys}}",
+  "optical.menu.key.up": "Up",
+  "optical.menu.key.down": "Down",
+  "optical.menu.key.left": "Left",
+  "optical.menu.key.right": "Right",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "Popup menu",
+  "optical.menu.key.topMenu": "Top menu",
   "optical.menu.none": "This disc has no menu.",
   "optical.menu.unreadable":
     "The disc's menu could not be read. Play order, chapter frames and clips are still available.",

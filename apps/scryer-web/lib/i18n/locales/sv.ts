@@ -17605,7 +17605,32 @@ const sv: LocaleDictionary = {
   "optical.menu.restNotDrawn": "Resten av menyn kunde inte ritas i tid.",
   "optical.menu.language": "Menyspråk: {{language}}",
   "optical.menu.java":
-    "Menyn på den här skivan är en Java-meny och kan inte läsas. Uppspelningsordning, kapitelbilder och klipp finns fortfarande.",
+    "Menyn på den här skivan är en Java-meny, och vad dess alternativ spelar upp är inte känt. Uppspelningsordning, kapitelbilder och klipp finns fortfarande.",
+  "optical.menu.javaRunning":
+    "Hämtar och kör Java-menyn på den här skivan… Det kan ta flera minuter; titlar kan väljas under tiden.",
+  "optical.menu.javaFound":
+    "Den här skivan har en Java-meny. Vid varje titel som dess alternativ spelar upp visas alternativet och tangenterna som leder till det.",
+  "optical.menu.javaPartial":
+    "Den här skivan har en Java-meny. Vid varje titel som dess alternativ spelar upp visas alternativet och tangenterna som leder till det. Hela menyn provades inte, så alternativ kan saknas.",
+  "optical.menu.javaNothing":
+    "Körningen av Java-menyn på den här skivan hittade ingen titel på skivan som den spelar upp.",
+  "optical.menu.javaTooLarge":
+    "Filerna till Java-menyn på den här skivan är för stora för att Scryer ska kunna köra den.",
+  "optical.menu.javaUnreadable":
+    "Filerna till Java-menyn kunde inte läsas från skivan.",
+  "optical.menu.javaDamaged":
+    "Java-menyn på den här skivan kunde inte köras: en fil den behöver saknas eller är skadad.",
+  "optical.menu.javaLimit":
+    "Java-menyn på den här skivan kunde inte köras: den behöver mer minne eller tid än den får.",
+  "optical.menu.javaFailed": "Java-menyn på den här skivan kunde inte köras.",
+  "optical.menu.keyPath": "Tangenter: {{keys}}",
+  "optical.menu.key.up": "Upp",
+  "optical.menu.key.down": "Ned",
+  "optical.menu.key.left": "Vänster",
+  "optical.menu.key.right": "Höger",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "Popupmeny",
+  "optical.menu.key.topMenu": "Huvudmeny",
   "optical.menu.none": "Den här skivan har ingen meny.",
   "optical.menu.unreadable":
     "Skivans meny kunde inte läsas. Uppspelningsordning, kapitelbilder och klipp finns fortfarande.",

@@ -17814,7 +17814,33 @@ const de: LocaleDictionary = {
     "Der Rest des Menüs konnte nicht rechtzeitig gezeichnet werden.",
   "optical.menu.language": "Menüsprache: {{language}}",
   "optical.menu.java":
-    "Das Menü dieser Disc ist ein Java-Menü und kann nicht gelesen werden. Wiedergabereihenfolge, Kapitelbilder und Clips sind weiterhin verfügbar.",
+    "Das Menü dieser Disc ist ein Java-Menü, und was seine Einträge abspielen, ist nicht bekannt. Wiedergabereihenfolge, Kapitelbilder und Clips sind weiterhin verfügbar.",
+  "optical.menu.javaRunning":
+    "Das Java-Menü dieser Disc wird geholt und ausgeführt… Das kann mehrere Minuten dauern; Titel können währenddessen ausgewählt werden.",
+  "optical.menu.javaFound":
+    "Diese Disc hat ein Java-Menü. Bei jedem Titel, den seine Einträge abspielen, stehen der Eintrag und die Tasten, die zu ihm führen.",
+  "optical.menu.javaPartial":
+    "Diese Disc hat ein Java-Menü. Bei jedem Titel, den seine Einträge abspielen, stehen der Eintrag und die Tasten, die zu ihm führen. Nicht das ganze Menü wurde durchprobiert, daher können Einträge fehlen.",
+  "optical.menu.javaNothing":
+    "Beim Ausführen des Java-Menüs wurde kein Titel dieser Disc gefunden, den es abspielt.",
+  "optical.menu.javaTooLarge":
+    "Die Dateien des Java-Menüs dieser Disc sind zu groß, als dass Scryer es ausführen könnte.",
+  "optical.menu.javaUnreadable":
+    "Die Dateien des Java-Menüs konnten nicht von der Disc gelesen werden.",
+  "optical.menu.javaDamaged":
+    "Das Java-Menü dieser Disc konnte nicht ausgeführt werden: Eine benötigte Datei fehlt oder ist beschädigt.",
+  "optical.menu.javaLimit":
+    "Das Java-Menü dieser Disc konnte nicht ausgeführt werden: Es braucht mehr Speicher oder Zeit, als ihm gegeben wird.",
+  "optical.menu.javaFailed":
+    "Das Java-Menü dieser Disc konnte nicht ausgeführt werden.",
+  "optical.menu.keyPath": "Tasten: {{keys}}",
+  "optical.menu.key.up": "Hoch",
+  "optical.menu.key.down": "Runter",
+  "optical.menu.key.left": "Links",
+  "optical.menu.key.right": "Rechts",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "Pop-up-Menü",
+  "optical.menu.key.topMenu": "Hauptmenü",
   "optical.menu.none": "Diese Disc hat kein Menü.",
   "optical.menu.unreadable":
     "Das Menü der Disc konnte nicht gelesen werden. Wiedergabereihenfolge, Kapitelbilder und Clips sind weiterhin verfügbar.",

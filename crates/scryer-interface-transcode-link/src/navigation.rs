@@ -5,7 +5,7 @@
 
 use super::*;
 use scryer_application::optical::OpticalMenuFetch;
-use scryer_application::optical::early_menu;
+use scryer_application::optical::early_menu::{self, FetchedMenu};
 use scryer_application::optical::refusal::{DriveRequestError, PassReason};
 use scryer_transcode_command::{PassKind, PassSpec};
 use scryer_transcode_link::api::MAX_NAVIGATION_BYTES;
@@ -98,8 +98,8 @@ pub(super) fn drive_ready(state: DriveState) -> Result<(), DriveRequestError> {
 enum Reply {
     Frame(Vec<u8>),
     Titles(TitleScan),
-    /// The clips' frame, or why the worker brought none.
-    MenuClips(Result<Vec<u8>, OpticalMenuFetch>),
+    /// The frame of the menu's files, or why the worker brought none.
+    MenuClips(Result<FetchedMenu, OpticalMenuFetch>),
 }
 
 pub(super) struct Navigation {
@@ -239,7 +239,7 @@ impl LinkJobs {
         drive_id: &str,
         generation: u64,
         fingerprint: [u8; 32],
-    ) -> Result<Vec<u8>, OpticalMenuFetch> {
+    ) -> Result<FetchedMenu, OpticalMenuFetch> {
         let wanted = Wanted::MenuClips(fingerprint);
         match self
             .ask_drive(worker, job, drive_id, generation, wanted)
@@ -520,7 +520,15 @@ impl LinkJobs {
                         .clone()
                         .filter(|scan| scan.validate().is_ok())
                         .map(Reply::Titles),
-                    Wanted::MenuClips(_) => nav.committed.take().map(Ok).map(Reply::MenuClips),
+                    Wanted::MenuClips(_) => nav.committed.take().map(|frame| {
+                        Reply::MenuClips(Ok(FetchedMenu {
+                            frame,
+                            java_left_out: report
+                                .menu_clips
+                                .as_ref()
+                                .map(early_menu::faulted_fetch),
+                        }))
+                    }),
                 }
                 .ok_or(PassReason::ReadIncomplete.into()),
             };

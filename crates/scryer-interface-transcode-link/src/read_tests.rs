@@ -20,6 +20,7 @@ const BLOCK: usize = 1000;
 pub(super) fn optical_inventory() -> Optical {
     Optical {
         menu_clips: false,
+        java_menu: false,
         resume_reads: false,
         hold_reads: false,
         title_builds: None,

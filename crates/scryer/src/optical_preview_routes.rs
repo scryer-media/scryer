@@ -5,6 +5,8 @@
 //! - `GET /api/optical/imports/{id}/menu/{page}/{state}`: a page's composite.
 //! - `GET /api/optical/imports/{id}/menu/{page}/buttons/{button}/{state}`: a
 //!   button's picture.
+//! - `GET /api/optical/imports/{id}/menu/java/{playlist}`: the picture of the
+//!   Java menu's item that plays a playlist.
 //! - `GET /api/optical/imports/{id}/previews/{number}/{index}`: one file of a
 //!   finished preview, with byte ranges so a player can seek a clip.
 //!
@@ -38,6 +40,8 @@ pub(crate) const OPTICAL_MENU_PAGE_PICTURE_PATH: &str =
     "/api/optical/imports/{id}/menu/{page}/{state}";
 pub(crate) const OPTICAL_MENU_BUTTON_PICTURE_PATH: &str =
     "/api/optical/imports/{id}/menu/{page}/buttons/{button}/{state}";
+pub(crate) const OPTICAL_JAVA_MENU_PICTURE_PATH: &str =
+    "/api/optical/imports/{id}/menu/java/{playlist}";
 pub(crate) const OPTICAL_PREVIEW_FILE_PATH: &str =
     "/api/optical/imports/{id}/previews/{number}/{index}";
 
@@ -55,6 +59,10 @@ pub(crate) fn optical_file_router(auth_state: AuthState) -> axum::Router {
         .route(
             OPTICAL_MENU_BUTTON_PICTURE_PATH,
             get(optical_menu_button_picture_handler).with_state(auth_state.clone()),
+        )
+        .route(
+            OPTICAL_JAVA_MENU_PICTURE_PATH,
+            get(optical_java_menu_picture_handler).with_state(auth_state.clone()),
         )
         .route(
             OPTICAL_PREVIEW_FILE_PATH,
@@ -119,6 +127,27 @@ pub(crate) async fn optical_menu_button_picture_handler(
     .await
 }
 
+pub(crate) async fn optical_java_menu_picture_handler(
+    State(state): State<AuthState>,
+    headers: HeaderMap,
+    ConnectInfo(remote_addr): ConnectInfo<SocketAddr>,
+    AxumPath((id, playlist)): AxumPath<(String, String)>,
+) -> Response {
+    let actor = match full_actor(&state, &headers, remote_addr).await {
+        Ok(actor) => actor,
+        Err(response) => return response,
+    };
+    let Ok(playlist) = playlist.parse::<u32>() else {
+        return not_found();
+    };
+    picture_response(
+        state
+            .app
+            .optical_java_menu_picture(&actor.user, &id, playlist)
+            .await,
+    )
+}
+
 async fn menu_picture(
     state: AuthState,
     headers: HeaderMap,
@@ -141,11 +170,17 @@ async fn menu_picture(
     let (Some(page), Some(picture_state)) = (page, button_state(&picture_state)) else {
         return not_found();
     };
-    match state
-        .app
-        .optical_menu_picture(&actor.user, &id, page, button, picture_state)
-        .await
-    {
+    picture_response(
+        state
+            .app
+            .optical_menu_picture(&actor.user, &id, page, button, picture_state)
+            .await,
+    )
+}
+
+/// One PNG of a menu, or why it is not given.
+fn picture_response(picture: Result<Vec<u8>, AppError>) -> Response {
+    match picture {
         Ok(bytes) => {
             let mut response = bytes.into_response();
             let headers = response.headers_mut();
@@ -434,7 +469,7 @@ mod tests {
                     epoch: 1,
                 },
             ),
-            rate_limiter: ScryerRateLimiter::for_api_test(4),
+            rate_limiter: ScryerRateLimiter::for_api_test(5),
             ws_origin_policy: WebSocketOriginPolicy::default(),
             list_account_origin_policy: Default::default(),
             authless_web_client_proof: AuthlessWebClientProofState::new(),
@@ -446,6 +481,7 @@ mod tests {
                 "GET",
                 "/api/optical/imports/missing/menu/0/buttons/2/normal",
             ),
+            ("GET", "/api/optical/imports/missing/menu/java/800"),
             ("GET", "/api/optical/imports/missing/previews/1/0"),
             ("POST", "/api/optical/key-files?name=KEYDB.cfg"),
         ];
@@ -462,10 +498,10 @@ mod tests {
             let response = router.clone().oneshot(request).await.expect("response");
             statuses.push(response.status());
         }
-        // The bucket admits four requests; every later one, on any of the
+        // The bucket admits five requests; every later one, on any of the
         // routes, is turned away before its handler runs.
-        assert_eq!(&statuses[..4], &[StatusCode::UNAUTHORIZED; 4]);
-        assert_eq!(&statuses[4..], &[StatusCode::TOO_MANY_REQUESTS; 4]);
+        assert_eq!(&statuses[..5], &[StatusCode::UNAUTHORIZED; 5]);
+        assert_eq!(&statuses[5..], &[StatusCode::TOO_MANY_REQUESTS; 5]);
     }
 
     #[test]
@@ -527,6 +563,10 @@ mod tests {
                 OPTICAL_MENU_BUTTON_PICTURE_PATH,
                 get(optical_menu_button_picture_handler),
             )
+            .route(
+                OPTICAL_JAVA_MENU_PICTURE_PATH,
+                get(optical_java_menu_picture_handler),
+            )
             .route(OPTICAL_PREVIEW_FILE_PATH, get(optical_preview_file_handler))
             .with_state(state);
         let send = |token: Option<String>, uri: &'static str| {
@@ -562,8 +602,9 @@ mod tests {
 
         let picture = "/api/optical/imports/missing/menu/0/selected";
         let button = "/api/optical/imports/missing/menu/0/buttons/2/normal";
+        let java = "/api/optical/imports/missing/menu/java/800";
         let file = "/api/optical/imports/missing/previews/1/0";
-        for uri in [picture, button, file] {
+        for uri in [picture, button, java, file] {
             assert_eq!(
                 send(None, uri).await,
                 (
@@ -591,6 +632,7 @@ mod tests {
         for uri in [
             "/api/optical/imports/missing/menu/0/selected?ticket=made-up",
             "/api/optical/imports/missing/menu/0/buttons/2/normal?ticket=made-up",
+            "/api/optical/imports/missing/menu/java/800?ticket=made-up",
         ] {
             assert_eq!(
                 send(None, uri).await,

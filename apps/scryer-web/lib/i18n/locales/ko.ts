@@ -17147,7 +17147,32 @@ const ko: LocaleDictionary = {
     "메뉴의 나머지 부분은 제시간에 그리지 못했습니다.",
   "optical.menu.language": "메뉴 언어: {{language}}",
   "optical.menu.java":
-    "이 디스크의 메뉴는 Java 메뉴라서 읽을 수 없습니다. 재생 순서, 챕터 프레임, 클립은 계속 사용할 수 있습니다.",
+    "이 디스크의 메뉴는 Java 메뉴이며 각 항목이 무엇을 재생하는지 알 수 없습니다. 재생 순서, 챕터 프레임, 클립은 계속 사용할 수 있습니다.",
+  "optical.menu.javaRunning":
+    "이 디스크의 Java 메뉴를 가져와 실행하는 중… 몇 분 걸릴 수 있으며, 그동안 타이틀을 선택할 수 있습니다.",
+  "optical.menu.javaFound":
+    "이 디스크에는 Java 메뉴가 있습니다. 메뉴 항목이 재생하는 각 타이틀에 해당 항목과 그 항목에 이르는 키가 표시됩니다.",
+  "optical.menu.javaPartial":
+    "이 디스크에는 Java 메뉴가 있습니다. 메뉴 항목이 재생하는 각 타이틀에 해당 항목과 그 항목에 이르는 키가 표시됩니다. 메뉴 전체를 시도하지 않았으므로 빠진 항목이 있을 수 있습니다.",
+  "optical.menu.javaNothing":
+    "이 디스크의 Java 메뉴를 실행했지만 메뉴가 재생하는 디스크 타이틀을 찾지 못했습니다.",
+  "optical.menu.javaTooLarge":
+    "이 디스크의 Java 메뉴 파일이 너무 커서 Scryer가 실행할 수 없습니다.",
+  "optical.menu.javaUnreadable":
+    "이 디스크의 Java 메뉴 파일을 디스크에서 읽지 못했습니다.",
+  "optical.menu.javaDamaged":
+    "이 디스크의 Java 메뉴를 실행하지 못했습니다. 필요한 파일이 없거나 손상되었습니다.",
+  "optical.menu.javaLimit":
+    "이 디스크의 Java 메뉴를 실행하지 못했습니다. 주어진 것보다 많은 메모리나 시간이 필요합니다.",
+  "optical.menu.javaFailed": "이 디스크의 Java 메뉴를 실행하지 못했습니다.",
+  "optical.menu.keyPath": "키: {{keys}}",
+  "optical.menu.key.up": "위",
+  "optical.menu.key.down": "아래",
+  "optical.menu.key.left": "왼쪽",
+  "optical.menu.key.right": "오른쪽",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "팝업 메뉴",
+  "optical.menu.key.topMenu": "최상위 메뉴",
   "optical.menu.none": "이 디스크에는 메뉴가 없습니다.",
   "optical.menu.unreadable":
     "디스크 메뉴를 읽지 못했습니다. 재생 순서, 챕터 프레임, 클립은 계속 사용할 수 있습니다.",

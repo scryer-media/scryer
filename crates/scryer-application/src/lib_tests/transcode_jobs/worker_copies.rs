@@ -34,6 +34,7 @@ pub(super) fn says_it_makes(f: &Fixture, worker: &str, hold_reads: bool, analysi
         off: false,
         optical: Some(scryer_transcode_link::checkin::Optical {
             menu_clips: false,
+            java_menu: false,
             resume_reads: true,
             hold_reads,
             title_builds: analysis

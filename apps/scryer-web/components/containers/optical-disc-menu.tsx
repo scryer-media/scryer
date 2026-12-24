@@ -57,14 +57,17 @@ export type OpticalDiscMenuState = {
  * once its read is ready, when the menu is drawn. It can be here before
  * that, fetched from the disc ahead of the read or drawn as soon as its
  * files are copied, so it is read again on each change of `arrivals` until
- * the read's own files drew it. It is read once more when the text of its
- * buttons is, which says where on the page a button's words are.
+ * the read's own files drew it. While the server fetches or runs it, which
+ * can outlast the copy, it is read again on each of the import's `changes`.
+ * It is read once more when the text of its buttons is, which says where on
+ * the page a button's words are.
  */
 export function useOpticalDiscMenu(
   importId: string | null,
   readReady: boolean,
   arrivals = 0,
   textRead = false,
+  changes = 0,
 ): OpticalDiscMenuState {
   const client = useClient();
   const t = useTranslate();
@@ -72,9 +75,10 @@ export function useOpticalDiscMenu(
   const [drawing, setDrawing] = useState(false);
   const [stopped, setStopped] = useState<DiscMenuStop | null>(null);
 
-  // The import whose menu is known before its read ends, and whether with
-  // its text.
+  // The import whose menu cannot change before its read ends, or, once it
+  // has, at all, and whether with its text.
   const known = useRef<string | null>(null);
+  const awaited = menu?.fetchingAhead ? changes : 0;
 
   useEffect(() => {
     known.current = null;
@@ -84,11 +88,11 @@ export function useOpticalDiscMenu(
 
   useEffect(() => {
     if (!importId) return;
-    const asked = `${importId}:${textRead}`;
-    if (!readReady && known.current === asked) return;
+    const asked = `${importId}:${textRead}:${readReady}`;
+    if (known.current === asked) return;
     let current = true;
-    // A menu whose text is read is drawn.
-    setDrawing(readReady && !textRead);
+    // A menu whose text is read is drawn, and one being run has no pages.
+    setDrawing(readReady && !textRead && awaited === 0);
     void client
       .query<{ opticalDiscMenu?: DiscMenu | null }>(
         opticalDiscMenuQuery,
@@ -109,13 +113,14 @@ export function useOpticalDiscMenu(
         }
         setStopped(null);
         const next = data?.opticalDiscMenu ?? null;
-        if (!menuMayChange(next)) known.current = asked;
+        const settled = readReady ? !next?.fetchingAhead : !menuMayChange(next);
+        if (settled) known.current = asked;
         setMenu(next);
       });
     return () => {
       current = false;
     };
-  }, [client, importId, readReady, arrivals, textRead, t]);
+  }, [client, importId, readReady, arrivals, awaited, textRead, t]);
 
   return useMemo(() => ({ menu, drawing, stopped }), [menu, drawing, stopped]);
 }

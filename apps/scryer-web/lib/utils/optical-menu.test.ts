@@ -8,6 +8,9 @@ import {
   type MenuResolvedTarget,
   choicePageOf,
   choicePages,
+  javaMenuItems,
+  javaMenuKey,
+  keySteps,
   menuButtonChoice,
   menuChoiceActive,
   menuChoiceActs,
@@ -310,6 +313,74 @@ test("a menu fetched ahead of the read is read again until the read draws it", (
     false,
   );
   assert.equal(menuMayChange({ status: "JAVA", origin: null }), false);
+  // A Java menu is run after its files came.
+  assert.equal(
+    menuMayChange({ status: "JAVA", origin: null, fetchingAhead: true }),
+    true,
+  );
+});
+
+test("a Java menu's items are found by the title they play", () => {
+  const item = (titleId: string | null) => ({
+    titleId,
+    keys: ["DOWN", "ENTER"] as const,
+    texts: [],
+    picture: null,
+  });
+  const first = item("4");
+  const items = javaMenuItems({
+    javaMenu: {
+      state: "COMPLETE",
+      failure: null,
+      items: [first, item(null), item("9")],
+    },
+  });
+  assert.deepEqual([...items.keys()], ["4", "9"]);
+  assert.equal(items.get("4"), first);
+  assert.equal(javaMenuItems(null).size, 0);
+  assert.equal(javaMenuItems({ javaMenu: null }).size, 0);
+});
+
+test("a run of one key is one step of a key path", () => {
+  assert.deepEqual(keySteps(["DOWN", "DOWN", "RIGHT", "DOWN", "ENTER"]), [
+    { key: "DOWN", times: 2 },
+    { key: "RIGHT", times: 1 },
+    { key: "DOWN", times: 1 },
+    { key: "ENTER", times: 1 },
+  ]);
+  assert.deepEqual(keySteps([]), []);
+});
+
+test("what is said of a Java menu follows its state", () => {
+  const items = [{ titleId: "4", keys: [], texts: [], picture: null }];
+  const found = (over: object) =>
+    javaMenuKey({
+      javaMenu: { state: "COMPLETE", failure: null, items, ...over },
+    });
+  assert.equal(
+    javaMenuKey({ fetchingAhead: true }),
+    "optical.menu.javaRunning",
+  );
+  assert.equal(
+    javaMenuKey({ aheadFetch: "JAVA_TOO_LARGE" }),
+    "optical.menu.javaTooLarge",
+  );
+  assert.equal(
+    javaMenuKey({ aheadFetch: "JAVA_UNREADABLE" }),
+    "optical.menu.javaUnreadable",
+  );
+  assert.equal(javaMenuKey({}), "optical.menu.java");
+  assert.equal(found({}), "optical.menu.javaFound");
+  assert.equal(found({ state: "PARTIAL" }), "optical.menu.javaPartial");
+  assert.equal(found({ items: [] }), "optical.menu.javaNothing");
+  for (const [failure, key] of [
+    ["FILE_MISSING", "optical.menu.javaDamaged"],
+    ["LIMIT_REACHED", "optical.menu.javaLimit"],
+    ["CODE_UNSUPPORTED", "optical.menu.javaFailed"],
+    ["A_LATER_REASON", "optical.menu.javaFailed"],
+  ]) {
+    assert.equal(found({ state: "FAILED", failure, items: [] }), key);
+  }
 });
 
 test("one drawing of a menu is told from another by its pictures", () => {

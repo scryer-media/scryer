@@ -17553,7 +17553,32 @@ const da: LocaleDictionary = {
   "optical.menu.restNotDrawn": "Resten af menuen kunne ikke tegnes i tide.",
   "optical.menu.language": "Menusprog: {{language}}",
   "optical.menu.java":
-    "Denne disks menu er en Java-menu og kan ikke læses. Afspilningsrækkefølge, kapitelbilleder og klip er stadig tilgængelige.",
+    "Denne disks menu er en Java-menu, og det vides ikke, hvad dens punkter afspiller. Afspilningsrækkefølge, kapitelbilleder og klip er stadig tilgængelige.",
+  "optical.menu.javaRunning":
+    "Henter og kører denne disks Java-menu… Det kan tage flere minutter; titler kan vælges imens.",
+  "optical.menu.javaFound":
+    "Denne disk har en Java-menu. Ved hver titel, som dens punkter afspiller, vises punktet og de taster, der fører til det.",
+  "optical.menu.javaPartial":
+    "Denne disk har en Java-menu. Ved hver titel, som dens punkter afspiller, vises punktet og de taster, der fører til det. Ikke hele menuen blev afprøvet, så punkter kan mangle.",
+  "optical.menu.javaNothing":
+    "Kørslen af denne disks Java-menu fandt ingen titel på disken, som den afspiller.",
+  "optical.menu.javaTooLarge":
+    "Filerne til denne disks Java-menu er for store til, at Scryer kan køre den.",
+  "optical.menu.javaUnreadable":
+    "Filerne til denne disks Java-menu kunne ikke læses fra disken.",
+  "optical.menu.javaDamaged":
+    "Denne disks Java-menu kunne ikke køres: en fil, den har brug for, mangler eller er beskadiget.",
+  "optical.menu.javaLimit":
+    "Denne disks Java-menu kunne ikke køres: den kræver mere hukommelse eller tid, end den får.",
+  "optical.menu.javaFailed": "Denne disks Java-menu kunne ikke køres.",
+  "optical.menu.keyPath": "Taster: {{keys}}",
+  "optical.menu.key.up": "Op",
+  "optical.menu.key.down": "Ned",
+  "optical.menu.key.left": "Venstre",
+  "optical.menu.key.right": "Højre",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "Popup-menu",
+  "optical.menu.key.topMenu": "Hovedmenu",
   "optical.menu.none": "Denne disk har ingen menu.",
   "optical.menu.unreadable":
     "Diskens menu kunne ikke læses. Afspilningsrækkefølge, kapitelbilleder og klip er stadig tilgængelige.",

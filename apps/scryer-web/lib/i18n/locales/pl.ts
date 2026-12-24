@@ -17708,7 +17708,32 @@ const pl: LocaleDictionary = {
   "optical.menu.restNotDrawn": "Reszty menu nie udało się narysować na czas.",
   "optical.menu.language": "Język menu: {{language}}",
   "optical.menu.java":
-    "Menu tej płyty to menu Java i nie można go odczytać. Kolejność odtwarzania, klatki rozdziałów i klipy są nadal dostępne.",
+    "Menu tej płyty to menu Java i nie wiadomo, co odtwarzają jego pozycje. Kolejność odtwarzania, klatki rozdziałów i klipy są nadal dostępne.",
+  "optical.menu.javaRunning":
+    "Pobieranie i uruchamianie menu Java tej płyty… Może to potrwać kilka minut; w tym czasie można wybierać tytuły.",
+  "optical.menu.javaFound":
+    "Ta płyta ma menu Java. Przy każdym tytule odtwarzanym przez jego pozycje widać pozycję i klawisze, które do niej prowadzą.",
+  "optical.menu.javaPartial":
+    "Ta płyta ma menu Java. Przy każdym tytule odtwarzanym przez jego pozycje widać pozycję i klawisze, które do niej prowadzą. Nie wypróbowano całego menu, więc może brakować pozycji.",
+  "optical.menu.javaNothing":
+    "Po uruchomieniu menu Java tej płyty nie znaleziono żadnego tytułu płyty, który by odtwarzało.",
+  "optical.menu.javaTooLarge":
+    "Pliki menu Java tej płyty są zbyt duże, aby Scryer mógł je uruchomić.",
+  "optical.menu.javaUnreadable":
+    "Nie udało się odczytać z płyty plików jej menu Java.",
+  "optical.menu.javaDamaged":
+    "Nie udało się uruchomić menu Java tej płyty: brakuje potrzebnego pliku lub jest on uszkodzony.",
+  "optical.menu.javaLimit":
+    "Nie udało się uruchomić menu Java tej płyty: potrzebuje więcej pamięci lub czasu, niż ma do dyspozycji.",
+  "optical.menu.javaFailed": "Nie udało się uruchomić menu Java tej płyty.",
+  "optical.menu.keyPath": "Klawisze: {{keys}}",
+  "optical.menu.key.up": "W górę",
+  "optical.menu.key.down": "W dół",
+  "optical.menu.key.left": "W lewo",
+  "optical.menu.key.right": "W prawo",
+  "optical.menu.key.enter": "Enter",
+  "optical.menu.key.popup": "Menu podręczne",
+  "optical.menu.key.topMenu": "Menu główne",
   "optical.menu.none": "Ta płyta nie ma menu.",
   "optical.menu.unreadable":
     "Nie udało się odczytać menu płyty. Kolejność odtwarzania, klatki rozdziałów i klipy są nadal dostępne.",

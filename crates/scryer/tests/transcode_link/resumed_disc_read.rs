@@ -126,6 +126,7 @@ fn disc_worker() -> CheckIn {
     CheckIn {
         optical: Some(Optical {
             menu_clips: false,
+            java_menu: false,
             contract: OPTICAL_CONTRACT,
             readers: vec![Reader {
                 kind: ReaderKind::FreeMkv,
