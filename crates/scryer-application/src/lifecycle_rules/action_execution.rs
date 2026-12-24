@@ -1938,7 +1938,9 @@ impl AppUseCase {
             Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
         };
         let action_subject = match candidate.subject_kind.as_str() {
-            "title" if title.facet == scryer_domain::MediaFacet::Movie => ActionSubjectKind::Movie,
+            "title" if !crate::facet_definition(&title.facet).has_episodes => {
+                ActionSubjectKind::Movie
+            }
             "title" => ActionSubjectKind::Show,
             "season" => ActionSubjectKind::Season,
             "episode" => ActionSubjectKind::Episode,
@@ -3505,7 +3507,10 @@ pub(crate) fn declared_candidate_sequence(
         return Err(execution_reason::ACTIONS_NOT_RUNNABLE);
     };
     let subject = match candidate.subject_kind.as_str() {
-        "title" if candidate.facet == scryer_domain::MediaFacet::Movie.as_str() => {
+        "title"
+            if crate::facet_definition_by_id(&candidate.facet)
+                .is_some_and(|definition| !definition.has_episodes) =>
+        {
             ActionSubjectKind::Movie
         }
         "title" => ActionSubjectKind::Show,

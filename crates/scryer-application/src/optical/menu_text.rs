@@ -122,7 +122,7 @@ pub(super) fn keep_blocking(
     id: &str,
     job: &MenuTextJob,
     texts: Option<Vec<PictureText>>,
-) -> Result<(), &'static str> {
+) -> Result<(), refusal::OpticalReason> {
     let Some(kept) = cached_menu_blocking(previews, scratch, id)? else {
         return Ok(());
     };
@@ -258,11 +258,11 @@ mod prepare {
         /// Every worker here reads pictures alone, and no button has one.
         NoWorkerReadsIt,
         /// The import's folder could not be read or written, with its code.
-        Folder(&'static str),
+        Folder(refusal::OpticalReason),
     }
 
-    impl From<&'static str> for NotGiven {
-        fn from(reason: &'static str) -> Self {
+    impl From<refusal::OpticalReason> for NotGiven {
+        fn from(reason: refusal::OpticalReason) -> Self {
             Self::Folder(reason)
         }
     }
@@ -307,7 +307,8 @@ mod prepare {
     ) -> Result<Frames, NotGiven> {
         let mut found = Frames::default();
         let listing = folder::read_listing_blocking(scratch, id)?;
-        let tree = folder::tree_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
+        let tree =
+            folder::tree_folder(scratch, id).ok_or(refusal::OpticalReason::ImportNotFound)?;
         let (files, dvd) = (disc_files(&listing), is_dvd(&listing));
         let here = match arrived {
             None => ClipsHere::Read,
@@ -424,8 +425,8 @@ mod prepare {
         arrived: Option<&ArrivedFiles>,
         reads_frames: bool,
     ) -> Result<Option<Prepared>, NotGiven> {
-        let menus = menu_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
-        let path = reel_path(scratch, id, job_id).ok_or(refusal::IMPORT_NOT_FOUND)?;
+        let menus = menu_folder(scratch, id).ok_or(refusal::OpticalReason::ImportNotFound)?;
+        let path = reel_path(scratch, id, job_id).ok_or(refusal::OpticalReason::ImportNotFound)?;
         let disk = Disk::process();
         let leading: BTreeSet<(u32, u32)> = menu
             .titles
@@ -508,8 +509,8 @@ mod prepare {
             .map(|reel| {
                 let size = reel.data.len() as u64;
                 disk.write_durable_blocking(&path, &reel.data, Replace::Allowed, Access::OwnerOnly)
-                    .map_err(|_| refusal::READ_INCOMPLETE)?;
-                Ok::<_, &'static str>(SourceExtent {
+                    .map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
+                Ok::<_, refusal::OpticalReason>(SourceExtent {
                     path: path.clone(),
                     offset: 0,
                     length: size,
@@ -596,7 +597,7 @@ impl AppUseCase {
         let menu =
             tokio::task::spawn_blocking(move || cached_menu_blocking(&held, &folder, &owned))
                 .await
-                .unwrap_or(Err(refusal::READ_INCOMPLETE))
+                .unwrap_or(Err(refusal::OpticalReason::ReadIncomplete))
                 .ok()
                 .flatten();
         if let Some(status) = status_of(menu.as_deref()) {
@@ -646,7 +647,7 @@ impl AppUseCase {
             started
         })
         .await
-        .unwrap_or(Err(refusal::READ_INCOMPLETE));
+        .unwrap_or(Err(refusal::OpticalReason::ReadIncomplete));
         match started {
             Ok(OpticalMenuTextStatus::Reading) => {
                 // The dispatcher wakes again by its deadline.
@@ -658,7 +659,8 @@ impl AppUseCase {
             Err(reason) => {
                 warn!(
                     optical_import_id = id,
-                    reason, "could not have a menu's text read"
+                    reason = reason.code(),
+                    "could not have a menu's text read"
                 );
                 OpticalMenuTextStatus::Unavailable
             }
@@ -680,7 +682,7 @@ fn start_blocking(
     id: &str,
     arrived: Option<&super::preview_availability::ArrivedFiles>,
     reads_frames: bool,
-) -> Result<OpticalMenuTextStatus, &'static str> {
+) -> Result<OpticalMenuTextStatus, refusal::OpticalReason> {
     let kept = cached_menu_blocking(previews, scratch, id)?;
     if let Some(status) = status_of(kept.as_deref()) {
         return Ok(status);

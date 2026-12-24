@@ -176,8 +176,8 @@ impl AppUseCase {
         sensitive_paths: &[(String, String)],
     ) -> (KnownValues, Vec<String>) {
         let mut known = KnownValues::new();
-        for word in ["movie", "series", "anime"] {
-            known.protect(word);
+        for definition in crate::facet_definitions() {
+            known.protect(definition.id);
         }
         let incomplete = self.harvest_known_values(actor, &mut known).await;
         for value in sensitive_values {

@@ -16,13 +16,6 @@ fn parse_json_object(raw_json: &str) -> Option<serde_json::Map<String, serde_jso
 fn encode_setting_json<T: Serialize>(value: &T) -> AppResult<String> {
     scryer_codec::json::to_string(value).map_err(|error| AppError::Repository(error.to_string()))
 }
-fn plexmatch_write_on_import_key(facet: &MediaFacet) -> Option<&'static str> {
-    match facet {
-        MediaFacet::Movie => None,
-        MediaFacet::Series => Some(PLEXMATCH_WRITE_ON_IMPORT_SERIES_KEY),
-        MediaFacet::Anime => Some(PLEXMATCH_WRITE_ON_IMPORT_ANIME_KEY),
-    }
-}
 fn normalize_root_path_for_compare(path: &str) -> String {
     let normalized = path.trim().trim_end_matches(['/', '\\']);
 
@@ -106,8 +99,9 @@ impl AppUseCase {
         &self,
         defaults: DefaultLibraryRoots,
     ) -> AppResult<()> {
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
-            self.ensure_default_facet_library(&facet, defaults).await?;
+        for definition in crate::facet_definitions() {
+            self.ensure_default_facet_library(&definition.facet, defaults)
+                .await?;
         }
 
         Ok(())
@@ -406,7 +400,8 @@ impl AppUseCase {
         );
         let existing_facet_personas = {
             let mut values = HashMap::new();
-            for scope_id in ["movie", "series", "anime"] {
+            for definition in crate::facet_definitions() {
+                let scope_id = definition.id;
                 if let Some(persona) = parse_scoring_persona_setting(
                     self.read_setting_string_value_explicit(SCORING_PERSONA_KEY, Some(scope_id))
                         .await?,
@@ -425,7 +420,8 @@ impl AppUseCase {
             .await
             .unwrap_or_default();
         let mut selected_profile_ids_by_scope = HashMap::new();
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             selected_profile_ids_by_scope.insert(
                 scope_id.to_string(),
                 self.read_setting_string_value_explicit(QUALITY_PROFILE_ID_KEY, Some(scope_id))
@@ -453,7 +449,8 @@ impl AppUseCase {
         .await?;
         changed_keys.push(SCORING_PERSONA_KEY.to_string());
 
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             let selected_profile_id = selected_profile_ids_by_scope
                 .get(scope_id)
                 .cloned()
@@ -526,7 +523,8 @@ impl AppUseCase {
             }
         }
 
-        for scope_id in ["movie", "series", "anime"] {
+        for definition in crate::facet_definitions() {
+            let scope_id = definition.id;
             let current = self.load_facet_required_audio_languages(scope_id).await?;
             if !current.is_empty() {
                 continue;

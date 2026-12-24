@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Days, Local, NaiveDate, TimeZone, Utc};
 
+use scryer_domain::MediaFacet;
+
 use super::facts::{
     LaterGroup, OverlayAspectRatio, OverlayFrameRate, OverlayRatingCountry,
     OverlayStreamingOriginal, OverlayTitleFacts, overlay_code,
@@ -581,8 +583,8 @@ impl OverlaySeriesStatus {
     /// The status for a title's stored `content_status`. Only series and
     /// anime have one: movies use some of the same words (`Planned`,
     /// `Canceled`) for their release state, which is not this field.
-    pub fn resolve(facet: Option<&str>, content_status: Option<&str>) -> Option<Self> {
-        if !matches!(facet, Some("series" | "anime")) {
+    pub fn resolve(facet: Option<&MediaFacet>, content_status: Option<&str>) -> Option<Self> {
+        if !crate::facet_definition(facet?).has_episodes {
             return None;
         }
         match content_status?.trim().to_ascii_lowercase().as_str() {
@@ -1095,7 +1097,7 @@ impl OverlayFields {
     }
 
     /// Add the title-level fields that do not come from its files.
-    pub fn with_title(mut self, facet: Option<&str>, content_status: Option<&str>) -> Self {
+    pub fn with_title(mut self, facet: Option<&MediaFacet>, content_status: Option<&str>) -> Self {
         self.series_status = OverlaySeriesStatus::resolve(facet, content_status);
         self
     }

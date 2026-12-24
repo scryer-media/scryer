@@ -129,13 +129,19 @@ async fn names_are_required_bounded_and_unique() {
         .register_transcode_worker(&f.admin, " \t ")
         .await
         .expect_err("blank");
-    assert_eq!(error.validation_reason(), Some(refusal::NAME_REQUIRED));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::WorkerReason::NameRequired.code())
+    );
     let error = f
         .app
         .register_transcode_worker(&f.admin, &"x".repeat(65))
         .await
         .expect_err("long");
-    assert_eq!(error.validation_reason(), Some(refusal::NAME_TOO_LONG));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::WorkerReason::NameTooLong.code())
+    );
 
     let one = f
         .app
@@ -151,7 +157,10 @@ async fn names_are_required_bounded_and_unique() {
         .rename_transcode_worker(&f.admin, &one.worker.worker.id, "two")
         .await
         .expect_err("taken");
-    assert_eq!(error.validation_reason(), Some(refusal::NAME_TAKEN));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::WorkerReason::NameTaken.code())
+    );
     let renamed = f
         .app
         .rename_transcode_worker(&f.admin, &one.worker.worker.id, "Uno")
@@ -163,7 +172,7 @@ async fn names_are_required_bounded_and_unique() {
         .rename_transcode_worker(&f.admin, "missing", "Other")
         .await
         .expect_err("missing");
-    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(error.reason(), Some(refusal::WorkerReason::NotFound.code()));
 }
 
 #[tokio::test]
@@ -185,7 +194,7 @@ async fn a_worker_scryer_starts_is_not_renamed_revoked_or_removed_as_an_enrolled
         ] {
             assert_eq!(
                 refused.validation_reason(),
-                Some(refusal::STARTED_BY_SCRYER)
+                Some(refusal::WorkerReason::StartedByScryer.code())
             );
         }
     }
@@ -244,7 +253,10 @@ async fn revoking_ends_connections_and_drops_the_token() {
         .revoke_transcode_worker(&f.admin, &id)
         .await
         .expect_err("twice");
-    assert_eq!(error.validation_reason(), Some(refusal::ALREADY_REVOKED));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::WorkerReason::AlreadyRevoked.code())
+    );
 
     f.app
         .remove_transcode_worker(&f.admin, &id)
@@ -263,7 +275,7 @@ async fn revoking_ends_connections_and_drops_the_token() {
         .remove_transcode_worker(&f.admin, &id)
         .await
         .expect_err("gone");
-    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(error.reason(), Some(refusal::WorkerReason::NotFound.code()));
 }
 
 #[tokio::test]
@@ -350,7 +362,7 @@ async fn a_check_in_is_bounded_before_it_is_stored() {
         .record_transcode_worker_check_in("missing", None, None, None, WorkerCheckIn::default())
         .await
         .expect_err("unknown worker");
-    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(error.reason(), Some(refusal::WorkerReason::NotFound.code()));
 }
 
 #[tokio::test]
@@ -868,7 +880,7 @@ async fn a_park_report_is_kept_once_and_counts_against_dispatch() {
         .expect_err("four parked jobs take no work");
     assert_eq!(
         refused.validation_reason(),
-        Some(refusal::TOO_MANY_PARKED_JOBS)
+        Some(refusal::WorkerReason::TooManyParkedJobs.code())
     );
 
     let listed = f
@@ -884,7 +896,7 @@ async fn a_park_report_is_kept_once_and_counts_against_dispatch() {
     assert_eq!(view.parked_jobs, Some(4));
     assert_eq!(
         view.dispatch_refusal_reason(),
-        Some(refusal::TOO_MANY_PARKED_JOBS)
+        Some(refusal::WorkerReason::TooManyParkedJobs)
     );
     let uncounted = f
         .app
@@ -936,7 +948,10 @@ async fn releasing_a_parked_job_tells_the_worker_and_the_row_goes_once_it_lets_g
         .release_transcode_worker_parked_job(&f.admin, &id, "job-a")
         .await
         .expect_err("released already");
-    assert_eq!(again.reason(), Some(refusal::PARKED_JOB_NOT_FOUND));
+    assert_eq!(
+        again.reason(),
+        Some(refusal::WorkerReason::ParkedJobNotFound.code())
+    );
 
     // A worker that was not told lists the job still: it is told again.
     assert_eq!(
@@ -1137,12 +1152,12 @@ async fn restarting_the_local_worker_is_refused_with_why_there_is_none() {
     f.app.services.config.managed_ffmpeg = Arc::new(NoManagedBinary);
     assert_eq!(
         restart(&f).await.validation_reason(),
-        Some(refusal::NOT_INSTALLED)
+        Some(refusal::LocalFfmpegReason::NotInstalled.code())
     );
     f.app.services.config.managed_worker = Arc::new(NoManagedBinary);
     assert_eq!(
         restart(&f).await.validation_reason(),
-        Some(refusal::worker::NOT_INSTALLED)
+        Some(refusal::worker::ManagedWorkerReason::NotInstalled.code())
     );
     assert!(!f.app.transcode_queue().local.worker.is_wanted());
 

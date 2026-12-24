@@ -121,7 +121,7 @@ pub struct TrackedDownload {
     pub status_messages: Vec<TrackedStatusMessage>,
     /// Resolved scryer title.
     pub title_id: Option<String>,
-    pub facet: Option<String>,
+    pub facet: crate::RecordedFacet,
     /// Release name from grab history (fallback parsing source).
     pub source_title: Option<String>,
     pub indexer: Option<String>,
@@ -320,7 +320,7 @@ pub struct TrackedDownloadQueueMetadata {
     pub client_id: String,
     pub client_type: String,
     pub title_id: Option<String>,
-    pub facet: Option<String>,
+    pub facet: crate::RecordedFacet,
     pub source_title: Option<String>,
     pub state: TrackedDownloadState,
     pub status: TrackedDownloadStatus,
@@ -790,18 +790,21 @@ impl TrackedDownloadService {
         app: &AppUseCase,
         client_item: DownloadQueueItem,
     ) -> Option<TrackOutcome> {
-        self.track_with_origin(app, client_item, false).await
+        self.track_with_origin(app, client_item, false, &app.new_title_matcher())
+            .await
     }
 
     /// [`Self::track`], told whether the read of the row's origin failed. A
     /// failed read is not evidence the origin changed, so a download already
     /// tracked keeps the origin it was last known to have instead of flipping
-    /// to the client's own marker for one poll.
+    /// to the client's own marker for one poll. `matcher` is the poll's own,
+    /// shared by every item it tracks.
     pub(crate) async fn track_with_origin(
         &mut self,
         app: &AppUseCase,
         client_item: DownloadQueueItem,
         origin_unknown: bool,
+        matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
     ) -> Option<TrackOutcome> {
         let observed_job = crate::download_identity::observed_queue_item_job(&client_item);
         // Memoized: the poller tracks every client row on every tick, and an
@@ -879,14 +882,14 @@ impl TrackedDownloadService {
                     .observe_download(&observation.source, 0)
                     .await
                 else {
-                    self.hold_password_retry(app, download_id, client_item)
+                    self.hold_password_retry(app, download_id, client_item, matcher)
                         .await;
                     return None;
                 };
                 if crate::download_identity::observed_queue_item_job(&fresh).locator
                     != observation.source
                 {
-                    self.hold_password_retry(app, download_id, client_item)
+                    self.hold_password_retry(app, download_id, client_item, matcher)
                         .await;
                     return None;
                 }
@@ -898,7 +901,7 @@ impl TrackedDownloadService {
                     .await
                     .unwrap_or(false)
                 {
-                    self.hold_password_retry(app, download_id, client_item)
+                    self.hold_password_retry(app, download_id, client_item, matcher)
                         .await;
                     return None;
                 }
@@ -1112,7 +1115,7 @@ impl TrackedDownloadService {
             existing.client_item = client_item;
             existing.is_trackable = true;
             if should_reresolve {
-                Self::resolve_title(app, existing).await;
+                Self::resolve_title(app, existing, matcher).await;
                 self.resolved_generation
                     .insert(download_id, catalog_generation);
             }
@@ -1123,7 +1126,14 @@ impl TrackedDownloadService {
         }
 
         // First time seeing this download — build, resolve, and insert.
-        let td = Self::build_new_tracked_download(app, download_id, id.clone(), client_item).await;
+        let td = Self::build_new_tracked_download_with(
+            app,
+            download_id,
+            id.clone(),
+            client_item,
+            matcher,
+        )
+        .await;
         self.cache.insert(download_id, td);
         self.resolved_generation
             .insert(download_id, catalog_generation);
@@ -1139,11 +1149,13 @@ impl TrackedDownloadService {
         app: &AppUseCase,
         download_id: DownloadId,
         item: DownloadQueueItem,
+        matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
     ) {
         let id = tracked_download_id_for_item(&item);
         if let std::collections::hash_map::Entry::Vacant(entry) = self.cache.entry(download_id) {
             let tracked =
-                Self::build_new_tracked_download(app, download_id, id.clone(), item).await;
+                Self::build_new_tracked_download_with(app, download_id, id.clone(), item, matcher)
+                    .await;
             entry.insert(tracked);
         }
         let tracked = self
@@ -1173,6 +1185,7 @@ impl TrackedDownloadService {
             })
             .map(|(id, _)| *id)
             .collect::<Vec<_>>();
+        let matcher = app.new_title_matcher();
         for id in pending {
             if matches!(
                 app.services
@@ -1183,11 +1196,12 @@ impl TrackedDownloadService {
                 Ok(None)
             ) && let Some(held) = self.cache.get(&id)
             {
-                let refreshed = Self::build_new_tracked_download(
+                let refreshed = Self::build_new_tracked_download_with(
                     app,
                     id,
                     held.id.clone(),
                     held.client_item.clone(),
+                    &matcher,
                 )
                 .await;
                 self.cache.insert(id, refreshed);
@@ -1202,13 +1216,30 @@ impl TrackedDownloadService {
         id: String,
         client_item: DownloadQueueItem,
     ) -> TrackedDownload {
+        Self::build_new_tracked_download_with(
+            app,
+            download_id,
+            id,
+            client_item,
+            &app.new_title_matcher(),
+        )
+        .await
+    }
+
+    async fn build_new_tracked_download_with(
+        app: &AppUseCase,
+        download_id: DownloadId,
+        id: String,
+        client_item: DownloadQueueItem,
+        matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
+    ) -> TrackedDownload {
         let mut td = TrackedDownload {
             download_id,
             id,
             client_id: client_item.client_id.clone(),
             client_type: client_item.client_type.clone(),
             title_id: client_item.title_id.clone(),
-            facet: client_item.facet.clone(),
+            facet: crate::RecordedFacet::from_stored(client_item.facet.clone()),
             source_title: None,
             indexer: None,
             job_protocol: DownloadJobProtocol::Unknown,
@@ -1237,7 +1268,7 @@ impl TrackedDownloadService {
             failed_without_grab_recheck: None,
         };
 
-        Self::resolve_title(app, &mut td).await;
+        Self::resolve_title(app, &mut td, matcher).await;
         Self::reconstruct_state(app, &mut td).await;
         td
     }
@@ -1836,7 +1867,7 @@ impl TrackedDownloadService {
             }
             tracked.title_id = Some(to_title_id.to_string());
             if let Some(facet) = facet {
-                tracked.facet = Some(facet.to_string());
+                tracked.facet = crate::RecordedFacet::from_stored(Some(facet.to_string()));
             }
             reassigned.push(*download_id);
         }
@@ -2010,7 +2041,11 @@ impl TrackedDownloadService {
 
     // ── Title Resolution ─────────────────────────────────────────────────
 
-    async fn resolve_title(app: &AppUseCase, td: &mut TrackedDownload) {
+    async fn resolve_title(
+        app: &AppUseCase,
+        td: &mut TrackedDownload,
+        matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
+    ) {
         let can_clear_stale_unmatched_state = should_clear_stale_unmatched_state_on_submission(td);
         // The row's own canonical submission comes first. The locator lookup
         // is not unique: after a title is deleted and the same torrent is
@@ -2054,7 +2089,7 @@ impl TrackedDownloadService {
             && !sub.title_id.is_empty()
         {
             td.title_id = Some(sub.title_id.clone());
-            td.facet = Some(sub.facet.clone());
+            td.facet = sub.recorded_facet();
             td.source_title = sub.source_title.clone();
             td.match_type = TitleMatchType::Submission;
             if can_clear_stale_unmatched_state {
@@ -2101,7 +2136,10 @@ impl TrackedDownloadService {
                     download_id: scryer_domain::download_identity::DownloadId::new(),
                     title_id: String::new(),
                     purpose: crate::DownloadSubmissionPurpose::Standard,
-                    facet: td.facet.clone().unwrap_or_default(),
+                    facet: td
+                        .facet
+                        .to_stored()
+                        .unwrap_or_else(|| DownloadSubmission::NO_FACET.to_string()),
                     download_client_id: Some(td.client_id.clone())
                         .filter(|value| !value.is_empty()),
                     download_client_type: td.client_type.clone(),
@@ -2139,27 +2177,25 @@ impl TrackedDownloadService {
             .filter(|value| !value.trim().is_empty())
             .unwrap_or(td.client_item.title_name.as_str());
         let parsed = crate::parse_release_metadata(release_title);
-        if let Ok(matcher) = app.monitored_title_matcher().await {
-            let matched = if parsed.episode.is_some() {
-                matcher
-                    .resolve_episode(
-                        &parsed,
-                        td.client_item.facet.as_deref().or(td.facet.as_deref()),
-                    )
-                    .await
-            } else {
-                matcher.resolve_movie(&parsed).await
-            }
-            .unwrap_or_default();
+        let matched = if parsed.episode.is_some() {
+            matcher
+                .resolve_episode(
+                    &parsed,
+                    td.client_item.facet.as_deref().or(td.facet.as_stored()),
+                )
+                .await
+        } else {
+            matcher.resolve_movie(&parsed).await
+        }
+        .unwrap_or_default();
 
-            if let Some(resolved) = matched {
-                td.title_id = Some(resolved.title.id.clone());
-                td.facet = Some(resolved.title.facet.as_str().to_string());
-                if td.source_title.is_none() {
-                    td.source_title = Some(release_title.to_string());
-                }
-                td.match_type = resolved.match_type;
+        if let Some(resolved) = matched {
+            td.title_id = Some(resolved.title.id.clone());
+            td.facet = crate::RecordedFacet::from(&resolved.title.facet);
+            if td.source_title.is_none() {
+                td.source_title = Some(release_title.to_string());
             }
+            td.match_type = resolved.match_type;
         }
 
         // 4. No trustworthy title match found — completed handler will block
@@ -2620,11 +2656,20 @@ fn import_blocked_fallback_message(td: &TrackedDownload) -> String {
             .to_string();
     }
 
-    match td.facet.as_deref().map(str::to_ascii_lowercase).as_deref() {
-        Some("series" | "anime") => "Automatic import could not determine a unique season and episode mapping. Open Manual Import and assign the correct season and episode."
-            .to_string(),
-        _ => "Automatic import needs operator review. Open Manual Import and confirm the file mapping to continue."
-            .to_string(),
+    // The wording has always ignored letter case, so it is chosen from the
+    // text in lower case.
+    let facet =
+        crate::RecordedFacet::from_stored(td.facet.as_stored().map(str::to_ascii_lowercase));
+    let has_episodes = match facet {
+        crate::RecordedFacet::Known(facet) => crate::facet_definition(&facet).has_episodes,
+        crate::RecordedFacet::Missing | crate::RecordedFacet::Unreadable(_) => false,
+    };
+    if has_episodes {
+        "Automatic import could not determine a unique season and episode mapping. Open Manual Import and assign the correct season and episode."
+            .to_string()
+    } else {
+        "Automatic import needs operator review. Open Manual Import and confirm the file mapping to continue."
+            .to_string()
     }
 }
 
@@ -2668,7 +2713,7 @@ pub(crate) async fn assign_title_to_tracked_download(
 ) {
     let was_blocked = td.state == TrackedDownloadState::ImportBlocked;
     td.title_id = Some(title.id.clone());
-    td.facet = Some(title.facet.as_str().to_string());
+    td.facet = crate::RecordedFacet::from(&title.facet);
     td.match_type = TitleMatchType::Submission;
     td.status = TrackedDownloadStatus::Ok;
     td.status_messages.clear();
@@ -3716,7 +3761,7 @@ fn tracked_download_can_be_evicted_for_cache_pressure(tracked: &TrackedDownload)
         && tracked.status == TrackedDownloadStatus::Ok
         && tracked.status_messages.is_empty()
         && tracked.title_id.is_none()
-        && tracked.facet.is_none()
+        && tracked.facet == crate::RecordedFacet::Missing
         && tracked.source_title.is_none()
         && tracked.match_type == TitleMatchType::Unmatched
         && !tracked.import_attempted
@@ -5154,6 +5199,7 @@ mod tests {
 
     fn build_client_item() -> DownloadQueueItem {
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -5222,7 +5268,7 @@ mod tests {
             status: TrackedDownloadStatus::Ok,
             status_messages: Vec::new(),
             title_id: None,
-            facet: None,
+            facet: crate::RecordedFacet::Missing,
             source_title: None,
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -6280,7 +6326,7 @@ mod tests {
 
         let tracked = tracker.find(&tracked_id).expect("tracked download");
         assert_eq!(tracked.title_id.as_deref(), Some("title-1"));
-        assert_eq!(tracked.facet.as_deref(), Some("movie"));
+        assert_eq!(tracked.facet.as_stored(), Some("movie"));
         assert_eq!(tracked.match_type, TitleMatchType::Submission);
         assert_eq!(
             tracked.source_title.as_deref(),
@@ -6600,7 +6646,7 @@ mod tests {
         let mut row_for = |title_id: Option<&str>| {
             let mut tracked = build_tracked_download("merged-torrent");
             tracked.title_id = title_id.map(str::to_owned);
-            tracked.facet = Some("series".to_string());
+            tracked.facet = crate::RecordedFacet::Known(MediaFacet::Series);
             let download_id = tracked.download_id;
             tracker.cache.insert(download_id, tracked);
             download_id
@@ -6624,13 +6670,13 @@ mod tests {
         for download_id in [moved, untitled] {
             let row = tracker.get_by_download_id(download_id).expect("row kept");
             assert_eq!(row.title_id.as_deref(), Some("title-destination"));
-            assert_eq!(row.facet.as_deref(), Some("anime"));
+            assert_eq!(row.facet.as_stored(), Some("anime"));
         }
         let row = tracker.get_by_download_id(unnamed).expect("row kept");
         assert_eq!(row.title_id.as_deref(), Some("title-source"));
         let row = tracker.get_by_download_id(other_title).expect("row kept");
         assert_eq!(row.title_id.as_deref(), Some("title-other"));
-        assert_eq!(row.facet.as_deref(), Some("series"));
+        assert_eq!(row.facet.as_stored(), Some("series"));
 
         // The forget that retires the source afterwards keeps the moved rows.
         assert_eq!(tracker.forget_for_title("title-source", &[]), vec![unnamed]);
@@ -6828,7 +6874,7 @@ mod tests {
 
         let tracked = tracker.find(&tracked_id).expect("tracked download");
         assert_eq!(tracked.title_id.as_deref(), Some("title-1"));
-        assert_eq!(tracked.facet.as_deref(), Some("movie"));
+        assert_eq!(tracked.facet.as_stored(), Some("movie"));
         assert_eq!(tracked.match_type, TitleMatchType::Submission);
         assert_eq!(
             tracked.source_title.as_deref(),
@@ -6905,7 +6951,7 @@ mod tests {
 
         let tracked = tracker.find(&tracked_id).expect("tracked download");
         assert_eq!(tracked.title_id.as_deref(), Some("title-1"));
-        assert_eq!(tracked.facet.as_deref(), Some("movie"));
+        assert_eq!(tracked.facet.as_stored(), Some("movie"));
         assert_eq!(tracked.match_type, TitleMatchType::Submission);
         assert_eq!(
             tracked.source_title.as_deref(),
@@ -7673,7 +7719,7 @@ mod tests {
     fn import_blocked_fallback_explains_episode_mapping_for_assigned_anime() {
         let mut tracked = build_tracked_download("job-ambiguous-anime");
         tracked.title_id = Some("title-1".to_string());
-        tracked.facet = Some("anime".to_string());
+        tracked.facet = crate::RecordedFacet::Known(MediaFacet::Anime);
 
         set_import_blocked_status(&mut tracked, None);
 
@@ -7709,7 +7755,7 @@ mod tests {
             (before.state, before.match_type, before.title_id.clone());
 
         tracker
-            .track_with_origin(&app, observed(false), true)
+            .track_with_origin(&app, observed(false), true, &app.new_title_matcher())
             .await
             .expect("tracked");
         let after = tracker.find(&tracked_id).expect("tracked download");
@@ -7720,7 +7766,7 @@ mod tests {
         assert_eq!(after.title_id, title_before);
 
         tracker
-            .track_with_origin(&app, observed(false), false)
+            .track_with_origin(&app, observed(false), false, &app.new_title_matcher())
             .await
             .expect("tracked");
         assert!(
@@ -8003,6 +8049,7 @@ mod tests {
                 client_id: "client-1".to_string(),
                 client_type: "nzbget".to_string(),
                 client_item: DownloadQueueItem {
+                    post_processing_stage: None,
                     download_client_item_id: suffix.to_string(),
                     ..build_client_item()
                 },
@@ -8011,7 +8058,7 @@ mod tests {
                 status: TrackedDownloadStatus::Ok,
                 status_messages: Vec::new(),
                 title_id: None,
-                facet: Some("series".to_string()),
+                facet: crate::RecordedFacet::Known(MediaFacet::Series),
                 source_title: None,
                 indexer: None,
                 job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -8716,13 +8763,65 @@ mod tests {
         assert!(tracker.find("recent-unmatched").is_some());
     }
 
+    fn recorded(text: Option<&str>) -> crate::RecordedFacet {
+        crate::RecordedFacet::from_stored(text.map(str::to_string))
+    }
+
+    /// Any recorded facet, a readable one or not, keeps a download from being
+    /// dropped under pressure. Only one without a facet can be.
+    #[test]
+    fn only_a_download_without_a_facet_is_evicted_for_cache_pressure() {
+        for (facet, evicted) in [
+            (None, true),
+            (Some("movie"), false),
+            (Some("series"), false),
+            (Some("anime"), false),
+            (Some("audiobook"), false),
+            (Some(""), false),
+        ] {
+            let mut tracked = build_tracked_download("lantern");
+            tracked.facet = recorded(facet);
+            assert_eq!(
+                tracked_download_can_be_evicted_for_cache_pressure(&tracked),
+                evicted,
+                "{facet:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_blocked_import_is_worded_by_its_facet() {
+        const EPISODES: &str = "Automatic import could not determine a unique season and episode mapping. Open Manual Import and assign the correct season and episode.";
+        const REVIEW: &str = "Automatic import needs operator review. Open Manual Import and confirm the file mapping to continue.";
+        for (facet, message) in [
+            (Some("movie"), REVIEW),
+            (Some("series"), EPISODES),
+            (Some("anime"), EPISODES),
+            (Some("Series"), EPISODES),
+            (Some("ANIME"), EPISODES),
+            (Some(" series"), REVIEW),
+            (Some("audiobook"), REVIEW),
+            (Some(""), REVIEW),
+            (None, REVIEW),
+        ] {
+            let mut tracked = build_tracked_download("lantern");
+            tracked.title_id = Some("title-1".to_string());
+            tracked.facet = recorded(facet);
+            assert_eq!(
+                import_blocked_fallback_message(&tracked),
+                message,
+                "{facet:?}"
+            );
+        }
+    }
+
     #[test]
     fn prune_cache_keeps_actionable_entries_even_when_over_limit() {
         let mut tracker = TrackedDownloadService::new();
         let mut actionable = build_tracked_download("actionable");
         actionable.state = TrackedDownloadState::ImportPending;
         actionable.title_id = Some("title-1".to_string());
-        actionable.facet = Some("series".to_string());
+        actionable.facet = crate::RecordedFacet::Known(MediaFacet::Series);
         let mut failed = build_tracked_download("failed-actionable");
         failed.state = TrackedDownloadState::FailedPending;
         failed.status = TrackedDownloadStatus::Error;
@@ -8769,7 +8868,7 @@ mod tests {
             status: TrackedDownloadStatus::Ok,
             status_messages: Vec::new(),
             title_id: Some("title-1".to_string()),
-            facet: Some("series".to_string()),
+            facet: crate::RecordedFacet::Known(MediaFacet::Series),
             source_title: None,
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -8824,7 +8923,7 @@ mod tests {
                 status: TrackedDownloadStatus::Ok,
                 status_messages: Vec::new(),
                 title_id: Some("title-1".to_string()),
-                facet: Some("movie".to_string()),
+                facet: crate::RecordedFacet::Known(MediaFacet::Movie),
                 source_title: None,
                 indexer: None,
                 job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -9033,7 +9132,7 @@ mod tests {
             status: TrackedDownloadStatus::Ok,
             status_messages: Vec::new(),
             title_id: Some("title-1".to_string()),
-            facet: Some("series".to_string()),
+            facet: crate::RecordedFacet::Known(MediaFacet::Series),
             source_title: Some("Observed.Show.S01E01.1080p.WEB-DL".to_string()),
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -9126,7 +9225,7 @@ mod tests {
             status: TrackedDownloadStatus::Error,
             status_messages: Vec::new(),
             title_id: Some("title-1".to_string()),
-            facet: Some("series".to_string()),
+            facet: crate::RecordedFacet::Known(MediaFacet::Series),
             source_title: None,
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -9232,6 +9331,7 @@ mod tests {
         });
         let download_client = Arc::new(TestDownloadClient {
             recent_activity: Arc::new(Mutex::new(vec![DownloadQueueItem {
+                post_processing_stage: None,
                 client_id: "client-1".to_string(),
                 client_name: "weaver".to_string(),
                 client_type: "weaver".to_string(),
@@ -9339,6 +9439,7 @@ mod tests {
             client_id: "client-1".to_string(),
             client_type: "weaver".to_string(),
             client_item: DownloadQueueItem {
+                post_processing_stage: None,
                 client_id: "client-1".to_string(),
                 client_name: "weaver".to_string(),
                 client_type: "weaver".to_string(),
@@ -9350,7 +9451,7 @@ mod tests {
             status: TrackedDownloadStatus::Error,
             status_messages: Vec::new(),
             title_id: Some("title-1".to_string()),
-            facet: Some("series".to_string()),
+            facet: crate::RecordedFacet::Known(MediaFacet::Series),
             source_title: None,
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,

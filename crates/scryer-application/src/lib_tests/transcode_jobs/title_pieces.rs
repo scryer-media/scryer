@@ -218,7 +218,10 @@ async fn damage_holds_only_the_parts_that_play_the_file() {
     confirm(&f, None).await.expect("confirmed");
     assert_eq!(
         states(&imports).await,
-        running_but(&["1.6-10", "1.11-15", "1.16-20"], refusal::DISC_UNREADABLE)
+        running_but(
+            &["1.6-10", "1.11-15", "1.16-20"],
+            refusal::OpticalReason::DiscUnreadable.code()
+        )
     );
 
     f.app
@@ -227,7 +230,10 @@ async fn damage_holds_only_the_parts_that_play_the_file() {
         .expect("accepted for one part");
     assert_eq!(
         states(&imports).await,
-        running_but(&["1.6-10", "1.16-20"], refusal::DISC_UNREADABLE)
+        running_but(
+            &["1.6-10", "1.16-20"],
+            refusal::OpticalReason::DiscUnreadable.code()
+        )
     );
     job_of(&f, "1.11-15").await;
 }
@@ -257,7 +263,7 @@ async fn a_part_the_read_contradicts_is_held_and_can_be_tried_again() {
     confirm(&f, None).await.expect("confirmed");
     assert_eq!(
         states(&imports).await,
-        running_but(&["1.26-30"], refusal::SELECTION_STALE)
+        running_but(&["1.26-30"], refusal::OpticalReason::SelectionStale.code())
     );
 
     // Tried again once the disc was read as it was chosen from.
@@ -300,6 +306,9 @@ async fn the_answer_about_existing_files_is_kept_for_each_part() {
         .expect("confirmed");
     assert_eq!(
         states(&imports).await,
-        running_but(&["1.11-15"], refusal::ImportReason::ExistingFileKept.code())
+        running_but(
+            &["1.11-15"],
+            refusal::OpticalReason::ExistingFileKept.code()
+        )
     );
 }

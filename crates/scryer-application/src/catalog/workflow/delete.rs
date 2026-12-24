@@ -3241,15 +3241,15 @@ impl AppUseCase {
             if !file.main_file {
                 continue;
             }
-            match title.facet {
-                MediaFacet::Movie => {
+            match crate::facet_definition(&title.facet).title_files {
+                crate::TitleFiles::OnePrimary => {
                     if title.monitored {
                         film_title_ids.insert(file.title_id.clone());
                     }
                 }
                 // Titles of episodes in either facet: a film of theirs is a
                 // series movie, never the title itself.
-                MediaFacet::Series | MediaFacet::Anime => {
+                crate::TitleFiles::OnePerEpisode => {
                     if !file.series_movie_link_ids.is_empty() {
                         series_movies
                             .entry(file.title_id.clone())

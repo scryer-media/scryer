@@ -2817,6 +2817,8 @@ const cs: LocaleDictionary = {
     "Stažení, která se nepodařilo rozbalit při žádném pokusu: {{blocked}}; zopakujte jejich import a zkuste to znovu",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Položky ve složkách .scry-ex kořenových složek knihoven, které nevytvořil Scryer, a proto zůstávají na místě: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Tituly: {{titles}}, knihovny: {{libraries}} s typem média, který tato verze Scryeru nedokáže přečíst. Nic se pro ně neprovádí a jejich soubory zůstávají na místě.",
   "jobs.triggerSource.manual": "Ručně",
   "jobs.triggerSource.scheduledStartup": "Naplánováno při spuštění",
   "jobs.triggerSource.scheduledInterval": "Naplánovaný interval",
@@ -4182,6 +4184,10 @@ const cs: LocaleDictionary = {
     "Výchozí dostupnost filmů musí být jedna z hodnot announced, in_cinemas nebo released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "ID profilu zpoždění je povinné.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Typy médií, na které je tento profil zpoždění omezen, nelze přečíst. Před zapnutím profilu zvolte jeho typy médií.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Pro tento profil zpoždění zvolte jen typy médií, které Scryer zná.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Profil zpoždění uvádí neznámou knihovnu.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -5455,6 +5461,10 @@ const cs: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Zahodit aktuální úpravy pravidla?",
   "settings.ruleConfirmDiscardDescription":
     "Aktuální úpravy pravidla budou ztraceny.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "používá vyřazené pole input.release.guide_facts; před zapnutím upravte zdrojový kód pravidla",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer toto pravidlo vypnul z důvodu, který tato verze nezná.",
   "settings.ruleDescription": "Popis",
   "settings.ruleRegoSource": "Zdrojový kód Rego",
   "settings.ruleAppliedFacets": "Platí pro oblasti",
@@ -9890,6 +9900,14 @@ const cs: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Epizoda nebyla nalezena.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Při testování pravidla pro seriály nebo anime je nutná epizoda.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Typy médií, na které je toto pravidlo omezeno, nelze přečíst. Před zapnutím pravidla zvolte jeho typy médií.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Štítky, na které je toto pravidlo omezeno, nelze přečíst. Před zapnutím pravidla zvolte jeho štítky.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Tato verze Scryeru neví, kdy se toto pravidlo vyhodnocuje, proto je nelze zapnout.",
+  "error.reason.RULE_FACET_INVALID":
+    "Pro toto pravidlo zvolte jen typy médií, které Scryer zná.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Modul pravidel se nepodařilo sestavit.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -9976,6 +9994,10 @@ const cs: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Počet hlasů nesmí být záporný.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Info hash musí mít 40 hexadecimálních číslic nebo 32 znaků base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Pro tento skript zvolte jen typy médií, které Scryer zná.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Typy médií, na které je tento skript omezen, nelze přečíst. Před zapnutím skriptu zvolte jeho typy médií.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Plán skriptu je neplatný.",
   "requests.preflightReason": "Důvod: {{reason}}.",
   "requests.preflightMetadataPartial":
@@ -10755,6 +10777,8 @@ const cs: LocaleDictionary = {
     "Tato cesta je už nastavena jako kořen jiné knihovny.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Tato cesta se překrývá s vlastním košem: nesmí ho obsahovat ani v něm ležet.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Titul v jednom z těchto kořenů má typ média, který tato verze Scryeru nedokáže přečíst, proto kořen nelze změnit.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Změna kořene vždy soubory přesune; možnost „soubory už tam jsou“ zde není nabízena.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -12840,6 +12864,8 @@ const cs: LocaleDictionary = {
     "Tato složka už je kořenovou složkou této knihovny. Ponechte stávající kořenovou složku místo jejího opětovného přidání.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Knihovny vyžadují alespoň jednu kořenovou složku.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Titul v této knihovně nebo kořenové složce má typ média, který tato verze Scryeru nedokáže přečíst, proto ji nelze odebrat.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Titul v odebírané kořenové složce se právě přesouvá nebo maže. Zkuste to znovu po dokončení.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING": "Skenování knihovny už probíhá.",
@@ -12917,6 +12943,8 @@ const cs: LocaleDictionary = {
     "Cíl se během porovnávání změnil. Zdroj byl zachován; zkuste to znovu, až se soubory přestanou měnit.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopie v cíli už neobsahuje obsah, u kterého tento přesun prokázal shodu se zdrojem. Zdroj byl zachován; zkuste to znovu, aby se soubory znovu porovnaly.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Titul v cílovém umístění má typ média, který tato verze Scryeru nedokáže přečíst, proto tam tituly nelze přesunout.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "V cíli není pro tento soubor dost volného místa. Zdroj byl zachován; uvolněte tam místo a zkuste to znovu.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -15741,6 +15769,8 @@ const cs: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Volbu profilu kvality se nepodařilo uložit.",
   "qualityProfiles.title.useLibrary": "Použít nastavení knihovny",
+  "rename.blocked.episodeTypeUnknown":
+    "Tento soubor obsahuje epizodu typu, který tato verze Scryeru nezná, takže si ponechá současný název.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Názvy profilů kvality tohoto titulu nelze načíst, takže jeho soubory si ponechají současné názvy.",
   "settings.renameFunctionQualityProfileTitle": "Profil kvality",

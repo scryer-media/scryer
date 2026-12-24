@@ -13,15 +13,18 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 use scryer_application::disk::{Disk, Open};
+use scryer_application::reason_codes::StoredReason;
 use scryer_application::transcoding::jobs::disc::{
     DiscChapter, DiscItem, DiscRemux, DiscTrackKind,
 };
 use scryer_application::transcoding::jobs::output_check::{
-    CHECK_CONTENT, EdgeFormat, OutputTrackTiming, SourceEdges, TrackMismatch, Verdict,
+    EdgeFormat, OutputTrackTiming, SourceEdges, TrackCheck, TrackMismatch, Verdict,
 };
 use scryer_application::transcoding::jobs::pass_spec::{item_copy_spec, remux_track_outputs};
 use scryer_application::transcoding::jobs::plan::PlannedTurn;
-use scryer_application::transcoding::jobs::refusal;
+use scryer_application::transcoding::jobs::refusal::{
+    self, JoinReason, PieceReason, StoredJoinReason,
+};
 use scryer_application::transcoding::jobs::resume::{
     CutSideEnds, OpusGrid, PhaseAsk, PhaseMiss, PieceReadFailure, SegmentTimes, TrackMark,
 };
@@ -29,13 +32,6 @@ use scryer_application::transcoding::jobs::{
     AssembledFile, AssemblyCheck, AssemblyFailure, AssemblyMetadata, AssemblyRequest,
     AssemblySideEnd, DiscAppendFailure, DiscAppendFault, DiscAppendRequest, DiscAppended,
     TranscodeAssembler,
-};
-use scryer_matroska_join::reasons::{
-    TRANSCODE_JOIN_APPEND_DURATION_MISMATCH, TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED,
-    TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH, TRANSCODE_JOIN_APPEND_FRAMES_MISSING,
-    TRANSCODE_JOIN_APPEND_PLAN_INVALID, TRANSCODE_JOIN_APPEND_RECORD_MISMATCH,
-    TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED, TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
-    TRANSCODE_JOIN_INPUT_UNREADABLE, TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
 };
 use scryer_matroska_join::{
     AppendPlan, Appender, Boundary, ChapterMark, Connection, CopyCheck, DolbyVisionLayers,
@@ -157,24 +153,68 @@ impl TranscodeAssembler for MatroskaJoinAssembler {
     }
 }
 
-/// What kind of fault a join's reason `code` is, for a title's file.
-pub(crate) fn append_fault(code: &str) -> DiscAppendFault {
-    match code {
-        TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED
-        | TRANSCODE_JOIN_APPEND_DURATION_MISMATCH
-        | TRANSCODE_JOIN_APPEND_FRAMES_MISSING => DiscAppendFault::SeamCheck,
-        TRANSCODE_JOIN_APPEND_TRACK_MISMATCH => DiscAppendFault::Tracks,
-        TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH | TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED => {
+/// The join library's reason for `error`.
+fn join_reason(error: &JoinError) -> StoredJoinReason {
+    StoredReason::parse(error.reason())
+}
+
+/// What kind of fault a join's `reason` is, for a title's file. One this
+/// build does not know is of no kind.
+pub(crate) fn append_fault(reason: &StoredJoinReason) -> DiscAppendFault {
+    let Some(reason) = reason.known() else {
+        return DiscAppendFault::Other;
+    };
+    match reason {
+        JoinReason::AppendSeamCheckFailed
+        | JoinReason::AppendDurationMismatch
+        | JoinReason::AppendFramesMissing => DiscAppendFault::SeamCheck,
+        JoinReason::AppendTrackMismatch => DiscAppendFault::Tracks,
+        JoinReason::AppendDvLayerMismatch | JoinReason::AppendDvLayerMalformed => {
             DiscAppendFault::DolbyVision
         }
-        _ => DiscAppendFault::Other,
+        JoinReason::InputUnreadable
+        | JoinReason::OutputUnwritable
+        | JoinReason::NotMatroska
+        | JoinReason::Malformed
+        | JoinReason::Truncated
+        | JoinReason::ElementTooLarge
+        | JoinReason::JobOutOfBounds
+        | JoinReason::TimestampScaleMismatch
+        | JoinReason::TimestampOutOfRange
+        | JoinReason::UnknownTrack
+        | JoinReason::SegmentNotVideoOnly
+        | JoinReason::SegmentTrackMismatch
+        | JoinReason::SegmentTurnMismatch
+        | JoinReason::SegmentEmpty
+        | JoinReason::SegmentNotKeyStart
+        | JoinReason::SegmentOverlap
+        | JoinReason::SegmentGap
+        | JoinReason::SegmentTooLong
+        | JoinReason::SideLayoutMismatch
+        | JoinReason::LedgerMismatch
+        | JoinReason::SideResumeMismatch
+        | JoinReason::SideResumeNotKey
+        | JoinReason::SideOverlap
+        | JoinReason::SidePieceShort
+        | JoinReason::MetadataAttachmentsMissing
+        | JoinReason::AppendPlanInvalid
+        | JoinReason::AppendNotMonotonic
+        | JoinReason::AppendRecordMismatch
+        | JoinReason::AppendRecordIo
+        | JoinReason::AppendOutputShort
+        | JoinReason::AppendIncomplete => DiscAppendFault::Other,
     }
 }
 
-fn append_failure(code: &str, track: Option<u32>, detail: String) -> DiscAppendFailure {
+fn append_failure(
+    reason: impl Into<StoredJoinReason>,
+    track: Option<u32>,
+    detail: String,
+) -> DiscAppendFailure {
+    let reason = reason.into();
     DiscAppendFailure {
-        fault: append_fault(code),
-        code: Some(code.to_string()),
+        fault: append_fault(&reason),
+        code: Some(reason),
         track,
         detail,
     }
@@ -188,7 +228,7 @@ fn join_failure(error: &JoinError) -> DiscAppendFailure {
         | JoinError::AppendFramesMissing { track, .. } => u32::try_from(*track).ok(),
         _ => None,
     };
-    append_failure(error.reason(), track, error.to_string())
+    append_failure(join_reason(error), track, error.to_string())
 }
 
 /// Where each stream play item `index`'s copy reads lands in its piece: the
@@ -199,7 +239,7 @@ fn join_failure(error: &JoinError) -> DiscAppendFailure {
 fn item_layout(disc: &DiscRemux, index: usize) -> Result<Vec<Range<u32>>, DiscAppendFailure> {
     let item = disc.items.get(index).ok_or_else(|| {
         append_failure(
-            TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+            JoinReason::AppendPlanInvalid,
             None,
             format!("the title has no play item {index}"),
         )
@@ -207,7 +247,7 @@ fn item_layout(disc: &DiscRemux, index: usize) -> Result<Vec<Range<u32>>, DiscAp
     let copied = disc.tracks.len() + usize::from(disc.has_dolby_vision());
     if item.tracks.len() != copied {
         return Err(append_failure(
-            TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+            JoinReason::AppendPlanInvalid,
             None,
             format!(
                 "play item {index} copies {} streams; the title copies {copied}",
@@ -231,7 +271,7 @@ fn dolby_vision_layers(disc: &DiscRemux) -> Result<Option<DolbyVisionLayers>, Di
         .position(|track| track.kind == DiscTrackKind::Video)
         .ok_or_else(|| {
             append_failure(
-                TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+                JoinReason::AppendPlanInvalid,
                 None,
                 "the Dolby Vision title has no video track".to_string(),
             )
@@ -312,7 +352,7 @@ fn append_plan(disc: &DiscRemux) -> Result<AppendPlan, DiscAppendFailure> {
             };
             let connection = connection.ok_or_else(|| {
                 append_failure(
-                    TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+                    JoinReason::AppendPlanInvalid,
                     None,
                     format!(
                         "play item {index} has connection condition {}",
@@ -494,7 +534,7 @@ fn check_piece_tracks(
     let streams = layout.last().map_or(0, |outputs| outputs.end as usize);
     if found.len() != streams {
         return Err(append_failure(
-            TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+            JoinReason::AppendTrackMismatch,
             None,
             format!(
                 "the piece has {} tracks; the copy writes {streams}",
@@ -505,7 +545,7 @@ fn check_piece_tracks(
     for ((number, codec), piece_track) in (1u32..).zip(item_codecs(disc, &layout)).zip(&found) {
         if piece_track.codec_id != codec {
             return Err(append_failure(
-                TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+                JoinReason::AppendTrackMismatch,
                 Some(number),
                 format!(
                     "track {number} is {}; the copy writes {codec}",
@@ -531,7 +571,7 @@ fn check_dvd_piece_tracks(
         .collect();
     if found.len() != wanted.len() {
         return Err(append_failure(
-            TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+            JoinReason::AppendTrackMismatch,
             None,
             format!(
                 "the piece has {} tracks; the item carries {}",
@@ -544,7 +584,7 @@ fn check_dvd_piece_tracks(
         if piece_track.codec_id != codec {
             let number = index as u32 + 1;
             return Err(append_failure(
-                TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+                JoinReason::AppendTrackMismatch,
                 Some(number),
                 format!(
                     "track {number} is {}; the copy writes {codec}",
@@ -563,7 +603,7 @@ fn working_file(path: &std::path::Path, what: &str) -> Result<File, DiscAppendFa
         .open_blocking(path, Open::create_or_keep())
         .map_err(|error| {
             append_failure(
-                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                JoinReason::OutputUnwritable,
                 None,
                 format!("opening {what}: {error}"),
             )
@@ -581,7 +621,7 @@ fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, Dis
         // together from where the record says the file goes on.
         if request.title_pieces.len() != last {
             return Err(append_failure(
-                TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+                JoinReason::AppendPlanInvalid,
                 None,
                 format!(
                     "the title has {last} play items and {} pieces",
@@ -608,7 +648,7 @@ fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, Dis
     if next == request.item {
         let Some(piece) = &request.piece else {
             return Err(append_failure(
-                TRANSCODE_JOIN_APPEND_RECORD_MISMATCH,
+                JoinReason::AppendRecordMismatch,
                 None,
                 format!("play item {} has no piece to add", request.item),
             ));
@@ -622,7 +662,7 @@ fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, Dis
         // The record holds neither the items before this one nor this one
         // as well: it is not this job's.
         return Err(append_failure(
-            TRANSCODE_JOIN_APPEND_RECORD_MISMATCH,
+            JoinReason::AppendRecordMismatch,
             None,
             format!(
                 "the title's file goes on at play item {next}, not {}",
@@ -643,25 +683,22 @@ fn title_digest(request: &DiscAppendRequest) -> Result<DiscAppended, DiscAppendF
         .open_blocking(&request.output, Open::read().sequentially())
         .map_err(|error| {
             append_failure(
-                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                JoinReason::OutputUnwritable,
                 None,
                 format!("reading the title's file: {error}"),
             )
         })?;
     digest(file).map(DiscAppended::Finished).map_err(|error| {
         append_failure(
-            TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+            JoinReason::OutputUnwritable,
             None,
             format!("reading the title's file: {error}"),
         )
     })
 }
 
-fn read_failure(code: Option<&str>, detail: String) -> PieceReadFailure {
-    PieceReadFailure {
-        code: code.map(str::to_string),
-        detail,
-    }
+fn read_failure(code: Option<StoredReason<PieceReason>>, detail: String) -> PieceReadFailure {
+    PieceReadFailure { code, detail }
 }
 
 fn boundary(mark: TrackMark) -> Boundary {
@@ -683,7 +720,7 @@ fn open_piece(path: &std::path::Path) -> Result<File, PieceReadFailure> {
         .open_blocking(path, Open::read())
         .map_err(|error| {
             read_failure(
-                Some(TRANSCODE_JOIN_INPUT_UNREADABLE),
+                Some(JoinReason::InputUnreadable.into()),
                 format!("opening a held piece: {error}"),
             )
         })
@@ -707,8 +744,10 @@ fn cut_side_ends_blocking(
         .zip(starts)
         .map(|(track, start)| (track, start.map(boundary)))
         .collect();
-    let ends = side_piece_ends(file, &starts, SIDE_IDLE_NS, &JoinLimits::default())
-        .map_err(|error| read_failure(Some(error.reason()), error.to_string()))?;
+    let ends =
+        side_piece_ends(file, &starts, SIDE_IDLE_NS, &JoinLimits::default()).map_err(|error| {
+            read_failure(Some(StoredReason::parse(error.reason())), error.to_string())
+        })?;
     if ends.timestamp_scale != PIECE_TIMESTAMP_SCALE {
         return Err(scale_failure(ends.timestamp_scale));
     }
@@ -728,8 +767,9 @@ fn cut_side_ends_blocking(
 
 fn segment_times_blocking(path: &std::path::Path) -> Result<SegmentTimes, PieceReadFailure> {
     let file = open_piece(path)?;
-    let span = segment_span(file, &JoinLimits::default())
-        .map_err(|error| read_failure(Some(error.reason()), error.to_string()))?;
+    let span = segment_span(file, &JoinLimits::default()).map_err(|error| {
+        read_failure(Some(StoredReason::parse(error.reason())), error.to_string())
+    })?;
     if span.timestamp_scale != PIECE_TIMESTAMP_SCALE {
         return Err(scale_failure(span.timestamp_scale));
     }
@@ -749,7 +789,7 @@ fn audio_grid_blocking(
         .open_blocking(source, Open::read())
         .map_err(|error| {
             read_failure(
-                Some(TRANSCODE_JOIN_INPUT_UNREADABLE),
+                Some(JoinReason::InputUnreadable.into()),
                 format!("opening the source: {error}"),
             )
         })?;
@@ -761,9 +801,12 @@ fn audio_grid_blocking(
     )
     .map_err(|failure| match failure {
         scryer_matroska_join::GridFailure::Unreadable(error) => {
-            read_failure(Some(error.reason()), error.to_string())
+            read_failure(Some(StoredReason::parse(error.reason())), error.to_string())
         }
-        other => read_failure(Some(refusal::RESUME_OPUS_NO_GRID), format!("{other:?}")),
+        other => read_failure(
+            Some(refusal::JobReason::ResumeOpusNoGrid.into()),
+            format!("{other:?}"),
+        ),
     })?;
     Ok(OpusGrid {
         sample_rate: grid.sample_rate,
@@ -786,7 +829,7 @@ fn audio_phase_blocking(
         .open_blocking(source, Open::read())
         .map_err(|error| {
             PhaseMiss::StartOver(read_failure(
-                Some(TRANSCODE_JOIN_INPUT_UNREADABLE),
+                Some(JoinReason::InputUnreadable.into()),
                 format!("opening the source: {error}"),
             ))
         })?;
@@ -812,23 +855,23 @@ fn audio_phase_blocking(
         scryer_matroska_join::PhaseFailure::SeekEarlier { before_ms } => {
             PhaseMiss::SeekBefore(before_ms)
         }
-        scryer_matroska_join::PhaseFailure::Unreadable(error) => {
-            PhaseMiss::StartOver(read_failure(Some(error.reason()), error.to_string()))
-        }
+        scryer_matroska_join::PhaseFailure::Unreadable(error) => PhaseMiss::StartOver(
+            read_failure(Some(StoredReason::parse(error.reason())), error.to_string()),
+        ),
         scryer_matroska_join::PhaseFailure::NoCues => PhaseMiss::StartOver(read_failure(
-            Some(refusal::RESUME_OPUS_NO_CUES),
+            Some(refusal::JobReason::ResumeOpusNoCues.into()),
             "the source names no Cues".to_string(),
         )),
         other => PhaseMiss::StartOver(read_failure(
-            Some(refusal::RESUME_OPUS_PHASE_BREAK),
+            Some(refusal::JobReason::ResumeOpusPhaseBreak.into()),
             format!("{other:?}"),
         )),
     })
 }
 
-fn io_failure(code: &str, what: &str, error: &io::Error) -> AssemblyFailure {
+fn io_failure(reason: JoinReason, what: &str, error: &io::Error) -> AssemblyFailure {
     AssemblyFailure {
-        code: Some(code.to_string()),
+        code: Some(reason.into()),
         detail: format!("{what}: {error}"),
     }
 }
@@ -859,7 +902,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
         .open_blocking(&request.output, Open::create_new().with_read_back())
         .map_err(|error| {
             io_failure(
-                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                JoinReason::OutputUnwritable,
                 "creating the joined file",
                 &error.into(),
             )
@@ -887,14 +930,14 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             .open_blocking(&side.path, Open::read().sequentially())
             .map_err(|error| {
                 io_failure(
-                    TRANSCODE_JOIN_INPUT_UNREADABLE,
+                    JoinReason::InputUnreadable,
                     "reading the side stream",
                     &error.into(),
                 )
             })?;
         io::copy(&mut input, &mut sink).map_err(|error| {
             io_failure(
-                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                JoinReason::OutputUnwritable,
                 "copying the side stream",
                 &error,
             )
@@ -955,7 +998,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
             limits: JoinLimits::default(),
         };
         let failure = |error: JoinError| AssemblyFailure {
-            code: Some(error.reason().to_string()),
+            code: Some(join_reason(&error)),
             detail: error.to_string(),
         };
         let report = match &copies {
@@ -971,7 +1014,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
     }
     let mut file = sink.into_inner().map_err(|error| {
         io_failure(
-            TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+            JoinReason::OutputUnwritable,
             "writing the joined file",
             error.error(),
         )
@@ -980,14 +1023,14 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
         .and_then(|()| file.sync_all())
         .map_err(|error| {
             io_failure(
-                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                JoinReason::OutputUnwritable,
                 "writing the joined file",
                 &error,
             )
         })?;
     file.rewind().map_err(|error| {
         io_failure(
-            TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+            JoinReason::OutputUnwritable,
             "reading the joined file",
             &error,
         )
@@ -1006,7 +1049,7 @@ fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, Assembl
     }
     .map_err(|error| {
         io_failure(
-            TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+            JoinReason::OutputUnwritable,
             "reading the joined file",
             &error,
         )
@@ -1059,7 +1102,7 @@ fn copy_mismatch(check: &AssemblyCheck, outcomes: &[ServedOutcome]) -> Option<Tr
                 output_ns,
             } => Some(TrackMismatch {
                 stream: Some(copy.stream),
-                check: CHECK_CONTENT,
+                check: TrackCheck::Content,
                 source: ms(source_ns),
                 output: output_ns.map(ms).unwrap_or_default(),
             }),
@@ -1254,6 +1297,11 @@ pub(crate) mod tests {
         file.to_bytes(&packets)
     }
 
+    #[test]
+    fn every_reason_of_the_join_library_is_known() {
+        assert_eq!(JoinReason::CODES, scryer_matroska_join::reasons::ALL);
+    }
+
     #[tokio::test]
     async fn joins_segments_and_the_side_stream_with_its_attachments() {
         let dir = scratch("join");
@@ -1339,8 +1387,8 @@ pub(crate) mod tests {
             .await
             .expect_err("another turn");
         assert_eq!(
-            failure.code.as_deref(),
-            Some(scryer_matroska_join::reasons::TRANSCODE_JOIN_SEGMENT_TURN_MISMATCH)
+            failure.code.as_ref().map(StoredReason::code),
+            Some(JoinReason::SegmentTurnMismatch.code())
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -1561,7 +1609,10 @@ pub(crate) mod tests {
         assert_eq!(untouched.copy_mismatch, None);
         let flipped = run("served-flipped", changed.clone(), true).await;
         let mismatch = flipped.copy_mismatch.expect("the changed byte is found");
-        assert_eq!((mismatch.stream, mismatch.check), (Some(1), CHECK_CONTENT));
+        assert_eq!(
+            (mismatch.stream, mismatch.check),
+            (Some(1), TrackCheck::Content)
+        );
         assert_eq!(mismatch.source, "2000");
         let direct = run("served-direct", changed, false).await;
         assert_eq!(direct.copy_mismatch, None);
@@ -1644,8 +1695,8 @@ pub(crate) mod tests {
             .await
             .expect_err("not matroska");
         assert_eq!(
-            failure.code.as_deref(),
-            Some(scryer_matroska_join::reasons::TRANSCODE_JOIN_NOT_MATROSKA)
+            failure.code.as_ref().map(StoredReason::code),
+            Some(JoinReason::NotMatroska.code())
         );
         // An output that already exists is never written over.
         let failure = MatroskaJoinAssembler
@@ -1662,8 +1713,8 @@ pub(crate) mod tests {
             .await
             .expect_err("exists");
         assert_eq!(
-            failure.code.as_deref(),
-            Some(TRANSCODE_JOIN_OUTPUT_UNWRITABLE)
+            failure.code.as_ref().map(StoredReason::code),
+            Some(JoinReason::OutputUnwritable.code())
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -2230,8 +2281,8 @@ pub(crate) mod tests {
             assert_eq!(failure.fault, DiscAppendFault::Tracks);
             assert_eq!(failure.track, Some(2));
             assert_eq!(
-                failure.code.as_deref(),
-                Some(TRANSCODE_JOIN_APPEND_TRACK_MISMATCH)
+                failure.code.as_ref().map(StoredReason::code),
+                Some(JoinReason::AppendTrackMismatch.code())
             );
             std::fs::remove_dir_all(&dir).unwrap();
         }
@@ -2265,8 +2316,8 @@ pub(crate) mod tests {
             assert_eq!(failure.fault, DiscAppendFault::SeamCheck);
             assert_eq!(failure.track, Some(2));
             assert_eq!(
-                failure.code.as_deref(),
-                Some(TRANSCODE_JOIN_APPEND_FRAMES_MISSING)
+                failure.code.as_ref().map(StoredReason::code),
+                Some(JoinReason::AppendFramesMissing.code())
             );
         }
 
@@ -2399,8 +2450,8 @@ pub(crate) mod tests {
             disc.items[1].connection = 3;
             let failure = append_plan(&disc).expect_err("condition 3");
             assert_eq!(
-                failure.code.as_deref(),
-                Some(TRANSCODE_JOIN_APPEND_PLAN_INVALID)
+                failure.code.as_ref().map(StoredReason::code),
+                Some(JoinReason::AppendPlanInvalid.code())
             );
         }
 
@@ -2542,8 +2593,8 @@ pub(crate) mod tests {
                 .expect_err("a kept frame has no layer");
             assert_eq!(failure.fault, DiscAppendFault::DolbyVision, "{failure:?}");
             assert_eq!(
-                failure.code.as_deref(),
-                Some(TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH)
+                failure.code.as_ref().map(StoredReason::code),
+                Some(JoinReason::AppendDvLayerMismatch.code())
             );
             std::fs::remove_dir_all(&dir).unwrap();
         }
@@ -2562,8 +2613,8 @@ pub(crate) mod tests {
                 .expect_err("no layer track");
             assert_eq!(failure.fault, DiscAppendFault::Tracks);
             assert_eq!(
-                failure.code.as_deref(),
-                Some(TRANSCODE_JOIN_APPEND_TRACK_MISMATCH)
+                failure.code.as_ref().map(StoredReason::code),
+                Some(JoinReason::AppendTrackMismatch.code())
             );
             std::fs::remove_dir_all(&dir).unwrap();
         }

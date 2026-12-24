@@ -26,6 +26,8 @@ pub use profile_slot::{
 };
 mod season_numbering;
 pub use season_numbering::season_ordinal_from_title;
+mod stored_facets;
+pub use stored_facets::{StoredFacet, StoredFacets};
 pub mod title_options;
 pub use title_options::{
     AnimeFacts, AnimeMediaType, AnimeStatus, FillerPolicy, MonitorType, ParsedTitleTagBag,
@@ -86,7 +88,27 @@ impl MediaFacet {
             _ => None,
         }
     }
+
+    /// Reads a stored facet. A value this build does not know is an error the
+    /// caller must answer: it is never read as one of the known facets.
+    pub fn from_stored(value: &str) -> Result<Self, UnreadableFacet> {
+        Self::parse(value).ok_or(UnreadableFacet)
+    }
 }
+
+/// A stored facet this build cannot read, as a newer build may have written.
+/// Workflow reads leave such a row out; reads that protect folders and files
+/// keep it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct UnreadableFacet;
+
+impl std::fmt::Display for UnreadableFacet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the stored facet is not one this version can read")
+    }
+}
+
+impl std::error::Error for UnreadableFacet {}
 
 pub fn default_library_id_for_facet(facet: &MediaFacet) -> String {
     format!("{}_default_library", facet.as_str())
@@ -2713,16 +2735,37 @@ pub enum CollectionType {
     Movie,
     Arc,
     Specials,
+    /// The stored text names no type this version has. The row keeps its
+    /// stored text and is left alone: not a season, not a movie, not specials.
+    Unknown,
 }
 
 impl CollectionType {
+    /// Whether a collection of this type takes a place among a title's
+    /// seasons. One of an unknown type does: nothing acts on it, and the
+    /// seasons beside it keep the positions they have with it there.
+    pub fn takes_season_place(self) -> bool {
+        match self {
+            Self::Season | Self::Unknown => true,
+            Self::Movie | Self::Arc | Self::Specials => false,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Season => "season",
             Self::Movie => "movie",
             Self::Arc => "arc",
             Self::Specials => "specials",
+            Self::Unknown => "unknown",
         }
+    }
+
+    /// The type a stored text names, [`CollectionType::Unknown`] when it names
+    /// none. Input from a caller goes through [`CollectionType::parse`], which
+    /// refuses it instead.
+    pub fn from_stored(value: &str) -> Self {
+        Self::parse(value).unwrap_or(Self::Unknown)
     }
 
     pub fn parse(value: &str) -> Option<Self> {
@@ -2771,9 +2814,18 @@ pub enum EpisodeType {
     Ova,
     Ona,
     Alternate,
+    /// The stored text names no type this version has. The row keeps its
+    /// stored text and is left alone: not searched for, not renamed, never
+    /// deleted on its own. It still takes its place beside the others.
+    Unknown,
 }
 
 impl EpisodeType {
+    /// Every stored text that names a type, for a statement that must leave
+    /// out rows whose type is [`EpisodeType::Unknown`].
+    pub const STORED_NAMES: [&'static str; 6] =
+        ["standard", "special", "official", "ova", "ona", "alternate"];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Standard => "standard",
@@ -2782,6 +2834,37 @@ impl EpisodeType {
             Self::Ova => "ova",
             Self::Ona => "ona",
             Self::Alternate => "alternate",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The type a stored text names, [`EpisodeType::Unknown`] when it names
+    /// none. Input from a caller goes through [`EpisodeType::parse`], which
+    /// refuses it instead.
+    pub fn from_stored(value: &str) -> Self {
+        Self::parse(value).unwrap_or(Self::Unknown)
+    }
+
+    pub fn is_known(self) -> bool {
+        match self {
+            Self::Standard
+            | Self::Special
+            | Self::Official
+            | Self::Ova
+            | Self::Ona
+            | Self::Alternate => true,
+            Self::Unknown => false,
+        }
+    }
+
+    /// Whether an episode of this type takes a place among a season's regular
+    /// episodes. One of an unknown type does: nothing acts on it, and the
+    /// counts, shares and mappings of the episodes beside it stay as they are
+    /// with it there.
+    pub fn takes_regular_place(self) -> bool {
+        match self {
+            Self::Standard | Self::Unknown => true,
+            Self::Special | Self::Official | Self::Ova | Self::Ona | Self::Alternate => false,
         }
     }
 
@@ -3574,7 +3657,8 @@ pub struct SubtitleProviderConfig {
     pub provider_type: String,
     pub config_json: String,
     #[serde(default)]
-    pub enabled_facets: Vec<String>,
+    /// Empty means no facet.
+    pub enabled_facets: StoredFacets,
     pub is_enabled: bool,
     pub last_health_status: Option<String>,
     pub last_error: Option<String>,
@@ -3590,7 +3674,8 @@ pub struct NewSubtitleProviderConfig {
     pub provider_type: String,
     pub config_json: String,
     #[serde(default)]
-    pub enabled_facets: Vec<String>,
+    /// Empty means no facet.
+    pub enabled_facets: StoredFacets,
     pub is_enabled: bool,
 }
 
@@ -3959,6 +4044,22 @@ impl DownloadQueueItem {
     }
 }
 
+/// A stage of a download client's own post-processing that has no queue state
+/// of its own, so the job still counts as downloading while it runs.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DownloadPostProcessingStage {
+    /// Waiting for the client's post-processing to start.
+    Queued,
+    Verifying,
+    Repairing,
+    Renaming,
+    Unpacking,
+    Moving,
+    /// Running the client's own post-processing script.
+    ExecutingScript,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct DownloadQueueItem {
     pub id: String,
@@ -4050,6 +4151,11 @@ pub struct DownloadQueueItem {
     /// for every other client.
     #[serde(default)]
     pub client_job_protocol: Option<ClientJobProtocol>,
+    /// The post-processing stage the client reports for a job it still lists
+    /// as downloading. `None` when it reports none, and for every client that
+    /// gives such a stage a queue state instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_processing_stage: Option<DownloadPostProcessingStage>,
     /// Whether the client can pause this item, as it stands. Each client
     /// answers for its own items; the queue offers Pause only when this
     /// holds and the item is downloading or queued.
@@ -6776,11 +6882,115 @@ pub struct SubtitleRemovedEventData {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(from = "String", into = "&'static str")]
+pub enum LibraryScanStatus {
+    Discovering,
+    Running,
+    Completed,
+    Canceled,
+    Warning,
+    Failed,
+    /// The scan ended and the outcome stored for it is one this version cannot
+    /// read. It is never taken for a scan that succeeded.
+    Unknown,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(from = "String", into = "&'static str")]
+pub enum LibraryScanMode {
+    Full,
+    Additive,
+    /// The stored mode is one this version cannot read. No scan is started
+    /// under it, and one read back under it is not taken for a full scan.
+    Unknown,
+}
+
+impl LibraryScanStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Discovering => "discovering",
+            Self::Running => "running",
+            Self::Completed => "completed",
+            Self::Canceled => "canceled",
+            Self::Warning => "warning",
+            Self::Failed => "failed",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The status a stored text names, [`LibraryScanStatus::Unknown`] when it
+    /// names none.
+    pub fn from_stored(value: &str) -> Self {
+        match value {
+            "discovering" => Self::Discovering,
+            "running" => Self::Running,
+            "completed" => Self::Completed,
+            "canceled" => Self::Canceled,
+            "warning" => Self::Warning,
+            "failed" => Self::Failed,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// Whether the scan has ended, however it ended.
+    pub fn is_terminal(&self) -> bool {
+        match self {
+            Self::Discovering | Self::Running => false,
+            Self::Completed | Self::Canceled | Self::Warning | Self::Failed | Self::Unknown => true,
+        }
+    }
+}
+
+impl LibraryScanMode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Additive => "additive",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The mode a stored text names, [`LibraryScanMode::Unknown`] when it
+    /// names none.
+    pub fn from_stored(value: &str) -> Self {
+        match value {
+            "full" => Self::Full,
+            "additive" => Self::Additive,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+impl From<String> for LibraryScanStatus {
+    fn from(value: String) -> Self {
+        Self::from_stored(&value)
+    }
+}
+
+impl From<LibraryScanStatus> for &'static str {
+    fn from(value: LibraryScanStatus) -> Self {
+        value.as_str()
+    }
+}
+
+impl From<String> for LibraryScanMode {
+    fn from(value: String) -> Self {
+        Self::from_stored(&value)
+    }
+}
+
+impl From<LibraryScanMode> for &'static str {
+    fn from(value: LibraryScanMode) -> Self {
+        value.as_str()
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanStartedEventData {
     pub session_id: String,
     #[serde(default)]
     pub library_id: Option<String>,
-    pub mode: String,
+    pub mode: LibraryScanMode,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -6827,7 +7037,7 @@ pub struct LibraryScanDeltaRecordedEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanProgressedEventData {
     pub session_id: String,
-    pub status: String,
+    pub status: LibraryScanStatus,
     pub found_titles: i64,
     #[serde(default)]
     pub title_match_completed: i64,
@@ -6861,7 +7071,7 @@ pub struct LibraryScanSummaryEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanCompletedEventData {
     pub session_id: String,
-    pub status: String,
+    pub status: LibraryScanStatus,
     pub found_titles: i64,
     #[serde(default)]
     pub title_match_completed: i64,
@@ -6880,7 +7090,7 @@ pub struct LibraryScanCompletedEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanCanceledEventData {
     pub session_id: String,
-    pub status: String,
+    pub status: LibraryScanStatus,
     pub found_titles: i64,
     #[serde(default)]
     pub title_match_completed: i64,
@@ -7488,6 +7698,135 @@ impl RuleEvaluationPhase {
     }
 }
 
+/// Why Scryer turned a rule off on its own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RuleDisabledReason {
+    /// The rule's source reads an input field that no longer exists.
+    InputRetired,
+    /// The rule was limited to facets and none of them can be read, so nobody
+    /// can say what it applies to.
+    FacetsUnreadable,
+    /// The tags the rule is limited to cannot be read.
+    TagFilterUnreadable,
+    /// This build cannot tell when the rule is evaluated.
+    EvaluationPhaseUnreadable,
+    /// A stored code this build does not know, exactly as it is stored.
+    Unrecognized(String),
+}
+
+impl RuleDisabledReason {
+    /// Every reason this build knows.
+    pub const ALL: &'static [Self] = &[
+        Self::InputRetired,
+        Self::FacetsUnreadable,
+        Self::TagFilterUnreadable,
+        Self::EvaluationPhaseUnreadable,
+    ];
+
+    /// The stable code stored with the rule.
+    pub const fn code(&self) -> &str {
+        match self {
+            Self::InputRetired => "RULE_INPUT_RETIRED",
+            Self::FacetsUnreadable => Self::FACETS_UNREADABLE_CODE,
+            Self::TagFilterUnreadable => Self::TAG_FILTER_UNREADABLE_CODE,
+            Self::EvaluationPhaseUnreadable => Self::EVALUATION_PHASE_UNREADABLE_CODE,
+            Self::Unrecognized(code) => code.as_str(),
+        }
+    }
+
+    pub const FACETS_UNREADABLE_CODE: &'static str = "RULE_FACETS_UNREADABLE";
+    pub const TAG_FILTER_UNREADABLE_CODE: &'static str = "RULE_TAG_FILTER_UNREADABLE";
+    pub const EVALUATION_PHASE_UNREADABLE_CODE: &'static str = "RULE_EVALUATION_PHASE_UNREADABLE";
+
+    /// The reason a stored code names, or `None` for a code this build does
+    /// not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .find(|reason| reason.code() == code)
+            .cloned()
+    }
+
+    /// The reason a stored code names. A code this build does not know is kept.
+    pub fn from_stored(code: String) -> Self {
+        Self::parse(&code).unwrap_or(Self::Unrecognized(code))
+    }
+
+    /// Whether this build knows the reason.
+    pub const fn is_recognized(&self) -> bool {
+        match self {
+            Self::InputRetired
+            | Self::FacetsUnreadable
+            | Self::TagFilterUnreadable
+            | Self::EvaluationPhaseUnreadable => true,
+            Self::Unrecognized(_) => false,
+        }
+    }
+}
+
+impl Serialize for RuleDisabledReason {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.code())
+    }
+}
+
+impl<'de> Deserialize<'de> for RuleDisabledReason {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer).map(Self::from_stored)
+    }
+}
+
+/// The part of a rule's row that this build cannot read and that says where or
+/// when the rule applies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnreadableRulePart {
+    Facets,
+    TagFilter,
+    EvaluationPhase,
+}
+
+impl UnreadableRulePart {
+    pub const fn reason(self) -> RuleDisabledReason {
+        match self {
+            Self::Facets => RuleDisabledReason::FacetsUnreadable,
+            Self::TagFilter => RuleDisabledReason::TagFilterUnreadable,
+            Self::EvaluationPhase => RuleDisabledReason::EvaluationPhaseUnreadable,
+        }
+    }
+
+    const fn sentence(self) -> &'static str {
+        match self {
+            Self::Facets => {
+                "none of the facets this rule is limited to can be read; choose its facets before enabling it"
+            }
+            Self::TagFilter => "the tags this rule is limited to cannot be read",
+            Self::EvaluationPhase => {
+                "this version of Scryer does not know when this rule is evaluated"
+            }
+        }
+    }
+}
+
+/// Whether a rule is on and why Scryer turned it off, as its row says.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct StoredRuleStatus {
+    pub enabled: bool,
+    pub disabled_reason: Option<String>,
+    pub disabled_reason_code: Option<RuleDisabledReason>,
+}
+
+/// What a rule's row holds that this build cannot use, kept so that saving the
+/// rule writes it back unchanged.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct UnreadableRuleParts {
+    /// The stored tag filter, when it is not a list of tags.
+    pub managed_tag_filter: Option<String>,
+    /// The stored evaluation phase, when this build does not know it.
+    pub evaluation_phase: Option<String>,
+    /// The stored status of a rule that [`RuleSet::settle`] turned off.
+    pub status: Option<StoredRuleStatus>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RuleSet {
     pub id: String,
@@ -7504,14 +7843,14 @@ pub struct RuleSet {
     pub disabled_reason: Option<String>,
     /// Stable policy condition that disabled this rule.
     #[serde(default)]
-    pub disabled_reason_code: Option<String>,
+    pub disabled_reason_code: Option<RuleDisabledReason>,
     /// Facets this rule applies to. Empty = all facets.
-    pub applied_facets: Vec<MediaFacet>,
+    pub applied_facets: StoredFacets,
     /// Facets the operator narrowed an installed pack's rule to. Empty = not
     /// narrowed. It never widens `applied_facets`; read both through
     /// [`RuleSet::facet_reach`].
     #[serde(default)]
-    pub facet_scope: Vec<MediaFacet>,
+    pub facet_scope: StoredFacets,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub is_managed: bool,
@@ -7520,6 +7859,10 @@ pub struct RuleSet {
     /// applies wherever its facts match; tags restrict it to titles carrying
     /// one of them. Only meaningful for managed rows.
     pub managed_tag_filter: Option<Vec<String>>,
+    /// Stored values this build cannot use. While it holds any, the rule is
+    /// off; see [`RuleSet::settle`].
+    #[serde(default)]
+    pub unreadable: UnreadableRuleParts,
 }
 
 /// The facets a rule is evaluated for once its declared facets and the
@@ -7537,23 +7880,22 @@ pub enum RuleFacetReach {
 
 impl RuleFacetReach {
     /// Combine a rule's declared facets with the operator's narrowing. An
-    /// empty side does not restrict the other.
-    pub fn of(declared: &[MediaFacet], scope: &[MediaFacet]) -> Self {
-        match (declared, scope) {
-            ([], []) => Self::Every,
-            (facets, []) | ([], facets) => Self::Only(facets.to_vec()),
-            (declared, scope) => {
-                let shared = declared
-                    .iter()
-                    .filter(|facet| scope.contains(facet))
-                    .cloned()
-                    .collect::<Vec<_>>();
-                if shared.is_empty() {
-                    Self::Nowhere
-                } else {
-                    Self::Only(shared)
-                }
-            }
+    /// empty side does not restrict the other. An entry this build cannot read
+    /// covers nothing, so a side that holds only such entries leaves nothing.
+    pub fn of(declared: &StoredFacets, scope: &StoredFacets) -> Self {
+        if declared.is_empty() && scope.is_empty() {
+            return Self::Every;
+        }
+        let named = if declared.is_empty() { scope } else { declared };
+        let shared = named
+            .known()
+            .filter(|facet| declared.is_empty_or_names(facet) && scope.is_empty_or_names(facet))
+            .cloned()
+            .collect::<Vec<_>>();
+        if shared.is_empty() {
+            Self::Nowhere
+        } else {
+            Self::Only(shared)
         }
     }
 
@@ -7567,8 +7909,78 @@ impl RuleFacetReach {
 }
 
 impl RuleSet {
+    /// Where the rule is evaluated. Nowhere while a part of its row that says
+    /// so cannot be read: guessing could widen what it applies to.
     pub fn facet_reach(&self) -> RuleFacetReach {
+        if self.unreadable_part().is_some() {
+            return RuleFacetReach::Nowhere;
+        }
         RuleFacetReach::of(&self.applied_facets, &self.facet_scope)
+    }
+
+    /// Whether the rule is limited to facets and none of them can be read.
+    pub fn facets_unreadable(&self) -> bool {
+        self.applied_facets.unreadable() || self.facet_scope.unreadable()
+    }
+
+    /// The part of the row that keeps the rule from running, or `None` when
+    /// all of it can be read.
+    pub fn unreadable_part(&self) -> Option<UnreadableRulePart> {
+        if self.facets_unreadable() {
+            Some(UnreadableRulePart::Facets)
+        } else if self.unreadable.managed_tag_filter.is_some() {
+            Some(UnreadableRulePart::TagFilter)
+        } else if self.unreadable.evaluation_phase.is_some() {
+            Some(UnreadableRulePart::EvaluationPhase)
+        } else {
+            None
+        }
+    }
+
+    /// The status to store: what the row said before [`RuleSet::settle`]
+    /// turned the rule off.
+    pub fn stored_status(&self) -> StoredRuleStatus {
+        self.unreadable
+            .status
+            .clone()
+            .unwrap_or_else(|| StoredRuleStatus {
+                enabled: self.enabled,
+                disabled_reason: self.disabled_reason.clone(),
+                disabled_reason_code: self.disabled_reason_code.clone(),
+            })
+    }
+
+    /// Put the stored status back, so that an edit applies to it. Call
+    /// [`RuleSet::settle`] once the edit is done.
+    pub fn restore_stored_status(&mut self) {
+        if let Some(status) = self.unreadable.status.take() {
+            self.enabled = status.enabled;
+            self.disabled_reason = status.disabled_reason;
+            self.disabled_reason_code = status.disabled_reason_code;
+        }
+    }
+
+    /// Turn the rule off while part of its row cannot be read, and undo that
+    /// once all of it can. The stored status is kept apart, so saving the rule
+    /// never replaces it. A rule already off for a stored reason keeps showing
+    /// that reason.
+    pub fn settle(&mut self) {
+        self.restore_stored_status();
+        let Some(part) = self.unreadable_part() else {
+            return;
+        };
+        let has_reason = self.disabled_reason_code.is_some()
+            || self
+                .disabled_reason
+                .as_ref()
+                .is_some_and(|reason| !reason.is_empty());
+        if !self.enabled && has_reason {
+            return;
+        }
+        self.unreadable.status = Some(self.stored_status());
+        self.enabled = false;
+        self.disabled_reason = Some(part.sentence().to_string());
+        self.disabled_reason_code = Some(part.reason());
     }
 }
 
@@ -10372,7 +10784,8 @@ pub struct PostProcessingScript {
     pub description: String,
     pub script_type: ScriptType,
     pub script_content: String,
-    pub applied_facets: Vec<String>,
+    /// Empty applies to every facet.
+    pub applied_facets: StoredFacets,
     pub execution_mode: ExecutionMode,
     pub timeout_secs: i64,
     pub priority: i32,
@@ -10390,6 +10803,19 @@ pub struct PostProcessingScript {
     pub run_on_startup: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+impl PostProcessingScript {
+    /// Whether the stored facet list is not a list of facets, so nobody can
+    /// say what the script is limited to. It then never runs.
+    pub fn facets_unreadable(&self) -> bool {
+        self.applied_facets.is_malformed()
+    }
+
+    /// Whether the script is on and may run at all.
+    pub fn is_effective(&self) -> bool {
+        self.enabled && !self.facets_unreadable()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -11160,3 +11586,40 @@ pub struct SubtitleBlocklistEntry {
 #[cfg(test)]
 #[path = "domain_tests.rs"]
 mod domain_tests;
+
+#[cfg(test)]
+mod stored_catalog_type_tests {
+    use super::{CollectionType, EpisodeType};
+
+    #[test]
+    fn a_stored_type_this_version_does_not_know_is_not_taken_for_a_season_or_an_episode() {
+        for text in ["volume", "", "Season", "unknown"] {
+            assert_eq!(CollectionType::from_stored(text), CollectionType::Unknown);
+            assert_eq!(CollectionType::parse(text), None);
+            assert_eq!(EpisodeType::from_stored(text), EpisodeType::Unknown);
+            assert_eq!(EpisodeType::parse(text), None);
+        }
+        assert!(!EpisodeType::Unknown.is_known());
+    }
+
+    #[test]
+    fn every_stored_type_name_reads_as_a_known_type() {
+        for known in [
+            CollectionType::Season,
+            CollectionType::Movie,
+            CollectionType::Arc,
+            CollectionType::Specials,
+        ] {
+            assert_eq!(CollectionType::from_stored(known.as_str()), known);
+        }
+        assert_ne!(
+            CollectionType::from_stored("interstitial"),
+            CollectionType::Unknown
+        );
+        for text in EpisodeType::STORED_NAMES {
+            let known = EpisodeType::from_stored(text);
+            assert!(known.is_known());
+            assert_eq!(known.as_str(), text);
+        }
+    }
+}

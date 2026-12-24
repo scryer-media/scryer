@@ -693,7 +693,7 @@ mod derived {
                 .titles
                 .get_by_id(title_id)
                 .await?
-                .filter(|title| title.facet != MediaFacet::Movie)
+                .filter(|title| crate::facet_definition(&title.facet).has_episodes)
             else {
                 return Ok(None);
             };

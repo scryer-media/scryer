@@ -3353,7 +3353,7 @@ async fn assert_folder_path_owner_candidates(catalog: &TitleStore) -> AppResult<
     assert_eq!(
         owners
             .iter()
-            .map(|title| title.id.as_str())
+            .map(|title| title.title_id.as_str())
             .collect::<Vec<_>>(),
         vec![owner.id.as_str()],
         "only the folder's owner comes back"

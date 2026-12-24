@@ -2223,6 +2223,8 @@ const tr: LocaleDictionary = {
     "O klasör zaten bu kitaplığın bir kökü. Yeniden eklemek yerine mevcut kökü tutun.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Kitaplıklar en az bir kök klasör gerektirir.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Bu kitaplıktaki veya kökteki bir yapımın medya türünü bu Scryer sürümü okuyamıyor, bu nedenle kaldırılamaz.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Kaldırılan bir kökün altındaki bir yapım taşıma veya silmeyle meşgul. Bitince yeniden deneyin.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2303,6 +2305,8 @@ const tr: LocaleDictionary = {
     "Karşılaştırma sırasında hedef değişti. Kaynak korundu; dosyalar artık değişmediğinde yeniden deneyin.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Hedef kopya artık bu taşımanın kaynakla aynı olduğunu kanıtladığı içeriği tutmuyor. Kaynak korundu; dosyaları yeniden karşılaştırmak için yeniden deneyin.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Hedefteki bir yapımın medya türünü bu Scryer sürümü okuyamıyor, bu nedenle yapımlar oraya taşınamaz.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Hedefte bu dosya için yeterli boş alan yok. Kaynak korundu; orada yer açıp yeniden deneyin.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -3451,6 +3455,14 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Bölüm bulunamadı.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Bir dizi veya anime kuralı test edilirken bölüm gerekli.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Bu kuralın sınırlandırıldığı medya türleri okunamıyor. Kuralı etkinleştirmeden önce medya türlerini seçin.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Bu kuralın sınırlandırıldığı etiketler okunamıyor. Kuralı etkinleştirmeden önce etiketlerini seçin.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Bu Scryer sürümü bu kuralın ne zaman değerlendirildiğini bilmiyor, bu yüzden kural etkinleştirilemiyor.",
+  "error.reason.RULE_FACET_INVALID":
+    "Bu kural için yalnızca Scryer'ın tanıdığı medya türlerini seçin.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "Kural motoru oluşturulamadı.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
     "İndeksleyici dilleri bir puanlama önizlemesi için çok büyük.",
@@ -3537,6 +3549,10 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Oy sayısı negatif olamaz.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Bilgi karması 40 onaltılık basamak veya 32 base32 karakteri olmalıdır.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Bu betik için yalnızca Scryer'ın tanıdığı medya türlerini seçin.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Bu betiğin sınırlandırıldığı medya türleri okunamıyor. Betiği etkinleştirmeden önce medya türlerini seçin.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Betik zamanlaması geçersiz.",
   "error.reason.STANDBY_NOT_FOUND": "Bu kayıtlı aday artık yok.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -3990,6 +4006,10 @@ const tr: LocaleDictionary = {
     "Varsayılan film kullanılabilirliği announced, in_cinemas veya released değerlerinden biri olmalıdır.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Gecikme profili kimliği gerekli.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Bu gecikme profilinin sınırlandırıldığı medya türleri okunamıyor. Profili etkinleştirmeden önce medya türlerini seçin.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Bu gecikme profili için yalnızca Scryer'ın tanıdığı medya türlerini seçin.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Bir gecikme profili bilinmeyen bir kitaplığı belirtiyor.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -5864,6 +5884,8 @@ const tr: LocaleDictionary = {
     "{{blocked}} indirme her denemede çıkarılamadı; yeniden denemek için içe aktarmalarını tekrarlayın",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Kitaplık köklerinin .scry-ex klasörlerindeki {{unmarked}} öğe Scryer tarafından oluşturulmadı ve yerinde bırakıldı",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Bu Scryer sürümünün okuyamadığı medya türüne sahip {{titles}} yapım ve {{libraries}} kitaplık var. Bunlar için hiçbir işlem yapılmaz ve dosyaları yerinde bırakılır.",
   "jobs.triggerSource.manual": "Elle",
   "jobs.triggerSource.scheduledStartup": "Zamanlanmış başlangıç",
   "jobs.triggerSource.scheduledInterval": "Zamanlanmış aralık",
@@ -8233,6 +8255,10 @@ const tr: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Geçerli kural düzenlemeleri atılsın mı?",
   "settings.ruleConfirmDiscardDescription":
     "Geçerli kural düzenlemeleriniz kaybolacak.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "kullanımdan kaldırılmış input.release.guide_facts alanını kullanıyor; etkinleştirmeden önce kuralın kaynak kodunu güncelleyin",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer bu kuralı, bu sürümün tanımadığı bir nedenle kapattı.",
   "settings.ruleDescription": "Açıklama",
   "settings.ruleRegoSource": "Rego kaynağı",
   "settings.ruleAppliedFacets": "Uygulanan medya türleri",
@@ -13264,6 +13290,8 @@ const tr: LocaleDictionary = {
     "Bu yol zaten başka bir kitaplığın kökü olarak yapılandırılmış.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Bu yol özel geri dönüşüm kutusuyla çakışıyor: geri dönüşüm kutusunu içermemeli ve onun içinde de olmamalıdır.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Bu köklerden birindeki bir yapımın medya türünü bu Scryer sürümü okuyamıyor, bu nedenle kök değiştirilemez.",
   "rootChange.refusal.root_change_mode_not_supported":
     'Kök değişikliği her zaman dosyaları taşır; "dosyalar zaten orada" seçeneği burada sunulmaz.',
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -15682,6 +15710,8 @@ const tr: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "Bu yapım için ayarla",
   "qualityProfiles.title.saveFailed": "Kalite profili seçimi kaydedilemedi.",
   "qualityProfiles.title.useLibrary": "Kitaplık ayarını kullan",
+  "rename.blocked.episodeTypeUnknown":
+    "Bu dosya, Scryer'ın bu sürümünün bilmediği türde bir bölüm içeriyor, bu yüzden geçerli adını korur.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Bu yapımın kalite profillerinin adları okunamadı, bu yüzden dosyaları geçerli adlarını korur.",
   "settings.renameFunctionQualityProfileTitle": "Kalite profili",

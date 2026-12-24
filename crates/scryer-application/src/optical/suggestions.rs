@@ -152,7 +152,7 @@ impl AppUseCase {
                     .position(|each| each.title_id == after)
                     .ok_or_else(|| {
                         AppError::validation_refused(
-                            refusal::CURSOR_INVALID,
+                            refusal::OpticalReason::CursorInvalid.code(),
                             "The page cursor is not valid.",
                         )
                     })?
@@ -189,7 +189,7 @@ impl AppUseCase {
             Some(title_id) => self.services.catalog.titles.get_by_id(title_id).await?,
             None => None,
         };
-        let Some(title) = title.filter(|title| title.facet != scryer_domain::MediaFacet::Movie)
+        let Some(title) = title.filter(|title| crate::facet_definition(&title.facet).has_episodes)
         else {
             return Ok(Suggested {
                 status: lookup.map_or(Status::Off, |_| Status::NotSeries),
@@ -322,7 +322,7 @@ impl AppUseCase {
     ) -> AppResult<Vec<(String, u64)>> {
         let not_ready = || {
             AppError::validation_refused(
-                refusal::IMPORT_NOT_READY,
+                refusal::OpticalReason::ImportNotReady.code(),
                 "The disc is not inspected yet.",
             )
         };
@@ -342,7 +342,7 @@ impl AppUseCase {
         .await
         .map_err(|error| AppError::Repository(format!("reading a disc's listing: {error}")))?
         .map_err(|reason| {
-            AppError::validation_refused(reason, "The disc's listing could not be read.")
+            AppError::validation_refused(reason.code(), "The disc's listing could not be read.")
         })?;
         Ok(stream_clips(&listing))
     }
@@ -355,7 +355,7 @@ impl AppUseCase {
     ) -> AppResult<Suggested> {
         if lookup.is_some() {
             return Err(AppError::validation_refused(
-                refusal::DISABLED,
+                refusal::OpticalReason::Disabled.code(),
                 "This build of Scryer does not read discs.",
             ));
         }

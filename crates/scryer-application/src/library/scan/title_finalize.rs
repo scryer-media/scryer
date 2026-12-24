@@ -336,7 +336,7 @@ async fn persist_or_reuse_scanned_media_file(
     let guarded_insert = arr_file.is_some();
     if let Some(Ok(file)) = arr_file {
         media_file_input = media_file_input.with_arr_file_evidence(file.facts);
-        if title.facet == MediaFacet::Movie
+        if crate::facet_definition(&title.facet).title_files == crate::TitleFiles::OnePrimary
             && let Some(edition) = media_file_input.edition.as_deref()
         {
             media_file_input.role = scanned_movie_file_role(Some(edition));

@@ -48,6 +48,7 @@ import {
 import { TitleCard } from "@/components/title-card";
 import { TitleRatingsStrip } from "@/components/views/title-ratings-strip";
 import { facetById } from "@/lib/facets/registry";
+import { facetBadgeClass } from "@/lib/facets/style";
 import {
   discoveryItemDisplayTitle,
   discoveryTopReasonKey,
@@ -192,14 +193,6 @@ const NO_FEATURED_DETAIL: FeaturedDetail = {
 
 type DiscoveryContentType = Facet;
 
-const DISCOVERY_FACET_PILL_CLASS: Record<DiscoveryContentType, string> = {
-  MOVIE:
-    "bg-[linear-gradient(135deg,rgba(var(--scry-facet-movie-rgb),0.96),rgba(var(--scry-facet-movie-rgb),0.72))] text-white",
-  SERIES:
-    "bg-[linear-gradient(135deg,rgba(var(--scry-facet-series-rgb),0.96),rgba(var(--scry-facet-series-rgb),0.72))] text-white",
-  ANIME:
-    "bg-[linear-gradient(135deg,rgba(var(--scry-facet-anime-rgb),0.96),rgba(var(--scry-facet-anime-rgb),0.72))] text-white",
-};
 const DEFAULT_MINIMUM_YEAR = 1900;
 
 /** The finer conditions the builder edits, beside the panel's own fields. */
@@ -1122,9 +1115,7 @@ function DiscoveryHero({
             <span
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.035em] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_18px_rgba(0,0,0,0.22)]",
-                facet
-                  ? DISCOVERY_FACET_PILL_CLASS[facet]
-                  : "bg-white/15 text-[#cfd7ee]",
+                facet ? facetBadgeClass(facet) : "bg-white/15 text-[#cfd7ee]",
               )}
             >
               {FacetIcon ? (

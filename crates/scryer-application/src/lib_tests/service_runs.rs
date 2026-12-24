@@ -105,6 +105,7 @@ async fn a_walk_that_walks_a_title_without_searching_records_nothing() {
         .await
         .expect("record the in-flight submission");
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         title_id: Some(title.id.clone()),
         title_name: title.name.clone(),
         progress_percent: 0,

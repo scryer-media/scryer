@@ -10,9 +10,10 @@ use std::collections::HashMap;
 
 use scryer_domain::User;
 
+use super::super::refusal::TranscodeReason;
 use super::super::{TranscodeJobStage, TranscodeJobState, TranscodeSubject, refusal};
 use super::QueueState;
-use crate::transcoding::availability;
+use crate::transcoding::availability::refusal::AvailabilityReason;
 use crate::{AppResult, AppUseCase, JobKey, JobRunProgress};
 
 /// The running jobs listed when no number is asked for.
@@ -81,39 +82,120 @@ pub enum TranscodeWaitingFor {
 }
 
 impl TranscodeWaitingFor {
-    /// What a waiting job's stored code names. The one conversion from the
-    /// codes the queue keeps.
+    /// What a waiting job's code names; [`Self::Unknown`] for a code this
+    /// build does not know.
     pub fn from_code(code: &str) -> Self {
-        if let Some(reason) = refusal::JobReason::parse(code) {
-            return match reason {
-                refusal::JobReason::WaitingForDisc => Self::Disc,
-                refusal::JobReason::WaitingToReadAgain => Self::DiscReadRetry,
-                refusal::JobReason::WaitingForDiscCopyWorker => Self::DiscCopyWorker,
-                refusal::JobReason::WaitingForWorkerScratch => Self::WorkerScratch,
-                // Reasons a job ends with, which no waiting job keeps.
-                refusal::JobReason::DiscTitleChanged
-                | refusal::JobReason::DiscCopyGone
-                | refusal::JobReason::DiscCopyDamaged => Self::Unknown,
-            };
+        TranscodeReason::parse(code).map_or(Self::Unknown, Self::of)
+    }
+
+    /// What a waiting job's reason names.
+    pub fn of(reason: TranscodeReason) -> Self {
+        match reason {
+            TranscodeReason::Job(reason) => Self::of_job(reason),
+            TranscodeReason::Availability(AvailabilityReason::DisabledByEnvironment) => {
+                Self::TranscodingDisabled
+            }
+            // Why the last run ended or was refused; the next look at the
+            // queue replaces it.
+            TranscodeReason::SshHost(_)
+            | TranscodeReason::SshWorker(_)
+            | TranscodeReason::Optical(_)
+            | TranscodeReason::Worker(_)
+            | TranscodeReason::Profile(_)
+            | TranscodeReason::Facet(_) => Self::Unknown,
         }
-        match code {
-            refusal::WAITING_FOR_SCHEDULE => Self::Schedule,
-            refusal::WAITING_FOR_PAUSE_SWITCH => Self::PauseSwitch,
-            refusal::WAITING_FOR_WORKER => Self::Worker,
-            refusal::WAITING_FOR_FREE_WORKER => Self::FreeWorker,
-            refusal::WAITING_FOR_CAPABLE_WORKER => Self::CapableWorker,
-            refusal::WAITING_FOR_TEN_BIT_ENCODER => Self::TenBitEncoder,
-            refusal::WAITING_FOR_DOLBY_VISION_ENCODER => Self::DolbyVisionEncoder,
-            refusal::WAITING_FOR_NEWER_WORKER => Self::NewerWorker,
-            refusal::WAITING_FOR_FFMPEG_FIX => Self::FfmpegFix,
-            refusal::WAITING_IN_QUEUE => Self::EarlierJobs,
-            refusal::WAITING_FOR_WORKER_RETURN => Self::WorkerReturn,
-            refusal::WAITING_FOR_SCRATCH_SPACE => Self::ScratchSpace,
-            refusal::WAITING_AFTER_LOST_RUN => Self::LostRunRetry,
-            refusal::PLACEMENT_WAITING_FOR_SPACE => Self::PlacementSpace,
-            refusal::PLACEMENT_WAITING => Self::PlacementRetry,
-            availability::refusal::DISABLED_BY_ENVIRONMENT => Self::TranscodingDisabled,
-            _ => Self::Unknown,
+    }
+
+    fn of_job(reason: refusal::JobReason) -> Self {
+        use refusal::JobReason;
+        match reason {
+            JobReason::WaitingForSchedule => Self::Schedule,
+            JobReason::WaitingForPauseSwitch => Self::PauseSwitch,
+            JobReason::WaitingForWorker => Self::Worker,
+            JobReason::WaitingForFreeWorker => Self::FreeWorker,
+            JobReason::WaitingForCapableWorker => Self::CapableWorker,
+            JobReason::WaitingForTenBitEncoder => Self::TenBitEncoder,
+            JobReason::WaitingForDolbyVisionEncoder => Self::DolbyVisionEncoder,
+            JobReason::WaitingForNewerWorker => Self::NewerWorker,
+            JobReason::WaitingForFfmpegFix => Self::FfmpegFix,
+            JobReason::WaitingInQueue => Self::EarlierJobs,
+            JobReason::WaitingForWorkerReturn => Self::WorkerReturn,
+            JobReason::WaitingForScratchSpace => Self::ScratchSpace,
+            JobReason::WaitingAfterLostRun => Self::LostRunRetry,
+            JobReason::PlacementWaitingForSpace => Self::PlacementSpace,
+            JobReason::PlacementWaiting => Self::PlacementRetry,
+            JobReason::WaitingForDisc => Self::Disc,
+            JobReason::WaitingToReadAgain => Self::DiscReadRetry,
+            JobReason::WaitingForDiscCopyWorker => Self::DiscCopyWorker,
+            JobReason::WaitingForWorkerScratch => Self::WorkerScratch,
+            // Reasons a job ends, is paused or is refused with, which no
+            // waiting job keeps past its next look at the queue.
+            JobReason::NotFound
+            | JobReason::MediaFileNotFound
+            | JobReason::ProfileNotFound
+            | JobReason::AlreadyQueued
+            | JobReason::QueueFull
+            | JobReason::SourceNotAnalyzed
+            | JobReason::SourceFormatUnsupported
+            | JobReason::NothingToChange
+            | JobReason::AttachmentsWithoutSideTrack
+            | JobReason::AttachmentsLost
+            | JobReason::SubtitleUnsupported
+            | JobReason::SettingUnsupported
+            | JobReason::StateConflict
+            | JobReason::PassFailed
+            | JobReason::PassRefused
+            | JobReason::WorkerRefused
+            | JobReason::SourceSizeOutOfRange
+            | JobReason::SourceUnreadable
+            | JobReason::AssemblyUnavailable
+            | JobReason::AssemblyFailed
+            | JobReason::OutputTrackMismatch
+            | JobReason::PausedByOperator
+            | JobReason::PausedBySchedule
+            | JobReason::PausedByPauseSwitch
+            | JobReason::SourceChanged
+            | JobReason::SourceMoved
+            | JobReason::ScratchPathOutside
+            | JobReason::RunsKeptBeingLost
+            | JobReason::WorkerAwayTooLong
+            | JobReason::NotWorthEncoding
+            | JobReason::OutputRejected
+            | JobReason::PlacementFailed
+            | JobReason::DestinationTaken
+            | JobReason::OriginalNotChosen
+            | JobReason::EpisodeUnlinked
+            | JobReason::DiedWithScryer
+            | JobReason::RunPanicked
+            | JobReason::FfmpegCrashed
+            | JobReason::DiscSeamCheckFailed
+            | JobReason::DiscTrackMismatch
+            | JobReason::DiscSourceChanged
+            | JobReason::DiscAppendFailed
+            | JobReason::DiscDolbyVisionNotCarried
+            | JobReason::DiscVideoNotCarried
+            | JobReason::DiscAudioNotCarried
+            | JobReason::DolbyVisionSourceUnsupported
+            | JobReason::DolbyVisionSettingUnsupported
+            | JobReason::DolbyVisionLost
+            | JobReason::TonemapDolbyVisionIpt
+            | JobReason::TonemapSourceUnknown
+            | JobReason::RetryUnsupportedSubject
+            | JobReason::ResumeSettingsChanged
+            | JobReason::SourceInterlaced
+            | JobReason::SourceScanUnknown
+            | JobReason::DolbyVisionNeedsMasteringDisplay
+            | JobReason::InputSeekFailed
+            | JobReason::InputSeekLandedLate
+            | JobReason::ResumeOpusNoGrid
+            | JobReason::ResumeOpusNoCues
+            | JobReason::ResumeOpusPhaseBreak
+            | JobReason::ExpertEncoderUnknown
+            | JobReason::ExpertDurationUnknown
+            | JobReason::ExpertOutputFormat
+            | JobReason::DiscTitleChanged
+            | JobReason::DiscCopyGone
+            | JobReason::DiscCopyDamaged => Self::Unknown,
         }
     }
 }
@@ -157,7 +239,7 @@ fn reads_disc(subject: &TranscodeSubject) -> bool {
 }
 
 impl QueueState {
-    fn counts(&self, waiting_for: &HashMap<String, &'static str>) -> TranscodeJobCounts {
+    fn counts(&self, waiting_for: &HashMap<String, TranscodeReason>) -> TranscodeJobCounts {
         let mut counts = TranscodeJobCounts::default();
         let mut waiting: HashMap<TranscodeWaitingFor, u64> = HashMap::new();
         for (id, job) in &self.jobs {
@@ -170,19 +252,17 @@ impl QueueState {
                 TranscodeJobState::Queued => {
                     counts.queued += 1;
                     // A job that has started before waits in its run's slot.
-                    let code = match self.runs.get(id) {
+                    let waits = match self.runs.get(id) {
                         Some(run) => run
                             .record()
                             .activity
                             .queue
                             .as_ref()
-                            .map(|slot| slot.waiting_for.as_str()),
-                        None => waiting_for.get(id).copied(),
+                            .map(|slot| TranscodeWaitingFor::from_code(&slot.waiting_for)),
+                        None => waiting_for.get(id).copied().map(TranscodeWaitingFor::of),
                     };
-                    let Some(code) = code else { continue };
-                    *waiting
-                        .entry(TranscodeWaitingFor::from_code(code))
-                        .or_default() += 1;
+                    let Some(waits) = waits else { continue };
+                    *waiting.entry(waits).or_default() += 1;
                 }
                 TranscodeJobState::Placed
                 | TranscodeJobState::Failed

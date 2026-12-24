@@ -384,8 +384,8 @@ A search no indexer answered is refused with `TEMPORARY_UNAVAILABLE`:
 ## Health checks
 
 From `HealthChecks.graphql`: `summaryJson.checks[] = {source, status, message, reason?, facts?}`.
-Only `ArchiveWorkspaces` sends a `reason` code, with its counts in `facts`;
-branch on `source` and `status` for the others.
+Only `ArchiveWorkspaces` and `UnreadableFacets` send a `reason` code, with
+their counts in `facts`; branch on `source` and `status` for the others.
 
 | source | status | condition |
 |---|---|---|
@@ -400,6 +400,7 @@ branch on `source` and `status` for the others.
 | ArchiveWorkspaces | ok | `ARCHIVE_WORKSPACE_SCRATCH_IN_USE`: download workspaces hold extracted archives; facts `workspaces`, `bytes` |
 | ArchiveWorkspaces | warning | `ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED`: extractions failed on every attempt and wait for an import retry; fact `blocked` |
 | ArchiveWorkspaces | warning | `ARCHIVE_WORKSPACE_UNMARKED_ENTRIES`: items in a library root's `.scry-ex` folder that Scryer did not make, left in place; fact `unmarked` |
+| UnreadableFacets | warning | `CATALOG_FACET_UNREADABLE`: stored titles or libraries have a media type this version cannot read; nothing is done for them and their files are left in place; facts `titles`, `libraries` |
 
 ## Upgrade
 

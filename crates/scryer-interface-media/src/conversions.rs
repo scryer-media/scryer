@@ -801,6 +801,7 @@ impl FromApplication<AppLibraryScanMode> for LibraryScanModeValue {
         match value {
             AppLibraryScanMode::Full => Self::Full,
             AppLibraryScanMode::Additive => Self::Additive,
+            AppLibraryScanMode::Unknown => Self::Unknown,
         }
     }
 }
@@ -814,6 +815,7 @@ impl FromApplication<AppLibraryScanStatus> for LibraryScanStatusValue {
             AppLibraryScanStatus::Canceled => Self::Canceled,
             AppLibraryScanStatus::Warning => Self::Warning,
             AppLibraryScanStatus::Failed => Self::Failed,
+            AppLibraryScanStatus::Unknown => Self::Unknown,
         }
     }
 }

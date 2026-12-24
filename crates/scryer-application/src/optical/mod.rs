@@ -80,7 +80,7 @@ pub use progress::{
 pub use read::{OpticalAnswersInput, OpticalReadChoice};
 pub use read_cause::read_cause;
 pub use records::OpticalImportChangeFilter;
-pub use refusal::{ImportReason, ReadReason};
+pub use refusal::OpticalReason;
 pub use scryer_domain::{
     OpticalAnswerGiven, OpticalAnswers, OpticalAnswersGiven, OpticalCopyMode, OpticalDiscPlace,
     OpticalEjectCode, OpticalExistingFiles, OpticalFileDoubt, OpticalHeldCopy, OpticalHeldFile,

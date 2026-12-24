@@ -131,7 +131,9 @@ pub(crate) fn recheck_entities(
     if subject.files.is_empty() {
         return Some(Vec::new());
     }
-    if *facet == MediaFacet::Movie && subject.kind == LifecycleRuleSubjectKind::Title {
+    if !crate::facet_definition(facet).has_episodes
+        && subject.kind == LifecycleRuleSubjectKind::Title
+    {
         return Some(vec![(
             MediaServerPlaybackEntityKind::Title,
             title_id.to_string(),

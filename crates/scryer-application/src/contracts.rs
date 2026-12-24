@@ -187,6 +187,65 @@ impl SubmissionScope {
     }
 }
 
+/// The facet a download was recorded with, read from its stored text once.
+///
+/// The text is kept when it names no facet this version knows, so it is stored
+/// back as it was and a version that knows it reads it again.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum RecordedFacet {
+    /// No facet was recorded.
+    #[default]
+    Missing,
+    Known(MediaFacet),
+    /// Text that is not the stored form of a facet this version knows. It
+    /// stands for no facet: nothing may take it for one it resembles.
+    Unreadable(String),
+}
+
+impl RecordedFacet {
+    pub fn from_stored(text: Option<String>) -> Self {
+        let Some(text) = text else {
+            return Self::Missing;
+        };
+        match MediaFacet::parse(&text) {
+            // Only the exact stored form reads as the facet, so storing it
+            // back changes nothing.
+            Some(facet) if facet.as_str() == text => Self::Known(facet),
+            Some(_) | None => Self::Unreadable(text),
+        }
+    }
+
+    /// The text this is stored as, `None` when no facet was recorded.
+    pub fn as_stored(&self) -> Option<&str> {
+        match self {
+            Self::Missing => None,
+            Self::Known(facet) => Some(facet.as_str()),
+            Self::Unreadable(text) => Some(text),
+        }
+    }
+
+    pub fn to_stored(&self) -> Option<String> {
+        self.as_stored().map(str::to_string)
+    }
+
+    /// Whether this is a movie. A download whose facet is missing or cannot
+    /// be read is not taken for one.
+    pub fn is_movie(&self) -> bool {
+        match self {
+            Self::Known(facet) => {
+                crate::facet_definition(facet).metadata_entity == crate::MetadataEntity::Movie
+            }
+            Self::Missing | Self::Unreadable(_) => false,
+        }
+    }
+}
+
+impl From<&MediaFacet> for RecordedFacet {
+    fn from(facet: &MediaFacet) -> Self {
+        Self::Known(facet.clone())
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct DownloadSubmission {
     /// Canonical identity allocated immediately before this client mutation.
@@ -270,6 +329,16 @@ impl DownloadSubmission {
             && self.release_size_bytes.is_none()
             && self.release_listing_json.is_none()
             && self.request_signature.is_none()
+    }
+
+    /// The `facet` of a submission recorded without one.
+    pub const NO_FACET: &'static str = "";
+
+    /// The facet this submission was recorded with. Blank text records none.
+    pub fn recorded_facet(&self) -> RecordedFacet {
+        RecordedFacet::from_stored(
+            Some(self.facet.clone()).filter(|facet| !facet.trim().is_empty()),
+        )
     }
 }
 
@@ -802,7 +871,7 @@ pub struct SubtitleProviderConfigUpdate {
     pub name: Option<String>,
     pub provider_type: Option<String>,
     pub config_json: Option<String>,
-    pub enabled_facets: Option<Vec<String>>,
+    pub enabled_facets: Option<scryer_domain::StoredFacets>,
     pub is_enabled: Option<bool>,
     pub last_health_status: Option<String>,
     pub last_error: Option<Option<String>>,
@@ -2507,7 +2576,7 @@ mod tests {
 
     use super::{
         ClientJobLocator, IndexerRoutingEntry, IndexerRoutingPlan, IndexerSearchEligibility,
-        indexer_search_eligibility,
+        MediaFacet, RecordedFacet, indexer_search_eligibility,
     };
 
     fn orphan_stub_submission() -> super::DownloadSubmission {
@@ -2531,6 +2600,57 @@ mod tests {
             scope: super::SubmissionScope::Orphan,
             profile_slot: scryer_domain::ProfileSlot::main(),
         }
+    }
+
+    #[test]
+    fn a_submission_recorded_without_a_facet_names_none() {
+        let mut submission = orphan_stub_submission();
+        assert_eq!(submission.recorded_facet(), RecordedFacet::Missing);
+        submission.facet = "series".to_string();
+        assert_eq!(
+            submission.recorded_facet(),
+            RecordedFacet::Known(MediaFacet::Series)
+        );
+    }
+
+    #[test]
+    fn a_recorded_facet_reads_only_its_exact_text_and_keeps_any_other() {
+        for (text, facet) in [
+            ("movie", MediaFacet::Movie),
+            ("series", MediaFacet::Series),
+            ("anime", MediaFacet::Anime),
+        ] {
+            let recorded = RecordedFacet::from_stored(Some(text.to_string()));
+            assert_eq!(recorded.is_movie(), facet == MediaFacet::Movie, "{text}");
+            assert_eq!(recorded, RecordedFacet::from(&facet));
+            assert_eq!(recorded.as_stored(), Some(text));
+        }
+
+        let missing = RecordedFacet::from_stored(None);
+        assert_eq!(missing, RecordedFacet::Missing);
+        assert_eq!(missing.as_stored(), None);
+        assert!(!missing.is_movie());
+
+        for text in ["audiobook", "", " ", "Movie", " movie", "tv"] {
+            let recorded = RecordedFacet::from_stored(Some(text.to_string()));
+            assert_eq!(recorded, RecordedFacet::Unreadable(text.to_string()));
+            assert_eq!(recorded.as_stored(), Some(text));
+            assert_eq!(recorded.to_stored().as_deref(), Some(text));
+            assert!(!recorded.is_movie(), "{text:?} is not taken for a movie");
+        }
+    }
+
+    #[test]
+    fn a_submission_of_an_unknown_facet_keeps_its_text() {
+        let submission = super::DownloadSubmission {
+            facet: "audiobook".to_string(),
+            ..orphan_stub_submission()
+        };
+        assert_eq!(
+            submission.recorded_facet(),
+            RecordedFacet::Unreadable("audiobook".to_string())
+        );
+        assert_eq!(submission.recorded_facet().as_stored(), Some("audiobook"));
     }
 
     #[test]

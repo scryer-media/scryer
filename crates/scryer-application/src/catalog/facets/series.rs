@@ -24,39 +24,6 @@ impl FacetHandler for SeriesFacetHandler {
         self.media_facet.clone()
     }
 
-    fn facet_id(&self) -> &str {
-        self.media_facet.as_str()
-    }
-
-    fn download_category(&self) -> &str {
-        self.media_facet.as_str()
-    }
-
-    fn library_path_key(&self) -> &str {
-        match self.media_facet {
-            MediaFacet::Anime => "anime.path",
-            _ => "series.path",
-        }
-    }
-
-    fn root_folders_key(&self) -> &str {
-        match self.media_facet {
-            MediaFacet::Anime => "anime.root_folders",
-            _ => "series.root_folders",
-        }
-    }
-
-    fn has_episodes(&self) -> bool {
-        true
-    }
-
-    fn search_category(&self) -> &str {
-        match self.media_facet {
-            MediaFacet::Anime => "anime",
-            _ => "series",
-        }
-    }
-
     async fn hydrate_metadata(
         &self,
         gateway: &dyn MetadataGateway,

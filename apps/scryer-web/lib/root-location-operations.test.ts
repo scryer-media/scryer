@@ -115,6 +115,15 @@ test("a refusal code is read off the extensions, never off the sentence", () => 
     ),
     "root_change_destination_is_configured_root",
   );
+  assert.equal(
+    rootRefusalCode(
+      graphQlError({
+        code: "LOCATION_ROOT_REFUSED",
+        refusalCode: "root_holds_unreadable_titles",
+      }),
+    ),
+    "root_holds_unreadable_titles",
+  );
   // A code from another family is not ours to route on.
   assert.equal(
     rootRefusalCode(graphQlError({ refusalCode: "stale_plan" })),

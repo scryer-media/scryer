@@ -428,7 +428,8 @@ impl AppUseCase {
 
         let mut category_selections = Vec::with_capacity(3);
         let mut category_persona_selections = Vec::with_capacity(3);
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        for definition in crate::facet_definitions() {
+            let facet = definition.facet.clone();
             let override_profile_id = self
                 .read_setting_string_value_explicit(QUALITY_PROFILE_ID_KEY, Some(facet.as_str()))
                 .await?
@@ -1012,7 +1013,12 @@ impl AppUseCase {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
 
-        let profile = crate::normalize_delay_profile(profile);
+        // Dropping an unknown facet could leave an empty list, which means
+        // every facet.
+        if profile.applies_to_facets.has_unreadable() {
+            return Err(crate::DelayProfileRefusal::FacetInvalid.into_app_error());
+        }
+        let mut profile = crate::normalize_delay_profile(profile);
         if profile.id.is_empty() {
             return Err(AppError::validation_refused(crate::error_reasons::settings::DELAY_PROFILE_ID_REQUIRED, "delay profile id is required".to_string()));
         }
@@ -1022,12 +1028,25 @@ impl AppUseCase {
             .iter_mut()
             .find(|existing| existing.id == profile.id)
         {
+            // Clients are not shown the entries this build cannot read, so
+            // they stay unless the submission names other facets.
+            profile.applies_to_facets = existing
+                .applies_to_facets
+                .updated_with(profile.applies_to_facets);
+            // A profile without one readable facet is shown off, so submitting
+            // it as off leaves the stored switch as it is.
+            if profile.facets_unreadable() {
+                if profile.enabled {
+                    return Err(crate::DelayProfileRefusal::FacetsUnreadable.into_app_error());
+                }
+                profile.enabled = existing.enabled;
+            }
             *existing = profile.clone();
         } else {
             profiles.push(profile.clone());
         }
 
-        crate::validate_delay_profile_catalog(&profiles).map_err(|message| AppError::validation_refused(crate::error_reasons::settings::DELAY_PROFILE_CATALOG_INVALID, message))?;
+        crate::validate_delay_profile_catalog(&profiles).map_err(|error| AppError::validation_refused(crate::error_reasons::settings::DELAY_PROFILE_CATALOG_INVALID, error.to_string()))?;
         self.validate_delay_profile_libraries(&profile).await?;
         self.services
             .config

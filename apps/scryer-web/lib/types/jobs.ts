@@ -33,6 +33,11 @@ export type JobRunStatus =
   | "CANCELLING"
   | "CANCELLED";
 
+/**
+ * `UNKNOWN` stands for a key this client does not know. It names no job: such a
+ * run is shown under the name the server sent, and nothing is asked of the
+ * server by it.
+ */
 export type JobKey =
   | "LIBRARY_SCAN_MOVIES"
   | "LIBRARY_SCAN_SERIES"
@@ -80,7 +85,8 @@ export type JobKey =
   | "INTERACTIVE_RELEASE_SEARCH"
   | "EXTERNAL_IMPORT_WARMUP"
   | "TRANSCODE"
-  | "CUSTOM_JOB";
+  | "CUSTOM_JOB"
+  | "UNKNOWN";
 
 /** What decides when a built-in job runs. */
 export const JOB_SCHEDULE_BASES = [

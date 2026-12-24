@@ -5,363 +5,327 @@
 //! in its own language instead of showing or matching the sentence. A name
 //! states the condition, never the wording, and is API once released.
 
-/// No transcode job has the given id.
-pub const NOT_FOUND: &str = "TRANSCODE_JOB_NOT_FOUND";
-/// No media file has the given id.
-pub const MEDIA_FILE_NOT_FOUND: &str = "TRANSCODE_JOB_MEDIA_FILE_NOT_FOUND";
-/// No transcode profile has the given id.
-pub const PROFILE_NOT_FOUND: &str = "TRANSCODE_JOB_PROFILE_NOT_FOUND";
-/// The media file already has a transcode that has not ended.
-pub const ALREADY_QUEUED: &str = "TRANSCODE_JOB_ALREADY_QUEUED";
-/// The queue holds as many jobs that have not ended as it takes.
-pub const QUEUE_FULL: &str = "TRANSCODE_JOB_QUEUE_FULL";
-/// The media file has not been analyzed, so its streams are not known.
-pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
-/// The media file's container is not one a transcode reads.
-pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";
-/// The profile is a Remux profile, which applies to Blu-ray and DVD discs only, so
-/// a transcode of a media file would change nothing.
-pub const NOTHING_TO_CHANGE: &str = "TRANSCODE_JOB_NOTHING_TO_CHANGE";
-/// The media file has attachments, no track beside the video to carry them
-/// in the side stream, and a container whose header the join cannot read
-/// them from (only Matroska's); `guard` holds the pass builder's code.
-pub const ATTACHMENTS_WITHOUT_SIDE_TRACK: &str = "TRANSCODE_JOB_ATTACHMENTS_WITHOUT_SIDE_TRACK";
-/// A pass ended with another number of attachments in its side stream than
-/// the source has; `expectedAttachments` and `foundAttachments` hold both.
-pub const ATTACHMENTS_LOST: &str = "TRANSCODE_JOB_ATTACHMENTS_LOST";
-/// The media file has a subtitle track the output cannot carry (TTML,
-/// teletext, or a codec Scryer does not know); `stream` and `codec` name it.
-pub const SUBTITLE_UNSUPPORTED: &str = "TRANSCODE_JOB_SUBTITLE_UNSUPPORTED";
-/// The profile asks for a setting a transcode cannot carry out yet; the
-/// `setting` fact names it.
-pub const SETTING_UNSUPPORTED: &str = "TRANSCODE_JOB_SETTING_UNSUPPORTED";
-/// The job is in a state the request cannot apply to.
-pub const STATE_CONFLICT: &str = "TRANSCODE_JOB_STATE_CONFLICT";
-/// Passes kept failing; the `passEnd` fact holds the last pass's end code.
-pub const PASS_FAILED: &str = "TRANSCODE_JOB_PASS_FAILED";
-/// The worker refused the pass before running it; the `passEnd` fact holds
-/// its end code and `guard` the worker's guard code when it sent one.
-pub const PASS_REFUSED: &str = "TRANSCODE_JOB_PASS_REFUSED";
-/// The worker would not take the job.
-pub const WORKER_REFUSED: &str = "TRANSCODE_JOB_WORKER_REFUSED";
-/// The source is larger or smaller than a worker takes.
-pub const SOURCE_SIZE_OUT_OF_RANGE: &str = "TRANSCODE_JOB_SOURCE_SIZE_OUT_OF_RANGE";
-/// The source file could not be read.
-pub const SOURCE_UNREADABLE: &str = "TRANSCODE_JOB_SOURCE_UNREADABLE";
-/// Every piece is in, but this build cannot join them into one file yet.
-pub const ASSEMBLY_UNAVAILABLE: &str = "TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE";
-/// Joining the pieces into one file failed; the `joinReason` fact holds
-/// the join's own code when it gave one.
-pub const ASSEMBLY_FAILED: &str = "TRANSCODE_JOB_ASSEMBLY_FAILED";
-/// The joined file differs from its source: a track starts or ends apart
-/// from where it does in the source, a video track holds no frames, the
-/// file holds another number of tracks, a video segment the run made is
-/// missing from the join, or a copied track holds other bytes than the
-/// source served to its run. Nothing is placed and the source is untouched.
-/// `check` names the check (`tracks`, `start`, `end`, `packets`,
-/// `segments`, `content`), `stream` the source stream when one track
-/// differs, and `sourceValue` and `outputValue` the two values: milliseconds
-/// from each file's earliest track start, or a count (for `segments`, the
-/// first missing segment number and the segments joined). For `content`
-/// they are the milliseconds, in each file's own time, of the first packet
-/// of the source's packets that differ and of the output packet found in
-/// their place.
-pub const OUTPUT_TRACK_MISMATCH: &str = "TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH";
-/// Scryer's transcode scratch has less free space than the job writes
-/// next; the job waits for room instead of failing. The `availableBytes`
-/// and `requiredBytes` facts hold the figures.
-pub const WAITING_FOR_SCRATCH_SPACE: &str = "TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE";
-/// An administrator paused the job.
-pub const PAUSED_BY_OPERATOR: &str = "TRANSCODE_JOB_PAUSED_BY_OPERATOR";
-/// A blocked schedule window stopped the job.
-pub const PAUSED_BY_SCHEDULE: &str = "TRANSCODE_JOB_PAUSED_BY_SCHEDULE";
-/// The pause switch stopped the job.
-pub const PAUSED_BY_PAUSE_SWITCH: &str = "TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH";
-/// The source file's size changed after the job was queued; the
-/// `expectedSize` fact holds the size queued and `foundSize` the size found,
-/// when it was read.
-pub const SOURCE_CHANGED: &str = "TRANSCODE_JOB_SOURCE_CHANGED";
-/// A media-file event said the source was replaced, moved or deleted
-/// before the job finished reading it; the job was cancelled.
-pub const SOURCE_MOVED: &str = "TRANSCODE_JOB_SOURCE_MOVED";
-/// A recorded scratch path lies outside Scryer's transcode scratch folder,
-/// so it was not deleted.
-pub const SCRATCH_PATH_OUTSIDE: &str = "TRANSCODE_JOB_SCRATCH_PATH_OUTSIDE";
-/// Waiting: transcoding is outside its allowed weekly windows.
-pub const WAITING_FOR_SCHEDULE: &str = "TRANSCODE_JOB_WAITING_FOR_SCHEDULE";
-/// Waiting: transcoding is paused by the pause switch.
-pub const WAITING_FOR_PAUSE_SWITCH: &str = "TRANSCODE_JOB_WAITING_FOR_PAUSE_SWITCH";
-/// Waiting: no worker is connected and takes jobs.
-pub const WAITING_FOR_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_WORKER";
-/// Waiting: every worker that could run it is busy.
-pub const WAITING_FOR_FREE_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER";
-/// Waiting: no connected worker can run the profile's encoder.
-pub const WAITING_FOR_CAPABLE_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_CAPABLE_WORKER";
-/// Waiting: a connected worker can run the profile's encoder, but none of
-/// them lists 10-bit output for it.
-pub const WAITING_FOR_TEN_BIT_ENCODER: &str = "TRANSCODE_JOB_WAITING_FOR_TEN_BIT_ENCODER";
-/// Waiting: the job keeps the source's Dolby Vision, and a connected worker
-/// can run the profile's encoder, but no worker's ffmpeg lists Dolby Vision
-/// coding for it.
-pub const WAITING_FOR_DOLBY_VISION_ENCODER: &str = "TRANSCODE_JOB_WAITING_FOR_DOLBY_VISION_ENCODER";
-/// Waiting: a connected worker can run the job, but none is known to read
-/// the pass fields it needs (a bit depth other than the source's, or
-/// attachments).
-pub const WAITING_FOR_NEWER_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_NEWER_WORKER";
-/// Waiting: a connected worker can run the job, but its ffmpeg is below
-/// the fix level the job needs: Scryer's ffmpeg n9.1-scryer.4 or later,
-/// for a disc copy with LPCM audio, Dolby Vision from a dual-layer
-/// (profile 7) source, colour only the container states, or an odd-sized
-/// picture for x265 or x264. A stock ffmpeg runs the last two. A tone map
-/// to SDR needs an ffmpeg that lists the `zscale`, `tonemap` and
-/// `sidedata` filters, and a source whose fields are treated one that
-/// lists the filters that sample and treat them (`idet`, `bwdif`,
-/// `fieldmatch`, `yadif`, `decimate` and the rest).
-pub const WAITING_FOR_FFMPEG_FIX: &str = "TRANSCODE_JOB_WAITING_FOR_FFMPEG_FIX";
-/// Waiting: an earlier job is ahead of it in the queue.
-pub const WAITING_IN_QUEUE: &str = "TRANSCODE_JOB_WAITING_IN_QUEUE";
-/// Waiting: the job's worker disconnected and the job waits for it.
-pub const WAITING_FOR_WORKER_RETURN: &str = "TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN";
-/// Waiting: the job's last run was lost to its host or connection, and the
-/// next one starts at `retryAt`. `lostRuns` holds the runs lost in a row
-/// without new finished segments.
-pub const WAITING_AFTER_LOST_RUN: &str = "TRANSCODE_JOB_WAITING_AFTER_LOST_RUN";
-/// The job's runs were lost to their host or connection too many times in
-/// a row without new finished segments. `lostRuns` holds how many, and
-/// `passEnd` the last loss's own code when it gave one.
-pub const RUNS_KEPT_BEING_LOST: &str = "TRANSCODE_JOB_RUNS_KEPT_BEING_LOST";
-/// A running job's worker was away longer than Scryer waits for it, so the
-/// job went back to the queue for another worker. The `awaySeconds` fact
-/// holds how long Scryer waited.
-pub const WORKER_AWAY_TOO_LONG: &str = "TRANSCODE_JOB_WORKER_AWAY_TOO_LONG";
-/// The joined output is not smaller than its source, so it was kept out of
-/// the library. The `expectedSize` fact holds the source's size and
-/// `foundSize` the output's.
-pub const NOT_WORTH_ENCODING: &str = "TRANSCODE_JOB_NOT_WORTH_ENCODING";
-/// The joined output failed verification before placement; the
-/// `importReason` fact holds the import check's own code when it gave one.
-pub const OUTPUT_REJECTED: &str = "TRANSCODE_JOB_OUTPUT_REJECTED";
-/// The verified output could not be placed in the library; the original
-/// was left as it was.
-pub const PLACEMENT_FAILED: &str = "TRANSCODE_JOB_PLACEMENT_FAILED";
-/// Waiting: placing the verified output failed because the library's
-/// volume is short of space. The joined file is kept and placement is
-/// tried again when the volume has room or at `retryAt`. `availableBytes`
-/// holds the volume's free bytes when they were read, `requiredBytes` the
-/// joined file's size, `placementCause` the failure's own code when it gave
-/// one, and `placementAttempts` the attempts so far.
-pub const PLACEMENT_WAITING_FOR_SPACE: &str = "TRANSCODE_JOB_PLACEMENT_WAITING_FOR_SPACE";
-/// Waiting: placing the verified output failed for a reason that may pass
-/// (the library's share or the store failed for now, or the quality
-/// profile holds no keep or delete choice). The joined file is kept and
-/// placement is tried again at `retryAt`. `placementCause` holds the
-/// failure's own code when it gave one, and `placementAttempts` the
-/// attempts so far.
-pub const PLACEMENT_WAITING: &str = "TRANSCODE_JOB_PLACEMENT_WAITING";
-/// The path the transcode would be placed at holds another file; nothing
-/// was overwritten and the original was left as it was.
-pub const DESTINATION_TAKEN: &str = "TRANSCODE_JOB_DESTINATION_TAKEN";
-/// The quality profile names the transcode profile but holds no readable
-/// keep or delete choice; the original was left as it was.
-pub const ORIGINAL_NOT_CHOSEN: &str = "TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN";
-/// The episode job's file is no longer linked to any episode, so its
-/// transcode was not placed; the original was left as it was.
-pub const EPISODE_UNLINKED: &str = "TRANSCODE_JOB_EPISODE_UNLINKED";
-/// Scryer stopped without shutting down while it ran part of the job
-/// itself too many times, so that part may be what stops it; the job is not
-/// started again. The `phase` fact names the part and `scryerDeaths` how
-/// many times.
-pub const DIED_WITH_SCRYER: &str = "TRANSCODE_JOB_DIED_WITH_SCRYER";
-/// A part of the job Scryer runs itself panicked; the `phase` fact names
-/// the part. The job is not started again.
-pub const RUN_PANICKED: &str = "TRANSCODE_JOB_RUN_PANICKED";
-/// Scryer's own ffmpeg was ended by a signal or crashed instead of exiting;
-/// the `signal` fact holds the signal on Unix, and `exitCode` the crash
-/// status on Windows. The job is not started again.
-pub const FFMPEG_CRASHED: &str = "TRANSCODE_JOB_FFMPEG_CRASHED";
-/// A disc job's piece did not join the film's file cleanly at its seam, or
-/// its length did not match its play item. The `discItem` fact names the
-/// item and `joinReason` the join's own code. The job is not run again.
-pub const DISC_SEAM_CHECK_FAILED: &str = "TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED";
-/// A disc job's piece did not hold the tracks the plan names, in its order
-/// and with its codecs. The `discItem` fact names the item and `discTrack`
-/// the first track that differs. The job is not run again.
-pub const DISC_TRACK_MISMATCH: &str = "TRANSCODE_JOB_DISC_TRACK_MISMATCH";
-/// A clip of a disc job's disc changed size, or went, after the job was
-/// queued; the import is held again. `expectedSize` and `foundSize` hold
-/// the sizes when one was read.
-pub const DISC_SOURCE_CHANGED: &str = "TRANSCODE_JOB_DISC_SOURCE_CHANGED";
-/// Appending a disc job's piece to the film's file failed for a reason other
-/// than its seam or its tracks. The `discItem` fact names the item and
-/// `joinReason` the join's own code.
-pub const DISC_APPEND_FAILED: &str = "TRANSCODE_JOB_DISC_APPEND_FAILED";
-/// A disc job's Dolby Vision could not be carried into the film's file:
-/// the join could not merge a piece's two layers into one track (the
-/// `discItem` fact names the item and `joinReason` the join's own code), or
-/// the profile now converts the audio while it copies the video, a rewrite
-/// that may drop the enhancement layer's configuration. Nothing is written
-/// without it; the job is not run again.
-pub const DISC_DOLBY_VISION_NOT_CARRIED: &str = "TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED";
-/// A play item of a DVD title carries no video: its video objects hold no
-/// picture stream to copy. The `discItem` fact names the item. The job is
-/// not run again.
-pub const DISC_VIDEO_NOT_CARRIED: &str = "TRANSCODE_JOB_DISC_VIDEO_NOT_CARRIED";
-/// A DVD title's IFO names audio tracks, and no play item's video objects
-/// carry any of them, so the title would be written without sound. The job
-/// is not run again.
-pub const DISC_AUDIO_NOT_CARRIED: &str = "TRANSCODE_JOB_DISC_AUDIO_NOT_CARRIED";
-/// The source has Dolby Vision that an encode cannot carry: a profile or
-/// base layer other than an HDR10, HLG or SDR compatible one (profile 7 or
-/// 8 HEVC), or one whose colour tags do not say which, or profile 5 for an
-/// AV1 encode or with colour tags other than IPT or unspecified. The
-/// `doviProfile`
-/// and `doviCompatibilityId` facts hold what the source's record says.
-/// The profile can drop Dolby Vision on purpose with "Keep HDR, drop Dolby
-/// Vision".
-pub const DOLBY_VISION_SOURCE_UNSUPPORTED: &str = "TRANSCODE_JOB_DOLBY_VISION_SOURCE_UNSUPPORTED";
-/// The source has Dolby Vision and the profile keeps it, but a profile
-/// setting rules out every encoder that writes it: only software encoders
-/// carry it, at 10 bits (SVT-AV1 or libaom for AV1, x265 for HEVC). The
-/// `setting` fact names the setting.
-pub const DOLBY_VISION_SETTING_UNSUPPORTED: &str = "TRANSCODE_JOB_DOLBY_VISION_SETTING_UNSUPPORTED";
-/// The job was to carry the source's Dolby Vision, and the joined output
-/// has none, or another profile than the one expected; it was kept out of
-/// the library. `expectedDoviProfile` holds the profile expected and
-/// `doviProfile` the one found, when there is one.
-pub const DOLBY_VISION_LOST: &str = "TRANSCODE_JOB_DOLBY_VISION_LOST";
-/// The profile writes SDR and the source is Dolby Vision profile 5, whose
-/// picture has no HDR10 base a tone map can convert. `setting` names
-/// `video.hdr`; `doviProfile` and `doviCompatibilityId` hold what the
-/// source's record says.
-pub const TONEMAP_DOLBY_VISION_IPT: &str = "TRANSCODE_JOB_TONEMAP_DOLBY_VISION_IPT";
-/// The profile writes SDR and the source is HDR, but its analysis says
-/// neither its transfer (PQ or HLG) nor a Dolby Vision base layer that
-/// does, so there is nothing to tone map from. `setting` names
-/// `video.hdr`, with the Dolby Vision facts when the source has a record.
-pub const TONEMAP_SOURCE_UNKNOWN: &str = "TRANSCODE_JOB_TONEMAP_SOURCE_UNKNOWN";
-/// A retry was asked of a job whose subject is not a media file, such as a
-/// held disc import's copy; the import queues its copy again itself.
-pub const RETRY_UNSUPPORTED_SUBJECT: &str = "TRANSCODE_JOB_RETRY_UNSUPPORTED_SUBJECT";
-
-/// The pieces a job held were made with another pass, another ffmpeg or
-/// another source than its next run's, so they were dropped and the run
-/// started from the beginning. Kept on the job beside the run it names.
-pub const RESUME_SETTINGS_CHANGED: &str = "TRANSCODE_JOB_RESUME_SETTINGS_CHANGED";
-
-/// The source video is interlaced, and the encode cannot treat its fields:
-/// an Expert profile's arguments stand in for every modelled setting, or
-/// the source has no duration to place the samples by. It would keep the
-/// combing, so the job is not started; copying the video is unaffected.
-/// Any other encode samples the pictures and deinterlaces or inverse
-/// telecines them instead. `stream` names the video and `fieldOrder` gives its
-/// order. When the analysis read the pictures, `pictures` and
-/// `interlacedPictures` say how many it read and how many were interlaced:
-/// at least as many as were progressive.
-pub const SOURCE_INTERLACED: &str = "TRANSCODE_JOB_SOURCE_INTERLACED";
-/// The analysis did not read the source video's pictures and its sequence
-/// header allows interlacing, so it cannot tell whether the pictures are
-/// interlaced, and an encode is not started. `stream` names the video and
-/// `codec` its codec; analyzing the file again settles it.
-pub const SOURCE_SCAN_UNKNOWN: &str = "TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN";
-/// x265 would not start the encode: the source's Dolby Vision becomes
-/// profile 8.1, which x265 writes only with the HDR10 mastering display,
-/// and the source's first frame carries none. `exitCode` holds ffmpeg's
-/// exit status. Every run of the same source stops the same way, so the
-/// job is not run again. The profile can drop Dolby Vision on purpose with
-/// "Keep HDR, drop Dolby Vision", or encode AV1.
-pub const DOLBY_VISION_NEEDS_MASTERING_DISPLAY: &str =
-    "TRANSCODE_JOB_DOLBY_VISION_NEEDS_MASTERING_DISPLAY";
-/// ffmpeg could not seek the source to where the pass starts. It would go
-/// on from wherever the source was, so what it wrote would start at the
-/// wrong time; the worker failed the pass instead. A pass of a job or an
-/// optical preview can end this way.
-pub const INPUT_SEEK_FAILED: &str = "TRANSCODE_JOB_INPUT_SEEK_FAILED";
-/// A preview's seek landed past the first time it was to show, twice (the
-/// second time with a wider lead-in), so the frames it would show are not
-/// the ones asked for; the worker failed the pass instead.
-pub const INPUT_SEEK_LANDED_LATE: &str = "TRANSCODE_JOB_INPUT_SEEK_LANDED_LATE";
-
-/// The packets of the source audio stream an Opus track is made from give
-/// no place a decoder can start, so after a stop that track alone is made
-/// again from the source's start.
-pub const RESUME_OPUS_NO_GRID: &str = "TRANSCODE_JOB_RESUME_OPUS_NO_GRID";
-
-/// The source names no Cues, so where its demuxer lands on a seek is not
-/// known, and an Opus track made from it is made again from the source's
-/// start after a stop.
-pub const RESUME_OPUS_NO_CUES: &str = "TRANSCODE_JOB_RESUME_OPUS_NO_CUES";
-
-/// Near where a run goes on, the packets of the source audio stream an
-/// Opus track is made from lie on no one phase within reach, so that
-/// track alone is made again from the source's start in that run.
-pub const RESUME_OPUS_PHASE_BREAK: &str = "TRANSCODE_JOB_RESUME_OPUS_PHASE_BREAK";
-/// An Expert profile's video arguments name no encoder, or one a transcode
-/// does not run: only the AV1, HEVC and H.264 encoders Scryer routes. `field`
-/// names the arguments and `encoder` the name they give, when they give one.
-pub const EXPERT_ENCODER_UNKNOWN: &str = "TRANSCODE_JOB_EXPERT_ENCODER_UNKNOWN";
-/// An Expert profile's video encode of a source whose length the analysis
-/// did not give: the output's bound is taken from it.
-pub const EXPERT_DURATION_UNKNOWN: &str = "TRANSCODE_JOB_EXPERT_DURATION_UNKNOWN";
-/// An Expert profile's encode whose output mediaprobe does not read as
-/// AV1, HEVC or H.264 video in Matroska; the original is left as it was.
-pub const EXPERT_OUTPUT_FORMAT: &str = "TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT";
-
-/// Reasons owned by transcode jobs, as variants; the constants above are
-/// the older ones. [`JobReason::code`] and [`JobReason::parse`] are the one
-/// conversion each way.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum JobReason {
-    /// Waiting: a disc read's disc left its drive, or another took its
-    /// place, and the read waits for its own disc to be put back.
-    WaitingForDisc,
-    /// Waiting: a disc read's last attempt failed, and the next one starts
-    /// after a short wait.
-    WaitingToReadAgain,
-    /// Waiting: only the worker that holds the title's disc can copy the
-    /// title, and it is not connected or does not offer the copy.
-    WaitingForDiscCopyWorker,
-    /// Waiting: the worker that holds the title's disc has no room in its
-    /// scratch for the title's file, which it makes to encode the title.
-    /// `availableBytes` and `requiredBytes` give the sizes when known.
-    WaitingForWorkerScratch,
-    /// The title's file, made again by its worker, is not the one the
-    /// pieces Scryer already has were encoded from.
-    DiscTitleChanged,
-    /// The worker that read the title's disc holds no copy of it any more.
-    DiscCopyGone,
-    /// The worker's copy of the title's disc is not as it was read.
-    DiscCopyDamaged,
+crate::reason_codes! {
+    /// What refuses, fails, holds or pauses a transcode job.
+    pub enum JobReason {
+        /// No transcode job has the given id.
+        NotFound => "TRANSCODE_JOB_NOT_FOUND",
+        /// No media file has the given id.
+        MediaFileNotFound => "TRANSCODE_JOB_MEDIA_FILE_NOT_FOUND",
+        /// No transcode profile has the given id.
+        ProfileNotFound => "TRANSCODE_JOB_PROFILE_NOT_FOUND",
+        /// The media file already has a transcode that has not ended.
+        AlreadyQueued => "TRANSCODE_JOB_ALREADY_QUEUED",
+        /// The queue holds as many jobs that have not ended as it takes.
+        QueueFull => "TRANSCODE_JOB_QUEUE_FULL",
+        /// The media file has not been analyzed, so its streams are not known.
+        SourceNotAnalyzed => "TRANSCODE_JOB_SOURCE_NOT_ANALYZED",
+        /// The media file's container is not one a transcode reads.
+        SourceFormatUnsupported => "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED",
+        /// The profile is a Remux profile, which applies to Blu-ray and DVD discs only, so
+        /// a transcode of a media file would change nothing.
+        NothingToChange => "TRANSCODE_JOB_NOTHING_TO_CHANGE",
+        /// The media file has attachments, no track beside the video to carry them
+        /// in the side stream, and a container whose header the join cannot read
+        /// them from (only Matroska's); `guard` holds the pass builder's code.
+        AttachmentsWithoutSideTrack => "TRANSCODE_JOB_ATTACHMENTS_WITHOUT_SIDE_TRACK",
+        /// A pass ended with another number of attachments in its side stream than
+        /// the source has; `expectedAttachments` and `foundAttachments` hold both.
+        AttachmentsLost => "TRANSCODE_JOB_ATTACHMENTS_LOST",
+        /// The media file has a subtitle track the output cannot carry (TTML,
+        /// teletext, or a codec Scryer does not know); `stream` and `codec` name it.
+        SubtitleUnsupported => "TRANSCODE_JOB_SUBTITLE_UNSUPPORTED",
+        /// The profile asks for a setting a transcode cannot carry out yet; the
+        /// `setting` fact names it.
+        SettingUnsupported => "TRANSCODE_JOB_SETTING_UNSUPPORTED",
+        /// The job is in a state the request cannot apply to.
+        StateConflict => "TRANSCODE_JOB_STATE_CONFLICT",
+        /// Passes kept failing; the `passEnd` fact holds the last pass's end code.
+        PassFailed => "TRANSCODE_JOB_PASS_FAILED",
+        /// The worker refused the pass before running it; the `passEnd` fact holds
+        /// its end code and `guard` the worker's guard code when it sent one.
+        PassRefused => "TRANSCODE_JOB_PASS_REFUSED",
+        /// The worker would not take the job.
+        WorkerRefused => "TRANSCODE_JOB_WORKER_REFUSED",
+        /// The source is larger or smaller than a worker takes.
+        SourceSizeOutOfRange => "TRANSCODE_JOB_SOURCE_SIZE_OUT_OF_RANGE",
+        /// The source file could not be read.
+        SourceUnreadable => "TRANSCODE_JOB_SOURCE_UNREADABLE",
+        /// Every piece is in, but this build cannot join them into one file yet.
+        AssemblyUnavailable => "TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE",
+        /// Joining the pieces into one file failed; the `joinReason` fact holds
+        /// the join's own code when it gave one.
+        AssemblyFailed => "TRANSCODE_JOB_ASSEMBLY_FAILED",
+        /// The joined file differs from its source: a track starts or ends apart
+        /// from where it does in the source, a video track holds no frames, the
+        /// file holds another number of tracks, a video segment the run made is
+        /// missing from the join, or a copied track holds other bytes than the
+        /// source served to its run. Nothing is placed and the source is untouched.
+        /// `check` names the check (`tracks`, `start`, `end`, `packets`,
+        /// `segments`, `content`), `stream` the source stream when one track
+        /// differs, and `sourceValue` and `outputValue` the two values: milliseconds
+        /// from each file's earliest track start, or a count (for `segments`, the
+        /// first missing segment number and the segments joined). For `content`
+        /// they are the milliseconds, in each file's own time, of the first packet
+        /// of the source's packets that differ and of the output packet found in
+        /// their place.
+        OutputTrackMismatch => "TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH",
+        /// Scryer's transcode scratch has less free space than the job writes
+        /// next; the job waits for room instead of failing. The `availableBytes`
+        /// and `requiredBytes` facts hold the figures.
+        WaitingForScratchSpace => "TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE",
+        /// An administrator paused the job.
+        PausedByOperator => "TRANSCODE_JOB_PAUSED_BY_OPERATOR",
+        /// A blocked schedule window stopped the job.
+        PausedBySchedule => "TRANSCODE_JOB_PAUSED_BY_SCHEDULE",
+        /// The pause switch stopped the job.
+        PausedByPauseSwitch => "TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH",
+        /// The source file's size changed after the job was queued; the
+        /// `expectedSize` fact holds the size queued and `foundSize` the size found,
+        /// when it was read.
+        SourceChanged => "TRANSCODE_JOB_SOURCE_CHANGED",
+        /// A media-file event said the source was replaced, moved or deleted
+        /// before the job finished reading it; the job was cancelled.
+        SourceMoved => "TRANSCODE_JOB_SOURCE_MOVED",
+        /// A recorded scratch path lies outside Scryer's transcode scratch folder,
+        /// so it was not deleted.
+        ScratchPathOutside => "TRANSCODE_JOB_SCRATCH_PATH_OUTSIDE",
+        /// Waiting: transcoding is outside its allowed weekly windows.
+        WaitingForSchedule => "TRANSCODE_JOB_WAITING_FOR_SCHEDULE",
+        /// Waiting: transcoding is paused by the pause switch.
+        WaitingForPauseSwitch => "TRANSCODE_JOB_WAITING_FOR_PAUSE_SWITCH",
+        /// Waiting: no worker is connected and takes jobs.
+        WaitingForWorker => "TRANSCODE_JOB_WAITING_FOR_WORKER",
+        /// Waiting: every worker that could run it is busy.
+        WaitingForFreeWorker => "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER",
+        /// Waiting: no connected worker can run the profile's encoder.
+        WaitingForCapableWorker => "TRANSCODE_JOB_WAITING_FOR_CAPABLE_WORKER",
+        /// Waiting: a connected worker can run the profile's encoder, but none of
+        /// them lists 10-bit output for it.
+        WaitingForTenBitEncoder => "TRANSCODE_JOB_WAITING_FOR_TEN_BIT_ENCODER",
+        /// Waiting: the job keeps the source's Dolby Vision, and a connected worker
+        /// can run the profile's encoder, but no worker's ffmpeg lists Dolby Vision
+        /// coding for it.
+        WaitingForDolbyVisionEncoder => "TRANSCODE_JOB_WAITING_FOR_DOLBY_VISION_ENCODER",
+        /// Waiting: a connected worker can run the job, but none is known to read
+        /// the pass fields it needs (a bit depth other than the source's, or
+        /// attachments).
+        WaitingForNewerWorker => "TRANSCODE_JOB_WAITING_FOR_NEWER_WORKER",
+        /// Waiting: a connected worker can run the job, but its ffmpeg is below
+        /// the fix level the job needs: Scryer's ffmpeg n9.1-scryer.4 or later,
+        /// for a disc copy with LPCM audio, Dolby Vision from a dual-layer
+        /// (profile 7) source, colour only the container states, or an odd-sized
+        /// picture for x265 or x264. A stock ffmpeg runs the last two. A tone map
+        /// to SDR needs an ffmpeg that lists the `zscale`, `tonemap` and
+        /// `sidedata` filters, and a source whose fields are treated one that
+        /// lists the filters that sample and treat them (`idet`, `bwdif`,
+        /// `fieldmatch`, `yadif`, `decimate` and the rest).
+        WaitingForFfmpegFix => "TRANSCODE_JOB_WAITING_FOR_FFMPEG_FIX",
+        /// Waiting: an earlier job is ahead of it in the queue.
+        WaitingInQueue => "TRANSCODE_JOB_WAITING_IN_QUEUE",
+        /// Waiting: the job's worker disconnected and the job waits for it.
+        WaitingForWorkerReturn => "TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN",
+        /// Waiting: the job's last run was lost to its host or connection, and the
+        /// next one starts at `retryAt`. `lostRuns` holds the runs lost in a row
+        /// without new finished segments.
+        WaitingAfterLostRun => "TRANSCODE_JOB_WAITING_AFTER_LOST_RUN",
+        /// The job's runs were lost to their host or connection too many times in
+        /// a row without new finished segments. `lostRuns` holds how many, and
+        /// `passEnd` the last loss's own code when it gave one.
+        RunsKeptBeingLost => "TRANSCODE_JOB_RUNS_KEPT_BEING_LOST",
+        /// A running job's worker was away longer than Scryer waits for it, so the
+        /// job went back to the queue for another worker. The `awaySeconds` fact
+        /// holds how long Scryer waited.
+        WorkerAwayTooLong => "TRANSCODE_JOB_WORKER_AWAY_TOO_LONG",
+        /// The joined output is not smaller than its source, so it was kept out of
+        /// the library. The `expectedSize` fact holds the source's size and
+        /// `foundSize` the output's.
+        NotWorthEncoding => "TRANSCODE_JOB_NOT_WORTH_ENCODING",
+        /// The joined output failed verification before placement; the
+        /// `importReason` fact holds the import check's own code when it gave one.
+        OutputRejected => "TRANSCODE_JOB_OUTPUT_REJECTED",
+        /// The verified output could not be placed in the library; the original
+        /// was left as it was.
+        PlacementFailed => "TRANSCODE_JOB_PLACEMENT_FAILED",
+        /// Waiting: placing the verified output failed because the library's
+        /// volume is short of space. The joined file is kept and placement is
+        /// tried again when the volume has room or at `retryAt`. `availableBytes`
+        /// holds the volume's free bytes when they were read, `requiredBytes` the
+        /// joined file's size, `placementCause` the failure's own code when it gave
+        /// one, and `placementAttempts` the attempts so far.
+        PlacementWaitingForSpace => "TRANSCODE_JOB_PLACEMENT_WAITING_FOR_SPACE",
+        /// Waiting: placing the verified output failed for a reason that may pass
+        /// (the library's share or the store failed for now, or the quality
+        /// profile holds no keep or delete choice). The joined file is kept and
+        /// placement is tried again at `retryAt`. `placementCause` holds the
+        /// failure's own code when it gave one, and `placementAttempts` the
+        /// attempts so far.
+        PlacementWaiting => "TRANSCODE_JOB_PLACEMENT_WAITING",
+        /// The path the transcode would be placed at holds another file; nothing
+        /// was overwritten and the original was left as it was.
+        DestinationTaken => "TRANSCODE_JOB_DESTINATION_TAKEN",
+        /// The quality profile names the transcode profile but holds no readable
+        /// keep or delete choice; the original was left as it was.
+        OriginalNotChosen => "TRANSCODE_JOB_ORIGINAL_NOT_CHOSEN",
+        /// The episode job's file is no longer linked to any episode, so its
+        /// transcode was not placed; the original was left as it was.
+        EpisodeUnlinked => "TRANSCODE_JOB_EPISODE_UNLINKED",
+        /// Scryer stopped without shutting down while it ran part of the job
+        /// itself too many times, so that part may be what stops it; the job is not
+        /// started again. The `phase` fact names the part and `scryerDeaths` how
+        /// many times.
+        DiedWithScryer => "TRANSCODE_JOB_DIED_WITH_SCRYER",
+        /// A part of the job Scryer runs itself panicked; the `phase` fact names
+        /// the part. The job is not started again.
+        RunPanicked => "TRANSCODE_JOB_RUN_PANICKED",
+        /// Scryer's own ffmpeg was ended by a signal or crashed instead of exiting;
+        /// the `signal` fact holds the signal on Unix, and `exitCode` the crash
+        /// status on Windows. The job is not started again.
+        FfmpegCrashed => "TRANSCODE_JOB_FFMPEG_CRASHED",
+        /// A disc job's piece did not join the film's file cleanly at its seam, or
+        /// its length did not match its play item. The `discItem` fact names the
+        /// item and `joinReason` the join's own code. The job is not run again.
+        DiscSeamCheckFailed => "TRANSCODE_JOB_DISC_SEAM_CHECK_FAILED",
+        /// A disc job's piece did not hold the tracks the plan names, in its order
+        /// and with its codecs. The `discItem` fact names the item and `discTrack`
+        /// the first track that differs. The job is not run again.
+        DiscTrackMismatch => "TRANSCODE_JOB_DISC_TRACK_MISMATCH",
+        /// A clip of a disc job's disc changed size, or went, after the job was
+        /// queued; the import is held again. `expectedSize` and `foundSize` hold
+        /// the sizes when one was read.
+        DiscSourceChanged => "TRANSCODE_JOB_DISC_SOURCE_CHANGED",
+        /// Appending a disc job's piece to the film's file failed for a reason other
+        /// than its seam or its tracks. The `discItem` fact names the item and
+        /// `joinReason` the join's own code.
+        DiscAppendFailed => "TRANSCODE_JOB_DISC_APPEND_FAILED",
+        /// A disc job's Dolby Vision could not be carried into the film's file:
+        /// the join could not merge a piece's two layers into one track (the
+        /// `discItem` fact names the item and `joinReason` the join's own code), or
+        /// the profile now converts the audio while it copies the video, a rewrite
+        /// that may drop the enhancement layer's configuration. Nothing is written
+        /// without it; the job is not run again.
+        DiscDolbyVisionNotCarried => "TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED",
+        /// A play item of a DVD title carries no video: its video objects hold no
+        /// picture stream to copy. The `discItem` fact names the item. The job is
+        /// not run again.
+        DiscVideoNotCarried => "TRANSCODE_JOB_DISC_VIDEO_NOT_CARRIED",
+        /// A DVD title's IFO names audio tracks, and no play item's video objects
+        /// carry any of them, so the title would be written without sound. The job
+        /// is not run again.
+        DiscAudioNotCarried => "TRANSCODE_JOB_DISC_AUDIO_NOT_CARRIED",
+        /// The source has Dolby Vision that an encode cannot carry: a profile or
+        /// base layer other than an HDR10, HLG or SDR compatible one (profile 7 or
+        /// 8 HEVC), or one whose colour tags do not say which, or profile 5 for an
+        /// AV1 encode or with colour tags other than IPT or unspecified. The
+        /// `doviProfile`
+        /// and `doviCompatibilityId` facts hold what the source's record says.
+        /// The profile can drop Dolby Vision on purpose with "Keep HDR, drop Dolby
+        /// Vision".
+        DolbyVisionSourceUnsupported => "TRANSCODE_JOB_DOLBY_VISION_SOURCE_UNSUPPORTED",
+        /// The source has Dolby Vision and the profile keeps it, but a profile
+        /// setting rules out every encoder that writes it: only software encoders
+        /// carry it, at 10 bits (SVT-AV1 or libaom for AV1, x265 for HEVC). The
+        /// `setting` fact names the setting.
+        DolbyVisionSettingUnsupported => "TRANSCODE_JOB_DOLBY_VISION_SETTING_UNSUPPORTED",
+        /// The job was to carry the source's Dolby Vision, and the joined output
+        /// has none, or another profile than the one expected; it was kept out of
+        /// the library. `expectedDoviProfile` holds the profile expected and
+        /// `doviProfile` the one found, when there is one.
+        DolbyVisionLost => "TRANSCODE_JOB_DOLBY_VISION_LOST",
+        /// The profile writes SDR and the source is Dolby Vision profile 5, whose
+        /// picture has no HDR10 base a tone map can convert. `setting` names
+        /// `video.hdr`; `doviProfile` and `doviCompatibilityId` hold what the
+        /// source's record says.
+        TonemapDolbyVisionIpt => "TRANSCODE_JOB_TONEMAP_DOLBY_VISION_IPT",
+        /// The profile writes SDR and the source is HDR, but its analysis says
+        /// neither its transfer (PQ or HLG) nor a Dolby Vision base layer that
+        /// does, so there is nothing to tone map from. `setting` names
+        /// `video.hdr`, with the Dolby Vision facts when the source has a record.
+        TonemapSourceUnknown => "TRANSCODE_JOB_TONEMAP_SOURCE_UNKNOWN",
+        /// A retry was asked of a job whose subject is not a media file, such as a
+        /// held disc import's copy; the import queues its copy again itself.
+        RetryUnsupportedSubject => "TRANSCODE_JOB_RETRY_UNSUPPORTED_SUBJECT",
+        /// The pieces a job held were made with another pass, another ffmpeg or
+        /// another source than its next run's, so they were dropped and the run
+        /// started from the beginning. Kept on the job beside the run it names.
+        ResumeSettingsChanged => "TRANSCODE_JOB_RESUME_SETTINGS_CHANGED",
+        /// The source video is interlaced, and the encode cannot treat its fields:
+        /// an Expert profile's arguments stand in for every modelled setting, or
+        /// the source has no duration to place the samples by. It would keep the
+        /// combing, so the job is not started; copying the video is unaffected.
+        /// Any other encode samples the pictures and deinterlaces or inverse
+        /// telecines them instead. `stream` names the video and `fieldOrder` gives its
+        /// order. When the analysis read the pictures, `pictures` and
+        /// `interlacedPictures` say how many it read and how many were interlaced:
+        /// at least as many as were progressive.
+        SourceInterlaced => "TRANSCODE_JOB_SOURCE_INTERLACED",
+        /// The analysis did not read the source video's pictures and its sequence
+        /// header allows interlacing, so it cannot tell whether the pictures are
+        /// interlaced, and an encode is not started. `stream` names the video and
+        /// `codec` its codec; analyzing the file again settles it.
+        SourceScanUnknown => "TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN",
+        /// x265 would not start the encode: the source's Dolby Vision becomes
+        /// profile 8.1, which x265 writes only with the HDR10 mastering display,
+        /// and the source's first frame carries none. `exitCode` holds ffmpeg's
+        /// exit status. Every run of the same source stops the same way, so the
+        /// job is not run again. The profile can drop Dolby Vision on purpose with
+        /// "Keep HDR, drop Dolby Vision", or encode AV1.
+        DolbyVisionNeedsMasteringDisplay => "TRANSCODE_JOB_DOLBY_VISION_NEEDS_MASTERING_DISPLAY",
+        /// ffmpeg could not seek the source to where the pass starts. It would go
+        /// on from wherever the source was, so what it wrote would start at the
+        /// wrong time; the worker failed the pass instead. A pass of a job or an
+        /// optical preview can end this way.
+        InputSeekFailed => "TRANSCODE_JOB_INPUT_SEEK_FAILED",
+        /// A preview's seek landed past the first time it was to show, twice (the
+        /// second time with a wider lead-in), so the frames it would show are not
+        /// the ones asked for; the worker failed the pass instead.
+        InputSeekLandedLate => "TRANSCODE_JOB_INPUT_SEEK_LANDED_LATE",
+        /// The packets of the source audio stream an Opus track is made from give
+        /// no place a decoder can start, so after a stop that track alone is made
+        /// again from the source's start.
+        ResumeOpusNoGrid => "TRANSCODE_JOB_RESUME_OPUS_NO_GRID",
+        /// The source names no Cues, so where its demuxer lands on a seek is not
+        /// known, and an Opus track made from it is made again from the source's
+        /// start after a stop.
+        ResumeOpusNoCues => "TRANSCODE_JOB_RESUME_OPUS_NO_CUES",
+        /// Near where a run goes on, the packets of the source audio stream an
+        /// Opus track is made from lie on no one phase within reach, so that
+        /// track alone is made again from the source's start in that run.
+        ResumeOpusPhaseBreak => "TRANSCODE_JOB_RESUME_OPUS_PHASE_BREAK",
+        /// An Expert profile's video arguments name no encoder, or one a transcode
+        /// does not run: only the AV1, HEVC and H.264 encoders Scryer routes. `field`
+        /// names the arguments and `encoder` the name they give, when they give one.
+        ExpertEncoderUnknown => "TRANSCODE_JOB_EXPERT_ENCODER_UNKNOWN",
+        /// An Expert profile's video encode of a source whose length the analysis
+        /// did not give: the output's bound is taken from it.
+        ExpertDurationUnknown => "TRANSCODE_JOB_EXPERT_DURATION_UNKNOWN",
+        /// An Expert profile's encode whose output mediaprobe does not read as
+        /// AV1, HEVC or H.264 video in Matroska; the original is left as it was.
+        ExpertOutputFormat => "TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT",
+        /// Waiting: a disc read's disc left its drive, or another took its
+        /// place, and the read waits for its own disc to be put back.
+        WaitingForDisc => "TRANSCODE_JOB_WAITING_FOR_DISC",
+        /// Waiting: a disc read's last attempt failed, and the next one starts
+        /// after a short wait.
+        WaitingToReadAgain => "TRANSCODE_JOB_WAITING_TO_READ_AGAIN",
+        /// Waiting: only the worker that holds the title's disc can copy the
+        /// title, and it is not connected or does not offer the copy.
+        WaitingForDiscCopyWorker => "TRANSCODE_JOB_WAITING_FOR_DISC_COPY_WORKER",
+        /// Waiting: the worker that holds the title's disc has no room in its
+        /// scratch for the title's file, which it makes to encode the title.
+        /// `availableBytes` and `requiredBytes` give the sizes when known.
+        WaitingForWorkerScratch => "TRANSCODE_JOB_WAITING_FOR_WORKER_SCRATCH",
+        /// The title's file, made again by its worker, is not the one the
+        /// pieces Scryer already has were encoded from.
+        DiscTitleChanged => "TRANSCODE_JOB_DISC_TITLE_CHANGED",
+        /// The worker that read the title's disc holds no copy of it any more.
+        DiscCopyGone => "TRANSCODE_JOB_DISC_COPY_GONE",
+        /// The worker's copy of the title's disc is not as it was read.
+        DiscCopyDamaged => "TRANSCODE_JOB_DISC_COPY_DAMAGED",
+    }
 }
 
 impl JobReason {
-    pub const EACH: [Self; 7] = [
-        Self::WaitingForDisc,
-        Self::WaitingToReadAgain,
-        Self::WaitingForDiscCopyWorker,
-        Self::WaitingForWorkerScratch,
-        Self::DiscTitleChanged,
-        Self::DiscCopyGone,
-        Self::DiscCopyDamaged,
-    ];
-
-    /// The reason's stored and wire form.
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::WaitingForDisc => "TRANSCODE_JOB_WAITING_FOR_DISC",
-            Self::WaitingToReadAgain => "TRANSCODE_JOB_WAITING_TO_READ_AGAIN",
-            Self::WaitingForDiscCopyWorker => "TRANSCODE_JOB_WAITING_FOR_DISC_COPY_WORKER",
-            Self::WaitingForWorkerScratch => "TRANSCODE_JOB_WAITING_FOR_WORKER_SCRATCH",
-            Self::DiscTitleChanged => "TRANSCODE_JOB_DISC_TITLE_CHANGED",
-            Self::DiscCopyGone => "TRANSCODE_JOB_DISC_COPY_GONE",
-            Self::DiscCopyDamaged => "TRANSCODE_JOB_DISC_COPY_DAMAGED",
-        }
-    }
-
-    /// The reason a code names; `None` for any other code.
-    pub fn parse(code: &str) -> Option<Self> {
-        Self::EACH.into_iter().find(|reason| reason.code() == code)
-    }
-
     /// Why the job of a title ends whose worker lost its copy of the disc.
     pub const fn of_lost_copy(lost: crate::optical::refusal::CopyLost) -> Self {
         match lost {
@@ -371,118 +335,25 @@ impl JobReason {
     }
 
     /// What happened to the worker's copy, for a job that ended by it.
-    pub const fn lost_copy(self) -> Option<crate::optical::refusal::CopyLost> {
-        match self {
-            Self::DiscCopyGone => Some(crate::optical::refusal::CopyLost::Gone),
-            Self::DiscCopyDamaged => Some(crate::optical::refusal::CopyLost::Damaged),
-            Self::WaitingForDisc
-            | Self::WaitingToReadAgain
-            | Self::WaitingForDiscCopyWorker
-            | Self::WaitingForWorkerScratch
-            | Self::DiscTitleChanged => None,
-        }
+    pub fn lost_copy(self) -> Option<crate::optical::refusal::CopyLost> {
+        crate::optical::refusal::CopyLost::ALL
+            .into_iter()
+            .find(|lost| Self::of_lost_copy(*lost) == self)
     }
 }
-
-/// Every reason owned by transcode jobs.
-pub const ALL: &[&str] = &[
-    NOT_FOUND,
-    MEDIA_FILE_NOT_FOUND,
-    PROFILE_NOT_FOUND,
-    ALREADY_QUEUED,
-    QUEUE_FULL,
-    SOURCE_NOT_ANALYZED,
-    SOURCE_FORMAT_UNSUPPORTED,
-    NOTHING_TO_CHANGE,
-    ATTACHMENTS_WITHOUT_SIDE_TRACK,
-    ATTACHMENTS_LOST,
-    SUBTITLE_UNSUPPORTED,
-    SETTING_UNSUPPORTED,
-    STATE_CONFLICT,
-    PASS_FAILED,
-    PASS_REFUSED,
-    WORKER_REFUSED,
-    SOURCE_SIZE_OUT_OF_RANGE,
-    SOURCE_UNREADABLE,
-    ASSEMBLY_UNAVAILABLE,
-    ASSEMBLY_FAILED,
-    OUTPUT_TRACK_MISMATCH,
-    WAITING_FOR_SCRATCH_SPACE,
-    PAUSED_BY_OPERATOR,
-    PAUSED_BY_SCHEDULE,
-    PAUSED_BY_PAUSE_SWITCH,
-    SOURCE_CHANGED,
-    SOURCE_MOVED,
-    SCRATCH_PATH_OUTSIDE,
-    WAITING_FOR_SCHEDULE,
-    WAITING_FOR_PAUSE_SWITCH,
-    WAITING_FOR_WORKER,
-    WAITING_FOR_FREE_WORKER,
-    WAITING_FOR_CAPABLE_WORKER,
-    WAITING_FOR_TEN_BIT_ENCODER,
-    WAITING_FOR_DOLBY_VISION_ENCODER,
-    WAITING_FOR_NEWER_WORKER,
-    WAITING_FOR_FFMPEG_FIX,
-    WAITING_IN_QUEUE,
-    WAITING_FOR_WORKER_RETURN,
-    JobReason::WaitingForDisc.code(),
-    JobReason::WaitingToReadAgain.code(),
-    JobReason::WaitingForDiscCopyWorker.code(),
-    JobReason::WaitingForWorkerScratch.code(),
-    JobReason::DiscTitleChanged.code(),
-    JobReason::DiscCopyGone.code(),
-    JobReason::DiscCopyDamaged.code(),
-    WAITING_AFTER_LOST_RUN,
-    RUNS_KEPT_BEING_LOST,
-    WORKER_AWAY_TOO_LONG,
-    NOT_WORTH_ENCODING,
-    OUTPUT_REJECTED,
-    PLACEMENT_FAILED,
-    PLACEMENT_WAITING_FOR_SPACE,
-    PLACEMENT_WAITING,
-    DESTINATION_TAKEN,
-    ORIGINAL_NOT_CHOSEN,
-    EPISODE_UNLINKED,
-    DIED_WITH_SCRYER,
-    RUN_PANICKED,
-    FFMPEG_CRASHED,
-    DISC_SEAM_CHECK_FAILED,
-    DISC_TRACK_MISMATCH,
-    DISC_SOURCE_CHANGED,
-    DISC_APPEND_FAILED,
-    DISC_DOLBY_VISION_NOT_CARRIED,
-    DISC_VIDEO_NOT_CARRIED,
-    DISC_AUDIO_NOT_CARRIED,
-    DOLBY_VISION_SOURCE_UNSUPPORTED,
-    DOLBY_VISION_SETTING_UNSUPPORTED,
-    DOLBY_VISION_LOST,
-    TONEMAP_DOLBY_VISION_IPT,
-    TONEMAP_SOURCE_UNKNOWN,
-    RETRY_UNSUPPORTED_SUBJECT,
-    RESUME_SETTINGS_CHANGED,
-    SOURCE_INTERLACED,
-    SOURCE_SCAN_UNKNOWN,
-    DOLBY_VISION_NEEDS_MASTERING_DISPLAY,
-    INPUT_SEEK_FAILED,
-    INPUT_SEEK_LANDED_LATE,
-    RESUME_OPUS_NO_GRID,
-    RESUME_OPUS_NO_CUES,
-    RESUME_OPUS_PHASE_BREAK,
-    EXPERT_ENCODER_UNKNOWN,
-    EXPERT_DURATION_UNKNOWN,
-    EXPERT_OUTPUT_FORMAT,
-];
 
 /// The job's reason for a fault an executor's ffmpeg log named (one of
 /// [`scryer_transcode_command::faults`]), when Scryer knows it. A fault a
 /// newer worker names and Scryer does not know is `None`: the pass keeps
 /// its own end code.
-pub fn for_ffmpeg_fault(fault: &str) -> Option<&'static str> {
+pub fn for_ffmpeg_fault(fault: &str) -> Option<JobReason> {
     use scryer_transcode_command::faults;
     match fault {
-        faults::DOLBY_VISION_NEEDS_MASTERING_DISPLAY => Some(DOLBY_VISION_NEEDS_MASTERING_DISPLAY),
-        faults::INPUT_SEEK_FAILED => Some(INPUT_SEEK_FAILED),
-        faults::INPUT_SEEK_LANDED_LATE => Some(INPUT_SEEK_LANDED_LATE),
+        faults::DOLBY_VISION_NEEDS_MASTERING_DISPLAY => {
+            Some(JobReason::DolbyVisionNeedsMasteringDisplay)
+        }
+        faults::INPUT_SEEK_FAILED => Some(JobReason::InputSeekFailed),
+        faults::INPUT_SEEK_LANDED_LATE => Some(JobReason::InputSeekLandedLate),
         _ => None,
     }
 }
@@ -554,25 +425,32 @@ pub const RETRY_AT_FACT: &str = "retryAt";
 pub const PLACEMENT_ATTEMPTS_FACT: &str = "placementAttempts";
 
 /// The import check's code for a rejected output.
-/// With [`DESTINATION_TAKEN`]: the library path another file holds.
+/// With [`JobReason::DestinationTaken`]: the library path another file holds.
 pub const DESTINATION_FACT: &str = "destination";
 pub const IMPORT_REASON_FACT: &str = "importReason";
 /// The media file a placed transcode became.
 pub const PLACED_MEDIA_FILE_FACT: &str = "placedMediaFile";
-/// What happened to the original once its transcode was placed:
-/// [`ORIGINAL_KEPT`], [`ORIGINAL_REMOVED`] or [`ORIGINAL_LEFT_TO_CLEANUP`].
+/// What happened to the original once its transcode was placed: an
+/// [`OriginalOutcome`].
 pub const ORIGINAL_FACT: &str = "original";
-/// [`ORIGINAL_FACT`]: the original stays next to its transcode.
-pub const ORIGINAL_KEPT: &str = "KEPT";
-/// [`ORIGINAL_FACT`]: the original was removed the way a replaced file is,
-/// through the recycle bin when it is on.
-pub const ORIGINAL_REMOVED: &str = "REMOVED";
-/// [`ORIGINAL_FACT`]: the original is a disc download, which the download
-/// cleanup removes when the removal settings and the seeding goal allow it.
-pub const ORIGINAL_LEFT_TO_CLEANUP: &str = "LEFT_TO_CLEANUP";
+
+crate::reason_codes! {
+    /// What became of the original of a placed transcode, as
+    /// [`ORIGINAL_FACT`] gives it.
+    pub enum OriginalOutcome {
+        /// The original stays next to its transcode.
+        Kept => "KEPT",
+        /// The original was removed the way a replaced file is, through the
+        /// recycle bin when it is on.
+        Removed => "REMOVED",
+        /// The original is a disc download, which the download cleanup
+        /// removes when the removal settings and the seeding goal allow it.
+        LeftToCleanup => "LEFT_TO_CLEANUP",
+    }
+}
 
 /// The part of a job Scryer runs itself that panicked or was running when
-/// Scryer stopped: [`PHASE_JOIN`] or [`PHASE_PLACEMENT`].
+/// Scryer stopped: an [`InProcessPhase`].
 pub const PHASE_FACT: &str = "phase";
 /// The times Scryer stopped without shutting down while it ran the part of
 /// the job the `phase` fact names.
@@ -582,16 +460,23 @@ pub const DEATHS_FACT: &str = "scryerDeaths";
 pub const LOST_RUNS_FACT: &str = "lostRuns";
 /// How long, in seconds, Scryer waited for a job's worker to come back.
 pub const AWAY_SECONDS_FACT: &str = "awaySeconds";
-/// [`PHASE_FACT`]: the join of the job's pieces.
-pub const PHASE_JOIN: &str = "JOIN";
-/// [`PHASE_FACT`]: the verification and placement of the joined file.
-pub const PHASE_PLACEMENT: &str = "PLACEMENT";
+
+crate::reason_codes! {
+    /// A part of a job Scryer runs itself, as [`PHASE_FACT`] gives it.
+    pub enum InProcessPhase {
+        /// The join of the job's pieces.
+        Join => "JOIN",
+        /// The verification and placement of the joined file.
+        Placement => "PLACEMENT",
+    }
+}
+
 /// The signal that ended ffmpeg, by its name without `SIG`: one of
 /// [`CRASH_SIGNALS`].
 pub const SIGNAL_FACT: &str = "signal";
 /// The signals that mean ffmpeg crashed, as opposed to being stopped: a
 /// fault, an abort or a trap. A job whose ffmpeg one of these ends fails
-/// with [`FFMPEG_CRASHED`]; any other signal is an ordinary failed pass.
+/// with [`JobReason::FfmpegCrashed`]; any other signal is an ordinary failed pass.
 pub const CRASH_SIGNALS: &[&str] = &["SEGV", "ILL", "ABRT", "BUS", "FPE", "SYS", "TRAP"];
 
 /// The play item of a disc job a refusal is about, by its position in the
@@ -673,6 +558,185 @@ pub const ALL_FACTS: &[&str] = &[
     ACCEPTED_FACT,
 ];
 
+crate::reason_codes! {
+    /// Why nothing new is transcoded for a title, whatever the job.
+    pub enum FacetReason {
+        /// The title's facet is turned off for the instance.
+        Disabled => "SETTINGS_FACET_DISABLED",
+    }
+}
+
+crate::reason_union! {
+    /// Why a transcode job failed, was refused, is paused or waits: a reason
+    /// of the jobs, or of the area the job met it in.
+    pub enum TranscodeReason {
+        /// The jobs' own.
+        Job(JobReason),
+        /// Of the SSH host its run was on.
+        SshHost(crate::transcoding::ssh_hosts::refusal::SshHostReason),
+        /// Of the worker's process on its SSH host.
+        SshWorker(crate::transcoding::ssh_workers::refusal::SshWorkerReason),
+        /// Of the disc read it is.
+        Optical(crate::optical::refusal::OpticalReason),
+        /// Of the machine it was given to.
+        Worker(crate::transcoding::workers::refusal::WorkerReason),
+        /// Of the profile it follows.
+        Profile(crate::transcode_profiles::refusal::TranscodeProfileReason),
+        /// Of the title's facet.
+        Facet(FacetReason),
+        /// Of whether transcoding may run here at all.
+        Availability(crate::transcoding::availability::refusal::AvailabilityReason),
+    }
+}
+
+/// How a pass ended: the worker's own end, or the job's reason that stands in
+/// for it when ffmpeg stopped for a fault every run of the source would hit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PassEndCode {
+    Pass(scryer_transcode_link::messages::PassEnd),
+    Fault(JobReason),
+}
+
+impl PassEndCode {
+    /// The stable code, as it is stored and shown.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Pass(end) => end.code(),
+            Self::Fault(reason) => reason.code(),
+        }
+    }
+
+    /// The end a stored code names; `None` for one this build does not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        scryer_transcode_link::messages::PassEnd::ALL
+            .iter()
+            .find(|end| end.code() == code)
+            .map(|end| Self::Pass(*end))
+            .or_else(|| JobReason::parse(code).map(Self::Fault))
+    }
+}
+
+impl std::fmt::Display for PassEndCode {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.code())
+    }
+}
+
+impl crate::reason_codes::ReasonCode for PassEndCode {
+    fn code(self) -> &'static str {
+        Self::code(self)
+    }
+
+    fn parse(code: &str) -> Option<Self> {
+        Self::parse(code)
+    }
+}
+
+crate::reason_codes! {
+    /// Why a join of a transcode's or a disc title's pieces failed: the reasons
+    /// of the join library, which names them by their codes alone.
+    pub enum JoinReason {
+        /// Reading an input failed below the container level.
+        InputUnreadable => "TRANSCODE_JOIN_INPUT_UNREADABLE",
+        /// Writing the output failed.
+        OutputUnwritable => "TRANSCODE_JOIN_OUTPUT_UNWRITABLE",
+        /// An input does not start with an EBML header for a Matroska or WebM document.
+        NotMatroska => "TRANSCODE_JOIN_NOT_MATROSKA",
+        /// An input holds an element that cannot be parsed or overruns its parent.
+        Malformed => "TRANSCODE_JOIN_MALFORMED",
+        /// An input ends inside an element, or before a packet the job needs.
+        Truncated => "TRANSCODE_JOIN_TRUNCATED",
+        /// An element is larger than the join's limit for its kind.
+        ElementTooLarge => "TRANSCODE_JOIN_ELEMENT_TOO_LARGE",
+        /// The job has more inputs or tracks than the join's limits allow, or none.
+        JobOutOfBounds => "TRANSCODE_JOIN_JOB_OUT_OF_BOUNDS",
+        /// Inputs do not share one timestamp scale.
+        TimestampScaleMismatch => "TRANSCODE_JOIN_TIMESTAMP_SCALE_MISMATCH",
+        /// A packet timestamp cannot be represented in the output.
+        TimestampOutOfRange => "TRANSCODE_JOIN_TIMESTAMP_OUT_OF_RANGE",
+        /// A block names a track its input's header does not declare.
+        UnknownTrack => "TRANSCODE_JOIN_UNKNOWN_TRACK",
+        /// A video segment does not hold exactly one video track.
+        SegmentNotVideoOnly => "TRANSCODE_JOIN_SEGMENT_NOT_VIDEO_ONLY",
+        /// A video segment's track differs from the first segment's.
+        SegmentTrackMismatch => "TRANSCODE_JOIN_SEGMENT_TRACK_MISMATCH",
+        /// A video segment's track states another display turn than the job's.
+        SegmentTurnMismatch => "TRANSCODE_JOIN_SEGMENT_TURN_MISMATCH",
+        /// A video segment holds no packets.
+        SegmentEmpty => "TRANSCODE_JOIN_SEGMENT_EMPTY",
+        /// A video segment's first packet is not a key frame.
+        SegmentNotKeyStart => "TRANSCODE_JOIN_SEGMENT_NOT_KEY_START",
+        /// A video segment repeats or precedes a timestamp already joined.
+        SegmentOverlap => "TRANSCODE_JOIN_SEGMENT_OVERLAP",
+        /// A video segment starts later than one frame after the previous one ends.
+        SegmentGap => "TRANSCODE_JOIN_SEGMENT_GAP",
+        /// A video segment holds more packets than the join's limit.
+        SegmentTooLong => "TRANSCODE_JOIN_SEGMENT_TOO_LONG",
+        /// A side piece's track layout differs from the first piece's.
+        SideLayoutMismatch => "TRANSCODE_JOIN_SIDE_LAYOUT_MISMATCH",
+        /// A side piece's ledger does not name each of its tracks exactly once.
+        LedgerMismatch => "TRANSCODE_JOIN_LEDGER_MISMATCH",
+        /// A side piece's first kept packet is not the one the ledger names.
+        SideResumeMismatch => "TRANSCODE_JOIN_SIDE_RESUME_MISMATCH",
+        /// A side piece resumes a track on a packet that is not a key packet.
+        SideResumeNotKey => "TRANSCODE_JOIN_SIDE_RESUME_NOT_KEY",
+        /// A side piece's first kept packet is not after the previous piece's last.
+        SideOverlap => "TRANSCODE_JOIN_SIDE_OVERLAP",
+        /// A side piece ends before the packets its ledger says to keep.
+        SidePieceShort => "TRANSCODE_JOIN_SIDE_PIECE_SHORT",
+        /// The metadata input holds no attachments before its first cluster,
+        /// where the job expects them.
+        MetadataAttachmentsMissing => "TRANSCODE_JOIN_METADATA_ATTACHMENTS_MISSING",
+        /// An append plan is empty, out of bounds or contradicts itself.
+        AppendPlanInvalid => "TRANSCODE_JOIN_APPEND_PLAN_INVALID",
+        /// A play item's piece lacks a mapped track or carries a different stream for it.
+        AppendTrackMismatch => "TRANSCODE_JOIN_APPEND_TRACK_MISMATCH",
+        /// A track's gap or overlap at a seam between two play items is past its tolerance.
+        AppendSeamCheckFailed => "TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED",
+        /// A video track ends further than one frame from the title's duration,
+        /// or an audio track stops further short of it than the tolerance.
+        AppendDurationMismatch => "TRANSCODE_JOIN_APPEND_DURATION_MISMATCH",
+        /// A video or audio track has no frame in a play item, or frames
+        /// missing between two it kept.
+        AppendFramesMissing => "TRANSCODE_JOIN_APPEND_FRAMES_MISSING",
+        /// An audio track's timestamps go backwards on the appended timeline.
+        AppendNotMonotonic => "TRANSCODE_JOIN_APPEND_NOT_MONOTONIC",
+        /// The progress record belongs to another plan or cannot be read as one.
+        AppendRecordMismatch => "TRANSCODE_JOIN_APPEND_RECORD_MISMATCH",
+        /// Reading or writing the progress record failed.
+        AppendRecordIo => "TRANSCODE_JOIN_APPEND_RECORD_IO",
+        /// The output is shorter than the progress record says was appended.
+        AppendOutputShort => "TRANSCODE_JOIN_APPEND_OUTPUT_SHORT",
+        /// The append was finished before every play item was appended.
+        AppendIncomplete => "TRANSCODE_JOIN_APPEND_INCOMPLETE",
+        /// A Dolby Vision base layer and enhancement layer do not pair one to
+        /// one inside an item's kept window, or a layer's track is missing or
+        /// changes between items.
+        AppendDvLayerMismatch => "TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH",
+        /// A Dolby Vision layer's NAL units, configuration or access unit
+        /// cannot be merged as read.
+        AppendDvLayerMalformed => "TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED",
+    }
+}
+
+/// A join's reason, or the code of one this build does not know, such as a
+/// newer worker's.
+pub type StoredJoinReason = crate::reason_codes::StoredReason<JoinReason>;
+
+crate::reason_union! {
+    /// Why a held piece, or the source's packets near a resume point, could
+    /// not be read for where to go on.
+    pub enum PieceReason {
+        /// The join library could not read it.
+        Join(JoinReason),
+        /// It gives no place to resume.
+        Job(JobReason),
+    }
+}
+
+/// A job's reason as its row keeps it.
+pub type StoredTranscodeReason = crate::reason_codes::StoredReason<TranscodeReason>;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -681,20 +745,57 @@ mod tests {
     #[test]
     fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
         let mut unique = BTreeSet::new();
-        for reason in ALL {
-            assert!(reason.starts_with("TRANSCODE_JOB_"), "{reason}");
+        for reason in JobReason::ALL {
+            let code = reason.code();
+            assert!(code.starts_with("TRANSCODE_JOB_"), "{code}");
             assert!(
-                reason
-                    .bytes()
+                code.bytes()
                     .all(|byte| byte.is_ascii_uppercase() || byte == b'_'),
-                "{reason}"
+                "{code}"
             );
-            assert!(unique.insert(reason), "{reason} is listed twice");
+            assert!(unique.insert(code), "{code} is listed twice");
+            assert_eq!(JobReason::parse(code), Some(*reason));
         }
-        for reason in JobReason::EACH {
-            assert!(unique.contains(&reason.code()));
-            assert_eq!(JobReason::parse(reason.code()), Some(reason));
+        assert_eq!(JobReason::parse("TRANSCODE_JOB_FROM_A_NEWER_BUILD"), None);
+    }
+
+    #[test]
+    fn a_facet_turned_off_is_named_by_the_settings_own_code() {
+        assert_eq!(
+            FacetReason::Disabled.code(),
+            crate::error_reasons::settings::FACET_DISABLED
+        );
+    }
+
+    #[test]
+    fn a_job_reason_of_any_area_reads_back_as_itself() {
+        let mut seen = BTreeSet::new();
+        let areas = [
+            JobReason::CODES,
+            crate::transcoding::ssh_hosts::refusal::SshHostReason::CODES,
+            crate::transcoding::ssh_workers::refusal::SshWorkerReason::CODES,
+            crate::optical::refusal::OpticalReason::CODES,
+            crate::transcoding::workers::refusal::WorkerReason::CODES,
+            crate::transcode_profiles::refusal::TranscodeProfileReason::CODES,
+            FacetReason::CODES,
+            crate::transcoding::availability::refusal::AvailabilityReason::CODES,
+        ];
+        for code in areas.into_iter().flatten() {
+            assert!(seen.insert(*code), "{code} belongs to two areas");
+            let read = TranscodeReason::parse(code).map(TranscodeReason::code);
+            assert_eq!(read, Some(*code));
         }
+    }
+
+    #[test]
+    fn every_pass_end_reads_back_as_itself() {
+        for end in scryer_transcode_link::messages::PassEnd::ALL {
+            let code = PassEndCode::Pass(*end);
+            assert_eq!(PassEndCode::parse(code.code()), Some(code));
+        }
+        let fault = PassEndCode::Fault(JobReason::FfmpegCrashed);
+        assert_eq!(PassEndCode::parse(fault.code()), Some(fault));
+        assert_eq!(PassEndCode::parse("PASS_OF_A_NEWER_BUILD"), None);
     }
 
     #[test]

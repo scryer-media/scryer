@@ -7,14 +7,14 @@ use std::collections::HashSet;
 
 use chrono::{DateTime, Utc};
 use scryer_domain::{
-    MediaFacet, OpticalDiscType, OpticalExistingFiles, OpticalImport, OpticalReaderKind,
+    OpticalDiscType, OpticalExistingFiles, OpticalImport, OpticalReaderKind,
     OpticalReaderRegistration, OpticalSelectedTitle, Title, User,
 };
 use scryer_transcode_link::checkin::{Reader, ReaderMissing};
 
 use super::makemkv_key::reader_registration;
 use super::read::{OpticalReadChoice, PreparedStart};
-use super::refusal::{self, ImportReason};
+use super::refusal::{self, OpticalReason};
 use crate::transcode_profiles::TranscodeProfile;
 use crate::transcoding::schedule::{TranscodeAllowance, TranscodeBlock};
 use crate::{AppError, AppResult, AppUseCase, RefusalFact};
@@ -186,7 +186,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused_with_facts(
-            ImportReason::ProfileNotEncodable.code(),
+            OpticalReason::ProfileNotEncodable.code(),
             "No connected worker can encode with the quality profile's transcode profile.",
             vec![
                 RefusalFact::new(PROFILE_FACT, profile.name.clone()),
@@ -244,8 +244,8 @@ impl AppUseCase {
                 ReaderMissing::Keys if row.disc_type == Some(OpticalDiscType::Dvd) => {
                     return Ok(());
                 }
-                ReaderMissing::Keys => refusal::READER_KEYS_MISSING,
-                ReaderMissing::Registration => refusal::READER_REGISTRATION_REQUIRED,
+                ReaderMissing::Keys => refusal::OpticalReason::ReaderKeysMissing,
+                ReaderMissing::Registration => refusal::OpticalReason::ReaderRegistrationRequired,
                 ReaderMissing::Executable => {
                     absent = true;
                     continue;
@@ -253,10 +253,10 @@ impl AppUseCase {
             };
             lacking = lacking.or(Some(lacks));
         }
-        match lacking.or(absent.then_some(refusal::READER_UNAVAILABLE)) {
+        match lacking.or(absent.then_some(refusal::OpticalReason::ReaderUnavailable)) {
             None => Ok(()),
-            Some(code) => Err(AppError::validation_refused_with_facts(
-                code,
+            Some(reason) => Err(AppError::validation_refused_with_facts(
+                reason.code(),
                 "The drive's worker reports that no reader of this read is ready.",
                 vec![RefusalFact::new("workerId", row.worker_id.clone())],
             )),
@@ -271,7 +271,7 @@ impl AppUseCase {
         titles: &[OpticalSelectedTitle],
     ) -> AppResult<Vec<String>> {
         let files = &self.services.library.media_files;
-        if title.facet == MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             let has_file = files
                 .list_film_files_for_title(&title.id, None)
                 .await?
@@ -316,7 +316,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused_with_facts(
-            ImportReason::ExistingFilesUnanswered.code(),
+            OpticalReason::ExistingFilesUnanswered.code(),
             "A chosen episode or film has a file already: say whether it is replaced.",
             vec![RefusalFact::list(refusal::TITLE_IDS_FACT, with_files)],
         ))
@@ -373,7 +373,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused_with_facts(
-            ImportReason::DolbyVisionLost.code(),
+            OpticalReason::DolbyVisionLost.code(),
             "The quality profile would lose the Dolby Vision of a chosen title.",
             vec![RefusalFact::list(refusal::TITLE_IDS_FACT, losing)],
         ))

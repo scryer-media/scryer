@@ -502,7 +502,8 @@ impl SpellingCandidates {
             for (anchor, observed_raw) in anchors.iter().filter(|(anchor, _)| !anchor.is_empty()) {
                 let numbers_key = numbers_key(observed_raw);
                 let written = written_spelling(anchor, observed_raw);
-                for candidate_facet in ["movie", "series", "anime"] {
+                for definition in crate::facet_definitions() {
+                    let candidate_facet = definition.id;
                     if facet.is_some_and(|facet| facet != candidate_facet) {
                         continue;
                     }
@@ -566,8 +567,13 @@ impl SpellingCandidates {
                     let (candidate_facet, key) = query_keys[position];
                     let anchor = &keys[key];
                     for row in fetched.get(position).into_iter().flatten() {
+                        // Each query names one readable facet, and only those
+                        // buckets are ever read.
+                        let Ok(facet) = &row.facet else {
+                            continue;
+                        };
                         index.insert(
-                            &row.facet,
+                            facet.as_str(),
                             &row.title_id,
                             SpellingName {
                                 key: row.literal_term.clone(),
@@ -618,7 +624,8 @@ impl SpellingCandidates {
         for (anchor, observed_raw) in anchors {
             let written = written_spelling(anchor, observed_raw);
             let written = written.as_deref();
-            for kind in ["movie", "series", "anime"] {
+            for definition in crate::facet_definitions() {
+                let kind = definition.id;
                 if facet.is_some_and(|facet| facet != kind) {
                     continue;
                 }

@@ -32,10 +32,10 @@ import {
   normalizeActivityJobRun,
   normalizeWaitingTranscodeJob,
   normalizeWaitingTranscodeJobs,
-  TRANSCODE_JOB_REASON_KEYS,
   waitingTranscodeJobRowId,
   type ActivityJobRun,
 } from "./activity-jobs.ts";
+import { TRANSCODE_JOB_REASON_KEYS } from "./transcode-job-reasons.ts";
 
 const dictionary = en as Record<string, string>;
 const t = (key: string) => dictionary[key] ?? key;

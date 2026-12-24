@@ -10,6 +10,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::reason_codes::StoredReason;
 use crate::transcode_profiles::{
     TranscodeAudio, TranscodeExpert, TranscodeLevel, TranscodeProfile, TranscodeProfileKind,
     TranscodeVideo,
@@ -21,6 +22,7 @@ use crate::transcoding::jobs::plan::{
     TranscodePass, TranscodePlan,
 };
 use crate::transcoding::local_ffmpeg::release::Product;
+use crate::transcoding::tuning::reason::TuningReason;
 use crate::transcoding::tuning::{TuningChange, TuningSkip};
 use crate::transcoding::workers::{FfmpegRelease, FfmpegSource, WorkerCheckIn};
 
@@ -146,7 +148,7 @@ pub struct RecordChoices {
     /// The settings the tuning table changed for the content type.
     pub tuning: Vec<TuningChange>,
     /// Why the table changed nothing, when it changed nothing.
-    pub tuning_none: Option<String>,
+    pub tuning_none: Option<StoredReason<TuningReason>>,
     /// The table's settings the run left out, each with why.
     pub tuning_skipped: Vec<TuningSkip>,
 }

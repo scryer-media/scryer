@@ -1002,6 +1002,34 @@ pub mod refusal_codes {
         "root_consolidation_destination_root_unavailable";
 }
 
+/// Why the titles a root holds keep a root-scoped operation from starting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RootScopeTitleRefusal {
+    /// A title assigned to the source or destination root has a stored media
+    /// type this version cannot read. FR-023 accounts for every title on the
+    /// root, and this one is in no title read the plan is built from.
+    UnreadableTitles,
+}
+
+impl RootScopeTitleRefusal {
+    pub const ALL: &[Self] = &[Self::UnreadableTitles];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::UnreadableTitles => "root_holds_unreadable_titles",
+        }
+    }
+
+    /// The refusal a wire string names, or `None` for one this version does
+    /// not know.
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|refusal| refusal.as_str() == value)
+    }
+}
+
 /// What the destination path is, as the caller's `stat` found it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DestinationPathState {
@@ -1022,8 +1050,9 @@ pub enum RootScopePathVariant {
         /// Every configured root path **outside this library**, canonicalized
         /// the same way, paired with the id of the root that holds it. A root
         /// of this library is never in here: the caller resolved that case to
-        /// [`RootScopePathVariant::FoldInto`] before asking.
-        configured_roots: Vec<(String, PathBuf)>,
+        /// [`RootScopePathVariant::FoldInto`] before asking. The id is `None`
+        /// for a root of a library this version cannot read.
+        configured_roots: Vec<(Option<String>, PathBuf)>,
     },
     /// US5: another configured root of the same library.
     FoldInto {
@@ -1162,10 +1191,16 @@ pub fn check_root_scope_paths(facts: &RootScopePathFacts) -> Result<(), RootScop
     {
         return Err(RootScopeRefusal::new(
             refusal_codes::CHANGE_DESTINATION_IS_CONFIGURED_ROOT,
-            format!(
-                "{} is already configured as root {configured_root_id} of another library",
-                path.display()
-            ),
+            match configured_root_id {
+                Some(root_id) => format!(
+                    "{} is already configured as root {root_id} of another library",
+                    path.display()
+                ),
+                None => format!(
+                    "{} is already configured as a root of another library",
+                    path.display()
+                ),
+            },
         ));
     }
 
@@ -2915,6 +2950,22 @@ mod change_path_tests {
                 .any(|warning| warning.to_lowercase().contains("hardlink")
                     || warning.to_lowercase().contains("link"))
         );
+    }
+}
+
+#[cfg(test)]
+mod title_refusal_tests {
+    use super::RootScopeTitleRefusal;
+
+    #[test]
+    fn title_refusals_convert_to_their_code_and_back() {
+        for refusal in RootScopeTitleRefusal::ALL {
+            assert_eq!(
+                RootScopeTitleRefusal::parse(refusal.as_str()),
+                Some(*refusal)
+            );
+        }
+        assert_eq!(RootScopeTitleRefusal::parse("root_unknown"), None);
     }
 }
 

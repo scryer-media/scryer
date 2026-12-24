@@ -90,7 +90,7 @@ fn a_series_title_without_episodes_is_refused() {
             &HashSet::new(),
             &SeriesPlayAlls::default()
         )),
-        Some(refusal::EPISODES_REQUIRED)
+        Some(refusal::OpticalReason::EpisodesRequired.code())
     );
 }
 
@@ -106,7 +106,7 @@ fn one_episode_on_two_titles_is_refused() {
     .unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(refusal::EPISODE_CHOSEN_TWICE)
+        Some(refusal::OpticalReason::EpisodeChosenTwice.code())
     );
     assert_eq!(
         error.refusal_facts(),
@@ -131,7 +131,10 @@ fn a_play_all_with_its_episodes_is_refused() {
         &SeriesPlayAlls::default(),
     )
     .unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::TITLE_PLAY_ALL));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::OpticalReason::TitlePlayAll.code())
+    );
     assert_eq!(
         error.refusal_facts(),
         [RefusalFact::list(
@@ -167,7 +170,10 @@ fn two_titles_that_play_the_same_are_refused() {
         &SeriesPlayAlls::default(),
     )
     .unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::TITLE_DUPLICATE));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::OpticalReason::TitleDuplicate.code())
+    );
     assert_eq!(
         error.refusal_facts(),
         [RefusalFact::list(
@@ -192,7 +198,7 @@ fn assigned_episodes_must_be_the_titles_and_share_a_season() {
             &[chosen("00801", &["x1"])],
             &episodes
         )),
-        Some(refusal::EPISODE_NOT_IN_TITLE)
+        Some(refusal::OpticalReason::EpisodeNotInTitle.code())
     );
     assert_eq!(
         reason(check_assigned_episodes(
@@ -200,7 +206,7 @@ fn assigned_episodes_must_be_the_titles_and_share_a_season() {
             &[chosen("00801", &["gone"])],
             &episodes
         )),
-        Some(refusal::EPISODE_NOT_IN_TITLE)
+        Some(refusal::OpticalReason::EpisodeNotInTitle.code())
     );
     assert_eq!(
         reason(check_assigned_episodes(
@@ -208,7 +214,7 @@ fn assigned_episodes_must_be_the_titles_and_share_a_season() {
             &[chosen("00801", &["e2", "e3"])],
             &episodes
         )),
-        Some(refusal::EPISODE_SEASONS_MIXED)
+        Some(refusal::OpticalReason::EpisodeSeasonsMixed.code())
     );
 }
 
@@ -217,7 +223,7 @@ fn a_film_title_carries_no_episodes() {
     assert!(check_film_assignment(&[chosen("00800", &[])]).is_ok());
     assert_eq!(
         reason(check_film_assignment(&[chosen("00800", &["e1"])])),
-        Some(refusal::SELECTION_INVALID)
+        Some(refusal::OpticalReason::SelectionInvalid.code())
     );
 }
 
@@ -237,7 +243,7 @@ fn a_title_the_disc_lists_the_parts_of_is_chosen_alone() {
     assert_eq!(check(&[chosen("00800", &["e1"])]), None);
     assert_eq!(
         check(&[chosen("00800", &["e1", "e2"]), chosen("00803", &["e3"])]),
-        Some(refusal::TITLE_PLAY_ALL)
+        Some(refusal::OpticalReason::TitlePlayAll.code())
     );
     // Chosen on purpose for all its episodes, as one file.
     assert_eq!(check(&[chosen("00800", &["e1", "e2", "e3"])]), None);
@@ -264,7 +270,10 @@ fn a_possible_play_all_is_chosen_alone() {
     assert!(check(&[chosen("00800", &["e1", "e2"])]).is_ok());
     // With one title it plays, that title's episode would be in both files.
     let error = check(&[chosen("00800", &["e1"]), chosen("00802", &["e2"])]).unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::TITLE_PLAY_ALL));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::OpticalReason::TitlePlayAll.code())
+    );
     assert_eq!(
         error.refusal_facts(),
         [RefusalFact::list(
@@ -286,7 +295,10 @@ fn a_play_all_the_series_list_does_not_offer_is_never_chosen() {
         check_series_assignment(titles, &ranges(), &HashSet::from(["00800"]), &listed)
     };
     let error = check(&[chosen("00800", &["e1", "e2", "e3"])]).unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::TITLE_PLAY_ALL));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::OpticalReason::TitlePlayAll.code())
+    );
     assert_eq!(
         error.refusal_facts(),
         [RefusalFact::list(
@@ -316,7 +328,10 @@ fn a_title_the_reader_could_not_describe_is_refused_by_name() {
         &unsupported,
     )
     .unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::TITLE_UNSUPPORTED));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::OpticalReason::TitleUnsupported.code())
+    );
     assert_eq!(
         error.refusal_facts(),
         [RefusalFact::list(
@@ -384,7 +399,10 @@ fn a_title_beside_a_run_of_its_own_chapters_is_refused() {
         &SeriesPlayAlls::default(),
     )
     .unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::TITLE_PLAY_ALL));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::OpticalReason::TitlePlayAll.code())
+    );
     assert_eq!(
         named_titles(&error),
         [RefusalFact::list(
@@ -409,7 +427,10 @@ fn a_title_beside_a_run_of_its_own_chapters_is_refused() {
 #[test]
 fn a_film_is_no_run_of_a_titles_chapters() {
     let error = check_film_assignment(&[chosen("1", &[]), chosen("1.1-5", &[])]).unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::SELECTION_INVALID));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::OpticalReason::SelectionInvalid.code())
+    );
     assert_eq!(
         named_titles(&error),
         [RefusalFact::list(

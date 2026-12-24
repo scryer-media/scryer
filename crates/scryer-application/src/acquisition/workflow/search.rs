@@ -358,7 +358,10 @@ impl AppUseCase {
                 .await?;
 
             for episode in &episodes {
-                if !episode.monitored || episodes_with_files.contains(&episode.id) {
+                if !episode.monitored
+                    || !episode.episode_type.is_known()
+                    || episodes_with_files.contains(&episode.id)
+                {
                     continue;
                 }
                 if let Some(season) = season_number

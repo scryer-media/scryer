@@ -142,7 +142,7 @@ impl AppUseCase {
             .end_stale_optical_navigation(
                 worker,
                 &running,
-                refusal::WORKER_DISCONNECTED,
+                refusal::OpticalReason::WorkerDisconnected,
                 Utc::now(),
             )
             .await;
@@ -150,7 +150,7 @@ impl AppUseCase {
             Ok(ended) => {
                 for ended in ended {
                     let id = ended.id;
-                    debug!(optical_import_id = %id, reason = refusal::WORKER_DISCONNECTED, "ended an optical inspection no worker connection runs");
+                    debug!(optical_import_id = %id, reason = refusal::OpticalReason::WorkerDisconnected.code(), "ended an optical inspection no worker connection runs");
                     // One that only lost the scan of its titles keeps what
                     // its inspection stored.
                     if !ended.still_open {
@@ -166,7 +166,7 @@ impl AppUseCase {
     }
 
     /// Close the imports whose copy outlived its lifetime, with
-    /// [`refusal::COPY_EXPIRED`], and remove their folders. A read that is
+    /// [`refusal::OpticalReason::CopyExpired`], and remove their folders. A read that is
     /// queued or running holds its import open.
     pub(crate) async fn expire_optical_imports(&self) {
         self.fail_optical_reads_without_job().await;
@@ -175,15 +175,15 @@ impl AppUseCase {
             .services
             .workflow
             .imports
-            .expire_optical_imports(Utc::now(), refusal::COPY_EXPIRED)
+            .expire_optical_imports(Utc::now(), refusal::OpticalReason::CopyExpired)
             .await;
         match expired {
             Ok(expired) => {
                 // A read held for its disc is still a queued job.
                 self.cancel_optical_reads_of(&expired).await;
                 for id in expired {
-                    debug!(optical_import_id = %id, reason = refusal::COPY_EXPIRED, "an optical import's copy expired");
-                    self.end_optical_previews_of(&id, refusal::COPY_EXPIRED)
+                    debug!(optical_import_id = %id, reason = refusal::OpticalReason::CopyExpired.code(), "an optical import's copy expired");
+                    self.end_optical_previews_of(&id, refusal::OpticalReason::CopyExpired)
                         .await;
                     self.remove_optical_folder(&id).await;
                     self.announce_optical_import(&id).await;
@@ -194,7 +194,7 @@ impl AppUseCase {
     }
 
     /// Fail the reads left queued or reading with no read job open, with
-    /// [`refusal::READ_INCOMPLETE`], so their drive and space go free and
+    /// [`refusal::OpticalReason::ReadIncomplete`], so their drive and space go free and
     /// they can be read again. At start-up and in each expiry pass. A read
     /// being started holds its import's lock until its job is queued, so it
     /// is not taken for one.
@@ -216,13 +216,17 @@ impl AppUseCase {
             held.push(locks.lock(id).await);
         }
         match imports
-            .fail_optical_reads_without_job(&ids, refusal::READ_INCOMPLETE, Utc::now())
+            .fail_optical_reads_without_job(
+                &ids,
+                refusal::OpticalReason::ReadIncomplete,
+                Utc::now(),
+            )
             .await
         {
             Ok(failed) => {
                 drop(held);
                 for id in failed {
-                    debug!(optical_import_id = %id, reason = refusal::READ_INCOMPLETE, "an optical read had no job; it can be started again");
+                    debug!(optical_import_id = %id, reason = refusal::OpticalReason::ReadIncomplete.code(), "an optical read had no job; it can be started again");
                     self.announce_optical_import(&id).await;
                     self.hold_titles_of_earlier_read(&id);
                 }
@@ -250,7 +254,7 @@ impl AppUseCase {
     /// At start-up, check that every import a read left ready still holds
     /// its stream files at their lengths, or the word of the worker that
     /// holds them; one that does not is marked
-    /// failed with [`refusal::READ_INCOMPLETE`], so it can be read again.
+    /// failed with [`refusal::OpticalReason::ReadIncomplete`], so it can be read again.
     /// Nothing is re-hashed.
     pub(crate) async fn reconcile_ready_optical_imports(&self) {
         let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
@@ -307,7 +311,7 @@ impl AppUseCase {
                 job_id: job_id.unwrap_or_default(),
                 state: scryer_domain::OpticalImportState::Open,
                 read_phase: scryer_domain::OpticalReadPhase::Failed,
-                attention_code: Some(refusal::READ_INCOMPLETE.to_owned()),
+                attention_code: Some(refusal::OpticalReason::ReadIncomplete.code().to_owned()),
                 attempt: 0,
                 received_bytes: 0,
                 reader_progress: None,
@@ -323,7 +327,7 @@ impl AppUseCase {
                 .await
             {
                 Ok(true) => {
-                    debug!(optical_import_id = %id, reason = refusal::READ_INCOMPLETE, "an optical import's read files are no longer all there");
+                    debug!(optical_import_id = %id, reason = refusal::OpticalReason::ReadIncomplete.code(), "an optical import's read files are no longer all there");
                     self.announce_optical_import(&id).await;
                 }
                 Ok(false) => {}
@@ -382,7 +386,7 @@ impl AppUseCase {
     /// that its preview still runs, and does nothing otherwise.
     pub(crate) async fn remove_optical_folder(&self, id: &str) {
         let _folder = self.optical_previews_state().folders.lock(id).await;
-        self.end_optical_previews_of(id, refusal::IMPORT_ENDED)
+        self.end_optical_previews_of(id, refusal::OpticalReason::ImportEnded)
             .await;
         // Nothing more is received into its reads, and the workers drop what
         // they kept of them.
@@ -402,7 +406,7 @@ impl AppUseCase {
         })
         .await;
         if let Ok(Err((id, reason))) = removed {
-            warn!(optical_import_id = %id, reason, "could not remove an optical import's scratch folder");
+            warn!(optical_import_id = %id, reason = reason.code(), "could not remove an optical import's scratch folder");
         }
         self.forget_optical_previews(id).await;
     }

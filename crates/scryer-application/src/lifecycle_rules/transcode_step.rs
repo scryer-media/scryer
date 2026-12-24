@@ -26,6 +26,7 @@ use crate::transcode_profiles::{
     QualityProfileTranscoding, TranscodeOriginal, TranscodeProfile, TranscodeProfileRepository,
 };
 use crate::transcoding::jobs::TranscodeJobOrigin;
+use crate::transcoding::jobs::refusal::TranscodeReason;
 use crate::{AppResult, AppUseCase, JobTriggerSource, TitleMediaFile};
 
 /// The transcode profiles and the quality profiles' transcode choices, as a
@@ -76,7 +77,7 @@ pub(super) enum LifecycleTranscodeOutcome {
     /// only what has no job yet.
     Refused {
         provenance: serde_json::Value,
-        cause: &'static str,
+        cause: TranscodeReason,
     },
     Held(&'static str),
 }
@@ -85,11 +86,14 @@ pub(super) enum LifecycleTranscodeOutcome {
 /// file is neither produced nor queued, otherwise queued or satisfied.
 pub(super) fn queued_outcome(
     queued_any: bool,
-    refused: &[(String, &'static str)],
+    refused: &[(String, TranscodeReason)],
     provenance: serde_json::Value,
 ) -> LifecycleTranscodeOutcome {
     if let Some((_, cause)) = refused.first() {
-        LifecycleTranscodeOutcome::Refused { provenance, cause }
+        LifecycleTranscodeOutcome::Refused {
+            provenance,
+            cause: *cause,
+        }
     } else if queued_any {
         LifecycleTranscodeOutcome::Queued(provenance)
     } else {
@@ -238,7 +242,7 @@ impl AppUseCase {
                     "transcode_profile_name": profile_name,
                     "original": original_for(replace).as_str(),
                 }),
-                cause: crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT,
+                cause: crate::transcoding::availability::refusal::AvailabilityReason::DisabledByEnvironment.into(),
             });
         }
         let original = original_for(replace);
@@ -342,7 +346,7 @@ impl AppUseCase {
             "refused": queued
                 .refused
                 .iter()
-                .map(|(file_id, code)| serde_json::json!({"media_file_id": file_id, "code": code}))
+                .map(|(file_id, code)| serde_json::json!({"media_file_id": file_id, "code": code.code()}))
                 .collect::<Vec<_>>(),
         });
         Ok(queued_outcome(
@@ -612,10 +616,11 @@ mod tests {
 
     #[test]
     fn a_refused_file_holds_the_step_and_nothing_else_does() {
+        use crate::transcoding::jobs::refusal::JobReason;
         let provenance = serde_json::json!({"synthetic": true});
         let refused = [
-            ("f-a".to_string(), "TRANSCODE_JOB_QUEUE_FULL"),
-            ("f-b".to_string(), "TRANSCODE_SOURCE_NOT_ANALYZED"),
+            ("f-a".to_string(), JobReason::QueueFull.into()),
+            ("f-b".to_string(), JobReason::SourceNotAnalyzed.into()),
         ];
         // Every file refused, or some queued and one refused: held, with
         // the first refusal's code.
@@ -624,7 +629,7 @@ mod tests {
                 queued_outcome(queued_any, &refused, provenance.clone()),
                 LifecycleTranscodeOutcome::Refused {
                     provenance: provenance.clone(),
-                    cause: "TRANSCODE_JOB_QUEUE_FULL",
+                    cause: JobReason::QueueFull.into(),
                 }
             );
         }
@@ -813,7 +818,7 @@ mod tests {
         match outcome {
             LifecycleTranscodeOutcome::Refused { cause, .. } => assert_eq!(
                 cause,
-                crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT
+                crate::transcoding::availability::refusal::AvailabilityReason::DisabledByEnvironment.into()
             ),
             other => panic!("expected a refusal, got {other:?}"),
         }

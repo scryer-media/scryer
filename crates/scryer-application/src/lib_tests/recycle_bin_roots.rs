@@ -48,6 +48,13 @@ impl LibraryRepository for UnreadableLibraryRepo {
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
         Err(unreadable())
     }
+
+    async fn unreadable_title_counts_by_root(
+        &self,
+        _library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
+        Err(unreadable())
+    }
 }
 
 struct Fixture {
@@ -391,6 +398,13 @@ impl LibraryRepository for LibraryReadFailsAfterFirstList {
 
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
         self.inner.root_title_counts().await
+    }
+
+    async fn unreadable_title_counts_by_root(
+        &self,
+        library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
+        self.inner.unreadable_title_counts_by_root(library_id).await
     }
 }
 
@@ -3874,4 +3888,108 @@ async fn a_replacement_reopens_the_reported_episode_of_a_long_series() {
         .expect("replacement");
 
     assert_eq!(outcome, scryer_domain::MediaIssueExecutionStatus::Searching);
+}
+
+/// A movie is wanted as a whole title. A series or anime is wanted by episode,
+/// so a scope that names none is not the reported file's.
+#[tokio::test]
+async fn a_replacement_reopens_a_whole_title_scope_for_a_movie_only() {
+    use scryer_domain::MediaIssueExecutionStatus::{NoEligibleRelease, Searching};
+
+    let report = DownloadCopyFixture::new().await.issue;
+    for (facet, expected) in [
+        (MediaFacet::Movie, Searching),
+        (MediaFacet::Series, NoEligibleRelease),
+        (MediaFacet::Anime, NoEligibleRelease),
+    ] {
+        let (app, user) = bootstrap();
+        let scopes = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+        let app = app
+            .with_test_overrides(|services| services.with_acquisition_scope_states(scopes.clone()));
+        let title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: "Synthetic Reported Title".to_string(),
+                    facet: facet.clone(),
+                    monitored: true,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create title");
+        {
+            let mut store = scopes.store.lock().await;
+            store.clear();
+            let mut scope = episode_scope(&title.id, "unused", "2020-01-01T00:00:00Z");
+            scope.episode_id = None;
+            store.push(scope);
+        }
+        let issue = scryer_domain::MediaIssue {
+            library_id: title.library_id.clone(),
+            title_id: title.id.clone(),
+            ..report.clone()
+        };
+
+        let outcome = app
+            .queue_media_issue_replacement(&issue)
+            .await
+            .expect("replacement");
+        assert_eq!(outcome, expected, "{facet:?}");
+    }
+}
+
+/// Only an item of a title with episodes is linked to the episode it held.
+#[tokio::test]
+async fn a_recycled_item_names_its_episode_only_when_its_title_has_episodes() {
+    use crate::domain_events::{new_title_domain_event, title_context_snapshot};
+
+    for (facet, expected) in [
+        (MediaFacet::Movie, None),
+        (MediaFacet::Series, Some("episode-1")),
+        (MediaFacet::Anime, Some("episode-1")),
+    ] {
+        let harness = bootstrap_media_request_app();
+        let title = make_due_hydration_title("title-recycled", facet.clone(), 9080);
+        harness
+            .app
+            .append_domain_event(new_title_domain_event(
+                &harness.manager,
+                &title,
+                DomainEventPayload::MediaFileDeleted(scryer_domain::MediaFileDeletedEventData {
+                    title: title_context_snapshot(&title),
+                    media_updates: Vec::new(),
+                    file_id: Some("synthetic-file".to_string()),
+                    reason: scryer_domain::MediaFileDeletedReason::UpgradeCleanup,
+                    episode_ids: vec!["episode-1".to_string()],
+                    profile_slot: scryer_domain::ProfileSlot::main(),
+                }),
+            ))
+            .await
+            .expect("append event");
+        let mut items = [crate::RecycledItem {
+            id: "synthetic-item".to_string(),
+            original_path: "/synthetic/file.mkv".to_string(),
+            file_name: "file.mkv".to_string(),
+            size_bytes: 1,
+            title_id: Some(title.id.clone()),
+            title_name: Some(title.name.clone()),
+            title_facet: Some(facet.clone()),
+            episode_id: None,
+            original_file_id: Some("synthetic-file".to_string()),
+            replacement_file_id: None,
+            reason: "deleted".to_string(),
+            recycled_at: Utc::now().to_rfc3339(),
+            scheduled_deletion_at: Utc::now().to_rfc3339(),
+            media_root: "/synthetic".to_string(),
+            library_id: title.library_id.clone(),
+            library_name: "Synthetic".to_string(),
+        }];
+        harness
+            .app
+            .populate_recycled_item_episode_ids(&harness.manager, &mut items)
+            .await
+            .expect("episode ids");
+        assert_eq!(items[0].episode_id.as_deref(), expected, "{facet:?}");
+    }
 }

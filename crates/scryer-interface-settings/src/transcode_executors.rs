@@ -186,7 +186,8 @@ impl TranscodeSshHostPayload {
         let app = app_from_ctx(ctx)?;
         Ok(app
             .transcode_ssh_host_worker_state(self.id.as_str())
-            .last_exit_reason)
+            .last_exit_reason
+            .map(|reason| reason.code().to_string()))
     }
 
     /// That failure's sentence, for people; shown only when the code is not
@@ -340,14 +341,14 @@ pub struct TranscodeManagedFfmpegFailurePayload {
 impl From<InstallFailure> for TranscodeManagedFfmpegFailurePayload {
     fn from(failure: InstallFailure) -> Self {
         Self {
-            code: failure.code.to_string(),
+            code: failure.code.code().to_string(),
             message: failure.message,
             at: failure.at,
             host_glibc: failure.host_glibc,
             required_glibc: failure.required_glibc,
             version: failure.version,
             kept_version: failure.kept_version,
-            check_reason: failure.check_reason,
+            check_reason: failure.check_reason.map(|reason| reason.code().to_string()),
         }
     }
 }
@@ -461,7 +462,7 @@ impl From<ManagedInstallStatus> for TranscodeManagedWorkerPayload {
             path: status.path.map(|path| path.display().to_string()),
             binary_missing: status.binary_missing,
             default_version: status.default_version,
-            held_reason: status.held_reason.map(str::to_string),
+            held_reason: status.held_reason.map(|reason| reason.code().to_owned()),
             latest_version: status.latest_version,
             update_version: status.update_version,
             auto_update: status.auto_update,
@@ -504,7 +505,7 @@ impl From<scryer_application::transcoding::workers::LocalWorkerStatus>
     fn from(status: scryer_application::transcoding::workers::LocalWorkerStatus) -> Self {
         Self {
             worker: status.worker.map(Into::into),
-            last_exit_reason: status.last_exit_reason.map(str::to_string),
+            last_exit_reason: status.last_exit.map(|exit| exit.code().to_string()),
             restarting_at: status.restarting_at,
         }
     }

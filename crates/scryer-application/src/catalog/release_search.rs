@@ -3207,7 +3207,7 @@ impl AppUseCase {
                 // the derived movie record, whose facet and year both come from the
                 // movie. Reading the year and the facet gate off the same record is
                 // what keeps a series year from ever being sent as a release year.
-                year: (title.facet == MediaFacet::Movie)
+                year: (!crate::facet_definition(&title.facet).has_episodes)
                     .then_some(title.year)
                     .flatten(),
                 tagged_aliases: &tagged_aliases,
@@ -4116,12 +4116,11 @@ impl AppUseCase {
     ) -> Option<String> {
         if let Some(value) = lookup.category_hint {
             let normalized = value.to_ascii_lowercase();
-            match normalized.as_str() {
-                "movie" => return Some("movie".to_string()),
-                "series" => return Some("series".to_string()),
-                "anime" => return Some("anime".to_string()),
-                "5070" => return Some("series".to_string()),
-                _ => {}
+            if let Some(definition) = crate::facet_definition_by_id(&normalized) {
+                return Some(definition.id.to_string());
+            }
+            if normalized == "5070" {
+                return Some("series".to_string());
             }
         }
 

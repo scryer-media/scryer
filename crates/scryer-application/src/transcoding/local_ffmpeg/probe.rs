@@ -22,7 +22,7 @@ pub struct LocalProbe {
     /// The ffmpeg checked.
     pub path: PathBuf,
     /// Why it cannot run passes; `None` when it can.
-    pub refused: Option<&'static str>,
+    pub refused: Option<refusal::LocalFfmpegReason>,
     /// The first line `-version` printed.
     pub version: Option<String>,
 }
@@ -43,18 +43,18 @@ pub async fn probe_local_ffmpeg(path: &Path, limit: Duration) -> LocalProbe {
         version,
     };
     let Some(ran) = run_listing(path, Query::Version.args(), limit).await else {
-        return refused(refusal::PROBE_FAILED, None);
+        return refused(refusal::LocalFfmpegReason::ProbeFailed, None);
     };
     let line = version_line(&ran.stdout);
     let version = listings::read_version(Some(ran.output()));
     let (Some(line), Ok(version), true) = (line, version, ran.success) else {
-        return refused(refusal::PROBE_FAILED, None);
+        return refused(refusal::LocalFfmpegReason::ProbeFailed, None);
     };
     if version
         .release()
         .is_none_or(|release| !release.meets_floor())
     {
-        return refused(refusal::FFMPEG_TOO_OLD, Some(line));
+        return refused(refusal::LocalFfmpegReason::FfmpegTooOld, Some(line));
     }
     LocalProbe {
         path: path.to_path_buf(),
@@ -118,7 +118,11 @@ async fn read_capped(mut stream: impl AsyncRead + Unpin, keep: usize) -> Vec<u8>
 /// with a status other than 0, or its banner
 /// (`scryer-transcode-worker <version> (link protocol <n>)`) does not name
 /// `version`. `None` when it passed.
-pub async fn probe_worker(path: &Path, version: &str, limit: Duration) -> Option<&'static str> {
+pub async fn probe_worker(
+    path: &Path,
+    version: &str,
+    limit: Duration,
+) -> Option<refusal::worker::ManagedWorkerReason> {
     use super::refusal::worker;
     let mut command = tokio::process::Command::new(path);
     command
@@ -129,10 +133,10 @@ pub async fn probe_worker(path: &Path, version: &str, limit: Duration) -> Option
         .stderr(Stdio::null())
         .kill_on_drop(true);
     let Ok(mut child) = command.spawn() else {
-        return Some(worker::NEW_BINARY_DID_NOT_RUN);
+        return Some(worker::ManagedWorkerReason::NewBinaryDidNotRun);
     };
     let Some(stdout) = child.stdout.take() else {
-        return Some(worker::NEW_BINARY_DID_NOT_RUN);
+        return Some(worker::ManagedWorkerReason::NewBinaryDidNotRun);
     };
     let finished = tokio::time::timeout(limit, async {
         let stdout = read_capped(stdout, MAX_LISTING + 1).await;
@@ -141,16 +145,18 @@ pub async fn probe_worker(path: &Path, version: &str, limit: Duration) -> Option
     })
     .await;
     let Ok((stdout, Ok(exit))) = finished else {
-        return Some(worker::NEW_BINARY_DID_NOT_RUN);
+        return Some(worker::ManagedWorkerReason::NewBinaryDidNotRun);
     };
     let banner = String::from_utf8_lossy(&stdout);
     let Some(line) = banner.lines().next().filter(|_| exit.success()) else {
-        return Some(worker::NEW_BINARY_DID_NOT_RUN);
+        return Some(worker::ManagedWorkerReason::NewBinaryDidNotRun);
     };
     let mut words = line.split_whitespace();
     match (words.next(), words.next()) {
         (Some("scryer-transcode-worker"), Some(reported)) if reported == version => None,
-        (Some("scryer-transcode-worker"), Some(_)) => Some(worker::NEW_BINARY_WRONG_VERSION),
-        _ => Some(worker::NEW_BINARY_DID_NOT_RUN),
+        (Some("scryer-transcode-worker"), Some(_)) => {
+            Some(worker::ManagedWorkerReason::NewBinaryWrongVersion)
+        }
+        _ => Some(worker::ManagedWorkerReason::NewBinaryDidNotRun),
     }
 }

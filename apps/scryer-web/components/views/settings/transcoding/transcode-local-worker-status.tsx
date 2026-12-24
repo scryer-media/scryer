@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
   transcodeErrorMessage,
+  transcodeLocalWorkerEndedCleanly,
   transcodeLocalWorkerExitMessage,
 } from "@/lib/utils/transcode-error-message";
 
@@ -172,7 +173,7 @@ export function TranscodeLocalWorkerStatus() {
               data-code={status.lastExitReason}
               className={cn(
                 "text-xs",
-                status.lastExitReason === "TRANSCODE_LOCAL_WORKER_EXIT_ENDED"
+                transcodeLocalWorkerEndedCleanly(status.lastExitReason)
                   ? "text-muted-foreground"
                   : STATUS_TONE_CLASS.warn,
               )}

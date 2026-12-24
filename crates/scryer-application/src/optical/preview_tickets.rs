@@ -79,17 +79,17 @@ impl PreviewTickets {
         number: u32,
         index: u32,
         now: DateTime<Utc>,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), refusal::OpticalReason> {
         let mut tickets = self.lock();
         let Some(held) = tickets.get(ticket) else {
-            return Err(refusal::PREVIEW_TICKET_INVALID);
+            return Err(refusal::OpticalReason::PreviewTicketInvalid);
         };
         if held.expires_at <= now {
             tickets.remove(ticket);
-            return Err(refusal::PREVIEW_TICKET_EXPIRED);
+            return Err(refusal::OpticalReason::PreviewTicketExpired);
         }
         if held.import_id != import_id || held.number != number || held.index != index {
-            return Err(refusal::PREVIEW_TICKET_INVALID);
+            return Err(refusal::OpticalReason::PreviewTicketInvalid);
         }
         Ok(())
     }
@@ -110,15 +110,14 @@ impl PreviewTickets {
     }
 }
 
-fn ticket_refusal(code: &'static str) -> AppError {
-    match code {
-        refusal::PREVIEW_TICKET_EXPIRED => {
-            AppError::validation_refused(code, "The preview file's ticket has lapsed.")
-        }
-        _ => AppError::validation_refused(
-            refusal::PREVIEW_TICKET_INVALID,
+fn ticket_refusal(reason: refusal::OpticalReason) -> AppError {
+    if reason == refusal::OpticalReason::PreviewTicketExpired {
+        AppError::validation_refused(reason.code(), "The preview file's ticket has lapsed.")
+    } else {
+        AppError::validation_refused(
+            refusal::OpticalReason::PreviewTicketInvalid.code(),
             "The ticket does not open this preview file.",
-        ),
+        )
     }
 }
 
@@ -194,7 +193,7 @@ impl AppUseCase {
         let Some(row) = row else {
             state.tickets.forget(import_id);
             return Err(AppError::not_found_reason(
-                refusal::IMPORT_NOT_FOUND,
+                refusal::OpticalReason::ImportNotFound.code(),
                 "No optical import has this id.".to_string(),
             ));
         };

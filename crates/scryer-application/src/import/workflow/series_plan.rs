@@ -26,7 +26,7 @@ impl EpisodePackImportPlan {
     }
 }
 
-/// How many standard episodes the catalog lists in each regular season,
+/// How many regular episodes the catalog lists in each regular season,
 /// counted from the episodes pack planning reads once per download. Specials
 /// (season 0) are never counted.
 #[derive(Default)]
@@ -38,7 +38,7 @@ impl RegularSeasonEpisodeCounts {
     fn from_catalog(catalog_episodes: &[scryer_domain::Episode]) -> Self {
         let mut by_season = HashMap::new();
         for episode in catalog_episodes {
-            if episode.episode_type != scryer_domain::EpisodeType::Standard {
+            if !episode.episode_type.takes_regular_place() {
                 continue;
             }
             if let Some(season) = catalog_episode_season(episode).filter(|season| *season > 0) {
@@ -277,7 +277,7 @@ fn verified_episode_pack(
             let episodes: Vec<_> = catalog_episodes
                 .iter()
                 .filter(|episode| catalog_episode_season(episode) == Some(season))
-                .filter(|episode| episode.episode_type == scryer_domain::EpisodeType::Standard)
+                .filter(|episode| episode.episode_type.takes_regular_place())
                 .cloned()
                 .collect();
             let numbers: Option<HashSet<_>> = episodes.iter().map(catalog_episode_number).collect();
@@ -711,7 +711,7 @@ fn reconcile_pack_member_from_scene_numbering(
         .iter()
         .filter(|episode| {
             expected_episode_ids.contains(&episode.id)
-                && episode.episode_type == scryer_domain::EpisodeType::Standard
+                && episode.episode_type.takes_regular_place()
                 && catalog_episode_number(episode) == Some(*episode_number)
                 && catalog_episode_season(episode)
                     .is_some_and(|season| declared_seasons.contains(&season))
@@ -720,8 +720,10 @@ fn reconcile_pack_member_from_scene_numbering(
         .cloned()
         .collect();
     match candidates.as_slice() {
-        [episode] => ScopedPackMemberReconciliation::Resolved(episode.id.clone()),
-        [] => ScopedPackMemberReconciliation::Unresolved,
+        [episode] if episode.episode_type.is_known() => {
+            ScopedPackMemberReconciliation::Resolved(episode.id.clone())
+        }
+        [] | [_] => ScopedPackMemberReconciliation::Unresolved,
         _ => ScopedPackMemberReconciliation::Ambiguous,
     }
 }
@@ -842,7 +844,7 @@ fn plan_episode_pack_member(
     };
 
     plan_parsed_pack_identity(
-        title.facet == scryer_domain::MediaFacet::Anime,
+        crate::facet_definition(&title.facet).uses_absolute_numbering,
         &identity,
         absolute_source,
         folder_season,
@@ -1504,13 +1506,13 @@ fn numbering_candidate_is_proven(
     let mut resolved = fixed_ids.clone();
     resolved.extend(candidate_ids.iter().cloned());
 
-    let catalog_standard: HashSet<_> = catalog
+    let catalog_regular: HashSet<_> = catalog
         .iter()
-        .filter(|episode| episode.episode_type == scryer_domain::EpisodeType::Standard)
+        .filter(|episode| episode.episode_type.takes_regular_place())
         .filter(|episode| catalog_episode_season(episode) == Some(season))
         .map(|episode| episode.id.clone())
         .collect();
-    if !catalog_standard.is_empty() && resolved == catalog_standard {
+    if !catalog_regular.is_empty() && resolved == catalog_regular {
         return true;
     }
 
@@ -1562,6 +1564,21 @@ fn hold_duplicate_pack_episode_mappings(drafts: &mut [PlannedMemberDraft]) {
     }
 }
 
+/// Whether an episode of this type imports only when the pack's declared
+/// seasons cover it. Extras ride along with any pack; a type this version
+/// does not know is not taken for an extra.
+fn pack_must_vouch_for(episode_type: scryer_domain::EpisodeType) -> bool {
+    use scryer_domain::EpisodeType;
+    match episode_type {
+        EpisodeType::Standard | EpisodeType::Unknown => true,
+        EpisodeType::Special
+        | EpisodeType::Official
+        | EpisodeType::Ova
+        | EpisodeType::Ona
+        | EpisodeType::Alternate => false,
+    }
+}
+
 fn finalize_pack_member_disposition(
     draft: PlannedMemberDraft,
     pack: &VerifiedEpisodePack,
@@ -1570,7 +1587,7 @@ fn finalize_pack_member_disposition(
         PlannedMemberDraft::Resolved(episodes) => {
             let outside_declared = episodes.iter().any(|episode| {
                 (pack.exact_episode_ids.is_some()
-                    || episode.episode_type == scryer_domain::EpisodeType::Standard)
+                    || pack_must_vouch_for(episode.episode_type))
                     && !pack.vouches_for(episode)
             });
             if outside_declared {
@@ -3505,6 +3522,58 @@ mod series_plan_tests {
         assert_matches!(
             finalize_pack_member_disposition(PlannedMemberDraft::Resolved(vec![special]), &pack,),
             PlannedEpisodeMemberDisposition::Hold { .. }
+        );
+    }
+
+    /// A season with an episode of an unknown type is as long as it is with a
+    /// standard one there, so its other members are judged alike.
+    #[test]
+    fn an_unknown_episode_type_leaves_the_season_its_length() {
+        let standard: Vec<_> = (1..=3)
+            .map(|number| catalog_episode(&format!("ep-{number}"), number, number))
+            .collect();
+        let mut untyped = standard.clone();
+        untyped[2].episode_type = scryer_domain::EpisodeType::Unknown;
+        let season = catalog_episode_season(&standard[0]).expect("a numbered season");
+        let resolved: HashSet<_> = standard.iter().map(|episode| episode.id.clone()).collect();
+        for catalog in [&standard, &untyped] {
+            assert_eq!(
+                RegularSeasonEpisodeCounts::from_catalog(catalog).by_season,
+                HashMap::from([(season, 3)])
+            );
+            assert!(numbering_candidate_is_proven(
+                &resolved,
+                &HashSet::new(),
+                season,
+                catalog,
+                None
+            ));
+        }
+    }
+
+    #[test]
+    fn a_pack_member_of_an_unknown_episode_type_is_held() {
+        let pack = VerifiedEpisodePack {
+            declared_seasons: Some(HashSet::from([3])),
+            exact_episode_ids: None,
+            is_extras_release: false,
+            allows_leading_numbers: true,
+        };
+        let member = |episode_type| {
+            let mut episode = catalog_episode_in_season("ep-extra", 3, 27, 27);
+            episode.episode_type = episode_type;
+            finalize_pack_member_disposition(PlannedMemberDraft::Resolved(vec![episode]), &pack)
+        };
+        assert_matches!(
+            member(scryer_domain::EpisodeType::Special),
+            PlannedEpisodeMemberDisposition::Import { .. }
+        );
+        assert_matches!(
+            member(scryer_domain::EpisodeType::Unknown),
+            PlannedEpisodeMemberDisposition::Hold {
+                reason_code: "episode_outside_declared_pack_seasons",
+                ..
+            }
         );
     }
 

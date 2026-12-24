@@ -2626,7 +2626,7 @@ impl ImportRepository for TrackingImportRepo {
     async fn return_optical_selection(
         &self,
         optical_id: &str,
-        code: &str,
+        code: crate::optical::refusal::OpticalReason,
         facts_json: Option<String>,
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
@@ -2678,7 +2678,7 @@ impl ImportRepository for TrackingImportRepo {
     async fn expire_optical_imports(
         &self,
         now: chrono::DateTime<chrono::Utc>,
-        code: &str,
+        code: crate::optical::refusal::OpticalReason,
     ) -> AppResult<Vec<String>> {
         use scryer_domain::{OpticalImportState, OpticalReadPhase};
         let titles = self.disc_titles.lock().await;
@@ -2704,7 +2704,7 @@ impl ImportRepository for TrackingImportRepo {
                 && !copying
             {
                 row.state = OpticalImportState::Expired;
-                row.attention_code = Some(code.to_owned());
+                row.attention_code = Some(code.code().to_owned());
                 expired.push(row.id.clone());
             }
         }
@@ -3061,7 +3061,8 @@ fn held_for_its_read(title: &scryer_domain::DiscImportTitle) -> bool {
         && title
             .reason_code
             .as_deref()
-            .is_some_and(|code| crate::optical::refusal::FILE_HOLD_CODES.contains(&code))
+            .and_then(crate::optical::refusal::OpticalReason::parse)
+            .is_some_and(|reason| crate::optical::refusal::FILE_HOLD_REASONS.contains(&reason))
 }
 
 #[async_trait]

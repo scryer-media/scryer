@@ -1952,7 +1952,7 @@ fn series_folder_keeps_a_single_year_when_the_title_name_carries_one() {
         let tokens = build_title_folder_tokens(&title, title.year);
 
         assert_eq!(
-            render_title_folder_template(DEFAULT_FOLDER_TEMPLATE_SERIES, &tokens),
+            render_title_folder_template(crate::DEFAULT_FOLDER_TEMPLATE_SERIES, &tokens),
             "Lantern Harbor (2018)",
             "{facet:?}"
         );
@@ -2885,5 +2885,53 @@ fn rename_plan_context_fingerprint_is_pinned() {
     assert_eq!(
         rename_plan_context_fingerprint(item_fingerprint, &[], &[]).unwrap(),
         "689d26516e752232041255afea312aad01401a8f018bb607a607a606bc238cda"
+    );
+}
+
+#[test]
+fn a_rename_leaves_out_an_additional_file_only_for_a_movie() {
+    let plans = |role| {
+        [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+            .map(|facet| rename_plans_file(&facet, role))
+    };
+    assert_eq!(plans(crate::MediaFileRole::Primary), [true, true, true]);
+    assert_eq!(plans(crate::MediaFileRole::Additional), [false, true, true]);
+}
+
+#[test]
+fn each_facet_takes_its_own_naming_tokens_and_only_a_movie_drops_the_year() {
+    let supports = |token| {
+        [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+            .map(|facet| is_supported_rename_template_token_for_facet(token, &facet))
+    };
+    assert_eq!(supports("title"), [true, true, true]);
+    assert_eq!(supports("edition"), [true, false, false]);
+    for token in [
+        "season",
+        "season_order",
+        "episode",
+        "episode_title",
+        "absolute_episode",
+        "season_name",
+    ] {
+        assert_eq!(supports(token), [false, true, true], "{token}");
+    }
+    assert_eq!(supports("unknown"), [false, false, false]);
+
+    let parsed = crate::parse_release_metadata("Lantern.Harbor.1080p.WEB-DL-GROUP.mkv");
+    let titles = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime].map(|facet| {
+        let title = Title {
+            facet,
+            ..test_movie_title("Lantern Harbor (2018)")
+        };
+        title_rename_tokens(&title, None, &parsed, "mkv").0["title"].clone()
+    });
+    assert_eq!(
+        titles,
+        [
+            "Lantern Harbor",
+            "Lantern Harbor (2018)",
+            "Lantern Harbor (2018)"
+        ]
     );
 }

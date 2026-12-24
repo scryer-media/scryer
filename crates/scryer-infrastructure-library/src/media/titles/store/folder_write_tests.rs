@@ -4,13 +4,14 @@
 
 use scryer_application::error_reasons::folder_ownership;
 use scryer_application::{AppError, TitleFolderWrite, TitleRepository};
+use scryer_domain::MediaFacet;
 use sqlx::sqlite::SqlitePoolOptions;
 
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
 use super::TitleStore;
 
-async fn store_with_titles(ids: &[&str]) -> (TitleStore, sqlx::SqlitePool) {
+pub(super) async fn store_with_titles(ids: &[&str]) -> (TitleStore, sqlx::SqlitePool) {
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect("sqlite::memory:")
@@ -61,7 +62,7 @@ async fn folder_of(pool: &sqlx::SqlitePool, id: &str) -> (Option<String>, Option
         .unwrap()
 }
 
-fn reason(error: AppError) -> String {
+pub(super) fn reason(error: AppError) -> String {
     error
         .validation_reason()
         .map(str::to_string)
@@ -623,4 +624,63 @@ async fn a_new_title_clears_only_a_bound_row_that_is_an_ownership_conflict() {
     assert_eq!(ashgrove, 0, "the refused bind rolls the new title back");
     let (emberfall_folder, _) = folder_of(&pool, "emberfall").await;
     assert_eq!(emberfall_folder, None, "the other title is not touched");
+}
+
+/// Matching a pending import to a new title settles a film's row, which goes;
+/// a series' or an anime's row stays, bound to the title, for its episodes.
+#[tokio::test]
+async fn a_new_title_clears_a_film_row_and_binds_an_episodic_one() {
+    let (store, pool) = store_with_titles(&["emberfall"]).await;
+    for (facet, bound_to) in [
+        (MediaFacet::Movie, None),
+        (MediaFacet::Series, Some("new-series")),
+        (MediaFacet::Anime, Some("new-anime")),
+    ] {
+        let library_id = scryer_domain::default_library_id_for_facet(&facet);
+        let root_id = format!("root-{}", facet.as_str());
+        let row_id = format!("row-{}", facet.as_str());
+        sqlx::query(
+            "INSERT INTO library_roots
+                 (id, library_id, path, normalized_path, is_default, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?3, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        )
+        .bind(&root_id)
+        .bind(&library_id)
+        .bind(format!("/srv/{root_id}"))
+        .execute(&pool)
+        .await
+        .expect("fixture root should insert");
+        insert_bound_pending_import(&pool, &row_id, "synthetic_reason").await;
+        sqlx::query(
+            "UPDATE library_scan_unmatched_items
+                SET title_id = NULL, library_id = ?2, facet = ?3 WHERE id = ?1",
+        )
+        .bind(&row_id)
+        .bind(&library_id)
+        .bind(facet.as_str())
+        .execute(&pool)
+        .await
+        .expect("fixture pending import should be unbound");
+
+        let mut title = titled(&format!("new-{}", facet.as_str()), None);
+        title.facet = facet.clone();
+        title.library_id = library_id;
+        title.root_folder_id = root_id;
+        store
+            .create_or_get_existing_and_bind_pending_import(title, &row_id)
+            .await
+            .expect("the pending import is matched to the new title");
+
+        let left: Option<Option<String>> =
+            sqlx::query_scalar("SELECT title_id FROM library_scan_unmatched_items WHERE id = ?1")
+                .bind(&row_id)
+                .fetch_optional(&pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            left,
+            bound_to.map(|title_id| Some(title_id.to_string())),
+            "{facet:?}"
+        );
+    }
 }

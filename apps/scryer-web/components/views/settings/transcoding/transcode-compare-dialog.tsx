@@ -58,8 +58,8 @@ import {
   type TranscodeComparisonHalf,
 } from "@/lib/utils/transcode-compare";
 import {
-  TRANSCODE_REFUSAL_KEYS,
   transcodeErrorMessage,
+  transcodeRefusalReasonMessage,
 } from "@/lib/utils/transcode-error-message";
 import { useTranscodeTestMachines } from "./transcode-expert-command";
 
@@ -437,9 +437,7 @@ function ComparisonFailure({
   const t = useTranslate();
   const reason = comparison.reason;
   const message =
-    reason && Object.hasOwn(TRANSCODE_REFUSAL_KEYS, reason)
-      ? t(TRANSCODE_REFUSAL_KEYS[reason])
-      : t("transcoding.compare.failed");
+    transcodeRefusalReasonMessage(reason, t) ?? t("transcoding.compare.failed");
   return (
     <div className="space-y-2">
       <p className="inline-flex items-center gap-2 text-sm text-destructive">

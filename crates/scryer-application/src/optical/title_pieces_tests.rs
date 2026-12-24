@@ -580,7 +580,7 @@ mod imported {
         }];
         assert_eq!(
             list(None, many).await.unwrap_err().validation_reason(),
-            Some(refusal::SELECTION_TOO_LARGE)
+            Some(refusal::OpticalReason::SelectionTooLarge.code())
         );
     }
 
@@ -672,7 +672,7 @@ mod imported {
             .unwrap_err();
         assert_eq!(
             refused.validation_reason(),
-            Some(refusal::SELECTION_INVALID)
+            Some(refusal::OpticalReason::SelectionInvalid.code())
         );
     }
 }

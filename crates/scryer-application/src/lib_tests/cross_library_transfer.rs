@@ -2537,3 +2537,74 @@ async fn a_movie_into_a_series_library_is_still_refused() {
         "nothing moved"
     );
 }
+
+fn assert_refused_over_unreadable_destination(error: &AppError) {
+    assert_eq!(
+        error.validation_reason(),
+        Some("LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES"),
+        "got {error:?}"
+    );
+}
+
+/// FR-055 compares the moved titles with those the destination library holds.
+/// One whose facet cannot be read is in no title read, so it could be the very
+/// title being moved: the transfer is refused before anything moves, at preview
+/// and when a preview confirmed earlier is started.
+#[tokio::test]
+async fn a_transfer_into_a_library_holding_an_unreadable_title_is_refused() {
+    let mut fixture = TransferFixture::new().await;
+    let title = fixture
+        .seed_source_title(
+            "Emberfall",
+            2016,
+            "Emberfall (2016)",
+            "Emberfall.mkv",
+            64,
+            Vec::new(),
+            vec![external_id("tmdb", "990016")],
+        )
+        .await;
+    let confirmed = fixture.preview(&[&title.id]).await;
+    let on_disk = super::libraries::root_removal_disk_snapshot(fixture.temp.path());
+    let readable = fixture.app.clone();
+
+    // The library is what counts: the title may sit on any of its roots.
+    for root_id in [fixture.destination_root_id.as_str(), "another-root"] {
+        fixture.app =
+            with_unreadable_title(&readable, &fixture.destination_library_id, root_id).await;
+        assert_refused_over_unreadable_destination(
+            &fixture
+                .app
+                .preview_root_move(
+                    &fixture.user,
+                    RootMovePreviewRequest {
+                        title_ids: vec![title.id.clone()],
+                        destination: fixture.destination(),
+                    },
+                )
+                .await
+                .expect_err("the preview is refused"),
+        );
+        let started = fixture
+            .start_with(&[&title.id], &confirmed.plan.fingerprint)
+            .await;
+        assert_refused_over_unreadable_destination(&started.expect_err("the start is refused"));
+    }
+    assert_eq!(
+        super::libraries::root_removal_disk_snapshot(fixture.temp.path()),
+        on_disk
+    );
+    assert_eq!(
+        fixture.title(&title.id).await.library_id,
+        fixture.source_library_id
+    );
+
+    // One in the library the title leaves is not a merge target.
+    fixture.app = with_unreadable_title(
+        &readable,
+        &fixture.source_library_id,
+        &fixture.source_root_id,
+    )
+    .await;
+    fixture.preview(&[&title.id]).await;
+}

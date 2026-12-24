@@ -285,8 +285,11 @@ export function ScriptEditorForm({
             }
           />
         </LabeledFieldset>
-      ) : (
-        /* Facets */
+      ) : null}
+
+      {/* Facets. A scheduled script ignores them, unless its stored list has to
+          be replaced before it runs again. */}
+      {isScheduled && !draft.facetsUnreadable ? null : (
         <div>
           <Label className="mb-2 block">{t("settings.pp.facets")}</Label>
           <FacetSelect
@@ -297,6 +300,15 @@ export function ScriptEditorForm({
               setDraft((prev) => ({ ...prev, appliedFacets: next }));
             }}
           />
+          {draft.facetsUnreadable && draft.appliedFacets.length === 0 ? (
+            <p
+              id="script-editor-facets-unreadable"
+              role="status"
+              className="mt-2 text-sm text-amber-400"
+            >
+              {t("error.reason.SCRIPTS_FACETS_UNREADABLE")}
+            </p>
+          ) : null}
         </div>
       )}
 

@@ -89,7 +89,7 @@ pub(super) fn output_mismatch(
         return Some(vec![
             RefusalFact::new(
                 refusal::CHECK_FACT,
-                super::super::output_check::CHECK_SEGMENTS,
+                super::super::output_check::TrackCheck::Segments.code(),
             ),
             RefusalFact::new(refusal::SOURCE_VALUE_FACT, missing.to_string()),
             RefusalFact::new(refusal::OUTPUT_VALUE_FACT, count.to_string()),
@@ -105,7 +105,7 @@ pub(super) fn output_mismatch(
     if let Some(stream) = mismatch.stream {
         facts.push(RefusalFact::new(refusal::STREAM_FACT, stream.to_string()));
     }
-    facts.push(RefusalFact::new(refusal::CHECK_FACT, mismatch.check));
+    facts.push(RefusalFact::new(refusal::CHECK_FACT, mismatch.check.code()));
     facts.push(RefusalFact::new(
         refusal::SOURCE_VALUE_FACT,
         mismatch.source,

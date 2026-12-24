@@ -5,7 +5,7 @@ use crate::library_scan_progress::{
 use crate::url_redaction::REDACTED_SECRET as REDACTED_HISTORY_SECRET;
 use crate::{
     ActivityChannel, ActivityEvent, ActivityKind, ActivitySeverity, DownloadQueueItem, JobKey,
-    JobRun, JobRunStatus, JobTriggerSource, LibraryScanSession, LibraryScanStatus,
+    JobRun, JobRunStatus, JobTriggerSource, LibraryScanSession,
 };
 use chrono::{DateTime, Utc};
 use regex::Regex;
@@ -21,6 +21,16 @@ use std::{cmp::Ordering, collections::HashMap, sync::OnceLock};
 
 fn default_activity_channels() -> Vec<ActivityChannel> {
     vec![ActivityChannel::WebUi]
+}
+
+/// The activity an imported file is shown as: an episode's for a title that
+/// has episodes, a movie's for one that has none.
+fn imported_activity_kind(facet: &MediaFacet) -> ActivityKind {
+    if crate::facet_definition(facet).has_episodes {
+        ActivityKind::SeriesEpisodeImported
+    } else {
+        ActivityKind::MovieDownloaded
+    }
 }
 
 pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<ActivityEvent> {
@@ -165,11 +175,7 @@ pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<Ac
                 .unwrap_or_else(|| "Ignored a download.".to_string()),
         ),
         DomainEventPayload::ImportCompleted(data) => (
-            if data.title.facet == MediaFacet::Movie {
-                ActivityKind::MovieDownloaded
-            } else {
-                ActivityKind::SeriesEpisodeImported
-            },
+            imported_activity_kind(&data.title.facet),
             ActivitySeverity::Success,
             format!(
                 "Imported {} file{} for '{}'.",
@@ -184,11 +190,7 @@ pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<Ac
             import_rejected_message(data),
         ),
         DomainEventPayload::MediaFileImported(data) => (
-            if data.title.facet == MediaFacet::Movie {
-                ActivityKind::MovieDownloaded
-            } else {
-                ActivityKind::SeriesEpisodeImported
-            },
+            imported_activity_kind(&data.title.facet),
             ActivitySeverity::Success,
             format!("Imported media file for '{}'.", data.title.title_name),
         ),
@@ -1512,14 +1514,7 @@ fn apply_job_run_event(
 ) -> Option<JobRun> {
     fn merge_scan_status(run: &mut JobRun, session: LibraryScanSession) {
         run.library_scan_progress = Some(session.clone());
-        run.status = match session.status {
-            LibraryScanStatus::Discovering => JobRunStatus::Discovering,
-            LibraryScanStatus::Running => JobRunStatus::Running,
-            LibraryScanStatus::Completed => JobRunStatus::Completed,
-            LibraryScanStatus::Canceled => JobRunStatus::Warning,
-            LibraryScanStatus::Warning => JobRunStatus::Warning,
-            LibraryScanStatus::Failed => JobRunStatus::Failed,
-        };
+        run.status = JobRunStatus::of_library_scan(&session.status);
         if run.status.is_terminal() {
             run.completed_at = Some(session.updated_at);
         }
@@ -1776,6 +1771,7 @@ fn queue_state_sort_rank(state: &DownloadQueueState) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::LibraryScanStatus;
     use chrono::{Duration, Utc};
     use scryer_domain::{
         DomainEventStream, DomainExternalIds, DownloadFailedEventData, DownloadQueueCommandAction,
@@ -1983,6 +1979,19 @@ mod tests {
         assert_eq!(history.source_hint.as_deref(), Some("Configured Indexer"));
         let data_json = history.data_json.expect("history event data");
         assert!(data_json.contains("indexer.example"));
+    }
+
+    #[test]
+    fn an_import_is_shown_as_a_movie_or_an_episode_by_its_facet() {
+        assert_eq!(
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+                .map(|facet| imported_activity_kind(&facet)),
+            [
+                ActivityKind::MovieDownloaded,
+                ActivityKind::SeriesEpisodeImported,
+                ActivityKind::SeriesEpisodeImported,
+            ]
+        );
     }
 
     #[test]
@@ -2212,6 +2221,7 @@ mod tests {
         last_updated_at: i64,
     ) -> DownloadQueueItem {
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -2529,7 +2539,7 @@ mod tests {
             now + Duration::seconds(5),
             DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
                 session_id: run_id.to_string(),
-                status: "running".to_string(),
+                status: LibraryScanStatus::Running,
                 found_titles: 3,
                 title_match_completed: 2,
                 title_match_total_known: false,
@@ -2545,7 +2555,7 @@ mod tests {
             now + Duration::seconds(10),
             DomainEventPayload::LibraryScanCompleted(LibraryScanCompletedEventData {
                 session_id: run_id.to_string(),
-                status: "completed".to_string(),
+                status: LibraryScanStatus::Completed,
                 found_titles: 5,
                 title_match_completed: 5,
                 title_match_total_known: true,
@@ -2588,7 +2598,7 @@ mod tests {
             now,
             DomainEventPayload::LibraryScanCompleted(LibraryScanCompletedEventData {
                 session_id: "session-1".to_string(),
-                status: "completed".to_string(),
+                status: LibraryScanStatus::Completed,
                 found_titles: 3,
                 title_match_completed: 3,
                 title_match_total_known: true,

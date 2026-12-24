@@ -123,7 +123,7 @@ pub fn reconcile(
 
 /// Whether a worker holding `parked_jobs` parked jobs may be given jobs. It
 /// may not once it holds more than [`DISPATCH_PARKED_JOB_LIMIT`]; the
-/// refusal carries [`refusal::TOO_MANY_PARKED_JOBS`] with the count and the
+/// refusal carries [`refusal::WorkerReason::TooManyParkedJobs`] with the count and the
 /// limit as facts. A dispatcher asks this together with
 /// [`TranscodeWorkerView::takes_jobs`], which covers the worker's version and
 /// ffmpeg.
@@ -132,7 +132,7 @@ pub fn worker_accepts_dispatch(parked_jobs: usize) -> AppResult<()> {
         return Ok(());
     }
     Err(AppError::validation_refused_with_facts(
-        refusal::TOO_MANY_PARKED_JOBS,
+        refusal::WorkerReason::TooManyParkedJobs.code(),
         format!(
             "The transcode worker holds {parked_jobs} parked jobs; it is given no jobs while it holds more than {DISPATCH_PARKED_JOB_LIMIT}."
         ),
@@ -147,10 +147,10 @@ pub fn worker_accepts_dispatch(parked_jobs: usize) -> AppResult<()> {
 }
 
 /// The reason code [`worker_accepts_dispatch`] refuses with, if it does.
-pub fn dispatch_refusal_reason(parked_jobs: usize) -> Option<&'static str> {
+pub fn dispatch_refusal_reason(parked_jobs: usize) -> Option<refusal::WorkerReason> {
     match worker_accepts_dispatch(parked_jobs) {
         Ok(()) => None,
-        Err(error) => error.validation_reason(),
+        Err(error) => refusal::WorkerReason::of(&error),
     }
 }
 
@@ -173,7 +173,7 @@ fn bounded_text(text: &str, max: usize) -> String {
 
 fn not_parked(worker_id: &str, job_id: &str) -> AppError {
     AppError::not_found_reason(
-        refusal::PARKED_JOB_NOT_FOUND,
+        refusal::WorkerReason::ParkedJobNotFound.code(),
         format!("transcode worker {worker_id} holds no parked job {job_id}"),
     )
 }

@@ -18,6 +18,7 @@ import {
   ticketLapsed,
   titlePreview,
   PREVIEWS_UNAVAILABLE_KEYS,
+  PREVIEW_READ_INCOMPLETE,
   type PreviewsUnavailable,
 } from "@/lib/utils/optical-previews";
 
@@ -27,7 +28,7 @@ import {
  * was not read whole.
  */
 function previewFailureMessage(reasonCode: string | null, t: Translate) {
-  if (reasonCode === "OPTICAL_READ_INCOMPLETE") {
+  if (reasonCode === PREVIEW_READ_INCOMPLETE) {
     return t("optical.preview.readIncomplete");
   }
   return (

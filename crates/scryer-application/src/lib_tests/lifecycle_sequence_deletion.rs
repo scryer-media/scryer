@@ -526,6 +526,78 @@ async fn media_file_row_exists(app: &AppUseCase, file_id: &str) -> bool {
         .is_some()
 }
 
+/// A file no episode claims is the whole movie, but never proof of a show's
+/// files: a show's deletion manifest leaves it out.
+#[tokio::test]
+async fn a_file_without_an_episode_is_a_deletion_target_for_a_movie_only() {
+    for (facet, movie) in [
+        (MediaFacet::Movie, true),
+        (MediaFacet::Series, false),
+        (MediaFacet::Anime, false),
+    ] {
+        let fixture = title_fixture("Synthetic Unclaimed Harbor", facet.clone()).await;
+        let app = &fixture.execution.app;
+        let title = &fixture.title;
+        let path = fixture.root.join("Harbor/unclaimed.mkv");
+        let file_id = add_movie_file(app, &title.id, &path).await;
+
+        let targets: Vec<String> = app
+            .lifecycle_title_deletion_files_of(title, &scryer_domain::ProfileSlot::main())
+            .await
+            .expect("deletion manifest")
+            .into_iter()
+            .map(|file| file.id)
+            .collect();
+        let expected = if movie { vec![file_id] } else { vec![] };
+        assert_eq!(targets, expected, "{facet:?}");
+
+        let files = app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("title files");
+        for kind in [
+            scryer_domain::LifecycleRuleSubjectKind::Title,
+            scryer_domain::LifecycleRuleSubjectKind::Season,
+            scryer_domain::LifecycleRuleSubjectKind::Episode,
+        ] {
+            let subjects = app
+                .lifecycle_subjects_for_title(kind, title, &files)
+                .await
+                .expect("subjects");
+            let whole_title = kind == scryer_domain::LifecycleRuleSubjectKind::Title;
+            assert_eq!(
+                subjects.len(),
+                usize::from(whole_title),
+                "{facet:?} {kind:?}"
+            );
+            for subject in &subjects {
+                assert_eq!(subject.inventory.is_none(), movie, "{facet:?}");
+                assert_eq!(
+                    crate::lifecycle_rules::watch_recheck::recheck_entities(
+                        &title.facet,
+                        &title.id,
+                        subject,
+                    )
+                    .is_some(),
+                    movie,
+                    "{facet:?}"
+                );
+            }
+        }
+        let inventories = app
+            .lifecycle_load_title_episode_inventories(
+                std::slice::from_ref(title),
+                crate::lifecycle_rules::subjects::FilePresence::Skip,
+            )
+            .await;
+        assert_eq!(inventories.is_empty(), movie, "{facet:?}");
+        assert!(path.exists(), "reading a manifest deletes nothing");
+    }
+}
+
 #[tokio::test]
 async fn delete_files_removes_only_the_main_quality_profiles_movie_file() {
     let fixture = title_fixture("Synthetic Profile Harbor", MediaFacet::Movie).await;

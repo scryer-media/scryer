@@ -1718,7 +1718,7 @@ mod component_routing_tests {
             name: "Fixture".to_string(),
             provider_type: "fixture-subtitles".to_string(),
             config_json: "{\"api_key\":\"fixture-host-call-secret\"}".to_string(),
-            enabled_facets: Vec::new(),
+            enabled_facets: Default::default(),
             is_enabled: true,
             last_health_status: None,
             last_error: None,

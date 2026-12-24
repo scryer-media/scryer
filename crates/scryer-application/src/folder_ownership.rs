@@ -25,12 +25,14 @@ pub(crate) struct ScanFolderRoots {
 impl ScanFolderRoots {
     pub(crate) async fn load(app: &AppUseCase) -> AppResult<std::sync::Arc<Self>> {
         let libraries = app.services.catalog.libraries.list(None).await?;
-        // `all` is exactly what `AppUseCase::all_library_root_folders` reads,
+        // `all` is exactly what `AppUseCase::all_library_root_paths` reads,
         // so a check served from the snapshot matches a fresh read.
-        let all = crate::catalog_workflow::library_root_folders_from_libraries(&libraries, None)
-            .into_iter()
-            .map(|root| root.path)
-            .collect();
+        let mut all =
+            crate::catalog_workflow::library_root_folders_from_libraries(&libraries, None)
+                .into_iter()
+                .map(|root| root.path)
+                .collect::<Vec<_>>();
+        all.extend(app.unreadable_library_root_paths().await?);
         let by_library = libraries
             .into_iter()
             .map(|library| {
@@ -577,21 +579,21 @@ pub(crate) async fn folder_spans_a_library_root(
     let all_roots = if let Some(snapshot) = snapshot.as_ref() {
         &snapshot.all
     } else {
-        loaded = app
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
+        loaded = app.all_library_root_paths().await?;
         &loaded
     };
-    Ok(matches!(
+    Ok(folder_spans_one_of(folder_path, all_roots))
+}
+
+/// [`folder_spans_a_library_root`] against roots the caller already read.
+fn folder_spans_one_of(folder_path: &str, all_roots: &[String]) -> bool {
+    matches!(
         crate::title_folder_rules::title_folder_root_violation(folder_path, all_roots, all_roots),
         Some(
             crate::title_folder_rules::TitleFolderRootViolation::EqualsRoot
                 | crate::title_folder_rules::TitleFolderRootViolation::ContainsRoot
         )
-    ))
+    )
 }
 
 /// Whether `folder_path` lies outside every root of `title`'s own library.
@@ -806,7 +808,7 @@ pub(crate) async fn find_other_folder_owner(
     app: &AppUseCase,
     title: &Title,
     folder_path: &str,
-) -> AppResult<Option<Title>> {
+) -> AppResult<Option<crate::TitleDeletePreviewInfo>> {
     // Ownership is decided from the id and the folder path alone, and a scan or
     // pending-import pass asks this question once per folder it touches —
     // 11,988 times over a three-library scan of a 111k-file test library.
@@ -823,7 +825,7 @@ pub(crate) async fn find_other_folder_owner(
         .await?
         .into_iter()
         .find(|candidate| {
-            candidate.id != title.id
+            candidate.title_id != title.id
                 && non_empty_folder_path(candidate.folder_path.as_deref())
                     .is_some_and(|owned_path| folder_paths_match(owned_path, folder_path))
         }))
@@ -916,12 +918,7 @@ impl FolderOverlapKeys {
     async fn root_paths(app: &AppUseCase) -> AppResult<Vec<String>> {
         Ok(match ScanFolderRoots::current_all() {
             Some(roots) => roots,
-            None => app
-                .all_library_root_folders()
-                .await?
-                .into_iter()
-                .map(|root| root.path)
-                .collect(),
+            None => app.all_library_root_paths().await?,
         })
     }
 
@@ -1207,7 +1204,7 @@ pub(crate) async fn ensure_folder_move_available_to_title(
         };
         let owner = &scan.owners[index];
         let owned_path = owner.folder_path.as_deref().unwrap_or_default();
-        if !folder_spans_a_library_root(app, owned_path).await? {
+        if !folder_spans_one_of(owned_path, &scan.root_paths) {
             return Err(AppError::validation_refused(
                 crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE,
                 format!(
@@ -1365,7 +1362,7 @@ pub(crate) async fn ensure_folder_available_to_title(
             crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
             format!(
                 "folder {owned_path} is already owned by title {}",
-                owner.name
+                owner.title_name
             ),
         ));
     }

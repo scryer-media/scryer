@@ -32,9 +32,9 @@ pub(crate) const METADATA_TYPE_SERIES: &str = "series";
 /// missing from it. The library a title is matched into decides its facet, not
 /// the search it was found with.
 pub(crate) fn metadata_search_type(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => METADATA_TYPE_MOVIE,
-        MediaFacet::Series | MediaFacet::Anime => METADATA_TYPE_SERIES,
+    match crate::facet_definition(facet).metadata_entity {
+        crate::MetadataEntity::Movie => METADATA_TYPE_MOVIE,
+        crate::MetadataEntity::Series => METADATA_TYPE_SERIES,
     }
 }
 

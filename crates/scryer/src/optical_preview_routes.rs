@@ -216,11 +216,15 @@ pub(crate) async fn optical_preview_file_handler(
 /// A ticket that opens nothing here is refused as forbidden with its code;
 /// other refusals travel as a session's do.
 fn ticket_refused(error: AppError) -> Response {
-    use scryer_application::optical::refusal::{PREVIEW_TICKET_EXPIRED, PREVIEW_TICKET_INVALID};
+    use scryer_application::optical::refusal::OpticalReason;
     match error {
         AppError::ValidationRefused {
             message, reason, ..
-        } if matches!(reason, PREVIEW_TICKET_INVALID | PREVIEW_TICKET_EXPIRED) => {
+        } if matches!(
+            OpticalReason::parse(reason),
+            Some(OpticalReason::PreviewTicketInvalid | OpticalReason::PreviewTicketExpired)
+        ) =>
+        {
             refusal(StatusCode::FORBIDDEN, reason, message)
         }
         error => refused(error),
@@ -321,7 +325,7 @@ fn not_found() -> Response {
 fn preview_changed() -> Response {
     refusal(
         StatusCode::NOT_FOUND,
-        scryer_application::optical::refusal::PREVIEW_NOT_FOUND,
+        scryer_application::optical::refusal::OpticalReason::PreviewNotFound.code(),
         "the preview file is not the one Scryer made".into(),
     )
 }
@@ -407,7 +411,7 @@ mod tests {
             let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
             assert_eq!(
                 body["reason"],
-                scryer_application::optical::refusal::PREVIEW_NOT_FOUND
+                scryer_application::optical::refusal::OpticalReason::PreviewNotFound.code()
             );
         }
     }
@@ -579,7 +583,9 @@ mod tests {
             .await,
             (
                 StatusCode::FORBIDDEN,
-                scryer_application::optical::refusal::PREVIEW_TICKET_INVALID.to_owned()
+                scryer_application::optical::refusal::OpticalReason::PreviewTicketInvalid
+                    .code()
+                    .to_owned()
             )
         );
         for uri in [
@@ -624,8 +630,10 @@ mod tests {
         for uri in [picture, button, file] {
             let (status, reason) = send(Some(admin_token.clone()), uri).await;
             assert!(
-                reason == scryer_application::optical::refusal::IMPORT_NOT_FOUND
-                    || reason == scryer_application::optical::refusal::DISABLED,
+                reason
+                    == scryer_application::optical::refusal::OpticalReason::ImportNotFound.code()
+                    || reason
+                        == scryer_application::optical::refusal::OpticalReason::Disabled.code(),
                 "{uri}: {status} {reason}"
             );
         }

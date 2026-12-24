@@ -53,10 +53,7 @@ pub(crate) fn external_id_kind_fits_facet(
     if !external_id.source.trim().eq_ignore_ascii_case("tmdb") {
         return true;
     }
-    let wanted = match facet {
-        scryer_domain::MediaFacet::Movie => "movie",
-        scryer_domain::MediaFacet::Series | scryer_domain::MediaFacet::Anime => "series",
-    };
+    let wanted = crate::facet_definition(facet).metadata_entity.as_str();
     external_id
         .normalized_kind()
         .is_none_or(|kind| kind == wanted)

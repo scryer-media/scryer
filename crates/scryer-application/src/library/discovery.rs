@@ -386,7 +386,7 @@ impl DiscoveredBoundaryEvidence {
         ids: &[scryer_domain::ExternalId],
     ) -> AppResult<bool> {
         if self.path != path
-            || self.episodic != (*facet != MediaFacet::Movie)
+            || self.episodic != crate::facet_definition(facet).has_episodes
             || boundary_stamps(path, self.episodic).await.as_ref() != Some(&self.stamps)
         {
             return Ok(false);
@@ -468,14 +468,10 @@ impl TitleFolderBoundaryPolicy {
             .filter(|path| Self::key_contains_folder(root_key, path))
             .collect();
         let mut other_roots: Vec<_> = app
-            .services
-            .catalog
-            .libraries
-            .list(None)
+            .all_library_root_paths()
             .await?
             .into_iter()
-            .flat_map(|library| library.roots)
-            .map(|root| stored_path_to_path_buf(&root.path))
+            .map(|root| stored_path_to_path_buf(&root))
             .filter(|path| Self::key_contains_folder(root_key, path))
             .collect();
         other_roots.extend(
@@ -604,7 +600,7 @@ pub(crate) async fn episode_folder_patterns(
     app: &AppUseCase,
     facet: &MediaFacet,
 ) -> AppResult<Vec<regex::Regex>> {
-    if *facet == MediaFacet::Movie {
+    if !crate::facet_definition(facet).has_episodes {
         return Ok(Vec::new());
     }
     let season = crate::library::rename::normalize_season_folder_template_or_default(
@@ -1475,7 +1471,7 @@ async fn discover_title_folder_boundaries(
         .canonicalize(&root)
         .await
         .map_err(|error| AppError::Repository(error.words().to_string()))?;
-    let episodic = policy.facet != MediaFacet::Movie;
+    let episodic = crate::facet_definition(&policy.facet).has_episodes;
     let ownership_index = FolderOwnershipIndex::new(&policy);
     let mut root_frame =
         BoundaryFrame::open(root, 0, false, false, episodic, false, false, true, cancel).await?;
@@ -2187,7 +2183,7 @@ async fn verify_scan_boundary(
             "linked folder requires explicit ownership resolution before scanning",
         ));
     }
-    let episodic = *facet != MediaFacet::Movie;
+    let episodic = crate::facet_definition(facet).has_episodes;
     let cancel = tokio_util::sync::CancellationToken::new();
     timing.frames_opened += 1;
     let mut stack = vec![

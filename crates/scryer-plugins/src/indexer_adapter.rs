@@ -6,9 +6,10 @@ use scryer_application::{
     IndexerSearchIncompleteReason as HostIncompleteReason, IndexerSearchPlanCapability,
     IndexerSearchPlanRequest, IndexerSearchPlanSummary, IndexerSearchResponse, IndexerSearchResult,
     IndexerSearchStrategyEvent, IndexerSearchStrategyEventSink, IndexerSearchStrategyRequest,
-    IndexerStatsTracker, NullIndexerStatsTracker, PluginDynamicConfigFields, PluginFailureReason,
-    ResolvedDownloadArtifact, SearchMode, extract_magnet_info_hash, is_password_protection_marker,
-    is_valid_magnet_uri, normalize_release_password,
+    IndexerStatsTracker, MetadataEntity, NullIndexerStatsTracker, PluginDynamicConfigFields,
+    PluginFailureReason, ResolvedDownloadArtifact, SearchMode, extract_magnet_info_hash,
+    facet_definition_by_id, is_password_protection_marker, is_valid_magnet_uri,
+    normalize_release_password,
 };
 use scryer_domain::{IndexerConfig, ProxyConfig, TaggedAlias};
 use scryer_plugin_sdk::command::{
@@ -2131,6 +2132,10 @@ fn build_search_context(
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(|value| value.to_ascii_lowercase());
+    // `None` for the subject words a plugin request takes besides a facet.
+    let definition = normalized_facet.as_deref().and_then(facet_definition_by_id);
+    let is_movie =
+        definition.is_some_and(|definition| definition.metadata_entity == MetadataEntity::Movie);
 
     // A release year only describes a whole-title movie subject. A
     // season/episode-scoped search has no single release year, and a series
@@ -2141,19 +2146,22 @@ fn build_search_context(
         season.is_none()
             && episode.is_none()
             && absolute_episode.is_none()
-            && matches!(normalized_facet.as_deref(), None | Some("movie"))
+            && (normalized_facet.is_none() || is_movie)
     });
 
     let subject_kind = match normalized_facet.as_deref() {
-        Some("movie") => PluginSearchSubjectKind::Movie,
-        Some("anime") if episode.is_some() || absolute_episode.is_some() => {
+        _ if is_movie => PluginSearchSubjectKind::Movie,
+        _ if definition.is_some_and(|definition| definition.uses_absolute_numbering)
+            && (episode.is_some() || absolute_episode.is_some()) =>
+        {
             PluginSearchSubjectKind::AnimeEpisode
         }
         Some("special") => PluginSearchSubjectKind::Special,
         _ if episode.is_some() || absolute_episode.is_some() => PluginSearchSubjectKind::Episode,
         _ if season.is_some() => PluginSearchSubjectKind::Season,
         Some("collection") => PluginSearchSubjectKind::Collection,
-        Some("series") | Some("anime") | Some("title") => PluginSearchSubjectKind::Title,
+        Some("title") => PluginSearchSubjectKind::Title,
+        _ if definition.is_some() => PluginSearchSubjectKind::Title,
         _ => PluginSearchSubjectKind::Unknown,
     };
 
@@ -4881,6 +4889,122 @@ mod tests {
         assert_eq!(context.year, Some(2026));
         // The year is a qualifier, not evidence of an id search.
         assert_eq!(context.query_kind, PluginSearchQueryKind::Title);
+    }
+
+    #[test]
+    fn each_facet_keeps_its_search_subject() {
+        use PluginSearchSubjectKind as Subject;
+        // Facet, then the subject of a title, a season, an episode and an
+        // absolute episode, and whether a title carries its year.
+        for (facet, title, season, episode, absolute, year) in [
+            (
+                Some("movie"),
+                Subject::Movie,
+                Subject::Movie,
+                Subject::Movie,
+                Subject::Movie,
+                true,
+            ),
+            (
+                Some("series"),
+                Subject::Title,
+                Subject::Season,
+                Subject::Episode,
+                Subject::Episode,
+                false,
+            ),
+            (
+                Some("anime"),
+                Subject::Title,
+                Subject::Season,
+                Subject::AnimeEpisode,
+                Subject::AnimeEpisode,
+                false,
+            ),
+            (
+                Some(" Movie "),
+                Subject::Movie,
+                Subject::Movie,
+                Subject::Movie,
+                Subject::Movie,
+                true,
+            ),
+            (
+                Some("special"),
+                Subject::Special,
+                Subject::Special,
+                Subject::Special,
+                Subject::Special,
+                false,
+            ),
+            (
+                Some("collection"),
+                Subject::Collection,
+                Subject::Season,
+                Subject::Episode,
+                Subject::Episode,
+                false,
+            ),
+            (
+                Some("title"),
+                Subject::Title,
+                Subject::Season,
+                Subject::Episode,
+                Subject::Episode,
+                false,
+            ),
+            (
+                Some("other"),
+                Subject::Unknown,
+                Subject::Season,
+                Subject::Episode,
+                Subject::Episode,
+                false,
+            ),
+            (
+                None,
+                Subject::Unknown,
+                Subject::Season,
+                Subject::Episode,
+                Subject::Episode,
+                true,
+            ),
+        ] {
+            let context = |season, episode, absolute| {
+                build_search_context(
+                    "Example",
+                    &std::collections::HashMap::new(),
+                    facet,
+                    SearchMode::Auto,
+                    season,
+                    episode,
+                    absolute,
+                    Some(2013),
+                )
+            };
+            assert_eq!(context(None, None, None).subject_kind, title, "{facet:?}");
+            assert_eq!(
+                context(Some(1), None, None).subject_kind,
+                season,
+                "{facet:?}"
+            );
+            assert_eq!(
+                context(Some(1), Some(2), None).subject_kind,
+                episode,
+                "{facet:?}"
+            );
+            assert_eq!(
+                context(None, None, Some(14)).subject_kind,
+                absolute,
+                "{facet:?}"
+            );
+            assert_eq!(
+                context(None, None, None).year,
+                year.then_some(2013),
+                "{facet:?}"
+            );
+            assert_eq!(context(Some(1), Some(2), None).year, None, "{facet:?}");
+        }
     }
 
     #[test]

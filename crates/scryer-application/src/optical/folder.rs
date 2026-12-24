@@ -126,10 +126,13 @@ pub fn is_kept_read(scratch: &Path, path: &Path) -> bool {
 /// Make a fresh import folder with its `nav/` and `tree/`. The shared
 /// `optical` parent alone may already exist; it must be a directory, not a
 /// link, and the import's own folder must not exist yet.
-pub fn create_import_folder_blocking(scratch: &Path, id: &str) -> Result<PathBuf, &'static str> {
+pub fn create_import_folder_blocking(
+    scratch: &Path,
+    id: &str,
+) -> Result<PathBuf, refusal::OpticalReason> {
     let disk = Disk::process();
-    let failed = |_| refusal::READ_INCOMPLETE;
-    let folder = import_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
+    let failed = |_| refusal::OpticalReason::ReadIncomplete;
+    let folder = import_folder(scratch, id).ok_or(refusal::OpticalReason::ReadIncomplete)?;
     let root = optical_root(scratch);
     disk.create_dir_as_blocking(&root, Parents::Create, Access::OwnerOnly)
         .map_err(failed)?;
@@ -140,7 +143,7 @@ pub fn create_import_folder_blocking(scratch: &Path, id: &str) -> Result<PathBuf
             ..
         }
     ) {
-        return Err(refusal::READ_INCOMPLETE);
+        return Err(refusal::OpticalReason::ReadIncomplete);
     }
     disk.create_dir_as_blocking(&folder, Parents::MustExist, Access::OwnerOnly)
         .map_err(failed)?;
@@ -157,7 +160,7 @@ pub fn create_import_folder_blocking(scratch: &Path, id: &str) -> Result<PathBuf
 pub fn create_parents_blocking<'a>(
     base: &Path,
     paths: impl IntoIterator<Item = &'a str>,
-) -> Result<(), &'static str> {
+) -> Result<(), refusal::OpticalReason> {
     let disk = Disk::process();
     if !matches!(
         disk.uncached_blocking(base),
@@ -166,7 +169,7 @@ pub fn create_parents_blocking<'a>(
             ..
         }
     ) {
-        return Err(refusal::READ_INCOMPLETE);
+        return Err(refusal::OpticalReason::ReadIncomplete);
     }
     let parents: BTreeSet<&str> = paths
         .into_iter()
@@ -174,7 +177,7 @@ pub fn create_parents_blocking<'a>(
         .collect();
     for parent in parents {
         disk.create_dir_as_blocking(&base.join(parent), Parents::Create, Access::OwnerOnly)
-            .map_err(|_| refusal::READ_INCOMPLETE)?;
+            .map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
     }
     Ok(())
 }
@@ -185,18 +188,18 @@ pub fn store_navigation_blocking(
     scratch: &Path,
     id: &str,
     frame: &[u8],
-) -> Result<Listing, &'static str> {
-    let navigation =
-        scryer_transcode_link::navigation::decode(frame).map_err(|_| refusal::DISC_UNREADABLE)?;
+) -> Result<Listing, refusal::OpticalReason> {
+    let navigation = scryer_transcode_link::navigation::decode(frame)
+        .map_err(|_| refusal::OpticalReason::DiscUnreadable)?;
     if navigation
         .entries
         .iter()
         .any(|entry| !valid_disc_path(&entry.path))
     {
-        return Err(refusal::DISC_UNREADABLE);
+        return Err(refusal::OpticalReason::DiscUnreadable);
     }
     if !distinct_on_disk(navigation.entries.iter().map(|entry| entry.path.as_str())) {
-        return Err(refusal::DISC_UNREADABLE);
+        return Err(refusal::OpticalReason::DiscUnreadable);
     }
     let folder = create_import_folder_blocking(scratch, id)?;
     let nav = folder.join(NAV_FOLDER);
@@ -217,7 +220,7 @@ pub fn store_navigation_blocking(
             Replace::Never,
             Access::OwnerOnly,
         )
-        .map_err(|_| refusal::READ_INCOMPLETE)?;
+        .map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
     }
     let listing = Listing {
         files: navigation
@@ -231,31 +234,32 @@ pub fn store_navigation_blocking(
             })
             .collect(),
     };
-    let encoded = scryer_codec::json::to_vec(&listing).map_err(|_| refusal::READ_INCOMPLETE)?;
+    let encoded =
+        scryer_codec::json::to_vec(&listing).map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
     disk.write_durable_blocking(
         &nav.join(LISTING_FILE),
         &encoded,
         Replace::Never,
         Access::OwnerOnly,
     )
-    .map_err(|_| refusal::READ_INCOMPLETE)?;
+    .map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
     Ok(listing)
 }
 
 /// Read an import's navigation listing back.
-pub fn read_listing_blocking(scratch: &Path, id: &str) -> Result<Listing, &'static str> {
-    let folder = import_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
+pub fn read_listing_blocking(scratch: &Path, id: &str) -> Result<Listing, refusal::OpticalReason> {
+    let folder = import_folder(scratch, id).ok_or(refusal::OpticalReason::ReadIncomplete)?;
     let bytes = Disk::process()
         .read_blocking(&folder.join(NAV_FOLDER).join(LISTING_FILE))
-        .map_err(|_| refusal::READ_INCOMPLETE)?;
-    let listing: Listing =
-        scryer_codec::json::from_slice(&bytes).map_err(|_| refusal::READ_INCOMPLETE)?;
+        .map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
+    let listing: Listing = scryer_codec::json::from_slice(&bytes)
+        .map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
     if listing
         .files
         .iter()
         .any(|file| !valid_disc_path(&file.path))
     {
-        return Err(refusal::READ_INCOMPLETE);
+        return Err(refusal::OpticalReason::ReadIncomplete);
     }
     Ok(listing)
 }
@@ -267,8 +271,8 @@ pub fn copy_navigation_into_tree_blocking(
     scratch: &Path,
     id: &str,
     listing: &Listing,
-) -> Result<(), &'static str> {
-    let folder = import_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
+) -> Result<(), refusal::OpticalReason> {
+    let folder = import_folder(scratch, id).ok_or(refusal::OpticalReason::ReadIncomplete)?;
     let (nav, tree) = (folder.join(NAV_FOLDER), folder.join(TREE_FOLDER));
     let navigation: Vec<&ListedFile> = listing
         .files
@@ -276,21 +280,21 @@ pub fn copy_navigation_into_tree_blocking(
         .filter(|file| file.navigation)
         .collect();
     if navigation.iter().any(|file| !valid_disc_path(&file.path)) {
-        return Err(refusal::READ_INCOMPLETE);
+        return Err(refusal::OpticalReason::ReadIncomplete);
     }
     create_parents_blocking(&tree, navigation.iter().map(|file| file.path.as_str()))?;
     let disk = Disk::process();
     for file in navigation {
         let bytes = disk
             .read_blocking(&nav.join(&file.path))
-            .map_err(|_| refusal::READ_INCOMPLETE)?;
+            .map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
         disk.write_durable_blocking(
             &tree.join(&file.path),
             &bytes,
             Replace::Allowed,
             Access::OwnerOnly,
         )
-        .map_err(|_| refusal::READ_INCOMPLETE)?;
+        .map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
     }
     Ok(())
 }
@@ -304,8 +308,8 @@ pub fn copy_navigation_into_tree_blocking(
 pub(crate) fn move_all_or_none_blocking(
     moves: &[(PathBuf, PathBuf, u64)],
     resuming: bool,
-    after: impl FnOnce() -> Result<(), &'static str>,
-) -> Result<(), &'static str> {
+    after: impl FnOnce() -> Result<(), refusal::OpticalReason>,
+) -> Result<(), refusal::OpticalReason> {
     let mut moved = 0;
     let done = move_all_blocking(moves, resuming, &mut moved).and_then(|()| after());
     if done.is_err() {
@@ -328,7 +332,7 @@ fn move_all_blocking(
     moves: &[(PathBuf, PathBuf, u64)],
     resuming: bool,
     moved: &mut usize,
-) -> Result<(), &'static str> {
+) -> Result<(), refusal::OpticalReason> {
     let disk = Disk::process();
     for (from, to, length) in moves {
         if disk.move_replacing_blocking(from, to).is_err() {
@@ -343,7 +347,7 @@ fn move_all_blocking(
                     } if len == *length
                 );
             if !was_moved {
-                return Err(refusal::READ_INCOMPLETE);
+                return Err(refusal::OpticalReason::ReadIncomplete);
             }
         }
         *moved += 1;
@@ -351,7 +355,7 @@ fn move_all_blocking(
     let folders: BTreeSet<&Path> = moves.iter().filter_map(|(_, to, _)| to.parent()).collect();
     for folder in folders {
         disk.sync_dir_blocking(folder)
-            .map_err(|_| refusal::READ_INCOMPLETE)?;
+            .map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
     }
     Ok(())
 }
@@ -360,9 +364,12 @@ fn move_all_blocking(
 /// listing. One listing per folder the stream files are in; no file is
 /// opened or probed. Where the listing carries a length it must match;
 /// where it does not, the name alone answers.
-pub fn tree_holds_streams_blocking(scratch: &Path, id: &str) -> Result<bool, &'static str> {
+pub fn tree_holds_streams_blocking(
+    scratch: &Path,
+    id: &str,
+) -> Result<bool, refusal::OpticalReason> {
     let listing = read_listing_blocking(scratch, id)?;
-    let tree = tree_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
+    let tree = tree_folder(scratch, id).ok_or(refusal::OpticalReason::ReadIncomplete)?;
     let mut by_folder: std::collections::BTreeMap<PathBuf, Vec<(&str, u64)>> =
         std::collections::BTreeMap::new();
     for file in listing.streams() {
@@ -446,11 +453,14 @@ pub fn import_folder_ids_blocking(scratch: &Path) -> Vec<String> {
 
 /// Remove an import's folder and everything in it, naming that folder.
 /// A folder already gone is not a failure.
-pub fn remove_import_folder_blocking(scratch: &Path, id: &str) -> Result<Removal, &'static str> {
-    let folder = import_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
+pub fn remove_import_folder_blocking(
+    scratch: &Path,
+    id: &str,
+) -> Result<Removal, refusal::OpticalReason> {
+    let folder = import_folder(scratch, id).ok_or(refusal::OpticalReason::ReadIncomplete)?;
     Disk::process()
         .remove_blocking(&folder, Remove::Tree)
-        .map_err(|_| refusal::READ_INCOMPLETE)
+        .map_err(|_| refusal::OpticalReason::ReadIncomplete)
 }
 
 #[cfg(test)]

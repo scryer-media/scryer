@@ -4121,3 +4121,65 @@ async fn an_approver_audio_override_is_validated_before_the_title_is_created() {
         "a refused override creates no title"
     );
 }
+
+#[test]
+fn only_a_title_without_episodes_refuses_the_advanced_monitor_type() {
+    use crate::media_requests::normalize_requested_monitor_type;
+
+    let accepted = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+        .map(|facet| normalize_requested_monitor_type(&facet, Some("Advanced".to_string())).ok());
+    assert_eq!(
+        accepted,
+        [
+            None,
+            Some(Some("advanced".to_string())),
+            Some(Some("advanced".to_string()))
+        ]
+    );
+}
+
+/// An approved request for a movie asked for its one file. For a title with
+/// episodes it says nothing until the affected episodes are known.
+#[tokio::test]
+async fn a_reporter_s_request_covers_a_movie_and_needs_episodes_for_the_rest() {
+    use scryer_rules::request::Observation;
+
+    for (facet, covered) in [
+        (MediaFacet::Movie, true),
+        (MediaFacet::Series, false),
+        (MediaFacet::Anime, false),
+    ] {
+        let harness = bootstrap_media_request_app();
+        let mut title = make_due_hydration_title("title-reported", facet.clone(), 9070);
+        title.library_id = scryer_domain::default_library_id_for_facet(&facet);
+        let mut input = media_request_input(title.library_id.clone(), 9070);
+        input.facet = facet.clone();
+        harness
+            .app
+            .submit_media_request(&harness.user, input)
+            .await
+            .expect("submit request");
+        {
+            let mut requests = harness.media_requests.requests.lock().await;
+            requests[0].status = MediaRequestStatus::Approved;
+            requests[0].created_title_id = Some(title.id.clone());
+        }
+
+        let answer = crate::media_issues::reporter_requested_affected_media(
+            &harness.app,
+            &harness.user,
+            &title,
+            &[],
+            &[],
+        )
+        .await;
+        match answer {
+            Observation::Known { value, .. } => assert!(value && covered, "{facet:?}"),
+            Observation::Unknown { reason } => {
+                assert!(!covered, "{facet:?}");
+                assert_eq!(reason, "affected_media_scope_missing", "{facet:?}");
+            }
+            other => panic!("{facet:?}: {other:?}"),
+        }
+    }
+}

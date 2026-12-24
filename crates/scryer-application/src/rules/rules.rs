@@ -1,6 +1,6 @@
 use super::*;
 use crate::rules::builder_model::{BuilderFamily, BuilderModelChange};
-use scryer_domain::RuleSet;
+use scryer_domain::{RuleSet, StoredFacets};
 use scryer_rules::validation::{
     ValidationResult, retired_release_input_fields, validate_user_rule,
 };
@@ -103,13 +103,14 @@ fn prepared_rule_set(draft: NewRuleSet) -> AppResult<RuleSet> {
         exclusive_group: None,
         disabled_reason_code: None,
         disabled_reason: None,
-        applied_facets: draft.applied_facets,
+        applied_facets: draft.applied_facets.into_iter().collect(),
         created_at: now,
         updated_at: now,
         is_managed: false,
         managed_key: None,
         managed_tag_filter: None,
-        facet_scope: Vec::new(),
+        facet_scope: StoredFacets::default(),
+        unreadable: scryer_domain::UnreadableRuleParts::default(),
     })
 }
 
@@ -361,13 +362,14 @@ impl AppUseCase {
             exclusive_group: None,
             disabled_reason_code: None,
             disabled_reason: None,
-            applied_facets,
+            applied_facets: applied_facets.into_iter().collect(),
             created_at: now,
             updated_at: now,
             is_managed: false,
             managed_key: None,
             managed_tag_filter: None,
-            facet_scope: Vec::new(),
+            facet_scope: StoredFacets::default(),
+            unreadable: scryer_domain::UnreadableRuleParts::default(),
         };
 
         match builder_model.as_deref() {
@@ -514,6 +516,10 @@ impl AppUseCase {
         }
 
         let previous_source = rule_set.rego_source.clone();
+        // Edits apply to the status the row holds, not to the one shown while
+        // part of the row cannot be read.
+        let was_unreadable = rule_set.unreadable_part().is_some();
+        rule_set.restore_stored_status();
         let mut repaired_retired_source = false;
         if let Some(new_source) = &rego_source {
             // Rewrite the package declaration to match the existing rule ID.
@@ -529,7 +535,7 @@ impl AppUseCase {
                 rule_set.enabled = false;
                 rule_set.disabled_reason = Some(RETIRED_GUIDE_FACTS_REASON.to_string());
                 rule_set.disabled_reason_code =
-                    Some(crate::error_reasons::rules::INPUT_RETIRED.to_string());
+                    Some(scryer_domain::RuleDisabledReason::InputRetired);
             } else {
                 let validation = validate_user_rule(&rewritten, &rule_set.id).map_err(|e| {
                     AppError::validation_refused(
@@ -555,7 +561,9 @@ impl AppUseCase {
             rule_set.description = d;
         }
         if let Some(f) = applied_facets {
-            rule_set.applied_facets = f;
+            rule_set.applied_facets = rule_set
+                .applied_facets
+                .updated_with(f.into_iter().collect());
         }
         if let Some(p) = priority {
             rule_set.priority = p;
@@ -564,6 +572,12 @@ impl AppUseCase {
             rule_set.disabled_reason = None;
             rule_set.disabled_reason_code = None;
         }
+        // The rule was shown off, so an edit that makes it readable leaves it
+        // off until it is turned on.
+        if was_unreadable && rule_set.unreadable_part().is_none() {
+            rule_set.enabled = false;
+        }
+        rule_set.settle();
         rule_set.updated_at = Utc::now();
         // A managed rule never reaches here with a builder change: editing
         // one is refused above as an authored-field edit, and so is a source
@@ -696,6 +710,10 @@ impl AppUseCase {
             ));
         }
 
+        if enabled {
+            crate::rule_refusal::require_readable(&rule_set)?;
+        }
+
         if enabled
             && !rule_set.enabled
             && !retired_release_input_fields(&rule_set.rego_source)
@@ -713,11 +731,13 @@ impl AppUseCase {
             ));
         }
 
+        rule_set.restore_stored_status();
         rule_set.enabled = enabled;
         if enabled {
             rule_set.disabled_reason = None;
             rule_set.disabled_reason_code = None;
         }
+        rule_set.settle();
         rule_set.updated_at = Utc::now();
         let engine = self.prospective_engine(&[rule_set.clone()], &[]).await?;
 
@@ -875,7 +895,7 @@ impl AppUseCase {
                     &format!("Migrated: Prefer Multi-Audio ({})", profile.name),
                     "Auto-migrated from the deprecated multi-audio preference toggle.",
                     &generate_profile_prefer_multi_audio_rego(&profile.id),
-                    Vec::new(),
+                    None,
                 )
                 .await?;
             }
@@ -889,7 +909,7 @@ impl AppUseCase {
                         &format!("Migrated: Disable Atmos Persona Bias ({})", profile.name),
                         "Auto-migrated from the deprecated Atmos preference toggle.",
                         &generate_profile_cancel_atmos_rego(&profile.id, 150, 30),
-                        Vec::new(),
+                        None,
                     )
                     .await?;
                 }
@@ -902,7 +922,7 @@ impl AppUseCase {
                     &format!("Migrated: Prefer Atmos ({})", profile.name),
                     "Auto-migrated from the deprecated Atmos preference toggle.",
                     &generate_profile_prefer_atmos_rego(&profile.id, bonus, penalty),
-                    Vec::new(),
+                    None,
                 )
                 .await?;
             }
@@ -926,7 +946,7 @@ impl AppUseCase {
                 &format!("Migrated: {}", rule_set.name),
                 "Auto-migrated from the deprecated managed convenience rule.",
                 &generate_prefer_multi_audio_rego(&marker),
-                rule_set.applied_facets.clone(),
+                Some(rule_set),
             )
             .await?;
         }
@@ -958,7 +978,7 @@ impl AppUseCase {
         name: &str,
         description_prefix: &str,
         rego_source: &str,
-        applied_facets: Vec<MediaFacet>,
+        replaced: Option<&RuleSet>,
     ) -> AppResult<()> {
         if existing_rules.iter().any(|rule| {
             rule.description.contains(migration_key) || rule.rego_source.contains(migration_key)
@@ -969,7 +989,7 @@ impl AppUseCase {
         let now = Utc::now();
         let id = Id::new_rego_safe().0;
         let rewritten = scryer_rules::rewrite_package_declaration(rego_source, &id);
-        let rule_set = RuleSet {
+        let mut rule_set = RuleSet {
             id,
             name: name.to_string(),
             description: format!("{description_prefix} [scryer-migration:{migration_key}]"),
@@ -980,14 +1000,16 @@ impl AppUseCase {
             exclusive_group: None,
             disabled_reason_code: None,
             disabled_reason: None,
-            applied_facets,
+            applied_facets: replaced.map_or_default(|rule| rule.applied_facets.clone()),
             created_at: now,
             updated_at: now,
             is_managed: false,
             managed_key: None,
             managed_tag_filter: None,
-            facet_scope: Vec::new(),
+            facet_scope: StoredFacets::default(),
+            unreadable: scryer_domain::UnreadableRuleParts::default(),
         };
+        rule_set.settle();
         self.services
             .customization
             .rule_sets
@@ -1278,13 +1300,14 @@ pub(crate) mod tests {
             exclusive_group: exclusive_group.map(str::to_string),
             disabled_reason_code: None,
             disabled_reason: None,
-            applied_facets: vec![MediaFacet::Movie],
+            applied_facets: [MediaFacet::Movie].into_iter().collect(),
             created_at: now,
             updated_at: now,
             is_managed: false,
             managed_key: None,
             managed_tag_filter: None,
-            facet_scope: Vec::new(),
+            facet_scope: Default::default(),
+            unreadable: Default::default(),
         }
     }
 
@@ -1773,13 +1796,14 @@ pub(crate) mod tests {
             exclusive_group: None,
             disabled_reason_code: None,
             disabled_reason: None,
-            applied_facets: vec![MediaFacet::Anime],
+            applied_facets: [MediaFacet::Anime].into_iter().collect(),
             created_at: now,
             updated_at: now,
             is_managed: true,
             managed_key: Some(managed_key.to_string()),
             managed_tag_filter: None,
-            facet_scope: Vec::new(),
+            facet_scope: Default::default(),
+            unreadable: Default::default(),
         }
     }
 
@@ -2078,6 +2102,34 @@ pub(crate) mod tests {
                 "legacy-convenience-prefer-dual-audio:convenience:prefer-dual-audio:anime"
             )
         );
+    }
+
+    #[tokio::test]
+    async fn migration_keeps_a_rule_with_unreadable_facets_disabled() {
+        let mut legacy = legacy_managed_rule(
+            "legacy-rule",
+            "convenience:prefer-dual-audio:anime",
+            "Prefer Dual Audio (Anime)",
+            "package ignored",
+        );
+        legacy.applied_facets = StoredFacets::read(["unknown"]);
+        legacy.settle();
+        let app = build_test_app(vec![], vec![legacy]);
+
+        app.migrate_legacy_persona_preferences().await.unwrap();
+
+        let rules = app
+            .services
+            .customization
+            .rule_sets
+            .list_rule_sets()
+            .await
+            .unwrap();
+        assert_eq!(rules.len(), 1);
+        assert!(!rules[0].is_managed);
+        assert!(!rules[0].enabled);
+        assert!(rules[0].facets_unreadable());
+        assert_eq!(rules[0].applied_facets, StoredFacets::read(["unknown"]));
     }
 
     #[test]

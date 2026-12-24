@@ -100,13 +100,18 @@ pub fn indexer_category_contradicts_facet(
     family: IndexerCategoryFamily,
     facet: &MediaFacet,
 ) -> bool {
-    match (family, facet) {
-        (IndexerCategoryFamily::Anime, MediaFacet::Series) => true,
-        (IndexerCategoryFamily::Anime, MediaFacet::Anime | MediaFacet::Movie) => false,
-        (IndexerCategoryFamily::Movies, MediaFacet::Series | MediaFacet::Anime) => true,
-        (IndexerCategoryFamily::Movies, MediaFacet::Movie) => false,
-        (IndexerCategoryFamily::Tv, MediaFacet::Movie) => true,
-        (IndexerCategoryFamily::Tv, MediaFacet::Series | MediaFacet::Anime) => false,
+    use IndexerCategoryFamily::{Anime, Movies, Tv};
+
+    match (
+        family,
+        crate::facet_definition(facet).indexer_category_family,
+    ) {
+        (Anime, Tv) => true,
+        (Anime, Anime | Movies) => false,
+        (Movies, Tv | Anime) => true,
+        (Movies, Movies) => false,
+        (Tv, Movies) => true,
+        (Tv, Tv | Anime) => false,
     }
 }
 
@@ -290,6 +295,22 @@ fn local_name_lowercase(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_category_family_is_weighed_against_every_facet() {
+        for (family, contradicts) in [
+            (IndexerCategoryFamily::Anime, [false, true, false]),
+            (IndexerCategoryFamily::Movies, [false, true, true]),
+            (IndexerCategoryFamily::Tv, [true, false, false]),
+        ] {
+            assert_eq!(
+                [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+                    .map(|facet| indexer_category_contradicts_facet(family, &facet)),
+                contradicts,
+                "{family:?}"
+            );
+        }
+    }
 
     #[test]
     fn indexer_category_family_maps_names_and_ids() {

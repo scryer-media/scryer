@@ -2216,3 +2216,29 @@ async fn a_merge_keeps_the_release_of_a_row_whose_content_the_destination_holds(
     );
     assert_eq!(outcome.rows_affected.get("blocklist:collapsed"), None);
 }
+
+/// Two episodes stored under types this version does not know are not known to
+/// be the same slot, so a file on one is never carried onto the other.
+#[tokio::test]
+async fn a_file_on_an_episode_of_an_unknown_type_blocks_the_merge() {
+    let (store, datastore) = test_store().await;
+    seed_two_season_series(&datastore).await;
+    assert!(!plan_for(&store).await.is_blocked());
+
+    run(
+        &datastore,
+        "UPDATE episodes SET episode_type = 'chapter' WHERE id IN ('s-e1', 'd-e1')",
+        vec![],
+    )
+    .await;
+
+    let plan = plan_for(&store).await;
+    assert!(
+        plan.blocked()
+            .iter()
+            .any(|record| record.source_id == "s-e1"
+                && record.reason == MergeBlockReason::UnidentifiableEpisode),
+        "blocked: {:?}",
+        plan.blocked()
+    );
+}

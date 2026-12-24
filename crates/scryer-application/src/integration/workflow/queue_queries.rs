@@ -41,20 +41,6 @@ pub(crate) enum ManualImportSourceResolution {
         message: String,
     },
 }
-fn is_post_processing_reason(reason: Option<&str>) -> bool {
-    let Some(reason) = reason else {
-        return false;
-    };
-    let normalized = reason.trim().to_ascii_uppercase();
-    normalized.contains("PP_QUEUED")
-        || normalized.contains("POSTPROCESSING")
-        || normalized.contains("UNPACKING")
-        || normalized.contains("REPAIRING")
-        || normalized.contains("VERIFYING")
-        || normalized.contains("RENAMING")
-        || normalized.contains("MOVING")
-        || normalized.contains("EXECUTING_SCRIPT")
-}
 fn normalize_routing_categories(categories: Vec<String>) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut normalized = Vec::new();
@@ -464,7 +450,11 @@ fn apply_import_record_to_queue_item(item: &mut DownloadQueueItem, record: &Impo
     if let Some(error_message) = error_message {
         item.attention_reason = Some(error_message);
         item.attention_reason_code = overlay.reason_code.or_else(|| {
-            error_code.map(|code| format!("IMPORT_{}", code.as_str().to_ascii_uppercase()))
+            crate::import::attention_code::import_result_attention_code(
+                error_code,
+                overlay.skip_reason.as_ref(),
+            )
+            .map(|code| code.as_str().to_string())
         });
         item.attention_declared_extent = overlay.declared_extent;
     }
@@ -1244,14 +1234,15 @@ impl AppUseCase {
     }
 }
 fn password_retry_recovery_queue_item(submission: DownloadSubmission) -> DownloadQueueItem {
-    DownloadQueueItem { client_job_protocol: None, downloaded_bytes: None,
+    let facet = submission.recorded_facet().to_stored();
+    DownloadQueueItem { post_processing_stage: None, client_job_protocol: None, downloaded_bytes: None,
         supports_pause: true,
         supports_resume: true,
         id: submission.download_id.to_string(),
         title_id: Some(submission.title_id.clone()),
         episode_id: None,
         title_name: submission.source_title.unwrap_or(submission.title_id),
-        facet: Some(submission.facet),
+        facet,
         category: None,
         client_id: submission.download_client_id.unwrap_or_default(),
         client_name: String::new(),
@@ -2347,6 +2338,7 @@ fn merge_download_queue_item(existing: &mut DownloadQueueItem, incoming: Downloa
         existing.attention_reason = incoming.attention_reason.clone();
         existing.attention_reason_code = incoming.attention_reason_code.clone();
         existing.attention_declared_extent = incoming.attention_declared_extent;
+        existing.post_processing_stage = incoming.post_processing_stage;
     }
     if incoming.import_status.is_some() {
         existing.import_status = incoming.import_status;
@@ -2398,7 +2390,7 @@ mod queue_query_unit_tests {
     use crate::{DownloadSubmission, DownloadSubmissionPurpose, SubmissionScope};
 
     fn queue_item() -> DownloadQueueItem {
-        DownloadQueueItem { client_job_protocol: None, downloaded_bytes: None,
+        DownloadQueueItem { post_processing_stage: None, client_job_protocol: None, downloaded_bytes: None,
             supports_pause: true,
             supports_resume: true,
             id: "item-1".to_string(),

@@ -13,30 +13,11 @@ export function importTitleHref(
   });
 }
 
-/**
- * Reads the disk-space refusal out of a row's text. The server sends this one
- * without a code of its own, so rows without any code are told apart by the
- * exact sentence, never by a generic mention of space.
- */
-function textNamesDiskSpaceRefusal(
-  item: Pick<DownloadQueueItem, "importErrorMessage" | "trackedStatusMessages">,
-): boolean {
-  const format =
-    /\binsufficient disk space: \d+\.\d GB available, need \d+\.\d GB\b/;
-  return [item.importErrorMessage, ...item.trackedStatusMessages].some(
-    (message) => typeof message === "string" && format.test(message),
-  );
-}
-
 /** Whether a held import is waiting for room on its destination. */
 export function isWaitingForDiskSpace(
   item: Pick<
     DownloadQueueItem,
-    | "displayState"
-    | "importErrorCode"
-    | "importErrorMessage"
-    | "trackedStatusMessages"
-    | "attentionReasonCode"
+    "displayState" | "importErrorCode" | "attentionReasonCode"
   >,
 ): boolean {
   if (
@@ -47,8 +28,7 @@ export function isWaitingForDiskSpace(
     return false;
   if (item.importErrorCode === "DISK_FULL") return true;
   if (item.importErrorCode && item.importErrorCode !== "UNKNOWN") return false;
-  if (item.attentionReasonCode === "IMPORT_DISK_FULL") return true;
-  return textNamesDiskSpaceRefusal(item);
+  return item.attentionReasonCode === "IMPORT_DISK_FULL";
 }
 
 export function diskSpaceReason(

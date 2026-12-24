@@ -119,7 +119,8 @@ pub fn resolve_menu_target(
     let Some(number) = target.number else {
         return ResolvedMenuTarget::Unresolved;
     };
-    let dvd = disc.disc.disc_type == "dvd";
+    let dvd =
+        crate::media::discs::disc_type(disc.disc) == Some(scryer_domain::OpticalDiscType::Dvd);
     let titles = |ids: Vec<String>, chapter: Option<u32>| match ids.as_slice() {
         [] => ResolvedMenuTarget::Unresolved,
         // One title made of others' segments plays them all.

@@ -257,14 +257,14 @@ impl AppUseCase {
         let mut series_title_targets = Vec::new();
 
         for title in titles {
-            match title.facet {
-                MediaFacet::Movie => {
+            match crate::facet_definition(&title.facet).metadata_entity {
+                crate::MetadataEntity::Movie => {
                     if let Some(movie_ref) = crate::catalog_workflow::movie_title_ref(title) {
                         summary.titles_linked += 1;
                         movie_targets.push((title, movie_ref));
                     }
                 }
-                MediaFacet::Series | MediaFacet::Anime => {
+                crate::MetadataEntity::Series => {
                     // Every series, TVDB-backed or TMDB-primary, is answered
                     // by SMG's title surface by title id; a TVDB-backed title
                     // with no SMG id yet is resolved by its TVDB ref.

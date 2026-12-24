@@ -389,10 +389,22 @@ pub(crate) fn eligible_missing_series_pack_episode_count(
     episodes: &[Episode],
     owned_episode_ids: &std::collections::HashSet<String>,
 ) -> usize {
-    eligible_series_pack_episode_ids(episodes, &[])
-        .into_iter()
-        .filter(|episode_id| !owned_episode_ids.contains(episode_id))
-        .count()
+    let now = chrono::Utc::now();
+    let missing = episodes
+        .iter()
+        .filter(|episode| is_eligible_series_pack_episode(episode, &now))
+        .filter(|episode| !owned_episode_ids.contains(&episode.id))
+        .collect::<Vec<_>>();
+    // An episode of an unknown type counts beside the others, but is never on
+    // its own a reason to search.
+    if missing
+        .iter()
+        .any(|episode| episode.episode_type.is_known())
+    {
+        missing.len()
+    } else {
+        0
+    }
 }
 
 /// Eligible episodes occupied by a live submission. The queued predicate is
@@ -516,7 +528,7 @@ fn eligible_series_pack_collection_ids_for_seasons(
 }
 
 fn is_eligible_series_pack_episode(episode: &Episode, now: &chrono::DateTime<chrono::Utc>) -> bool {
-    episode.episode_type == scryer_domain::EpisodeType::Standard
+    episode.episode_type.takes_regular_place()
         && episode.monitored
         && !crate::acquisition_policy::episode_is_unaired(episode.air_date.as_deref(), now)
 }
@@ -1600,6 +1612,43 @@ mod tests {
         assert_eq!(
             eligible_missing_series_pack_episode_count(&episodes, &primary_episode_ids),
             1
+        );
+    }
+
+    /// An episode of an unknown type leaves the missing count and share of the
+    /// others as they are with a standard one there, and is no reason to
+    /// search by itself.
+    #[test]
+    fn an_unknown_episode_type_does_not_move_the_series_pack_threshold() {
+        let owned = |ids: &[&str]| {
+            ids.iter()
+                .map(|id| (*id).to_string())
+                .collect::<std::collections::HashSet<_>>()
+        };
+        let standard = (1..=4)
+            .map(|number| episode(&format!("ep-{number}"), "1", &number.to_string(), None))
+            .collect::<Vec<_>>();
+        let mut untyped = standard.clone();
+        untyped[3].episode_type = EpisodeType::Unknown;
+        for owned_ids in [
+            owned(&[]),
+            owned(&["ep-1", "ep-2"]),
+            owned(&["ep-1", "ep-4"]),
+        ] {
+            assert_eq!(
+                eligible_missing_series_pack_episode_count(&untyped, &owned_ids),
+                eligible_missing_series_pack_episode_count(&standard, &owned_ids),
+            );
+            for percent in [24, 49, 50, 74] {
+                assert_eq!(
+                    title_series_pack_missing_ratio_qualifies(&untyped, &owned_ids, percent),
+                    title_series_pack_missing_ratio_qualifies(&standard, &owned_ids, percent),
+                );
+            }
+        }
+        assert_eq!(
+            eligible_missing_series_pack_episode_count(&untyped, &owned(&["ep-1", "ep-2", "ep-3"])),
+            0
         );
     }
 

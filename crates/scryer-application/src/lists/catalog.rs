@@ -71,21 +71,14 @@ pub fn facet_of(kind: ListMediaKind) -> MediaFacet {
 }
 
 pub fn list_kind_of(kind: &MediaFacet) -> ListMediaKind {
-    match kind {
-        MediaFacet::Movie => ListMediaKind::Movie,
-        MediaFacet::Series => ListMediaKind::Series,
-        MediaFacet::Anime => ListMediaKind::Anime,
-    }
+    crate::facet_definition(kind).list_media_kind
 }
 
 fn gateway_kinds(kinds: &[String]) -> Vec<ListMediaKind> {
     let mut out = Vec::new();
     for kind in kinds {
-        let kind = match kind.trim().to_ascii_lowercase().as_str() {
-            "movie" => ListMediaKind::Movie,
-            "series" | "tv" | "show" => ListMediaKind::Series,
-            "anime" => ListMediaKind::Anime,
-            _ => continue,
+        let Some(kind) = super::gateway::list_kind(kind) else {
+            continue;
         };
         if !out.contains(&kind) {
             out.push(kind);

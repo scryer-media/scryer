@@ -445,6 +445,21 @@ impl DownloadSubmissionGuardTable {
         self.acquire_key(title_id.to_string()).await
     }
 
+    /// Test seam: rewrite the facet every accepted claim was submitted under.
+    #[cfg(test)]
+    pub(crate) fn set_accepted_facets_for_tests(&self, facet: &str) {
+        for claim in self
+            .uncertain_titles
+            .lock()
+            .expect("uncertain claims lock")
+            .values_mut()
+        {
+            if let UncertainDownloadSubmissionClaim::Accepted { submission, .. } = claim {
+                submission.facet = facet.to_string();
+            }
+        }
+    }
+
     /// Test seam: how many callers hold or are parked on a title's submission
     /// lock, so a test can tell when a second submission reached contention.
     #[cfg(test)]

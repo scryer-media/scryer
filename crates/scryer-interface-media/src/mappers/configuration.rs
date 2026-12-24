@@ -1137,8 +1137,9 @@ pub fn from_subtitle_provider_config(
         stored_secret_keys,
         enabled_facets: config
             .enabled_facets
-            .iter()
-            .filter_map(|facet| MediaFacetValue::parse(facet))
+            .known()
+            .cloned()
+            .map(MediaFacetValue::from_domain)
             .collect(),
         is_enabled: config.is_enabled,
         last_health_status: config.last_health_status,

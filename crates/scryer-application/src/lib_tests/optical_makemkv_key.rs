@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::optical::makemkv_key::{MakeMkvKeyOffer, SETTING, reader_registration};
-use crate::optical::refusal::Refusal;
+use crate::optical::refusal::OpticalReason;
 use crate::optical::settings::OpticalSettings;
 use crate::settings::keys::SETTINGS_SCOPE_SYSTEM;
 use scryer_domain::OpticalReaderRegistration;
@@ -161,7 +161,7 @@ async fn what_cannot_be_a_key_is_refused_and_not_repeated() {
             .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(Refusal::MakemkvKeyInvalid.code()),
+            Some(OpticalReason::MakemkvKeyInvalid.code()),
             "{bad:?}"
         );
         if !bad.trim().is_empty() {

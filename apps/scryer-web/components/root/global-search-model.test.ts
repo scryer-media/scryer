@@ -1031,3 +1031,21 @@ test("a hidden facet gets no remote results and no remote section", () => {
     ["MOVIE", "SERIES"],
   );
 });
+
+test("a title whose facet is unknown is filed under no catalog section", () => {
+  const known = libraryTitle("t-series", "Sample Show", "SERIES", "series");
+  const unknown = {
+    ...libraryTitle("t-other", "Sample Show", "SERIES", "other", {
+      tvdbId: "424536",
+    }),
+    facet: "MUSIC",
+  } as unknown as typeof known;
+  const sections = buildCatalogSearchSections([known, unknown], "sample");
+  assert.deepEqual(
+    Object.values(sections)
+      .flat()
+      .map((title) => title.id),
+    ["t-series"],
+  );
+  assert.equal(catalogTitleIdentityKey(unknown), "MUSIC|tvdb:424536");
+});

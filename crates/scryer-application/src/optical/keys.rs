@@ -67,7 +67,10 @@ fn key_path(dir: &Path, id: &str) -> PathBuf {
 }
 
 fn not_found() -> AppError {
-    AppError::not_found_reason(refusal::KEY_FILE_NOT_FOUND, "That key file is not kept.")
+    AppError::not_found_reason(
+        refusal::OpticalReason::KeyFileNotFound.code(),
+        "That key file is not kept.",
+    )
 }
 
 fn announced(file: &OpticalKeyFile) -> KeyFile {
@@ -99,18 +102,21 @@ fn kept_error(error: scryer_disk::DiskError) -> AppError {
 
 fn too_large() -> AppError {
     AppError::validation_refused(
-        refusal::KEY_FILE_TOO_LARGE,
+        refusal::OpticalReason::KeyFileTooLarge.code(),
         "A key file may be at most 256 MiB.",
     )
 }
 
 fn empty() -> AppError {
-    AppError::validation_refused(refusal::KEY_FILE_EMPTY, "The key file is empty.")
+    AppError::validation_refused(
+        refusal::OpticalReason::KeyFileEmpty.code(),
+        "The key file is empty.",
+    )
 }
 
 fn busy() -> AppError {
     AppError::temporary_unavailable_reason(
-        refusal::KEY_FILE_UPLOAD_BUSY,
+        refusal::OpticalReason::KeyFileUploadBusy.code(),
         "Another key file is being uploaded. Try again once it has finished.",
         Some(std::time::Duration::from_secs(2)),
     )
@@ -118,7 +124,7 @@ fn busy() -> AppError {
 
 fn limit() -> AppError {
     AppError::validation_refused(
-        refusal::KEY_FILE_LIMIT,
+        refusal::OpticalReason::KeyFileLimit.code(),
         "Scryer keeps at most 16 key files. Remove one first.",
     )
 }
@@ -532,7 +538,7 @@ impl AppUseCase {
             .await?;
         if !valid_key_file_name(name) {
             return Err(AppError::validation_refused(
-                refusal::KEY_FILE_NAME_INVALID,
+                refusal::OpticalReason::KeyFileNameInvalid.code(),
                 "Name the key file with a plain file name.",
             ));
         }
@@ -969,7 +975,10 @@ mod tests {
         )
         .err()
         .expect("past the cap is refused");
-        assert_eq!(reason(&error), Some(refusal::KEY_FILE_TOO_LARGE));
+        assert_eq!(
+            reason(&error),
+            Some(refusal::OpticalReason::KeyFileTooLarge.code())
+        );
         assert_eq!(entries(&dir), ["kept.key", "operator-notes.txt"]);
         assert_eq!(
             std::fs::read(key_path(&dir, "kept")).unwrap(),
@@ -987,7 +996,10 @@ mod tests {
         let error = stage_key_file_blocking::<&[u8]>(&dir, "empty", 8, [KeyFilePiece::End])
             .err()
             .expect("an empty file is refused");
-        assert_eq!(reason(&error), Some(refusal::KEY_FILE_EMPTY));
+        assert_eq!(
+            reason(&error),
+            Some(refusal::OpticalReason::KeyFileEmpty.code())
+        );
         assert_eq!(entries(&dir), ["operator-notes.txt"]);
 
         // The body stopped before its end, as when the client goes away.
@@ -1039,7 +1051,10 @@ mod tests {
             Ok(vec![0; 6]),
         ]);
         let error = feed_key_file(body, 8, &pieces).await.unwrap_err();
-        assert_eq!(reason(&error), Some(refusal::KEY_FILE_TOO_LARGE));
+        assert_eq!(
+            reason(&error),
+            Some(refusal::OpticalReason::KeyFileTooLarge.code())
+        );
         drop(pieces);
         let mut handed = 0;
         while let Some(piece) = received.recv().await {

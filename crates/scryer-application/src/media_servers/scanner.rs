@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use chrono::Utc;
 use scryer_domain::{
-    DomainEventFilter, DomainEventPayload, DomainEventType, ExternalId, MediaFacet,
-    MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerPlaybackItem, Title,
+    DomainEventFilter, DomainEventPayload, DomainEventType, ExternalId, MediaServerConnection,
+    MediaServerPlaybackEntityKind, MediaServerPlaybackItem, Title,
 };
 use tokio::time::Instant;
 
@@ -937,9 +937,9 @@ fn playback_item(
 }
 
 fn catalog_kind_for_title(title: &Title) -> MediaServerCatalogItemKind {
-    match title.facet {
-        MediaFacet::Movie => MediaServerCatalogItemKind::Movie,
-        MediaFacet::Series | MediaFacet::Anime => MediaServerCatalogItemKind::Series,
+    match crate::facet_definition(&title.facet).metadata_entity {
+        crate::MetadataEntity::Movie => MediaServerCatalogItemKind::Movie,
+        crate::MetadataEntity::Series => MediaServerCatalogItemKind::Series,
     }
 }
 
@@ -1185,6 +1185,7 @@ fn normalize_value(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use scryer_domain::MediaFacet;
 
     fn catalog_item(
         kind: MediaServerCatalogItemKind,
@@ -1204,6 +1205,22 @@ mod tests {
             episode_number: None,
             episode_number_end: None,
         }
+    }
+
+    #[test]
+    fn a_title_is_looked_up_as_the_kind_its_facet_is_filed_under() {
+        assert_eq!(
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime].map(|facet| {
+                let title =
+                    crate::lib_tests::make_due_hydration_title("title-fixture", facet, 9090);
+                catalog_kind_for_title(&title)
+            }),
+            [
+                MediaServerCatalogItemKind::Movie,
+                MediaServerCatalogItemKind::Series,
+                MediaServerCatalogItemKind::Series,
+            ]
+        );
     }
 
     #[test]

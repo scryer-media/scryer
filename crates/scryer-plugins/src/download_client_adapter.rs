@@ -867,6 +867,7 @@ fn map_queue_item(
     let seeding = seeding_snapshot_for_item(&item);
     let downloaded_bytes = downloaded_bytes_for_item(&item);
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -1091,6 +1092,7 @@ fn history_item_from_completed(
     );
     let download_client_item_id = info_hash.unwrap_or_else(|| item.client_item_id.clone());
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,

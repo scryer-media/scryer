@@ -393,8 +393,9 @@ impl AppUseCase {
             .collect::<HashMap<_, _>>();
         let library_facet = |library_id: &str| {
             facet_by_library_id.get(library_id).cloned().or_else(|| {
-                [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
-                    .into_iter()
+                crate::facet_definitions()
+                    .iter()
+                    .map(|definition| definition.facet.clone())
                     .find(|facet| {
                         scryer_domain::default_library_id_for_facet(facet) == library_id
                     })
@@ -936,7 +937,7 @@ impl AppUseCase {
                 continue;
             };
 
-            if summary.episode_id.is_none() && title.facet != MediaFacet::Movie {
+            if summary.episode_id.is_none() && crate::facet_definition(&title.facet).has_episodes {
                 continue;
             }
 
@@ -1336,10 +1337,13 @@ impl AppUseCase {
 
         let metadata_hydration_state = if created.title.metadata_fetched_at.is_some() {
             AddTitleHydrationState::Complete
-        } else if matches!(created.title.facet, MediaFacet::Movie)
-            .then(|| movie_title_ref(&created.title).is_some())
-            .unwrap_or_else(|| series_title_ref(&created.title).is_some())
+        } else if if crate::facet_definition(&created.title.facet).metadata_entity
+            == crate::MetadataEntity::Movie
         {
+            movie_title_ref(&created.title).is_some()
+        } else {
+            series_title_ref(&created.title).is_some()
+        } {
             if created.reused_existing {
                 self.services
                     .catalog
@@ -1758,8 +1762,10 @@ impl AppUseCase {
         &self,
     ) -> AppResult<crate::services::DownloadClientCategoryAdmissionSnapshot> {
         let mut default_categories = std::collections::HashSet::new();
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
-            let category = self.derive_download_category_for_admission(&facet).await?;
+        for definition in crate::facet_definitions() {
+            let category = self
+                .derive_download_category_for_admission(&definition.facet)
+                .await?;
             let category = crate::services::normalize_download_client_category(&category);
             if !category.is_empty() {
                 default_categories.insert(category);
@@ -1786,13 +1792,13 @@ impl AppUseCase {
             );
         }
 
-        let mut routing_scopes = std::collections::HashSet::from([
-            MediaFacet::Movie.as_str().to_string(),
-            MediaFacet::Series.as_str().to_string(),
-            MediaFacet::Anime.as_str().to_string(),
-        ]);
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
-            for library in self.services.catalog.libraries.list(Some(facet)).await? {
+        let mut routing_scopes = crate::facet_definitions()
+            .iter()
+            .map(|definition| definition.id.to_string())
+            .collect::<std::collections::HashSet<_>>();
+        for definition in crate::facet_definitions() {
+            let facet = Some(definition.facet.clone());
+            for library in self.services.catalog.libraries.list(facet).await? {
                 routing_scopes.insert(library.id);
             }
         }
@@ -1889,7 +1895,8 @@ impl AppUseCase {
         client_id: &str,
     ) -> AppResult<std::collections::HashSet<String>> {
         let mut categories = std::collections::HashSet::new();
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        for definition in crate::facet_definitions() {
+            let facet = &definition.facet;
             let libraries = self
                 .services
                 .catalog
@@ -1897,7 +1904,7 @@ impl AppUseCase {
                 .list(Some(facet.clone()))
                 .await?;
             if let Some(category) = self
-                .effective_download_client_category_for_admission_scope(None, &facet, client_id)
+                .effective_download_client_category_for_admission_scope(None, facet, client_id)
                 .await?
             {
                 categories.insert(category.trim().to_string());
@@ -1906,7 +1913,7 @@ impl AppUseCase {
                 if let Some(category) = self
                     .effective_download_client_category_for_admission_scope(
                         Some(&library.id),
-                        &facet,
+                        facet,
                         client_id,
                     )
                     .await?

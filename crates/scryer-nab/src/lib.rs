@@ -49,7 +49,8 @@ mod test_alloc;
 
 pub use body::{FeedBody, SharedHttpResponse};
 pub use context::{
-    InvalidProviderProfile, LogLevel, NabContext, ReadFailure, ReadStop, TransportError,
+    FacetSearch, InvalidProviderProfile, LogLevel, NabContext, ReadFailure, ReadStop,
+    TransportError,
 };
 pub use error::{NabError, NabErrorCode, StateError};
 pub use gates::{
@@ -1067,7 +1068,7 @@ async fn search_with_paging<C: NabContext>(
         req,
         NabSearchShapeHints {
             categories: &req.categories,
-            facet: req.facet.as_deref(),
+            facet: requested_facet(ctx, req),
             category: req.category.as_deref(),
             imdb_id: imdb_id.as_deref(),
             tvdb_id: tvdb_id.as_deref(),
@@ -1568,7 +1569,14 @@ async fn execute_rss_search<C: NabContext>(
 
     // Determine which search types to use based on categories, facet and caps
     let search_caps = resolve_search_caps_for_search(ctx, config, &endpoint).await?;
-    let search_types = rss_search_types(req, search_caps.as_ref());
+    let search_types = rss_search_types(
+        req,
+        // The recent feed takes the facet as written, spaces included.
+        req.facet
+            .as_deref()
+            .and_then(|facet| ctx.facet_search(facet)),
+        search_caps.as_ref(),
+    );
 
     log!(
         ctx,
@@ -1887,11 +1895,15 @@ fn rss_branch_structured_error(
     )
 }
 
-fn rss_search_types(req: &SearchRequest, caps: Option<&NewznabSearchCaps>) -> Vec<&'static str> {
+fn rss_search_types(
+    req: &SearchRequest,
+    facet: Option<FacetSearch>,
+    caps: Option<&NewznabSearchCaps>,
+) -> Vec<&'static str> {
     let has_movie_cats = req.categories.iter().any(|c| c.starts_with('2'));
     let has_tv_cats = req.categories.iter().any(|c| c.starts_with('5'));
-    let facet_movie = matches!(req.facet.as_deref(), Some("movie"));
-    let facet_tv = matches!(req.facet.as_deref(), Some("series" | "anime"));
+    let facet_movie = facet == Some(FacetSearch::Movie);
+    let facet_tv = matches!(facet, Some(FacetSearch::Tv | FacetSearch::Anime));
 
     let mut search_types = Vec::new();
     if has_movie_cats || facet_movie {
@@ -2416,12 +2428,19 @@ impl NabSearchShape {
 #[derive(Clone, Copy)]
 struct NabSearchShapeHints<'a> {
     categories: &'a [String],
-    facet: Option<&'a str>,
+    facet: Option<FacetSearch>,
     category: Option<&'a str>,
     imdb_id: Option<&'a str>,
     tvdb_id: Option<&'a str>,
     tvrage_id: Option<&'a str>,
     tvmaze_id: Option<&'a str>,
+}
+
+/// How the facet `req` names is searched for, spaces around the name aside.
+fn requested_facet<C: NabContext>(ctx: &C, req: &SearchRequest) -> Option<FacetSearch> {
+    req.facet
+        .as_deref()
+        .and_then(|facet| ctx.facet_search(facet.trim()))
 }
 
 fn determine_nab_search_shape(
@@ -2441,13 +2460,13 @@ fn determine_nab_search_shape(
                 return NabSearchShape::Tv;
             }
             PluginSearchSubjectKind::Title => {
-                if matches!(hints.facet.map(str::trim), Some("movie")) {
+                if hints.facet == Some(FacetSearch::Movie) {
                     return NabSearchShape::Movie;
                 }
                 if is_anime_request(hints.facet, hints.category) {
                     return NabSearchShape::AnimeExact;
                 }
-                if matches!(hints.facet.map(str::trim), Some("series")) {
+                if hints.facet == Some(FacetSearch::Tv) {
                     return NabSearchShape::Tv;
                 }
             }
@@ -2478,7 +2497,7 @@ fn determine_nab_search_shape(
 
 fn determine_search_type(
     categories: &[String],
-    facet_hint: Option<&str>,
+    facet_hint: Option<FacetSearch>,
     category_hint: Option<&str>,
     imdb_id: Option<&str>,
     tvdb_id: Option<&str>,
@@ -2488,8 +2507,8 @@ fn determine_search_type(
     let cats_movie = categories.iter().any(|c| c.starts_with('2'));
     let cats_tv = categories.iter().any(|c| c.starts_with('5'));
 
-    let facet_movie = matches!(facet_hint.map(str::trim), Some("movie"));
-    let facet_tv = matches!(facet_hint.map(str::trim), Some("series" | "anime"));
+    let facet_movie = facet_hint == Some(FacetSearch::Movie);
+    let facet_tv = matches!(facet_hint, Some(FacetSearch::Tv | FacetSearch::Anime));
     let hint_movie = matches!(category_hint.map(str::trim), Some("movie"));
     let hint_tv = matches!(category_hint.map(str::trim), Some("series" | "anime"));
 
@@ -2594,8 +2613,8 @@ mod query_title_sign_tests {
     }
 }
 
-fn is_anime_request(facet_hint: Option<&str>, category_hint: Option<&str>) -> bool {
-    matches!(facet_hint.map(str::trim), Some("anime"))
+fn is_anime_request(facet_hint: Option<FacetSearch>, category_hint: Option<&str>) -> bool {
+    facet_hint == Some(FacetSearch::Anime)
         || category_hint
             .map(|value| value.trim() == "anime")
             .unwrap_or(false)
@@ -3806,13 +3825,27 @@ fn append_additional_query_pairs_with_values(
 }
 
 /// Discard explicit movie identity conflicts, while retaining releases without IDs.
+/// Knows the facets the plugin contract names.
 pub fn retain_movie_identity_matches(response: &mut SearchResponse, req: &SearchRequest) {
+    let facet = req
+        .facet
+        .as_deref()
+        .and_then(|facet| FacetSearch::of_contract_name(facet.trim()));
+    retain_movie_matches_of(response, req, facet);
+}
+
+/// [`retain_movie_identity_matches`] for a facet the context has answered for.
+fn retain_movie_matches_of(
+    response: &mut SearchResponse,
+    req: &SearchRequest,
+    facet: Option<FacetSearch>,
+) {
     let id = |key: &str| req.ids.get(key).map(|v| v.trim()).filter(|v| !v.is_empty());
     let shape = determine_nab_search_shape(
         req,
         NabSearchShapeHints {
             categories: &req.categories,
-            facet: req.facet.as_deref(),
+            facet,
             category: req.category.as_deref(),
             imdb_id: id("imdb_id"),
             tvdb_id: id("tvdb_id"),
@@ -5309,7 +5342,10 @@ mod tests {
             ..SearchRequest::default()
         };
 
-        assert_eq!(rss_search_types(&request, None), vec!["tvsearch"]);
+        assert_eq!(
+            rss_search_types(&request, Some(FacetSearch::Anime), None),
+            vec!["tvsearch"]
+        );
     }
 
     #[test]
@@ -5457,6 +5493,74 @@ mod tests {
         (Vec::new(), None, extra)
     }
 
+    #[test]
+    fn each_facet_keeps_its_search_function() {
+        use FacetSearch::{Anime, Movie, Tv};
+        for (facet, answer, shape, recent) in [
+            ("movie", Some(Movie), NabSearchShape::Movie, vec!["movie"]),
+            ("series", Some(Tv), NabSearchShape::Tv, vec!["tvsearch"]),
+            (
+                "anime",
+                Some(Anime),
+                NabSearchShape::AnimeExact,
+                vec!["tvsearch"],
+            ),
+            // A search reads past the spaces; the recent feed does not.
+            (
+                " movie ",
+                None,
+                NabSearchShape::Movie,
+                vec!["tvsearch", "movie"],
+            ),
+            (
+                "Movie",
+                None,
+                NabSearchShape::Generic,
+                vec!["tvsearch", "movie"],
+            ),
+            (
+                "music",
+                None,
+                NabSearchShape::Generic,
+                vec!["tvsearch", "movie"],
+            ),
+        ] {
+            let mut req = SearchRequest {
+                facet: Some(facet.to_string()),
+                ..SearchRequest::default()
+            };
+            assert_eq!(InertContext.facet_search(facet), answer, "{facet:?}");
+            assert_eq!(
+                rss_search_types(&req, InertContext.facet_search(facet), None),
+                recent,
+                "{facet:?}"
+            );
+            for subject_kind in [None, Some(PluginSearchSubjectKind::Title)] {
+                req.context =
+                    subject_kind.map(|subject_kind| scryer_plugin_sdk::PluginSearchContext {
+                        subject_kind,
+                        ..scryer_plugin_sdk::PluginSearchContext::default()
+                    });
+                assert_eq!(
+                    determine_nab_search_shape(
+                        &req,
+                        NabSearchShapeHints {
+                            categories: &[],
+                            facet: requested_facet(&InertContext, &req),
+                            category: None,
+                            imdb_id: None,
+                            tvdb_id: None,
+                            tvrage_id: None,
+                            tvmaze_id: None,
+                        },
+                    ),
+                    shape,
+                    "{facet:?} {subject_kind:?}"
+                );
+            }
+        }
+    }
+
     // ── determine_search_type ────────────────────────────────────────────
 
     #[test]
@@ -5504,7 +5608,15 @@ mod tests {
     #[test]
     fn search_type_prefers_explicit_facet() {
         assert_eq!(
-            determine_search_type(&[], Some("series"), Some("movie"), None, None, None, None),
+            determine_search_type(
+                &[],
+                Some(FacetSearch::Tv),
+                Some("movie"),
+                None,
+                None,
+                None,
+                None
+            ),
             "tvsearch"
         );
     }
@@ -5568,7 +5680,7 @@ mod tests {
                 &req,
                 NabSearchShapeHints {
                     categories: &req.categories,
-                    facet: req.facet.as_deref(),
+                    facet: requested_facet(&InertContext, &req),
                     category: req.category.as_deref(),
                     imdb_id: Some("tt11032374"),
                     tvdb_id: None,
@@ -5606,7 +5718,7 @@ mod tests {
                 &req,
                 NabSearchShapeHints {
                     categories: &req.categories,
-                    facet: req.facet.as_deref(),
+                    facet: requested_facet(&InertContext, &req),
                     category: req.category.as_deref(),
                     imdb_id: Some("tt11032374"),
                     tvdb_id: Some("131963"),
@@ -5641,7 +5753,7 @@ mod tests {
                 &req,
                 NabSearchShapeHints {
                     categories: &req.categories,
-                    facet: req.facet.as_deref(),
+                    facet: requested_facet(&InertContext, &req),
                     category: req.category.as_deref(),
                     imdb_id: None,
                     tvdb_id: None,
@@ -5667,7 +5779,7 @@ mod tests {
                 &req,
                 NabSearchShapeHints {
                     categories: &req.categories,
-                    facet: req.facet.as_deref(),
+                    facet: requested_facet(&InertContext, &req),
                     category: req.category.as_deref(),
                     imdb_id: None,
                     tvdb_id: Some("131963"),
@@ -5699,7 +5811,7 @@ mod tests {
                 &req,
                 NabSearchShapeHints {
                     categories: &req.categories,
-                    facet: req.facet.as_deref(),
+                    facet: requested_facet(&InertContext, &req),
                     category: req.category.as_deref(),
                     imdb_id: None,
                     tvdb_id: Some("131963"),
@@ -8278,20 +8390,23 @@ mod tests {
             categories: vec!["2000".to_string(), "5000".to_string()],
             ..SearchRequest::default()
         };
-        assert_eq!(rss_search_types(&request, None), vec!["movie", "tvsearch"]);
+        assert_eq!(
+            rss_search_types(&request, None, None),
+            vec!["movie", "tvsearch"]
+        );
 
         let caps = NewznabSearchCaps {
             movie_search: mode(false, &["q"]),
             ..sample_caps()
         };
         assert_eq!(
-            rss_search_types(&request, Some(&caps)),
+            rss_search_types(&request, None, Some(&caps)),
             vec!["search", "tvsearch"]
         );
 
         let none_listed = NewznabSearchCaps::default();
         assert_eq!(
-            rss_search_types(&request, Some(&none_listed)),
+            rss_search_types(&request, None, Some(&none_listed)),
             vec!["search"],
             "both modes collapse into one generic feed"
         );

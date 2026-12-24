@@ -738,7 +738,10 @@ impl OpticalPreviewPayload {
             title_id,
             start_ms,
             state: preview.state.into(),
-            reason_code: preview.reason,
+            reason_code: preview
+                .reason
+                .as_ref()
+                .map(|reason| reason.code().to_owned()),
             media_type,
             files,
         }

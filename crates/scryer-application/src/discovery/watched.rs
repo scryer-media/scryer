@@ -89,7 +89,7 @@ impl<'a> DiscoveryRail<'a> {
 
     /// What a log line may call this rail. A watched rail's section id names
     /// a title the viewer watched, so only its type is ever logged.
-    pub(super) fn log_name<'s>(self, section_id: &'s str) -> &'s str {
+    pub(super) fn log_name(self, section_id: &str) -> &str {
         match self {
             Self::ForYou | Self::Label(_) => section_id,
             Self::Watched(_) => DISCOVERY_WATCHED_SECTION_TYPE,

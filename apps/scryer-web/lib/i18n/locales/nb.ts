@@ -2250,6 +2250,8 @@ const nb: LocaleDictionary = {
   "error.reason.LIBRARY_ROOT_ID_REQUIRED":
     "Den mappen er allerede en rot i dette biblioteket. Behold den eksisterende roten i stedet for å legge den til på nytt.",
   "error.reason.LIBRARY_ROOT_REQUIRED": "Biblioteker krever minst én rotmappe.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "En tittel i dette biblioteket eller denne roten har en medietype denne versjonen av Scryer ikke kan lese, så det kan ikke fjernes.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "En tittel under en rot som fjernes, er opptatt med en flytting eller sletting. Prøv igjen når den er ferdig.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2330,6 +2332,8 @@ const nb: LocaleDictionary = {
     "Målet ble endret under sammenligningen. Kilden ble bevart; prøv igjen når filene ikke lenger endres.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopien på målet har ikke lenger innholdet denne flyttingen bekreftet var identisk med kilden. Kilden ble bevart; prøv igjen for å sammenligne filene på nytt.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "En tittel på målet har en medietype denne versjonen av Scryer ikke kan lese, så titler kan ikke flyttes dit.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Målet har ikke nok ledig plass til denne filen. Kilden ble bevart; frigjør plass der og prøv igjen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -3502,6 +3506,14 @@ const nb: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Episoden ble ikke funnet.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "En episode kreves når en serie- eller animeregel testes.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Medietypene denne regelen er begrenset til, kan ikke leses. Velg medietypene før du aktiverer regelen.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Etikettene denne regelen er begrenset til, kan ikke leses. Velg etikettene før du aktiverer regelen.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Denne versjonen av Scryer vet ikke når denne regelen evalueres, så den kan ikke aktiveres.",
+  "error.reason.RULE_FACET_INVALID":
+    "Velg bare medietyper Scryer kjenner til, for denne regelen.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Kunne ikke bygge regelmotoren.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3591,6 +3603,10 @@ const nb: LocaleDictionary = {
     "Antall stemmer kan ikke være negativt.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Infohash må være 40 heksadesimale sifre eller 32 base32-tegn.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Velg bare medietyper Scryer kjenner til, for dette skriptet.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Medietypene dette skriptet er begrenset til, kan ikke leses. Velg medietypene før du aktiverer skriptet.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Tidsplanen for skriptet er ugyldig.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -4061,6 +4077,10 @@ const nb: LocaleDictionary = {
     "Standard filmtilgjengelighet må være én av announced, in_cinemas eller released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "ID for forsinkelsesprofil kreves.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Medietypene denne forsinkelsesprofilen er begrenset til, kan ikke leses. Velg medietypene før du aktiverer profilen.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Velg bare medietyper Scryer kjenner til, for denne forsinkelsesprofilen.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "En forsinkelsesprofil angir et ukjent bibliotek.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -5960,6 +5980,8 @@ const nb: LocaleDictionary = {
     "Nedlastinger som ikke kunne pakkes ut i noe forsøk: {{blocked}}; prøv importen på nytt for å forsøke igjen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementer i .scry-ex-mappene i bibliotekrøttene som ikke ble laget av Scryer og blir liggende: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titler: {{titles}}, biblioteker: {{libraries}} med en medietype denne versjonen av Scryer ikke kan lese. Ingenting gjøres for dem, og filene deres blir liggende.",
   "jobs.triggerSource.manual": "Manuell",
   "jobs.triggerSource.scheduledStartup": "Planlagt ved oppstart",
   "jobs.triggerSource.scheduledInterval": "Planlagt intervall",
@@ -8374,6 +8396,10 @@ const nb: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Forkaste gjeldende endringer i regelen?",
   "settings.ruleConfirmDiscardDescription":
     "De gjeldende endringene i regelen går tapt.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "bruker det utfasede feltet input.release.guide_facts; oppdater kildekoden til regelen før du aktiverer den",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer slo av denne regelen av en årsak denne versjonen ikke kjenner til.",
   "settings.ruleDescription": "Beskrivelse",
   "settings.ruleRegoSource": "Rego-kilde",
   "settings.ruleAppliedFacets": "Fasetter som gjelder",
@@ -13496,6 +13522,8 @@ const nb: LocaleDictionary = {
     "Den stien er allerede konfigurert som rot i et annet bibliotek.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Den stien overlapper den egendefinerte papirkurven: den kan verken inneholde papirkurven eller ligge inne i den.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "En tittel i en av disse røttene har en medietype denne versjonen av Scryer ikke kan lese, så roten kan ikke endres.",
   "rootChange.refusal.root_change_mode_not_supported":
     "En rotendring flytter alltid filene; «filene er allerede der» tilbys ikke her.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -15958,6 +15986,8 @@ const nb: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Kunne ikke lagre valget av kvalitetsprofil.",
   "qualityProfiles.title.useLibrary": "Bruk bibliotekets innstilling",
+  "rename.blocked.episodeTypeUnknown":
+    "Denne filen inneholder en episode av en type som denne versjonen av Scryer ikke kjenner, så den beholder det nåværende navnet.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Navnene på kvalitetsprofilene til denne tittelen kunne ikke leses, så filene beholder de nåværende navnene.",
   "settings.renameFunctionQualityProfileTitle": "Kvalitetsprofil",

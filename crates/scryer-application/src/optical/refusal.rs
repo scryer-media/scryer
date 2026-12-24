@@ -1,147 +1,213 @@
 //! Stable reasons for optical import refusals.
-use scryer_domain::OpticalReadFailure;
+//!
+//! [`OpticalReason`] is every reason of the area and holds the one conversion
+//! to a code and back. The other types here are the parts of it that some
+//! workflow decides on, each converted to it by `reason`.
+use scryer_domain::{OpticalPieceReason, OpticalReadFailure, OpticalTitleReason};
 use scryer_transcode_link::messages::PassEnd;
 
-/// Optical imports are disabled.
-pub const DISABLED: &str = "OPTICAL_DISABLED";
-/// No connected worker offers this drive.
-pub const DRIVE_NOT_FOUND: &str = "OPTICAL_DRIVE_NOT_FOUND";
-/// Another job holds this drive.
-pub const DRIVE_BUSY: &str = "OPTICAL_DRIVE_BUSY";
-/// The worker cannot access the device nodes.
-pub const DRIVE_PERMISSION_DENIED: &str = "OPTICAL_DRIVE_PERMISSION_DENIED";
-/// The generation or fingerprint changed.
-pub const DISC_CHANGED: &str = "OPTICAL_DISC_CHANGED";
-/// The drive no longer contains the disc.
-pub const DISC_REMOVED: &str = "OPTICAL_DISC_REMOVED";
-/// The worker could not read the navigation files.
-pub const DISC_UNREADABLE: &str = "OPTICAL_DISC_UNREADABLE";
-/// The disc is not a supported format.
-pub const DISC_FORMAT_UNSUPPORTED: &str = "OPTICAL_DISC_FORMAT_UNSUPPORTED";
-/// The navigation frame exceeds a size or count limit.
-pub const NAVIGATION_TOO_LARGE: &str = "OPTICAL_NAVIGATION_TOO_LARGE";
-/// The requested reader is unavailable.
-pub const READER_UNAVAILABLE: &str = "OPTICAL_READER_UNAVAILABLE";
-/// The reader reported missing keys.
-pub const READER_KEYS_MISSING: &str = "OPTICAL_READER_KEYS_MISSING";
-/// The selected reader needs registration.
-pub const READER_REGISTRATION_REQUIRED: &str = "OPTICAL_READER_REGISTRATION_REQUIRED";
-/// The reader could not open the disc.
-pub const READER_CANNOT_OPEN: &str = "OPTICAL_READER_CANNOT_OPEN";
-/// The reader ended with a failure.
-pub const READER_FAILED: &str = "OPTICAL_READER_FAILED";
-/// The drive could not read part of the disc: a scratch, dirt or a drive
-/// fault. Another reader is not tried; the read may be started again,
-/// after cleaning the disc.
-pub const DRIVE_READ_ERROR: &str = "OPTICAL_DRIVE_READ_ERROR";
-/// The reader found that what it read does not match the disc's own
-/// hashes. The read may be started again.
-pub const READ_HASH_MISMATCH: &str = "OPTICAL_READ_HASH_MISMATCH";
-/// The drive refused the reader the disc's volume id, and no other
-/// reader was left to try. The read may be started again.
-pub const READER_AUTH_REFUSED: &str = "OPTICAL_READER_AUTH_REFUSED";
-/// MakeMKV did not list the drive exactly once, so it could not be told
-/// which drive to read; nothing was read. The read may be started again.
-pub const READER_DRIVE_UNRESOLVED: &str = "OPTICAL_READER_DRIVE_UNRESOLVED";
-/// MakeMKV offers no single title of its own that is the disc title, so
-/// reading only chosen titles cannot deliver it.
-pub const TITLE_NOT_MAPPED: &str = "OPTICAL_TITLE_NOT_MAPPED";
-/// A title MakeMKV read is larger than the space set aside for it, so it
-/// was not sent.
-pub const TITLE_TOO_LARGE: &str = "OPTICAL_TITLE_TOO_LARGE";
-/// The worker lacks scratch space for this disc.
-pub const WORKER_SCRATCH_INSUFFICIENT: &str = "OPTICAL_WORKER_SCRATCH_INSUFFICIENT";
-/// The core lacks scratch space for this import.
-pub const SCRATCH_INSUFFICIENT: &str = "OPTICAL_SCRATCH_INSUFFICIENT";
-/// The drive worker disconnected before the operation finished.
-pub const WORKER_DISCONNECTED: &str = "OPTICAL_WORKER_DISCONNECTED";
-/// The drive's worker stayed connected but did not finish reading the
-/// navigation files in time.
-pub const NAVIGATION_TIMED_OUT: &str = "OPTICAL_NAVIGATION_TIMED_OUT";
-/// One or more required files are missing.
-pub const READ_INCOMPLETE: &str = "OPTICAL_READ_INCOMPLETE";
-/// An uploaded file failed verification.
-pub const UPLOAD_VERIFICATION_FAILED: &str = "OPTICAL_UPLOAD_VERIFICATION_FAILED";
-/// The selected titles no longer match the disc.
-pub const SELECTION_STALE: &str = "OPTICAL_SELECTION_STALE";
-/// The stored selection exceeds its size limit.
-pub const SELECTION_TOO_LARGE: &str = "OPTICAL_SELECTION_TOO_LARGE";
-/// The retained copy has expired.
-pub const COPY_EXPIRED: &str = "OPTICAL_COPY_EXPIRED";
-/// No worker can render this preview.
-pub const PREVIEW_UNAVAILABLE: &str = "OPTICAL_PREVIEW_UNAVAILABLE";
-/// The requested preview exceeds its bounds.
-pub const PREVIEW_LIMIT: &str = "OPTICAL_PREVIEW_LIMIT";
-/// A device or executable path setting exceeds its bounds or contains invalid characters.
-pub const SETTING_INVALID: &str = "OPTICAL_SETTING_INVALID";
-/// No open optical import has this id.
-pub const IMPORT_NOT_FOUND: &str = "OPTICAL_IMPORT_NOT_FOUND";
-/// The import is not inspected yet, or its read cannot start now.
-pub const IMPORT_NOT_READY: &str = "OPTICAL_IMPORT_NOT_READY";
-/// Scryer reads no disc on this worker: an administrator turned it off.
-pub const WORKER_DISABLED: &str = "OPTICAL_WORKER_DISABLED";
-/// The import completed, expired or was cancelled; it cannot be cancelled
-/// or changed, and nothing more is drawn or previewed in its folder.
-pub const IMPORT_ENDED: &str = "OPTICAL_IMPORT_ENDED";
-/// A page cursor that no listing gave.
-pub const CURSOR_INVALID: &str = "OPTICAL_CURSOR_INVALID";
-/// The worker could not open the drive's tray, for a reason it did not
-/// name with an optical code.
-pub const EJECT_FAILED: &str = "OPTICAL_EJECT_FAILED";
-/// A key file larger than Scryer keeps.
-pub const KEY_FILE_TOO_LARGE: &str = "OPTICAL_KEY_FILE_TOO_LARGE";
-/// A key file with no bytes.
-pub const KEY_FILE_EMPTY: &str = "OPTICAL_KEY_FILE_EMPTY";
-/// Scryer already keeps as many key files as it may.
-pub const KEY_FILE_LIMIT: &str = "OPTICAL_KEY_FILE_LIMIT";
-/// No key file has this id.
-pub const KEY_FILE_NOT_FOUND: &str = "OPTICAL_KEY_FILE_NOT_FOUND";
-/// A key file name that is not a plain file name.
-pub const KEY_FILE_NAME_INVALID: &str = "OPTICAL_KEY_FILE_NAME_INVALID";
-/// Another key file is being uploaded; try again once it has finished.
-pub const KEY_FILE_UPLOAD_BUSY: &str = "OPTICAL_KEY_FILE_UPLOAD_BUSY";
-/// A chosen title already runs or was placed: the selection stays as it
-/// is.
-pub const SELECTION_LOCKED: &str = "OPTICAL_SELECTION_LOCKED";
-/// A selection names no title, a title twice, more titles or episodes than
-/// one import places, or a title the disc does not have.
-pub const SELECTION_INVALID: &str = "OPTICAL_SELECTION_INVALID";
-/// A chosen title of a series disc names no episode.
-pub const EPISODES_REQUIRED: &str = "OPTICAL_EPISODES_REQUIRED";
-/// An episode is assigned to two chosen titles of the disc.
-pub const EPISODE_CHOSEN_TWICE: &str = "OPTICAL_EPISODE_CHOSEN_TWICE";
-/// An assigned episode is not one of the library title's.
-pub const EPISODE_NOT_IN_TITLE: &str = "OPTICAL_EPISODE_NOT_IN_TITLE";
-/// One chosen title's episodes are in different seasons.
-pub const EPISODE_SEASONS_MIXED: &str = "OPTICAL_EPISODE_SEASONS_MIXED";
-/// A chosen title plays two or more other chosen titles one after another.
-pub const TITLE_PLAY_ALL: &str = "OPTICAL_TITLE_PLAY_ALL";
-/// Two chosen titles play the same clips.
-pub const TITLE_DUPLICATE: &str = "OPTICAL_TITLE_DUPLICATE";
-/// A chosen title is one whose contents the disc reader could not
-/// describe, so Scryer cannot copy it.
-pub const TITLE_UNSUPPORTED: &str = "OPTICAL_TITLE_UNSUPPORTED";
-/// The title, or every title, has not ended without a file: nothing to try
-/// again.
-pub const TITLE_NOT_RETRYABLE: &str = "OPTICAL_TITLE_NOT_RETRYABLE";
-/// The library title was deleted before the disc title was placed.
-pub const TITLE_DELETED: &str = "OPTICAL_TITLE_DELETED";
-/// The optical import was cancelled before the disc title was placed.
-pub const IMPORT_CANCELLED: &str = "OPTICAL_IMPORT_CANCELLED";
-/// The quality profile copies no disc title: it has no transcode policy.
-pub const NO_TRANSCODE_POLICY: &str = "OPTICAL_NO_TRANSCODE_POLICY";
-/// The import's menu has no picture of that page, button and state.
-pub const MENU_PICTURE_NOT_FOUND: &str = "OPTICAL_MENU_PICTURE_NOT_FOUND";
-/// The import has no preview of that number, or it has not arrived.
-pub const PREVIEW_NOT_FOUND: &str = "OPTICAL_PREVIEW_NOT_FOUND";
-/// The preview was not done by its deadline.
-pub const PREVIEW_TIMED_OUT: &str = "OPTICAL_PREVIEW_TIMED_OUT";
-/// The menu was not drawn by its deadline.
-pub const MENU_TIMED_OUT: &str = "OPTICAL_MENU_TIMED_OUT";
-/// A preview file ticket Scryer does not hold, or one for another file.
-pub const PREVIEW_TICKET_INVALID: &str = "OPTICAL_PREVIEW_TICKET_INVALID";
-/// A preview file ticket that lapsed: ask for a new one.
-pub const PREVIEW_TICKET_EXPIRED: &str = "OPTICAL_PREVIEW_TICKET_EXPIRED";
+use crate::reason_codes::{ReasonCode, StoredReason};
+use crate::transcoding::jobs::refusal::PassEndCode;
+
+crate::reason_codes! {
+    /// Why the optical disc import refused, held or ended something.
+    pub enum OpticalReason {
+        /// Optical imports are disabled.
+        Disabled => "OPTICAL_DISABLED",
+        /// No connected worker offers this drive.
+        DriveNotFound => "OPTICAL_DRIVE_NOT_FOUND",
+        /// Another job holds this drive.
+        DriveBusy => "OPTICAL_DRIVE_BUSY",
+        /// The worker cannot access the device nodes.
+        DrivePermissionDenied => "OPTICAL_DRIVE_PERMISSION_DENIED",
+        /// The generation or fingerprint changed.
+        DiscChanged => "OPTICAL_DISC_CHANGED",
+        /// The drive no longer contains the disc.
+        DiscRemoved => "OPTICAL_DISC_REMOVED",
+        /// The worker could not read the navigation files.
+        DiscUnreadable => "OPTICAL_DISC_UNREADABLE",
+        /// The disc is not a supported format.
+        DiscFormatUnsupported => "OPTICAL_DISC_FORMAT_UNSUPPORTED",
+        /// The navigation frame exceeds a size or count limit.
+        NavigationTooLarge => "OPTICAL_NAVIGATION_TOO_LARGE",
+        /// The requested reader is unavailable.
+        ReaderUnavailable => "OPTICAL_READER_UNAVAILABLE",
+        /// The reader reported missing keys.
+        ReaderKeysMissing => "OPTICAL_READER_KEYS_MISSING",
+        /// The selected reader needs registration.
+        ReaderRegistrationRequired => "OPTICAL_READER_REGISTRATION_REQUIRED",
+        /// The reader could not open the disc.
+        ReaderCannotOpen => "OPTICAL_READER_CANNOT_OPEN",
+        /// The reader ended with a failure.
+        ReaderFailed => "OPTICAL_READER_FAILED",
+        /// The drive could not read part of the disc: a scratch, dirt or a drive
+        /// fault. Another reader is not tried; the read may be started again,
+        /// after cleaning the disc.
+        DriveReadError => "OPTICAL_DRIVE_READ_ERROR",
+        /// The reader found that what it read does not match the disc's own
+        /// hashes. The read may be started again.
+        ReadHashMismatch => "OPTICAL_READ_HASH_MISMATCH",
+        /// The drive refused the reader the disc's volume id, and no other
+        /// reader was left to try. The read may be started again.
+        ReaderAuthRefused => "OPTICAL_READER_AUTH_REFUSED",
+        /// MakeMKV did not list the drive exactly once, so it could not be told
+        /// which drive to read; nothing was read. The read may be started again.
+        ReaderDriveUnresolved => "OPTICAL_READER_DRIVE_UNRESOLVED",
+        /// MakeMKV offers no single title of its own that is the disc title, so
+        /// reading only chosen titles cannot deliver it.
+        TitleNotMapped => "OPTICAL_TITLE_NOT_MAPPED",
+        /// A title MakeMKV read is larger than the space set aside for it, so it
+        /// was not sent.
+        TitleTooLarge => "OPTICAL_TITLE_TOO_LARGE",
+        /// The worker lacks scratch space for this disc.
+        WorkerScratchInsufficient => "OPTICAL_WORKER_SCRATCH_INSUFFICIENT",
+        /// The core lacks scratch space for this import.
+        ScratchInsufficient => "OPTICAL_SCRATCH_INSUFFICIENT",
+        /// The drive worker disconnected before the operation finished.
+        WorkerDisconnected => "OPTICAL_WORKER_DISCONNECTED",
+        /// The drive's worker stayed connected but did not finish reading the
+        /// navigation files in time.
+        NavigationTimedOut => "OPTICAL_NAVIGATION_TIMED_OUT",
+        /// One or more required files are missing.
+        ReadIncomplete => "OPTICAL_READ_INCOMPLETE",
+        /// An uploaded file failed verification.
+        UploadVerificationFailed => "OPTICAL_UPLOAD_VERIFICATION_FAILED",
+        /// The selected titles no longer match the disc.
+        SelectionStale => "OPTICAL_SELECTION_STALE",
+        /// The stored selection exceeds its size limit.
+        SelectionTooLarge => "OPTICAL_SELECTION_TOO_LARGE",
+        /// The retained copy has expired.
+        CopyExpired => "OPTICAL_COPY_EXPIRED",
+        /// No worker can render this preview.
+        PreviewUnavailable => "OPTICAL_PREVIEW_UNAVAILABLE",
+        /// The requested preview exceeds its bounds.
+        PreviewLimit => "OPTICAL_PREVIEW_LIMIT",
+        /// A device or executable path setting exceeds its bounds or contains invalid characters.
+        SettingInvalid => "OPTICAL_SETTING_INVALID",
+        /// No open optical import has this id.
+        ImportNotFound => "OPTICAL_IMPORT_NOT_FOUND",
+        /// The import is not inspected yet, or its read cannot start now.
+        ImportNotReady => "OPTICAL_IMPORT_NOT_READY",
+        /// Scryer reads no disc on this worker: an administrator turned it off.
+        WorkerDisabled => "OPTICAL_WORKER_DISABLED",
+        /// The import completed, expired or was cancelled; it cannot be cancelled
+        /// or changed, and nothing more is drawn or previewed in its folder.
+        ImportEnded => "OPTICAL_IMPORT_ENDED",
+        /// A page cursor that no listing gave.
+        CursorInvalid => "OPTICAL_CURSOR_INVALID",
+        /// The worker could not open the drive's tray, for a reason it did not
+        /// name with an optical code.
+        EjectFailed => "OPTICAL_EJECT_FAILED",
+        /// A key file larger than Scryer keeps.
+        KeyFileTooLarge => "OPTICAL_KEY_FILE_TOO_LARGE",
+        /// A key file with no bytes.
+        KeyFileEmpty => "OPTICAL_KEY_FILE_EMPTY",
+        /// Scryer already keeps as many key files as it may.
+        KeyFileLimit => "OPTICAL_KEY_FILE_LIMIT",
+        /// No key file has this id.
+        KeyFileNotFound => "OPTICAL_KEY_FILE_NOT_FOUND",
+        /// A key file name that is not a plain file name.
+        KeyFileNameInvalid => "OPTICAL_KEY_FILE_NAME_INVALID",
+        /// Another key file is being uploaded; try again once it has finished.
+        KeyFileUploadBusy => "OPTICAL_KEY_FILE_UPLOAD_BUSY",
+        /// A chosen title already runs or was placed: the selection stays as it
+        /// is.
+        SelectionLocked => "OPTICAL_SELECTION_LOCKED",
+        /// A selection names no title, a title twice, more titles or episodes than
+        /// one import places, or a title the disc does not have.
+        SelectionInvalid => "OPTICAL_SELECTION_INVALID",
+        /// A chosen title of a series disc names no episode.
+        EpisodesRequired => "OPTICAL_EPISODES_REQUIRED",
+        /// An episode is assigned to two chosen titles of the disc.
+        EpisodeChosenTwice => "OPTICAL_EPISODE_CHOSEN_TWICE",
+        /// An assigned episode is not one of the library title's.
+        EpisodeNotInTitle => "OPTICAL_EPISODE_NOT_IN_TITLE",
+        /// One chosen title's episodes are in different seasons.
+        EpisodeSeasonsMixed => "OPTICAL_EPISODE_SEASONS_MIXED",
+        /// A chosen title plays two or more other chosen titles one after another.
+        TitlePlayAll => "OPTICAL_TITLE_PLAY_ALL",
+        /// Two chosen titles play the same clips.
+        TitleDuplicate => "OPTICAL_TITLE_DUPLICATE",
+        /// A chosen title is one whose contents the disc reader could not
+        /// describe, so Scryer cannot copy it.
+        TitleUnsupported => "OPTICAL_TITLE_UNSUPPORTED",
+        /// The title, or every title, has not ended without a file: nothing to try
+        /// again.
+        TitleNotRetryable => "OPTICAL_TITLE_NOT_RETRYABLE",
+        /// The library title was deleted before the disc title was placed.
+        TitleDeleted => "OPTICAL_TITLE_DELETED",
+        /// The optical import was cancelled before the disc title was placed.
+        ImportCancelled => "OPTICAL_IMPORT_CANCELLED",
+        /// The quality profile copies no disc title: it has no transcode policy.
+        NoTranscodePolicy => "OPTICAL_NO_TRANSCODE_POLICY",
+        /// The import's menu has no picture of that page, button and state.
+        MenuPictureNotFound => "OPTICAL_MENU_PICTURE_NOT_FOUND",
+        /// The import has no preview of that number, or it has not arrived.
+        PreviewNotFound => "OPTICAL_PREVIEW_NOT_FOUND",
+        /// The preview was not done by its deadline.
+        PreviewTimedOut => "OPTICAL_PREVIEW_TIMED_OUT",
+        /// The menu was not drawn by its deadline.
+        MenuTimedOut => "OPTICAL_MENU_TIMED_OUT",
+        /// A preview file ticket Scryer does not hold, or one for another file.
+        PreviewTicketInvalid => "OPTICAL_PREVIEW_TICKET_INVALID",
+        /// A preview file ticket that lapsed: ask for a new one.
+        PreviewTicketExpired => "OPTICAL_PREVIEW_TICKET_EXPIRED",
+        /// No chosen title, or not that one, is held for a file its read could
+        /// not read whole: there is no read to accept.
+        ReadNotAcceptable => "OPTICAL_READ_NOT_ACCEPTABLE",
+        /// A read waits for its disc, and the disc in its drive is another one.
+        AnotherDiscInDrive => "OPTICAL_ANOTHER_DISC_IN_DRIVE",
+        /// The worker stayed connected but kept refusing the read, or a
+        /// preview, as busy with another job, more often than Scryer asks.
+        WorkerBusy => "OPTICAL_WORKER_BUSY",
+        /// The drive's worker has no MakeMKV that reads chosen titles alone.
+        TitlesModeUnavailable => "OPTICAL_TITLES_MODE_UNAVAILABLE",
+        /// MakeMKV has not listed the disc's titles yet, which a read of chosen
+        /// titles needs.
+        TitleScanRequired => "OPTICAL_TITLE_SCAN_REQUIRED",
+        /// Listing the disc's titles took longer than Scryer waits.
+        TitleScanTimedOut => "OPTICAL_TITLE_SCAN_TIMED_OUT",
+        /// MakeMKV cannot deliver a title that was chosen for a read of chosen
+        /// titles.
+        TitleNotOffered => "OPTICAL_TITLE_NOT_OFFERED",
+        /// A chosen title plays a file two attempts at the read got different
+        /// bytes of; it is held until the operator accepts the read for it.
+        ReadsDisagree => "OPTICAL_READS_DISAGREE",
+        /// The title's files were read by a reader that reported nothing wrong
+        /// with them and cannot vouch for them.
+        ReadUnvouched => "OPTICAL_READ_UNVOUCHED",
+        /// A chosen episode or film has a file already, and nobody said whether
+        /// it is replaced.
+        ExistingFilesUnanswered => "OPTICAL_EXISTING_FILES_UNANSWERED",
+        /// The title is held: its episode or film has a file already, and the
+        /// operator chose to keep it.
+        ExistingFileKept => "OPTICAL_EXISTING_FILE_KEPT",
+        /// The quality profile would lose the Dolby Vision of a chosen title.
+        DolbyVisionLost => "OPTICAL_DOLBY_VISION_LOST",
+        /// No connected worker can encode what the quality profile asks for.
+        ProfileNotEncodable => "OPTICAL_PROFILE_NOT_ENCODABLE",
+        /// The title's copy failed, and nothing more is known of why.
+        TitleFailed => "OPTICAL_TITLE_FAILED",
+        /// A file of the read did not reach Scryer.
+        ReadUploadFailed => "OPTICAL_READ_UPLOAD_FAILED",
+        /// The pass stopped making progress.
+        ReaderStalled => "OPTICAL_READER_STALLED",
+        /// The worker had a fault of its own.
+        WorkerFailed => "OPTICAL_WORKER_FAILED",
+        /// The worker refused the pass for a reason of its own.
+        WorkerRefused => "OPTICAL_WORKER_REFUSED",
+        /// What was entered cannot be a MakeMKV registration key.
+        MakemkvKeyInvalid => "OPTICAL_MAKEMKV_KEY_INVALID",
+        /// A kept preview that browsers cannot draw is not made again: Scryer no
+        /// longer keeps the disc's copy it is made from.
+        PreviewCannotBeRemade => "OPTICAL_PREVIEW_CANNOT_BE_REMADE",
+        /// The worker holds no copy of the disc any more, or not the one it
+        /// read.
+        WorkerCopyGone => "OPTICAL_WORKER_COPY_GONE",
+        /// The worker's disk damaged a file the title plays since the read.
+        WorkerCopyDamaged => "OPTICAL_WORKER_COPY_DAMAGED",
+    }
+}
 
 /// The fact naming the disc titles a code is about.
 pub const TITLE_IDS_FACT: &str = "titleIds";
@@ -154,129 +220,15 @@ pub const FILES_FACT: &str = "files";
 /// showing only.
 pub const WORKER_SAID_FACT: &str = "workerSaid";
 
-pub const ALL: &[&str] = &[
-    DISABLED,
-    DRIVE_NOT_FOUND,
-    DRIVE_BUSY,
-    DRIVE_PERMISSION_DENIED,
-    DISC_CHANGED,
-    DISC_REMOVED,
-    DISC_UNREADABLE,
-    DISC_FORMAT_UNSUPPORTED,
-    NAVIGATION_TOO_LARGE,
-    READER_UNAVAILABLE,
-    READER_KEYS_MISSING,
-    READER_REGISTRATION_REQUIRED,
-    READER_CANNOT_OPEN,
-    READER_FAILED,
-    WORKER_SCRATCH_INSUFFICIENT,
-    SCRATCH_INSUFFICIENT,
-    WORKER_DISCONNECTED,
-    NAVIGATION_TIMED_OUT,
-    READ_INCOMPLETE,
-    UPLOAD_VERIFICATION_FAILED,
-    SELECTION_STALE,
-    SELECTION_TOO_LARGE,
-    COPY_EXPIRED,
-    PREVIEW_UNAVAILABLE,
-    PREVIEW_LIMIT,
-    SETTING_INVALID,
-    IMPORT_NOT_FOUND,
-    IMPORT_NOT_READY,
-    WORKER_DISABLED,
-    IMPORT_ENDED,
-    CURSOR_INVALID,
-    EJECT_FAILED,
-    KEY_FILE_TOO_LARGE,
-    KEY_FILE_EMPTY,
-    KEY_FILE_LIMIT,
-    KEY_FILE_NOT_FOUND,
-    KEY_FILE_NAME_INVALID,
-    KEY_FILE_UPLOAD_BUSY,
-    SELECTION_LOCKED,
-    SELECTION_INVALID,
-    EPISODES_REQUIRED,
-    EPISODE_CHOSEN_TWICE,
-    EPISODE_NOT_IN_TITLE,
-    EPISODE_SEASONS_MIXED,
-    TITLE_PLAY_ALL,
-    TITLE_DUPLICATE,
-    TITLE_UNSUPPORTED,
-    TITLE_NOT_RETRYABLE,
-    ReadReason::NotAcceptable.code(),
-    ReadReason::AnotherDisc.code(),
-    ReadReason::WorkerBusy.code(),
-    ReadReason::TitlesModeUnavailable.code(),
-    ReadReason::TitleScanRequired.code(),
-    ReadReason::TitleScanTimedOut.code(),
-    ReadReason::TitleNotOffered.code(),
-    ReadReason::ReadsDisagree.code(),
-    ReadReason::Unvouched.code(),
-    ImportReason::ExistingFilesUnanswered.code(),
-    ImportReason::ExistingFileKept.code(),
-    ImportReason::DolbyVisionLost.code(),
-    ImportReason::ProfileNotEncodable.code(),
-    ImportReason::TitleFailed.code(),
-    PassReason::UploadFailed.code(),
-    PassReason::ReaderStalled.code(),
-    PassReason::WorkerFailed.code(),
-    PassReason::WorkerRefused.code(),
-    Refusal::MakemkvKeyInvalid.code(),
-    NO_TRANSCODE_POLICY,
-    TITLE_DELETED,
-    IMPORT_CANCELLED,
-    DRIVE_READ_ERROR,
-    READ_HASH_MISMATCH,
-    READER_AUTH_REFUSED,
-    READER_DRIVE_UNRESOLVED,
-    TITLE_NOT_MAPPED,
-    TITLE_TOO_LARGE,
-    MENU_PICTURE_NOT_FOUND,
-    PREVIEW_NOT_FOUND,
-    PREVIEW_TIMED_OUT,
-    MENU_TIMED_OUT,
-    PREVIEW_TICKET_INVALID,
-    PREVIEW_TICKET_EXPIRED,
-    PreviewReason::CannotBeRemade.code(),
-    CopyLost::Gone.code(),
-    CopyLost::Damaged.code(),
-];
-
-/// The codes a title is held with for the files it plays, named in
+/// The reasons a title is held with for the files it plays, named in
 /// [`FILES_FACT`]: its read reported damage in them, cannot vouch for them,
 /// or got different bytes of them at two attempts. The operator may accept
 /// the read for such a title.
-pub const FILE_HOLD_CODES: [&str; 3] = [
-    DISC_UNREADABLE,
-    ReadReason::Unvouched.code(),
-    ReadReason::ReadsDisagree.code(),
+pub const FILE_HOLD_REASONS: [OpticalReason; 3] = [
+    OpticalReason::DiscUnreadable,
+    OpticalReason::ReadUnvouched,
+    OpticalReason::ReadsDisagree,
 ];
-
-/// Why a kept preview that browsers cannot draw is not made again. Its wire
-/// form is the refusal code; [`PreviewReason::code`] and
-/// [`PreviewReason::parse`] are the one conversion each way.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum PreviewReason {
-    /// Scryer no longer keeps the disc's copy the preview is made from:
-    /// `OPTICAL_PREVIEW_CANNOT_BE_REMADE`.
-    CannotBeRemade,
-}
-
-impl PreviewReason {
-    pub const ALL: [Self; 1] = [Self::CannotBeRemade];
-
-    /// The refusal code.
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::CannotBeRemade => "OPTICAL_PREVIEW_CANNOT_BE_REMADE",
-        }
-    }
-
-    /// The reason a code names; `None` for any other code.
-    pub fn parse(code: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|reason| reason.code() == code)
-    }
-}
 
 /// Why a title is held whose disc stayed on the worker that read it: the
 /// worker can no longer make the title of its copy, and the disc is to be
@@ -295,153 +247,27 @@ pub enum CopyLost {
 impl CopyLost {
     pub const ALL: [Self; 2] = [Self::Gone, Self::Damaged];
 
+    /// The area's reason.
+    pub const fn reason(self) -> OpticalReason {
+        match self {
+            Self::Gone => OpticalReason::WorkerCopyGone,
+            Self::Damaged => OpticalReason::WorkerCopyDamaged,
+        }
+    }
+
     /// The refusal code.
     pub const fn code(self) -> &'static str {
-        match self {
-            Self::Gone => "OPTICAL_WORKER_COPY_GONE",
-            Self::Damaged => "OPTICAL_WORKER_COPY_DAMAGED",
-        }
+        self.reason().code()
+    }
+
+    /// What the area's reason says was lost; `None` for any other reason.
+    pub fn of(reason: OpticalReason) -> Option<Self> {
+        Self::ALL.into_iter().find(|lost| lost.reason() == reason)
     }
 
     /// The reason a code names; `None` for any other code.
     pub fn parse(code: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|reason| reason.code() == code)
-    }
-}
-
-/// Why a disc's read is not settled as asked, or waits. Its wire form is
-/// the refusal code; [`ReadReason::code`] and [`ReadReason::parse`] are the
-/// one conversion each way.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ReadReason {
-    /// No chosen title, or not that one, is held for a file its read could
-    /// not read whole: there is no read to accept.
-    NotAcceptable,
-    /// A read waits for its disc, and the disc in its drive is another one.
-    AnotherDisc,
-    /// The worker stayed connected but kept refusing the read, or a
-    /// preview, as busy with another job, more often than Scryer asks.
-    WorkerBusy,
-    /// The drive's worker has no MakeMKV that reads chosen titles alone.
-    TitlesModeUnavailable,
-    /// MakeMKV has not listed the disc's titles yet, which a read of chosen
-    /// titles needs.
-    TitleScanRequired,
-    /// Listing the disc's titles took longer than Scryer waits.
-    TitleScanTimedOut,
-    /// MakeMKV cannot deliver a title that was chosen for a read of chosen
-    /// titles.
-    TitleNotOffered,
-    /// A chosen title plays a file two attempts at the read got different
-    /// bytes of; it is held until the operator accepts the read for it.
-    ReadsDisagree,
-    /// The title's files were read by a reader that reported nothing wrong
-    /// with them and cannot vouch for them.
-    Unvouched,
-}
-
-impl ReadReason {
-    pub const ALL: [Self; 9] = [
-        Self::NotAcceptable,
-        Self::AnotherDisc,
-        Self::WorkerBusy,
-        Self::TitlesModeUnavailable,
-        Self::TitleScanRequired,
-        Self::TitleScanTimedOut,
-        Self::TitleNotOffered,
-        Self::ReadsDisagree,
-        Self::Unvouched,
-    ];
-
-    /// The refusal code.
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::NotAcceptable => "OPTICAL_READ_NOT_ACCEPTABLE",
-            Self::AnotherDisc => "OPTICAL_ANOTHER_DISC_IN_DRIVE",
-            Self::WorkerBusy => "OPTICAL_WORKER_BUSY",
-            Self::TitlesModeUnavailable => "OPTICAL_TITLES_MODE_UNAVAILABLE",
-            Self::TitleScanRequired => "OPTICAL_TITLE_SCAN_REQUIRED",
-            Self::TitleScanTimedOut => "OPTICAL_TITLE_SCAN_TIMED_OUT",
-            Self::TitleNotOffered => "OPTICAL_TITLE_NOT_OFFERED",
-            Self::ReadsDisagree => "OPTICAL_READS_DISAGREE",
-            Self::Unvouched => "OPTICAL_READ_UNVOUCHED",
-        }
-    }
-
-    /// The reason a code names; `None` for any other code.
-    pub fn parse(code: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|reason| reason.code() == code)
-    }
-}
-
-/// Why an import is not started as it was answered, or one of its titles
-/// is not placed. Its wire form is the refusal code; [`ImportReason::code`]
-/// and [`ImportReason::parse`] are the one conversion each way.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ImportReason {
-    /// A chosen episode or film has a file already, and nobody said whether
-    /// it is replaced.
-    ExistingFilesUnanswered,
-    /// The title is held: its episode or film has a file already, and the
-    /// operator chose to keep it.
-    ExistingFileKept,
-    /// The quality profile would lose the Dolby Vision of a chosen title.
-    DolbyVisionLost,
-    /// No connected worker can encode what the quality profile asks for.
-    ProfileNotEncodable,
-    /// The title's copy failed, and nothing more is known of why.
-    TitleFailed,
-}
-
-impl ImportReason {
-    pub const ALL: [Self; 5] = [
-        Self::ExistingFilesUnanswered,
-        Self::ExistingFileKept,
-        Self::DolbyVisionLost,
-        Self::ProfileNotEncodable,
-        Self::TitleFailed,
-    ];
-
-    /// The refusal code.
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::ExistingFilesUnanswered => "OPTICAL_EXISTING_FILES_UNANSWERED",
-            Self::ExistingFileKept => "OPTICAL_EXISTING_FILE_KEPT",
-            Self::DolbyVisionLost => "OPTICAL_DOLBY_VISION_LOST",
-            Self::ProfileNotEncodable => "OPTICAL_PROFILE_NOT_ENCODABLE",
-            Self::TitleFailed => "OPTICAL_TITLE_FAILED",
-        }
-    }
-
-    /// The reason a code names; `None` for any other code.
-    pub fn parse(code: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|reason| reason.code() == code)
-    }
-}
-
-/// Why Scryer refused something of the optical settings. Its wire form is
-/// the refusal code; [`Refusal::code`] and [`Refusal::parse`] are the one
-/// conversion each way.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Refusal {
-    /// What was entered cannot be a MakeMKV registration key:
-    /// `OPTICAL_MAKEMKV_KEY_INVALID`.
-    MakemkvKeyInvalid,
-}
-
-impl Refusal {
-    pub const ALL: [Self; 1] = [Self::MakemkvKeyInvalid];
-
-    /// The refusal code.
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::MakemkvKeyInvalid => "OPTICAL_MAKEMKV_KEY_INVALID",
-        }
-    }
-
-    /// The refusal a code names, or `None` for any other code.
-    pub fn parse(code: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|refusal| refusal.code() == code)
+        OpticalReason::parse(code).and_then(Self::of)
     }
 }
 
@@ -533,39 +359,50 @@ impl PassReason {
         Self::ReadIncomplete,
     ];
 
+    /// The area's reason.
+    pub const fn reason(self) -> OpticalReason {
+        match self {
+            Self::DiscRemoved => OpticalReason::DiscRemoved,
+            Self::DiscChanged => OpticalReason::DiscChanged,
+            Self::DiscUnreadable => OpticalReason::DiscUnreadable,
+            Self::NavigationTooLarge => OpticalReason::NavigationTooLarge,
+            Self::ReaderUnavailable => OpticalReason::ReaderUnavailable,
+            Self::ReaderKeysMissing => OpticalReason::ReaderKeysMissing,
+            Self::ReaderRegistrationRequired => OpticalReason::ReaderRegistrationRequired,
+            Self::ReaderCannotOpen => OpticalReason::ReaderCannotOpen,
+            Self::ReaderFailed => OpticalReason::ReaderFailed,
+            Self::DriveReadError => OpticalReason::DriveReadError,
+            Self::ReadHashMismatch => OpticalReason::ReadHashMismatch,
+            Self::ReaderAuthRefused => OpticalReason::ReaderAuthRefused,
+            Self::ReaderDriveUnresolved => OpticalReason::ReaderDriveUnresolved,
+            Self::TitleNotMapped => OpticalReason::TitleNotMapped,
+            Self::TitleTooLarge => OpticalReason::TitleTooLarge,
+            Self::WorkerDisconnected => OpticalReason::WorkerDisconnected,
+            Self::WorkerBusy => OpticalReason::WorkerBusy,
+            Self::WorkerScratchInsufficient => OpticalReason::WorkerScratchInsufficient,
+            Self::UploadFailed => OpticalReason::ReadUploadFailed,
+            Self::ReaderStalled => OpticalReason::ReaderStalled,
+            Self::WorkerFailed => OpticalReason::WorkerFailed,
+            Self::WorkerRefused => OpticalReason::WorkerRefused,
+            Self::ReadIncomplete => OpticalReason::ReadIncomplete,
+        }
+    }
+
     /// The refusal code.
     pub const fn code(self) -> &'static str {
-        match self {
-            Self::DiscRemoved => DISC_REMOVED,
-            Self::DiscChanged => DISC_CHANGED,
-            Self::DiscUnreadable => DISC_UNREADABLE,
-            Self::NavigationTooLarge => NAVIGATION_TOO_LARGE,
-            Self::ReaderUnavailable => READER_UNAVAILABLE,
-            Self::ReaderKeysMissing => READER_KEYS_MISSING,
-            Self::ReaderRegistrationRequired => READER_REGISTRATION_REQUIRED,
-            Self::ReaderCannotOpen => READER_CANNOT_OPEN,
-            Self::ReaderFailed => READER_FAILED,
-            Self::DriveReadError => DRIVE_READ_ERROR,
-            Self::ReadHashMismatch => READ_HASH_MISMATCH,
-            Self::ReaderAuthRefused => READER_AUTH_REFUSED,
-            Self::ReaderDriveUnresolved => READER_DRIVE_UNRESOLVED,
-            Self::TitleNotMapped => TITLE_NOT_MAPPED,
-            Self::TitleTooLarge => TITLE_TOO_LARGE,
-            Self::WorkerDisconnected => WORKER_DISCONNECTED,
-            Self::WorkerBusy => ReadReason::WorkerBusy.code(),
-            Self::WorkerScratchInsufficient => WORKER_SCRATCH_INSUFFICIENT,
-            Self::UploadFailed => "OPTICAL_READ_UPLOAD_FAILED",
-            Self::ReaderStalled => "OPTICAL_READER_STALLED",
-            Self::WorkerFailed => "OPTICAL_WORKER_FAILED",
-            Self::WorkerRefused => "OPTICAL_WORKER_REFUSED",
-            Self::ReadIncomplete => READ_INCOMPLETE,
-        }
+        self.reason().code()
+    }
+
+    /// The pass reason one of the area's reasons is; `None` for a reason no
+    /// pass ends with.
+    pub fn from_reason(reason: OpticalReason) -> Option<Self> {
+        Self::ALL.into_iter().find(|pass| pass.reason() == reason)
     }
 
     /// The reason a stored refusal code names; `None` for a code that is
     /// not one of a pass's.
     pub fn parse(code: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|reason| reason.code() == code)
+        OpticalReason::parse(code).and_then(Self::from_reason)
     }
 
     /// How a pass that ended with `end` ended for the import; `None` for a
@@ -683,6 +520,39 @@ impl PassReason {
     }
 }
 
+/// Why a preview of an import failed: a reason of the area, or how its pass
+/// ended on its worker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PreviewReason {
+    Optical(OpticalReason),
+    Pass(PassEndCode),
+}
+
+/// A preview's reason as it is stored and reported. The guard a pass broke,
+/// and a refusal of another area, keep their own code.
+pub type StoredPreviewReason = StoredReason<PreviewReason>;
+
+impl ReasonCode for PreviewReason {
+    fn code(self) -> &'static str {
+        match self {
+            Self::Optical(reason) => reason.code(),
+            Self::Pass(end) => end.code(),
+        }
+    }
+
+    fn parse(code: &str) -> Option<Self> {
+        OpticalReason::parse(code)
+            .map(Self::Optical)
+            .or_else(|| PassEndCode::parse(code).map(Self::Pass))
+    }
+}
+
+impl From<OpticalReason> for StoredPreviewReason {
+    fn from(reason: OpticalReason) -> Self {
+        Self::Known(PreviewReason::Optical(reason))
+    }
+}
+
 /// Why a direct request of a drive, for its disc's navigation data or its
 /// titles, gave no answer: Scryer or the worker did not take it, or its
 /// pass ended without one. Its wire form is the refusal code;
@@ -716,25 +586,36 @@ impl DriveRequestError {
         Self::UploadVerificationFailed,
     ];
 
+    /// The area's reason.
+    pub const fn reason(self) -> OpticalReason {
+        match self {
+            Self::DriveNotFound => OpticalReason::DriveNotFound,
+            Self::DriveBusy => OpticalReason::DriveBusy,
+            Self::DrivePermissionDenied => OpticalReason::DrivePermissionDenied,
+            Self::TitlesModeUnavailable => OpticalReason::TitlesModeUnavailable,
+            Self::UploadVerificationFailed => OpticalReason::UploadVerificationFailed,
+            Self::Pass(reason) => reason.reason(),
+        }
+    }
+
     /// The refusal code.
     pub const fn code(self) -> &'static str {
-        match self {
-            Self::DriveNotFound => DRIVE_NOT_FOUND,
-            Self::DriveBusy => DRIVE_BUSY,
-            Self::DrivePermissionDenied => DRIVE_PERMISSION_DENIED,
-            Self::TitlesModeUnavailable => ReadReason::TitlesModeUnavailable.code(),
-            Self::UploadVerificationFailed => UPLOAD_VERIFICATION_FAILED,
-            Self::Pass(reason) => reason.code(),
-        }
+        self.reason().code()
+    }
+
+    /// The request error one of the area's reasons is; `None` for a reason
+    /// no direct request ends with.
+    pub fn from_reason(reason: OpticalReason) -> Option<Self> {
+        Self::OWN
+            .into_iter()
+            .find(|own| own.reason() == reason)
+            .or_else(|| PassReason::from_reason(reason).map(Self::Pass))
     }
 
     /// The reason a refusal code names; `None` for a code no direct
     /// request ends with.
     pub fn parse(code: &str) -> Option<Self> {
-        Self::OWN
-            .into_iter()
-            .find(|reason| reason.code() == code)
-            .or_else(|| PassReason::parse(code).map(Self::Pass))
+        OpticalReason::parse(code).and_then(Self::from_reason)
     }
 
     /// Whether the request says nothing about the disc, as its drive or
@@ -780,58 +661,117 @@ impl From<PassReason> for DriveRequestError {
     }
 }
 
+impl From<CopyLost> for OpticalReason {
+    fn from(lost: CopyLost) -> Self {
+        lost.reason()
+    }
+}
+
+impl From<PassReason> for OpticalReason {
+    fn from(reason: PassReason) -> Self {
+        reason.reason()
+    }
+}
+
+impl From<DriveRequestError> for OpticalReason {
+    fn from(error: DriveRequestError) -> Self {
+        error.reason()
+    }
+}
+
 /// A successful pass has no refusal. A transport failure alone does not
 /// imply that the contents failed digest verification.
-pub fn pass_reason(end: PassEnd) -> Option<&'static str> {
-    PassReason::of(end).map(PassReason::code)
+pub fn pass_reason(end: PassEnd) -> Option<OpticalReason> {
+    PassReason::of(end).map(PassReason::reason)
+}
+
+impl ReasonCode for OpticalPieceReason {
+    fn code(self) -> &'static str {
+        self.as_str()
+    }
+
+    fn parse(code: &str) -> Option<Self> {
+        Self::parse(code)
+    }
+}
+
+impl ReasonCode for OpticalTitleReason {
+    fn code(self) -> &'static str {
+        self.as_str()
+    }
+
+    fn parse(code: &str) -> Option<Self> {
+        Self::parse(code)
+    }
+}
+
+crate::reason_codes! {
+    /// The names a stored fact may have: those the optical codes carry.
+    pub enum OpticalFactKey {
+        /// The drive, as `worker:drive`.
+        DriveId => "driveId",
+        /// The worker.
+        WorkerId => "workerId",
+        /// The disc's files a reason is about.
+        Files => "files",
+        /// The disc's type.
+        DiscType => "discType",
+        /// How many bytes.
+        Bytes => "bytes",
+        /// The disc reader.
+        Reader => "reader",
+        /// The free space needed.
+        RequiredBytes => "requiredBytes",
+        /// The free space there is.
+        AvailableBytes => "availableBytes",
+        /// The disc titles a reason is about.
+        TitleIds => "titleIds",
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Every reason has its own stable code, prefixed for the area, and the
+    /// code reads back as it.
     #[test]
     fn distinct_stable_optical_reasons() {
         let mut seen = std::collections::HashSet::new();
-        for code in ALL {
-            assert!(code.starts_with("OPTICAL_") && seen.insert(*code));
+        for reason in OpticalReason::ALL {
+            let code = reason.code();
+            assert!(code.starts_with("OPTICAL_") && seen.insert(code), "{code}");
             assert!(
                 code.bytes()
                     .all(|c| c.is_ascii_uppercase() || c == b'_' || c.is_ascii_digit())
             );
+            assert_eq!(OpticalReason::parse(code), Some(*reason));
         }
-        for reason in ReadReason::ALL {
-            assert!(ALL.contains(&reason.code()));
-            assert_eq!(ReadReason::parse(reason.code()), Some(reason));
+        assert_eq!(OpticalReason::parse("OPTICAL_FROM_A_NEWER_BUILD"), None);
+        for lost in CopyLost::ALL {
+            assert_eq!(CopyLost::parse(lost.code()), Some(lost));
         }
-        for reason in ImportReason::ALL {
-            assert!(ALL.contains(&reason.code()));
-            assert_eq!(ImportReason::parse(reason.code()), Some(reason));
-        }
-        for refusal in Refusal::ALL {
-            assert!(ALL.contains(&refusal.code()));
-            assert_eq!(Refusal::parse(refusal.code()), Some(refusal));
-        }
-        assert_eq!(Refusal::parse(DISABLED), None);
-        for reason in PreviewReason::ALL {
-            assert!(ALL.contains(&reason.code()));
-            assert_eq!(PreviewReason::parse(reason.code()), Some(reason));
-        }
-        assert_eq!(PreviewReason::parse(PREVIEW_NOT_FOUND), None);
+        assert_eq!(CopyLost::of(OpticalReason::DiscChanged), None);
         assert_eq!(pass_reason(PassEnd::PassDone), None);
-        assert_eq!(pass_reason(PassEnd::PassDiscChanged), Some(DISC_CHANGED));
-        assert_eq!(pass_reason(PassEnd::PassDiscRemoved), Some(DISC_REMOVED));
+        assert_eq!(
+            pass_reason(PassEnd::PassDiscChanged),
+            Some(OpticalReason::DiscChanged)
+        );
+        assert_eq!(
+            pass_reason(PassEnd::PassDiscRemoved),
+            Some(OpticalReason::DiscRemoved)
+        );
         assert_eq!(
             pass_reason(PassEnd::PassReaderCannotOpen),
-            Some(READER_CANNOT_OPEN)
+            Some(OpticalReason::ReaderCannotOpen)
         );
         assert_eq!(
             pass_reason(PassEnd::PassReaderReadError),
-            Some(DRIVE_READ_ERROR)
+            Some(OpticalReason::DriveReadError)
         );
         assert_eq!(
             pass_reason(PassEnd::PassReaderHashMismatch),
-            Some(READ_HASH_MISMATCH)
+            Some(OpticalReason::ReadHashMismatch)
         );
     }
 
@@ -934,13 +874,15 @@ mod tests {
         }
         assert_eq!(
             pass_reason(PassEnd::PassReaderAuthRefused),
-            Some(READER_AUTH_REFUSED)
+            Some(OpticalReason::ReaderAuthRefused)
         );
         for reason in PassReason::ALL {
-            assert!(ALL.contains(&reason.code()), "{reason:?}");
             assert_eq!(PassReason::parse(reason.code()), Some(reason));
         }
-        assert_eq!(PassReason::parse(SELECTION_LOCKED), None);
+        assert_eq!(
+            PassReason::parse(OpticalReason::SelectionLocked.code()),
+            None
+        );
     }
 
     /// Each reason of a direct request has one code and one spelling, and
@@ -954,11 +896,13 @@ mod tests {
         };
         let mut seen = std::collections::HashSet::new();
         for reason in reasons() {
-            assert!(ALL.contains(&reason.code()), "{reason:?}");
             assert!(seen.insert(reason.code()), "{reason:?}");
             assert_eq!(DriveRequestError::parse(reason.code()), Some(reason));
         }
-        assert_eq!(DriveRequestError::parse(SELECTION_LOCKED), None);
+        assert_eq!(
+            DriveRequestError::parse(OpticalReason::SelectionLocked.code()),
+            None
+        );
         assert_eq!(
             reasons()
                 .filter(|reason| reason.is_busy())

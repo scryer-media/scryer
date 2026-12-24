@@ -7,7 +7,7 @@ use crate::{
     AppError, AppResult, AppUseCase, Id, SubtitleProviderClient, SubtitleProviderConfig,
     SubtitleProviderConfigUpdate, SubtitleProviderValidationResult, User,
 };
-use scryer_domain::PluginHostBindingId;
+use scryer_domain::{MediaFacet, PluginHostBindingId, StoredFacets};
 
 const OPENSUBTITLES_PROVIDER_TYPE: &str = "opensubtitles";
 const OPENSUBTITLES_PROVIDER_NAME: &str = "OpenSubtitles";
@@ -41,7 +41,7 @@ impl AppUseCase {
         name: String,
         provider_type: String,
         config_json: String,
-        enabled_facets: Option<Vec<String>>,
+        enabled_facets: Option<StoredFacets>,
         is_enabled: bool,
     ) -> AppResult<SubtitleProviderConfig> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
@@ -130,7 +130,17 @@ impl AppUseCase {
             }
         }
         if let Some(enabled_facets) = update.enabled_facets.take() {
-            update.enabled_facets = Some(normalize_subtitle_provider_facets(enabled_facets));
+            let submitted = normalize_subtitle_provider_facets(enabled_facets);
+            // Clients are not shown the entries this build cannot read, so
+            // they stay unless the submission names other facets.
+            let stored = self
+                .subtitle_provider_configs_repo()?
+                .get_by_id(&update.id)
+                .await?;
+            update.enabled_facets = Some(match stored {
+                Some(stored) => stored.enabled_facets.updated_with(submitted),
+                None => submitted,
+            });
         }
         let providers_asked_may_change = update.is_enabled.is_some()
             || update.enabled_facets.is_some()
@@ -188,15 +198,16 @@ impl AppUseCase {
             .and_then(|provider| provider.plugin_name_for_provider(provider_type))
     }
 
-    pub fn subtitle_provider_recommended_facets(&self, provider_type: &str) -> Vec<String> {
+    pub fn subtitle_provider_recommended_facets(&self, provider_type: &str) -> StoredFacets {
         self.services
             .integrations
             .subtitle_plugin_provider
             .available()
             .map_or_default(|provider| {
-                normalize_subtitle_provider_facets(
-                    provider.recommended_facets_for_provider(provider_type),
-                )
+                let recommended = provider.recommended_facets_for_provider(provider_type);
+                normalize_subtitle_provider_facets(StoredFacets::read(
+                    recommended.iter().map(|facet| facet.trim()),
+                ))
             })
     }
 
@@ -240,7 +251,7 @@ impl AppUseCase {
                 name: "transient".to_string(),
                 provider_type: normalized_provider_type,
                 config_json,
-                enabled_facets: Vec::new(),
+                enabled_facets: StoredFacets::default(),
                 is_enabled: true,
                 last_health_status: None,
                 last_error: None,
@@ -428,7 +439,9 @@ impl AppUseCase {
             name: OPENSUBTITLES_PROVIDER_NAME.to_string(),
             provider_type: OPENSUBTITLES_PROVIDER_TYPE.to_string(),
             config_json,
-            enabled_facets: vec!["movie".to_string(), "series".to_string()],
+            enabled_facets: [MediaFacet::Movie, MediaFacet::Series]
+                .into_iter()
+                .collect(),
             is_enabled: settings.enabled,
             last_health_status: None,
             last_error: None,
@@ -471,19 +484,13 @@ impl AppUseCase {
     }
 }
 
-fn normalize_subtitle_provider_facets(raw: Vec<String>) -> Vec<String> {
+/// The known facets, each once.
+fn normalize_subtitle_provider_facets(facets: StoredFacets) -> StoredFacets {
     let mut seen = HashSet::new();
-    raw.into_iter()
-        .filter_map(|facet| {
-            let normalized = facet.trim().to_ascii_lowercase();
-            if matches!(normalized.as_str(), "movie" | "series" | "anime")
-                && seen.insert(normalized.clone())
-            {
-                Some(normalized)
-            } else {
-                None
-            }
-        })
+    facets
+        .known()
+        .filter(|facet| seen.insert(*facet))
+        .cloned()
         .collect()
 }
 

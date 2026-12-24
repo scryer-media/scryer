@@ -19,20 +19,27 @@ use scryer_domain::{
 use tracing::{info, warn};
 
 use super::{OPTICAL_SOURCE_SYSTEM, OpticalAnswersInput, folder, refusal};
+#[cfg(feature = "runtime-media-analysis")]
+use crate::error_reasons::disc::DiscImportReason;
 use crate::import::workflow::disc_import::OpticalImportPayload;
 #[cfg(feature = "runtime-media-analysis")]
 use crate::media::disc_pieces::add_named_pieces;
 #[cfg(feature = "runtime-media-analysis")]
 use crate::media::disc_selection::DiscHold;
+#[cfg(feature = "runtime-media-analysis")]
+use crate::transcoding::jobs::refusal::JobReason;
 use crate::{AppError, AppResult, AppUseCase, RefusalFact};
 
 fn invalid(message: &str) -> AppError {
-    AppError::validation_refused(refusal::SELECTION_INVALID, message.to_string())
+    AppError::validation_refused(
+        refusal::OpticalReason::SelectionInvalid.code(),
+        message.to_string(),
+    )
 }
 
 fn not_ready() -> AppError {
     AppError::validation_refused(
-        refusal::IMPORT_NOT_READY,
+        refusal::OpticalReason::ImportNotReady.code(),
         "The disc's read has not been started for a title.",
     )
 }
@@ -52,7 +59,7 @@ pub(crate) fn check_selection(titles: &[OpticalSelectedTitle]) -> AppResult<()> 
     }
     if titles.len() > MAX_OPTICAL_SELECTED_TITLES {
         return Err(AppError::validation_refused_with_facts(
-            refusal::SELECTION_TOO_LARGE,
+            refusal::OpticalReason::SelectionTooLarge.code(),
             format!("At most {MAX_OPTICAL_SELECTED_TITLES} titles of a disc can be chosen."),
             vec![RefusalFact::new(
                 "limit",
@@ -92,12 +99,9 @@ impl AppUseCase {
             optical_import_id: row.id.clone(),
             worker_id: row.worker_id.clone(),
             title_id: title.id.clone(),
-            facet: title.facet.as_str().to_string(),
+            facet: title.facet.clone(),
             quality_profile_id: quality_profile_id.to_string(),
-            disc_type: row
-                .disc_type
-                .map(|disc| disc.as_str().to_string())
-                .unwrap_or_default(),
+            disc_type: row.disc_type,
         };
         let now = Utc::now().to_rfc3339();
         let record = ImportRecord {
@@ -154,7 +158,7 @@ impl AppUseCase {
             .await?;
         if row.state != OpticalImportState::Open {
             return Err(AppError::validation_refused(
-                refusal::IMPORT_ENDED,
+                refusal::OpticalReason::ImportEnded.code(),
                 "The optical import has ended.",
             ));
         }
@@ -192,7 +196,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::validation_refused(
-                refusal::SELECTION_LOCKED,
+                refusal::OpticalReason::SelectionLocked.code(),
                 "A chosen title already runs or was placed; the selection stays as it is.",
             ));
         }
@@ -222,7 +226,10 @@ impl AppUseCase {
             .answer_optical_import(&row.id, &answers.given_by(actor), Utc::now())
             .await?
             .ok_or_else(|| {
-                AppError::validation_refused(refusal::IMPORT_ENDED, "The optical import has ended.")
+                AppError::validation_refused(
+                    refusal::OpticalReason::ImportEnded.code(),
+                    "The optical import has ended.",
+                )
             })?;
         if released > 0
             && let Some(import_id) = row.import_id.as_deref()
@@ -252,7 +259,7 @@ impl AppUseCase {
             .await?;
         if row.state != OpticalImportState::Open {
             return Err(AppError::validation_refused(
-                refusal::IMPORT_ENDED,
+                refusal::OpticalReason::ImportEnded.code(),
                 "The optical import has ended.",
             ));
         }
@@ -263,7 +270,7 @@ impl AppUseCase {
             .await?;
         if reset == 0 {
             return Err(AppError::validation_refused(
-                refusal::TITLE_NOT_RETRYABLE,
+                refusal::OpticalReason::TitleNotRetryable.code(),
                 "No chosen title ended without its file.",
             ));
         }
@@ -305,7 +312,7 @@ impl AppUseCase {
             .await?;
         if row.state != OpticalImportState::Open {
             return Err(AppError::validation_refused(
-                refusal::IMPORT_ENDED,
+                refusal::OpticalReason::ImportEnded.code(),
                 "The optical import has ended.",
             ));
         }
@@ -327,7 +334,7 @@ impl AppUseCase {
                 return Ok(row);
             }
             return Err(AppError::validation_refused(
-                refusal::ReadReason::NotAcceptable.code(),
+                refusal::OpticalReason::ReadNotAcceptable.code(),
                 "No chosen title is held for a file the disc's read could not read whole.",
             ));
         }
@@ -365,7 +372,7 @@ impl AppUseCase {
             .find(|title| !known.contains(title.disc_title_id.as_str()))
         {
             return Err(AppError::validation_refused_with_facts(
-                refusal::SELECTION_INVALID,
+                refusal::OpticalReason::SelectionInvalid.code(),
                 "The disc has no such title.",
                 vec![RefusalFact::list(
                     refusal::TITLE_IDS_FACT,
@@ -387,7 +394,7 @@ impl AppUseCase {
             .get_by_id(title_id)
             .await?
             .ok_or_else(|| title_not_found(title_id))?;
-        if title.facet == scryer_domain::MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             return episodes::check_film_assignment(titles);
         }
         let chosen: HashSet<&str> = titles
@@ -441,7 +448,7 @@ impl AppUseCase {
         _titles: &[OpticalSelectedTitle],
     ) -> AppResult<()> {
         Err(AppError::validation_refused(
-            refusal::DISABLED,
+            refusal::OpticalReason::Disabled.code(),
             "This build of Scryer does not read discs.",
         ))
     }
@@ -467,12 +474,12 @@ impl AppUseCase {
         let (disc, refused) = tokio::task::spawn_blocking(move || {
             let (_, mut disc) = super::titles::probe_stored_navigation_blocking(&scratch, &id)?;
             let refused = add_named_pieces(&mut disc, ids.iter().map(String::as_str));
-            Ok::<_, &'static str>((disc, refused))
+            Ok::<_, refusal::OpticalReason>((disc, refused))
         })
         .await
         .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
-        .map_err(|reason| {
-            AppError::validation_refused(reason, "The disc's titles could not be read.")
+        .map_err(|reason: refusal::OpticalReason| {
+            AppError::validation_refused(reason.code(), "The disc's titles could not be read.")
         })?;
         match refused.first() {
             None => Ok(disc),
@@ -575,7 +582,7 @@ impl AppUseCase {
                         ReadDisc::Titles(super::chosen_titles::titles_read_blocking(&scratch, &id)?)
                     }
                 };
-                Ok::<_, &'static str>((before, read, listing))
+                Ok::<_, refusal::OpticalReason>((before, read, listing))
             })
             .await
             .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
@@ -602,7 +609,7 @@ impl AppUseCase {
             imports
                 .return_optical_selection(
                     &row.id,
-                    refusal::SELECTION_STALE,
+                    refusal::OpticalReason::SelectionStale,
                     Some(facts),
                     Utc::now(),
                 )
@@ -613,8 +620,12 @@ impl AppUseCase {
         let (stale, pending): (Vec<_>, Vec<_>) = pending
             .into_iter()
             .partition(|title| stale.contains(&title.disc_title_id));
-        self.hold_optical_titles(&import_id, &stale, &DiscHold::new(refusal::SELECTION_STALE))
-            .await;
+        self.hold_optical_titles(
+            &import_id,
+            &stale,
+            &DiscHold::new(refusal::OpticalReason::SelectionStale),
+        )
+        .await;
         let title = self.services.catalog.titles.get_by_id(&title_id).await?;
         let keeps = row.answers.existing_files == Some(OpticalExistingFiles::Keep);
         // Nothing of the read is used for a title whose episode or film keeps
@@ -634,7 +645,7 @@ impl AppUseCase {
             self.hold_optical_titles(
                 &import_id,
                 &kept,
-                &DiscHold::new(refusal::ImportReason::ExistingFileKept.code()),
+                &DiscHold::new(refusal::OpticalReason::ExistingFileKept),
             )
             .await;
             pending
@@ -658,7 +669,7 @@ impl AppUseCase {
                     .into_iter()
                     .filter_map(|title| {
                         let reason = read.of(&title.disc_title_id).err()?;
-                        Some((title, DiscHold::new(reason.as_str())))
+                        Some((title, DiscHold::new(reason)))
                     })
                     .collect();
                 for (hold, titles) in group_by_hold(missing) {
@@ -689,10 +700,10 @@ impl AppUseCase {
                     return Some(title);
                 }
                 let doubts = unreadable.played_by(&before, &title.disc_title_id, every);
-                let Some((code, files)) = doubts.hold(accepted_ahead) else {
+                let Some((reason, files)) = doubts.hold(accepted_ahead) else {
                     return Some(title);
                 };
-                unreadable_held.push((title, code, files));
+                unreadable_held.push((title, reason, files));
                 None
             })
             .collect();
@@ -718,7 +729,7 @@ impl AppUseCase {
             self.hold_optical_titles(
                 &import_id,
                 &pending,
-                &DiscHold::new(refusal::NO_TRANSCODE_POLICY),
+                &DiscHold::new(refusal::OpticalReason::NoTranscodePolicy),
             )
             .await;
             self.announce_optical_import(&row.id).await;
@@ -736,7 +747,7 @@ impl AppUseCase {
                 let dvd = crate::media::disc_selection::is_dvd(disc);
                 tokio::task::spawn_blocking(move || read_stream_folder_blocking(&root, dvd))
                     .await
-                    .unwrap_or_else(|_| Err(DiscHold::new(refusal::READ_INCOMPLETE)))
+                    .unwrap_or_else(|_| Err(DiscHold::new(refusal::OpticalReason::ReadIncomplete)))
                     .map(Some)
             }
         };
@@ -761,11 +772,11 @@ impl AppUseCase {
                     copy,
                 }),
                 (ReadDisc::Whole(_) | ReadDisc::Kept(_), None) => {
-                    Err(DiscHold::new(refusal::READ_INCOMPLETE))
+                    Err(DiscHold::new(refusal::OpticalReason::ReadIncomplete))
                 }
                 (ReadDisc::Titles(titles), _) => titles
                     .of(disc_title_id)
-                    .map_err(|reason| DiscHold::new(reason.as_str()))
+                    .map_err(DiscHold::new)
                     .and_then(|title| {
                         super::chosen_titles::title_path(&scratch, &row.id, disc_title_id)
                             .map(|path| TitleSource::File {
@@ -776,7 +787,7 @@ impl AppUseCase {
                                     blake3: title.blake3.clone(),
                                 },
                             })
-                            .ok_or_else(|| DiscHold::new(refusal::READ_INCOMPLETE))
+                            .ok_or_else(|| DiscHold::new(refusal::OpticalReason::ReadIncomplete))
                     }),
             };
             let queued = match source {
@@ -867,7 +878,7 @@ impl AppUseCase {
         // A film's runtime checks its title; an episode's title is the one
         // the operator assigned, and no runtime judges it.
         let evidence = DiscEvidence {
-            runtime_seconds: (title.facet == scryer_domain::MediaFacet::Movie)
+            runtime_seconds: (!crate::facet_definition(&title.facet).has_episodes)
                 .then(|| crate::import::workflow::disc_import::title_runtime_seconds(title))
                 .flatten(),
             lookup: None,
@@ -886,7 +897,7 @@ impl AppUseCase {
                 let mut remux =
                     disc_selection::remux(disc, &choice, root, &folder.dir, &folder.files)?;
                 remux.read_from_worker(copy).map_err(|clip| {
-                    DiscHold::new(refusal::CopyLost::Gone.code())
+                    DiscHold::new(refusal::CopyLost::Gone)
                         .fact(refusal::FILES_FACT, serde_json::json!([clip]))
                 })?;
                 (remux, None)
@@ -907,9 +918,7 @@ impl AppUseCase {
                 .await
             && crate::transcoding::jobs::disc::dolby_vision_lost_by(&profile)
         {
-            return Err(DiscHold::new(
-                crate::error_reasons::import::DISC_DOLBY_VISION_NEEDS_REMUX,
-            ));
+            return Err(DiscHold::new(DiscImportReason::DolbyVisionNeedsRemux));
         }
         let job = self
             .queue_disc_import_job(
@@ -935,56 +944,50 @@ impl AppUseCase {
         match job {
             Ok(job) => Ok(job.id),
             // A copy queued for the title before is its copy.
-            Err(error)
-                if error.validation_reason()
-                    == Some(crate::transcoding::jobs::refusal::ALREADY_QUEUED) =>
-            {
+            Err(error) if JobReason::of(&error) == Some(JobReason::AlreadyQueued) => {
                 match self
                     .open_disc_import_title_job(import_id, disc_title_id)
                     .await
                 {
                     Ok(Some(job_id)) => Ok(job_id),
-                    _ => Err(DiscHold::new(refusal::READ_INCOMPLETE)),
+                    _ => Err(DiscHold::new(refusal::OpticalReason::ReadIncomplete)),
                 }
             }
             Err(error) => {
                 warn!(import_id, disc_title_id, error = %error, "could not queue a read disc's title");
-                Err(match error.validation_reason() {
-                    Some(reason)
-                        if reason == crate::transcoding::jobs::refusal::SOURCE_UNREADABLE =>
-                    {
-                        let hold =
-                            DiscHold::new(crate::error_reasons::import::DISC_NAVIGATION_INCOMPLETE);
+                Err(match JobReason::of(&error) {
+                    Some(JobReason::SourceUnreadable) => {
+                        let hold = DiscHold::new(DiscImportReason::NavigationIncomplete);
                         match unrecorded_clip(&error) {
                             Some(clip) => hold.fact(refusal::FILES_FACT, serde_json::json!([clip])),
                             None => hold,
                         }
                     }
-                    _ => DiscHold::new(refusal::READ_INCOMPLETE),
+                    _ => DiscHold::new(refusal::OpticalReason::ReadIncomplete),
                 })
             }
         }
     }
 
     /// Hold each pending title with its reason, one of
-    /// [`refusal::FILE_HOLD_CODES`], and the files it plays that the reason
+    /// [`refusal::FILE_HOLD_REASONS`], and the files it plays that the reason
     /// is about as its `files` fact, in one write.
     #[cfg(feature = "runtime-media-analysis")]
     async fn hold_unreadable_optical_titles(
         &self,
         import_id: &str,
-        titles: &[(DiscImportTitle, &'static str, Vec<String>)],
+        titles: &[(DiscImportTitle, refusal::OpticalReason, Vec<String>)],
     ) {
         let at = Utc::now();
         let changes: Vec<DiscImportTitleChange> = titles
             .iter()
-            .map(|(title, code, files)| DiscImportTitleChange {
+            .map(|(title, reason, files)| DiscImportTitleChange {
                 import_id: import_id.to_string(),
                 disc_title_id: title.disc_title_id.clone(),
                 from: vec![DiscImportTitleState::Pending],
                 state: DiscImportTitleState::Held,
                 job_id: None,
-                reason_code: Some((*code).to_string()),
+                reason_code: Some(reason.code().to_string()),
                 reason_facts_json: Some(
                     serde_json::json!({ refusal::FILES_FACT: files }).to_string(),
                 ),
@@ -1018,7 +1021,7 @@ impl AppUseCase {
         let facts = hold.facts_json();
         warn!(
             import_id,
-            reason = hold.reason,
+            reason = hold.reason.code(),
             facts = facts.as_deref().unwrap_or_default(),
             titles = titles.len(),
             "a read disc's titles are held"
@@ -1032,7 +1035,7 @@ impl AppUseCase {
                 from: vec![DiscImportTitleState::Pending],
                 state: DiscImportTitleState::Held,
                 job_id: None,
-                reason_code: Some(hold.reason.to_string()),
+                reason_code: Some(hold.reason.code().to_string()),
                 reason_facts_json: facts.clone(),
                 result_json: None,
                 at,
@@ -1095,14 +1098,12 @@ fn read_stream_folder_blocking(
         Ok(Some(folder)) => Ok(folder),
         Ok(None) => {
             let missing = if dvd { "VIDEO_TS" } else { "BDMV/STREAM" };
-            Err(
-                DiscHold::new(crate::error_reasons::import::DISC_NAVIGATION_INCOMPLETE)
-                    .fact(refusal::FILES_FACT, serde_json::json!([missing])),
-            )
+            Err(DiscHold::new(DiscImportReason::NavigationIncomplete)
+                .fact(refusal::FILES_FACT, serde_json::json!([missing])))
         }
         Err(error) => {
             warn!(error = %error, "could not list a read disc's stream folder");
-            Err(DiscHold::new(refusal::READ_INCOMPLETE))
+            Err(DiscHold::new(refusal::OpticalReason::ReadIncomplete))
         }
     }
 }
@@ -1131,7 +1132,7 @@ fn listed_stream_folder(
             .push((name.to_owned(), file.length));
     }
     found.ok_or_else(|| {
-        DiscHold::new(crate::error_reasons::import::DISC_NAVIGATION_INCOMPLETE)
+        DiscHold::new(DiscImportReason::NavigationIncomplete)
             .fact(refusal::FILES_FACT, serde_json::json!(["BDMV/STREAM"]))
     })
 }
@@ -1181,10 +1182,7 @@ mod tests {
         for (dvd, missing) in [(false, "BDMV/STREAM"), (true, "VIDEO_TS")] {
             let root = tempfile::tempdir().unwrap();
             let hold = read_stream_folder_blocking(root.path(), dvd).unwrap_err();
-            assert_eq!(
-                hold.reason,
-                crate::error_reasons::import::DISC_NAVIGATION_INCOMPLETE
-            );
+            assert_eq!(hold.reason, DiscImportReason::NavigationIncomplete.into());
             assert_eq!(
                 hold.facts_json(),
                 Some(serde_json::json!({ "files": [missing] }).to_string())
@@ -1201,7 +1199,7 @@ mod tests {
         let clip = "BDMV/STREAM/00001.m2ts";
         let refused = |facts| {
             AppError::validation_refused_with_facts(
-                crate::transcoding::jobs::refusal::SOURCE_UNREADABLE,
+                crate::transcoding::jobs::refusal::JobReason::SourceUnreadable.code(),
                 "unreadable",
                 facts,
             )
@@ -1221,19 +1219,25 @@ mod tests {
                 .err()
                 .and_then(|error| error.validation_reason().map(str::to_owned))
         };
-        assert_eq!(reason(&[]).as_deref(), Some(refusal::SELECTION_INVALID));
+        assert_eq!(
+            reason(&[]).as_deref(),
+            Some(refusal::OpticalReason::SelectionInvalid.code())
+        );
         assert_eq!(
             reason(&[pick("00800", &[]), pick("00800", &[])]).as_deref(),
-            Some(refusal::SELECTION_INVALID)
+            Some(refusal::OpticalReason::SelectionInvalid.code())
         );
         assert_eq!(
             reason(&[pick("00800", &["e1", "e1"])]).as_deref(),
-            Some(refusal::SELECTION_INVALID)
+            Some(refusal::OpticalReason::SelectionInvalid.code())
         );
         let many: Vec<_> = (0..=MAX_OPTICAL_SELECTED_TITLES)
             .map(|i| pick(&format!("{i:05}"), &[]))
             .collect();
-        assert_eq!(reason(&many).as_deref(), Some(refusal::SELECTION_TOO_LARGE));
+        assert_eq!(
+            reason(&many).as_deref(),
+            Some(refusal::OpticalReason::SelectionTooLarge.code())
+        );
         assert_eq!(reason(&[pick("00800", &[]), pick("00801", &["e1"])]), None);
     }
 }

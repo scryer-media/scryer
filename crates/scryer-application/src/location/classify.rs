@@ -408,13 +408,9 @@ impl TitleClassificationFacts {
 /// title-level dispositions handled by the cross-library phase, not a facet
 /// rule).
 pub fn facets_are_compatible(source: &MediaFacet, destination: &MediaFacet) -> bool {
-    match (source, destination) {
-        (MediaFacet::Movie, MediaFacet::Movie) => true,
-        (MediaFacet::Movie, _) | (_, MediaFacet::Movie) => false,
-        // Series and anime are both episodic; a crossover converts the facet
-        // automatically (FR-057).
-        _ => true,
-    }
+    // Series and anime are both episodic; a crossover converts the facet
+    // automatically (FR-057).
+    source == destination || crate::facet_definition(source).converts_to(destination)
 }
 
 /// One classified title carrying the machine-readable reason beside the prose.
@@ -1305,6 +1301,21 @@ mod tests {
             &MediaFacet::Anime,
             &MediaFacet::Movie
         ));
+    }
+
+    #[test]
+    fn every_pair_of_facets_keeps_its_compatibility() {
+        let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+        assert_eq!(
+            facets.each_ref().map(|source| facets
+                .each_ref()
+                .map(|destination| facets_are_compatible(source, destination))),
+            [
+                [true, false, false],
+                [false, true, true],
+                [false, true, true]
+            ]
+        );
     }
 
     /// A root that belongs to another library is rejected rather than silently

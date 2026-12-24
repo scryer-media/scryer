@@ -36,7 +36,7 @@ pub(crate) struct RunStart {
     /// Where the run starts; `None` from the source's start.
     pub resume: Option<PassResume>,
     /// Why what the job held was dropped instead, when it was.
-    pub started_over: Option<&'static str>,
+    pub started_over: Option<refusal::JobReason>,
 }
 
 /// BLAKE3 of what every held piece must have been made with: the pass
@@ -669,11 +669,11 @@ async fn decide(
         drop_pieces(job, remove);
         remove.push(part.to_string_lossy().into_owned());
         let started_over = (held && prior.is_some()).then(|| {
-            start.started_over = Some(refusal::RESUME_SETTINGS_CHANGED);
-            info!(job_id = %job.id, run, reason = refusal::RESUME_SETTINGS_CHANGED, "a transcode run starts over: what the job held was made with other settings, another ffmpeg or another source");
+            start.started_over = Some(refusal::JobReason::ResumeSettingsChanged);
+            info!(job_id = %job.id, run, reason = refusal::JobReason::ResumeSettingsChanged.code(), "a transcode run starts over: what the job held was made with other settings, another ffmpeg or another source");
             StartedOver {
                 run,
-                reason: refusal::RESUME_SETTINGS_CHANGED.to_string(),
+                reason: refusal::JobReason::ResumeSettingsChanged.into(),
             }
         });
         job.ledger.resume = fresh(started_over.or(prior.and_then(|p| p.started_over)));
@@ -713,7 +713,7 @@ async fn decide(
                 if reader.asked() {
                     break;
                 }
-                warn!(job_id = %job.id, path = %last.path, reason = failure.code.as_deref().unwrap_or_default(), detail = %failure.detail, "a held transcode segment could not be read; it is made again");
+                warn!(job_id = %job.id, path = %last.path, reason = failure.code.as_ref().map_or("", |reason| reason.code()), detail = %failure.detail, "a held transcode segment could not be read; it is made again");
                 chain.pop();
             }
         }
@@ -806,7 +806,7 @@ async fn place_opus(
     let (point, over) = placed;
     if !reader.asked() {
         for (index, failure) in over {
-            info!(job_id = %job.id, run = job.run, track = index, reason = failure.code.as_deref().unwrap_or_default(), detail = %failure.detail, "an Opus track of a transcode run is made again from the source's start: its source packets near where the run goes on lie on no one phase");
+            info!(job_id = %job.id, run = job.run, track = index, reason = failure.code.as_ref().map_or("", |reason| reason.code()), detail = %failure.detail, "an Opus track of a transcode run is made again from the source's start: its source packets near where the run goes on lie on no one phase");
         }
     }
     point
@@ -882,7 +882,7 @@ async fn adopt_cut_side(
     let ends = match reader.cut_side_ends(cut.clone(), starts.to_vec()).await {
         Ok(ends) => ends,
         Err(failure) => {
-            warn!(job_id = %job.id, run = prev, reason = failure.code.as_deref().unwrap_or_default(), detail = %failure.detail, "a stopped transcode run's side stream could not be read; its tracks are made again");
+            warn!(job_id = %job.id, run = prev, reason = failure.code.as_ref().map_or("", |reason| reason.code()), detail = %failure.detail, "a stopped transcode run's side stream could not be read; its tracks are made again");
             remove.push(cut_text);
             return None;
         }
@@ -961,7 +961,7 @@ async fn opus_grids(
                 if reader.asked() {
                     break;
                 }
-                info!(job_id = %job.id, track = index, stream, reason = failure.code.as_deref().unwrap_or_default(), detail = %failure.detail, "an Opus track of a transcode job is made again from the start after a stop: its source stream's packets give no place a decoder can start");
+                info!(job_id = %job.id, track = index, stream, reason = failure.code.as_ref().map_or("", |reason| reason.code()), detail = %failure.detail, "an Opus track of a transcode job is made again from the start after a stop: its source stream's packets give no place a decoder can start");
             }
         }
     }

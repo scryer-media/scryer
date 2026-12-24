@@ -36,7 +36,9 @@ fn pass_end(outcome: TranscodePassOutcome) -> TranscodePassEnd {
         title: None,
         phases: Vec::new(),
         outcome,
-        code: "DONE".into(),
+        code: crate::transcoding::jobs::refusal::PassEndCode::Pass(
+            scryer_transcode_link::messages::PassEnd::PassDone,
+        ),
         facts: vec![],
         guard: None,
         detail: String::new(),
@@ -107,7 +109,7 @@ async fn no_worker_that_makes_previews_refuses_the_request() {
         .unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(refusal::PREVIEW_UNAVAILABLE)
+        Some(refusal::OpticalReason::PreviewUnavailable.code())
     );
     assert!(harness.link.started.lock().unwrap().is_empty());
 }
@@ -126,7 +128,10 @@ async fn a_preview_before_the_read_ends_is_refused() {
         )
         .await
         .unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::IMPORT_NOT_READY));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::OpticalReason::ImportNotReady.code())
+    );
 }
 
 #[tokio::test]
@@ -215,7 +220,7 @@ async fn kept_previews_are_served_from_memory_until_the_import_folder_goes() {
     assert!(!folder.exists());
     assert_eq!(
         serve().await.unwrap_err().reason(),
-        Some(refusal::PREVIEW_NOT_FOUND)
+        Some(refusal::OpticalReason::PreviewNotFound.code())
     );
 }
 
@@ -466,7 +471,10 @@ mod made {
                 .optical_preview_file(&harness.admin, IMPORT_ID, number, index)
                 .await
                 .unwrap_err();
-            assert_eq!(error.reason(), Some(refusal::PREVIEW_NOT_FOUND));
+            assert_eq!(
+                error.reason(),
+                Some(refusal::OpticalReason::PreviewNotFound.code())
+            );
         }
         // Kept, it is answered without another pass.
         let kept = harness
@@ -567,8 +575,8 @@ mod made {
         let ended = state().await;
         assert_eq!(ended.state, OpticalPreviewState::Failed);
         assert_eq!(
-            ended.reason.as_deref(),
-            Some(refusal::ReadReason::WorkerBusy.code())
+            ended.reason.as_ref().map(|reason| reason.code()),
+            Some(refusal::OpticalReason::WorkerBusy.code())
         );
     }
 
@@ -601,7 +609,10 @@ mod made {
             .request_optical_title_preview(&harness.admin, IMPORT_ID, background(5))
             .await
             .unwrap_err();
-        assert_eq!(error.validation_reason(), Some(refusal::PREVIEW_LIMIT));
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::OpticalReason::PreviewLimit.code())
+        );
 
         // The running one fails on its worker; the next starts there.
         let first = harness.link.started.lock().unwrap()[0].1.job_id.clone();
@@ -620,7 +631,10 @@ mod made {
             .filter(|preview| preview.state == OpticalPreviewState::Failed)
             .collect();
         assert_eq!(failed.len(), 1);
-        assert_eq!(failed[0].reason.as_deref(), Some("DONE"));
+        assert_eq!(
+            failed[0].reason.as_ref().map(|reason| reason.code()),
+            Some("PASS_DONE")
+        );
         // A failed preview no longer counts against the import.
         harness
             .app
@@ -635,8 +649,8 @@ mod made {
     async fn a_preview_that_failed_on_a_seek_keeps_the_seeks_reason() {
         use crate::transcoding::jobs::refusal as job_refusal;
         for code in [
-            job_refusal::INPUT_SEEK_FAILED,
-            job_refusal::INPUT_SEEK_LANDED_LATE,
+            job_refusal::JobReason::InputSeekFailed.code(),
+            job_refusal::JobReason::InputSeekLandedLate.code(),
         ] {
             let harness = Harness::new(OpticalReadPhase::Ready);
             harness.link.workers.lock().unwrap().push(WORKER.into());
@@ -649,7 +663,7 @@ mod made {
                 .unwrap();
             let job = harness.link.started.lock().unwrap()[0].1.job_id.clone();
             let mut end = pass_end(TranscodePassOutcome::Failed);
-            end.code = code.into();
+            end.code = crate::transcoding::jobs::refusal::PassEndCode::parse(code).unwrap();
             harness
                 .app
                 .optical_preview_pass_ended(WORKER, &job, &end)
@@ -661,7 +675,10 @@ mod made {
                 .unwrap();
             assert_eq!(previews.len(), 1);
             assert_eq!(previews[0].state, OpticalPreviewState::Failed);
-            assert_eq!(previews[0].reason.as_deref(), Some(code));
+            assert_eq!(
+                previews[0].reason.as_ref().map(|reason| reason.code()),
+                Some(code)
+            );
         }
     }
 
@@ -680,7 +697,7 @@ mod made {
             (
                 TranscodePassOutcome::Cancelled,
                 "PASS_CANCELLED",
-                refusal::WORKER_DISCONNECTED,
+                refusal::OpticalReason::WorkerDisconnected.code(),
             ),
         ] {
             let harness = Harness::new(OpticalReadPhase::Ready);
@@ -694,7 +711,7 @@ mod made {
                 .unwrap();
             let job = harness.link.started.lock().unwrap()[0].1.job_id.clone();
             let mut end = pass_end(outcome);
-            end.code = code.into();
+            end.code = crate::transcoding::jobs::refusal::PassEndCode::parse(code).unwrap();
             end.detail = "synthetic worker words".into();
 
             // The test runtime is single-threaded, so the thread-local
@@ -713,7 +730,10 @@ mod made {
                 .await
                 .unwrap();
             assert_eq!(previews[0].state, OpticalPreviewState::Failed);
-            assert_eq!(previews[0].reason.as_deref(), Some(reason));
+            assert_eq!(
+                previews[0].reason.as_ref().map(|reason| reason.code()),
+                Some(reason)
+            );
 
             let events = captured.0.lock().unwrap().clone();
             let failures = events
@@ -758,18 +778,23 @@ mod made {
             .unwrap();
         let reasons: Vec<_> = previews
             .iter()
-            .map(|preview| (preview.state, preview.reason.as_deref()))
+            .map(|preview| {
+                (
+                    preview.state,
+                    preview.reason.as_ref().map(|reason| reason.code()),
+                )
+            })
             .collect();
         assert_eq!(
             reasons,
             vec![
                 (
                     OpticalPreviewState::Failed,
-                    Some(refusal::WORKER_DISCONNECTED)
+                    Some(refusal::OpticalReason::WorkerDisconnected.code())
                 ),
                 (
                     OpticalPreviewState::Failed,
-                    Some(refusal::PREVIEW_UNAVAILABLE)
+                    Some(refusal::OpticalReason::PreviewUnavailable.code())
                 ),
             ]
         );
@@ -834,7 +859,13 @@ mod made {
             .lock()
             .unwrap()
             .iter()
-            .map(|preview| (preview.state, preview.reason.clone()))
+            .map(|preview| {
+                let reason = preview
+                    .reason
+                    .as_ref()
+                    .map(|reason| reason.code().to_owned());
+                (preview.state, reason)
+            })
             .collect()
     }
 
@@ -878,7 +909,7 @@ mod made {
         harness.app.optical_previews_state().lock().clear();
         harness.app.restore_optical_previews().await;
 
-        let disconnected = Some(refusal::WORKER_DISCONNECTED.to_owned());
+        let disconnected = Some(refusal::OpticalReason::WorkerDisconnected.code().to_owned());
         assert_eq!(
             stored(&harness),
             [
@@ -894,7 +925,13 @@ mod made {
         assert_eq!(
             previews
                 .iter()
-                .map(|preview| (preview.number, preview.state, preview.reason.clone()))
+                .map(|preview| {
+                    let reason = preview
+                        .reason
+                        .as_ref()
+                        .map(|reason| reason.code().to_owned());
+                    (preview.number, preview.state, reason)
+                })
                 .collect::<Vec<_>>(),
             [
                 (
@@ -958,7 +995,7 @@ mod made {
             stored(&harness),
             [(
                 OpticalPreviewState::Failed,
-                Some(refusal::PREVIEW_TIMED_OUT.to_owned())
+                Some(refusal::OpticalReason::PreviewTimedOut.code().to_owned())
             )]
         );
         let previews = harness
@@ -968,8 +1005,8 @@ mod made {
             .unwrap();
         assert_eq!(previews[0].state, OpticalPreviewState::Failed);
         assert_eq!(
-            previews[0].reason.as_deref(),
-            Some(refusal::PREVIEW_TIMED_OUT)
+            previews[0].reason.as_ref().map(|reason| reason.code()),
+            Some(refusal::OpticalReason::PreviewTimedOut.code())
         );
     }
 
@@ -1136,7 +1173,7 @@ mod made {
             stored(&harness),
             [(
                 OpticalPreviewState::Failed,
-                Some(refusal::READ_INCOMPLETE.to_owned())
+                Some(refusal::OpticalReason::ReadIncomplete.code().to_owned())
             )]
         );
         assert!(kept(&harness).ready.is_empty());
@@ -1214,9 +1251,9 @@ mod made {
         let job_id = two_open(&harness).await;
         harness
             .app
-            .end_optical_previews_of(IMPORT_ID, refusal::COPY_EXPIRED)
+            .end_optical_previews_of(IMPORT_ID, refusal::OpticalReason::CopyExpired)
             .await;
-        let expired = Some(refusal::COPY_EXPIRED.to_owned());
+        let expired = Some(refusal::OpticalReason::CopyExpired.code().to_owned());
         assert_eq!(
             stored(&harness),
             [
@@ -1364,7 +1401,7 @@ mod made {
         let before = writes(&harness);
         harness
             .app
-            .end_optical_previews_of(IMPORT_ID, refusal::COPY_EXPIRED)
+            .end_optical_previews_of(IMPORT_ID, refusal::OpticalReason::CopyExpired)
             .await;
         // Both ends in one write; the dispatch after has nothing to start.
         assert_eq!(writes(&harness), before + 1);
@@ -1390,7 +1427,10 @@ mod made {
             .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
             .await
             .unwrap_err();
-        assert_eq!(error.reason(), Some(refusal::IMPORT_ENDED));
+        assert_eq!(
+            error.reason(),
+            Some(refusal::OpticalReason::ImportEnded.code())
+        );
         assert!(harness.link.started.lock().unwrap().is_empty());
         assert!(harness.imports.previews.lock().unwrap().is_empty());
         assert_eq!(
@@ -1420,7 +1460,10 @@ mod made {
             .expect("the request ends once the removal lets go")
             .unwrap()
             .unwrap_err();
-        assert_eq!(error.reason(), Some(refusal::IMPORT_ENDED));
+        assert_eq!(
+            error.reason(),
+            Some(refusal::OpticalReason::ImportEnded.code())
+        );
         assert!(harness.link.started.lock().unwrap().is_empty());
         assert!(harness.imports.previews.lock().unwrap().is_empty());
     }
@@ -1488,7 +1531,7 @@ mod made {
         *state.after_file_moved.lock().unwrap() = Some(Box::new({
             let state = state.clone();
             move || {
-                state.fail(&job_id, refusal::PREVIEW_TIMED_OUT);
+                state.fail(&job_id, &refusal::OpticalReason::PreviewTimedOut.into());
             }
         }));
         assert!(
@@ -1535,7 +1578,10 @@ mod made {
             .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
             .await
             .unwrap_err();
-        assert_eq!(error.reason(), Some(refusal::PREVIEW_UNAVAILABLE));
+        assert_eq!(
+            error.reason(),
+            Some(refusal::OpticalReason::PreviewUnavailable.code())
+        );
         assert!(harness.imports.previews.lock().unwrap().is_empty());
         harness.app.restore_optical_previews().await;
         let asked = harness
@@ -1562,7 +1608,7 @@ mod made {
             .unwrap_err();
         assert_eq!(
             error.reason(),
-            Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT)
+            Some(crate::transcoding::availability::refusal::AvailabilityReason::DisabledByEnvironment.code())
         );
         assert!(harness.link.started.lock().unwrap().is_empty());
     }
@@ -1602,7 +1648,10 @@ mod made {
             .optical_preview_file(&harness.admin, IMPORT_ID, 0, 0)
             .await
             .unwrap_err();
-        assert_eq!(error.reason(), Some(refusal::PREVIEW_NOT_FOUND));
+        assert_eq!(
+            error.reason(),
+            Some(refusal::OpticalReason::PreviewNotFound.code())
+        );
         assert!(state.kept.get(IMPORT_ID).is_none());
         // A serve after the folder went holds nothing either.
         assert!(
@@ -1830,7 +1879,7 @@ mod made {
         for _ in 0..2 {
             assert_eq!(
                 serve(0).await.unwrap_err().reason(),
-                Some(refusal::PREVIEW_NOT_FOUND)
+                Some(refusal::OpticalReason::PreviewNotFound.code())
             );
         }
         assert!(serve(2).await.is_ok());
@@ -1879,7 +1928,8 @@ mod made {
         store_listing(&harness);
         keep_menu(&harness, 2);
         keep_unchecked(&harness, &[drawable(), undrawable()]);
-        let code = refusal::PreviewReason::CannotBeRemade.code();
+        let refused = refusal::OpticalReason::PreviewCannotBeRemade;
+        let code = refused.code();
         for _ in 0..2 {
             let shown = listed(&harness).await;
             assert_eq!(shown.len(), 2);
@@ -1890,7 +1940,7 @@ mod made {
                     number: 1,
                     request: background(1),
                     state: OpticalPreviewState::Failed,
-                    reason: Some(code.into()),
+                    reason: Some(refused.into()),
                     files: vec![],
                 }
             );
@@ -1951,8 +2001,8 @@ mod made {
         let shown = listed(&harness).await;
         assert_eq!(shown[0].state, OpticalPreviewState::Failed);
         assert_eq!(
-            shown[0].reason.as_deref(),
-            Some(refusal::PREVIEW_UNAVAILABLE)
+            shown[0].reason.as_ref().map(|reason| reason.code()),
+            Some(refusal::OpticalReason::PreviewUnavailable.code())
         );
         // A worker connects: the next read makes it.
         harness.link.workers.lock().unwrap().push(WORKER.into());
@@ -2012,7 +2062,10 @@ mod made {
             .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
             .await
             .unwrap_err();
-        assert_eq!(early.validation_reason(), Some(refusal::IMPORT_NOT_READY));
+        assert_eq!(
+            early.validation_reason(),
+            Some(refusal::OpticalReason::ImportNotReady.code())
+        );
         let accepted = harness.scratch().join("read-job/file");
         job.ledger.pieces.push(piece(0, &accepted, 4096));
         harness.store_read(&job).await;
@@ -2055,7 +2108,7 @@ mod made {
         harness.store_read(&job).await;
         harness
             .app
-            .optical_preview_ended_early(WORKER, &first, refusal::READ_INCOMPLETE)
+            .optical_preview_ended_early(WORKER, &first, refusal::OpticalReason::ReadIncomplete)
             .await;
         assert_eq!(
             only_preview(&harness).await.state,
@@ -2085,7 +2138,11 @@ mod made {
         // From the disc folder a failure is its own.
         harness
             .app
-            .optical_preview_ended_early(WORKER, &again.job_id, refusal::READ_INCOMPLETE)
+            .optical_preview_ended_early(
+                WORKER,
+                &again.job_id,
+                refusal::OpticalReason::ReadIncomplete,
+            )
             .await;
         let failed = only_preview(&harness).await;
         assert_eq!(failed.number, number);
@@ -2118,14 +2175,14 @@ mod made {
         harness.store_read(&job).await;
         harness
             .app
-            .optical_preview_ended_early(WORKER, &first, refusal::READ_INCOMPLETE)
+            .optical_preview_ended_early(WORKER, &first, refusal::OpticalReason::ReadIncomplete)
             .await;
         let text = harness.link.started.lock().unwrap()[1].1.job_id.clone();
         assert!(harness.previews().menu_text_is_open(IMPORT_ID));
 
         harness
             .app
-            .optical_preview_ended_early(WORKER, &text, refusal::READ_INCOMPLETE)
+            .optical_preview_ended_early(WORKER, &text, refusal::OpticalReason::ReadIncomplete)
             .await;
         assert!(!harness.previews().menu_text_is_open(IMPORT_ID));
         assert_eq!(harness.link.started.lock().unwrap().len(), 2);
@@ -2144,7 +2201,7 @@ mod made {
         harness.store_read(&job).await;
         harness
             .app
-            .optical_preview_ended_early(WORKER, &first, refusal::READ_INCOMPLETE)
+            .optical_preview_ended_early(WORKER, &first, refusal::OpticalReason::ReadIncomplete)
             .await;
         job.state = TranscodeJobState::Failed;
         harness.store_read(&job).await;
@@ -2152,7 +2209,10 @@ mod made {
         harness.app.optical_previews_after_read(IMPORT_ID).await;
         let failed = only_preview(&harness).await;
         assert_eq!(failed.state, OpticalPreviewState::Failed);
-        assert_eq!(failed.reason.as_deref(), Some(refusal::IMPORT_NOT_READY));
+        assert_eq!(
+            failed.reason.as_ref().map(|reason| reason.code()),
+            Some(refusal::OpticalReason::ImportNotReady.code())
+        );
         assert_eq!(harness.link.started.lock().unwrap().len(), 1);
     }
 

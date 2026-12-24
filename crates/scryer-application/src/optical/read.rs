@@ -59,7 +59,7 @@ impl AppUseCase {
 
 pub(super) fn no_transcode_policy() -> AppError {
     AppError::validation_refused(
-        refusal::NO_TRANSCODE_POLICY,
+        refusal::OpticalReason::NoTranscodePolicy.code(),
         "The quality profile has no transcode policy to copy a disc title with.",
     )
 }
@@ -146,7 +146,13 @@ impl ReadyStart {
             .planned
             .required
             .saturating_sub(self.planned.read.held_bytes);
-        (needed > self.free).then(|| short(refusal::SCRATCH_INSUFFICIENT, needed, self.free))
+        (needed > self.free).then(|| {
+            short(
+                refusal::OpticalReason::ScratchInsufficient,
+                needed,
+                self.free,
+            )
+        })
     }
 }
 
@@ -208,7 +214,7 @@ impl AppUseCase {
         let library_id = self.require_library_of(actor, title_id).await?;
         if !self.optical_enabled().await? {
             return Err(AppError::validation_refused(
-                refusal::DISABLED,
+                refusal::OpticalReason::Disabled.code(),
                 "Optical imports are disabled.",
             ));
         }
@@ -222,7 +228,7 @@ impl AppUseCase {
             .filter(|row| row.state == OpticalImportState::Open)
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    refusal::IMPORT_NOT_FOUND,
+                    refusal::OpticalReason::ImportNotFound.code(),
                     format!("optical import {id}"),
                 )
             })?;
@@ -268,7 +274,7 @@ impl AppUseCase {
             .map(std::path::Path::to_path_buf)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::SCRATCH_INSUFFICIENT,
+                    refusal::OpticalReason::ScratchInsufficient.code(),
                     "Scryer has no transcode scratch folder for the disc.",
                 )
             })?;
@@ -460,14 +466,20 @@ impl AppUseCase {
             OpticalReadQueued::NotReady => return Err(not_ready()),
             OpticalReadQueued::DriveBusy => {
                 return Err(AppError::validation_refused(
-                    refusal::DRIVE_BUSY,
+                    refusal::OpticalReason::DriveBusy.code(),
                     "Another inspection or read holds the drive.",
                 ));
             }
             OpticalReadQueued::Short {
                 required,
                 available,
-            } => return Err(short(refusal::SCRATCH_INSUFFICIENT, required, available)),
+            } => {
+                return Err(short(
+                    refusal::OpticalReason::ScratchInsufficient,
+                    required,
+                    available,
+                ));
+            }
         }
         self.announce_optical_import(&row.id).await;
         let job_id = job.id.clone();
@@ -634,7 +646,10 @@ impl AppUseCase {
                 .await
                 .map_err(|error| AppError::Repository(format!("reading a disc listing: {error}")))?
                 .map_err(|reason| {
-                    AppError::validation_refused(reason, "The disc's listing could not be read.")
+                    AppError::validation_refused(
+                        reason.code(),
+                        "The disc's listing could not be read.",
+                    )
                 })?
         };
         let files: Vec<OpticalReadFile> = listing
@@ -646,7 +661,7 @@ impl AppUseCase {
             .collect();
         if files.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::DISC_UNREADABLE,
+                refusal::OpticalReason::DiscUnreadable.code(),
                 "The disc lists no stream file to read.",
             ));
         }
@@ -707,7 +722,7 @@ impl AppUseCase {
         };
         if ids.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::SELECTION_INVALID,
+                refusal::OpticalReason::SelectionInvalid.code(),
                 "No title was chosen to read.",
             ));
         }
@@ -721,7 +736,7 @@ impl AppUseCase {
         }
         if !not_offered.is_empty() || titles.is_empty() {
             return Err(AppError::validation_refused_with_facts(
-                refusal::ReadReason::TitleNotOffered.code(),
+                refusal::OpticalReason::TitleNotOffered.code(),
                 "MakeMKV cannot deliver a chosen title alone.",
                 vec![RefusalFact::list(refusal::TITLE_IDS_FACT, not_offered)],
             ));
@@ -732,7 +747,7 @@ impl AppUseCase {
         .within();
         if !within {
             return Err(AppError::validation_refused(
-                refusal::SELECTION_INVALID,
+                refusal::OpticalReason::SelectionInvalid.code(),
                 "The chosen titles are the same title twice, or more than one read takes.",
             ));
         }
@@ -781,7 +796,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused(
-            refusal::SELECTION_LOCKED,
+            refusal::OpticalReason::SelectionLocked.code(),
             "A chosen title already runs or was placed; the selection stays as it is.",
         ))
     }
@@ -868,7 +883,7 @@ impl AppUseCase {
             .map(|free| free.saturating_add(view.scratch_kept_bytes));
         match free {
             Some(free) if free < disc_bytes => Err(short(
-                refusal::WORKER_SCRATCH_INSUFFICIENT,
+                refusal::OpticalReason::WorkerScratchInsufficient,
                 disc_bytes,
                 free,
             )),
@@ -892,7 +907,7 @@ impl AppUseCase {
         let row = self.optical_import(actor, id).await?;
         if row.state != OpticalImportState::Open {
             return Err(AppError::validation_refused(
-                refusal::IMPORT_ENDED,
+                refusal::OpticalReason::ImportEnded.code(),
                 "The optical import has already ended.",
             ));
         }
@@ -903,7 +918,7 @@ impl AppUseCase {
             && self.optical_reader_missing_registration(&row.worker_id)
         {
             return Err(AppError::validation_refused(
-                refusal::READER_REGISTRATION_REQUIRED,
+                refusal::OpticalReason::ReaderRegistrationRequired.code(),
                 "The worker has no MakeMKV registration.",
             ));
         }
@@ -963,7 +978,8 @@ fn needs_the_disc(title: &DiscImportTitle) -> bool {
     match title.state {
         DiscImportTitleState::Pending => true,
         DiscImportTitleState::Held => title.reason_code.as_deref().is_some_and(|code| {
-            refusal::FILE_HOLD_CODES.contains(&code)
+            refusal::OpticalReason::parse(code)
+                .is_some_and(|reason| refusal::FILE_HOLD_REASONS.contains(&reason))
                 || OpticalTitleReason::parse(code).is_some()
                 || refusal::CopyLost::parse(code).is_some()
         }),
@@ -1004,7 +1020,7 @@ fn listing_and_titles_bytes(
     scratch: &std::path::Path,
     id: &str,
     selected: &[String],
-) -> Result<(folder::Listing, u64), &'static str> {
+) -> Result<(folder::Listing, u64), refusal::OpticalReason> {
     let (listing, disc) = super::titles::probe_stored_titles_blocking(
         scratch,
         id,
@@ -1021,7 +1037,7 @@ fn listing_and_titles_bytes(
     scratch: &std::path::Path,
     id: &str,
     _selected: &[String],
-) -> Result<(folder::Listing, u64), &'static str> {
+) -> Result<(folder::Listing, u64), refusal::OpticalReason> {
     let listing = folder::read_listing_blocking(scratch, id)?;
     let bytes = listing.stream_bytes();
     Ok((listing, bytes))
@@ -1029,14 +1045,14 @@ fn listing_and_titles_bytes(
 
 pub(super) fn not_ready() -> AppError {
     AppError::validation_refused(
-        refusal::IMPORT_NOT_READY,
+        refusal::OpticalReason::ImportNotReady.code(),
         "The disc is not inspected, or its read has already started.",
     )
 }
 
-fn short(code: &'static str, required: u64, available: u64) -> AppError {
+fn short(reason: refusal::OpticalReason, required: u64, available: u64) -> AppError {
     AppError::validation_refused_with_facts(
-        code,
+        reason.code(),
         "There is not enough scratch space to read the disc.",
         vec![
             RefusalFact::new(REQUIRED_BYTES_FACT, required.to_string()),

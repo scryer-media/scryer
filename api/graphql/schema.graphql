@@ -2615,6 +2615,10 @@ enum CollectionTypeValue {
 	A specials grouping.
 	"""
 	SPECIALS
+	"""
+	The stored type is not one this version knows.
+	"""
+	UNKNOWN
 }
 
 """
@@ -3940,6 +3944,12 @@ type DelayProfilePayload {
 	Media facets to which the profile applies.
 	"""
 	appliesToFacets: [MediaFacetValue!]!
+	"""
+	Whether the profile is limited to facets and none of them can be read.
+	It then applies to no title, unlike one with an empty list, and is off
+	until facets are chosen.
+	"""
+	facetsUnreadable: Boolean!
 	"""
 	Tags used to select this profile.
 	"""
@@ -8346,6 +8356,10 @@ enum EpisodeTypeValue {
 	Alternate episode version.
 	"""
 	ALTERNATE
+	"""
+	The stored type is not one this version knows.
+	"""
+	UNKNOWN
 }
 
 """
@@ -13873,6 +13887,10 @@ enum LibraryScanModeValue {
 	Add newly discovered content without a full reconciliation.
 	"""
 	ADDITIVE
+	"""
+	The stored mode is one this version does not know.
+	"""
+	UNKNOWN
 }
 
 """
@@ -13987,6 +14005,10 @@ enum LibraryScanStatusValue {
 	Scan failed.
 	"""
 	FAILED
+	"""
+	Scan ended, and its stored outcome is one this version does not know.
+	"""
+	UNKNOWN
 }
 
 """
@@ -18368,8 +18390,8 @@ type LocationOperationPayload {
 	translation: `ownership_conflict`, `storage_error`,
 	`verification_mismatch`, `stale_plan`, `merge_unavailable`,
 	`catalog_write_failed`, `source_cleanup_failed`, `stranded`, `canceled`,
-	`abandoned`, or `root_unavailable`. Null while it is running or when it
-	finished.
+	`abandoned`, `root_unavailable`, or `root_holds_unreadable_titles`. Null
+	while it is running or when it finished.
 	"""
 	reasonCode: String
 	"""
@@ -33620,6 +33642,11 @@ type PostProcessingScriptPayload {
 	"""
 	appliedFacets: [String!]!
 	"""
+	Whether the stored facets cannot be read. The script is then off and
+	never runs; choose its facets before enabling it.
+	"""
+	facetsUnreadable: Boolean!
+	"""
 	Workflow phase in which the script runs.
 	"""
 	executionMode: ExecutionModeValue!
@@ -40821,6 +40848,32 @@ enum RuleBuilderValueKind {
 }
 
 """
+Why Scryer turned a rule off.
+"""
+enum RuleDisabledReasonValue {
+	"""
+	The rule's source uses a release input Scryer no longer provides.
+	"""
+	INPUT_RETIRED
+	"""
+	None of the facets the rule is limited to can be read.
+	"""
+	FACETS_UNREADABLE
+	"""
+	The tags the rule is limited to cannot be read.
+	"""
+	TAG_FILTER_UNREADABLE
+	"""
+	This version of Scryer does not know when the rule is evaluated.
+	"""
+	EVALUATION_PHASE_UNREADABLE
+	"""
+	A reason this version of Scryer does not know.
+	"""
+	UNRECOGNIZED
+}
+
+"""
 Rule-pack registry entry.
 """
 type RulePackRegistryEntryPayload {
@@ -40921,13 +40974,21 @@ type RuleSetPayload {
 	"""
 	disabledReason: String
 	"""
+	Why the rule is off, or null when no reason is stored for it.
+	"""
+	disabledReasonCode: RuleDisabledReasonValue
+	"""
 	Other rules with this group cannot be enabled simultaneously.
 	"""
 	exclusiveGroup: String
 	"""
-	Media facets to which the rule set applies.
+	Media facets to which the rule set applies. Empty means every facet, unless `facetsUnreadable` is true.
 	"""
 	appliedFacets: [String!]!
+	"""
+	Whether none of the facets stored for this rule set can be read. It then applies to no facet and cannot be enabled until facets are chosen.
+	"""
+	facetsUnreadable: Boolean!
 	"""
 	Whether the rule set is managed by a trusted pack.
 	"""

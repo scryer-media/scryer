@@ -9,10 +9,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
+use scryer_application::{MetadataEntity, facet_definition_by_id};
 use scryer_nab::providers::NabProvider;
 use scryer_nab::{
-    FeedBody, InvalidProviderProfile, LogLevel, NabContext, PluginNewznabProfile, ReadFailure,
-    ReadStop, SharedHttpResponse, TransportError,
+    FacetSearch, FeedBody, InvalidProviderProfile, LogLevel, NabContext, PluginNewznabProfile,
+    ReadFailure, ReadStop, SharedHttpResponse, TransportError,
 };
 use scryer_plugin_sdk::host::{PluginHttpRequest, PluginHttpResponse};
 
@@ -143,6 +144,15 @@ impl NabContext for NativeNabContext<'_> {
         self.host.native_state_cas(key, expected, replacement)
     }
 
+    fn facet_search(&self, facet: &str) -> Option<FacetSearch> {
+        let definition = facet_definition_by_id(facet)?;
+        Some(match definition.metadata_entity {
+            MetadataEntity::Movie => FacetSearch::Movie,
+            MetadataEntity::Series if definition.uses_absolute_numbering => FacetSearch::Anime,
+            MetadataEntity::Series => FacetSearch::Tv,
+        })
+    }
+
     fn log(&self, level: LogLevel, message: &str) {
         self.host.native_log(level, message);
     }
@@ -245,6 +255,22 @@ mod tests {
             host,
             profile: None,
             feed_bytes: AtomicUsize::new(0),
+        }
+    }
+
+    #[test]
+    fn each_facet_keeps_its_search_function() {
+        let host = host(Duration::from_secs(600));
+        let ctx = context(&host);
+        for (facet, answer) in [
+            ("movie", Some(FacetSearch::Movie)),
+            ("series", Some(FacetSearch::Tv)),
+            ("anime", Some(FacetSearch::Anime)),
+            (" movie ", None),
+            ("Movie", None),
+            ("music", None),
+        ] {
+            assert_eq!(ctx.facet_search(facet), answer, "{facet:?}");
         }
     }
 

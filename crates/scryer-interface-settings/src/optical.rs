@@ -1277,7 +1277,7 @@ impl OpticalMutations {
         let (Ok(number), Ok(index)) = (u32::try_from(number), u32::try_from(index)) else {
             return Err(to_gql_error(
                 scryer_application::AppError::not_found_reason(
-                    scryer_application::optical::refusal::PREVIEW_NOT_FOUND,
+                    scryer_application::optical::refusal::OpticalReason::PreviewNotFound.code(),
                     "The import has no such preview.".to_string(),
                 ),
             ));

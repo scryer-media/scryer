@@ -7,6 +7,7 @@ import { useFacets } from "@/lib/facets/use-facets";
 import { facetStyle } from "@/lib/facets/style";
 import {
   facetSelectOptions,
+  hasUnknownFacet,
   isFacetSelected,
   toggleFacetValue,
 } from "@/lib/facets/selection";
@@ -196,8 +197,12 @@ type FacetTagsProps = {
 export function FacetTags({ values, emptyLabel, className }: FacetTagsProps) {
   const t = useTranslate();
   const options = React.useMemo(() => facetSelectOptions(values), [values]);
+  // A row limited to a facet this build does not know is still limited, so it
+  // must not read as applying to everything.
+  const hasUnknown = hasUnknownFacet(values);
+  const unknownStyle = facetStyle(null);
 
-  if (options.length === 0) {
+  if (options.length === 0 && !hasUnknown) {
     return (
       <span
         className={cn(
@@ -234,6 +239,18 @@ export function FacetTags({ values, emptyLabel, className }: FacetTagsProps) {
           </span>
         );
       })}
+      {hasUnknown ? (
+        <span
+          className="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium leading-5"
+          style={{
+            background: unknownStyle.bg,
+            borderColor: unknownStyle.border,
+            color: unknownStyle.text,
+          }}
+        >
+          {t("label.unknown")}
+        </span>
+      ) : null}
     </div>
   );
 }

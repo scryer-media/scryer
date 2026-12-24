@@ -626,7 +626,7 @@ impl PostProcessingScriptRepository for DatastoreCustomizationStore {
 
     async fn list_enabled_for_facet(
         &self,
-        facet: &str,
+        facet: &scryer_domain::MediaFacet,
     ) -> AppResult<Vec<scryer_domain::PostProcessingScript>> {
         self.post_processing_scripts
             .list_enabled_for_facet(facet)

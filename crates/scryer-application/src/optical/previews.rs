@@ -39,7 +39,9 @@ use tracing::{debug, info, warn};
 use super::indexes::ImportIndexes;
 use super::menu::PREVIEWS_FOLDER;
 use super::menu_text::MenuTextJob;
+use super::refusal::StoredPreviewReason;
 use super::{avif, folder, refusal};
+use crate::transcoding::jobs::refusal::PassEndCode;
 use crate::transcoding::jobs::{
     TranscodeJobState, TranscodePassEnd, TranscodePassOutcome, TranscodeRunAnswer, TranscodeSource,
     inside_transcode_scratch,
@@ -181,7 +183,7 @@ pub struct OpticalPreviewRecord {
     pub request: OpticalPreviewRequest,
     pub state: OpticalPreviewState,
     pub worker_id: Option<String>,
-    pub reason: Option<String>,
+    pub reason: Option<StoredPreviewReason>,
     /// The files its pass writes.
     pub expected: u32,
     /// When it is ended if it has not finished.
@@ -198,7 +200,7 @@ pub struct OpticalPreview {
     pub request: OpticalPreviewRequest,
     pub state: OpticalPreviewState,
     /// The code a failed preview ended with.
-    pub reason: Option<String>,
+    pub reason: Option<StoredPreviewReason>,
     /// The size of each file, by its index: each sheet or frame, or the
     /// clip.
     pub files: Vec<u64>,
@@ -320,16 +322,16 @@ pub struct OpticalPreviewChange {
     pub job_id: String,
     pub state: OpticalPreviewState,
     pub worker_id: Option<String>,
-    pub reason: Option<String>,
+    pub reason: Option<StoredPreviewReason>,
 }
 
 impl OpticalPreviewChange {
-    fn failed(job_id: &str, reason: &str) -> Self {
+    fn failed(job_id: &str, reason: impl Into<StoredPreviewReason>) -> Self {
         Self {
             job_id: job_id.to_owned(),
             state: OpticalPreviewState::Failed,
             worker_id: None,
-            reason: Some(reason.to_owned()),
+            reason: Some(reason.into()),
         }
     }
 }
@@ -338,7 +340,7 @@ impl OpticalPreviewChange {
 enum Stage {
     Waiting,
     Running { worker_id: String },
-    Failed { reason: String },
+    Failed { reason: StoredPreviewReason },
 }
 
 /// What an open job on a worker's `preview` resource makes.
@@ -407,10 +409,10 @@ impl OpenPreview {
 
     /// The change to store when it ends with `reason`: none for menu text,
     /// which has no row.
-    fn failed_change(&self, reason: &str) -> Option<OpticalPreviewChange> {
+    fn failed_change(&self, reason: &StoredPreviewReason) -> Option<OpticalPreviewChange> {
         self.request
             .is_preview()
-            .then(|| OpticalPreviewChange::failed(&self.job_id, reason))
+            .then(|| OpticalPreviewChange::failed(&self.job_id, reason.clone()))
     }
 
     /// The preview it is; `None` for menu text.
@@ -624,7 +626,7 @@ impl OpticalPreviews {
 
     /// End the open preview `job_id` with `reason`; returns it as it was.
     /// Menu text that ends is forgotten.
-    fn fail(&self, job_id: &str, reason: &str) -> Option<OpenPreview> {
+    fn fail(&self, job_id: &str, reason: &StoredPreviewReason) -> Option<OpenPreview> {
         let mut open = self.lock();
         let at = open
             .iter()
@@ -635,7 +637,7 @@ impl OpticalPreviews {
         let preview = &mut open[at];
         let was = preview.clone();
         preview.stage = Stage::Failed {
-            reason: reason.to_owned(),
+            reason: reason.clone(),
         };
         preview.arrived.clear();
         let failed = open.iter().filter(|preview| !preview.is_open()).count();
@@ -741,9 +743,9 @@ fn read_kept_blocking(
     state: &OpticalPreviews,
     scratch: &Path,
     id: &str,
-) -> Result<std::sync::Arc<KeptPreviews>, &'static str> {
+) -> Result<std::sync::Arc<KeptPreviews>, refusal::OpticalReason> {
     let index = previews_folder(scratch, id)
-        .ok_or(refusal::IMPORT_NOT_FOUND)?
+        .ok_or(refusal::OpticalReason::ImportNotFound)?
         .join(PREVIEW_INDEX_FILE);
     // A missing index is no preview kept, and is not held: the import's
     // folder may have gone, and an entry held for it then would outlive it.
@@ -756,9 +758,9 @@ fn read_kept_blocking(
         match Disk::process().read_blocking(&index) {
             Ok(bytes) => scryer_codec::json::from_slice(&bytes)
                 .map(|kept| Some(std::sync::Arc::new(kept)))
-                .map_err(|_| refusal::READ_INCOMPLETE),
+                .map_err(|_| refusal::OpticalReason::ReadIncomplete),
             Err(error) if error.reason() == scryer_disk::reason::DISK_PATH_MISSING => Ok(None),
-            Err(_) => Err(refusal::READ_INCOMPLETE),
+            Err(_) => Err(refusal::OpticalReason::ReadIncomplete),
         }
     })?;
     Ok(kept.unwrap_or_default())
@@ -774,7 +776,7 @@ fn check_kept_blocking(
     scratch: &Path,
     id: &str,
     asked: impl Fn(&KeptPreview) -> bool,
-) -> Result<std::sync::Arc<KeptPreviews>, &'static str> {
+) -> Result<std::sync::Arc<KeptPreviews>, refusal::OpticalReason> {
     let held = read_kept_blocking(state, scratch, id)?;
     let Some(previews) = previews_folder(scratch, id) else {
         return Ok(held);
@@ -802,7 +804,8 @@ fn check_kept_blocking(
         // Answered as found; the files stay until it can be recorded.
         warn!(
             optical_import_id = id,
-            reason, "could not record which previews can be drawn"
+            reason = reason.code(),
+            "could not record which previews can be drawn"
         );
         return Ok(std::sync::Arc::new(kept));
     }
@@ -950,8 +953,11 @@ fn remove_kept_files_blocking(scratch: &Path, id: &str, kept: &KeptPreview) {
     remove_preview_files_blocking(scratch, id, kept.number, 0..count, clip);
 }
 
-fn ensure_previews_folder_blocking(scratch: &Path, id: &str) -> Result<PathBuf, &'static str> {
-    let previews = previews_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
+fn ensure_previews_folder_blocking(
+    scratch: &Path,
+    id: &str,
+) -> Result<PathBuf, refusal::OpticalReason> {
+    let previews = previews_folder(scratch, id).ok_or(refusal::OpticalReason::ImportNotFound)?;
     super::menu::ensure_folder_blocking(&previews)?;
     Ok(previews)
 }
@@ -963,10 +969,11 @@ fn write_kept_blocking(
     scratch: &Path,
     id: &str,
     kept: KeptPreviews,
-) -> Result<(), &'static str> {
+) -> Result<(), refusal::OpticalReason> {
     let written = (|| {
         let previews = ensure_previews_folder_blocking(scratch, id)?;
-        let encoded = scryer_codec::json::to_vec(&kept).map_err(|_| refusal::READ_INCOMPLETE)?;
+        let encoded = scryer_codec::json::to_vec(&kept)
+            .map_err(|_| refusal::OpticalReason::ReadIncomplete)?;
         Disk::process()
             .write_durable_blocking(
                 &previews.join(PREVIEW_INDEX_FILE),
@@ -975,7 +982,7 @@ fn write_kept_blocking(
                 Access::OwnerOnly,
             )
             .map(|_| ())
-            .map_err(|_| refusal::READ_INCOMPLETE)
+            .map_err(|_| refusal::OpticalReason::ReadIncomplete)
     })();
     match written {
         Ok(()) => state.kept.put(id, std::sync::Arc::new(kept)),
@@ -1017,7 +1024,7 @@ fn keep_finished_blocking(
     scratch: &Path,
     id: &str,
     preview: KeptPreview,
-) -> Result<(), &'static str> {
+) -> Result<(), refusal::OpticalReason> {
     let mut kept = KeptPreviews::clone(&*read_kept_blocking(state, scratch, id)?);
     kept.next = kept.next.max(preview.number.saturating_add(1));
     let mut dropped: Vec<KeptPreview> = Vec::new();
@@ -1070,7 +1077,8 @@ pub(crate) fn drop_backgrounds_blocking(state: &OpticalPreviews, scratch: &Path,
         Err(reason) => {
             warn!(
                 optical_import_id = id,
-                reason, "could not drop the backgrounds of a menu that was replaced"
+                reason = reason.code(),
+                "could not drop the backgrounds of a menu that was replaced"
             );
         }
     }
@@ -1085,7 +1093,7 @@ fn make_room_blocking(
     scratch: &Path,
     id: &str,
     needed: u64,
-) -> Result<(), &'static str> {
+) -> Result<(), refusal::OpticalReason> {
     let held = read_kept_blocking(state, scratch, id)?;
     if held.bytes().saturating_add(needed) <= MAX_IMPORT_PREVIEW_BYTES {
         return Ok(());
@@ -1272,8 +1280,8 @@ mod prepare {
         _: &str,
         _: &OpticalPreviewRequest,
         _: Option<command::Tonemap>,
-    ) -> Result<(TranscodeSource, command::PassSpec, u32), &'static str> {
-        Err(refusal::DISABLED)
+    ) -> Result<(TranscodeSource, command::PassSpec, u32), refusal::OpticalReason> {
+        Err(refusal::OpticalReason::Disabled)
     }
 }
 
@@ -1323,7 +1331,7 @@ mod prepare {
         id: &str,
         request: &OpticalPreviewRequest,
         tonemap: Option<command::Tonemap>,
-    ) -> Result<(TranscodeSource, command::PassSpec, u32), &'static str> {
+    ) -> Result<(TranscodeSource, command::PassSpec, u32), refusal::OpticalReason> {
         let listing = folder::read_listing_blocking(scratch, id)?;
         let dvd = is_dvd(&listing);
         // Only a title's preview needs the disc's titles.
@@ -1340,33 +1348,35 @@ mod prepare {
                 .1
             }
         };
-        let tree = folder::tree_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
+        let tree =
+            folder::tree_folder(scratch, id).ok_or(refusal::OpticalReason::ImportNotFound)?;
         let files = super::super::titles::disc_files(&listing);
-        let title_of = |title_id: &str| -> Result<&DiscTitle, &'static str> {
+        let title_of = |title_id: &str| -> Result<&DiscTitle, refusal::OpticalReason> {
             disc.titles
                 .iter()
                 .find(|title| title.id == title_id)
-                .ok_or(refusal::PREVIEW_NOT_FOUND)
+                .ok_or(refusal::OpticalReason::PreviewNotFound)
         };
         // A DVD title's video is read as its IFO names it.
         use crate::transcoding::jobs::disc::DvdVideoCodec;
-        let video_of = |title: &DiscTitle| -> Result<Option<DvdVideoCodec>, &'static str> {
-            if !dvd {
-                return Ok(None);
-            }
-            title
-                .streams
-                .iter()
-                .find(|stream| stream.kind == scryer_media_types::StreamKind::Video)
-                .and_then(|video| video.codec.as_ref())
-                .and_then(|codec| DvdVideoCodec::of(codec.as_str()))
-                .map(Some)
-                .ok_or(refusal::PREVIEW_NOT_FOUND)
-        };
-        let extents = |title: &DiscTitle| -> Result<TranscodeSource, &'static str> {
+        let video_of =
+            |title: &DiscTitle| -> Result<Option<DvdVideoCodec>, refusal::OpticalReason> {
+                if !dvd {
+                    return Ok(None);
+                }
+                title
+                    .streams
+                    .iter()
+                    .find(|stream| stream.kind == scryer_media_types::StreamKind::Video)
+                    .and_then(|video| video.codec.as_ref())
+                    .and_then(|codec| DvdVideoCodec::of(codec.as_str()))
+                    .map(Some)
+                    .ok_or(refusal::OpticalReason::PreviewNotFound)
+            };
+        let extents = |title: &DiscTitle| -> Result<TranscodeSource, refusal::OpticalReason> {
             let extents: Vec<SourceExtent> = files
                 .of_title(&disc, title)
-                .ok_or(refusal::READ_INCOMPLETE)?
+                .ok_or(refusal::OpticalReason::ReadIncomplete)?
                 .into_iter()
                 .map(|range| SourceExtent {
                     path: tree.join(range.path),
@@ -1375,7 +1385,7 @@ mod prepare {
                 })
                 .collect();
             if extents.is_empty() {
-                return Err(refusal::PREVIEW_NOT_FOUND);
+                return Err(refusal::OpticalReason::PreviewNotFound);
             }
             Ok(TranscodeSource::Extents(extents))
         };
@@ -1385,14 +1395,14 @@ mod prepare {
         match request {
             OpticalPreviewRequest::Background { page } => {
                 let menu = super::super::menu::cached_menu_blocking(state, scratch, id)?
-                    .ok_or(refusal::PREVIEW_NOT_FOUND)?;
+                    .ok_or(refusal::OpticalReason::PreviewNotFound)?;
                 let background = menu
                     .pages
                     .get(*page as usize)
                     .and_then(|page| page.background.as_ref())
-                    .ok_or(refusal::PREVIEW_NOT_FOUND)?;
+                    .ok_or(refusal::OpticalReason::PreviewNotFound)?;
                 let (played, source) = background_clip(&files, &tree, dvd, background)
-                    .ok_or(refusal::PREVIEW_NOT_FOUND)?;
+                    .ok_or(refusal::OpticalReason::PreviewNotFound)?;
                 let stills = command::Stills {
                     frames: vec![(background.time_seconds.max(0.0) * 1e6) as u64],
                     tile: None,
@@ -1415,7 +1425,7 @@ mod prepare {
                     .collect();
                 let frames = chapter_frames(&marks, duration_us(title));
                 if frames.is_empty() {
-                    return Err(refusal::PREVIEW_NOT_FOUND);
+                    return Err(refusal::OpticalReason::PreviewNotFound);
                 }
                 let stills = command::Stills {
                     frames,
@@ -1434,7 +1444,7 @@ mod prepare {
                 let title = title_of(title_id)?;
                 let frames = scrub_strip_frames(duration_us(title).unwrap_or(STRIP_HEAD_US));
                 if frames.is_empty() {
-                    return Err(refusal::PREVIEW_NOT_FOUND);
+                    return Err(refusal::OpticalReason::PreviewNotFound);
                 }
                 let stills = command::Stills {
                     frames,
@@ -1453,7 +1463,7 @@ mod prepare {
                 let title = title_of(title_id)?;
                 let start = start_ms.saturating_mul(1000);
                 let length = match duration_us(title) {
-                    Some(end) if start >= end => return Err(refusal::PREVIEW_LIMIT),
+                    Some(end) if start >= end => return Err(refusal::OpticalReason::PreviewLimit),
                     Some(end) => (end - start).min(command::MAX_PREVIEW_CLIP_US),
                     None => command::MAX_PREVIEW_CLIP_US,
                 };
@@ -1480,47 +1490,36 @@ enum CopyKept {
     Unknown,
 }
 
-fn preview_refusal(code: &'static str) -> AppError {
-    match code {
-        refusal::PREVIEW_NOT_FOUND => AppError::not_found_reason(
-            refusal::PREVIEW_NOT_FOUND,
-            "The import has no such preview.".to_string(),
-        ),
-        refusal::IMPORT_NOT_FOUND => AppError::not_found_reason(
-            refusal::IMPORT_NOT_FOUND,
-            "No optical import has this id.".to_string(),
-        ),
-        refusal::PREVIEW_LIMIT => AppError::validation_refused(
-            refusal::PREVIEW_LIMIT,
-            "The preview is past the import's preview bounds.",
-        ),
-        refusal::PREVIEW_UNAVAILABLE => AppError::validation_refused(
-            refusal::PREVIEW_UNAVAILABLE,
-            "No connected worker makes previews.",
-        ),
-        refusal::DISABLED => {
-            AppError::validation_refused(refusal::DISABLED, "Optical imports are disabled.")
-        }
-        code => match refusal::PreviewReason::parse(code) {
-            Some(refusal::PreviewReason::CannotBeRemade) => AppError::validation_refused(
-                code,
-                "The preview cannot be shown, and the disc's copy it is made from is gone.",
-            ),
-            None => AppError::validation_refused(code, "The preview could not be made."),
-        },
+fn preview_refusal(reason: refusal::OpticalReason) -> AppError {
+    use refusal::OpticalReason;
+    let refused = |message| AppError::validation_refused(reason.code(), message);
+    if reason == OpticalReason::PreviewNotFound {
+        AppError::not_found_reason(reason.code(), "The import has no such preview.".to_string())
+    } else if reason == OpticalReason::ImportNotFound {
+        AppError::not_found_reason(reason.code(), "No optical import has this id.".to_string())
+    } else if reason == OpticalReason::PreviewLimit {
+        refused("The preview is past the import's preview bounds.")
+    } else if reason == OpticalReason::PreviewUnavailable {
+        refused("No connected worker makes previews.")
+    } else if reason == OpticalReason::Disabled {
+        refused("Optical imports are disabled.")
+    } else if reason == OpticalReason::PreviewCannotBeRemade {
+        refused("The preview cannot be shown, and the disc's copy it is made from is gone.")
+    } else {
+        refused("The preview could not be made.")
     }
 }
 
 fn not_ready() -> AppError {
     AppError::validation_refused(
-        refusal::IMPORT_NOT_READY,
+        refusal::OpticalReason::ImportNotReady.code(),
         "The disc's files are not all here.",
     )
 }
 
 fn limit_refused(bound: &'static str, value: impl ToString) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::PREVIEW_LIMIT,
+        refusal::OpticalReason::PreviewLimit.code(),
         "The preview is past the import's preview bounds.",
         vec![RefusalFact::new(bound, value.to_string())],
     )
@@ -1534,7 +1533,7 @@ impl AppUseCase {
     fn optical_preview_scratch(&self) -> AppResult<PathBuf> {
         self.transcode_scratch()
             .map(Path::to_path_buf)
-            .ok_or_else(|| preview_refusal(refusal::DISABLED))
+            .ok_or_else(|| preview_refusal(refusal::OpticalReason::Disabled))
     }
 
     /// The import's previews, for a caller who may see the import: those
@@ -1579,7 +1578,7 @@ impl AppUseCase {
         id: &str,
         asked: impl Fn(&KeptPreview) -> bool + Clone + Send + 'static,
     ) -> AppResult<std::sync::Arc<KeptPreviews>> {
-        let failed = |_| preview_refusal(refusal::READ_INCOMPLETE);
+        let failed = |_| preview_refusal(refusal::OpticalReason::ReadIncomplete);
         let scratch = self.optical_preview_scratch()?;
         let state = self.optical_previews_state();
         let (blocking_state, blocking_scratch, blocking_id) =
@@ -1636,7 +1635,7 @@ impl AppUseCase {
         }
         // Why none of the rest can be asked for now.
         let mut stopped = (!self.optical_copy_is_kept(row).await)
-            .then(|| refusal::PreviewReason::CannotBeRemade.code().to_owned());
+            .then(|| StoredPreviewReason::from(refusal::OpticalReason::PreviewCannotBeRemade));
         for kept in undrawable {
             let reason = match &stopped {
                 Some(reason) => reason.clone(),
@@ -1655,22 +1654,22 @@ impl AppUseCase {
                         }
                     };
                     let reason = match error.reason() {
-                        Some(reason) => reason.to_owned(),
+                        Some(reason) => StoredPreviewReason::parse(reason),
                         None => {
                             warn!(optical_import_id = %row.id, error = %error, "could not ask for a preview again");
-                            refusal::READ_INCOMPLETE.to_owned()
+                            refusal::OpticalReason::ReadIncomplete.into()
                         }
                     };
                     // Only a page or title the disc does not have is this
                     // preview's own.
-                    if reason != refusal::PREVIEW_NOT_FOUND {
+                    if reason != refusal::OpticalReason::PreviewNotFound.into() {
                         stopped = Some(reason.clone());
                     }
                     reason
                 }
             };
             // Past the bounds it waits for the open ones to end.
-            let (state, reason) = if reason == refusal::PREVIEW_LIMIT {
+            let (state, reason) = if reason == refusal::OpticalReason::PreviewLimit.into() {
                 (OpticalPreviewState::Waiting, None)
             } else {
                 (OpticalPreviewState::Failed, Some(reason))
@@ -1760,7 +1759,7 @@ impl AppUseCase {
         // Until the previews an earlier process left are restored, none is
         // started.
         if !state.restored.load(Ordering::Acquire) || connections.preview_workers().is_empty() {
-            return Err(preview_refusal(refusal::PREVIEW_UNAVAILABLE));
+            return Err(preview_refusal(refusal::OpticalReason::PreviewUnavailable));
         }
         let folder_lock = state.folders.lock(import_id).await;
         let row = self.optical_import_under_lock(import_id).await?;
@@ -1796,14 +1795,14 @@ impl AppUseCase {
                     && copy == CopyKept::Unknown
                     && !copy_is_kept_blocking(&blocking_scratch, &id)
                 {
-                    return Err(refusal::PreviewReason::CannotBeRemade.code());
+                    return Err(refusal::OpticalReason::PreviewCannotBeRemade);
                 }
                 Ok(kept)
             });
             (kept, folder_lock)
         })
         .await
-        .map_err(|_| preview_refusal(refusal::READ_INCOMPLETE))?;
+        .map_err(|_| preview_refusal(refusal::OpticalReason::ReadIncomplete))?;
         let kept = kept.map_err(preview_refusal)?;
         if let Some(ready) = kept
             .ready
@@ -1868,7 +1867,7 @@ impl AppUseCase {
                 prepare::prepare_blocking(&blocking_state, &blocking_scratch, &id, &asked, tonemap)
                     .map_err(|reason| {
                         if nothing_here {
-                            refusal::IMPORT_NOT_READY
+                            refusal::OpticalReason::ImportNotReady
                         } else {
                             reason
                         }
@@ -1878,7 +1877,7 @@ impl AppUseCase {
                             None => (source, None),
                             Some(arrived) => {
                                 let tree = folder::tree_folder(&blocking_scratch, &id)
-                                    .ok_or(refusal::IMPORT_NOT_FOUND)?;
+                                    .ok_or(refusal::OpticalReason::ImportNotFound)?;
                                 match arrived.source(&source, &tree) {
                                     Some(here) => (here, Some(source)),
                                     None => (
@@ -1889,19 +1888,19 @@ impl AppUseCase {
                                             &source,
                                             &tree,
                                         )
-                                        .ok_or(refusal::IMPORT_NOT_READY)?,
+                                        .ok_or(refusal::OpticalReason::ImportNotReady)?,
                                         None,
                                     ),
                                 }
                             }
                         };
                         make_room_blocking(&blocking_state, &blocking_scratch, &id, needed)?;
-                        Ok::<_, &'static str>((source, once_read, spec, expected))
+                        Ok::<_, refusal::OpticalReason>((source, once_read, spec, expected))
                     });
             (prepared, folder_lock)
         })
         .await
-        .map_err(|_| preview_refusal(refusal::READ_INCOMPLETE))?;
+        .map_err(|_| preview_refusal(refusal::OpticalReason::ReadIncomplete))?;
         let (source, once_read, spec, expected) = prepared.map_err(preview_refusal)?;
         let job_id = format!("{PREVIEW_JOB_PREFIX}{}", uuid::Uuid::new_v4());
         let now = chrono::Utc::now();
@@ -2018,26 +2017,24 @@ impl AppUseCase {
             let mut open = state.lock();
             for preview in open.iter_mut() {
                 let able = able(&preview.request);
-                let reason = match &preview.stage {
+                let reason: StoredPreviewReason = match &preview.stage {
                     // A preview whose worker went away ends: its pass does
                     // not survive the connection.
                     Stage::Running { worker_id } if !connected(worker_id) => {
                         gone.push(preview.clone());
-                        refusal::WORKER_DISCONNECTED
+                        refusal::OpticalReason::WorkerDisconnected.into()
                     }
                     Stage::Waiting if able.is_empty() => {
                         if !preview.request.is_preview() {
                             gone.push(preview.clone());
                         }
-                        refusal::PREVIEW_UNAVAILABLE
+                        refusal::OpticalReason::PreviewUnavailable.into()
                     }
                     Stage::Waiting | Stage::Running { .. } | Stage::Failed { .. } => continue,
                 };
-                changes.extend(preview.failed_change(reason));
+                changes.extend(preview.failed_change(&reason));
                 preview.arrived.clear();
-                preview.stage = Stage::Failed {
-                    reason: reason.to_owned(),
-                };
+                preview.stage = Stage::Failed { reason };
             }
             open.retain(|preview| preview.is_open() || preview.request.is_preview());
             let mut busy = held;
@@ -2078,12 +2075,13 @@ impl AppUseCase {
             self.tidy_optical_preview_job(preview, false).await;
         }
         let mut lost = Vec::new();
+        let disconnected = refusal::OpticalReason::WorkerDisconnected.into();
         for (worker_id, start) in starts {
             info!(worker_id = %worker_id, job_id = %start.job_id, "pushing an optical preview to a transcode worker");
             if !connections.start_optical_preview(&worker_id, &start)
-                && let Some(was) = state.fail(&start.job_id, refusal::WORKER_DISCONNECTED)
+                && let Some(was) = state.fail(&start.job_id, &disconnected)
             {
-                lost.extend(was.failed_change(refusal::WORKER_DISCONNECTED));
+                lost.extend(was.failed_change(&disconnected));
                 self.tidy_optical_preview_job(&was, false).await;
             }
         }
@@ -2144,7 +2142,10 @@ impl AppUseCase {
     async fn restore_left_optical_previews(&self) {
         let imports = &self.services.workflow.imports;
         let ended = match imports
-            .end_open_optical_previews(refusal::WORKER_DISCONNECTED, chrono::Utc::now())
+            .end_open_optical_previews(
+                refusal::OpticalReason::WorkerDisconnected,
+                chrono::Utc::now(),
+            )
             .await
         {
             Ok(ended) => ended,
@@ -2188,7 +2189,7 @@ impl AppUseCase {
                             // Without the index nothing tells a kept file
                             // from a left one, so all stay.
                             Err(reason) => {
-                                warn!(optical_import_id = %id, reason, "could not read an import's kept previews");
+                                warn!(optical_import_id = %id, reason = reason.code(), "could not read an import's kept previews");
                             }
                         }
                     }
@@ -2216,7 +2217,10 @@ impl AppUseCase {
                     number: preview.number,
                     request: OpenRequest::Preview(preview.request),
                     stage: Stage::Failed {
-                        reason: preview.reason.unwrap_or_default(),
+                        // A failure stored without a reason names none.
+                        reason: preview
+                            .reason
+                            .unwrap_or_else(|| StoredPreviewReason::Unknown("".into())),
                     },
                     start: None,
                     once_read: None,
@@ -2256,7 +2260,8 @@ impl AppUseCase {
     /// End every open preview of the import `id` with `reason`, as its
     /// import ends: a running one's pass is stopped on its worker, and what
     /// its uploads left is removed by name.
-    pub(crate) async fn end_optical_previews_of(&self, id: &str, reason: &str) {
+    pub(crate) async fn end_optical_previews_of(&self, id: &str, reason: refusal::OpticalReason) {
+        let reason = reason.into();
         let state = self.optical_previews_state();
         // Its files are no longer served by ticket.
         state.tickets.forget(id);
@@ -2272,11 +2277,11 @@ impl AppUseCase {
         // Ended in memory, then stored in one write.
         let ended: Vec<OpenPreview> = jobs
             .iter()
-            .filter_map(|job_id| state.fail(job_id, reason))
+            .filter_map(|job_id| state.fail(job_id, &reason))
             .collect();
         let changes: Vec<OpticalPreviewChange> = ended
             .iter()
-            .filter_map(|was| was.failed_change(reason))
+            .filter_map(|was| was.failed_change(&reason))
             .collect();
         self.record_optical_preview_changes(&changes).await;
         for was in &ended {
@@ -2287,11 +2292,12 @@ impl AppUseCase {
 
     /// End the open preview `job_id` with `reason`: stored, stopped on its
     /// worker when it runs, and its uploads removed.
-    async fn end_open_optical_preview(&self, job_id: &str, reason: &str) {
-        let Some(was) = self.optical_previews_state().fail(job_id, reason) else {
+    async fn end_open_optical_preview(&self, job_id: &str, reason: refusal::OpticalReason) {
+        let reason = reason.into();
+        let Some(was) = self.optical_previews_state().fail(job_id, &reason) else {
             return;
         };
-        self.record_optical_preview_changes(was.failed_change(reason).as_slice())
+        self.record_optical_preview_changes(was.failed_change(&reason).as_slice())
             .await;
         self.stop_and_tidy_optical_preview(&was).await;
     }
@@ -2370,7 +2376,7 @@ impl AppUseCase {
             let moved = (|| {
                 let disk = Disk::process();
                 if !is_preview_file_blocking(&from, size, clip) {
-                    return Err(refusal::UPLOAD_VERIFICATION_FAILED);
+                    return Err(refusal::OpticalReason::UploadVerificationFailed);
                 }
                 let previews = ensure_previews_folder_blocking(&blocking_scratch, &id)?;
                 disk.move_replacing_blocking(
@@ -2378,7 +2384,7 @@ impl AppUseCase {
                     &previews.join(preview_file_name(number, index, clip)),
                 )
                 .map(|_| ())
-                .map_err(|_| refusal::READ_INCOMPLETE)
+                .map_err(|_| refusal::OpticalReason::ReadIncomplete)
             })();
             (moved, folder_lock)
         })
@@ -2390,7 +2396,9 @@ impl AppUseCase {
         if let Err(reason) = moved {
             warn!(
                 job_id,
-                worker_id, reason, "an optical preview's file was not kept"
+                worker_id,
+                reason = reason.code(),
+                "an optical preview's file was not kept"
             );
             return false;
         }
@@ -2443,12 +2451,15 @@ impl AppUseCase {
             }
             let complete = preview.expected > 0
                 && (0..preview.expected).all(|index| preview.arrived.contains_key(&index));
-            let reason = if end.outcome == TranscodePassOutcome::Done {
-                (!complete).then(|| refusal::READ_INCOMPLETE.to_owned())
+            let reason: Option<StoredPreviewReason> = if end.outcome == TranscodePassOutcome::Done {
+                (!complete).then(|| refusal::OpticalReason::ReadIncomplete.into())
             } else if end.outcome == TranscodePassOutcome::Cancelled {
-                Some(refusal::WORKER_DISCONNECTED.to_owned())
+                Some(refusal::OpticalReason::WorkerDisconnected.into())
             } else {
-                Some(end.guard.clone().unwrap_or_else(|| end.code.clone()))
+                Some(end.guard.as_deref().map_or_else(
+                    || refusal::PreviewReason::Pass(end.code).into(),
+                    StoredPreviewReason::parse,
+                ))
             };
             match (&preview.request, reason) {
                 (OpenRequest::MenuText(job), _) => {
@@ -2461,7 +2472,7 @@ impl AppUseCase {
                 }
                 (OpenRequest::Preview(_), Some(reason)) => {
                     if !self.hold_optical_preview(worker_id, &preview).await {
-                        self.end_finished_optical_preview(job_id, &reason, Some(&end.code))
+                        self.end_finished_optical_preview(job_id, reason, Some(end.code))
                             .await;
                     }
                 }
@@ -2496,7 +2507,7 @@ impl AppUseCase {
         };
         state.held_elsewhere().insert(worker_id.to_owned(), held);
         if refused > MOST_PREVIEW_REFUSALS {
-            self.end_finished_optical_preview(job_id, refusal::ReadReason::WorkerBusy.code(), None)
+            self.end_finished_optical_preview(job_id, refusal::OpticalReason::WorkerBusy, None)
                 .await;
             return;
         }
@@ -2545,7 +2556,12 @@ impl AppUseCase {
 
     /// A preview ended on its worker without a pass end: the worker refused
     /// it, its source changed, or the worker no longer holds it.
-    pub async fn optical_preview_ended_early(&self, worker_id: &str, job_id: &str, reason: &str) {
+    pub async fn optical_preview_ended_early(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        reason: refusal::OpticalReason,
+    ) {
         if let Some(preview) = self.optical_previews_state().running(worker_id, job_id) {
             if !self.hold_optical_preview(worker_id, &preview).await {
                 self.end_finished_optical_preview(job_id, reason, None)
@@ -2643,7 +2659,7 @@ impl AppUseCase {
             state.read_ended(id);
         } else if !self.optical_read_places_its_files(id).await {
             for job_id in state.held_for_read(id) {
-                self.end_open_optical_preview(&job_id, refusal::IMPORT_NOT_READY)
+                self.end_open_optical_preview(&job_id, refusal::OpticalReason::ImportNotReady)
                     .await;
             }
         }
@@ -2667,7 +2683,7 @@ impl AppUseCase {
             .map(|open| open.job_id.clone())
             .collect();
         for job_id in open {
-            self.end_open_optical_preview(&job_id, refusal::IMPORT_NOT_READY)
+            self.end_open_optical_preview(&job_id, refusal::OpticalReason::ImportNotReady)
                 .await;
         }
     }
@@ -2687,7 +2703,7 @@ impl AppUseCase {
     }
 
     async fn optical_preview_timed_out(&self, job_id: &str) {
-        self.end_open_optical_preview(job_id, refusal::PREVIEW_TIMED_OUT)
+        self.end_open_optical_preview(job_id, refusal::OpticalReason::PreviewTimedOut)
             .await;
         self.dispatch_optical_previews().await;
     }
@@ -2696,13 +2712,19 @@ impl AppUseCase {
     /// an end does, without stopping a job the worker already dropped.
     /// `end` is the code its pass ended with, when one did: the preview keeps
     /// `reason`, which may stand for several ends.
-    async fn end_finished_optical_preview(&self, job_id: &str, reason: &str, end: Option<&str>) {
-        let Some(was) = self.optical_previews_state().fail(job_id, reason) else {
+    async fn end_finished_optical_preview(
+        &self,
+        job_id: &str,
+        reason: impl Into<StoredPreviewReason>,
+        end: Option<PassEndCode>,
+    ) {
+        let reason = reason.into();
+        let Some(was) = self.optical_previews_state().fail(job_id, &reason) else {
             return;
         };
-        self.record_optical_preview_changes(was.failed_change(reason).as_slice())
+        self.record_optical_preview_changes(was.failed_change(&reason).as_slice())
             .await;
-        warn!(optical_import_id = %was.import_id, job_id, end, reason, "an optical preview failed");
+        warn!(optical_import_id = %was.import_id, job_id, end = end.map(PassEndCode::code), reason = reason.code(), "an optical preview failed");
         self.tidy_optical_preview_job(&was, false).await;
     }
 
@@ -2719,8 +2741,12 @@ impl AppUseCase {
     ) {
         let state = self.optical_previews_state();
         let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
-            self.end_finished_optical_preview(&preview.job_id, refusal::READ_INCOMPLETE, None)
-                .await;
+            self.end_finished_optical_preview(
+                &preview.job_id,
+                refusal::OpticalReason::ReadIncomplete,
+                None,
+            )
+            .await;
             return;
         };
         let folder_lock = state.folders.lock(&preview.import_id).await;
@@ -2741,7 +2767,7 @@ impl AppUseCase {
             kept
         })
         .await
-        .unwrap_or(Err(refusal::READ_INCOMPLETE));
+        .unwrap_or(Err(refusal::OpticalReason::ReadIncomplete));
         match kept {
             Ok(()) => {
                 info!(optical_import_id = %preview.import_id, job_id = %preview.job_id, "an optical preview is ready");
@@ -2755,16 +2781,16 @@ impl AppUseCase {
                     warn!(job_id = %preview.job_id, error = %error, "could not forget a finished optical preview");
                 }
             }
-            Err(code) => {
+            Err(reason) => {
                 self.record_optical_preview_changes(&[OpticalPreviewChange::failed(
                     &preview.job_id,
-                    code,
+                    reason,
                 )])
                 .await;
-                warn!(optical_import_id = %preview.import_id, job_id = %preview.job_id, reason = code, "an optical preview failed");
+                warn!(optical_import_id = %preview.import_id, job_id = %preview.job_id, reason = reason.code(), "an optical preview failed");
                 let mut failed = preview.clone();
                 failed.stage = Stage::Failed {
-                    reason: code.to_owned(),
+                    reason: reason.into(),
                 };
                 failed.arrived.clear();
                 let mut open = state.lock();
@@ -2822,15 +2848,15 @@ impl AppUseCase {
             | TranscodePassOutcome::MappedReadFailed => {
                 self.end_finished_optical_preview(
                     &preview.job_id,
-                    refusal::WORKER_DISCONNECTED,
-                    Some(&end.code),
+                    refusal::OpticalReason::WorkerDisconnected,
+                    Some(end.code),
                 )
                 .await;
                 return;
             }
         };
         if texts.is_none() {
-            warn!(optical_import_id = %preview.import_id, job_id = %preview.job_id, worker_id, end = %end.code, guard = end.guard.as_deref(), filter = end.guard_filter.as_deref(), "a menu's text was not read");
+            warn!(optical_import_id = %preview.import_id, job_id = %preview.job_id, worker_id, end = end.code.code(), guard = end.guard.as_deref(), filter = end.guard_filter.as_deref(), "a menu's text was not read");
         }
         let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
             return;
@@ -2846,9 +2872,9 @@ impl AppUseCase {
             kept
         })
         .await
-        .unwrap_or(Err(refusal::READ_INCOMPLETE));
+        .unwrap_or(Err(refusal::OpticalReason::ReadIncomplete));
         if let Err(reason) = kept {
-            warn!(optical_import_id = %preview.import_id, reason, "could not keep a menu's text");
+            warn!(optical_import_id = %preview.import_id, reason = reason.code(), "could not keep a menu's text");
         }
         self.tidy_optical_preview_job(preview, false).await;
     }
@@ -2919,7 +2945,7 @@ impl AppUseCase {
         let kept = self
             .checked_optical_previews(&id, move |kept| kept.number == number)
             .await?;
-        let not_found = || preview_refusal(refusal::PREVIEW_NOT_FOUND);
+        let not_found = || preview_refusal(refusal::OpticalReason::PreviewNotFound);
         let preview = kept
             .ready
             .iter()
@@ -2929,7 +2955,7 @@ impl AppUseCase {
         let clip = preview.request.is_clip();
         Ok(OpticalPreviewFile {
             path: previews_folder(&scratch, &id)
-                .ok_or_else(|| preview_refusal(refusal::IMPORT_NOT_FOUND))?
+                .ok_or_else(|| preview_refusal(refusal::OpticalReason::ImportNotFound))?
                 .join(preview_file_name(number, index, clip)),
             size,
             media_type: preview.request.media_type(),

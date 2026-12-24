@@ -3,6 +3,7 @@ import {
   graphQlErrorExtension,
   userFacingGraphQlErrorMessage,
 } from "../graphql/error-message.ts";
+import { knownCode } from "./known-code.ts";
 
 /**
  * Optical import refusals the server names with `extensions.reason`
@@ -145,11 +146,14 @@ export function opticalRefusalMessage(
   return t(OPTICAL_REFUSAL_KEYS[reason]);
 }
 
-/** An optical refusal's reason, when the server named one. */
-export function opticalRefusalReason(error: unknown): string | null {
-  return (
+/** An optical refusal's reason, when the server named one this client knows. */
+export function opticalRefusalReason(
+  error: unknown,
+): OpticalRefusalReason | null {
+  return knownCode(
+    OPTICAL_REFUSAL_KEYS,
     graphQlErrorExtension(error, "VALIDATION_ERROR", "reason") ??
-    graphQlErrorExtension(error, "NOT_FOUND", "reason")
+      graphQlErrorExtension(error, "NOT_FOUND", "reason"),
   );
 }
 
@@ -211,8 +215,9 @@ export function opticalErrorMessage(
   fallback: string,
 ): string {
   const reason = opticalRefusalReason(error);
-  const known = reason === null ? null : opticalReasonMessage(reason, t);
-  return known ?? userFacingGraphQlErrorMessage(error, fallback, t);
+  return reason === null
+    ? userFacingGraphQlErrorMessage(error, fallback, t)
+    : opticalRefusalMessage(reason, t);
 }
 
 /**

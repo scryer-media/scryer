@@ -2277,6 +2277,8 @@ const pl: LocaleDictionary = {
     "Ten folder jest już folderem głównym tej biblioteki. Zachowaj istniejący folder główny zamiast dodawać go ponownie.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Biblioteki wymagają co najmniej jednego folderu głównego.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Tytuł w tej bibliotece lub folderze głównym ma typ mediów, którego ta wersja Scryera nie potrafi odczytać, dlatego nie można go usunąć.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Tytuł w usuwanym folderze głównym jest zajęty przenoszeniem lub usuwaniem. Spróbuj ponownie po zakończeniu.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2359,6 +2361,8 @@ const pl: LocaleDictionary = {
     "Miejsce docelowe zmieniło się podczas porównywania. Źródło zostało zachowane; spróbuj ponownie, gdy pliki przestaną się zmieniać.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopia docelowa nie zawiera już treści, którą to przeniesienie uznało za identyczną ze źródłem. Źródło zostało zachowane; ponów, aby ponownie porównać pliki.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Tytuł w miejscu docelowym ma typ mediów, którego ta wersja Scryera nie potrafi odczytać, dlatego nie można przenieść tam tytułów.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "W miejscu docelowym brakuje wolnego miejsca na ten plik. Źródło zostało zachowane; zwolnij tam miejsce i spróbuj ponownie.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -3538,6 +3542,14 @@ const pl: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Nie znaleziono odcinka.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Podczas testowania reguły serialu lub anime wymagany jest odcinek.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Nie można odczytać typów mediów, do których ograniczono tę regułę. Wybierz jej typy mediów przed włączeniem.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Nie można odczytać tagów, do których ograniczono tę regułę. Wybierz jej tagi przed włączeniem.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Ta wersja Scryera nie wie, kiedy ta reguła jest oceniana, więc nie można jej włączyć.",
+  "error.reason.RULE_FACET_INVALID":
+    "Wybierz dla tej reguły tylko typy mediów znane Scryerowi.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Nie udało się zbudować silnika reguł.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3627,6 +3639,10 @@ const pl: LocaleDictionary = {
     "Liczba głosów nie może być ujemna.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Info hash musi mieć 40 cyfr szesnastkowych lub 32 znaki base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Wybierz dla tego skryptu tylko typy mediów znane Scryerowi.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Nie można odczytać typów mediów, do których ograniczono ten skrypt. Wybierz jego typy mediów przed włączeniem.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Harmonogram skryptu jest nieprawidłowy.",
   "error.reason.STANDBY_NOT_FOUND": "Ten zapisany kandydat już nie istnieje.",
@@ -4097,6 +4113,10 @@ const pl: LocaleDictionary = {
     "Domyślna dostępność filmu musi mieć wartość announced, in_cinemas lub released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Identyfikator profilu opóźnienia jest wymagany.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Nie można odczytać typów mediów, do których ograniczono ten profil opóźnienia. Wybierz jego typy mediów przed włączeniem.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Wybierz dla tego profilu opóźnienia tylko typy mediów znane Scryerowi.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Profil opóźnienia wskazuje nieznaną bibliotekę.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -6028,6 +6048,8 @@ const pl: LocaleDictionary = {
     "Pobrania, których nie udało się rozpakować przy żadnej próbie: {{blocked}}; ponów ich import, aby spróbować ponownie",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementy w folderach .scry-ex folderów głównych biblioteki, których nie utworzył Scryer i które pozostają na miejscu: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Tytuły: {{titles}}, biblioteki: {{libraries}} z typem mediów, którego ta wersja Scryera nie potrafi odczytać. Nic nie jest dla nich wykonywane, a ich pliki pozostają na miejscu.",
   "jobs.triggerSource.manual": "Ręcznie",
   "jobs.triggerSource.scheduledStartup": "Zaplanowane przy starcie",
   "jobs.triggerSource.scheduledInterval": "Zaplanowane cyklicznie",
@@ -8451,6 +8473,10 @@ const pl: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Odrzucić bieżące zmiany reguły?",
   "settings.ruleConfirmDiscardDescription":
     "Bieżące zmiany reguły zostaną utracone.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "używa wycofanego pola input.release.guide_facts; zaktualizuj kod źródłowy reguły przed jej włączeniem",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer wyłączył tę regułę z powodu, którego ta wersja nie zna.",
   "settings.ruleDescription": "Opis",
   "settings.ruleRegoSource": "Źródło Rego",
   "settings.ruleAppliedFacets": "Typy mediów",
@@ -13608,6 +13634,8 @@ const pl: LocaleDictionary = {
     "Ta ścieżka jest już skonfigurowana jako folder główny innej biblioteki.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Ta ścieżka nakłada się na własny kosz: nie może ani zawierać kosza, ani znajdować się w nim.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Tytuł w jednym z tych folderów głównych ma typ mediów, którego ta wersja Scryera nie potrafi odczytać, dlatego nie można zmienić folderu głównego.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Zmiana folderu głównego zawsze przenosi pliki; opcja „pliki już tam są” nie jest tu dostępna.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -16068,6 +16096,8 @@ const pl: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Nie udało się zapisać wyboru profilu jakości.",
   "qualityProfiles.title.useLibrary": "Użyj ustawienia biblioteki",
+  "rename.blocked.episodeTypeUnknown":
+    "Ten plik zawiera odcinek typu, którego ta wersja Scryera nie zna, więc zachowuje obecną nazwę.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Nie udało się odczytać nazw profili jakości tego tytułu, więc jego pliki zachowują obecne nazwy.",
   "settings.renameFunctionQualityProfileTitle": "Profil jakości",

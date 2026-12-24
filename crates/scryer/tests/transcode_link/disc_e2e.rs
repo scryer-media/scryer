@@ -837,7 +837,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
             &serde_json::json!({
                 "files": preview.files.len(),
                 "disc_clip": disc_file.map(|file| file.file_name.clone()),
-                "hold_reason": folder.and_then(|folder| folder.hold_reason),
+                "hold_reason": folder.and_then(|folder| folder.hold_reason).map(|reason| reason.code()),
                 "automatic_title_id": folder.and_then(|folder| folder.automatic_title_id.clone()),
                 "title_count": folder.map(|folder| folder.title_count),
                 "titles": folder.map(|folder| folder.titles.iter().map(|title| serde_json::json!({
@@ -858,7 +858,9 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
             picked.is_some(),
             format!(
                 "hold {:?}, {pick}: {:?}",
-                folder.and_then(|folder| folder.hold_reason),
+                folder
+                    .and_then(|folder| folder.hold_reason)
+                    .map(|reason| reason.code()),
                 picked.map(|title| (title.duration_seconds, title.clip_count, title.dolby_vision))
             ),
         );

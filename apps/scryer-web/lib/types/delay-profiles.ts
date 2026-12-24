@@ -21,6 +21,8 @@ export type DelayProfileDraft = {
   /** Whether the highest-quality eligible release bypasses its delay. */
   bypass_if_highest_quality: boolean;
   applies_to_facets: DelayProfileFacet[];
+  /** None of the stored facets can be read, so the empty list is not every facet. */
+  facets_unreadable: boolean;
   tags: string[];
   /** Libraries the profile is limited to. Empty applies to every library. */
   library_ids: string[];

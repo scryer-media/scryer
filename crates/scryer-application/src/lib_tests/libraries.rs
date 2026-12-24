@@ -3661,7 +3661,7 @@ async fn library_default_tags_are_given_to_new_titles_and_follow_the_registry() 
 
 /// Every directory and file under `root`, sorted, with file bytes, so a test
 /// can prove a catalog edit left the disk exactly as it was.
-fn root_removal_disk_snapshot(root: &std::path::Path) -> Vec<(String, Option<Vec<u8>>)> {
+pub(super) fn root_removal_disk_snapshot(root: &std::path::Path) -> Vec<(String, Option<Vec<u8>>)> {
     fn walk(
         base: &std::path::Path,
         dir: &std::path::Path,
@@ -4612,5 +4612,276 @@ async fn movie_monitor_specials_are_refused_with_the_movie_reason() {
     assert_eq!(
         library_error.validation_reason(),
         Some(crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES)
+    );
+}
+
+/// Which facets a setting may be saved for, and the refusal the others get,
+/// for the facet's own settings and for a library's overrides.
+#[tokio::test]
+async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
+    use crate::error_reasons::settings as reasons;
+    let (app, user) = bootstrap();
+    let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+    let episodic = [false, true, true];
+    let anime_only = [false, false, true];
+    let movies_only = [true, false, false];
+    let availability = || crate::settings::runtime::MovieAvailabilityOverrides {
+        delay_days: Some(3),
+        ..Default::default()
+    };
+
+    let media = |update: UpdateMediaSettings| update;
+    let media_cases = [
+        (
+            media(UpdateMediaSettings {
+                use_season_folders: Some(false),
+                ..empty_update_media_settings()
+            }),
+            episodic,
+            reasons::SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME,
+        ),
+        (
+            media(UpdateMediaSettings {
+                monitor_specials: Some(true),
+                ..empty_update_media_settings()
+            }),
+            episodic,
+            reasons::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
+        ),
+        (
+            media(UpdateMediaSettings {
+                plexmatch_write_on_import: Some(true),
+                ..empty_update_media_settings()
+            }),
+            episodic,
+            reasons::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME,
+        ),
+        (
+            media(UpdateMediaSettings {
+                inter_season_movies: Some(true),
+                ..empty_update_media_settings()
+            }),
+            anime_only,
+            reasons::ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME,
+        ),
+        (
+            media(UpdateMediaSettings {
+                movie_availability: availability(),
+                ..empty_update_media_settings()
+            }),
+            movies_only,
+            reasons::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE,
+        ),
+    ];
+    for (update, allowed, reason) in media_cases {
+        for (facet, allowed) in facets.iter().zip(allowed) {
+            let saved = app
+                .update_media_settings(&user, facet.clone(), update.clone())
+                .await;
+            assert_eq!(
+                saved.err().and_then(|error| error.validation_reason()),
+                (!allowed).then_some(reason),
+                "{facet:?}: {reason}"
+            );
+        }
+    }
+
+    let library_cases = [
+        (
+            LibrarySettingsOverrideDraft {
+                use_season_folders: Some(false),
+                ..empty_library_settings_override()
+            },
+            episodic,
+            reasons::SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES,
+        ),
+        (
+            LibrarySettingsOverrideDraft {
+                plexmatch_write_on_import: Some(true),
+                ..empty_library_settings_override()
+            },
+            episodic,
+            reasons::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES,
+        ),
+        (
+            LibrarySettingsOverrideDraft {
+                inter_season_movies: Some(true),
+                ..empty_library_settings_override()
+            },
+            anime_only,
+            reasons::ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY,
+        ),
+        (
+            LibrarySettingsOverrideDraft {
+                movie_availability: availability(),
+                ..empty_library_settings_override()
+            },
+            movies_only,
+            reasons::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY,
+        ),
+    ];
+    for (draft, allowed, reason) in library_cases {
+        for (facet, allowed) in facets.iter().zip(allowed) {
+            let library_id = scryer_domain::default_library_id_for_facet(facet);
+            let saved = app
+                .update_library_settings(&user, &library_id, draft.clone())
+                .await;
+            assert_eq!(
+                saved.err().and_then(|error| error.validation_reason()),
+                (!allowed).then_some(reason),
+                "{facet:?}: {reason}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn each_facet_reads_only_the_settings_it_has() {
+    let (app, user) = bootstrap();
+    for (facet, episodic, anime, movie) in [
+        (MediaFacet::Movie, false, false, true),
+        (MediaFacet::Series, true, false, false),
+        (MediaFacet::Anime, true, true, false),
+    ] {
+        let settings = app
+            .get_media_settings(&user, facet.clone())
+            .await
+            .expect("media settings load");
+        assert_eq!(settings.season_folder_template.is_some(), episodic);
+        assert_eq!(settings.specials_folder_template.is_some(), episodic);
+        assert_eq!(settings.monitor_specials.is_some(), episodic);
+        assert_eq!(settings.plexmatch_write_on_import.is_some(), episodic);
+        assert_eq!(settings.filler_policy.is_some(), anime);
+        assert_eq!(settings.recap_policy.is_some(), anime);
+        assert_eq!(settings.inter_season_movies.is_some(), anime);
+        assert_eq!(settings.monitor_filler_movies.is_some(), anime);
+        assert_eq!(settings.movie_availability.is_some(), movie);
+
+        let library = app
+            .get_library_settings(&user, &scryer_domain::default_library_id_for_facet(&facet))
+            .await
+            .expect("library settings load");
+        assert_eq!(library.monitor_specials.is_some(), episodic);
+        assert_eq!(library.filler_policy.is_some(), anime);
+        assert_eq!(library.recap_policy.is_some(), anime);
+        assert_eq!(library.inter_season_movies.is_some(), anime);
+        assert_eq!(library.monitor_filler_movies.is_some(), anime);
+        assert_eq!(library.movie_availability.is_some(), movie);
+    }
+}
+
+/// A title whose facet cannot be read is in no title read, so a root that
+/// holds one cannot be dropped, and the refusal comes before the readable
+/// titles beside it are taken out of the catalog.
+#[tokio::test]
+async fn a_root_holding_an_unreadable_title_is_not_dropped_and_loses_no_title() {
+    let mut fixture = RootRemovalFixture::new().await;
+    let readable = fixture.app.clone();
+    let before = root_removal_disk_snapshot(fixture.temp.path());
+    fixture.app = with_unreadable_title(&readable, &fixture.library_id, &fixture.root_a_id).await;
+
+    let error = fixture
+        .app
+        .update_library_with_outcome(
+            &fixture.user,
+            &fixture.library_id,
+            None,
+            Some(fixture.only_root_b()),
+            Some(vec![fixture.root_a_id.clone()]),
+            None,
+        )
+        .await
+        .expect_err("the root still holds a title");
+    assert_eq!(
+        error.validation_reason(),
+        Some("LIBRARY_HOLDS_UNREADABLE_TITLES")
+    );
+    fixture.assert_nothing_removed(&before).await;
+
+    // One on the root that stays does not hold the other.
+    fixture.app = with_unreadable_title(&readable, &fixture.library_id, &fixture.root_b_id).await;
+    let updated = fixture
+        .app
+        .update_library_with_outcome(
+            &fixture.user,
+            &fixture.library_id,
+            None,
+            Some(fixture.only_root_b()),
+            Some(vec![fixture.root_a_id.clone()]),
+            None,
+        )
+        .await
+        .expect("root A holds no unreadable title");
+    assert_eq!(updated.removed_title_count, 2);
+    assert_eq!(root_removal_disk_snapshot(fixture.temp.path()), before);
+}
+
+#[tokio::test]
+async fn a_library_holding_an_unreadable_title_is_not_deleted() {
+    // The empty id is a title that names no root of the library.
+    for on_a_root in [true, false] {
+        let mut fixture = RootRemovalFixture::new().await;
+        let before = root_removal_disk_snapshot(fixture.temp.path());
+        let root_id = if on_a_root {
+            fixture.root_a_id.clone()
+        } else {
+            String::new()
+        };
+        fixture.app = with_unreadable_title(&fixture.app, &fixture.library_id, &root_id).await;
+
+        let error = fixture
+            .app
+            .start_delete_library_job(&fixture.user, &fixture.library_id)
+            .await
+            .expect_err("the library still holds a title");
+        assert_eq!(
+            error.validation_reason(),
+            Some("LIBRARY_HOLDS_UNREADABLE_TITLES")
+        );
+        fixture.assert_nothing_removed(&before).await;
+    }
+}
+
+#[tokio::test]
+async fn an_unreadable_librarys_default_tags_follow_the_registry() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let libraries = MockLibraryRepo::default();
+    libraries
+        .unreadable
+        .lock()
+        .await
+        .push(crate::UnreadableLibrary {
+            id: "ashen-library".to_string(),
+            name: "Ashen Library".to_string(),
+            root_paths: vec!["/srv/ashen/media".to_string()],
+        });
+    let (app, user) = bootstrap();
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_settings(settings.clone())
+            .with_libraries(Arc::new(libraries))
+    });
+    let key = (
+        crate::SETTINGS_SCOPE_SYSTEM.to_string(),
+        crate::DEFAULT_TITLE_TAGS_KEY.to_string(),
+        Some("ashen-library".to_string()),
+    );
+    settings
+        .values
+        .lock()
+        .await
+        .insert(key.clone(), r#"["night-shelf","ember-remux"]"#.to_string());
+    let tag = app
+        .create_title_tag_definition(&user, "ember-remux", None)
+        .await
+        .expect("define tag");
+
+    app.update_title_tag_definition(&user, &tag.id, Some("uhd-remux".into()), None)
+        .await
+        .expect("rename tag");
+
+    assert_eq!(
+        settings.values.lock().await.get(&key).map(String::as_str),
+        Some(r#"["night-shelf","uhd-remux"]"#)
     );
 }

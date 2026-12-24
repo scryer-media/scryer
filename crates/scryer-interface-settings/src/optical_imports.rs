@@ -1147,7 +1147,7 @@ pub struct OpticalDiscTitleConnectionPayload {
 impl From<OpticalDiscTitlePage> for OpticalDiscTitleConnectionPayload {
     fn from(page: OpticalDiscTitlePage) -> Self {
         Self {
-            hold_reason_code: page.hold_reason.map(str::to_owned),
+            hold_reason_code: page.hold_reason.map(|reason| reason.code().to_owned()),
             automatic_title_id: page.automatic_title_id,
             title_count: i32::try_from(page.title_count).unwrap_or(i32::MAX),
             titles: page.titles.into_iter().map(Into::into).collect(),

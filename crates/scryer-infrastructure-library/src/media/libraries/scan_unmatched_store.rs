@@ -290,15 +290,16 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
         &self,
         folder_ownership_reason_codes: &[&str],
     ) -> AppResult<Option<Vec<(String, MediaFacet, i64)>>> {
-        let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+        let facets = scryer_application::facet_definitions();
         let mut args = vec![SqlArg::Text(
             PendingImportStatus::Pending.as_str().to_string(),
         )];
         args.extend(
             facets
                 .iter()
-                .map(|facet| SqlArg::Text(facet.as_str().to_string())),
+                .map(|definition| SqlArg::Text(definition.id.to_string())),
         );
+        let facet_placeholders = vec!["{}"; facets.len()].join(", ");
         let reason_sql = if folder_ownership_reason_codes.is_empty() {
             "1 = 0".to_string()
         } else {
@@ -319,7 +320,7 @@ impl LibraryScanUnmatchedItemRepository for LibraryScanUnmatchedStore {
             "SELECT library_id, facet, COUNT(*) AS count
                FROM library_scan_unmatched_items
               WHERE status = {{}}
-                AND facet IN ({{}}, {{}}, {{}})
+                AND facet IN ({facet_placeholders})
                 AND ({reason_sql} OR NOT (facet = {{}} AND title_id IS NOT NULL))
               GROUP BY library_id, facet"
         );
@@ -567,6 +568,9 @@ fn push_unmatched_filters(
     if let Some(facet) = facet {
         sql.push_str(" AND facet = {}");
         args.push(SqlArg::Text(facet.as_str().to_string()));
+    } else {
+        // An item whose facet cannot be read is in no list and no count.
+        sql.push_str(" AND LOWER(facet) IN ('anime', 'movie', 'series')");
     }
     if let Some(scan_root) = scan_root {
         sql.push_str(" AND scan_root = {}");
@@ -596,11 +600,13 @@ async fn fetch_optional_unmatched_item(
     sql: &str,
     args: &[SqlArg],
 ) -> AppResult<Option<LibraryScanUnmatchedItem>> {
-    SqlRuntime::fetch_optional(exec, sql, args)
-        .await?
-        .as_ref()
-        .map(row_to_library_scan_unmatched_item)
-        .transpose()
+    let Some(row) = SqlRuntime::fetch_optional(exec, sql, args).await? else {
+        return Ok(None);
+    };
+    if MediaFacet::from_stored(&row.text("facet")?).is_err() {
+        return Ok(None);
+    }
+    row_to_library_scan_unmatched_item(&row).map(Some)
 }
 
 fn row_to_library_scan_unmatched_item(row: &SqlRow) -> AppResult<LibraryScanUnmatchedItem> {
@@ -689,6 +695,30 @@ mod tests {
         })
     }
 
+    /// Leaving out an item whose facet cannot be read costs a count no table
+    /// read: the facet is in the index that answers it.
+    #[tokio::test]
+    async fn counts_across_facets_are_answered_from_an_index() {
+        let store = test_store().await;
+        for status in [None, Some(PendingImportStatus::Pending)] {
+            let (sql, args) = build_unmatched_count_sql(None, None, status);
+            let plan = SqlRuntime::fetch_all(
+                store.datastore.read_exec(),
+                &format!("EXPLAIN QUERY PLAN {sql}"),
+                &args,
+            )
+            .await
+            .expect("plan should read")
+            .iter()
+            .map(|row| row.text("detail").expect("plan detail"))
+            .collect::<Vec<_>>();
+            assert!(
+                !plan.is_empty() && plan.iter().all(|step| step.contains("COVERING INDEX")),
+                "{plan:?}"
+            );
+        }
+    }
+
     async fn seed_row(
         store: &LibraryScanUnmatchedStore,
         id: &str,
@@ -771,6 +801,38 @@ mod tests {
                 .or_insert(0) += count;
         }
         counts
+    }
+
+    #[tokio::test]
+    async fn an_item_with_an_unreadable_facet_is_in_no_list_and_not_found() {
+        let store = test_store().await;
+        for (id, facet) in [("kept", "movie"), ("ashen", "synthetic-facet")] {
+            seed_row(&store, id, None, facet, "pending", None, "no_match").await;
+        }
+        let listed = store
+            .list_library_scan_unmatched_items(None, None, None, 10, 0)
+            .await
+            .expect("the list reads");
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].id, "kept");
+        assert_eq!(
+            store
+                .count_library_scan_unmatched_items(None, None, None)
+                .await
+                .expect("count"),
+            1
+        );
+        for (id, found) in [("kept", true), ("ashen", false)] {
+            assert_eq!(
+                store
+                    .get_library_scan_unmatched_item(id)
+                    .await
+                    .expect("lookup")
+                    .is_some(),
+                found,
+                "{id}"
+            );
+        }
     }
 
     #[tokio::test]

@@ -880,6 +880,7 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
         .expect("record stub submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -973,6 +974,7 @@ async fn list_download_queue_uses_live_queue_only_for_all_activity() {
     .expect("create download client config");
 
     *download_client.history_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -1093,6 +1095,7 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
         .expect("record submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -3444,7 +3447,7 @@ async fn tracked_title_assignment_fixture() -> TrackedTitleAssignmentFixture {
         status: scryer_domain::TrackedDownloadStatus::Warning,
         status_messages: vec!["title required".to_string().into()],
         title_id: None,
-        facet: None,
+        facet: crate::RecordedFacet::Missing,
         source_title: Some("Observed.Download".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -3538,7 +3541,7 @@ async fn assign_tracked_download_title_serializes_submission_and_runtime_assignm
         .find(&fixture.tracked_id)
         .expect("tracked download remains available");
     assert_eq!(tracked.title_id.as_deref(), Some(fixture.title.id.as_str()));
-    assert_eq!(tracked.facet.as_deref(), Some("movie"));
+    assert_eq!(tracked.facet.as_stored(), Some("movie"));
     assert_eq!(
         tracked.match_type,
         scryer_domain::TitleMatchType::Submission
@@ -3933,7 +3936,7 @@ async fn list_download_import_page_uses_runtime_tracked_snapshot_cache() {
                 client_id: "primary".to_string(),
                 client_type: "nzbget".to_string(),
                 title_id: Some("title-1".to_string()),
-                facet: Some("series".to_string()),
+                facet: crate::RecordedFacet::Known(MediaFacet::Series),
                 source_title: Some("Cached Release".to_string()),
                 state: TrackedDownloadState::ImportBlocked,
                 status: scryer_domain::TrackedDownloadStatus::Warning,
@@ -4082,7 +4085,7 @@ async fn download_import_page_renders_importing_state_from_runtime_snapshot() {
                 client_id: "primary".to_string(),
                 client_type: "nzbget".to_string(),
                 title_id: Some("title-1".to_string()),
-                facet: Some("movie".to_string()),
+                facet: crate::RecordedFacet::Known(MediaFacet::Movie),
                 source_title: Some("Fixture blocked-worker-1".to_string()),
                 state: TrackedDownloadState::Importing,
                 status: scryer_domain::TrackedDownloadStatus::Ok,
@@ -6077,7 +6080,7 @@ async fn run_unclaimed_failed_tracked_cleanup(
         status: scryer_domain::TrackedDownloadStatus::Ok,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some(title.name.clone()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -6823,6 +6826,104 @@ async fn episode_rename_preview_includes_additional_files() {
         .filter_map(|item| item.proposed_path.as_ref())
         .collect::<HashSet<_>>();
     assert_eq!(targets.len(), 2, "{preview:?}");
+}
+
+/// Only a movie's folder move is held back by an additional file it would
+/// leave behind: its preview blocks the move, and applying a plan made before
+/// the additional file appeared is refused.
+#[tokio::test]
+async fn only_a_movie_folder_move_is_blocked_by_an_additional_file_left_behind() {
+    let blocked = crate::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED;
+    let mut at_plan = Vec::new();
+    let mut at_preflight = Vec::new();
+    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            facet: facet.clone(),
+            ..Default::default()
+        })
+        .await;
+        let (app, title) = (&fixture.app, &fixture.title);
+        let media_files = &app.services.library.media_files;
+        let add_file = async |folder: &str, name: &str, role: crate::MediaFileRole| {
+            let path = fixture.library_dir.path().join(folder).join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).expect("create folder");
+            std::fs::write(&path, b"synthetic video").expect("write video");
+            let id = media_files
+                .insert_media_file(&crate::InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: crate::stored_paths::path_to_stored_string(&path),
+                    size_bytes: 15,
+                    role,
+                    ..Default::default()
+                })
+                .await
+                .expect("insert file");
+            if facet != MediaFacet::Movie {
+                media_files
+                    .link_file_to_episode(&id, &fixture.episode.id)
+                    .await
+                    .expect("link file");
+                if role.is_primary() {
+                    media_files
+                        .set_media_file_roles_for_episode(&title.id, &fixture.episode.id, &id, &[])
+                        .await
+                        .expect("select primary file");
+                }
+            } else if role.is_primary() {
+                // A movie's plan follows the path its collection records.
+                app.update_collection(
+                    &fixture.user,
+                    fixture.episode.collection_id.clone().expect("collection"),
+                    None,
+                    None,
+                    None,
+                    Some(crate::stored_paths::path_to_stored_string(&path)),
+                    None,
+                    None,
+                    None,
+                )
+                .await
+                .expect("record the movie's path");
+            }
+        };
+
+        add_file(
+            "Old Folder",
+            "Original.S01E01.1080p.mkv",
+            crate::MediaFileRole::Primary,
+        )
+        .await;
+        let earlier = app
+            .preview_rename_for_title(&fixture.user, &title.id, facet.clone())
+            .await
+            .expect("preview before the additional file");
+        assert!(
+            earlier
+                .items
+                .iter()
+                .any(|item| item.write_action == crate::RenameWriteAction::Move),
+            "{facet:?}: {earlier:?}"
+        );
+
+        add_file(
+            "Elsewhere",
+            "Extra.S01E01.720p.mkv",
+            crate::MediaFileRole::Additional,
+        )
+        .await;
+        let preview = app
+            .preview_rename_for_title(&fixture.user, &title.id, facet.clone())
+            .await
+            .expect("preview with the additional file");
+        at_plan.push(preview.items.iter().any(|item| item.reason_code == blocked));
+        at_preflight.push(
+            app.apply_rename_plan(&fixture.user, earlier)
+                .await
+                .is_err_and(|error| error.validation_reason() == Some(blocked)),
+        );
+    }
+    assert_eq!(at_plan, [true, false, false]);
+    assert_eq!(at_preflight, [true, false, false]);
 }
 
 /// Sparse stand-in episode file, sized like a real episode.
@@ -16636,7 +16737,7 @@ async fn list_download_history_page_includes_tracked_terminal_rows_when_client_h
                 client_id: "primary".to_string(),
                 client_type: "nzbget".to_string(),
                 title_id: Some(title.id.clone()),
-                facet: Some("movie".to_string()),
+                facet: crate::RecordedFacet::Known(MediaFacet::Movie),
                 source_title: Some("Paper.Lantern.2012.720p.WEB-DL.AV1.AAC2.0-NTb".to_string()),
                 state: TrackedDownloadState::Imported,
                 status: scryer_domain::TrackedDownloadStatus::Ok,
@@ -16909,6 +17010,7 @@ async fn download_queue_subscription_bootstraps_from_runtime_cache_without_clien
     .expect("create download client config");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -18734,7 +18836,7 @@ impl DispositionFixture {
             status: scryer_domain::TrackedDownloadStatus::Ok,
             status_messages: Vec::new(),
             title_id: Some(self.title.id.clone()),
-            facet: Some("movie".to_string()),
+            facet: crate::RecordedFacet::Known(MediaFacet::Movie),
             source_title: Some(self.completed.name.clone()),
             indexer: None,
             job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -24418,7 +24520,7 @@ fn import_blocked_tracked_download(
         status: scryer_domain::TrackedDownloadStatus::Warning,
         status_messages: vec!["import blocked".to_string().into()],
         title_id: Some(fixture.title_id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some("Fixture.Blocked.2026.1080p.WEB-DL".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -26198,6 +26300,7 @@ async fn an_existing_sidecar_survives_the_import_that_lands_beside_it() {
 /// download client keeps reporting tick after tick.
 pub(super) fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -32595,7 +32698,7 @@ async fn a_picked_title_of_a_held_disc_is_copied_by_a_job() {
     let folder = listed.get(&0).expect("the disc is listed");
     assert_eq!(
         folder.hold_reason,
-        Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+        Some(crate::error_reasons::disc::DiscImportReason::TitleUnclear.into())
     );
     assert_eq!(folder.automatic_title_id, None);
     assert_eq!(
@@ -33537,7 +33640,7 @@ async fn a_download_of_more_discs_than_the_import_reads_lists_only_those_it_read
             .expect("a folder the import reads is listed");
         assert_eq!(
             folder.hold_reason,
-            Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+            Some(crate::error_reasons::disc::DiscImportReason::TitleUnclear.into())
         );
         assert_eq!(folder.automatic_title_id, None);
         assert_eq!(folder.titles.len(), 1, "its titles can still be picked");
@@ -33587,7 +33690,7 @@ async fn a_pick_in_a_download_of_two_discs_copies_from_the_picked_files_disc() {
     for folder in listed.values() {
         assert_eq!(
             folder.hold_reason,
-            Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+            Some(crate::error_reasons::disc::DiscImportReason::TitleUnclear.into())
         );
         assert_eq!(folder.automatic_title_id, None);
         assert_eq!(folder.titles.len(), 1);
@@ -34057,7 +34160,10 @@ async fn a_queued_disc_copy_keeps_waiting_and_a_new_pick_is_refused_on_a_disable
         .expect_err("a disc pick is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT)
+        Some(
+            crate::transcoding::availability::refusal::AvailabilityReason::DisabledByEnvironment
+                .code()
+        )
     );
     assert_eq!(
         fixture.import_repo.records.lock().await.len(),
@@ -34215,9 +34321,9 @@ async fn seed_optical_import(
         optical_import_id: optical.into(),
         worker_id: "worker".into(),
         title_id: title.id.clone(),
-        facet: title.facet.as_str().into(),
+        facet: title.facet.clone(),
         quality_profile_id: "profile".into(),
-        disc_type: "blu_ray".into(),
+        disc_type: Some(scryer_domain::OpticalDiscType::BluRay),
     };
     let now = Utc::now();
     import_repo.records.lock().await.push(ImportRecord {
@@ -34849,7 +34955,7 @@ async fn cancelling_an_optical_import_stops_a_running_placement_and_places_nothi
     };
     assert_eq!(
         result.reason_code.as_deref(),
-        Some(crate::optical::refusal::IMPORT_CANCELLED)
+        Some(crate::optical::refusal::OpticalReason::ImportCancelled.code())
     );
     assert!(
         media_files.store.lock().await.is_empty(),

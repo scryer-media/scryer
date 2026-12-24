@@ -5,7 +5,7 @@
 //! A plan is stored with the job, so the job runs as it was queued even if
 //! the profile changes later. Video is AV1, HEVC or H.264 and output is always
 //! Matroska. Defaults favour quality. A profile setting a pass cannot carry
-//! out is refused with [`refusal::SETTING_UNSUPPORTED`] and the setting's
+//! out is refused with [`refusal::JobReason::SettingUnsupported`] and the setting's
 //! name, never dropped quietly.
 
 use scryer_media_types::{AnalysisDetails, StreamDetail, StreamKind};
@@ -1558,7 +1558,7 @@ pub(crate) fn reads_field(check_in: &WorkerCheckIn, field: &str) -> bool {
 
 fn unsupported(setting: &str) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::SETTING_UNSUPPORTED,
+        refusal::JobReason::SettingUnsupported.code(),
         format!("A transcode cannot carry out the profile's {setting} setting yet."),
         vec![RefusalFact::new(refusal::SETTING_FACT, setting)],
     )
@@ -1622,7 +1622,7 @@ pub fn compose_expert(
 
 /// [`compose_from`] for a job queued with others, whose source a re-read
 /// must settle before it starts: a video the analysis cannot say is
-/// progressive ([`refusal::SOURCE_SCAN_UNKNOWN`]) is planned as the rest,
+/// progressive ([`refusal::JobReason::SourceScanUnknown`]) is planned as the rest,
 /// and the plan's [`TranscodePlan::scan_pending`] names it. Its pictures
 /// are read again when the job is about to start ([`settle_picture_scan`]).
 pub fn compose_scan_later(
@@ -1646,7 +1646,7 @@ pub fn settle_picture_scan(
     };
     let stream = source.streams.get(index as usize).ok_or_else(|| {
         AppError::validation_refused_with_facts(
-            refusal::SOURCE_SCAN_UNKNOWN,
+            refusal::JobReason::SourceScanUnknown.code(),
             "The source no longer has the video stream its plan was made for.",
             vec![RefusalFact::new(refusal::STREAM_FACT, index.to_string())],
         )
@@ -1674,7 +1674,7 @@ fn compose_scanned(
 ) -> AppResult<TranscodePlan> {
     if source.streams.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::SOURCE_NOT_ANALYZED,
+            refusal::JobReason::SourceNotAnalyzed.code(),
             "The media file has not been analyzed, so its streams are not known.",
         ));
     }
@@ -1684,13 +1684,13 @@ fn compose_scanned(
         .and_then(PlannedSourceFormat::from_container)
         .ok_or_else(|| {
             AppError::validation_refused(
-                refusal::SOURCE_FORMAT_UNSUPPORTED,
+                refusal::JobReason::SourceFormatUnsupported.code(),
                 "The media file's container is not one a transcode reads.",
             )
         })?;
     let attachments = u32::try_from(source.attachments.len()).map_err(|_| {
         AppError::validation_refused(
-            refusal::SOURCE_FORMAT_UNSUPPORTED,
+            refusal::JobReason::SourceFormatUnsupported.code(),
             "The media file has more attachments than a transcode reads.",
         )
     })?;
@@ -1714,7 +1714,7 @@ fn compose_scanned(
             && duration_us(source).is_none()
         {
             return Err(AppError::validation_refused_with_facts(
-                refusal::EXPERT_DURATION_UNKNOWN,
+                refusal::JobReason::ExpertDurationUnknown.code(),
                 "Expert arguments need a source whose length is known.",
                 vec![RefusalFact::new(refusal::FIELD_FACT, field)],
             ));
@@ -1734,7 +1734,7 @@ fn compose_scanned(
             StreamKind::Video if is_attached_picture(stream) => {
                 cover_streams = true;
                 notices.push(
-                    PlanNotice::new(notice::COVER_NOT_CARRIED)
+                    PlanNotice::new(notice::PlanNoticeCode::CoverNotCarried)
                         .with(notice::STREAM_FACT, index.to_string()),
                 );
             }
@@ -1746,8 +1746,8 @@ fn compose_scanned(
                     let scan = match picture_scan_check(index, stream, false) {
                         Err(error)
                             if scan_later
-                                && error.validation_reason()
-                                    == Some(refusal::SOURCE_SCAN_UNKNOWN) =>
+                                && refusal::JobReason::of(&error)
+                                    == Some(refusal::JobReason::SourceScanUnknown) =>
                         {
                             scan_pending = Some(index);
                             PictureScan::Progressive
@@ -1766,8 +1766,8 @@ fn compose_scanned(
                     let scan = match picture_scan_check(index, stream, treat) {
                         Err(error)
                             if scan_later
-                                && error.validation_reason()
-                                    == Some(refusal::SOURCE_SCAN_UNKNOWN) =>
+                                && refusal::JobReason::of(&error)
+                                    == Some(refusal::JobReason::SourceScanUnknown) =>
                         {
                             scan_pending = Some(index);
                             PictureScan::Progressive
@@ -1820,7 +1820,7 @@ fn compose_scanned(
     order_tracks(&mut tracks, source, ordered_by, keep_languages);
     if video.is_none() && tracks.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::SOURCE_NOT_ANALYZED,
+            refusal::JobReason::SourceNotAnalyzed.code(),
             "The media file has no stream a transcode can write.",
         ));
     }
@@ -1834,7 +1834,7 @@ fn compose_scanned(
         // has; the pass builder refuses the pass otherwise. Cover pictures
         // are left out with a notice instead.
         return Err(AppError::validation_refused_with_facts(
-            refusal::ATTACHMENTS_WITHOUT_SIDE_TRACK,
+            refusal::JobReason::AttachmentsWithoutSideTrack.code(),
             "The media file has attachments but no audio or subtitle track to carry them beside the video.",
             vec![RefusalFact::new(refusal::GUARD_FACT, command_codes::BOUNDS)],
         ));
@@ -2019,7 +2019,7 @@ fn order_tracks(
 fn encode_notices(stream: &StreamDetail, source: &AnalysisDetails) -> Vec<PlanNotice> {
     let mut notices = Vec::new();
     if stream.metadata.hdr.hdr10plus == Some(true) {
-        notices.push(PlanNotice::new(notice::LOSES_HDR10_PLUS));
+        notices.push(PlanNotice::new(notice::PlanNoticeCode::LosesHdr10Plus));
     }
     let id = stream.metadata.id.as_deref();
     let mut standards: Vec<String> = Vec::new();
@@ -2031,7 +2031,7 @@ fn encode_notices(stream: &StreamDetail, source: &AnalysisDetails) -> Vec<PlanNo
     if !standards.is_empty() {
         standards.truncate(notice::MAX_LISTED);
         notices.push(
-            PlanNotice::new(notice::LOSES_EMBEDDED_CAPTIONS)
+            PlanNotice::new(notice::PlanNoticeCode::LosesEmbeddedCaptions)
                 .with_list(notice::CAPTION_STANDARDS_FACT, standards),
         );
     }
@@ -2049,7 +2049,7 @@ fn encode_notices(stream: &StreamDetail, source: &AnalysisDetails) -> Vec<PlanNo
         }
         if !missing.is_empty() {
             notices.push(
-                PlanNotice::new(notice::HDR_COLOUR_INCOMPLETE)
+                PlanNotice::new(notice::PlanNoticeCode::HdrColourIncomplete)
                     .with_list(notice::MISSING_COLOUR_FACT, missing),
             );
         }
@@ -2063,7 +2063,7 @@ fn encode_notices(stream: &StreamDetail, source: &AnalysisDetails) -> Vec<PlanNo
         )
     {
         notices.push(
-            PlanNotice::new(notice::CHROMA_SUBSAMPLED_TO_420)
+            PlanNotice::new(notice::PlanNoticeCode::ChromaSubsampledTo420)
                 .with(notice::CHROMA_SUBSAMPLING_FACT, chroma.as_str()),
         );
     }
@@ -2091,12 +2091,13 @@ pub fn note_encoder(
     // The note a cover known only as a stream left at planning names it,
     // and stays.
     plan.notices.retain(|held| {
-        held.code != notice::HDR_MASTERING_NOT_WRITTEN
-            && !(held.code == notice::COVER_NOT_CARRIED && held.facts.is_empty())
+        held.code.known() != Some(notice::PlanNoticeCode::HdrMasteringNotWritten)
+            && !(held.code.known() == Some(notice::PlanNoticeCode::CoverNotCarried)
+                && held.facts.is_empty())
     });
     if plan.covers > 0 && !plan.carry_covers && !plan.join_reads_source_metadata() {
         plan.notices
-            .push(PlanNotice::new(notice::COVER_NOT_CARRIED));
+            .push(PlanNotice::new(notice::PlanNoticeCode::CoverNotCarried));
     }
     let Some(encoder) = encoder else {
         return;
@@ -2107,7 +2108,7 @@ pub fn note_encoder(
             .is_some_and(|video| video.hdr.is_none());
     if dropped {
         plan.notices.push(
-            PlanNotice::new(notice::HDR_MASTERING_NOT_WRITTEN)
+            PlanNotice::new(notice::PlanNoticeCode::HdrMasteringNotWritten)
                 .with(notice::ENCODER_FACT, encoder.ffmpeg_name()),
         );
     }
@@ -2157,7 +2158,7 @@ fn plan_subtitle(index: u32, stream: &StreamDetail) -> AppResult<PlannedSubtitle
             action,
         }),
         None => Err(AppError::validation_refused_with_facts(
-            refusal::SUBTITLE_UNSUPPORTED,
+            refusal::JobReason::SubtitleUnsupported.code(),
             "The media file has a subtitle track a transcode cannot carry.",
             vec![
                 RefusalFact::new(refusal::STREAM_FACT, index.to_string()),
@@ -2170,7 +2171,7 @@ fn plan_subtitle(index: u32, stream: &StreamDetail) -> AppResult<PlannedSubtitle
 fn stream_index(index: usize) -> AppResult<u32> {
     u32::try_from(index).map_err(|_| {
         AppError::validation_refused(
-            refusal::SOURCE_FORMAT_UNSUPPORTED,
+            refusal::JobReason::SourceFormatUnsupported.code(),
             "The media file has more streams than a transcode reads.",
         )
     })
@@ -2255,14 +2256,14 @@ fn picture_scan_check(index: u32, stream: &StreamDetail, treat: bool) -> AppResu
         ];
         facts.extend_from_slice(pictures);
         AppError::validation_refused_with_facts(
-            refusal::SOURCE_INTERLACED,
+            refusal::JobReason::SourceInterlaced.code(),
             "The source video is interlaced, and this encode cannot treat its fields.",
             facts,
         )
     };
     let undecided = |scan: Option<&scryer_media_types::PictureScan>| {
-        let mut notice =
-            PlanNotice::new(notice::SCAN_UNDECIDED).with(notice::STREAM_FACT, index.to_string());
+        let mut notice = PlanNotice::new(notice::PlanNoticeCode::ScanUndecided)
+            .with(notice::STREAM_FACT, index.to_string());
         if let Some(scan) = scan {
             notice = notice
                 .with(notice::PICTURES_FACT, scan.pictures.to_string())
@@ -2295,7 +2296,7 @@ fn picture_scan_check(index: u32, stream: &StreamDetail, treat: bool) -> AppResu
             ) =>
         {
             Err(AppError::validation_refused_with_facts(
-                refusal::SOURCE_SCAN_UNKNOWN,
+                refusal::JobReason::SourceScanUnknown.code(),
                 "The analysis did not read the source video's pictures, so it cannot tell whether they are interlaced.",
                 vec![
                     RefusalFact::new(refusal::STREAM_FACT, index.to_string()),
@@ -2351,7 +2352,7 @@ fn plan_expert_video(
         && stream.metadata.hdr.dolby_vision == Some(true)
     {
         return Err(AppError::validation_refused_with_facts(
-            refusal::SETTING_UNSUPPORTED,
+            refusal::JobReason::SettingUnsupported.code(),
             "Expert arguments cannot encode a Dolby Vision picture that has no base layer of its own.",
             vec![RefusalFact::new(
                 refusal::SETTING_FACT,
@@ -2674,7 +2675,7 @@ fn tone_map_source(stream: &StreamDetail) -> AppResult<Option<PlannedTonemapSour
     let compatibility = dovi.and_then(|dovi| dovi.base_layer_compatibility_id);
     if profile == Some(5) {
         return Err(tone_map_refused(
-            refusal::TONEMAP_DOLBY_VISION_IPT,
+            refusal::JobReason::TonemapDolbyVisionIpt,
             "The media file is Dolby Vision profile 5, which has no HDR10 picture to convert to SDR.",
             profile,
             compatibility,
@@ -2701,7 +2702,7 @@ fn tone_map_source(stream: &StreamDetail) -> AppResult<Option<PlannedTonemapSour
     };
     source.map(Some).ok_or_else(|| {
         tone_map_refused(
-            refusal::TONEMAP_SOURCE_UNKNOWN,
+            refusal::JobReason::TonemapSourceUnknown,
             "The media file is HDR, and its analysis does not say which transfer to convert to SDR from.",
             profile,
             compatibility,
@@ -2710,7 +2711,7 @@ fn tone_map_source(stream: &StreamDetail) -> AppResult<Option<PlannedTonemapSour
 }
 
 fn tone_map_refused(
-    reason: &'static str,
+    reason: refusal::JobReason,
     message: &str,
     profile: Option<u8>,
     compatibility: Option<u8>,
@@ -2728,7 +2729,7 @@ fn tone_map_refused(
             compatibility.to_string(),
         ));
     }
-    AppError::validation_refused_with_facts(reason, message, facts)
+    AppError::validation_refused_with_facts(reason.code(), message, facts)
 }
 
 /// The peak a tone map takes for `stream`: its MaxCLL, else its mastering
@@ -2764,7 +2765,7 @@ fn wide_gamut(stream: &StreamDetail) -> bool {
 /// The bit depth the pass builder refuses, by its own guard code.
 fn bit_depth_refused() -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::SETTING_UNSUPPORTED,
+        refusal::JobReason::SettingUnsupported.code(),
         "8-bit output is made only by a software encoder, of a picture that is not HDR.",
         vec![
             RefusalFact::new(refusal::SETTING_FACT, "video.bitDepth"),
@@ -2880,7 +2881,7 @@ fn dolby_vision_encodable(stream: &StreamDetail, format: TranscodeVideoFormat) -
         ));
     }
     Err(AppError::validation_refused_with_facts(
-        refusal::DOLBY_VISION_SOURCE_UNSUPPORTED,
+        refusal::JobReason::DolbyVisionSourceUnsupported.code(),
         "The media file's Dolby Vision cannot be carried into an encode.",
         facts,
     ))
@@ -2901,7 +2902,7 @@ pub fn dolby_vision_ruled_out_by(settings: &TranscodeVideo) -> Option<&'static s
 
 fn dolby_vision_setting_refused(setting: &'static str) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::DOLBY_VISION_SETTING_UNSUPPORTED,
+        refusal::JobReason::DolbyVisionSettingUnsupported.code(),
         "The media file has Dolby Vision, which only a 10-bit encode by SVT-AV1, libaom or x265 carries.",
         vec![RefusalFact::new(refusal::SETTING_FACT, setting)],
     )
@@ -3210,7 +3211,7 @@ fn plan_audio(
                     .flatten();
                 if let Some(objects) = objects {
                     notices.push(
-                        PlanNotice::new(notice::OBJECT_AUDIO_COPIED)
+                        PlanNotice::new(notice::PlanNoticeCode::ObjectAudioCopied)
                             .with(notice::STREAM_FACT, stream.to_string())
                             .with(notice::OBJECT_AUDIO_FACT, objects),
                     );
@@ -4430,7 +4431,7 @@ mod tests {
     fn eight_bit_output_is_refused_only_where_the_pass_builder_refuses_it() {
         let refused = |result: AppResult<PlannedVideo>| {
             let (reason, facts) = refused_setting(result.expect_err("refused"));
-            assert_eq!(reason, Some(refusal::SETTING_UNSUPPORTED));
+            assert_eq!(reason, Some(refusal::JobReason::SettingUnsupported.code()));
             assert!(
                 facts.iter().any(|fact| fact.contains("video.bitDepth")),
                 "{facts:?}"
@@ -5232,7 +5233,7 @@ mod tests {
         assert_eq!(
             refused(dolby_vision_stream(16, Some((5, 0)))),
             (
-                Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED),
+                Some(refusal::JobReason::DolbyVisionSourceUnsupported.code()),
                 vec![
                     text_fact(refusal::DOVI_PROFILE_FACT, "5"),
                     text_fact(refusal::DOVI_COMPATIBILITY_FACT, "0"),
@@ -5242,21 +5243,24 @@ mod tests {
         // A base layer whose tags disagree with its record.
         assert_eq!(
             refused(dolby_vision_stream(18, Some((8, 1)))).0,
-            Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED)
+            Some(refusal::JobReason::DolbyVisionSourceUnsupported.code())
         );
         // Dolby Vision in an AV1 source.
         let mut av1 = dolby_vision_stream(16, Some((10, 1)));
         av1.codec = Some("av1".into());
         assert_eq!(
             refused(av1).0,
-            Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED)
+            Some(refusal::JobReason::DolbyVisionSourceUnsupported.code())
         );
         // Dolby Vision with no record to read.
         let mut unread = dolby_vision_stream(16, None);
         unread.metadata.hdr.dolby_vision = Some(true);
         assert_eq!(
             refused(unread),
-            (Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED), Vec::new())
+            (
+                Some(refusal::JobReason::DolbyVisionSourceUnsupported.code()),
+                Vec::new()
+            )
         );
     }
 
@@ -5271,7 +5275,7 @@ mod tests {
         };
         let expect = |name: &str| {
             (
-                Some(refusal::DOLBY_VISION_SETTING_UNSUPPORTED),
+                Some(refusal::JobReason::DolbyVisionSettingUnsupported.code()),
                 vec![text_fact(refusal::SETTING_FACT, name)],
             )
         };
@@ -5297,7 +5301,7 @@ mod tests {
                 planned_with(video, dolby_vision_stream(16, Some((5, 0)))).unwrap_err()
             ),
             (
-                Some(refusal::SETTING_UNSUPPORTED),
+                Some(refusal::JobReason::SettingUnsupported.code()),
                 vec![text_fact(refusal::SETTING_FACT, "video.hdr")]
             )
         );
@@ -5398,7 +5402,7 @@ mod tests {
         assert_eq!(
             refused(dolby_vision_stream(16, Some((5, 0)))),
             (
-                Some(refusal::TONEMAP_DOLBY_VISION_IPT),
+                Some(refusal::JobReason::TonemapDolbyVisionIpt.code()),
                 vec![
                     text_fact(refusal::SETTING_FACT, "video.hdr"),
                     text_fact(refusal::DOVI_PROFILE_FACT, "5"),
@@ -5410,7 +5414,10 @@ mod tests {
         let mut unknown = dolby_vision_stream(16, Some((8, 0)));
         unknown.metadata.color.transfer = None;
         unknown.metadata.hdr.hdr10 = None;
-        assert_eq!(refused(unknown).0, Some(refusal::TONEMAP_SOURCE_UNKNOWN));
+        assert_eq!(
+            refused(unknown).0,
+            Some(refusal::JobReason::TonemapSourceUnknown.code())
+        );
     }
 
     #[test]
@@ -5443,7 +5450,7 @@ mod tests {
         assert_eq!(
             refused_setting(planned_with(h264_video(), wide).unwrap_err()),
             (
-                Some(refusal::SETTING_UNSUPPORTED),
+                Some(refusal::JobReason::SettingUnsupported.code()),
                 vec![text_fact(refusal::SETTING_FACT, "video.format")]
             )
         );
@@ -5785,7 +5792,7 @@ mod tests {
                 planned_with(hevc_at(TranscodeResolution::P1080), unread.clone()).unwrap_err()
             ),
             (
-                Some(refusal::SETTING_UNSUPPORTED),
+                Some(refusal::JobReason::SettingUnsupported.code()),
                 vec![text_fact(refusal::SETTING_FACT, "video.resolution")]
             )
         );
@@ -5817,7 +5824,7 @@ mod tests {
             assert_eq!(
                 refused_setting(planned_with(video.clone(), uhd((5, 0))).unwrap_err()),
                 (
-                    Some(refusal::SETTING_UNSUPPORTED),
+                    Some(refusal::JobReason::SettingUnsupported.code()),
                     vec![text_fact(refusal::SETTING_FACT, "video.resolution")]
                 ),
                 "{hdr:?}"
@@ -5983,12 +5990,12 @@ mod tests {
         // HDR10 tags on a profile 5 stream would make ffmpeg write 8.1.
         assert_eq!(
             refused(hevc_video(), dolby_vision_stream(16, Some((5, 0)))),
-            Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED)
+            Some(refusal::JobReason::DolbyVisionSourceUnsupported.code())
         );
         // AV1 has no profile 5.
         assert_eq!(
             refused(av1_video(), ipt_stream()),
-            Some(refusal::DOLBY_VISION_SOURCE_UNSUPPORTED)
+            Some(refusal::JobReason::DolbyVisionSourceUnsupported.code())
         );
         // IPT colour itself is profile 5.
         let mut ipt = ipt_stream();
@@ -6320,7 +6327,7 @@ mod tests {
         let error = compose(&no_audio, &video_only, &[]).unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(refusal::ATTACHMENTS_WITHOUT_SIDE_TRACK)
+            Some(refusal::JobReason::AttachmentsWithoutSideTrack.code())
         );
     }
 
@@ -6354,7 +6361,10 @@ mod tests {
         );
         assert_eq!(
             plan.notices,
-            vec![PlanNotice::new(notice::COVER_NOT_CARRIED).with(notice::STREAM_FACT, "2")]
+            vec![
+                PlanNotice::new(notice::PlanNoticeCode::CoverNotCarried)
+                    .with(notice::STREAM_FACT, "2")
+            ]
         );
         // The picture stream would come out beside the counted cover, so no
         // run carries covers, and the stream's note stays.
@@ -6366,8 +6376,9 @@ mod tests {
         assert_eq!(
             plan.notices,
             vec![
-                PlanNotice::new(notice::COVER_NOT_CARRIED).with(notice::STREAM_FACT, "2"),
-                PlanNotice::new(notice::COVER_NOT_CARRIED),
+                PlanNotice::new(notice::PlanNoticeCode::CoverNotCarried)
+                    .with(notice::STREAM_FACT, "2"),
+                PlanNotice::new(notice::PlanNoticeCode::CoverNotCarried),
             ]
         );
     }
@@ -6500,7 +6511,7 @@ mod tests {
             let notices = plan
                 .notices
                 .into_iter()
-                .filter(|n| n.code == notice::OBJECT_AUDIO_COPIED)
+                .filter(|n| n.code.known() == Some(notice::PlanNoticeCode::ObjectAudioCopied))
                 .collect::<Vec<_>>();
             (copied, notices)
         };
@@ -6509,7 +6520,7 @@ mod tests {
         assert_eq!(
             notices,
             vec![
-                PlanNotice::new(notice::OBJECT_AUDIO_COPIED)
+                PlanNotice::new(notice::PlanNoticeCode::ObjectAudioCopied)
                     .with(notice::STREAM_FACT, "1")
                     .with(notice::OBJECT_AUDIO_FACT, "dolby_atmos")
             ]
@@ -6850,7 +6861,7 @@ mod tests {
             assert_eq!(
                 refused_setting(error),
                 (
-                    Some(refusal::SETTING_UNSUPPORTED),
+                    Some(refusal::JobReason::SettingUnsupported.code()),
                     vec![text_fact(refusal::SETTING_FACT, field)]
                 ),
                 "{field}"
@@ -6921,7 +6932,11 @@ mod tests {
             ])
             .unwrap_err();
             let (reason, facts) = refused_setting(error);
-            assert_eq!(reason, Some(refusal::SUBTITLE_UNSUPPORTED), "{codec}");
+            assert_eq!(
+                reason,
+                Some(refusal::JobReason::SubtitleUnsupported.code()),
+                "{codec}"
+            );
             assert!(
                 facts.iter().any(|fact| fact.starts_with("stream=")),
                 "{facts:?}"
@@ -7114,7 +7129,10 @@ mod tests {
         assert!(plan.tracks.iter().all(|track| track.stream() != 2));
         assert_eq!(
             plan.notices,
-            vec![PlanNotice::new(notice::COVER_NOT_CARRIED).with(notice::STREAM_FACT, "2")]
+            vec![
+                PlanNotice::new(notice::PlanNoticeCode::CoverNotCarried)
+                    .with(notice::STREAM_FACT, "2")
+            ]
         );
     }
 
@@ -7199,9 +7217,9 @@ mod tests {
         let planned = |source: &AnalysisDetails| {
             let plan = compose(&encode, source, &[]).expect("planned");
             assert!(
-                plan.notices
-                    .iter()
-                    .all(|notice| notice.code != notice::SCAN_UNDECIDED),
+                plan.notices.iter().all(
+                    |notice| notice.code.known() != Some(notice::PlanNoticeCode::ScanUndecided)
+                ),
                 "{:?}",
                 plan.notices
             );
@@ -7258,7 +7276,7 @@ mod tests {
         .expect_err("refused");
         assert_eq!(
             refused.validation_reason(),
-            Some(refusal::SOURCE_INTERLACED)
+            Some(refusal::JobReason::SourceInterlaced.code())
         );
     }
 
@@ -7393,7 +7411,7 @@ mod tests {
             let plan = compose(&encode, source, &[]).expect("planned");
             plan.notices
                 .into_iter()
-                .filter(|notice| notice.code == notice::SCAN_UNDECIDED)
+                .filter(|notice| notice.code.known() == Some(notice::PlanNoticeCode::ScanUndecided))
                 .map(|notice| {
                     notice
                         .facts
@@ -7417,7 +7435,7 @@ mod tests {
         assert_eq!(
             refused(&combed),
             (
-                Some(refusal::SOURCE_INTERLACED),
+                Some(refusal::JobReason::SourceInterlaced.code()),
                 vec![
                     text_fact(refusal::STREAM_FACT, "0"),
                     text_fact(refusal::FIELD_ORDER_FACT, "top_first"),
@@ -7427,7 +7445,10 @@ mod tests {
             )
         );
         let even = with("mpeg2video", Some("interlaced"), Some(scan(4, 2, 2)));
-        assert_eq!(refused(&even).0, Some(refusal::SOURCE_INTERLACED));
+        assert_eq!(
+            refused(&even).0,
+            Some(refusal::JobReason::SourceInterlaced.code())
+        );
         // A stray interlaced picture, or pictures the bitstream leaves open,
         // go ahead with a notice.
         let stray = with("h264", Some("interlaced"), Some(scan(16, 15, 1)));
@@ -7450,7 +7471,7 @@ mod tests {
         assert_eq!(
             refused(&with("vc1", Some("bottom_first"), None)),
             (
-                Some(refusal::SOURCE_INTERLACED),
+                Some(refusal::JobReason::SourceInterlaced.code()),
                 vec![
                     text_fact(refusal::STREAM_FACT, "0"),
                     text_fact(refusal::FIELD_ORDER_FACT, "bottom_first"),
@@ -7460,7 +7481,7 @@ mod tests {
         assert_eq!(
             refused(&with("h264", Some("interlaced"), None)),
             (
-                Some(refusal::SOURCE_SCAN_UNKNOWN),
+                Some(refusal::JobReason::SourceScanUnknown.code()),
                 vec![
                     text_fact(refusal::STREAM_FACT, "0"),
                     text_fact(refusal::CODEC_FACT, "h264"),
@@ -7507,14 +7528,14 @@ mod tests {
             &[],
         )
         .unwrap();
-        let codes: Vec<&str> = plan.notices.iter().map(|n| n.code.as_str()).collect();
+        let codes: Vec<&str> = plan.notices.iter().map(|n| n.code.code()).collect();
         assert_eq!(
             codes,
             vec![
-                notice::LOSES_HDR10_PLUS,
-                notice::LOSES_EMBEDDED_CAPTIONS,
-                notice::HDR_COLOUR_INCOMPLETE,
-                notice::CHROMA_SUBSAMPLED_TO_420,
+                notice::PlanNoticeCode::LosesHdr10Plus.code(),
+                notice::PlanNoticeCode::LosesEmbeddedCaptions.code(),
+                notice::PlanNoticeCode::HdrColourIncomplete.code(),
+                notice::PlanNoticeCode::ChromaSubsampledTo420.code(),
             ]
         );
         assert_eq!(plan.notices[3].facts[0].value.as_deref(), Some("4:2:2"));
@@ -7562,7 +7583,7 @@ mod tests {
         assert_eq!(
             plan.notices,
             vec![
-                PlanNotice::new(notice::HDR_MASTERING_NOT_WRITTEN)
+                PlanNotice::new(notice::PlanNoticeCode::HdrMasteringNotWritten)
                     .with(notice::ENCODER_FACT, "av1_nvenc")
             ]
         );
@@ -7605,7 +7626,7 @@ mod tests {
         assert!(hdr.is_some());
         let vt = Some(PlannedEncoder::HevcVideotoolbox);
         let not_written = vec![
-            PlanNotice::new(notice::HDR_MASTERING_NOT_WRITTEN)
+            PlanNotice::new(notice::PlanNoticeCode::HdrMasteringNotWritten)
                 .with(notice::ENCODER_FACT, "hevc_videotoolbox"),
         ];
 
@@ -7653,7 +7674,10 @@ mod tests {
                 .hdr,
             None
         );
-        assert_eq!(plan.notices[0].code, notice::HDR_MASTERING_NOT_WRITTEN);
+        assert_eq!(
+            plan.notices[0].code.code(),
+            notice::PlanNoticeCode::HdrMasteringNotWritten.code()
+        );
     }
 
     fn attachment(
@@ -7764,10 +7788,10 @@ mod tests {
         note_encoder(plan, encoder, Some(check_in));
         let pass = resolve(plan, encoder);
         assert_eq!(pass, offered, "the run is given what it was offered for");
-        let noted = plan
-            .notices
-            .iter()
-            .any(|held| held.code == notice::COVER_NOT_CARRIED && held.facts.is_empty());
+        let noted = plan.notices.iter().any(|held| {
+            held.code.known() == Some(notice::PlanNoticeCode::CoverNotCarried)
+                && held.facts.is_empty()
+        });
         let command = super::super::pass_spec::pass_spec(&pass);
         assert!(command.validate().is_ok());
         assert_eq!(command.covers, pass.covers);
@@ -7819,7 +7843,7 @@ mod tests {
         assert_eq!(
             plan.notices
                 .iter()
-                .filter(|held| held.code == notice::COVER_NOT_CARRIED)
+                .filter(|held| held.code.known() == Some(notice::PlanNoticeCode::CoverNotCarried))
                 .count(),
             1,
             "one note per run, not one per run so far"
@@ -8298,10 +8322,10 @@ mod tests {
             content_type: ContentType::Anime,
             evidence: Vec::new(),
         });
-        let skip = |why: &str| {
+        let skip = |why: reason::TuningReason| {
             vec![TuningSkip {
                 setting: "svtav1.variance-boost-strength".to_string(),
-                reason: why.to_string(),
+                reason: why.into(),
             }]
         };
         let unread = RunChoices {
@@ -8312,7 +8336,7 @@ mod tests {
         assert!(pass.video.unwrap().tuning.is_empty());
         let tuning = crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::SvtAv1, unread);
         assert!(tuning.changes.is_empty());
-        assert_eq!(tuning.skipped, skip(reason::FIELD_NOT_READ));
+        assert_eq!(tuning.skipped, skip(reason::TuningReason::FieldNotRead));
         let other_ffmpeg = RunChoices {
             variance_boost: true,
             ..RunChoices::default()
@@ -8322,7 +8346,7 @@ mod tests {
         let tuning =
             crate::transcoding::tuning::for_pass(&plan, PlannedEncoder::SvtAv1, other_ffmpeg);
         assert!(tuning.changes.is_empty());
-        assert_eq!(tuning.skipped, skip(reason::NOT_SCRYER_FFMPEG));
+        assert_eq!(tuning.skipped, skip(reason::TuningReason::NotScryerFfmpeg));
         // The run settles the build from the executor's check-in.
         note_encoder(&mut plan, None, Some(&executor(None, true)));
         assert!(!RunChoices::settled(&plan).scryer_ffmpeg);
@@ -8567,7 +8591,7 @@ mod tests {
             (
                 "-c:v mpeg2video -q:v 2",
                 "",
-                refusal::EXPERT_ENCODER_UNKNOWN,
+                refusal::JobReason::ExpertEncoderUnknown.code(),
                 None,
             ),
             ("-crf 20", "", codes::EXPERT_ENCODER, None),
@@ -8627,7 +8651,7 @@ mod tests {
         let error = expert_plan_of("", "-c:a libopus", &unknown).unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(refusal::EXPERT_DURATION_UNKNOWN)
+            Some(refusal::JobReason::ExpertDurationUnknown.code())
         );
         assert!(error.refusal_facts().contains(&RefusalFact::new(
             refusal::FIELD_FACT,

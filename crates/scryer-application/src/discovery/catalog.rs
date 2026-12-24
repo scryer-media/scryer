@@ -244,18 +244,21 @@ pub(super) fn add_catalog_owned_external_keys(
         value_aliases.insert(canonical_value.to_string());
     }
 
+    // A title is known by its facet and by the kind of entity providers file it
+    // under, which are the same word except for anime.
+    let facet_id = facet.as_str();
+    let entity = crate::facet_definition(&facet).metadata_entity.as_str();
     for source in source_aliases {
         for value in &value_aliases {
             insert_catalog_owned_key(keys, identity_keys, &source, value);
-            insert_catalog_owned_key(
-                keys,
-                identity_keys,
-                &source,
-                &format!("{}:{value}", facet.as_str()),
-            );
-            if facet == MediaFacet::Anime {
-                insert_catalog_owned_key(keys, identity_keys, &source, &format!("series:{value}"));
-                insert_catalog_owned_key(keys, identity_keys, &source, &format!("anime:{value}"));
+            insert_catalog_owned_key(keys, identity_keys, &source, &format!("{facet_id}:{value}"));
+            if entity != facet_id {
+                insert_catalog_owned_key(
+                    keys,
+                    identity_keys,
+                    &source,
+                    &format!("{entity}:{value}"),
+                );
             }
         }
     }
@@ -298,11 +301,7 @@ pub(super) fn normalize_catalog_owned_key(value: &str) -> String {
 }
 
 pub(super) fn discovery_media_kind_for_facet(facet: MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => "movie",
-        MediaFacet::Series => "series",
-        MediaFacet::Anime => "anime",
-    }
+    crate::facet_definition(&facet).gateway_kind
 }
 
 pub(super) fn catalog_discovery_group_limit(limit: usize) -> usize {
@@ -1058,12 +1057,11 @@ pub(super) fn discovery_item_media_kind(item: &DiscoveryItemRecord) -> Option<&'
 }
 
 pub(super) fn normalized_discovery_media_kind(value: &str) -> Option<&'static str> {
-    match value.trim().to_ascii_lowercase().as_str() {
-        "anime" => Some("anime"),
-        "movie" => Some("movie"),
-        "series" => Some("series"),
-        _ => None,
-    }
+    let value = value.trim();
+    crate::facet_definitions()
+        .iter()
+        .map(|definition| definition.gateway_kind)
+        .find(|kind| value.eq_ignore_ascii_case(kind))
 }
 
 pub(super) fn resolve_discovery_matched_subjects(

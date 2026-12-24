@@ -173,21 +173,21 @@ pub struct InstallProgress {
 pub struct InstallFailure {
     /// A `TRANSCODE_LOCAL_FFMPEG_` reason for ffmpeg, a
     /// `TRANSCODE_MANAGED_WORKER_` reason for the worker.
-    pub code: &'static str,
+    pub code: refusal::InstallReason,
     pub message: String,
     pub at: DateTime<Utc>,
-    /// The host's glibc, beside [`refusal::GLIBC_TOO_OLD`].
+    /// The host's glibc, beside [`refusal::LocalFfmpegReason::GlibcTooOld`].
     pub host_glibc: Option<String>,
-    /// The glibc the build needs, beside [`refusal::GLIBC_TOO_OLD`].
+    /// The glibc the build needs, beside [`refusal::LocalFfmpegReason::GlibcTooOld`].
     pub required_glibc: Option<String>,
     /// The release the install or update was for; `None` for a lookup.
     pub version: Option<String>,
     /// The installed release that stays in use, beside
-    /// [`refusal::NEW_BINARY_CHECK_FAILED`].
+    /// [`refusal::LocalFfmpegReason::NewBinaryCheckFailed`].
     pub kept_version: Option<String>,
     /// Why the new binary failed its check, beside
-    /// [`refusal::NEW_BINARY_CHECK_FAILED`].
-    pub check_reason: Option<String>,
+    /// [`refusal::LocalFfmpegReason::NewBinaryCheckFailed`].
+    pub check_reason: Option<refusal::InstallReason>,
     attempt: Attempt,
 }
 
@@ -258,9 +258,9 @@ pub struct ManagedInstallStatus {
     pub last_checked_at: Option<DateTime<Utc>>,
     pub last_failure: Option<InstallFailure>,
     /// Why the installed release is not started:
-    /// [`refusal::worker::OUTDATED`] for a worker older than the release
+    /// [`refusal::worker::ManagedWorkerReason::Outdated`] for a worker older than the release
     /// this build is made against. `None` for ffmpeg.
-    pub held_reason: Option<&'static str>,
+    pub held_reason: Option<refusal::worker::ManagedWorkerReason>,
     /// Whether "Transcode on this machine" is on. Installing never turns
     /// this on.
     pub enabled: bool,
@@ -378,8 +378,7 @@ impl InstallState {
     /// as a reason it may not be.
     fn fail(&self, attempt: Attempt, error: &AppError) {
         let failure = InstallFailure {
-            code: error
-                .validation_reason()
+            code: refusal::InstallReason::of(error)
                 .unwrap_or(self.product.reasons().install_failed),
             message: error.to_string(),
             at: Utc::now(),
@@ -390,7 +389,8 @@ impl InstallState {
                 Attempt::Install(version) => Some(version.to_string()),
             },
             kept_version: refusal_fact(error, refusal::KEPT_VERSION_FACT),
-            check_reason: refusal_fact(error, refusal::CHECK_REASON_FACT),
+            check_reason: refusal_fact(error, refusal::CHECK_REASON_FACT)
+                .and_then(|code| refusal::InstallReason::parse(&code)),
             attempt,
         };
         self.with(|live| live.last_failure = Some(failure));
@@ -425,8 +425,8 @@ impl InstallState {
     }
 }
 
-fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
-    AppError::validation_refused(reason, message)
+fn refused(reason: refusal::InstallReason, message: impl Into<String>) -> AppError {
+    AppError::validation_refused(reason.code(), message)
 }
 
 /// Whether `installed` is a worker older than the release this build of
@@ -582,7 +582,7 @@ impl AppUseCase {
         let held_reason = installed
             .as_ref()
             .is_some_and(|(version, _)| worker_outdated(version))
-            .then_some(refusal::worker::OUTDATED);
+            .then_some(refusal::worker::ManagedWorkerReason::Outdated);
         Ok(ManagedInstallStatus {
             target: product.this_target(),
             held_reason,
@@ -1248,21 +1248,21 @@ impl AppUseCase {
 async fn check_new_binary(
     binary: &std::path::Path,
     version: &ReleaseVersion,
-) -> Option<&'static str> {
+) -> Option<refusal::InstallReason> {
     match version.product() {
         Product::Ffmpeg => {
             super::probe::probe_local_ffmpeg(binary, super::probe::PROBE_COMMAND_TIMEOUT)
                 .await
                 .refused
+                .map(refusal::InstallReason::Ffmpeg)
         }
-        Product::Worker => {
-            super::probe::probe_worker(
-                binary,
-                version.as_str(),
-                super::probe::PROBE_COMMAND_TIMEOUT,
-            )
-            .await
-        }
+        Product::Worker => super::probe::probe_worker(
+            binary,
+            version.as_str(),
+            super::probe::PROBE_COMMAND_TIMEOUT,
+        )
+        .await
+        .map(refusal::InstallReason::Worker),
     }
 }
 
@@ -1272,7 +1272,7 @@ async fn check_new_binary(
 async fn check_new_binary(
     _binary: &std::path::Path,
     _version: &ReleaseVersion,
-) -> Option<&'static str> {
+) -> Option<refusal::InstallReason> {
     None
 }
 
@@ -1280,13 +1280,14 @@ async fn check_new_binary(
 fn new_binary_check_failed(
     version: &ReleaseVersion,
     kept: Option<ReleaseVersion>,
-    reason: &'static str,
+    reason: refusal::InstallReason,
 ) -> AppError {
     let label = version.product().label();
     let kept = kept.filter(|kept| kept != version);
+    let check = reason.code();
     let mut facts = vec![
         crate::RefusalFact::new(refusal::VERSION_FACT, version.to_string()),
-        crate::RefusalFact::new(refusal::CHECK_REASON_FACT, reason),
+        crate::RefusalFact::new(refusal::CHECK_REASON_FACT, reason.code()),
     ];
     let message = match &kept {
         Some(kept) => {
@@ -1294,12 +1295,12 @@ fn new_binary_check_failed(
                 refusal::KEPT_VERSION_FACT,
                 kept.to_string(),
             ));
-            format!("{label} {version} did not pass its check ({reason}); {kept} stays in use")
+            format!("{label} {version} did not pass its check ({check}); {kept} stays in use")
         }
-        None => format!("{label} {version} did not pass its check ({reason})"),
+        None => format!("{label} {version} did not pass its check ({check})"),
     };
     AppError::validation_refused_with_facts(
-        version.product().reasons().new_binary_check_failed,
+        version.product().reasons().new_binary_check_failed.code(),
         message,
         facts,
     )

@@ -1715,6 +1715,8 @@ const ko: LocaleDictionary = {
     "그 폴더는 이미 이 라이브러리의 루트입니다. 다시 추가하지 말고 기존 루트를 유지하세요.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "라이브러리에는 루트 폴더가 하나 이상 필요합니다.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "이 라이브러리 또는 루트에 이 버전의 Scryer가 읽을 수 없는 미디어 유형의 타이틀이 있어 제거할 수 없습니다.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "제거하려는 루트 아래의 타이틀이 이동 또는 삭제 중입니다. 끝난 후 다시 시도하세요.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1795,6 +1797,8 @@ const ko: LocaleDictionary = {
     "비교 중에 대상이 변경되었습니다. 소스는 보존되었습니다. 파일 변경이 멈춘 후 다시 시도하세요.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "대상 사본의 내용이 이 이동에서 소스와 동일하다고 확인한 내용과 더 이상 같지 않습니다. 소스는 보존되었습니다. 다시 시도해 파일을 다시 비교하세요.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "대상 위치에 이 버전의 Scryer가 읽을 수 없는 미디어 유형의 타이틀이 있어 타이틀을 그곳으로 이동할 수 없습니다.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "대상에 이 파일을 넣을 여유 공간이 부족합니다. 소스는 보존되었습니다. 대상의 공간을 확보한 뒤 다시 시도하세요.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -2968,6 +2972,14 @@ const ko: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "에피소드를 찾을 수 없습니다.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "시리즈나 애니메이션 규칙을 테스트할 때는 에피소드가 필요합니다.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "이 규칙이 제한된 미디어 유형을 읽을 수 없습니다. 활성화하기 전에 미디어 유형을 선택하세요.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "이 규칙이 제한된 태그를 읽을 수 없습니다. 활성화하기 전에 태그를 선택하세요.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "이 버전의 Scryer는 이 규칙을 언제 평가하는지 알 수 없어 활성화할 수 없습니다.",
+  "error.reason.RULE_FACET_INVALID":
+    "이 규칙에는 Scryer가 인식하는 미디어 유형만 선택하세요.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "규칙 엔진을 빌드하지 못했습니다.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3053,6 +3065,10 @@ const ko: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "투표 수는 음수일 수 없습니다.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "인포 해시는 16진수 40자리 또는 base32 문자 32자여야 합니다.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "이 스크립트에는 Scryer가 인식하는 미디어 유형만 선택하세요.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "이 스크립트가 제한된 미디어 유형을 읽을 수 없습니다. 활성화하기 전에 미디어 유형을 선택하세요.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "스크립트 일정이 올바르지 않습니다.",
   "error.reason.STANDBY_NOT_FOUND":
     "이 저장된 후보는 더 이상 존재하지 않습니다.",
@@ -5583,6 +5599,8 @@ const ko: LocaleDictionary = {
     "다운로드 {{blocked}}개가 매번 압축 풀기에 실패했습니다. 다시 시도하려면 가져오기를 재시도하세요",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "라이브러리 루트의 .scry-ex 폴더에 있는 항목 {{unmarked}}개는 Scryer가 만든 것이 아니므로 그대로 두었습니다",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "이 버전의 Scryer가 읽을 수 없는 미디어 유형의 타이틀이 {{titles}}개, 라이브러리가 {{libraries}}개 있습니다. 이 항목에는 아무 작업도 하지 않으며 파일은 그대로 둡니다.",
   "jobs.triggerSource.manual": "수동",
   "jobs.triggerSource.scheduledStartup": "시작 시 예약",
   "jobs.triggerSource.scheduledInterval": "예약 간격",
@@ -7021,6 +7039,10 @@ const ko: LocaleDictionary = {
     "영화 기본 가용성은 announced, in_cinemas, released 중 하나여야 합니다.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "지연 프로필 ID가 필요합니다.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "이 지연 프로필이 제한된 미디어 유형을 읽을 수 없습니다. 활성화하기 전에 미디어 유형을 선택하세요.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "이 지연 프로필에는 Scryer가 인식하는 미디어 유형만 선택하세요.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "지연 프로필이 알 수 없는 라이브러리를 지정합니다.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8478,6 +8500,10 @@ const ko: LocaleDictionary = {
   "settings.ruleApplyTemplate": "템플릿 적용",
   "settings.ruleConfirmDiscardTitle": "현재 규칙 편집 내용을 버릴까요?",
   "settings.ruleConfirmDiscardDescription": "현재 규칙 편집 내용이 사라집니다.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "폐기된 input.release.guide_facts 필드를 사용합니다. 활성화하기 전에 규칙 소스를 업데이트하세요",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "이 버전이 인식하지 못하는 이유로 Scryer가 이 규칙을 비활성화했습니다.",
   "settings.ruleDescription": "설명",
   "settings.ruleRegoSource": "Rego 소스",
   "settings.ruleAppliedFacets": "적용 유형",
@@ -11698,6 +11724,8 @@ const ko: LocaleDictionary = {
     "그 경로는 이미 다른 라이브러리의 루트로 설정되어 있습니다.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "그 경로는 사용자 지정 휴지통과 겹칩니다. 휴지통을 포함하거나 휴지통 안에 있는 경로는 사용할 수 없습니다.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "이 루트 중 하나에 이 버전의 Scryer가 읽을 수 없는 미디어 유형의 타이틀이 있어 루트를 변경할 수 없습니다.",
   "rootChange.refusal.root_change_mode_not_supported":
     "루트 변경은 항상 파일을 옮깁니다. '파일이 이미 있음'은 여기서 제공되지 않습니다.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -15533,6 +15561,8 @@ const ko: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "이 타이틀에 설정됨",
   "qualityProfiles.title.saveFailed": "품질 프로필 선택을 저장하지 못했습니다.",
   "qualityProfiles.title.useLibrary": "라이브러리 설정 사용",
+  "rename.blocked.episodeTypeUnknown":
+    "이 파일에는 이 버전의 Scryer가 알지 못하는 유형의 에피소드가 있어 현재 이름을 그대로 유지합니다.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "이 타이틀의 품질 프로필 이름을 읽을 수 없어 파일 이름을 그대로 유지합니다.",
   "settings.renameFunctionQualityProfileTitle": "품질 프로필",

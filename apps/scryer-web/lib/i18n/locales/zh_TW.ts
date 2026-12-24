@@ -1635,7 +1635,7 @@ const zh_TW: LocaleDictionary = {
   "label.none": "無",
   "nav.dashboard": "儀表板",
   "nav.movies": "電影",
-  "nav.series": "單集",
+  "nav.series": "影集",
   "nav.anime": "動漫",
   "nav.discovery": "探索",
   "nav.activity": "活動",
@@ -1679,7 +1679,7 @@ const zh_TW: LocaleDictionary = {
   "dashboard.statLibrary": "媒體庫",
   "dashboard.statWindow": "24 小時",
   "dashboard.metricMovies": "電影",
-  "dashboard.metricSeries": "單集",
+  "dashboard.metricSeries": "影集",
   "dashboard.metricAnime": "動畫",
   "dashboard.metricQueued": "已排隊",
   "dashboard.metricUpgrades": "升級",
@@ -2210,7 +2210,7 @@ const zh_TW: LocaleDictionary = {
   "settings.downloadClientRouting": "下載使用者端路由",
   "settings.indexerRouting": "索引器路由",
   "settings.moviesSettings": "電影設定",
-  "settings.seriesSettings": "單集設定",
+  "settings.seriesSettings": "影集設定",
   "settings.animeSettings": "動漫設定",
   "facetSettings.general": "通用",
   "facetSettings.quality": "品質",
@@ -2249,7 +2249,7 @@ const zh_TW: LocaleDictionary = {
   "persona.trait.compatible.remux": "Remux：不優先",
   "persona.trait.compatible.hdr": "HDR：Dolby Vision 扣分（相容性風險）",
   "settings.moviesLibrarySettings": "電影媒體設定",
-  "settings.seriesLibrarySettings": "單集媒體設定",
+  "settings.seriesLibrarySettings": "影集媒體設定",
   "libraryFilter.all": "所有媒體庫",
   "libraryFilter.selectedCount": "{{count}} 個媒體庫",
   "settings.librariesLabel": "媒體庫",
@@ -2403,6 +2403,8 @@ const zh_TW: LocaleDictionary = {
     "{{blocked}} 個下載每次嘗試都解壓縮失敗；請重試其匯入以再試一次",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "媒體庫根目錄的 .scry-ex 資料夾中有 {{unmarked}} 個項目不是由 Scryer 建立，已保留原處",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "有 {{titles}} 個作品和 {{libraries}} 個媒體庫的媒體類型無法由此版本的 Scryer 讀取。Scryer 不會對其執行任何操作，其檔案保留原處。",
   "jobs.triggerSource.manual": "手動",
   "jobs.triggerSource.scheduledStartup": "計劃啟動",
   "jobs.triggerSource.scheduledInterval": "計劃間隔",
@@ -2443,7 +2445,7 @@ const zh_TW: LocaleDictionary = {
   "deletePreview.samplePaths": "示例路徑",
   "deletePreview.confirmPrompt": "鍵入 DELETE 以確認此刪除。",
   "settings.movieSettingsSaved": "電影設定已儲存。",
-  "settings.seriesSettingsSaved": "單集設定已儲存。",
+  "settings.seriesSettingsSaved": "影集設定已儲存。",
   "settings.qualityProfileSection": "品質配置",
   "settings.qualityProfileGlobalLabel": "預設品質配置（全域性）",
   "settings.qualityProfileNameRequired": "品質配置名稱為必填項。",
@@ -3387,7 +3389,7 @@ const zh_TW: LocaleDictionary = {
   "title.namePlaceholder": "通過標題搜尋 TVDB",
   "title.facet": "型別",
   "title.manageMovies": "管理電影",
-  "title.manageSeries": "管理單集",
+  "title.manageSeries": "管理影集",
   "title.manageAnime": "管理動漫",
   "title.monitored": "已監控",
   "title.unmonitored": "未監控",
@@ -3643,6 +3645,10 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "預設電影可用性必須是 announced、in_cinemas 或 released 之一。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED": "延遲設定檔 ID 為必填。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "無法讀取此延遲設定檔所限定的媒體類型。請先選擇其媒體類型，再啟用設定檔。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "請僅為此延遲設定檔選擇 Scryer 支援的媒體類型。",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "某個延遲設定檔指定了不明的媒體庫。",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND": "找不到延遲設定檔。",
@@ -5106,6 +5112,10 @@ const zh_TW: LocaleDictionary = {
   "settings.ruleApplyTemplate": "套用範本",
   "settings.ruleConfirmDiscardTitle": "放棄目前的規則編輯？",
   "settings.ruleConfirmDiscardDescription": "您目前的規則編輯內容將會遺失。",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "使用了已淘汰的 input.release.guide_facts；啟用前請更新規則原始碼",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer 因此版本無法辨識的原因停用了此規則。",
   "settings.ruleDescription": "描述",
   "settings.ruleRegoSource": "Rego 原始碼",
   "settings.ruleAppliedFacets": "適用型別",
@@ -5587,7 +5597,7 @@ const zh_TW: LocaleDictionary = {
   "settings.sub.languagePickerRemove": "刪除{{language}}",
   "settings.sub.hiPreference": "聽力障礙人士",
   "settings.sub.forcedOnly": "僅強制字幕",
-  "settings.sub.minScoreSeries": "單集最低匹配分數",
+  "settings.sub.minScoreSeries": "影集最低匹配分數",
   "settings.sub.minScoreMovie": "電影最低匹配分數",
   "settings.sub.minScoreHelp":
     "低於此分數的字幕將被跳過。劇集需要更高的閾值，因為劇集級別的匹配必須精確。",
@@ -7110,7 +7120,7 @@ const zh_TW: LocaleDictionary = {
   "setup.personaDescription":
     "為每種內容類型選一個起點。這些只是基本設定：之後可以在 設定 → 品質配置 中詳細調整每個品質配置。",
   "setup.facetMovies": "電影",
-  "setup.facetSeries": "單集",
+  "setup.facetSeries": "影集",
   "setup.facetAnime": "動漫",
   "setup.qualityTarget": "品質",
   "setup.scoringFocus": "人格",
@@ -7160,7 +7170,7 @@ const zh_TW: LocaleDictionary = {
   "setup.mediaPathsTitle": "您的媒體儲存在哪裡？",
   "setup.mediaPathsDescription": "設定 Scryer 整理電影和劇集的根資料夾。",
   "setup.moviesPath": "電影路徑",
-  "setup.seriesPath": "單集路徑",
+  "setup.seriesPath": "影集路徑",
   "setup.animePath": "動漫路徑",
   "setup.optional": "（可選）",
   "setup.browse": "瀏覽",
@@ -8994,6 +9004,13 @@ const zh_TW: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "找不到該集。",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "測試影集或動漫規則時必須選取集數。",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "無法讀取此規則所限定的媒體類型。請先選擇其媒體類型，再啟用規則。",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "無法讀取此規則所限定的標籤。請先選擇其標籤，再啟用規則。",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "此版本的 Scryer 不知道何時評估此規則，因此無法啟用。",
+  "error.reason.RULE_FACET_INVALID": "請僅為此規則選擇 Scryer 支援的媒體類型。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "無法建立規則引擎。",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
     "索引器語言過多，無法進行評分預覽。",
@@ -9068,6 +9085,10 @@ const zh_TW: LocaleDictionary = {
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票數不能為負數。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "資訊雜湊必須是 40 位十六進位數字或 32 個 base32 字元。",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "請僅為此指令碼選擇 Scryer 支援的媒體類型。",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "無法讀取此指令碼所限定的媒體類型。請先選擇其媒體類型，再啟用指令碼。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "指令碼排程無效。",
   "settings.requestRulesDefault":
     "沒有啟用任何規則時，擁有自動核准權限的成員所提出的請求會被核准，其他請求則等待審查。",
@@ -9765,6 +9786,8 @@ const zh_TW: LocaleDictionary = {
     "該路徑已被配置為另一個媒體庫的根目錄。",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "該路徑與自訂資源回收筒重疊：它既不能包含資源回收筒，也不能位於其中。",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "這些根目錄之一中有作品的媒體類型無法由此版本的 Scryer 讀取，因此無法更改根目錄。",
   "rootChange.refusal.root_change_mode_not_supported":
     "更改根目錄總是移動檔案；此處不提供“檔案已就位”。",
   "rootChange.refusal.root_consolidation_path_not_absolute": "請填寫絕對路徑。",
@@ -9999,7 +10022,7 @@ const zh_TW: LocaleDictionary = {
   "title.catalogFilters.needsAttention": "需要關注",
   "title.catalogFilters.needsAttentionHint":
     "包含掃描失敗或需要審查的檔案，需人工處理後才可使用。",
-  "settings.titleTagSeriesMovieCount": "單集電影",
+  "settings.titleTagSeriesMovieCount": "影集電影",
   "settings.lifecycleActionAddTags": "新增標籤",
   "settings.lifecycleActionRemoveTags": "移除標籤",
   "settings.lifecycleTemplateTaggedForRemovalTitle": "標記為待刪除",
@@ -11687,6 +11710,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.LIBRARY_ROOT_ID_REQUIRED":
     "該資料夾已是此媒體庫的根目錄。請保留現有的根目錄，不要再次新增。",
   "error.reason.LIBRARY_ROOT_REQUIRED": "媒體庫至少需要一個根目錄。",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "此媒體庫或根目錄中有作品的媒體類型無法由此版本的 Scryer 讀取，因此無法移除。",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "要移除的根目錄下有作品正在移動或刪除。完成後請再試一次。",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING": "媒體庫掃描已在執行中。",
@@ -11757,6 +11782,8 @@ const zh_TW: LocaleDictionary = {
     "比較期間目的地已變更。已保留來源；請在檔案不再變動時再試一次。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "目的地副本已不再保有此次移動證實與來源相同的內容。已保留來源；請重試以再次比較檔案。",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "目的地中有作品的媒體類型無法由此版本的 Scryer 讀取，因此無法將作品移動到該處。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "目的地沒有足夠的可用空間存放此檔案。已保留來源；請釋出空間後再試一次。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -14361,6 +14388,8 @@ const zh_TW: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "已為此作品設定",
   "qualityProfiles.title.saveFailed": "無法儲存品質設定檔選擇。",
   "qualityProfiles.title.useLibrary": "使用媒體庫設定",
+  "rename.blocked.episodeTypeUnknown":
+    "此檔案包含此版本的 Scryer 無法識別其類型的集數，因此保留目前名稱。",
   "rename.blocked.qualityProfileNamesUnavailable":
     "無法讀取此作品的品質設定檔名稱，因此其檔案保留目前名稱。",
   "settings.renameFunctionQualityProfileTitle": "品質設定檔",

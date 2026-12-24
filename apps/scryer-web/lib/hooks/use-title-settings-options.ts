@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useClient } from "urql";
 
+import { resolveFacetId } from "@/lib/facets/visibility";
 import {
   titleSettingsDefaultRootFolderQuery,
   titleSettingsLibraryQualityProfilesQuery,
@@ -23,18 +24,13 @@ type DefaultRootFolderResult = {
   mediaSettings?: { libraryPath?: string | null } | null;
 };
 
-function settingsScopeForFacet(facet: string): "MOVIE" | "SERIES" | "ANIME" {
-  if (facet === "MOVIE" || facet === "ANIME") {
-    return facet;
-  }
-  return "SERIES";
-}
-
 /**
  * The choices a title's settings panel offers. The quality profiles and the
  * facet's default folder are read separately and each is best effort: someone
  * who manages titles but cannot read media settings still gets the quality
- * profile list, and only the default folder is not named.
+ * profile list, and only the default folder is not named. A title whose
+ * facet this build does not know has no scope to read, so nothing is asked for
+ * and no other facet's folder or profile is shown for it.
  */
 export function useTitleSettingsOptions(
   facet: string,
@@ -46,7 +42,7 @@ export function useTitleSettingsOptions(
   inheritedQualityProfileId: string | null;
 } {
   const client = useClient();
-  const scope = settingsScopeForFacet(facet);
+  const scope = resolveFacetId(facet);
   const [qualityProfiles, setQualityProfiles] = React.useState<
     TitleSettingsQualityProfileOption[]
   >([]);
@@ -90,6 +86,7 @@ export function useTitleSettingsOptions(
     byLibrary: Map<string, string>;
   } | null>(null);
   React.useEffect(() => {
+    if (!scope) return;
     let cancelled = false;
     void client
       .query<LibraryQualityProfilesResult>(
@@ -121,6 +118,7 @@ export function useTitleSettingsOptions(
   }, [client, scope]);
 
   React.useEffect(() => {
+    if (!scope) return;
     let cancelled = false;
     void client
       .query<DefaultRootFolderResult>(
@@ -149,10 +147,12 @@ export function useTitleSettingsOptions(
   return {
     qualityProfiles,
     inheritedQualityProfileId:
-      libraryProfiles?.scope === scope
+      scope && libraryProfiles?.scope === scope
         ? (libraryProfiles.byLibrary.get(libraryId) ?? null)
         : null,
     defaultRootFolder:
-      configuredRootFolder?.scope === scope ? configuredRootFolder.path : "",
+      scope && configuredRootFolder?.scope === scope
+        ? configuredRootFolder.path
+        : "",
   };
 }

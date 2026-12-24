@@ -39,6 +39,7 @@ async fn check_emits_manual_interaction_notification_once() {
         client_id: "client-1".to_string(),
         client_type: "nzbget".to_string(),
         client_item: DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -90,7 +91,7 @@ async fn check_emits_manual_interaction_notification_once() {
         status: TrackedDownloadStatus::Ok,
         status_messages: vec![],
         title_id: None,
-        facet: Some("series".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Series),
         source_title: None,
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,

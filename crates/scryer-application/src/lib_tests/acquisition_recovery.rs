@@ -922,6 +922,7 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         .await
         .expect("record the live submission");
     *client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -1778,7 +1779,7 @@ async fn import_gate_rejection_blocklists_under_its_own_reason_and_reopens_the_s
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: vec![verdict.to_string().into()],
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some("Fixture.Release.2020.1080p-GROUP".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -1933,7 +1934,7 @@ async fn fail_grab_from_indexer_a(kind: FailedGrabKind) -> (AppUseCase, String) 
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages,
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some(RELEASE.to_string()),
         indexer: None,
         added_at: None,
@@ -2160,7 +2161,7 @@ async fn tracked_download_failure_reuses_standby_recovery_policy() {
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some("Failed.Release.1080p.WEB-DL".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -3070,7 +3071,7 @@ async fn tracked_download_failure_prefers_tracked_source_title_for_blocklist_ide
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("series".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Series),
         source_title: Some("Pals.S05.720p.BluRay.DD5.1.x264-NTb".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -3325,7 +3326,7 @@ async fn parse_matched_observed_failed_download_does_not_blocklist_or_requeue() 
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some("Observed.Failure.Safety.2024.1080p.WEB-DL".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -3606,7 +3607,7 @@ async fn season_pack_failure_processed_twice_only_requeues_once_and_blocklists_o
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("anime".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Anime),
         source_title: Some("Season.Pack.Failure.Recovery.S07.1080p.WEB-DL".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -4117,6 +4118,7 @@ async fn acquisition_cycle_handles_a_failed_grab_older_than_the_newest_two_hundr
         .await
         .expect("record the oldest scope's submission");
     *download_client.history_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         title_id: Some(title.id.clone()),
         facet: Some("anime".to_string()),
         ..failed_history_item("grabbed-run-oldest-job", failed_release)
@@ -4435,6 +4437,7 @@ async fn acquisition_cycle_records_failed_collection_submission_once() {
         .expect("record failed collection submission");
 
     *download_client.history_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         title_id: Some(title.id.clone()),
         facet: Some("anime".to_string()),
         ..failed_history_item("shared-failed-season-pack", pack_title)
@@ -4712,6 +4715,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         .expect("record active episode submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -4959,6 +4963,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
         .expect("record active season pack submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -12914,6 +12919,7 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
         .expect("record active movie submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -21281,6 +21287,7 @@ async fn a_saved_pack_waits_while_an_episode_it_covers_is_downloading() {
         .await
         .expect("record the live episode submission");
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,

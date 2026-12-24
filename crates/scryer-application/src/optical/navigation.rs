@@ -45,12 +45,10 @@ pub fn probe_navigation_blocking(
     }
     let mut folder = NavigationFolder(&navigation);
     let details = mediaprobe::probe_disc_folder(&mut folder, selection, &ProbeOptions::new());
-    let disc_type = match details.disc.as_ref().map(|disc| disc.disc_type.as_str()) {
-        Some("bluray") => Some(OpticalDiscType::BluRay),
-        Some("uhd_bluray") => Some(OpticalDiscType::Uhd),
-        Some("dvd") => Some(OpticalDiscType::Dvd),
-        _ => None,
-    };
+    let disc_type = details
+        .disc
+        .as_ref()
+        .and_then(crate::media::discs::disc_type);
     Ok(NavigationProbe {
         fingerprint: navigation.fingerprint,
         disc_type,

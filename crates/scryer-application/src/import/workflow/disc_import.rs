@@ -9,12 +9,17 @@ use super::{
     StoredCompletedImportRequestPayload, base_completed_import_result, import_movie_download,
     resolve_live_manual_import_source,
 };
+use crate::error_reasons::disc::{DiscHoldReason, DiscImportReason};
+use crate::optical::refusal::OpticalReason;
 use crate::transcode_profiles::TranscodeOriginal;
+use crate::transcoding::jobs::TranscodeJobState;
+#[cfg(feature = "runtime-media-analysis")]
+use crate::transcoding::jobs::refusal::JobReason;
 use crate::{AppError, AppResult, AppUseCase, ClientJobLocator};
 use chrono::Utc;
 use scryer_domain::{
     CompletedDownload, DiscImportTitleChange, DiscImportTitleState, ImportDecision, ImportResult,
-    ImportStatus, ImportType, User,
+    ImportStatus, ImportType, OpticalDiscType, User,
 };
 use std::path::Path;
 
@@ -223,7 +228,11 @@ async fn note_title_cancelled(app: &AppUseCase, import_id: &str, disc_title_id: 
         from: vec![DiscImportTitleState::Pending, DiscImportTitleState::Running],
         state: DiscImportTitleState::Cancelled,
         job_id: None,
-        reason_code: Some(crate::optical::refusal::IMPORT_CANCELLED.to_string()),
+        reason_code: Some(
+            crate::optical::refusal::OpticalReason::ImportCancelled
+                .code()
+                .to_string(),
+        ),
         reason_facts_json: None,
         result_json: None,
         at: Utc::now(),
@@ -653,7 +662,8 @@ async fn end_disc_titles(app: &AppUseCase, ended: &[EndedDiscCopy]) {
     let changes: Vec<DiscImportTitleChange> = ended
         .iter()
         .map(|copy| {
-            let cancelled = copy.end.state == "cancelled";
+            let cancelled = TranscodeJobState::from_stored(&copy.end.state)
+                == Some(TranscodeJobState::Cancelled);
             let lost = copy
                 .end
                 .reason_code
@@ -663,7 +673,11 @@ async fn end_disc_titles(app: &AppUseCase, ended: &[EndedDiscCopy]) {
                 .filter(|_| !cancelled);
             // A failed title always says something of why.
             let reason_code = copy.end.reason_code.clone().or_else(|| {
-                (!cancelled).then(|| crate::optical::ImportReason::TitleFailed.code().to_string())
+                (!cancelled).then(|| {
+                    crate::optical::OpticalReason::TitleFailed
+                        .code()
+                        .to_string()
+                })
             });
             let (state, reason_code) = match lost {
                 Some(lost) => (DiscImportTitleState::Held, Some(lost.code().to_string())),
@@ -697,10 +711,9 @@ async fn end_disc_titles(app: &AppUseCase, ended: &[EndedDiscCopy]) {
 /// Whether a stored reason waits for the import's disc copy: its copy is
 /// queued, or another pick was refused while the copy ran.
 fn waits_for_disc_copy(reason_code: Option<&str>) -> bool {
-    use crate::error_reasons::import as reason;
     matches!(
-        reason_code,
-        Some(code) if code == reason::DISC_REMUX_QUEUED || code == reason::DISC_OTHER_TITLE_QUEUED
+        reason_code.and_then(DiscImportReason::parse),
+        Some(DiscImportReason::RemuxQueued | DiscImportReason::OtherTitleQueued)
     )
 }
 
@@ -711,11 +724,10 @@ fn settles_with(
     copy_end: Option<&scryer_domain::DiscCopyEnd>,
     end: Option<&scryer_domain::DiscCopyEnd>,
 ) -> bool {
-    use crate::error_reasons::import as reason;
     if waits_for_disc_copy(reason_code) {
         return true;
     }
-    reason_code == Some(reason::DISC_REMUX_ENDED)
+    reason_code.and_then(DiscImportReason::parse) == Some(DiscImportReason::RemuxEnded)
         && copy_end
             .zip(end)
             .is_some_and(|(earlier, end)| earlier.job_id == end.job_id)
@@ -766,7 +778,6 @@ pub(crate) fn ended_disc_copy_result(
     json: &str,
     end: Option<&scryer_domain::DiscCopyEnd>,
 ) -> Option<String> {
-    use crate::error_reasons::import as reason;
     if import_type == ImportType::ManualImport
         && let Ok(mut result) =
             scryer_codec::json::from_str::<super::ManualImportExecutionResult>(json)
@@ -776,7 +787,7 @@ pub(crate) fn ended_disc_copy_result(
         let mut any = top;
         for file in &mut result.file_results {
             if settles_with(file.reason_code.as_deref(), earlier.as_ref(), end) {
-                file.reason_code = Some(reason::DISC_REMUX_ENDED.to_string());
+                file.reason_code = Some(DiscImportReason::RemuxEnded.code().to_string());
                 file.error_message = Some(DISC_COPY_ENDED_MESSAGE.to_string());
                 any = true;
             }
@@ -785,7 +796,7 @@ pub(crate) fn ended_disc_copy_result(
             return None;
         }
         if top {
-            result.reason_code = Some(reason::DISC_REMUX_ENDED.to_string());
+            result.reason_code = Some(DiscImportReason::RemuxEnded.code().to_string());
         }
         // A skipped manual import's own sentence is its queued file's: it
         // says the copy ended as that file now does. A failure beside the
@@ -804,7 +815,7 @@ pub(crate) fn ended_disc_copy_result(
     ) {
         return None;
     }
-    result.reason_code = Some(reason::DISC_REMUX_ENDED.to_string());
+    result.reason_code = Some(DiscImportReason::RemuxEnded.code().to_string());
     result.error_message = Some(DISC_COPY_ENDED_MESSAGE.to_string());
     result.disc_copy_end = end.cloned();
     result.completed_at = Utc::now();
@@ -837,13 +848,12 @@ pub fn disc_pick_refusal(
     result_json: Option<&str>,
     pick_is_disc: bool,
 ) -> Option<AppError> {
-    use crate::error_reasons::import as reason;
     let kept = payload_json
         .and_then(|payload| scryer_codec::json::from_str::<serde_json::Value>(payload).ok())
         .is_some_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true);
     if kept && status == ImportStatus::Completed {
         return Some(AppError::validation_refused(
-            reason::DISC_TITLE_ALREADY_PLACED,
+            DiscImportReason::TitleAlreadyPlaced.code(),
             DISC_TITLE_ALREADY_PLACED_PICK_MESSAGE,
         ));
     }
@@ -858,7 +868,7 @@ pub fn disc_pick_refusal(
         || (pick_is_disc && status.is_active() && !reconciles)
     {
         return Some(AppError::validation_refused(
-            reason::DISC_OTHER_TITLE_QUEUED,
+            DiscImportReason::OtherTitleQueued.code(),
             DISC_OTHER_TITLE_QUEUED_MESSAGE,
         ));
     }
@@ -884,24 +894,24 @@ pub(super) enum DiscStart {
     #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
     Queued,
     /// The import is held for review; the reason, when there is one.
-    Held(Option<&'static str>),
+    Held(Option<DiscHoldReason>),
 }
 
 impl DiscStart {
     /// The reason and the sentence the import is held with.
-    pub(super) fn hold(&self) -> (Option<&'static str>, &'static str) {
-        use crate::error_reasons::import as reason;
+    pub(super) fn hold(&self) -> (Option<DiscHoldReason>, &'static str) {
         match self {
             Self::Queued => (
-                Some(reason::DISC_REMUX_QUEUED),
+                Some(DiscImportReason::RemuxQueued.into()),
                 "This download is a disc folder. Its film is being copied into one movie file, which this import places when the copy ends.",
             ),
-            Self::Held(Some(code)) if *code == reason::DISC_OTHER_TITLE_QUEUED => (
-                Some(reason::DISC_OTHER_TITLE_QUEUED),
-                DISC_OTHER_TITLE_QUEUED_MESSAGE,
-            ),
-            Self::Held(Some(code)) if *code == reason::DISC_TRANSCODING_DISABLED => (
-                Some(reason::DISC_TRANSCODING_DISABLED),
+            Self::Held(held @ Some(DiscHoldReason::Disc(DiscImportReason::OtherTitleQueued))) => {
+                (*held, DISC_OTHER_TITLE_QUEUED_MESSAGE)
+            }
+            Self::Held(
+                held @ Some(DiscHoldReason::Disc(DiscImportReason::TranscodingDisabled)),
+            ) => (
+                *held,
                 "This download is a disc folder, and transcoding is turned off on this server, so it cannot be turned into a movie file. Automatic import is held; the download is kept.",
             ),
             Self::Held(detail) => (
@@ -937,10 +947,11 @@ pub(super) async fn start_disc_import(
     disc_selection: Option<&scryer_media_types::DiscSelection>,
     quality_profile_id: &str,
 ) -> AppResult<DiscStart> {
-    use crate::error_reasons::import as reason;
     let Some(root) = crate::import::disc_folder_pick::disc_folder_root(clip) else {
         // An HD DVD folder.
-        return Ok(DiscStart::Held(Some(reason::DISC_FORMAT_UNSUPPORTED)));
+        return Ok(DiscStart::Held(Some(
+            DiscImportReason::FormatUnsupported.into(),
+        )));
     };
     // While the host turned transcoding off, no copy is queued and the disc
     // is not read. An import whose copy was queued before keeps waiting for
@@ -948,7 +959,9 @@ pub(super) async fn start_disc_import(
     if app.transcoding_disabled_by_environment()
         && app.open_disc_import_copy(import_id).await?.is_none()
     {
-        return Ok(DiscStart::Held(Some(reason::DISC_TRANSCODING_DISABLED)));
+        return Ok(DiscStart::Held(Some(
+            DiscImportReason::TranscodingDisabled.into(),
+        )));
     }
     #[cfg(feature = "runtime-media-analysis")]
     {
@@ -965,7 +978,9 @@ pub(super) async fn start_disc_import(
             .into_iter()
             .find(|choice| choice.quality_profile_id == quality_profile_id);
         let Some(policy) = policy else {
-            return Ok(DiscStart::Held(Some(reason::DISC_NO_REMUX_POLICY)));
+            return Ok(DiscStart::Held(Some(
+                DiscImportReason::NoRemuxPolicy.into(),
+            )));
         };
         // A 10-bit AV1 or HEVC encode by a software encoder carries Dolby
         // Vision, and a copy keeps it. A profile
@@ -980,7 +995,9 @@ pub(super) async fn start_disc_import(
                 .await?
             && crate::transcoding::jobs::disc::dolby_vision_lost_by(&profile)
         {
-            return Ok(DiscStart::Held(Some(reason::DISC_DOLBY_VISION_NEEDS_REMUX)));
+            return Ok(DiscStart::Held(Some(
+                DiscImportReason::DolbyVisionNeedsRemux.into(),
+            )));
         }
         // One disc copy per import. A retry of the pick that copy makes waits
         // for it; any other pick is refused, never answered by a copy of
@@ -989,7 +1006,11 @@ pub(super) async fn start_disc_import(
         let same_copy = |open: Option<(String, String)>| open.map(|open| open == wanted);
         let open = app.open_disc_import_copy(import_id).await?;
         let queued = match same_copy(open) {
-            Some(false) => return Ok(DiscStart::Held(Some(reason::DISC_OTHER_TITLE_QUEUED))),
+            Some(false) => {
+                return Ok(DiscStart::Held(Some(
+                    DiscImportReason::OtherTitleQueued.into(),
+                )));
+            }
             Some(true) => Ok(None),
             // The download is kept before its copy can start, and no copy
             // starts without the mark.
@@ -1029,21 +1050,19 @@ pub(super) async fn start_disc_import(
             }
             Ok(None) => {}
             // Another start of this import queued its copy meanwhile.
-            Err(error)
-                if error.validation_reason()
-                    == Some(crate::transcoding::jobs::refusal::ALREADY_QUEUED) =>
-            {
+            Err(error) if JobReason::of(&error) == Some(JobReason::AlreadyQueued) => {
                 if same_copy(app.open_disc_import_copy(import_id).await?) != Some(true) {
-                    return Ok(DiscStart::Held(Some(reason::DISC_OTHER_TITLE_QUEUED)));
+                    return Ok(DiscStart::Held(Some(
+                        DiscImportReason::OtherTitleQueued.into(),
+                    )));
                 }
             }
             // A clip the title plays did not read: the disc cannot be read
             // whole, which may hide the film.
-            Err(error)
-                if error.validation_reason()
-                    == Some(crate::transcoding::jobs::refusal::SOURCE_UNREADABLE) =>
-            {
-                return Ok(DiscStart::Held(Some(reason::DISC_NAVIGATION_INCOMPLETE)));
+            Err(error) if JobReason::of(&error) == Some(JobReason::SourceUnreadable) => {
+                return Ok(DiscStart::Held(Some(
+                    DiscImportReason::NavigationIncomplete.into(),
+                )));
             }
             Err(error) => return Err(error),
         }
@@ -1168,8 +1187,7 @@ async fn film_remux(
     video_files: &[ImportVideoFile],
     picked: Option<&scryer_media_types::DiscSelection>,
     largest_root: &Path,
-) -> Result<crate::transcoding::jobs::disc::DiscRemux, &'static str> {
-    use crate::error_reasons::import as reason;
+) -> Result<crate::transcoding::jobs::disc::DiscRemux, DiscHoldReason> {
     use crate::media::disc_selection;
     let picked_title = picked.and_then(|selection| selection.title_id.as_deref());
     let mut roots: Vec<std::path::PathBuf> = vec![largest_root.to_path_buf()];
@@ -1179,7 +1197,7 @@ async fn film_remux(
                 && !roots.iter().any(|known| known == root)
             {
                 if roots.len() == MAX_DISC_FOLDERS_READ {
-                    return Err(reason::DISC_TITLE_UNCLEAR);
+                    return Err(DiscImportReason::TitleUnclear.into());
                 }
                 roots.push(root.to_path_buf());
             }
@@ -1190,13 +1208,13 @@ async fn film_remux(
         .await
         .into_iter()
         .collect::<Option<Vec<_>>>()
-        .ok_or(reason::DISC_NAVIGATION_INCOMPLETE)?;
+        .ok_or(DiscImportReason::NavigationIncomplete)?;
     let mut films = discs
         .iter()
         .zip(&roots)
         .filter(|(disc, _)| disc_selection::could_hold_film(disc));
     let (disc, root) = match (films.next(), films.next()) {
-        (Some(_), Some(_)) => return Err(reason::DISC_TITLE_UNCLEAR),
+        (Some(_), Some(_)) => return Err(DiscImportReason::TitleUnclear.into()),
         (Some(film), None) => film,
         // No disc holds a film; the largest clip's disc says why.
         (None, _) => (&discs[0], &roots[0]),
@@ -1204,7 +1222,7 @@ async fn film_remux(
 
     let folder = stream_folder(root)
         .await
-        .ok_or(reason::DISC_NAVIGATION_INCOMPLETE)?;
+        .ok_or(DiscImportReason::NavigationIncomplete)?;
     let looked_up = match app.services.integrations.disc_db_lookup.available() {
         // The port is absent in every assembly that does not wire the
         // production adapter; then the setting is not read either.
@@ -1438,12 +1456,12 @@ mod ended_copy_tests {
     #[test]
     fn each_disc_start_is_held_with_its_own_code_and_sentence() {
         let (code, queued) = DiscStart::Queued.hold();
-        assert_eq!(code, Some(reason::DISC_REMUX_QUEUED));
+        assert_eq!(code, Some(DiscImportReason::RemuxQueued.into()));
         assert_eq!(queued, QUEUED);
-        let (code, other) = DiscStart::Held(Some(reason::DISC_OTHER_TITLE_QUEUED)).hold();
-        assert_eq!(code, Some(reason::DISC_OTHER_TITLE_QUEUED));
-        let (code, unclear) = DiscStart::Held(Some(reason::DISC_TITLE_UNCLEAR)).hold();
-        assert_eq!(code, Some(reason::DISC_TITLE_UNCLEAR));
+        let (code, other) = DiscStart::Held(Some(DiscImportReason::OtherTitleQueued.into())).hold();
+        assert_eq!(code, Some(DiscImportReason::OtherTitleQueued.into()));
+        let (code, unclear) = DiscStart::Held(Some(DiscImportReason::TitleUnclear.into())).hold();
+        assert_eq!(code, Some(DiscImportReason::TitleUnclear.into()));
         let (code, plain) = DiscStart::Held(None).hold();
         assert_eq!(code, None);
         assert_eq!(unclear, plain);
@@ -1459,10 +1477,74 @@ pub(crate) struct OpticalImportPayload {
     pub worker_id: String,
     /// The library title the disc is for.
     pub title_id: String,
-    pub facet: String,
+    pub facet: scryer_domain::MediaFacet,
     pub quality_profile_id: String,
-    /// The disc's type, as the optical codes name it.
-    pub disc_type: String,
+    /// The disc's type, when its navigation named one.
+    #[serde(with = "payload_disc_type")]
+    pub disc_type: Option<OpticalDiscType>,
+}
+
+/// A record keeps the disc's type as its code, and an empty string for a
+/// disc with none.
+mod payload_disc_type {
+    use super::OpticalDiscType;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(
+        disc_type: &Option<OpticalDiscType>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(disc_type.map(OpticalDiscType::as_str).unwrap_or_default())
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<OpticalDiscType>, D::Error> {
+        let code = std::borrow::Cow::<'de, str>::deserialize(deserializer)?;
+        Ok(OpticalDiscType::parse(&code))
+    }
+}
+
+#[cfg(test)]
+mod payload_tests {
+    use super::*;
+
+    /// A record reads as it was written before its fields were typed, and is
+    /// written the same.
+    #[test]
+    fn a_disc_imports_payload_keeps_its_stored_form() {
+        let stored = |facet: &str, disc_type: &str| {
+            format!(
+                r#"{{"optical_import_id":"optical-1","worker_id":"worker-1","title_id":"title-1","facet":"{facet}","quality_profile_id":"profile-1","disc_type":"{disc_type}"}}"#
+            )
+        };
+        use scryer_domain::MediaFacet;
+        for (facet, facet_code) in [
+            (MediaFacet::Movie, "movie"),
+            (MediaFacet::Series, "series"),
+            (MediaFacet::Anime, "anime"),
+        ] {
+            for (disc_type, type_code) in [
+                (Some(OpticalDiscType::BluRay), "blu_ray"),
+                (Some(OpticalDiscType::Uhd), "uhd"),
+                (Some(OpticalDiscType::Dvd), "dvd"),
+                (None, ""),
+            ] {
+                let json = stored(facet_code, type_code);
+                let payload: OpticalImportPayload =
+                    scryer_codec::json::from_str(&json).expect("a stored record");
+                assert_eq!(payload.facet, facet);
+                assert_eq!(payload.disc_type, disc_type);
+                assert_eq!(
+                    scryer_codec::json::to_string(&payload).expect("a record"),
+                    json
+                );
+            }
+        }
+        let newer: OpticalImportPayload =
+            scryer_codec::json::from_str(&stored("movie", "a_newer_type")).expect("a record");
+        assert_eq!(newer.disc_type, None);
+    }
 }
 
 /// Whether the title `disc_title_id` of the import `import_id` was placed.
@@ -1489,7 +1571,7 @@ pub(crate) async fn disc_title_placed(
 /// It names no group.
 pub(crate) fn optical_release_name(
     title: &scryer_domain::Title,
-    disc_type: &str,
+    disc_type: Option<OpticalDiscType>,
     disc: Option<&crate::transcoding::jobs::disc::DiscRemux>,
 ) -> String {
     use crate::transcoding::jobs::disc::DiscTrackKind;
@@ -1497,11 +1579,10 @@ pub(crate) fn optical_release_name(
     if let Some(year) = title.year {
         parts.push(year.to_string());
     }
-    let disc_type = scryer_domain::OpticalDiscType::parse(disc_type);
     let (resolution, source) = match disc_type {
-        Some(scryer_domain::OpticalDiscType::Uhd) => (Some("2160p"), "UHD BluRay"),
-        Some(scryer_domain::OpticalDiscType::Dvd) => (None, "DVD"),
-        _ => (Some("1080p"), "BluRay"),
+        Some(OpticalDiscType::Uhd) => (Some("2160p"), "UHD BluRay"),
+        Some(OpticalDiscType::Dvd) => (None, "DVD"),
+        Some(OpticalDiscType::BluRay) | None => (Some("1080p"), "BluRay"),
     };
     parts.extend(resolution.map(str::to_string));
     parts.push(source.to_string());
@@ -1578,15 +1659,15 @@ async fn complete_optical_title(
         })
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::optical::refusal::READ_INCOMPLETE,
+                crate::optical::refusal::OpticalReason::ReadIncomplete.code(),
                 "The optical import has no folder in the transcode scratch.",
             )
         })?;
-    let release_name = optical_release_name(&title, &payload.disc_type, disc);
+    let release_name = optical_release_name(&title, payload.disc_type, disc);
     let release_evidence = ReleaseEvidence::OpticalDisc {
         release_name: release_name.clone(),
         title_id: title.id.clone(),
-        facet: payload.facet.clone(),
+        facet: payload.facet.as_str().to_string(),
         profile_slot: scryer_domain::ProfileSlot::default(),
     };
     let completed = CompletedDownload {
@@ -1605,10 +1686,10 @@ async fn complete_optical_title(
         subtitle_paths: Vec::new(),
         client_job_protocol: None,
     };
-    let ended = |reason: &str| {
+    let ended = |reason: OpticalReason| {
         DiscImportPlacement::NotPlaced(Box::new(ImportResult {
             decision: ImportDecision::Failed,
-            reason_code: Some(reason.to_string()),
+            reason_code: Some(reason.code().to_string()),
             error_message: Some("The optical import has ended.".to_string()),
             title_id: Some(title.id.clone()),
             ..base_completed_import_result(import_id, &completed, &release_evidence, Utc::now())
@@ -1623,7 +1704,7 @@ async fn complete_optical_title(
         if optical_import_state(app, &payload.optical_import_id).await?
             != Some(scryer_domain::OpticalImportState::Open)
         {
-            return Ok(ended(crate::optical::refusal::IMPORT_ENDED));
+            return Ok(ended(OpticalReason::ImportEnded));
         }
         locks.begin_placement(&payload.optical_import_id)
     };
@@ -1635,7 +1716,7 @@ async fn complete_optical_title(
         .await?;
     let actor = crate::identity::scryer_caller();
     let started_at = Utc::now();
-    let result = if title.facet == scryer_domain::MediaFacet::Movie {
+    let result = if !crate::facet_definition(&title.facet).has_episodes {
         let video = ImportVideoFile::working_file(
             output.to_path_buf(),
             Some(format!("{release_name}.mkv")),
@@ -1673,7 +1754,7 @@ async fn complete_optical_title(
         // The cancel stopped this placement before its file landed: the
         // title ends cancelled with the rest of the import's.
         note_title_cancelled(app, import_id, disc_title_id).await;
-        return Ok(ended(crate::optical::refusal::IMPORT_CANCELLED));
+        return Ok(ended(OpticalReason::ImportCancelled));
     }
     let result = match result {
         Ok(result) => result,
@@ -1749,9 +1830,9 @@ async fn place_optical_episodes(
     started_at: chrono::DateTime<Utc>,
 ) -> AppResult<ImportResult> {
     use super::EpisodeImportOutcome;
-    let failed = |reason: &str, message: &str| ImportResult {
+    let failed = |reason: OpticalReason, message: &str| ImportResult {
         decision: ImportDecision::Failed,
-        reason_code: Some(reason.to_string()),
+        reason_code: Some(reason.code().to_string()),
         error_message: Some(message.to_string()),
         title_id: Some(title.id.clone()),
         ..base_completed_import_result(import_id, completed, release_evidence, started_at)
@@ -1768,7 +1849,7 @@ async fn place_optical_episodes(
         .unwrap_or_default();
     if episode_ids.is_empty() {
         return Ok(failed(
-            crate::optical::refusal::EPISODES_REQUIRED,
+            OpticalReason::EpisodesRequired,
             "The disc title carries no episodes.",
         ));
     }
@@ -1784,7 +1865,7 @@ async fn place_optical_episodes(
         || episodes.iter().any(|episode| episode.title_id != title.id)
     {
         return Ok(failed(
-            crate::optical::refusal::EPISODE_NOT_IN_TITLE,
+            OpticalReason::EpisodeNotInTitle,
             "An assigned episode is no longer one of the title's.",
         ));
     }
@@ -1794,7 +1875,7 @@ async fn place_optical_episodes(
         .collect();
     if seasons.len() > 1 {
         return Ok(failed(
-            crate::optical::refusal::EPISODE_SEASONS_MIXED,
+            OpticalReason::EpisodeSeasonsMixed,
             "The title's episodes are in different seasons.",
         ));
     }

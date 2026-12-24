@@ -33,30 +33,10 @@ fn base_completed_import_result(
     }
 }
 fn facet_for_completed_download(completed: &CompletedDownload) -> Option<MediaFacet> {
-    match extract_parameter(&completed.parameters, "*scryer_facet")
-        .as_deref()
-        .map(str::trim)
-        .map(|value| value.to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("movie") => Some(MediaFacet::Movie),
-        Some("series") => Some(MediaFacet::Series),
-        Some("anime") => Some(MediaFacet::Anime),
-        _ => None,
-    }
+    facet_from_tracked_label(extract_parameter(&completed.parameters, "*scryer_facet").as_deref())
 }
 pub(crate) fn facet_from_tracked_label(value: Option<&str>) -> Option<MediaFacet> {
-    match value
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(|value| value.to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("movie") => Some(MediaFacet::Movie),
-        Some("series") => Some(MediaFacet::Series),
-        Some("anime") => Some(MediaFacet::Anime),
-        _ => None,
-    }
+    value.map(str::trim).and_then(MediaFacet::parse)
 }
 // ---------------------------------------------------------------------------
 // Series import: process ALL video files, link each to its episode
@@ -2148,7 +2128,7 @@ async fn import_single_episode_file(
     let episode_is_resolvable = |episode: &crate::ParsedEpisodeMetadata| {
         !episode.episode_numbers.is_empty()
             || (episode.absolute_episode.is_some()
-                && title.facet == scryer_domain::MediaFacet::Anime)
+                && crate::facet_definition(&title.facet).uses_absolute_numbering)
             || episode.air_date.is_some()
             || episode.release_type == crate::ParsedEpisodeReleaseType::SeasonPack
     };
@@ -2885,14 +2865,11 @@ pub(crate) async fn resolve_import_paths(
             Some(title.facet.as_str()),
         )
         .await?;
-    let default_folder_template = match title.facet {
-        MediaFacet::Movie => super::DEFAULT_FOLDER_TEMPLATE_MOVIE,
-        MediaFacet::Series => super::DEFAULT_FOLDER_TEMPLATE_SERIES,
-        MediaFacet::Anime => super::DEFAULT_FOLDER_TEMPLATE_ANIME,
-    };
     let folder_template = crate::normalize_title_folder_template_or_default(
         folder_template,
-        default_folder_template,
+        crate::facet_definition(&title.facet)
+            .settings
+            .default_folder_template,
         title.facet.as_str(),
     );
     if title
@@ -3110,7 +3087,7 @@ pub(crate) fn build_rename_tokens(
         parsed,
         ext,
     );
-    if title.facet == MediaFacet::Movie {
+    if crate::facet_definition(&title.facet).naming == crate::NamingFamily::Edition {
         tokens.insert("edition".to_string(), edition);
     }
     tokens
@@ -3836,11 +3813,10 @@ pub(crate) fn is_sample_file(path: &Path) -> bool {
 /// while an in-memory comparison over `Vec<Title>` only ever sees the names
 /// the rows happen to carry.
 async fn resolve_title_from_release_candidate_via_port(
-    titles: &Arc<dyn crate::ports::TitleRepository>,
+    matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
     candidate: &ParsedReleaseMetadata,
     facet_hint: Option<&str>,
 ) -> Option<Title> {
-    let matcher = crate::import_title_resolution::MonitoredTitleMatcher::new(titles.clone());
     let resolved = if candidate.episode.is_some() {
         matcher.resolve_episode(candidate, facet_hint).await
     } else {

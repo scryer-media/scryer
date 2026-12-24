@@ -101,9 +101,8 @@ test("every reason the optical application names is translated", () => {
     "utf8",
   );
   const reasons = [
-    ...source.matchAll(/pub const \w+: &str = "(OPTICAL_\w+)";/g),
-    // Reasons that are enum variants name their code in one conversion.
-    ...source.matchAll(/Self::\w+ => "(OPTICAL_\w+)"/g),
+    // Each reason is an enum variant that names its code in one conversion.
+    ...source.matchAll(/^\s+(?:Self::)?\w+ => "(OPTICAL_\w+)",?$/gm),
   ].map((match) => match[1]);
   assert.ok(reasons.includes("OPTICAL_DISABLED"));
   assert.ok(reasons.includes("OPTICAL_MAKEMKV_KEY_INVALID"));

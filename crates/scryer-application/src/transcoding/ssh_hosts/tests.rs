@@ -32,7 +32,7 @@ fn ffmpeg_path_is_a_program_name_or_an_absolute_path() {
         let error = checked_ffmpeg_path(Some(bad)).expect_err(bad);
         assert_eq!(
             error.validation_reason(),
-            Some(refusal::FFMPEG_PATH_INVALID),
+            Some(refusal::SshHostReason::FfmpegPathInvalid.code()),
             "{bad:?}"
         );
     }
@@ -41,7 +41,7 @@ fn ffmpeg_path_is_a_program_name_or_an_absolute_path() {
         checked_ffmpeg_path(Some(&long))
             .unwrap_err()
             .validation_reason(),
-        Some(refusal::FFMPEG_PATH_INVALID)
+        Some(refusal::SshHostReason::FfmpegPathInvalid.code())
     );
 }
 
@@ -51,11 +51,11 @@ fn scratch_dir_is_absolute_and_stored_in_its_own_style() {
     assert_eq!(checked_scratch_dir("e:/scratch").unwrap(), "E:\\scratch");
     assert_eq!(
         checked_scratch_dir("").unwrap_err().validation_reason(),
-        Some(refusal::SCRATCH_DIR_REQUIRED)
+        Some(refusal::SshHostReason::ScratchDirRequired.code())
     );
     assert_eq!(
         checked_scratch_dir("tmp").unwrap_err().validation_reason(),
-        Some(refusal::SCRATCH_DIR_INVALID)
+        Some(refusal::SshHostReason::ScratchDirInvalid.code())
     );
 }
 
@@ -64,7 +64,7 @@ fn a_scratch_dir_a_pass_would_misread_is_refused() {
     for bad in ["/var/tmp/50%", "/var/tmp/a\nb", "/var/tmp/a\tb"] {
         assert_eq!(
             checked_scratch_dir(bad).unwrap_err().validation_reason(),
-            Some(refusal::SCRATCH_DIR_UNSAFE),
+            Some(refusal::SshHostReason::ScratchDirUnsafe.code()),
             "{bad:?}"
         );
     }
@@ -91,7 +91,7 @@ fn worker_path_is_an_absolute_path_the_host_runs_as_written() {
     for blank in ["", "   "] {
         assert_eq!(
             checked_worker_path(blank).unwrap_err().validation_reason(),
-            Some(refusal::WORKER_PATH_REQUIRED),
+            Some(refusal::SshHostReason::WorkerPathRequired.code()),
             "{blank:?}"
         );
     }
@@ -109,7 +109,7 @@ fn worker_path_is_an_absolute_path_the_host_runs_as_written() {
     ] {
         assert_eq!(
             checked_worker_path(bad).unwrap_err().validation_reason(),
-            Some(refusal::WORKER_PATH_INVALID),
+            Some(refusal::SshHostReason::WorkerPathInvalid.code()),
             "{bad:?}"
         );
     }
@@ -121,7 +121,7 @@ fn a_posix_scratch_dir_with_a_backslash_is_refused() {
         checked_scratch_dir("/var/tmp/a\\b")
             .unwrap_err()
             .validation_reason(),
-        Some(refusal::SCRATCH_DIR_INVALID)
+        Some(refusal::SshHostReason::ScratchDirInvalid.code())
     );
     assert_eq!(checked_scratch_dir("D:\\scratch").unwrap(), "D:\\scratch");
 }

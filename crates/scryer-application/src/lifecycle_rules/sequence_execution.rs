@@ -1867,7 +1867,7 @@ impl AppUseCase {
                         );
                         Ok(SequenceStepResult::HeldBecause {
                             reason: execution_reason::TRANSCODE_REFUSED,
-                            cause: Some(cause),
+                            cause: Some(cause.code()),
                         })
                     }
                     Outcome::Held(reason) => Ok(SequenceStepResult::Held(reason)),

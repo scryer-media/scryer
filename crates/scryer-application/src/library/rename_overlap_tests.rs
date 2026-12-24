@@ -457,3 +457,44 @@ async fn one_job_reads_once_and_sees_its_own_renames() {
     );
     assert_eq!(context.disk_counts().await, after_first);
 }
+
+/// The checks of one plan share one read of the library roots.
+#[tokio::test]
+async fn folder_repair_checks_share_the_library_roots() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("library");
+    let (app, user) = crate::lib_tests::bootstrap();
+    let library_id = movie_library_with_roots(&app, &[&root]).await;
+    let roots = super::super::ProtectedRoots::default();
+    let title = movie(&app, &user, &library_id, "Alder Vale", Some(&root)).await;
+    let title = app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&title.id)
+        .await
+        .unwrap()
+        .unwrap();
+    let planned = folder(&title.id, &root.join("Alder Vale"));
+    // The record is the library root itself; the planned folder is not.
+    for (judged, is_root) in [(stored(&root), true), (planned.folder_path, false)] {
+        let violation = app
+            .rename_title_folder_root_violation(&title, &judged, &roots)
+            .await
+            .unwrap();
+        assert_eq!(violation.is_some(), is_root, "{judged}");
+    }
+    let read = roots.get().expect("the roots were read").clone();
+    assert!(read.contains(&stored(&root)), "{read:?}");
+
+    // Roots already read are not read again: a list without the library's
+    // root no longer calls the record a library root.
+    let held = super::super::ProtectedRoots::new_with(Some(Vec::new()));
+    let kept = folder(&title.id, &root.join("Birch Hollow"));
+    let violation = app
+        .rename_title_folder_root_violation(&title, &kept.folder_path, &held)
+        .await
+        .unwrap();
+    assert!(violation.is_none());
+    assert_eq!(held.get(), Some(&Vec::new()));
+}

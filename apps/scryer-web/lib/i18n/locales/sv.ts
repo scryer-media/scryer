@@ -2256,6 +2256,8 @@ const sv: LocaleDictionary = {
   "error.reason.LIBRARY_ROOT_ID_REQUIRED":
     "Den mappen är redan en rot i det här biblioteket. Behåll den befintliga roten i stället för att lägga till den igen.",
   "error.reason.LIBRARY_ROOT_REQUIRED": "Bibliotek kräver minst en rotmapp.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "En titel i det här biblioteket eller den här roten har en medietyp som den här versionen av Scryer inte kan läsa, så det går inte att ta bort.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "En titel under en rot som tas bort är upptagen med en flytt eller en radering. Försök igen när den är klar.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2333,6 +2335,8 @@ const sv: LocaleDictionary = {
     "Målet ändrades under jämförelsen. Källan bevarades; försök igen när filerna inte längre ändras.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kopian vid målet innehåller inte längre det innehåll som flytten visade var identiskt med källan. Källan bevarades; försök igen för att jämföra filerna på nytt.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "En titel på målet har en medietyp som den här versionen av Scryer inte kan läsa, så titlar kan inte flyttas dit.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Målet har inte tillräckligt med ledigt utrymme för den här filen. Källan bevarades; frigör utrymme där och försök igen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -3497,6 +3501,14 @@ const sv: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Avsnittet hittades inte.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Ett avsnitt krävs när en serie- eller animeregel testas.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Medietyperna som den här regeln är begränsad till kan inte läsas. Välj regelns medietyper innan du aktiverar den.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Taggarna som den här regeln är begränsad till kan inte läsas. Välj regelns taggar innan du aktiverar den.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Den här versionen av Scryer vet inte när den här regeln utvärderas, så den kan inte aktiveras.",
+  "error.reason.RULE_FACET_INVALID":
+    "Välj bara medietyper som Scryer känner till för den här regeln.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Det gick inte att bygga regelmotorn.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3585,6 +3597,10 @@ const sv: LocaleDictionary = {
     "Antalet röster kan inte vara negativt.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Infohash måste vara 40 hexadecimala siffror eller 32 base32-tecken.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Välj bara medietyper som Scryer känner till för det här skriptet.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Medietyperna som det här skriptet är begränsat till kan inte läsas. Välj skriptets medietyper innan du aktiverar det.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Skriptets schema är ogiltigt.",
   "error.reason.STANDBY_NOT_FOUND":
     "Den här sparade kandidaten finns inte längre.",
@@ -4053,6 +4069,10 @@ const sv: LocaleDictionary = {
     "Standardtillgänglighet för filmer måste vara announced, in_cinemas eller released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Fördröjningsprofilens ID krävs.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Medietyperna som den här fördröjningsprofilen är begränsad till kan inte läsas. Välj profilens medietyper innan du aktiverar den.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Välj bara medietyper som Scryer känner till för den här fördröjningsprofilen.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "En fördröjningsprofil anger ett okänt bibliotek.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -5952,6 +5972,8 @@ const sv: LocaleDictionary = {
     "Nedladdningar som inte kunde packas upp vid något försök: {{blocked}}; gör om deras import för att försöka igen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Objekt i biblioteksrötternas .scry-ex-mappar som inte skapats av Scryer och lämnas kvar: {{unmarked}}",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titlar: {{titles}}, bibliotek: {{libraries}} med en medietyp som den här versionen av Scryer inte kan läsa. Inget görs för dem och deras filer lämnas kvar.",
   "jobs.triggerSource.manual": "Manuell",
   "jobs.triggerSource.scheduledStartup": "Schemalagd vid start",
   "jobs.triggerSource.scheduledInterval": "Schemalagt intervall",
@@ -8379,6 +8401,10 @@ const sv: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Ignorera aktuella ändringar i regeln?",
   "settings.ruleConfirmDiscardDescription":
     "Dina aktuella ändringar i regeln går förlorade.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "använder det utfasade fältet input.release.guide_facts; uppdatera regelns källkod innan du aktiverar den",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer stängde av den här regeln av en orsak som den här versionen inte känner till.",
   "settings.ruleDescription": "Beskrivning",
   "settings.ruleRegoSource": "Rego-källkod",
   "settings.ruleAppliedFacets": "Tillämpade fasetter",
@@ -13517,6 +13543,8 @@ const sv: LocaleDictionary = {
     "Den sökvägen är redan konfigurerad som rot i ett annat bibliotek.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Den sökvägen överlappar den anpassade papperskorgen: den får varken innehålla papperskorgen eller ligga inuti den.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "En titel i en av de här rötterna har en medietyp som den här versionen av Scryer inte kan läsa, så roten kan inte bytas.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Ett rotbyte flyttar alltid filerna; ”filerna finns redan där” erbjuds inte här.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -15986,6 +16014,8 @@ const sv: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Det gick inte att spara valet av kvalitetsprofil.",
   "qualityProfiles.title.useLibrary": "Använd bibliotekets inställning",
+  "rename.blocked.episodeTypeUnknown":
+    "Den här filen innehåller ett avsnitt av en typ som den här versionen av Scryer inte känner till, så den behåller sitt nuvarande namn.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Namnen på titelns kvalitetsprofiler kunde inte läsas, så dess filer behåller sina nuvarande namn.",
   "settings.renameFunctionQualityProfileTitle": "Kvalitetsprofil",

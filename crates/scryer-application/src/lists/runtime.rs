@@ -780,7 +780,7 @@ impl ListLibraryLookup for AppListLibraryLookup<'_> {
                 .await?;
             let parent_ids = parents
                 .iter()
-                .filter(|entry| entry.title.facet != MediaFacet::Movie)
+                .filter(|entry| crate::facet_definition(&entry.title.facet).has_episodes)
                 .map(|entry| entry.title.id.clone())
                 .collect::<Vec<_>>();
             let links = self
@@ -791,7 +791,7 @@ impl ListLibraryLookup for AppListLibraryLookup<'_> {
                 .list_series_movie_links_for_titles(&parent_ids)
                 .await?;
             for parent in &parents {
-                if parent.title.facet == MediaFacet::Movie {
+                if !crate::facet_definition(&parent.title.facet).has_episodes {
                     continue;
                 }
                 let Some((_, ids)) = targets.get(parent.lookup_index) else {

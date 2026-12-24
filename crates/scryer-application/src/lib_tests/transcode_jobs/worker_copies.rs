@@ -326,7 +326,10 @@ async fn a_lost_copy_holds_the_title_until_its_disc_is_read_again() {
         held.end(&job, TranscodePassOutcome::CopyLost(lost)).await;
         let ended = held.f.job(&id).await;
         assert_eq!(
-            (ended.state, ended.reason.as_deref()),
+            (
+                ended.state,
+                ended.reason.as_ref().map(|reason| reason.code())
+            ),
             (TranscodeJobState::Failed, Some(reason.code()))
         );
         let titles = held.titles().await;
@@ -386,7 +389,11 @@ async fn a_worker_revoked_or_removed_during_a_title_holds_the_imports_titles() {
         for id in jobs {
             let job = held.f.job(&id).await;
             assert_eq!(
-                (job.state, job.reason.as_deref(), job.failed_runs),
+                (
+                    job.state,
+                    job.reason.as_ref().map(|reason| reason.code()),
+                    job.failed_runs
+                ),
                 (
                     TranscodeJobState::Failed,
                     Some(JobReason::DiscCopyGone.code()),

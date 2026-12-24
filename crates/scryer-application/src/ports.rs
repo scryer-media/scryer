@@ -212,13 +212,31 @@ pub struct TitleArtworkUrlUpdate {
     pub artworks: Option<Vec<crate::TitleArtworkListing>>,
 }
 
+/// Whose folder a path is: a title's identity and recorded folder. Reads that
+/// return it list every title, one whose facet cannot be read included, so its
+/// folder stays protected.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TitleDeletePreviewInfo {
     pub title_id: String,
+    /// Empty for a title that records no library and whose facet, which would
+    /// name a default one, cannot be read.
     pub library_id: String,
     pub title_name: String,
-    pub facet: MediaFacet,
+    /// No workflow may act on a title whose facet cannot be read.
+    pub facet: Result<MediaFacet, scryer_domain::UnreadableFacet>,
     pub folder_path: Option<String>,
+}
+
+impl From<Title> for TitleDeletePreviewInfo {
+    fn from(title: Title) -> Self {
+        Self {
+            title_id: title.id,
+            library_id: title.library_id,
+            title_name: title.name,
+            facet: Ok(title.facet),
+            folder_path: title.folder_path,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2044,6 +2062,8 @@ pub struct TitleCounts {
     pub movie: usize,
     pub series: usize,
     pub anime: usize,
+    /// Stored titles whose facet this build cannot read. In no other count.
+    pub unreadable: usize,
 }
 
 /// One projected name, as the relaxed spelling lane compares it.
@@ -2054,7 +2074,9 @@ pub struct TitleCounts {
 #[derive(Clone, Debug)]
 pub struct TitleNameCandidate {
     pub title_id: String,
-    pub facet: String,
+    /// The title's stored facet. A title whose facet cannot be read still
+    /// answers with its names, so a release that could be it stays ambiguous.
+    pub facet: Result<MediaFacet, scryer_domain::UnreadableFacet>,
     /// The name as the catalog wrote it. Only the numbers guard reads this:
     /// the Roman-numeral rule decides `Rocky II` from letter case, which the
     /// forms below have lowercased away.
@@ -2162,7 +2184,7 @@ pub fn title_name_candidates(title: &Title) -> Vec<TitleNameCandidate> {
                 scryer_domain::title_spelling::title_match_form(name, &title.name, title.year);
             (!match_term.is_empty()).then(|| TitleNameCandidate {
                 title_id: title.id.clone(),
-                facet: title.facet.as_str().to_string(),
+                facet: Ok(title.facet.clone()),
                 raw_term: name.to_string(),
                 literal_term,
                 match_term,
@@ -2171,6 +2193,11 @@ pub fn title_name_candidates(title: &Title) -> Vec<TitleNameCandidate> {
             })
         })
         .collect()
+}
+
+/// Orders library scopes by library id, then by the facet's stored name.
+pub fn sort_library_scopes(scopes: &mut [(String, MediaFacet)]) {
+    scopes.sort_by(|a, b| (a.0.as_str(), a.1.as_str()).cmp(&(b.0.as_str(), b.1.as_str())));
 }
 
 /// The in-memory half of the candidate-discovery port.
@@ -2723,7 +2750,7 @@ pub trait TitleRepository: Send + Sync {
         library_id: &str,
         exclude_title_id: &str,
         match_candidates: &[String],
-    ) -> AppResult<Vec<Title>> {
+    ) -> AppResult<Vec<TitleDeletePreviewInfo>> {
         let _ = match_candidates;
         let library_ids = [library_id.to_string()];
         Ok(self
@@ -2736,20 +2763,16 @@ pub trait TitleRepository: Send + Sync {
             .await?
             .into_iter()
             .filter(|title| title.id != exclude_title_id)
+            .map(TitleDeletePreviewInfo::from)
             .collect())
     }
+    /// Every title, one whose facet cannot be read included.
     async fn list_delete_preview_info(&self) -> AppResult<Vec<TitleDeletePreviewInfo>> {
         Ok(self
             .list_without_external_ids(None, None)
             .await?
             .into_iter()
-            .map(|title| TitleDeletePreviewInfo {
-                title_id: title.id,
-                library_id: title.library_id,
-                title_name: title.name,
-                facet: title.facet,
-                folder_path: title.folder_path,
-            })
+            .map(TitleDeletePreviewInfo::from)
             .collect())
     }
     /// Every title that records a folder, as `(title id, folder)`, in the
@@ -3201,6 +3224,27 @@ pub trait TitleRepository: Send + Sync {
         ))
     }
 
+    /// The catalog year of every monitored title that answers to any of `keys`
+    /// but whose facet this build cannot read, one entry per title.
+    ///
+    /// [`Self::find_titles_by_lookup_keys`] leaves such a title out, so this is
+    /// how a release that could be it stays ambiguous. The default is for
+    /// repositories that hold decoded titles only, which are all readable.
+    async fn unreadable_title_years_by_lookup_keys(
+        &self,
+        _keys: &[String],
+    ) -> AppResult<Vec<Option<i32>>> {
+        Ok(Vec::new())
+    }
+
+    /// Whether [`Self::unreadable_title_years_by_lookup_keys`] could find
+    /// anything, from one read that stops at its first row. It may say yes when
+    /// no title is unreadable, never no when one is, so a store that does not
+    /// answer it keeps the keyed read.
+    async fn may_hold_unreadable_titles(&self) -> AppResult<bool> {
+        Ok(true)
+    }
+
     /// Titles answering to any of `keys` on either their lookup form or its
     /// year-stripped shape. The RSS cycle's anchor probe: a release named
     /// `Tide Chart` has to reach a catalog title named `Tide Chart 2023`.
@@ -3233,15 +3277,15 @@ pub trait TitleRepository: Send + Sync {
     /// The distinct (library, facet) scopes that hold at least one monitored
     /// title. The RSS cycle resolves indexer routing per scope, and used to
     /// derive them by reading every title row in the catalog.
-    async fn monitored_library_scopes(&self) -> AppResult<Vec<(String, String)>> {
+    async fn monitored_library_scopes(&self) -> AppResult<Vec<(String, MediaFacet)>> {
         let mut scopes = self
             .list_for_matching(None, None)
             .await?
             .into_iter()
             .filter(|title| title.monitored)
-            .map(|title| (title.library_id.clone(), title.facet.as_str().to_string()))
+            .map(|title| (title.library_id, title.facet))
             .collect::<Vec<_>>();
-        scopes.sort();
+        sort_library_scopes(&mut scopes);
         scopes.dedup();
         Ok(scopes)
     }
@@ -4261,9 +4305,44 @@ fn normalize_catalog_status(value: &str) -> String {
     }
 }
 
+/// A stored library whose facet this build cannot read. No workflow runs for
+/// it, but its roots still hold the operator's files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnreadableLibrary {
+    pub id: String,
+    pub name: String,
+    pub root_paths: Vec<String>,
+}
+
 #[async_trait]
 pub trait LibraryRepository: Send + Sync {
+    /// Leaves out a library whose facet cannot be read; see
+    /// [`Self::list_unreadable`].
     async fn list(&self, facet: Option<MediaFacet>) -> AppResult<Vec<Library>>;
+    /// The libraries [`Self::list`] leaves out because their stored facet
+    /// cannot be read, for the checks that keep every library root protected.
+    async fn list_unreadable(&self) -> AppResult<Vec<UnreadableLibrary>> {
+        Ok(Vec::new())
+    }
+    /// The path of every library root, those of [`Self::list_unreadable`]
+    /// included, trimmed and never blank. Read by the checks that protect
+    /// roots, so a store answers it with one narrow read.
+    async fn list_root_paths(&self) -> AppResult<Vec<String>> {
+        let mut paths = crate::catalog_workflow::library_root_folders_from_libraries(
+            &self.list(None).await?,
+            None,
+        )
+        .into_iter()
+        .map(|root| root.path)
+        .collect::<Vec<_>>();
+        paths.extend(
+            self.list_unreadable()
+                .await?
+                .into_iter()
+                .flat_map(|library| library.root_paths),
+        );
+        Ok(paths)
+    }
     async fn get_by_id(&self, id: &str) -> AppResult<Option<Library>>;
     async fn default_for_facet(&self, facet: MediaFacet) -> AppResult<Option<Library>>;
     async fn create(&self, library: Library, roots: Vec<LibraryRootDraft>) -> AppResult<Library>;
@@ -4295,6 +4374,14 @@ pub trait LibraryRepository: Send + Sync {
     /// title counts toward a root of its own library only. Roots with no
     /// titles are absent.
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>>;
+    /// The number of this library's titles whose stored facet cannot be read,
+    /// keyed by the root they name; the empty key holds those that name none.
+    /// Every title read leaves such a title out, so an operation that moves or
+    /// removes a library or root asks here whether one would be left behind.
+    async fn unreadable_title_counts_by_root(
+        &self,
+        library_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, i64>>;
     /// Whether the background full-hash backfill reads each of these
     /// libraries' files, keyed by library id. A library absent from the map
     /// does not exist. Stores without the setting keep the job on.
@@ -10944,7 +11031,7 @@ pub trait ImportRepository: Send + Sync {
         &self,
         _worker_id: Option<&str>,
         _running: &std::collections::HashSet<String>,
-        _code: &str,
+        _code: crate::optical::refusal::OpticalReason,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<Vec<scryer_domain::EndedOpticalNavigation>> {
         Err(AppError::Repository(
@@ -10971,7 +11058,7 @@ pub trait ImportRepository: Send + Sync {
     async fn finish_optical_title_scan(
         &self,
         _id: &str,
-        _failed: Option<&str>,
+        _failed: Option<crate::optical::refusal::OpticalReason>,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         Err(AppError::Repository(
@@ -11042,7 +11129,7 @@ pub trait ImportRepository: Send + Sync {
     async fn expire_optical_imports(
         &self,
         _now: chrono::DateTime<chrono::Utc>,
-        _code: &str,
+        _code: crate::optical::refusal::OpticalReason,
     ) -> AppResult<Vec<String>> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),
@@ -11061,7 +11148,7 @@ pub trait ImportRepository: Send + Sync {
     async fn fail_optical_reads_without_job(
         &self,
         _ids: &[String],
-        _code: &str,
+        _code: crate::optical::refusal::OpticalReason,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
@@ -11109,7 +11196,7 @@ pub trait ImportRepository: Send + Sync {
     /// process.
     async fn end_open_optical_previews(
         &self,
-        _code: &str,
+        _code: crate::optical::refusal::OpticalReason,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<Vec<crate::optical::previews::OpticalPreviewRecord>> {
         Err(AppError::Repository(
@@ -11289,7 +11376,7 @@ pub trait ImportRepository: Send + Sync {
     async fn return_optical_selection(
         &self,
         _optical_id: &str,
-        _code: &str,
+        _code: crate::optical::refusal::OpticalReason,
         _facts_json: Option<String>,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
@@ -16088,7 +16175,7 @@ pub trait PostProcessingScriptRepository: Send + Sync {
     /// scripts never run on import.
     async fn list_enabled_for_facet(
         &self,
-        facet: &str,
+        facet: &scryer_domain::MediaFacet,
     ) -> AppResult<Vec<scryer_domain::PostProcessingScript>>;
     /// Enabled scripts started by their own schedule.
     async fn list_enabled_scheduled(&self) -> AppResult<Vec<scryer_domain::PostProcessingScript>>;

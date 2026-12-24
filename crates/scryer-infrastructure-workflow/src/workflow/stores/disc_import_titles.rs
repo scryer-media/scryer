@@ -190,7 +190,7 @@ pub(super) async fn answer(
     answers: &OpticalAnswersGiven,
     at: chrono::DateTime<chrono::Utc>,
 ) -> AppResult<Option<u64>> {
-    use scryer_application::optical::{ImportReason, ReadReason};
+    use scryer_application::optical::OpticalReason;
     let (optical_id, answers) = (optical_id.to_owned(), answers.clone());
     SqlRuntime::run_in_transaction(db, "answer_optical_import", move |tx| {
         let (optical_id, answers) = (optical_id.clone(), answers.clone());
@@ -212,10 +212,13 @@ pub(super) async fn answer(
                 &[
                     SqlArg::Timestamp(at),
                     SqlArg::Text(optical_id),
-                    answered(answers.accept_unvouched, ReadReason::Unvouched.code()),
+                    answered(
+                        answers.accept_unvouched,
+                        OpticalReason::ReadUnvouched.code(),
+                    ),
                     answered(
                         answers.existing_files == Some(OpticalExistingFiles::Replace),
-                        ImportReason::ExistingFileKept.code(),
+                        OpticalReason::ExistingFileKept.code(),
                     ),
                 ],
             )
@@ -378,7 +381,7 @@ pub(super) async fn reset(
 /// Return the titles of a disc import held because they play a file the
 /// read could not read whole to pending, marked accepted: `disc_title_id`'s
 /// alone, or every one. Such a hold has one of the
-/// [`FILE_HOLD_CODES`](scryer_application::optical::refusal::FILE_HOLD_CODES)
+/// [`FILE_HOLD_REASONS`](scryer_application::optical::refusal::FILE_HOLD_REASONS)
 /// with its `files` fact; `OPTICAL_DISC_UNREADABLE` without facts is a disc whose navigation
 /// could not be read, which acceptance does not cure. Keeps the accepting
 /// user and the time. Returns how many.
@@ -537,6 +540,7 @@ mod tests {
     use super::*;
     use crate::workflow::stores::ImportStore;
     use scryer_application::ImportRepository;
+    use scryer_application::optical::OpticalReason;
     use scryer_domain::{ImportRecord, OpticalImport, OpticalSelectedTitle};
     use sqlx::sqlite::SqlitePoolOptions;
 
@@ -759,7 +763,6 @@ mod tests {
 
     #[tokio::test]
     async fn an_answer_releases_only_the_titles_held_for_want_of_it() {
-        use scryer_application::optical::{ImportReason, ReadReason};
         use scryer_domain::{OpticalAnswersGiven, OpticalExistingFiles};
         tokio::time::timeout(std::time::Duration::from_secs(60), async {
             let (store, pool) = seeded().await;
@@ -778,10 +781,10 @@ mod tests {
                 .unwrap()
                 .unwrap();
             let titles = [
-                ("00800", ReadReason::Unvouched.code()),
-                ("00801", ImportReason::ExistingFileKept.code()),
-                ("00802", scryer_application::optical::refusal::DISC_UNREADABLE),
-                ("00803", ReadReason::ReadsDisagree.code()),
+                ("00800", OpticalReason::ReadUnvouched.code()),
+                ("00801", OpticalReason::ExistingFileKept.code()),
+                ("00802", OpticalReason::DiscUnreadable.code()),
+                ("00803", OpticalReason::ReadsDisagree.code()),
             ];
             for (title, code) in titles {
                 sqlx::query(
@@ -1127,7 +1130,7 @@ mod tests {
                 store
                     .return_optical_selection(
                         "optical-1",
-                        "OPTICAL_SELECTION_STALE",
+                        OpticalReason::SelectionStale,
                         Some("{}".into()),
                         at
                     )
@@ -1136,7 +1139,7 @@ mod tests {
             );
             assert!(
                 !store
-                    .return_optical_selection("optical-1", "OPTICAL_SELECTION_STALE", None, at)
+                    .return_optical_selection("optical-1", OpticalReason::SelectionStale, None, at)
                     .await
                     .unwrap()
             );

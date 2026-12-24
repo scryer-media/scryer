@@ -9,10 +9,20 @@ use scryer_domain::{DiscTitleId, Episode, OpticalSelectedTitle};
 use super::refusal;
 pub(crate) use crate::media::disc_selection::PlayedRange;
 use crate::media::disc_selection::{SeriesPlayAlls, covers};
+use crate::reason_codes::ReasonCode;
 use crate::{AppError, AppResult, RefusalFact};
 
-fn refused(code: &'static str, message: &str, fact: &'static str, ids: Vec<String>) -> AppError {
-    AppError::validation_refused_with_facts(code, message, vec![RefusalFact::list(fact, ids)])
+fn refused(
+    reason: impl ReasonCode,
+    message: &str,
+    fact: &'static str,
+    ids: Vec<String>,
+) -> AppError {
+    AppError::validation_refused_with_facts(
+        reason.code(),
+        message,
+        vec![RefusalFact::list(fact, ids)],
+    )
 }
 
 /// The shape of a series disc's assignment: no two chosen runs of one
@@ -35,7 +45,7 @@ pub(crate) fn check_series_assignment(
     let overlapping = overlapping_pieces(titles);
     if !overlapping.is_empty() {
         return Err(refused(
-            scryer_domain::OpticalPieceReason::Overlap.as_str(),
+            scryer_domain::OpticalPieceReason::Overlap,
             "Two chosen parts of a disc title play the same chapters.",
             refusal::TITLE_IDS_FACT,
             overlapping,
@@ -49,7 +59,7 @@ pub(crate) fn check_series_assignment(
     if !never.is_empty() {
         never.sort();
         return Err(refused(
-            refusal::TITLE_PLAY_ALL,
+            refusal::OpticalReason::TitlePlayAll,
             "A chosen title plays the disc's episode titles one after another; choose the episodes' own titles.",
             refusal::TITLE_IDS_FACT,
             never,
@@ -62,7 +72,7 @@ pub(crate) fn check_series_assignment(
         .collect();
     if !bare.is_empty() {
         return Err(refused(
-            refusal::EPISODES_REQUIRED,
+            refusal::OpticalReason::EpisodesRequired,
             "Each chosen title of a series disc needs its episodes.",
             refusal::TITLE_IDS_FACT,
             bare,
@@ -79,7 +89,7 @@ pub(crate) fn check_series_assignment(
         twice.sort();
         twice.dedup();
         return Err(refused(
-            refusal::EPISODE_CHOSEN_TWICE,
+            refusal::OpticalReason::EpisodeChosenTwice,
             "An episode is assigned to two titles of the disc.",
             refusal::EPISODE_IDS_FACT,
             twice,
@@ -97,7 +107,7 @@ pub(crate) fn check_series_assignment(
         let id = title.disc_title_id.as_str();
         if (play_alls.contains(id) || listed.possible.contains(id)) && !covered.is_empty() {
             return Err(refused(
-                refusal::TITLE_PLAY_ALL,
+                refusal::OpticalReason::TitlePlayAll,
                 "A chosen title plays the disc's episode titles one after another; choose the episode's own title.",
                 refusal::TITLE_IDS_FACT,
                 vec![title.disc_title_id.clone()],
@@ -112,7 +122,7 @@ pub(crate) fn check_series_assignment(
                     && one.disc_title_id < title.disc_title_id
                 {
                     return Err(refused(
-                        refusal::TITLE_DUPLICATE,
+                        refusal::OpticalReason::TitleDuplicate,
                         "Two chosen titles play the same; choose one of them.",
                         refusal::TITLE_IDS_FACT,
                         vec![title.disc_title_id.clone(), one.disc_title_id.clone()],
@@ -121,7 +131,7 @@ pub(crate) fn check_series_assignment(
             }
             _ => {
                 return Err(refused(
-                    refusal::TITLE_PLAY_ALL,
+                    refusal::OpticalReason::TitlePlayAll,
                     "A chosen title plays other chosen titles one after another.",
                     refusal::TITLE_IDS_FACT,
                     vec![title.disc_title_id.clone()],
@@ -189,7 +199,7 @@ pub(crate) fn check_assigned_episodes(
     if !foreign.is_empty() {
         foreign.sort();
         return Err(refused(
-            refusal::EPISODE_NOT_IN_TITLE,
+            refusal::OpticalReason::EpisodeNotInTitle,
             "An assigned episode is not one of the title's.",
             refusal::EPISODE_IDS_FACT,
             foreign,
@@ -204,7 +214,7 @@ pub(crate) fn check_assigned_episodes(
             .collect();
         if seasons.len() > 1 {
             return Err(refused(
-                refusal::EPISODE_SEASONS_MIXED,
+                refusal::OpticalReason::EpisodeSeasonsMixed,
                 "One title's episodes are in different seasons.",
                 refusal::TITLE_IDS_FACT,
                 vec![title.disc_title_id.clone()],
@@ -231,7 +241,7 @@ pub(crate) fn check_supported_titles(
     }
     named.sort();
     Err(refused(
-        refusal::TITLE_UNSUPPORTED,
+        refusal::OpticalReason::TitleUnsupported,
         "A chosen title cannot be copied: the disc reader could not describe its contents.",
         refusal::TITLE_IDS_FACT,
         named,
@@ -249,7 +259,7 @@ pub(crate) fn check_film_assignment(titles: &[OpticalSelectedTitle]) -> AppResul
         .collect();
     if !runs.is_empty() {
         return Err(refused(
-            refusal::SELECTION_INVALID,
+            refusal::OpticalReason::SelectionInvalid,
             "Only a series disc's titles are split into episodes.",
             refusal::TITLE_IDS_FACT,
             runs,
@@ -264,7 +274,7 @@ pub(crate) fn check_film_assignment(titles: &[OpticalSelectedTitle]) -> AppResul
         Ok(())
     } else {
         Err(refused(
-            refusal::SELECTION_INVALID,
+            refusal::OpticalReason::SelectionInvalid,
             "A film's title carries no episodes.",
             refusal::TITLE_IDS_FACT,
             carrying,

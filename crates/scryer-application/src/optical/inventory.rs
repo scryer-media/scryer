@@ -25,13 +25,22 @@ impl OpticalDrive {
     pub fn ensure_ready(&self) -> AppResult<()> {
         let (code, message) = match self.drive.state {
             DriveState::Ready => return Ok(()),
-            DriveState::Reading => (refusal::DRIVE_BUSY, "The drive is busy."),
+            DriveState::Reading => (
+                refusal::OpticalReason::DriveBusy.code(),
+                "The drive is busy.",
+            ),
             DriveState::PermissionDenied => (
-                refusal::DRIVE_PERMISSION_DENIED,
+                refusal::OpticalReason::DrivePermissionDenied.code(),
                 "The worker needs access to the optical drive.",
             ),
-            DriveState::Empty => (refusal::DISC_REMOVED, "The drive is empty."),
-            _ => (refusal::DISC_UNREADABLE, "The disc is not ready to read."),
+            DriveState::Empty => (
+                refusal::OpticalReason::DiscRemoved.code(),
+                "The drive is empty.",
+            ),
+            _ => (
+                refusal::OpticalReason::DiscUnreadable.code(),
+                "The disc is not ready to read.",
+            ),
         };
         Err(AppError::validation_refused_with_facts(
             code,
@@ -92,7 +101,7 @@ impl AppUseCase {
     pub(crate) async fn unlisted_drive_refusal(&self, drive_id: &str) -> AppResult<AppError> {
         if !self.optical_enabled().await? {
             return Ok(AppError::validation_refused(
-                refusal::DISABLED,
+                refusal::OpticalReason::Disabled.code(),
                 "Optical imports are disabled.",
             ));
         }
@@ -104,7 +113,7 @@ impl AppUseCase {
             return Ok(super::settings::worker_disabled(worker_id));
         }
         Ok(AppError::validation_refused_with_facts(
-            refusal::DRIVE_NOT_FOUND,
+            refusal::OpticalReason::DriveNotFound.code(),
             "No connected worker offers this drive.",
             vec![RefusalFact::new("driveId", drive_id)],
         ))
@@ -148,7 +157,7 @@ mod tests {
         assert_eq!(found[1].id, "b:drive");
         assert_eq!(
             found[0].ensure_ready().unwrap_err().validation_reason(),
-            Some(refusal::DRIVE_PERMISSION_DENIED)
+            Some(refusal::OpticalReason::DrivePermissionDenied.code())
         );
     }
 }

@@ -35,9 +35,11 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
 use crate::AppUseCase;
+use crate::reason_codes::StoredReason;
 use crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID;
+use crate::transcoding::started_workers::refusal::StartedWorkerReason;
 use crate::transcoding::started_workers::{
-    RunOnce, STOP_GRACE, StartedKeyPolicy, StartedWorkerExit, StartedWorkerRunner,
+    ExitReason, RunOnce, STOP_GRACE, StartedKeyPolicy, StartedWorkerExit, StartedWorkerRunner,
     StartedWorkerSeat,
 };
 use crate::transcoding::threads::ExecutorThreads;
@@ -176,46 +178,8 @@ pub(crate) struct LocalWorkerWanted {
 /// The one optical argument of the local worker.
 const OPTICAL_ARG: &str = "--optical";
 
-/// Reason codes for how the local worker last ended.
-pub mod exit_reason {
-    /// It ended cleanly: its link closed.
-    pub const ENDED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_ENDED";
-    /// Its command line was refused.
-    pub const USAGE: &str = "TRANSCODE_LOCAL_WORKER_EXIT_USAGE";
-    /// Its state folder could not be used.
-    pub const STATE_UNUSABLE: &str = "TRANSCODE_LOCAL_WORKER_EXIT_STATE_UNUSABLE";
-    /// Its scratch folder could not be used.
-    pub const SCRATCH_UNUSABLE: &str = "TRANSCODE_LOCAL_WORKER_EXIT_SCRATCH_UNUSABLE";
-    /// Another worker process holds its scratch folder.
-    pub const SCRATCH_LOCKED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_SCRATCH_LOCKED";
-    /// It failed after starting.
-    pub const FAILED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_FAILED";
-    /// It was ended by a signal.
-    pub const KILLED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_KILLED";
-    /// Scryer stopped it: it did not answer on its link in time.
-    pub const LINK_TIMEOUT: &str = "TRANSCODE_LOCAL_WORKER_EXIT_LINK_TIMEOUT";
-    /// It could not be started.
-    pub const START_FAILED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_START_FAILED";
-    /// Its record was revoked, so it is not started again. The started
-    /// workers' own code, which every started worker shares; it is listed
-    /// with theirs, not in [`ALL`].
-    pub const REVOKED: &str = crate::transcoding::started_workers::refusal::REVOKED;
-
-    pub const ALL: &[&str] = &[
-        ENDED,
-        USAGE,
-        STATE_UNUSABLE,
-        SCRATCH_UNUSABLE,
-        SCRATCH_LOCKED,
-        FAILED,
-        KILLED,
-        LINK_TIMEOUT,
-        START_FAILED,
-    ];
-}
-
 /// How a local worker process ended, from its exit code and its link.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LocalWorkerExit {
     /// It ended cleanly: its link closed.
     Ended,
@@ -260,8 +224,7 @@ impl LocalWorkerExit {
     /// process, unless the process says it could not start at all.
     fn of_served(status: ExitStatus, error: Option<&crate::AppError>) -> Self {
         let timed_out = error.is_some_and(|error| {
-            error.validation_reason()
-                == Some(crate::transcoding::started_workers::refusal::LINK_TIMEOUT)
+            StartedWorkerReason::of(error) == Some(StartedWorkerReason::LinkTimeout)
         });
         match Self::of(status) {
             Self::Ended | Self::Failed | Self::Killed if timed_out => Self::LinkTimeout,
@@ -269,20 +232,50 @@ impl LocalWorkerExit {
         }
     }
 
-    /// The reason code ([`exit_reason`]) for this end.
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::Ended => exit_reason::ENDED,
-            Self::Usage => exit_reason::USAGE,
-            Self::StateUnusable => exit_reason::STATE_UNUSABLE,
-            Self::ScratchUnusable => exit_reason::SCRATCH_UNUSABLE,
-            Self::ScratchLocked => exit_reason::SCRATCH_LOCKED,
-            Self::Failed => exit_reason::FAILED,
-            Self::Killed => exit_reason::KILLED,
-            Self::LinkTimeout => exit_reason::LINK_TIMEOUT,
-            Self::StartFailed => exit_reason::START_FAILED,
-            Self::Revoked => exit_reason::REVOKED,
+    /// Every end with a code of its own. [`Self::Revoked`] is not one: its
+    /// code is every started worker's, listed with theirs.
+    pub const ALL: [Self; 9] = [
+        Self::Ended,
+        Self::Usage,
+        Self::StateUnusable,
+        Self::ScratchUnusable,
+        Self::ScratchLocked,
+        Self::Failed,
+        Self::Killed,
+        Self::LinkTimeout,
+        Self::StartFailed,
+    ];
+    /// The codes of [`Self::ALL`], in its order.
+    pub const CODES: &'static [&'static str] = &{
+        let mut codes = [""; Self::ALL.len()];
+        let mut at = 0;
+        while at < codes.len() {
+            codes[at] = Self::ALL[at].code();
+            at += 1;
         }
+        codes
+    };
+
+    /// The reason code for this end.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Ended => "TRANSCODE_LOCAL_WORKER_EXIT_ENDED",
+            Self::Usage => "TRANSCODE_LOCAL_WORKER_EXIT_USAGE",
+            Self::StateUnusable => "TRANSCODE_LOCAL_WORKER_EXIT_STATE_UNUSABLE",
+            Self::ScratchUnusable => "TRANSCODE_LOCAL_WORKER_EXIT_SCRATCH_UNUSABLE",
+            Self::ScratchLocked => "TRANSCODE_LOCAL_WORKER_EXIT_SCRATCH_LOCKED",
+            Self::Failed => "TRANSCODE_LOCAL_WORKER_EXIT_FAILED",
+            Self::Killed => "TRANSCODE_LOCAL_WORKER_EXIT_KILLED",
+            Self::LinkTimeout => "TRANSCODE_LOCAL_WORKER_EXIT_LINK_TIMEOUT",
+            Self::StartFailed => "TRANSCODE_LOCAL_WORKER_EXIT_START_FAILED",
+            Self::Revoked => StartedWorkerReason::Revoked.code(),
+        }
+    }
+
+    /// The end a code names; `None` for any other code, a revoked record's
+    /// included, which [`StartedWorkerReason`] reads.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|exit| exit.code() == code)
     }
 }
 
@@ -294,10 +287,11 @@ impl std::fmt::Display for LocalWorkerExit {
 
 /// A clean end has no reason; a revoked one is never started again.
 impl StartedWorkerExit for LocalWorkerExit {
-    fn reason(&self) -> Option<&str> {
+    fn reason(&self) -> Option<StoredReason<ExitReason>> {
         match self {
             Self::Ended => None,
-            exit => Some(exit.code()),
+            Self::Revoked => Some(ExitReason::Started(StartedWorkerReason::Revoked).into()),
+            exit => Some(ExitReason::Local(*exit).into()),
         }
     }
 }
@@ -342,9 +336,11 @@ impl LocalWorkerRestartRefusal {
     pub const fn code(self) -> &'static str {
         use crate::transcoding::{availability, local_ffmpeg::refusal};
         match self {
-            Self::TranscodingDisabled => availability::refusal::DISABLED_BY_ENVIRONMENT,
-            Self::WorkerNotInstalled => refusal::worker::NOT_INSTALLED,
-            Self::FfmpegNotInstalled => refusal::NOT_INSTALLED,
+            Self::TranscodingDisabled => {
+                availability::refusal::AvailabilityReason::DisabledByEnvironment.code()
+            }
+            Self::WorkerNotInstalled => refusal::worker::ManagedWorkerReason::NotInstalled.code(),
+            Self::FfmpegNotInstalled => refusal::LocalFfmpegReason::NotInstalled.code(),
             Self::NoScratch => "TRANSCODE_LOCAL_WORKER_NO_SCRATCH",
             Self::SwitchedOff => "TRANSCODE_LOCAL_WORKER_SWITCHED_OFF",
             Self::Failed => "TRANSCODE_LOCAL_WORKER_RESTART_FAILED",
@@ -748,7 +744,7 @@ impl StartedWorkerRunner for LocalWorkerRunner {
         match self.start_and_serve(seat, stop).await {
             Ok(_) if stop.is_cancelled() => RunOnce::Stopped,
             Ok(exit) => RunOnce::Exited(exit),
-            Err(error) if error.validation_reason() == Some(exit_reason::REVOKED) => {
+            Err(error) if StartedWorkerReason::of(&error) == Some(StartedWorkerReason::Revoked) => {
                 RunOnce::Final(LocalWorkerExit::Revoked)
             }
             Err(error) => {
@@ -953,11 +949,10 @@ mod tests {
 
     #[test]
     fn a_worker_stopped_for_a_timed_out_link_says_so() {
-        use crate::transcoding::started_workers::refusal;
         let refused =
             |reason: &'static str| crate::AppError::validation_refused(reason, "synthetic");
-        let timed_out = refused(refusal::LINK_TIMEOUT);
-        let handshake = refused(refusal::HANDSHAKE_FAILED);
+        let timed_out = refused(StartedWorkerReason::LinkTimeout.code());
+        let handshake = refused(StartedWorkerReason::HandshakeFailed.code());
         let code = |code: u8| ExitStatus::from_raw(i32::from(code) << 8);
         let killed = ExitStatus::from_raw(9);
         for status in [code(0), code(exit::FAILURE), killed] {
@@ -1113,22 +1108,21 @@ mod tests {
 
     #[test]
     fn every_end_has_its_own_reason_code() {
-        let ends = [
-            LocalWorkerExit::Ended,
-            LocalWorkerExit::Usage,
-            LocalWorkerExit::StateUnusable,
-            LocalWorkerExit::ScratchUnusable,
-            LocalWorkerExit::ScratchLocked,
-            LocalWorkerExit::Failed,
-            LocalWorkerExit::Killed,
-            LocalWorkerExit::LinkTimeout,
-            LocalWorkerExit::StartFailed,
-            LocalWorkerExit::Revoked,
-        ];
-        let codes: Vec<&str> = ends.iter().map(|end| end.code()).collect();
-        let mut own = exit_reason::ALL.to_vec();
-        own.push(exit_reason::REVOKED);
-        assert_eq!(codes, own);
+        assert_eq!(
+            LocalWorkerExit::CODES,
+            LocalWorkerExit::ALL.map(LocalWorkerExit::code)
+        );
+        for exit in LocalWorkerExit::ALL {
+            assert_eq!(LocalWorkerExit::parse(exit.code()), Some(exit));
+        }
+        assert_eq!(
+            LocalWorkerExit::Revoked.code(),
+            StartedWorkerReason::Revoked.code()
+        );
+        assert_eq!(
+            LocalWorkerExit::parse(LocalWorkerExit::Revoked.code()),
+            None
+        );
     }
 
     #[test]
@@ -1157,15 +1151,14 @@ mod tests {
 
     #[test]
     fn the_loop_reads_a_clean_end_as_no_failure_and_a_revoked_one_as_final() {
-        use crate::transcoding::started_workers::refusal;
         assert_eq!(StartedWorkerExit::reason(&LocalWorkerExit::Ended), None);
         assert_eq!(
             StartedWorkerExit::reason(&LocalWorkerExit::Killed),
-            Some(exit_reason::KILLED)
+            Some(ExitReason::Local(LocalWorkerExit::Killed).into())
         );
         assert_eq!(
             StartedWorkerExit::reason(&LocalWorkerExit::Revoked),
-            Some(refusal::REVOKED)
+            Some(ExitReason::Started(StartedWorkerReason::Revoked).into())
         );
     }
 

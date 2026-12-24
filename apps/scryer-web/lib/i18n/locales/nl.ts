@@ -1723,6 +1723,8 @@ const nl: LocaleDictionary = {
     "Die map is al een hoofdmap van deze bibliotheek. Behoud de bestaande hoofdmap in plaats van hem opnieuw toe te voegen.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Bibliotheken hebben minstens één hoofdmap nodig.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Een titel in deze bibliotheek of hoofdmap heeft een mediatype dat deze versie van Scryer niet kan lezen, dus verwijderen is niet mogelijk.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Een titel in een hoofdmap die wordt verwijderd, is bezig met een verplaatsing of verwijdering. Probeer het opnieuw zodra die klaar is.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1807,6 +1809,8 @@ const nl: LocaleDictionary = {
     "De bestemming is tijdens het vergelijken gewijzigd. De bron is bewaard; probeer het opnieuw zodra de bestanden niet meer veranderen.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "De kopie op de bestemming bevat niet meer de inhoud die volgens deze verplaatsing identiek was aan de bron. De bron is bewaard; probeer opnieuw om de bestanden nogmaals te vergelijken.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Een titel op de bestemming heeft een mediatype dat deze versie van Scryer niet kan lezen, dus er kunnen geen titels naartoe worden verplaatst.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "De bestemming heeft niet genoeg vrije ruimte voor dit bestand. De bron is bewaard; maak daar ruimte vrij en probeer het opnieuw.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -2996,6 +3000,14 @@ const nl: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "De aflevering is niet gevonden.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Bij het testen van een serie- of animeregel is een aflevering vereist.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "De mediatypen waartoe deze regel is beperkt, kunnen niet worden gelezen. Kies de mediatypen voordat je de regel inschakelt.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "De tags waartoe deze regel is beperkt, kunnen niet worden gelezen. Kies de tags voordat je de regel inschakelt.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Deze versie van Scryer weet niet wanneer deze regel wordt geëvalueerd, dus kan de regel niet worden ingeschakeld.",
+  "error.reason.RULE_FACET_INVALID":
+    "Kies voor deze regel alleen mediatypen die Scryer kent.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Kon de regelengine niet opbouwen.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3086,6 +3098,10 @@ const nl: LocaleDictionary = {
     "Stemmen kunnen niet negatief zijn.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "De infohash moet uit 40 hexadecimale cijfers of 32 base32-tekens bestaan.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Kies voor dit script alleen mediatypen die Scryer kent.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "De mediatypen waartoe dit script is beperkt, kunnen niet worden gelezen. Kies de mediatypen voordat je het script inschakelt.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Het schema van het script is ongeldig.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -5679,6 +5695,8 @@ const nl: LocaleDictionary = {
     "{{blocked}} download(s) konden bij elke poging niet worden uitgepakt; probeer hun import opnieuw om het nog eens te proberen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} item(s) in de .scry-ex-mappen van bibliotheekhoofdmappen zijn niet door Scryer gemaakt en blijven staan",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titels: {{titles}}, bibliotheken: {{libraries}} met een mediatype dat deze versie van Scryer niet kan lezen. Er wordt niets voor gedaan en de bestanden blijven staan.",
   "jobs.triggerSource.manual": "Handmatig",
   "jobs.triggerSource.scheduledStartup": "Gepland bij opstarten",
   "jobs.triggerSource.scheduledInterval": "Gepland interval",
@@ -7109,6 +7127,10 @@ const nl: LocaleDictionary = {
     "De standaardbeschikbaarheid van films moet announced, in_cinemas of released zijn.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "De id van het vertragingsprofiel is vereist.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "De mediatypen waartoe dit vertragingsprofiel is beperkt, kunnen niet worden gelezen. Kies de mediatypen voordat je het profiel inschakelt.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Kies voor dit vertragingsprofiel alleen mediatypen die Scryer kent.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Een vertragingsprofiel noemt een onbekende bibliotheek.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -8587,6 +8609,10 @@ const nl: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Huidige regelwijzigingen negeren?",
   "settings.ruleConfirmDiscardDescription":
     "Je huidige regelwijzigingen gaan verloren.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "gebruikt het buiten gebruik gestelde veld input.release.guide_facts; werk de broncode van de regel bij voordat je deze inschakelt",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer heeft deze regel uitgeschakeld om een reden die deze versie niet kent.",
   "settings.ruleDescription": "Beschrijving",
   "settings.ruleRegoSource": "Rego-bron",
   "settings.ruleAppliedFacets": "Toegepaste facets",
@@ -13953,6 +13979,8 @@ const nl: LocaleDictionary = {
     "Voegt de tag needs-review toe aan alles wat meer dan een jaar geleden is geïmporteerd, zodat een persoon kan beslissen wat ermee moet. Er wordt niets verwijderd.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Dat pad overlapt met de aangepaste prullenbak: het mag de prullenbak niet bevatten en er ook niet in liggen.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Een titel in een van deze hoofdmappen heeft een mediatype dat deze versie van Scryer niet kan lezen, dus de hoofdmap kan niet worden gewijzigd.",
   "rootChange.refusal.root_change_mode_not_supported":
     'Een hoofdmapwijziging verplaatst altijd de bestanden; "bestanden staan er al" wordt hier niet aangeboden.',
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -15999,6 +16027,8 @@ const nl: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Kan de keuze van het kwaliteitsprofiel niet opslaan.",
   "qualityProfiles.title.useLibrary": "Instelling van de bibliotheek gebruiken",
+  "rename.blocked.episodeTypeUnknown":
+    "Dit bestand bevat een aflevering van een type dat deze versie van Scryer niet kent, dus het houdt zijn huidige naam.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "De namen van de kwaliteitsprofielen van deze titel konden niet worden gelezen, dus de bestanden houden hun huidige namen.",
   "settings.renameFunctionQualityProfileTitle": "Kwaliteitsprofiel",

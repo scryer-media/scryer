@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use scryer_application::{
     AppError, AppUseCase, ImageProxyKind, ImageProxyOwnerType, MovieTitleRef, SeriesTitleRef,
-    TitleTrailerKind, TitleTrailerSite, TitleWatchAccess,
+    TitleTrailerKind, TitleTrailerSite, TitleWatchAccess, facet_definition_by_id,
 };
 use scryer_domain::{MediaServerPlaybackEntityKind, User};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
@@ -31,6 +31,12 @@ fn title_backdrop_url(
         ImageProxyKind::Fanart,
         "w1280",
     )
+}
+
+/// Whether a calendar event of the stored facet stands for the title itself
+/// rather than for one of its episodes.
+fn is_whole_title_event(title_facet: &str) -> bool {
+    facet_definition_by_id(title_facet).is_some_and(|definition| !definition.has_episodes)
 }
 
 fn external_ratings_payload(
@@ -612,7 +618,7 @@ impl MetadataQueries {
         // availability comes from the title's own file, read below.
         let mut episode_ids = episodes
             .iter()
-            .filter(|episode| wants_availability && episode.title_facet != "movie")
+            .filter(|episode| wants_availability && !is_whole_title_event(&episode.title_facet))
             .map(|episode| episode.id.clone())
             .collect::<Vec<_>>();
         episode_ids.sort_unstable();
@@ -629,7 +635,7 @@ impl MetadataQueries {
         // monitoring.
         let mut movie_title_ids = episodes
             .iter()
-            .filter(|episode| wants_availability && episode.title_facet == "movie")
+            .filter(|episode| wants_availability && is_whole_title_event(&episode.title_facet))
             .map(|episode| episode.title_id.clone())
             .collect::<Vec<_>>();
         movie_title_ids.sort_unstable();
@@ -657,7 +663,7 @@ impl MetadataQueries {
             .iter()
             .filter(|_| wants_playback_links)
             .map(|episode| {
-                if episode.title_facet == "movie" {
+                if is_whole_title_event(&episode.title_facet) {
                     (
                         MediaServerPlaybackEntityKind::Title,
                         episode.title_id.clone(),
@@ -675,7 +681,7 @@ impl MetadataQueries {
         let mut payloads = Vec::with_capacity(episodes.len());
         for episode in episodes {
             let availability = availability_by_episode.remove(&episode.id);
-            let entity_key = if episode.title_facet == "movie" {
+            let entity_key = if is_whole_title_event(&episode.title_facet) {
                 (
                     MediaServerPlaybackEntityKind::Title,
                     episode.title_id.clone(),
@@ -807,4 +813,19 @@ async fn title_trailers_payload(
             official: trailer.official,
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_whole_title_event;
+
+    #[test]
+    fn only_a_movie_event_stands_for_its_title() {
+        assert!(is_whole_title_event("movie"));
+        assert!(!is_whole_title_event("series"));
+        assert!(!is_whole_title_event("anime"));
+        // A facet Scryer does not know keeps being read as an episode.
+        assert!(!is_whole_title_event("Movie"));
+        assert!(!is_whole_title_event("other"));
+    }
 }

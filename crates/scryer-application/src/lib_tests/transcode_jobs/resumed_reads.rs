@@ -372,11 +372,17 @@ async fn the_queue_goes_on_while_the_files_of_a_read_move() {
     )
     .await
     .expect_err("not while its files move");
-    assert_eq!(refused.validation_reason(), Some(refusal::STATE_CONFLICT));
+    assert_eq!(
+        refused.validation_reason(),
+        Some(refusal::JobReason::StateConflict.code())
+    );
     let refused = within_deadline("a pause", app.pause_transcode_job_now("read-job"))
         .await
         .expect_err("not while its files move");
-    assert_eq!(refused.validation_reason(), Some(refusal::STATE_CONFLICT));
+    assert_eq!(
+        refused.validation_reason(),
+        Some(refusal::JobReason::StateConflict.code())
+    );
     within_deadline(
         "a withdrawal",
         app.withdraw_transcode_piece(&read.worker, "read-job", 1, 0),

@@ -3,7 +3,7 @@
 //! MakeMKV and has no key of its own. Nothing reads it back out of Scryer.
 use std::collections::BTreeSet;
 
-use super::refusal::Refusal;
+use super::refusal::OpticalReason;
 use crate::{AppError, AppResult, AppUseCase, User};
 use scryer_domain::{AppPermission, OpticalReaderRegistration};
 use scryer_transcode_link::checkin::{Reader, Registration};
@@ -97,7 +97,7 @@ impl AppUseCase {
         // The refusal says nothing of what was entered.
         let key = MakeMkvKey::take(key).ok_or_else(|| {
             AppError::validation_refused(
-                Refusal::MakemkvKeyInvalid.code(),
+                OpticalReason::MakemkvKeyInvalid.code(),
                 "That is not a MakeMKV registration key.",
             )
         })?;

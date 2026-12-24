@@ -367,9 +367,11 @@ impl AppUseCase {
                 .services
                 .catalog
                 .titles
-                .get_by_id(title_id)
+                .list_library_ids_for_titles(&[title_id.to_string()])
                 .await?
-                .map(|title| title.library_id),
+                .into_iter()
+                .next()
+                .map(|(_, library_id)| library_id),
             None => None,
         };
 
@@ -1028,7 +1030,7 @@ impl AppUseCase {
         let facet = facet.ok_or_else(|| {
             "replacement media file row is missing and the title is gone".to_string()
         })?;
-        if facet == scryer_domain::MediaFacet::Movie {
+        if crate::facet_definition(&facet).title_files == crate::TitleFiles::OnePrimary {
             return self
                 .newest_live_movie_file(upgrades, title_id, original_file_id, media_root_path)
                 .await;
@@ -1833,7 +1835,21 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         title_ids.sort();
         title_ids.dedup();
-        let titles_by_id = self.recycle_entry_titles_by_id(title_ids).await?;
+        let titles_by_id = self.recycle_entry_titles_by_id(title_ids.clone()).await?;
+        // A title whose facet cannot be read is missing above but still has a
+        // library, which decides who may see and purge its entries.
+        title_ids.retain(|title_id| !titles_by_id.contains_key(title_id));
+        let unread_title_libraries = if title_ids.is_empty() {
+            HashMap::new()
+        } else {
+            self.services
+                .catalog
+                .titles
+                .list_library_ids_for_titles(&title_ids)
+                .await?
+                .into_iter()
+                .collect::<HashMap<_, _>>()
+        };
 
         let mut items = Vec::new();
         for (entry, retention_days) in all_entries {
@@ -1845,7 +1861,10 @@ impl AppUseCase {
             let Some(library) = resolve_recycle_entry_library_with_title(
                 &entry,
                 &roots,
-                title.map(|(library_id, _, _)| library_id.as_str()),
+                title
+                    .map(|(library_id, _, _)| library_id)
+                    .or_else(|| unread_title_libraries.get(entry.manifest.title_id.as_deref()?))
+                    .map(String::as_str),
             ) else {
                 continue;
             };

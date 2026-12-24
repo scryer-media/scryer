@@ -50,8 +50,10 @@ use scryer_application::optical::{
     OpticalFileDoubt, OpticalReadReport, OpticalReaderKind, OpticalReaderTried, OpticalTitleRead,
     OpticalUnreadableFile,
 };
+use scryer_application::reason_codes::StoredReason;
 use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, CompareStart};
 use scryer_application::transcoding::jobs::plan::{FieldTreatment, FoundFields, TranscodePass};
+use scryer_application::transcoding::jobs::refusal::PassEndCode;
 use scryer_application::transcoding::jobs::served_taps::ServedTaps;
 use scryer_application::transcoding::jobs::worker_title::PassTitle;
 use scryer_application::transcoding::jobs::{
@@ -1037,7 +1039,7 @@ fn remove_parts(scratch: Option<&Path>, paths: impl IntoIterator<Item = PathBuf>
         if !scratch.is_some_and(|root| inside_transcode_scratch(root, &path)) {
             warn!(
                 path = %path.display(),
-                reason = refusal::SCRATCH_PATH_OUTSIDE,
+                reason = refusal::JobReason::ScratchPathOutside.code(),
                 "kept a transcode upload file that is not inside the transcode scratch folder"
             );
             continue;
@@ -1213,6 +1215,8 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
             report
                 .fault
                 .as_deref()
+                .map(StoredReason::parse)
+                .as_ref()
                 .map_or(DiscAppendFault::Other, crate::assemble::append_fault),
         ),
         PassEnd::PassAudioPhase => TranscodePassOutcome::AudioPhase,
@@ -1252,8 +1256,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         .as_deref()
         .filter(|_| report.end == PassEnd::PassFfmpegFailed)
         .and_then(refusal::for_ffmpeg_fault)
-        .unwrap_or(report.end.code())
-        .to_string();
+        .map_or(PassEndCode::Pass(report.end), PassEndCode::Fault);
     let facts = report
         .fault
         .as_deref()

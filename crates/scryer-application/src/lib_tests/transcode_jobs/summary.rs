@@ -63,12 +63,13 @@ async fn the_counts_follow_each_job_and_group_what_the_queued_ones_wait_for() {
 fn every_waiting_code_has_its_own_variant() {
     use crate::transcoding::availability;
 
-    let codes: Vec<&str> = refusal::ALL
+    let codes: Vec<&str> = refusal::JobReason::CODES
         .iter()
-        .chain(availability::refusal::ALL)
+        .chain(availability::refusal::AvailabilityReason::CODES)
         .copied()
         .filter(|code| {
-            code.contains("WAITING") || *code == availability::refusal::DISABLED_BY_ENVIRONMENT
+            code.contains("WAITING")
+                || *code == availability::refusal::AvailabilityReason::DisabledByEnvironment.code()
         })
         .collect();
     assert!(codes.len() >= 18, "{codes:?}");
@@ -81,7 +82,7 @@ fn every_waiting_code_has_its_own_variant() {
     for other in [
         "",
         "TRANSCODE_JOB_SOMETHING_NEW",
-        refusal::PAUSED_BY_OPERATOR,
+        refusal::JobReason::PausedByOperator.code(),
     ] {
         assert_eq!(
             TranscodeWaitingFor::from_code(other),

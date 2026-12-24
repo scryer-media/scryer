@@ -5784,11 +5784,11 @@ impl HealthCheckStatus {
 
 #[derive(Clone, Debug)]
 pub struct HealthCheckResult {
-    pub source: String,
+    pub source: crate::HealthCheckSource,
     pub status: HealthCheckStatus,
     pub message: String,
     /// The condition, as a stable code, for a check that reports one.
-    pub reason: Option<&'static str>,
+    pub reason: Option<crate::HealthCheckReason>,
     /// Counts the reason names, beside the sentence.
     pub facts: Vec<(&'static str, u64)>,
 }
@@ -6004,21 +6004,35 @@ impl UiSettingsFacet {
     /// Every facet, in registry order.
     pub const ALL: [Self; 3] = [Self::Movies, Self::Series, Self::Anime];
 
-    pub fn as_str(self) -> &'static str {
+    /// The facet the section shows.
+    pub const fn facet(self) -> scryer_domain::MediaFacet {
         match self {
-            Self::Movies => "movies",
-            Self::Series => "series",
-            Self::Anime => "anime",
+            Self::Movies => scryer_domain::MediaFacet::Movie,
+            Self::Series => scryer_domain::MediaFacet::Series,
+            Self::Anime => scryer_domain::MediaFacet::Anime,
         }
     }
 
-    pub fn parse(value: &str) -> Option<Self> {
-        match value.trim() {
-            "movies" | "movie" => Some(Self::Movies),
-            "series" => Some(Self::Series),
-            "anime" => Some(Self::Anime),
-            _ => None,
+    /// The section of a facet.
+    pub fn from_facet(facet: &scryer_domain::MediaFacet) -> Self {
+        match facet {
+            scryer_domain::MediaFacet::Movie => Self::Movies,
+            scryer_domain::MediaFacet::Series => Self::Series,
+            scryer_domain::MediaFacet::Anime => Self::Anime,
         }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        crate::facet_definition(&self.facet()).section
+    }
+
+    /// Reads a section's word, or the facet's own name.
+    pub fn parse(value: &str) -> Option<Self> {
+        let value = value.trim();
+        crate::facet_definitions()
+            .iter()
+            .find(|definition| definition.section == value || definition.id == value)
+            .map(|definition| Self::from_facet(&definition.facet))
     }
 }
 
@@ -6580,10 +6594,34 @@ pub struct ManualImportSelection {
 mod tests {
     use super::{
         ExternalIdHint, ExternalIdProvider, LibraryScanHint, LibraryScanHintFacet,
-        LibraryScanHintSet, LibraryScanHintSource, library_scan_file_full_path_key,
-        library_scan_file_leaf_key, library_scan_folder_full_path_key,
-        library_scan_folder_leaf_key, library_scan_hints_examined_by,
+        LibraryScanHintSet, LibraryScanHintSource, UiSettingsFacet,
+        library_scan_file_full_path_key, library_scan_file_leaf_key,
+        library_scan_folder_full_path_key, library_scan_folder_leaf_key,
+        library_scan_hints_examined_by,
     };
+
+    #[test]
+    fn a_settings_section_reads_and_writes_one_facet() {
+        use scryer_domain::MediaFacet;
+
+        for (section, facet, word) in [
+            (UiSettingsFacet::Movies, MediaFacet::Movie, "movies"),
+            (UiSettingsFacet::Series, MediaFacet::Series, "series"),
+            (UiSettingsFacet::Anime, MediaFacet::Anime, "anime"),
+        ] {
+            assert_eq!(section.facet(), facet);
+            assert_eq!(UiSettingsFacet::from_facet(&facet), section);
+            assert_eq!(section.as_str(), word);
+            assert_eq!(UiSettingsFacet::parse(word), Some(section));
+        }
+        assert_eq!(
+            UiSettingsFacet::parse(" movie "),
+            Some(UiSettingsFacet::Movies)
+        );
+        for unknown in ["", "Movies", "tv", "music"] {
+            assert_eq!(UiSettingsFacet::parse(unknown), None, "{unknown}");
+        }
+    }
 
     #[test]
     fn library_scan_leaf_keys_ignore_root_and_separator_style() {

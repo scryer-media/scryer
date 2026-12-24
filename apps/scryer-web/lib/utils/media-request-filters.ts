@@ -31,6 +31,17 @@ export function requestCountByFacet(
   return requests.filter((request) => request.facet === facet).length;
 }
 
+/**
+ * Whether the facet toggles keep a record. A facet with no toggle has nothing
+ * to turn it back on, so it is always kept.
+ */
+export function facetPassesToggles(
+  toggles: Readonly<Record<MediaRequestRecord["facet"], boolean>>,
+  facet: MediaRequestRecord["facet"],
+): boolean {
+  return toggles[facet] ?? true;
+}
+
 export type RequesterFilterOption = {
   userId: string;
   username: string;

@@ -288,7 +288,10 @@ fn import_of(
 }
 
 fn assert_held_title_refused(error: crate::AppError) {
-    assert_eq!(error.validation_reason(), Some(refusal::TITLE_UNSUPPORTED));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::OpticalReason::TitleUnsupported.code())
+    );
     assert_eq!(
         error.refusal_facts(),
         [crate::RefusalFact::list(
@@ -505,25 +508,34 @@ fn a_title_is_named_with_the_unreadable_files_it_plays_and_no_others() {
         assert_eq!(
             hold(vec![differs(), damaged], false, ahead),
             Some((
-                refusal::DISC_UNREADABLE,
+                refusal::OpticalReason::DiscUnreadable,
                 vec![second.clone(), first.clone()]
             ))
         );
         assert_eq!(
             hold(vec![differs()], true, ahead),
-            Some(("OPTICAL_READS_DISAGREE", vec![first.clone()]))
+            Some((refusal::OpticalReason::ReadsDisagree, vec![first.clone()]))
         );
     }
     assert_eq!(
         hold(Vec::new(), true, false).map(|(code, _)| code),
-        Some("OPTICAL_READ_UNVOUCHED")
+        Some(refusal::OpticalReason::ReadUnvouched)
     );
     assert_eq!(hold(Vec::new(), true, true), None);
     // A read of chosen titles names a title by its id.
     for (doubt, held) in [
-        (OpticalFileDoubt::Reported, refusal::DISC_UNREADABLE),
-        (OpticalFileDoubt::ReadsDisagree, "OPTICAL_READS_DISAGREE"),
-        (OpticalFileDoubt::Unvouched, "OPTICAL_READ_UNVOUCHED"),
+        (
+            OpticalFileDoubt::Reported,
+            refusal::OpticalReason::DiscUnreadable,
+        ),
+        (
+            OpticalFileDoubt::ReadsDisagree,
+            refusal::OpticalReason::ReadsDisagree,
+        ),
+        (
+            OpticalFileDoubt::Unvouched,
+            refusal::OpticalReason::ReadUnvouched,
+        ),
     ] {
         let doubts = UnreadableFiles::new(vec![file("00801", doubt)], listed())
             .played_by(&disc, "00801", true);

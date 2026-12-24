@@ -31,7 +31,7 @@ fn ensure_runnable_custom_job(script: &PostProcessingScript) -> AppResult<()> {
             format!("script \"{}\" is not a scheduled script", script.name),
         ));
     }
-    if !script.enabled {
+    if !script.is_effective() {
         return Err(AppError::validation_refused(
             crate::error_reasons::jobs::SCHEDULED_SCRIPT_DISABLED,
             format!("scheduled script \"{}\" is disabled", script.name),

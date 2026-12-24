@@ -92,7 +92,7 @@ fn valid_worker_id(id: &str) -> bool {
 /// The refusal for a worker whose disc reading Scryer has turned off.
 pub fn worker_disabled(worker_id: &str) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::WORKER_DISABLED,
+        refusal::OpticalReason::WorkerDisabled.code(),
         "Disc reading is turned off for this worker.",
         vec![crate::RefusalFact::new("workerId", worker_id)],
     )
@@ -156,7 +156,7 @@ impl AppUseCase {
             .await?;
         let invalid = || {
             AppError::validation_refused(
-                refusal::SETTING_INVALID,
+                refusal::OpticalReason::SettingInvalid.code(),
                 "Check the worker the setting is for.",
             )
         };
@@ -288,7 +288,7 @@ mod tests {
         }
         assert_eq!(
             worker_disabled("w").validation_reason(),
-            Some(refusal::WORKER_DISABLED)
+            Some(refusal::OpticalReason::WorkerDisabled.code())
         );
     }
 }

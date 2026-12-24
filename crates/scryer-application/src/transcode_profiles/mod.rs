@@ -555,14 +555,14 @@ impl TranscodeProfileDraft {
     fn validate_name(&self) -> AppResult<()> {
         if self.name.is_empty() {
             return Err(refused(
-                refusal::NAME_REQUIRED,
+                refusal::TranscodeProfileReason::NameRequired.code(),
                 "name",
                 "A transcode profile needs a name.",
             ));
         }
         if self.name.chars().count() > NAME_MAX_CHARS {
             return Err(refused(
-                refusal::NAME_TOO_LONG,
+                refusal::TranscodeProfileReason::NameTooLong.code(),
                 "name",
                 format!("A transcode profile's name is at most {NAME_MAX_CHARS} characters."),
             ));
@@ -605,7 +605,7 @@ impl TranscodeProfileDraft {
         ] {
             if given {
                 return Err(refused(
-                    refusal::SETTING_NOT_FOR_KIND,
+                    refusal::TranscodeProfileReason::SettingNotForKind.code(),
                     field,
                     format!("A Remux profile does not take {field}."),
                 ));
@@ -635,7 +635,7 @@ impl TranscodeProfileDraft {
         let audio = self.audio.iter().flat_map(not_carried_out::in_audio);
         match video.chain(audio).next() {
             Some(field) => Err(refused(
-                refusal::SETTING_NOT_CARRIED_OUT,
+                refusal::TranscodeProfileReason::SettingNotCarriedOut.code(),
                 field,
                 format!("A transcode cannot carry out the profile's {field} setting yet."),
             )),
@@ -671,7 +671,7 @@ impl TranscodeProfileDraft {
                 .ok_or_else(|| setting_required("video.qualityScale"))?;
             if !QUALITY_SCALE.contains(&scale) {
                 return Err(refused(
-                    refusal::QUALITY_OUT_OF_RANGE,
+                    refusal::TranscodeProfileReason::QualityOutOfRange.code(),
                     "video.qualityScale",
                     "Video quality is a number from 1 to 10.",
                 ));
@@ -708,7 +708,7 @@ impl TranscodeProfileDraft {
                 .ok_or_else(|| setting_required("audio.bitratePerChannelKbps"))?;
             if !AUDIO_BITRATES_PER_CHANNEL_KBPS.contains(&bitrate) {
                 return Err(refused(
-                    refusal::AUDIO_BITRATE_NOT_OFFERED,
+                    refusal::TranscodeProfileReason::AudioBitrateNotOffered.code(),
                     "audio.bitratePerChannelKbps",
                     "That audio bitrate per channel is not one of the offered values.",
                 ));
@@ -733,7 +733,7 @@ fn validate_sdr_only(video: &TranscodeVideo) -> AppResult<()> {
     ] {
         if !holds {
             return Err(refused(
-                refusal::SDR_ONLY_FORMAT,
+                refusal::TranscodeProfileReason::SdrOnlyFormat.code(),
                 field,
                 "H.264 is written as 8-bit SDR: its dynamic range is SDR and its bit depth 8 bits.",
             ));
@@ -759,7 +759,7 @@ fn refused(reason: &'static str, field: &'static str, message: impl Into<String>
 
 fn not_at_level_error(field: &'static str) -> AppError {
     refused(
-        refusal::SETTING_NOT_AT_LEVEL,
+        refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
         field,
         format!("The profile's level does not offer {field}."),
     )
@@ -775,7 +775,7 @@ fn not_at_level(given: bool, field: &'static str) -> AppResult<()> {
 
 fn setting_required(field: &'static str) -> AppError {
     refused(
-        refusal::SETTING_REQUIRED,
+        refusal::TranscodeProfileReason::SettingRequired.code(),
         field,
         format!("The profile's level asks for {field}."),
     )
@@ -791,7 +791,7 @@ fn required(given: bool, field: &'static str) -> AppResult<()> {
 
 fn nothing_to_encode(field: &'static str) -> AppError {
     refused(
-        refusal::NOTHING_TO_ENCODE,
+        refusal::TranscodeProfileReason::NothingToEncode.code(),
         field,
         "An Encode profile converts the video, the audio or both; a profile that copies everything is a Remux profile.",
     )
@@ -803,18 +803,18 @@ pub trait TranscodeProfileRepository: Send + Sync {
     /// Every profile, by name.
     async fn list(&self) -> AppResult<Vec<TranscodeProfile>>;
     async fn get(&self, id: &str) -> AppResult<Option<TranscodeProfile>>;
-    /// Refused with [`refusal::NAME_TAKEN`] when another profile has the name,
+    /// Refused with [`refusal::TranscodeProfileReason::NameTaken`] when another profile has the name,
     /// ignoring case.
     async fn create(&self, profile: TranscodeProfile) -> AppResult<TranscodeProfile>;
-    /// Refused with [`refusal::NAME_TAKEN`] as `create`, and with
-    /// [`refusal::NOT_FOUND`] when no profile has the id.
+    /// Refused with [`refusal::TranscodeProfileReason::NameTaken`] as `create`, and with
+    /// [`refusal::TranscodeProfileReason::NotFound`] when no profile has the id.
     async fn update(&self, profile: TranscodeProfile) -> AppResult<TranscodeProfile>;
-    /// Refused with [`refusal::IN_USE`] while a quality profile names it, and
-    /// with [`refusal::NOT_FOUND`] when no profile has the id.
+    /// Refused with [`refusal::TranscodeProfileReason::InUse`] while a quality profile names it, and
+    /// with [`refusal::TranscodeProfileReason::NotFound`] when no profile has the id.
     async fn delete(&self, id: &str) -> AppResult<()>;
     /// Every quality profile's choice, by quality profile id.
     async fn list_quality_profile_transcodings(&self) -> AppResult<Vec<QualityProfileTranscoding>>;
-    /// Stores a quality profile's choice. Refused with [`refusal::NOT_FOUND`]
+    /// Stores a quality profile's choice. Refused with [`refusal::TranscodeProfileReason::NotFound`]
     /// when the transcode profile does not exist.
     async fn set_quality_profile_transcoding(
         &self,
@@ -825,12 +825,15 @@ pub trait TranscodeProfileRepository: Send + Sync {
 }
 
 pub fn not_found(id: &str) -> AppError {
-    AppError::not_found_reason(refusal::NOT_FOUND, format!("transcode profile {id}"))
+    AppError::not_found_reason(
+        refusal::TranscodeProfileReason::NotFound.code(),
+        format!("transcode profile {id}"),
+    )
 }
 
 pub fn name_taken(name: &str) -> AppError {
     refused(
-        refusal::NAME_TAKEN,
+        refusal::TranscodeProfileReason::NameTaken.code(),
         "name",
         format!("Another transcode profile is named '{name}'."),
     )
@@ -838,7 +841,7 @@ pub fn name_taken(name: &str) -> AppError {
 
 pub fn in_use(id: &str, quality_profiles: usize) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::IN_USE,
+        refusal::TranscodeProfileReason::InUse.code(),
         format!("transcode profile {id} is used by {quality_profiles} quality profile(s)"),
         vec![RefusalFact::new(
             refusal::QUALITY_PROFILE_COUNT_FACT,
@@ -1024,7 +1027,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::unauthorized_reason(
-            refusal::EXPERT_NOT_PERMITTED,
+            refusal::TranscodeProfileReason::ExpertNotPermitted.code(),
             "Writing Expert ffmpeg arguments takes the system settings permission.",
         ))
     }
@@ -1162,7 +1165,7 @@ impl AppUseCase {
             Some((transcode_profile_id, Some(original))) => Some((transcode_profile_id, original)),
             Some((_, None)) => {
                 return Err(AppError::validation_refused(
-                    refusal::ORIGINAL_NOT_CHOSEN,
+                    refusal::TranscodeProfileReason::OriginalNotChosen.code(),
                     "choose whether the original is kept or deleted once a transcode of it is placed",
                 ));
             }
@@ -1183,7 +1186,7 @@ impl AppUseCase {
         .map(|profile| profile.id.clone())
         .ok_or_else(|| {
             AppError::not_found_reason(
-                refusal::QUALITY_PROFILE_NOT_FOUND,
+                refusal::TranscodeProfileReason::QualityProfileNotFound.code(),
                 format!("quality profile {quality_profile_id}"),
             )
         })?;
@@ -1202,7 +1205,7 @@ impl AppUseCase {
                 .any(|profile| profile.id == quality_profile_id)
         {
             return Err(AppError::validation_refused(
-                refusal::QUALITY_PROFILE_NOT_SAVED,
+                refusal::TranscodeProfileReason::QualityProfileNotSaved.code(),
                 format!(
                     "quality profile {quality_profile_id} is a built-in default that has not been saved yet; save it before choosing a transcode profile for it"
                 ),

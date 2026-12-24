@@ -11,7 +11,9 @@
 //! ids, error text, release names) ever reaches a label.
 
 use metrics::{Unit, counter, describe_counter};
-use scryer_domain::{DomainEvent, DomainEventPayload, MediaFacet, TitleContextSnapshot};
+use scryer_domain::{
+    DomainEvent, DomainEventPayload, LibraryScanStatus, MediaFacet, TitleContextSnapshot,
+};
 
 use crate::acquisition::release_search::ReleaseAutoDecisionCode;
 use crate::jobs::definitions::JobKey;
@@ -323,18 +325,16 @@ fn job_key_label(job_key: &str) -> &'static str {
     JobKey::parse(job_key).map_or(OTHER, JobKey::as_str)
 }
 
-/// Library-scan `status` is a `String` on the wire but is always produced from
-/// `LibraryScanStatus::as_str`. Pinning it to that allowlist keeps the label
-/// bounded no matter what an older persisted event carries.
-fn library_scan_status_label(status: &str) -> &'static str {
+/// A stored status that cannot be read counts as any other outcome.
+fn library_scan_status_label(status: &LibraryScanStatus) -> &'static str {
     match status {
-        "discovering" => "discovering",
-        "running" => "running",
-        "completed" => "completed",
-        "canceled" => "canceled",
-        "warning" => "warning",
-        "failed" => "failed",
-        _ => OTHER,
+        LibraryScanStatus::Discovering
+        | LibraryScanStatus::Running
+        | LibraryScanStatus::Completed
+        | LibraryScanStatus::Canceled
+        | LibraryScanStatus::Warning
+        | LibraryScanStatus::Failed => status.as_str(),
+        LibraryScanStatus::Unknown => OTHER,
     }
 }
 
@@ -576,7 +576,7 @@ mod tests {
     ) -> LibraryScanCompletedEventData {
         LibraryScanCompletedEventData {
             session_id: "session-1".to_string(),
-            status: status.to_string(),
+            status: scryer_domain::LibraryScanStatus::from_stored(status),
             found_titles: 10,
             title_match_completed: 10,
             title_match_total_known: true,
@@ -591,6 +591,7 @@ mod tests {
 
     fn queue_item() -> DownloadQueueItem {
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -959,7 +960,7 @@ mod tests {
             event(DomainEventPayload::LibraryScanCanceled(
                 LibraryScanCanceledEventData {
                     session_id: "session-1".to_string(),
-                    status: "canceled".to_string(),
+                    status: scryer_domain::LibraryScanStatus::Canceled,
                     found_titles: 1,
                     title_match_completed: 1,
                     title_match_total_known: true,
@@ -1335,7 +1336,7 @@ mod tests {
             DomainEventPayload::LibraryScanStarted(LibraryScanStartedEventData {
                 session_id: "session-1".to_string(),
                 library_id: None,
-                mode: "full".to_string(),
+                mode: scryer_domain::LibraryScanMode::Full,
             }),
             DomainEventPayload::LibraryScanTitleDiscovered(LibraryScanTitleDiscoveredEventData {
                 session_id: "session-1".to_string(),
@@ -1365,7 +1366,7 @@ mod tests {
             }),
             DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
                 session_id: "session-1".to_string(),
-                status: "running".to_string(),
+                status: scryer_domain::LibraryScanStatus::Running,
                 found_titles: 1,
                 title_match_completed: 1,
                 title_match_total_known: true,
@@ -1378,7 +1379,7 @@ mod tests {
             DomainEventPayload::LibraryScanCompleted(library_scan_completed("completed", None)),
             DomainEventPayload::LibraryScanCanceled(LibraryScanCanceledEventData {
                 session_id: "session-1".to_string(),
-                status: "canceled".to_string(),
+                status: scryer_domain::LibraryScanStatus::Canceled,
                 found_titles: 1,
                 title_match_completed: 1,
                 title_match_total_known: true,

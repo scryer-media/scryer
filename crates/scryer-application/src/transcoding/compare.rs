@@ -26,9 +26,11 @@ use scryer_transcode_link::api::Target;
 use tracing::{debug, info, warn};
 
 use crate::disk::{Disk, Remove};
+use crate::reason_codes::StoredReason;
 use crate::transcode_profiles::arguments_test::{TestMachine, refusal, unavailable_refusal};
 use crate::transcode_profiles::{TranscodeLevel, TranscodeProfile, TranscodeProfileDraft};
 use crate::transcoding::jobs::executor_ref;
+use crate::transcoding::jobs::refusal::PassEndCode;
 use crate::transcoding::jobs::{
     TranscodePassEnd, TranscodePassOutcome, TranscodeRunAnswer, TranscodeSource,
     inside_transcode_scratch, pass_spec, plan,
@@ -140,9 +142,8 @@ pub struct TranscodeComparison {
     pub encoded_seconds: f64,
     pub source_bytes: Option<u64>,
     pub encode_bytes: Option<u64>,
-    /// Why a comparison failed: a code of [`refusal`], the worker's guard
-    /// code for a refused pass, or its pass end code.
-    pub reason: Option<String>,
+    /// Why a comparison failed.
+    pub reason: Option<ComparisonReason>,
     /// What the worker said of a failure, for people.
     pub error_output: Option<String>,
 }
@@ -162,7 +163,7 @@ struct Comparison {
     encoded_us: u64,
     state: ComparisonState,
     halves: HashMap<CompareHalf, HalfFile>,
-    reason: Option<String>,
+    reason: Option<ComparisonReason>,
     error_output: Option<String>,
     /// The worker held while the comparison runs.
     slot: Option<TrialSlot>,
@@ -198,11 +199,34 @@ pub struct Comparisons {
     inner: Mutex<Inner>,
 }
 
+/// Why a comparison failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ComparisonReason {
+    /// A condition of the area.
+    Test(refusal::ArgumentsTestReason),
+    /// How its pass ended on the worker.
+    PassEnd(StoredReason<PassEndCode>),
+    /// The guard of the command builder that refused its pass, as the worker
+    /// named it.
+    Guard(Box<str>),
+}
+
+impl ComparisonReason {
+    /// The stable code clients read.
+    pub fn code(&self) -> &str {
+        match self {
+            Self::Test(reason) => reason.code(),
+            Self::PassEnd(end) => end.code(),
+            Self::Guard(code) => code,
+        }
+    }
+}
+
 /// How a comparison ended, as it is recorded.
 enum Ending {
     Ready,
     Failed {
-        reason: String,
+        reason: ComparisonReason,
         error_output: Option<String>,
     },
 }
@@ -339,15 +363,18 @@ fn ending_of(end: &TranscodePassEnd, both_halves: bool) -> Ending {
     match end.outcome {
         TranscodePassOutcome::Done if both_halves => Ending::Ready,
         TranscodePassOutcome::Done => Ending::Failed {
-            reason: refusal::NO_ANSWER.to_string(),
+            reason: ComparisonReason::Test(refusal::ArgumentsTestReason::NoAnswer),
             error_output: None,
         },
         TranscodePassOutcome::Refused => Ending::Failed {
-            reason: end.guard.clone().unwrap_or_else(|| end.code.clone()),
+            reason: end.guard.as_deref().map_or_else(
+                || ComparisonReason::PassEnd(end.code.into()),
+                |guard| ComparisonReason::Guard(guard.into()),
+            ),
             error_output: detail(),
         },
         TranscodePassOutcome::NotHeld | TranscodePassOutcome::Cancelled => Ending::Failed {
-            reason: refusal::CONNECTION_LOST.to_string(),
+            reason: ComparisonReason::Test(refusal::ArgumentsTestReason::ConnectionLost),
             error_output: None,
         },
         TranscodePassOutcome::MappedReadFailed
@@ -357,7 +384,7 @@ fn ending_of(end: &TranscodePassEnd, both_halves: bool) -> Ending {
         | TranscodePassOutcome::TitleJoinFailed(_)
         | TranscodePassOutcome::AudioPhase
         | TranscodePassOutcome::Failed => Ending::Failed {
-            reason: end.code.clone(),
+            reason: ComparisonReason::PassEnd(end.code.into()),
             error_output: detail(),
         },
     }
@@ -502,7 +529,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::transcoding::jobs::refusal::MEDIA_FILE_NOT_FOUND,
+                    crate::transcoding::jobs::refusal::JobReason::MediaFileNotFound.code(),
                     format!("media file {}", request.media_file_id),
                 )
             })?;
@@ -546,7 +573,7 @@ impl AppUseCase {
         let codec = video.and_then(|stream| stream.codec.as_ref());
         let Some(source_codec) = compare_codec(codec) else {
             return Err(AppError::validation_refused_with_facts(
-                refusal::SOURCE_NOT_PLAYABLE,
+                refusal::ArgumentsTestReason::SourceNotPlayable.code(),
                 "The source video's codec is not one a comparison shows.",
                 vec![RefusalFact::new(
                     refusal::CODEC_FACT,
@@ -560,7 +587,7 @@ impl AppUseCase {
             .filter(|profile| matches!(*profile, 5 | 7))
         {
             return Err(AppError::validation_refused_with_facts(
-                refusal::SOURCE_DOLBY_VISION,
+                refusal::ArgumentsTestReason::SourceDolbyVision.code(),
                 "A comparison does not show Dolby Vision of this profile.",
                 vec![RefusalFact::new(refusal::PROFILE_FACT, profile.to_string())],
             ));
@@ -594,7 +621,7 @@ impl AppUseCase {
             .unwrap_or_default();
         let Some(encoder) = plan::choose_encoder(&planned, check_in, Some(depths.as_ref())) else {
             return Err(AppError::validation_refused(
-                refusal::MACHINE_CANNOT_ENCODE,
+                refusal::ArgumentsTestReason::MachineCannotEncode.code(),
                 "The machine has no encoder that runs the profile's video.",
             ));
         };
@@ -770,9 +797,14 @@ impl AppUseCase {
 
     /// A comparison ended on its worker without a pass end: the worker
     /// refused it, its source changed, or the worker no longer holds it.
-    pub fn comparison_ended_early(&self, worker_id: &str, id: &str, reason: &str) {
+    pub fn comparison_ended_early(
+        &self,
+        worker_id: &str,
+        id: &str,
+        reason: refusal::ArgumentsTestReason,
+    ) {
         let ending = Ending::Failed {
-            reason: reason.to_string(),
+            reason: ComparisonReason::Test(reason),
             error_output: None,
         };
         if self
@@ -783,7 +815,7 @@ impl AppUseCase {
             info!(
                 worker_id,
                 comparison = id,
-                reason,
+                reason = reason.code(),
                 "a comparison ended early"
             );
             self.expire_comparison_later(id);
@@ -816,7 +848,7 @@ impl AppUseCase {
         let compares = &self.transcode_queue().compares;
         let worker = compares.worker_of(id);
         let ending = Ending::Failed {
-            reason: refusal::NO_ANSWER.to_string(),
+            reason: ComparisonReason::Test(refusal::ArgumentsTestReason::NoAnswer),
             error_output: None,
         };
         if compares.end(None, id, ending) {
@@ -900,7 +932,7 @@ impl AppUseCase {
 
 fn out_of_range(duration_us: Option<u64>) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::START_OUT_OF_RANGE,
+        refusal::ArgumentsTestReason::StartOutOfRange.code(),
         "The start is not inside the source.",
         vec![RefusalFact::new(
             refusal::DURATION_FACT,
@@ -911,7 +943,7 @@ fn out_of_range(duration_us: Option<u64>) -> AppError {
 
 fn no_video_encode() -> AppError {
     AppError::validation_refused(
-        refusal::NO_VIDEO_ENCODE,
+        refusal::ArgumentsTestReason::NoVideoEncode.code(),
         "The profile does not encode the video, so there is nothing to compare.",
     )
 }

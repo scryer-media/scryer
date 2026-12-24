@@ -3070,6 +3070,7 @@ fn tracked_movie_download(
         client_id: completed.client_id.clone(),
         client_type: completed.client_type.clone(),
         client_item: scryer_domain::DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -3121,7 +3122,7 @@ fn tracked_movie_download(
         status: scryer_domain::TrackedDownloadStatus::Ok,
         status_messages: vec![],
         title_id: Some(title_id.to_string()),
-        facet: Some("movie".to_string()),
+        facet: scryer_application::RecordedFacet::Known(scryer_domain::MediaFacet::Movie),
         source_title: None,
         indexer: None,
         job_protocol: scryer_application::tracked_downloads::DownloadJobProtocol::Unknown,

@@ -283,7 +283,7 @@ fn download_history_item_from_terminal_row(
         value.map(|value| value.timestamp().to_string())
     };
 
-    Some(DownloadQueueItem { client_job_protocol: None, downloaded_bytes: None,
+    Some(DownloadQueueItem { post_processing_stage: None, client_job_protocol: None, downloaded_bytes: None,
         supports_pause: true,
         supports_resume: true,
         id,

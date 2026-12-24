@@ -82,6 +82,30 @@ pub struct InvalidProviderProfile {
     pub detail: String,
 }
 
+/// How a facet's titles are searched for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FacetSearch {
+    /// With the movie function.
+    Movie,
+    /// With the TV function, by season and episode.
+    Tv,
+    /// With the TV function, by the number across the whole title.
+    Anime,
+}
+
+impl FacetSearch {
+    /// How the facets the plugin contract names are searched for. Only the
+    /// exact name counts.
+    pub(crate) fn of_contract_name(facet: &str) -> Option<Self> {
+        match facet {
+            "movie" => Some(Self::Movie),
+            "series" => Some(Self::Tv),
+            "anime" => Some(Self::Anime),
+            _ => None,
+        }
+    }
+}
+
 /// The host capabilities one engine operation runs against.
 ///
 /// Implemented once by the plugin adapter over the component imports and once
@@ -129,6 +153,15 @@ pub trait NabContext {
 
     /// Replace one state value if it still holds `expected`, atomically.
     fn state_cas(&self, key: &str, expected: Option<&[u8]>, replacement: Option<&[u8]>) -> bool;
+
+    /// How the titles of `facet`, as a search request names it, are searched
+    /// for, or `None` for a name the host does not know. Only the exact name
+    /// counts. Scryer answers from its own description of the facet; the
+    /// default, which a plugin runs with, knows the names of the contract it
+    /// was built against.
+    fn facet_search(&self, facet: &str) -> Option<FacetSearch> {
+        FacetSearch::of_contract_name(facet)
+    }
 
     /// Emit one diagnostic.
     fn log(&self, level: LogLevel, message: &str);

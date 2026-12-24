@@ -8532,6 +8532,50 @@ mod seed_goal_tests {
         );
     }
 
+    /// The facet is stored as written, so one this version does not know is
+    /// read back as unreadable with its text kept.
+    #[tokio::test]
+    async fn a_submission_facet_is_stored_and_read_back_as_written() {
+        use scryer_application::RecordedFacet;
+        use scryer_domain::MediaFacet;
+
+        let store = store().await;
+        for (index, (text, recorded)) in [
+            ("movie", RecordedFacet::Known(MediaFacet::Movie)),
+            ("series", RecordedFacet::Known(MediaFacet::Series)),
+            ("anime", RecordedFacet::Known(MediaFacet::Anime)),
+            (
+                "audiobook",
+                RecordedFacet::Unreadable("audiobook".to_string()),
+            ),
+            ("", RecordedFacet::Missing),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let download_id = DownloadId::new();
+            let item_id = format!("facet-job-{index}");
+            store
+                .record_submission_with_identity(
+                    DownloadSubmission {
+                        facet: text.to_string(),
+                        ..submission(download_id, &item_id, "facet-title")
+                    },
+                    submission_identity(download_id),
+                    None,
+                )
+                .await
+                .expect("the grab should persist");
+            let read = store
+                .list_for_client_item_ids(&[item_id])
+                .await
+                .expect("submissions should list by item id");
+            assert_eq!(read.len(), 1);
+            assert_eq!(read[0].facet, text);
+            assert_eq!(read[0].recorded_facet(), recorded);
+        }
+    }
+
     #[tokio::test]
     async fn submissions_by_client_item_id_match_the_title_reads_past_a_bind_chunk() {
         let store = store().await;

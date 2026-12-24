@@ -210,7 +210,11 @@ export const SettingsPostProcessingSection = React.memo(
                             <TableCell data-label={t("settings.pp.facets")}>
                               <FacetTags
                                 values={script.appliedFacets}
-                                emptyLabel={t("uiAttr.All")}
+                                emptyLabel={
+                                  script.facetsUnreadable
+                                    ? "—"
+                                    : t("uiAttr.All")
+                                }
                               />
                             </TableCell>
                             <TableCell
