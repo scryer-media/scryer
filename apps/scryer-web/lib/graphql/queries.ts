@@ -7695,6 +7695,21 @@ export const tvNetworkChoiceQuery = `query TvNetworkChoice {
   }
 }`;
 
+/** Posters of what is popular now, for TV setup's wall and cards. */
+export const tvSetupPostersQuery = `query TvSetupPosters {
+  discoveryHomeCards(input: { includePersonalized: false, limitPerSection: 20 }) {
+    publicSections {
+      items {
+        targetKey
+        targetKind
+        contentType
+        posterUrl
+        isAdult
+      }
+    }
+  }
+}`;
+
 /** The folders a TV lists under Storage: where, whose, and how full. */
 export const tvStorageQuery = `query TvStorage {
   storageRoots {

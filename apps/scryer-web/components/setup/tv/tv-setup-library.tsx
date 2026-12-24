@@ -20,6 +20,7 @@ import { FACET_REGISTRY } from "@/lib/facets/registry";
 import { publicAssetUrl } from "@/lib/runtime-config";
 import type { Facet } from "@/lib/types/titles";
 import { formatBytes } from "@/lib/utils/activity-utils";
+import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import {
   SETUP_MEDIA_PATH_FIELDS,
   type SetupMediaPathField,
@@ -38,6 +39,7 @@ import {
   type StorageLocation,
   type TvQualityChoice,
 } from "@/lib/utils/tv-setup";
+import { SETUP_FAN_SIZE, SETUP_WALL_SIZE } from "@/lib/utils/tv-setup-posters";
 
 import {
   Bullet,
@@ -50,6 +52,7 @@ import {
   TvRow,
   useLanding,
 } from "./tv-kit";
+import { useTvSetupPosters } from "./use-tv-setup-posters";
 
 const art = (name: string) => publicAssetUrl(`/tv-setup/${name}.webp`);
 
@@ -120,6 +123,28 @@ const WALL = [
   "vesper-street",
 ];
 
+/**
+ * One poster in setup's art: a real one when discovery gave it, and the drawn
+ * one in its place until it loads, or if it never does.
+ */
+function SetupPoster({
+  real,
+  drawn,
+  style,
+}: {
+  real: string | undefined;
+  drawn: string;
+  style?: React.CSSProperties;
+}) {
+  const [failed, setFailed] = React.useState<string | null>(null);
+  const src = real ? selectPosterVariantUrl(real, "w250") : null;
+  return src && failed !== src ? (
+    <img src={src} alt="" style={style} onError={() => setFailed(src)} />
+  ) : (
+    <img src={art(drawn)} alt="" style={style} />
+  );
+}
+
 // ── Welcome ─────────────────────────────────────────────────────────────
 
 export function WelcomeScreen({
@@ -131,6 +156,10 @@ export function WelcomeScreen({
 }) {
   const t = useTranslate();
   useLanding("welcome");
+  const posters = useTvSetupPosters();
+  // A wall of some real posters and some drawn ones would look like neither.
+  const wall =
+    posters && posters.wall.length >= SETUP_WALL_SIZE ? posters.wall : null;
   const plan = [
     "tvSetup.planCollect",
     "tvSetup.planStorage",
@@ -142,10 +171,10 @@ export function WelcomeScreen({
     <>
       <div className="tvs-wall" aria-hidden="true">
         {WALL.map((name, index) => (
-          <img
+          <SetupPoster
             key={name}
-            src={art(name)}
-            alt=""
+            real={wall?.[index]}
+            drawn={name}
             style={{ marginTop: (index % 5) * 46 }}
           />
         ))}
@@ -209,6 +238,7 @@ export function CollectScreen({
 }) {
   const t = useTranslate();
   useLanding(disabledFacets == null ? "collect-loading" : "collect");
+  const posters = useTvSetupPosters();
   const chosen = SETUP_FACETS.filter(
     (entry) => !disabledFacets?.includes(entry.facet),
   );
@@ -240,9 +270,20 @@ export function CollectScreen({
                   onClick={() => onToggle(entry.facet)}
                 >
                   <span className="tvs-fan" aria-hidden="true">
-                    {FACET_ART[entry.field].map((name) => (
-                      <img key={name} src={art(name)} alt="" />
-                    ))}
+                    {FACET_ART[entry.field].map((name, slot) => {
+                      const real = posters?.byField[entry.field];
+                      return (
+                        <SetupPoster
+                          key={name}
+                          real={
+                            real && real.length >= SETUP_FAN_SIZE
+                              ? real[slot]
+                              : undefined
+                          }
+                          drawn={name}
+                        />
+                      );
+                    })}
                   </span>
                   <span className="tvs-facet-foot">
                     <span className="tvs-grow">
