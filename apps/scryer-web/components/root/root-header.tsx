@@ -89,6 +89,9 @@ import {
 import { MobileSearchOverlay } from "@/components/root/mobile-search-overlay";
 import { NotificationCenterButton } from "@/components/root/notification-center-button";
 import { sectionLabelForFacet, viewFromFacet } from "@/lib/facets/helpers";
+import { discoveryTargetKeys } from "@/lib/utils/discovery-target-keys";
+import { metadataResultExternalIds } from "@/lib/utils/metadata-result-external-ids";
+import { useOpenDiscoveryTitle } from "@/lib/hooks/use-open-discovery-title";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { useSearchContext } from "@/lib/context/search-context";
 import { cn } from "@/lib/utils";
@@ -578,6 +581,12 @@ export const RootHeader = React.memo(function RootHeader({
     },
     [globalSearchInputRef, requestMetadataSearchResult, resetGlobalSearch],
   );
+
+  const openDiscoveryTitle = useOpenDiscoveryTitle();
+  const closeSearchForTitle = React.useCallback(() => {
+    resetGlobalSearch();
+    globalSearchInputRef.current?.blur();
+  }, [globalSearchInputRef, resetGlobalSearch]);
 
   const handleRouteCommandSelect = React.useCallback(
     (item: RouteCommandItem) => {
@@ -1361,12 +1370,28 @@ export const RootHeader = React.memo(function RootHeader({
             : opensRequestDialog
               ? "request"
               : "add";
+        const targetKeys = isInCatalog
+          ? []
+          : discoveryTargetKeys(
+              facet,
+              metadataResultExternalIds(result, facet),
+            );
         return (
           <SearchMetadataPosterButton
             id={globalSearchMetadataResultId(facet, result)}
             key={`${facet}-${result.smgId ?? result.tvdbId ?? result.name}`}
             onClick={handleMetadataAction}
             onKeyDown={handleSearchResultKeyDown}
+            onOpenDetails={
+              targetKeys.length > 0
+                ? () =>
+                    void openDiscoveryTitle(
+                      facet,
+                      targetKeys,
+                      closeSearchForTitle,
+                    )
+                : undefined
+            }
             disabled={disabled}
             actionKind={actionKind}
             actionTitle={actionTitle}
@@ -1384,6 +1409,8 @@ export const RootHeader = React.memo(function RootHeader({
       });
     },
     [
+      closeSearchForTitle,
+      openDiscoveryTitle,
       handleOpenAddDialog,
       handleOpenRequestDialog,
       handleSearchResultKeyDown,

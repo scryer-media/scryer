@@ -3,11 +3,13 @@ use std::collections::HashMap;
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use scryer_application::{
     AppError, AppUseCase, ImageProxyKind, ImageProxyOwnerType, MovieTitleRef, SeriesTitleRef,
-    facet_definition_by_id,
+    TitleTrailerKind, TitleTrailerSite, TitleWatchAccess, facet_definition_by_id,
 };
-use scryer_domain::MediaServerPlaybackEntityKind;
+use scryer_domain::{MediaServerPlaybackEntityKind, User};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
-use scryer_interface_media::mappers::{from_calendar_episode, parse_iso_date};
+use scryer_interface_media::mappers::{
+    from_calendar_episode, from_metadata_credits, parse_iso_date,
+};
 use scryer_interface_media::types::*;
 
 #[derive(Default)]
@@ -309,10 +311,24 @@ impl MetadataQueries {
             imdb_id: input.imdb_id.filter(|value| !value.trim().is_empty()),
         };
         let language = input.language.unwrap_or_else(|| "eng".to_string());
+        let selection = ctx.look_ahead();
+        let wants_credits = selection.field("credits").exists();
+        let wants_trailers = selection.field("trailers").exists();
+        let wants_watch_providers = selection.field("watchProviders").exists();
         let movie = app
             .get_metadata_movie_by_ref(&actor, &movie_ref, &language)
             .await
             .map_err(to_gql_error)?;
+        let trailers =
+            title_trailers_payload(&app, &actor, wants_trailers, movie.smg_id, &language).await?;
+        let watch_providers = title_watch_providers_payload(
+            &app,
+            &actor,
+            wants_watch_providers,
+            movie.smg_id,
+            &language,
+        )
+        .await?;
         let tvdb_id = movie.tvdb_id.map_or_default(|id| id.to_string());
         let owner_id = movie
             .smg_id
@@ -335,7 +351,20 @@ impl MetadataQueries {
             ImageProxyOwnerType::MetadataMovie,
             owner_id.as_deref(),
         );
+        let credits = if wants_credits {
+            from_metadata_credits(
+                &app,
+                ImageProxyOwnerType::MetadataMovie,
+                owner_id.as_deref(),
+                movie.credits,
+            )
+        } else {
+            Vec::new()
+        };
         Ok(MetadataMoviePayload {
+            credits,
+            trailers,
+            watch_providers,
             background_url,
             external_ratings: external_ratings_payload(movie.ratings.external_ratings),
             genres_and_themes: canonical_tag_names(movie.canonical_tags),
@@ -402,10 +431,24 @@ impl MetadataQueries {
         };
         let include_episodes = input.include_episodes.unwrap_or(true);
         let language = input.language.unwrap_or_else(|| "eng".to_string());
+        let selection = ctx.look_ahead();
+        let wants_credits = selection.field("credits").exists();
+        let wants_trailers = selection.field("trailers").exists();
+        let wants_watch_providers = selection.field("watchProviders").exists();
         let series = app
             .get_metadata_series_by_ref(&actor, &series_ref, &language, include_episodes)
             .await
             .map_err(to_gql_error)?;
+        let trailers =
+            title_trailers_payload(&app, &actor, wants_trailers, series.smg_id, &language).await?;
+        let watch_providers = title_watch_providers_payload(
+            &app,
+            &actor,
+            wants_watch_providers,
+            series.smg_id,
+            &language,
+        )
+        .await?;
         let series_tvdb_id = (series.tvdb_id > 0).then_some(series.tvdb_id);
         let series_owner_id = series
             .smg_id
@@ -466,7 +509,20 @@ impl MetadataQueries {
             ImageProxyOwnerType::MetadataSeries,
             Some(&series_owner_id),
         );
+        let credits = if wants_credits {
+            from_metadata_credits(
+                &app,
+                ImageProxyOwnerType::MetadataSeries,
+                Some(&series_owner_id),
+                series.credits,
+            )
+        } else {
+            Vec::new()
+        };
         Ok(MetadataSeriesPayload {
+            credits,
+            trailers,
+            watch_providers,
             background_url,
             external_ratings: external_ratings_payload(series.ratings.external_ratings),
             genres_and_themes: canonical_tag_names(series.canonical_tags),
@@ -688,6 +744,75 @@ fn metadata_anime_movie_external_ids(
         })
     })
     .collect()
+}
+
+/// Where a title can be watched, read from the gateway only when the
+/// operation selects it. A title with no gateway id has nothing to ask for.
+async fn title_watch_providers_payload(
+    app: &AppUseCase,
+    actor: &User,
+    wanted: bool,
+    smg_title_id: Option<i64>,
+    language: &str,
+) -> GqlResult<Vec<TitleWatchProviderPayload>> {
+    let Some(smg_title_id) = smg_title_id.filter(|_| wanted) else {
+        return Ok(Vec::new());
+    };
+    let providers = app
+        .get_metadata_title_watch_providers(actor, smg_title_id, language)
+        .await
+        .map_err(to_gql_error)?;
+    Ok(providers
+        .into_iter()
+        .map(|provider| TitleWatchProviderPayload {
+            provider_id: provider.provider_id,
+            name: provider.name,
+            access: match provider.access {
+                TitleWatchAccess::Stream => TitleWatchAccessValue::Stream,
+                TitleWatchAccess::Rent => TitleWatchAccessValue::Rent,
+                TitleWatchAccess::Buy => TitleWatchAccessValue::Buy,
+            },
+        })
+        .collect())
+}
+
+/// The trailers of a title outside or inside the library, read from the
+/// gateway only when the operation selects them. A title with no gateway id
+/// has none to ask for.
+async fn title_trailers_payload(
+    app: &AppUseCase,
+    actor: &User,
+    wanted: bool,
+    smg_title_id: Option<i64>,
+    language: &str,
+) -> GqlResult<Vec<TitleTrailerPayload>> {
+    let Some(smg_title_id) = smg_title_id.filter(|_| wanted) else {
+        return Ok(Vec::new());
+    };
+    let trailers = app
+        .get_metadata_title_trailers(actor, smg_title_id, language)
+        .await
+        .map_err(to_gql_error)?;
+    Ok(trailers
+        .into_iter()
+        .map(|trailer| TitleTrailerPayload {
+            site: match trailer.site {
+                TitleTrailerSite::Youtube => TitleTrailerSiteValue::Youtube,
+                TitleTrailerSite::Vimeo => TitleTrailerSiteValue::Vimeo,
+                TitleTrailerSite::Dailymotion => TitleTrailerSiteValue::Dailymotion,
+                TitleTrailerSite::Other => TitleTrailerSiteValue::Other,
+            },
+            key: trailer.key,
+            url: trailer.url,
+            language: trailer.language,
+            name: trailer.name,
+            kind: trailer.kind.map(|kind| match kind {
+                TitleTrailerKind::Trailer => TitleTrailerKindValue::Trailer,
+                TitleTrailerKind::Teaser => TitleTrailerKindValue::Teaser,
+            }),
+            official: trailer.official,
+        })
+        .collect())
 }
 
 #[cfg(test)]

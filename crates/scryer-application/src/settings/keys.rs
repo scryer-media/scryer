@@ -56,8 +56,8 @@ pub const USE_SEASON_FOLDERS_KEY: &str = "rename.use_season_folders";
 pub const DEFAULT_MONITOR_TYPE_KEY: &str = "catalog.default_monitor_type";
 /// Per-library tag labels every new title in the library is given.
 pub const DEFAULT_TITLE_TAGS_KEY: &str = "catalog.default_title_tags";
-// Discovery region seam. Read like metadata_language; a future
-// preferences UI only has to write this key (defaults to "US" -> unchanged).
+// Country discovery is read for, set by an administrator for the whole
+// instance. Read it through `discovery_country`, which holds the default.
 pub const DISCOVERY_REGION_KEY: &str = "discovery.region";
 // Instance-wide opt in for surfaces that are still being finished. Absent row
 // means disabled, so existing installs keep the unfinished surfaces hidden.
@@ -76,10 +76,10 @@ pub const HIDDEN_SUBSYSTEMS_DEFAULT_JSON: &str = r#"["transcoding","post_process
 // gateway. Stored in the positive sense; absent row means enabled, so existing
 // installs keep personalized discovery working with no data change.
 pub const DISCOVERY_PERSONALIZED_ENABLED_KEY: &str = "discovery.personalized_enabled";
-// Rail-quality rollback levers. All six are unseeded and read like
-// `discovery.region`: an absent row means the default below, so an install that
-// never touches them gets the new behaviour, and an operator who hits a bad
-// interaction can turn one rule off without a downgrade.
+// Rail-quality rollback levers. All six are unseeded: an absent row means the
+// default below, so an install that never touches them gets the new behaviour,
+// and an operator who hits a bad interaction can turn one rule off without a
+// downgrade.
 //
 // Excludes mediums the library owns none of, and caps a rail's share of a
 // medium at twice the library's. Absent row means enabled.

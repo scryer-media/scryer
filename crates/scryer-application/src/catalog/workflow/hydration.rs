@@ -2521,6 +2521,7 @@ impl AppUseCase {
                 limit: TITLE_MORE_LIKE_THIS_HYDRATION_LIMIT as i32,
                 language: language.clone(),
                 include_unresolved: true,
+                relation: None,
             };
             self.services
                 .library

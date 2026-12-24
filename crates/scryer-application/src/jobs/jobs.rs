@@ -2642,7 +2642,7 @@ impl AppUseCase {
         }
 
         let result = match self
-            .run_discovery_sync_job_with_lease(trigger_source, &lease_owner_id)
+            .run_discovery_sync_job_for_current_country(trigger_source, &lease_owner_id)
             .await
         {
             Err(AppError::DiscoveryPresentationSuperseded { run_id }) => {
@@ -2708,9 +2708,50 @@ impl AppUseCase {
         ))
     }
 
+    /// Runs one evaluation for the discovery country as it is now. When an
+    /// administrator changes the country while it runs, what it published
+    /// belongs to the previous country, so another evaluation is asked for at
+    /// once; it finds that generation out of date and rebuilds it.
+    async fn run_discovery_sync_job_for_current_country(
+        &self,
+        trigger_source: JobTriggerSource,
+        lease_owner_id: &str,
+    ) -> AppResult<JobExecutionOutcome> {
+        let country = self.discovery_country().await?;
+        let outcome = self
+            .run_discovery_sync_job_with_lease(trigger_source, country, lease_owner_id)
+            .await?;
+        if self.discovery_country().await? != country {
+            self.advertise_job_next_run_at(JobKey::DiscoverySync, self.runtime.environment.now())
+                .await;
+        }
+        Ok(outcome)
+    }
+
+    /// Whether a stored generation was built for a country other than
+    /// `country`. A generation whose run is gone cannot be told apart and is
+    /// left to its normal schedule.
+    async fn discovery_generation_is_for_another_country(
+        &self,
+        run_id: Option<&str>,
+        country: crate::DiscoveryCountry,
+    ) -> AppResult<bool> {
+        let Some(run_id) = run_id else {
+            return Ok(false);
+        };
+        Ok(self
+            .services
+            .library
+            .discovery
+            .get_discovery_sync_run(run_id)
+            .await?
+            .is_some_and(|run| run.region != country.as_str()))
+    }
+
     async fn run_discovery_sync_job_with_lease(
         &self,
         trigger_source: JobTriggerSource,
+        country: crate::DiscoveryCountry,
         lease_owner_id: &str,
     ) -> AppResult<JobExecutionOutcome> {
         let now = self.runtime.environment.now();
@@ -2721,7 +2762,7 @@ impl AppUseCase {
         // (region and language only) keeps refreshing.
         let personalized_discovery_enabled = self.personalized_discovery_enabled().await?;
         let defaults = DiscoveryContextDefaults {
-            region: self.discovery_region().await,
+            region: country.as_str().to_string(),
             language: self.metadata_language().await,
             ..DiscoveryContextDefaults::default()
         };
@@ -2787,6 +2828,32 @@ impl AppUseCase {
         {
             state.next_public_feed_eligible_at = Some(next_public);
             state.updated_at = now;
+        }
+
+        // A generation built for another country is due now, whatever its
+        // schedule says. While a retry is waiting, that retry time stands.
+        if state.backoff_until.is_none_or(|until| now >= until) {
+            if self
+                .discovery_generation_is_for_another_country(
+                    state.last_public_feed_generation_id.as_deref(),
+                    country,
+                )
+                .await?
+                && discovery_prefer_earlier_gate(&mut state.next_public_feed_eligible_at, now)
+            {
+                state.updated_at = now;
+            }
+            if personalized_discovery_enabled
+                && self
+                    .discovery_generation_is_for_another_country(
+                        state.last_success_generation_id.as_deref(),
+                        country,
+                    )
+                    .await?
+                && discovery_prefer_earlier_gate(&mut state.next_context_snapshot_eligible_at, now)
+            {
+                state.updated_at = now;
+            }
         }
 
         let ack_recovery = self

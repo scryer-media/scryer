@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   Info,
+  PanelRightOpen,
   Plus,
   Search,
   SearchX,
@@ -37,6 +38,7 @@ import {
 } from "@/components/ui/select";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { TitleCard } from "@/components/title-card";
+import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
 import type { Facet } from "@/lib/types/titles";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -524,6 +526,8 @@ type SearchMetadataPosterButtonProps = {
   name: string;
   onClick: () => void;
   onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>;
+  /** Opens the title's details; omitted when nothing can be looked up. */
+  onOpenDetails?: () => void;
   posterUrl?: string | null;
   resultAttribute: SearchResultDataAttribute;
   smgId?: string | number | null;
@@ -542,6 +546,7 @@ export function SearchMetadataPosterButton({
   name,
   onClick,
   onKeyDown,
+  onOpenDetails,
   posterUrl,
   resultAttribute,
   smgId,
@@ -549,6 +554,7 @@ export function SearchMetadataPosterButton({
   year,
   yearLabel,
 }: SearchMetadataPosterButtonProps) {
+  const t = useTranslate();
   const identityAttributes = searchResultIdentityAttributes({
     actionKind,
     facet,
@@ -575,6 +581,19 @@ export function SearchMetadataPosterButton({
         compact
         onAdd={onClick}
         onRequest={onClick}
+        menuControl={
+          onOpenDetails ? (
+            <IconButton
+              label={`${t("title.menuOpen")}: ${name}`}
+              tooltip={t("title.menuOpen")}
+              data-global-search-result-open="true"
+              onClick={onOpenDetails}
+              className="h-7 w-7 bg-[var(--scry-bg)] no-hover:h-9 no-hover:w-9"
+            >
+              <PanelRightOpen className="h-4 w-4" />
+            </IconButton>
+          ) : undefined
+        }
         interactiveProps={{
           id,
           onKeyDown,

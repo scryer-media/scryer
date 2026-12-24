@@ -1003,8 +1003,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"opticalStartCheck"));
     // The transcode queue at a glance adds `transcodeSummary`: 292->293.
     assert!(query_field_names.contains(&"transcodeSummary"));
+    // The other films of a discovery title's collection add
+    // `discoveryCollectionMembers`: 294->295.
+    assert!(query_field_names.contains(&"discoveryCollectionMembers"));
     assert_eq!(
-        query_field_count, 294,
+        query_field_count, 295,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2318,9 +2321,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalTitleChapterPayload, OpticalTitlePiecesInput, OpticalPieceOrigin,
     // OpticalChapterCut and OpticalSplitStatus: 1529.
     // A typed reason for a turned-off rule adds RuleDisabledReasonValue: 1531.
+    // A title's trailers and where it can be watched add TitleTrailerPayload,
+    // TitleTrailerSiteValue, TitleTrailerKindValue, TitleWatchProviderPayload
+    // and TitleWatchAccessValue, and a discovery title's collection adds
+    // DiscoveryCollectionMembersInput: 1537.
     assert_eq!(
         public_types.len(),
-        1531,
+        1537,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2539,7 +2546,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalChapterRangePayload and OpticalTitleChapterPayload: 787->789.
     assert!(public_type_names.contains(&"OpticalChapterRangePayload"));
     assert!(public_type_names.contains(&"OpticalTitleChapterPayload"));
-    assert_eq!(kind_count("OBJECT"), 789);
+    // TitleTrailerPayload and TitleWatchProviderPayload: 789->791.
+    assert!(public_type_names.contains(&"TitleTrailerPayload"));
+    assert!(public_type_names.contains(&"TitleWatchProviderPayload"));
+    assert_eq!(kind_count("OBJECT"), 791);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2599,7 +2609,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalImportAnswersInput: 338->339.
     // OpticalTitlePiecesInput: 339->340.
     assert!(public_type_names.contains(&"OpticalTitlePiecesInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 340);
+    // DiscoveryCollectionMembersInput: 340->341.
+    assert!(public_type_names.contains(&"DiscoveryCollectionMembersInput"));
+    assert_eq!(kind_count("INPUT_OBJECT"), 341);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2742,7 +2754,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A typed reason for a turned-off rule adds RuleDisabledReasonValue:
     // 389->390.
     assert!(public_type_names.contains(&"RuleDisabledReasonValue"));
-    assert_eq!(kind_count("ENUM"), 390);
+    // TitleTrailerSiteValue, TitleTrailerKindValue and TitleWatchAccessValue:
+    // 390->393.
+    assert_eq!(kind_count("ENUM"), 393);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

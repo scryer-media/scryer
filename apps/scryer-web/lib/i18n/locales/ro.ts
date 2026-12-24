@@ -236,6 +236,8 @@ const ro: LocaleDictionary = {
     "Scryer folosește deja această setare de rețea, așa că nu este necesară o repornire.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer nu se poate reporni singur aici. Reporniți-l în modul în care l-ați pornit.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Alege o țară după codul ei din două litere.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Catalogul profilurilor de întârziere nu este valid.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -5456,7 +5458,8 @@ const ro: LocaleDictionary = {
   "discovery.topReason.directRelation": "Legat de bibliotecă",
   "discovery.topReason.audienceOverlap": "Fanii urmăresc și",
   "discovery.topReason.sameCollection": "Aceeași colecție",
-  "discovery.topReason.sharedCollectionOrCreators": "Aceiași creatori sau colecție",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Aceiași creatori sau colecție",
   "discovery.topReason.similarTaste": "Potrivit gusturilor",
   "discovery.topReason.sharedGenresAndTags": "Genuri și etichete similare",
   "discovery.topReason.similarStory": "Poveste similară",
@@ -6825,6 +6828,15 @@ const ro: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Activează funcțiile experimentale",
   "settings.experimentalFeaturesHelp":
     "Funcțiile experimentale se pot schimba oricând, fără notificare. Facem tot posibilul să păstrăm compatibilitatea cu modificările anterioare, dar nu o putem garanta.",
+  "settings.discoveryCountryLabel": "Țara pentru descoperire",
+  "settings.discoveryCountryHelp":
+    "Țara folosită pentru listele de descoperire și pentru locurile unde poate fi vizionat un titlu. Schimbarea ei reîmprospătează descoperirea.",
+  "settings.discoveryCountrySearch": "Caută țări...",
+  "settings.discoveryCountryNoMatch": "Nu s-a găsit nicio țară",
+  "settings.discoveryCountryLoadFailed":
+    "Țara pentru descoperire nu a putut fi încărcată. Reîncarcă pagina pentru a încerca din nou.",
+  "settings.discoveryCountrySaveFailed":
+    "Țara pentru descoperire nu a fost salvată.",
   "settings.personalizedDiscoveryLabel": "Descoperire personalizată",
   "settings.personalizedDiscoveryHelp":
     "Trimite un rezumat al bibliotecii dvs. la gateway-ul de metadate, astfel încât Descoperirea să poată recomanda titluri pe baza a ceea ce dețineți. Datele de vizionare NU sunt trimise la gateway: ceea ce vizionați dvs. și utilizatorii rămâne pe serverul dvs. Opriți-o pentru a limita Descoperirea la fluxurile publice.",
@@ -6918,6 +6930,24 @@ const ro: LocaleDictionary = {
   "discovery.section.hideRequested": "Ascunde solicitate",
   "discovery.section.empty": "Niciun titlu nu corespunde acestor filtre.",
   "discovery.section.loadMore": "Încarcă mai multe",
+  "discovery.panel.inLibrary": "În biblioteca ta",
+  "discovery.panel.watchTrailer": "Vezi trailerul",
+  "discovery.panel.becauseOf": "Sugerat datorită: {{titles}}",
+  "discovery.panel.partOfCollection": "Parte din {{collection}}",
+  "discovery.panel.detailFailed":
+    "Nu s-au putut încărca mai multe informații despre acest titlu.",
+  "discovery.panel.seasonCount": "Sezoane: {{count}}",
+  "discovery.panel.titleUnavailable":
+    "Descoperirea nu are încă detalii despre acest titlu.",
+  "discovery.panel.collectionFilms": "Mai multe din {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "Celelalte filme nu au putut fi încărcate.",
+  "discovery.panel.whereToWatch": "Unde poți viziona",
+  "discovery.panel.watchStream": "Streaming",
+  "discovery.panel.watchRent": "Închiriere",
+  "discovery.panel.watchBuy": "Cumpărare",
+  "discovery.panel.watchAttribution":
+    "Date despre disponibilitate furnizate de JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Preferința pentru grilă nu a putut fi salvată.",
   "discovery.rail.becauseYouLike.action": "Pentru că vă place acțiunea",
@@ -7190,7 +7220,8 @@ const ro: LocaleDictionary = {
   "label.copy": "Copiază",
   "label.copied": "Copiat",
   "pwa.offline": "Sunteți offline. Unele funcții pot fi indisponibile.",
-  "pwa.updateAvailable": "O nouă versiune Scryer este gata. Reîncărcați pagina pentru a o folosi.",
+  "pwa.updateAvailable":
+    "O nouă versiune Scryer este gata. Reîncărcați pagina pentru a o folosi.",
   "pwa.reload": "Reîncarcă",
   "pwa.installApp": "Instalează Scryer",
   "pwa.iosInstallHint":
@@ -9289,28 +9320,18 @@ const ro: LocaleDictionary = {
     "Nume de ediții, separate prin virgulă, de exemplu Director's Cut, Extended. Lăsați „Afișează când” gol pentru a afișa la orice ediție. Ascunderea are prioritate.",
   "settings.overlays.genreValuesHelp":
     "Nume de genuri așa cum le afișează Scryer, separate prin virgulă, de exemplu Science Fiction, Comedy. Lăsați „Afișează când” gol pentru a afișa la orice gen. Ascunderea are prioritate.",
-  "settings.overlays.badgeKindContentRating":
-    "Clasificare de vârstă",
-  "settings.overlays.badgeKindNetwork":
-    "Rețea",
-  "settings.overlays.badgeKindStudio":
-    "Studio",
+  "settings.overlays.badgeKindContentRating": "Clasificare de vârstă",
+  "settings.overlays.badgeKindNetwork": "Rețea",
+  "settings.overlays.badgeKindStudio": "Studio",
   "settings.overlays.badgeKindStreamingOriginal":
     "Producție originală de streaming",
-  "settings.overlays.badgeKindAspectRatio":
-    "Raport de aspect",
-  "settings.overlays.badgeKindFrameRate":
-    "Rată de cadre",
-  "settings.overlays.badgeKindBitDepth":
-    "Adâncime de biți",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Limba originală",
-  "settings.overlays.conditionFieldCountry":
-    "Țară",
-  "settings.overlays.conditionFieldUserTag":
-    "Etichetă",
-  "settings.overlays.conditionFieldList":
-    "Listă",
+  "settings.overlays.badgeKindAspectRatio": "Raport de aspect",
+  "settings.overlays.badgeKindFrameRate": "Rată de cadre",
+  "settings.overlays.badgeKindBitDepth": "Adâncime de biți",
+  "settings.overlays.conditionFieldOriginalLanguage": "Limba originală",
+  "settings.overlays.conditionFieldCountry": "Țară",
+  "settings.overlays.conditionFieldUserTag": "Etichetă",
+  "settings.overlays.conditionFieldList": "Listă",
   "settings.overlays.namesValuesHelp":
     "Nume așa cum le afișează Scryer, separate prin virgulă, de exemplu HBO, A24. Lăsați „Afișează când” gol pentru a afișa la orice valoare. Ascunderea are prioritate.",
   "settings.overlays.codeValuesHelp":
@@ -16389,10 +16410,8 @@ const ro: LocaleDictionary = {
     "ffmpeg-ul Scryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie Scryer, așa că nu este folosit. {{kept}} rămâne în uz.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg-ul Scryer nu a putut fi instalat. Jurnalul serverului conține detaliile.",
-  "transcoding.managedWorker.heading":
-    "Worker de transcodare",
-  "transcoding.managedWorker.install":
-    "Instalează workerul {{version}}",
+  "transcoding.managedWorker.heading": "Worker de transcodare",
+  "transcoding.managedWorker.install": "Instalează workerul {{version}}",
   "transcoding.managedWorker.installStarted":
     "Workerul de transcodare se instalează în fundal.",
   "transcoding.managedWorker.updateStarted":
@@ -17440,7 +17459,8 @@ const ro: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Alege o pistă audio care are o limbă.",
   "settings.sub.cleanDownloaded": "Curăță subtitrările descărcate și încărcate",
-  "settings.sub.cleanDownloadedHelp": "Trece o subtitrare SRT descărcată sau încărcată prin regulile unui plugin de curățare instalat pentru limba ei înainte de salvare. Subtitrările care sunt deja pe disc nu se modifică.",
+  "settings.sub.cleanDownloadedHelp":
+    "Trece o subtitrare SRT descărcată sau încărcată prin regulile unui plugin de curățare instalat pentru limba ei înainte de salvare. Subtitrările care sunt deja pe disc nu se modifică.",
   "subtitle.generated": "Generată",
   "subtitle.generate.title": "Creează subtitrări din subtitrări imagine",
   "subtitle.generate.hint":
@@ -17656,20 +17676,29 @@ const ro: LocaleDictionary = {
     "Leagă un cont al furnizorului în profilul tău înainte de a confirma cu el.",
   "settings.sub.ocrTitle": "OCR pentru subtitrări imagine",
   "settings.sub.ocrEnabled": "Creează subtitrări text din subtitrări imagine",
-  "settings.sub.ocrEnabledHelp": "Când un fișier are o subtitrare PGS sau VobSub într-o limbă dorită, un plugin OCR instalat o citește și salvează textul lângă videoclip în loc să caute la furnizori. Fișierele noi și îmbunătățite sunt citite imediat; fișierele aflate deja în bibliotecă așteaptă rularea de noapte.",
+  "settings.sub.ocrEnabledHelp":
+    "Când un fișier are o subtitrare PGS sau VobSub într-o limbă dorită, un plugin OCR instalat o citește și salvează textul lângă videoclip în loc să caute la furnizori. Fișierele noi și îmbunătățite sunt citite imediat; fișierele aflate deja în bibliotecă așteaptă rularea de noapte.",
   "settings.sub.ocrLanguages": "Limbi pe care le poate citi: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "Pluginul instalat citește fiecare limbă pentru care are un model.",
+  "settings.sub.ocrLanguagesAny":
+    "Pluginul instalat citește fiecare limbă pentru care are un model.",
   "settings.sub.ocrBacklogTime": "Ora de început noaptea",
   "settings.sub.ocrBacklogHours": "Durata rulării în ore",
-  "settings.sub.ocrBacklogHelp": "Fișierele aflate deja în bibliotecă sunt citite pe rând, de la ora de început până la sfârșitul duratei rulării. Restul așteaptă noaptea următoare.",
-  "settings.sub.ocrModelNote": "Primul fișier dintr-o limbă descarcă modelul pentru acea limbă, ceea ce poate dura câteva minute.",
+  "settings.sub.ocrBacklogHelp":
+    "Fișierele aflate deja în bibliotecă sunt citite pe rând, de la ora de început până la sfârșitul duratei rulării. Restul așteaptă noaptea următoare.",
+  "settings.sub.ocrModelNote":
+    "Primul fișier dintr-o limbă descarcă modelul pentru acea limbă, ceea ce poate dura câteva minute.",
   "settings.sub.ocrPluginRequiredTitle": "Este necesar pluginul OCR",
-  "settings.sub.ocrPluginRequiredDescription": "Instalați {{plugin}} pentru a crea subtitrări text din subtitrări imagine.",
-  "settings.sub.ocrPluginUnavailable": "Pluginul OCR nu este disponibil în catalogul de pluginuri.",
-  "settings.sub.ocrPluginDisabled": "Pluginul OCR este instalat, dar dezactivat. Activați-l în Pluginuri pentru a crea subtitrări text din subtitrări imagine.",
-  "settings.sub.ocrPluginBlocked": "Pluginul OCR nu poate fi instalat: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Instalați {{plugin}} pentru a crea subtitrări text din subtitrări imagine.",
+  "settings.sub.ocrPluginUnavailable":
+    "Pluginul OCR nu este disponibil în catalogul de pluginuri.",
+  "settings.sub.ocrPluginDisabled":
+    "Pluginul OCR este instalat, dar dezactivat. Activați-l în Pluginuri pentru a crea subtitrări text din subtitrări imagine.",
+  "settings.sub.ocrPluginBlocked":
+    "Pluginul OCR nu poate fi instalat: {{reason}}",
   "subtitle.tools.cleanup": "Corectează erorile OCR",
-  "subtitle.tools.cleanupHelp": "Trece această subtitrare prin regulile unui plugin de curățare instalat pentru limba ei și afișează o previzualizare a rezultatului. Butonul Aplică îl păstrează.",
+  "subtitle.tools.cleanupHelp":
+    "Trece această subtitrare prin regulile unui plugin de curățare instalat pentru limba ei și afișează o previzualizare a rezultatului. Butonul Aplică îl păstrează.",
   "subtitle.tools.cleanupChanges": "Linii modificate: {{count}}",
   "subtitleMissing.ocrImmediate": "Așteaptă OCR",
   "subtitleMissing.ocrBacklog": "OCR de noapte",
@@ -17678,21 +17707,35 @@ const ro: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Toate stările OCR",
   "subtitleMissing.ocrNone": "Fără OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "OCR pentru subtitrări imagine",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Creează subtitrări text din pistele de subtitrări imagine ale fișierelor care așteaptă OCR, pe rând, până la sfârșitul duratei rulării.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Zilnic, la ora de început OCR, pe durata rulării OCR",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Creează subtitrări text din pistele de subtitrări imagine ale fișierelor care așteaptă OCR, pe rând, până la sfârșitul duratei rulării.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Zilnic, la ora de început OCR, pe durata rulării OCR",
   "activity.jobs.services.subtitleOcrSchedule": "OCR pentru subtitrări imagine",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Oprit la sfârșitul duratei rulării; restul așteaptă rularea următoare",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Unele fișiere au eșuat; pentru ele se caută în schimb la furnizori",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR pentru subtitrări imagine este dezactivat în setările subtitrărilor.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Nu a fost recunoscut niciun text în această subtitrare imagine.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Subtitrarea recunoscută depășește dimensiunea permisă.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Citirea acestei subtitrări imagine a durat prea mult și a fost oprită.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "Pluginul OCR nu a putut crea subtitrări din această subtitrare imagine.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Niciun plugin de curățare instalat nu are reguli pentru limba acestei subtitrări.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Pot fi curățate doar subtitrările SRT.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "Pluginul de curățare nu a putut curăța această subtitrare.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Ora de început OCR trebuie să fie o oră din zi în formatul HH:MM.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Durata rulării OCR trebuie să fie între 1 și 24 de ore.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Oprit la sfârșitul duratei rulării; restul așteaptă rularea următoare",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Unele fișiere au eșuat; pentru ele se caută în schimb la furnizori",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "OCR pentru subtitrări imagine este dezactivat în setările subtitrărilor.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Nu a fost recunoscut niciun text în această subtitrare imagine.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Subtitrarea recunoscută depășește dimensiunea permisă.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Citirea acestei subtitrări imagine a durat prea mult și a fost oprită.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "Pluginul OCR nu a putut crea subtitrări din această subtitrare imagine.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Niciun plugin de curățare instalat nu are reguli pentru limba acestei subtitrări.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Pot fi curățate doar subtitrările SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Pluginul de curățare nu a putut curăța această subtitrare.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "Ora de început OCR trebuie să fie o oră din zi în formatul HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "Durata rulării OCR trebuie să fie între 1 și 24 de ore.",
   "label.scrollDownIn": "{{label}}: derulează în jos",
   "title.metadataInactive": "Metadate inactive",
   "title.table.ratingScryer": "Evaluare Scryer",
@@ -17700,9 +17743,12 @@ const ro: LocaleDictionary = {
   "rulePacks.changesAdded": "Adăugate ({{count}})",
   "rulePacks.changesChanged": "Modificate ({{count}})",
   "rulePacks.changesRemoved": "Eliminate ({{count}})",
-  "rulePacks.reviewChanges": "Verifică modificările din {{name}} înainte de a le aplica.",
-  "rulePacks.removeConfirm": "Elimini {{name}} și regulile urmărite? Copiile personalizate rămân.",
-  "manualImport.archivePluginRequired": "Acest import este blocat deoarece descărcarea conține arhive. Instalează, actualizează sau activează pluginul de extragere a arhivelor, apoi importă din nou.",
+  "rulePacks.reviewChanges":
+    "Verifică modificările din {{name}} înainte de a le aplica.",
+  "rulePacks.removeConfirm":
+    "Elimini {{name}} și regulile urmărite? Copiile personalizate rămân.",
+  "manualImport.archivePluginRequired":
+    "Acest import este blocat deoarece descărcarea conține arhive. Instalează, actualizează sau activează pluginul de extragere a arhivelor, apoi importă din nou.",
   "pending.status.waiting": "În așteptare",
   "pending.status.standby": "În rezervă",
   "pending.status.processing": "Se procesează",
@@ -18288,10 +18334,8 @@ const ro: LocaleDictionary = {
   "optical.attempt.lastFailure": "Ultima eroare: {{reason}}",
   "optical.read.hashesUnverified":
     "Sumele de control ale discului nu au putut fi verificate la această citire, deci fișierele au fost citite fără această verificare.",
-  "optical.disc.removable":
-    "Discul poate fi scos.",
-  "optical.disc.ejected":
-    "Discul a fost ejectat și poate fi scos.",
+  "optical.disc.removable": "Discul poate fi scos.",
+  "optical.disc.ejected": "Discul a fost ejectat și poate fi scos.",
   "optical.disc.ejectFailed":
     "Discul nu a fost ejectat: {{reason}} Poate fi scos manual.",
   "optical.mapping.intro":

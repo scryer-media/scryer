@@ -233,6 +233,8 @@ const nb: LocaleDictionary = {
     "Scryer bruker allerede denne nettverksinnstillingen, så ingen omstart er nødvendig.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer kan ikke starte seg selv på nytt her. Start den på nytt på samme måte som du startet den.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Velg et land med koden på to bokstaver.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Forsinkelsesprofilkatalogen er ugyldig.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -5386,7 +5388,8 @@ const nb: LocaleDictionary = {
   "discovery.topReason.directRelation": "Relatert til biblioteket",
   "discovery.topReason.audienceOverlap": "Fans ser også",
   "discovery.topReason.sameCollection": "Samme samling",
-  "discovery.topReason.sharedCollectionOrCreators": "Samme skapere eller samling",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Samme skapere eller samling",
   "discovery.topReason.similarTaste": "Passer smaken",
   "discovery.topReason.sharedGenresAndTags": "Lignende sjangre og tagger",
   "discovery.topReason.similarStory": "Lignende historie",
@@ -6688,6 +6691,14 @@ const nb: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Aktiver eksperimentelle funksjoner",
   "settings.experimentalFeaturesHelp":
     "Eksperimentelle funksjoner kan endres når som helst uten varsel. Vi gjør vårt beste for å bevare kompatibilitet med tidligere endringer, men kan ikke garantere det.",
+  "settings.discoveryCountryLabel": "Land for Utforsk",
+  "settings.discoveryCountryHelp":
+    "Landet som brukes for Utforsk-lister og for hvor en tittel kan ses. Utforsk oppdateres når det endres.",
+  "settings.discoveryCountrySearch": "Søk etter land...",
+  "settings.discoveryCountryNoMatch": "Ingen land funnet",
+  "settings.discoveryCountryLoadFailed":
+    "Landet for Utforsk kunne ikke lastes inn. Last inn siden på nytt for å prøve igjen.",
+  "settings.discoveryCountrySaveFailed": "Landet for Utforsk ble ikke lagret.",
   "settings.personalizedDiscoveryLabel": "Personlig tilpasset Utforsk",
   "settings.personalizedDiscoveryHelp":
     "Sender et sammendrag av biblioteket ditt til metadata-gatewayen, slik at Utforsk kan anbefale titler ut fra det du eier. Visningsdata sendes IKKE til gatewayen: Det du og brukerne dine ser på, blir på serveren din. Slå av for å begrense Utforsk til offentlige feeder.",
@@ -6778,6 +6789,22 @@ const nb: LocaleDictionary = {
   "discovery.section.hideRequested": "Skjul forespurte",
   "discovery.section.empty": "Ingen titler samsvarer med disse filtrene.",
   "discovery.section.loadMore": "Last inn flere",
+  "discovery.panel.inLibrary": "I biblioteket ditt",
+  "discovery.panel.watchTrailer": "Se trailer",
+  "discovery.panel.becauseOf": "Foreslått på grunn av {{titles}}",
+  "discovery.panel.partOfCollection": "Del av {{collection}}",
+  "discovery.panel.detailFailed": "Kunne ikke laste inn mer om denne tittelen.",
+  "discovery.panel.seasonCount": "{{count}} sesonger",
+  "discovery.panel.titleUnavailable":
+    "Utforsk har ingen detaljer om denne tittelen ennå.",
+  "discovery.panel.collectionFilms": "Mer fra {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "De andre filmene kunne ikke lastes inn.",
+  "discovery.panel.whereToWatch": "Hvor du kan se",
+  "discovery.panel.watchStream": "Strømming",
+  "discovery.panel.watchRent": "Leie",
+  "discovery.panel.watchBuy": "Kjøp",
+  "discovery.panel.watchAttribution": "Tilgjengelighetsdata fra JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Kunne ikke lagre rutenettinnstillingen.",
   "discovery.rail.becauseYouLike.action": "Fordi du liker action",
@@ -7033,7 +7060,8 @@ const nb: LocaleDictionary = {
   "label.copy": "Kopier",
   "label.copied": "Kopiert",
   "pwa.offline": "Du er frakoblet. Noen funksjoner kan være utilgjengelige.",
-  "pwa.updateAvailable": "En ny versjon av Scryer er klar. Last inn siden på nytt for å bruke den.",
+  "pwa.updateAvailable":
+    "En ny versjon av Scryer er klar. Last inn siden på nytt for å bruke den.",
   "pwa.reload": "Last inn på nytt",
   "pwa.installApp": "Installer Scryer",
   "pwa.iosInstallHint":
@@ -9128,28 +9156,18 @@ const nb: LocaleDictionary = {
     "Utgavenavn, atskilt med komma, for eksempel Director's Cut, Extended. La Vis når stå tom for å vise for alle utgaver. Skjul vinner.",
   "settings.overlays.genreValuesHelp":
     "Sjangernavn slik Scryer viser dem, atskilt med komma, for eksempel Science Fiction, Comedy. La Vis når stå tom for å vise for alle sjangre. Skjul vinner.",
-  "settings.overlays.badgeKindContentRating":
-    "Aldersgrense",
-  "settings.overlays.badgeKindNetwork":
-    "Kanal",
-  "settings.overlays.badgeKindStudio":
-    "Studio",
+  "settings.overlays.badgeKindContentRating": "Aldersgrense",
+  "settings.overlays.badgeKindNetwork": "Kanal",
+  "settings.overlays.badgeKindStudio": "Studio",
   "settings.overlays.badgeKindStreamingOriginal":
     "Strømmetjenestens egenproduksjon",
-  "settings.overlays.badgeKindAspectRatio":
-    "Bildeformat",
-  "settings.overlays.badgeKindFrameRate":
-    "Bildefrekvens",
-  "settings.overlays.badgeKindBitDepth":
-    "Bitdybde",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Originalspråk",
-  "settings.overlays.conditionFieldCountry":
-    "Land",
-  "settings.overlays.conditionFieldUserTag":
-    "Tagg",
-  "settings.overlays.conditionFieldList":
-    "Liste",
+  "settings.overlays.badgeKindAspectRatio": "Bildeformat",
+  "settings.overlays.badgeKindFrameRate": "Bildefrekvens",
+  "settings.overlays.badgeKindBitDepth": "Bitdybde",
+  "settings.overlays.conditionFieldOriginalLanguage": "Originalspråk",
+  "settings.overlays.conditionFieldCountry": "Land",
+  "settings.overlays.conditionFieldUserTag": "Tagg",
+  "settings.overlays.conditionFieldList": "Liste",
   "settings.overlays.namesValuesHelp":
     "Navn slik Scryer viser dem, atskilt med komma, for eksempel HBO, A24. La Vis når stå tom for å vise for alle verdier. Skjul vinner.",
   "settings.overlays.codeValuesHelp":
@@ -16096,10 +16114,8 @@ const nb: LocaleDictionary = {
     "Scryers ffmpeg {{version}} ble lastet ned, men oppgir en eldre versjon enn Scryer trenger, så den blir ikke brukt. {{kept}} brukes fortsatt.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunne ikke installeres. Serverloggen har detaljene.",
-  "transcoding.managedWorker.heading":
-    "Transkodingsworker",
-  "transcoding.managedWorker.install":
-    "Installer worker {{version}}",
+  "transcoding.managedWorker.heading": "Transkodingsworker",
+  "transcoding.managedWorker.install": "Installer worker {{version}}",
   "transcoding.managedWorker.installStarted":
     "Transkodingsworkeren installeres i bakgrunnen.",
   "transcoding.managedWorker.updateStarted":
@@ -17129,7 +17145,8 @@ const nb: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Velg et lydspor som har et språk.",
   "settings.sub.cleanDownloaded": "Rens nedlastede og opplastede undertekster",
-  "settings.sub.cleanDownloadedHelp": "Kjører en nedlastet eller opplastet SRT-undertekst gjennom reglene til et installert rensetillegg for språket før den lagres. Undertekster som allerede ligger på disken, endres ikke.",
+  "settings.sub.cleanDownloadedHelp":
+    "Kjører en nedlastet eller opplastet SRT-undertekst gjennom reglene til et installert rensetillegg for språket før den lagres. Undertekster som allerede ligger på disken, endres ikke.",
   "subtitle.generated": "Generert",
   "subtitle.generate.title": "Lag undertekster fra bildeundertekster",
   "subtitle.generate.hint":
@@ -17340,20 +17357,29 @@ const nb: LocaleDictionary = {
     "Koble til en leverandørkonto i profilen din før du bekrefter med den.",
   "settings.sub.ocrTitle": "OCR av bildeundertekster",
   "settings.sub.ocrEnabled": "Lag tekstundertekster fra bildeundertekster",
-  "settings.sub.ocrEnabledHelp": "Når en fil har en PGS- eller VobSub-undertekst på et ønsket språk, leser et installert OCR-tillegg den og lagrer teksten ved siden av videoen i stedet for å søke hos leverandørene. Nye og oppgraderte filer leses med en gang; filer som allerede er i biblioteket, venter på den nattlige kjøringen.",
+  "settings.sub.ocrEnabledHelp":
+    "Når en fil har en PGS- eller VobSub-undertekst på et ønsket språk, leser et installert OCR-tillegg den og lagrer teksten ved siden av videoen i stedet for å søke hos leverandørene. Nye og oppgraderte filer leses med en gang; filer som allerede er i biblioteket, venter på den nattlige kjøringen.",
   "settings.sub.ocrLanguages": "Språk det kan lese: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "Det installerte tillegget leser alle språk det har en modell for.",
+  "settings.sub.ocrLanguagesAny":
+    "Det installerte tillegget leser alle språk det har en modell for.",
   "settings.sub.ocrBacklogTime": "Starttid om natten",
   "settings.sub.ocrBacklogHours": "Kjørelengde i timer",
-  "settings.sub.ocrBacklogHelp": "Filer som allerede er i biblioteket, leses én om gangen fra starttiden til kjørelengden er over. Resten venter til neste natt.",
-  "settings.sub.ocrModelNote": "Den første filen på et språk laster ned modellen for det språket, noe som kan ta noen minutter.",
+  "settings.sub.ocrBacklogHelp":
+    "Filer som allerede er i biblioteket, leses én om gangen fra starttiden til kjørelengden er over. Resten venter til neste natt.",
+  "settings.sub.ocrModelNote":
+    "Den første filen på et språk laster ned modellen for det språket, noe som kan ta noen minutter.",
   "settings.sub.ocrPluginRequiredTitle": "OCR-tillegg kreves",
-  "settings.sub.ocrPluginRequiredDescription": "Installer {{plugin}} for å lage tekstundertekster fra bildeundertekster.",
-  "settings.sub.ocrPluginUnavailable": "OCR-tillegget er ikke tilgjengelig i tilleggskatalogen.",
-  "settings.sub.ocrPluginDisabled": "OCR-tillegget er installert, men deaktivert. Aktiver det under Programtillegg for å lage tekstundertekster fra bildeundertekster.",
-  "settings.sub.ocrPluginBlocked": "OCR-tillegget kan ikke installeres: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Installer {{plugin}} for å lage tekstundertekster fra bildeundertekster.",
+  "settings.sub.ocrPluginUnavailable":
+    "OCR-tillegget er ikke tilgjengelig i tilleggskatalogen.",
+  "settings.sub.ocrPluginDisabled":
+    "OCR-tillegget er installert, men deaktivert. Aktiver det under Programtillegg for å lage tekstundertekster fra bildeundertekster.",
+  "settings.sub.ocrPluginBlocked":
+    "OCR-tillegget kan ikke installeres: {{reason}}",
   "subtitle.tools.cleanup": "Rett OCR-feil",
-  "subtitle.tools.cleanupHelp": "Kjører denne underteksten gjennom reglene til et installert rensetillegg for språket og viser en forhåndsvisning av resultatet. Bruk-knappen beholder det.",
+  "subtitle.tools.cleanupHelp":
+    "Kjører denne underteksten gjennom reglene til et installert rensetillegg for språket og viser en forhåndsvisning av resultatet. Bruk-knappen beholder det.",
   "subtitle.tools.cleanupChanges": "Endrede linjer: {{count}}",
   "subtitleMissing.ocrImmediate": "Venter på OCR",
   "subtitleMissing.ocrBacklog": "Nattlig OCR",
@@ -17362,21 +17388,35 @@ const nb: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Alle OCR-statuser",
   "subtitleMissing.ocrNone": "Ingen OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "OCR av bildeundertekster",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Lager tekstundertekster fra bildeundertekstsporene i filer som venter på OCR, én om gangen, til kjørelengden er over.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Daglig på OCR-starttiden, i OCR-kjørelengden",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Lager tekstundertekster fra bildeundertekstsporene i filer som venter på OCR, én om gangen, til kjørelengden er over.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Daglig på OCR-starttiden, i OCR-kjørelengden",
   "activity.jobs.services.subtitleOcrSchedule": "OCR av bildeundertekster",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Stoppet da kjørelengden var over; resten venter på neste kjøring",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Noen filer mislyktes; det søkes i stedet hos leverandørene etter dem",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR av bildeundertekster er slått av i undertekstinnstillingene.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Ingen tekst ble gjenkjent i denne bildeunderteksten.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Den gjenkjente underteksten er større enn tillatt størrelse.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Lesingen av denne bildeunderteksten tok for lang tid og ble stoppet.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR-tillegget kunne ikke lage undertekster fra denne bildeunderteksten.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Ingen installerte rensetillegg har regler for språket til denne underteksten.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Bare SRT-undertekster kan renses.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "Rensetillegget kunne ikke rense denne underteksten.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR-starttiden må være et klokkeslett i formatet HH:MM.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR-kjørelengden må være fra 1 til 24 timer.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Stoppet da kjørelengden var over; resten venter på neste kjøring",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Noen filer mislyktes; det søkes i stedet hos leverandørene etter dem",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "OCR av bildeundertekster er slått av i undertekstinnstillingene.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Ingen tekst ble gjenkjent i denne bildeunderteksten.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Den gjenkjente underteksten er større enn tillatt størrelse.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Lesingen av denne bildeunderteksten tok for lang tid og ble stoppet.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "OCR-tillegget kunne ikke lage undertekster fra denne bildeunderteksten.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Ingen installerte rensetillegg har regler for språket til denne underteksten.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Bare SRT-undertekster kan renses.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Rensetillegget kunne ikke rense denne underteksten.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "OCR-starttiden må være et klokkeslett i formatet HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "OCR-kjørelengden må være fra 1 til 24 timer.",
   "label.scrollDownIn": "{{label}}: rull ned",
   "title.metadataInactive": "Metadata inaktive",
   "title.table.ratingScryer": "Scryer-vurdering",
@@ -17384,9 +17424,12 @@ const nb: LocaleDictionary = {
   "rulePacks.changesAdded": "Lagt til ({{count}})",
   "rulePacks.changesChanged": "Endret ({{count}})",
   "rulePacks.changesRemoved": "Fjernet ({{count}})",
-  "rulePacks.reviewChanges": "Se gjennom endringene i {{name}} før du tar dem i bruk.",
-  "rulePacks.removeConfirm": "Fjerne {{name}} og de sporede reglene? Egendefinerte kopier beholdes.",
-  "manualImport.archivePluginRequired": "Importen er blokkert fordi nedlastingen inneholder arkivfiler. Installer, oppdater eller aktiver programtillegget for arkivutpakking, og importer på nytt.",
+  "rulePacks.reviewChanges":
+    "Se gjennom endringene i {{name}} før du tar dem i bruk.",
+  "rulePacks.removeConfirm":
+    "Fjerne {{name}} og de sporede reglene? Egendefinerte kopier beholdes.",
+  "manualImport.archivePluginRequired":
+    "Importen er blokkert fordi nedlastingen inneholder arkivfiler. Installer, oppdater eller aktiver programtillegget for arkivutpakking, og importer på nytt.",
   "pending.status.waiting": "Venter",
   "pending.status.standby": "I reserve",
   "pending.status.processing": "Behandles",
@@ -17956,10 +17999,8 @@ const nb: LocaleDictionary = {
   "optical.attempt.lastFailure": "Siste feil: {{reason}}",
   "optical.read.hashesUnverified":
     "Platens kontrollsummer kunne ikke kontrolleres ved denne lesingen, så filene ble lest uten den kontrollen.",
-  "optical.disc.removable":
-    "Platen kan tas ut.",
-  "optical.disc.ejected":
-    "Platen ble løst ut og kan tas ut.",
+  "optical.disc.removable": "Platen kan tas ut.",
+  "optical.disc.ejected": "Platen ble løst ut og kan tas ut.",
   "optical.disc.ejectFailed":
     "Platen ble ikke løst ut: {{reason}} Den kan tas ut for hånd.",
   "optical.mapping.intro":

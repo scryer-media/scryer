@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Plus, Send, Sparkles } from "lucide-react";
+import { Plus, Send, Sparkles, type LucideIcon } from "lucide-react";
 
 import { HorizontalRail } from "@/components/common/horizontal-scroll-fade";
 import {
@@ -24,12 +24,20 @@ export type TitleMoreLikeThisStripActions = {
   canAddItem?: (item: CatalogDiscoveryItem) => boolean;
   canRequestItem?: (item: CatalogDiscoveryItem) => boolean;
   onOpenResolved?: (item: CatalogDiscoveryItem) => void;
+  /**
+   * Opens any card's details, owned or not. When given, clicking a card opens
+   * it and its add or request action keeps its own button.
+   */
+  onOpenItem?: (item: CatalogDiscoveryItem) => void;
   onAction?: (item: CatalogDiscoveryItem) => void;
 };
 
 type Props = TitleMoreLikeThisStripActions & {
   items: CatalogDiscoveryItem[];
   fallbackYearLabel: string;
+  /** The strip's heading; "More like this" when omitted. */
+  title?: string;
+  icon?: LucideIcon;
 };
 
 /** The menu is a card's; the space around the cards keeps the browser's. */
@@ -38,9 +46,12 @@ const STRIP_MENU_ITEMS = { items: "[data-more-like-this-id]" };
 export function TitleMoreLikeThisStrip({
   items,
   fallbackYearLabel,
+  title,
+  icon = Sparkles,
   canAddItem,
   canRequestItem,
   onOpenResolved,
+  onOpenItem,
   onAction,
 }: Props) {
   const t = useTranslate();
@@ -59,8 +70,9 @@ export function TitleMoreLikeThisStrip({
       addable,
       requestable,
       onAct: addable || requestable ? () => onAction?.(item) : undefined,
-      onOpen:
-        item.resolvedTitleId && onOpenResolved
+      onOpen: onOpenItem
+        ? () => onOpenItem(item)
+        : item.resolvedTitleId && onOpenResolved
           ? () => onOpenResolved(item)
           : undefined,
     };
@@ -78,7 +90,8 @@ export function TitleMoreLikeThisStrip({
         icon: addable ? Plus : Send,
         onSelect: onAct,
       });
-    } else if (onOpen) {
+    }
+    if (onOpen && (!onAct || onOpenItem)) {
       entries.push({
         kind: "action",
         id: "open",
@@ -111,8 +124,8 @@ export function TitleMoreLikeThisStrip({
   return (
     <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
       <TitleWorkspaceSectionHeader
-        icon={Sparkles}
-        title={t("title.contextMoreLikeThis")}
+        icon={icon}
+        title={title ?? t("title.contextMoreLikeThis")}
       />
       {itemMenu.element}
       <div {...menuGesture}>
@@ -140,6 +153,7 @@ export function TitleMoreLikeThisStrip({
                   onAdd={addable ? onAct : undefined}
                   onRequest={requestable ? onAct : undefined}
                   onOpen={onOpen}
+                  openOnClick={onOpenItem !== undefined}
                   menuControl={
                     onAct ? (
                       <ItemMenuButton

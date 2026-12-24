@@ -2,7 +2,8 @@ import * as React from "react";
 import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import type { CSSProperties } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { useClient } from "urql";
 import {
   ArrowLeft,
   Building2,
@@ -53,7 +54,10 @@ import {
   discoveryTopReasonKey,
   usefulDiscoveryTitle,
 } from "@/lib/utils/discovery-display";
-import { discoveryItemFacet } from "@/lib/utils/discovery-actions";
+import {
+  discoveryItemFacet,
+  normalizedDiscoveryItemFacet,
+} from "@/lib/utils/discovery-actions";
 import { useDiscoveryItemFacet, useFacets } from "@/lib/facets/use-facets";
 import type { HiddenFacets } from "@/lib/facets/visibility";
 import {
@@ -98,6 +102,7 @@ import {
 } from "@/lib/utils/discovery-filter-state";
 import { buildDiscoverySectionPath } from "@/lib/utils/routing";
 import type {
+  CatalogDiscoveryItem,
   DiscoveryBrowseLabel,
   DiscoveryBrowseLabelFamily,
   DiscoveryHomePayload,
@@ -113,6 +118,9 @@ import type {
   Facet,
 } from "@/lib/types";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { DiscoveryTitlePanel } from "@/components/views/discovery-title-panel";
+import { discoveryPanelSubjectQuery } from "@/lib/graphql/queries";
+import { DISCOVERY_PANEL_PARAM } from "@/lib/utils/discovery-target-keys";
 
 /** One section opened as a full grid, paged by the container. */
 export type DiscoverySectionGridModel = {
@@ -246,6 +254,37 @@ function itemStableKey(item: DiscoveryHomeCard) {
 
 /** The menu is a title's; the space around the cards keeps the browser's. */
 const DISCOVERY_MENU_ITEMS = { items: "[data-discovery-item-key]" };
+
+/**
+ * Opens a card in the title panel. Cards read it from here so that every rail
+ * and grid opens the same panel; outside the view a card has nothing to open.
+ */
+const DiscoveryOpenItemContext = React.createContext<
+  ((item: DiscoveryHomeCard) => void) | null
+>(null);
+
+/** A related title as a card, or null when its kind is one no facet names. */
+function relatedItemCard(item: CatalogDiscoveryItem): DiscoveryHomeCard | null {
+  const targetKind = normalizedDiscoveryItemFacet(item.targetKind);
+  const contentType =
+    normalizedDiscoveryItemFacet(item.contentType) ?? targetKind;
+  if (!targetKind || !contentType) return null;
+  return {
+    id: item.id,
+    targetKey: item.targetKey,
+    targetKind,
+    displayTitle: item.displayTitle,
+    originalTitle: item.originalTitle,
+    sortTitle: item.sortTitle,
+    year: item.year,
+    posterUrl: item.posterUrl,
+    contentType,
+    isAdult: item.isAdult,
+    // A related title in a library the viewer can read carries its title id.
+    ownedInInput: item.ownedInInput || Boolean(item.resolvedTitleId),
+    topReason: null,
+  };
+}
 
 /** What a title's card, or the featured title, offers through its buttons. */
 function discoveryItemMenuContents({
@@ -553,6 +592,11 @@ function DiscoveryRailCard({
   const requestable = !owned && !canManageTitle && canRequestMedia;
   const itemFacet = useDiscoveryItemFacet();
   const facet = itemFacet(item);
+  const openItem = React.useContext(DiscoveryOpenItemContext);
+  const handleOpen = React.useMemo(
+    () => (openItem ? () => openItem(item) : undefined),
+    [openItem, item],
+  );
   const subtitle = upcoming ? itemCalendarBadgeLabel(item) : item.year;
   const topReasonKey = discoveryTopReasonKey(item.topReason);
   const handleAction = React.useCallback(
@@ -594,6 +638,8 @@ function DiscoveryRailCard({
         dismissLabel={dismissLabel}
         onAdd={addable ? handleAction : undefined}
         onRequest={requestable ? handleAction : undefined}
+        onOpen={handleOpen}
+        openOnClick
         menuControl={
           hasMenu ? (
             <ItemMenuButton
@@ -987,6 +1033,7 @@ function DiscoveryHero({
     failedBackdropUrl === backdropUrl ? null : backdropUrl;
   const heroActionAvailable =
     !item.ownedInInput && (canManageTitle || canRequestMedia);
+  const openItem = React.useContext(DiscoveryOpenItemContext);
   const HeroActionIcon = canManageTitle ? Plus : Send;
   const heroActionLabel = canManageTitle
     ? t("discovery.add")
@@ -1023,7 +1070,15 @@ function DiscoveryHero({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-30 bg-[radial-gradient(circle_at_center,rgba(var(--scry-accent-rgb),0.3),transparent_48%)] opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-hover:backdrop-blur-sm group-focus-within:opacity-100 group-focus-within:backdrop-blur-sm"
       />
-      {heroActionAvailable ? (
+      {openItem ? (
+        <button
+          type="button"
+          onClick={() => openItem(item)}
+          id="discovery-hero-open"
+          aria-label={`${t("title.menuOpen")}: ${titleLabel}`}
+          className="absolute inset-0 z-20 cursor-pointer rounded-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+        />
+      ) : heroActionAvailable ? (
         <>
           <button
             type="button"
@@ -1115,6 +1170,17 @@ function DiscoveryHero({
                 </span>
               ))}
             </div>
+          ) : null}
+          {openItem && heroActionAvailable ? (
+            <Button
+              type="button"
+              id="discovery-hero-action"
+              className="relative z-40 mt-4"
+              onClick={() => onAction(item)}
+            >
+              <HeroActionIcon className="h-4 w-4" aria-hidden="true" />
+              {heroActionLabel}
+            </Button>
           ) : null}
         </div>
       </div>
@@ -2010,6 +2076,144 @@ export function DiscoveryView({
     });
   }, DISCOVERY_MENU_ITEMS);
 
+  // The title panel. The address names the open title, so the browser's back
+  // button steps through a walk between titles and a link reopens the panel.
+  // The trail is the walk; the cards are the titles seen along it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const panelParam = searchParams.get(DISCOVERY_PANEL_PARAM);
+  const [panelCards, setPanelCards] = React.useState<
+    ReadonlyMap<string, DiscoveryHomeCard>
+  >(() => new Map());
+  const [panelTrail, setPanelTrail] = React.useState<string[]>([]);
+  const setPanelParam = React.useCallback(
+    (targetKey: string | null, replace: boolean) =>
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (targetKey) next.set(DISCOVERY_PANEL_PARAM, targetKey);
+          else next.delete(DISCOVERY_PANEL_PARAM);
+          return next;
+        },
+        { replace },
+      ),
+    [setSearchParams],
+  );
+  const rememberPanelCard = React.useCallback(
+    (card: DiscoveryHomeCard) =>
+      setPanelCards((cards) => new Map(cards).set(card.targetKey, card)),
+    [],
+  );
+  const openPanelItem = React.useCallback(
+    (item: DiscoveryHomeCard) => {
+      rememberPanelCard(item);
+      setPanelTrail([item.targetKey]);
+      setPanelParam(item.targetKey, false);
+    },
+    [rememberPanelCard, setPanelParam],
+  );
+  const closePanel = React.useCallback(() => {
+    setPanelTrail([]);
+    setPanelParam(null, true);
+  }, [setPanelParam]);
+  const shownPanelCard = React.useMemo(() => {
+    if (!panelParam) return null;
+    for (const item of menuItemsByKey.values()) {
+      if (item.targetKey === panelParam) return item;
+    }
+    return null;
+  }, [menuItemsByKey, panelParam]);
+  // The card as the page shows it now, so adding the title is reflected here.
+  const panelSubject = panelParam
+    ? (shownPanelCard ?? panelCards.get(panelParam) ?? null)
+    : null;
+  const panelTrailIndex = panelParam ? panelTrail.lastIndexOf(panelParam) : -1;
+  const client = useClient();
+  const panelSubjectKnown = panelSubject !== null;
+  // A link to a title the page is not showing: read its card.
+  React.useEffect(() => {
+    if (!panelParam || panelSubjectKnown) return;
+    let current = true;
+    void client
+      .query(discoveryPanelSubjectQuery, {
+        input: { targetKey: panelParam, includeUnresolved: true },
+      })
+      .toPromise()
+      .then(({ data }) => {
+        if (!current) return;
+        const item = data?.discoveryItemDetail as
+          CatalogDiscoveryItem | null | undefined;
+        const card = item ? relatedItemCard(item) : null;
+        // A key naming no title the viewer may see: drop it from the address.
+        if (card) rememberPanelCard(card);
+        else setPanelParam(null, true);
+      });
+    return () => {
+      current = false;
+    };
+  }, [client, panelParam, panelSubjectKnown, rememberPanelCard, setPanelParam]);
+  const panelFacet = panelSubject ? itemFacet(panelSubject) : null;
+  const panelOpen = panelSubject !== null;
+  React.useEffect(() => {
+    if (!panelOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      // A dialog or menu above the panel takes the key first.
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      closePanel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [closePanel, panelOpen]);
+  const relatedFacetIn = (
+    item: CatalogDiscoveryItem,
+    facets: ReadonlySet<Facet>,
+  ) => {
+    // A title already in a library the viewer can read is neither added
+    // nor requested again.
+    if (item.resolvedTitleId) return false;
+    const facet = itemFacet(item);
+    return facet !== null && facets.has(facet);
+  };
+  const titlePanel = panelSubject ? (
+    <DiscoveryTitlePanel
+      subject={panelSubject}
+      typeLabel={itemTypeLabel(panelSubject, panelFacet)}
+      canAdd={panelFacet !== null && manageableFacetSet.has(panelFacet)}
+      canRequest={
+        panelFacet !== null &&
+        !manageableFacetSet.has(panelFacet) &&
+        requestableFacetSet.has(panelFacet)
+      }
+      onAction={() => onAction(panelSubject)}
+      onDismiss={() => {
+        hideItem(panelSubject);
+        closePanel();
+      }}
+      onClose={closePanel}
+      onBack={
+        panelTrailIndex > 0
+          ? () => setPanelParam(panelTrail[panelTrailIndex - 1] ?? null, true)
+          : undefined
+      }
+      onOpenRelated={(item) => {
+        const card = relatedItemCard(item);
+        if (!card) return;
+        rememberPanelCard(card);
+        setPanelTrail([
+          ...panelTrail.slice(0, panelTrailIndex + 1),
+          card.targetKey,
+        ]);
+        setPanelParam(card.targetKey, false);
+      }}
+      canAddRelated={(item) => relatedFacetIn(item, manageableFacetSet)}
+      canRequestRelated={(item) => relatedFacetIn(item, requestableFacetSet)}
+      onRelatedAction={(item) => {
+        const card = relatedItemCard(item);
+        if (card) onAction(card);
+      }}
+    />
+  ) : null;
+
   const browseLabels = home?.browseLabels ?? [];
   const genreBrowseLabels = browseLabels.filter(
     (label) => label.family === "GENRE",
@@ -2027,187 +2231,205 @@ export function DiscoveryView({
   }
 
   return (
-    <div
-      id="discovery-view"
-      data-ui="discovery-view"
-      className="flex min-h-0 flex-1"
-    >
-      {itemMenu.element}
-      <main
-        {...menuGesture}
-        className="min-w-0 flex-1 overflow-y-auto px-7 py-6 pb-16 max-sm:px-2 max-sm:pt-3"
+    <DiscoveryOpenItemContext.Provider value={openPanelItem}>
+      <div
+        id="discovery-view"
+        data-ui="discovery-view"
+        className="flex min-h-0 flex-1"
       >
-        <div
-          className={cn(
-            "mb-5 items-center justify-between gap-3",
-            // Always present below xl (holds the mobile filters button); on xl
-            // only when the discovery data is waiting on an update.
-            "flex max-xl:flex",
-            hasPendingDiscoveryChanges || filterRailCollapsed
-              ? "xl:flex"
-              : "xl:hidden",
-          )}
+        {itemMenu.element}
+        <main
+          {...menuGesture}
+          className="min-w-0 flex-1 overflow-y-auto px-7 py-6 pb-16 max-sm:px-2 max-sm:pt-3"
         >
-          <DiscoveryPendingUpdateChip status={home?.status} />
-          <button
-            type="button"
-            aria-label={t("discovery.openFilters")}
-            onClick={() => setFiltersOpen(true)}
-            className="touch-target inline-flex h-9 shrink-0 items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3 text-[12.5px] font-semibold text-[var(--scry-ink2)] max-xl:inline-flex xl:hidden"
+          <div
+            className={cn(
+              "mb-5 items-center justify-between gap-3",
+              // Always present below xl (holds the mobile filters button); on xl
+              // only when the discovery data is waiting on an update.
+              "flex max-xl:flex",
+              hasPendingDiscoveryChanges || filterRailCollapsed
+                ? "xl:flex"
+                : "xl:hidden",
+            )}
           >
-            <SlidersHorizontal className="h-4 w-4 text-[var(--scry-accent-text)]" />
-            {t("discovery.filters")}
-          </button>
-          {filterRailCollapsed ? (
+            <DiscoveryPendingUpdateChip status={home?.status} />
             <button
               type="button"
               aria-label={t("discovery.openFilters")}
-              title={t("discovery.openFilters")}
-              onClick={() => setFilterRailCollapsed(false)}
-              className="ml-auto hidden h-[2.8125rem] w-[2.8125rem] shrink-0 items-center justify-center rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)] shadow-none transition hover:bg-[var(--scry-hover)] xl:inline-flex"
+              onClick={() => setFiltersOpen(true)}
+              className="touch-target inline-flex h-9 shrink-0 items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3 text-[12.5px] font-semibold text-[var(--scry-ink2)] max-xl:inline-flex xl:hidden"
             >
-              <SlidersHorizontal className="h-[1.125rem] w-[1.125rem]" />
+              <SlidersHorizontal className="h-4 w-4 text-[var(--scry-accent-text)]" />
+              {t("discovery.filters")}
             </button>
-          ) : null}
-        </div>
-
-        {error ? (
-          <div className="mb-5 flex items-center justify-between gap-4 rounded-[12px] border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] px-4 py-3 text-sm text-[var(--scry-danger-text)]">
-            <span>{error}</span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={onRefresh}
-            >
-              {t("label.retry")}
-            </Button>
-          </div>
-        ) : null}
-
-        {personalizedDiscoveryEnabled ? null : (
-          <p className="mb-5 text-sm text-muted-foreground">
-            {t("discovery.personalizedDisabled")}
-          </p>
-        )}
-
-        {sectionGrid ? (
-          <DiscoverySectionGrid
-            grid={sectionGrid}
-            items={gridItems}
-            manageableFacets={manageableFacetSet}
-            requestableFacets={requestableFacetSet}
-            onAction={onAction}
-            onDismissItem={hideItem}
-            onOpenItemMenu={openItemMenu}
-            onBack={() => {
-              setSelectedGenres([]);
-              setSelectedThemes([]);
-              onFiltersChange({
-                ...serverFilters,
-                genreTagKeys: [],
-                themeTagKeys: [],
-              });
-            }}
-          />
-        ) : null}
-
-        {!sectionGrid && heroItem ? (
-          <div className="mb-7 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-[minmax(0,clamp(30rem,42vw,50rem))_minmax(0,1fr)] lg:min-h-[clamp(440px,46vh,520px)]">
-            <DiscoveryHero
-              item={heroItem}
-              canManageTitle={
-                heroFacet !== null && manageableFacetSet.has(heroFacet)
-              }
-              canRequestMedia={
-                heroFacet !== null && requestableFacetSet.has(heroFacet)
-              }
-              onAction={onAction}
-              onDismiss={hideItem}
-            />
-            {heroRailSectionWithoutHero ? (
-              <DiscoverySectionRail
-                section={heroRailSectionWithoutHero}
-                fillHeight
-                manageableFacets={manageableFacetSet}
-                requestableFacets={requestableFacetSet}
-                onAction={onAction}
-                onDismissItem={hideItem}
-                onOpenItemMenu={openItemMenu}
-              />
+            {filterRailCollapsed ? (
+              <button
+                type="button"
+                aria-label={t("discovery.openFilters")}
+                title={t("discovery.openFilters")}
+                onClick={() => setFilterRailCollapsed(false)}
+                className="ml-auto hidden h-[2.8125rem] w-[2.8125rem] shrink-0 items-center justify-center rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)] shadow-none transition hover:bg-[var(--scry-hover)] xl:inline-flex"
+              >
+                <SlidersHorizontal className="h-[1.125rem] w-[1.125rem]" />
+              </button>
             ) : null}
           </div>
-        ) : null}
 
-        {sectionGrid ? null : primaryRailSections.length > 0 ? (
-          primaryRailSections.map((section) => (
-            <DiscoverySectionRail
-              key={section.sectionId}
-              section={section}
+          {error ? (
+            <div className="mb-5 flex items-center justify-between gap-4 rounded-[12px] border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] px-4 py-3 text-sm text-[var(--scry-danger-text)]">
+              <span>{error}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={onRefresh}
+              >
+                {t("label.retry")}
+              </Button>
+            </div>
+          ) : null}
+
+          {personalizedDiscoveryEnabled ? null : (
+            <p className="mb-5 text-sm text-muted-foreground">
+              {t("discovery.personalizedDisabled")}
+            </p>
+          )}
+
+          {sectionGrid ? (
+            <DiscoverySectionGrid
+              grid={sectionGrid}
+              items={gridItems}
               manageableFacets={manageableFacetSet}
               requestableFacets={requestableFacetSet}
               onAction={onAction}
               onDismissItem={hideItem}
               onOpenItemMenu={openItemMenu}
+              onBack={() => {
+                setSelectedGenres([]);
+                setSelectedThemes([]);
+                onFiltersChange({
+                  ...serverFilters,
+                  genreTagKeys: [],
+                  themeTagKeys: [],
+                });
+              }}
             />
-          ))
-        ) : !loading && !hasRenderableContent ? (
-          <div className="rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] px-5 py-8 text-center">
-            <Sparkles className="mx-auto mb-3 h-6 w-6 text-[var(--scry-accent-text)]" />
-            <h2 className="mb-2 font-[family-name:var(--font-space-grotesk)] text-lg font-semibold text-[var(--scry-ink2)]">
-              {t("discovery.emptyTitle")}
-            </h2>
-            <p className="mx-auto max-w-md text-sm leading-6 text-[var(--scry-muted3)]">
-              {t("discovery.emptyDescription")}
-            </p>
-          </div>
-        ) : null}
+          ) : null}
 
-        {sectionGrid ? null : (
-          <>
-            <DiscoveryBrowseRail family="THEME" labels={themeBrowseLabels} />
-            <DiscoveryBrowseRail family="GENRE" labels={genreBrowseLabels} />
-          </>
-        )}
+          {!sectionGrid && heroItem ? (
+            <div className="mb-7 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-[minmax(0,clamp(30rem,42vw,50rem))_minmax(0,1fr)] lg:min-h-[clamp(440px,46vh,520px)]">
+              <DiscoveryHero
+                item={heroItem}
+                canManageTitle={
+                  heroFacet !== null && manageableFacetSet.has(heroFacet)
+                }
+                canRequestMedia={
+                  heroFacet !== null && requestableFacetSet.has(heroFacet)
+                }
+                onAction={onAction}
+                onDismiss={hideItem}
+              />
+              {heroRailSectionWithoutHero ? (
+                <DiscoverySectionRail
+                  section={heroRailSectionWithoutHero}
+                  fillHeight
+                  manageableFacets={manageableFacetSet}
+                  requestableFacets={requestableFacetSet}
+                  onAction={onAction}
+                  onDismissItem={hideItem}
+                  onOpenItemMenu={openItemMenu}
+                />
+              ) : null}
+            </div>
+          ) : null}
 
-        {sectionGrid
-          ? null
-          : upcomingRailSections.map((section) => (
+          {sectionGrid ? null : primaryRailSections.length > 0 ? (
+            primaryRailSections.map((section) => (
               <DiscoverySectionRail
                 key={section.sectionId}
                 section={section}
-                variant="upcoming"
                 manageableFacets={manageableFacetSet}
                 requestableFacets={requestableFacetSet}
                 onAction={onAction}
                 onDismissItem={hideItem}
                 onOpenItemMenu={openItemMenu}
               />
-            ))}
-      </main>
-      {filtersOpen ? (
-        <div className="fixed inset-0 z-50 xl:hidden">
-          <button
-            type="button"
-            aria-label={t("discovery.closeFilters")}
-            className="absolute inset-0 bg-slate-950/65 backdrop-blur-sm"
-            onClick={() => setFiltersOpen(false)}
-          />
-          <div className="absolute bottom-0 right-0 top-0 w-[min(360px,100%)]">
-            <DiscoveryFilters
-              {...filterProps}
-              variant="mobile"
-              onRequestClose={() => setFiltersOpen(false)}
+            ))
+          ) : !loading && !hasRenderableContent ? (
+            <div className="rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] px-5 py-8 text-center">
+              <Sparkles className="mx-auto mb-3 h-6 w-6 text-[var(--scry-accent-text)]" />
+              <h2 className="mb-2 font-[family-name:var(--font-space-grotesk)] text-lg font-semibold text-[var(--scry-ink2)]">
+                {t("discovery.emptyTitle")}
+              </h2>
+              <p className="mx-auto max-w-md text-sm leading-6 text-[var(--scry-muted3)]">
+                {t("discovery.emptyDescription")}
+              </p>
+            </div>
+          ) : null}
+
+          {sectionGrid ? null : (
+            <>
+              <DiscoveryBrowseRail family="THEME" labels={themeBrowseLabels} />
+              <DiscoveryBrowseRail family="GENRE" labels={genreBrowseLabels} />
+            </>
+          )}
+
+          {sectionGrid
+            ? null
+            : upcomingRailSections.map((section) => (
+                <DiscoverySectionRail
+                  key={section.sectionId}
+                  section={section}
+                  variant="upcoming"
+                  manageableFacets={manageableFacetSet}
+                  requestableFacets={requestableFacetSet}
+                  onAction={onAction}
+                  onDismissItem={hideItem}
+                  onOpenItemMenu={openItemMenu}
+                />
+              ))}
+        </main>
+        {filtersOpen ? (
+          <div className="fixed inset-0 z-50 xl:hidden">
+            <button
+              type="button"
+              aria-label={t("discovery.closeFilters")}
+              className="absolute inset-0 bg-slate-950/65 backdrop-blur-sm"
+              onClick={() => setFiltersOpen(false)}
             />
+            <div className="absolute bottom-0 right-0 top-0 w-[min(360px,100%)]">
+              <DiscoveryFilters
+                {...filterProps}
+                variant="mobile"
+                onRequestClose={() => setFiltersOpen(false)}
+              />
+            </div>
           </div>
-        </div>
-      ) : null}
-      {!filterRailCollapsed ? (
-        <DiscoveryFilters
-          {...filterProps}
-          onCollapse={() => setFilterRailCollapsed(true)}
-        />
-      ) : null}
-    </div>
+        ) : null}
+        {titlePanel ? (
+          <>
+            {/* Wide screens: the panel takes the filter rail's place beside the
+              page. Narrower ones: it slides over the page. */}
+            <div className="max-xl:fixed max-xl:inset-0 max-xl:z-50 xl:flex xl:min-h-0 xl:w-[min(34rem,42vw)] xl:flex-none">
+              <button
+                type="button"
+                aria-label={t("label.close")}
+                className="absolute inset-0 bg-slate-950/65 backdrop-blur-sm xl:hidden"
+                onClick={closePanel}
+              />
+              <div className="flex min-h-0 max-xl:absolute max-xl:bottom-0 max-xl:right-0 max-xl:top-0 max-xl:w-[min(34rem,100%)] max-xl:shadow-[-18px_0_38px_rgba(0,0,0,0.36)] xl:w-full">
+                {titlePanel}
+              </div>
+            </div>
+          </>
+        ) : !filterRailCollapsed ? (
+          <DiscoveryFilters
+            {...filterProps}
+            onCollapse={() => setFilterRailCollapsed(true)}
+          />
+        ) : null}
+      </div>
+    </DiscoveryOpenItemContext.Provider>
   );
 }

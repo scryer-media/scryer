@@ -3745,6 +3745,8 @@ const nl: LocaleDictionary = {
     "Scryer gebruikt deze netwerkinstelling al, dus een herstart is niet nodig.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer kan zichzelf hier niet herstarten. Herstart het op dezelfde manier als je het hebt gestart.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Kies een land op basis van de tweeletterige code.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "De catalogus met vertragingsprofielen is ongeldig.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -5034,7 +5036,8 @@ const nl: LocaleDictionary = {
   "discovery.topReason.directRelation": "Gerelateerd aan de bibliotheek",
   "discovery.topReason.audienceOverlap": "Fans kijken ook",
   "discovery.topReason.sameCollection": "Zelfde collectie",
-  "discovery.topReason.sharedCollectionOrCreators": "Zelfde makers of collectie",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Zelfde makers of collectie",
   "discovery.topReason.similarTaste": "Past bij de smaak",
   "discovery.topReason.sharedGenresAndTags": "Vergelijkbare genres en tags",
   "discovery.topReason.similarStory": "Vergelijkbaar verhaal",
@@ -6402,6 +6405,15 @@ const nl: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Experimentele functies inschakelen",
   "settings.experimentalFeaturesHelp":
     "Experimentele functies kunnen op elk moment zonder aankondiging veranderen. We doen ons best om compatibel te blijven met eerdere wijzigingen, maar kunnen dat niet garanderen.",
+  "settings.discoveryCountryLabel": "Land voor ontdekken",
+  "settings.discoveryCountryHelp":
+    "Het land dat wordt gebruikt voor ontdeklijsten en voor waar een titel te bekijken is. Wijzigen vernieuwt ontdekken.",
+  "settings.discoveryCountrySearch": "Landen zoeken...",
+  "settings.discoveryCountryNoMatch": "Geen landen gevonden",
+  "settings.discoveryCountryLoadFailed":
+    "Het land voor ontdekken kon niet worden geladen. Laad de pagina opnieuw om het nog eens te proberen.",
+  "settings.discoveryCountrySaveFailed":
+    "Het land voor ontdekken is niet opgeslagen.",
   "settings.personalizedDiscoveryLabel": "Gepersonaliseerd ontdekken",
   "settings.personalizedDiscoveryHelp":
     "Stuurt een samenvatting van je bibliotheek naar de metadatagateway, zodat Ontdekken titels kan aanbevelen op basis van wat je hebt. Kijkgegevens worden NIET naar de gateway gestuurd: wat jij en je gebruikers kijken, blijft op je eigen server. Schakel uit om Ontdekken te beperken tot openbare feeds.",
@@ -6491,6 +6503,22 @@ const nl: LocaleDictionary = {
   "discovery.section.hideRequested": "Aangevraagd verbergen",
   "discovery.section.empty": "Geen titels voldoen aan deze filters.",
   "discovery.section.loadMore": "Meer laden",
+  "discovery.panel.inLibrary": "In je bibliotheek",
+  "discovery.panel.watchTrailer": "Trailer bekijken",
+  "discovery.panel.becauseOf": "Voorgesteld vanwege {{titles}}",
+  "discovery.panel.partOfCollection": "Onderdeel van {{collection}}",
+  "discovery.panel.detailFailed": "Kan niet meer over deze titel laden.",
+  "discovery.panel.seasonCount": "{{count}} seizoenen",
+  "discovery.panel.titleUnavailable":
+    "Ontdekken heeft nog geen details over deze titel.",
+  "discovery.panel.collectionFilms": "Meer uit {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "De andere films konden niet worden geladen.",
+  "discovery.panel.whereToWatch": "Waar te kijken",
+  "discovery.panel.watchStream": "Streamen",
+  "discovery.panel.watchRent": "Huren",
+  "discovery.panel.watchBuy": "Kopen",
+  "discovery.panel.watchAttribution": "Beschikbaarheidsgegevens van JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "De rastervoorkeur kon niet worden opgeslagen.",
   "settings.keepHistoryForever": "Geschiedenis altijd bewaren",
@@ -6681,7 +6709,8 @@ const nl: LocaleDictionary = {
   "label.dismiss": "Negeren",
   "pwa.offline":
     "Je bent offline. Sommige functies zijn misschien niet beschikbaar.",
-  "pwa.updateAvailable": "Er staat een nieuwe versie van Scryer klaar. Laad de pagina opnieuw om die te gebruiken.",
+  "pwa.updateAvailable":
+    "Er staat een nieuwe versie van Scryer klaar. Laad de pagina opnieuw om die te gebruiken.",
   "pwa.reload": "Opnieuw laden",
   "pwa.installApp": "Scryer installeren",
   "pwa.iosInstallHint":
@@ -15518,28 +15547,17 @@ const nl: LocaleDictionary = {
     "Editienamen, gescheiden door komma’s, bijvoorbeeld Director's Cut, Extended. Laat Tonen als leeg om voor elke editie te tonen. Verbergen gaat voor.",
   "settings.overlays.genreValuesHelp":
     "Genrenamen zoals Scryer ze toont, gescheiden door komma’s, bijvoorbeeld Science Fiction, Comedy. Laat Tonen als leeg om voor elk genre te tonen. Verbergen gaat voor.",
-  "settings.overlays.badgeKindContentRating":
-    "Leeftijdsclassificatie",
-  "settings.overlays.badgeKindNetwork":
-    "Zender",
-  "settings.overlays.badgeKindStudio":
-    "Studio",
-  "settings.overlays.badgeKindStreamingOriginal":
-    "Streamingoriginal",
-  "settings.overlays.badgeKindAspectRatio":
-    "Beeldverhouding",
-  "settings.overlays.badgeKindFrameRate":
-    "Framesnelheid",
-  "settings.overlays.badgeKindBitDepth":
-    "Bitdiepte",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Oorspronkelijke taal",
-  "settings.overlays.conditionFieldCountry":
-    "Land",
-  "settings.overlays.conditionFieldUserTag":
-    "Tag",
-  "settings.overlays.conditionFieldList":
-    "Lijst",
+  "settings.overlays.badgeKindContentRating": "Leeftijdsclassificatie",
+  "settings.overlays.badgeKindNetwork": "Zender",
+  "settings.overlays.badgeKindStudio": "Studio",
+  "settings.overlays.badgeKindStreamingOriginal": "Streamingoriginal",
+  "settings.overlays.badgeKindAspectRatio": "Beeldverhouding",
+  "settings.overlays.badgeKindFrameRate": "Framesnelheid",
+  "settings.overlays.badgeKindBitDepth": "Bitdiepte",
+  "settings.overlays.conditionFieldOriginalLanguage": "Oorspronkelijke taal",
+  "settings.overlays.conditionFieldCountry": "Land",
+  "settings.overlays.conditionFieldUserTag": "Tag",
+  "settings.overlays.conditionFieldList": "Lijst",
   "settings.overlays.namesValuesHelp":
     "Namen zoals Scryer ze toont, gescheiden door komma’s, bijvoorbeeld HBO, A24. Laat Tonen als leeg om voor elke waarde te tonen. Verbergen gaat voor.",
   "settings.overlays.codeValuesHelp":
@@ -16137,10 +16155,8 @@ const nl: LocaleDictionary = {
     "Scryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan Scryer nodig heeft, dus wordt niet gebruikt. {{kept}} blijft in gebruik.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kon niet worden geïnstalleerd. Het serverlogboek bevat de details.",
-  "transcoding.managedWorker.heading":
-    "Transcodeerworker",
-  "transcoding.managedWorker.install":
-    "Worker {{version}} installeren",
+  "transcoding.managedWorker.heading": "Transcodeerworker",
+  "transcoding.managedWorker.install": "Worker {{version}} installeren",
   "transcoding.managedWorker.installStarted":
     "De transcodeerworker wordt op de achtergrond geïnstalleerd.",
   "transcoding.managedWorker.updateStarted":
@@ -17186,8 +17202,10 @@ const nl: LocaleDictionary = {
     "Die referentie kan niet voor deze ondertitel worden gebruikt.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Kies een audiospoor met een taal.",
-  "settings.sub.cleanDownloaded": "Gedownloade en geüploade ondertitels opschonen",
-  "settings.sub.cleanDownloadedHelp": "Haalt een gedownloade of geüploade SRT-ondertitel vóór het opslaan door de regels van een geïnstalleerde opschoonplugin voor de taal. Ondertitels die al op de schijf staan, worden niet gewijzigd.",
+  "settings.sub.cleanDownloaded":
+    "Gedownloade en geüploade ondertitels opschonen",
+  "settings.sub.cleanDownloadedHelp":
+    "Haalt een gedownloade of geüploade SRT-ondertitel vóór het opslaan door de regels van een geïnstalleerde opschoonplugin voor de taal. Ondertitels die al op de schijf staan, worden niet gewijzigd.",
   "subtitle.generated": "Gegenereerd",
   "subtitle.generate.title": "Ondertitels maken van beeldondertitels",
   "subtitle.generate.hint":
@@ -17399,20 +17417,29 @@ const nl: LocaleDictionary = {
     "Koppel eerst een provideraccount in je profiel voordat je ermee bevestigt.",
   "settings.sub.ocrTitle": "OCR van beeldondertitels",
   "settings.sub.ocrEnabled": "Tekstondertitels maken van beeldondertitels",
-  "settings.sub.ocrEnabledHelp": "Als een bestand een PGS- of VobSub-ondertitel heeft in een gewenste taal, leest een geïnstalleerde OCR-plugin die en slaat de tekst naast de video op, in plaats van bij providers te zoeken. Nieuwe en geüpgradede bestanden worden meteen gelezen; bestanden die al in de bibliotheek staan, wachten op de nachtelijke run.",
+  "settings.sub.ocrEnabledHelp":
+    "Als een bestand een PGS- of VobSub-ondertitel heeft in een gewenste taal, leest een geïnstalleerde OCR-plugin die en slaat de tekst naast de video op, in plaats van bij providers te zoeken. Nieuwe en geüpgradede bestanden worden meteen gelezen; bestanden die al in de bibliotheek staan, wachten op de nachtelijke run.",
   "settings.sub.ocrLanguages": "Talen die het kan lezen: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "De geïnstalleerde plugin leest elke taal waarvoor die een model heeft.",
+  "settings.sub.ocrLanguagesAny":
+    "De geïnstalleerde plugin leest elke taal waarvoor die een model heeft.",
   "settings.sub.ocrBacklogTime": "Starttijd 's nachts",
   "settings.sub.ocrBacklogHours": "Duur van de run in uren",
-  "settings.sub.ocrBacklogHelp": "Bestanden die al in de bibliotheek staan, worden vanaf de starttijd één voor één gelezen tot de duur van de run voorbij is. De rest wacht op de volgende nacht.",
-  "settings.sub.ocrModelNote": "Het eerste bestand in een taal downloadt het model voor die taal; dat kan een paar minuten duren.",
+  "settings.sub.ocrBacklogHelp":
+    "Bestanden die al in de bibliotheek staan, worden vanaf de starttijd één voor één gelezen tot de duur van de run voorbij is. De rest wacht op de volgende nacht.",
+  "settings.sub.ocrModelNote":
+    "Het eerste bestand in een taal downloadt het model voor die taal; dat kan een paar minuten duren.",
   "settings.sub.ocrPluginRequiredTitle": "OCR-plugin vereist",
-  "settings.sub.ocrPluginRequiredDescription": "Installeer {{plugin}} om tekstondertitels te maken van beeldondertitels.",
-  "settings.sub.ocrPluginUnavailable": "De OCR-plugin is niet beschikbaar in de plugincatalogus.",
-  "settings.sub.ocrPluginDisabled": "De OCR-plugin is geïnstalleerd maar uitgeschakeld. Schakel hem in bij Plugins om tekstondertitels te maken van beeldondertitels.",
-  "settings.sub.ocrPluginBlocked": "De OCR-plugin kan niet worden geïnstalleerd: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Installeer {{plugin}} om tekstondertitels te maken van beeldondertitels.",
+  "settings.sub.ocrPluginUnavailable":
+    "De OCR-plugin is niet beschikbaar in de plugincatalogus.",
+  "settings.sub.ocrPluginDisabled":
+    "De OCR-plugin is geïnstalleerd maar uitgeschakeld. Schakel hem in bij Plugins om tekstondertitels te maken van beeldondertitels.",
+  "settings.sub.ocrPluginBlocked":
+    "De OCR-plugin kan niet worden geïnstalleerd: {{reason}}",
   "subtitle.tools.cleanup": "OCR-fouten herstellen",
-  "subtitle.tools.cleanupHelp": "Haalt deze ondertitel door de regels van een geïnstalleerde opschoonplugin voor de taal en toont een voorbeeld van het resultaat. Met Toepassen bewaar je het.",
+  "subtitle.tools.cleanupHelp":
+    "Haalt deze ondertitel door de regels van een geïnstalleerde opschoonplugin voor de taal en toont een voorbeeld van het resultaat. Met Toepassen bewaar je het.",
   "subtitle.tools.cleanupChanges": "Gewijzigde regels: {{count}}",
   "subtitleMissing.ocrImmediate": "Wacht op OCR",
   "subtitleMissing.ocrBacklog": "Nachtelijke OCR",
@@ -17421,21 +17448,35 @@ const nl: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Alle OCR-statussen",
   "subtitleMissing.ocrNone": "Geen OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "OCR van beeldondertitels",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Maakt tekstondertitels van de beeldondertitelsporen van bestanden die op OCR wachten, één voor één, tot de duur van de run voorbij is.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Dagelijks op de OCR-starttijd, gedurende de OCR-duur",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Maakt tekstondertitels van de beeldondertitelsporen van bestanden die op OCR wachten, één voor één, tot de duur van de run voorbij is.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Dagelijks op de OCR-starttijd, gedurende de OCR-duur",
   "activity.jobs.services.subtitleOcrSchedule": "OCR van beeldondertitels",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Gestopt toen de duur van de run voorbij was; de rest wacht op de volgende run",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Sommige bestanden zijn mislukt; voor die bestanden wordt in plaats daarvan bij providers gezocht",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR van beeldondertitels staat uit in de ondertitelinstellingen.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Er is geen tekst herkend in deze beeldondertitel.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "De herkende ondertitel is groter dan toegestaan.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Het lezen van deze beeldondertitel duurde te lang en is gestopt.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "De OCR-plugin kon geen ondertitels maken van deze beeldondertitel.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Geen enkele geïnstalleerde opschoonplugin heeft regels voor de taal van deze ondertitel.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Alleen SRT-ondertitels kunnen worden opgeschoond.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "De opschoonplugin kon deze ondertitel niet opschonen.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "De OCR-starttijd moet een tijdstip zijn in de vorm HH:MM.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "De OCR-duur moet tussen 1 en 24 uur liggen.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Gestopt toen de duur van de run voorbij was; de rest wacht op de volgende run",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Sommige bestanden zijn mislukt; voor die bestanden wordt in plaats daarvan bij providers gezocht",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "OCR van beeldondertitels staat uit in de ondertitelinstellingen.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Er is geen tekst herkend in deze beeldondertitel.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "De herkende ondertitel is groter dan toegestaan.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Het lezen van deze beeldondertitel duurde te lang en is gestopt.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "De OCR-plugin kon geen ondertitels maken van deze beeldondertitel.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Geen enkele geïnstalleerde opschoonplugin heeft regels voor de taal van deze ondertitel.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Alleen SRT-ondertitels kunnen worden opgeschoond.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "De opschoonplugin kon deze ondertitel niet opschonen.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "De OCR-starttijd moet een tijdstip zijn in de vorm HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "De OCR-duur moet tussen 1 en 24 uur liggen.",
   "label.scrollDownIn": "{{label}}: omlaag scrollen",
   "title.metadataInactive": "Metadata inactief",
   "title.table.ratingScryer": "Scryer-beoordeling",
@@ -17443,9 +17484,12 @@ const nl: LocaleDictionary = {
   "rulePacks.changesAdded": "Toegevoegd ({{count}})",
   "rulePacks.changesChanged": "Gewijzigd ({{count}})",
   "rulePacks.changesRemoved": "Verwijderd ({{count}})",
-  "rulePacks.reviewChanges": "Bekijk de wijzigingen in {{name}} voordat je ze toepast.",
-  "rulePacks.removeConfirm": "{{name}} en de gevolgde regels verwijderen? Aangepaste kopieën blijven behouden.",
-  "manualImport.archivePluginRequired": "Deze import is geblokkeerd omdat de download archiefbestanden bevat. Installeer, update of activeer de plugin voor het uitpakken van archieven en importeer opnieuw.",
+  "rulePacks.reviewChanges":
+    "Bekijk de wijzigingen in {{name}} voordat je ze toepast.",
+  "rulePacks.removeConfirm":
+    "{{name}} en de gevolgde regels verwijderen? Aangepaste kopieën blijven behouden.",
+  "manualImport.archivePluginRequired":
+    "Deze import is geblokkeerd omdat de download archiefbestanden bevat. Installeer, update of activeer de plugin voor het uitpakken van archieven en importeer opnieuw.",
   "pending.status.waiting": "Wacht",
   "pending.status.standby": "Reserve",
   "pending.status.processing": "Wordt verwerkt",
@@ -18033,10 +18077,8 @@ const nl: LocaleDictionary = {
   "optical.attempt.lastFailure": "Laatste fout: {{reason}}",
   "optical.read.hashesUnverified":
     "De controlesommen van de schijf konden bij deze keer lezen niet worden gecontroleerd, dus de bestanden zijn zonder die controle gelezen.",
-  "optical.disc.removable":
-    "De schijf kan worden verwijderd.",
-  "optical.disc.ejected":
-    "De schijf is uitgeworpen en kan worden verwijderd.",
+  "optical.disc.removable": "De schijf kan worden verwijderd.",
+  "optical.disc.ejected": "De schijf is uitgeworpen en kan worden verwijderd.",
   "optical.disc.ejectFailed":
     "De schijf is niet uitgeworpen: {{reason}} Je kunt hem met de hand verwijderen.",
   "optical.mapping.intro":

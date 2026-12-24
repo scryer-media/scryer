@@ -227,6 +227,8 @@ const en: LocaleDictionary = {
     "Scryer is already using this network setting, so no restart is needed.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer cannot restart itself here. Restart it the way you started it.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Choose a country by its two-letter code.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "The delay profile catalog is invalid.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -5325,7 +5327,8 @@ const en: LocaleDictionary = {
   "discovery.topReason.directRelation": "Related to your library",
   "discovery.topReason.audienceOverlap": "Fans also watch",
   "discovery.topReason.sameCollection": "Same collection",
-  "discovery.topReason.sharedCollectionOrCreators": "Same creators or collection",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Same creators or collection",
   "discovery.topReason.similarTaste": "Matches your taste",
   "discovery.topReason.sharedGenresAndTags": "Similar genres and tags",
   "discovery.topReason.similarStory": "Similar story",
@@ -6601,6 +6604,14 @@ const en: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Enable experimental features",
   "settings.experimentalFeaturesHelp":
     "Experimental features can change at any time without notice. We make a best effort to preserve compatibility with previous changes, but cannot guarantee it.",
+  "settings.discoveryCountryLabel": "Discovery country",
+  "settings.discoveryCountryHelp":
+    "The country used for discovery lists and for where a title can be watched. Changing it refreshes discovery.",
+  "settings.discoveryCountrySearch": "Search countries...",
+  "settings.discoveryCountryNoMatch": "No countries found",
+  "settings.discoveryCountryLoadFailed":
+    "The discovery country could not be loaded. Reload the page to try again.",
+  "settings.discoveryCountrySaveFailed": "The discovery country was not saved.",
   "settings.personalizedDiscoveryLabel": "Personalized discovery",
   "settings.personalizedDiscoveryHelp":
     "Sends a summary of your library to the metadata gateway so Discovery can recommend titles based on what you own. Watch data is NOT sent to the gateway: what you and your users watch stays on your server. Turn off to keep Discovery to public feeds only.",
@@ -6689,6 +6700,22 @@ const en: LocaleDictionary = {
   "discovery.section.hideRequested": "Hide requested",
   "discovery.section.empty": "No titles match these filters.",
   "discovery.section.loadMore": "Load more",
+  "discovery.panel.inLibrary": "In your library",
+  "discovery.panel.watchTrailer": "Watch trailer",
+  "discovery.panel.becauseOf": "Suggested because of {{titles}}",
+  "discovery.panel.partOfCollection": "Part of {{collection}}",
+  "discovery.panel.detailFailed": "Couldn't load more about this title.",
+  "discovery.panel.seasonCount": "{{count}} seasons",
+  "discovery.panel.titleUnavailable":
+    "Discovery has no details for this title yet.",
+  "discovery.panel.collectionFilms": "More from {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "The other films could not be loaded.",
+  "discovery.panel.whereToWatch": "Where to watch",
+  "discovery.panel.watchStream": "Stream",
+  "discovery.panel.watchRent": "Rent",
+  "discovery.panel.watchBuy": "Buy",
+  "discovery.panel.watchAttribution": "Availability data from JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Could not save the grid preference.",
   "discovery.rail.becauseYouLike.action": "Because you like action",
@@ -8955,28 +8982,17 @@ const en: LocaleDictionary = {
     "Edition names, separated by commas, for example Director's Cut, Extended. Leave Show when empty to show for every edition. Hide wins.",
   "settings.overlays.genreValuesHelp":
     "Genre names as Scryer shows them, separated by commas, for example Science Fiction, Comedy. Leave Show when empty to show for every genre. Hide wins.",
-  "settings.overlays.badgeKindContentRating":
-    "Content rating",
-  "settings.overlays.badgeKindNetwork":
-    "Network",
-  "settings.overlays.badgeKindStudio":
-    "Studio",
-  "settings.overlays.badgeKindStreamingOriginal":
-    "Streaming original",
-  "settings.overlays.badgeKindAspectRatio":
-    "Aspect ratio",
-  "settings.overlays.badgeKindFrameRate":
-    "Frame rate",
-  "settings.overlays.badgeKindBitDepth":
-    "Bit depth",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Original language",
-  "settings.overlays.conditionFieldCountry":
-    "Country",
-  "settings.overlays.conditionFieldUserTag":
-    "Tag",
-  "settings.overlays.conditionFieldList":
-    "List",
+  "settings.overlays.badgeKindContentRating": "Content rating",
+  "settings.overlays.badgeKindNetwork": "Network",
+  "settings.overlays.badgeKindStudio": "Studio",
+  "settings.overlays.badgeKindStreamingOriginal": "Streaming original",
+  "settings.overlays.badgeKindAspectRatio": "Aspect ratio",
+  "settings.overlays.badgeKindFrameRate": "Frame rate",
+  "settings.overlays.badgeKindBitDepth": "Bit depth",
+  "settings.overlays.conditionFieldOriginalLanguage": "Original language",
+  "settings.overlays.conditionFieldCountry": "Country",
+  "settings.overlays.conditionFieldUserTag": "Tag",
+  "settings.overlays.conditionFieldList": "List",
   "settings.overlays.namesValuesHelp":
     "Names as Scryer shows them, separated by commas, for example HBO, A24. Leave Show when empty to show for any value. Hide wins.",
   "settings.overlays.codeValuesHelp":
@@ -15760,10 +15776,8 @@ const en: LocaleDictionary = {
     "Scryer's ffmpeg {{version}} was downloaded but reports a version older than Scryer needs, so it was not used. {{kept}} stays in use.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer's ffmpeg could not be installed. The server log has the details.",
-  "transcoding.managedWorker.heading":
-    "Transcode worker",
-  "transcoding.managedWorker.install":
-    "Install worker {{version}}",
+  "transcoding.managedWorker.heading": "Transcode worker",
+  "transcoding.managedWorker.install": "Install worker {{version}}",
   "transcoding.managedWorker.installStarted":
     "Installing the transcode worker in the background.",
   "transcoding.managedWorker.updateStarted":
@@ -16787,7 +16801,8 @@ const en: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Choose an audio track that has a language.",
   "settings.sub.cleanDownloaded": "Clean downloaded and uploaded subtitles",
-  "settings.sub.cleanDownloadedHelp": "Runs a downloaded or uploaded SRT subtitle through an installed cleanup plugin's rules for its language before it is saved. Subtitles already on disk are not changed.",
+  "settings.sub.cleanDownloadedHelp":
+    "Runs a downloaded or uploaded SRT subtitle through an installed cleanup plugin's rules for its language before it is saved. Subtitles already on disk are not changed.",
   "subtitle.generated": "Generated",
   "subtitle.generate.title": "Make subtitles from image subtitles",
   "subtitle.generate.hint":
@@ -16992,20 +17007,29 @@ const en: LocaleDictionary = {
     "Link a provider account in your profile before confirming with it.",
   "settings.sub.ocrTitle": "Image subtitle OCR",
   "settings.sub.ocrEnabled": "Make text subtitles from image subtitles",
-  "settings.sub.ocrEnabledHelp": "When a file has a PGS or VobSub subtitle in a wanted language, an installed OCR plugin reads it and saves the text beside the video instead of searching providers. New and upgraded files are read right away; files already in the library wait for the nightly run.",
+  "settings.sub.ocrEnabledHelp":
+    "When a file has a PGS or VobSub subtitle in a wanted language, an installed OCR plugin reads it and saves the text beside the video instead of searching providers. New and upgraded files are read right away; files already in the library wait for the nightly run.",
   "settings.sub.ocrLanguages": "Languages it can read: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "The installed plugin reads every language it has a model for.",
+  "settings.sub.ocrLanguagesAny":
+    "The installed plugin reads every language it has a model for.",
   "settings.sub.ocrBacklogTime": "Nightly start time",
   "settings.sub.ocrBacklogHours": "Run length in hours",
-  "settings.sub.ocrBacklogHelp": "Files already in the library are read one at a time from the start time until the run length ends. The rest wait for the next night.",
-  "settings.sub.ocrModelNote": "The first file in a language downloads the model for that language, which can take a few minutes.",
+  "settings.sub.ocrBacklogHelp":
+    "Files already in the library are read one at a time from the start time until the run length ends. The rest wait for the next night.",
+  "settings.sub.ocrModelNote":
+    "The first file in a language downloads the model for that language, which can take a few minutes.",
   "settings.sub.ocrPluginRequiredTitle": "OCR plugin required",
-  "settings.sub.ocrPluginRequiredDescription": "Install {{plugin}} to make text subtitles from image subtitles.",
-  "settings.sub.ocrPluginUnavailable": "The OCR plugin is not available from the plugin catalog.",
-  "settings.sub.ocrPluginDisabled": "The OCR plugin is installed but disabled. Enable it in Plugins to make text subtitles from image subtitles.",
-  "settings.sub.ocrPluginBlocked": "The OCR plugin cannot be installed: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Install {{plugin}} to make text subtitles from image subtitles.",
+  "settings.sub.ocrPluginUnavailable":
+    "The OCR plugin is not available from the plugin catalog.",
+  "settings.sub.ocrPluginDisabled":
+    "The OCR plugin is installed but disabled. Enable it in Plugins to make text subtitles from image subtitles.",
+  "settings.sub.ocrPluginBlocked":
+    "The OCR plugin cannot be installed: {{reason}}",
   "subtitle.tools.cleanup": "Fix OCR errors",
-  "subtitle.tools.cleanupHelp": "Runs this subtitle through an installed cleanup plugin's rules for its language and previews the result. Apply keeps it.",
+  "subtitle.tools.cleanupHelp":
+    "Runs this subtitle through an installed cleanup plugin's rules for its language and previews the result. Apply keeps it.",
   "subtitle.tools.cleanupChanges": "Lines changed: {{count}}",
   "subtitleMissing.ocrImmediate": "Waiting for OCR",
   "subtitleMissing.ocrBacklog": "Nightly OCR",
@@ -17014,21 +17038,35 @@ const en: LocaleDictionary = {
   "subtitleMissing.ocrAll": "All OCR states",
   "subtitleMissing.ocrNone": "No OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "Image Subtitle OCR",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Make text subtitles from the image subtitle tracks of files that wait for OCR, one at a time, until the run length ends.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Daily at the OCR start time, for the OCR run length",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Make text subtitles from the image subtitle tracks of files that wait for OCR, one at a time, until the run length ends.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Daily at the OCR start time, for the OCR run length",
   "activity.jobs.services.subtitleOcrSchedule": "Image subtitle OCR",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Stopped when the run length ended; the rest waits for the next run",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Some files failed; providers are searched for them instead",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "Image subtitle OCR is turned off in the subtitle settings.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "No text was recognised in this image subtitle.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "The recognised subtitle is larger than the allowed size.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Reading this image subtitle took too long and was stopped.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "The OCR plugin could not make subtitles from this image subtitle.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "No installed cleanup plugin has rules for this subtitle's language.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Only SRT subtitles can be cleaned.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "The cleanup plugin could not clean this subtitle.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "The OCR start time must be a time of day in HH:MM form.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "The OCR run length must be from 1 to 24 hours.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Stopped when the run length ended; the rest waits for the next run",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Some files failed; providers are searched for them instead",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "Image subtitle OCR is turned off in the subtitle settings.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "No text was recognised in this image subtitle.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "The recognised subtitle is larger than the allowed size.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Reading this image subtitle took too long and was stopped.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "The OCR plugin could not make subtitles from this image subtitle.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "No installed cleanup plugin has rules for this subtitle's language.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Only SRT subtitles can be cleaned.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "The cleanup plugin could not clean this subtitle.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "The OCR start time must be a time of day in HH:MM form.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "The OCR run length must be from 1 to 24 hours.",
   "label.scrollDownIn": "{{label}}: scroll down",
   "title.metadataInactive": "Metadata inactive",
   "title.table.ratingScryer": "Scryer Rating",
@@ -17036,9 +17074,12 @@ const en: LocaleDictionary = {
   "rulePacks.changesAdded": "Added ({{count}})",
   "rulePacks.changesChanged": "Changed ({{count}})",
   "rulePacks.changesRemoved": "Removed ({{count}})",
-  "rulePacks.reviewChanges": "Review the changes to {{name}} before applying them.",
-  "rulePacks.removeConfirm": "Remove {{name}} and its tracked rules? Custom copies remain.",
-  "manualImport.archivePluginRequired": "This import is blocked because the download contains archive files. Install, update, or enable the Archive Extraction plugin, then import again.",
+  "rulePacks.reviewChanges":
+    "Review the changes to {{name}} before applying them.",
+  "rulePacks.removeConfirm":
+    "Remove {{name}} and its tracked rules? Custom copies remain.",
+  "manualImport.archivePluginRequired":
+    "This import is blocked because the download contains archive files. Install, update, or enable the Archive Extraction plugin, then import again.",
   "pending.status.waiting": "Waiting",
   "pending.status.standby": "Standby",
   "pending.status.processing": "Processing",
@@ -17604,10 +17645,8 @@ const en: LocaleDictionary = {
   "optical.attempt.lastFailure": "Last failure: {{reason}}",
   "optical.read.hashesUnverified":
     "This disc's checksums could not be checked on this read, so its files were read without that check.",
-  "optical.disc.removable":
-    "The disc can be removed.",
-  "optical.disc.ejected":
-    "The disc was ejected and can be removed.",
+  "optical.disc.removable": "The disc can be removed.",
+  "optical.disc.ejected": "The disc was ejected and can be removed.",
   "optical.disc.ejectFailed":
     "The disc was not ejected: {{reason}} It can be removed by hand.",
   "optical.mapping.intro":

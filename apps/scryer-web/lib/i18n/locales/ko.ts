@@ -3722,6 +3722,8 @@ const ko: LocaleDictionary = {
     "Scryer가 이미 이 네트워크 설정을 사용 중이므로 다시 시작할 필요가 없습니다.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "여기서는 Scryer가 스스로 다시 시작할 수 없습니다. 처음 시작한 방식대로 다시 시작하세요.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "두 글자 국가 코드로 국가를 선택하세요.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "지연 프로필 카탈로그가 올바르지 않습니다.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -5782,7 +5784,7 @@ const ko: LocaleDictionary = {
     "한 번의 라이브러리 검색이 살펴보는 찾는 항목의 최대 수입니다. 실제로 보내는 검색 수는 인덱서의 속도 제한이 정합니다.",
   "settings.stalledTorrentRecovery": "멈춘 토렌트 복구",
   "settings.stalledTorrentRecoveryHelp":
-    "Scryer가 가져온 토렌트가 아래 시간 동안 아무것도 다운로드하지 않으면 Scryer가 실패로 처리하고 해당 릴리스를 차단 목록에 추가한 뒤 다른 릴리스를 찾습니다. 다운로드 클라이언트의 \"실패 시 제거\" 설정이 켜져 있으면 토렌트와 일부만 받은 데이터를 제거합니다. 단, 시딩 프로필이 제거하지 않도록 설정되어 있거나 클라이언트가 비공개 토렌트로 보고하면 제거하지 않습니다.",
+    'Scryer가 가져온 토렌트가 아래 시간 동안 아무것도 다운로드하지 않으면 Scryer가 실패로 처리하고 해당 릴리스를 차단 목록에 추가한 뒤 다른 릴리스를 찾습니다. 다운로드 클라이언트의 "실패 시 제거" 설정이 켜져 있으면 토렌트와 일부만 받은 데이터를 제거합니다. 단, 시딩 프로필이 제거하지 않도록 설정되어 있거나 클라이언트가 비공개 토렌트로 보고하면 제거하지 않습니다.',
   "settings.stalledTorrentTimeout": "토렌트를 실패로 처리할 시간",
   "settings.stalledTorrentTimeoutHelp":
     "다운로드가 전혀 진행되지 않은 시간으로, 1~720시간입니다.",
@@ -6360,6 +6362,14 @@ const ko: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "실험적 기능 사용",
   "settings.experimentalFeaturesHelp":
     "이 인스턴스의 모든 사용자를 위해 아직 마무리 중인 기능을 표시합니다. 라이브러리와 루트 간 타이틀 이동, 그리고 수명 주기 규칙입니다.",
+  "settings.discoveryCountryLabel": "발견 국가",
+  "settings.discoveryCountryHelp":
+    "발견 목록과 타이틀을 시청할 수 있는 곳을 가져올 때 사용하는 국가입니다. 변경하면 발견이 새로 고쳐집니다.",
+  "settings.discoveryCountrySearch": "국가 검색...",
+  "settings.discoveryCountryNoMatch": "국가를 찾을 수 없습니다",
+  "settings.discoveryCountryLoadFailed":
+    "발견 국가를 불러올 수 없습니다. 페이지를 새로 고쳐 다시 시도하세요.",
+  "settings.discoveryCountrySaveFailed": "발견 국가가 저장되지 않았습니다.",
   "settings.personalizedDiscoveryLabel": "개인화된 발견",
   "settings.personalizedDiscoveryHelp":
     "라이브러리 요약을 메타데이터 게이트웨이로 보내 보유한 작품을 기준으로 발견이 타이틀을 추천할 수 있게 합니다. 시청 데이터는 게이트웨이로 절대 전송되지 않습니다. 나와 사용자들이 시청한 내용은 내 서버에만 남습니다. 끄면 발견은 공개 피드만 사용합니다.",
@@ -6449,6 +6459,22 @@ const ko: LocaleDictionary = {
   "discovery.section.hideRequested": "요청한 항목 숨기기",
   "discovery.section.empty": "이 필터와 일치하는 타이틀이 없습니다.",
   "discovery.section.loadMore": "더 불러오기",
+  "discovery.panel.inLibrary": "라이브러리에 있음",
+  "discovery.panel.watchTrailer": "예고편 보기",
+  "discovery.panel.becauseOf": "{{titles}} 기반 추천",
+  "discovery.panel.partOfCollection": "{{collection}}의 일부",
+  "discovery.panel.detailFailed":
+    "이 타이틀의 추가 정보를 불러오지 못했습니다.",
+  "discovery.panel.seasonCount": "시즌 {{count}}개",
+  "discovery.panel.titleUnavailable":
+    "발견에 아직 이 타이틀의 세부 정보가 없습니다.",
+  "discovery.panel.collectionFilms": "{{collection}}의 다른 작품",
+  "discovery.panel.collectionFilmsFailed": "다른 영화를 불러올 수 없습니다.",
+  "discovery.panel.whereToWatch": "시청 가능한 곳",
+  "discovery.panel.watchStream": "스트리밍",
+  "discovery.panel.watchRent": "대여",
+  "discovery.panel.watchBuy": "구매",
+  "discovery.panel.watchAttribution": "제공 정보 출처: JustWatch",
   "discovery.section.preferenceSaveFailed":
     "그리드 기본 설정을 저장할 수 없습니다.",
   "discovery.section.becauseYouWatched": "{{title}} 작품을 시청한 분께",
@@ -6717,7 +6743,8 @@ const ko: LocaleDictionary = {
   "label.copied": "복사됨",
   "label.dismiss": "닫기",
   "pwa.offline": "오프라인 상태입니다. 일부 기능을 사용할 수 없습니다.",
-  "pwa.updateAvailable": "Scryer의 새 버전이 준비되었습니다. 페이지를 다시 불러오면 적용됩니다.",
+  "pwa.updateAvailable":
+    "Scryer의 새 버전이 준비되었습니다. 페이지를 다시 불러오면 적용됩니다.",
   "pwa.reload": "다시 불러오기",
   "pwa.installApp": "Scryer 설치",
   "pwa.iosInstallHint":
@@ -10244,7 +10271,8 @@ const ko: LocaleDictionary = {
   "pending.reason.pendingDelay": "지연 프로필로 보류됨",
   "pending.reason.minimumAge": "Usenet 최소 경과 시간 미달",
   "pending.reason.releaseAgeUnknown": "릴리스 경과 시간을 알 수 없음",
-  "pending.reason.downloadClientUnavailable": "사용 가능한 다운로드 클라이언트 없음",
+  "pending.reason.downloadClientUnavailable":
+    "사용 가능한 다운로드 클라이언트 없음",
   "pending.reason.ambiguousIdentity": "일치가 불분명하여 확인 필요",
   "pending.role.primary": "기본",
   "pending.role.fallback": "대체",
@@ -10274,11 +10302,16 @@ const ko: LocaleDictionary = {
   "setup.visibilityTitle": "표시할 항목 선택",
   "setup.visibilityNote": "여기에서 끈 항목은 나중에 설정에서 켤 수 있습니다.",
   "setup.visibilitySubtitles": "선택한 언어의 자막을 찾아 다운로드합니다.",
-  "setup.visibilityOverlays": "미디어 서버의 포스터에 해상도, 오디오 등의 배지를 추가합니다.",
-  "setup.visibilityTranscoding": "기기에서 재생할 수 있는 형식과 크기로 파일을 변환합니다.",
-  "setup.visibilityPostProcessing": "다운로드를 가져온 뒤 직접 만든 스크립트를 실행합니다.",
-  "setup.visibilityLists": "공개 목록과 차트를 팔로우하고 그 타이틀을 자동으로 추가합니다.",
-  "setup.visibilityProxies": "인덱서와 다운로드 트래픽을 설정한 프록시를 통해 보냅니다.",
+  "setup.visibilityOverlays":
+    "미디어 서버의 포스터에 해상도, 오디오 등의 배지를 추가합니다.",
+  "setup.visibilityTranscoding":
+    "기기에서 재생할 수 있는 형식과 크기로 파일을 변환합니다.",
+  "setup.visibilityPostProcessing":
+    "다운로드를 가져온 뒤 직접 만든 스크립트를 실행합니다.",
+  "setup.visibilityLists":
+    "공개 목록과 차트를 팔로우하고 그 타이틀을 자동으로 추가합니다.",
+  "setup.visibilityProxies":
+    "인덱서와 다운로드 트래픽을 설정한 프록시를 통해 보냅니다.",
   "setup.stepPrivacy": "개인정보",
   "setup.privacyTitle": "개인정보 보호",
   "setup.privacyDescription":
@@ -14413,7 +14446,8 @@ const ko: LocaleDictionary = {
   "jobs.scheduleText.intervalInWindow":
     "{{interval}}, 호스트 현지 시각 {{start}}–{{end}}",
   "jobs.builtinText.Re_evaluated_during_RSS_sync": "RSS 동기화 중에 다시 평가",
-  "jobs.scheduleText.indexerPaced": "인덱서별로 스케줄러가 조절(목표 {{minutes}}분)",
+  "jobs.scheduleText.indexerPaced":
+    "인덱서별로 스케줄러가 조절(목표 {{minutes}}분)",
   "jobs.builtinText.Based_on_subtitle_settings_interval": "자막 설정 간격 기준",
   "jobs.scheduleText.overlaySettings":
     "오버레이 동기화 설정 기준, 호스트 현지 시각 {{start}}–{{end}}",
@@ -15063,28 +15097,17 @@ const ko: LocaleDictionary = {
     "쉼표로 구분한 에디션 이름입니다(예: Director's Cut, Extended). 모든 에디션에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
   "settings.overlays.genreValuesHelp":
     "Scryer에 표시되는 그대로의 장르 이름을 쉼표로 구분해 입력합니다(예: Science Fiction, Comedy). 모든 장르에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
-  "settings.overlays.badgeKindContentRating":
-    "관람 등급",
-  "settings.overlays.badgeKindNetwork":
-    "방송사",
-  "settings.overlays.badgeKindStudio":
-    "스튜디오",
-  "settings.overlays.badgeKindStreamingOriginal":
-    "스트리밍 오리지널",
-  "settings.overlays.badgeKindAspectRatio":
-    "화면비",
-  "settings.overlays.badgeKindFrameRate":
-    "프레임 속도",
-  "settings.overlays.badgeKindBitDepth":
-    "비트 심도",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "원어",
-  "settings.overlays.conditionFieldCountry":
-    "국가",
-  "settings.overlays.conditionFieldUserTag":
-    "태그",
-  "settings.overlays.conditionFieldList":
-    "목록",
+  "settings.overlays.badgeKindContentRating": "관람 등급",
+  "settings.overlays.badgeKindNetwork": "방송사",
+  "settings.overlays.badgeKindStudio": "스튜디오",
+  "settings.overlays.badgeKindStreamingOriginal": "스트리밍 오리지널",
+  "settings.overlays.badgeKindAspectRatio": "화면비",
+  "settings.overlays.badgeKindFrameRate": "프레임 속도",
+  "settings.overlays.badgeKindBitDepth": "비트 심도",
+  "settings.overlays.conditionFieldOriginalLanguage": "원어",
+  "settings.overlays.conditionFieldCountry": "국가",
+  "settings.overlays.conditionFieldUserTag": "태그",
+  "settings.overlays.conditionFieldList": "목록",
   "settings.overlays.namesValuesHelp":
     "Scryer에 표시되는 그대로의 이름을 쉼표로 구분해 입력합니다(예: HBO, A24). 모든 값에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
   "settings.overlays.codeValuesHelp":
@@ -15663,10 +15686,8 @@ const ko: LocaleDictionary = {
     "Scryer ffmpeg {{version}}을(를) 다운로드했지만 Scryer에 필요한 것보다 오래된 버전으로 보고되어 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer ffmpeg를 설치할 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
-  "transcoding.managedWorker.heading":
-    "트랜스코딩 워커",
-  "transcoding.managedWorker.install":
-    "워커 {{version}} 설치",
+  "transcoding.managedWorker.heading": "트랜스코딩 워커",
+  "transcoding.managedWorker.install": "워커 {{version}} 설치",
   "transcoding.managedWorker.installStarted":
     "트랜스코딩 워커를 백그라운드에서 설치하는 중입니다.",
   "transcoding.managedWorker.updateStarted":
@@ -16686,7 +16707,8 @@ const ko: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "언어가 있는 오디오 트랙을 선택하세요.",
   "settings.sub.cleanDownloaded": "다운로드하거나 업로드한 자막 정리",
-  "settings.sub.cleanDownloadedHelp": "다운로드하거나 업로드한 SRT 자막을 저장하기 전에 해당 언어용으로 설치된 정리 플러그인의 규칙으로 처리합니다. 이미 디스크에 있는 자막은 변경되지 않습니다.",
+  "settings.sub.cleanDownloadedHelp":
+    "다운로드하거나 업로드한 SRT 자막을 저장하기 전에 해당 언어용으로 설치된 정리 플러그인의 규칙으로 처리합니다. 이미 디스크에 있는 자막은 변경되지 않습니다.",
   "subtitle.generated": "생성됨",
   "subtitle.generate.title": "이미지 자막으로 자막 만들기",
   "subtitle.generate.hint":
@@ -16892,20 +16914,29 @@ const ko: LocaleDictionary = {
     "확인에 사용하기 전에 프로필에서 공급자 계정을 연결하세요.",
   "settings.sub.ocrTitle": "이미지 자막 OCR",
   "settings.sub.ocrEnabled": "이미지 자막으로 텍스트 자막 만들기",
-  "settings.sub.ocrEnabledHelp": "파일에 원하는 언어의 PGS 또는 VobSub 자막이 있으면, 제공자를 검색하는 대신 설치된 OCR 플러그인이 이를 읽고 텍스트를 동영상 옆에 저장합니다. 새 파일과 업그레이드된 파일은 바로 읽고, 이미 라이브러리에 있는 파일은 야간 실행을 기다립니다.",
+  "settings.sub.ocrEnabledHelp":
+    "파일에 원하는 언어의 PGS 또는 VobSub 자막이 있으면, 제공자를 검색하는 대신 설치된 OCR 플러그인이 이를 읽고 텍스트를 동영상 옆에 저장합니다. 새 파일과 업그레이드된 파일은 바로 읽고, 이미 라이브러리에 있는 파일은 야간 실행을 기다립니다.",
   "settings.sub.ocrLanguages": "읽을 수 있는 언어: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "설치된 플러그인은 모델이 있는 모든 언어를 읽습니다.",
+  "settings.sub.ocrLanguagesAny":
+    "설치된 플러그인은 모델이 있는 모든 언어를 읽습니다.",
   "settings.sub.ocrBacklogTime": "야간 시작 시각",
   "settings.sub.ocrBacklogHours": "실행 시간(시간)",
-  "settings.sub.ocrBacklogHelp": "이미 라이브러리에 있는 파일은 시작 시각부터 실행 시간이 끝날 때까지 하나씩 읽습니다. 나머지는 다음 날 밤을 기다립니다.",
-  "settings.sub.ocrModelNote": "한 언어의 첫 파일은 그 언어의 모델을 다운로드하므로 몇 분 걸릴 수 있습니다.",
+  "settings.sub.ocrBacklogHelp":
+    "이미 라이브러리에 있는 파일은 시작 시각부터 실행 시간이 끝날 때까지 하나씩 읽습니다. 나머지는 다음 날 밤을 기다립니다.",
+  "settings.sub.ocrModelNote":
+    "한 언어의 첫 파일은 그 언어의 모델을 다운로드하므로 몇 분 걸릴 수 있습니다.",
   "settings.sub.ocrPluginRequiredTitle": "OCR 플러그인 필요",
-  "settings.sub.ocrPluginRequiredDescription": "이미지 자막으로 텍스트 자막을 만들려면 {{plugin}}을(를) 설치하세요.",
-  "settings.sub.ocrPluginUnavailable": "OCR 플러그인을 플러그인 카탈로그에서 사용할 수 없습니다.",
-  "settings.sub.ocrPluginDisabled": "OCR 플러그인이 설치되어 있지만 비활성화되어 있습니다. 이미지 자막으로 텍스트 자막을 만들려면 플러그인에서 활성화하세요.",
-  "settings.sub.ocrPluginBlocked": "OCR 플러그인을 설치할 수 없습니다: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "이미지 자막으로 텍스트 자막을 만들려면 {{plugin}}을(를) 설치하세요.",
+  "settings.sub.ocrPluginUnavailable":
+    "OCR 플러그인을 플러그인 카탈로그에서 사용할 수 없습니다.",
+  "settings.sub.ocrPluginDisabled":
+    "OCR 플러그인이 설치되어 있지만 비활성화되어 있습니다. 이미지 자막으로 텍스트 자막을 만들려면 플러그인에서 활성화하세요.",
+  "settings.sub.ocrPluginBlocked":
+    "OCR 플러그인을 설치할 수 없습니다: {{reason}}",
   "subtitle.tools.cleanup": "OCR 오류 수정",
-  "subtitle.tools.cleanupHelp": "이 자막을 해당 언어용으로 설치된 정리 플러그인의 규칙으로 처리하고 결과를 미리 봅니다. 적용하면 유지됩니다.",
+  "subtitle.tools.cleanupHelp":
+    "이 자막을 해당 언어용으로 설치된 정리 플러그인의 규칙으로 처리하고 결과를 미리 봅니다. 적용하면 유지됩니다.",
   "subtitle.tools.cleanupChanges": "변경된 줄: {{count}}",
   "subtitleMissing.ocrImmediate": "OCR 대기 중",
   "subtitleMissing.ocrBacklog": "야간 OCR",
@@ -16914,21 +16945,35 @@ const ko: LocaleDictionary = {
   "subtitleMissing.ocrAll": "모든 OCR 상태",
   "subtitleMissing.ocrNone": "OCR 없음",
   "jobs.builtin.SubtitleOcrBacklog.name": "이미지 자막 OCR",
-  "jobs.builtin.SubtitleOcrBacklog.description": "OCR을 기다리는 파일의 이미지 자막 트랙으로 실행 시간이 끝날 때까지 하나씩 텍스트 자막을 만듭니다.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "매일 OCR 시작 시각에 OCR 실행 시간 동안",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "OCR을 기다리는 파일의 이미지 자막 트랙으로 실행 시간이 끝날 때까지 하나씩 텍스트 자막을 만듭니다.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "매일 OCR 시작 시각에 OCR 실행 시간 동안",
   "activity.jobs.services.subtitleOcrSchedule": "이미지 자막 OCR",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "실행 시간이 끝나 중지했습니다. 나머지는 다음 실행을 기다립니다",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "일부 파일이 실패했습니다. 해당 파일은 대신 제공자에서 검색합니다",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "이미지 자막 OCR이 자막 설정에서 꺼져 있습니다.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "이 이미지 자막에서 텍스트를 인식하지 못했습니다.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "인식된 자막이 허용된 크기보다 큽니다.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "이 이미지 자막을 읽는 데 시간이 너무 오래 걸려 중지했습니다.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR 플러그인이 이 이미지 자막으로 자막을 만들지 못했습니다.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "이 자막의 언어에 대한 규칙이 있는 정리 플러그인이 설치되어 있지 않습니다.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "SRT 자막만 정리할 수 있습니다.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "정리 플러그인이 이 자막을 정리하지 못했습니다.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR 시작 시각은 HH:MM 형식의 시각이어야 합니다.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR 실행 시간은 1~24시간이어야 합니다.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "실행 시간이 끝나 중지했습니다. 나머지는 다음 실행을 기다립니다",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "일부 파일이 실패했습니다. 해당 파일은 대신 제공자에서 검색합니다",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "이미지 자막 OCR이 자막 설정에서 꺼져 있습니다.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "이 이미지 자막에서 텍스트를 인식하지 못했습니다.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "인식된 자막이 허용된 크기보다 큽니다.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "이 이미지 자막을 읽는 데 시간이 너무 오래 걸려 중지했습니다.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "OCR 플러그인이 이 이미지 자막으로 자막을 만들지 못했습니다.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "이 자막의 언어에 대한 규칙이 있는 정리 플러그인이 설치되어 있지 않습니다.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "SRT 자막만 정리할 수 있습니다.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "정리 플러그인이 이 자막을 정리하지 못했습니다.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "OCR 시작 시각은 HH:MM 형식의 시각이어야 합니다.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "OCR 실행 시간은 1~24시간이어야 합니다.",
   "label.scrollDownIn": "{{label}}: 아래로 스크롤",
   "title.metadataInactive": "메타데이터 비활성",
   "title.table.ratingScryer": "Scryer 평점",
@@ -16937,8 +16982,10 @@ const ko: LocaleDictionary = {
   "rulePacks.changesChanged": "변경됨 ({{count}})",
   "rulePacks.changesRemoved": "제거됨 ({{count}})",
   "rulePacks.reviewChanges": "적용하기 전에 {{name}}의 변경 사항을 검토하세요.",
-  "rulePacks.removeConfirm": "{{name}} 및 추적 중인 규칙을 제거할까요? 사용자 지정 복사본은 유지됩니다.",
-  "manualImport.archivePluginRequired": "다운로드에 압축 파일이 포함되어 있어 이 가져오기가 차단되었습니다. 압축 해제 플러그인을 설치, 업데이트 또는 활성화한 후 다시 가져오세요.",
+  "rulePacks.removeConfirm":
+    "{{name}} 및 추적 중인 규칙을 제거할까요? 사용자 지정 복사본은 유지됩니다.",
+  "manualImport.archivePluginRequired":
+    "다운로드에 압축 파일이 포함되어 있어 이 가져오기가 차단되었습니다. 압축 해제 플러그인을 설치, 업데이트 또는 활성화한 후 다시 가져오세요.",
   "pending.status.waiting": "대기 중",
   "pending.status.standby": "예비",
   "pending.status.processing": "처리 중",
@@ -17158,7 +17205,8 @@ const ko: LocaleDictionary = {
   "optical.status.attentionUnknown": "이 가져오기는 확인이 필요합니다.",
   "optical.progress.needsYou": "조치 필요",
   "optical.progress.starting": "워커에서 디스크 읽기를 시작하는 중",
-  "optical.progress.workerReadOf": "워커에서 디스크 읽는 중: {{total}} 중 {{read}}",
+  "optical.progress.workerReadOf":
+    "워커에서 디스크 읽는 중: {{total}} 중 {{read}}",
   "optical.progress.copyOf": "Scryer로 복사 중: {{total}} 중 {{received}}",
   "optical.progress.copySoFar": "Scryer로 복사 중: 지금까지 {{received}}",
   "optical.progress.resuming":
@@ -17506,10 +17554,8 @@ const ko: LocaleDictionary = {
   "optical.attempt.lastFailure": "마지막 실패: {{reason}}",
   "optical.read.hashesUnverified":
     "이번 읽기에서는 디스크의 체크섬을 확인할 수 없어 파일을 확인 없이 읽었습니다.",
-  "optical.disc.removable":
-    "디스크를 꺼낼 수 있습니다.",
-  "optical.disc.ejected":
-    "디스크가 배출되었으며 꺼낼 수 있습니다.",
+  "optical.disc.removable": "디스크를 꺼낼 수 있습니다.",
+  "optical.disc.ejected": "디스크가 배출되었으며 꺼낼 수 있습니다.",
   "optical.disc.ejectFailed":
     "디스크가 배출되지 않았습니다: {{reason}} 직접 꺼낼 수 있습니다.",
   "optical.mapping.intro":

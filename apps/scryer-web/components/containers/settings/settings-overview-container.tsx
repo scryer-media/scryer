@@ -39,6 +39,7 @@ const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
   apiExplorerEnabled: false,
   experimentalFeaturesEnabled: false,
   personalizedDiscoveryEnabled: true,
+  discoveryCountry: "",
   srrdbFilenameRecoveryEnabled: false,
   thediscdbLookupEnabled: false,
   keepHistoryForever: false,
@@ -91,6 +92,8 @@ export function SettingsOverviewContainer({
     DEFAULT_GENERAL_SETTINGS,
   );
   const [generalLoading, setGeneralLoading] = React.useState(true);
+  const [discoveryCountrySaveFailed, setDiscoveryCountrySaveFailed] =
+    React.useState(false);
   const [generalSaving, setGeneralSaving] = React.useState(false);
   const [imageCacheClearing, setImageCacheClearing] = React.useState(false);
   // The copy verification depth for imports and library moves. Its own query and
@@ -327,20 +330,20 @@ export function SettingsOverviewContainer({
   );
 
   const handleSaveGeneralSettings = React.useCallback(
-    async (update: GeneralSettingsUpdate) => {
+    async (update: GeneralSettingsUpdate): Promise<boolean> => {
       if (
         update.historyRetentionDays !== undefined &&
         update.historyRetentionDays < 1
       ) {
         setGlobalStatus(t("settings.historyRetentionValidation"));
-        return;
+        return false;
       }
       if (
         update.imageCacheMaxSizeMb !== undefined &&
         update.imageCacheMaxSizeMb < 1
       ) {
         setGlobalStatus(t("settings.imageCacheMaxSizeValidation"));
-        return;
+        return false;
       }
 
       setGeneralSaving(true);
@@ -368,16 +371,30 @@ export function SettingsOverviewContainer({
         ) {
           await refreshInstanceFeatures();
         }
+        return true;
       } catch (error) {
         setGlobalStatus(
           userFacingGraphQlErrorMessage(error, t("status.failedToUpdate"), t),
           { level: "ERROR" },
         );
+        return false;
       } finally {
         setGeneralSaving(false);
       }
     },
     [client, refreshInstanceFeatures, setGlobalStatus, t],
+  );
+
+  // Shown only once the server has accepted it, so the picker never names a
+  // country that is not in use.
+  const handleDiscoveryCountryChange = React.useCallback(
+    async (discoveryCountry: string) => {
+      setDiscoveryCountrySaveFailed(false);
+      setDiscoveryCountrySaveFailed(
+        !(await handleSaveGeneralSettings({ discoveryCountry })),
+      );
+    },
+    [handleSaveGeneralSettings],
   );
 
   const handleExperimentalFeaturesChange = React.useCallback(
@@ -445,6 +462,8 @@ export function SettingsOverviewContainer({
         imageCacheClearing={imageCacheClearing}
         onExperimentalFeaturesChange={handleExperimentalFeaturesChange}
         onGeneralSettingsCommit={handleSaveGeneralSettings}
+        discoveryCountrySaveFailed={discoveryCountrySaveFailed}
+        onDiscoveryCountryChange={handleDiscoveryCountryChange}
         onClearImageCache={handleClearImageCache}
         verificationDepth={verificationDepth}
         verificationLoading={verificationLoading}

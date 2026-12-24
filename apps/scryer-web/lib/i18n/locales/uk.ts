@@ -240,6 +240,8 @@ const uk: LocaleDictionary = {
     "Scryer уже використовує це мережеве налаштування, тож перезапуск не потрібен.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer не може перезапустити себе тут. Перезапустіть його так само, як запускали.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Виберіть країну за її дволітерним кодом.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Каталог профілів затримки недійсний.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -5384,7 +5386,8 @@ const uk: LocaleDictionary = {
   "discovery.topReason.directRelation": "Пов’язано з бібліотекою",
   "discovery.topReason.audienceOverlap": "Фанати також дивляться",
   "discovery.topReason.sameCollection": "Та сама колекція",
-  "discovery.topReason.sharedCollectionOrCreators": "Ті самі автори або колекція",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Ті самі автори або колекція",
   "discovery.topReason.similarTaste": "Відповідає смаку",
   "discovery.topReason.sharedGenresAndTags": "Схожі жанри й теги",
   "discovery.topReason.similarStory": "Схожий сюжет",
@@ -6702,6 +6705,14 @@ const uk: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Увімкнути експериментальні функції",
   "settings.experimentalFeaturesHelp":
     "Експериментальні функції можуть змінитися будь-коли без попередження. Ми докладаємо зусиль, щоб зберегти сумісність із попередніми змінами, але не можемо цього гарантувати.",
+  "settings.discoveryCountryLabel": "Країна рекомендацій",
+  "settings.discoveryCountryHelp":
+    "Країна, для якої складаються списки рекомендацій і визначається, де можна переглянути тайтл. Після зміни рекомендації оновлюються.",
+  "settings.discoveryCountrySearch": "Пошук країн...",
+  "settings.discoveryCountryNoMatch": "Країн не знайдено",
+  "settings.discoveryCountryLoadFailed":
+    "Не вдалося завантажити країну рекомендацій. Перезавантажте сторінку, щоб спробувати ще раз.",
+  "settings.discoveryCountrySaveFailed": "Країну рекомендацій не збережено.",
   "settings.personalizedDiscoveryLabel": "Персоналізовані рекомендації",
   "settings.personalizedDiscoveryHelp":
     "Надсилає зведення вашої бібліотеки до шлюзу метаданих, щоб «Рекомендації» могли пропонувати тайтли на основі того, що у вас є. Дані про перегляди НЕ надсилаються до шлюзу: те, що дивитеся ви та ваші користувачі, залишається на вашому сервері. Вимкніть, щоб «Рекомендації» використовували лише публічні стрічки.",
@@ -6797,6 +6808,23 @@ const uk: LocaleDictionary = {
   "discovery.section.hideRequested": "Сховати запитані",
   "discovery.section.empty": "Жоден тайтл не відповідає цим фільтрам.",
   "discovery.section.loadMore": "Завантажити ще",
+  "discovery.panel.inLibrary": "У вашій бібліотеці",
+  "discovery.panel.watchTrailer": "Дивитися трейлер",
+  "discovery.panel.becauseOf": "Рекомендовано через: {{titles}}",
+  "discovery.panel.partOfCollection": "Входить до колекції «{{collection}}»",
+  "discovery.panel.detailFailed":
+    "Не вдалося завантажити додаткові відомості про цей тайтл.",
+  "discovery.panel.seasonCount": "Сезонів: {{count}}",
+  "discovery.panel.titleUnavailable":
+    "У рекомендаціях ще немає відомостей про цей тайтл.",
+  "discovery.panel.collectionFilms": "Ще з колекції «{{collection}}»",
+  "discovery.panel.collectionFilmsFailed":
+    "Не вдалося завантажити інші фільми.",
+  "discovery.panel.whereToWatch": "Де дивитися",
+  "discovery.panel.watchStream": "За підпискою",
+  "discovery.panel.watchRent": "Оренда",
+  "discovery.panel.watchBuy": "Купівля",
+  "discovery.panel.watchAttribution": "Дані про доступність надано JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Не вдалося зберегти параметр сітки.",
   "discovery.rail.becauseYouLike.action": "Бо вам подобаються бойовики",
@@ -7065,7 +7093,8 @@ const uk: LocaleDictionary = {
   "label.copy": "Копіювати",
   "label.copied": "Скопійовано",
   "pwa.offline": "Ви офлайн. Деякі функції можуть бути недоступні.",
-  "pwa.updateAvailable": "Нова версія Scryer готова. Перезавантажте сторінку, щоб перейти на неї.",
+  "pwa.updateAvailable":
+    "Нова версія Scryer готова. Перезавантажте сторінку, щоб перейти на неї.",
   "pwa.reload": "Перезавантажити",
   "pwa.installApp": "Встановити Scryer",
   "pwa.iosInstallHint":
@@ -9119,28 +9148,18 @@ const uk: LocaleDictionary = {
     "Назви видань через кому, наприклад Director's Cut, Extended. Залиште «Показувати, коли» порожнім, щоб показувати для всіх видань. «Ховати» має пріоритет.",
   "settings.overlays.genreValuesHelp":
     "Назви жанрів так, як їх показує Scryer, через кому, наприклад Science Fiction, Comedy. Залиште «Показувати, коли» порожнім, щоб показувати для всіх жанрів. «Ховати» має пріоритет.",
-  "settings.overlays.badgeKindContentRating":
-    "Віковий рейтинг",
-  "settings.overlays.badgeKindNetwork":
-    "Телеканал",
-  "settings.overlays.badgeKindStudio":
-    "Студія",
+  "settings.overlays.badgeKindContentRating": "Віковий рейтинг",
+  "settings.overlays.badgeKindNetwork": "Телеканал",
+  "settings.overlays.badgeKindStudio": "Студія",
   "settings.overlays.badgeKindStreamingOriginal":
     "Оригінальний проєкт стримінгового сервісу",
-  "settings.overlays.badgeKindAspectRatio":
-    "Співвідношення сторін",
-  "settings.overlays.badgeKindFrameRate":
-    "Частота кадрів",
-  "settings.overlays.badgeKindBitDepth":
-    "Глибина кольору",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Мова оригіналу",
-  "settings.overlays.conditionFieldCountry":
-    "Країна",
-  "settings.overlays.conditionFieldUserTag":
-    "Тег",
-  "settings.overlays.conditionFieldList":
-    "Список",
+  "settings.overlays.badgeKindAspectRatio": "Співвідношення сторін",
+  "settings.overlays.badgeKindFrameRate": "Частота кадрів",
+  "settings.overlays.badgeKindBitDepth": "Глибина кольору",
+  "settings.overlays.conditionFieldOriginalLanguage": "Мова оригіналу",
+  "settings.overlays.conditionFieldCountry": "Країна",
+  "settings.overlays.conditionFieldUserTag": "Тег",
+  "settings.overlays.conditionFieldList": "Список",
   "settings.overlays.namesValuesHelp":
     "Назви так, як їх показує Scryer, через кому, наприклад HBO, A24. Залиште «Показувати, коли» порожнім, щоб показувати для будь-якого значення. «Ховати» має пріоритет.",
   "settings.overlays.codeValuesHelp":
@@ -16106,10 +16125,8 @@ const uk: LocaleDictionary = {
     "ffmpeg {{version}} від Scryer завантажено, але він повідомляє версію, старішу за потрібну Scryer, тому він не використовується. Далі використовується {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Не вдалося встановити ffmpeg від Scryer. Подробиці — в журналі сервера.",
-  "transcoding.managedWorker.heading":
-    "Воркер перекодування",
-  "transcoding.managedWorker.install":
-    "Встановити воркер {{version}}",
+  "transcoding.managedWorker.heading": "Воркер перекодування",
+  "transcoding.managedWorker.install": "Встановити воркер {{version}}",
   "transcoding.managedWorker.installStarted":
     "Воркер перекодування встановлюється у фоні.",
   "transcoding.managedWorker.updateStarted":
@@ -17137,7 +17154,8 @@ const uk: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Виберіть звукову доріжку із зазначеною мовою.",
   "settings.sub.cleanDownloaded": "Очищати завантажені й надіслані субтитри",
-  "settings.sub.cleanDownloadedHelp": "Перед збереженням пропускає завантажені або надіслані субтитри SRT через правила встановленого плагіна очищення для їхньої мови. Субтитри, які вже є на диску, не змінюються.",
+  "settings.sub.cleanDownloadedHelp":
+    "Перед збереженням пропускає завантажені або надіслані субтитри SRT через правила встановленого плагіна очищення для їхньої мови. Субтитри, які вже є на диску, не змінюються.",
   "subtitle.generated": "Створено",
   "subtitle.generate.title": "Створити субтитри з графічних субтитрів",
   "subtitle.generate.hint":
@@ -17345,20 +17363,29 @@ const uk: LocaleDictionary = {
     "Пов'яжіть обліковий запис постачальника у своєму профілі, перш ніж підтверджувати ним.",
   "settings.sub.ocrTitle": "OCR графічних субтитрів",
   "settings.sub.ocrEnabled": "Створювати текстові субтитри з графічних",
-  "settings.sub.ocrEnabledHelp": "Якщо файл має субтитри PGS або VobSub потрібною мовою, встановлений плагін OCR розпізнає їх і зберігає текст поруч із відео замість пошуку в постачальників. Нові й покращені файли розпізнаються одразу; файли, які вже є в бібліотеці, чекають нічного запуску.",
+  "settings.sub.ocrEnabledHelp":
+    "Якщо файл має субтитри PGS або VobSub потрібною мовою, встановлений плагін OCR розпізнає їх і зберігає текст поруч із відео замість пошуку в постачальників. Нові й покращені файли розпізнаються одразу; файли, які вже є в бібліотеці, чекають нічного запуску.",
   "settings.sub.ocrLanguages": "Мови, які він розпізнає: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "Встановлений плагін розпізнає всі мови, для яких має модель.",
+  "settings.sub.ocrLanguagesAny":
+    "Встановлений плагін розпізнає всі мови, для яких має модель.",
   "settings.sub.ocrBacklogTime": "Час початку вночі",
   "settings.sub.ocrBacklogHours": "Тривалість запуску в годинах",
-  "settings.sub.ocrBacklogHelp": "Файли, які вже є в бібліотеці, розпізнаються по одному від часу початку, доки не мине тривалість запуску. Решта чекає наступної ночі.",
-  "settings.sub.ocrModelNote": "Перший файл певною мовою завантажує модель для цієї мови, що може тривати кілька хвилин.",
+  "settings.sub.ocrBacklogHelp":
+    "Файли, які вже є в бібліотеці, розпізнаються по одному від часу початку, доки не мине тривалість запуску. Решта чекає наступної ночі.",
+  "settings.sub.ocrModelNote":
+    "Перший файл певною мовою завантажує модель для цієї мови, що може тривати кілька хвилин.",
   "settings.sub.ocrPluginRequiredTitle": "Потрібен плагін OCR",
-  "settings.sub.ocrPluginRequiredDescription": "Встановіть {{plugin}}, щоб створювати текстові субтитри з графічних.",
-  "settings.sub.ocrPluginUnavailable": "Плагін OCR недоступний у каталозі плагінів.",
-  "settings.sub.ocrPluginDisabled": "Плагін OCR встановлено, але вимкнено. Увімкніть його в «Плагінах», щоб створювати текстові субтитри з графічних.",
-  "settings.sub.ocrPluginBlocked": "Не вдається встановити плагін OCR: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Встановіть {{plugin}}, щоб створювати текстові субтитри з графічних.",
+  "settings.sub.ocrPluginUnavailable":
+    "Плагін OCR недоступний у каталозі плагінів.",
+  "settings.sub.ocrPluginDisabled":
+    "Плагін OCR встановлено, але вимкнено. Увімкніть його в «Плагінах», щоб створювати текстові субтитри з графічних.",
+  "settings.sub.ocrPluginBlocked":
+    "Не вдається встановити плагін OCR: {{reason}}",
   "subtitle.tools.cleanup": "Виправити помилки OCR",
-  "subtitle.tools.cleanupHelp": "Пропускає ці субтитри через правила встановленого плагіна очищення для їхньої мови й показує попередній перегляд результату. «Застосувати» зберігає його.",
+  "subtitle.tools.cleanupHelp":
+    "Пропускає ці субтитри через правила встановленого плагіна очищення для їхньої мови й показує попередній перегляд результату. «Застосувати» зберігає його.",
   "subtitle.tools.cleanupChanges": "Змінено рядків: {{count}}",
   "subtitleMissing.ocrImmediate": "Очікує OCR",
   "subtitleMissing.ocrBacklog": "Нічний OCR",
@@ -17367,21 +17394,35 @@ const uk: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Усі стани OCR",
   "subtitleMissing.ocrNone": "Без OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "OCR графічних субтитрів",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Створює текстові субтитри з доріжок графічних субтитрів файлів, що очікують OCR, по одному, доки не мине тривалість запуску.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Щодня в час початку OCR, на тривалість запуску OCR",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Створює текстові субтитри з доріжок графічних субтитрів файлів, що очікують OCR, по одному, доки не мине тривалість запуску.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Щодня в час початку OCR, на тривалість запуску OCR",
   "activity.jobs.services.subtitleOcrSchedule": "OCR графічних субтитрів",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Зупинено, коли минула тривалість запуску; решта чекає наступного запуску",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Деякі файли не вдалося обробити; для них натомість виконується пошук у постачальників",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR графічних субтитрів вимкнено в налаштуваннях субтитрів.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "У цих графічних субтитрах не розпізнано тексту.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Розпізнані субтитри більші за дозволений розмір.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Розпізнавання цих графічних субтитрів тривало надто довго й було зупинено.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "Плагіну OCR не вдалося створити субтитри з цих графічних субтитрів.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Жоден встановлений плагін очищення не має правил для мови цих субтитрів.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Очищати можна лише субтитри SRT.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "Плагіну очищення не вдалося очистити ці субтитри.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Час початку OCR має бути часом доби у форматі ГГ:ХХ (HH:MM).",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Тривалість запуску OCR має бути від 1 до 24 годин.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Зупинено, коли минула тривалість запуску; решта чекає наступного запуску",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Деякі файли не вдалося обробити; для них натомість виконується пошук у постачальників",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "OCR графічних субтитрів вимкнено в налаштуваннях субтитрів.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "У цих графічних субтитрах не розпізнано тексту.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Розпізнані субтитри більші за дозволений розмір.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Розпізнавання цих графічних субтитрів тривало надто довго й було зупинено.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "Плагіну OCR не вдалося створити субтитри з цих графічних субтитрів.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Жоден встановлений плагін очищення не має правил для мови цих субтитрів.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Очищати можна лише субтитри SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Плагіну очищення не вдалося очистити ці субтитри.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "Час початку OCR має бути часом доби у форматі ГГ:ХХ (HH:MM).",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "Тривалість запуску OCR має бути від 1 до 24 годин.",
   "label.scrollDownIn": "{{label}}: прокрутити вниз",
   "title.metadataInactive": "Метадані неактивні",
   "title.table.ratingScryer": "Оцінка Scryer",
@@ -17389,9 +17430,12 @@ const uk: LocaleDictionary = {
   "rulePacks.changesAdded": "Додано ({{count}})",
   "rulePacks.changesChanged": "Змінено ({{count}})",
   "rulePacks.changesRemoved": "Видалено ({{count}})",
-  "rulePacks.reviewChanges": "Перегляньте зміни в пакеті {{name}}, перш ніж застосовувати їх.",
-  "rulePacks.removeConfirm": "Видалити {{name}} і його відстежувані правила? Власні копії залишаться.",
-  "manualImport.archivePluginRequired": "Цей імпорт заблоковано, бо завантаження містить архіви. Установіть, оновіть або ввімкніть плагін розпакування архівів і повторіть імпорт.",
+  "rulePacks.reviewChanges":
+    "Перегляньте зміни в пакеті {{name}}, перш ніж застосовувати їх.",
+  "rulePacks.removeConfirm":
+    "Видалити {{name}} і його відстежувані правила? Власні копії залишаться.",
+  "manualImport.archivePluginRequired":
+    "Цей імпорт заблоковано, бо завантаження містить архіви. Установіть, оновіть або ввімкніть плагін розпакування архівів і повторіть імпорт.",
   "pending.status.waiting": "Очікує",
   "pending.status.standby": "У резерві",
   "pending.status.processing": "Обробляється",
@@ -17972,10 +18016,8 @@ const uk: LocaleDictionary = {
   "optical.attempt.lastFailure": "Остання помилка: {{reason}}",
   "optical.read.hashesUnverified":
     "Контрольні суми диска не вдалося перевірити під час цього читання, тому його файли прочитано без цієї перевірки.",
-  "optical.disc.removable":
-    "Диск можна вийняти.",
-  "optical.disc.ejected":
-    "Диск висунуто, його можна вийняти.",
+  "optical.disc.removable": "Диск можна вийняти.",
+  "optical.disc.ejected": "Диск висунуто, його можна вийняти.",
   "optical.disc.ejectFailed":
     "Диск не висунуто: {{reason}} Його можна вийняти вручну.",
   "optical.mapping.intro":

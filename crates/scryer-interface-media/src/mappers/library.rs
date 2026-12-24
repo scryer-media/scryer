@@ -272,7 +272,7 @@ pub fn from_title_credit(
     title_id: &str,
     credit: TitleCredit,
 ) -> TitleCreditPayload {
-    from_credit(app, ImageProxyOwnerType::Title, title_id, credit)
+    from_credit(app, ImageProxyOwnerType::Title, Some(title_id), credit)
 }
 
 pub fn from_movie_entity_credit(
@@ -280,13 +280,33 @@ pub fn from_movie_entity_credit(
     movie_entity_id: &str,
     credit: TitleCredit,
 ) -> TitleCreditPayload {
-    from_credit(app, ImageProxyOwnerType::Movie, movie_entity_id, credit)
+    from_credit(
+        app,
+        ImageProxyOwnerType::Movie,
+        Some(movie_entity_id),
+        credit,
+    )
+}
+
+/// Map the credits of a title read straight from the metadata gateway, one
+/// that need not be in the library. Portraits are registered against the
+/// metadata owner the title's poster uses.
+pub fn from_metadata_credits(
+    app: &AppUseCase,
+    owner_type: ImageProxyOwnerType,
+    owner_id: Option<&str>,
+    credits: Vec<TitleCredit>,
+) -> Vec<TitleCreditPayload> {
+    credits
+        .into_iter()
+        .map(|credit| from_credit(app, owner_type, owner_id, credit))
+        .collect()
 }
 
 fn from_credit(
     app: &AppUseCase,
     owner_type: ImageProxyOwnerType,
-    owner_id: &str,
+    owner_id: Option<&str>,
     credit: TitleCredit,
 ) -> TitleCreditPayload {
     let person_image_url = Some(credit.person_image_url.trim())
@@ -295,7 +315,7 @@ fn from_credit(
             app.media_image_url(
                 Some(url),
                 Some(owner_type),
-                Some(owner_id),
+                owner_id,
                 ImageProxyKind::Person,
                 "w185",
             )

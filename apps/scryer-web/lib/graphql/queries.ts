@@ -2409,6 +2409,69 @@ ${DISCOVERY_ITEM_DETAIL_FIELDS}
   }
 }`;
 
+/** One discovery title as a card, for a link that opens the title panel on it. */
+export const discoveryPanelSubjectQuery = `query DiscoveryPanelSubject($input: DiscoveryItemDetailInput!) {
+  discoveryItemDetail(input: $input) {
+    id
+    targetKey
+    targetKind
+    displayTitle
+    originalTitle
+    sortTitle
+    year
+    posterUrl
+    contentType
+    isAdult
+    ownedInInput
+  }
+}`;
+
+/** The cards of the other films in a film's collection, oldest first. */
+export const discoveryCollectionMemberCardsQuery = `query DiscoveryCollectionMemberCards($input: DiscoveryCollectionMembersInput!) {
+  discoveryCollectionMembers(input: $input) {
+    id
+    targetKey
+    targetKind
+    resolved
+    resolvedTitleId
+    displayTitle
+    originalTitle
+    sortTitle
+    year
+    posterUrl
+    contentType
+    isAdult
+    statusTags
+    sourceTags
+    rankScore
+    ownedInInput
+  }
+}`;
+
+/** The cards of an anchor's related titles, for a strip that shows posters only. */
+export const discoveryNeighborCardsQuery = `query DiscoveryNeighborCards($input: DiscoveryNeighborsInput!) {
+  discoveryNeighbors(input: $input) {
+    items {
+      id
+      targetKey
+      targetKind
+      resolved
+      resolvedTitleId
+      displayTitle
+      originalTitle
+      sortTitle
+      year
+      posterUrl
+      contentType
+      isAdult
+      statusTags
+      sourceTags
+      rankScore
+      ownedInInput
+    }
+  }
+}`;
+
 export const libraryGraphTitleDetailsQuery = `query LibraryGraphTitleDetails($id: ID!) {
   title(id: $id) {
     id
@@ -3916,6 +3979,7 @@ export const generalSettingsQuery = `query GeneralSettings {
     apiExplorerEnabled
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
+    discoveryCountry
     srrdbFilenameRecoveryEnabled
     thediscdbLookupEnabled
     keepHistoryForever
@@ -5867,6 +5931,100 @@ export const metadataSeriesSummaryQuery = `query MetadataSeriesSummary($input: M
   }
 }`;
 
+/** The facts and cast the discovery title panel adds to a movie's item. */
+export const metadataMoviePanelQuery = `query MetadataMoviePanel($input: MetadataMovieInput!) {
+  metadataMovie(input: $input) {
+    slug
+    status
+    runtimeMinutes
+    studio
+    tmdbReleaseDate
+    credits {
+      kind
+      personName
+      personOriginalName
+      personImageUrl
+      character
+      language
+      billingOrder
+      episodeCount
+    }
+  }
+}`;
+
+/** The same for a series, with its season numbers and no episodes. */
+export const metadataSeriesPanelQuery = `query MetadataSeriesPanel($input: MetadataSeriesInput!) {
+  metadataSeries(input: $input) {
+    slug
+    status
+    runtimeMinutes
+    network
+    firstAired
+    seasons {
+      number
+    }
+    credits {
+      kind
+      personName
+      personOriginalName
+      personImageUrl
+      character
+      language
+      billingOrder
+      episodeCount
+    }
+  }
+}`;
+
+/**
+ * A movie's trailers, asked apart from the panel's facts so that a trailer
+ * failure leaves the rest of the panel standing.
+ */
+const TITLE_WATCH_PROVIDER_FIELDS = `
+    watchProviders {
+      providerId
+      name
+      access
+    }`;
+
+export const metadataMovieWatchProvidersQuery = `query MetadataMovieWatchProviders($input: MetadataMovieInput!) {
+  metadataMovie(input: $input) {${TITLE_WATCH_PROVIDER_FIELDS}
+  }
+}`;
+
+export const metadataSeriesWatchProvidersQuery = `query MetadataSeriesWatchProviders($input: MetadataSeriesInput!) {
+  metadataSeries(input: $input) {${TITLE_WATCH_PROVIDER_FIELDS}
+  }
+}`;
+
+export const metadataMovieTrailersQuery = `query MetadataMovieTrailers($input: MetadataMovieInput!) {
+  metadataMovie(input: $input) {
+    trailers {
+      site
+      key
+      url
+      language
+      name
+      kind
+      official
+    }
+  }
+}`;
+
+export const metadataSeriesTrailersQuery = `query MetadataSeriesTrailers($input: MetadataSeriesInput!) {
+  metadataSeries(input: $input) {
+    trailers {
+      site
+      key
+      url
+      language
+      name
+      kind
+      official
+    }
+  }
+}`;
+
 export const metadataSeriesQuery = `query MetadataSeries($input: MetadataSeriesInput!) {
   metadataSeries(input: $input) {
     tvdbId
@@ -6185,6 +6343,7 @@ export const mediaRequestsQuery = `query MediaRequests($facet: MediaFacetValue, 
     approvedQualityProfileName
     externalIds {
       source
+      kind
       value
     }
     requesters {
@@ -6262,6 +6421,7 @@ export const myMediaRequestsQuery = `query MyMediaRequests($facet: MediaFacetVal
     approvedQualityProfileName
     externalIds {
       source
+      kind
       value
     }
     requesters {

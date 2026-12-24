@@ -6,7 +6,10 @@ use scryer_domain::{
     CanonicalMediaTag, DownloadQueueCommandAction, ExternalId, IndexerConfig, TaggedAlias, Title,
     download_identity::DownloadId,
 };
-pub use scryer_domain::{TitleCredit, TitleExternalRating, TitleRatingSummary};
+pub use scryer_domain::{
+    TitleCredit, TitleExternalRating, TitleRatingSummary, TitleTrailer, TitleTrailerKind,
+    TitleTrailerSite, TitleWatchAccess, TitleWatchProvider,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::acquisition::seed_goals::ReleaseSeedMinimums;

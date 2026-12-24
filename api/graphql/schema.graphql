@@ -4887,6 +4887,24 @@ type DiscoveryBrowseLabelPayload {
 }
 
 """
+One film whose movie collection is returned.
+"""
+input DiscoveryCollectionMembersInput {
+	"""
+	The discovery target key of the film, in the same vocabulary as `DiscoveryNeighborsInput.targetKey`.
+	"""
+	targetKey: String!
+	"""
+	Media facet of the film. A movie key fits MOVIE or ANIME.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Maximum films to return; defaults to 24, which is also the most ever returned. Values outside 0 through 24 are clamped.
+	"""
+	limit: Int = 24
+}
+
+"""
 Content certification for one country and release type.
 """
 type DiscoveryContentCertificationPayload {
@@ -10046,6 +10064,10 @@ type GeneralSettingsPayload {
 	Whether this instance sends its library context to the metadata gateway for personalized discovery.
 	"""
 	personalizedDiscoveryEnabled: Boolean!
+	"""
+	Country (ISO 3166-1 alpha-2) that discovery lists and watch availability are read for.
+	"""
+	discoveryCountry: String!
 	"""
 	Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames.
 	"""
@@ -23251,6 +23273,22 @@ type MetadataMoviePayload {
 	Genre and theme names; empty when none are known.
 	"""
 	genresAndThemes: [String!]!
+	"""
+	Cast and crew in the gateway's order. Filled only when selected; empty
+	when the gateway has none.
+	"""
+	credits: [TitleCreditPayload!]!
+	"""
+	Trailers and teasers in the gateway's order. Fetched only when
+	selected; empty when the gateway has none.
+	"""
+	trailers: [TitleTrailerPayload!]!
+	"""
+	Services offering the title in the instance's discovery country:
+	streaming first, then rental, then purchase. Fetched only when
+	selected; empty when the gateway lists none.
+	"""
+	watchProviders: [TitleWatchProviderPayload!]!
 }
 
 """
@@ -23507,6 +23545,22 @@ type MetadataSeriesPayload {
 	Genre and theme names; empty when none are known.
 	"""
 	genresAndThemes: [String!]!
+	"""
+	Cast and crew in the gateway's order. Filled only when selected; empty
+	when the gateway has none.
+	"""
+	credits: [TitleCreditPayload!]!
+	"""
+	Trailers and teasers in the gateway's order. Fetched only when
+	selected; empty when the gateway has none.
+	"""
+	trailers: [TitleTrailerPayload!]!
+	"""
+	Services offering the title in the instance's discovery country:
+	streaming first, then rental, then purchase. Fetched only when
+	selected; empty when the gateway lists none.
+	"""
+	watchProviders: [TitleWatchProviderPayload!]!
 }
 
 """
@@ -36051,6 +36105,15 @@ type QueryRoot {
 		input: DiscoveryNeighborsInput!
 	): DiscoveryNeighborsPayload!
 	"""
+	The other films of the movie collection one film belongs to, oldest first and undated films last; empty when it belongs to none. Films in a library the caller can view carry resolvedTitleId and ownedInInput.
+	"""
+	discoveryCollectionMembers(
+		"""
+		Film whose collection is returned.
+		"""
+		input: DiscoveryCollectionMembersInput!
+	): [DiscoveryItemPayload!]!
+	"""
 	Titles the signed-in user left out of discovery, newest first.
 	"""
 	myDismissedDiscoveryItems(
@@ -46098,7 +46161,7 @@ type TitleClaim {
 }
 
 """
-One cast or crew credit cached from the title's last metadata hydration.
+One cast or crew credit of a title, as the metadata gateway last gave it.
 """
 type TitleCreditPayload {
 	"""
@@ -47617,6 +47680,112 @@ type TitleTagRewriteCountsPayload {
 	Request rule sets whose current rule source emits the old label; rule sources are never rewritten, so those rules stop applying the tag.
 	"""
 	requestRuleSets: Int!
+}
+
+"""
+Whether a video is a full trailer or a teaser.
+"""
+enum TitleTrailerKindValue {
+	"""
+	A full trailer.
+	"""
+	TRAILER
+	"""
+	A teaser.
+	"""
+	TEASER
+}
+
+"""
+One trailer or teaser of a title.
+"""
+type TitleTrailerPayload {
+	"""
+	The site hosting the video.
+	"""
+	site: TitleTrailerSiteValue!
+	"""
+	The video id on `site`; empty when the site is `OTHER`.
+	"""
+	key: String!
+	"""
+	Link to the video on its site.
+	"""
+	url: String!
+	"""
+	ISO 639-1 language code, or null when the provider does not state one.
+	"""
+	language: String
+	"""
+	The provider's name for the video, or null when it gives none.
+	"""
+	name: String
+	"""
+	Trailer or teaser, or null when the provider does not say.
+	"""
+	kind: TitleTrailerKindValue
+	"""
+	Whether the provider marks the video official, or null when it does not say.
+	"""
+	official: Boolean
+}
+
+"""
+The video site a trailer is hosted on.
+"""
+enum TitleTrailerSiteValue {
+	"""
+	YouTube; `key` is the video id.
+	"""
+	YOUTUBE
+	"""
+	Vimeo; `key` is the video id.
+	"""
+	VIMEO
+	"""
+	Dailymotion; `key` is the video id.
+	"""
+	DAILYMOTION
+	"""
+	Hosted elsewhere; `key` is empty and only `url` is usable.
+	"""
+	OTHER
+}
+
+"""
+How a service offers a title.
+"""
+enum TitleWatchAccessValue {
+	"""
+	Included in a subscription to the service.
+	"""
+	STREAM
+	"""
+	Available to rent.
+	"""
+	RENT
+	"""
+	Available to buy.
+	"""
+	BUY
+}
+
+"""
+One service offering a title in the instance's discovery country.
+"""
+type TitleWatchProviderPayload {
+	"""
+	The service's id at the gateway's source for it; stable per service.
+	"""
+	providerId: Int!
+	"""
+	The service's name.
+	"""
+	name: String!
+	"""
+	How the service offers the title.
+	"""
+	access: TitleWatchAccessValue!
 }
 
 """
@@ -52483,6 +52652,10 @@ input UpdateGeneralSettingsInput {
 	Whether this instance sends its library context to the metadata gateway for personalized discovery. Omission preserves the saved setting.
 	"""
 	personalizedDiscoveryEnabled: Boolean
+	"""
+	Country (ISO 3166-1 alpha-2) that discovery lists and watch availability are read for. Omission preserves the saved country.
+	"""
+	discoveryCountry: String
 	"""
 	Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames. Omission preserves the saved setting.
 	"""

@@ -1164,6 +1164,7 @@ export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($in
     apiExplorerEnabled
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
+    discoveryCountry
     srrdbFilenameRecoveryEnabled
     thediscdbLookupEnabled
     keepHistoryForever

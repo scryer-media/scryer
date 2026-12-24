@@ -229,6 +229,8 @@ const tr: LocaleDictionary = {
     "Scryer bu ağ ayarını zaten kullanıyor, bu yüzden yeniden başlatma gerekmiyor.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer burada kendini yeniden başlatamıyor. Başlattığınız şekilde yeniden başlatın.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "İki harfli koduyla bir ülke seçin.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Gecikme profili kataloğu geçersiz.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -5296,7 +5298,8 @@ const tr: LocaleDictionary = {
   "discovery.topReason.directRelation": "Kütüphaneyle ilgili",
   "discovery.topReason.audienceOverlap": "Hayranlar bunu da izliyor",
   "discovery.topReason.sameCollection": "Aynı koleksiyon",
-  "discovery.topReason.sharedCollectionOrCreators": "Aynı yapımcılar veya koleksiyon",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Aynı yapımcılar veya koleksiyon",
   "discovery.topReason.similarTaste": "Zevke uygun",
   "discovery.topReason.sharedGenresAndTags": "Benzer türler ve etiketler",
   "discovery.topReason.similarStory": "Benzer hikâye",
@@ -6003,7 +6006,7 @@ const tr: LocaleDictionary = {
     "Bir kitaplık aramasının incelediği en fazla aranan öğe sayısı. Gerçekte kaç arama gönderileceğine indeksleyicilerin hız sınırları karar verir.",
   "settings.stalledTorrentRecovery": "Takılan torrentleri kurtarma",
   "settings.stalledTorrentRecoveryHelp":
-    "Scryer'ın aldığı bir torrent aşağıdaki süre boyunca hiçbir şey indirmezse Scryer onu başarısız sayar, o sürümü engellenenler listesine ekler ve başka bir sürüm arar. İndirme istemcisinin \"Başarısız olanları kaldır\" ayarı açıksa torrent, yarım kalan verileriyle birlikte kaldırılır; gönderim profili hiçbir zaman kaldırmıyorsa veya istemci torrenti özel olarak bildiriyorsa kaldırılmaz.",
+    'Scryer\'ın aldığı bir torrent aşağıdaki süre boyunca hiçbir şey indirmezse Scryer onu başarısız sayar, o sürümü engellenenler listesine ekler ve başka bir sürüm arar. İndirme istemcisinin "Başarısız olanları kaldır" ayarı açıksa torrent, yarım kalan verileriyle birlikte kaldırılır; gönderim profili hiçbir zaman kaldırmıyorsa veya istemci torrenti özel olarak bildiriyorsa kaldırılmaz.',
   "settings.stalledTorrentTimeout": "Torrenti şu süreden sonra başarısız say",
   "settings.stalledTorrentTimeoutHelp":
     "Hiçbir indirme ilerlemesi olmadan geçen süre, 1 ile 720 saat arası.",
@@ -6587,6 +6590,14 @@ const tr: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Deneysel özellikleri etkinleştir",
   "settings.experimentalFeaturesHelp":
     "Deneysel özellikler herhangi bir zamanda haber verilmeden değişebilir. Önceki değişikliklerle uyumluluğu korumak için elimizden geleni yaparız, ancak bunu garanti edemeyiz.",
+  "settings.discoveryCountryLabel": "Keşif ülkesi",
+  "settings.discoveryCountryHelp":
+    "Keşif listeleri ve bir başlığın nereden izlenebileceği için kullanılan ülke. Değiştirildiğinde keşif yenilenir.",
+  "settings.discoveryCountrySearch": "Ülke ara...",
+  "settings.discoveryCountryNoMatch": "Ülke bulunamadı",
+  "settings.discoveryCountryLoadFailed":
+    "Keşif ülkesi yüklenemedi. Yeniden denemek için sayfayı yeniden yükleyin.",
+  "settings.discoveryCountrySaveFailed": "Keşif ülkesi kaydedilmedi.",
   "settings.personalizedDiscoveryLabel": "Kişiselleştirilmiş keşif",
   "settings.personalizedDiscoveryHelp":
     "Keşif'in sahip olduklarınıza göre yapım önerebilmesi için kitaplığınızın bir özetini üst veri ağ geçidine gönderir. İzleme verileri ağ geçidine GÖNDERİLMEZ: sizin ve kullanıcılarınızın izledikleri sunucunuzda kalır. Keşif'i yalnızca genel akışlarla sınırlı tutmak için kapatın.",
@@ -6675,6 +6686,23 @@ const tr: LocaleDictionary = {
   "discovery.section.hideRequested": "İstenenleri gizle",
   "discovery.section.empty": "Bu filtrelerle eşleşen yapım yok.",
   "discovery.section.loadMore": "Daha fazla yükle",
+  "discovery.panel.inLibrary": "Kitaplığınızda",
+  "discovery.panel.watchTrailer": "Fragmanı izle",
+  "discovery.panel.becauseOf": "Şunlar nedeniyle önerildi: {{titles}}",
+  "discovery.panel.partOfCollection": "{{collection}} koleksiyonunun parçası",
+  "discovery.panel.detailFailed":
+    "Bu başlık hakkında daha fazla bilgi yüklenemedi.",
+  "discovery.panel.seasonCount": "{{count}} sezon",
+  "discovery.panel.titleUnavailable":
+    "Keşifte bu başlık için henüz ayrıntı yok.",
+  "discovery.panel.collectionFilms": "{{collection}} koleksiyonundan diğerleri",
+  "discovery.panel.collectionFilmsFailed": "Diğer filmler yüklenemedi.",
+  "discovery.panel.whereToWatch": "Nereden izlenir",
+  "discovery.panel.watchStream": "Yayın",
+  "discovery.panel.watchRent": "Kirala",
+  "discovery.panel.watchBuy": "Satın al",
+  "discovery.panel.watchAttribution":
+    "Erişilebilirlik verileri JustWatch tarafından sağlanır.",
   "discovery.section.preferenceSaveFailed": "Izgara tercihi kaydedilemedi.",
   "discovery.rail.becauseYouLike.action": "Aksiyon sevdiğiniz için",
   "discovery.rail.becauseYouLike.adventure": "Macera sevdiğiniz için",
@@ -6929,7 +6957,8 @@ const tr: LocaleDictionary = {
   "label.copy": "Kopyala",
   "label.copied": "Kopyalandı",
   "pwa.offline": "Çevrimdışısınız. Bazı özellikler kullanılamayabilir.",
-  "pwa.updateAvailable": "Scryer'ın yeni bir sürümü hazır. Kullanmak için sayfayı yeniden yükleyin.",
+  "pwa.updateAvailable":
+    "Scryer'ın yeni bir sürümü hazır. Kullanmak için sayfayı yeniden yükleyin.",
   "pwa.reload": "Yeniden yükle",
   "pwa.installApp": "Scryer'ı yükle",
   "pwa.iosInstallHint":
@@ -8966,28 +8995,17 @@ const tr: LocaleDictionary = {
     "Virgülle ayrılmış baskı adları, örneğin Director's Cut, Extended. Her baskı için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
   "settings.overlays.genreValuesHelp":
     "Scryer'ın gösterdiği şekliyle, virgülle ayrılmış tür adları, örneğin Science Fiction, Comedy. Her tür için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
-  "settings.overlays.badgeKindContentRating":
-    "Yaş sınırı",
-  "settings.overlays.badgeKindNetwork":
-    "Kanal",
-  "settings.overlays.badgeKindStudio":
-    "Stüdyo",
-  "settings.overlays.badgeKindStreamingOriginal":
-    "Yayın platformu yapımı",
-  "settings.overlays.badgeKindAspectRatio":
-    "En boy oranı",
-  "settings.overlays.badgeKindFrameRate":
-    "Kare hızı",
-  "settings.overlays.badgeKindBitDepth":
-    "Bit derinliği",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Özgün dil",
-  "settings.overlays.conditionFieldCountry":
-    "Ülke",
-  "settings.overlays.conditionFieldUserTag":
-    "Etiket",
-  "settings.overlays.conditionFieldList":
-    "Liste",
+  "settings.overlays.badgeKindContentRating": "Yaş sınırı",
+  "settings.overlays.badgeKindNetwork": "Kanal",
+  "settings.overlays.badgeKindStudio": "Stüdyo",
+  "settings.overlays.badgeKindStreamingOriginal": "Yayın platformu yapımı",
+  "settings.overlays.badgeKindAspectRatio": "En boy oranı",
+  "settings.overlays.badgeKindFrameRate": "Kare hızı",
+  "settings.overlays.badgeKindBitDepth": "Bit derinliği",
+  "settings.overlays.conditionFieldOriginalLanguage": "Özgün dil",
+  "settings.overlays.conditionFieldCountry": "Ülke",
+  "settings.overlays.conditionFieldUserTag": "Etiket",
+  "settings.overlays.conditionFieldList": "Liste",
   "settings.overlays.namesValuesHelp":
     "Scryer'ın gösterdiği şekliyle, virgülle ayrılmış adlar, örneğin HBO, A24. Her değer için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
   "settings.overlays.codeValuesHelp":
@@ -15822,10 +15840,8 @@ const tr: LocaleDictionary = {
     "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak Scryer'ın gerektirdiğinden eski bir sürüm bildiriyor, bu yüzden kullanılmıyor. {{kept}} kullanılmaya devam ediyor.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer'ın ffmpeg'i kurulamadı. Ayrıntılar sunucu günlüğünde.",
-  "transcoding.managedWorker.heading":
-    "Dönüştürme worker'ı",
-  "transcoding.managedWorker.install":
-    "Worker {{version}} sürümünü yükle",
+  "transcoding.managedWorker.heading": "Dönüştürme worker'ı",
+  "transcoding.managedWorker.install": "Worker {{version}} sürümünü yükle",
   "transcoding.managedWorker.installStarted":
     "Dönüştürme worker'ı arka planda yükleniyor.",
   "transcoding.managedWorker.updateStarted":
@@ -16846,7 +16862,8 @@ const tr: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Dili olan bir ses parçası seçin.",
   "settings.sub.cleanDownloaded": "İndirilen ve yüklenen altyazıları temizle",
-  "settings.sub.cleanDownloadedHelp": "İndirilen veya yüklenen bir SRT altyazısını kaydetmeden önce, dili için yüklü bir temizleme eklentisinin kurallarından geçirir. Diskte zaten bulunan altyazılar değiştirilmez.",
+  "settings.sub.cleanDownloadedHelp":
+    "İndirilen veya yüklenen bir SRT altyazısını kaydetmeden önce, dili için yüklü bir temizleme eklentisinin kurallarından geçirir. Diskte zaten bulunan altyazılar değiştirilmez.",
   "subtitle.generated": "Oluşturuldu",
   "subtitle.generate.title": "Görüntü altyazılarından altyazı oluştur",
   "subtitle.generate.hint":
@@ -17056,20 +17073,26 @@ const tr: LocaleDictionary = {
     "Onunla onaylamadan önce profilinizde bir sağlayıcı hesabı bağlayın.",
   "settings.sub.ocrTitle": "Görüntü altyazısı OCR",
   "settings.sub.ocrEnabled": "Görüntü altyazılarından metin altyazısı oluştur",
-  "settings.sub.ocrEnabledHelp": "Bir dosyada istenen dilde PGS veya VobSub altyazısı varsa, yüklü bir OCR eklentisi sağlayıcılarda arama yapmak yerine onu okur ve metni videonun yanına kaydeder. Yeni ve yükseltilen dosyalar hemen okunur; kütüphanede zaten bulunan dosyalar gece çalışmasını bekler.",
+  "settings.sub.ocrEnabledHelp":
+    "Bir dosyada istenen dilde PGS veya VobSub altyazısı varsa, yüklü bir OCR eklentisi sağlayıcılarda arama yapmak yerine onu okur ve metni videonun yanına kaydeder. Yeni ve yükseltilen dosyalar hemen okunur; kütüphanede zaten bulunan dosyalar gece çalışmasını bekler.",
   "settings.sub.ocrLanguages": "Okuyabildiği diller: {{languages}}",
   "settings.sub.ocrLanguagesAny": "Yüklü eklenti, modeli olan her dili okur.",
   "settings.sub.ocrBacklogTime": "Gece başlangıç saati",
   "settings.sub.ocrBacklogHours": "Çalışma süresi (saat)",
-  "settings.sub.ocrBacklogHelp": "Kütüphanede zaten bulunan dosyalar, başlangıç saatinden çalışma süresi bitene kadar tek tek okunur. Kalanlar sonraki geceyi bekler.",
-  "settings.sub.ocrModelNote": "Bir dildeki ilk dosya o dilin modelini indirir; bu birkaç dakika sürebilir.",
+  "settings.sub.ocrBacklogHelp":
+    "Kütüphanede zaten bulunan dosyalar, başlangıç saatinden çalışma süresi bitene kadar tek tek okunur. Kalanlar sonraki geceyi bekler.",
+  "settings.sub.ocrModelNote":
+    "Bir dildeki ilk dosya o dilin modelini indirir; bu birkaç dakika sürebilir.",
   "settings.sub.ocrPluginRequiredTitle": "OCR eklentisi gerekli",
-  "settings.sub.ocrPluginRequiredDescription": "Görüntü altyazılarından metin altyazısı oluşturmak için {{plugin}} eklentisini yükleyin.",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Görüntü altyazılarından metin altyazısı oluşturmak için {{plugin}} eklentisini yükleyin.",
   "settings.sub.ocrPluginUnavailable": "OCR eklentisi eklenti kataloğunda yok.",
-  "settings.sub.ocrPluginDisabled": "OCR eklentisi yüklü ancak devre dışı. Görüntü altyazılarından metin altyazısı oluşturmak için Eklentiler'den etkinleştirin.",
+  "settings.sub.ocrPluginDisabled":
+    "OCR eklentisi yüklü ancak devre dışı. Görüntü altyazılarından metin altyazısı oluşturmak için Eklentiler'den etkinleştirin.",
   "settings.sub.ocrPluginBlocked": "OCR eklentisi yüklenemiyor: {{reason}}",
   "subtitle.tools.cleanup": "OCR hatalarını düzelt",
-  "subtitle.tools.cleanupHelp": "Bu altyazıyı dili için yüklü bir temizleme eklentisinin kurallarından geçirir ve sonucun önizlemesini gösterir. Uygula düğmesi sonucu korur.",
+  "subtitle.tools.cleanupHelp":
+    "Bu altyazıyı dili için yüklü bir temizleme eklentisinin kurallarından geçirir ve sonucun önizlemesini gösterir. Uygula düğmesi sonucu korur.",
   "subtitle.tools.cleanupChanges": "Değişen satırlar: {{count}}",
   "subtitleMissing.ocrImmediate": "OCR bekliyor",
   "subtitleMissing.ocrBacklog": "Gece OCR",
@@ -17078,21 +17101,35 @@ const tr: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Tüm OCR durumları",
   "subtitleMissing.ocrNone": "OCR yok",
   "jobs.builtin.SubtitleOcrBacklog.name": "Görüntü altyazısı OCR",
-  "jobs.builtin.SubtitleOcrBacklog.description": "OCR bekleyen dosyaların görüntü altyazısı parçalarından, çalışma süresi bitene kadar tek tek metin altyazısı oluşturur.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Her gün OCR başlangıç saatinde, OCR çalışma süresi boyunca",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "OCR bekleyen dosyaların görüntü altyazısı parçalarından, çalışma süresi bitene kadar tek tek metin altyazısı oluşturur.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Her gün OCR başlangıç saatinde, OCR çalışma süresi boyunca",
   "activity.jobs.services.subtitleOcrSchedule": "Görüntü altyazısı OCR",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Çalışma süresi bitince durdu; kalanlar sonraki çalışmayı bekliyor",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Bazı dosyalar başarısız oldu; bunlar için bunun yerine sağlayıcılarda arama yapılır",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "Görüntü altyazısı OCR, altyazı ayarlarında kapalı.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Bu görüntü altyazısında metin tanınamadı.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Tanınan altyazı izin verilen boyuttan büyük.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Bu görüntü altyazısını okumak çok uzun sürdü ve durduruldu.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR eklentisi bu görüntü altyazısından altyazı oluşturamadı.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Yüklü hiçbir temizleme eklentisinin bu altyazının dili için kuralı yok.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Yalnızca SRT altyazıları temizlenebilir.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "Temizleme eklentisi bu altyazıyı temizleyemedi.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR başlangıç saati SS:DD (HH:MM) biçiminde bir saat olmalıdır.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR çalışma süresi 1 ile 24 saat arasında olmalıdır.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Çalışma süresi bitince durdu; kalanlar sonraki çalışmayı bekliyor",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Bazı dosyalar başarısız oldu; bunlar için bunun yerine sağlayıcılarda arama yapılır",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "Görüntü altyazısı OCR, altyazı ayarlarında kapalı.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Bu görüntü altyazısında metin tanınamadı.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Tanınan altyazı izin verilen boyuttan büyük.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Bu görüntü altyazısını okumak çok uzun sürdü ve durduruldu.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "OCR eklentisi bu görüntü altyazısından altyazı oluşturamadı.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Yüklü hiçbir temizleme eklentisinin bu altyazının dili için kuralı yok.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Yalnızca SRT altyazıları temizlenebilir.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Temizleme eklentisi bu altyazıyı temizleyemedi.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "OCR başlangıç saati SS:DD (HH:MM) biçiminde bir saat olmalıdır.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "OCR çalışma süresi 1 ile 24 saat arasında olmalıdır.",
   "label.scrollDownIn": "{{label}}: aşağı kaydır",
   "title.metadataInactive": "Meta veriler etkin değil",
   "title.table.ratingScryer": "Scryer Puanı",
@@ -17100,9 +17137,12 @@ const tr: LocaleDictionary = {
   "rulePacks.changesAdded": "Eklenen ({{count}})",
   "rulePacks.changesChanged": "Değişen ({{count}})",
   "rulePacks.changesRemoved": "Kaldırılan ({{count}})",
-  "rulePacks.reviewChanges": "Uygulamadan önce {{name}} değişikliklerini gözden geçirin.",
-  "rulePacks.removeConfirm": "{{name}} ve izlenen kuralları kaldırılsın mı? Özel kopyalar kalır.",
-  "manualImport.archivePluginRequired": "İndirme arşiv dosyaları içerdiği için bu içe aktarma engellendi. Arşiv çıkarma eklentisini kurun, güncelleyin veya etkinleştirin, ardından yeniden içe aktarın.",
+  "rulePacks.reviewChanges":
+    "Uygulamadan önce {{name}} değişikliklerini gözden geçirin.",
+  "rulePacks.removeConfirm":
+    "{{name}} ve izlenen kuralları kaldırılsın mı? Özel kopyalar kalır.",
+  "manualImport.archivePluginRequired":
+    "İndirme arşiv dosyaları içerdiği için bu içe aktarma engellendi. Arşiv çıkarma eklentisini kurun, güncelleyin veya etkinleştirin, ardından yeniden içe aktarın.",
   "pending.status.waiting": "Bekliyor",
   "pending.status.standby": "Yedekte",
   "pending.status.processing": "İşleniyor",
@@ -17663,10 +17703,8 @@ const tr: LocaleDictionary = {
   "optical.attempt.lastFailure": "Son hata: {{reason}}",
   "optical.read.hashesUnverified":
     "Bu okumada diskin sağlama toplamları denetlenemedi, bu yüzden dosyaları bu denetim olmadan okundu.",
-  "optical.disc.removable":
-    "Disk çıkarılabilir.",
-  "optical.disc.ejected":
-    "Disk çıkarıldı ve alınabilir.",
+  "optical.disc.removable": "Disk çıkarılabilir.",
+  "optical.disc.ejected": "Disk çıkarıldı ve alınabilir.",
   "optical.disc.ejectFailed":
     "Disk çıkarılamadı: {{reason}} Elle çıkarılabilir.",
   "optical.mapping.intro":

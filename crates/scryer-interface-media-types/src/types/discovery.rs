@@ -982,6 +982,18 @@ pub struct DiscoveryNeighborsInput {
     pub limit: Option<i32>,
 }
 
+#[derive(InputObject, Clone)]
+/// One film whose movie collection is returned.
+pub struct DiscoveryCollectionMembersInput {
+    /// The discovery target key of the film, in the same vocabulary as `DiscoveryNeighborsInput.targetKey`.
+    pub target_key: String,
+    /// Media facet of the film. A movie key fits MOVIE or ANIME.
+    pub facet: MediaFacetValue,
+    /// Maximum films to return; defaults to 24, which is also the most ever returned. Values outside 0 through 24 are clamped.
+    #[graphql(default = 24)]
+    pub limit: Option<i32>,
+}
+
 #[derive(SimpleObject, Clone)]
 /// One neighbourhood among an anchor's related titles, found by the metadata gateway from the semantic and relation links between them.
 pub struct DiscoveryNeighborGroup {

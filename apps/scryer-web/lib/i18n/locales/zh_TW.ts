@@ -856,6 +856,8 @@ const zh_TW: LocaleDictionary = {
     "Scryer 已在使用此網路設定，無須重新啟動。",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer 無法在此自行重新啟動。請以您啟動它的方式重新啟動。",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "請以兩個字母的代碼選擇國家/地區。",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID": "延遲設定檔目錄無效。",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
     "受信任 Proxy 原則無效。",
@@ -3048,6 +3050,14 @@ const zh_TW: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "啟用實驗性功能",
   "settings.experimentalFeaturesHelp":
     "顯示仍在為此例項上的所有人完善的功能：在媒體庫和根目錄之間移動條目，以及生命週期規則。",
+  "settings.discoveryCountryLabel": "發現所用國家/地區",
+  "settings.discoveryCountryHelp":
+    "用於取得發現清單與標題觀看平台的國家/地區。變更後會重新整理發現。",
+  "settings.discoveryCountrySearch": "搜尋國家/地區...",
+  "settings.discoveryCountryNoMatch": "找不到國家/地區",
+  "settings.discoveryCountryLoadFailed":
+    "無法載入發現所用的國家/地區。請重新載入頁面後再試。",
+  "settings.discoveryCountrySaveFailed": "發現所用的國家/地區未儲存。",
   "settings.personalizedDiscoveryLabel": "個性化發現",
   "settings.personalizedDiscoveryHelp":
     "將你的媒體庫摘要傳送到後設資料閘道器，讓發現頁可以根據你擁有的內容推薦條目。觀看資料絕不會傳送到閘道器：你和你的使用者觀看的內容只保留在你的伺服器上。關閉後，發現頁僅使用公共資訊流。",
@@ -3133,6 +3143,20 @@ const zh_TW: LocaleDictionary = {
   "discovery.section.hideRequested": "隱藏已請求",
   "discovery.section.empty": "沒有符合這些篩選條件的作品。",
   "discovery.section.loadMore": "載入更多",
+  "discovery.panel.inLibrary": "已在你的媒體庫中",
+  "discovery.panel.watchTrailer": "觀看預告片",
+  "discovery.panel.becauseOf": "因 {{titles}} 而推薦",
+  "discovery.panel.partOfCollection": "屬於 {{collection}}",
+  "discovery.panel.detailFailed": "無法載入此標題的更多資訊。",
+  "discovery.panel.seasonCount": "{{count}} 季",
+  "discovery.panel.titleUnavailable": "發現中尚無此標題的詳細資訊。",
+  "discovery.panel.collectionFilms": "{{collection}} 的其他電影",
+  "discovery.panel.collectionFilmsFailed": "無法載入其他電影。",
+  "discovery.panel.whereToWatch": "觀看平台",
+  "discovery.panel.watchStream": "串流",
+  "discovery.panel.watchRent": "租借",
+  "discovery.panel.watchBuy": "購買",
+  "discovery.panel.watchAttribution": "上架平台資料來自 JustWatch。",
   "discovery.section.preferenceSaveFailed": "無法儲存格狀檢視偏好設定。",
   "discovery.rail.becauseYouLike.action": "因為您喜歡動作",
   "discovery.rail.becauseYouLike.adventure": "因為您喜歡冒險",
@@ -4564,8 +4588,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "正在等待較早的工作。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "正在等待其工作節點重新連線。",
-  "transcoding.job.reason.waitingForDisc":
-    "正在等待將其光碟放回光碟機。",
+  "transcoding.job.reason.waitingForDisc": "正在等待將其光碟放回光碟機。",
   "transcoding.job.reason.waitingForDiscCopyWorker":
     "正在等待擁有其光碟副本的工作節點。",
   "transcoding.job.reason.waitingForWorkerScratch":
@@ -12903,11 +12926,14 @@ const zh_TW: LocaleDictionary = {
   "jobs.builtinText.Daily_at_configured_local_time": "每天於設定的本機時間",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "動態探索評估，每日保底執行",
-  "jobs.scheduleText.intervalInWindow": "{{interval}}，主機本機時間 {{start}}–{{end}}",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}，主機本機時間 {{start}}–{{end}}",
   "jobs.builtinText.Re_evaluated_during_RSS_sync": "於 RSS 同步期間重新評估",
-  "jobs.scheduleText.indexerPaced": "由排程器依索引器調節（目標 {{minutes}} 分鐘）",
+  "jobs.scheduleText.indexerPaced":
+    "由排程器依索引器調節（目標 {{minutes}} 分鐘）",
   "jobs.builtinText.Based_on_subtitle_settings_interval": "依字幕設定的間隔",
-  "jobs.scheduleText.overlaySettings": "依疊加層同步設定，主機本機時間 {{start}}–{{end}}",
+  "jobs.scheduleText.overlaySettings":
+    "依疊加層同步設定，主機本機時間 {{start}}–{{end}}",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待待處理的圖片。",
   "providerConfig.Known_provider": "已知提供者",
@@ -12999,7 +13025,8 @@ const zh_TW: LocaleDictionary = {
     "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待夜間時段。",
   "jobs.artworkWait.scan":
     "編碼待處理的圖片。「立即執行」會略過夜間時段限制。正在等待媒體庫掃描。",
-  "jobs.artworkWait.retry": "編碼待處理的圖片。「立即執行」會略過夜間時段限制。工作發生錯誤後，正在等待一分鐘以重試。",
+  "jobs.artworkWait.retry":
+    "編碼待處理的圖片。「立即執行」會略過夜間時段限制。工作發生錯誤後，正在等待一分鐘以重試。",
   "jobs.artworkWait.repeatedErrors":
     "編碼待處理的圖片。「立即執行」會略過夜間時段限制。工作多次發生錯誤後，正在等待下一個時段或新的圖片。",
   "auth.mfaVerify": "驗證",
@@ -13919,28 +13946,17 @@ const zh_TW: LocaleDictionary = {
     "以逗號分隔的版本名稱，例如 Director's Cut, Extended。將「顯示條件」留空即可在所有版本上顯示。隱藏優先。",
   "settings.overlays.genreValuesHelp":
     "依 Scryer 顯示的類型名稱，以逗號分隔，例如 Science Fiction, Comedy。將「顯示條件」留空即可在所有類型上顯示。隱藏優先。",
-  "settings.overlays.badgeKindContentRating":
-    "內容分級",
-  "settings.overlays.badgeKindNetwork":
-    "電視網",
-  "settings.overlays.badgeKindStudio":
-    "製作公司",
-  "settings.overlays.badgeKindStreamingOriginal":
-    "串流原創",
-  "settings.overlays.badgeKindAspectRatio":
-    "長寬比",
-  "settings.overlays.badgeKindFrameRate":
-    "影格率",
-  "settings.overlays.badgeKindBitDepth":
-    "位元深度",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "原始語言",
-  "settings.overlays.conditionFieldCountry":
-    "國家/地區",
-  "settings.overlays.conditionFieldUserTag":
-    "標籤",
-  "settings.overlays.conditionFieldList":
-    "清單",
+  "settings.overlays.badgeKindContentRating": "內容分級",
+  "settings.overlays.badgeKindNetwork": "電視網",
+  "settings.overlays.badgeKindStudio": "製作公司",
+  "settings.overlays.badgeKindStreamingOriginal": "串流原創",
+  "settings.overlays.badgeKindAspectRatio": "長寬比",
+  "settings.overlays.badgeKindFrameRate": "影格率",
+  "settings.overlays.badgeKindBitDepth": "位元深度",
+  "settings.overlays.conditionFieldOriginalLanguage": "原始語言",
+  "settings.overlays.conditionFieldCountry": "國家/地區",
+  "settings.overlays.conditionFieldUserTag": "標籤",
+  "settings.overlays.conditionFieldList": "清單",
   "settings.overlays.namesValuesHelp":
     "依 Scryer 顯示的名稱，以逗號分隔，例如 HBO, A24。將「顯示條件」留空即可對任何值顯示。隱藏優先。",
   "settings.overlays.codeValuesHelp":
@@ -14491,26 +14507,20 @@ const zh_TW: LocaleDictionary = {
     "Scryer 的 ffmpeg {{version}} 已下載，但回報的版本低於 Scryer 所需，因此未啟用。繼續使用 {{kept}}。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "無法安裝 Scryer 的 ffmpeg。詳細資訊請查看伺服器記錄檔。",
-  "transcoding.managedWorker.heading":
-    "轉碼工作程序",
-  "transcoding.managedWorker.install":
-    "安裝工作程序 {{version}}",
-  "transcoding.managedWorker.installStarted":
-    "正在背景安裝轉碼工作程序。",
-  "transcoding.managedWorker.updateStarted":
-    "正在背景更新轉碼工作程序。",
+  "transcoding.managedWorker.heading": "轉碼工作程序",
+  "transcoding.managedWorker.install": "安裝工作程序 {{version}}",
+  "transcoding.managedWorker.installStarted": "正在背景安裝轉碼工作程序。",
+  "transcoding.managedWorker.updateStarted": "正在背景更新轉碼工作程序。",
   "transcoding.managedWorker.autoUpdateHelp":
     "轉碼工作程序發布新版本時自動安裝。新版本通過驗證前，繼續使用已安裝的工作程序。",
   "transcoding.managedWorker.binaryMissing":
     "此版本的工作程序已遺失。請重新安裝，以便在這台電腦上再次轉碼。",
   "transcoding.managedWorker.waiting":
     "這台電腦的轉碼工作會等待，直到工作程序安裝完成。",
-  "transcoding.managedWorker.unavailable":
-    "此平台沒有轉碼工作程序的建置。",
+  "transcoding.managedWorker.unavailable": "此平台沒有轉碼工作程序的建置。",
   "transcoding.managedWorker.outdated":
     "工作程序 {{installed}} 比此版本 Scryer 所需的 {{required}} 舊，因此不會啟動。請安裝 {{required}} 以在本機轉碼。",
-  "transcoding.refusal.managedWorkerNotInstalled":
-    "轉碼工作程序尚未安裝。",
+  "transcoding.refusal.managedWorkerNotInstalled": "轉碼工作程序尚未安裝。",
   "transcoding.refusal.localWorkerSwitchedOff":
     "本機轉碼已關閉，因此沒有可重新啟動的工作節點。",
   "transcoding.refusal.localWorkerNoScratch":
@@ -14519,8 +14529,7 @@ const zh_TW: LocaleDictionary = {
     "轉碼工作程序的安裝或更新已在進行中。",
   "transcoding.refusal.managedWorkerAlreadyInstalled":
     "轉碼工作程序已安裝。請使用更新來變更它。",
-  "transcoding.refusal.managedWorkerNoUpdate":
-    "沒有已知的轉碼工作程序新版本。",
+  "transcoding.refusal.managedWorkerNoUpdate": "沒有已知的轉碼工作程序新版本。",
   "transcoding.refusal.managedWorkerReleaseUnreachable":
     "無法下載轉碼工作程序的版本。請稍後再試。",
   "transcoding.refusal.managedWorkerSignatureInvalid":
@@ -15437,7 +15446,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "請選擇帶有語言資訊的音軌。",
   "settings.sub.cleanDownloaded": "清理下載和上傳的字幕",
-  "settings.sub.cleanDownloadedHelp": "在儲存前，以已安裝的清理外掛程式針對該語言的規則處理下載或上傳的 SRT 字幕。已在磁碟上的字幕不會變更。",
+  "settings.sub.cleanDownloadedHelp":
+    "在儲存前，以已安裝的清理外掛程式針對該語言的規則處理下載或上傳的 SRT 字幕。已在磁碟上的字幕不會變更。",
   "subtitle.generated": "已產生",
   "subtitle.generate.title": "從圖像字幕產生字幕",
   "subtitle.generate.hint":
@@ -15623,20 +15633,27 @@ const zh_TW: LocaleDictionary = {
     "請先在個人檔案中連結提供者帳號,再用它確認。",
   "settings.sub.ocrTitle": "圖像字幕 OCR",
   "settings.sub.ocrEnabled": "從圖像字幕產生文字字幕",
-  "settings.sub.ocrEnabledHelp": "當檔案帶有所需語言的 PGS 或 VobSub 字幕時，已安裝的 OCR 外掛程式會讀取它，並將文字儲存在影片旁，而不是向提供者搜尋。新檔案和升級的檔案會立即讀取；已在媒體櫃中的檔案會等待夜間執行。",
+  "settings.sub.ocrEnabledHelp":
+    "當檔案帶有所需語言的 PGS 或 VobSub 字幕時，已安裝的 OCR 外掛程式會讀取它，並將文字儲存在影片旁，而不是向提供者搜尋。新檔案和升級的檔案會立即讀取；已在媒體櫃中的檔案會等待夜間執行。",
   "settings.sub.ocrLanguages": "可讀取的語言：{{languages}}",
-  "settings.sub.ocrLanguagesAny": "已安裝的外掛程式可讀取其擁有模型的所有語言。",
+  "settings.sub.ocrLanguagesAny":
+    "已安裝的外掛程式可讀取其擁有模型的所有語言。",
   "settings.sub.ocrBacklogTime": "夜間開始時間",
   "settings.sub.ocrBacklogHours": "執行時長（小時）",
-  "settings.sub.ocrBacklogHelp": "已在媒體櫃中的檔案會從開始時間起逐一讀取，直到執行時長結束。其餘檔案等待下一晚。",
-  "settings.sub.ocrModelNote": "某種語言的第一個檔案會下載該語言的模型，這可能需要幾分鐘。",
+  "settings.sub.ocrBacklogHelp":
+    "已在媒體櫃中的檔案會從開始時間起逐一讀取，直到執行時長結束。其餘檔案等待下一晚。",
+  "settings.sub.ocrModelNote":
+    "某種語言的第一個檔案會下載該語言的模型，這可能需要幾分鐘。",
   "settings.sub.ocrPluginRequiredTitle": "需要 OCR 外掛程式",
-  "settings.sub.ocrPluginRequiredDescription": "安裝 {{plugin}} 以從圖像字幕產生文字字幕。",
+  "settings.sub.ocrPluginRequiredDescription":
+    "安裝 {{plugin}} 以從圖像字幕產生文字字幕。",
   "settings.sub.ocrPluginUnavailable": "外掛程式目錄中沒有 OCR 外掛程式。",
-  "settings.sub.ocrPluginDisabled": "OCR 外掛程式已安裝但已停用。請在「外掛程式」中啟用它，以從圖像字幕產生文字字幕。",
+  "settings.sub.ocrPluginDisabled":
+    "OCR 外掛程式已安裝但已停用。請在「外掛程式」中啟用它，以從圖像字幕產生文字字幕。",
   "settings.sub.ocrPluginBlocked": "無法安裝 OCR 外掛程式：{{reason}}",
   "subtitle.tools.cleanup": "修正 OCR 錯誤",
-  "subtitle.tools.cleanupHelp": "以已安裝的清理外掛程式針對該語言的規則處理此字幕，並預覽結果。按「套用」即可保留。",
+  "subtitle.tools.cleanupHelp":
+    "以已安裝的清理外掛程式針對該語言的規則處理此字幕，並預覽結果。按「套用」即可保留。",
   "subtitle.tools.cleanupChanges": "已變更的行：{{count}}",
   "subtitleMissing.ocrImmediate": "等待 OCR",
   "subtitleMissing.ocrBacklog": "夜間 OCR",
@@ -15645,21 +15662,31 @@ const zh_TW: LocaleDictionary = {
   "subtitleMissing.ocrAll": "所有 OCR 狀態",
   "subtitleMissing.ocrNone": "無 OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "圖像字幕 OCR",
-  "jobs.builtin.SubtitleOcrBacklog.description": "從等待 OCR 的檔案的圖像字幕軌逐一產生文字字幕，直到執行時長結束。",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "每天於 OCR 開始時間執行，持續 OCR 執行時長",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "從等待 OCR 的檔案的圖像字幕軌逐一產生文字字幕，直到執行時長結束。",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "每天於 OCR 開始時間執行，持續 OCR 執行時長",
   "activity.jobs.services.subtitleOcrSchedule": "圖像字幕 OCR",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "執行時長結束時已停止；其餘檔案等待下次執行",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "部分檔案失敗；改為向提供者搜尋這些檔案的字幕",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "執行時長結束時已停止；其餘檔案等待下次執行",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "部分檔案失敗；改為向提供者搜尋這些檔案的字幕",
   "error.reason.SUBTITLES_GENERATE_DISABLED": "字幕設定中已關閉圖像字幕 OCR。",
   "error.reason.SUBTITLES_GENERATE_NO_TEXT": "未能在此圖像字幕中辨識出文字。",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "辨識出的字幕超過允許的大小。",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "讀取此圖像字幕耗時過久，已停止。",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR 外掛程式無法從此圖像字幕產生字幕。",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "沒有已安裝的清理外掛程式針對此字幕的語言提供規則。",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "辨識出的字幕超過允許的大小。",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "讀取此圖像字幕耗時過久，已停止。",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "OCR 外掛程式無法從此圖像字幕產生字幕。",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "沒有已安裝的清理外掛程式針對此字幕的語言提供規則。",
   "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "只能清理 SRT 字幕。",
   "error.reason.SUBTITLES_CLEANUP_FAILED": "清理外掛程式無法清理此字幕。",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR 開始時間必須是 HH:MM 格式的時間。",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR 執行時長必須介於 1 到 24 小時之間。",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "OCR 開始時間必須是 HH:MM 格式的時間。",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "OCR 執行時長必須介於 1 到 24 小時之間。",
   "label.scrollDownIn": "{{label}}：向下捲動",
   "title.metadataInactive": "中繼資料未啟用",
   "title.table.ratingScryer": "Scryer 評分",
@@ -15669,7 +15696,8 @@ const zh_TW: LocaleDictionary = {
   "rulePacks.changesRemoved": "已移除（{{count}}）",
   "rulePacks.reviewChanges": "套用前請檢查 {{name}} 的變更。",
   "rulePacks.removeConfirm": "移除 {{name}} 及其追蹤的規則？自訂副本會保留。",
-  "manualImport.archivePluginRequired": "此匯入已被封鎖，因為下載內容包含壓縮檔。請安裝、更新或啟用壓縮檔解壓縮外掛，然後重新匯入。",
+  "manualImport.archivePluginRequired":
+    "此匯入已被封鎖，因為下載內容包含壓縮檔。請安裝、更新或啟用壓縮檔解壓縮外掛，然後重新匯入。",
   "pending.status.waiting": "等待中",
   "pending.status.standby": "備用",
   "pending.status.processing": "處理中",
@@ -15859,7 +15887,8 @@ const zh_TW: LocaleDictionary = {
   "optical.status.attentionUnknown": "此匯入需要處理。",
   "optical.progress.needsYou": "需要您處理",
   "optical.progress.starting": "正在工作節點上開始讀取光碟",
-  "optical.progress.workerReadOf": "正在工作節點上讀取光碟：{{read}} / {{total}}",
+  "optical.progress.workerReadOf":
+    "正在工作節點上讀取光碟：{{read}} / {{total}}",
   "optical.progress.copyOf": "正在複製到 Scryer：{{received}} / {{total}}",
   "optical.progress.copySoFar": "正在複製到 Scryer：已複製 {{received}}",
   "optical.progress.resuming":
@@ -16173,12 +16202,9 @@ const zh_TW: LocaleDictionary = {
   "optical.attempt.lastFailure": "上次失敗：{{reason}}",
   "optical.read.hashesUnverified":
     "本次讀取無法驗證光碟的校驗碼，因此其檔案在未驗證的情況下讀取。",
-  "optical.disc.removable":
-    "可以取出光碟了。",
-  "optical.disc.ejected":
-    "光碟已退出，可以取出。",
-  "optical.disc.ejectFailed":
-    "光碟未退出：{{reason}} 可以手動取出。",
+  "optical.disc.removable": "可以取出光碟了。",
+  "optical.disc.ejected": "光碟已退出，可以取出。",
+  "optical.disc.ejectFailed": "光碟未退出：{{reason}} 可以手動取出。",
   "optical.mapping.intro":
     "為每個要匯入的光碟標題指定其集數。沒有集數的標題不會匯入。",
   "optical.mapping.season": "季",

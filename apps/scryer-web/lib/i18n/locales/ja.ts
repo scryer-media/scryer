@@ -3781,6 +3781,8 @@ const ja: LocaleDictionary = {
     "Scryer はすでにこのネットワーク設定を使用しているため、再起動は不要です。",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "ここでは Scryer を自動的に再起動できません。起動したときと同じ方法で再起動してください。",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "2文字の国コードで国を選択してください。",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "遅延プロファイルのカタログが無効です。",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -6492,6 +6494,15 @@ const ja: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "実験的機能を有効にする",
   "settings.experimentalFeaturesHelp":
     "このインスタンスの全員に向けてまだ仕上げ中の機能を表示します。ライブラリやルート間でのタイトルの移動と、ライフサイクルルールです。",
+  "settings.discoveryCountryLabel": "ディスカバリーの国",
+  "settings.discoveryCountryHelp":
+    "ディスカバリーのリストと、タイトルを視聴できるサービスの取得に使う国です。変更するとディスカバリーが更新されます。",
+  "settings.discoveryCountrySearch": "国を検索...",
+  "settings.discoveryCountryNoMatch": "国が見つかりません",
+  "settings.discoveryCountryLoadFailed":
+    "ディスカバリーの国を読み込めませんでした。ページを再読み込みしてもう一度お試しください。",
+  "settings.discoveryCountrySaveFailed":
+    "ディスカバリーの国は保存されませんでした。",
   "settings.personalizedDiscoveryLabel": "パーソナライズされたディスカバリー",
   "settings.personalizedDiscoveryHelp":
     "ライブラリの概要をメタデータゲートウェイに送信し、所有している作品に基づいてディスカバリーがタイトルを推薦できるようにします。視聴データがゲートウェイに送信されることは一切ありません。あなたとユーザーが視聴した内容は、あなたのサーバーに残ります。オフにすると、ディスカバリーは公開フィードのみを使用します。",
@@ -6582,6 +6593,21 @@ const ja: LocaleDictionary = {
   "discovery.section.empty":
     "これらのフィルターに一致するタイトルはありません。",
   "discovery.section.loadMore": "さらに読み込む",
+  "discovery.panel.inLibrary": "ライブラリにあります",
+  "discovery.panel.watchTrailer": "予告編を見る",
+  "discovery.panel.becauseOf": "{{titles}} に基づくおすすめ",
+  "discovery.panel.partOfCollection": "{{collection}} の一部",
+  "discovery.panel.detailFailed": "このタイトルの詳細を読み込めませんでした。",
+  "discovery.panel.seasonCount": "{{count}} シーズン",
+  "discovery.panel.titleUnavailable":
+    "ディスカバリーにはこのタイトルの詳細がまだありません。",
+  "discovery.panel.collectionFilms": "{{collection}}の他の作品",
+  "discovery.panel.collectionFilmsFailed": "他の映画を読み込めませんでした。",
+  "discovery.panel.whereToWatch": "視聴できるサービス",
+  "discovery.panel.watchStream": "見放題",
+  "discovery.panel.watchRent": "レンタル",
+  "discovery.panel.watchBuy": "購入",
+  "discovery.panel.watchAttribution": "配信情報の提供: JustWatch",
   "discovery.section.preferenceSaveFailed":
     "グリッドの設定を保存できませんでした。",
   "discovery.section.becauseYouWatched": "「{{title}}」を視聴したあなたへ",
@@ -6600,7 +6626,8 @@ const ja: LocaleDictionary = {
   "discovery.topReason.directRelation": "ライブラリに関連",
   "discovery.topReason.audienceOverlap": "ファンはこちらも視聴",
   "discovery.topReason.sameCollection": "同じコレクション",
-  "discovery.topReason.sharedCollectionOrCreators": "同じ制作者またはコレクション",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "同じ制作者またはコレクション",
   "discovery.topReason.similarTaste": "好みに合う",
   "discovery.topReason.sharedGenresAndTags": "似たジャンルとタグ",
   "discovery.topReason.similarStory": "似たストーリー",
@@ -6856,7 +6883,8 @@ const ja: LocaleDictionary = {
   "label.copied": "コピーしました",
   "label.dismiss": "閉じる",
   "pwa.offline": "オフラインです。一部の機能が利用できない場合があります。",
-  "pwa.updateAvailable": "Scryerの新しいバージョンが利用できます。再読み込みすると適用されます。",
+  "pwa.updateAvailable":
+    "Scryerの新しいバージョンが利用できます。再読み込みすると適用されます。",
   "pwa.reload": "再読み込み",
   "pwa.installApp": "Scryerをインストール",
   "pwa.iosInstallHint":
@@ -8237,7 +8265,8 @@ const ja: LocaleDictionary = {
   "activity.activeImport.phase.verifying": "検証中",
   "activity.activeImport.phase.finalizing": "最終処理中",
   "activity.activeImport.showFewer": "実行中のインポートの表示を減らす",
-  "activity.activeImport.showMore": "実行中のインポートをさらに表示 ({{count}})",
+  "activity.activeImport.showMore":
+    "実行中のインポートをさらに表示 ({{count}})",
   "activity.seeding.showFewer": "シード中のダウンロードの表示を減らす",
   "activity.seeding.showMore": "シード中のダウンロードをさらに表示 ({{count}})",
   "activity.activityEmpty": "実行中のダウンロードはありません。",
@@ -10502,7 +10531,8 @@ const ja: LocaleDictionary = {
   "pending.reason.pendingDelay": "遅延プロファイルにより保留中",
   "pending.reason.minimumAge": "Usenet の最小経過時間に達していません",
   "pending.reason.releaseAgeUnknown": "リリースの経過時間が不明",
-  "pending.reason.downloadClientUnavailable": "利用できるダウンロードクライアントがありません",
+  "pending.reason.downloadClientUnavailable":
+    "利用できるダウンロードクライアントがありません",
   "pending.reason.ambiguousIdentity": "一致が不明確なため確認が必要",
   "pending.role.primary": "優先",
   "pending.role.fallback": "代替",
@@ -10530,13 +10560,20 @@ const ja: LocaleDictionary = {
     "アカウントのスタイルと色を選択します。プロフィールからいつでも変更できます。",
   "setup.stepVisibility": "表示する内容",
   "setup.visibilityTitle": "表示する内容を選択",
-  "setup.visibilityNote": "ここでオフにしたものは、後から設定でオンにできます。",
-  "setup.visibilitySubtitles": "選択した言語の字幕を検索してダウンロードします。",
-  "setup.visibilityOverlays": "メディアサーバーのポスターに、解像度や音声などのバッジを追加します。",
-  "setup.visibilityTranscoding": "お使いのデバイスで再生できる形式とサイズにファイルを変換します。",
-  "setup.visibilityPostProcessing": "ダウンロードのインポート後に、独自のスクリプトを実行します。",
-  "setup.visibilityLists": "公開リストやランキングをフォローし、そのタイトルを自動で追加します。",
-  "setup.visibilityProxies": "インデクサーとダウンロードの通信を、設定したプロキシ経由にします。",
+  "setup.visibilityNote":
+    "ここでオフにしたものは、後から設定でオンにできます。",
+  "setup.visibilitySubtitles":
+    "選択した言語の字幕を検索してダウンロードします。",
+  "setup.visibilityOverlays":
+    "メディアサーバーのポスターに、解像度や音声などのバッジを追加します。",
+  "setup.visibilityTranscoding":
+    "お使いのデバイスで再生できる形式とサイズにファイルを変換します。",
+  "setup.visibilityPostProcessing":
+    "ダウンロードのインポート後に、独自のスクリプトを実行します。",
+  "setup.visibilityLists":
+    "公開リストやランキングをフォローし、そのタイトルを自動で追加します。",
+  "setup.visibilityProxies":
+    "インデクサーとダウンロードの通信を、設定したプロキシ経由にします。",
   "setup.stepPrivacy": "プライバシー",
   "setup.privacyTitle": "プライバシー",
   "setup.privacyDescription":
@@ -10749,7 +10786,8 @@ const ja: LocaleDictionary = {
   "setup.instanceName": "インスタンス名",
   "setup.unnamedInstance": "名前のないインスタンス",
   "setup.removeInstance": "インスタンスを削除",
-  "setup.prowlarrDiscoveryFailed": "Prowlarr のインデクサーを検出できませんでした。",
+  "setup.prowlarrDiscoveryFailed":
+    "Prowlarr のインデクサーを検出できませんでした。",
   "setup.importInstanceUrl": "URL",
   "setup.testing": "テストしています…",
   "setup.couldntConnect": "接続できませんでした",
@@ -14783,7 +14821,8 @@ const ja: LocaleDictionary = {
   "jobs.scheduleText.intervalInWindow":
     "{{interval}}、{{start}}–{{end}}（ホストのローカル時刻）",
   "jobs.builtinText.Re_evaluated_during_RSS_sync": "RSS 同期の際に再評価",
-  "jobs.scheduleText.indexerPaced": "インデクサーごとにスケジューラーが調整（目標 {{minutes}} 分）",
+  "jobs.scheduleText.indexerPaced":
+    "インデクサーごとにスケジューラーが調整（目標 {{minutes}} 分）",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "字幕設定の間隔に基づく",
   "jobs.scheduleText.overlaySettings":
@@ -15445,28 +15484,17 @@ const ja: LocaleDictionary = {
     "エディション名をカンマ区切りで入力します（例: Director's Cut, Extended）。すべてのエディションで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
   "settings.overlays.genreValuesHelp":
     "Scryer に表示されるジャンル名をカンマ区切りで入力します（例: Science Fiction, Comedy）。すべてのジャンルで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
-  "settings.overlays.badgeKindContentRating":
-    "年齢区分",
-  "settings.overlays.badgeKindNetwork":
-    "放送局",
-  "settings.overlays.badgeKindStudio":
-    "スタジオ",
-  "settings.overlays.badgeKindStreamingOriginal":
-    "配信オリジナル",
-  "settings.overlays.badgeKindAspectRatio":
-    "アスペクト比",
-  "settings.overlays.badgeKindFrameRate":
-    "フレームレート",
-  "settings.overlays.badgeKindBitDepth":
-    "ビット深度",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "原語",
-  "settings.overlays.conditionFieldCountry":
-    "国",
-  "settings.overlays.conditionFieldUserTag":
-    "タグ",
-  "settings.overlays.conditionFieldList":
-    "リスト",
+  "settings.overlays.badgeKindContentRating": "年齢区分",
+  "settings.overlays.badgeKindNetwork": "放送局",
+  "settings.overlays.badgeKindStudio": "スタジオ",
+  "settings.overlays.badgeKindStreamingOriginal": "配信オリジナル",
+  "settings.overlays.badgeKindAspectRatio": "アスペクト比",
+  "settings.overlays.badgeKindFrameRate": "フレームレート",
+  "settings.overlays.badgeKindBitDepth": "ビット深度",
+  "settings.overlays.conditionFieldOriginalLanguage": "原語",
+  "settings.overlays.conditionFieldCountry": "国",
+  "settings.overlays.conditionFieldUserTag": "タグ",
+  "settings.overlays.conditionFieldList": "リスト",
   "settings.overlays.namesValuesHelp":
     "Scryer に表示される名前をカンマ区切りで入力します（例: HBO, A24）。すべての値で表示するには「表示する条件」を空欄にします。非表示が優先されます。",
   "settings.overlays.codeValuesHelp":
@@ -16060,10 +16088,8 @@ const ja: LocaleDictionary = {
     "Scryer の ffmpeg {{version}} はダウンロードされましたが、Scryer が必要とするより古いバージョンを報告したため、使用されていません。引き続き {{kept}} を使用します。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer の ffmpeg をインストールできませんでした。詳細はサーバーログを確認してください。",
-  "transcoding.managedWorker.heading":
-    "トランスコードワーカー",
-  "transcoding.managedWorker.install":
-    "ワーカー {{version}} をインストール",
+  "transcoding.managedWorker.heading": "トランスコードワーカー",
+  "transcoding.managedWorker.install": "ワーカー {{version}} をインストール",
   "transcoding.managedWorker.installStarted":
     "トランスコードワーカーをバックグラウンドでインストールしています。",
   "transcoding.managedWorker.updateStarted":
@@ -17095,8 +17121,10 @@ const ja: LocaleDictionary = {
     "その参照はこの字幕には使用できません。",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "言語が設定された音声トラックを選択してください。",
-  "settings.sub.cleanDownloaded": "ダウンロードおよびアップロードした字幕をクリーンアップする",
-  "settings.sub.cleanDownloadedHelp": "ダウンロードまたはアップロードした SRT 字幕を、保存する前にその言語用のインストール済みクリーンアッププラグインのルールで処理します。既にディスク上にある字幕は変更されません。",
+  "settings.sub.cleanDownloaded":
+    "ダウンロードおよびアップロードした字幕をクリーンアップする",
+  "settings.sub.cleanDownloadedHelp":
+    "ダウンロードまたはアップロードした SRT 字幕を、保存する前にその言語用のインストール済みクリーンアッププラグインのルールで処理します。既にディスク上にある字幕は変更されません。",
   "subtitle.generated": "生成",
   "subtitle.generate.title": "画像字幕から字幕を作成",
   "subtitle.generate.hint":
@@ -17309,20 +17337,29 @@ const ja: LocaleDictionary = {
     "確認に使う前に、プロフィールでプロバイダーアカウントを連携してください。",
   "settings.sub.ocrTitle": "画像字幕の OCR",
   "settings.sub.ocrEnabled": "画像字幕からテキスト字幕を作成する",
-  "settings.sub.ocrEnabledHelp": "ファイルに必要な言語の PGS または VobSub 字幕がある場合、プロバイダーを検索する代わりに、インストール済みの OCR プラグインがそれを読み取り、テキストを動画の横に保存します。新規およびアップグレードされたファイルはすぐに読み取られ、既にライブラリにあるファイルは夜間の実行を待ちます。",
+  "settings.sub.ocrEnabledHelp":
+    "ファイルに必要な言語の PGS または VobSub 字幕がある場合、プロバイダーを検索する代わりに、インストール済みの OCR プラグインがそれを読み取り、テキストを動画の横に保存します。新規およびアップグレードされたファイルはすぐに読み取られ、既にライブラリにあるファイルは夜間の実行を待ちます。",
   "settings.sub.ocrLanguages": "読み取れる言語: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "インストール済みのプラグインは、モデルがあるすべての言語を読み取ります。",
+  "settings.sub.ocrLanguagesAny":
+    "インストール済みのプラグインは、モデルがあるすべての言語を読み取ります。",
   "settings.sub.ocrBacklogTime": "夜間の開始時刻",
   "settings.sub.ocrBacklogHours": "実行時間（時間）",
-  "settings.sub.ocrBacklogHelp": "既にライブラリにあるファイルは、開始時刻から実行時間が終わるまで 1 つずつ読み取られます。残りは次の夜を待ちます。",
-  "settings.sub.ocrModelNote": "ある言語の最初のファイルでその言語のモデルがダウンロードされるため、数分かかることがあります。",
+  "settings.sub.ocrBacklogHelp":
+    "既にライブラリにあるファイルは、開始時刻から実行時間が終わるまで 1 つずつ読み取られます。残りは次の夜を待ちます。",
+  "settings.sub.ocrModelNote":
+    "ある言語の最初のファイルでその言語のモデルがダウンロードされるため、数分かかることがあります。",
   "settings.sub.ocrPluginRequiredTitle": "OCR プラグインが必要です",
-  "settings.sub.ocrPluginRequiredDescription": "画像字幕からテキスト字幕を作成するには、{{plugin}} をインストールしてください。",
-  "settings.sub.ocrPluginUnavailable": "OCR プラグインはプラグインカタログにありません。",
-  "settings.sub.ocrPluginDisabled": "OCR プラグインはインストールされていますが無効です。画像字幕からテキスト字幕を作成するには、「プラグイン」で有効にしてください。",
-  "settings.sub.ocrPluginBlocked": "OCR プラグインをインストールできません: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "画像字幕からテキスト字幕を作成するには、{{plugin}} をインストールしてください。",
+  "settings.sub.ocrPluginUnavailable":
+    "OCR プラグインはプラグインカタログにありません。",
+  "settings.sub.ocrPluginDisabled":
+    "OCR プラグインはインストールされていますが無効です。画像字幕からテキスト字幕を作成するには、「プラグイン」で有効にしてください。",
+  "settings.sub.ocrPluginBlocked":
+    "OCR プラグインをインストールできません: {{reason}}",
   "subtitle.tools.cleanup": "OCR の誤りを修正",
-  "subtitle.tools.cleanupHelp": "この字幕をその言語用のインストール済みクリーンアッププラグインのルールで処理し、結果をプレビューします。「適用」で保持されます。",
+  "subtitle.tools.cleanupHelp":
+    "この字幕をその言語用のインストール済みクリーンアッププラグインのルールで処理し、結果をプレビューします。「適用」で保持されます。",
   "subtitle.tools.cleanupChanges": "変更された行: {{count}}",
   "subtitleMissing.ocrImmediate": "OCR 待ち",
   "subtitleMissing.ocrBacklog": "夜間 OCR",
@@ -17331,21 +17368,35 @@ const ja: LocaleDictionary = {
   "subtitleMissing.ocrAll": "すべての OCR 状態",
   "subtitleMissing.ocrNone": "OCR なし",
   "jobs.builtin.SubtitleOcrBacklog.name": "画像字幕の OCR",
-  "jobs.builtin.SubtitleOcrBacklog.description": "OCR を待っているファイルの画像字幕トラックから、実行時間が終わるまで 1 つずつテキスト字幕を作成します。",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "毎日、OCR の開始時刻から OCR の実行時間のあいだ",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "OCR を待っているファイルの画像字幕トラックから、実行時間が終わるまで 1 つずつテキスト字幕を作成します。",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "毎日、OCR の開始時刻から OCR の実行時間のあいだ",
   "activity.jobs.services.subtitleOcrSchedule": "画像字幕の OCR",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "実行時間が終わったため停止しました。残りは次の実行を待ちます",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "一部のファイルが失敗しました。それらについては代わりにプロバイダーを検索します",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "画像字幕の OCR は字幕設定でオフになっています。",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "この画像字幕からテキストを認識できませんでした。",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "認識した字幕が許可されたサイズを超えています。",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "この画像字幕の読み取りに時間がかかりすぎたため、停止しました。",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR プラグインはこの画像字幕から字幕を作成できませんでした。",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "この字幕の言語のルールを持つクリーンアッププラグインがインストールされていません。",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "クリーンアップできるのは SRT 字幕のみです。",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "クリーンアッププラグインはこの字幕をクリーンアップできませんでした。",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR の開始時刻は HH:MM 形式の時刻にしてください。",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR の実行時間は 1〜24 時間にしてください。",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "実行時間が終わったため停止しました。残りは次の実行を待ちます",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "一部のファイルが失敗しました。それらについては代わりにプロバイダーを検索します",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "画像字幕の OCR は字幕設定でオフになっています。",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "この画像字幕からテキストを認識できませんでした。",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "認識した字幕が許可されたサイズを超えています。",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "この画像字幕の読み取りに時間がかかりすぎたため、停止しました。",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "OCR プラグインはこの画像字幕から字幕を作成できませんでした。",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "この字幕の言語のルールを持つクリーンアッププラグインがインストールされていません。",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "クリーンアップできるのは SRT 字幕のみです。",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "クリーンアッププラグインはこの字幕をクリーンアップできませんでした。",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "OCR の開始時刻は HH:MM 形式の時刻にしてください。",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "OCR の実行時間は 1〜24 時間にしてください。",
   "label.scrollDownIn": "{{label}}: 下にスクロール",
   "title.metadataInactive": "メタデータ無効",
   "title.table.ratingScryer": "Scryer 評価",
@@ -17353,9 +17404,12 @@ const ja: LocaleDictionary = {
   "rulePacks.changesAdded": "追加 ({{count}})",
   "rulePacks.changesChanged": "変更 ({{count}})",
   "rulePacks.changesRemoved": "削除 ({{count}})",
-  "rulePacks.reviewChanges": "適用する前に {{name}} の変更内容を確認してください。",
-  "rulePacks.removeConfirm": "{{name}} と追跡中のルールを削除しますか？カスタムコピーは残ります。",
-  "manualImport.archivePluginRequired": "ダウンロードにアーカイブファイルが含まれているため、このインポートはブロックされています。アーカイブ展開プラグインをインストール、更新、または有効にしてから、もう一度インポートしてください。",
+  "rulePacks.reviewChanges":
+    "適用する前に {{name}} の変更内容を確認してください。",
+  "rulePacks.removeConfirm":
+    "{{name}} と追跡中のルールを削除しますか？カスタムコピーは残ります。",
+  "manualImport.archivePluginRequired":
+    "ダウンロードにアーカイブファイルが含まれているため、このインポートはブロックされています。アーカイブ展開プラグインをインストール、更新、または有効にしてから、もう一度インポートしてください。",
   "pending.status.waiting": "待機中",
   "pending.status.standby": "予備",
   "pending.status.processing": "処理中",
@@ -17578,7 +17632,8 @@ const ja: LocaleDictionary = {
   "optical.status.attentionUnknown": "このインポートには対応が必要です。",
   "optical.progress.needsYou": "対応が必要",
   "optical.progress.starting": "ワーカーでディスクの読み取りを開始しています",
-  "optical.progress.workerReadOf": "ワーカーでディスクを読み取り中: {{total}} 中 {{read}}",
+  "optical.progress.workerReadOf":
+    "ワーカーでディスクを読み取り中: {{total}} 中 {{read}}",
   "optical.progress.copyOf": "Scryer へコピー中: {{total}} 中 {{received}}",
   "optical.progress.copySoFar": "Scryer へコピー中: これまでに {{received}}",
   "optical.progress.resuming":
@@ -17943,10 +17998,8 @@ const ja: LocaleDictionary = {
   "optical.attempt.lastFailure": "前回の失敗: {{reason}}",
   "optical.read.hashesUnverified":
     "今回の読み取りではディスクのチェックサムを確認できなかったため、ファイルは確認なしで読み取られました。",
-  "optical.disc.removable":
-    "ディスクを取り出せます。",
-  "optical.disc.ejected":
-    "ディスクを排出しました。取り出せます。",
+  "optical.disc.removable": "ディスクを取り出せます。",
+  "optical.disc.ejected": "ディスクを排出しました。取り出せます。",
   "optical.disc.ejectFailed":
     "ディスクを排出できませんでした: {{reason}} 手動で取り出せます。",
   "optical.mapping.intro":

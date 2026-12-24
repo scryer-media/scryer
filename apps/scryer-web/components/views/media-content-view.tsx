@@ -94,6 +94,7 @@ import {
 import { FilmFileLinkControl } from "@/components/common/film-file-link-control";
 import { seriesMoviePlaces } from "@/lib/utils/same-film";
 import { HorizontalRailScrollGroup } from "@/components/common/horizontal-scroll-fade";
+import { formatRuntimeLabel } from "@/lib/utils/runtime-label";
 import { TitleDubCastStrip } from "@/components/views/title-dub-cast-strip";
 import { titleCastOriginalCredits } from "@/lib/utils/title-cast";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -395,22 +396,6 @@ function formatTitleYear(title: TitleRecord): string | null {
   }
   const parsed = new Date(title.firstAired);
   return Number.isNaN(parsed.getTime()) ? null : String(parsed.getFullYear());
-}
-
-function formatRuntimeLabel(minutes: number | null | undefined): string | null {
-  if (!minutes || minutes <= 0) {
-    return null;
-  }
-
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  if (hours <= 0) {
-    return `${remainingMinutes}m`;
-  }
-  if (remainingMinutes <= 0) {
-    return `${hours}h`;
-  }
-  return `${hours}h ${remainingMinutes}m`;
 }
 
 function titleExternalIdValue(

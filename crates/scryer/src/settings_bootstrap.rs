@@ -363,6 +363,16 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "true",
             is_sensitive: false,
         },
+        // Country discovery is read for. Seeded with the country every install
+        // used before it could be chosen.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::DISCOVERY_REGION_KEY,
+            data_type: "string",
+            default_value_json: "\"US\"",
+            is_sensitive: false,
+        },
         // Instance-wide opt in for asking srrdb.com to recover obfuscated
         // filenames during automatic SABnzbd/NZBGet imports. Seeded false so no
         // install contacts the third-party service until an administrator opts
@@ -3579,6 +3589,22 @@ mod tests {
                 && seed.key_name == scryer_application::DISCOVERY_PERSONALIZED_ENABLED_KEY
                 && seed.data_type == "boolean"
                 && seed.default_value_json == "true"
+                && !seed.is_sensitive
+        }));
+    }
+
+    #[test]
+    fn the_discovery_country_seed_is_the_default_country() {
+        let default_json = format!(
+            "\"{}\"",
+            scryer_application::DiscoveryCountry::default().as_str()
+        );
+        assert!(service_setting_seeds().iter().any(|seed| {
+            seed.category == SETTINGS_CATEGORY_GENERAL
+                && seed.scope == SETTINGS_SCOPE_SYSTEM
+                && seed.key_name == scryer_application::DISCOVERY_REGION_KEY
+                && seed.data_type == "string"
+                && seed.default_value_json == default_json
                 && !seed.is_sensitive
         }));
     }

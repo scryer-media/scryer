@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::sync::mpsc;
 
-use crate::{AppError, AppResult, TitleExternalRating};
+use crate::{AppError, AppResult, TitleExternalRating, TitleTrailer, TitleWatchProvider};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LibraryFile {
@@ -429,6 +429,15 @@ pub struct DiscoveryDashboardResult {
     pub sections: Vec<DiscoveryDashboardSection>,
 }
 
+/// A relation recommendations can be narrowed to, spelled as the gateway
+/// names relation types.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TitleRecommendationRelation {
+    /// Members of the movie collection the subject belongs to.
+    Collection,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct TitleRecommendationsInput {
     pub subject: DiscoverySubjectInput,
@@ -437,6 +446,11 @@ pub struct TitleRecommendationsInput {
     pub limit: i32,
     pub language: String,
     pub include_unresolved: bool,
+    /// Ask only for titles related this way, ungrouped. The gateway may still
+    /// mix in others, so a caller checks each result's own relations. `None`
+    /// asks for every kind of related title, grouped.
+    #[serde(default)]
+    pub relation: Option<TitleRecommendationRelation>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -1208,6 +1222,34 @@ pub trait MetadataGateway: Send + Sync {
         let _ = input;
         Err(AppError::Repository(
             "metadata gateway titleRecommendations is not implemented".into(),
+        ))
+    }
+
+    /// The trailers of one title by its gateway title id, in the gateway's
+    /// order. A title the gateway does not know has none.
+    async fn title_trailers(
+        &self,
+        smg_title_id: i64,
+        language: &str,
+    ) -> AppResult<Vec<TitleTrailer>> {
+        let _ = (smg_title_id, language);
+        Err(AppError::Repository(
+            "metadata gateway title trailers is not implemented".into(),
+        ))
+    }
+
+    /// The services offering one title in `region` (an ISO 3166-1 alpha-2
+    /// country code), by its gateway title id, in the gateway's order. A title
+    /// the gateway does not know has none.
+    async fn title_watch_providers(
+        &self,
+        smg_title_id: i64,
+        language: &str,
+        region: &str,
+    ) -> AppResult<Vec<TitleWatchProvider>> {
+        let _ = (smg_title_id, language, region);
+        Err(AppError::Repository(
+            "metadata gateway title watch providers is not implemented".into(),
         ))
     }
 

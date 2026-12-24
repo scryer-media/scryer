@@ -1242,6 +1242,8 @@ const cs: LocaleDictionary = {
     "Scryer už toto síťové nastavení používá, restart tedy není potřeba.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer se zde nemůže restartovat sám. Restartujte ho stejným způsobem, jakým jste ho spustili.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Vyberte zemi podle jejího dvoupísmenného kódu.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Katalog profilů zpoždění je neplatný.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -2224,7 +2226,8 @@ const cs: LocaleDictionary = {
   "discovery.topReason.directRelation": "Souvisí s knihovnou",
   "discovery.topReason.audienceOverlap": "Fanoušci sledují také",
   "discovery.topReason.sameCollection": "Stejná kolekce",
-  "discovery.topReason.sharedCollectionOrCreators": "Stejní tvůrci nebo kolekce",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Stejní tvůrci nebo kolekce",
   "discovery.topReason.similarTaste": "Odpovídá vkusu",
   "discovery.topReason.sharedGenresAndTags": "Podobné žánry a štítky",
   "discovery.topReason.similarStory": "Podobný příběh",
@@ -3520,6 +3523,14 @@ const cs: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Zapnout experimentální funkce",
   "settings.experimentalFeaturesHelp":
     "Experimentální funkce se mohou kdykoliv změnit bez upozornění. Snažíme se zachovat kompatibilitu s předchozími změnami, ale nemůžeme ji zaručit.",
+  "settings.discoveryCountryLabel": "Země pro objevování",
+  "settings.discoveryCountryHelp":
+    "Země, podle které se sestavují seznamy objevování a zjišťuje, kde lze titul sledovat. Změna obnoví objevování.",
+  "settings.discoveryCountrySearch": "Hledat země...",
+  "settings.discoveryCountryNoMatch": "Žádné země nenalezeny",
+  "settings.discoveryCountryLoadFailed":
+    "Zemi pro objevování se nepodařilo načíst. Načtěte stránku znovu.",
+  "settings.discoveryCountrySaveFailed": "Země pro objevování nebyla uložena.",
   "settings.personalizedDiscoveryLabel": "Personalizované objevování",
   "settings.personalizedDiscoveryHelp":
     "Odesílá přehled vaší knihovny do brány metadat, aby mohlo Objevování doporučovat tituly podle toho, co vlastníte. Data o sledování se do brány NEODESÍLAJÍ: co sledujete vy a vaši uživatelé, zůstává na vašem serveru. Vypněte, aby Objevování zůstalo jen u veřejných zdrojů.",
@@ -3609,6 +3620,24 @@ const cs: LocaleDictionary = {
   "discovery.section.hideRequested": "Skrýt požadované",
   "discovery.section.empty": "Těmto filtrům neodpovídají žádné tituly.",
   "discovery.section.loadMore": "Načíst další",
+  "discovery.panel.inLibrary": "Ve vaší knihovně",
+  "discovery.panel.watchTrailer": "Přehrát trailer",
+  "discovery.panel.becauseOf": "Doporučeno kvůli: {{titles}}",
+  "discovery.panel.partOfCollection": "Součást kolekce {{collection}}",
+  "discovery.panel.detailFailed":
+    "Další informace o tomto titulu se nepodařilo načíst.",
+  "discovery.panel.seasonCount": "Počet řad: {{count}}",
+  "discovery.panel.titleUnavailable":
+    "Objevování zatím nemá o tomto titulu žádné podrobnosti.",
+  "discovery.panel.collectionFilms": "Další z kolekce {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "Ostatní filmy se nepodařilo načíst.",
+  "discovery.panel.whereToWatch": "Kde sledovat",
+  "discovery.panel.watchStream": "Streamování",
+  "discovery.panel.watchRent": "Půjčení",
+  "discovery.panel.watchBuy": "Koupě",
+  "discovery.panel.watchAttribution":
+    "Údaje o dostupnosti poskytuje JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Předvolbu mřížky se nepodařilo uložit.",
   "discovery.rail.becauseYouLike.action": "Protože máte rádi akci",
@@ -3861,7 +3890,8 @@ const cs: LocaleDictionary = {
   "label.copied": "Zkopírováno",
   "label.dismiss": "Zavřít",
   "pwa.offline": "Jste offline. Některé funkce nemusí být dostupné.",
-  "pwa.updateAvailable": "Je připravena nová verze Scryer. Pro použití stránku načtěte znovu.",
+  "pwa.updateAvailable":
+    "Je připravena nová verze Scryer. Pro použití stránku načtěte znovu.",
   "pwa.reload": "Načíst znovu",
   "pwa.installApp": "Nainstalovat Scryer",
   "pwa.iosInstallHint":
@@ -15268,28 +15298,18 @@ const cs: LocaleDictionary = {
     "Názvy edic oddělené čárkami, například Director's Cut, Extended. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou edici. Skrytí má přednost.",
   "settings.overlays.genreValuesHelp":
     "Názvy žánrů tak, jak je Scryer zobrazuje, oddělené čárkami, například Science Fiction, Comedy. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každý žánr. Skrytí má přednost.",
-  "settings.overlays.badgeKindContentRating":
-    "Věkové hodnocení",
-  "settings.overlays.badgeKindNetwork":
-    "Stanice",
-  "settings.overlays.badgeKindStudio":
-    "Studio",
+  "settings.overlays.badgeKindContentRating": "Věkové hodnocení",
+  "settings.overlays.badgeKindNetwork": "Stanice",
+  "settings.overlays.badgeKindStudio": "Studio",
   "settings.overlays.badgeKindStreamingOriginal":
     "Původní tvorba streamovací služby",
-  "settings.overlays.badgeKindAspectRatio":
-    "Poměr stran",
-  "settings.overlays.badgeKindFrameRate":
-    "Snímková frekvence",
-  "settings.overlays.badgeKindBitDepth":
-    "Bitová hloubka",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Původní jazyk",
-  "settings.overlays.conditionFieldCountry":
-    "Země",
-  "settings.overlays.conditionFieldUserTag":
-    "Štítek",
-  "settings.overlays.conditionFieldList":
-    "Seznam",
+  "settings.overlays.badgeKindAspectRatio": "Poměr stran",
+  "settings.overlays.badgeKindFrameRate": "Snímková frekvence",
+  "settings.overlays.badgeKindBitDepth": "Bitová hloubka",
+  "settings.overlays.conditionFieldOriginalLanguage": "Původní jazyk",
+  "settings.overlays.conditionFieldCountry": "Země",
+  "settings.overlays.conditionFieldUserTag": "Štítek",
+  "settings.overlays.conditionFieldList": "Seznam",
   "settings.overlays.namesValuesHelp":
     "Názvy tak, jak je Scryer zobrazuje, oddělené čárkami, například HBO, A24. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou hodnotu. Skrytí má přednost.",
   "settings.overlays.codeValuesHelp":
@@ -15875,10 +15895,8 @@ const cs: LocaleDictionary = {
     "ffmpeg Scryeru {{version}} byl stažen, ale hlásí starší verzi, než Scryer potřebuje, proto nebyl použit. Dál se používá {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg Scryeru se nepodařilo nainstalovat. Podrobnosti jsou v protokolu serveru.",
-  "transcoding.managedWorker.heading":
-    "Transkódovací worker",
-  "transcoding.managedWorker.install":
-    "Nainstalovat worker {{version}}",
+  "transcoding.managedWorker.heading": "Transkódovací worker",
+  "transcoding.managedWorker.install": "Nainstalovat worker {{version}}",
   "transcoding.managedWorker.installStarted":
     "Transkódovací worker se instaluje na pozadí.",
   "transcoding.managedWorker.updateStarted":
@@ -16901,7 +16919,8 @@ const cs: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Vyberte zvukovou stopu, která má jazyk.",
   "settings.sub.cleanDownloaded": "Čistit stažené a nahrané titulky",
-  "settings.sub.cleanDownloadedHelp": "Stažené nebo nahrané titulky SRT před uložením projdou pravidly nainstalovaného pluginu pro čištění pro jejich jazyk. Titulky, které už jsou na disku, se nemění.",
+  "settings.sub.cleanDownloadedHelp":
+    "Stažené nebo nahrané titulky SRT před uložením projdou pravidly nainstalovaného pluginu pro čištění pro jejich jazyk. Titulky, které už jsou na disku, se nemění.",
   "subtitle.generated": "Vygenerováno",
   "subtitle.generate.title": "Vytvořit titulky z obrázkových titulků",
   "subtitle.generate.hint":
@@ -17111,20 +17130,28 @@ const cs: LocaleDictionary = {
     "Než s ním budete potvrzovat, propojte ve svém profilu účet poskytovatele.",
   "settings.sub.ocrTitle": "OCR obrázkových titulků",
   "settings.sub.ocrEnabled": "Vytvářet textové titulky z obrázkových titulků",
-  "settings.sub.ocrEnabledHelp": "Když má soubor titulky PGS nebo VobSub v hledaném jazyce, nainstalovaný plugin OCR je přečte a text uloží vedle videa, místo aby se hledalo u poskytovatelů. Nové a vylepšené soubory se čtou hned; soubory, které už jsou v knihovně, čekají na noční běh.",
+  "settings.sub.ocrEnabledHelp":
+    "Když má soubor titulky PGS nebo VobSub v hledaném jazyce, nainstalovaný plugin OCR je přečte a text uloží vedle videa, místo aby se hledalo u poskytovatelů. Nové a vylepšené soubory se čtou hned; soubory, které už jsou v knihovně, čekají na noční běh.",
   "settings.sub.ocrLanguages": "Jazyky, které umí číst: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "Nainstalovaný plugin čte každý jazyk, pro který má model.",
+  "settings.sub.ocrLanguagesAny":
+    "Nainstalovaný plugin čte každý jazyk, pro který má model.",
   "settings.sub.ocrBacklogTime": "Čas spuštění v noci",
   "settings.sub.ocrBacklogHours": "Délka běhu v hodinách",
-  "settings.sub.ocrBacklogHelp": "Soubory, které už jsou v knihovně, se čtou po jednom od času spuštění, dokud neuplyne délka běhu. Zbytek čeká na další noc.",
-  "settings.sub.ocrModelNote": "První soubor v daném jazyce stáhne model pro tento jazyk, což může trvat několik minut.",
+  "settings.sub.ocrBacklogHelp":
+    "Soubory, které už jsou v knihovně, se čtou po jednom od času spuštění, dokud neuplyne délka běhu. Zbytek čeká na další noc.",
+  "settings.sub.ocrModelNote":
+    "První soubor v daném jazyce stáhne model pro tento jazyk, což může trvat několik minut.",
   "settings.sub.ocrPluginRequiredTitle": "Je vyžadován plugin OCR",
-  "settings.sub.ocrPluginRequiredDescription": "Nainstalujte {{plugin}}, chcete-li vytvářet textové titulky z obrázkových titulků.",
-  "settings.sub.ocrPluginUnavailable": "Plugin OCR není v katalogu pluginů dostupný.",
-  "settings.sub.ocrPluginDisabled": "Plugin OCR je nainstalovaný, ale vypnutý. Zapněte ho v Pluginech, chcete-li vytvářet textové titulky z obrázkových titulků.",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Nainstalujte {{plugin}}, chcete-li vytvářet textové titulky z obrázkových titulků.",
+  "settings.sub.ocrPluginUnavailable":
+    "Plugin OCR není v katalogu pluginů dostupný.",
+  "settings.sub.ocrPluginDisabled":
+    "Plugin OCR je nainstalovaný, ale vypnutý. Zapněte ho v Pluginech, chcete-li vytvářet textové titulky z obrázkových titulků.",
   "settings.sub.ocrPluginBlocked": "Plugin OCR nelze nainstalovat: {{reason}}",
   "subtitle.tools.cleanup": "Opravit chyby OCR",
-  "subtitle.tools.cleanupHelp": "Projde tyto titulky pravidly nainstalovaného pluginu pro čištění pro jejich jazyk a zobrazí náhled výsledku. Tlačítko Použít ho ponechá.",
+  "subtitle.tools.cleanupHelp":
+    "Projde tyto titulky pravidly nainstalovaného pluginu pro čištění pro jejich jazyk a zobrazí náhled výsledku. Tlačítko Použít ho ponechá.",
   "subtitle.tools.cleanupChanges": "Změněné řádky: {{count}}",
   "subtitleMissing.ocrImmediate": "Čeká na OCR",
   "subtitleMissing.ocrBacklog": "Noční OCR",
@@ -17133,21 +17160,35 @@ const cs: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Všechny stavy OCR",
   "subtitleMissing.ocrNone": "Bez OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "OCR obrázkových titulků",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Vytváří textové titulky ze stop obrázkových titulků souborů, které čekají na OCR, po jednom, dokud neuplyne délka běhu.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Denně v čase spuštění OCR po dobu běhu OCR",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Vytváří textové titulky ze stop obrázkových titulků souborů, které čekají na OCR, po jednom, dokud neuplyne délka běhu.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Denně v čase spuštění OCR po dobu běhu OCR",
   "activity.jobs.services.subtitleOcrSchedule": "OCR obrázkových titulků",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Zastaveno po uplynutí délky běhu; zbytek čeká na další běh",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Některé soubory selhaly; titulky se pro ně místo toho hledají u poskytovatelů",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR obrázkových titulků je v nastavení titulků vypnuté.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "V těchto obrázkových titulcích nebyl rozpoznán žádný text.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Rozpoznané titulky jsou větší než povolená velikost.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Čtení těchto obrázkových titulků trvalo příliš dlouho a bylo zastaveno.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "Plugin OCR nedokázal z těchto obrázkových titulků vytvořit titulky.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Žádný nainstalovaný plugin pro čištění nemá pravidla pro jazyk těchto titulků.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Čistit lze jen titulky SRT.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "Plugin pro čištění nedokázal tyto titulky vyčistit.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Čas spuštění OCR musí být denní čas ve tvaru HH:MM.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Délka běhu OCR musí být od 1 do 24 hodin.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Zastaveno po uplynutí délky běhu; zbytek čeká na další běh",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Některé soubory selhaly; titulky se pro ně místo toho hledají u poskytovatelů",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "OCR obrázkových titulků je v nastavení titulků vypnuté.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "V těchto obrázkových titulcích nebyl rozpoznán žádný text.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Rozpoznané titulky jsou větší než povolená velikost.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Čtení těchto obrázkových titulků trvalo příliš dlouho a bylo zastaveno.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "Plugin OCR nedokázal z těchto obrázkových titulků vytvořit titulky.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Žádný nainstalovaný plugin pro čištění nemá pravidla pro jazyk těchto titulků.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Čistit lze jen titulky SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Plugin pro čištění nedokázal tyto titulky vyčistit.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "Čas spuštění OCR musí být denní čas ve tvaru HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "Délka běhu OCR musí být od 1 do 24 hodin.",
   "label.scrollDownIn": "{{label}}: posunout dolů",
   "title.metadataInactive": "Metadata neaktivní",
   "title.table.ratingScryer": "Hodnocení Scryer",
@@ -17155,9 +17196,12 @@ const cs: LocaleDictionary = {
   "rulePacks.changesAdded": "Přidáno ({{count}})",
   "rulePacks.changesChanged": "Změněno ({{count}})",
   "rulePacks.changesRemoved": "Odebráno ({{count}})",
-  "rulePacks.reviewChanges": "Než změny v balíčku {{name}} použijete, zkontrolujte je.",
-  "rulePacks.removeConfirm": "Odebrat {{name}} a jeho sledovaná pravidla? Vlastní kopie zůstanou.",
-  "manualImport.archivePluginRequired": "Tento import je zablokován, protože stažený obsah obsahuje archivy. Nainstalujte, aktualizujte nebo povolte plugin pro rozbalování archivů a import zopakujte.",
+  "rulePacks.reviewChanges":
+    "Než změny v balíčku {{name}} použijete, zkontrolujte je.",
+  "rulePacks.removeConfirm":
+    "Odebrat {{name}} a jeho sledovaná pravidla? Vlastní kopie zůstanou.",
+  "manualImport.archivePluginRequired":
+    "Tento import je zablokován, protože stažený obsah obsahuje archivy. Nainstalujte, aktualizujte nebo povolte plugin pro rozbalování archivů a import zopakujte.",
   "pending.status.waiting": "Čeká",
   "pending.status.standby": "V záloze",
   "pending.status.processing": "Zpracovává se",
@@ -17725,10 +17769,8 @@ const cs: LocaleDictionary = {
   "optical.attempt.lastFailure": "Poslední selhání: {{reason}}",
   "optical.read.hashesUnverified":
     "Kontrolní součty disku nebylo možné při tomto čtení ověřit, proto byly jeho soubory přečteny bez této kontroly.",
-  "optical.disc.removable":
-    "Disk lze vyjmout.",
-  "optical.disc.ejected":
-    "Disk byl vysunut a lze jej vyjmout.",
+  "optical.disc.removable": "Disk lze vyjmout.",
+  "optical.disc.ejected": "Disk byl vysunut a lze jej vyjmout.",
   "optical.disc.ejectFailed":
     "Disk nebyl vysunut: {{reason}} Lze jej vyjmout ručně.",
   "optical.mapping.intro":

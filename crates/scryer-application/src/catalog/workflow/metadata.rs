@@ -614,18 +614,6 @@ impl AppUseCase {
         .await
     }
 
-    /// Discovery region seam. Mirrors `metadata_language` so a
-    /// future preferences UI only has to write `DISCOVERY_REGION_KEY`. Defaults
-    /// to "US" (the previous hardcoded value) so behavior is unchanged until set.
-    pub(crate) async fn discovery_region(&self) -> String {
-        self.read_setting_string_value_for_scope(SETTINGS_SCOPE_SYSTEM, DISCOVERY_REGION_KEY, None)
-            .await
-            .ok()
-            .flatten()
-            .filter(|v| !v.trim().is_empty())
-            .unwrap_or_else(|| "US".to_string())
-    }
-
     pub async fn title_ratings(
         &self,
         actor: &User,

@@ -12,6 +12,7 @@ import {
   History,
   Inbox,
   Languages,
+  PanelRightOpen,
   RefreshCw,
   ScrollText,
   SlidersVertical,
@@ -102,6 +103,8 @@ import {
   type RequesterFilterOption,
 } from "@/lib/utils/media-request-filters";
 import { mediaRequestRowActions } from "@/lib/utils/media-request-actions";
+import { discoveryTargetKeys } from "@/lib/utils/discovery-target-keys";
+import { useOpenDiscoveryTitle } from "@/lib/hooks/use-open-discovery-title";
 import type { LibraryRecord, MediaRequestRecord } from "@/lib/types";
 import type {
   RequestRuleDecisionRecord,
@@ -1190,10 +1193,28 @@ export function RequestsView({
     request.status === "APPROVED" &&
     Boolean(request.createdTitleId);
 
+  const openDiscoveryTitle = useOpenDiscoveryTitle();
+  // The keys that may open a request's title in discovery. None once the
+  // title is in the library, or while its facet is hidden.
+  const requestTargetKeys = (request: MediaRequestRecord): string[] =>
+    request.createdTitleId || !isFacetVisible(request.facet)
+      ? []
+      : discoveryTargetKeys(request.facet, request.externalIds);
+
   const requestMenuEntries = (request: MediaRequestRecord): ItemMenuEntry[] => {
     const disabled = actionRequestId !== null;
     const rowActions = mediaRequestRowActions(mode, request.status);
     const entries: ItemMenuEntry[] = [];
+    const targetKeys = requestTargetKeys(request);
+    if (targetKeys.length > 0) {
+      entries.push({
+        kind: "action",
+        id: "open",
+        label: t("title.menuOpen"),
+        icon: PanelRightOpen,
+        onSelect: () => void openDiscoveryTitle(request.facet, targetKeys),
+      });
+    }
     if (rowActions.resolve) {
       entries.push(
         {
@@ -1299,6 +1320,7 @@ export function RequestsView({
   const renderRequestCard = (request: MediaRequestRecord) => {
     // A request with no actions of its own keeps the browser's menu.
     const hasMenu = requestMenuEntries(request).length > 0;
+    const targetKeys = requestTargetKeys(request);
     const requesters = requesterLabel(request);
     const imdbId = requestExternalIdValue(request, "imdb");
     const tvdbId = requestExternalIdValue(request, "tvdb");
@@ -1450,6 +1472,21 @@ export function RequestsView({
             data-request-actions
             className="flex flex-wrap gap-2 xl:justify-end"
           >
+            {targetKeys.length > 0 ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                data-request-open-title
+                aria-label={`${t("title.menuOpen")}: ${request.title}`}
+                onClick={() =>
+                  void openDiscoveryTitle(request.facet, targetKeys)
+                }
+              >
+                <PanelRightOpen className="h-4 w-4" />
+                {t("title.menuOpen")}
+              </Button>
+            ) : null}
             {canResolveRequest ? (
               <>
                 <Button
