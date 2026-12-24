@@ -1966,6 +1966,154 @@ async fn host_cleanup_in_an_unproven_directory_removes_only_scryer_imported_file
     assert_eq!(client.deleted_requests.lock().await.len(), 1);
 }
 
+const SHARE_COMPLETE: &str = "downloads/complete";
+const SHARE_JOB: &str = "downloads/complete/Fixture.Movie.2000.1080p-GRP";
+const SHARE_VIDEO: &str = "downloads/complete/Fixture.Movie.2000.1080p-GRP/fixture.mkv";
+const SHARE_NEIGHBOUR: &str = "downloads/complete/Other.Fixture.2001-GRP/other.mkv";
+
+/// A finished NZBGet job whose folder is on a share Scryer reaches itself.
+async fn share_payload_fixture(
+    client: &Arc<StubDownloadClient>,
+) -> (
+    AppUseCase,
+    TrackedDownload,
+    scryer_disk::test_support::TestShare,
+) {
+    let (app, user, _) = bootstrap_with_torrent_clients(client.clone());
+    let config = create_enabled_download_client_config(&app, &user, "NZBGet", "nzbget").await;
+    set_download_client_cleanup_routing(&app, &user, "movie", &config.id, true, true).await;
+    let title = movie_title(&app, &user, "Fixture.Movie.2000.1080p-GRP").await;
+    let tracked = tracked_for(
+        &config.id,
+        "nzbget",
+        "share-job",
+        &title,
+        TrackedDownloadState::Imported,
+        true,
+    );
+    let (_local, _) = host_payload_fixture(&app, &user, client, &tracked).await;
+    let share = scryer_disk::test_support::TestShare::mount();
+    share.put_file(SHARE_VIDEO, b"synthetic video");
+    share.put_file(SHARE_NEIGHBOUR, b"someone else's");
+    configure_host_cleanup_root(&app, &user, &config.id, &share.path(SHARE_COMPLETE)).await;
+    client.completed_downloads.lock().await[0].dest_dir =
+        share.path(SHARE_JOB).display().to_string();
+    share.reset_calls();
+    (app, tracked, share)
+}
+
+async fn clean_up_share_payload(
+    app: &AppUseCase,
+    tracked: &TrackedDownload,
+) -> crate::import::import::TerminalDownloadCleanup {
+    crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
+        app,
+        tracked,
+        tracked.state,
+        None,
+    )
+    .await
+}
+
+#[tokio::test]
+async fn host_cleanup_removes_a_payload_on_a_share_and_leaves_its_neighbours() {
+    use scryer_disk::test_support::ShareCall;
+    let client = Arc::new(StubDownloadClient::default());
+    let (app, tracked, share) = share_payload_fixture(&client).await;
+
+    let cleanup = clean_up_share_payload(&app, &tracked).await;
+
+    assert_eq!(cleanup, TerminalDownloadCleanupOutcome::Removed);
+    assert_eq!(
+        cleanup.payload,
+        Some(crate::import::import::HostPayloadDisposition::Removed)
+    );
+    assert_eq!(
+        share.names(SHARE_COMPLETE),
+        Some(vec!["Other.Fixture.2001-GRP".to_owned()])
+    );
+    assert!(share.file_bytes(SHARE_NEIGHBOUR).is_some());
+    assert_eq!(client.deleted_requests.lock().await.len(), 1);
+    // The output root, the job folder, the file's record; then before the
+    // removal the job folder twice and the file.
+    assert_eq!(share.calls(ShareCall::Stat), 6);
+    // The output root holds something; the job folder's names.
+    assert_eq!(share.calls(ShareCall::List), 2);
+    assert_eq!(share.calls(ShareCall::ListMore), 3);
+    assert_eq!(share.calls(ShareCall::RemoveFile), 1);
+    // The job folder and the cleanup's own marker folder.
+    assert_eq!(share.calls(ShareCall::CreateFolder), 1);
+    assert_eq!(share.calls(ShareCall::RemoveFolder), 2);
+    assert_eq!(share.total_calls(), 15);
+}
+
+#[tokio::test]
+async fn host_cleanup_tells_a_payload_gone_from_a_share_from_an_unreachable_one() {
+    use crate::import::import::{HostPayloadDisposition, HostPayloadFound, remove_host_payload};
+    let client = Arc::new(StubDownloadClient::default());
+    let (app, tracked, share) = share_payload_fixture(&client).await;
+    let clean = || {
+        remove_host_payload(
+            &app,
+            Some(&tracked.download_id),
+            &tracked.client_id,
+            "nzbget",
+            "share-job",
+            None,
+            None,
+            None,
+        )
+    };
+
+    share.refuse_connections(Some(
+        scryer_disk::test_support::ConnectRefusal::HostUnreachable,
+    ));
+    assert!(clean().await.is_err());
+    assert_eq!(
+        clean_up_share_payload(&app, &tracked).await,
+        TerminalDownloadCleanupOutcome::RetryableFailure
+    );
+    assert!(client.deleted_requests.lock().await.is_empty());
+    share.refuse_connections(None);
+    assert!(share.file_bytes(SHARE_VIDEO).is_some());
+
+    let report = clean().await.unwrap().expect("a known payload");
+    assert_eq!(report.found, HostPayloadFound::Present);
+    assert_eq!(report.disposition, HostPayloadDisposition::Removed);
+    assert_eq!(share.file_bytes(SHARE_VIDEO), None);
+
+    let report = clean().await.unwrap().expect("a known payload");
+    assert_eq!(report.found, HostPayloadFound::AlreadyGone);
+    assert_eq!(report.disposition, HostPayloadDisposition::Removed);
+    assert!(share.file_bytes(SHARE_NEIGHBOUR).is_some());
+}
+
+/// With no output root configured nothing but the payload's own reads can
+/// tell that the share is away, and they must not read it as gone.
+#[tokio::test]
+async fn host_cleanup_never_settles_a_payload_on_a_share_that_is_away() {
+    let client = Arc::new(StubDownloadClient::default());
+    let (app, tracked, share) = share_payload_fixture(&client).await;
+    let user = app.find_or_create_default_user().await.unwrap();
+    app.update_download_client_config(
+        &user,
+        crate::DownloadClientConfigUpdate {
+            id: tracked.client_id.clone(),
+            config_json: Some(serde_json::json!({"remote_path_mappings": ""}).to_string()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    drop(share);
+
+    let cleanup = clean_up_share_payload(&app, &tracked).await;
+
+    assert_eq!(cleanup, TerminalDownloadCleanupOutcome::RetryableFailure);
+    assert_eq!(cleanup.payload, None);
+    assert!(client.deleted_requests.lock().await.is_empty());
+}
+
 #[tokio::test]
 async fn host_cleanup_gives_up_after_the_retry_budget_and_removes_the_entry() {
     let client = Arc::new(StubDownloadClient::default());

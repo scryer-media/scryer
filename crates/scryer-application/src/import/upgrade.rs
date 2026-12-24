@@ -4,7 +4,9 @@
 //! the replacement is imported and validated before the old file is recycled
 //! or deleted.
 
-use crate::disk::{Access, Disk, EntryKind, Parents, Remove, Replace, reason};
+use crate::disk::{
+    Access, Disk, EntryKind, Parents, PathFault, PathFaultCause, Remove, Replace, reason,
+};
 use crate::domain_events::{
     DomainEventActor, created_media_update, deleted_media_update, modified_media_update,
     new_title_domain_event, title_context_snapshot,
@@ -1098,21 +1100,16 @@ fn same_path_upgrade_guard_is_recent(updated_at: DateTime<Utc>) -> bool {
         < Duration::seconds(SAME_PATH_UPGRADE_GUARD_STALE_AFTER_SECONDS)
 }
 
-/// What is at `path` now, without following a link; `None` when nothing is.
-// disk-guard: these readings decide whether a file is moved aside, restored
-// over a path or later removed, so each must see a link or file another
-// process put there a moment ago; an owner reading may be reused.
-#[allow(clippy::disallowed_methods)]
-async fn current_upgrade_entry_kind(path: &Path) -> std::io::Result<Option<EntryKind>> {
-    match tokio::fs::symlink_metadata(path).await {
-        Ok(metadata) => Ok(Some(match metadata.file_type() {
-            kind if kind.is_symlink() => EntryKind::Symlink,
-            kind if kind.is_file() => EntryKind::File,
-            kind if kind.is_dir() => EntryKind::Directory,
-            _ => EntryKind::Other,
-        })),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
+/// What is at `path` now, without following a link; `None` only when the disk,
+/// or the share the path is on, answered that nothing is. A share that is not
+/// connected or does not answer is an error. Never a reused reading: each one
+/// decides whether a file is moved aside, restored over a path or later
+/// removed, so it must see what another process put there a moment ago.
+async fn current_upgrade_entry_kind(path: &Path) -> Result<Option<EntryKind>, PathFault> {
+    match Disk::process().read_name(path).await {
+        Ok(read) => Ok(Some(read.kind)),
+        Err(fault) if fault.cause() == PathFaultCause::Missing => Ok(None),
+        Err(fault) => Err(fault),
     }
 }
 
@@ -2807,6 +2804,49 @@ async fn append_upgrade_recycle_event(
                 "old media file recycled during upgrade but audit event could not be recorded"
             );
         });
+}
+
+#[cfg(test)]
+mod share_guard_tests {
+    use super::*;
+    use crate::disk::test_support::{ConnectRefusal, TestShare};
+
+    #[tokio::test]
+    async fn a_guard_entry_on_a_share_is_present_absent_or_not_known() {
+        let share = TestShare::mount();
+        share.put_file("library/Fixture Movie/backup.mkv", b"synthetic video");
+        let present = share.path("library/Fixture Movie/backup.mkv");
+        let absent = share.path("library/Fixture Movie/absent.mkv");
+
+        assert!(
+            same_path_guard_entry_exists(&present, "backup")
+                .await
+                .unwrap()
+        );
+        assert!(
+            !same_path_guard_entry_exists(&absent, "backup")
+                .await
+                .unwrap()
+        );
+
+        share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
+        for path in [&present, &absent] {
+            assert_eq!(
+                current_upgrade_entry_kind(path).await.unwrap_err().cause(),
+                PathFaultCause::HostUnreachable
+            );
+            assert!(same_path_guard_entry_exists(path, "backup").await.is_err());
+        }
+
+        drop(share);
+        assert_eq!(
+            current_upgrade_entry_kind(&present)
+                .await
+                .unwrap_err()
+                .cause(),
+            PathFaultCause::ShareNotConnected
+        );
+    }
 }
 
 #[cfg(test)]

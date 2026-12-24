@@ -725,6 +725,18 @@ pub(super) async fn apply_import_pass_result(
                                 "import: failed to clean up burned Usenet download data"
                             );
                         }
+                        crate::import_workflow::BurnedDataCleanupOutcome::NotReached {
+                            cause,
+                            deleted_files,
+                        } => {
+                            tracing::warn!(
+                                import_id = result.import_id.as_str(),
+                                job_dir = %completed.dest_dir,
+                                cause = %cause,
+                                deleted_files = ?deleted_files,
+                                "import: the share of the burned Usenet download did not answer; its data was kept"
+                            );
+                        }
                     }
                 } else {
                     tracing::warn!(
