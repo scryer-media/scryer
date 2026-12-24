@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useClient } from "urql";
 
 import { DEFAULT_DOWNLOAD_CLIENT_DRAFT } from "@/lib/constants/download-clients";
@@ -161,6 +161,19 @@ export function TvSetupContainer({
     [navigate],
   );
   const back = React.useCallback(() => navigate(-1), [navigate]);
+  // The phone screen opened from the downloader step sits one page after it,
+  // so "Set up here instead" goes back to that page and adds no second one.
+  const location = useLocation();
+  const phoneFromDownloader =
+    (location.state as { fromDownloader?: boolean } | null)?.fromDownloader ===
+    true;
+  const openPhone = React.useCallback(
+    () =>
+      navigate(`/setup?${TV_SETUP_STEP_PARAM}=phone`, {
+        state: { fromDownloader: true },
+      }),
+    [navigate],
+  );
 
   const [toast, setToast] = React.useState<TvToast | null>(null);
   const clearToast = React.useCallback(() => setToast(null), []);
@@ -755,7 +768,10 @@ export function TvSetupContainer({
       break;
     case "phone":
       screen = (
-        <PhoneScreen reach={reach} onHere={() => go("downloader", true)} />
+        <PhoneScreen
+          reach={reach}
+          onHere={phoneFromDownloader ? back : () => go("downloader", true)}
+        />
       );
       break;
     case "look":
@@ -852,7 +868,7 @@ export function TvSetupContainer({
           onConnect={() => void connectWeaver()}
           onDisconnect={() => void disconnectWeaver()}
           onLookAgain={lookAgain}
-          onPhone={() => go("phone")}
+          onPhone={openPhone}
           onContinue={() => go("indexer")}
         />
       );
