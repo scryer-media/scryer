@@ -15,7 +15,11 @@ import type { PairingReach } from "./tv-setup-pairing";
  * The code and address a phone joins this TV with, on offer while `active`,
  * and the way to let the network reach the TV when nothing can yet.
  */
-export function useTvPairing(active: boolean): {
+export function useTvPairing(
+  active: boolean,
+  /** Turn the home network on without being asked, once, so the code shows. */
+  auto = false,
+): {
   reach: PairingReach;
   /** How many devices are paired; null until the server has said. */
   pairedCount: number | null;
@@ -57,12 +61,24 @@ export function useTvPairing(active: boolean): {
     setAllowing(false);
   };
 
+  // The first screen is there to hand over to a phone, so it does not wait
+  // for a press. One try only: a failure leaves the button to press.
+  const canAllow = network.data?.serviceSettings.bindEditable ?? false;
+  const tried = React.useRef(false);
+  React.useEffect(() => {
+    if (!auto || !unreachable || !canAllow || tried.current) return;
+    tried.current = true;
+    void allow();
+    // `allow` is rebuilt each render; the guard above is what bounds this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, unreachable, canAllow]);
+
   return {
     reach: {
       offer: pairing.offer,
       remaining: pairing.remaining,
       error: error ?? restart.error ?? pairing.error,
-      canAllow: network.data?.serviceSettings.bindEditable ?? false,
+      canAllow,
       allowing,
       restart: restart.phase,
       onAllow: () => void allow(),

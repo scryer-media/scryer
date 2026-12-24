@@ -17060,16 +17060,7 @@ const ja: LocaleDictionary = {
   "tvSetup.progressDownloader": "ダウンローダー",
   "tvSetup.progressIndexer": "インデクサー",
   "tvSetup.welcomeTitle": "Scryer をセットアップ",
-  "tvSetup.welcomeBody": "リモコンで 5 つの短いステップ。あとは Scryer がこの機器の上で、頼んだものを探し、ダウンロードし、整理します。",
-  "tvSetup.start": "はじめる",
-  "tvSetup.fromPhone": "スマートフォンでセットアップ",
   "tvSetup.fromPhoneShort": "スマートフォンから",
-  "tvSetup.planCollect": "集めるもの",
-  "tvSetup.planStorage": "保存場所",
-  "tvSetup.planQuality": "画質",
-  "tvSetup.planDownloader": "ダウンロードの担当",
-  "tvSetup.planIndexer": "検索先",
-  "tvSetup.welcomeOther": "バックアップの復元や、Sonarr・Radarr からの移行ですか？スマートフォンからセットアップしてください。",
   "tvSetup.skip": "今はスキップ",
   "tvSetup.recommended": "おすすめ",
   "tvSetup.phoneWaiting": "スマートフォンまたはパソコンを待っています",
@@ -17285,6 +17276,10 @@ const ja: LocaleDictionary = {
   "tvApp.refreshStarted": "{{title}} を更新しています",
   "tvApp.searchEpisode": "このエピソードを検索",
   "tvApp.emptyHomeNote": "スマートフォンやパソコンからタイトルを追加してください。",
+  "tvSetup.lookTitle": "外観を選ぶ",
+  "tvSetup.lookBody": "OK を押すと外観が切り替わり、その場で確認できます。設定でいつでも変更できます。",
+  "tvSetup.privacySrrdbShort": "ファイル名の復元",
+  "tvSetup.privacyDiscdbShort": "Blu-ray タイトルの照会",
 };
 
 export default ja;

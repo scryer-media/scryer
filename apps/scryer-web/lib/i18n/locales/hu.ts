@@ -17092,16 +17092,7 @@ const hu: LocaleDictionary = {
   "tvSetup.progressDownloader": "Letöltő",
   "tvSetup.progressIndexer": "Indexelő",
   "tvSetup.welcomeTitle": "A Scryer beállítása",
-  "tvSetup.welcomeBody": "Öt rövid lépés a távirányítóval. Ezután a Scryer megkeresi, letölti és a helyére teszi, amit kér, ezen az eszközön.",
-  "tvSetup.start": "Kezdés",
-  "tvSetup.fromPhone": "Beállítás telefonról",
   "tvSetup.fromPhoneShort": "Telefonról",
-  "tvSetup.planCollect": "Mit gyűjt",
-  "tvSetup.planStorage": "Hol tárolja",
-  "tvSetup.planQuality": "Milyen jól néz ki",
-  "tvSetup.planDownloader": "Mi tölti le",
-  "tvSetup.planIndexer": "Hol keres",
-  "tvSetup.welcomeOther": "Biztonsági mentést állít vissza, vagy Sonarrról, Radarrról költözik? Állítsa be telefonról.",
   "tvSetup.skip": "Kihagyás egyelőre",
   "tvSetup.recommended": "Ajánlott",
   "tvSetup.phoneWaiting": "Várakozás telefonra vagy laptopra",
@@ -17322,6 +17313,11 @@ const hu: LocaleDictionary = {
   "tvApp.refreshStarted": "Frissítés: {{title}}",
   "tvApp.searchEpisode": "Epizód keresése",
   "tvApp.emptyHomeNote": "Adj hozzá címeket telefonról vagy számítógépről.",
+  "tvSetup.lookTitle": "Válassz megjelenést",
+  "tvSetup.lookBody":
+    "Az OK gombbal bekapcsolhatsz egy megjelenést, hogy lásd. Bármikor módosíthatod a Beállításokban.",
+  "tvSetup.privacySrrdbShort": "Fájlnevek visszaállítása",
+  "tvSetup.privacyDiscdbShort": "Blu-ray-cím keresése",
 };
 
 export default hu;

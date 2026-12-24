@@ -17287,16 +17287,7 @@ const it: LocaleDictionary = {
   "tvSetup.progressDownloader": "Downloader",
   "tvSetup.progressIndexer": "Indexer",
   "tvSetup.welcomeTitle": "Configura Scryer",
-  "tvSetup.welcomeBody": "Cinque brevi passaggi con il telecomando. Poi Scryer trova, scarica e ordina ciò che chiedi, su questo box.",
-  "tvSetup.start": "Inizia",
-  "tvSetup.fromPhone": "Configura da un telefono",
   "tvSetup.fromPhoneShort": "Da un telefono",
-  "tvSetup.planCollect": "Cosa collezioni",
-  "tvSetup.planStorage": "Dove si trova",
-  "tvSetup.planQuality": "Quanto si vede bene",
-  "tvSetup.planDownloader": "Cosa lo scarica",
-  "tvSetup.planIndexer": "Dove cerca",
-  "tvSetup.welcomeOther": "Ripristini un backup o arrivi da Sonarr o Radarr? Configura da un telefono.",
   "tvSetup.skip": "Salta per ora",
   "tvSetup.recommended": "Consigliato",
   "tvSetup.phoneWaiting": "In attesa di un telefono o di un portatile",
@@ -17516,6 +17507,11 @@ const it: LocaleDictionary = {
   "tvApp.refreshStarted": "Aggiornamento di {{title}}",
   "tvApp.searchEpisode": "Cerca questo episodio",
   "tvApp.emptyHomeNote": "Aggiungi titoli da un telefono o da un computer.",
+  "tvSetup.lookTitle": "Scegli un aspetto",
+  "tvSetup.lookBody":
+    "OK applica un aspetto così puoi vederlo. Cambialo quando vuoi nelle Impostazioni.",
+  "tvSetup.privacySrrdbShort": "Recupero dei nomi dei file",
+  "tvSetup.privacyDiscdbShort": "Ricerca del titolo Blu-ray",
 };
 
 export default it;

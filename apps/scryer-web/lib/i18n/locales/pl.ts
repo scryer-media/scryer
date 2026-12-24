@@ -17198,16 +17198,7 @@ const pl: LocaleDictionary = {
   "tvSetup.progressDownloader": "Pobieranie",
   "tvSetup.progressIndexer": "Indekser",
   "tvSetup.welcomeTitle": "Skonfiguruj Scryer",
-  "tvSetup.welcomeBody": "Pięć krótkich kroków pilotem. Potem Scryer wyszukuje, pobiera i porządkuje to, o co poprosisz, na tym urządzeniu.",
-  "tvSetup.start": "Zaczynamy",
-  "tvSetup.fromPhone": "Skonfiguruj z telefonu",
   "tvSetup.fromPhoneShort": "Z telefonu",
-  "tvSetup.planCollect": "Co kolekcjonujesz",
-  "tvSetup.planStorage": "Gdzie to leży",
-  "tvSetup.planQuality": "Jak dobrze wygląda",
-  "tvSetup.planDownloader": "Co to pobiera",
-  "tvSetup.planIndexer": "Gdzie szuka",
-  "tvSetup.welcomeOther": "Przywracasz kopię zapasową albo przenosisz się z Sonarr lub Radarr? Skonfiguruj z telefonu.",
   "tvSetup.skip": "Pomiń na razie",
   "tvSetup.recommended": "Zalecane",
   "tvSetup.phoneWaiting": "Oczekiwanie na telefon lub laptop",
@@ -17426,6 +17417,11 @@ const pl: LocaleDictionary = {
   "tvApp.refreshStarted": "Odświeżanie: {{title}}",
   "tvApp.searchEpisode": "Wyszukaj ten odcinek",
   "tvApp.emptyHomeNote": "Dodaj tytuły z telefonu lub komputera.",
+  "tvSetup.lookTitle": "Wybierz wygląd",
+  "tvSetup.lookBody":
+    "OK włącza wygląd, żeby można było go zobaczyć. Zmienisz go w każdej chwili w Ustawieniach.",
+  "tvSetup.privacySrrdbShort": "Odzyskiwanie nazw plików",
+  "tvSetup.privacyDiscdbShort": "Wyszukiwanie tytułu Blu-ray",
 };
 
 export default pl;

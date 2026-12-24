@@ -17083,16 +17083,7 @@ const nb: LocaleDictionary = {
   "tvSetup.progressDownloader": "Nedlaster",
   "tvSetup.progressIndexer": "Indekser",
   "tvSetup.welcomeTitle": "Sett opp Scryer",
-  "tvSetup.welcomeBody": "Fem korte trinn med fjernkontrollen. Deretter finner, laster ned og arkiverer Scryer det du ber om, på denne boksen.",
-  "tvSetup.start": "Start",
-  "tvSetup.fromPhone": "Sett opp fra en telefon",
   "tvSetup.fromPhoneShort": "Fra en telefon",
-  "tvSetup.planCollect": "Hva du samler på",
-  "tvSetup.planStorage": "Hvor det ligger",
-  "tvSetup.planQuality": "Hvor bra det ser ut",
-  "tvSetup.planDownloader": "Hva som laster ned",
-  "tvSetup.planIndexer": "Hvor det søkes",
-  "tvSetup.welcomeOther": "Gjenoppretter du en sikkerhetskopi, eller flytter du fra Sonarr eller Radarr? Sett opp fra en telefon.",
   "tvSetup.skip": "Hopp over inntil videre",
   "tvSetup.recommended": "Anbefalt",
   "tvSetup.phoneWaiting": "Venter på en telefon eller bærbar",
@@ -17312,6 +17303,11 @@ const nb: LocaleDictionary = {
   "tvApp.refreshStarted": "Oppdaterer {{title}}",
   "tvApp.searchEpisode": "Søk etter denne episoden",
   "tvApp.emptyHomeNote": "Legg til titler fra en telefon eller en datamaskin.",
+  "tvSetup.lookTitle": "Velg et utseende",
+  "tvSetup.lookBody":
+    "OK slår på et utseende så du kan se det. Endre det når som helst i Innstillinger.",
+  "tvSetup.privacySrrdbShort": "Gjenoppretting av filnavn",
+  "tvSetup.privacyDiscdbShort": "Oppslag av Blu-ray-tittel",
 };
 
 export default nb;

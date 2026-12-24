@@ -16654,16 +16654,7 @@ const ko: LocaleDictionary = {
   "tvSetup.progressDownloader": "다운로더",
   "tvSetup.progressIndexer": "인덱서",
   "tvSetup.welcomeTitle": "Scryer 설정",
-  "tvSetup.welcomeBody": "리모컨으로 짧은 다섯 단계면 됩니다. 그다음에는 Scryer가 이 기기에서 요청한 것을 찾고, 내려받고, 정리합니다.",
-  "tvSetup.start": "시작",
-  "tvSetup.fromPhone": "휴대폰으로 설정",
   "tvSetup.fromPhoneShort": "휴대폰에서",
-  "tvSetup.planCollect": "모으는 것",
-  "tvSetup.planStorage": "보관 위치",
-  "tvSetup.planQuality": "화질",
-  "tvSetup.planDownloader": "다운로드 담당",
-  "tvSetup.planIndexer": "검색하는 곳",
-  "tvSetup.welcomeOther": "백업을 복원하거나 Sonarr 또는 Radarr에서 옮겨 오시나요? 휴대폰으로 설정하세요.",
   "tvSetup.skip": "지금은 건너뛰기",
   "tvSetup.recommended": "권장",
   "tvSetup.phoneWaiting": "휴대폰 또는 노트북을 기다리는 중",
@@ -16879,6 +16870,10 @@ const ko: LocaleDictionary = {
   "tvApp.refreshStarted": "{{title}} 새로고침 중",
   "tvApp.searchEpisode": "이 에피소드 검색",
   "tvApp.emptyHomeNote": "휴대폰이나 컴퓨터에서 타이틀을 추가하세요.",
+  "tvSetup.lookTitle": "모양 선택",
+  "tvSetup.lookBody": "OK를 누르면 모양이 적용되어 바로 볼 수 있습니다. 설정에서 언제든지 바꿀 수 있습니다.",
+  "tvSetup.privacySrrdbShort": "파일 이름 복구",
+  "tvSetup.privacyDiscdbShort": "블루레이 타이틀 조회",
 };
 
 export default ko;

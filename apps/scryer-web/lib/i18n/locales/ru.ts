@@ -17231,16 +17231,7 @@ const ru: LocaleDictionary = {
   "tvSetup.progressDownloader": "Загрузчик",
   "tvSetup.progressIndexer": "Индексатор",
   "tvSetup.welcomeTitle": "Настройка Scryer",
-  "tvSetup.welcomeBody": "Пять коротких шагов с пульта. После этого Scryer находит, загружает и раскладывает по местам то, что вы просите, прямо на этой приставке.",
-  "tvSetup.start": "Начать",
-  "tvSetup.fromPhone": "Настроить с телефона",
   "tvSetup.fromPhoneShort": "С телефона",
-  "tvSetup.planCollect": "Что вы собираете",
-  "tvSetup.planStorage": "Где это хранится",
-  "tvSetup.planQuality": "Насколько хороша картинка",
-  "tvSetup.planDownloader": "Что это загружает",
-  "tvSetup.planIndexer": "Где идёт поиск",
-  "tvSetup.welcomeOther": "Восстанавливаете резервную копию или переходите с Sonarr или Radarr? Настройте с телефона.",
   "tvSetup.skip": "Пока пропустить",
   "tvSetup.recommended": "Рекомендуется",
   "tvSetup.phoneWaiting": "Ожидание телефона или ноутбука",
@@ -17458,6 +17449,11 @@ const ru: LocaleDictionary = {
   "tvApp.refreshStarted": "Обновление: {{title}}",
   "tvApp.searchEpisode": "Найти эту серию",
   "tvApp.emptyHomeNote": "Добавьте тайтлы с телефона или компьютера.",
+  "tvSetup.lookTitle": "Выберите оформление",
+  "tvSetup.lookBody":
+    "Кнопка OK включает оформление, чтобы его можно было увидеть. Изменить его можно в любой момент в Настройках.",
+  "tvSetup.privacySrrdbShort": "Восстановление имён файлов",
+  "tvSetup.privacyDiscdbShort": "Поиск тайтла на Blu-ray",
 };
 
 export default ru;

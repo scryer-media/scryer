@@ -15423,16 +15423,7 @@ const zh_TW: LocaleDictionary = {
   "tvSetup.progressDownloader": "下載器",
   "tvSetup.progressIndexer": "索引器",
   "tvSetup.welcomeTitle": "設定 Scryer",
-  "tvSetup.welcomeBody": "用遙控器完成五個簡短步驟。之後 Scryer 會在這台裝置上尋找、下載並整理你要的內容。",
-  "tvSetup.start": "開始",
-  "tvSetup.fromPhone": "用手機設定",
   "tvSetup.fromPhoneShort": "用手機",
-  "tvSetup.planCollect": "收藏什麼",
-  "tvSetup.planStorage": "放在哪裡",
-  "tvSetup.planQuality": "畫質多好",
-  "tvSetup.planDownloader": "由什麼下載",
-  "tvSetup.planIndexer": "在哪裡搜尋",
-  "tvSetup.welcomeOther": "要還原備份，或是從 Sonarr、Radarr 搬過來？請用手機設定。",
   "tvSetup.skip": "暫時略過",
   "tvSetup.recommended": "建議",
   "tvSetup.phoneWaiting": "正在等待手機或筆記型電腦",
@@ -15647,6 +15638,10 @@ const zh_TW: LocaleDictionary = {
   "tvApp.refreshStarted": "正在重新整理 {{title}}",
   "tvApp.searchEpisode": "搜尋此集",
   "tvApp.emptyHomeNote": "從手機或電腦新增影片。",
+  "tvSetup.lookTitle": "選擇外觀",
+  "tvSetup.lookBody": "按 OK 即可套用外觀並立即查看。隨時可在設定中變更。",
+  "tvSetup.privacySrrdbShort": "還原檔案名稱",
+  "tvSetup.privacyDiscdbShort": "藍光標題查詢",
 };
 
 export default zh_TW;

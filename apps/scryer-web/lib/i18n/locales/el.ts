@@ -17438,16 +17438,7 @@ const el: LocaleDictionary = {
   "tvSetup.progressDownloader": "Πρόγραμμα λήψης",
   "tvSetup.progressIndexer": "Indexer",
   "tvSetup.welcomeTitle": "Ρύθμιση του Scryer",
-  "tvSetup.welcomeBody": "Πέντε σύντομα βήματα με το τηλεχειριστήριο. Έπειτα το Scryer βρίσκει, κατεβάζει και τακτοποιεί ό,τι ζητάτε, σε αυτή τη συσκευή.",
-  "tvSetup.start": "Έναρξη",
-  "tvSetup.fromPhone": "Ρύθμιση από τηλέφωνο",
   "tvSetup.fromPhoneShort": "Από τηλέφωνο",
-  "tvSetup.planCollect": "Τι συλλέγετε",
-  "tvSetup.planStorage": "Πού βρίσκεται",
-  "tvSetup.planQuality": "Πόσο καλή είναι η εικόνα",
-  "tvSetup.planDownloader": "Τι το κατεβάζει",
-  "tvSetup.planIndexer": "Πού γίνεται η αναζήτηση",
-  "tvSetup.welcomeOther": "Επαναφέρετε αντίγραφο ασφαλείας ή μεταφέρεστε από το Sonarr ή το Radarr; Κάντε τη ρύθμιση από τηλέφωνο.",
   "tvSetup.skip": "Παράλειψη προς το παρόν",
   "tvSetup.recommended": "Προτείνεται",
   "tvSetup.phoneWaiting": "Αναμονή για τηλέφωνο ή φορητό υπολογιστή",
@@ -17670,6 +17661,11 @@ const el: LocaleDictionary = {
   "tvApp.refreshStarted": "Ανανέωση: {{title}}",
   "tvApp.searchEpisode": "Αναζήτηση αυτού του επεισοδίου",
   "tvApp.emptyHomeNote": "Προσθέστε τίτλους από τηλέφωνο ή υπολογιστή.",
+  "tvSetup.lookTitle": "Επιλέξτε εμφάνιση",
+  "tvSetup.lookBody":
+    "Με το OK εφαρμόζεται μια εμφάνιση για να τη δείτε. Αλλάξτε την όποτε θέλετε στις Ρυθμίσεις.",
+  "tvSetup.privacySrrdbShort": "Ανάκτηση ονομάτων αρχείων",
+  "tvSetup.privacyDiscdbShort": "Αναζήτηση τίτλου Blu-ray",
 };
 
 export default el;

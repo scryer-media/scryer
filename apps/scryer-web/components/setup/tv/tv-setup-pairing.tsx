@@ -25,7 +25,14 @@ export type PairingReach = {
 };
 
 /** The code a phone or laptop joins with: scan it, or type it. */
-export function PairCard({ reach }: { reach: PairingReach }) {
+export function PairCard({
+  reach,
+  lead,
+}: {
+  reach: PairingReach;
+  /** Whether the remote starts on this card's button when it has one. */
+  lead?: boolean;
+}) {
   const t = useTranslate();
   const { offer } = reach;
   const address = offer?.addresses[0] ?? null;
@@ -58,6 +65,7 @@ export function PairCard({ reach }: { reach: PairingReach }) {
         {reach.canAllow ? (
           <TvButton
             kind="primary"
+            first={lead}
             unavailable={reach.allowing}
             onClick={reach.onAllow}
           >

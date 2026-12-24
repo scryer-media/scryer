@@ -16806,16 +16806,7 @@ const tr: LocaleDictionary = {
   "tvSetup.progressDownloader": "İndirici",
   "tvSetup.progressIndexer": "İndeksleyici",
   "tvSetup.welcomeTitle": "Scryer'ı kurun",
-  "tvSetup.welcomeBody": "Kumandayla beş kısa adım. Sonra Scryer istediğinizi bu cihazda bulur, indirir ve yerine yerleştirir.",
-  "tvSetup.start": "Başla",
-  "tvSetup.fromPhone": "Telefondan kur",
   "tvSetup.fromPhoneShort": "Telefondan",
-  "tvSetup.planCollect": "Ne biriktiriyorsunuz",
-  "tvSetup.planStorage": "Nerede duracak",
-  "tvSetup.planQuality": "Görüntü ne kadar iyi",
-  "tvSetup.planDownloader": "Neyle indirilecek",
-  "tvSetup.planIndexer": "Nerede aranacak",
-  "tvSetup.welcomeOther": "Yedek mi geri yüklüyorsunuz, yoksa Sonarr veya Radarr'dan mı geçiyorsunuz? Telefondan kurun.",
   "tvSetup.skip": "Şimdilik atla",
   "tvSetup.recommended": "Önerilen",
   "tvSetup.phoneWaiting": "Telefon veya dizüstü bekleniyor",
@@ -17035,6 +17026,11 @@ const tr: LocaleDictionary = {
   "tvApp.refreshStarted": "{{title}} yenileniyor",
   "tvApp.searchEpisode": "Bu bölümü ara",
   "tvApp.emptyHomeNote": "Telefondan veya bilgisayardan içerik ekleyin.",
+  "tvSetup.lookTitle": "Bir görünüm seçin",
+  "tvSetup.lookBody":
+    "OK bir görünümü uygular, böylece nasıl durduğunu görürsünüz. İstediğiniz zaman Ayarlar'dan değiştirebilirsiniz.",
+  "tvSetup.privacySrrdbShort": "Dosya adı kurtarma",
+  "tvSetup.privacyDiscdbShort": "Blu-ray başlık sorgusu",
 };
 
 export default tr;

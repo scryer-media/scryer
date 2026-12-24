@@ -90,6 +90,7 @@ import {
   WelcomeScreen,
   type FolderEntry,
 } from "./tv-setup-library";
+import { LookScreen, PrivacyScreen } from "./tv-setup-look";
 import { IndexerScreen, PhoneScreen } from "./tv-setup-pairing";
 import { useTvPairing } from "./use-tv-pairing";
 import "./tv-setup.css";
@@ -634,8 +635,9 @@ export function TvSetupContainer({
   };
 
   // ── A phone or laptop ─────────────────────────────────────────────────
-  const pairingShown = step === "phone" || step === "indexer";
-  const { reach, pairedCount } = useTvPairing(pairingShown);
+  const pairingShown =
+    step === "welcome" || step === "phone" || step === "indexer";
+  const { reach, pairedCount } = useTvPairing(pairingShown, step === "welcome");
 
   // ── What the server says while a phone does the work ──────────────────
   const [status, setStatus] = React.useState<SetupStatus | null>(null);
@@ -682,7 +684,9 @@ export function TvSetupContainer({
 
   // Setup was finished on the phone: this screen follows it into the app.
   const finishedElsewhere =
-    step === "phone" && wasUnfinished && status?.setupComplete === true;
+    (step === "welcome" || step === "phone") &&
+    wasUnfinished &&
+    status?.setupComplete === true;
   React.useEffect(() => {
     if (finishedElsewhere) navigate("/", { replace: true });
   }, [finishedElsewhere, navigate]);
@@ -747,17 +751,25 @@ export function TvSetupContainer({
   let screen: React.ReactNode;
   switch (step) {
     case "welcome":
-      screen = (
-        <WelcomeScreen
-          onStart={() => go("collect")}
-          onPhone={() => go("phone")}
-        />
-      );
+      screen = <WelcomeScreen reach={reach} onHere={() => go("look")} />;
       break;
     case "phone":
       screen = (
-        <PhoneScreen reach={reach} onHere={() => go("collect")} onBack={back} />
+        <PhoneScreen reach={reach} onHere={() => go("look")} onBack={back} />
       );
+      break;
+    case "look":
+      screen = (
+        <LookScreen
+          onContinue={() => go("privacy")}
+          onFailed={() =>
+            setToast({ text: t("error.fallback.failedToSave"), bad: true })
+          }
+        />
+      );
+      break;
+    case "privacy":
+      screen = <PrivacyScreen onContinue={() => go("collect")} />;
       break;
     case "collect":
       screen = (

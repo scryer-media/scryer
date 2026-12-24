@@ -34,6 +34,8 @@ export function isTvShell(userAgent: string): boolean {
 export const TV_SETUP_STEPS = [
   "welcome",
   "phone",
+  "look",
+  "privacy",
   "collect",
   "storage",
   "share",
@@ -96,6 +98,8 @@ export function tvSetupProgressIndex(step: TvSetupStep): number | null {
       return 4;
     case "welcome":
     case "phone":
+    case "look":
+    case "privacy":
     case "ready":
       return null;
   }

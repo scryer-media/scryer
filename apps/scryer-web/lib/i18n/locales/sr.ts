@@ -17074,16 +17074,7 @@ const sr: LocaleDictionary = {
   "tvSetup.progressDownloader": "Преузимач",
   "tvSetup.progressIndexer": "Индексер",
   "tvSetup.welcomeTitle": "Подешавање Scryer-а",
-  "tvSetup.welcomeBody": "Пет кратких корака даљинским. Scryer затим проналази, преузима и слаже оно што затражите, на овом уређају.",
-  "tvSetup.start": "Почни",
-  "tvSetup.fromPhone": "Подеси са телефона",
   "tvSetup.fromPhoneShort": "Са телефона",
-  "tvSetup.planCollect": "Шта сакупљате",
-  "tvSetup.planStorage": "Где се чува",
-  "tvSetup.planQuality": "Колико добро изгледа",
-  "tvSetup.planDownloader": "Шта то преузима",
-  "tvSetup.planIndexer": "Где се претражује",
-  "tvSetup.welcomeOther": "Враћате резервну копију или прелазите са Sonarr-а или Radarr-а? Подесите са телефона.",
   "tvSetup.skip": "Прескочи за сада",
   "tvSetup.recommended": "Препоручено",
   "tvSetup.phoneWaiting": "Чека се телефон или лаптоп",
@@ -17304,6 +17295,11 @@ const sr: LocaleDictionary = {
   "tvApp.refreshStarted": "Освежава се {{title}}",
   "tvApp.searchEpisode": "Потражи ову епизоду",
   "tvApp.emptyHomeNote": "Додајте наслове са телефона или рачунара.",
+  "tvSetup.lookTitle": "Изаберите изглед",
+  "tvSetup.lookBody":
+    "OK укључује изглед да бисте га видели. Промените га било када у Подешавањима.",
+  "tvSetup.privacySrrdbShort": "Опоравак имена датотека",
+  "tvSetup.privacyDiscdbShort": "Претрага Blu-ray наслова",
 };
 
 export default sr;

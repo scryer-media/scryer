@@ -16862,16 +16862,7 @@ const cs: LocaleDictionary = {
   "tvSetup.progressDownloader": "Stahování",
   "tvSetup.progressIndexer": "Indexer",
   "tvSetup.welcomeTitle": "Nastavení Scryeru",
-  "tvSetup.welcomeBody": "Pět krátkých kroků ovladačem. Scryer pak na tomto zařízení najde, stáhne a uklidí, o co si řeknete.",
-  "tvSetup.start": "Začít",
-  "tvSetup.fromPhone": "Nastavit z telefonu",
   "tvSetup.fromPhoneShort": "Z telefonu",
-  "tvSetup.planCollect": "Co sbíráte",
-  "tvSetup.planStorage": "Kde to bude",
-  "tvSetup.planQuality": "Jak dobře to vypadá",
-  "tvSetup.planDownloader": "Co to stahuje",
-  "tvSetup.planIndexer": "Kde se hledá",
-  "tvSetup.welcomeOther": "Obnovujete zálohu nebo přecházíte ze Sonarru či Radarru? Nastavte z telefonu.",
   "tvSetup.skip": "Prozatím přeskočit",
   "tvSetup.recommended": "Doporučeno",
   "tvSetup.phoneWaiting": "Čeká se na telefon nebo notebook",
@@ -17090,6 +17081,11 @@ const cs: LocaleDictionary = {
   "tvApp.refreshStarted": "Obnovuje se {{title}}",
   "tvApp.searchEpisode": "Vyhledat tuto epizodu",
   "tvApp.emptyHomeNote": "Přidejte tituly z telefonu nebo počítače.",
+  "tvSetup.lookTitle": "Vyberte vzhled",
+  "tvSetup.lookBody":
+    "Tlačítkem OK vzhled zapnete a hned ho uvidíte. Kdykoli ho změníte v Nastavení.",
+  "tvSetup.privacySrrdbShort": "Obnova názvů souborů",
+  "tvSetup.privacyDiscdbShort": "Vyhledání titulu na Blu-ray",
 };
 
 export default cs;

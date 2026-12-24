@@ -16751,16 +16751,7 @@ const en: LocaleDictionary = {
   "tvSetup.progressDownloader": "Downloader",
   "tvSetup.progressIndexer": "Indexer",
   "tvSetup.welcomeTitle": "Set up Scryer",
-  "tvSetup.welcomeBody": "Five short steps with the remote. Scryer then finds, downloads and files what you ask for, on this box.",
-  "tvSetup.start": "Start",
-  "tvSetup.fromPhone": "Set up from a phone",
   "tvSetup.fromPhoneShort": "From a phone",
-  "tvSetup.planCollect": "What you collect",
-  "tvSetup.planStorage": "Where it lives",
-  "tvSetup.planQuality": "How good it looks",
-  "tvSetup.planDownloader": "What downloads it",
-  "tvSetup.planIndexer": "Where it searches",
-  "tvSetup.welcomeOther": "Restoring a backup, or moving from Sonarr or Radarr? Set up from a phone.",
   "tvSetup.skip": "Skip for now",
   "tvSetup.recommended": "Recommended",
   "tvSetup.phoneWaiting": "Waiting for a phone or laptop",
@@ -16979,6 +16970,11 @@ const en: LocaleDictionary = {
   "tvApp.refreshStarted": "Refreshing {{title}}",
   "tvApp.searchEpisode": "Search for this episode",
   "tvApp.emptyHomeNote": "Add titles from a phone or a computer.",
+  "tvSetup.lookTitle": "Pick a look",
+  "tvSetup.lookBody":
+    "OK puts a look on so you can see it. Change it any time in Settings.",
+  "tvSetup.privacySrrdbShort": "Filename recovery",
+  "tvSetup.privacyDiscdbShort": "Blu-ray title lookup",
 };
 
 export default en;

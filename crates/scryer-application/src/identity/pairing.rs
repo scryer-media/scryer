@@ -14,9 +14,10 @@ use std::time::{Duration, Instant};
 
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 
-/// The symbols a code is made of: no `0`, `1`, `I`, `L` or `O`, which read
-/// alike on a television across a room.
-pub const CODE_ALPHABET: &[u8; 31] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+/// The symbols a code is made of. Nothing in it reads like another symbol on
+/// a television across a room: no `0`, `1`, `I`, `L`, `O` or `Q`, and of the
+/// pairs `2`/`Z`, `5`/`S`, `6`/`G`, `8`/`B` and `U`/`V` only the digit, or `U`.
+pub const CODE_ALPHABET: &[u8; 25] = b"23456789ACDEFHJKMNPRTUWXY";
 
 /// Symbols in a code. Shown as two groups of three.
 pub const CODE_LENGTH: usize = 6;
@@ -269,8 +270,10 @@ fn display(code: &[u8; CODE_LENGTH]) -> String {
     text
 }
 
-/// What was typed, as a code: upper case, without the dash or spaces. `None`
-/// when it is not the length of a code, without reading further than one.
+/// What was typed, as a code: upper case, without the dash or spaces, and
+/// with a symbol the alphabet left out for looking like another read as the
+/// one it looks like. `None` when it is not the length of a code, without
+/// reading further than one.
 fn normalize(entered: &str) -> Option<[u8; CODE_LENGTH]> {
     let mut code = [0_u8; CODE_LENGTH];
     let mut filled = 0;
@@ -282,7 +285,14 @@ fn normalize(entered: &str) -> Option<[u8; CODE_LENGTH]> {
         if filled == CODE_LENGTH || !character.is_ascii() {
             return None;
         }
-        code[filled] = (character as u8).to_ascii_uppercase();
+        code[filled] = match (character as u8).to_ascii_uppercase() {
+            b'Z' => b'2',
+            b'S' => b'5',
+            b'G' => b'6',
+            b'B' => b'8',
+            b'V' => b'U',
+            symbol => symbol,
+        };
         filled += 1;
     }
     (filled == CODE_LENGTH).then_some(code)
@@ -454,6 +464,15 @@ mod tests {
         let desk = PairingDesk::with_clock_and_random(Instant::now, |_| false);
         assert_eq!(desk.show(), None);
         assert!(!desk.is_open());
+    }
+
+    #[test]
+    fn no_symbol_reads_like_another_and_a_typed_lookalike_is_taken_for_it() {
+        for left_out in b"01ILOQZSGBV" {
+            assert!(!CODE_ALPHABET.contains(left_out), "{}", *left_out as char);
+        }
+        assert_eq!(normalize("zsg-bv2"), Some(*b"2568U2"));
+        assert_eq!(normalize("ACD-EFH"), Some(*b"ACDEFH"));
     }
 
     #[test]

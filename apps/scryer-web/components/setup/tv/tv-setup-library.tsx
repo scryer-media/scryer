@@ -9,7 +9,6 @@ import {
   Network,
   Plus,
   Server,
-  Smartphone,
   Usb,
   type LucideIcon,
 } from "lucide-react";
@@ -52,6 +51,7 @@ import {
   TvRow,
   useLanding,
 } from "./tv-kit";
+import { PairCard, type PairingReach } from "./tv-setup-pairing";
 import { useTvSetupPosters } from "./use-tv-setup-posters";
 
 const art = (name: string) => publicAssetUrl(`/tv-setup/${name}.webp`);
@@ -147,29 +147,33 @@ function SetupPoster({
 
 // ── Welcome ─────────────────────────────────────────────────────────────
 
+/**
+ * The first screen. Setup is quickest with a keyboard, so the code a phone or
+ * laptop joins with is up front; doing it on the TV is the other way in.
+ */
 export function WelcomeScreen({
-  onStart,
-  onPhone,
+  reach,
+  onHere,
 }: {
-  onStart: () => void;
-  onPhone: () => void;
+  reach: PairingReach;
+  onHere: () => void;
 }) {
   const t = useTranslate();
-  useLanding("welcome");
+  // The one thing to press first comes and goes with what the server says.
+  const asking = reach.offer != null && reach.offer.addresses.length === 0;
+  useLanding(`welcome:${asking && reach.canAllow}`);
   const posters = useTvSetupPosters();
   // A wall of some real posters and some drawn ones would look like neither.
   const wall =
     posters && posters.wall.length >= SETUP_WALL_SIZE ? posters.wall : null;
-  const plan = [
-    "tvSetup.planCollect",
-    "tvSetup.planStorage",
-    "tvSetup.planQuality",
-    "tvSetup.planDownloader",
-    "tvSetup.planIndexer",
+  const steps: [string, string][] = [
+    ["tvSetup.phoneStep1", "tvSetup.phoneStep1Note"],
+    ["tvSetup.phoneStep2", "tvSetup.phoneStep2Note"],
+    ["tvSetup.phoneStep3", "tvSetup.phoneStep3Note"],
   ];
   return (
     <>
-      <div className="tvs-wall" aria-hidden="true">
+      <div className="tvs-wall is-back" aria-hidden="true">
         {WALL.map((name, index) => (
           <SetupPoster
             key={name}
@@ -180,38 +184,37 @@ export function WelcomeScreen({
         ))}
       </div>
       <div className="tvs-wall-fade" aria-hidden="true" />
-      <main className="tvs-main" style={{ width: 900 }}>
+      <main className="tvs-main">
         <div className="tvs-head">
           <TvBrand />
         </div>
-        <div className="tvs-grow" />
-        <h1 className="tvs-h tvs-h-big">{t("tvSetup.welcomeTitle")}</h1>
-        <p
-          className="tvs-p"
-          style={{ marginTop: 24, fontSize: 30, color: "var(--tvs-txt)" }}
-        >
-          {t("tvSetup.welcomeBody")}
-        </p>
-        <div className="tvs-row-flex" style={{ marginTop: 40 }}>
-          <TvButton first onClick={onStart}>
-            {t("tvSetup.start")}
-          </TvButton>
-          <TvButton icon={Smartphone} onClick={onPhone}>
-            {t("tvSetup.fromPhone")}
-          </TvButton>
+        <div className="tvs-two">
+          <div className="tvs-two-main">
+            <h1 className="tvs-h tvs-h-big">{t("tvSetup.welcomeTitle")}</h1>
+            <p className="tvs-p" style={{ marginTop: 16, maxWidth: 900 }}>
+              {t("tvSetup.phoneBody")}
+            </p>
+            <ol className="tvs-numbered">
+              {steps.map(([title, note], index) => (
+                <li key={title}>
+                  <span className="tvs-number">{index + 1}</span>
+                  <div style={{ paddingTop: 4 }}>
+                    <strong>{t(title)}</strong>
+                    <p>{t(note)}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div className="tvs-grow" />
+            <div className="tvs-row-flex">
+              <TvButton first={!(asking && reach.canAllow)} onClick={onHere}>
+                {t("tvSetup.phoneHere")}
+              </TvButton>
+            </div>
+          </div>
+          <PairCard reach={reach} lead />
         </div>
-        <ol className="tvs-plan">
-          {plan.map((key, index) => (
-            <li key={key}>
-              <span>{index + 1}</span>
-              {t(key)}
-            </li>
-          ))}
-        </ol>
         <div className="tvs-grow" />
-        <div className="tvs-note" style={{ marginBottom: 26 }}>
-          {t("tvSetup.welcomeOther")}
-        </div>
         <Hints
           hints={[
             { keys: "ok", does: t("tvSetup.hintChoose") },

@@ -17026,16 +17026,7 @@ const fi: LocaleDictionary = {
   "tvSetup.progressDownloader": "Lataaja",
   "tvSetup.progressIndexer": "Hakupalvelu",
   "tvSetup.welcomeTitle": "Ota Scryer käyttöön",
-  "tvSetup.welcomeBody": "Viisi lyhyttä vaihetta kaukosäätimellä. Sen jälkeen Scryer etsii, lataa ja järjestää pyytämäsi tällä laitteella.",
-  "tvSetup.start": "Aloita",
-  "tvSetup.fromPhone": "Tee asetukset puhelimella",
   "tvSetup.fromPhoneShort": "Puhelimella",
-  "tvSetup.planCollect": "Mitä keräät",
-  "tvSetup.planStorage": "Missä se sijaitsee",
-  "tvSetup.planQuality": "Miten hyvältä se näyttää",
-  "tvSetup.planDownloader": "Mikä sen lataa",
-  "tvSetup.planIndexer": "Mistä haetaan",
-  "tvSetup.welcomeOther": "Palautatko varmuuskopion tai siirrytkö Sonarrista tai Radarrista? Tee asetukset puhelimella.",
   "tvSetup.skip": "Ohita toistaiseksi",
   "tvSetup.recommended": "Suositeltu",
   "tvSetup.phoneWaiting": "Odotetaan puhelinta tai kannettavaa",
@@ -17256,6 +17247,11 @@ const fi: LocaleDictionary = {
   "tvApp.refreshStarted": "Päivitetään: {{title}}",
   "tvApp.searchEpisode": "Etsi tämä jakso",
   "tvApp.emptyHomeNote": "Lisää nimikkeitä puhelimella tai tietokoneella.",
+  "tvSetup.lookTitle": "Valitse ulkoasu",
+  "tvSetup.lookBody":
+    "OK ottaa ulkoasun käyttöön, jotta näet sen. Voit vaihtaa sen milloin tahansa Asetuksissa.",
+  "tvSetup.privacySrrdbShort": "Tiedostonimien palautus",
+  "tvSetup.privacyDiscdbShort": "Blu-ray-nimikkeen haku",
 };
 
 export default fi;

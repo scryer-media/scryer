@@ -44,20 +44,8 @@ export function DevicePairingSignIn({ onPaired }: DevicePairingSignInProps) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    // The code is not kept in the address bar or the history.
-    if (pairingCodeFromFragment(window.location.hash)) {
-      window.history.replaceState(
-        null,
-        "",
-        window.location.pathname + window.location.search,
-      );
-    }
-  }, []);
-
   const symbols = code.replace(/[^0-9a-z]/gi, "");
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const pair = async (symbols: string) => {
     if (symbols.length !== 6 || busy) return;
     setBusy(true);
     setError(null);
@@ -80,13 +68,31 @@ export function DevicePairingSignIn({ onPaired }: DevicePairingSignInProps) {
       setBusy(false);
     }
   };
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    void pair(symbols);
+  };
+
+  // A scanned link carries the code, so there is nothing left to type or
+  // press: it is used at once. A refusal leaves the form to try by hand.
+  const scanned = React.useRef(false);
+  React.useEffect(() => {
+    const fromLink = pairingCodeFromFragment(window.location.hash);
+    if (!fromLink || scanned.current) return;
+    scanned.current = true;
+    // The code is not kept in the address bar or the history.
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + window.location.search,
+    );
+    void pair(fromLink);
+    // Once, for the link the page was opened from.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
-    <form
-      id="device-pairing-sign-in"
-      className="space-y-4"
-      onSubmit={(event) => void submit(event)}
-    >
+    <form id="device-pairing-sign-in" className="space-y-4" onSubmit={submit}>
       <p className="text-sm text-[var(--scry-ink3)]">
         {t("pairing.enterDescription")}
       </p>

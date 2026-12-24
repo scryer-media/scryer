@@ -17391,16 +17391,7 @@ const ro: LocaleDictionary = {
   "tvSetup.progressDownloader": "Program de descărcare",
   "tvSetup.progressIndexer": "Indexator",
   "tvSetup.welcomeTitle": "Configurează Scryer",
-  "tvSetup.welcomeBody": "Cinci pași scurți cu telecomanda. Apoi Scryer găsește, descarcă și așază ce îi ceri, pe acest dispozitiv.",
-  "tvSetup.start": "Începe",
-  "tvSetup.fromPhone": "Configurează de pe telefon",
   "tvSetup.fromPhoneShort": "De pe telefon",
-  "tvSetup.planCollect": "Ce colecționezi",
-  "tvSetup.planStorage": "Unde stă",
-  "tvSetup.planQuality": "Cât de bine arată",
-  "tvSetup.planDownloader": "Ce descarcă",
-  "tvSetup.planIndexer": "Unde caută",
-  "tvSetup.welcomeOther": "Restaurezi o copie de siguranță sau vii de la Sonarr ori Radarr? Configurează de pe telefon.",
   "tvSetup.skip": "Omite deocamdată",
   "tvSetup.recommended": "Recomandat",
   "tvSetup.phoneWaiting": "Se așteaptă un telefon sau un laptop",
@@ -17621,6 +17612,11 @@ const ro: LocaleDictionary = {
   "tvApp.refreshStarted": "Se reîmprospătează {{title}}",
   "tvApp.searchEpisode": "Caută acest episod",
   "tvApp.emptyHomeNote": "Adaugă titluri de pe un telefon sau un computer.",
+  "tvSetup.lookTitle": "Alege un aspect",
+  "tvSetup.lookBody":
+    "OK aplică un aspect ca să îl poți vedea. Îl poți schimba oricând din Setări.",
+  "tvSetup.privacySrrdbShort": "Recuperarea numelor de fișiere",
+  "tvSetup.privacyDiscdbShort": "Căutarea titlului Blu-ray",
 };
 
 export default ro;

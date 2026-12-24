@@ -17135,16 +17135,7 @@ const nl: LocaleDictionary = {
   "tvSetup.progressDownloader": "Downloader",
   "tvSetup.progressIndexer": "Indexer",
   "tvSetup.welcomeTitle": "Scryer instellen",
-  "tvSetup.welcomeBody": "Vijf korte stappen met de afstandsbediening. Daarna zoekt, downloadt en ordent Scryer wat je vraagt, op dit kastje.",
-  "tvSetup.start": "Beginnen",
-  "tvSetup.fromPhone": "Instellen vanaf een telefoon",
   "tvSetup.fromPhoneShort": "Vanaf een telefoon",
-  "tvSetup.planCollect": "Wat je verzamelt",
-  "tvSetup.planStorage": "Waar het staat",
-  "tvSetup.planQuality": "Hoe goed het eruitziet",
-  "tvSetup.planDownloader": "Wat het downloadt",
-  "tvSetup.planIndexer": "Waar het zoekt",
-  "tvSetup.welcomeOther": "Zet je een back-up terug of stap je over van Sonarr of Radarr? Stel dan in vanaf een telefoon.",
   "tvSetup.skip": "Voorlopig overslaan",
   "tvSetup.recommended": "Aanbevolen",
   "tvSetup.phoneWaiting": "Wachten op een telefoon of laptop",
@@ -17365,6 +17356,11 @@ const nl: LocaleDictionary = {
   "tvApp.refreshStarted": "{{title}} vernieuwen",
   "tvApp.searchEpisode": "Deze aflevering zoeken",
   "tvApp.emptyHomeNote": "Voeg titels toe vanaf een telefoon of computer.",
+  "tvSetup.lookTitle": "Kies een uiterlijk",
+  "tvSetup.lookBody":
+    "Met OK zet je een uiterlijk aan zodat je het kunt zien. Wijzig het wanneer je wilt in Instellingen.",
+  "tvSetup.privacySrrdbShort": "Bestandsnamen herstellen",
+  "tvSetup.privacyDiscdbShort": "Blu-ray-titel opzoeken",
 };
 
 export default nl;

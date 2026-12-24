@@ -17096,16 +17096,7 @@ const uk: LocaleDictionary = {
   "tvSetup.progressDownloader": "Завантажувач",
   "tvSetup.progressIndexer": "Індексатор",
   "tvSetup.welcomeTitle": "Налаштування Scryer",
-  "tvSetup.welcomeBody": "П'ять коротких кроків з пульта. Після цього Scryer знаходить, завантажує та розкладає те, що ви просите, просто на цій приставці.",
-  "tvSetup.start": "Почати",
-  "tvSetup.fromPhone": "Налаштувати з телефона",
   "tvSetup.fromPhoneShort": "З телефона",
-  "tvSetup.planCollect": "Що ви збираєте",
-  "tvSetup.planStorage": "Де це зберігається",
-  "tvSetup.planQuality": "Наскільки гарна картинка",
-  "tvSetup.planDownloader": "Що це завантажує",
-  "tvSetup.planIndexer": "Де відбувається пошук",
-  "tvSetup.welcomeOther": "Відновлюєте резервну копію або переходите із Sonarr чи Radarr? Налаштуйте з телефона.",
   "tvSetup.skip": "Поки що пропустити",
   "tvSetup.recommended": "Рекомендовано",
   "tvSetup.phoneWaiting": "Очікування телефона або ноутбука",
@@ -17324,6 +17315,11 @@ const uk: LocaleDictionary = {
   "tvApp.refreshStarted": "Оновлення: {{title}}",
   "tvApp.searchEpisode": "Знайти цю серію",
   "tvApp.emptyHomeNote": "Додайте тайтли з телефона чи комп'ютера.",
+  "tvSetup.lookTitle": "Виберіть вигляд",
+  "tvSetup.lookBody":
+    "Кнопка OK вмикає вигляд, щоб ви могли його побачити. Змінити його можна будь-коли в Налаштуваннях.",
+  "tvSetup.privacySrrdbShort": "Відновлення назв файлів",
+  "tvSetup.privacyDiscdbShort": "Пошук тайтла на Blu-ray",
 };
 
 export default uk;
