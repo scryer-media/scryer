@@ -42,6 +42,7 @@ import { discoveryItemDisplayTitle } from "@/lib/utils/discovery-display";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import type { CatalogDialogTarget } from "@/lib/utils/catalog-dialog-target";
 import { externalIdsFromDiscoverySignals } from "@/lib/utils/discovery-actions";
+import { discoveryLookUpFacet } from "@/lib/utils/discovery-target-keys";
 import {
   discoverySectionKeepsHiddenTitles,
   discoveryTitleIsHidden,
@@ -821,6 +822,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
               input: {
                 targetKey: item.targetKey,
                 includeUnresolved: true,
+                lookUpFacet: discoveryLookUpFacet(item.targetKey, facet),
               },
             },
             { requestPolicy: "network-only" },

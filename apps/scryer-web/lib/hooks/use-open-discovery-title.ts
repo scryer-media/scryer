@@ -9,14 +9,18 @@ import { discoveryPanelSubjectQuery } from "@/lib/graphql/queries";
 import type { CatalogDiscoveryItem } from "@/lib/types/discovery";
 import type { Facet } from "@/lib/types/titles";
 import { discoveryItemFacet } from "@/lib/utils/discovery-actions";
-import { discoveryTitlePath } from "@/lib/utils/discovery-target-keys";
+import {
+  discoveryLookUpFacet,
+  discoveryTitlePath,
+} from "@/lib/utils/discovery-target-keys";
 
 /**
  * Opens a title outside the library in the discovery title panel. Discovery
  * holds only part of what search and requests name, and keys each title by
  * one of its ids, so the keys are looked up first, one at a time, when asked.
- * A title discovery does not hold leaves the user where they are, with a
- * notice. `onOpen` runs just before the page changes.
+ * Only when none of them is held is the title read from the metadata gateway.
+ * A title neither knows leaves the user where they are, with a notice.
+ * `onOpen` runs just before the page changes.
  */
 export function useOpenDiscoveryTitle() {
   const client = useClient();
@@ -39,10 +43,17 @@ export function useOpenDiscoveryTitle() {
       onOpen?: () => void,
     ): Promise<void> => {
       const ask = ++latest.current;
-      for (const targetKey of targetKeys) {
+      const asks = [
+        ...targetKeys.map((targetKey) => ({ targetKey })),
+        ...targetKeys.map((targetKey) => ({
+          targetKey,
+          lookUpFacet: discoveryLookUpFacet(targetKey, facet),
+        })),
+      ];
+      for (const keyAsk of asks) {
         const { data, error } = await client
           .query(discoveryPanelSubjectQuery, {
-            input: { targetKey, includeUnresolved: true },
+            input: { ...keyAsk, includeUnresolved: true },
           })
           .toPromise();
         if (latest.current !== ask) return;

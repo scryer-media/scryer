@@ -24,6 +24,7 @@ import {
   ThumbsDown,
   X,
 } from "lucide-react";
+import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useInstanceFeatures } from "@/lib/context/instance-features-context";
 import { HorizontalRail } from "@/components/common/horizontal-scroll-fade";
@@ -119,8 +120,12 @@ import type {
 } from "@/lib/types";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { DiscoveryTitlePanel } from "@/components/views/discovery-title-panel";
+import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { discoveryPanelSubjectQuery } from "@/lib/graphql/queries";
-import { DISCOVERY_PANEL_PARAM } from "@/lib/utils/discovery-target-keys";
+import {
+  DISCOVERY_PANEL_PARAM,
+  discoveryLookUpFacet,
+} from "@/lib/utils/discovery-target-keys";
 
 /** One section opened as a full grid, paged by the container. */
 export type DiscoverySectionGridModel = {
@@ -2128,6 +2133,7 @@ export function DiscoveryView({
     : null;
   const panelTrailIndex = panelParam ? panelTrail.lastIndexOf(panelParam) : -1;
   const client = useClient();
+  const setGlobalStatus = useGlobalStatus();
   const panelSubjectKnown = panelSubject !== null;
   // A link to a title the page is not showing: read its card.
   React.useEffect(() => {
@@ -2135,22 +2141,43 @@ export function DiscoveryView({
     let current = true;
     void client
       .query(discoveryPanelSubjectQuery, {
-        input: { targetKey: panelParam, includeUnresolved: true },
+        input: {
+          targetKey: panelParam,
+          includeUnresolved: true,
+          lookUpFacet: discoveryLookUpFacet(panelParam),
+        },
       })
       .toPromise()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (!current) return;
+        if (error) {
+          setGlobalStatus(
+            userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
+            { level: "ERROR" },
+          );
+        }
         const item = data?.discoveryItemDetail as
           CatalogDiscoveryItem | null | undefined;
         const card = item ? relatedItemCard(item) : null;
         // A key naming no title the viewer may see: drop it from the address.
         if (card) rememberPanelCard(card);
-        else setPanelParam(null, true);
+        // A title found by another of its ids goes by the key it answers with.
+        if (card?.targetKey !== panelParam) {
+          setPanelParam(card?.targetKey ?? null, true);
+        }
       });
     return () => {
       current = false;
     };
-  }, [client, panelParam, panelSubjectKnown, rememberPanelCard, setPanelParam]);
+  }, [
+    client,
+    panelParam,
+    panelSubjectKnown,
+    rememberPanelCard,
+    setGlobalStatus,
+    setPanelParam,
+    t,
+  ]);
   const panelFacet = panelSubject ? itemFacet(panelSubject) : null;
   const panelOpen = panelSubject !== null;
   React.useEffect(() => {

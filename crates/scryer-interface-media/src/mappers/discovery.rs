@@ -330,6 +330,7 @@ pub fn discovery_item_detail_query_from_input(
     DiscoveryItemDetailQuery {
         target_key: input.target_key,
         include_unresolved: input.include_unresolved.unwrap_or(true),
+        look_up_facet: input.look_up_facet.map(|facet| facet.into_domain()),
     }
 }
 
