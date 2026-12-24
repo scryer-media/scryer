@@ -420,7 +420,7 @@ fn avif_decode_of_files() {
             let picture = dav1fe::decode(&avif, u64::MAX).unwrap();
             let mut rgba = vec![0; picture.rgba_len()];
             picture
-                .write_rgba(&mut rgba, AlphaOutput::Premultiplied)
+                .write_rgba8(&mut rgba, AlphaOutput::Premultiplied)
                 .unwrap();
             rgba
         };

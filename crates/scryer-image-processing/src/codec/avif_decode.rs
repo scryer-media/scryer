@@ -51,7 +51,7 @@ impl AvifStill<'_> {
     /// does all the work: it is already one of the artwork pool's parallel
     /// workers.
     pub fn write_rgba(&self, out: &mut [u8], alpha: AlphaOutput) -> ImageResult<()> {
-        self.0.write_rgba(out, alpha).map_err(image_error)
+        self.0.write_rgba8(out, alpha).map_err(image_error)
     }
 
     /// Decode the picture into a buffer of its own, as [`Self::write_rgba`]
