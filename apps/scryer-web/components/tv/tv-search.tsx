@@ -491,6 +491,7 @@ export function TvSearch({
           label={t(mayAdd ? "tvApp.searchPrompt" : "libraryGraph.inLibrary")}
           first={focusId == null}
           type="search"
+          startOver
           value={typed}
           onChange={onType}
           onEnter={onEnter}

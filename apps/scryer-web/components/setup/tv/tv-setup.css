@@ -1,8 +1,8 @@
 /*
  * Setup on a TV. The screens are drawn on a 1920x1080 stage that is scaled to
  * the screen, so every size below is a design pixel. The colours are the
- * TV's own dark look, except under the Glass style, which brings its palette
- * and wallpaper (see the end of this file).
+ * TV's own dark look until the user's palette and style replace them (see the
+ * end of this file).
  */
 .tvs-root {
   position: fixed;
@@ -32,6 +32,10 @@
   --tvs-ok: #6ee7b7;
   --tvs-warn: #fbbf24;
   --tvs-bad: #fca5a5;
+  --tvs-ink: #dbe5ff;
+  --tvs-shade: #040812;
+  --tvs-lift: #0e1838;
+  --tvs-pane2: #131d3a;
   --tvs-line: rgba(219, 229, 255, 0.08);
   position: absolute;
   left: 0;
@@ -71,7 +75,7 @@
   top: 0;
   width: 1920px;
   height: 560px;
-  background: linear-gradient(180deg, #0e1838 0%, #070d1c 100%);
+  background: linear-gradient(180deg, var(--tvs-lift) 0%, var(--tvs-veil) 100%);
 }
 
 .tvs-main {
@@ -177,7 +181,7 @@
 .tvs-progress .is-done {
   gap: 8px;
   padding: 0 16px 0 12px;
-  background: rgba(110, 231, 183, 0.12);
+  background: color-mix(in srgb, var(--tvs-ok) 12%, transparent);
   color: var(--tvs-ok);
 }
 
@@ -229,7 +233,7 @@
   height: 40px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 2px solid rgba(219, 229, 255, 0.28);
+  border: 2px solid color-mix(in srgb, var(--tvs-ink) 28%, transparent);
   color: var(--tvs-txt);
   font-size: 19px;
   font-weight: 700;
@@ -248,7 +252,7 @@
   font-size: 26px;
   font-weight: 600;
   white-space: nowrap;
-  background: rgba(219, 229, 255, 0.12);
+  background: color-mix(in srgb, var(--tvs-ink) 12%, transparent);
   color: var(--tvs-hi);
   transition:
     background-color 120ms ease-out,
@@ -352,7 +356,7 @@
 
 .tvs-stage .tvs-row.is-chosen:not(:focus) {
   background: var(--tvs-surf2);
-  border-color: rgba(219, 229, 255, 0.28);
+  border-color: color-mix(in srgb, var(--tvs-ink) 28%, transparent);
 }
 
 .tvs-row-icon {
@@ -367,7 +371,7 @@
 }
 
 .tvs-row:focus .tvs-row-icon {
-  background: rgba(219, 229, 255, 0.14);
+  background: color-mix(in srgb, var(--tvs-ink) 14%, transparent);
 }
 
 .tvs-row-text {
@@ -440,7 +444,7 @@
   height: 10px;
   flex-shrink: 0;
   border-radius: 5px;
-  background: rgba(219, 229, 255, 0.1);
+  background: color-mix(in srgb, var(--tvs-ink) 10%, transparent);
   overflow: hidden;
 }
 
@@ -464,7 +468,7 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: rgba(110, 231, 183, 0.16);
+  background: color-mix(in srgb, var(--tvs-ok) 16%, transparent);
   color: var(--tvs-ok);
   display: flex;
   align-items: center;
@@ -498,13 +502,13 @@
   background:
     linear-gradient(
       0deg,
-      #070d1c 0%,
+      var(--tvs-veil) 0%,
       color-mix(in srgb, var(--tvs-veil) 0%, transparent) 26%
     ),
     linear-gradient(
       90deg,
-      #070d1c 0%,
-      #070d1c 50%,
+      var(--tvs-veil) 0%,
+      var(--tvs-veil) 50%,
       color-mix(in srgb, var(--tvs-veil) 50%, transparent) 64%,
       color-mix(in srgb, var(--tvs-veil) 10%, transparent) 100%
     );
@@ -532,7 +536,7 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: rgba(219, 229, 255, 0.1);
+  background: color-mix(in srgb, var(--tvs-ink) 10%, transparent);
   color: var(--tvs-hi);
   display: flex;
   align-items: center;
@@ -577,7 +581,7 @@
   height: 56px;
   border-radius: 50%;
   background: var(--tvs-surf2);
-  border: 1px solid rgba(219, 229, 255, 0.14);
+  border: 1px solid color-mix(in srgb, var(--tvs-ink) 14%, transparent);
   color: var(--tvs-hi);
   display: flex;
   align-items: center;
@@ -646,7 +650,7 @@
   height: 89px;
   border-radius: 16px;
   background: var(--tvs-surf2);
-  border: 1px solid rgba(219, 229, 255, 0.14);
+  border: 1px solid color-mix(in srgb, var(--tvs-ink) 14%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -671,15 +675,15 @@
 
 .tvs-status.is-ok {
   border-radius: 22px;
-  background: rgba(110, 231, 183, 0.08);
-  border: 1px solid rgba(110, 231, 183, 0.22);
+  background: color-mix(in srgb, var(--tvs-ok) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tvs-ok) 22%, transparent);
 }
 
 .tvs-status-icon {
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  border: 3px dashed rgba(219, 229, 255, 0.28);
+  border: 3px dashed color-mix(in srgb, var(--tvs-ink) 28%, transparent);
   color: var(--tvs-mute);
   display: flex;
   align-items: center;
@@ -689,7 +693,7 @@
 
 .tvs-status.is-ok .tvs-status-icon {
   border: 0;
-  background: rgba(110, 231, 183, 0.16);
+  background: color-mix(in srgb, var(--tvs-ok) 16%, transparent);
   color: var(--tvs-ok);
 }
 
@@ -730,7 +734,7 @@
   width: 100%;
   height: 350px;
   flex-shrink: 0;
-  background: linear-gradient(180deg, #131d3a 0%, rgba(19, 29, 58, 0) 100%);
+  background: linear-gradient(180deg, var(--tvs-pane2) 0%, transparent 100%);
 }
 
 .tvs-fan img {
@@ -809,7 +813,7 @@
 
 .tvs-facet[aria-checked="false"] .tvs-check {
   background: none;
-  border: 3px solid rgba(219, 229, 255, 0.28);
+  border: 3px solid color-mix(in srgb, var(--tvs-ink) 28%, transparent);
   color: transparent;
 }
 
@@ -931,7 +935,7 @@
   display: flex;
   gap: 56px;
   padding-top: 26px;
-  border-top: 2px solid rgba(219, 229, 255, 0.1);
+  border-top: 2px solid color-mix(in srgb, var(--tvs-ink) 10%, transparent);
 }
 
 .tvs-quality-facts small {
@@ -983,7 +987,7 @@
   height: 184px;
   border-radius: 42px;
   background: var(--tvs-surf2);
-  border: 1px solid rgba(219, 229, 255, 0.1);
+  border: 1px solid color-mix(in srgb, var(--tvs-ink) 10%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1019,7 +1023,7 @@
   width: 150px;
   height: 4px;
   border-radius: 2px;
-  background: rgba(219, 229, 255, 0.28);
+  background: color-mix(in srgb, var(--tvs-ink) 28%, transparent);
   opacity: 0.6;
 }
 
@@ -1027,7 +1031,7 @@
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  border: 3px dashed rgba(219, 229, 255, 0.28);
+  border: 3px dashed color-mix(in srgb, var(--tvs-ink) 28%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1058,7 +1062,7 @@
 .tvs-facts div + div {
   margin-left: 40px;
   padding-left: 40px;
-  border-left: 1px solid rgba(219, 229, 255, 0.1);
+  border-left: 1px solid color-mix(in srgb, var(--tvs-ink) 10%, transparent);
 }
 
 .tvs-facts small {
@@ -1121,14 +1125,14 @@
   background:
     linear-gradient(
       0deg,
-      #070d1c 0%,
-      #070d1c 12%,
+      var(--tvs-veil) 0%,
+      var(--tvs-veil) 12%,
       color-mix(in srgb, var(--tvs-veil) 62%, transparent) 28%,
       color-mix(in srgb, var(--tvs-veil) 0%, transparent) 48%
     ),
     linear-gradient(
       90deg,
-      #070d1c 0%,
+      var(--tvs-veil) 0%,
       color-mix(in srgb, var(--tvs-veil) 90%, transparent) 22%,
       color-mix(in srgb, var(--tvs-veil) 45%, transparent) 46%,
       color-mix(in srgb, var(--tvs-veil) 0%, transparent) 68%
@@ -1142,7 +1146,7 @@
   padding: 8px 30px;
   border-radius: 22px;
   background: color-mix(in srgb, var(--tvs-pane) 82%, transparent);
-  border: 1px solid rgba(219, 229, 255, 0.1);
+  border: 1px solid color-mix(in srgb, var(--tvs-ink) 10%, transparent);
 }
 
 .tvs-summary div {
@@ -1163,7 +1167,7 @@
 }
 
 .tvs-summary .is-missing .tvs-dot {
-  background: rgba(251, 191, 36, 0.16);
+  background: color-mix(in srgb, var(--tvs-warn) 16%, transparent);
   color: var(--tvs-warn);
 }
 
@@ -1207,7 +1211,7 @@
   min-height: 92px;
   padding: 22px 36px;
   border-radius: 24px;
-  border: 2px solid rgba(219, 229, 255, 0.24);
+  border: 2px solid color-mix(in srgb, var(--tvs-ink) 24%, transparent);
   font-size: 32px;
   line-height: 1.3;
   font-weight: 600;
@@ -1232,8 +1236,8 @@
 }
 
 .tva-toast.is-bad {
-  background: #3a1220;
-  border-color: rgba(252, 165, 165, 0.4);
+  background: color-mix(in srgb, var(--tvs-bad) 18%, var(--tvs-pane));
+  border-color: color-mix(in srgb, var(--tvs-bad) 40%, transparent);
 }
 
 .tva-toast.is-bad svg {
@@ -1293,12 +1297,65 @@
   gap: 16px;
 }
 
+/* ── The user's palette ─────────────────────────────────────
+   In dark mode the TV takes the colours of the palette the user chose; a
+   palette that sets none leaves the TV's own. The TV has no light look. */
+html.dark .tvs-root {
+  background: var(--palette-page, #070d1c);
+}
+
+html.dark .tvs-stage {
+  --tvs-bg: var(--palette-page, #070d1c);
+  --tvs-surf: var(--palette-surface, #0c1428);
+  --tvs-surf2: color-mix(
+    in srgb,
+    var(--palette-ink, #dbe5ff) 7%,
+    var(--palette-surface, #131d3a)
+  );
+  --tvs-txt: color-mix(in srgb, var(--palette-ink, #dbe5ff) 90%, transparent);
+  --tvs-hi: var(--palette-ink, #f4f6ff);
+  --tvs-ink: var(--palette-ink, #dbe5ff);
+  --tvs-mute: var(--scry-muted, #9aa6cb);
+  --tvs-acc: var(--scry-accent, #5b64ff);
+  --tvs-on-acc: var(--palette-on-accent, #ffffff);
+  --tvs-line: color-mix(in srgb, var(--palette-ink, #dbe5ff) 8%, transparent);
+  --tvs-veil: var(--palette-page, #070d1c);
+  --tvs-shade: color-mix(in srgb, var(--palette-page, #040812) 70%, black);
+  --tvs-lift: color-mix(
+    in srgb,
+    var(--scry-accent, #5b64ff) 12%,
+    var(--palette-page, #0e1838)
+  );
+  --tvs-pane: var(--palette-surface, #0c1428);
+  --tvs-pane2: var(--tvs-surf2);
+  --tvs-focus: color-mix(
+    in srgb,
+    var(--scry-accent, #5b64ff) 24%,
+    var(--palette-surface, #0c1428)
+  );
+  /* The ring stays the brightest thing on screen; the accent is its glow. */
+  --tvs-ring: var(--palette-ink, #ffffff);
+  --tvs-glow:
+    0 0 34px rgba(var(--scry-accent-rgb, 91, 100, 255), 0.55),
+    0 20px 44px rgba(0, 0, 0, 0.6);
+  --tvs-blank-a: color-mix(
+    in srgb,
+    var(--scry-accent, #5b64ff) 30%,
+    var(--palette-surface, #162044)
+  );
+  --tvs-blank-b: color-mix(
+    in srgb,
+    var(--scry-accent, #5b64ff) 10%,
+    var(--palette-surface, #162044)
+  );
+  --tvs-blank-c: var(--palette-page, #101831);
+  --tvs-blank-ink: var(--scry-accent-text, #aab4ff);
+}
+
 /* ── Glass ──────────────────────────────────────────────────
-   Someone who chose the Glass style gets it on the TV too: the palette's
-   colours, the honeycomb wallpaper showing through, and see-through
-   surfaces. Dark only; the TV has no light look. Blur is kept to the few
-   large layers that sit over the page, which a TV's graphics chip can
-   afford. */
+   The Glass style adds its wallpaper behind the page and see-through
+   surfaces. Blur is kept to the few large layers that sit over the page,
+   which a TV's graphics chip can afford. */
 html.dark[data-style="GLASS"] .tvs-root {
   background: transparent;
 }
@@ -1315,35 +1372,7 @@ html.dark[data-style="GLASS"] .tvs-stage {
     var(--palette-surface, #131d3a) 82%,
     transparent
   );
-  --tvs-txt: color-mix(in srgb, var(--palette-ink, #dbe5ff) 90%, transparent);
-  --tvs-hi: var(--palette-ink, #f4f6ff);
-  --tvs-mute: var(--scry-muted, #9aa6cb);
-  --tvs-acc: var(--scry-accent, #5b64ff);
-  --tvs-on-acc: var(--palette-on-accent, #ffffff);
   --tvs-line: rgba(var(--scry-accent-rgb, 219, 229, 255), 0.16);
-  --tvs-veil: var(--palette-page, #070d1c);
-  --tvs-pane: var(--palette-surface, #0c1428);
-  --tvs-focus: color-mix(
-    in srgb,
-    var(--scry-accent, #5b64ff) 24%,
-    var(--palette-surface, #0c1428)
-  );
-  --tvs-ring: var(--scry-accent, #ffffff);
-  --tvs-glow:
-    0 0 34px rgba(var(--scry-accent-rgb, 91, 100, 255), 0.55),
-    0 20px 44px rgba(0, 0, 0, 0.6);
-  --tvs-blank-a: color-mix(
-    in srgb,
-    var(--scry-accent, #5b64ff) 30%,
-    var(--palette-surface, #162044)
-  );
-  --tvs-blank-b: color-mix(
-    in srgb,
-    var(--scry-accent, #5b64ff) 10%,
-    var(--palette-surface, #162044)
-  );
-  --tvs-blank-c: var(--palette-page, #101831);
-  --tvs-blank-ink: var(--scry-accent-text, #aab4ff);
 }
 
 html.dark[data-style="GLASS"] .tvs-stage :is(.tva-rail, .tva-menu, .tva-toast) {

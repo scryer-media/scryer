@@ -15,7 +15,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(4, 8, 18, 0.78);
+  background: color-mix(in srgb, var(--tvs-shade) 78%, transparent);
 }
 
 .tva-menu {

@@ -357,6 +357,7 @@ export function TvField({
   first,
   onEnter,
   onChange,
+  startOver,
   ref,
   value,
   type,
@@ -369,6 +370,13 @@ export function TvField({
   first?: boolean;
   onEnter?: () => void;
   onChange: (value: string) => void;
+  /**
+   * OK on a filled field opens it empty, with what it held shown faintly;
+   * typing replaces that, and closing without typing keeps it. For a field
+   * that is retyped rather than corrected: a remote has no quick way to clear
+   * one, and a TV keyboard ignores a selection.
+   */
+  startOver?: boolean;
   ref?: React.Ref<TvFieldHandle>;
 }) {
   const [editing, setEditing] = React.useState(false);
@@ -376,15 +384,11 @@ export function TvField({
   const resting = React.useRef<HTMLButtonElement | null>(null);
   // The keyboard's enter key closes the field and leaves the remote on it.
   const returning = React.useRef(false);
-  // OK on a filled field selects what is there, so typing replaces it: a
-  // remote has no quick way to clear a field.
-  const replacing = React.useRef(false);
+  const [fresh, setFresh] = React.useState(false);
   React.useImperativeHandle(ref, () => ({ edit: () => setEditing(true) }), []);
   React.useEffect(() => {
     if (editing) {
       input.current?.focus({ preventScroll: true });
-      if (replacing.current) input.current?.select();
-      replacing.current = false;
     } else if (returning.current) {
       returning.current = false;
       resting.current?.focus({ preventScroll: true });
@@ -404,11 +408,17 @@ export function TvField({
           spellCheck={false}
           enterKeyHint="go"
           type={type}
-          value={value}
-          placeholder={placeholder}
+          value={fresh ? "" : value}
+          placeholder={fresh ? value : placeholder}
           disabled={disabled}
-          onChange={(event) => onChange(event.target.value)}
-          onBlur={() => setEditing(false)}
+          onChange={(event) => {
+            setFresh(false);
+            onChange(event.target.value);
+          }}
+          onBlur={() => {
+            setFresh(false);
+            setEditing(false);
+          }}
           onKeyDown={(event) => {
             if (event.key !== "Enter") return;
             event.preventDefault();
@@ -430,7 +440,7 @@ export function TvField({
             disabled
               ? undefined
               : () => {
-                  replacing.current = true;
+                  setFresh(startOver === true && value !== "");
                   setEditing(true);
                 }
           }
