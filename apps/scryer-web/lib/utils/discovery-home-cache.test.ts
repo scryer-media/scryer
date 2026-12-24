@@ -108,6 +108,35 @@ test("a dismissed title leaves the kept home, except the watchlist rail", async 
   );
 });
 
+test("a kept home never holds an adult title", async () => {
+  const store = memoryStore();
+  const key = discoveryHomeCacheKey("v", "en", "sig", "MOVIE", {})!;
+  const adult = { targetKey: "tmdb:movie:1", isAdult: true };
+  const other = { targetKey: "tmdb:movie:2", isAdult: false };
+  await writeCachedDiscoveryHome(
+    store,
+    key,
+    {
+      ...home,
+      heroItem: adult,
+      publicSections: [
+        { kind: "TRENDING_NOW", items: [adult, other] },
+        { kind: "POPULAR", items: [adult] },
+      ],
+      personalizedSections: [{ kind: "FROM_YOUR_WATCHLIST", items: [adult] }],
+      completeCollection: { kind: "COMPLETE_COLLECTION", items: [adult] },
+    } as unknown as DiscoveryHomePayload,
+    browserCacheZstdCodec,
+  );
+  assert.deepEqual(
+    await readCachedDiscoveryHome(store, key, browserCacheZstdCodec),
+    {
+      ...home,
+      publicSections: [{ kind: "TRENDING_NOW", items: [other] }],
+    },
+  );
+});
+
 test("a home kept before its sections carried a kind is dropped", async () => {
   const store = memoryStore();
   const key = discoveryHomeCacheKey("v", "en", "sig", "MOVIE", {})!;

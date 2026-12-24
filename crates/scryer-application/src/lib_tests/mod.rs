@@ -69,6 +69,7 @@ mod lifecycle_watch_recheck;
 mod list_account_keys;
 mod list_accounts;
 mod list_actions;
+mod list_adult_titles;
 mod list_experimental_gate;
 mod list_provider_settings;
 mod list_user_events;

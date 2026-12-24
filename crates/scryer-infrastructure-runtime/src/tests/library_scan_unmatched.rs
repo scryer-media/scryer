@@ -28,6 +28,7 @@ async fn library_scan_unmatched_items_round_trip_and_preserve_created_at() {
         reason_code: "no_metadata_search_results".to_string(),
         error_message: None,
         search_attempts: vec![LibraryScanUnmatchedSearchAttempt {
+            adult_results: Default::default(),
             query: "Unknown Movie".to_string(),
             result_count: 0,
             top_results: Vec::new(),
@@ -75,6 +76,7 @@ async fn library_scan_unmatched_items_round_trip_and_preserve_created_at() {
         scan_session_id: "session-2".to_string(),
         reason_code: "no_acceptable_metadata_match".to_string(),
         search_attempts: vec![LibraryScanUnmatchedSearchAttempt {
+            adult_results: Default::default(),
             query: "Unknown Movie 2020".to_string(),
             result_count: 2,
             top_results: vec![
@@ -206,6 +208,7 @@ async fn library_scan_unmatched_upsert_heals_legacy_id_on_library_path_conflict(
         reason_code: "scan_refresh".to_string(),
         error_message: None,
         search_attempts: vec![LibraryScanUnmatchedSearchAttempt {
+            adult_results: Default::default(),
             query: "Harbor Pals".to_string(),
             result_count: 1,
             top_results: vec!["Harbor Pals".to_string()],

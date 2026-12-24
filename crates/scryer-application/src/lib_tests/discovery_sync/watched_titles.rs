@@ -69,6 +69,7 @@ async fn a_viewer_who_wants_watched_titles_keeps_them() {
         builder.with_user_ui_settings_store(Arc::new(ViewerSettings {
             hidden_facets: Vec::new(),
             hide_watched: false,
+            adult_shown_to: Vec::new(),
         }))
     });
     let viewer = movie_viewer(&fixture, "watched-title-shown-a");

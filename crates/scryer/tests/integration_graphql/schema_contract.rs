@@ -8057,6 +8057,7 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(general_names.contains(&"personalizedDiscoveryEnabled"));
     assert!(general_names.contains(&"srrdbFilenameRecoveryEnabled"));
     assert!(general_names.contains(&"thediscdbLookupEnabled"));
+    assert!(general_names.contains(&"adultContentAllowed"));
 
     let media_fields = body["data"]["mediaSettings"]["fields"]
         .as_array()
@@ -8274,4 +8275,5 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(general_input_names.contains(&"personalizedDiscoveryEnabled"));
     assert!(general_input_names.contains(&"srrdbFilenameRecoveryEnabled"));
     assert!(general_input_names.contains(&"thediscdbLookupEnabled"));
+    assert!(general_input_names.contains(&"adultContentAllowed"));
 }

@@ -341,6 +341,8 @@ const uk: LocaleDictionary = {
   "error.fallback.failedToSave": "Не вдалося зберегти",
   "error.fallback.failedToUpdateFacetVisibility":
     "Не вдалося оновити, які типи медіа показуються.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Не вдалося оновити показ тайтлів для дорослих.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Не вдалося оновити налаштування «Підтримати».",
   "error.fallback.importFailed": "Імпорт не вдався",
@@ -745,6 +747,16 @@ const uk: LocaleDictionary = {
     "Постановка додаткових файлів у чергу підтримує лише тайтл або окремий епізод.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Постановка додаткових файлів у чергу для тайтлу підтримує лише фільми.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB не знає цього ідентифікатора AniDB.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB не має придатного запису для цього серіалу.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Служба метаданих зараз не додає серіали за ідентифікаторами AniDB або MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Для цього ідентифікатора MyAnimeList серіал не знайдено.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Метадані цього аніме ще збираються. Спробуйте пізніше.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Пошук найкращого релізу не підтримується для колекцій.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -4190,6 +4202,8 @@ const uk: LocaleDictionary = {
     "Принаймні один тип медіа має залишатися видимим.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Принаймні один тип медіа має залишатися ввімкненим.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Вміст для дорослих не дозволено в цьому екземплярі.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Цей тип медіа вимкнено для цього екземпляра.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -6721,6 +6735,9 @@ const uk: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Функції",
   "settings.hiddenSubsystemsHelp":
     "Вимкніть функцію, якою тут ніхто не користується, і вона зникне з меню та пошуку в усіх. Змінюється лише те, що показується: усе вже налаштоване працює далі, і нічого не видаляється.",
+  "settings.adultContentAllowedLabel": "Дозволити вміст для дорослих",
+  "settings.adultContentAllowedHelp":
+    "Дає кожному користувачеві змогу вибрати, чи показувати тайтли для дорослих у рекомендаціях і пошуку. Ніхто їх не побачить, доки не ввімкне це й у власному профілі. Тайтлів, які у вас уже є, це не стосується.",
   "settings.disabledFacetsLabel": "Типи медіа",
   "settings.disabledFacetsHelp":
     "Вимкнути тип медіа для всіх. Він зникне з навігації, рекомендацій, пошуку й засобів вибору, а його пошуки, сканування й оновлення зупиняться. Тайтли, які у вас уже є, залишаться доступними.",
@@ -7483,6 +7500,18 @@ const uk: LocaleDictionary = {
     "Тайтл уже володіє іншою папкою",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Пошук у метаданих не зміг визначити зовнішній ідентифікатор цієї папки; наступне сканування спробує знову",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Метадані цього аніме ще збираються; наступне сканування перевірить цю папку знову",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Служба метаданих зараз не змогла знайти ідентифікатор цієї папки; наступне сканування спробує знову",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB не має придатного запису для ідентифікатора AniDB цієї папки",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB не знає ідентифікатора AniDB цієї папки",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Для ідентифікатора MyAnimeList цієї папки серіал не знайдено",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Служба метаданих зараз не додає серіали за ідентифікаторами AniDB або MyAnimeList",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Володіння папкою змінено користувачем",
   "pendingImports.folderOwnershipChangedHelp":
@@ -10247,6 +10276,14 @@ const uk: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Адміністратор вимкнув цей тип медіа для всіх.",
   "profile.facetVisibilitySaved": "Налаштування типів медіа збережено.",
+  "profile.discoveryShowAdult":
+    "Показувати тайтли для дорослих у рекомендаціях і пошуку",
+  "profile.discoveryShowAdultDescription":
+    "Тайтли для дорослих не потрапляють до рекомендацій і пошуку тайтлів, доки ви не ввімкнете це налаштування. Тайтлів, які у вас уже є, це не стосується.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Адміністратор не дозволив вміст для дорослих у цьому екземплярі.",
+  "profile.discoveryShowAdultSaved":
+    "Налаштування тайтлів для дорослих збережено.",
   "profile.appearanceDescription":
     "Налаштуйте вигляд Scryer для свого облікового запису.",
   "profile.highlightColor": "Колір виділення",

@@ -134,6 +134,7 @@ fn membership(
         year: None,
         external_ids: vec![ExternalId::new("tmdb", format!("id-{item_key}"))],
         smg_title_id: None,
+        is_adult: None,
         title_id: None,
         request_id: None,
         kind: MediaFacet::Movie,
@@ -161,7 +162,7 @@ async fn series_movie_membership_round_trips_separate_canonical_and_parent_ident
     row.kind = MediaFacet::Anime;
     row.series_movie = Some(scryer_domain::ListSeriesMovieTarget {
         parent_smg_id: 42,
-        parent_tvdb_id: 43,
+        parent_tvdb_id: Some(43),
         parent_name: "Synthetic parent".into(),
         link_id: Some("movie-link".into()),
     });
@@ -875,6 +876,32 @@ async fn batched_active_read_matches_per_subscription_reads_in_caller_order() {
             .expect("no subscriptions")
             .is_empty()
     );
+}
+
+#[tokio::test]
+async fn the_adult_answer_keeps_unknown_apart_from_no_and_follows_the_last_write() {
+    let store = test_store(None).await;
+    ListSubscriptionRepository::create(&store, subscription("sub-1", ListScope::Public, OWNER))
+        .await
+        .expect("create");
+    let answers = [None, Some(false), Some(true)];
+    for round in 0..answers.len() {
+        let seen_at = Utc::now() + Duration::hours(round as i64);
+        let rows = (0..answers.len())
+            .map(|index| ListMembership {
+                is_adult: answers[(index + round) % answers.len()],
+                ..membership("sub-1", &format!("item-{index}"), seen_at)
+            })
+            .collect::<Vec<_>>();
+        store.upsert_many(&rows).await.expect("upsert");
+        let mut stored = store.list_by_subscription("sub-1").await.expect("rows");
+        stored.sort_by(|a, b| a.item_key.cmp(&b.item_key));
+        assert_eq!(
+            stored.iter().map(|row| row.is_adult).collect::<Vec<_>>(),
+            rows.iter().map(|row| row.is_adult).collect::<Vec<_>>(),
+            "round {round}"
+        );
+    }
 }
 
 #[tokio::test]

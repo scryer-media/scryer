@@ -634,6 +634,9 @@ pub struct DiscoveryHomeFilters {
     /// it when the Anime facet is left out of the answer; a caller's own value
     /// is replaced.
     pub anime_films_as_movies: bool,
+    /// Titles known to be adult are left out. The use cases set it from the
+    /// viewer's own setting; a caller's own value is replaced.
+    pub leave_out_adult: bool,
     /// The filter builder's finer conditions, ANDed with the fields above.
     pub conditions: DiscoveryConditions,
 }
@@ -1662,6 +1665,7 @@ pub trait DiscoveryRepository: Send + Sync {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        leave_out_adult: bool,
     ) -> AppResult<Vec<DiscoveryFacetRecord>>;
     #[allow(clippy::too_many_arguments)]
     async fn list_discovery_home_top_rated_items(
@@ -1692,6 +1696,7 @@ pub trait DiscoveryRepository: Send + Sync {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        leave_out_adult: bool,
     ) -> AppResult<DiscoveryHomeFilterOptions>;
     /// The distinct stored values of `field` over the same titles
     /// [`Self::list_discovery_home_filter_options`] reads, sorted and at most
@@ -1704,6 +1709,7 @@ pub trait DiscoveryRepository: Send + Sync {
         _readable_library_ids: &[String],
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _leave_out_adult: bool,
         _field: DiscoveryValueField,
         _limit: usize,
     ) -> AppResult<Vec<String>> {
@@ -1717,6 +1723,7 @@ pub trait DiscoveryRepository: Send + Sync {
     ) -> AppResult<()> {
         Ok(())
     }
+    #[allow(clippy::too_many_arguments)]
     async fn list_catalog_public_discovery_items(
         &self,
         run_id: &str,
@@ -1724,8 +1731,10 @@ pub trait DiscoveryRepository: Send + Sync {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord>;
+    #[allow(clippy::too_many_arguments)]
     async fn list_catalog_public_discovery_sections(
         &self,
         run_id: &str,
@@ -1733,8 +1742,10 @@ pub trait DiscoveryRepository: Send + Sync {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit_per_section: i64,
     ) -> AppResult<Vec<CatalogDiscoverySectionCandidatesRecord>>;
+    #[allow(clippy::too_many_arguments)]
     async fn list_catalog_personalized_discovery_items(
         &self,
         run_id: &str,
@@ -1742,6 +1753,7 @@ pub trait DiscoveryRepository: Send + Sync {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord>;
     async fn query_discovery_items(

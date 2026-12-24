@@ -80,6 +80,8 @@ impl LibraryScanSummary {
 
 #[derive(Debug, Clone)]
 pub struct MetadataSearchItem {
+    /// The gateway marks the title as adult.
+    pub is_adult: bool,
     pub tvdb_id: String,
     pub smg_id: Option<i64>,
     pub primary_source: Option<String>,
@@ -115,6 +117,8 @@ impl MetadataSearchQuery {
 
 #[derive(Debug, Clone)]
 pub struct RichMetadataSearchItem {
+    /// The gateway marks the title as adult.
+    pub is_adult: bool,
     pub tvdb_id: String,
     pub smg_id: Option<i64>,
     pub primary_source: Option<String>,
@@ -179,30 +183,79 @@ impl MovieTitleRef {
 /// and the provider ids it can resolve when the title id is not known yet.
 ///
 /// Mirrors [`MovieTitleRef`]. A TMDB-primary series has no TVDB id, so SMG's
-/// title id (`smg` external id) is the only handle hydration can rely on.
+/// title id (`smg` external id) is the only handle hydration can rely on. An
+/// anime-primary series has neither a TVDB nor a TMDB id; until SMG has given
+/// it a title id, its AniDB, MyAnimeList or AniList id is all that names it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SeriesTitleRef {
     pub smg_id: Option<i64>,
     pub tvdb_id: Option<i64>,
     pub tmdb_id: Option<i64>,
     pub imdb_id: Option<String>,
+    pub anidb_id: Option<i64>,
+    pub mal_id: Option<i64>,
+    pub anilist_id: Option<i64>,
 }
 
 impl SeriesTitleRef {
+    /// Whether the ref names any series at all.
+    pub fn has_identity(&self) -> bool {
+        self.smg_id.is_some()
+            || self.tvdb_id.is_some()
+            || self.tmdb_id.is_some()
+            || self.imdb_id.is_some()
+            || self.anidb_id.is_some()
+            || self.mal_id.is_some()
+            || self.anilist_id.is_some()
+    }
+
+    /// Whether SMG may create the series this ref names when no title has it.
+    ///
+    /// Only a series with no TVDB or TMDB id is created on demand, and only
+    /// from an AniDB or MyAnimeList id; an AniList id can find a series but
+    /// not start one.
+    pub fn is_anime_creatable(&self) -> bool {
+        self.tvdb_id.is_none()
+            && self.tmdb_id.is_none()
+            && (self.anidb_id.is_some() || self.mal_id.is_some())
+    }
+
+    /// Whether SMG may answer that it is still filling the series this ref
+    /// names: an anime-sourced series, which has no TVDB or TMDB id.
+    pub fn may_await_gateway(&self) -> bool {
+        self.tvdb_id.is_none()
+            && self.tmdb_id.is_none()
+            && (self.anidb_id.is_some() || self.mal_id.is_some() || self.anilist_id.is_some())
+    }
+
     pub fn from_title(title: &Title) -> Option<Self> {
         if crate::facet_definition(&title.facet).metadata_entity != crate::MetadataEntity::Series {
             return None;
         }
 
+        let mut reference = Self::from_external_ids(&title.external_ids);
+        if reference.imdb_id.is_none() {
+            reference.imdb_id = title
+                .imdb_id
+                .clone()
+                .filter(|value| !value.trim().is_empty());
+        }
+        reference.has_identity().then_some(reference)
+    }
+
+    /// The series identity a list of external ids names. It is empty when
+    /// none of them names a series; see [`Self::has_identity`].
+    pub fn from_external_ids(external_ids: &[scryer_domain::ExternalId]) -> Self {
         // The SMG and TVDB ids are read exactly as hydration always read them
         // (first id of that source), so a TVDB-backed series keeps addressing
         // the same entity. TMDB and IMDb ids are only trusted when they are
         // not kinded as something other than a series: an anime title also
-        // carries its mapped movies' ids.
+        // carries its mapped movies' ids. The anime providers kind a series'
+        // own ids as `anime` too.
         let external_id = |source: &str| {
-            let series_only = matches!(source, "tmdb" | "imdb");
-            title
-                .external_ids
+            let anime_provider = matches!(source, "anidb" | "mal" | "anilist");
+            let series_only = anime_provider || matches!(source, "tmdb" | "imdb");
+            external_ids
                 .iter()
                 .find(|external_id| {
                     external_id.source.trim().eq_ignore_ascii_case(source)
@@ -213,6 +266,10 @@ impl SeriesTitleRef {
                                     || kind.eq_ignore_ascii_case(
                                         crate::MetadataEntity::Series.as_str(),
                                     )
+                                    || (anime_provider
+                                        && kind.eq_ignore_ascii_case(
+                                            scryer_domain::ExternalId::ANIME_KIND,
+                                        ))
                             }))
                 })
                 .map(|external_id| external_id.value.trim())
@@ -225,23 +282,22 @@ impl SeriesTitleRef {
                 .and_then(|value| value.parse::<i64>().ok())
                 .filter(|id| *id > 0)
         };
-        let reference = Self {
+        let mut reference = Self {
             smg_id: numeric_id("smg"),
             tvdb_id: numeric_id("tvdb"),
             tmdb_id: numeric_id("tmdb"),
-            imdb_id: external_id("imdb").map(str::to_string).or_else(|| {
-                title
-                    .imdb_id
-                    .clone()
-                    .filter(|value| !value.trim().is_empty())
-            }),
+            imdb_id: external_id("imdb").map(str::to_string),
+            ..Self::default()
         };
+        // A TVDB or TMDB series can span several anime entries, so there the
+        // first anime id is not the series' identity.
+        if reference.tvdb_id.is_none() && reference.tmdb_id.is_none() {
+            reference.anidb_id = numeric_id("anidb");
+            reference.mal_id = numeric_id("mal");
+            reference.anilist_id = numeric_id("anilist");
+        }
 
-        (reference.smg_id.is_some()
-            || reference.tvdb_id.is_some()
-            || reference.tmdb_id.is_some()
-            || reference.imdb_id.is_some())
-        .then_some(reference)
+        reference
     }
 }
 
@@ -835,6 +891,8 @@ pub struct MovieMetadata {
     pub tmdb_id: Option<i64>,
     pub popularity: Option<f64>,
     pub anidb_id: Option<i64>,
+    /// The gateway's own answer for the title, never derived from its tags.
+    pub is_adult: bool,
     pub canonical_tags: Vec<CanonicalMediaTag>,
     pub studio: String,
     /// TMDB's production companies, in its order, as SMG serves them. Empty
@@ -862,7 +920,91 @@ pub struct TitleResolution {
     pub redirected_from: Option<i64>,
     pub created: bool,
     pub external_ids: Vec<ExternalId>,
-    pub reason: String,
+    pub reason: TitleResolutionReason,
+}
+
+/// Why SMG answered a title ref the way it did.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum TitleResolutionReason {
+    /// Matched by its title id.
+    Id,
+    /// Matched by a provider id.
+    ExternalId,
+    /// Created for this request.
+    Created,
+    /// No title has any of the ids.
+    NotFound,
+    /// The ids name a title of another kind.
+    KindMismatch,
+    /// The request has used up its title creations.
+    CreateLimit,
+    /// Title creation is switched off.
+    CreateDisabled,
+    /// TMDB has no such title.
+    TmdbNotFound,
+    /// The lookup could not be finished; ask again later.
+    TemporarilyUnavailable,
+    /// The anime series exists but SMG has not filled it yet; ask again later.
+    AnimePending,
+    /// AniDB serves no record for the id now. SMG looks again in about 30 days.
+    AniDbRecordUnavailable,
+    /// AniDB has no such id.
+    AniDbUnknown,
+    /// MyAnimeList has no such id.
+    MalUnknown,
+    /// Creating anime series is switched off.
+    AnimeCreateDisabled,
+    /// No reason, or one this release does not know.
+    #[default]
+    Unknown,
+}
+
+impl TitleResolutionReason {
+    const ALL: [Self; 14] = [
+        Self::Id,
+        Self::ExternalId,
+        Self::Created,
+        Self::NotFound,
+        Self::KindMismatch,
+        Self::CreateLimit,
+        Self::CreateDisabled,
+        Self::TmdbNotFound,
+        Self::TemporarilyUnavailable,
+        Self::AnimePending,
+        Self::AniDbRecordUnavailable,
+        Self::AniDbUnknown,
+        Self::MalUnknown,
+        Self::AnimeCreateDisabled,
+    ];
+
+    /// The gateway's wire value; empty for [`Self::Unknown`].
+    pub const fn as_wire(self) -> &'static str {
+        match self {
+            Self::Id => "id",
+            Self::ExternalId => "external_id",
+            Self::Created => "created",
+            Self::NotFound => "not_found",
+            Self::KindMismatch => "kind_mismatch",
+            Self::CreateLimit => "create_limit",
+            Self::CreateDisabled => "create_disabled",
+            Self::TmdbNotFound => "tmdb_not_found",
+            Self::TemporarilyUnavailable => "temporarily_unavailable",
+            Self::AnimePending => "anime_pending",
+            Self::AniDbRecordUnavailable => "anidb_record_unavailable",
+            Self::AniDbUnknown => "anidb_unknown",
+            Self::MalUnknown => "mal_unknown",
+            Self::AnimeCreateDisabled => "anime_create_disabled",
+            Self::Unknown => "",
+        }
+    }
+
+    pub fn from_wire(value: &str) -> Self {
+        let value = value.trim();
+        Self::ALL
+            .into_iter()
+            .find(|reason| reason.as_wire() == value)
+            .unwrap_or_default()
+    }
 }
 
 /// A title named by whatever external ids a caller holds, for any kind.
@@ -890,6 +1032,9 @@ pub struct SeriesTitleBulkResult {
     pub by_ref_index: HashMap<usize, SeriesMetadata>,
     pub redirects: Vec<(i64, i64)>,
     pub missing_ref_indexes: Vec<usize>,
+    /// Why a missing ref resolved to no title, by ref index. A ref asked for
+    /// by a title id that SMG did not serve has no entry.
+    pub unresolved_reasons: HashMap<usize, TitleResolutionReason>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -899,9 +1044,9 @@ pub struct SeriesMetadata {
     pub target_key: Option<String>,
     /// SMG's title id. Set only when the series came from the title surface.
     pub smg_id: Option<i64>,
-    /// `tvdb` or `tmdb`; empty when a TVDB-keyed document supplied it.
+    /// `tvdb`, `tmdb` or `anime`; empty when a TVDB-keyed document supplied it.
     pub primary_source: String,
-    /// The series' TVDB id, or `0` for a TMDB-primary series.
+    /// The series' TVDB id, or `0` for a TMDB- or anime-primary series.
     pub tvdb_id: i64,
     /// The series' TMDB id, when SMG knows one.
     pub tmdb_id: Option<i64>,
@@ -920,6 +1065,8 @@ pub struct SeriesMetadata {
     pub artworks: Vec<crate::TitleArtworkListing>,
     pub original_language: Option<String>,
     pub country: String,
+    /// The gateway's own answer for the title, never derived from its tags.
+    pub is_adult: bool,
     pub canonical_tags: Vec<CanonicalMediaTag>,
     pub aliases: Vec<String>,
     pub tagged_aliases: Vec<scryer_domain::TaggedAlias>,
@@ -1002,7 +1149,8 @@ pub struct AnimeMovie {
 
 #[derive(Debug, Clone)]
 pub struct SeasonMetadata {
-    /// The season's TVDB id, or `0` when it has none (a TMDB-primary series).
+    /// The season's TVDB id, or `0` when it has none (a TMDB- or anime-primary
+    /// series).
     pub tvdb_id: i64,
     /// The season's TMDB id; set for a TMDB-primary series' seasons.
     pub tmdb_id: Option<i64>,
@@ -1013,7 +1161,8 @@ pub struct SeasonMetadata {
 
 #[derive(Debug, Clone)]
 pub struct EpisodeMetadata {
-    /// The episode's TVDB id, or `0` when it has none (a TMDB-primary series).
+    /// The episode's TVDB id, or `0` when it has none (a TMDB- or anime-primary
+    /// series).
     pub tvdb_id: i64,
     /// The episode's TMDB id; set for a TMDB-primary series' episodes.
     pub tmdb_id: Option<i64>,
@@ -1029,6 +1178,32 @@ pub struct EpisodeMetadata {
     pub contiguous_absolute_number: Option<i32>,
     pub season_number: i32,
     pub image_url: String,
+}
+
+/// Whether one answer may hold adult titles. For a user it comes from
+/// [`AppUseCase::adult_titles_for`](crate::AppUseCase) and nowhere else.
+///
+/// Leaving them out is the default, so an answer nobody asked the question for
+/// holds none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum AdultTitles {
+    Include,
+    #[default]
+    LeaveOut,
+}
+
+impl AdultTitles {
+    pub const fn included(self) -> bool {
+        match self {
+            Self::Include => true,
+            Self::LeaveOut => false,
+        }
+    }
+
+    /// Whether a title whose adult mark is `is_adult` may be in the answer.
+    pub const fn shows(self, is_adult: bool) -> bool {
+        self.included() || !is_adult
+    }
 }
 
 #[async_trait]
@@ -1086,8 +1261,9 @@ pub trait MetadataGateway: Send + Sync {
         query: &str,
         limit: i32,
         language: &str,
+        adult_titles: AdultTitles,
     ) -> AppResult<MultiMetadataSearchResult> {
-        let _ = (query, limit, language);
+        let _ = (query, limit, language, adult_titles);
         Err(AppError::Repository(
             "metadata gateway combined search is not implemented".into(),
         ))
@@ -1127,7 +1303,9 @@ pub trait MetadataGateway: Send + Sync {
 
     /// Fetch series by SMG title id through the `titles` operation. Refs
     /// without an SMG id are resolved from their provider ids first. The
-    /// result's `by_ref_index` is keyed by the index into `refs`.
+    /// result's `by_ref_index` is keyed by the index into `refs`. A ref known
+    /// only by an AniDB or MyAnimeList id is created by SMG when no title has
+    /// it; until SMG has filled it, the ref is missing with its reason.
     async fn get_series_titles(
         &self,
         refs: &[SeriesTitleRef],
@@ -1208,8 +1386,9 @@ pub trait MetadataGateway: Send + Sync {
         limit: i32,
         language: &str,
         year: Option<i32>,
+        adult_titles: AdultTitles,
     ) -> AppResult<Vec<RichMetadataSearchItem>> {
-        let _ = (query, kind, limit, language, year);
+        let _ = (query, kind, limit, language, year, adult_titles);
         Err(AppError::Repository(
             "metadata gateway searchTitles is not implemented".into(),
         ))
@@ -1221,8 +1400,9 @@ pub trait MetadataGateway: Send + Sync {
         kind: &str,
         language: &str,
         create_missing: bool,
+        adult_titles: AdultTitles,
     ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
-        let _ = (queries, kind, language, create_missing);
+        let _ = (queries, kind, language, create_missing, adult_titles);
         Err(AppError::Repository(
             "metadata gateway searchTitlesBatch is not implemented".into(),
         ))

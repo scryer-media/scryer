@@ -2796,6 +2796,8 @@ struct ScanMatchWorkerState {
     existing_titles_by_tvdb_id: HashMap<String, usize>,
     existing_titles_by_imdb_id: HashMap<String, usize>,
     existing_titles_by_tmdb_id: HashMap<String, usize>,
+    /// Empty for a movie scan.
+    existing_titles_by_provider_id: crate::library_scan_titles::SeriesProviderIdIndex,
     search_results: MetadataSearchResults,
     accounted_search_keys: HashSet<BatchMetadataSearchKey>,
     report: ScanMatchWorkerReport,
@@ -2823,11 +2825,23 @@ async fn run_scan_match_worker(
                 "library scan match worker failed to load existing titles: {error}"
             ))
         })?;
-    let (by_name, by_smg, by_tvdb, by_imdb, by_tmdb) = match ctx.kind {
-        LibraryScanPipelineKind::Movie => build_movie_title_indexes(&existing_titles),
+    let (by_name, by_smg, by_tvdb, by_imdb, by_tmdb, by_provider) = match ctx.kind {
+        LibraryScanPipelineKind::Movie => {
+            let (by_name, by_smg, by_tvdb, by_imdb, by_tmdb) =
+                build_movie_title_indexes(&existing_titles);
+            (by_name, by_smg, by_tvdb, by_imdb, by_tmdb, HashMap::new())
+        }
         LibraryScanPipelineKind::Series => {
-            let (by_name, by_tvdb, by_imdb, by_tmdb) = build_series_title_indexes(&existing_titles);
-            (by_name, HashMap::new(), by_tvdb, by_imdb, by_tmdb)
+            let (by_name, by_tvdb, by_imdb, by_tmdb, by_provider) =
+                build_series_title_indexes(&existing_titles);
+            (
+                by_name,
+                HashMap::new(),
+                by_tvdb,
+                by_imdb,
+                by_tmdb,
+                by_provider,
+            )
         }
     };
     let mut state = ScanMatchWorkerState {
@@ -2837,6 +2851,7 @@ async fn run_scan_match_worker(
         existing_titles_by_tvdb_id: by_tvdb,
         existing_titles_by_imdb_id: by_imdb,
         existing_titles_by_tmdb_id: by_tmdb,
+        existing_titles_by_provider_id: by_provider,
         search_results: MetadataSearchResults::new(),
         accounted_search_keys: HashSet::new(),
         report: ScanMatchWorkerReport {
@@ -3182,6 +3197,7 @@ async fn intake_candidate(
                     &mut state.existing_titles_by_tvdb_id,
                     &mut state.existing_titles_by_imdb_id,
                     &mut state.existing_titles_by_tmdb_id,
+                    &mut state.existing_titles_by_provider_id,
                     &mut sink,
                     &mut state.report.summary,
                     &mut state.report.unmatched_items,
@@ -3433,6 +3449,7 @@ async fn resolve_ready_candidate_burst(
                             &mut state.existing_titles_by_tvdb_id,
                             &mut state.existing_titles_by_imdb_id,
                             &mut state.existing_titles_by_tmdb_id,
+                            &mut state.existing_titles_by_provider_id,
                             &mut state.report.summary,
                             &mut state.report.unmatched_items,
                         )

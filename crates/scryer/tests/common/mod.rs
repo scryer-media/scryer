@@ -1975,6 +1975,7 @@ fn search_titles_batch_response(request: &Request) -> ResponseTemplate {
                 "total_results": 1,
                 "results": [{
                     "title_id": title_id,
+                    "is_adult": false,
                     "kind": "movie",
                     "primary_source": "tvdb",
                     "tvdb_id": tvdb_id,

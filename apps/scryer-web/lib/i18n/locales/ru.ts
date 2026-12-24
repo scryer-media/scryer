@@ -1442,6 +1442,9 @@ const ru: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Функции",
   "settings.hiddenSubsystemsHelp":
     "Отключите функцию, которой здесь никто не пользуется, и она исчезнет из меню и поиска у всех. Меняется только то, что показывается: всё уже настроенное продолжает работать, и ничего не удаляется.",
+  "settings.adultContentAllowedLabel": "Разрешить контент для взрослых",
+  "settings.adultContentAllowedHelp":
+    "Позволяет каждому пользователю самому решить, показывать ли тайтлы для взрослых в обзоре и поиске. Никто их не увидит, пока не включит эту настройку и в своём профиле. Уже добавленных тайтлов это не касается.",
   "settings.disabledFacetsLabel": "Типы медиа",
   "settings.disabledFacetsHelp":
     "Отключите тип медиа для всех. Он пропадёт из навигации, подборок, поиска и списков выбора, а его поиски, сканирования и обновления остановятся. Уже добавленные тайтлы остаются доступны.",
@@ -3984,6 +3987,14 @@ const ru: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Администратор отключил этот тип медиа для всех.",
   "profile.facetVisibilitySaved": "Настройка типов медиа сохранена.",
+  "profile.discoveryShowAdult":
+    "Показывать тайтлы для взрослых в обзоре и поиске",
+  "profile.discoveryShowAdultDescription":
+    "Тайтлы для взрослых не попадают в обзор, рекомендации и поиск тайтлов, пока вы не включите эту настройку. Уже добавленных тайтлов это не касается.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Администратор не разрешил контент для взрослых на этом сервере.",
+  "profile.discoveryShowAdultSaved":
+    "Настройка тайтлов для взрослых сохранена.",
   "profile.appearanceDescription":
     "Настройте внешний вид Scryer для своей учётной записи.",
   "profile.highlightColor": "Цвет выделения",
@@ -7680,6 +7691,8 @@ const ru: LocaleDictionary = {
   "error.fallback.failedToSave": "Не удалось сохранить",
   "error.fallback.failedToUpdateFacetVisibility":
     "Не удалось обновить показываемые типы медиа.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Не удалось обновить показ тайтлов для взрослых.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Не удалось обновить настройку Sponsor.",
   "error.fallback.importFailed": "Не удалось выполнить импорт",
@@ -8081,6 +8094,16 @@ const ru: LocaleDictionary = {
     "Добавление дополнительных файлов в очередь поддерживает только область тайтла или отдельного эпизода.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Добавление дополнительных файлов тайтла в очередь поддерживается только для тайтлов фильмов.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB не знает этот идентификатор AniDB.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "В AniDB нет пригодной записи для этого сериала.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Служба метаданных сейчас не добавляет сериалы по идентификаторам AniDB или MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Для этого идентификатора MyAnimeList сериал не найден.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Метаданные этого аниме ещё собираются. Повторите попытку позже.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Поиск лучшего релиза не поддерживается для области коллекции.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -11531,6 +11554,8 @@ const ru: LocaleDictionary = {
     "Хотя бы один тип медиа должен оставаться видимым.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Хотя бы один тип медиа должен оставаться включённым.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Контент для взрослых не разрешён на этом сервере.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Этот тип медиа отключён на этом сервере.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -12678,6 +12703,18 @@ const ru: LocaleDictionary = {
     "За этим тайтлом ошибочно закреплена корневая папка библиотеки или её родительская папка. Проверьте восстановление папки тайтла в разделе «Активность». Исходные файлы сохранены; не перемещайте файлы в записанную корневую папку.",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Поиск метаданных не смог определить внешний идентификатор этой папки; попытка повторится при следующем сканировании",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Метаданные этого аниме ещё собираются; следующее сканирование проверит эту папку снова",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Служба метаданных сейчас не смогла найти идентификатор этой папки; попытка повторится при следующем сканировании",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "В AniDB нет пригодной записи для идентификатора AniDB этой папки",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB не знает идентификатор AniDB этой папки",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Для идентификатора MyAnimeList этой папки сериал не найден",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Служба метаданных сейчас не добавляет сериалы по идентификаторам AniDB или MyAnimeList",
   "nzb.currentFile": "Текущий файл",
   "nzb.movieAvailabilityWarning": "Автоматический поиск ожидает: {{reason}}",
   "nzb.recommended": "Рекомендуется",

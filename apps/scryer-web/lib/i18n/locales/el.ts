@@ -346,6 +346,8 @@ const el: LocaleDictionary = {
   "error.fallback.failedToSave": "Η αποθήκευση απέτυχε",
   "error.fallback.failedToUpdateFacetVisibility":
     "Η ενημέρωση των τύπων πολυμέσων που εμφανίζονται απέτυχε.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Η ενημέρωση της εμφάνισης τίτλων για ενηλίκους απέτυχε.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Η ενημέρωση της προτίμησης χορηγίας απέτυχε.",
   "error.fallback.importFailed": "Η εισαγωγή απέτυχε",
@@ -760,6 +762,16 @@ const el: LocaleDictionary = {
     "Η προσθήκη πρόσθετου αρχείου στην ουρά υποστηρίζει μόνο τίτλους και μεμονωμένα επεισόδια.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Η προσθήκη πρόσθετου αρχείου τίτλου στην ουρά υποστηρίζει μόνο τίτλους ταινιών.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "Το AniDB δεν γνωρίζει αυτό το αναγνωριστικό AniDB.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "Το AniDB δεν έχει αξιοποιήσιμη εγγραφή για αυτήν τη σειρά.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Η υπηρεσία μεταδεδομένων δεν προσθέτει αυτήν τη στιγμή σειρές από αναγνωριστικά AniDB ή MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Δεν βρέθηκε σειρά για αυτό το αναγνωριστικό MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Τα μεταδεδομένα αυτού του anime συλλέγονται ακόμη. Δοκιμάστε ξανά αργότερα.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Η αναζήτηση της καλύτερης κυκλοφορίας δεν υποστηρίζεται για συλλογές.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -4269,6 +4281,8 @@ const el: LocaleDictionary = {
     "Τουλάχιστον ένας τύπος πολυμέσων πρέπει να παραμένει ορατός.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Τουλάχιστον ένας τύπος πολυμέσων πρέπει να παραμένει ενεργός.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Το περιεχόμενο για ενηλίκους δεν επιτρέπεται σε αυτή την εγκατάσταση.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Αυτός ο τύπος πολυμέσων είναι απενεργοποιημένος σε αυτή την εγκατάσταση.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -6850,6 +6864,10 @@ const el: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Λειτουργίες",
   "settings.hiddenSubsystemsHelp":
     "Απενεργοποιήστε μια λειτουργία που δεν χρησιμοποιεί κανείς εδώ, για να αφαιρεθεί από τα μενού και την αναζήτηση για όλους. Αλλάζει μόνο ό,τι εμφανίζεται: ό,τι έχει ήδη ρυθμιστεί συνεχίζει να εκτελείται και τίποτα δεν διαγράφεται.",
+  "settings.adultContentAllowedLabel":
+    "Να επιτρέπεται περιεχόμενο για ενηλίκους",
+  "settings.adultContentAllowedHelp":
+    "Επιτρέπει σε κάθε χρήστη να επιλέξει αν θα βλέπει τίτλους για ενηλίκους στην ανακάλυψη και την αναζήτηση. Δεν εμφανίζονται σε κανέναν μέχρι να το ενεργοποιήσει και στο δικό του προφίλ. Οι τίτλοι που έχετε ήδη δεν επηρεάζονται.",
   "settings.disabledFacetsLabel": "Τύποι πολυμέσων",
   "settings.disabledFacetsHelp":
     "Απενεργοποιήστε έναν τύπο πολυμέσων για όλους. Αφαιρείται από την πλοήγηση, την ανακάλυψη, την αναζήτηση και τους επιλογείς, και σταματούν οι αναζητήσεις, οι σαρώσεις και οι ανανεώσεις του. Οι τίτλοι που ήδη έχετε παραμένουν προσβάσιμοι.",
@@ -7632,6 +7650,18 @@ const el: LocaleDictionary = {
     "Ο τίτλος έχει ήδη άλλον φάκελο",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Η αναζήτηση μεταδεδομένων δεν μπόρεσε να επιλύσει το εξωτερικό αναγνωριστικό αυτού του φακέλου· η επόμενη σάρωση θα το ξαναδοκιμάσει",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Τα μεταδεδομένα αυτού του anime συλλέγονται ακόμη· η επόμενη σάρωση θα ελέγξει ξανά αυτόν τον φάκελο",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Η υπηρεσία μεταδεδομένων δεν μπόρεσε να αναζητήσει τώρα το αναγνωριστικό αυτού του φακέλου· η επόμενη σάρωση θα το ξαναδοκιμάσει",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "Το AniDB δεν έχει αξιοποιήσιμη εγγραφή για το αναγνωριστικό AniDB αυτού του φακέλου",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "Το AniDB δεν γνωρίζει το αναγνωριστικό AniDB αυτού του φακέλου",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Δεν βρέθηκε σειρά για το αναγνωριστικό MyAnimeList αυτού του φακέλου",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Η υπηρεσία μεταδεδομένων δεν προσθέτει αυτήν τη στιγμή σειρές από αναγνωριστικά AniDB ή MyAnimeList",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Αλλαγή κατοχής φακέλου από τον χρήστη",
   "pendingImports.folderOwnershipChangedHelp":
@@ -10459,6 +10489,14 @@ const el: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Ένας διαχειριστής απενεργοποίησε αυτόν τον τύπο πολυμέσων για όλους.",
   "profile.facetVisibilitySaved": "Η προτίμηση τύπων πολυμέσων αποθηκεύτηκε.",
+  "profile.discoveryShowAdult":
+    "Εμφάνιση τίτλων για ενηλίκους στην ανακάλυψη και την αναζήτηση",
+  "profile.discoveryShowAdultDescription":
+    "Οι τίτλοι για ενηλίκους δεν εμφανίζονται στην ανακάλυψη, στις προτάσεις και στην αναζήτηση τίτλων μέχρι να ενεργοποιήσετε αυτή την επιλογή. Οι τίτλοι που έχετε ήδη δεν επηρεάζονται.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Κανένας διαχειριστής δεν έχει επιτρέψει περιεχόμενο για ενηλίκους σε αυτή την εγκατάσταση.",
+  "profile.discoveryShowAdultSaved":
+    "Η προτίμηση για τους τίτλους για ενηλίκους αποθηκεύτηκε.",
   "profile.appearanceDescription":
     "Προσαρμόστε την εμφάνιση του Scryer για τον λογαριασμό σας.",
   "profile.highlightColor": "Χρώμα έμφασης",

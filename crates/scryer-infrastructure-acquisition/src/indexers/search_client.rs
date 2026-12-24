@@ -622,6 +622,59 @@ struct ResolvedSearchCapabilities {
     caps_source: &'static str,
 }
 
+impl ResolvedSearchCapabilities {
+    /// Adds the AniDB id search an indexer's caps list, for a title that has
+    /// no TVDB, TMDB or IMDb id. AniDB numbers each cour of a series on its
+    /// own, so a title with one of those is searched by them alone.
+    fn with_anidb_id_from_caps(
+        mut self,
+        config: &IndexerConfig,
+        id_facet: &str,
+        ids: &HashMap<String, String>,
+    ) -> Self {
+        let has = |id_type: &str| ids.get(id_type).is_some_and(|id| !id.trim().is_empty());
+        if !has("anidb_id") || has("tvdb_id") || has("tmdb_id") || has("imdb_id") {
+            return self;
+        }
+        let Some(definition) = facet_definition_by_id(id_facet) else {
+            return self;
+        };
+        let Some(snapshot) = config
+            .nab_transport_kind()
+            .and_then(|_| stored_caps_snapshot(config))
+        else {
+            return self;
+        };
+        let (node, search_kind) =
+            caps_search_for_family(&snapshot, definition.indexer_category_family);
+        if search_kind != "tv" || !node_supports_param(node, "anidbid") {
+            return self;
+        }
+
+        let supported_ids = self
+            .caps
+            .supported_ids
+            .entry(id_facet.to_string())
+            .or_default();
+        for listed in [supported_ids, &mut self.caps.supported_external_ids] {
+            if !listed.iter().any(|id| id == "anidb_id") {
+                listed.push("anidb_id".to_string());
+            }
+        }
+        for input in [
+            IndexerSearchInputCapability::IdQuery,
+            IndexerSearchInputCapability::AggregateIdQuery,
+        ] {
+            if !self.caps.search_inputs.contains(&input) {
+                self.caps.search_inputs.push(input);
+            }
+        }
+        self.id_dispatch_mode = IdDispatchMode::Aggregate;
+        self.query_only_reason = None;
+        self
+    }
+}
+
 struct FilterStrategyContext<'a> {
     query: &'a str,
     season: Option<u32>,
@@ -7274,7 +7327,8 @@ impl IndexerClient for MultiIndexerSearchClient {
                 .plugin_provider
                 .capabilities_for_provider(&config.provider_type);
             let resolved_caps =
-                Self::resolve_search_capabilities(config, &static_caps, &facet, &id_search_facet);
+                Self::resolve_search_capabilities(config, &static_caps, &facet, &id_search_facet)
+                    .with_anidb_id_from_caps(config, &id_search_facet, &available_ids);
             let caps = resolved_caps.caps.clone();
 
             if is_rss_request && !caps.rss {
@@ -7591,7 +7645,8 @@ impl IndexerClient for MultiIndexerSearchClient {
                 .plugin_provider
                 .capabilities_for_provider(&config.provider_type);
             let resolved_caps =
-                Self::resolve_search_capabilities(config, &static_caps, &facet, &id_search_facet);
+                Self::resolve_search_capabilities(config, &static_caps, &facet, &id_search_facet)
+                    .with_anidb_id_from_caps(config, &id_search_facet, &available_ids);
             let caps = resolved_caps.caps.clone();
             debug!(
                 indexer = config.name.as_str(),
@@ -11246,6 +11301,7 @@ fn release_carries_known_id(
         ("tvdb_id", attributes.tvdb_id.as_deref()),
         ("tmdb_id", attributes.tmdb_id.as_deref()),
         ("imdb_id", attributes.imdb_id.as_deref()),
+        ("anidb_id", attributes.anidb_id.as_deref()),
     ]
     .into_iter()
     .any(|(key, returned)| {
@@ -16314,6 +16370,43 @@ mod tests {
                 && strategy.ids == ids
                 && strategy.absolute_episode == Some(21)
         }));
+    }
+
+    #[test]
+    fn an_anidb_id_listed_in_caps_is_used_only_for_a_title_without_another_id() {
+        let resolve = |tv_params: &[&str], ids: &[(&str, &str)]| {
+            let mut config = mock_indexer_config();
+            config.provider_type = "newznab".into();
+            config.caps_snapshot_json = Some(
+                serde_json::to_string(&prowlarr_caps_snapshot(&["q"], tv_params))
+                    .expect("serialize direct caps snapshot"),
+            );
+            let mut static_caps = anime_caps();
+            static_caps.supported_ids.clear();
+            let ids = ids
+                .iter()
+                .map(|(id_type, id)| (id_type.to_string(), id.to_string()))
+                .collect::<HashMap<_, _>>();
+            let resolved = MultiIndexerSearchClient::resolve_search_capabilities(
+                &config,
+                &static_caps,
+                "anime",
+                "anime",
+            )
+            .with_anidb_id_from_caps(&config, "anime", &ids);
+            filter_ids_for_types(&ids, resolved.caps.id_types_for_facet("anime"))
+        };
+        let listed = ["q", "tvdbid", "anidbid", "season", "ep"];
+
+        assert_eq!(
+            resolve(&listed, &[("anidb_id", "70001")]),
+            HashMap::from([("anidb_id".to_string(), "70001".to_string())])
+        );
+        assert_eq!(
+            resolve(&listed, &[("anidb_id", "70001"), ("tvdb_id", "900001")]),
+            HashMap::from([("tvdb_id".to_string(), "900001".to_string())])
+        );
+        assert!(resolve(&["q", "tvdbid", "season", "ep"], &[("anidb_id", "70001")]).is_empty());
     }
 
     #[test]

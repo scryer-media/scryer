@@ -1,0 +1,110 @@
+{
+  "anidb:4040": {
+    "resolved": true,
+    "title_id": 404,
+    "kind": "series",
+    "primary_source": "anime",
+    "redirected_from": null,
+    "created": false,
+    "external_ids": [
+      {
+        "source": "smg",
+        "kind": "series",
+        "id": "404",
+        "key": "smg:title:404"
+      },
+      {
+        "source": "anidb",
+        "kind": "anime",
+        "id": "4040",
+        "key": "anidb:anime:4040"
+      },
+      {
+        "source": "mal",
+        "kind": "anime",
+        "id": "5040",
+        "key": "mal:anime:5040"
+      }
+    ],
+    "reason": "external_id"
+  },
+  "mal:5040": {
+    "resolved": true,
+    "title_id": 404,
+    "kind": "series",
+    "primary_source": "anime",
+    "redirected_from": null,
+    "created": false,
+    "external_ids": [
+      {
+        "source": "smg",
+        "kind": "series",
+        "id": "404",
+        "key": "smg:title:404"
+      },
+      {
+        "source": "anidb",
+        "kind": "anime",
+        "id": "4040",
+        "key": "anidb:anime:4040"
+      },
+      {
+        "source": "mal",
+        "kind": "anime",
+        "id": "5040",
+        "key": "mal:anime:5040"
+      }
+    ],
+    "reason": "external_id"
+  },
+  "anidb:4041": {
+    "resolved": false,
+    "title_id": null,
+    "kind": "series",
+    "primary_source": "",
+    "redirected_from": null,
+    "created": false,
+    "external_ids": [],
+    "reason": "anime_pending"
+  },
+  "anidb:4042": {
+    "resolved": false,
+    "title_id": null,
+    "kind": "series",
+    "primary_source": "",
+    "redirected_from": null,
+    "created": false,
+    "external_ids": [],
+    "reason": "anidb_record_unavailable"
+  },
+  "anidb:4043": {
+    "resolved": false,
+    "title_id": null,
+    "kind": "series",
+    "primary_source": "",
+    "redirected_from": null,
+    "created": false,
+    "external_ids": [],
+    "reason": "anidb_unknown"
+  },
+  "mal:5043": {
+    "resolved": false,
+    "title_id": null,
+    "kind": "series",
+    "primary_source": "",
+    "redirected_from": null,
+    "created": false,
+    "external_ids": [],
+    "reason": "mal_unknown"
+  },
+  "not_found": {
+    "resolved": false,
+    "title_id": null,
+    "kind": "series",
+    "primary_source": "",
+    "redirected_from": null,
+    "created": false,
+    "external_ids": [],
+    "reason": "not_found"
+  }
+}

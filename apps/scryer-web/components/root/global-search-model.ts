@@ -437,7 +437,7 @@ export function buildCatalogResultPresentation({
  * row already carries the same identity and the fields the add mutation sends,
  * so a title that is in one library can be offered to another without a second
  * metadata lookup. A row known only by its TMDB id (a TMDB-primary series, for
- * one) still counts. Null when the row has no metadata identity at all, since
+ * one) or, for a series, by an AniDB or MyAnimeList id still counts. Null when the row has no metadata identity at all, since
  * nothing could be added or requested from it.
  */
 export function metadataSearchItemFromCatalogTitle(
@@ -459,7 +459,19 @@ export function metadataSearchItemFromCatalogTitle(
           ?.value.trim() ?? null);
   const parsedSmgId = smgId ? Number(smgId) : Number.NaN;
   const parsedTmdbId = tmdbId ? Number(tmdbId) : Number.NaN;
-  if (!smgId && !tvdbId && !Number.isFinite(parsedTmdbId)) {
+  const hasAnimeId =
+    title.facet !== "MOVIE" &&
+    (title.externalIds ?? []).some(
+      (externalId) =>
+        ["anidb", "mal"].includes(externalId.source.trim().toLowerCase()) &&
+        // The kinds an external id can carry, not facets offered to the user.
+        // eslint-disable-next-line no-restricted-syntax
+        ["", "series", "anime"].includes(
+          externalId.kind?.trim().toLowerCase() ?? "",
+        ) &&
+        Number(externalId.value) > 0,
+    );
+  if (!smgId && !tvdbId && !Number.isFinite(parsedTmdbId) && !hasAnimeId) {
     return null;
   }
   return {

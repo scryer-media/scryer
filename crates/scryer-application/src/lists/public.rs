@@ -25,7 +25,7 @@ use super::catalog::{
     ClassifiedSource, ListProviderManifest, RecognizedListUrl, classify_public_source,
     member_only_providers, merge_provider_catalog, recognize_url,
 };
-use super::evaluate::{ItemDecision, evaluate};
+use super::evaluate::{ItemDecision, evaluate_for, rows_shown_with};
 use super::fetch::{FetchedList, fetch_list};
 use super::gateway::{
     GatewayListChartSource, GatewayListItemResolver, LIST_CHART_LANGUAGE, ListChartCatalogEntry,
@@ -806,9 +806,14 @@ impl AppUseCase {
         let title_libraries = titles
             .into_iter()
             .map(|title| (title.id, title.library_id))
-            .collect();
+            .collect::<HashMap<_, _>>();
         let viewable = self.viewable_library_ids(actor).await?;
         let rows = visible_memberships(&subscription, rows, &title_libraries, &viewable);
+        let rows = rows_shown_with(self.adult_titles_for(actor).await?, rows, |title_id| {
+            title_libraries
+                .get(title_id)
+                .is_some_and(|library_id| viewable.contains(library_id))
+        });
         let mut page = membership_page(rows, limit, offset);
         name_by_library_title(&mut page.items, &title_names);
         Ok(page)
@@ -839,9 +844,12 @@ impl AppUseCase {
             .collect())
     }
 
-    /// Fetch, resolve and evaluate `subscription` without writing anything.
+    /// Fetch, resolve and evaluate `subscription` for `viewer` without writing
+    /// anything. A viewer who is not shown adult titles gets none here, whoever
+    /// owns the list.
     pub(crate) async fn run_preview(
         &self,
+        viewer: &User,
         subscription: &ListSubscription,
         existing: HashMap<String, ListMembership>,
     ) -> AppResult<ListPreview> {
@@ -928,12 +936,15 @@ impl AppUseCase {
         let exclusions = lists.exclusions.list().await?;
         // Weigh a deleted title the list added the way the sync will.
         let deleted = deleted_additions(&AppListActions::new(self), &resolved, &existing).await;
-        let mut evaluated = evaluate(
+        let mut evaluated = evaluate_for(
+            self.adult_titles_for(viewer).await?,
             &subscription,
             resolved,
             &exclusions,
             &without_rows(&existing, &deleted),
-        );
+            &resolver,
+        )
+        .await?;
         enrich_preview_candidates(&mut evaluated, &resolver).await?;
         let mut preview = summarize_preview(&evaluated, &fetched.posters);
         preview.recognized = true;
@@ -959,7 +970,7 @@ impl AppUseCase {
             .into_iter()
             .map(|row| (row.item_key.clone(), row))
             .collect();
-        self.run_preview(&subscription, existing).await
+        self.run_preview(actor, &subscription, existing).await
     }
 
     /// What following a source would do, before following it. An unknown
@@ -989,7 +1000,7 @@ impl AppUseCase {
             draft_subscription(actor, &classified, kinds.clone(), preview_routes(&kinds));
         subscription.filters = draft.preview_filters;
         subscription.max_per_sync = draft.preview_max_per_sync;
-        self.run_preview(&subscription, HashMap::new()).await
+        self.run_preview(actor, &subscription, HashMap::new()).await
     }
 
     pub async fn preview_list_url(&self, actor: &User, url: &str) -> AppResult<ListPreview> {

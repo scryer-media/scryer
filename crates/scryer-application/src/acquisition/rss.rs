@@ -17,7 +17,8 @@ use crate::acquisition_release_search::{
     series_movie_search_title,
 };
 use crate::acquisition_search_queries::{
-    imdb_id_from_title, tmdb_id_from_external_ids, tvdb_id_from_external_ids,
+    anidb_id_from_external_ids, imdb_id_from_title, tmdb_id_from_external_ids,
+    tvdb_id_from_external_ids,
 };
 use crate::delay_profile::DelayProfile;
 use crate::domain_events::{new_title_domain_event, title_context_snapshot};
@@ -679,6 +680,7 @@ struct TitleMatchInfo {
     tvdb_id: Option<String>,
     tmdb_id: Option<String>,
     imdb_id: Option<String>,
+    anidb_id: Option<String>,
 }
 
 #[derive(Clone)]
@@ -814,6 +816,7 @@ impl TitleContextCandidate {
                 tvdb_id: tvdb_id_from_external_ids(&title.external_ids),
                 tmdb_id: tmdb_id_from_external_ids(&title.external_ids),
                 imdb_id: imdb_id_from_title(title),
+                anidb_id: anidb_id_from_external_ids(&title.external_ids),
             },
             evidence,
             first_pass_evidence,
@@ -1495,6 +1498,7 @@ fn decide_release_match(
             candidate.info.tvdb_id.as_deref(),
             candidate.info.tmdb_id.as_deref(),
             candidate.info.imdb_id.as_deref(),
+            candidate.info.anidb_id.as_deref(),
         );
         let Some(mut evidence_match) =
             crate::acquisition_release_search::match_parsed_release_with_target_analysis(
@@ -1666,6 +1670,7 @@ fn decide_release_match(
             candidate.info.tvdb_id.as_deref(),
             candidate.info.tmdb_id.as_deref(),
             candidate.info.imdb_id.as_deref(),
+            candidate.info.anidb_id.as_deref(),
         );
         let refused = evidence_match.requires_external_id && external_id_agreement != Some(true);
         // A refused candidate is no rival.

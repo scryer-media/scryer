@@ -343,6 +343,8 @@ const ro: LocaleDictionary = {
   "error.fallback.failedToSave": "Salvarea a eșuat",
   "error.fallback.failedToUpdateFacetVisibility":
     "Tipurile media afișate nu au putut fi actualizate.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Afișarea titlurilor pentru adulți nu a putut fi actualizată.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Preferința Sponsor nu a putut fi actualizată.",
   "error.fallback.importFailed": "Importul a eșuat",
@@ -751,6 +753,16 @@ const ro: LocaleDictionary = {
     "Punerea în coadă a fișierelor suplimentare acceptă doar domenii de titlu și de episod unic.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Punerea în coadă a fișierelor suplimentare pentru titluri acceptă doar titluri de film.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB nu cunoaște acest id AniDB.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB nu are o înregistrare utilizabilă pentru acest serial.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Serviciul de metadate nu adaugă momentan seriale pe baza id-urilor AniDB sau MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Nu s-a găsit niciun serial pentru acest id MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Metadatele acestui anime sunt încă în curs de colectare. Încearcă din nou mai târziu.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Căutarea celei mai bune lansări nu este acceptată pentru domenii de colecție.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -4252,6 +4264,8 @@ const ro: LocaleDictionary = {
     "Cel puțin un tip media trebuie să rămână vizibil.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Cel puțin un tip media trebuie să rămână pornit.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Conținutul pentru adulți nu este permis pe această instanță.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Acest tip media este oprit pentru această instanță.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -6845,6 +6859,9 @@ const ro: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Funcții",
   "settings.hiddenSubsystemsHelp":
     "Dezactivează o funcție pe care nu o folosește nimeni aici pentru a o elimina din meniuri și din căutare pentru toți. Se schimbă doar ce este afișat: tot ce este deja configurat continuă să ruleze și nimic nu se șterge.",
+  "settings.adultContentAllowedLabel": "Permite conținutul pentru adulți",
+  "settings.adultContentAllowedHelp":
+    "Permite fiecărei persoane să aleagă dacă vede titluri pentru adulți în descoperire și în căutare. Nu sunt afișate nimănui până când nu activează opțiunea și în propriul profil. Titlurile pe care le aveți deja nu sunt afectate.",
   "settings.disabledFacetsLabel": "Tipuri media",
   "settings.disabledFacetsHelp":
     "Opriți un tip media pentru toată lumea. Dispare din navigare, descoperire, căutare și selectoare, iar căutările, scanările și reîmprospătările lui se opresc. Titlurile pe care le aveți deja rămân accesibile.",
@@ -7618,6 +7635,18 @@ const ro: LocaleDictionary = {
     "Titlul deține deja alt folder",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Căutarea în metadate nu a putut rezolva id-ul extern al acestui folder; următoarea scanare reîncearcă",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Metadatele acestui anime sunt încă în curs de colectare; următoarea scanare verifică din nou acest folder",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Serviciul de metadate nu a putut căuta acum id-ul acestui folder; următoarea scanare reîncearcă",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB nu are o înregistrare utilizabilă pentru id-ul AniDB al acestui folder",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB nu cunoaște id-ul AniDB al acestui folder",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Nu s-a găsit niciun serial pentru id-ul MyAnimeList al acestui folder",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Serviciul de metadate nu adaugă momentan seriale pe baza id-urilor AniDB sau MyAnimeList",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Proprietatea folderului schimbată de utilizator",
   "pendingImports.folderOwnershipChangedHelp":
@@ -10439,6 +10468,14 @@ const ro: LocaleDictionary = {
     "Un administrator a oprit acest tip media pentru toată lumea.",
   "profile.facetVisibilitySaved":
     "Preferința pentru tipurile media a fost salvată.",
+  "profile.discoveryShowAdult":
+    "Afișează titlurile pentru adulți în descoperire și în căutare",
+  "profile.discoveryShowAdultDescription":
+    "Titlurile pentru adulți nu apar în descoperire, în sugestii și în căutarea de titluri până când nu activați această opțiune. Titlurile pe care le aveți deja nu sunt afectate.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Un administrator nu a permis conținutul pentru adulți pe această instanță.",
+  "profile.discoveryShowAdultSaved":
+    "Preferința pentru titlurile pentru adulți a fost salvată.",
   "profile.appearanceDescription":
     "Personalizați aspectul Scryer pentru contul dvs.",
   "profile.highlightColor": "Culoare de evidențiere",

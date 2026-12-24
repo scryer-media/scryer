@@ -329,6 +329,8 @@ const en: LocaleDictionary = {
   "error.fallback.failedToSave": "Failed to save",
   "error.fallback.failedToUpdateFacetVisibility":
     "Failed to update which media types are shown.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Failed to update whether adult titles are shown.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Failed to update Sponsor preference.",
   "error.fallback.importFailed": "Import failed",
@@ -727,6 +729,16 @@ const en: LocaleDictionary = {
     "Additional-file queueing supports only title and single-episode scopes.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Additional-file title queueing supports only movie titles.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB does not know this AniDB id.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB has no usable record for this series.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "The metadata service is not adding series from AniDB or MyAnimeList ids at the moment.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "No series was found for this MyAnimeList id.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "The metadata for this anime is still being collected. Try again later.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Best-release search is not supported for collection scopes.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -4154,6 +4166,8 @@ const en: LocaleDictionary = {
     "At least one media type must stay visible.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "At least one media type must stay on.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Adult content is not allowed on this instance.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "This media type is turned off for this instance.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -6620,6 +6634,9 @@ const en: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Features",
   "settings.hiddenSubsystemsHelp":
     "Turn off a feature nobody here uses to remove it from the menus and search for everyone. This only changes what is shown: anything already set up keeps running, and nothing is deleted.",
+  "settings.adultContentAllowedLabel": "Allow adult content",
+  "settings.adultContentAllowedHelp":
+    "Lets each person choose to see adult titles in Discovery and search. Nobody is shown them until they also turn it on in their own profile. Titles you already have are not affected.",
   "settings.disabledFacetsLabel": "Media types",
   "settings.disabledFacetsHelp":
     "Turn a media type off for everyone. It leaves navigation, discovery, search and pickers, and its searches, scans and refreshes stop. Titles you already have stay reachable.",
@@ -7343,6 +7360,18 @@ const en: LocaleDictionary = {
     "Title already owns another folder",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Metadata lookup could not resolve this folder's external id; the next scan retries it",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "The metadata for this anime is still being collected; the next scan checks this folder again",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "The metadata service could not look up this folder's id just now; the next scan retries it",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB has no usable record for this folder's AniDB id",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB does not know this folder's AniDB id",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "No series was found for this folder's MyAnimeList id",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "The metadata service is not adding series from AniDB or MyAnimeList ids at the moment",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Folder ownership changed by user",
   "pendingImports.folderOwnershipChangedHelp":
@@ -10043,6 +10072,12 @@ const en: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "An administrator turned this media type off for everyone.",
   "profile.facetVisibilitySaved": "Media type preference saved.",
+  "profile.discoveryShowAdult": "Show adult titles in Discovery and search",
+  "profile.discoveryShowAdultDescription":
+    "Adult titles are left out of Discovery, suggestions and title search until you turn this on. Titles you already have are not affected.",
+  "profile.discoveryShowAdultNotAllowed":
+    "An administrator has not allowed adult content on this instance.",
+  "profile.discoveryShowAdultSaved": "Adult title preference saved.",
   "profile.appearanceDescription":
     "Personalize how Scryer looks for your account.",
   "profile.highlightColor": "Highlight color",

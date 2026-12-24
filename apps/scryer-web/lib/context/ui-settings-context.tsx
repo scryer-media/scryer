@@ -43,6 +43,7 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   discoveryGridHideOwned: true,
   discoveryGridHideRequested: false,
   discoveryHideWatched: true,
+  discoveryShowAdult: false,
   density: "COMFORTABLE",
   sidebarMode: "EXPANDED",
   defaultLandingView: "MOVIES",

@@ -748,6 +748,7 @@ pub(super) async fn background_refresh_series(
         mut existing_titles_by_tvdb_id,
         mut existing_titles_by_imdb_id,
         mut existing_titles_by_tmdb_id,
+        mut existing_titles_by_provider_id,
     ) = build_series_title_indexes(&existing_titles);
     let mut existing_titles_by_folder_path = build_series_title_folder_path_index(&existing_titles);
 
@@ -823,6 +824,7 @@ pub(super) async fn background_refresh_series(
                     &mut existing_titles_by_tvdb_id,
                     &mut existing_titles_by_imdb_id,
                     &mut existing_titles_by_tmdb_id,
+                    &mut existing_titles_by_provider_id,
                     &mut existing_titles_by_folder_path,
                     &mut summary,
                 ),
@@ -882,6 +884,7 @@ pub(super) async fn background_refresh_series(
                         &mut existing_titles_by_tvdb_id,
                         &mut existing_titles_by_imdb_id,
                         &mut existing_titles_by_tmdb_id,
+                        &mut existing_titles_by_provider_id,
                         &mut existing_titles_by_folder_path,
                         &mut summary,
                     ),

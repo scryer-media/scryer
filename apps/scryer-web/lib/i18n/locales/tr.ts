@@ -329,6 +329,8 @@ const tr: LocaleDictionary = {
   "error.fallback.failedToSave": "Kaydedilemedi",
   "error.fallback.failedToUpdateFacetVisibility":
     "Gösterilen medya türleri güncellenemedi.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Yetişkin yapımlarının gösterilme ayarı güncellenemedi.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Destekçi tercihi güncellenemedi.",
   "error.fallback.importFailed": "İçe aktarma başarısız oldu",
@@ -730,6 +732,16 @@ const tr: LocaleDictionary = {
     "Ek dosya kuyruğa alma yalnızca yapım ve tek bölüm kapsamlarını destekler.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Ek dosya yapım kuyruğa alma yalnızca film yapımlarını destekler.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB bu AniDB kimliğini tanımıyor.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB'de bu dizi için kullanılabilir bir kayıt yok.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Üst veri hizmeti şu anda AniDB veya MyAnimeList kimliklerinden dizi eklemiyor.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Bu MyAnimeList kimliği için dizi bulunamadı.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Bu animenin üst verileri hâlâ toplanıyor. Daha sonra yeniden deneyin.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "En iyi sürüm araması koleksiyon kapsamları için desteklenmiyor.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -4127,6 +4139,8 @@ const tr: LocaleDictionary = {
     "En az bir medya türü görünür kalmalıdır.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "En az bir medya türü açık kalmalıdır.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Bu kurulumda yetişkin içeriğine izin verilmiyor.",
   "error.reason.SETTINGS_FACET_DISABLED": "Bu medya türü bu kurulumda kapalı.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
     "Bir tablonun sütun ayarları aynı sütunu birden fazla kez listeliyor.",
@@ -6606,6 +6620,9 @@ const tr: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Özellikler",
   "settings.hiddenSubsystemsHelp":
     "Burada kimsenin kullanmadığı bir özelliği kapatarak herkes için menülerden ve aramadan kaldırın. Bu yalnızca gösterileni değiştirir: zaten ayarlanmış olan her şey çalışmaya devam eder ve hiçbir şey silinmez.",
+  "settings.adultContentAllowedLabel": "Yetişkin içeriğine izin ver",
+  "settings.adultContentAllowedHelp":
+    "Herkesin keşifte ve aramada yetişkin yapımlarını görmeyi seçmesine olanak tanır. Kişi kendi profilinde de açana kadar bunlar kimseye gösterilmez. Zaten sahip olduğunuz yapımlar etkilenmez.",
   "settings.disabledFacetsLabel": "Medya türleri",
   "settings.disabledFacetsHelp":
     "Bir medya türünü herkes için kapatın. Gezinmeden, keşiften, aramadan ve seçicilerden kalkar; aramaları, taramaları ve yenilemeleri durur. Zaten sahip olduğunuz yapımlara yine ulaşılabilir.",
@@ -7348,6 +7365,18 @@ const tr: LocaleDictionary = {
     "Yapım zaten başka bir klasörün sahibi",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Üst veri araması bu klasörün dış kimliğini çözemedi; sonraki tarama yeniden dener",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Bu animenin üst verileri hâlâ toplanıyor; sonraki tarama bu klasörü yeniden denetler",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Üst veri hizmeti şu anda bu klasörün kimliğini arayamadı; sonraki tarama yeniden dener",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB'de bu klasörün AniDB kimliği için kullanılabilir bir kayıt yok",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB bu klasörün AniDB kimliğini tanımıyor",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Bu klasörün MyAnimeList kimliği için dizi bulunamadı",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Üst veri hizmeti şu anda AniDB veya MyAnimeList kimliklerinden dizi eklemiyor",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Klasör sahipliği kullanıcı tarafından değiştirildi",
   "pendingImports.folderOwnershipChangedHelp":
@@ -10077,6 +10106,13 @@ const tr: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Bir yönetici bu medya türünü herkes için kapattı.",
   "profile.facetVisibilitySaved": "Medya türü tercihi kaydedildi.",
+  "profile.discoveryShowAdult":
+    "Keşifte ve aramada yetişkin yapımlarını göster",
+  "profile.discoveryShowAdultDescription":
+    "Bunu açana kadar yetişkin yapımları keşifte, önerilerde ve yapım aramasında yer almaz. Zaten sahip olduğunuz yapımlar etkilenmez.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Bir yönetici bu kurulumda yetişkin içeriğine izin vermedi.",
+  "profile.discoveryShowAdultSaved": "Yetişkin yapımı tercihi kaydedildi.",
   "profile.appearanceDescription":
     "Scryer'ın hesabınızda nasıl görüneceğini kişiselleştirin.",
   "profile.highlightColor": "Vurgu rengi",

@@ -1734,6 +1734,7 @@ pub(crate) fn candidate_title_match(
         identity.tvdb_id.as_deref(),
         identity.tmdb_id.as_deref(),
         identity.imdb_id.as_deref(),
+        identity.anidb_id.as_deref(),
     );
     match_parsed_release_with_asserted_ids(parsed, evidence, asserted_ids).map(|evidence_match| {
         if let Some(spelling) = &evidence_match.spelling {
@@ -1820,8 +1821,9 @@ pub(crate) fn external_id_agreement(
     tvdb_id: Option<&str>,
     tmdb_id: Option<&str>,
     imdb_id: Option<&str>,
+    anidb_id: Option<&str>,
 ) -> Option<bool> {
-    external_id_comparison(response, tvdb_id, tmdb_id, imdb_id).agreement()
+    external_id_comparison(response, tvdb_id, tmdb_id, imdb_id, anidb_id).agreement()
 }
 
 /// Relaxed spelling proof requires all comparable id assertions to agree.
@@ -1830,8 +1832,9 @@ pub(crate) fn strict_external_id_agreement(
     tvdb_id: Option<&str>,
     tmdb_id: Option<&str>,
     imdb_id: Option<&str>,
+    anidb_id: Option<&str>,
 ) -> Option<bool> {
-    let comparison = external_id_comparison(response, tvdb_id, tmdb_id, imdb_id);
+    let comparison = external_id_comparison(response, tvdb_id, tmdb_id, imdb_id, anidb_id);
     if comparison.conflicts.is_empty() {
         comparison.agreement()
     } else {
@@ -1862,8 +1865,13 @@ fn external_id_comparison(
     tvdb_id: Option<&str>,
     tmdb_id: Option<&str>,
     imdb_id: Option<&str>,
+    anidb_id: Option<&str>,
 ) -> ExternalIdComparison {
     let mut comparison = ExternalIdComparison::default();
+    // AniDB numbers each cour of a series on its own, so for a title that also
+    // has a TVDB, TMDB or IMDb id a different AniDB id is another cour of the
+    // same title. It names the title only when it is the id the title has.
+    let anidb_id = anidb_id.filter(|_| tvdb_id.or(tmdb_id).or(imdb_id).is_none());
     for (kind, values) in [
         (
             "tvdb",
@@ -1876,6 +1884,10 @@ fn external_id_comparison(
         (
             "imdb",
             imdb_external_id_values(response.imdb_id.as_deref(), imdb_id),
+        ),
+        (
+            "anidb",
+            numeric_external_id_values(response.anidb_id.as_deref(), anidb_id),
         ),
     ] {
         let Some((actual, expected)) = values else {
@@ -2408,6 +2420,7 @@ fn candidate_external_id_comparison(
         subject.tvdb_id.as_deref(),
         subject.tmdb_id.as_deref(),
         subject.imdb_id.as_deref(),
+        subject.anidb_id.as_deref(),
     )
 }
 
@@ -3135,6 +3148,7 @@ fn movie_year_contradicts_subject(
         identity.tvdb_id.as_deref(),
         identity.tmdb_id.as_deref(),
         identity.imdb_id.as_deref(),
+        identity.anidb_id.as_deref(),
     );
     match_parsed_release_with_asserted_ids(&yearless, evidence, asserted_ids).is_some()
 }
@@ -8457,22 +8471,22 @@ mod tests {
         };
 
         assert_eq!(
-            external_id_agreement(&response, Some("393199"), None, None),
+            external_id_agreement(&response, Some("393199"), None, None, None),
             Some(true),
             "a trimmed numeric id agrees with the subject's own"
         );
         assert_eq!(
-            external_id_agreement(&response, None, None, Some("tt14688458")),
+            external_id_agreement(&response, None, None, Some("tt14688458"), None),
             Some(true),
             "imdb ids agree once both sides are normalized"
         );
         assert_eq!(
-            external_id_agreement(&response, Some("81189"), None, None),
+            external_id_agreement(&response, Some("81189"), None, None, None),
             Some(false),
             "a comparable id that disagrees is a disagreement"
         );
         assert_eq!(
-            external_id_agreement(&response, None, Some("140342"), None),
+            external_id_agreement(&response, None, Some("140342"), None, None),
             None,
             "the indexer asserted no tmdb id, so there is nothing to compare"
         );
@@ -8481,10 +8495,34 @@ mod tests {
                 &IndexerResponseAttributes::default(),
                 Some("393199"),
                 None,
+                None,
                 None
             ),
             None,
             "a response with no ids is not evidence either way"
+        );
+    }
+
+    #[test]
+    fn an_anidb_id_identifies_only_a_title_without_another_id() {
+        let response = IndexerResponseAttributes {
+            anidb_id: Some("70001".to_string()),
+            ..Default::default()
+        };
+
+        assert_eq!(
+            external_id_agreement(&response, None, None, None, Some("70001")),
+            Some(true),
+        );
+        assert_eq!(
+            strict_external_id_agreement(&response, None, None, None, Some("70002")),
+            Some(false),
+            "the title's only id disagrees"
+        );
+        assert_eq!(
+            strict_external_id_agreement(&response, Some("900020"), None, None, Some("70002")),
+            None,
+            "another cour of a TVDB title is not a conflict"
         );
     }
 

@@ -26,7 +26,9 @@ pub const PENDING_IMPORT_IGNORE_BATCH_MAX: usize = 1000;
 /// id. Each is the first id of that source among `external_ids` whose kind
 /// fits the facet. Every one is tried because any may be the one the library
 /// stored: a series SMG knows only from TMDB has no TVDB id, and a title
-/// added before SMG ids were stored has no SMG id. The resolver and the
+/// added before SMG ids were stored has no SMG id. A series with neither a TVDB
+/// nor a TMDB id is matched by its AniDB and MyAnimeList ids instead; one that
+/// has either can share those with another title. The resolver and the
 /// search annotation both use this, so a candidate shown as already in the
 /// library is exactly one the resolver finds there.
 fn pending_import_target_identities(
@@ -35,7 +37,17 @@ fn pending_import_target_identities(
 ) -> Vec<(&'static str, String)> {
     let sources: &[&'static str] = match crate::facet_definition(facet).metadata_entity {
         crate::MetadataEntity::Movie => &["smg", "tvdb", "tmdb", "imdb"],
-        crate::MetadataEntity::Series => &["smg", "tvdb", "tmdb"],
+        crate::MetadataEntity::Series
+            if external_ids.iter().any(|external_id| {
+                matches!(
+                    crate::ExternalIdProvider::parse(&external_id.source),
+                    Some(crate::ExternalIdProvider::Tvdb | crate::ExternalIdProvider::Tmdb)
+                )
+            }) =>
+        {
+            &["smg", "tvdb", "tmdb"]
+        }
+        crate::MetadataEntity::Series => &["smg", "anidb", "mal"],
     };
     sources
         .iter()
@@ -88,10 +100,26 @@ fn search_result_external_ids(result: &RichMetadataSearchItem) -> Vec<ExternalId
     external_ids
 }
 
+/// One stored attempt as a user with `adult_titles` may see it. A scan matches
+/// adult titles whoever set it going, so what it found is filtered here.
 fn build_pending_import_search_attempt(
     attempt: &LibraryScanUnmatchedSearchAttempt,
+    adult_titles: AdultTitles,
 ) -> PendingImportSearchAttempt {
-    let top_results = attempt.top_results.clone();
+    let top_results = attempt
+        .top_results
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| adult_titles.shows(attempt.adult_results.top_results.contains(index)))
+        .map(|(_, name)| name.clone())
+        .collect::<Vec<_>>();
+    let result_count = if adult_titles.included() {
+        attempt.result_count
+    } else {
+        attempt
+            .result_count
+            .saturating_sub(attempt.adult_results.count)
+    };
     let top_results_summary = if top_results.is_empty() {
         "no results".to_string()
     } else {
@@ -100,12 +128,12 @@ fn build_pending_import_search_attempt(
 
     PendingImportSearchAttempt {
         query: attempt.query.clone(),
-        result_count: attempt.result_count,
+        result_count,
         top_results,
         summary: format!(
             "{} result{}: {}",
-            attempt.result_count,
-            if attempt.result_count == 1 { "" } else { "s" },
+            result_count,
+            if result_count == 1 { "" } else { "s" },
             top_results_summary
         ),
     }
@@ -136,12 +164,15 @@ fn pending_import_folder_path(item: &LibraryScanUnmatchedItem) -> Option<String>
     }
 }
 
-fn pending_import_item_from_unmatched(item: LibraryScanUnmatchedItem) -> PendingImportItem {
+fn pending_import_item_from_unmatched(
+    item: LibraryScanUnmatchedItem,
+    adult_titles: AdultTitles,
+) -> PendingImportItem {
     let folder_path = pending_import_folder_path(&item);
     let search_attempts = item
         .search_attempts
         .iter()
-        .map(build_pending_import_search_attempt)
+        .map(|attempt| build_pending_import_search_attempt(attempt, adult_titles))
         .collect();
 
     PendingImportItem {
@@ -577,6 +608,7 @@ impl AppUseCase {
             .cloned()
             .collect::<Vec<_>>();
         library_ids.sort();
+        let adult_titles = self.adult_titles_for(actor).await?;
         if let Some((total, page)) = self
             .services
             .library
@@ -593,7 +625,7 @@ impl AppUseCase {
         {
             let mut items = page
                 .into_iter()
-                .map(pending_import_item_from_unmatched)
+                .map(|item| pending_import_item_from_unmatched(item, adult_titles))
                 .collect::<Vec<_>>();
             self.hydrate_pending_import_known_titles(&mut items).await?;
             return Ok(PendingImportConnection { total, items });
@@ -617,7 +649,7 @@ impl AppUseCase {
             .into_iter()
             .skip(offset as usize)
             .take(limit as usize)
-            .map(pending_import_item_from_unmatched)
+            .map(|item| pending_import_item_from_unmatched(item, adult_titles))
             .collect::<Vec<_>>();
         self.hydrate_pending_import_known_titles(&mut items).await?;
         // Keep list requests independent of media storage: unknown scan-time
@@ -1264,11 +1296,21 @@ impl AppUseCase {
         // The title surface finds every title, including a series SMG knows
         // only from TMDB, which has no TVDB id. The search type is the one the
         // library scan uses, so a folder can be matched by hand to anything the
-        // scan could have matched it to.
+        // scan could have matched it to. Adult titles, which a scan does match,
+        // are found here only by a user who shows them.
         let search_type = metadata_search_type(&item.facet);
-        let results = gateway
-            .search_titles(query, search_type, search_limit, language, year)
+        let adult_titles = self.adult_titles_for(actor).await?;
+        let mut results = gateway
+            .search_titles(
+                query,
+                search_type,
+                search_limit,
+                language,
+                year,
+                adult_titles,
+            )
             .await?;
+        results.retain(|result| adult_titles.shows(result.is_adult));
 
         // Candidates the library already owns are annotated, not dropped: when
         // the only real candidate is already there, hiding it made the dialog
@@ -1824,4 +1866,36 @@ async fn refuse_library_root_as_title_folder(
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod anime_identity_tests {
+    use super::*;
+
+    #[test]
+    fn a_series_without_tvdb_or_tmdb_ids_is_identified_by_its_anime_ids() {
+        let anime_ids = vec![
+            ExternalId::new("smg", "990100"),
+            ExternalId::new("anidb", "70001"),
+            ExternalId::new("mal", "80001"),
+        ];
+        assert_eq!(
+            pending_import_target_identities(&MediaFacet::Anime, &anime_ids),
+            [
+                ("smg", "990100".to_string()),
+                ("anidb", "70001".to_string()),
+                ("mal", "80001".to_string()),
+            ]
+        );
+
+        let mut tvdb_ids = anime_ids;
+        tvdb_ids.push(ExternalId::new("tvdb", "900001"));
+        assert_eq!(
+            pending_import_target_identities(&MediaFacet::Anime, &tvdb_ids),
+            [
+                ("smg", "990100".to_string()),
+                ("tvdb", "900001".to_string()),
+            ]
+        );
+    }
 }

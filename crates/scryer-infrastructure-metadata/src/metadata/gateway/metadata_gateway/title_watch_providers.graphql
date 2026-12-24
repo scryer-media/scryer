@@ -1,5 +1,5 @@
 query TitleWatchProviders($ids: [Int!]!, $language: String!, $watchRegion: String!) {
-  titles(ids: $ids, language: $language, clientCapabilities: [TMDB_PRIMARY_SERIES], watchRegion: $watchRegion) {
+  titles(ids: $ids, language: $language, clientCapabilities: [TMDB_PRIMARY_SERIES, ANIME_PRIMARY_SERIES], watchRegion: $watchRegion) {
     movies {
       id
       watch_providers {

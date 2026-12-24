@@ -8,11 +8,11 @@ use crate::library_scan_metadata::{
     METADATA_TYPE_MOVIE, METADATA_TYPE_SERIES, MetadataSearchResults,
     PreparedMovieLibraryScanCandidate, PreparedSeriesLibraryScanCandidate,
     build_library_scan_unmatched_search_attempts, library_scan_unmatched_reason_code,
-    movie_candidate_year_hint_variants,
+    movie_candidate_year_hint_variants, series_id_lookup_reason,
 };
 use crate::{
     AppResult, AppUseCase, LibraryScanUnmatchedItem, LibraryScanUnmatchedSearchAttempt,
-    PendingImportStatus,
+    PendingImportStatus, TitleResolutionReason,
 };
 
 pub(crate) const LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE: &str =
@@ -36,6 +36,96 @@ pub(crate) const LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER: &str =
 /// person chooses the numbering they follow.
 pub(crate) const LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED: &str =
     "library_layout_choice_required";
+
+/// Why the metadata gateway has no title for a folder's AniDB or MyAnimeList id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum AnimeIdLookupReason {
+    /// The gateway is collecting the series' record.
+    Pending,
+    /// The gateway could not answer for the id this time.
+    GatewayUnavailable,
+    /// AniDB has the id but no usable record behind it.
+    AnidbRecordUnavailable,
+    /// AniDB has no such id.
+    AnidbIdUnknown,
+    /// No series is known by the MyAnimeList id.
+    MalIdUnknown,
+    /// The gateway does not create series from anime ids at the moment.
+    AnimeCreateDisabled,
+}
+
+impl AnimeIdLookupReason {
+    #[cfg(test)]
+    pub(crate) const ALL: [Self; 6] = [
+        Self::Pending,
+        Self::GatewayUnavailable,
+        Self::AnidbRecordUnavailable,
+        Self::AnidbIdUnknown,
+        Self::MalIdUnknown,
+        Self::AnimeCreateDisabled,
+    ];
+
+    /// The reason behind the gateway's answer for an anime id. `None` for an
+    /// answer that says nothing about anime ids: the folder then keeps the
+    /// general unresolved-id reason.
+    pub(crate) const fn from_resolution(reason: TitleResolutionReason) -> Option<Self> {
+        match reason {
+            TitleResolutionReason::AnimePending => Some(Self::Pending),
+            // The limit is on how many series one request may start.
+            TitleResolutionReason::TemporarilyUnavailable | TitleResolutionReason::CreateLimit => {
+                Some(Self::GatewayUnavailable)
+            }
+            TitleResolutionReason::AniDbRecordUnavailable => Some(Self::AnidbRecordUnavailable),
+            TitleResolutionReason::AniDbUnknown => Some(Self::AnidbIdUnknown),
+            TitleResolutionReason::MalUnknown => Some(Self::MalIdUnknown),
+            TitleResolutionReason::AnimeCreateDisabled => Some(Self::AnimeCreateDisabled),
+            TitleResolutionReason::Id
+            | TitleResolutionReason::ExternalId
+            | TitleResolutionReason::Created
+            | TitleResolutionReason::NotFound
+            | TitleResolutionReason::KindMismatch
+            | TitleResolutionReason::CreateDisabled
+            | TitleResolutionReason::TmdbNotFound
+            | TitleResolutionReason::Unknown => None,
+        }
+    }
+
+    /// The code the unmatched item stores and clients translate.
+    pub(crate) const fn as_code(self) -> &'static str {
+        match self {
+            Self::Pending => "LIBRARY_SCAN_ANIME_PENDING",
+            Self::GatewayUnavailable => "LIBRARY_SCAN_GATEWAY_UNAVAILABLE",
+            Self::AnidbRecordUnavailable => "LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE",
+            Self::AnidbIdUnknown => "LIBRARY_SCAN_ANIDB_ID_UNKNOWN",
+            Self::MalIdUnknown => "LIBRARY_SCAN_MAL_ID_UNKNOWN",
+            Self::AnimeCreateDisabled => "LIBRARY_SCAN_ANIME_CREATE_DISABLED",
+        }
+    }
+
+    pub(crate) fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "LIBRARY_SCAN_ANIME_PENDING" => Some(Self::Pending),
+            "LIBRARY_SCAN_GATEWAY_UNAVAILABLE" => Some(Self::GatewayUnavailable),
+            "LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE" => Some(Self::AnidbRecordUnavailable),
+            "LIBRARY_SCAN_ANIDB_ID_UNKNOWN" => Some(Self::AnidbIdUnknown),
+            "LIBRARY_SCAN_MAL_ID_UNKNOWN" => Some(Self::MalIdUnknown),
+            "LIBRARY_SCAN_ANIME_CREATE_DISABLED" => Some(Self::AnimeCreateDisabled),
+            _ => None,
+        }
+    }
+
+    /// Whether the folder waits for an answer that is still to come, rather
+    /// than having failed to match.
+    pub(crate) const fn is_held(self) -> bool {
+        match self {
+            Self::Pending | Self::GatewayUnavailable => true,
+            Self::AnidbRecordUnavailable
+            | Self::AnidbIdUnknown
+            | Self::MalIdUnknown
+            | Self::AnimeCreateDisabled => false,
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 struct MovieUnmatchedScanRecord {
@@ -222,7 +312,15 @@ pub(crate) fn build_series_unmatched_scan_item(
         batch_search_results,
     );
     let reason_code = reason_override.unwrap_or_else(|| {
-        library_scan_unmatched_reason_code(candidate.identity_hint.as_ref(), &search_attempts)
+        series_id_lookup_reason(candidate, batch_search_results).map_or_else(
+            || {
+                library_scan_unmatched_reason_code(
+                    candidate.identity_hint.as_ref(),
+                    &search_attempts,
+                )
+            },
+            AnimeIdLookupReason::as_code,
+        )
     });
 
     build_library_scan_unmatched_item(
@@ -738,4 +836,26 @@ pub(crate) async fn reconcile_title_scan_unmatched_items(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn anime_id_reason_codes_are_distinct_and_read_back() {
+        let codes = AnimeIdLookupReason::ALL.map(AnimeIdLookupReason::as_code);
+        assert_eq!(
+            codes.iter().collect::<HashSet<_>>().len(),
+            AnimeIdLookupReason::ALL.len()
+        );
+        for reason in AnimeIdLookupReason::ALL {
+            assert!(reason.as_code().starts_with("LIBRARY_SCAN_"));
+            assert_eq!(
+                AnimeIdLookupReason::from_code(reason.as_code()),
+                Some(reason)
+            );
+        }
+        assert_eq!(AnimeIdLookupReason::from_code("LIBRARY_SCAN_FIXTURE"), None);
+    }
 }

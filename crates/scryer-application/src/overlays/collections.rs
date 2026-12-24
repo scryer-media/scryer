@@ -1721,6 +1721,7 @@ mod tests {
             year: None,
             external_ids: Vec::new(),
             smg_title_id: None,
+            is_adult: None,
             title_id: title.map(str::to_string),
             request_id: None,
             kind: scryer_domain::MediaFacet::Movie,

@@ -73,6 +73,10 @@ import {
   hiddenFacetsToUiSettings,
 } from "@/lib/facets/visibility";
 import { useInstanceDisabledFacets } from "@/lib/facets/use-facets";
+import {
+  useInstanceFeatures,
+  useInstanceFeaturesLoaded,
+} from "@/lib/context/instance-features-context";
 import type { UiSettingsFacet } from "@/lib/types/settings";
 import {
   PANEL_CLASS,
@@ -95,6 +99,11 @@ type Props = {
   hiddenFacets: UiSettingsFacet[];
   savingHiddenFacets: boolean;
   onHiddenFacetsChange: (value: UiSettingsFacet[]) => void;
+  discoveryShowAdult: boolean;
+  /** True until the saved settings are known. */
+  discoveryShowAdultDisabled: boolean;
+  savingDiscoveryShowAdult: boolean;
+  onDiscoveryShowAdultChange: (value: boolean) => void;
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
@@ -272,6 +281,10 @@ export function SettingsProfileSection({
   hiddenFacets,
   savingHiddenFacets,
   onHiddenFacetsChange,
+  discoveryShowAdult,
+  discoveryShowAdultDisabled,
+  savingDiscoveryShowAdult,
+  onDiscoveryShowAdultChange,
   currentPassword,
   newPassword,
   confirmPassword,
@@ -339,6 +352,10 @@ export function SettingsProfileSection({
   onStartOidcLink,
 }: Props) {
   const t = useTranslate();
+  // While an administrator does not allow adult content the choice shows as off
+  // and cannot be turned on. What the user saved is kept.
+  const { adultContentAllowed } = useInstanceFeatures();
+  const instanceFeaturesLoaded = useInstanceFeaturesLoaded();
   const dateTimeFormat = useUiDateTimeFormat();
   const { resolvedTheme, theme } = useTheme();
   const [pendingTotpAction, setPendingTotpAction] =
@@ -649,6 +666,34 @@ export function SettingsProfileSection({
           saving={savingHiddenFacets}
           onChange={onHiddenFacetsChange}
         />
+        <div className={PROFILE_ROW_CARD_CLASS}>
+          <div className="space-y-1">
+            <div className="font-medium text-[var(--scry-ink2)]">
+              {t("profile.discoveryShowAdult")}
+            </div>
+            <p className={`${PROFILE_MUTED_TEXT_CLASS} max-w-xs`}>
+              {adultContentAllowed || !instanceFeaturesLoaded
+                ? t("profile.discoveryShowAdultDescription")
+                : t("profile.discoveryShowAdultNotAllowed")}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {savingDiscoveryShowAdult ? (
+              <LoadingMark className="h-4 w-4 text-[var(--scry-muted3)]" />
+            ) : null}
+            <SettingsToggleSwitch
+              id="settings-profile-discovery-show-adult"
+              checked={adultContentAllowed && discoveryShowAdult}
+              disabled={
+                !adultContentAllowed ||
+                discoveryShowAdultDisabled ||
+                savingDiscoveryShowAdult
+              }
+              onChange={onDiscoveryShowAdultChange}
+              ariaLabel={t("profile.discoveryShowAdult")}
+            />
+          </div>
+        </div>
       </div>
 
       <SavedFiltersProfileCard />

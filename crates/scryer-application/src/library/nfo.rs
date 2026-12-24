@@ -17,11 +17,15 @@ pub(crate) struct NfoMetadata {
     pub tvdb_id: Option<String>,
     pub imdb_id: Option<String>,
     pub tmdb_id: Option<String>,
+    /// A show's AniDB id. A series with a TVDB or TMDB id can span several, so
+    /// it identifies the show only when the file names no other id.
+    pub anidb_id: Option<String>,
     pub title: Option<String>,
     pub year: Option<i32>,
 }
 
 impl NfoMetadata {
+    /// Whether the file names a TVDB, IMDb or TMDB id.
     pub(crate) fn has_external_ids(&self) -> bool {
         self.tvdb_id.is_some() || self.imdb_id.is_some() || self.tmdb_id.is_some()
     }
@@ -206,6 +210,13 @@ fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) -> NfoRootKind {
                                     {
                                         meta.tmdb_id = Some(text);
                                     }
+                                    "anidb"
+                                        if root_kind == NfoRootKind::TvShow
+                                            && meta.anidb_id.is_none() =>
+                                    {
+                                        meta.anidb_id =
+                                            crate::normalize::normalize_numeric_id(&text);
+                                    }
                                     _ => {}
                                 }
                             }
@@ -228,6 +239,11 @@ fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) -> NfoRootKind {
                                 && looks_like_numeric_id(&text) =>
                         {
                             meta.tmdb_id = Some(text);
+                        }
+                        "anidbid"
+                            if root_kind == NfoRootKind::TvShow && meta.anidb_id.is_none() =>
+                        {
+                            meta.anidb_id = crate::normalize::normalize_numeric_id(&text);
                         }
                         "title" if meta.title.is_none() => {
                             meta.title = Some(text);
@@ -821,6 +837,7 @@ fn write_movie_uniqueids<W: std::io::Write>(w: &mut Writer<W>, title: &Title) {
 fn write_tvshow_uniqueids<W: std::io::Write>(w: &mut Writer<W>, title: &Title) {
     let tvdb_id = title_external_id_value(title, "tvdb");
     let tmdb_id = title_external_id_value(title, "tmdb");
+    let anidb_id = title_series_anidb_id(title);
     let imdb_id = title.imdb_id.as_deref().filter(|imdb| !imdb.is_empty());
 
     if let Some(tvdb_id) = tvdb_id {
@@ -832,10 +849,30 @@ fn write_tvshow_uniqueids<W: std::io::Write>(w: &mut Writer<W>, title: &Title) {
     if let Some(imdb_id) = imdb_id {
         write_uniqueid(w, "imdb", imdb_id, false);
     }
+    if let Some(anidb_id) = anidb_id {
+        write_uniqueid(w, "anidb", anidb_id, tvdb_id.is_none() && tmdb_id.is_none());
+    }
 
     write_optional_non_empty_element(w, "tvdbid", tvdb_id);
     write_optional_non_empty_element(w, "tmdbid", tmdb_id);
     write_optional_non_empty_element(w, "imdb_id", imdb_id);
+    write_optional_non_empty_element(w, "anidbid", anidb_id);
+}
+
+/// The series' first AniDB id. One kinded as a movie names one of its films.
+fn title_series_anidb_id(title: &Title) -> Option<&str> {
+    title
+        .external_ids
+        .iter()
+        .filter(|id| {
+            crate::ExternalIdProvider::parse(&id.source) == Some(crate::ExternalIdProvider::AniDb)
+        })
+        .filter(|id| {
+            id.normalized_kind()
+                .is_none_or(|kind| kind != crate::MetadataEntity::Movie.as_str())
+        })
+        .map(|id| id.value.trim())
+        .find(|value| !value.is_empty())
 }
 
 /// The original-language title, when the catalog actually holds one.
@@ -3047,6 +3084,84 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
         title.external_ids.retain(|id| id.source != "tvdb");
         let xml = render_tvshow_nfo(&title, &NfoContext::default());
         assert!(!xml.contains("<episodeguide"), "{xml}");
+    }
+
+    fn anime_series_title(ids: &[(&str, &str)]) -> Title {
+        let mut title = bare_title(MediaFacet::Anime);
+        title.external_ids = ids
+            .iter()
+            .map(|(source, value)| scryer_domain::ExternalId::new(*source, *value))
+            .collect();
+        title
+    }
+
+    #[test]
+    fn an_anime_only_series_writes_its_anidb_id_as_the_default() {
+        let title = anime_series_title(&[("smg", "71"), ("anidb", "4321"), ("mal", "88")]);
+        let xml = render_tvshow_nfo(&title, &NfoContext::default());
+
+        assert!(
+            xml.contains(r#"<uniqueid type="anidb" default="true">4321</uniqueid>"#),
+            "{xml}"
+        );
+        assert!(xml.contains("<anidbid>4321</anidbid>"), "{xml}");
+        assert_eq!(xml.matches("<uniqueid").count(), 1, "{xml}");
+
+        let meta = parse_nfo(&xml);
+        assert_eq!(meta.anidb_id.as_deref(), Some("4321"));
+        assert!(!meta.has_external_ids(), "{meta:?}");
+    }
+
+    #[test]
+    fn an_anidb_id_is_never_the_default_beside_a_tvdb_or_tmdb_id() {
+        for source in ["tvdb", "tmdb"] {
+            let title = anime_series_title(&[("anidb", "4321"), (source, "900031")]);
+            let xml = render_tvshow_nfo(&title, &NfoContext::default());
+            assert!(
+                xml.contains(r#"<uniqueid type="anidb">4321</uniqueid>"#),
+                "{xml}"
+            );
+            assert!(
+                xml.contains(&format!(
+                    r#"<uniqueid type="{source}" default="true">900031</uniqueid>"#
+                )),
+                "{xml}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_films_anidb_id_is_not_written_as_the_series_id() {
+        let mut title = anime_series_title(&[]);
+        title.external_ids = vec![
+            scryer_domain::ExternalId::with_kind("anidb", "movie", "9"),
+            scryer_domain::ExternalId::new("anidb", "4321"),
+        ];
+        let xml = render_tvshow_nfo(&title, &NfoContext::default());
+        assert!(!xml.contains(">9<"), "{xml}");
+        assert!(xml.contains(">4321<"), "{xml}");
+    }
+
+    #[test]
+    fn an_episode_without_its_own_id_never_borrows_the_series_anidb_id() {
+        let title = anime_series_title(&[("anidb", "4321")]);
+        let mut episode = make_episode();
+        episode.tvdb_id = None;
+        episode.tmdb_id = None;
+        let xml = render_episode_nfo(&title, &episode, &NfoContext::default());
+        assert!(!xml.contains("<uniqueid"), "{xml}");
+    }
+
+    #[test]
+    fn only_a_show_document_yields_an_anidb_id() {
+        for root in ["movie", "episodedetails"] {
+            let meta = parse_nfo(&format!(
+                r#"<{root}><uniqueid type="anidb">4321</uniqueid><anidbid>4321</anidbid></{root}>"#
+            ));
+            assert_eq!(meta.anidb_id, None, "{root}");
+        }
+        let meta = parse_nfo("<tvshow><anidbid>4321</anidbid></tvshow>");
+        assert_eq!(meta.anidb_id.as_deref(), Some("4321"));
     }
 
     // -----------------------------------------------------------------------

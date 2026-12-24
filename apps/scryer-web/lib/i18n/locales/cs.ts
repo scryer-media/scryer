@@ -196,6 +196,16 @@ const cs: LocaleDictionary = {
     "Zařazení doplňkového souboru do fronty podporuje jen rozsah titulu a jedné epizody.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Zařazení doplňkového souboru titulu do fronty podporuje jen filmové tituly.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB toto AniDB ID nezná.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB nemá pro tento seriál použitelný záznam.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Služba metadat teď nepřidává seriály podle ID z AniDB ani MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Pro toto MyAnimeList ID nebyl nalezen žádný seriál.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Metadata tohoto anime se ještě shromažďují. Zkuste to později.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Hledání nejlepšího vydání není pro rozsah kolekce podporováno.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -1343,6 +1353,8 @@ const cs: LocaleDictionary = {
   "error.fallback.failedToSave": "Uložení se nezdařilo",
   "error.fallback.failedToUpdateFacetVisibility":
     "Nepodařilo se změnit, které typy médií se zobrazují.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Nepodařilo se změnit, zda se zobrazují tituly pro dospělé.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Předvolbu sponzora se nepodařilo změnit.",
   "error.fallback.importFailed": "Import selhal",
@@ -3537,6 +3549,9 @@ const cs: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Funkce",
   "settings.hiddenSubsystemsHelp":
     "Vypněte funkci, kterou tu nikdo nepoužívá, a zmizí všem z nabídek a z vyhledávání. Mění se jen to, co se zobrazuje: vše, co je už nastavené, běží dál a nic se nesmaže.",
+  "settings.adultContentAllowedLabel": "Povolit obsah pro dospělé",
+  "settings.adultContentAllowedHelp":
+    "Každému umožní zvolit si, zda chce v objevování a vyhledávání vidět tituly pro dospělé. Nikomu se nezobrazí, dokud si to nezapne i ve svém profilu. Titulů, které už máte, se to netýká.",
   "settings.disabledFacetsLabel": "Typy médií",
   "settings.disabledFacetsHelp":
     "Vypne typ média pro všechny. Zmizí z navigace, objevování, hledání a výběrů a jeho hledání, skenování a obnovy se zastaví. Tituly, které už máte, zůstanou dostupné.",
@@ -4306,6 +4321,8 @@ const cs: LocaleDictionary = {
     "Alespoň jeden typ média musí zůstat viditelný.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Alespoň jeden typ média musí zůstat zapnutý.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Obsah pro dospělé není v této instanci povolen.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Tento typ média je pro tuto instanci vypnutý.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -4561,6 +4578,18 @@ const cs: LocaleDictionary = {
     "Titul již vlastní jinou složku",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Vyhledání metadat se nepodařilo spárovat s externím ID této složky; příští kontrola to zkusí znovu",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Metadata tohoto anime se ještě shromažďují; příští kontrola tuto složku znovu ověří",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Služba metadat teď nemohla vyhledat ID této složky; příští kontrola to zkusí znovu",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB nemá pro AniDB ID této složky použitelný záznam",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB nezná AniDB ID této složky",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Pro MyAnimeList ID této složky nebyl nalezen žádný seriál",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Služba metadat teď nepřidává seriály podle ID z AniDB ani MyAnimeList",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Vlastnictví složky změnil uživatel",
   "pendingImports.folderOwnershipChangedHelp":
@@ -7019,6 +7048,13 @@ const cs: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Správce tento typ média vypnul pro všechny.",
   "profile.facetVisibilitySaved": "Předvolba typů médií uložena.",
+  "profile.discoveryShowAdult":
+    "Zobrazovat v objevování a vyhledávání tituly pro dospělé",
+  "profile.discoveryShowAdultDescription":
+    "Dokud tuto volbu nezapnete, tituly pro dospělé se v objevování, v návrzích ani ve vyhledávání titulů neobjeví. Titulů, které už máte, se to netýká.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Správce v této instanci nepovolil obsah pro dospělé.",
+  "profile.discoveryShowAdultSaved": "Předvolba titulů pro dospělé uložena.",
   "profile.appearanceDescription":
     "Přizpůsobte si, jak Scryer vypadá pro váš účet.",
   "profile.highlightColor": "Zvýrazňovací barva",

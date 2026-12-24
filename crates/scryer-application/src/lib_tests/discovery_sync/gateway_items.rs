@@ -24,6 +24,9 @@ enum TitleRead {
 #[derive(Default)]
 struct TitleGateway {
     failing: bool,
+    /// The gateway's adult answer for every title, whose tags then all say the
+    /// opposite.
+    adult: Option<bool>,
     reads: Mutex<Vec<TitleRead>>,
 }
 
@@ -69,6 +72,16 @@ fn paper_lantern_club() -> SeriesMetadata {
 }
 
 impl TitleGateway {
+    fn mark(&self, is_adult: &mut bool, tags: &mut [scryer_domain::CanonicalMediaTag]) {
+        let Some(adult) = self.adult else {
+            return;
+        };
+        *is_adult = adult;
+        for tag in tags {
+            tag.is_adult = !adult;
+        }
+    }
+
     async fn record(&self, read: TitleRead) -> AppResult<()> {
         self.reads.lock().await.push(read);
         if self.failing {
@@ -136,7 +149,8 @@ impl MetadataGateway for TitleGateway {
         _language: &str,
     ) -> AppResult<MovieTitleBulkResult> {
         self.record(TitleRead::Movies(refs.to_vec())).await?;
-        let film = harbor_lights();
+        let mut film = harbor_lights();
+        self.mark(&mut film.is_adult, &mut film.canonical_tags);
         Ok(MovieTitleBulkResult {
             by_ref_index: refs
                 .iter()
@@ -159,7 +173,10 @@ impl MetadataGateway for TitleGateway {
         _include_episode_orders: bool,
     ) -> AppResult<SeriesTitleBulkResult> {
         self.record(TitleRead::Series(refs.to_vec())).await?;
-        let known = [the_long_tide(), paper_lantern_club()];
+        let mut known = [the_long_tide(), paper_lantern_club()];
+        for series in &mut known {
+            self.mark(&mut series.is_adult, &mut series.canonical_tags);
+        }
         Ok(SeriesTitleBulkResult {
             by_ref_index: refs
                 .iter()
@@ -206,7 +223,11 @@ impl MetadataGateway for TitleGateway {
                     redirected_from: None,
                     created: false,
                     external_ids: Vec::new(),
-                    reason: String::new(),
+                    reason: if smg_id.is_some() {
+                        crate::TitleResolutionReason::ExternalId
+                    } else {
+                        crate::TitleResolutionReason::NotFound
+                    },
                 }
             })
             .collect())
@@ -297,6 +318,42 @@ async fn a_title_discovery_does_not_store_opens_from_the_gateway() {
             ..MovieTitleRef::default()
         }])]
     );
+}
+
+#[tokio::test]
+async fn the_gateway_and_not_the_tags_says_whether_an_opened_title_is_adult() {
+    for adult in [false, true] {
+        let fixture = fixture(TitleGateway {
+            adult: Some(adult),
+            ..TitleGateway::default()
+        });
+        let viewer = viewer_of(&every_facet());
+        let shown_to_viewer = Arc::new(super::hidden_facets::ViewerSettings {
+            hidden_facets: Vec::new(),
+            hide_watched: false,
+            adult_shown_to: vec![viewer.id.clone()],
+        });
+        let app = fixture
+            .app
+            .with_test_overrides(|builder| builder.with_user_ui_settings_store(shown_to_viewer));
+        for (target_key, facet) in [
+            (FILM_KEY, MediaFacet::Movie),
+            (SERIES_KEY, MediaFacet::Series),
+        ] {
+            for allowed in [false, true] {
+                super::hidden_facets::allow_adult_content(&app, allowed).await;
+                let item = app
+                    .discovery_item_detail(&viewer, ask(target_key, Some(facet.clone())))
+                    .await
+                    .expect("detail should load");
+                // An adult title opens only once the instance allows them.
+                assert_eq!(item.is_some(), allowed || !adult, "{target_key}");
+                if let Some(item) = item {
+                    assert_eq!(item.is_adult, adult, "{target_key}");
+                }
+            }
+        }
+    }
 }
 
 #[tokio::test]

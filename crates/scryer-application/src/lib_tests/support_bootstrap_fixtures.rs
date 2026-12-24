@@ -1710,6 +1710,7 @@ impl MetadataGateway for FixedBatchSearchMetadataGateway {
         kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<std::collections::HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
     }

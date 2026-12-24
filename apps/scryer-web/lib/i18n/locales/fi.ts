@@ -329,6 +329,8 @@ const fi: LocaleDictionary = {
   "error.fallback.failedToSave": "Tallennus epäonnistui",
   "error.fallback.failedToUpdateFacetVisibility":
     "Näytettävien mediatyyppien päivitys epäonnistui.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Aikuisille tarkoitettujen nimikkeiden näyttämisen päivitys epäonnistui.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Tue-asetuksen päivitys epäonnistui.",
   "error.fallback.importFailed": "Tuonti epäonnistui",
@@ -733,6 +735,16 @@ const fi: LocaleDictionary = {
     "Lisätiedoston jonoon lisääminen tukee vain nimikkeen ja yksittäisen jakson tasoa.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Lisätiedoston nimiketason jonoon lisääminen tukee vain elokuvanimikkeitä.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB ei tunne tätä AniDB-tunnistetta.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB:llä ei ole käyttökelpoista tietuetta tälle sarjalle.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Metatietopalvelu ei tällä hetkellä lisää sarjoja AniDB- tai MyAnimeList-tunnisteiden perusteella.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Tälle MyAnimeList-tunnisteelle ei löytynyt sarjaa.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Tämän animen metatietoja kerätään vielä. Yritä myöhemmin uudelleen.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Parhaan julkaisun hakua ei tueta kokoelmatasolla.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -4198,6 +4210,8 @@ const fi: LocaleDictionary = {
     "Vähintään yhden mediatyypin on pysyttävä näkyvissä.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Vähintään yhden mediatyypin on pysyttävä käytössä.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Aikuisille tarkoitettua sisältöä ei sallita tässä instanssissa.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Tämä mediatyyppi on poistettu käytöstä tässä instanssissa.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -6710,6 +6724,9 @@ const fi: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Ominaisuudet",
   "settings.hiddenSubsystemsHelp":
     "Poista käytöstä ominaisuus, jota kukaan täällä ei käytä, niin se poistuu kaikilta valikoista ja hausta. Tämä muuttaa vain sitä, mitä näytetään: kaikki jo määritetty toimii edelleen, eikä mitään poisteta.",
+  "settings.adultContentAllowedLabel": "Salli aikuisille tarkoitettu sisältö",
+  "settings.adultContentAllowedHelp":
+    "Antaa jokaisen valita, näkeekö hän aikuisille tarkoitettuja nimikkeitä löydöissä ja haussa. Niitä ei näytetä kenellekään, ennen kuin hän ottaa asetuksen käyttöön myös omassa profiilissaan. Tämä ei vaikuta jo olemassa oleviin nimikkeisiin.",
   "settings.disabledFacetsLabel": "Mediatyypit",
   "settings.disabledFacetsHelp":
     "Poista mediatyyppi käytöstä kaikilta. Se poistuu navigoinnista, löydöistä, hausta ja valitsimista, ja sen haut, tarkistukset ja päivitykset pysähtyvät. Jo olemassa olevat nimikkeet pysyvät saatavilla.",
@@ -7447,6 +7464,18 @@ const fi: LocaleDictionary = {
     "Nimike omistaa jo toisen kansion",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Metatietohaku ei pystynyt selvittämään tämän kansion ulkoista tunnistetta; seuraava tarkistus yrittää uudelleen",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Tämän animen metatietoja kerätään vielä; seuraava tarkistus tutkii kansion uudelleen",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Metatietopalvelu ei voinut hakea tämän kansion tunnistetta juuri nyt; seuraava tarkistus yrittää uudelleen",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB:llä ei ole käyttökelpoista tietuetta tämän kansion AniDB-tunnisteelle",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB ei tunne tämän kansion AniDB-tunnistetta",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Tämän kansion MyAnimeList-tunnisteelle ei löytynyt sarjaa",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Metatietopalvelu ei tällä hetkellä lisää sarjoja AniDB- tai MyAnimeList-tunnisteiden perusteella",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Käyttäjä muutti kansion omistajuutta",
   "pendingImports.folderOwnershipChangedHelp":
@@ -10211,6 +10240,14 @@ const fi: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Ylläpitäjä on poistanut tämän mediatyypin käytöstä kaikilta.",
   "profile.facetVisibilitySaved": "Mediatyyppivalinta tallennettu.",
+  "profile.discoveryShowAdult":
+    "Näytä aikuisille tarkoitetut nimikkeet löydöissä ja haussa",
+  "profile.discoveryShowAdultDescription":
+    "Aikuisille tarkoitetut nimikkeet jätetään pois löydöistä, ehdotuksista ja nimikehausta, kunnes otat tämän käyttöön. Tämä ei vaikuta jo olemassa oleviin nimikkeisiin.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Ylläpitäjä ei ole sallinut aikuisille tarkoitettua sisältöä tässä instanssissa.",
+  "profile.discoveryShowAdultSaved":
+    "Aikuisille tarkoitettujen nimikkeiden valinta tallennettu.",
   "profile.appearanceDescription": "Mukauta Scryerin ulkoasua tilillesi.",
   "profile.highlightColor": "Korostusväri",
   "profile.highlightColorHelp":

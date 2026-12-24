@@ -129,7 +129,7 @@ fn primary_anime_mapping_extra_external_ids(anime_mappings: &[AnimeMapping]) -> 
     external_ids
 }
 
-const ANIME_KIND: &str = "anime";
+const ANIME_KIND: &str = scryer_domain::ExternalId::ANIME_KIND;
 
 /// The entity kind an anime mapping's shared (TVDB/TMDB/IMDb/Trakt) ids name,
 /// or `None` when the mapping does not say.

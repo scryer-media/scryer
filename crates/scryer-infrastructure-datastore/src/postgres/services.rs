@@ -1103,6 +1103,7 @@ mod tests {
                 reason_code: "title_binding_check".to_string(),
                 error_message: Some("no exact metadata match".to_string()),
                 search_attempts: vec![LibraryScanUnmatchedSearchAttempt {
+                    adult_results: Default::default(),
                     query: "Test Movie".to_string(),
                     result_count: 1,
                     top_results: vec!["Test Movie (2024)".to_string()],
