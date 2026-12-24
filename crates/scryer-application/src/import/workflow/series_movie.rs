@@ -3276,7 +3276,9 @@ async fn import_movie_download(
                 dest_path = %dest_path.display(),
                 "failed to insert media_files record (import will still succeed)"
             );
-            if import_mode == scryer_domain::ImportMode::Move {
+            // A placed source went back where it came from, so nothing was
+            // imported.
+            if import_mode == scryer_domain::ImportMode::Move || file_result.placed_the_source() {
                 return Err(AppError::Repository(format!(
                     "move import source cleanup blocked because media file insert failed: {err}"
                 )));
@@ -4373,7 +4375,9 @@ async fn import_series_movie_download(
                 dest_path = %dest_path.display(),
                 "failed to insert series movie media_files record"
             );
-            if import_mode == scryer_domain::ImportMode::Move {
+            // A placed source went back where it came from, so nothing was
+            // imported.
+            if import_mode == scryer_domain::ImportMode::Move || file_result.placed_the_source() {
                 return Err(AppError::Repository(format!(
                     "move import source cleanup blocked because media file insert failed: {err}"
                 )));

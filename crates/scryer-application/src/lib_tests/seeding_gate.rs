@@ -6133,6 +6133,98 @@ async fn one_import_observes_the_client_once_and_the_next_import_observes_again(
     .await;
 }
 
+// ── what becomes of the source ────────────────────────────────────────────
+
+/// The fate of the files of one completed download, as an import of it reads
+/// it before placing them.
+async fn source_fate(
+    client_type: &str,
+    remove_completed: bool,
+    seeding: Option<DownloadSeedingSnapshot>,
+) -> crate::ImportSourceAfterImport {
+    let item_id = "fixture-download-1";
+    let client = Arc::new(StubDownloadClient::default());
+    let (app, user, _) = bootstrap_with_torrent_clients(client.clone());
+    let config = create_enabled_download_client_config(&app, &user, "Client", client_type).await;
+    set_download_client_cleanup_routing(&app, &user, "movie", &config.id, remove_completed, true)
+        .await;
+    let title = movie_title(&app, &user, "Fixture Movie").await;
+    if let Some(snapshot) = seeding {
+        let mut tracked = tracked_for(
+            &config.id,
+            client_type,
+            item_id,
+            &title,
+            TrackedDownloadState::ImportedSeeding,
+            true,
+        );
+        observed(snapshot, &mut tracked);
+        client.history_items.lock().await.push(tracked.client_item);
+    }
+    crate::seeding_gate::source_after_download_import(
+        &app,
+        &title.library_id,
+        &title.facet,
+        Some(&completed_for(&config.id, client_type, item_id)),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_usenet_source_is_disposable_only_when_its_completed_download_is_removed() {
+    use crate::ImportSourceAfterImport::{Disposable, Kept};
+
+    assert_eq!(source_fate("nzbget", true, None).await, Disposable);
+    assert_eq!(source_fate("nzbget", false, None).await, Kept);
+}
+
+#[tokio::test]
+async fn a_torrent_source_is_disposable_only_once_its_seeding_is_discharged() {
+    use crate::ImportSourceAfterImport::{Disposable, Kept};
+    let snapshot = |can_remove: bool, can_move_files: bool| DownloadSeedingSnapshot {
+        can_remove: Some(can_remove),
+        can_move_files: Some(can_move_files),
+        seed_ratio: Some(5.0),
+        ..DownloadSeedingSnapshot::default()
+    };
+
+    let discharged = Some(snapshot(true, true));
+    assert_eq!(
+        source_fate("qbittorrent", true, discharged.clone()).await,
+        Disposable
+    );
+    // The client keeps its completed downloads.
+    assert_eq!(source_fate("qbittorrent", false, discharged).await, Kept);
+    // Still seeding.
+    assert_eq!(
+        source_fate("qbittorrent", true, Some(snapshot(false, true))).await,
+        Kept
+    );
+    // The client still has the files open where they are.
+    assert_eq!(
+        source_fate("qbittorrent", true, Some(snapshot(true, false))).await,
+        Kept
+    );
+    // The client could not be asked.
+    assert_eq!(source_fate("qbittorrent", true, None).await, Kept);
+}
+
+#[tokio::test]
+async fn a_source_with_no_download_behind_it_is_kept() {
+    let (app, user, _) = bootstrap_with_torrent_clients(Arc::new(StubDownloadClient::default()));
+    let title = movie_title(&app, &user, "Fixture Movie").await;
+    assert_eq!(
+        crate::seeding_gate::source_after_download_import(
+            &app,
+            &title.library_id,
+            &title.facet,
+            None,
+        )
+        .await,
+        crate::ImportSourceAfterImport::Kept
+    );
+}
+
 // ── per-tick batching ─────────────────────────────────────────────────────
 
 /// The reconcile tick re-offers every settled row on every poll, so the reads

@@ -101,6 +101,53 @@ fn app_with_failing_media_insert(ctx: &TestContext) -> scryer_application::AppUs
     })
 }
 
+/// Places the source itself, as the importer does for a source nothing needs
+/// on a volume that takes no hard link.
+struct RenamingFileImporter;
+
+#[async_trait]
+impl FileImporter for RenamingFileImporter {
+    async fn snapshot_import_source(
+        &self,
+        source: &Path,
+    ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
+        FsFileImporter::new().snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        source: &Path,
+        dest: &Path,
+        _mode: scryer_domain::ImportMode,
+        _expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        let size_bytes = std::fs::metadata(source).expect("source metadata").len();
+        std::fs::rename(source, dest).expect("place the source");
+        Ok(scryer_domain::ImportFileResult {
+            strategy: scryer_domain::ImportStrategy::Move,
+            source_path: source.to_path_buf(),
+            dest_path: dest.to_path_buf(),
+            size_bytes,
+            destination_disposition: scryer_domain::ImportDestinationDisposition::Created,
+            source_disposition: scryer_domain::ImportSourceDisposition::RenamedIntoPlace,
+            source_cleanup: None,
+            verification: None,
+            library_file_unsettled: false,
+            link_fallback: None,
+        })
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        _guard: scryer_domain::ImportSourceCleanupGuard,
+        _final_dest_path: &Path,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "a renamed source has nothing to clean up".to_string(),
+        ))
+    }
+}
+
 struct CleanupFailingFileImporter;
 
 #[async_trait]
@@ -1771,6 +1818,84 @@ async fn disabled_recycle_bin_same_path_path_update_failure_preserves_old_file()
     assert_eq!(files[0].file_path, old_path.to_string_lossy());
 }
 
+/// A failed upgrade that placed the download's own file puts it back: at the
+/// catalog insert, and after the replacement took the old file's name.
+#[tokio::test]
+async fn a_failed_upgrade_puts_the_download_it_renamed_back() {
+    for fail_insert in [true, false] {
+        let ctx = TestContext::new().await;
+        let title = seed_title(&ctx, "title-renamed").await;
+        let actor = test_actor();
+        let media_dir = tempfile::tempdir().expect("media dir");
+        let source_dir = tempfile::tempdir().expect("source dir");
+        let old_path = media_dir.path().join("Fixture Movie (2000).mkv");
+        std::fs::write(&old_path, b"old content").expect("write old");
+        let neighbour = media_dir.path().join("Fixture Movie (2000).nfo");
+        std::fs::write(&neighbour, b"neighbour").expect("write neighbour");
+        let new_source = source_dir.path().join("Fixture.Movie.2000.1080p.mkv");
+        std::fs::write(&new_source, b"the only copy").expect("write new");
+        let existing = seed_media_file(&ctx, &title.id, &old_path, 11, 300).await;
+        let app = ctx.app.with_test_overrides(|builder| {
+            builder
+                .with_media_files(Arc::new(FailingPathUpdateMediaFileRepo {
+                    inner: ctx.media_files.clone(),
+                    fail_insert,
+                    fail_path: old_path.to_string_lossy().to_string(),
+                    rollback_occupant: None,
+                }))
+                .with_file_importer(Arc::new(RenamingFileImporter))
+        });
+        let recycle_config = RecycleBinConfig {
+            enabled: false,
+            base_path: PathBuf::from("/tmp/unused"),
+            retention_days: 7,
+            cleanup_enabled: true,
+            validation_error: None,
+            source_roots: vec![media_dir.path().to_path_buf()],
+        };
+
+        let result = execute_upgrade_for_test(
+            &app,
+            UpgradeForTestInput {
+                actor: &actor,
+                title: &title,
+                existing_file: &existing,
+                source_path: &new_source,
+                dest_path: &old_path,
+                parsed: scryer_application::parse_release_metadata("Fixture.Movie.2000.1080p"),
+                final_score: 650,
+                target_episode_ids: &[],
+                media_root: Some(media_dir.path().to_string_lossy().as_ref()),
+                recycle_config: &recycle_config,
+            },
+        )
+        .await;
+
+        assert!(result.is_err(), "fail_insert={fail_insert}");
+        assert_eq!(
+            std::fs::read(&new_source).expect("the download is back"),
+            b"the only copy",
+            "fail_insert={fail_insert}"
+        );
+        assert_eq!(std::fs::read(&old_path).expect("read old"), b"old content");
+        assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"neighbour");
+        let mut names = std::fs::read_dir(media_dir.path())
+            .expect("list media dir")
+            .map(|entry| entry.expect("entry").path())
+            .filter(|path| path.is_file())
+            .collect::<Vec<_>>();
+        names.sort();
+        assert_eq!(names, [old_path.clone(), neighbour.clone()]);
+        let files = ctx
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list media files");
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].id, existing.id);
+    }
+}
+
 #[tokio::test]
 async fn recycle_upgrade_db_replacement_failure_restores_old_file_from_pending_entry() {
     let ctx = TestContext::new().await;
@@ -2077,6 +2202,39 @@ async fn housekeeping_reconciles_same_path_guard_before_db_swap() {
 
 #[tokio::test]
 async fn housekeeping_old_moved_recovery_removes_staged_replacement_file() {
+    let staged_is_there = recover_old_moved_guard(StagedReplacement::Copied).await;
+    assert!(!staged_is_there, "staged replacement should be cleaned up");
+}
+
+/// Recovery never removes a replacement that is the download's own file: it
+/// goes back to the path the catalog has for it, or stays where it is.
+#[tokio::test]
+async fn housekeeping_old_moved_recovery_keeps_a_download_that_was_renamed() {
+    let downloads = tempfile::tempdir().expect("downloads dir");
+    let source = downloads.path().join("OldMoved.1080p.mkv");
+    let staged_is_there =
+        recover_old_moved_guard(StagedReplacement::Renamed(Some(source.clone()))).await;
+    assert!(!staged_is_there);
+    assert_eq!(
+        std::fs::read(&source).expect("the download is back"),
+        b"staged replacement content"
+    );
+
+    let staged_is_there = recover_old_moved_guard(StagedReplacement::Renamed(None)).await;
+    assert!(staged_is_there, "the only copy stays where it is");
+}
+
+/// How the replacement a recovered guard names was placed.
+enum StagedReplacement {
+    Copied,
+    /// Renamed from a download, whose path the catalog may not have.
+    Renamed(Option<PathBuf>),
+}
+
+/// Recovers an upgrade that stopped after setting the old file aside, checks
+/// the old file is back, and says whether the staged replacement is still
+/// there.
+async fn recover_old_moved_guard(staged: StagedReplacement) -> bool {
     let ctx = TestContext::new().await;
     let media_dir = tempfile::tempdir().expect("media dir");
     let catalog_actor =
@@ -2165,9 +2323,17 @@ async fn housekeeping_old_moved_recovery_removes_staged_replacement_file() {
         .join(".scryer-upgrade-replacement-old-moved-OldMoved.mkv");
     std::fs::write(&staged_replacement_path, b"staged replacement content")
         .expect("write staged replacement");
+    let (origin, original_file_path) = match staged {
+        StagedReplacement::Copied => (None, None),
+        StagedReplacement::Renamed(source) => (
+            Some("source_itself"),
+            source.map(|source| source.to_string_lossy().to_string()),
+        ),
+    };
     let replacement_id = ctx
         .media_files
         .insert_media_file(&InsertMediaFileInput {
+            original_file_path,
             title_id: title.id.clone(),
             file_path: staged_replacement_path.to_string_lossy().to_string(),
             size_bytes: 26,
@@ -2182,26 +2348,26 @@ async fn housekeeping_old_moved_recovery_removes_staged_replacement_file() {
     std::fs::create_dir_all(&guard_dir).expect("create guard dir");
     let guard_path = guard_dir.join(".scryer-upgrade-old-old-moved-OldMoved.mkv.guard.json");
     let now = (chrono::Utc::now() - chrono::Duration::minutes(20)).to_rfc3339();
-    std::fs::write(
-        &guard_path,
-        serde_json::to_vec_pretty(&serde_json::json!({
-            "schema": "scryer.same-path-upgrade-guard.v1",
-            "phase": "old_moved",
-            "title_id": title.id.clone(),
-            "old_file_id": old_file.id.clone(),
-            "old_size_bytes": 11,
-            "replacement_file_id": replacement_id.clone(),
-            "final_path": final_path.to_string_lossy(),
-            "backup_path": backup_path.to_string_lossy(),
-            "staged_replacement_path": staged_replacement_path.to_string_lossy(),
-            "replacement_path": final_path.to_string_lossy(),
-            "media_root": media_dir.path().to_string_lossy(),
-            "created_at": now.clone(),
-            "updated_at": now,
-        }))
-        .unwrap(),
-    )
-    .expect("write guard");
+    let mut guard = serde_json::json!({
+        "schema": "scryer.same-path-upgrade-guard.v1",
+        "phase": "old_moved",
+        "title_id": title.id.clone(),
+        "old_file_id": old_file.id.clone(),
+        "old_size_bytes": 11,
+        "replacement_file_id": replacement_id.clone(),
+        "final_path": final_path.to_string_lossy(),
+        "backup_path": backup_path.to_string_lossy(),
+        "staged_replacement_path": staged_replacement_path.to_string_lossy(),
+        "replacement_path": final_path.to_string_lossy(),
+        "media_root": media_dir.path().to_string_lossy(),
+        "created_at": now.clone(),
+        "updated_at": now,
+    });
+    // A guard of an earlier release names no origin.
+    if let Some(origin) = origin {
+        guard["replacement_origin"] = origin.into();
+    }
+    std::fs::write(&guard_path, serde_json::to_vec_pretty(&guard).unwrap()).expect("write guard");
 
     ctx.app
         .run_housekeeping(&housekeeping_actor)
@@ -2214,10 +2380,6 @@ async fn housekeeping_old_moved_recovery_removes_staged_replacement_file() {
     );
     assert!(!backup_path.exists(), "backup should be restored");
     assert!(!guard_path.exists(), "guard should be removed");
-    assert!(
-        !staged_replacement_path.exists(),
-        "staged replacement should be cleaned up"
-    );
     assert!(
         ctx.media_files
             .get_media_file_by_id(&replacement_id)
@@ -2233,6 +2395,7 @@ async fn housekeeping_old_moved_recovery_removes_staged_replacement_file() {
         .expect("list files");
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].id, old_file.id);
+    staged_replacement_path.exists()
 }
 
 #[tokio::test]

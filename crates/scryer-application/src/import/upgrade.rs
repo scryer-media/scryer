@@ -9,6 +9,7 @@ use crate::domain_events::{
     DomainEventActor, created_media_update, deleted_media_update, modified_media_update,
     new_title_domain_event, title_context_snapshot,
 };
+use crate::import_workflow::PlacedFileUndo;
 use crate::location::model::VerificationDepth;
 use crate::recycle_bin::{self, RecycleBinConfig};
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
@@ -533,6 +534,8 @@ pub(crate) async fn replace_paired_film_file(
             crate::MediaFileCatalogDisposition::Reused
         ),
         destination_created: true,
+        // The other title still holds the file this one is linked to.
+        undo: PlacedFileUndo::Remove,
         new_size_bytes: new_file.size_bytes,
         import_path,
         placement: scryer_domain::ImportFilePlacement {
@@ -649,6 +652,8 @@ struct PreparedUpgradeReplacement {
     new_file_id: String,
     reused_existing: bool,
     destination_created: bool,
+    /// What a failed upgrade does with the replacement file.
+    undo: PlacedFileUndo,
     /// Size of the replacement file, captured from the import result so the
     /// upgrade event can report it without a second stat or media-file read.
     new_size_bytes: i64,
@@ -727,6 +732,29 @@ pub fn is_upgrade_replacement_name(name: &str) -> bool {
         || name.starts_with(LEGACY_UPGRADE_REPLACEMENT_PREFIX)
 }
 
+/// Where the replacement file of a same-path upgrade came from, as its guard
+/// records it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum UpgradeReplacementOrigin {
+    /// The import placed a link or a copy, so removing the replacement loses
+    /// nothing.
+    #[default]
+    SourceKept,
+    /// The import placed the source itself, so the replacement is the only
+    /// copy.
+    SourceItself,
+}
+
+impl From<&PlacedFileUndo> for UpgradeReplacementOrigin {
+    fn from(undo: &PlacedFileUndo) -> Self {
+        match undo {
+            PlacedFileUndo::Remove => Self::SourceKept,
+            PlacedFileUndo::PutBack(_) | PlacedFileUndo::Leave => Self::SourceItself,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct SamePathUpgradeGuardManifest {
     schema: String,
@@ -739,6 +767,10 @@ struct SamePathUpgradeGuardManifest {
     backup_path: String,
     staged_replacement_path: String,
     replacement_path: String,
+    /// Whether the replacement is a copy or the download's own file. Absent
+    /// from guards of releases that never placed the download's own file.
+    #[serde(default)]
+    replacement_origin: UpgradeReplacementOrigin,
     media_root: String,
     created_at: String,
     updated_at: String,
@@ -765,6 +797,7 @@ impl SamePathUpgradeGuardManifest {
             backup_path: path_to_stored_string(backup_path),
             staged_replacement_path: path_to_stored_string(&replacement.import_path),
             replacement_path: replacement.final_path_string.clone(),
+            replacement_origin: UpgradeReplacementOrigin::from(&replacement.undo),
             media_root: path_to_stored_string(media_root),
             created_at: now.clone(),
             updated_at: now,
@@ -1236,6 +1269,28 @@ async fn reconcile_same_path_upgrade_guard(
     }
 }
 
+/// What recovery does with the replacement a guard names. The path a download's
+/// own file came from is read from the replacement's catalog row, never from
+/// the guard, which lies in the library folder. Without it the file stays.
+async fn guarded_replacement_undo(
+    app: &AppUseCase,
+    manifest: &SamePathUpgradeGuardManifest,
+) -> AppResult<PlacedFileUndo> {
+    match manifest.replacement_origin {
+        UpgradeReplacementOrigin::SourceKept => Ok(PlacedFileUndo::Remove),
+        UpgradeReplacementOrigin::SourceItself => Ok(app
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(&manifest.replacement_file_id)
+            .await?
+            .and_then(|file| file.original_file_path)
+            .map_or(PlacedFileUndo::Leave, |source| {
+                PlacedFileUndo::PutBack(stored_path_to_path_buf(&source))
+            })),
+    }
+}
+
 async fn restore_same_path_guard_before_db_swap(
     app: &AppUseCase,
     manifest: &SamePathUpgradeGuardManifest,
@@ -1252,10 +1307,11 @@ async fn restore_same_path_guard_before_db_swap(
         return Ok(false);
     }
 
-    restore_same_path_backup(final_path, backup_path).await?;
+    let undo = guarded_replacement_undo(app, manifest).await?;
+    restore_same_path_backup(final_path, backup_path, &undo).await?;
 
     let staged_replacement_path = stored_path_to_path_buf(&manifest.staged_replacement_path);
-    remove_imported_replacement(&staged_replacement_path).await;
+    undo.undo(&staged_replacement_path).await;
 
     if let Err(error) = app
         .delete_media_file_record_with_dependents(&manifest.replacement_file_id)
@@ -1545,7 +1601,7 @@ async fn prepare_replacement_before_old_removal(
                 file_result.destination_disposition,
                 scryer_domain::ImportDestinationDisposition::Created
             ) {
-                remove_imported_replacement(import_path).await;
+                file_result.undo().undo(import_path).await;
             }
             return Err(AppError::Repository(format!(
                 "failed to insert replacement media file before old file removal: {err}"
@@ -1577,6 +1633,7 @@ async fn prepare_replacement_before_old_removal(
             import_path,
             reused_existing,
             destination_created,
+            file_result.undo(),
         )
         .await;
         return Err(AppError::Repository(format!(
@@ -1588,6 +1645,7 @@ async fn prepare_replacement_before_old_removal(
         new_file_id,
         reused_existing,
         destination_created,
+        undo: file_result.undo().clone(),
         new_size_bytes: file_result.size_bytes as i64,
         import_path: import_path.to_path_buf(),
         placement: file_result.file_placement(final_path_string.clone()),
@@ -1768,6 +1826,7 @@ async fn finalize_distinct_path_upgrade(
                 &replacement.import_path,
                 replacement.reused_existing,
                 replacement.destination_created,
+                &replacement.undo,
             )
             .await;
             return Err(error);
@@ -1794,6 +1853,7 @@ async fn finalize_distinct_path_upgrade(
             &replacement.import_path,
             replacement.reused_existing,
             replacement.destination_created,
+            &replacement.undo,
         )
         .await;
         return match rollback_result {
@@ -2173,6 +2233,7 @@ async fn finalize_same_path_upgrade(
             &replacement.import_path,
             replacement.reused_existing,
             replacement.destination_created,
+            &replacement.undo,
         )
         .await;
         return Err(AppError::Repository(format!(
@@ -2188,7 +2249,9 @@ async fn finalize_same_path_upgrade(
         .move_replacing(&replacement.import_path, old_path)
         .await
     {
-        if let Err(restore_error) = restore_same_path_backup(old_path, &backup_path).await {
+        if let Err(restore_error) =
+            restore_same_path_backup(old_path, &backup_path, &replacement.undo).await
+        {
             tracing::error!(
                 error = %restore_error,
                 backup = %backup_path.display(),
@@ -2201,6 +2264,7 @@ async fn finalize_same_path_upgrade(
                 &replacement.import_path,
                 replacement.reused_existing,
                 replacement.destination_created,
+                &replacement.undo,
             )
             .await;
             return Err(AppError::Repository(format!(
@@ -2219,6 +2283,7 @@ async fn finalize_same_path_upgrade(
             &replacement.import_path,
             replacement.reused_existing,
             replacement.destination_created,
+            &replacement.undo,
         )
         .await;
         return Err(AppError::Repository(format!(
@@ -2243,7 +2308,9 @@ async fn finalize_same_path_upgrade(
         )
         .await
     {
-        if let Err(restore_error) = restore_same_path_backup(old_path, &backup_path).await {
+        if let Err(restore_error) =
+            restore_same_path_backup(old_path, &backup_path, &replacement.undo).await
+        {
             tracing::error!(
                 error = %restore_error,
                 backup = %backup_path.display(),
@@ -2256,6 +2323,7 @@ async fn finalize_same_path_upgrade(
                 &replacement.import_path,
                 replacement.reused_existing,
                 replacement.destination_created,
+                &replacement.undo,
             )
             .await;
             return Err(AppError::Repository(format!(
@@ -2271,6 +2339,7 @@ async fn finalize_same_path_upgrade(
             &replacement.import_path,
             replacement.reused_existing,
             replacement.destination_created,
+            &replacement.undo,
         )
         .await;
         return Err(AppError::Repository(format!(
@@ -2485,6 +2554,7 @@ async fn rollback_new_replacement(
     path: &Path,
     reused_existing: bool,
     destination_created: bool,
+    undo: &PlacedFileUndo,
 ) {
     if !reused_existing {
         let _ = app
@@ -2492,7 +2562,7 @@ async fn rollback_new_replacement(
             .await;
     }
     if !reused_existing && destination_created {
-        remove_imported_replacement(path).await;
+        undo.undo(path).await;
     }
 }
 
@@ -2513,7 +2583,14 @@ fn sibling_guard_path(path: &Path, kind: &str) -> PathBuf {
     parent.join(format!("{prefix}{file_name}"))
 }
 
-async fn restore_same_path_backup(final_path: &Path, backup_path: &Path) -> AppResult<()> {
+/// Puts the old file set aside at `backup_path` back at `final_path`. A
+/// replacement already moved there is taken off the name first and undone as
+/// `undo` says.
+async fn restore_same_path_backup(
+    final_path: &Path,
+    backup_path: &Path,
+    undo: &PlacedFileUndo,
+) -> AppResult<()> {
     let disk = Disk::process();
     if !same_path_guard_entry_exists(backup_path, "backup").await? {
         return Err(AppError::Repository(format!(
@@ -2572,14 +2649,8 @@ async fn restore_same_path_backup(final_path: &Path, backup_path: &Path) -> AppR
         )));
     }
 
-    if let Some(moved_aside) = moved_occupant
-        && let Err(error) = crate::fs_safety::remove_file_safely_if_exists(&moved_aside).await
-    {
-        tracing::warn!(
-            error = %error,
-            path = %moved_aside.display(),
-            "old file restored but moved-aside same-path replacement could not be removed"
-        );
+    if let Some(moved_aside) = moved_occupant {
+        undo.undo(&moved_aside).await;
     }
 
     Ok(())
@@ -2736,16 +2807,6 @@ async fn append_upgrade_recycle_event(
                 "old media file recycled during upgrade but audit event could not be recorded"
             );
         });
-}
-
-async fn remove_imported_replacement(dest_path: &std::path::Path) {
-    if let Err(remove_err) = crate::fs_safety::remove_file_safely_if_exists(dest_path).await {
-        tracing::error!(
-            error = %remove_err,
-            path = %dest_path.display(),
-            "failed to remove imported replacement after upgrade database failure"
-        );
-    }
 }
 
 #[cfg(test)]
@@ -2966,7 +3027,7 @@ mod old_link_tests {
             .expect("set the old link aside");
         std::os::unix::fs::symlink(&new_payload, &link).expect("the replacement link lands");
 
-        restore_same_path_backup(&link, &backup)
+        restore_same_path_backup(&link, &backup, &PlacedFileUndo::Remove)
             .await
             .expect("the old link is restored");
 

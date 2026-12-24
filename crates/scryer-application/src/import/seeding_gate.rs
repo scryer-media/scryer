@@ -69,7 +69,10 @@ use scryer_domain::{
     MediaFacet, SeedGoalMetAction, download_identity::DownloadId,
 };
 
-use crate::{AppResult, AppUseCase, ClientJobLocator, DownloadSourceKind, PersistedSeedGoals};
+use crate::{
+    AppResult, AppUseCase, ClientJobLocator, DownloadSourceKind, ImportSourceAfterImport,
+    PersistedSeedGoals,
+};
 
 /// The reasons the gate reports, verbatim, in logs and outcomes.
 ///
@@ -436,6 +439,30 @@ impl SeedingGateDecision {
             ImportMode::HardlinkOrCopy
         } else {
             configured
+        }
+    }
+
+    /// What becomes of the payload of an imported download whose client entry
+    /// is removed with its data as soon as this gate allows it. Only a payload
+    /// that may be moved, of a download the gate releases now, is not needed.
+    fn source_after_import(self) -> ImportSourceAfterImport {
+        let removed_now = match self.outcome {
+            SeedingGateOutcome::NotApplicable
+            | SeedingGateOutcome::Released {
+                action: SeedGoalMetAction::RemoveEntry,
+            } => true,
+            SeedingGateOutcome::Released {
+                action: SeedGoalMetAction::StopSeeding | SeedGoalMetAction::Keep,
+            }
+            | SeedingGateOutcome::Vanished
+            | SeedingGateOutcome::HandedOff
+            | SeedingGateOutcome::Hold
+            | SeedingGateOutcome::UnfinishedKept => false,
+        };
+        if removed_now && self.move_allowed {
+            ImportSourceAfterImport::Disposable
+        } else {
+            ImportSourceAfterImport::Kept
         }
     }
 }
@@ -955,6 +982,19 @@ tokio::task_local! {
     /// The job protocols already read from grab records by the import running
     /// on this task, so the files of one import read a job's record once.
     static IMPORT_JOB_PROTOCOLS: std::cell::RefCell<Vec<(SeedGoalLookupKey, DownloadJobProtocol)>>;
+
+    /// What the import running on this task found becomes of its download's
+    /// files, so the files of one import are answered once and alike.
+    static IMPORT_SOURCES_AFTER_IMPORT:
+        std::cell::RefCell<Vec<(ImportSourceFateKey, ImportSourceAfterImport)>>;
+}
+
+/// What the fate of a download's files is read from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ImportSourceFateKey {
+    download: SeedGoalLookupKey,
+    library_id: String,
+    facet: MediaFacet,
 }
 
 /// Runs one import of a download. Inside it, the seeding gate observes each
@@ -966,7 +1006,10 @@ pub(crate) async fn with_import_seeding_observations<T>(
     IMPORT_SEEDING_OBSERVATIONS
         .scope(
             std::cell::RefCell::new(Vec::new()),
-            IMPORT_JOB_PROTOCOLS.scope(std::cell::RefCell::new(Vec::new()), operation),
+            IMPORT_JOB_PROTOCOLS.scope(
+                std::cell::RefCell::new(Vec::new()),
+                IMPORT_SOURCES_AFTER_IMPORT.scope(std::cell::RefCell::new(Vec::new()), operation),
+            ),
         )
         .await
 }
@@ -1254,6 +1297,68 @@ pub(crate) async fn resolve_seeding_safe_import_mode(
         );
     }
     Ok(effective)
+}
+
+/// What becomes of the download's files once this import is done, known
+/// before any of them is placed.
+///
+/// The answer comes from the two questions the terminal cleanup of an imported
+/// download asks before it removes the download with its data: whether this
+/// client's completed downloads are removed at all, and whether the seeding
+/// gate releases this one. Anything short of both, or an import with no
+/// download behind it, keeps the files.
+///
+/// The first question reads settings only, so a download whose data stays costs
+/// no client request. Inside [`with_import_seeding_observations`] the answer is
+/// read once for all files of the import.
+pub(crate) async fn source_after_download_import(
+    app: &AppUseCase,
+    library_id: &str,
+    facet: &MediaFacet,
+    completed: Option<&CompletedDownload>,
+) -> ImportSourceAfterImport {
+    let Some(completed) = completed else {
+        return ImportSourceAfterImport::Kept;
+    };
+    let key = ImportSourceFateKey {
+        download: seed_goal_lookup_key_for_completed(completed),
+        library_id: library_id.to_string(),
+        facet: facet.clone(),
+    };
+    let recorded = IMPORT_SOURCES_AFTER_IMPORT
+        .try_with(|recorded| {
+            recorded
+                .borrow()
+                .iter()
+                .find(|(recorded_key, _)| *recorded_key == key)
+                .map(|(_, fate)| *fate)
+        })
+        .ok()
+        .flatten();
+    if let Some(fate) = recorded {
+        return fate;
+    }
+    let removed_when_imported = crate::import_workflow::should_remove_terminal_download(
+        app,
+        &completed.client_id,
+        &completed.client_type,
+        Some(library_id),
+        Some(facet),
+        scryer_domain::TrackedDownloadState::Imported,
+        None,
+    )
+    .await;
+    let fate = if removed_when_imported {
+        evaluate_seeding_gate_for(app, &key.download, true)
+            .await
+            .source_after_import()
+    } else {
+        ImportSourceAfterImport::Kept
+    };
+    let _ = IMPORT_SOURCES_AFTER_IMPORT.try_with(|recorded| {
+        recorded.borrow_mut().push((key, fate));
+    });
+    fate
 }
 
 #[cfg(test)]

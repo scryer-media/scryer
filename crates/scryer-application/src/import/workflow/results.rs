@@ -3298,7 +3298,7 @@ fn move_import_source_cleanup_guard(
         return Ok(None);
     }
 
-    // Archive extraction output renamed into place: the move already happened.
+    // The source itself was renamed into place: the move already happened.
     // Only that rename sets this disposition, and it never comes with a guard
     // or a copy to verify, so either one means the result cannot be trusted.
     if file_result.source_disposition == scryer_domain::ImportSourceDisposition::RenamedIntoPlace {

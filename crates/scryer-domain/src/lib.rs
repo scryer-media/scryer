@@ -4670,8 +4670,9 @@ pub enum ImportSourceDisposition {
     /// its cleanup guard.
     #[default]
     Retained,
-    /// The source was archive extraction output and was renamed into place, so
-    /// nothing is left at its path and there is nothing to clean up.
+    /// The source itself was renamed into place: archive extraction output, or
+    /// a file the import did not have to keep on a volume that takes no hard
+    /// link. Nothing is left at its path and there is nothing to clean up.
     RenamedIntoPlace,
     /// The destination is the source's own entry: the download's file is the
     /// library file. Nothing was placed and nothing is removed, and the

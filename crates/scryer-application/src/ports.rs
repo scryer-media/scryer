@@ -11341,11 +11341,27 @@ pub struct ImportFilePermissions {
     pub chown_group: Option<String>,
 }
 
+/// What becomes of an import's source once the import is done, as known before
+/// the file is placed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportSourceAfterImport {
+    /// Something still needs the source at its path, such as a torrent that is
+    /// seeding, or nothing says it will be removed.
+    #[default]
+    Kept,
+    /// The source is removed after the import: it is a move, or the download's
+    /// data is removed from its client. Where a hard link is not possible, the
+    /// importer may place the source itself instead of a copy of it.
+    Disposable,
+}
+
 #[derive(Clone)]
 pub struct ImportFileExecutionContext {
     client_lane_key: String,
     active_import_stream: Option<crate::ActiveImportStreamHandle>,
     archive_workspace_source: bool,
+    source_after_import: ImportSourceAfterImport,
 }
 
 impl ImportFileExecutionContext {
@@ -11360,6 +11376,7 @@ impl ImportFileExecutionContext {
             client_lane_key,
             active_import_stream: None,
             archive_workspace_source: false,
+            source_after_import: ImportSourceAfterImport::Kept,
         }
     }
 
@@ -11377,6 +11394,19 @@ impl ImportFileExecutionContext {
 
     pub fn archive_workspace_source(&self) -> bool {
         self.archive_workspace_source
+    }
+
+    /// States what becomes of the source once the import is done.
+    pub fn with_source_after_import(
+        mut self,
+        source_after_import: ImportSourceAfterImport,
+    ) -> Self {
+        self.source_after_import = source_after_import;
+        self
+    }
+
+    pub fn source_after_import(&self) -> ImportSourceAfterImport {
+        self.source_after_import
     }
 
     pub fn with_active_import_stream(

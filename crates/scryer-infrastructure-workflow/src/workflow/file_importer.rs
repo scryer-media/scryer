@@ -1,7 +1,8 @@
 use async_trait::async_trait;
 use scryer_application::{
     AppError, AppResult, FileImporter, ImportFileExecutionContext, ImportFilePermissions,
-    ImportFileTransferProgress, ImportFileTransferProgressSender, RefusalFact, RefusalFactValue,
+    ImportFileTransferProgress, ImportFileTransferProgressSender, ImportSourceAfterImport,
+    RefusalFact, RefusalFactValue,
     disk::{
         self, AsideRemoval, Cancel, Disk, Done, Doubt, EntryAlias, EntryKind, Holding, LinkAfter,
         LinkProof, Mark, Open, Parents, PathReading, Phase, Placed, Progress, Refused, Removal,
@@ -239,8 +240,10 @@ impl ImportPlacementCoordinator {
         &self,
         prepared: &mut PreparedImportPlacement,
         archive_workspace_source: bool,
+        source_after_import: ImportSourceAfterImport,
     ) {
         prepared.archive_workspace_source = archive_workspace_source;
+        prepared.source_after_import = source_after_import;
         prepared.hard_link_identity_unverifiable = self
             .unverifiable_hard_link_volumes
             .contains(&prepared.volume_key);
@@ -888,8 +891,8 @@ struct HardLinkIdentityMismatch {
 enum ImportLink {
     /// Linked, and the new name proved to be the source at its length.
     Proven,
-    /// This destination cannot hold a hard link to the source.
-    NotPossible(LinkRefusal),
+    /// This destination cannot hold a hard link to the source, and why.
+    NotPossible(disk::CannotLink, LinkRefusal),
     /// The link was not made, for a reason that does not say it cannot be.
     Failed(LinkRefusal),
     /// Linked but not proven. The disk service removed the link again.
@@ -1145,6 +1148,9 @@ enum LinkAnswer {
     /// The disk refuses the link as not possible here with this platform
     /// error number, as a filesystem that does not take hard links does.
     NotPossible(i32),
+    /// The disk refuses the link because the two paths are on different
+    /// volumes, with this platform error number.
+    AcrossVolumes(i32),
 }
 
 #[cfg(test)]
@@ -1178,6 +1184,15 @@ fn forced_link_answer(answer: LinkAnswer, source: &Path, dest: &Path) -> Option<
                 (error.kind(), Some(code)),
             ));
         }
+        LinkAnswer::AcrossVolumes(code) => {
+            let error = io::Error::from_raw_os_error(code);
+            return Some((
+                Refused::CannotLink(disk::CannotLink::DifferentVolume),
+                error.to_string(),
+                None,
+                (error.kind(), Some(code)),
+            ));
+        }
         LinkAnswer::AlreadyGone => LinkAfter::AlreadyGone,
         LinkAnswer::LeftAloneAfterSourceSwap => {
             let swapped = source.with_file_name("swapped-in.mkv");
@@ -1206,7 +1221,7 @@ fn forced_link_answer(answer: LinkAnswer, source: &Path, dest: &Path) -> Option<
     ))
 }
 
-/// A fault the archive-output rename lane is made to hit.
+/// A fault the rename lane is made to hit.
 #[cfg(test)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum RenameFault {
@@ -1345,7 +1360,7 @@ fn hard_link_import_source(
             words,
         };
         return Ok(match refused {
-            Refused::CannotLink(_) => ImportLink::NotPossible(refusal),
+            Refused::CannotLink(why) => ImportLink::NotPossible(why, refusal),
             _ => ImportLink::Failed(refusal),
         });
     };
@@ -1397,7 +1412,7 @@ fn rename_into_reservation(source: &Path, dest: &Path) -> io::Result<()> {
 }
 
 #[cfg(test)]
-fn rename_archive_output(
+fn rename_over_reservation(
     source: &Path,
     dest: &Path,
     options: &ImportFileOptions,
@@ -1432,7 +1447,7 @@ fn rename_archive_output(
 }
 
 #[cfg(not(test))]
-fn rename_archive_output(source: &Path, dest: &Path, _: &ImportFileOptions) -> io::Result<()> {
+fn rename_over_reservation(source: &Path, dest: &Path, _: &ImportFileOptions) -> io::Result<()> {
     rename_into_reservation(source, dest)
 }
 
@@ -1524,12 +1539,20 @@ fn effective_uid() -> u32 {
     unsafe { libc::geteuid() as u32 }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "android")))]
 fn source_uid_matches_scryer(
     source_fingerprint: &ImportSourceFingerprint,
     options: &ImportFileOptions,
 ) -> bool {
     !force_foreign_source_uid(options) && source_fingerprint.file.uid == effective_uid()
+}
+
+/// Android gives every app its own uid and shows a file on shared storage
+/// under the uid of the app whose folder holds it, so a download client's
+/// file never carries Scryer's. The system grants access there, not the owner.
+#[cfg(target_os = "android")]
+fn source_uid_matches_scryer(_: &ImportSourceFingerprint, options: &ImportFileOptions) -> bool {
+    !force_foreign_source_uid(options)
 }
 
 #[cfg(not(unix))]
@@ -3298,6 +3321,11 @@ struct PreparedImportPlacement {
     /// workspace, which is Scryer's scratch and may be placed by rename.
     #[serde(default)]
     archive_workspace_source: bool,
+    /// What becomes of the source once the import is done, as its caller
+    /// knows it. A move's source is removed whatever this says; see
+    /// [`source_may_be_renamed`].
+    #[serde(default)]
+    source_after_import: ImportSourceAfterImport,
     /// A hard link to this destination volume already proved unverifiable in
     /// this process, so the fast lane hands straight to the copy lane.
     #[serde(default)]
@@ -3357,6 +3385,7 @@ fn prepare_import_placement_blocking(
         destination_guard,
         volume_key,
         archive_workspace_source: false,
+        source_after_import: ImportSourceAfterImport::Kept,
         hard_link_identity_unverifiable: false,
         source_mark: None,
         gate_proof,
@@ -3414,14 +3443,15 @@ fn finish_prepared_import(
     })
 }
 
-/// Archive output renamed into place leaves nothing at its source path, so a
-/// move import has no source left to clean up and builds no guard.
-fn finish_renamed_archive_output(prepared: PreparedImportPlacement) -> ImportFileResult {
+/// A source renamed into place leaves nothing at its path, so a move import
+/// has no source left to clean up and builds no guard. A rename moves the
+/// source's own bytes, so there is no copy to verify either.
+fn finish_renamed_source(source: PathBuf, dest: PathBuf, size: u64) -> ImportFileResult {
     ImportFileResult {
         strategy: ImportStrategy::Move,
-        source_path: prepared.source,
-        dest_path: prepared.dest,
-        size_bytes: prepared.size,
+        source_path: source,
+        dest_path: dest,
+        size_bytes: size,
         destination_disposition: ImportDestinationDisposition::Created,
         source_disposition: ImportSourceDisposition::RenamedIntoPlace,
         source_cleanup: None,
@@ -3477,11 +3507,13 @@ fn try_fast_import_placement_in(
         source_uid_matches_scryer(&prepared.source_fingerprint, &prepared.options);
     if prepared.archive_workspace_source
         && hardlink_uid_safe
-        && rename_archive_workspace_output(&prepared)?
+        && rename_source_into_place(&prepared.rename())?
     {
-        return Ok(FastPlacementResult::Finished(
-            finish_renamed_archive_output(prepared),
-        ));
+        return Ok(FastPlacementResult::Finished(finish_renamed_source(
+            prepared.source,
+            prepared.dest,
+            prepared.size,
+        )));
     }
 
     let mut hard_link_identity_mismatch = None;
@@ -3572,7 +3604,19 @@ fn try_fast_import_placement_in(
             }
             // Logged by the import that receives this lane's answer, as a
             // failed link is.
-            ImportLink::NotPossible(refusal) => {
+            ImportLink::NotPossible(why, refusal) => {
+                if source_may_be_renamed(
+                    why,
+                    prepared.source_cleanup_required,
+                    prepared.source_after_import,
+                ) && rename_source_into_place(&prepared.rename())?
+                {
+                    return Ok(FastPlacementResult::Finished(finish_renamed_source(
+                        prepared.source,
+                        prepared.dest,
+                        prepared.size,
+                    )));
+                }
                 link_fallback = Some(refusal.report(ImportLinkFallbackCause::NotPossible));
             }
             // Logged by the import that receives this lane's answer: this
@@ -3592,48 +3636,97 @@ fn try_fast_import_placement_in(
     })
 }
 
-/// Places a file the archive extractor wrote into its own workspace by renaming
-/// it. The workspace is staged under the title folder, so the rename stays on
-/// one volume and needs no link identity. `Ok(false)` hands the import to the
-/// hard-link and copy lanes unchanged.
+/// Whether the source itself may be placed where a hard link was refused as
+/// `why`: only where the volume takes no hard links, since a rename cannot
+/// cross volumes either, and only when nothing needs the source afterwards. A
+/// move's source never outlives its import.
+fn source_may_be_renamed(
+    why: disk::CannotLink,
+    source_cleanup_required: bool,
+    source_after_import: ImportSourceAfterImport,
+) -> bool {
+    let link_not_taken_here = match why {
+        disk::CannotLink::NotSupported => true,
+        disk::CannotLink::DifferentVolume | disk::CannotLink::Unverifiable => false,
+    };
+    let source_not_needed = match source_after_import {
+        ImportSourceAfterImport::Disposable => true,
+        ImportSourceAfterImport::Kept => source_cleanup_required,
+    };
+    link_not_taken_here && source_not_needed
+}
+
+/// A source about to be renamed to its approved destination.
+struct SourceRename<'a> {
+    source: &'a Path,
+    dest: &'a Path,
+    options: &'a ImportFileOptions,
+    permissions: &'a ImportFilePermissions,
+    source_fingerprint: &'a ImportSourceFingerprint,
+    destination_guard: &'a ImportDestinationGuard,
+}
+
+impl PreparedImportPlacement {
+    fn rename(&self) -> SourceRename<'_> {
+        SourceRename {
+            source: &self.source,
+            dest: &self.dest,
+            options: &self.options,
+            permissions: &self.permissions,
+            source_fingerprint: &self.source_fingerprint,
+            destination_guard: &self.destination_guard,
+        }
+    }
+}
+
+/// Places the source itself by renaming it: a file the archive extractor wrote
+/// into its own workspace, or a source nothing needs after the import on a
+/// volume that takes no hard link. `Ok(false)` leaves the source where it was
+/// and the destination absent, and hands the import to the remaining lanes.
 ///
 /// Once the rename has happened the destination holds the only copy of the
-/// output, so nothing here removes or moves it again.
-fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppResult<bool> {
+/// file, so nothing here removes or moves it again. The rename is one step on
+/// the volume: a stop before it leaves the source whole beside an empty
+/// reservation, and one after it leaves the destination whole.
+///
+/// Probes: one open of the source for its sampled windows and one read of its
+/// name; the reservation, made through one open; then one check of the
+/// destination's folder, two reads of its name and one open of it for the same
+/// windows.
+fn rename_source_into_place(rename: &SourceRename<'_>) -> AppResult<bool> {
     // Capture the same content proof used by the copy/cleanup lanes before
     // rename removes the source path. Inodes may change on path-hashed mounts.
-    let source =
-        stable_import_source_snapshot(&prepared.source, Some(&prepared.source_fingerprint))?;
+    let source = stable_import_source_snapshot(rename.source, Some(rename.source_fingerprint))?;
     // Reserve the name so a file that appeared since the destination was
     // checked is never replaced by the rename.
     // The reservation's mark, from its own handle: the name may already hold
     // another file by the time it is read again.
-    let reservation = match Disk::process().open_blocking(&prepared.dest, Open::create_new()) {
+    let reservation = match Disk::process().open_blocking(rename.dest, Open::create_new()) {
         Ok(file) => file
             .mark()
             .ok()
-            .map(|opened| name_mark_of(&prepared.dest, opened)),
+            .map(|opened| name_mark_of(rename.dest, opened)),
         Err(error) => {
             tracing::debug!(
                 error = %error,
-                "archive workspace rename could not reserve the destination; trying the link and copy lanes"
+                "import rename could not reserve the destination; trying the remaining lanes"
             );
             return Ok(false);
         }
     };
-    if let Err(error) = rename_archive_output(&prepared.source, &prepared.dest, &prepared.options) {
-        return release_archive_rename_reservation(prepared, reservation.as_ref(), &error);
+    if let Err(error) = rename_over_reservation(rename.source, rename.dest, rename.options) {
+        return release_rename_reservation(rename, reservation.as_ref(), &error);
     }
 
     // A renumbered folder is settled by the content proof that follows,
     // which reads the destination through its path.
-    let placed = validate_import_destination_parent(&prepared.destination_guard, &prepared.dest)
+    let placed = validate_import_destination_parent(rename.destination_guard, rename.dest)
         .and_then(|_| {
-            let fingerprint = fingerprint_import_source(&prepared.dest)?;
+            let fingerprint = fingerprint_import_source(rename.dest)?;
             if !matches!(fingerprint.kind, ImportSourceKind::Regular) {
                 return Err(AppError::Repository(format!(
                     "renamed import destination is not a regular file: {}",
-                    prepared.dest.display()
+                    rename.dest.display()
                 )));
             }
             // The source's name is gone: the destination is held by the disk
@@ -3642,24 +3735,24 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
             let mismatch = || {
                 AppError::Repository(format!(
                     "renamed import destination content does not match the source: {}",
-                    prepared.dest.display()
+                    rename.dest.display()
                 ))
             };
-            hold_to_recorded_sample(&prepared.dest, &source.proof, mismatch)?;
-            ensure_same_source(&prepared.dest, &fingerprint)
+            hold_to_recorded_sample(rename.dest, &source.proof, mismatch)?;
+            ensure_same_source(rename.dest, &fingerprint)
         });
     let Err(error) = placed else {
-        log_imported_destination_ownership(&prepared.dest, &prepared.options);
-        apply_file_permissions_best_effort(&prepared.dest, &prepared.permissions);
+        log_imported_destination_ownership(rename.dest, rename.options);
+        apply_file_permissions_best_effort(rename.dest, rename.permissions);
         return Ok(true);
     };
 
     // A failed check can mean the destination path no longer names the file
-    // that was renamed, and the workspace is removed after the import, so
-    // moving whatever is there back into it could cost an unrelated file.
+    // that was renamed, and the source's folder may be removed after the
+    // import, so moving whatever is there back could cost an unrelated file.
     Err(AppError::ManualReconciliationRequired(format!(
-        "archive output was renamed to {} but the placement could not be verified, so it was left in place: {error}",
-        prepared.dest.display()
+        "import source was renamed to {} but the placement could not be verified, so it was left in place: {error}",
+        rename.dest.display()
     )))
 }
 
@@ -3668,40 +3761,40 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
 /// report failure for a rename that took effect, and the destination is then
 /// the only copy of the output. Probes: the source's read, and one read of the
 /// destination name, links not followed.
-fn release_archive_rename_reservation(
-    prepared: &PreparedImportPlacement,
+fn release_rename_reservation(
+    rename: &SourceRename<'_>,
     reservation: Option<&Mark>,
     rename_error: &io::Error,
 ) -> AppResult<bool> {
-    if let Err(source_error) = ensure_same_source(&prepared.source, &prepared.source_fingerprint) {
+    if let Err(source_error) = ensure_same_source(rename.source, rename.source_fingerprint) {
         return Err(AppError::ManualReconciliationRequired(format!(
-            "renaming archive output {} to {} reported failure ({rename_error}) but the source did not stay in place ({source_error}); nothing was removed",
-            prepared.source.display(),
-            prepared.dest.display()
+            "renaming import source {} to {} reported failure ({rename_error}) but the source did not stay in place ({source_error}); nothing was removed",
+            rename.source.display(),
+            rename.dest.display()
         )));
     }
-    let unused = is_unused_rename_reservation(&prepared.dest, reservation);
+    let unused = is_unused_rename_reservation(rename.dest, reservation);
     match unused {
         None => {}
         Some(true) => {
-            if let Err(error) = Disk::process().remove_blocking(&prepared.dest, Remove::File) {
+            if let Err(error) = Disk::process().remove_blocking(rename.dest, Remove::File) {
                 return Err(AppError::Repository(format!(
                     "failed to release destination reservation {}: {}",
-                    prepared.dest.display(),
+                    rename.dest.display(),
                     error.words()
                 )));
             }
         }
         Some(false) => {
             return Err(AppError::ManualReconciliationRequired(format!(
-                "destination {} changed while archive output was being renamed into it; nothing was removed",
-                prepared.dest.display()
+                "destination {} changed while the import source was being renamed into it; nothing was removed",
+                rename.dest.display()
             )));
         }
     }
     tracing::debug!(
         error = %rename_error,
-        "archive workspace rename is ineligible; trying the link and copy lanes"
+        "import rename is ineligible; trying the remaining lanes"
     );
     Ok(false)
 }
@@ -4177,7 +4270,7 @@ fn import_hardlink_or_copy_blocking(
             let proven = matches!(linked, ImportLink::Proven);
             if !matches!(
                 linked,
-                ImportLink::NotPossible(_) | ImportLink::Failed(_) | ImportLink::Occupied
+                ImportLink::NotPossible(..) | ImportLink::Failed(_) | ImportLink::Occupied
             ) && let Err(error) = ensure_same_source(&source, &source_fingerprint)
             {
                 if proven {
@@ -4263,7 +4356,23 @@ fn import_hardlink_or_copy_blocking(
                         dest.display()
                     );
                 }
-                ImportLink::NotPossible(refusal) => {
+                ImportLink::NotPossible(why, refusal) => {
+                    // This entry point names no fate for the source: only a
+                    // move says it is not needed.
+                    if source_may_be_renamed(
+                        why,
+                        source_cleanup_required,
+                        ImportSourceAfterImport::Kept,
+                    ) && rename_source_into_place(&SourceRename {
+                        source: &source,
+                        dest: &dest,
+                        options: &options,
+                        permissions: &permissions,
+                        source_fingerprint: &source_fingerprint,
+                        destination_guard: &destination_guard,
+                    })? {
+                        return Ok(finish_renamed_source(source, dest, size));
+                    }
                     let report = refusal.report(ImportLinkFallbackCause::NotPossible);
                     report.log(&source, &dest);
                     link_fallback = Some(report);
@@ -5622,8 +5731,11 @@ impl FsFileImporter {
                 }
             };
             drop(preparation_permit);
-            self.placement
-                .ready_fast_placement(&mut prepared, context.archive_workspace_source());
+            self.placement.ready_fast_placement(
+                &mut prepared,
+                context.archive_workspace_source(),
+                context.source_after_import(),
+            );
 
             let client_key = context.client_lane_key().to_string();
             let mut fast_permit = Some(
@@ -5786,8 +5898,11 @@ impl FsFileImporter {
         .await?;
         context.mark_active_import_placing().await;
         prepared.cancellation = cancellation.clone();
-        self.placement
-            .ready_fast_placement(&mut prepared, context.archive_workspace_source());
+        self.placement.ready_fast_placement(
+            &mut prepared,
+            context.archive_workspace_source(),
+            context.source_after_import(),
+        );
         let fast_result =
             tokio::task::spawn_blocking(move || try_fast_import_placement_blocking(prepared))
                 .await
@@ -6302,7 +6417,12 @@ mod tests {
         mut prepared: PreparedImportPlacement,
         archive_workspace_source: bool,
     ) -> (ImportFileResult, Option<HardLinkIdentityMismatch>) {
-        coordinator.ready_fast_placement(&mut prepared, archive_workspace_source);
+        let source_after_import = prepared.source_after_import;
+        coordinator.ready_fast_placement(
+            &mut prepared,
+            archive_workspace_source,
+            source_after_import,
+        );
         match try_fast_import_placement_blocking(prepared).expect("fast placement") {
             FastPlacementResult::Finished(result) => (result, None),
             FastPlacementResult::CopyRequired {
@@ -6483,6 +6603,241 @@ mod tests {
         assert!(line.contains(&source.display().to_string()), "{line}");
         assert!(line.contains(&dest.display().to_string()), "{line}");
         assert!(!logs.contains("WARN"), "{logs}");
+    }
+
+    /// The error number a hard link across two volumes is refused with.
+    const LINK_ACROSS_VOLUMES: i32 = 18;
+
+    /// A download and a library folder, each with a neighbour that is not part
+    /// of the import. The library's title folder is there already.
+    struct DownloadFixture {
+        _temp: tempfile::TempDir,
+        downloads: PathBuf,
+        library: PathBuf,
+        source: PathBuf,
+        dest: PathBuf,
+    }
+
+    const DOWNLOAD_NEIGHBOUR: &str = "Fixture.Movie.2000.nfo";
+    const LIBRARY_NEIGHBOUR: &str = "Fixture Movie (2000) - Trailer.mkv";
+    const DOWNLOAD_NAME: &str = "Fixture.Movie.2000.1080p.mkv";
+    const LIBRARY_NAME: &str = "Fixture Movie (2000).mkv";
+
+    impl DownloadFixture {
+        fn new() -> Self {
+            let temp = tempfile::tempdir().expect("tempdir");
+            let downloads = temp.path().join("downloads/Fixture.Movie.2000.1080p");
+            let library = temp.path().join("library/Fixture Movie (2000)");
+            std::fs::create_dir_all(&downloads).expect("create downloads");
+            std::fs::create_dir_all(&library).expect("create library");
+            std::fs::write(downloads.join(DOWNLOAD_NEIGHBOUR), b"download neighbour")
+                .expect("write download neighbour");
+            std::fs::write(library.join(LIBRARY_NEIGHBOUR), b"library neighbour")
+                .expect("write library neighbour");
+            let source = downloads.join(DOWNLOAD_NAME);
+            std::fs::write(&source, SYNTHETIC_PAYLOAD).expect("write source");
+            Self {
+                dest: library.join(LIBRARY_NAME),
+                _temp: temp,
+                downloads,
+                library,
+                source,
+            }
+        }
+
+        fn prepare(
+            &self,
+            options: ImportFileOptions,
+            source_after_import: ImportSourceAfterImport,
+        ) -> PreparedImportPlacement {
+            let mut prepared = prepare_in_process(&self.source, &self.dest, options, false);
+            prepared.source_after_import = source_after_import;
+            prepared
+        }
+
+        fn place(
+            &self,
+            options: ImportFileOptions,
+            source_after_import: ImportSourceAfterImport,
+        ) -> ImportFileResult {
+            let coordinator = ImportPlacementCoordinator::new(1, 2);
+            place_in_process(
+                &coordinator,
+                self.prepare(options, source_after_import),
+                false,
+            )
+            .0
+        }
+
+        fn names(folder: &Path) -> Vec<String> {
+            let mut names = std::fs::read_dir(folder)
+                .expect("list folder")
+                .map(|entry| {
+                    entry
+                        .expect("folder entry")
+                        .file_name()
+                        .into_string()
+                        .expect("fixture names are UTF-8")
+                })
+                .collect::<Vec<_>>();
+            names.sort();
+            names
+        }
+
+        /// Exactly the expected names on both sides, so no staged file is left,
+        /// and every neighbour's bytes.
+        fn assert_folders(&self, source_is_there: bool, dest_bytes: &[u8]) {
+            let mut downloads = vec![DOWNLOAD_NEIGHBOUR.to_string()];
+            if source_is_there {
+                downloads.insert(0, DOWNLOAD_NAME.to_string());
+                assert_eq!(
+                    std::fs::read(&self.source).expect("read source"),
+                    SYNTHETIC_PAYLOAD
+                );
+            }
+            assert_eq!(Self::names(&self.downloads), downloads);
+            assert_eq!(
+                Self::names(&self.library),
+                [LIBRARY_NEIGHBOUR.to_string(), LIBRARY_NAME.to_string()]
+            );
+            assert_eq!(std::fs::read(&self.dest).expect("read dest"), dest_bytes);
+            assert_eq!(
+                std::fs::read(self.downloads.join(DOWNLOAD_NEIGHBOUR)).expect("read neighbour"),
+                b"download neighbour"
+            );
+            assert_eq!(
+                std::fs::read(self.library.join(LIBRARY_NEIGHBOUR)).expect("read neighbour"),
+                b"library neighbour"
+            );
+        }
+    }
+
+    fn link_not_taken() -> ImportFileOptions {
+        ImportFileOptions {
+            link_answer: LinkAnswer::NotPossible(LINK_INVALID_ARGUMENT),
+            ..Default::default()
+        }
+    }
+
+    fn assert_renamed(result: &ImportFileResult) {
+        assert_eq!(result.strategy, ImportStrategy::Move);
+        assert_eq!(result.placement(), ImportPlacement::Renamed);
+        assert_eq!(
+            result.source_disposition,
+            ImportSourceDisposition::RenamedIntoPlace
+        );
+        assert_eq!(result.size_bytes, SYNTHETIC_PAYLOAD.len() as u64);
+        assert!(result.source_cleanup.is_none());
+        assert!(result.verification.is_none());
+        assert!(result.link_fallback.is_none());
+    }
+
+    #[test]
+    fn a_disposable_source_is_renamed_where_the_volume_takes_no_hard_link() {
+        let fixture = DownloadFixture::new();
+
+        let result = fixture.place(link_not_taken(), ImportSourceAfterImport::Disposable);
+
+        assert_renamed(&result);
+        fixture.assert_folders(false, SYNTHETIC_PAYLOAD);
+    }
+
+    #[test]
+    fn a_move_is_renamed_where_the_volume_takes_no_hard_link() {
+        let fixture = DownloadFixture::new();
+
+        let result = import_file_blocking(
+            fixture.source.clone(),
+            fixture.dest.clone(),
+            ImportMode::Move,
+            link_not_taken(),
+            None,
+            None,
+            ImportFilePermissions::default(),
+        )
+        .expect("move import");
+
+        assert_renamed(&result);
+        fixture.assert_folders(false, SYNTHETIC_PAYLOAD);
+    }
+
+    #[test]
+    fn a_kept_source_is_copied_where_the_volume_takes_no_hard_link() {
+        let fixture = DownloadFixture::new();
+
+        let result = fixture.place(link_not_taken(), ImportSourceAfterImport::Kept);
+
+        assert_eq!(result.placement(), ImportPlacement::Copy);
+        assert_eq!(result.source_disposition, ImportSourceDisposition::Retained);
+        fixture.assert_folders(true, SYNTHETIC_PAYLOAD);
+    }
+
+    #[test]
+    fn a_disposable_source_on_another_volume_is_copied() {
+        let across_volumes = ImportFileOptions {
+            link_answer: LinkAnswer::AcrossVolumes(LINK_ACROSS_VOLUMES),
+            ..Default::default()
+        };
+        let forced = ImportFileOptions {
+            force_cross_device_move: true,
+            ..link_not_taken()
+        };
+        for options in [across_volumes, forced] {
+            let fixture = DownloadFixture::new();
+
+            let result = fixture.place(options, ImportSourceAfterImport::Disposable);
+
+            assert_eq!(result.placement(), ImportPlacement::Copy);
+            assert_eq!(result.source_disposition, ImportSourceDisposition::Retained);
+            fixture.assert_folders(true, SYNTHETIC_PAYLOAD);
+        }
+    }
+
+    #[test]
+    fn a_disposable_source_whose_rename_is_refused_is_copied() {
+        let fixture = DownloadFixture::new();
+        let options = ImportFileOptions {
+            rename_fault: RenameFault::Refused,
+            ..link_not_taken()
+        };
+
+        let result = fixture.place(options, ImportSourceAfterImport::Disposable);
+
+        assert_eq!(result.placement(), ImportPlacement::Copy);
+        fixture.assert_folders(true, SYNTHETIC_PAYLOAD);
+    }
+
+    #[test]
+    fn a_disposable_source_never_replaces_the_file_that_holds_its_name() {
+        let fixture = DownloadFixture::new();
+        let prepared = fixture.prepare(link_not_taken(), ImportSourceAfterImport::Disposable);
+        std::fs::write(&fixture.dest, b"another file").expect("occupy the destination");
+        assert!(try_fast_import_placement_blocking(prepared).is_err());
+        fixture.assert_folders(true, b"another file");
+
+        // The rename itself refuses a name taken after the checks before it.
+        let fixture = DownloadFixture::new();
+        let prepared = fixture.prepare(link_not_taken(), ImportSourceAfterImport::Disposable);
+        std::fs::write(&fixture.dest, b"another file").expect("occupy the destination");
+        assert!(!rename_source_into_place(&prepared.rename()).expect("the rename stands back"));
+        fixture.assert_folders(true, b"another file");
+    }
+
+    #[test]
+    fn a_disposable_source_is_still_hard_linked_where_a_link_is_possible() {
+        let fixture = DownloadFixture::new();
+        if !hard_links_supported(fixture._temp.path()) {
+            return;
+        }
+
+        let result = fixture.place(
+            ImportFileOptions::default(),
+            ImportSourceAfterImport::Disposable,
+        );
+
+        assert_eq!(result.placement(), ImportPlacement::HardLink);
+        assert_eq!(result.source_disposition, ImportSourceDisposition::Retained);
+        fixture.assert_folders(true, SYNTHETIC_PAYLOAD);
     }
 
     #[test]
@@ -6865,7 +7220,7 @@ mod tests {
             ..Default::default()
         };
         let mut prepared = prepare_in_process(source, dest, options, true);
-        coordinator.ready_fast_placement(&mut prepared, true);
+        coordinator.ready_fast_placement(&mut prepared, true, ImportSourceAfterImport::Kept);
         match try_fast_import_placement_blocking(prepared) {
             Ok(_) => panic!("the rename lane must stop the import"),
             Err(error) => error,
@@ -9916,7 +10271,7 @@ mod tests {
     fn fast_lane_error(source: &Path, dest: &Path, options: ImportFileOptions) -> AppError {
         let coordinator = ImportPlacementCoordinator::new(1, 2);
         let mut prepared = prepare_in_process(source, dest, options, false);
-        coordinator.ready_fast_placement(&mut prepared, false);
+        coordinator.ready_fast_placement(&mut prepared, false, ImportSourceAfterImport::Kept);
         match try_fast_import_placement_blocking(prepared) {
             Err(error) => error,
             Ok(_) => panic!("the fast lane must refuse"),
