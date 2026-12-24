@@ -17361,6 +17361,7 @@ const nl: LocaleDictionary = {
     "Met OK zet je een uiterlijk aan zodat je het kunt zien. Wijzig het wanneer je wilt in Instellingen.",
   "tvSetup.privacySrrdbShort": "Bestandsnamen herstellen",
   "tvSetup.privacyDiscdbShort": "Blu-ray-titel opzoeken",
+  "tvApp.shareRemoveAsk": "{{share}} verwijderen?",
 };
 
 export default nl;

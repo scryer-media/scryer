@@ -17640,6 +17640,7 @@ const fr: LocaleDictionary = {
     "OK applique une apparence pour que vous puissiez la voir. Changez-la à tout moment dans les Paramètres.",
   "tvSetup.privacySrrdbShort": "Récupération des noms de fichiers",
   "tvSetup.privacyDiscdbShort": "Recherche du titre d'un Blu-ray",
+  "tvApp.shareRemoveAsk": "Retirer {{share}} ?",
 };
 
 export default fr;

@@ -17252,6 +17252,7 @@ const fi: LocaleDictionary = {
     "OK ottaa ulkoasun käyttöön, jotta näet sen. Voit vaihtaa sen milloin tahansa Asetuksissa.",
   "tvSetup.privacySrrdbShort": "Tiedostonimien palautus",
   "tvSetup.privacyDiscdbShort": "Blu-ray-nimikkeen haku",
+  "tvApp.shareRemoveAsk": "Poistetaanko {{share}}?",
 };
 
 export default fi;

@@ -17300,6 +17300,7 @@ const sr: LocaleDictionary = {
     "OK укључује изглед да бисте га видели. Промените га било када у Подешавањима.",
   "tvSetup.privacySrrdbShort": "Опоравак имена датотека",
   "tvSetup.privacyDiscdbShort": "Претрага Blu-ray наслова",
+  "tvApp.shareRemoveAsk": "Уклонити {{share}}?",
 };
 
 export default sr;

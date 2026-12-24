@@ -17666,6 +17666,7 @@ const el: LocaleDictionary = {
     "Με το OK εφαρμόζεται μια εμφάνιση για να τη δείτε. Αλλάξτε την όποτε θέλετε στις Ρυθμίσεις.",
   "tvSetup.privacySrrdbShort": "Ανάκτηση ονομάτων αρχείων",
   "tvSetup.privacyDiscdbShort": "Αναζήτηση τίτλου Blu-ray",
+  "tvApp.shareRemoveAsk": "Κατάργηση του {{share}};",
 };
 
 export default el;

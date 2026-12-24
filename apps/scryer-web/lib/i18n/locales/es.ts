@@ -17571,6 +17571,7 @@ const es: LocaleDictionary = {
     "Con OK se aplica un aspecto para que puedas verlo. Cámbialo cuando quieras en Ajustes.",
   "tvSetup.privacySrrdbShort": "Recuperar nombres de archivo",
   "tvSetup.privacyDiscdbShort": "Consulta de títulos de Blu-ray",
+  "tvApp.shareRemoveAsk": "¿Quitar {{share}}?",
 };
 
 export default es;

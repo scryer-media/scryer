@@ -11,6 +11,7 @@ import {
   Server,
   Smartphone,
   Trash2,
+  Undo2,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import { useClient, useQuery } from "urql";
@@ -230,6 +231,7 @@ function SettingsList({ user, onOpenFullApp }: TvSettingsProps) {
 
   // ── What a share's menu does ──────────────────────────────
   const [menuFor, setMenuFor] = React.useState<TvShare | null>(null);
+  const [removing, setRemoving] = React.useState<TvShare | null>(null);
   const [working, setWorking] = React.useState<string | null>(null);
   const failed = (cause: unknown) =>
     toast({
@@ -421,7 +423,6 @@ function SettingsList({ user, onOpenFullApp }: TvSettingsProps) {
       {menuFor ? (
         <TvMenu
           title={tvShareAddress(menuFor)}
-          note={t("tvApp.shareRemoveNote")}
           items={[
             {
               key: "check",
@@ -433,10 +434,31 @@ function SettingsList({ user, onOpenFullApp }: TvSettingsProps) {
               key: "remove",
               name: t("label.remove"),
               icon: Trash2,
-              onSelect: () => void remove(menuFor),
+              onSelect: () => setRemoving(menuFor),
             },
           ]}
           onClose={() => setMenuFor(null)}
+        />
+      ) : null}
+      {removing ? (
+        <TvMenu
+          title={t("tvApp.shareRemoveAsk", { share: tvShareAddress(removing) })}
+          note={t("tvApp.shareRemoveNote")}
+          items={[
+            {
+              key: "cancel",
+              name: t("label.cancel"),
+              icon: Undo2,
+              onSelect: () => {},
+            },
+            {
+              key: "remove",
+              name: t("label.remove"),
+              icon: Trash2,
+              onSelect: () => void remove(removing),
+            },
+          ]}
+          onClose={() => setRemoving(null)}
         />
       ) : null}
     </>

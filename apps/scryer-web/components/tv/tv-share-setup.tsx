@@ -200,6 +200,7 @@ function ServerStep({
   const { search } = setup;
   const connecting = setup.busy === "connect";
   const address = React.useRef<TvFieldHandle | null>(null);
+  const aside = React.useRef<HTMLElement | null>(null);
   const servers = search.status === "done" ? search.servers : [];
   const connect = () => {
     if (connecting) return;
@@ -211,22 +212,39 @@ function ServerStep({
     setup.setShare(parseServerAddress(typed)?.share ?? "");
     setUnreadable(!setup.chooseTyped(typed));
   };
+  // The card stands beside the servers, where the arrows find nothing under
+  // the last one: Down goes on to the top of the card.
+  const downToCard = (event: React.KeyboardEvent) => {
+    if (event.key !== "ArrowDown") return;
+    event.preventDefault();
+    event.stopPropagation();
+    aside.current
+      ?.querySelector<HTMLElement>("[data-tvf]")
+      ?.focus({ preventScroll: true });
+  };
   return (
     <>
       <Title>{t("networkShares.chooseServer")}</Title>
-      <div className="tvs-split">
+      {/* As wide as all below it, so Down from it reaches the servers and,
+          with none found, the address. */}
+      {onPhone ? (
+        <div style={{ marginTop: 36, flexShrink: 0 }}>
+          <TvRow
+            first
+            icon={Smartphone}
+            name={t("tvApp.phoneSetup")}
+            note={t("tvApp.phoneShareNote")}
+            end={t("tvSetup.recommended")}
+            endTone="ok"
+            onClick={onPhone}
+          />
+        </div>
+      ) : null}
+      <div
+        className="tvs-split"
+        style={onPhone ? { marginTop: 28 } : undefined}
+      >
         <div className="tvs-list">
-          {onPhone ? (
-            <TvRow
-              first
-              icon={Smartphone}
-              name={t("tvApp.phoneSetup")}
-              note={t("tvApp.phoneShareNote")}
-              end={t("tvSetup.recommended")}
-              endTone="ok"
-              onClick={onPhone}
-            />
-          ) : null}
           {search.status === "searching" ? (
             <p className="tvs-p" role="status">
               {t("networkShares.searching")}
@@ -243,7 +261,7 @@ function ServerStep({
             <div
               className="tvs-list tvs-scroll"
               data-tvf-scroll=""
-              style={{ maxHeight: onPhone ? 470 : 596 }}
+              style={{ maxHeight: 596 }}
             >
               {servers.map((server, index) => (
                 <TvRow
@@ -254,6 +272,9 @@ function ServerStep({
                   note={server.address}
                   end={server.workgroup ?? server.domain ?? undefined}
                   unavailable={connecting}
+                  onKeyDown={
+                    index === servers.length - 1 ? downToCard : undefined
+                  }
                   onClick={() => {
                     setup.setShare("");
                     setup.chooseFound(server);
@@ -264,7 +285,11 @@ function ServerStep({
           )}
           <Alert setup={setup} />
         </div>
-        <aside className="tvs-card tvs-aside" style={{ height: 660 }}>
+        <aside
+          ref={aside}
+          className="tvs-card tvs-aside"
+          style={{ height: onPhone ? 640 : 660 }}
+        >
           <TvField
             ref={address}
             label={t("networkShares.typeAddress")}

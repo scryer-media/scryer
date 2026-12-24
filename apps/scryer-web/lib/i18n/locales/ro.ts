@@ -17617,6 +17617,7 @@ const ro: LocaleDictionary = {
     "OK aplică un aspect ca să îl poți vedea. Îl poți schimba oricând din Setări.",
   "tvSetup.privacySrrdbShort": "Recuperarea numelor de fișiere",
   "tvSetup.privacyDiscdbShort": "Căutarea titlului Blu-ray",
+  "tvApp.shareRemoveAsk": "Eliminați {{share}}?",
 };
 
 export default ro;

@@ -17031,6 +17031,7 @@ const tr: LocaleDictionary = {
     "OK bir görünümü uygular, böylece nasıl durduğunu görürsünüz. İstediğiniz zaman Ayarlar'dan değiştirebilirsiniz.",
   "tvSetup.privacySrrdbShort": "Dosya adı kurtarma",
   "tvSetup.privacyDiscdbShort": "Blu-ray başlık sorgusu",
+  "tvApp.shareRemoveAsk": "{{share}} kaldırılsın mı?",
 };
 
 export default tr;

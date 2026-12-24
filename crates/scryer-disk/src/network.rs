@@ -357,9 +357,11 @@ impl Disk {
 
     /// The SMB servers that answer on the local network within `listen`,
     /// named ones first. Asked by mDNS and WS-Discovery over IPv4 on the
-    /// interface multicast leaves by; a machine with no such network finds
-    /// none. Blocking for about `listen`. Nothing is dialled, and what is
-    /// found is a suggestion: any machine can claim any name.
+    /// networks this machine is on. An empty answer means that the question
+    /// went out and nobody answered; [`ShareProblem::Unreachable`] that it
+    /// could not be asked, as on a machine with no IPv4 network. Blocking for
+    /// about `listen`. Nothing is dialled, and what is found is a suggestion:
+    /// any machine can claim any name.
     pub fn find_network_servers(listen: Duration) -> Result<Vec<FoundServer>, ShareProblem> {
         #[cfg(feature = "smb")]
         {

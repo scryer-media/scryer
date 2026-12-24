@@ -17454,6 +17454,7 @@ const ru: LocaleDictionary = {
     "Кнопка OK включает оформление, чтобы его можно было увидеть. Изменить его можно в любой момент в Настройках.",
   "tvSetup.privacySrrdbShort": "Восстановление имён файлов",
   "tvSetup.privacyDiscdbShort": "Поиск тайтла на Blu-ray",
+  "tvApp.shareRemoveAsk": "Удалить {{share}}?",
 };
 
 export default ru;

@@ -17086,6 +17086,7 @@ const cs: LocaleDictionary = {
     "Tlačítkem OK vzhled zapnete a hned ho uvidíte. Kdykoli ho změníte v Nastavení.",
   "tvSetup.privacySrrdbShort": "Obnova názvů souborů",
   "tvSetup.privacyDiscdbShort": "Vyhledání titulu na Blu-ray",
+  "tvApp.shareRemoveAsk": "Odebrat {{share}}?",
 };
 
 export default cs;

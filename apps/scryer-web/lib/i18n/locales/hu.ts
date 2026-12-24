@@ -17318,6 +17318,7 @@ const hu: LocaleDictionary = {
     "Az OK gombbal bekapcsolhatsz egy megjelenést, hogy lásd. Bármikor módosíthatod a Beállításokban.",
   "tvSetup.privacySrrdbShort": "Fájlnevek visszaállítása",
   "tvSetup.privacyDiscdbShort": "Blu-ray-cím keresése",
+  "tvApp.shareRemoveAsk": "Eltávolítja ezt: {{share}}?",
 };
 
 export default hu;

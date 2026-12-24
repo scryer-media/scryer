@@ -17518,6 +17518,7 @@ const de: LocaleDictionary = {
     "Mit OK legst du ein Aussehen an und siehst es sofort. Ändern kannst du es jederzeit in den Einstellungen.",
   "tvSetup.privacySrrdbShort": "Dateinamen wiederherstellen",
   "tvSetup.privacyDiscdbShort": "Blu-ray-Titel nachschlagen",
+  "tvApp.shareRemoveAsk": "{{share}} entfernen?",
 };
 
 export default de;

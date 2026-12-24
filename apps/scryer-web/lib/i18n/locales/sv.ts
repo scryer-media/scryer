@@ -17331,6 +17331,7 @@ const sv: LocaleDictionary = {
     "OK slår på ett utseende så att du kan se det. Ändra det när som helst i Inställningar.",
   "tvSetup.privacySrrdbShort": "Återställning av filnamn",
   "tvSetup.privacyDiscdbShort": "Uppslagning av Blu-ray-titel",
+  "tvApp.shareRemoveAsk": "Ta bort {{share}}?",
 };
 
 export default sv;

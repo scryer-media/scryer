@@ -15602,6 +15602,7 @@ const zh_CN: LocaleDictionary = {
   "tvSetup.lookBody": "按 OK 即可套用外观并立即查看。随时可在设置中更改。",
   "tvSetup.privacySrrdbShort": "恢复文件名",
   "tvSetup.privacyDiscdbShort": "蓝光标题查询",
+  "tvApp.shareRemoveAsk": "要移除 {{share}} 吗？",
 };
 
 export default zh_CN;

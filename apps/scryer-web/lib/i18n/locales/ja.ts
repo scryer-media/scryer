@@ -17280,6 +17280,7 @@ const ja: LocaleDictionary = {
   "tvSetup.lookBody": "OK を押すと外観が切り替わり、その場で確認できます。設定でいつでも変更できます。",
   "tvSetup.privacySrrdbShort": "ファイル名の復元",
   "tvSetup.privacyDiscdbShort": "Blu-ray タイトルの照会",
+  "tvApp.shareRemoveAsk": "{{share}} を削除しますか？",
 };
 
 export default ja;

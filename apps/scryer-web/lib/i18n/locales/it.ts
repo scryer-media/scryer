@@ -17512,6 +17512,7 @@ const it: LocaleDictionary = {
     "OK applica un aspetto così puoi vederlo. Cambialo quando vuoi nelle Impostazioni.",
   "tvSetup.privacySrrdbShort": "Recupero dei nomi dei file",
   "tvSetup.privacyDiscdbShort": "Ricerca del titolo Blu-ray",
+  "tvApp.shareRemoveAsk": "Rimuovere {{share}}?",
 };
 
 export default it;

@@ -16874,6 +16874,7 @@ const ko: LocaleDictionary = {
   "tvSetup.lookBody": "OK를 누르면 모양이 적용되어 바로 볼 수 있습니다. 설정에서 언제든지 바꿀 수 있습니다.",
   "tvSetup.privacySrrdbShort": "파일 이름 복구",
   "tvSetup.privacyDiscdbShort": "블루레이 타이틀 조회",
+  "tvApp.shareRemoveAsk": "{{share}}을(를) 제거할까요?",
 };
 
 export default ko;

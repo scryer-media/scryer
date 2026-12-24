@@ -31,6 +31,7 @@ class ScryerService : Service() {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "scryer-service").apply { isDaemon = true } }
     private val prober = Executors.newSingleThreadExecutor { Thread(it, "scryer-probe").apply { isDaemon = true } }
     private lateinit var app: ScryerApplication
+    private lateinit var multicast: MulticastHold
     private var process: ServerProcess? = null
     private var generation = 0
     private var stopping = false
@@ -47,6 +48,7 @@ class ScryerService : Service() {
     override fun onCreate() {
         super.onCreate()
         app = ScryerApplication.of(this)
+        multicast = MulticastHold(app)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -308,6 +310,7 @@ class ScryerService : Service() {
         process?.let { running -> worker.execute { running.terminate(GRACE_MS) } }
         process = null
         if (app.model.state.phase != Phase.FAILED) app.model.update { ServerState(phase = Phase.STOPPED) }
+        multicast.close()
         worker.shutdown()
         prober.shutdownNow()
         super.onDestroy()

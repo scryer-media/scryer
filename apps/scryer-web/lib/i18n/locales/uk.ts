@@ -17320,6 +17320,7 @@ const uk: LocaleDictionary = {
     "Кнопка OK вмикає вигляд, щоб ви могли його побачити. Змінити його можна будь-коли в Налаштуваннях.",
   "tvSetup.privacySrrdbShort": "Відновлення назв файлів",
   "tvSetup.privacyDiscdbShort": "Пошук тайтла на Blu-ray",
+  "tvApp.shareRemoveAsk": "Вилучити {{share}}?",
 };
 
 export default uk;

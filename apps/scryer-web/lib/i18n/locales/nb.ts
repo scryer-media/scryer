@@ -17308,6 +17308,7 @@ const nb: LocaleDictionary = {
     "OK slår på et utseende så du kan se det. Endre det når som helst i Innstillinger.",
   "tvSetup.privacySrrdbShort": "Gjenoppretting av filnavn",
   "tvSetup.privacyDiscdbShort": "Oppslag av Blu-ray-tittel",
+  "tvApp.shareRemoveAsk": "Fjerne {{share}}?",
 };
 
 export default nb;

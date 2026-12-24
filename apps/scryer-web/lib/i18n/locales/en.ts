@@ -16975,6 +16975,7 @@ const en: LocaleDictionary = {
     "OK puts a look on so you can see it. Change it any time in Settings.",
   "tvSetup.privacySrrdbShort": "Filename recovery",
   "tvSetup.privacyDiscdbShort": "Blu-ray title lookup",
+  "tvApp.shareRemoveAsk": "Remove {{share}}?",
 };
 
 export default en;

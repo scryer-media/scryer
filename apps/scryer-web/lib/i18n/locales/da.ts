@@ -17277,6 +17277,7 @@ const da: LocaleDictionary = {
     "OK slår et udseende til, så du kan se det. Skift det når som helst i Indstillinger.",
   "tvSetup.privacySrrdbShort": "Gendannelse af filnavne",
   "tvSetup.privacyDiscdbShort": "Opslag af Blu-ray-titel",
+  "tvApp.shareRemoveAsk": "Fjern {{share}}?",
 };
 
 export default da;
