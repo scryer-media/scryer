@@ -3096,6 +3096,8 @@ const nl: LocaleDictionary = {
     "De versie is geen geldige semantische versie.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Stemmen kunnen niet negatief zijn.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "De detaillink moet de pagina van een torrent op AnimeBytes of Nyaa zijn.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "De infohash moet uit 40 hexadecimale cijfers of 32 base32-tekens bestaan.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -8914,6 +8916,10 @@ const nl: LocaleDictionary = {
     "Indexer thumbs-down-stemmen. Een indexer-listinggegeven dat is vastgelegd toen de release werd opgehaald; null wanneer de indexer geen stemmen meldde, en null voor bestanden die zijn ingescand, overgenomen of geïmporteerd voordat listing-snapshots werden bewaard",
   "settings.refReleaseInfoHash":
     "BitTorrent v1-infohash van de vermelde torrent, als 40 hexadecimale cijfers in kleine letters. Null voor Usenet, voor torrents met alleen v2 en als de indexer er geen meldde",
+  "settings.refReleaseTracker":
+    "Tracker naar wiens torrentpagina de vermelding linkt: animebytes of nyaa. Null voor elke andere vermelding",
+  "settings.refReleaseTrackerTorrentId":
+    "Nummer van de torrent op die tracker, als tekst. Null wanneer tracker null is",
   "settings.refReleaseExtra":
     "Indexerspecifieke listingattributen (platte waarden en lijsten van waarden), leesbaar als input.release.extra.<key>. Indexer-listinggegevens die zijn vastgelegd toen de release werd opgehaald; een leeg object voor bestanden die zijn ingescand, overgenomen of geïmporteerd voordat listing-snapshots werden bewaard, dus elke opzoeking van input.release.extra.<key> is undefined (niet null) en een vergelijking zoals == null komt niet overeen",
   "settings.refReleaseProtocol":
@@ -8942,6 +8948,8 @@ const nl: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Duim omhoog",
   "settings.ruleTestListingThumbsDown": "Duim omlaag",
   "settings.ruleTestListingInfoHash": "Infohash",
+  "settings.ruleTestListingDetailsUrl": "Detaillink (AnimeBytes of Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent op tracker",
   "settings.ruleTestListingPasswordProtected": "Met wachtwoord beveiligd",
   "settings.ruleTestListingUnknown": "Onbekend",
   "settings.ruleTestListingYes": "Ja",

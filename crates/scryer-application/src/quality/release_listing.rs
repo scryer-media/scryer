@@ -24,6 +24,8 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::tracker_torrent::listed_tracker_torrent;
+
 /// Serialization format version written into every persisted snapshot.
 const SNAPSHOT_FORMAT_VERSION: u64 = 1;
 
@@ -67,6 +69,11 @@ pub(crate) struct ReleaseListingSnapshot {
     /// its only source is dropped from `extra` as a secret.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub info_hash: Option<String>,
+    /// The torrent the listing's links name on a known tracker. Taken at
+    /// capture because the links themselves can carry a passkey and are never
+    /// kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tracker_torrent: Option<scryer_rules::TrackerTorrent>,
     /// Indexer-specific scalars, bounded by [`bounded_extra`].
     #[serde(default, deserialize_with = "null_as_default")]
     pub extra: BTreeMap<String, Value>,
@@ -114,6 +121,10 @@ impl ReleaseListingSnapshot {
             is_password_protected,
             indexer_languages: bounded_indexer_languages(result.indexer_languages.iter().flatten()),
             info_hash: listed_info_hash(result),
+            tracker_torrent: listed_tracker_torrent([
+                result.info_url.as_deref(),
+                result.guid.as_deref(),
+            ]),
             extra: bounded_extra(&result.extra),
             captured_at: now,
         }
@@ -184,8 +195,8 @@ impl ReleaseListingSnapshot {
     }
 
     /// Best-effort snapshot for a pending release that has no persisted one.
-    /// A pending row keeps only its publish time and its normalized
-    /// `source_password`. This is a literal secret; indexer protection flags
+    /// A pending row keeps only its publish time, its info hash, its guid and
+    /// its normalized `source_password`. The password is a literal secret; indexer protection flags
     /// have already been handled at the provider boundary. A nonblank value
     /// implies protection, including values such as `1` and `false`.
     pub(crate) fn capture_from_pending_release(
@@ -203,6 +214,7 @@ impl ReleaseListingSnapshot {
             is_password_protected: password_protection_hint(release.source_password.as_deref()),
             indexer_languages: Vec::new(),
             info_hash: release.info_hash.as_deref().and_then(v1_info_hash),
+            tracker_torrent: listed_tracker_torrent([release.release_guid.as_deref()]),
             extra: BTreeMap::new(),
             captured_at: now,
         }
@@ -265,6 +277,7 @@ impl ReleaseListingSnapshot {
             is_password_protected: stored.is_password_protected,
             indexer_languages: bounded_indexer_languages(&stored.indexer_languages),
             info_hash,
+            tracker_torrent: stored.tracker_torrent.and_then(StoredTorrent::known),
             extra,
             captured_at: stored.captured_at,
         })
@@ -296,11 +309,31 @@ struct StoredSnapshot {
     indexer_languages: Vec<String>,
     #[serde(default)]
     info_hash: Option<String>,
+    #[serde(default)]
+    tracker_torrent: Option<StoredTorrent>,
     // `Value` on purpose: indexer-specific scalars of any JSON type, bounded
     // after the read by `bound_extra_entries`.
     #[serde(default, deserialize_with = "null_as_default")]
     extra: BTreeMap<String, Value>,
     captured_at: DateTime<Utc>,
+}
+
+/// The torrent a stored snapshot names. A tracker this build does not know
+/// leaves the torrent unknown and the rest of the snapshot readable.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StoredTorrent {
+    Known(scryer_rules::TrackerTorrent),
+    Other(serde::de::IgnoredAny),
+}
+
+impl StoredTorrent {
+    fn known(self) -> Option<scryer_rules::TrackerTorrent> {
+        match self {
+            Self::Known(torrent) => Some(torrent),
+            Self::Other(_) => None,
+        }
+    }
 }
 
 /// The `"v"` format tag of a stored snapshot.
@@ -814,6 +847,7 @@ mod tests {
             extra,
             captured_at: at(2024, 2, 1),
             info_hash: None,
+            tracker_torrent: None,
         }
     }
 
@@ -1187,6 +1221,7 @@ mod tests {
                 extra: BTreeMap::new(),
                 captured_at: at(2024, 2, 1),
                 info_hash: None,
+                tracker_torrent: None,
             }
         );
     }
@@ -1566,6 +1601,7 @@ mod tests {
                 extra: BTreeMap::new(),
                 captured_at: at(2024, 1, 1),
                 info_hash: None,
+                tracker_torrent: None,
             }
         );
         assert_eq!(snapshot.age_days(at(2024, 1, 1)), Some(10));
@@ -1670,6 +1706,76 @@ mod tests {
         );
     }
 
+    const LISTED_TORRENT: scryer_rules::TrackerTorrent = scryer_rules::TrackerTorrent {
+        tracker: scryer_rules::TorrentTracker::AnimeBytes,
+        id: 123456,
+    };
+
+    #[test]
+    fn capture_takes_the_tracker_torrent_and_never_its_links() {
+        let page = "https://animebytes.tv/torrent/123456/group";
+        let mut result = search_result();
+        result.info_url = Some(page.to_string());
+        result.guid = Some(format!("{page}?nh=synthetic-passkey"));
+        let snapshot = ReleaseListingSnapshot::capture_from_search_result(&result, at(2024, 3, 1));
+        assert_eq!(snapshot.tracker_torrent, Some(LISTED_TORRENT));
+        let stored = snapshot.to_json_string();
+        assert!(!stored.contains("synthetic-passkey"), "{stored}");
+        assert!(!stored.contains("://"), "{stored}");
+
+        result.guid = Some("https://animebytes.tv/torrent/654321/group".to_string());
+        assert_eq!(
+            ReleaseListingSnapshot::capture_from_search_result(&result, at(2024, 3, 1))
+                .tracker_torrent,
+            None,
+            "links naming different torrents name none"
+        );
+
+        let mut pending = pending_release(None);
+        pending.release_guid = Some(page.to_string());
+        assert_eq!(
+            ReleaseListingSnapshot::capture_from_pending_release(&pending, at(2024, 3, 1))
+                .tracker_torrent,
+            Some(LISTED_TORRENT)
+        );
+    }
+
+    #[test]
+    fn stored_snapshots_keep_the_tracker_torrent_and_survive_an_unknown_one() {
+        let snapshot = ReleaseListingSnapshot {
+            tracker_torrent: Some(LISTED_TORRENT),
+            ..full_snapshot()
+        };
+        let stored = snapshot.to_json_string();
+        assert!(
+            stored.contains(r#""tracker_torrent":{"tracker":"animebytes","id":123456}"#),
+            "{stored}"
+        );
+        assert_eq!(
+            ReleaseListingSnapshot::from_json_str(&stored),
+            Some(snapshot)
+        );
+        assert!(!full_snapshot().to_json_string().contains("tracker_torrent"));
+
+        for unknown in [
+            json!(null),
+            json!("animebytes"),
+            json!({"tracker": "added_later", "id": 1}),
+            json!({"tracker": "nyaa", "id": -1}),
+        ] {
+            let raw = json!({
+                "v": 1,
+                "captured_at": "2024-02-01T12:00:00Z",
+                "thumbs_up": 3,
+                "tracker_torrent": unknown,
+            });
+            let read = ReleaseListingSnapshot::from_json_str(&raw.to_string())
+                .unwrap_or_else(|| panic!("readable: {raw}"));
+            assert_eq!(read.tracker_torrent, None, "{raw}");
+            assert_eq!(read.thumbs_up, Some(3), "{raw}");
+        }
+    }
+
     #[test]
     fn pending_release_literal_passwords_imply_protection() {
         for flag in ["1", "true", "protected", "0", "no"] {
@@ -1761,6 +1867,7 @@ mod tests {
             ]),
             captured_at: at(2024, 3, 15),
             info_hash: None,
+            tracker_torrent: None,
         };
 
         let view = release_listing_view(&snapshot.to_json_string()).expect("view reads");

@@ -3637,6 +3637,8 @@ const pl: LocaleDictionary = {
     "Wersja nie jest prawidłową wersją semantyczną.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Liczba głosów nie może być ujemna.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Link do szczegółów musi prowadzić do strony torrenta w AnimeBytes lub Nyaa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Info hash musi mieć 40 cyfr szesnastkowych lub 32 znaki base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -8775,6 +8777,10 @@ const pl: LocaleDictionary = {
     "Głosy na nie w indekserze. Fakt z wpisu indeksera utrwalony w chwili pobrania wydania; null, gdy indekser nie podał głosów, oraz null dla plików zeskanowanych, przejętych lub zaimportowanych, zanim zaczęto przechowywać migawki wpisów",
   "settings.refReleaseInfoHash":
     "Info hash BitTorrent v1 torrenta z wpisu, jako 40 małych cyfr szesnastkowych. Null dla Usenetu, dla torrentów wyłącznie v2 oraz gdy indekser go nie podał",
+  "settings.refReleaseTracker":
+    "Tracker, do którego strony torrenta prowadzi wpis: animebytes lub nyaa. Null dla każdego innego wpisu",
+  "settings.refReleaseTrackerTorrentId":
+    "Numer torrenta na tym trackerze jako tekst. Null zawsze, gdy tracker ma wartość null",
   "settings.refReleaseExtra":
     "Atrybuty wpisu właściwe dla indeksera (pojedyncze wartości i listy wartości), dostępne jako input.release.extra.<key>. Fakty z wpisu indeksera utrwalone w chwili pobrania wydania; pusty obiekt dla plików zeskanowanych, przejętych lub zaimportowanych, zanim zaczęto przechowywać migawki wpisów, więc każde odwołanie input.release.extra.<key> jest undefined (nie null), a porównanie typu == null nie zostanie spełnione",
   "settings.refReleaseProtocol":
@@ -8803,6 +8809,9 @@ const pl: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Głosy na tak",
   "settings.ruleTestListingThumbsDown": "Głosy na nie",
   "settings.ruleTestListingInfoHash": "Info hash",
+  "settings.ruleTestListingDetailsUrl":
+    "Link do szczegółów (AnimeBytes lub Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent na trackerze",
   "settings.ruleTestListingPasswordProtected": "Chronione hasłem",
   "settings.ruleTestListingUnknown": "Nieznane",
   "settings.ruleTestListingYes": "Tak",

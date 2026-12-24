@@ -2741,6 +2741,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.RULE_VALIDATION_FAILED": "规则验证失败。",
   "error.reason.RULE_VERSION_INVALID": "此版本不是有效的语意化版本。",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票数不能为负数。",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "详情链接必须是 AnimeBytes 或 Nyaa 上的种子页面。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "信息哈希必须是 40 位十六进制数字或 32 个 base32 字符。",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -4177,6 +4179,10 @@ const zh_CN: LocaleDictionary = {
   "settings.refReleaseThumbsDown": "索引器差评 / 反对票数",
   "settings.refReleaseInfoHash":
     "所列种子的 BitTorrent v1 信息哈希，为 40 位小写十六进制数字。Usenet、仅 v2 的种子以及索引器未报告时为 null",
+  "settings.refReleaseTracker":
+    "列表条目所链接种子页面的 Tracker：animebytes 或 nyaa。其他条目均为 null",
+  "settings.refReleaseTrackerTorrentId":
+    "该种子在此 Tracker 上的编号（文本）。tracker 为 null 时始终为 null",
   "settings.refReleaseExtra":
     "插件提供的中继数据对象，可通过 input.release.extra.<key> 读取",
   "settings.refReleaseProtocol":
@@ -4203,6 +4209,8 @@ const zh_CN: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "赞",
   "settings.ruleTestListingThumbsDown": "倒赞",
   "settings.ruleTestListingInfoHash": "信息哈希",
+  "settings.ruleTestListingDetailsUrl": "详情链接（AnimeBytes 或 Nyaa）",
+  "settings.ruleTestListingTrackerTorrent": "Tracker 上的种子",
   "settings.ruleTestListingPasswordProtected": "受密码保护",
   "settings.ruleTestListingUnknown": "不明",
   "settings.ruleTestListingYes": "是",

@@ -3594,6 +3594,8 @@ const sr: LocaleDictionary = {
     "Верзија није важећа семантичка верзија.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Број гласова не може бити негативан.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Веза ка детаљима мора водити на страницу торента на AnimeBytes или Nyaa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Инфо хеш мора имати 40 хексадецималних цифара или 32 base32 знака.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -8686,6 +8688,10 @@ const sr: LocaleDictionary = {
     "Гласови „не свиђа ми се“ на индексеру. Чињеница из огласа индексера замрзнута када је издање узето; null када индексер није пријавио гласове, и null за датотеке које су скениране, усвојене или увезене пре него што су се чували снимци огласа",
   "settings.refReleaseInfoHash":
     "BitTorrent v1 инфо хеш торента из огласа, као 40 малих хексадецималних цифара. Null за Usenet, за торенте само са v2 и када га индексер није навео",
+  "settings.refReleaseTracker":
+    "Трекер на чију страницу торента упућује ставка: animebytes или nyaa. Null за све остале ставке",
+  "settings.refReleaseTrackerTorrentId":
+    "Број торента на том трекеру, као текст. Null кад год је tracker null",
   "settings.refReleaseExtra":
     "Атрибути огласа специфични за индексер (обичне вредности и листе вредности), доступни као input.release.extra.<key>. Чињенице из огласа индексера замрзнуте када је издање узето; празан објекат за датотеке које су скениране, усвојене или увезене пре него што су се чували снимци огласа, па је свако input.release.extra.<key> недефинисано (не null) и поређење као што је == null се не подудара",
   "settings.refReleaseProtocol":
@@ -8714,6 +8720,9 @@ const sr: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Свиђа ми се",
   "settings.ruleTestListingThumbsDown": "Не свиђа ми се",
   "settings.ruleTestListingInfoHash": "Инфо хеш",
+  "settings.ruleTestListingDetailsUrl":
+    "Веза ка детаљима (AnimeBytes или Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Торент на трекеру",
   "settings.ruleTestListingPasswordProtected": "Заштићено лозинком",
   "settings.ruleTestListingUnknown": "Непознато",
   "settings.ruleTestListingYes": "Да",

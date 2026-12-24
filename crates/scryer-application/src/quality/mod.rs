@@ -24,6 +24,7 @@ pub(crate) mod release_group_db;
 pub(crate) mod release_listing;
 pub(crate) mod release_parser;
 pub(crate) mod scoring_weights;
+pub(crate) mod tracker_torrent;
 
 /// The hand-authored TRaSH ranking corpus. It spans the parser, the profile
 /// scoring path, the release-group tiers and the managed locale packs, so it

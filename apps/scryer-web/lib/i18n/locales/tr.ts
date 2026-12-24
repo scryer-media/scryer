@@ -3547,6 +3547,8 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "Sürüm geçerli bir anlamsal sürüm değil.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Oy sayısı negatif olamaz.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Ayrıntı bağlantısı, AnimeBytes veya Nyaa üzerindeki bir torrent sayfası olmalıdır.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Bilgi karması 40 onaltılık basamak veya 32 base32 karakteri olmalıdır.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -8550,6 +8552,10 @@ const tr: LocaleDictionary = {
     "İndeksleyicideki beğenmeme oyları. Sürüm alındığında sabitlenen bir indeksleyici listesi bilgisi; indeksleyici oy bildirmediyse null, liste anlık görüntüleri tutulmaya başlanmadan önce taranan, benimsenen veya içe aktarılan dosyalar için de null",
   "settings.refReleaseInfoHash":
     "Listelenen torrentin BitTorrent v1 bilgi karması, 40 küçük harfli onaltılık basamak olarak. Usenet için, yalnızca v2 torrentler için ve indeksleyici bildirmediğinde null",
+  "settings.refReleaseTracker":
+    "Listelemenin torrent sayfasına bağlandığı izleyici: animebytes veya nyaa. Diğer tüm listelemelerde null",
+  "settings.refReleaseTrackerTorrentId":
+    "Torrentin bu izleyicideki numarası, metin olarak. tracker null olduğunda null",
   "settings.refReleaseExtra":
     "İndeksleyiciye özgü liste öznitelikleri (düz değerler ve değer listeleri), input.release.extra.<key> olarak okunabilir. Sürüm alındığında sabitlenen indeksleyici listesi bilgileri; liste anlık görüntüleri tutulmaya başlanmadan önce taranan, benimsenen veya içe aktarılan dosyalar için boş bir nesnedir, bu yüzden her input.release.extra.<key> araması undefined olur (null değil) ve == null gibi bir karşılaştırma eşleşmez",
   "settings.refReleaseProtocol":
@@ -8576,6 +8582,9 @@ const tr: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Beğeni",
   "settings.ruleTestListingThumbsDown": "Beğenmeme",
   "settings.ruleTestListingInfoHash": "Bilgi karması",
+  "settings.ruleTestListingDetailsUrl":
+    "Ayrıntı bağlantısı (AnimeBytes veya Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "İzleyicideki torrent",
   "settings.ruleTestListingPasswordProtected": "Parola korumalı",
   "settings.ruleTestListingUnknown": "Bilinmiyor",
   "settings.ruleTestListingYes": "Evet",

@@ -32,6 +32,7 @@ import {
   formatSignedScore,
   RuleSetTestRequestController,
   ruleSetTestFingerprint,
+  listingTrackerTorrent,
   shouldApplyRuleSetTestResponse,
   sizeBytesFromGib,
   storedFileOptions,
@@ -131,6 +132,7 @@ const LISTING_TEXT_FIELDS = [
   ["thumbsDown", "settings.ruleTestListingThumbsDown"],
   ["indexerLanguages", "settings.ruleTestListingIndexerLanguages"],
   ["infoHash", "settings.ruleTestListingInfoHash"],
+  ["detailsUrl", "settings.ruleTestListingDetailsUrl"],
 ] as const;
 
 function listingFactLines(
@@ -175,6 +177,10 @@ function listingFactLines(
         : unknown,
     ],
     [t("settings.ruleTestListingInfoHash"), listing.infoHash || unknown],
+    [
+      t("settings.ruleTestListingTrackerTorrent"),
+      listingTrackerTorrent(listing) ?? unknown,
+    ],
     [
       t("settings.ruleTestListingExtra"),
       Object.keys(extra).length ? JSON.stringify(extra) : unknown,

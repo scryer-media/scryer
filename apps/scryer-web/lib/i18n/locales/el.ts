@@ -3666,6 +3666,8 @@ const el: LocaleDictionary = {
     "Η έκδοση δεν είναι έγκυρη σημασιολογική έκδοση.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Οι ψήφοι δεν μπορούν να είναι αρνητικοί.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Ο σύνδεσμος λεπτομερειών πρέπει να οδηγεί στη σελίδα ενός torrent στο AnimeBytes ή στο Nyaa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -8875,6 +8877,10 @@ const el: LocaleDictionary = {
     "Αρνητικές ψήφοι του indexer. Στοιχείο καταχώρισης indexer παγωμένο τη στιγμή της λήψης της κυκλοφορίας· null όταν ο indexer δεν ανέφερε ψήφους, και null για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων",
   "settings.refReleaseInfoHash":
     "Info hash BitTorrent v1 του torrent της καταχώρισης, ως 40 πεζά δεκαεξαδικά ψηφία. Null για Usenet, για torrent μόνο v2 και όταν ο indexer δεν ανέφερε κανένα",
+  "settings.refReleaseTracker":
+    "Ο tracker στη σελίδα torrent του οποίου παραπέμπει η καταχώριση: animebytes ή nyaa. Null για κάθε άλλη καταχώριση",
+  "settings.refReleaseTrackerTorrentId":
+    "Ο αριθμός του torrent σε αυτόν τον tracker, ως κείμενο. Null όποτε το tracker είναι null",
   "settings.refReleaseExtra":
     "Χαρακτηριστικά καταχώρισης ειδικά για τον indexer (απλές τιμές και λίστες τιμών), αναγνώσιμα ως input.release.extra.<key>. Στοιχεία καταχώρισης indexer παγωμένα τη στιγμή της λήψης της κυκλοφορίας· κενό αντικείμενο για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων, οπότε κάθε αναζήτηση input.release.extra.<key> είναι undefined (όχι null) και μια σύγκριση όπως == null δεν ταιριάζει",
   "settings.refReleaseProtocol":
@@ -8904,6 +8910,9 @@ const el: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Θετικές ψήφοι",
   "settings.ruleTestListingThumbsDown": "Αρνητικές ψήφοι",
   "settings.ruleTestListingInfoHash": "Info hash",
+  "settings.ruleTestListingDetailsUrl":
+    "Σύνδεσμος λεπτομερειών (AnimeBytes ή Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent στον tracker",
   "settings.ruleTestListingPasswordProtected": "Προστασία με κωδικό πρόσβασης",
   "settings.ruleTestListingUnknown": "Άγνωστο",
   "settings.ruleTestListingYes": "Ναι",

@@ -386,6 +386,12 @@ impl RulesMutations {
                 is_password_protected: listing.is_password_protected,
                 indexer_languages: listing.indexer_languages,
                 info_hash: listing.info_hash,
+                tracker: listing
+                    .tracker_torrent
+                    .map(|torrent| TorrentTrackerValue::from_domain(torrent.tracker)),
+                tracker_torrent_id: listing
+                    .tracker_torrent
+                    .map(|torrent| torrent.id.to_string()),
                 extra: Json(serde_json::Value::Object(
                     listing.extra.into_iter().collect(),
                 )),
@@ -650,6 +656,7 @@ fn listing_input(
         is_password_protected: input.is_password_protected,
         indexer_languages: input.indexer_languages,
         info_hash: input.info_hash,
+        details_url: input.details_url,
         extra,
     })
 }

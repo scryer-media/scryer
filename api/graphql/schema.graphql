@@ -41195,6 +41195,11 @@ input RuleSetTestListingInput {
 	"""
 	infoHash: String
 	"""
+	Link to the torrent's page on AnimeBytes or Nyaa. Rules see the tracker
+	and the torrent id it names, never the link.
+	"""
+	detailsUrl: String
+	"""
 	Indexer-specific attributes as a flat JSON object. Nested values are
 	dropped and the map is size-bounded, as for a live listing.
 	"""
@@ -41238,6 +41243,14 @@ type RuleSetTestListingPayload {
 	BitTorrent v1 info hash as 40 lowercase hex digits, or null when unknown.
 	"""
 	infoHash: String
+	"""
+	Tracker whose torrent page the listing links to, or null when unknown.
+	"""
+	tracker: TorrentTracker
+	"""
+	The torrent's number on `tracker`, or null when `tracker` is null.
+	"""
+	trackerTorrentId: String
 	"""
 	Bounded indexer-specific attributes rules read as `input.release.extra`.
 	"""
@@ -47959,6 +47972,20 @@ input ToggleRuleSetInput {
 	Desired enabled state.
 	"""
 	enabled: Boolean!
+}
+
+"""
+A tracker whose torrent pages carry a number that names one torrent.
+"""
+enum TorrentTracker {
+	"""
+	animebytes.tv
+	"""
+	ANIMEBYTES
+	"""
+	nyaa.si
+	"""
+	NYAA
 }
 
 """

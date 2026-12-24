@@ -1864,6 +1864,8 @@ pub(crate) mod tests {
                 thumbs_down: None,
                 extra: Default::default(),
                 info_hash: None,
+                tracker: None,
+                tracker_torrent_id: None,
             },
             profile: scryer_rules::ProfileDoc {
                 id: profile_id.to_string(),

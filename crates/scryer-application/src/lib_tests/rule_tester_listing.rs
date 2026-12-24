@@ -113,6 +113,7 @@ async fn listing_inputs_reach_the_rules_a_release_name_is_tested_with() {
                 .clone(),
         ),
         info_hash: None,
+        details_url: None,
     };
     let result = app
         .test_rule_set(&user, request)
@@ -276,6 +277,7 @@ async fn a_stored_file_scores_from_its_frozen_snapshot_exactly_as_its_bar() {
         extra,
         captured_at: grabbed_at,
         info_hash: None,
+        tracker_torrent: None,
     };
     let file_id = seed_stored_file(&media_files, &title.id, Some(snapshot.to_json_string())).await;
 
@@ -489,6 +491,50 @@ score_entry["no_hash"] := 1 if {{ input.release.info_hash == null }}
         error,
         AppError::ValidationRefused { reason, .. }
             if reason == crate::rules::refusal::RuleRefusal::TestInfoHashInvalid.code()
+    );
+}
+
+#[tokio::test]
+async fn a_details_link_reaches_the_rules_as_its_torrent_or_is_refused() {
+    const PAGE: &str = "https://animebytes.tv/torrents.php?id=77&torrentid=123456";
+    let (app, user, _) = tester_app(at(2026, 3, 1));
+    let title = synthetic_movie(&app, &user).await;
+    let rules = r#"import rego.v1
+score_entry["listed_torrent"] := 40 if {
+    input.release.tracker == "animebytes"
+    input.release.tracker_torrent_id == "123456"
+}
+score_entry["no_torrent"] := 1 if {
+    input.release.tracker == null
+    input.release.tracker_torrent_id == null
+}
+"#;
+    let listed = scryer_rules::TrackerTorrent {
+        tracker: scryer_rules::TorrentTracker::AnimeBytes,
+        id: 123456,
+    };
+    for (typed, code, echoed) in [
+        (Some(PAGE.to_string()), "listed_torrent", Some(listed)),
+        (None, "no_torrent", None),
+    ] {
+        let mut request = release_request(&title.id);
+        request.draft = Some(draft(rules));
+        request.listing.details_url = typed;
+        let result = app.test_rule_set(&user, request).await.unwrap();
+        assert_eq!(draft_codes(&result), [code]);
+        assert_eq!(result.listing.unwrap().tracker_torrent, echoed);
+    }
+
+    let mut request = release_request(&title.id);
+    request.listing.details_url = Some("https://example.com/torrent/123456".into());
+    let error = app
+        .test_rule_set(&user, request)
+        .await
+        .expect_err("only a known tracker's torrent page is a listing fact");
+    assert_matches!(
+        error,
+        AppError::ValidationRefused { reason, .. }
+            if reason == crate::rules::refusal::RuleRefusal::TestDetailsUrlUnsupported.code()
     );
 }
 

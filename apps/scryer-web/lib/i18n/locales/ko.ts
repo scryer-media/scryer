@@ -3063,6 +3063,8 @@ const ko: LocaleDictionary = {
   "error.reason.RULE_VALIDATION_FAILED": "규칙 검증에 실패했습니다.",
   "error.reason.RULE_VERSION_INVALID": "버전이 올바른 시맨틱 버전이 아닙니다.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "투표 수는 음수일 수 없습니다.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "상세 링크는 AnimeBytes 또는 Nyaa의 토렌트 페이지여야 합니다.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "인포 해시는 16진수 40자리 또는 base32 문자 32자여야 합니다.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -8792,6 +8794,10 @@ const ko: LocaleDictionary = {
     "인덱서의 비추천(싫어요) 수. 릴리스를 받을 때 고정된 인덱서 목록 사실이며, 인덱서가 투표를 보고하지 않았거나 목록 스냅샷을 보관하기 전에 스캔, 편입 또는 가져온 파일은 null입니다",
   "settings.refReleaseInfoHash":
     "목록에 있는 토렌트의 BitTorrent v1 인포 해시(소문자 16진수 40자리). Usenet, v2 전용 토렌트, 인덱서가 보고하지 않은 경우에는 null",
+  "settings.refReleaseTracker":
+    "목록이 연결하는 토렌트 페이지의 트래커: animebytes 또는 nyaa. 그 외 모든 목록에서는 null",
+  "settings.refReleaseTrackerTorrentId":
+    "해당 트래커에서의 토렌트 번호(텍스트). tracker가 null이면 항상 null",
   "settings.refReleaseExtra":
     "인덱서별 목록 속성(단일 값 및 값 목록)이며 input.release.extra.<key>로 읽을 수 있습니다. 릴리스를 받을 때 고정된 인덱서 목록 사실입니다. 목록 스냅샷을 보관하기 전에 스캔, 편입 또는 가져온 파일은 빈 객체이므로 모든 input.release.extra.<key> 조회가 null이 아니라 undefined이며, == null 같은 비교는 일치하지 않습니다",
   "settings.refReleaseProtocol":
@@ -8821,6 +8827,8 @@ const ko: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "추천",
   "settings.ruleTestListingThumbsDown": "비추천",
   "settings.ruleTestListingInfoHash": "인포 해시",
+  "settings.ruleTestListingDetailsUrl": "상세 링크(AnimeBytes 또는 Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "트래커의 토렌트",
   "settings.ruleTestListingPasswordProtected": "비밀번호 보호",
   "settings.ruleTestListingUnknown": "알 수 없음",
   "settings.ruleTestListingYes": "예",

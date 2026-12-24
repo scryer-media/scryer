@@ -3602,6 +3602,8 @@ const da: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "Versionen er ikke en gyldig semantisk version.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Stemmer kan ikke være negative.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Detaljelinket skal være en torrents side på AnimeBytes eller Nyaa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Infohash skal være 40 hexcifre eller 32 base32-tegn.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -8687,6 +8689,10 @@ const da: LocaleDictionary = {
     "Indekserens tommel ned-stemmer. Et faktum fra indekserens opslag, fastfrosset da udgivelsen blev hentet; null, når indekseren ikke rapporterede stemmer, og null for filer, der blev scannet ind, overtaget eller importeret, før øjebliksbilleder af opslag blev gemt",
   "settings.refReleaseInfoHash":
     "BitTorrent v1-infohash for den viste torrent som 40 små hexcifre. Null for Usenet, for torrents kun med v2, og når indekseren ikke oplyste nogen",
+  "settings.refReleaseTracker":
+    "Tracker, hvis torrentside opslaget linker til: animebytes eller nyaa. Null for alle andre opslag",
+  "settings.refReleaseTrackerTorrentId":
+    "Torrentens nummer på den pågældende tracker som tekst. Null, når tracker er null",
   "settings.refReleaseExtra":
     "Indekserspecifikke opslagsattributter (enkeltværdier og lister af værdier), der kan læses som input.release.extra.<key>. Fakta fra indekserens opslag, fastfrosset da udgivelsen blev hentet; et tomt objekt for filer, der blev scannet ind, overtaget eller importeret, før øjebliksbilleder af opslag blev gemt, så hvert opslag i input.release.extra.<key> er undefined (ikke null), og en sammenligning som == null matcher ikke",
   "settings.refReleaseProtocol":
@@ -8714,6 +8720,8 @@ const da: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Tommel op",
   "settings.ruleTestListingThumbsDown": "Tommel ned",
   "settings.ruleTestListingInfoHash": "Infohash",
+  "settings.ruleTestListingDetailsUrl": "Detaljelink (AnimeBytes eller Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent på tracker",
   "settings.ruleTestListingPasswordProtected": "Adgangskodebeskyttet",
   "settings.ruleTestListingUnknown": "Ukendt",
   "settings.ruleTestListingYes": "Ja",

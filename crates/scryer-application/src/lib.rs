@@ -1157,11 +1157,11 @@ impl RefusalFact {
     }
 }
 
-pub use scryer_rules::ReleaseProtocol;
 pub use scryer_rules::reads_configured_tags;
 pub use scryer_rules::request::CERTIFICATION_LADDER;
 /// Rule source facts retained by both validation and save refusals.
 pub use scryer_rules::validation::ValidationDiagnostic as RuleValidationDiagnostic;
+pub use scryer_rules::{ReleaseProtocol, TorrentTracker, TrackerTorrent};
 
 /// Driver-independent classification retained at the repository boundary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

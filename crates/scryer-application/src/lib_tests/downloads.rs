@@ -528,6 +528,7 @@ async fn a_ledger_claim_scores_with_the_listing_its_grab_froze() {
             .unwrap()
             .with_timezone(&Utc),
         info_hash: None,
+        tracker_torrent: None,
     };
     let grabbed_release = |listing: Option<String>| {
         serde_json::json!({

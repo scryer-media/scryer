@@ -5760,6 +5760,10 @@ const cs: LocaleDictionary = {
     "Počet záporných hlasů z indexeru. Fakt ze záznamu indexeru zmrazený v okamžiku stažení vydání; null, pokud indexer hlasy neuváděl, a null pro soubory naskenované, přejaté nebo importované před zachováním snímků záznamů",
   "settings.refReleaseInfoHash":
     "Info hash BitTorrent v1 uvedeného torrentu jako 40 malých hexadecimálních číslic. Null u Usenetu, u torrentů pouze v2 a pokud indexer žádný neuvedl",
+  "settings.refReleaseTracker":
+    "Tracker, na jehož stránku torrentu záznam odkazuje: animebytes nebo nyaa. U všech ostatních záznamů null",
+  "settings.refReleaseTrackerTorrentId":
+    "Číslo torrentu na daném trackeru jako text. Null, kdykoli je tracker null",
   "settings.refReleaseExtra":
     "Atributy záznamu specifické pro indexer (ploché hodnoty a seznamy hodnot), dostupné jako input.release.extra.<key>. Fakta ze záznamu indexeru zmrazená v okamžiku stažení vydání; u souborů naskenovaných, přejatých nebo importovaných před zachováním snímků záznamů jde o prázdný objekt, takže každé vyhledání input.release.extra.<key> je nedefinované (nikoli null) a porovnání jako == null nic nenajde",
   "settings.refReleaseProtocol":
@@ -5788,6 +5792,9 @@ const cs: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Kladné hlasy",
   "settings.ruleTestListingThumbsDown": "Záporné hlasy",
   "settings.ruleTestListingInfoHash": "Info hash",
+  "settings.ruleTestListingDetailsUrl":
+    "Odkaz na podrobnosti (AnimeBytes nebo Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent na trackeru",
   "settings.ruleTestListingPasswordProtected": "Chráněno heslem",
   "settings.ruleTestListingUnknown": "Neznámé",
   "settings.ruleTestListingYes": "Ano",
@@ -9992,6 +9999,8 @@ const cs: LocaleDictionary = {
   "error.reason.RULE_VALIDATION_FAILED": "Ověření pravidla selhalo.",
   "error.reason.RULE_VERSION_INVALID": "Verze není platná sémantická verze.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Počet hlasů nesmí být záporný.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Odkaz na podrobnosti musí vést na stránku torrentu na AnimeBytes nebo Nyaa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Info hash musí mít 40 hexadecimálních číslic nebo 32 znaků base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
