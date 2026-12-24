@@ -133,11 +133,10 @@ export function PairCard({
 export function PhoneScreen({
   reach,
   onHere,
-  onBack,
 }: {
   reach: PairingReach;
+  /** Goes on with the step on the TV that led here. */
   onHere: () => void;
-  onBack: () => void;
 }) {
   const t = useTranslate();
   useLanding("phone");
@@ -181,9 +180,6 @@ export function PhoneScreen({
           <div className="tvs-row-flex">
             <TvButton first onClick={onHere}>
               {t("tvSetup.phoneHere")}
-            </TvButton>
-            <TvButton icon={ChevronLeft} onClick={onBack}>
-              {t("label.back")}
             </TvButton>
           </div>
         </div>

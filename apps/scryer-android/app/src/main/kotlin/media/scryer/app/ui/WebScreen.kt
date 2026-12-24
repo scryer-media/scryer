@@ -17,6 +17,7 @@ import media.scryer.app.BuildConfig
 import media.scryer.app.R
 import media.scryer.app.core.DeviceSecret
 import media.scryer.app.core.LinkTarget
+import media.scryer.app.core.Look
 import media.scryer.app.core.Origins
 import media.scryer.app.core.WeaverLink
 
@@ -31,6 +32,8 @@ class WebScreen(
     /** What the server was started with: this screen proves itself with it and never signs in. */
     deviceSecret: String?,
     isTv: Boolean,
+    /** What the screen shows until the page has drawn. */
+    ground: Int,
     /** The page could not be shown: its process ended, or the server stopped answering. */
     private val onLost: () -> Unit,
     /** The page asked to link with Weaver: the address it was going to, and the request in it. */
@@ -39,6 +42,8 @@ class WebScreen(
     private val onWeaverAddress: () -> Unit,
     /** The page asked for the app's own screen about the server. */
     private val onStatusScreen: () -> Unit,
+    /** The colours the page is in, each time it was asked and gave usable ones. */
+    private val onLook: (Look) -> Unit,
     /** The page of this server to open at, when the screen comes back after the server restarted. */
     startAt: String? = null,
 ) {
@@ -46,7 +51,7 @@ class WebScreen(
     private var lost = false
 
     init {
-        view.setBackgroundColor(Kit.GROUND)
+        view.setBackgroundColor(ground)
         configure(isTv)
         view.webViewClient = Client()
         if (deviceSecret != null) {
@@ -87,6 +92,20 @@ class WebScreen(
         }
     }
 
+    /**
+     * Asks the page for the colours it is in, and then does [then]. The page
+     * cannot tell the app that they changed, so it is asked whenever it has
+     * moved to another address and before the app shows anything of its own.
+     */
+    fun askLook(then: () -> Unit = {}) {
+        if (lost) return
+        view.evaluateJavascript(ASK_PAGE_LOOK) { answer ->
+            if (lost) return@evaluateJavascript
+            Look.fromPage(answer)?.let(onLook)
+            then()
+        }
+    }
+
     fun destroy() {
         lost = true
         view.stopLoading()
@@ -121,6 +140,11 @@ class WebScreen(
             }
         }
 
+        override fun onPageFinished(view: WebView, url: String?) = askLook()
+
+        /** Also called when the page moves between its own addresses, which is how a changed look is left behind. */
+        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) = askLook()
+
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (request.isForMainFrame) lose()
         }
@@ -152,5 +176,9 @@ class WebScreen(
         /** True when the page used the press; a page without the hook says no. */
         const val ASK_PAGE_BACK =
             "(function(){try{return window.scryerRemoteBack?window.scryerRemoteBack()===true:false}catch(e){return false}})()"
+
+        /** The page's colours as [Look.fromPage] reads them; a page without the hook gives none. */
+        const val ASK_PAGE_LOOK =
+            "(function(){try{return window.scryerLook?window.scryerLook():null}catch(e){return null}})()"
     }
 }

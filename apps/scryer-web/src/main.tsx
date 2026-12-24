@@ -19,6 +19,7 @@ import {
 } from "@/lib/utils/vite-import-recovery";
 import { buildAppUrl } from "@/lib/runtime-config";
 import { installShiftClickRange } from "@/lib/utils/shift-click-range";
+import { installAppLook } from "@/lib/utils/app-look";
 import { installRemoteBack } from "@/lib/utils/remote-back";
 
 import "@fontsource-variable/inter";
@@ -84,6 +85,7 @@ async function bootstrap() {
   registerServiceWorker();
   installShiftClickRange();
   installRemoteBack();
+  installAppLook();
 }
 
 void bootstrap();

@@ -1019,20 +1019,22 @@
 
 .tva-cal-day h2 {
   margin: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 18px;
   font-size: 34px;
   font-weight: 700;
   color: var(--tvs-hi);
-  text-transform: capitalize;
+}
+
+/* Many languages write a weekday in small letters; a heading starts with a
+   capital, and only its first word does. */
+.tva-cal-day h2::first-letter {
+  text-transform: uppercase;
 }
 
 .tva-cal-day h2 span {
+  margin-inline-start: 18px;
   font-size: 24px;
   font-weight: 400;
   color: var(--tvs-mute);
-  text-transform: none;
 }
 
 /* A day's heading stays in view with the row under it. */

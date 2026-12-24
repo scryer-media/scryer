@@ -59,12 +59,12 @@ object Screens {
             StorageAccess.OWN_FOLDER -> {
                 column.addView(kit.headline(c.getString(R.string.storage_title)), top(kit, 56))
                 column.addView(kit.body(c.getString(R.string.storage_body)), top(kit, 14))
-                column.addView(kit.text(c.getString(R.string.storage_without), 15f, Kit.WARNING).apply { setLineSpacing(0f, 1.35f) }, top(kit, 12))
+                column.addView(kit.text(c.getString(R.string.storage_without), 15f, kit.warning).apply { setLineSpacing(0f, 1.35f) }, top(kit, 12))
                 val buttons = ArrayList<View>()
                 if (canAsk) buttons += kit.primaryButton(c.getString(R.string.action_allow_storage), KEY_ALLOW, onAllow)
                 buttons += kit.quietButton(c.getString(R.string.action_skip_storage), KEY_SKIP, onDone)
                 column.addView(kit.actions(*buttons.toTypedArray()), top(kit, 22))
-                if (!canAsk) column.addView(kit.text(c.getString(R.string.storage_no_setting), 13f, Kit.MUTED), top(kit, 14))
+                if (!canAsk) column.addView(kit.text(c.getString(R.string.storage_no_setting), 13f, kit.look.muted), top(kit, 14))
             }
         }
         return page(kit, column)
@@ -86,7 +86,7 @@ object Screens {
         column.addView(kit.brand())
         column.addView(kit.headline(c.getString(title(state.phase))), top(kit, 44))
         fault(c, state.fault)?.let { text ->
-            column.addView(kit.text(text, 15f, if (state.phase == Phase.FAILED) Kit.BAD else Kit.WARNING), top(kit, 12))
+            column.addView(kit.text(text, 15f, if (state.phase == Phase.FAILED) kit.bad else kit.warning), top(kit, 12))
         }
 
         val buttons = ArrayList<View>()
@@ -134,9 +134,9 @@ object Screens {
         column.addView(rows, top(kit, 26))
 
         if (state.recentLog.isNotEmpty()) {
-            column.addView(kit.text(c.getString(R.string.heading_recent_log), 13f, Kit.MUTED, weight = 600), top(kit, 26))
+            column.addView(kit.text(c.getString(R.string.heading_recent_log), 13f, kit.look.muted, weight = 600), top(kit, 26))
             column.addView(
-                kit.text(state.recentLog.joinToString("\n"), 11f, Kit.TEXT, mono = true).apply { setLineSpacing(0f, 1.3f) },
+                kit.text(state.recentLog.joinToString("\n"), 11f, kit.look.text, mono = true).apply { setLineSpacing(0f, 1.3f) },
                 top(kit, 10),
             )
         }
@@ -154,7 +154,7 @@ object Screens {
                 LinearLayout.LayoutParams(kit.dp(150), kit.dp(150)),
             )
             addView(
-                kit.text(c.getString(R.string.qr_caption), 13f, Kit.MUTED).apply { setLineSpacing(0f, 1.3f) },
+                kit.text(c.getString(R.string.qr_caption), 13f, kit.look.muted).apply { setLineSpacing(0f, 1.3f) },
                 LinearLayout.LayoutParams(kit.dp(150), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(12) },
             )
         }
@@ -218,7 +218,7 @@ object Screens {
         return ScrollView(c).apply {
             isFillViewport = true
             clipChildren = false
-            setBackgroundColor(Kit.GROUND)
+            setBackgroundColor(kit.look.ground)
             addView(frame, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
     }

@@ -19,13 +19,24 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import media.scryer.app.R
+import media.scryer.app.core.Look
 
 /**
- * Scryer's native parts for a screen read from the sofa: dark ground, large
- * type, pill buttons, and a focus that is a light fill inside a light ring.
+ * Scryer's native parts for a screen read from the sofa, in the colours of
+ * the look the person chose: large type, pill buttons, and the same focus as
+ * the pages have, which is a ring in the ink with the accent glowing round it.
  */
-class Kit(val context: Context) {
+class Kit(val context: Context, val look: Look) {
     private val density = context.resources.displayMetrics.density
+
+    /** What needs attention, and what went wrong: the same meaning in every look, readable on its ground. */
+    val warning: Int = if (look.isLight) WARNING_ON_LIGHT else WARNING_ON_DARK
+    val bad: Int = if (look.isLight) BAD_ON_LIGHT else BAD_ON_DARK
+
+    /** A button that does not lead, and what an item's own surface becomes under the ring. */
+    private val quiet = (look.text and 0xFFFFFF) or QUIET_ALPHA
+    private val lifted = Look.mix(look.accent, look.surface, 0.24f)
+    private val glow = (look.accent and 0xFFFFFF) or GLOW_ALPHA
 
     fun dp(value: Float): Int = (value * density + 0.5f).toInt()
     fun dp(value: Int): Int = dp(value.toFloat())
@@ -64,7 +75,7 @@ class Kit(val context: Context) {
             LinearLayout.LayoutParams(dp(30), dp(30)),
         )
         addView(
-            text(context.getString(R.string.app_name).uppercase(), 15f, HIGH, weight = 700, tracking = 0.14f).apply {
+            text(context.getString(R.string.app_name).uppercase(), 15f, look.ink, weight = 700, tracking = 0.14f).apply {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -74,16 +85,18 @@ class Kit(val context: Context) {
     }
 
     fun headline(value: CharSequence, size: Float = 40f): TextView =
-        text(value, size, HIGH, weight = 700, tracking = -0.02f).apply { isAccessibilityHeading = true }
+        text(value, size, look.ink, weight = 700, tracking = -0.02f).apply { isAccessibilityHeading = true }
 
-    fun body(value: CharSequence): TextView = text(value, 15f, TEXT).apply { setLineSpacing(0f, 1.35f) }
+    fun body(value: CharSequence): TextView = text(value, 15f, look.text).apply { setLineSpacing(0f, 1.35f) }
 
     /** The button a screen leads with. */
-    fun primaryButton(label: CharSequence, key: String, onClick: () -> Unit): TextView = button(label, key, ACCENT, HIGH, onClick)
+    fun primaryButton(label: CharSequence, key: String, onClick: () -> Unit): TextView =
+        button(label, key, look.accent, look.accent, look.onAccent, onClick)
 
-    fun quietButton(label: CharSequence, key: String, onClick: () -> Unit): TextView = button(label, key, QUIET, HIGH, onClick)
+    fun quietButton(label: CharSequence, key: String, onClick: () -> Unit): TextView =
+        button(label, key, quiet, lifted, look.ink, onClick)
 
-    private fun button(label: CharSequence, key: String, fill: Int, ink: Int, onClick: () -> Unit): TextView =
+    private fun button(label: CharSequence, key: String, fill: Int, focusedFill: Int, ink: Int, onClick: () -> Unit): TextView =
         text(label, 14f, ink, weight = 600, lines = 1).apply {
             tag = key
             gravity = Gravity.CENTER
@@ -92,8 +105,7 @@ class Kit(val context: Context) {
             setPadding(dp(26), 0, dp(26), 0)
             isFocusable = true
             isClickable = true
-            background = focusable(Pill(fill, null, density), Pill(HIGH, HIGH, density))
-            setTextColor(focusInk(ink))
+            background = focusable(Pill(fill, null, density), Pill(focusedFill, look.ink, density, glow = glow))
             setOnClickListener { onClick() }
             lift(this)
         }
@@ -113,7 +125,7 @@ class Kit(val context: Context) {
     /** A panel of rows on a slightly lighter ground. */
     fun panel(): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        background = Pill(SURFACE, null, density, radiusDp = 16f, insetDp = 0f)
+        background = Pill(look.surface, null, density, radiusDp = 16f, insetDp = 0f)
         setPadding(dp(6), dp(6), dp(6), dp(6))
     }
 
@@ -124,8 +136,8 @@ class Kit(val context: Context) {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(46)
             setPadding(dp(16), dp(8), dp(16), dp(8))
-            val name = text(label, 14f, MUTED)
-            val shown = text(value, 14f, HIGH, weight = 600, mono = mono).apply { gravity = Gravity.END }
+            val name = text(label, 14f, look.muted)
+            val shown = text(value, 14f, look.ink, weight = 600, mono = mono).apply { gravity = Gravity.END }
             addView(name, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(shown, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) })
             if (onClick != null) {
@@ -135,12 +147,10 @@ class Kit(val context: Context) {
                 contentDescription = "$label, $value"
                 background = focusable(
                     Pill(0, null, density, radiusDp = 12f, insetDp = 0f),
-                    Pill(HIGH, null, density, radiusDp = 12f, insetDp = 0f),
+                    Pill(lifted, look.ink, density, radiusDp = 12f, insetDp = 0f),
                 )
-                name.setTextColor(focusInk(MUTED))
-                shown.setTextColor(focusInk(HIGH))
+                name.setTextColor(focusInk(look.muted))
                 name.isDuplicateParentStateEnabled = true
-                shown.isDuplicateParentStateEnabled = true
                 setOnClickListener { onClick() }
             }
         }
@@ -152,7 +162,7 @@ class Kit(val context: Context) {
 
     private fun focusInk(normal: Int) = ColorStateList(
         arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
-        intArrayOf(GROUND, normal),
+        intArrayOf(look.ink, normal),
     )
 
     /** The focused control comes a little toward the viewer. */
@@ -173,12 +183,19 @@ class Kit(val context: Context) {
         private val density: Float,
         private val radiusDp: Float? = null,
         private val insetDp: Float = RING_SPACE,
+        private val glow: Int? = null,
     ) : Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val box = RectF()
 
         override fun draw(canvas: Canvas) {
             val inset = insetDp * density
+            if (ring != null && glow != null) {
+                // Under the fill, so that it only shows around it.
+                paint.setShadowLayer(GLOW_RADIUS * density, 0f, 0f, glow)
+                drawRing(canvas, ring, inset)
+                paint.clearShadowLayer()
+            }
             box.set(bounds)
             box.inset(inset, inset)
             val radius = radiusDp?.let { it * density } ?: (box.height() / 2)
@@ -187,16 +204,18 @@ class Kit(val context: Context) {
                 paint.color = fill
                 canvas.drawRoundRect(box, radius, radius, paint)
             }
-            if (ring != null) {
-                val width = RING_WIDTH * density
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = width
-                paint.color = ring
-                box.set(bounds)
-                box.inset(width / 2, width / 2)
-                val outer = radiusDp?.let { it * density + inset } ?: (box.height() / 2)
-                canvas.drawRoundRect(box, outer, outer, paint)
-            }
+            if (ring != null) drawRing(canvas, ring, inset)
+        }
+
+        private fun drawRing(canvas: Canvas, colour: Int, inset: Float) {
+            val width = RING_WIDTH * density
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = width
+            paint.color = colour
+            box.set(bounds)
+            box.inset(width / 2, width / 2)
+            val outer = radiusDp?.let { it * density + inset - width / 2 } ?: (box.height() / 2)
+            canvas.drawRoundRect(box, outer, outer, paint)
         }
 
         override fun setAlpha(alpha: Int) = Unit
@@ -206,23 +225,20 @@ class Kit(val context: Context) {
         override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 
-    companion object {
-        const val GROUND = 0xFF070D1C.toInt()
-        const val SURFACE = 0xFF0C1428.toInt()
-        const val TEXT = 0xFFDBE5FF.toInt()
-        const val HIGH = 0xFFF4F6FF.toInt()
-        const val MUTED = 0xFF9AA6CB.toInt()
-        const val ACCENT = 0xFF5B64FF.toInt()
-        const val GOOD = 0xFF6EE7B7.toInt()
-        const val WARNING = 0xFFFBBF24.toInt()
-        const val BAD = 0xFFFCA5A5.toInt()
-        private const val QUIET = 0x1ADBE5FF
+    private companion object {
+        const val WARNING_ON_DARK = 0xFFFBBF24.toInt()
+        const val WARNING_ON_LIGHT = 0xFF92400E.toInt()
+        const val BAD_ON_DARK = 0xFFFCA5A5.toInt()
+        const val BAD_ON_LIGHT = 0xFFB91C1C.toInt()
+        const val QUIET_ALPHA = 0x1A000000
+        const val GLOW_ALPHA = 0x8C000000.toInt()
 
         /** The gap and ring around a button's fill, in dp. */
-        private const val RING_SPACE = 4.5f
-        private const val RING_WIDTH = 2f
+        const val RING_SPACE = 4.5f
+        const val RING_WIDTH = 3f
+        const val GLOW_RADIUS = 14f
 
         /** The fill's height plus the ring's room above and below. */
-        private const val BUTTON_HEIGHT = 49
+        const val BUTTON_HEIGHT = 49
     }
 }

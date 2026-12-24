@@ -755,7 +755,7 @@ export function TvSetupContainer({
       break;
     case "phone":
       screen = (
-        <PhoneScreen reach={reach} onHere={() => go("look")} onBack={back} />
+        <PhoneScreen reach={reach} onHere={() => go("downloader", true)} />
       );
       break;
     case "look":

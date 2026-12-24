@@ -10,11 +10,14 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import media.scryer.app.R
 import media.scryer.app.ScryerApplication
+import media.scryer.app.core.Look
 import media.scryer.app.core.WeaverLink
 import media.scryer.app.server.ScryerService
 import media.scryer.app.server.ServerModel
@@ -81,14 +84,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app = ScryerApplication.of(this)
-        kit = Kit(this)
-        root = FrameLayout(this).apply { setBackgroundColor(Kit.GROUND) }
+        root = FrameLayout(this)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
             view.updatePadding(left = bars.left, top = bars.top, right = bars.right, bottom = bars.bottom)
             WindowInsetsCompat.CONSUMED
         }
         setContentView(root)
+        paint(app.settings.look)
         onBackPressedDispatcher.addCallback(this, leaveWeb)
         onBackPressedDispatcher.addCallback(this, leaveStorage)
     }
@@ -108,6 +111,12 @@ class MainActivity : ComponentActivity() {
         if (!app.settings.storageDecided || storageOpen) render(app.model.state)
     }
 
+    override fun onPause() {
+        // The last look the page had is the one the app opens in next time.
+        web?.askLook()
+        super.onPause()
+    }
+
     override fun onStop() {
         app.model.forget(listener)
         super.onStop()
@@ -117,6 +126,26 @@ class MainActivity : ComponentActivity() {
         web?.destroy()
         web = null
         super.onDestroy()
+    }
+
+    /** Puts the window and the parts for the app's own screens in these colours. */
+    private fun paint(look: Look) {
+        kit = Kit(this, look)
+        root.setBackgroundColor(look.ground)
+        window.setBackgroundDrawable(look.ground.toDrawable())
+        WindowCompat.getInsetsController(window, root).apply {
+            isAppearanceLightStatusBars = look.isLight
+            isAppearanceLightNavigationBars = look.isLight
+        }
+    }
+
+    /** The page is in these colours now. */
+    private fun follow(look: Look) {
+        if (look == kit.look) return
+        app.settings.look = look
+        paint(look)
+        web?.view?.setBackgroundColor(look.ground)
+        if (statusOpen) render(app.model.state)
     }
 
     private fun render(state: ServerState) {
@@ -210,7 +239,7 @@ class MainActivity : ComponentActivity() {
         if (!state.ready) return
         openedOnce = true
         reopenWhenReady = false
-        val screen = WebScreen(this, origin, app.model.deviceSecret, app.isTv, onLost = ::closeWeb, onWeaverLink = ::linkWeaver, onWeaverAddress = ::askWeaverWhereItRuns, onStatusScreen = ::openStatus, startAt = reopenAt)
+        val screen = WebScreen(this, origin, app.model.deviceSecret, app.isTv, kit.look.ground, onLost = ::closeWeb, onWeaverLink = ::linkWeaver, onWeaverAddress = ::askWeaverWhereItRuns, onStatusScreen = ::openStatus, onLook = ::follow, startAt = reopenAt)
         reopenAt = null
         web = screen
         leaveWeb.isEnabled = true
@@ -227,9 +256,12 @@ class MainActivity : ComponentActivity() {
 
     /** The page asked for the server's status: shown over it until Back or Open. */
     private fun openStatus() {
-        if (web == null) return
-        statusOpen = true
-        render(app.model.state)
+        val page = web ?: return
+        page.askLook {
+            if (web !== page) return@askLook
+            statusOpen = true
+            render(app.model.state)
+        }
     }
 
     /** Back at the page's first screen. On a television that leaves the app; the server and the page stay. */
