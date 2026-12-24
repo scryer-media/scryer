@@ -17135,7 +17135,6 @@ const hu: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "Minden mappa ki van választva. A módosításhoz válasszon egyet a bal oldalon.",
   "tvSetup.qualityTitle": "Milyen jól nézzen ki?",
   "tvSetup.qualityBody": "A kép, amelyre a Scryer törekszik. Eddig a szintig a legjobb kiadást veszi, és lecseréli, amikor jobb jelenik meg.",
-  "tvSetup.qualityMost": "A legtöbben ezt választják",
   "tvSetup.qualityFilmSize": "Egy film mérete körülbelül",
   "tvSetup.qualityFits": "Elférő filmek, körülbelül",
   "tvSetup.qualityCounted": "A számítás alapja a(z) {{name}} {{available}} szabad helye. A Filmek, a Sorozatok és az Anime később eltérhet a Beállításokban.",

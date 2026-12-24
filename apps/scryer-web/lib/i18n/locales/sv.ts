@@ -17149,7 +17149,6 @@ const sv: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "Alla mappar är valda. Välj en till vänster för att ändra den.",
   "tvSetup.qualityTitle": "Hur bra ska det se ut?",
   "tvSetup.qualityBody": "Bilden Scryer siktar på. Den tar den bästa utgåvan upp till den här nivån och uppgraderar när en bättre dyker upp.",
-  "tvSetup.qualityMost": "De flesta väljer detta",
   "tvSetup.qualityFilmSize": "En film tar ungefär",
   "tvSetup.qualityFits": "Filmer som får plats, cirka",
   "tvSetup.qualityCounted": "Räknat på de {{available}} som är lediga på {{name}}. Filmer, Serier och Anime kan skilja sig åt senare, i Inställningar.",

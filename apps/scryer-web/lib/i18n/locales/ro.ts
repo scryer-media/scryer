@@ -17434,7 +17434,6 @@ const ro: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "Toate dosarele sunt alese. Alege unul din stânga ca să îl schimbi.",
   "tvSetup.qualityTitle": "Cât de bine să arate?",
   "tvSetup.qualityBody": "Imaginea pe care o țintește Scryer. Ia cea mai bună lansare până la acest nivel și o înlocuiește când apare una mai bună.",
-  "tvSetup.qualityMost": "Alegerea celor mai mulți",
   "tvSetup.qualityFilmSize": "Un film ocupă aproximativ",
   "tvSetup.qualityFits": "Filme care încap, aproximativ",
   "tvSetup.qualityCounted": "Calculat pe baza celor {{available}} liberi pe {{name}}. Filmele, Serialele și Anime pot diferi mai târziu, în Setări.",

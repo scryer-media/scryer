@@ -16849,7 +16849,6 @@ const tr: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "Tüm klasörler seçildi. Değiştirmek için soldan birini seçin.",
   "tvSetup.qualityTitle": "Görüntü ne kadar iyi olsun?",
   "tvSetup.qualityBody": "Scryer'ın hedeflediği görüntü. Bu seviyeye kadar bulabildiği en iyi sürümü alır ve daha iyisi çıkınca yükseltir.",
-  "tvSetup.qualityMost": "Çoğu kişi bunu seçer",
   "tvSetup.qualityFilmSize": "Bir filmin boyutu, yaklaşık",
   "tvSetup.qualityFits": "Sığan film, yaklaşık",
   "tvSetup.qualityCounted": "{{name}} üzerindeki {{available}} boş alana göre hesaplandı. Filmler, Diziler ve Anime daha sonra Ayarlar'da ayrı ayrı belirlenebilir.",

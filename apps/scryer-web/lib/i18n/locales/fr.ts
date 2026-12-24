@@ -17456,7 +17456,6 @@ const fr: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "Tous les dossiers sont choisis. Sélectionnez-en un à gauche pour le modifier.",
   "tvSetup.qualityTitle": "Quelle qualité d’image ?",
   "tvSetup.qualityBody": "L’image que vise Scryer. Il prend la meilleure version disponible jusqu’à ce niveau et la remplace quand une meilleure paraît.",
-  "tvSetup.qualityMost": "Le choix le plus courant",
   "tvSetup.qualityFilmSize": "Un film occupe environ",
   "tvSetup.qualityFits": "Films qui tiennent, environ",
   "tvSetup.qualityCounted": "Calculé sur les {{available}} libres sur {{name}}. Films, Séries et Animé pourront différer plus tard, dans les Paramètres.",

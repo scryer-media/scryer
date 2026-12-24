@@ -17117,7 +17117,6 @@ const sr: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "Све фасцикле су изабране. Изаберите лево ону коју желите да промените.",
   "tvSetup.qualityTitle": "Колико добро треба да изгледа?",
   "tvSetup.qualityBody": "Слика којој Scryer тежи. Узима најбоље издање до овог нивоа и замењује га када се појави боље.",
-  "tvSetup.qualityMost": "Већина бира ово",
   "tvSetup.qualityFilmSize": "Филм заузима око",
   "tvSetup.qualityFits": "Филмова који стају, око",
   "tvSetup.qualityCounted": "Рачунато према {{available}} слободног простора на: {{name}}. Филмови, Серије и Аниме касније могу да се разликују, у Подешавањима.",

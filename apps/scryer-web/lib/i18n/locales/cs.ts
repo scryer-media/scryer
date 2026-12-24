@@ -16905,7 +16905,6 @@ const cs: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "Všechny složky jsou vybrané. Vlevo zvolte tu, kterou chcete změnit.",
   "tvSetup.qualityTitle": "Jak dobře to má vypadat?",
   "tvSetup.qualityBody": "Obraz, o který Scryer usiluje. Vezme nejlepší vydání až po tuto úroveň a vymění ho, jakmile se objeví lepší.",
-  "tvSetup.qualityMost": "Volí většina lidí",
   "tvSetup.qualityFilmSize": "Film zabere asi",
   "tvSetup.qualityFits": "Vejde se filmů, asi",
   "tvSetup.qualityCounted": "Počítáno s {{available}} volného místa na: {{name}}. Filmy, Seriály a Anime lze později nastavit zvlášť v Nastavení.",

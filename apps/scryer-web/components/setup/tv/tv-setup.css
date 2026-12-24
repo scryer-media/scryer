@@ -992,30 +992,12 @@
   border: 1px solid var(--tvs-line);
 }
 
-.tvs-quality-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-}
-
 .tvs-quality-name {
   font-family: var(--font-space-grotesk);
   font-size: 132px;
   font-weight: 700;
   line-height: 0.9;
   letter-spacing: -0.03em;
-}
-
-.tvs-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 8px;
-  background: var(--tvs-acc);
-  color: var(--tvs-on-acc);
-  font-size: 21px;
-  font-weight: 700;
 }
 
 .tvs-quality-facts {

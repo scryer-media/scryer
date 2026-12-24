@@ -16697,7 +16697,6 @@ const ko: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "모든 폴더를 골랐습니다. 바꾸려면 왼쪽에서 하나를 선택하세요.",
   "tvSetup.qualityTitle": "화질은 어느 정도로 할까요?",
   "tvSetup.qualityBody": "Scryer가 목표로 하는 화질입니다. 이 수준까지 찾을 수 있는 가장 좋은 릴리스를 받고, 더 좋은 것이 나오면 교체합니다.",
-  "tvSetup.qualityMost": "가장 많이 선택",
   "tvSetup.qualityFilmSize": "영화 한 편 용량, 약",
   "tvSetup.qualityFits": "들어가는 영화 수, 약",
   "tvSetup.qualityCounted": "{{name}}의 남은 공간 {{available}} 기준으로 계산했습니다. 영화, 시리즈, 애니메이션은 나중에 설정에서 각각 다르게 할 수 있습니다.",

@@ -15446,7 +15446,6 @@ const zh_HK: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "所有資料夾都已選好。在左側選一項即可變更。",
   "tvSetup.qualityTitle": "畫質要多好？",
   "tvSetup.qualityBody": "Scryer 追求的畫質。它會取得不超過此等級的最佳版本，並在出現更好的版本時升級。",
-  "tvSetup.qualityMost": "多數人的選擇",
   "tvSetup.qualityFilmSize": "一部電影約佔",
   "tvSetup.qualityFits": "可容納電影（部），約",
   "tvSetup.qualityCounted": "依 {{name}} 上的 {{available}} 可用空間計算。電影、分集和動漫之後可在設定中分別調整。",

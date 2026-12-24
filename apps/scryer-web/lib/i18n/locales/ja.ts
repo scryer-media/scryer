@@ -17103,7 +17103,6 @@ const ja: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "すべてのフォルダーが選ばれています。変更するには左から選んでください。",
   "tvSetup.qualityTitle": "どのくらいの画質にしますか？",
   "tvSetup.qualityBody": "Scryer が目指す画質です。この水準までで見つかる最良のリリースを取得し、より良いものが出たら入れ替えます。",
-  "tvSetup.qualityMost": "いちばん選ばれています",
   "tvSetup.qualityFilmSize": "映画 1 本あたり約",
   "tvSetup.qualityFits": "入る映画の本数（約）",
   "tvSetup.qualityCounted": "{{name}} の空き {{available}} をもとに計算しています。映画、シリーズ、アニメは、あとで設定から別々に変えられます。",

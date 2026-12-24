@@ -17069,7 +17069,6 @@ const fi: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "Kaikki kansiot on valittu. Valitse vasemmalta se, jonka haluat vaihtaa.",
   "tvSetup.qualityTitle": "Miten hyvältä sen pitää näyttää?",
   "tvSetup.qualityBody": "Kuva, johon Scryer tähtää. Se ottaa parhaan löytämänsä julkaisun tähän tasoon asti ja päivittää, kun parempi ilmestyy.",
-  "tvSetup.qualityMost": "Useimmat valitsevat tämän",
   "tvSetup.qualityFilmSize": "Elokuva vie noin",
   "tvSetup.qualityFits": "Mahtuvia elokuvia noin",
   "tvSetup.qualityCounted": "Laskettu kohteen {{name}} vapaasta tilasta ({{available}}). Elokuvat, Sarjat ja Anime voivat myöhemmin erota toisistaan Asetuksissa.",

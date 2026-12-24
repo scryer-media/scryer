@@ -17178,7 +17178,6 @@ const nl: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "Alle mappen zijn gekozen. Kies er links een om die te wijzigen.",
   "tvSetup.qualityTitle": "Hoe goed moet het eruitzien?",
   "tvSetup.qualityBody": "Het beeld waar Scryer naar streeft. Het pakt de beste release tot dit niveau en vervangt die zodra er een betere verschijnt.",
-  "tvSetup.qualityMost": "Kiezen de meeste mensen",
   "tvSetup.qualityFilmSize": "Een film neemt ongeveer",
   "tvSetup.qualityFits": "Films die passen, ongeveer",
   "tvSetup.qualityCounted": "Berekend met de {{available}} vrij op {{name}}. Films, Series en Anime kunnen later elk anders, in Instellingen.",

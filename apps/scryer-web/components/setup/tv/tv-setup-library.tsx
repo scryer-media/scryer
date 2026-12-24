@@ -830,14 +830,7 @@ export function QualityScreen({
               unavailable={busy}
               onClick={() => onPick(quality)}
             >
-              <span className="tvs-quality-top">
-                <span className="tvs-quality-name">
-                  {QUALITY_NAMES[quality]}
-                </span>
-                {quality === "1080p" ? (
-                  <span className="tvs-badge">{t("tvSetup.qualityMost")}</span>
-                ) : null}
-              </span>
+              <span className="tvs-quality-name">{QUALITY_NAMES[quality]}</span>
               <span className="tvs-grow" />
               <span className="tvs-quality-facts">
                 <span>

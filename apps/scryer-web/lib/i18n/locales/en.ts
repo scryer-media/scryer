@@ -16794,7 +16794,6 @@ const en: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "Every folder is chosen. Pick one on the left to change it.",
   "tvSetup.qualityTitle": "How good should it look?",
   "tvSetup.qualityBody": "The picture Scryer aims for. It takes the best release it can find up to this, and upgrades when a better one appears.",
-  "tvSetup.qualityMost": "Most people pick this",
   "tvSetup.qualityFilmSize": "A film takes about",
   "tvSetup.qualityFits": "Films that fit, about",
   "tvSetup.qualityCounted": "Counted against the {{available}} free on {{name}}. Movies, Series and Anime can each differ later, in Settings.",

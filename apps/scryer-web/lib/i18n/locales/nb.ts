@@ -17126,7 +17126,6 @@ const nb: LocaleDictionary = {
   "tvSetup.foldersAllChosen": "Alle mappene er valgt. Velg en til venstre for å endre den.",
   "tvSetup.qualityTitle": "Hvor bra skal det se ut?",
   "tvSetup.qualityBody": "Bildet Scryer sikter mot. Den tar den beste utgivelsen opp til dette nivået og oppgraderer når en bedre dukker opp.",
-  "tvSetup.qualityMost": "De fleste velger dette",
   "tvSetup.qualityFilmSize": "En film tar omtrent",
   "tvSetup.qualityFits": "Filmer det er plass til, omtrent",
   "tvSetup.qualityCounted": "Regnet ut fra {{available}} ledig på {{name}}. Filmer, Serier og Anime kan være ulike senere, i Innstillinger.",
