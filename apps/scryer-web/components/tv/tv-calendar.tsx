@@ -152,10 +152,7 @@ export function TvCalendar({ language }: { language: string }) {
           {t("label.loading")}
         </p>
       ) : days.length === 0 ? (
-        <ScreenState
-          title={t("tvApp.calendarEmpty")}
-          note={t("tvApp.calendarEmptyNote")}
-        >
+        <ScreenState title={t("tvApp.calendarEmpty")}>
           <TvButton
             className="tva-focus"
             icon={Search}

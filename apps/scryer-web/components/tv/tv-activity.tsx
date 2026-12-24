@@ -263,10 +263,7 @@ export function TvActivity() {
           {t("label.loading")}
         </p>
       ) : rows.length === 0 ? (
-        <ScreenState
-          title={t("tvApp.activityEmpty")}
-          note={t("tvApp.activityEmptyNote")}
-        >
+        <ScreenState title={t("tvApp.activityEmpty")}>
           <TvButton
             className="tva-focus"
             icon={Search}

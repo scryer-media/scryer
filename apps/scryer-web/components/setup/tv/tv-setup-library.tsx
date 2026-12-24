@@ -166,8 +166,8 @@ export function WelcomeScreen({
   // A wall of some real posters and some drawn ones would look like neither.
   const wall =
     posters && posters.wall.length >= SETUP_WALL_SIZE ? posters.wall : null;
-  const steps: [string, string][] = [
-    ["tvSetup.phoneStep1", "tvSetup.phoneStep1Note"],
+  const steps: [string, string | null][] = [
+    ["tvSetup.phoneStep1", null],
     ["tvSetup.phoneStep2", "tvSetup.phoneStep2Note"],
     ["tvSetup.phoneStep3", "tvSetup.phoneStep3Note"],
   ];
@@ -200,7 +200,7 @@ export function WelcomeScreen({
                   <span className="tvs-number">{index + 1}</span>
                   <div style={{ paddingTop: 4 }}>
                     <strong>{t(title)}</strong>
-                    <p>{t(note)}</p>
+                    {note ? <p>{t(note)}</p> : null}
                   </div>
                 </li>
               ))}
@@ -495,7 +495,6 @@ export function StorageScreen({
                   {t("tvSetup.storageFits", { count: String(fits) })}
                 </div>
               ) : null}
-              <Bullet>{t("tvSetup.storageKeepsTo")}</Bullet>
               {/* A share is read from the server it is on, not from this TV. */}
               {selected.kind === "NETWORK_SHARE" ? null : (
                 <Bullet>

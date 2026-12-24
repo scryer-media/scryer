@@ -282,12 +282,6 @@ export function ReadyScreen({
         </div>
         <div className="tvs-grow" />
         <h1 className="tvs-h tvs-h-big">{t("tvSetup.readyTitle")}</h1>
-        <p
-          className="tvs-p"
-          style={{ marginTop: 20, fontSize: 30, color: "var(--tvs-txt)" }}
-        >
-          {t("tvSetup.readyBody")}
-        </p>
         <dl className="tvs-summary">
           {lines.map((line) => (
             <div

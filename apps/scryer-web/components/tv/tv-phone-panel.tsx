@@ -5,8 +5,8 @@ import { useTranslate } from "@/lib/context/translate-context";
 
 import "./tv-phone-panel.css";
 
-const STEPS: ReadonlyArray<readonly [title: string, note: string]> = [
-  ["tvSetup.phoneStep1", "tvSetup.phoneStep1Note"],
+const STEPS: ReadonlyArray<readonly [title: string, note: string | null]> = [
+  ["tvSetup.phoneStep1", null],
   ["tvSetup.phoneStep2", "tvSetup.phoneStep2Note"],
   ["tvSetup.phoneStep3", "tvSetup.phoneStep3Note"],
 ];
@@ -28,7 +28,7 @@ export function TvPhonePanel() {
               <span className="tvs-number">{index + 1}</span>
               <div>
                 <strong>{t(title)}</strong>
-                <p>{t(note)}</p>
+                {note ? <p>{t(note)}</p> : null}
               </div>
             </li>
           ))}

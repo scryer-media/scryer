@@ -140,8 +140,8 @@ export function PhoneScreen({
 }) {
   const t = useTranslate();
   useLanding("phone");
-  const steps: [string, string][] = [
-    ["tvSetup.phoneStep1", "tvSetup.phoneStep1Note"],
+  const steps: [string, string | null][] = [
+    ["tvSetup.phoneStep1", null],
     ["tvSetup.phoneStep2", "tvSetup.phoneStep2Note"],
     ["tvSetup.phoneStep3", "tvSetup.phoneStep3Note"],
   ];
@@ -171,7 +171,7 @@ export function PhoneScreen({
                 <span className="tvs-number">{index + 1}</span>
                 <div style={{ paddingTop: 4 }}>
                   <strong>{t(title)}</strong>
-                  <p>{t(note)}</p>
+                  {note ? <p>{t(note)}</p> : null}
                 </div>
               </li>
             ))}
@@ -245,13 +245,6 @@ export function IndexerScreen({
                       : "tvSetup.indexerWaiting",
                   )}
                 </strong>
-                <p>
-                  {t(
-                    hasIndexer
-                      ? "tvSetup.indexerSavedNote"
-                      : "tvSetup.indexerWaitingNote",
-                  )}
-                </p>
               </div>
             </div>
             {pairedCount != null && pairedCount > 0 ? (

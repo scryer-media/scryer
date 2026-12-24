@@ -195,10 +195,7 @@ export function TvLibrary({ facet }: { facet: FacetDefinition }) {
           onRetry={() => readPage(shelf)}
         />
       ) : empty ? (
-        <ScreenState
-          title={t("tvApp.emptyLibrary")}
-          note={t("tvApp.emptyLibraryNote")}
-        >
+        <ScreenState title={t("tvApp.emptyLibrary")}>
           <TvButton
             className="tva-focus"
             icon={Search}
