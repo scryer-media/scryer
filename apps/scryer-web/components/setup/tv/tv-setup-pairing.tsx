@@ -162,9 +162,6 @@ export function PhoneScreen({
       <div className="tvs-two">
         <div className="tvs-two-main">
           <h1 className="tvs-h">{t("tvSetup.phoneTitle")}</h1>
-          <p className="tvs-p" style={{ marginTop: 16, maxWidth: 900 }}>
-            {t("tvSetup.phoneBody")}
-          </p>
           <ol className="tvs-numbered">
             {steps.map(([title, note], index) => (
               <li key={title}>

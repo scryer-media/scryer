@@ -18,7 +18,6 @@ import {
 import { WEAVER_LINK_SCOPE_KEYS } from "@/lib/utils/weaver-link";
 
 import {
-  Bullet,
   Frame,
   Hints,
   Title,
@@ -153,7 +152,10 @@ export function DownloaderScreen({
               onClick={onContinue}
             />
           </div>
-          <aside className="tvs-card tvs-aside" style={{ height: 560 }}>
+          <aside
+            className="tvs-card tvs-aside"
+            style={{ alignSelf: "flex-start" }}
+          >
             <div className="tvs-weaver-head">
               <span>
                 <img
@@ -166,9 +168,6 @@ export function DownloaderScreen({
                 <span className="tvs-note">{t("tvSetup.weaverWhat")}</span>
               </span>
             </div>
-            <Bullet>{t("tvSetup.weaverPoint1")}</Bullet>
-            <Bullet>{t("tvSetup.weaverPoint2")}</Bullet>
-            <Bullet>{t("tvSetup.weaverPoint3")}</Bullet>
           </aside>
         </div>
       </Frame>

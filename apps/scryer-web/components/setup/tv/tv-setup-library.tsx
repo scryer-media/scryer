@@ -88,12 +88,6 @@ export const SETUP_FACETS: SetupFacet[] = SETUP_MEDIA_PATH_FIELDS.flatMap(
   },
 );
 
-const FACET_NOTE_KEYS: Record<SetupMediaPathField, string> = {
-  movies: "tvSetup.collectMoviesNote",
-  series: "tvSetup.collectSeriesNote",
-  anime: "tvSetup.collectAnimeNote",
-};
-
 const FACET_ART: Record<SetupMediaPathField, [string, string, string]> = {
   movies: ["salt-road", "glass-harbor", "low-orbit"],
   series: ["copper-county", "marrow-lane", "night-ferry"],
@@ -191,9 +185,6 @@ export function WelcomeScreen({
         <div className="tvs-two">
           <div className="tvs-two-main">
             <h1 className="tvs-h tvs-h-big">{t("tvSetup.welcomeTitle")}</h1>
-            <p className="tvs-p" style={{ marginTop: 16, maxWidth: 900 }}>
-              {t("tvSetup.phoneBody")}
-            </p>
             <ol className="tvs-numbered">
               {steps.map(([title, note], index) => (
                 <li key={title}>
@@ -254,7 +245,7 @@ export function CollectScreen({
         { keys: "back", does: t("tvSetup.hintBack") },
       ]}
     >
-      <Title sub={t("tvSetup.collectBody")}>{t("tvSetup.collectTitle")}</Title>
+      <Title>{t("tvSetup.collectTitle")}</Title>
       <div className="tvs-facets">
         {disabledFacets == null
           ? null
@@ -293,12 +284,6 @@ export function CollectScreen({
                       <span className="tvs-facet-name">
                         <Icon size={38} strokeWidth={1.8} aria-hidden="true" />
                         {t(entry.labelKey)}
-                      </span>
-                      <span
-                        className="tvs-facet-sub"
-                        style={{ display: "block" }}
-                      >
-                        {t(FACET_NOTE_KEYS[entry.field])}
                       </span>
                     </span>
                     <span className="tvs-check">
@@ -805,11 +790,6 @@ const QUALITY_NAMES: Record<TvQualityChoice, string> = {
   "4k": "4K",
 };
 
-const QUALITY_LINE_KEYS: Record<TvQualityChoice, string> = {
-  "1080p": "tvSetup.quality1080Line",
-  "4k": "tvSetup.quality4kLine",
-};
-
 export function qualityName(quality: TvQualityChoice): string {
   return QUALITY_NAMES[quality];
 }
@@ -857,9 +837,6 @@ export function QualityScreen({
                 {quality === "1080p" ? (
                   <span className="tvs-badge">{t("tvSetup.qualityMost")}</span>
                 ) : null}
-              </span>
-              <span className="tvs-quality-line">
-                {t(QUALITY_LINE_KEYS[quality])}
               </span>
               <span className="tvs-grow" />
               <span className="tvs-quality-facts">

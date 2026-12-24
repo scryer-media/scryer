@@ -694,7 +694,7 @@
 .tvs-stage .tvs-facet {
   position: relative;
   width: 540px;
-  height: 520px;
+  height: 476px;
   border-radius: 26px;
   overflow: hidden;
   display: flex;
@@ -764,12 +764,6 @@
 }
 
 .tvs-facet[aria-checked="false"] .tvs-facet-name {
-  color: var(--tvs-mute);
-}
-
-.tvs-facet-sub {
-  margin-top: 8px;
-  font-size: 23px;
   color: var(--tvs-mute);
 }
 
@@ -987,7 +981,7 @@
 /* ── Quality ──────────────────────────────────────────────── */
 .tvs-stage .tvs-quality {
   width: 840px;
-  height: 470px;
+  height: 370px;
   padding: 44px 48px;
   border-radius: 26px;
   display: flex;
@@ -1024,15 +1018,6 @@
   font-weight: 700;
 }
 
-.tvs-quality-line {
-  margin-top: 26px;
-  max-width: 620px;
-  font-size: 28px;
-  font-weight: 400;
-  line-height: 1.4;
-  color: var(--tvs-mute);
-}
-
 .tvs-quality-facts {
   display: flex;
   gap: 56px;
@@ -1055,7 +1040,6 @@
   font-weight: 700;
 }
 
-.tvs-quality:focus .tvs-quality-line,
 .tvs-quality:focus .tvs-quality-facts small {
   color: var(--tvs-txt);
 }
