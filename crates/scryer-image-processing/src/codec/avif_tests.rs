@@ -1,5 +1,5 @@
 use super::*;
-use crate::codec::avif_decode::{AlphaOutput, decode_avif};
+use crate::codec::avif_decode::{AlphaOutput, read_avif};
 
 /// The items of an encoded file.
 const COLOR_ID: u16 = 1;
@@ -51,7 +51,7 @@ struct Decoded {
 }
 
 fn decode(file: &[u8]) -> Decoded {
-    let picture = decode_avif(file, u64::MAX).expect("the file decodes");
+    let picture = read_avif(file, u64::MAX).expect("the file decodes");
     let mut rgba = vec![0; picture.rgba_len()];
     picture
         .write_rgba(&mut rgba, AlphaOutput::Straight)

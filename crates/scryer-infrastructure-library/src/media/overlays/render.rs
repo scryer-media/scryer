@@ -1125,7 +1125,7 @@ mod stage_measure {
     //! read in place as the source; without it a seeded-noise poster is used.
 
     use super::*;
-    use scryer_image_processing::codec::avif_decode::{AlphaOutput, decode_avif};
+    use scryer_image_processing::codec::avif_decode::{AlphaOutput, read_avif};
     use scryer_image_processing::png::PngCompression;
     const PIXEL_LIMIT: u64 = scryer_image_processing::limits::MAX_SOURCE_PIXELS;
 
@@ -1198,6 +1198,16 @@ mod stage_measure {
             .install(measure_on_worker);
     }
 
+    /// `avif` as a canvas holds it, the way every render reads its master.
+    fn decode(avif: &[u8]) -> Vec<u8> {
+        let picture = read_avif(avif, PIXEL_LIMIT).unwrap();
+        let mut out = vec![0_u8; picture.rgba_len()];
+        picture
+            .write_rgba(&mut out, AlphaOutput::Premultiplied)
+            .unwrap();
+        out
+    }
+
     fn measure_on_worker() {
         let (label, original) = source();
         let master = encode_master(&original).unwrap();
@@ -1214,20 +1224,16 @@ mod stage_measure {
                 std::time::Instant::now() + std::time::Duration::from_secs(secs.parse().unwrap());
             eprintln!("looping decode, pid {}", std::process::id());
             while std::time::Instant::now() < until {
-                std::hint::black_box(decode_avif(&master, PIXEL_LIMIT).unwrap());
+                std::hint::black_box(decode(&master));
             }
         }
 
-        let picture = decode_avif(&master, PIXEL_LIMIT).unwrap();
-        let (width, height) = (picture.width(), picture.height());
-        let len = picture.rgba_len();
-        let to_rgba = || {
-            let mut out = vec![0_u8; len];
-            picture
-                .write_rgba(&mut out, AlphaOutput::Premultiplied)
-                .unwrap();
-            out
+        let (width, height) = {
+            let picture = read_avif(&master, PIXEL_LIMIT).unwrap();
+            (picture.width(), picture.height())
         };
+        let to_rgba = || decode(&master);
+        let len = to_rgba().len();
         let mut rows = Vec::new();
         let mut row = |name: &str, (peak, ms): (usize, f64)| {
             rows.push((name.to_string(), peak, ms));
@@ -1238,8 +1244,12 @@ mod stage_measure {
             stage(|| (), |()| std::fs::read(&path).unwrap()),
         );
         row(
-            "parse + AV1 decode (decode_avif)",
-            stage(|| (), |()| decode_avif(&master, PIXEL_LIMIT).unwrap()),
+            "container read (read_avif)",
+            stage(|| (), |()| read_avif(&master, PIXEL_LIMIT).unwrap()),
+        );
+        row(
+            "read + decode into a new canvas",
+            stage(|| (), |()| decode(&master)),
         );
         // A 16x24 picture: what a decode costs before any pixel, the
         // decoder's start-up and teardown.
@@ -1251,24 +1261,12 @@ mod stage_measure {
         )
         .unwrap();
         row(
-            "AV1 decoder fixed cost (16x24 decode_avif)",
-            stage(|| (), |()| decode_avif(&tiny, PIXEL_LIMIT).unwrap()),
+            "AV1 decoder fixed cost (16x24 picture)",
+            stage(|| (), |()| decode(&tiny)),
         );
         row(
             "canvas allocation (zeroed Vec)",
             stage(|| (), |()| vec![0_u8; len]),
-        );
-        row(
-            "YUV to RGBA into canvas (write_rgba)",
-            stage(
-                || vec![0_u8; len],
-                |mut out| {
-                    picture
-                        .write_rgba(&mut out, AlphaOutput::Premultiplied)
-                        .unwrap();
-                    out
-                },
-            ),
         );
         row(
             "opacity scan (is_opaque)",

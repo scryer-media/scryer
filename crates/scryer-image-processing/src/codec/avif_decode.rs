@@ -1,6 +1,6 @@
-//! AVIF decoding through dav1fe: the decoder's YUV planes are converted
-//! straight into a buffer the caller owns, and are the only other full-size
-//! copy.
+//! AVIF decoding through dav1fe: the picture is converted a few rows at a
+//! time, as they are decoded, into a buffer the caller owns. That buffer is
+//! the only full-size copy.
 
 use dav1fe::{Av1Error, DecodeError, Transform};
 
@@ -10,10 +10,10 @@ use crate::{ImageError, ImageResult, decode_failed};
 /// expect, or multiplied into the colour, as tiny-skia's canvas holds it.
 pub use dav1fe::AlphaOutput;
 
-/// A decoded AVIF still: the decoder's YUV planes, not yet converted.
-pub struct AvifPicture(dav1fe::Picture);
+/// An AVIF still whose container is read and checked, not yet decoded.
+pub struct AvifStill<'a>(dav1fe::Still<'a>);
 
-impl AvifPicture {
+impl AvifStill<'_> {
     pub fn width(&self) -> u32 {
         self.0.width()
     }
@@ -42,20 +42,23 @@ impl AvifPicture {
         })
     }
 
-    /// Convert the picture into `out` as RGBA8, `rgba_len` bytes, rows
+    /// Decode the picture into `out` as RGBA8, `rgba_len` bytes, rows
     /// packed. Without an alpha plane every pixel is opaque, so both
-    /// [`AlphaOutput`]s write the same bytes.
+    /// [`AlphaOutput`]s write the same bytes. Damage in the picture data is
+    /// refused here, and `out` is then not a picture. The caller's thread
+    /// does all the work: it is already one of the artwork pool's parallel
+    /// workers.
     pub fn write_rgba(&self, out: &mut [u8], alpha: AlphaOutput) -> ImageResult<()> {
         self.0.write_rgba(out, alpha).map_err(image_error)
     }
 }
 
-/// Parse and decode an AVIF still, refusing it before decoding when its
-/// headers declare more than `max_pixels`. The caller's thread does all the
-/// work: it is already one of the artwork pool's parallel workers.
-pub fn decode_avif(bytes: &[u8], max_pixels: u64) -> ImageResult<AvifPicture> {
-    dav1fe::decode(bytes, max_pixels)
-        .map(AvifPicture)
+/// Read the container and the headers of an AVIF still, refusing it when
+/// they declare more than `max_pixels`. Nothing is decoded until
+/// [`AvifStill::write_rgba`].
+pub fn read_avif(bytes: &[u8], max_pixels: u64) -> ImageResult<AvifStill<'_>> {
+    dav1fe::read(bytes, max_pixels)
+        .map(AvifStill)
         .map_err(image_error)
 }
 

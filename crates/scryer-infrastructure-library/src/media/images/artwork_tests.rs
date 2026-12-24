@@ -699,7 +699,7 @@ fn an_avif_is_turned_by_its_container_or_else_by_its_exif() {
 /// codes.
 #[test]
 fn codec_decodes_and_refusals_keep_their_reason_codes() {
-    use scryer_image_processing::codec::avif_decode::{AlphaOutput, decode_avif};
+    use scryer_image_processing::codec::avif_decode::{AlphaOutput, read_avif};
     use scryer_image_processing::codec::webp::{WebpChroma, decode_webp_into, encode_webp_lossy};
 
     use super::pixels::artwork_error;
@@ -717,7 +717,7 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
             )
         })
         .unwrap();
-    let picture = decode_avif(&avif, u64::MAX).unwrap();
+    let picture = read_avif(&avif, u64::MAX).unwrap();
     let mut straight = vec![0; picture.rgba_len()];
     picture
         .write_rgba(&mut straight, AlphaOutput::Straight)
@@ -726,7 +726,7 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
     assert_eq!((decoded.width(), decoded.height()), (40, 60));
     assert_eq!(decoded.as_bytes(), straight.as_slice());
 
-    let refused = artwork_error(decode_avif(&avif, 40 * 60 - 1).err().unwrap());
+    let refused = artwork_error(read_avif(&avif, 40 * 60 - 1).err().unwrap());
     assert_eq!(
         refused.validation_reason(),
         Some(MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
@@ -740,9 +740,19 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
             ))
     );
     for garbage in [&b"not an image"[..], &avif[..avif.len() - 8]] {
-        let refused = artwork_error(decode_avif(garbage, u64::MAX).err().unwrap());
+        // The container refuses the first, the decode the second.
+        let refused = read_avif(garbage, u64::MAX)
+            .and_then(|picture| {
+                let mut out = vec![0; picture.rgba_len()];
+                picture.write_rgba(&mut out, AlphaOutput::Straight)
+            })
+            .unwrap_err();
+        let refused = artwork_error(refused);
         assert_eq!(refused.validation_reason(), Some(MEDIA_IMAGE_DECODE_FAILED));
     }
+
+    let cut = load_within(&avif[..avif.len() - 8], LIMIT).err().unwrap();
+    assert_eq!(cut.validation_reason(), Some(MEDIA_IMAGE_DECODE_FAILED));
 
     let webp =
         encode_webp_lossy(source.as_raw(), 40, 60, 90.0, WebpChroma::Standard, None).unwrap();

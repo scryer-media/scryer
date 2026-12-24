@@ -1,5 +1,5 @@
 use super::avif::encode_rgba8;
-use super::avif_decode::{AlphaOutput, decode_avif};
+use super::avif_decode::{AlphaOutput, read_avif};
 use super::webp::{WebpChroma, decode_webp_into, encode_webp_lossy, webp_dimensions};
 use crate::ImageError;
 use image::RgbaImage;
@@ -58,7 +58,7 @@ fn mean_error(expected: &[u8], actual: &[u8]) -> [f64; 4] {
 }
 
 fn decode_straight(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
-    let picture = decode_avif(bytes, u64::MAX).expect("AVIF decodes");
+    let picture = read_avif(bytes, u64::MAX).expect("AVIF decodes");
     let mut out = vec![0; picture.rgba_len()];
     picture
         .write_rgba(&mut out, AlphaOutput::Straight)
@@ -70,7 +70,7 @@ fn decode_straight(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
 fn our_avif_decodes_back_to_its_pixels() {
     let source = gradient(120, 180, |_, _| 255);
     let bytes = encode(&source);
-    let picture = decode_avif(&bytes, u64::MAX).expect("AVIF decodes");
+    let picture = read_avif(&bytes, u64::MAX).expect("AVIF decodes");
     assert_eq!((picture.width(), picture.height()), (120, 180));
     assert!(!picture.has_alpha(), "an opaque poster has no alpha plane");
 
@@ -93,7 +93,7 @@ fn our_avif_decodes_back_to_its_pixels() {
 fn avif_alpha_plane_comes_back_straight_or_premultiplied() {
     let source = gradient(64, 96, |x, y| ((x * 4 + y) % 256) as u8);
     let bytes = encode(&source);
-    let picture = decode_avif(&bytes, u64::MAX).expect("AVIF decodes");
+    let picture = read_avif(&bytes, u64::MAX).expect("AVIF decodes");
     assert!(picture.has_alpha());
     let (_, _, straight) = decode_straight(&bytes);
     let error = mean_error(source.as_raw(), &straight);
@@ -217,7 +217,7 @@ fn identity_matrix_avif_decodes_gbr_planes() {
 fn avif_past_the_pixel_limit_is_refused_before_decoding() {
     let source = gradient(40, 60, |_, _| 255);
     let bytes = encode(&source);
-    let refused = decode_avif(&bytes, 40 * 60 - 1)
+    let refused = read_avif(&bytes, 40 * 60 - 1)
         .err()
         .expect("over the limit");
     assert_eq!(
@@ -229,7 +229,7 @@ fn avif_past_the_pixel_limit_is_refused_before_decoding() {
             pixels: 40 * 60,
         }
     );
-    assert!(decode_avif(&bytes, 40 * 60).is_ok());
+    assert!(read_avif(&bytes, 40 * 60).is_ok());
 
     // No bytes, cuts through the box headers, and a cut through the picture
     // data.
@@ -240,9 +240,13 @@ fn avif_past_the_pixel_limit_is_refused_before_decoding() {
         &bytes[..100],
         &bytes[..bytes.len() - 8],
     ] {
-        let refused = decode_avif(garbage, u64::MAX)
-            .err()
-            .expect("garbage refused");
+        // The headers refuse the first ones, the decode the last.
+        let refused = read_avif(garbage, u64::MAX)
+            .and_then(|picture| {
+                let mut out = vec![0; picture.rgba_len()];
+                picture.write_rgba(&mut out, AlphaOutput::Straight)
+            })
+            .expect_err("garbage refused");
         assert!(
             matches!(refused, ImageError::DecodeFailed(_)),
             "{refused:?}"
@@ -261,7 +265,7 @@ fn an_avif_with_a_matrix_the_decoder_cannot_undo_is_refused() {
         let cicp = Cicp::new(9, 16, matrix, true);
         let image = PlanarImage::new(16, 16, Layout::I444, 8, cicp, &planes);
         let file = dav1fe::encode_planes(&image, &EncodeOptions::new(10, 60)).expect("encodes");
-        match decode_avif(&file, u64::MAX) {
+        match read_avif(&file, u64::MAX) {
             Ok(_) => assert!(decodes, "matrix {matrix}"),
             Err(error) => assert!(
                 !decodes && matches!(error, ImageError::DecodeFailed(_)),
@@ -319,7 +323,7 @@ fn an_avif_turned_by_its_container_says_so() {
     tiff.extend_from_slice(&[8, 0, 0, 0, 0, 0, 0, 0]);
     let stored = encode_rgba8(source.as_raw(), 40, 60, 10, 85, Some(&tiff)).expect("encodes");
     let pixels = |file: &[u8], turned: bool| {
-        let picture = decode_avif(file, u64::MAX).expect("decodes");
+        let picture = read_avif(file, u64::MAX).expect("decodes");
         assert_eq!(picture.is_turned(), turned);
         let mut rgba = vec![0; picture.rgba_len()];
         picture

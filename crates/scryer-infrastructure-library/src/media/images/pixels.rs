@@ -133,7 +133,7 @@ fn decode_avif(
     max_pixels: u64,
     alpha: AlphaOutput,
 ) -> Result<(Rgba8, bool), ImageError> {
-    let picture = avif_decode::decode_avif(bytes, max_pixels)?;
+    let picture = avif_decode::read_avif(bytes, max_pixels)?;
     if picture.width() == 0 || picture.height() == 0 {
         return Err(ImageError::DimensionsEmpty);
     }
@@ -157,8 +157,8 @@ pub(crate) struct PremultipliedArtwork {
 
 /// [`load`] into premultiplied RGBA, within this host's
 /// [`source_pixel_limit`]. An AVIF without an EXIF rotation, which is what
-/// a poster master is, goes from the decoder's planes straight into the buffer;
-/// anything else is loaded upright and multiplied in place.
+/// a poster master is, is decoded straight into the buffer; anything else
+/// is loaded upright and multiplied in place.
 pub(crate) fn load_premultiplied(bytes: &[u8]) -> AppResult<PremultipliedArtwork> {
     let max_pixels = source_pixel_limit();
     let plain_avif = sniff(bytes) == Some(ImageFormat::Avif)
