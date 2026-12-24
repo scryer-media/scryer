@@ -2622,6 +2622,12 @@ fn link_not_possible(error: &io::Error) -> bool {
     if is_cross_device_error(error) || error.kind() == io::ErrorKind::Unsupported {
         return true;
     }
+    // Android's shared storage takes no hard links, and its security policy
+    // is what says so: every link call there is answered access-denied.
+    #[cfg(target_os = "android")]
+    if error.raw_os_error() == Some(libc::EACCES) {
+        return true;
+    }
     #[cfg(unix)]
     {
         matches!(
