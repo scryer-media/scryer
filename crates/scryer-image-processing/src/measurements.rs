@@ -377,3 +377,97 @@ fn avif_encode_threads() {
         }
     }
 }
+
+/// The files of the folder that the environment variable `name` gives, in
+/// name order, from its subfolder `within`.
+fn files(name: &str, within: &str) -> Vec<(String, Vec<u8>)> {
+    let folder = std::env::var_os(name).unwrap_or_else(|| panic!("set {name} to a folder"));
+    let mut paths: Vec<_> = std::fs::read_dir(std::path::Path::new(&folder).join(within))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    paths.sort();
+    paths
+        .into_iter()
+        .map(|path| {
+            let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
+            (stem, std::fs::read(path).unwrap())
+        })
+        .collect()
+}
+
+/// Every AVIF in the folder `SCRYER_MEASURE_AVIFS` names, decoded to
+/// premultiplied RGBA on one thread as an overlay render does, beside the
+/// same decode with the planes held whole before they are converted.
+#[test]
+#[ignore = "timing run, not a check"]
+fn avif_decode_of_files() {
+    use crate::codec::avif_decode::{AlphaOutput, read_avif};
+    println!(
+        "| file | size | rows median ms | rows min ms | rows peak heap | planes median ms | planes min ms | planes peak heap |"
+    );
+    println!("|---|---|---|---|---|---|---|---|");
+    for (name, avif) in files("SCRYER_MEASURE_AVIFS", "") {
+        let by_rows = || {
+            let picture = read_avif(&avif, u64::MAX).unwrap();
+            let mut rgba = vec![0; picture.rgba_len()];
+            picture
+                .write_rgba(&mut rgba, AlphaOutput::Premultiplied)
+                .unwrap();
+            rgba
+        };
+        let by_planes = || {
+            let picture = dav1fe::decode(&avif, u64::MAX).unwrap();
+            let mut rgba = vec![0; picture.rgba_len()];
+            picture
+                .write_rgba(&mut rgba, AlphaOutput::Premultiplied)
+                .unwrap();
+            rgba
+        };
+        let (width, height) = {
+            let picture = read_avif(&avif, u64::MAX).unwrap();
+            (picture.width(), picture.height())
+        };
+        assert!(by_rows() == by_planes(), "{name}");
+        let (rows, rows_min) = time(by_rows);
+        let (_, rows_peak) = counting::peak_every_thread(by_rows);
+        let (planes, planes_min) = time(by_planes);
+        let (_, planes_peak) = counting::peak_every_thread(by_planes);
+        println!(
+            "| {name} | {width}x{height} | {rows:.2} | {rows_min:.2} | {} | {planes:.2} | {planes_min:.2} | {} |",
+            mib(rows_peak),
+            mib(planes_peak)
+        );
+    }
+}
+
+/// Every PNG in the subfolders `w250`, `w70` and `w1280` of the folder
+/// `SCRYER_MEASURE_ARTWORK` names, encoded at the settings that size is
+/// stored with, on artwork pools of one and of four threads.
+#[test]
+#[ignore = "timing run, not a check"]
+fn avif_encode_of_files() {
+    println!(
+        "| file | size | speed q | threads | median ms | min ms | peak heap beyond the input | bytes out |"
+    );
+    println!("|---|---|---|---|---|---|---|---|");
+    let pools = [pool(1), pool(4)];
+    for (within, speed, quality) in [("w250", 4, 85), ("w70", 4, 85), ("w1280", 7, 80)] {
+        for (name, png) in files("SCRYER_MEASURE_ARTWORK", within) {
+            let picture = crate::png::decode_png(&png, u64::MAX).unwrap();
+            let encode = || crate::artwork::encode_avif(picture.view(), speed, quality).unwrap();
+            for pool in &pools {
+                let (median, least) = time(|| pool.install(encode));
+                let (out, peak) = counting::peak_every_thread(|| pool.install(encode));
+                println!(
+                    "| {name} | {}x{} | {speed} q{quality} | {} | {median:.2} | {least:.2} | {} | {} |",
+                    picture.width(),
+                    picture.height(),
+                    pool.current_num_threads(),
+                    mib(peak),
+                    out.len()
+                );
+            }
+        }
+    }
+}
