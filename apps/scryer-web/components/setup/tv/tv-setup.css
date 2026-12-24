@@ -1304,6 +1304,12 @@ html.dark .tvs-root {
   background: var(--palette-page, #070d1c);
 }
 
+/* The page the rail is on is marked in the accent. */
+html.dark .tvs-stage .tva-rail-item[aria-current="page"] {
+  background: rgba(var(--scry-accent-rgb, 219, 229, 255), 0.16);
+  color: var(--scry-accent-text, var(--tvs-hi));
+}
+
 html.dark .tvs-stage {
   --tvs-bg: var(--palette-page, #070d1c);
   --tvs-surf: var(--palette-surface, #0c1428);
@@ -1373,6 +1379,27 @@ html.dark[data-style="GLASS"] .tvs-stage {
     transparent
   );
   --tvs-line: rgba(var(--scry-accent-rgb, 219, 229, 255), 0.16);
+}
+
+/* The rail is a floating pane, as the sidebar is in the full app. */
+html.dark[data-style="GLASS"] .tvs-stage .tva-rail {
+  left: 14px;
+  top: 14px;
+  width: 98px;
+  height: 1052px;
+  padding: 30px 15px;
+  border-radius: 30px;
+  background: var(--glass-tint, var(--tvs-surf));
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge, transparent),
+    inset 0 0 0 1px rgba(var(--scry-accent-rgb, 219, 229, 255), 0.22),
+    0 0 40px rgba(var(--scry-accent-rgb, 91, 100, 255), 0.12),
+    var(--glass-lift, 0 6px 20px rgba(0, 0, 0, 0.22));
+}
+
+html.dark[data-style="GLASS"] .tvs-stage .tva-rail.is-open {
+  width: 366px;
+  background: var(--glass-tint-strong, var(--tvs-surf2));
 }
 
 html.dark[data-style="GLASS"] .tvs-stage :is(.tva-rail, .tva-menu, .tva-toast) {
