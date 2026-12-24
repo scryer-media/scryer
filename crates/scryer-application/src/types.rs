@@ -589,6 +589,84 @@ pub enum ExternalIdProvider {
     Imdb,
     Tmdb,
     Tvdb,
+    AniDb,
+    AniList,
+    Mal,
+    Trakt,
+    Simkl,
+    Kitsu,
+    /// The metadata gateway's own title id.
+    Smg,
+    TvMaze,
+    TvRage,
+    Douban,
+}
+
+/// How the metadata gateway finds a title by an id of one provider.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExternalIdLookup {
+    /// The title search takes the id itself.
+    Search,
+    /// Only the title resolver takes the id. It answers with the ids of the
+    /// title it names, and the search takes those.
+    Resolve,
+    /// The gateway finds no title by it.
+    Unsupported,
+}
+
+impl ExternalIdProvider {
+    /// The provider's source name, as stored on titles and sent to the
+    /// metadata gateway.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Imdb => "imdb",
+            Self::Tmdb => "tmdb",
+            Self::Tvdb => "tvdb",
+            Self::AniDb => "anidb",
+            Self::AniList => "anilist",
+            Self::Mal => "mal",
+            Self::Trakt => "trakt",
+            Self::Simkl => "simkl",
+            Self::Kitsu => "kitsu",
+            Self::Smg => "smg",
+            Self::TvMaze => "tvmaze",
+            Self::TvRage => "tvrage",
+            Self::Douban => "douban",
+        }
+    }
+
+    /// The provider a source name or a name tag's label means, in any case.
+    #[must_use]
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "imdb" => Some(Self::Imdb),
+            "tmdb" => Some(Self::Tmdb),
+            "tvdb" => Some(Self::Tvdb),
+            "anidb" => Some(Self::AniDb),
+            "anilist" => Some(Self::AniList),
+            "mal" | "myanimelist" => Some(Self::Mal),
+            "trakt" => Some(Self::Trakt),
+            "simkl" => Some(Self::Simkl),
+            "kitsu" => Some(Self::Kitsu),
+            "smg" => Some(Self::Smg),
+            "tvmaze" => Some(Self::TvMaze),
+            "tvrage" => Some(Self::TvRage),
+            "douban" => Some(Self::Douban),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn lookup(self) -> ExternalIdLookup {
+        match self {
+            Self::Imdb | Self::Tmdb | Self::Tvdb | Self::AniDb | Self::AniList | Self::Mal => {
+                ExternalIdLookup::Search
+            }
+            Self::Trakt | Self::Simkl | Self::Kitsu | Self::Smg => ExternalIdLookup::Resolve,
+            Self::TvMaze | Self::TvRage | Self::Douban => ExternalIdLookup::Unsupported,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -601,9 +679,18 @@ impl ExternalIdHint {
     pub fn normalized(provider: ExternalIdProvider, raw: &str) -> Option<Self> {
         let value = match provider {
             ExternalIdProvider::Imdb => normalize_strict_imdb_id(raw)?,
-            ExternalIdProvider::Tmdb | ExternalIdProvider::Tvdb => {
-                normalize_numeric_external_id(raw)?
-            }
+            ExternalIdProvider::Tmdb
+            | ExternalIdProvider::Tvdb
+            | ExternalIdProvider::AniDb
+            | ExternalIdProvider::AniList
+            | ExternalIdProvider::Mal
+            | ExternalIdProvider::Trakt
+            | ExternalIdProvider::Simkl
+            | ExternalIdProvider::Kitsu
+            | ExternalIdProvider::Smg
+            | ExternalIdProvider::TvMaze
+            | ExternalIdProvider::TvRage
+            | ExternalIdProvider::Douban => normalize_numeric_external_id(raw)?,
         };
         Some(Self { provider, value })
     }

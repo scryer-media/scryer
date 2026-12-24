@@ -1100,7 +1100,7 @@ pub use types::{
 };
 pub use types::{
     EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_ID, EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_PREFIX,
-    ExternalIdHint, ExternalIdProvider, ExternalImportMonitorEpisodeEntry,
+    ExternalIdHint, ExternalIdLookup, ExternalIdProvider, ExternalImportMonitorEpisodeEntry,
     ExternalImportMonitorMovieEntry, ExternalImportMonitorSeasonEntry,
     ExternalImportMonitorSeriesEntry, ExternalImportMonitorSnapshotChunk,
     ExternalImportMonitorSnapshotEntryKind, LibraryScanHint, LibraryScanHintFacet,

@@ -631,6 +631,9 @@ const MAX_UNOWNED_TITLE_DEPTH: usize = 8;
 struct BoundaryEvidence {
     has_media: bool,
     title: Option<String>,
+    /// IMDb, TMDB and TVDB, which give a title one id each. AniDB, AniList and
+    /// MyAnimeList give every cour its own, so different ones under one title
+    /// are no contradiction and are not compared here.
     ids: [Option<String>; 3],
     conflict: bool,
     names_differ: bool,
@@ -683,7 +686,8 @@ impl BoundaryEvidence {
     fn title_from_name(name: &str) -> Option<String> {
         #[cfg(test)]
         BOUNDARY_TITLE_PARSES.update(|count| count + 1);
-        crate::helpers::parse_usable_release_title(name)
+        let name = crate::library_filename_parser::strip_parser_unknown_id_tags(name);
+        crate::helpers::parse_usable_release_title(&name)
             .map(|parsed| crate::title_matching::canonical_lookup_key(&parsed.normalized_title))
             .filter(|title| !title.is_empty())
     }
