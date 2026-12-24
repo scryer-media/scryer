@@ -328,12 +328,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "assert_matches"
-version = "1.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9b34d609dfbaf33d6889b2b7106d3ca345eacad44200913df5ba02bfd31d2ba9"
-
-[[package]]
 name = "async-compression"
 version = "0.4.54"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -555,20 +549,6 @@ dependencies = [
  "nom 8.0.0",
  "num-rational",
  "v_frame",
-]
-
-[[package]]
-name = "avif-parse"
-version = "2.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "048e72663e14be27bfd8a9e01e8a0bf27610511ffd5f74c7955f4e4847ce2530"
-dependencies = [
- "arrayvec",
- "bitreader",
- "byteorder",
- "fallible_collections 0.5.2",
- "leb128",
- "log",
 ]
 
 [[package]]
@@ -1691,6 +1671,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "11c0bd7d22989969a619bae09147b992a6aa7f31dd4f9d9af6345f533744781f"
 
 [[package]]
+name = "dav1fe"
+version = "0.1.0"
+dependencies = [
+ "rav1d",
+ "rav1e 0.8.1+scryer.1",
+ "rayon",
+]
+
+[[package]]
 name = "deadpool"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2051,12 +2040,6 @@ checksum = "a88c69768c0a15262df21899142bc6df9b9b823546d4b4b9a7bc2d6c448ec6fd"
 dependencies = [
  "hashbrown 0.13.2",
 ]
-
-[[package]]
-name = "fallible_collections"
-version = "0.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dab93c7205280c4785c44517fe84d99751b81f6deb8450cb196da6be88e332bb"
 
 [[package]]
 name = "fastdivide"
@@ -3517,12 +3500,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
-name = "leb128"
-version = "0.2.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c83bff1d572d6b9aeef67ddfc8448e4a3737909cb28e81f97c791b9018703e52"
-
-[[package]]
 name = "leb128fmt"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4010,7 +3987,7 @@ checksum = "63a35203d3c6ce92d5251c77520acb2e57108c88728695aa883f70023624c570"
 dependencies = [
  "bitreader",
  "byteorder",
- "fallible_collections 0.4.9",
+ "fallible_collections",
  "log",
  "num-traits",
  "static_assertions",
@@ -5157,6 +5134,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "rav1d"
+version = "1.1.1"
+dependencies = [
+ "atomig",
+ "av-data",
+ "bitflags 2.13.2",
+ "cc",
+ "nasm-rs",
+ "paste",
+ "raw-cpuid",
+ "strum 0.26.3",
+ "zerocopy 0.7.35",
+]
+
+[[package]]
+name = "rav1e"
+version = "0.8.1+scryer.1"
+dependencies = [
+ "arg_enum_proc_macro",
+ "arrayvec",
+ "av1-grain",
+ "bitstream-io",
+ "cc",
+ "cfg-if",
+ "itertools",
+ "libc",
+ "maybe-rayon",
+ "nasm-rs",
+ "new_debug_unreachable",
+ "num-derive",
+ "num-traits",
+ "paste",
+ "simd_helpers",
+ "thiserror 2.0.21",
+ "v_frame",
+]
+
+[[package]]
 name = "rav1e"
 version = "0.8.1+scryer.1"
 source = "git+https://github.com/scryer-media/scryer-image-forks?rev=717aca46696fc2b7ba195cc2c175277711a83df1#717aca46696fc2b7ba195cc2c175277711a83df1"
@@ -5169,7 +5184,6 @@ dependencies = [
  "av1-grain",
  "bitstream-io",
  "built",
- "cc",
  "cfg-if",
  "interpolate_name",
  "itertools",
@@ -5177,7 +5191,6 @@ dependencies = [
  "libfuzzer-sys",
  "log",
  "maybe-rayon",
- "nasm-rs",
  "new_debug_unreachable",
  "noop_proc_macro",
  "num-derive",
@@ -5202,7 +5215,7 @@ dependencies = [
  "imgref",
  "loop9",
  "quick-error",
- "rav1e",
+ "rav1e 0.8.1+scryer.1 (git+https://github.com/scryer-media/scryer-image-forks?rev=717aca46696fc2b7ba195cc2c175277711a83df1)",
  "rgb",
 ]
 
@@ -5233,29 +5246,6 @@ checksum = "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91"
 dependencies = [
  "crossbeam-deque",
  "crossbeam-utils",
-]
-
-[[package]]
-name = "re_rav1d"
-version = "0.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5eb64c43c68024d96d99d52ef0525030d17bdcc6a6b4ddba048ec8f713c91fc"
-dependencies = [
- "assert_matches",
- "atomig",
- "av-data",
- "bitflags 2.13.2",
- "cc",
- "cfg-if",
- "libc",
- "nasm-rs",
- "parking_lot 0.12.5",
- "paste",
- "raw-cpuid",
- "static_assertions",
- "strum 0.26.3",
- "to_method",
- "zerocopy 0.7.35",
 ]
 
 [[package]]
@@ -6043,14 +6033,12 @@ dependencies = [
 name = "scryer-image-processing"
 version = "0.24.1"
 dependencies = [
- "avif-parse",
+ "dav1fe",
  "image",
  "kamadak-exif",
  "png",
- "rav1e",
  "ravif",
  "rayon",
- "re_rav1d",
  "zenwebp",
  "zune-core",
  "zune-jpeg",
@@ -8133,12 +8121,6 @@ dependencies = [
  "quote",
  "syn 2.0.119",
 ]
-
-[[package]]
-name = "to_method"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7c4ceeeca15c8384bbc3e011dbd8fccb7f068a440b752b7d9b32ceb0ca0e2e8"
 
 [[package]]
 name = "tokio"

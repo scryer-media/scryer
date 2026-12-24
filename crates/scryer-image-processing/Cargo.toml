@@ -9,7 +9,7 @@ default = ["codecs"]
 # JPEG, PNG, AVIF and WebP decoding, PNG, AVIF and WebP encoding, and EXIF
 # orientation. The resize engines need none of it: without this feature the
 # crate has no third-party dependency.
-codecs = ["dep:avif-parse", "dep:kamadak-exif", "dep:png", "dep:rav1d", "dep:rav1e", "dep:rayon", "dep:zenwebp", "dep:zune-core", "dep:zune-jpeg"]
+codecs = ["dep:dav1fe", "dep:kamadak-exif", "dep:png", "dep:zenwebp", "dep:zune-core", "dep:zune-jpeg"]
 # Builds the `resize_harness` binary, which checks and times the resize on
 # the host it runs on. It is a binary rather than an example, so it never
 # pulls in the test-only dependencies.
@@ -20,22 +20,17 @@ name = "resize_harness"
 required-features = ["harness"]
 
 [dependencies]
-# AVIF container parsing for the rav1d decoder.
-avif-parse = { version = "2.1", optional = true }
+# AVIF encoding and decoding: a fork of rav1e and rav1d cut down to stills.
+# The encoder runs its work on the calling Rayon pool (the artwork pool).
+# Both halves pick their assembly at run time: the x86-64 build needs NASM,
+# and ARM64 assembles the GNU-syntax sources with the C compiler, which has
+# to be clang (clang-cl on Windows).
+# LOCAL DEVELOPMENT ONLY: a checkout beside this repository, reached from one
+# of its worktrees, to be replaced with a published revision before this is
+# merged.
+dav1fe = { path = "../../../../../dav1fe/.worktrees/avif-api", optional = true }
 kamadak-exif = { version = "0.6", optional = true }
 png = { version = "0.18", optional = true }
-# AVIF encoding drives rav1e directly; `threading` runs its work on the
-# calling Rayon pool (the artwork pool). `asm` brings its AVX2 (x86-64) and
-# NEON (ARM64) routines, picked at run time: the x86-64 build needs NASM, and
-# ARM64 assembles the GNU-syntax sources with the C compiler, which has to
-# be clang (clang-cl on Windows), as for rav1d below.
-rav1e = { version = "0.8.1", default-features = false, features = ["threading", "asm"], optional = true }
-# AVIF decoding: rav1d with its assembly (SSE to AVX-512 on x86-64; NEON,
-# dot product and i8mm on ARM64), picked at run time for the CPU. The
-# crates.io `rav1d` cannot assemble its ARM64 sources; this fork can. 10-
-# and 12-bit pictures decode too.
-rav1d = { package = "re_rav1d", version = "0.1.3", default-features = false, features = ["bitdepth_8", "bitdepth_16", "asm", "asm_arm64_dotprod", "asm_arm64_i8mm"], optional = true }
-rayon = { version = "=1.12.0", optional = true }
 # WebP encode and decode in Rust, with no C code. Its SIMD (SSE4.1 and AVX2
 # on x86-64, NEON on ARM64) needs no feature and is picked at run time.
 zenwebp = { version = "0.5.2", default-features = false, features = ["std"], optional = true }
@@ -48,3 +43,4 @@ zune-jpeg = { version = "0.5.15", optional = true }
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 ravif = { version = "0.13", default-features = false }
+rayon = "=1.12.0"

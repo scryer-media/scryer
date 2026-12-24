@@ -189,7 +189,20 @@ fn ten_bit_avifs_decode_with_their_matrix_and_range() {
         let encoded = encoder
             .encode_raw_planes_10_bit(96, 64, planes, None::<[u16; 0]>, range, matrix)
             .expect("ravif encodes");
-        let (width, height, decoded) = decode_straight(&encoded.avif_file);
+        let mut file = encoded.avif_file;
+        if !full {
+            // ravif states the range it was given in the AV1 header only: its
+            // container says full range for any planes. The container's word
+            // is the one that counts, so make it true.
+            let colr = file
+                .windows(8)
+                .position(|window| window == b"colrnclx")
+                .expect("a colour description");
+            // After it: three 16-bit codes, then the range in the top bit.
+            assert_eq!(file[colr + 14], 0x80);
+            file[colr + 14] = 0;
+        }
+        let (width, height, decoded) = decode_straight(&file);
         assert_eq!((width, height), (96, 64));
         let error = mean_error(source.as_raw(), &decoded);
         assert!(
@@ -241,10 +254,15 @@ fn avif_past_the_pixel_limit_is_refused_before_decoding() {
     );
     assert!(decode_avif(&bytes, 40 * 60).is_ok());
 
-    // A cut through the box headers trips a debug assertion inside
-    // avif-parse (release builds return its error; the artwork pool turns a
-    // panic into a failed job), so the truncation here cuts the picture data.
-    for garbage in [&b"not an image"[..], &bytes[..bytes.len() - 8]] {
+    // No bytes, cuts through the box headers, and a cut through the picture
+    // data.
+    for garbage in [
+        &b""[..],
+        &b"not an image"[..],
+        &bytes[..10],
+        &bytes[..100],
+        &bytes[..bytes.len() - 8],
+    ] {
         let refused = decode_avif(garbage, u64::MAX)
             .err()
             .expect("garbage refused");
@@ -253,6 +271,88 @@ fn avif_past_the_pixel_limit_is_refused_before_decoding() {
             "{refused:?}"
         );
     }
+}
+
+/// A matrix that no sum over one pixel's samples undoes is refused as an
+/// undecodable file: BT.2020 constant luminance and ICtCp.
+#[test]
+fn an_avif_with_a_matrix_the_decoder_cannot_undo_is_refused() {
+    use dav1fe::{Cicp, EncodeOptions, InputPlane, Layout, PlanarImage, Samples};
+    let samples = [128_u8; 16 * 16];
+    let planes = [InputPlane::new(Samples::U8(&samples), 16); 3];
+    for (matrix, decodes) in [(9, true), (10, false), (14, false)] {
+        let cicp = Cicp::new(9, 16, matrix, true);
+        let image = PlanarImage::new(16, 16, Layout::I444, 8, cicp, &planes);
+        let file = dav1fe::encode_planes(&image, &EncodeOptions::new(10, 60)).expect("encodes");
+        match decode_avif(&file, u64::MAX) {
+            Ok(_) => assert!(decodes, "matrix {matrix}"),
+            Err(error) => assert!(
+                !decodes && matches!(error, ImageError::DecodeFailed(_)),
+                "matrix {matrix}: {error:?}"
+            ),
+        }
+    }
+}
+
+/// `avif`, an opaque file with an Exif item as this crate's encoder writes
+/// it, with an `irot` property of `turns` quarter turns anticlockwise.
+fn with_container_rotation(avif: &[u8], turns: u8) -> Vec<u8> {
+    let at = |kind: &[u8; 4]| {
+        avif.windows(4)
+            .position(|window| window == kind)
+            .expect("box")
+            - 4
+    };
+    let (iloc, ipma, mdat) = (at(b"iloc"), at(b"ipma"), at(b"mdat"));
+    let mut out = avif.to_vec();
+    let mut add = |at: usize, more: u32| {
+        let field = &mut out[at..at + 4];
+        let value = u32::from_be_bytes(field.try_into().unwrap()) + more;
+        field.copy_from_slice(&value.to_be_bytes());
+    };
+    // The property and its association make ten bytes, before `mdat`.
+    for (kind, more) in [(b"meta", 10), (b"iprp", 10), (b"ipco", 9), (b"ipma", 1)] {
+        add(at(kind), more);
+    }
+    // Two items: Exif in one or two extents, then the colour in one. Each
+    // is an id, a data reference and an extent count, then the extents.
+    let mut item = iloc + 16;
+    for _ in 0..2 {
+        let extents = usize::from(avif[item + 5]);
+        for extent in 0..extents {
+            add(item + 6 + extent * 8, 10);
+        }
+        item += 6 + extents * 8;
+    }
+    // One entry: version and flags, a count, the item, its property count.
+    out[ipma + 18] += 1;
+    out.insert(mdat, 0x80 | 4);
+    let irot = [&9u32.to_be_bytes()[..], b"irot", &[turns]].concat();
+    out.splice(ipma..ipma, irot);
+    out
+}
+
+/// The container's rotation is applied to the size and the pixels, and
+/// reported, so that nothing applies it again; an EXIF orientation is
+/// neither applied nor reported.
+#[test]
+fn an_avif_turned_by_its_container_says_so() {
+    let source = gradient(40, 60, |_, _| 255);
+    let mut tiff = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
+    tiff.extend_from_slice(&[8, 0, 0, 0, 0, 0, 0, 0]);
+    let stored = encode_rgba8(source.as_raw(), 40, 60, 10, 85, Some(&tiff)).expect("encodes");
+    let pixels = |file: &[u8], turned: bool| {
+        let picture = decode_avif(file, u64::MAX).expect("decodes");
+        assert_eq!(picture.is_turned(), turned);
+        let mut rgba = vec![0; picture.rgba_len()];
+        picture
+            .write_rgba(&mut rgba, AlphaOutput::Straight)
+            .expect("converts");
+        RgbaImage::from_raw(picture.width(), picture.height(), rgba).expect("size")
+    };
+    let upright = image::imageops::rotate270(&pixels(&stored, false));
+    assert_eq!(upright.dimensions(), (60, 40));
+    assert!(pixels(&with_container_rotation(&stored, 1), true) == upright);
 }
 
 /// PSNR over RGB, in dB.
@@ -527,14 +627,4 @@ fn an_animated_webp_is_refused() {
         matches!(refused, ImageError::DecodeFailed(_)),
         "{refused:?}"
     );
-}
-
-/// rav1d's assembly is built in: without its `asm` feature the run-time
-/// CPU detection always answers empty, and on x86-64 and aarch64 every CPU
-/// has at least SSE2 or NEON.
-#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-#[test]
-fn the_decoder_dispatches_to_assembly() {
-    let flags = rav1d::src::cpu::CpuFlags::run_time_detect();
-    assert!(!flags.is_empty(), "rav1d was built without its assembly");
 }

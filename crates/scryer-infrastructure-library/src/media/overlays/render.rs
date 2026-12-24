@@ -1208,7 +1208,7 @@ mod stage_measure {
         std::fs::write(&path, &master).unwrap();
 
         // Optional: hold the decoder in a loop so a sampler can see which
-        // rav1d kernels run.
+        // of the AV1 decoder's kernels run.
         if let Ok(secs) = std::env::var("SCRYER_MEASURE_LOOP_DECODE_SECS") {
             let until =
                 std::time::Instant::now() + std::time::Duration::from_secs(secs.parse().unwrap());
@@ -1238,7 +1238,7 @@ mod stage_measure {
             stage(|| (), |()| std::fs::read(&path).unwrap()),
         );
         row(
-            "parse + rav1d decode (decode_avif)",
+            "parse + AV1 decode (decode_avif)",
             stage(|| (), |()| decode_avif(&master, PIXEL_LIMIT).unwrap()),
         );
         // A 16x24 picture: what a decode costs before any pixel, the
@@ -1251,7 +1251,7 @@ mod stage_measure {
         )
         .unwrap();
         row(
-            "rav1d fixed cost (16x24 decode_avif)",
+            "AV1 decoder fixed cost (16x24 decode_avif)",
             stage(|| (), |()| decode_avif(&tiny, PIXEL_LIMIT).unwrap()),
         );
         row(

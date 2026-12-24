@@ -136,13 +136,16 @@ opt-level = 1
 [profile.dev.package.scryer-image-processing]
 opt-level = 3
 
+[profile.dev.package.dav1fe]
+opt-level = 3
+
 [profile.dev.package.rav1e]
 opt-level = 3
 
 [profile.dev.package.ravif]
 opt-level = 3
 
-[profile.dev.package.re_rav1d]
+[profile.dev.package.rav1d]
 opt-level = 3
 
 [profile.dev.package.zenwebp]
@@ -347,13 +350,16 @@ opt-level = 3
 [profile.release-lean.package.miniz_oxide]
 opt-level = 3
 
+[profile.release-lean.package.dav1fe]
+opt-level = 3
+
 [profile.release-lean.package.rav1e]
 opt-level = 3
 
 [profile.release-lean.package.scryer-image-processing]
 opt-level = 3
 
-[profile.release-lean.package.re_rav1d]
+[profile.release-lean.package.rav1d]
 opt-level = 3
 
 [profile.release-lean.package.zenwebp]
@@ -456,13 +462,16 @@ opt-level = 3
 [profile.rc.package.miniz_oxide]
 opt-level = 3
 
+[profile.rc.package.dav1fe]
+opt-level = 3
+
 [profile.rc.package.rav1e]
 opt-level = 3
 
 [profile.rc.package.scryer-image-processing]
 opt-level = 3
 
-[profile.rc.package.re_rav1d]
+[profile.rc.package.rav1d]
 opt-level = 3
 
 [profile.rc.package.zenwebp]
@@ -558,8 +567,8 @@ opt-level = 3
 
 # Scryer's forks of image crates, pinned to one revision of the forks
 # repository: the JPEG decoder can refuse a truncated image instead of
-# filling in what is missing, and decode row by row; the AV1 encoder holds
-# less memory while it encodes a still picture.
+# filling in what is missing, and decode row by row. The AV1 encoder is only
+# built for ravif, which encodes test pictures.
 [patch.crates-io]
 rav1e = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
 zune-core = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }

@@ -102,15 +102,21 @@ pub(crate) fn load_within(bytes: &[u8], max_pixels: u64) -> AppResult<(ImageForm
             )
         });
     };
-    let picture = match format {
-        ImageFormat::Jpeg => jpeg::decode_jpeg(bytes, max_pixels),
-        ImageFormat::Png => png::decode_png(bytes, max_pixels),
-        ImageFormat::Webp => decode_webp(bytes, max_pixels),
+    // An AVIF whose container turns it comes upright from the decoder, and
+    // its EXIF orientation, if any, describes that same turn.
+    let (picture, upright) = match format {
+        ImageFormat::Jpeg => jpeg::decode_jpeg(bytes, max_pixels).map(|picture| (picture, false)),
+        ImageFormat::Png => png::decode_png(bytes, max_pixels).map(|picture| (picture, false)),
+        ImageFormat::Webp => decode_webp(bytes, max_pixels).map(|picture| (picture, false)),
         ImageFormat::Avif => decode_avif(bytes, max_pixels, AlphaOutput::Straight),
     }
     .map_err(artwork_error)?;
-    let picture = orient::orient(picture, read_exif_orientation(bytes).unwrap_or(1));
-    Ok((format, picture))
+    let orientation = if upright {
+        1
+    } else {
+        read_exif_orientation(bytes).unwrap_or(1)
+    };
+    Ok((format, orient::orient(picture, orientation)))
 }
 
 /// A WebP through zenwebp, as straight-alpha RGBA.
@@ -120,15 +126,22 @@ fn decode_webp(bytes: &[u8], max_pixels: u64) -> Result<Rgba8, ImageError> {
     Rgba8::from_vec(width, height, rgba).ok_or(ImageError::DimensionsEmpty)
 }
 
-/// An AVIF through rav1d, with its alpha as `alpha` asks.
-fn decode_avif(bytes: &[u8], max_pixels: u64, alpha: AlphaOutput) -> Result<Rgba8, ImageError> {
+/// An AVIF with its alpha as `alpha` asks, and whether its container turned
+/// it upright.
+fn decode_avif(
+    bytes: &[u8],
+    max_pixels: u64,
+    alpha: AlphaOutput,
+) -> Result<(Rgba8, bool), ImageError> {
     let picture = avif_decode::decode_avif(bytes, max_pixels)?;
     if picture.width() == 0 || picture.height() == 0 {
         return Err(ImageError::DimensionsEmpty);
     }
     let mut rgba = vec![0; picture.rgba_len()];
     picture.write_rgba(&mut rgba, alpha)?;
-    Rgba8::from_vec(picture.width(), picture.height(), rgba).ok_or(ImageError::DimensionsEmpty)
+    Rgba8::from_vec(picture.width(), picture.height(), rgba)
+        .map(|pixels| (pixels, picture.is_turned()))
+        .ok_or(ImageError::DimensionsEmpty)
 }
 
 /// Artwork decoded as premultiplied RGBA, the layout a tiny-skia canvas
@@ -144,14 +157,14 @@ pub(crate) struct PremultipliedArtwork {
 
 /// [`load`] into premultiplied RGBA, within this host's
 /// [`source_pixel_limit`]. An AVIF without an EXIF rotation, which is what
-/// a poster master is, goes from rav1d's planes straight into the buffer;
+/// a poster master is, goes from the decoder's planes straight into the buffer;
 /// anything else is loaded upright and multiplied in place.
 pub(crate) fn load_premultiplied(bytes: &[u8]) -> AppResult<PremultipliedArtwork> {
     let max_pixels = source_pixel_limit();
     let plain_avif = sniff(bytes) == Some(ImageFormat::Avif)
         && read_exif_orientation(bytes).is_none_or(|orientation| orientation == 1);
     let (picture, premultiplied) = if plain_avif {
-        let picture =
+        let (picture, _) =
             decode_avif(bytes, max_pixels, AlphaOutput::Premultiplied).map_err(artwork_error)?;
         (picture, true)
     } else {

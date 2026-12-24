@@ -617,6 +617,83 @@ fn crate_avif_exif_reads_back_as_the_overlay_marker() {
     }
 }
 
+/// `avif`, an opaque file with an Exif item as this crate's encoder writes
+/// it, with an `irot` property of `turns` quarter turns anticlockwise.
+fn with_container_rotation(avif: &[u8], turns: u8) -> Vec<u8> {
+    let at = |kind: &[u8; 4]| {
+        avif.windows(4)
+            .position(|window| window == kind)
+            .expect("box")
+            - 4
+    };
+    let (iloc, ipma, mdat) = (at(b"iloc"), at(b"ipma"), at(b"mdat"));
+    let mut out = avif.to_vec();
+    let mut add = |at: usize, more: u32| {
+        let field = &mut out[at..at + 4];
+        let value = u32::from_be_bytes(field.try_into().unwrap()) + more;
+        field.copy_from_slice(&value.to_be_bytes());
+    };
+    // The property and its association make ten bytes, before `mdat`.
+    for (kind, more) in [(b"meta", 10), (b"iprp", 10), (b"ipco", 9), (b"ipma", 1)] {
+        add(at(kind), more);
+    }
+    // Two items: Exif in one or two extents, then the colour in one. Each
+    // is an id, a data reference and an extent count, then the extents.
+    let mut item = iloc + 16;
+    for _ in 0..2 {
+        let extents = usize::from(avif[item + 5]);
+        for extent in 0..extents {
+            add(item + 6 + extent * 8, 10);
+        }
+        item += 6 + extents * 8;
+    }
+    // One entry: version and flags, a count, the item, its property count.
+    out[ipma + 18] += 1;
+    out.insert(mdat, 0x80 | 4);
+    let irot = [&9u32.to_be_bytes()[..], b"irot", &[turns]].concat();
+    out.splice(ipma..ipma, irot);
+    out
+}
+
+/// A picture that its AVIF container turns is turned once: the EXIF
+/// orientation beside it says the same again. Without the container's
+/// rotation the EXIF orientation is what turns it.
+#[test]
+fn an_avif_is_turned_by_its_container_or_else_by_its_exif() {
+    let source = pattern(40, 60, false);
+    let encode = |orientation: u16| {
+        let mut tiff = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
+        tiff.extend_from_slice(&orientation.to_le_bytes());
+        tiff.extend_from_slice(&[0; 6]);
+        artwork_pool(1)
+            .install(|| {
+                scryer_image_processing::codec::avif::encode_rgba8(
+                    source.as_raw(),
+                    40,
+                    60,
+                    10,
+                    85,
+                    Some(&tiff),
+                )
+            })
+            .unwrap()
+    };
+    let load = |bytes: &[u8]| load_within(bytes, LIMIT).expect("load reads AVIF").1;
+    let stored = load(&encode(1));
+    assert_eq!((stored.width(), stored.height()), (40, 60));
+    // One quarter turn anticlockwise is orientation 8.
+    let upright = scryer_image_processing::orient::orient(stored, 8);
+    assert_eq!((upright.width(), upright.height()), (60, 40));
+    assert!(load(&encode(8)) == upright, "EXIF alone");
+    for (case, orientation) in [("container alone", 1), ("both", 8)] {
+        let turned = with_container_rotation(&encode(orientation), 1);
+        assert!(load(&turned) == upright, "{case}");
+        let premultiplied = super::pixels::load_premultiplied(&turned).expect("premultiplied");
+        assert_eq!((premultiplied.width, premultiplied.height), (60, 40));
+        assert!(premultiplied.rgba == upright.as_bytes(), "{case}");
+    }
+}
+
 /// The artwork decoder reads AVIF and WebP through the image crate's
 /// codecs, and their refusals reach the application with their reason
 /// codes.
