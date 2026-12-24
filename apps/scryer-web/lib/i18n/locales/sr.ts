@@ -17136,6 +17136,7 @@ const sr: LocaleDictionary = {
   "tvSetup.downloaderTitle": "Шта треба да преузима за Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver још није на овом телевизору.",
   "tvSetup.weaverNotStarted": "Weaver је на овом телевизору, али није покренут. Отворите Weaver једном, па погледајте поново.",
+  "tvSetup.weaverNotAnswering": "Weaver не одговара. Отворите Weaver на овом телевизору, па погледајте поново.",
   "tvSetup.weaverNotRecognised": "Weaver на овом телевизору не прихвата захтеве од ове копије Scryer-а.",
   "tvSetup.weaverNoAddress": "Weaver није рекао где ради. Отворите Weaver једном, па погледајте поново.",
   "tvSetup.lookAgain": "Погледај поново",

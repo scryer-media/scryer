@@ -17197,6 +17197,7 @@ const nl: LocaleDictionary = {
   "tvSetup.downloaderTitle": "Wat moet er voor Scryer downloaden?",
   "tvSetup.weaverNotInstalled": "Weaver staat nog niet op deze tv.",
   "tvSetup.weaverNotStarted": "Weaver staat op deze tv maar draait niet. Open Weaver één keer en kijk dan opnieuw.",
+  "tvSetup.weaverNotAnswering": "Weaver reageert niet. Open Weaver op deze tv en kijk dan opnieuw.",
   "tvSetup.weaverNotRecognised": "De Weaver op deze tv accepteert geen verzoeken van deze kopie van Scryer.",
   "tvSetup.weaverNoAddress": "Weaver heeft niet gezegd waar het draait. Open Weaver één keer en kijk dan opnieuw.",
   "tvSetup.lookAgain": "Opnieuw kijken",

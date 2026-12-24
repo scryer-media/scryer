@@ -17158,6 +17158,7 @@ const uk: LocaleDictionary = {
   "tvSetup.downloaderTitle": "Що завантажуватиме для Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver на цьому телевізорі ще немає.",
   "tvSetup.weaverNotStarted": "Weaver є на цьому телевізорі, але не запущений. Відкрийте Weaver один раз і перевірте знову.",
+  "tvSetup.weaverNotAnswering": "Weaver не відповідає. Відкрийте Weaver на цьому телевізорі і перевірте знову.",
   "tvSetup.weaverNotRecognised": "Weaver на цьому телевізорі не приймає запити від цієї копії Scryer.",
   "tvSetup.weaverNoAddress": "Weaver не повідомив, де він працює. Відкрийте Weaver один раз і перевірте знову.",
   "tvSetup.lookAgain": "Перевірити знову",

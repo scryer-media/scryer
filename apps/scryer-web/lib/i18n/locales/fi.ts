@@ -17088,6 +17088,7 @@ const fi: LocaleDictionary = {
   "tvSetup.downloaderTitle": "Mikä lataa Scryerille?",
   "tvSetup.weaverNotInstalled": "Weaver ei ole vielä tässä televisiossa.",
   "tvSetup.weaverNotStarted": "Weaver on tässä televisiossa, mutta se ei ole käynnissä. Avaa Weaver kerran ja katso sitten uudelleen.",
+  "tvSetup.weaverNotAnswering": "Weaver ei vastaa. Avaa Weaver tässä televisiossa ja katso sitten uudelleen.",
   "tvSetup.weaverNotRecognised": "Tämän television Weaver ei hyväksy pyyntöjä tältä Scryerin kopiolta.",
   "tvSetup.weaverNoAddress": "Weaver ei kertonut, missä se toimii. Avaa Weaver kerran ja katso sitten uudelleen.",
   "tvSetup.lookAgain": "Katso uudelleen",

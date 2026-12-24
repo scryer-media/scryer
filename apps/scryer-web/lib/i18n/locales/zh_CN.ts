@@ -15445,6 +15445,7 @@ const zh_CN: LocaleDictionary = {
   "tvSetup.downloaderTitle": "由什么为 Scryer 下载？",
   "tvSetup.weaverNotInstalled": "这台电视上还没有 Weaver。",
   "tvSetup.weaverNotStarted": "Weaver 已在这台电视上，但没有运行。请打开一次 Weaver，然后再检查。",
+  "tvSetup.weaverNotAnswering": "Weaver 没有响应。请在这台电视上打开 Weaver，然后再检查。",
   "tvSetup.weaverNotRecognised": "这台电视上的 Weaver 不接受来自此 Scryer 的请求。",
   "tvSetup.weaverNoAddress": "Weaver 没有说明它在哪里运行。请打开一次 Weaver，然后再检查。",
   "tvSetup.lookAgain": "再检查一次",

@@ -16868,6 +16868,7 @@ const tr: LocaleDictionary = {
   "tvSetup.downloaderTitle": "Scryer için ne indirsin?",
   "tvSetup.weaverNotInstalled": "Weaver henüz bu TV'de değil.",
   "tvSetup.weaverNotStarted": "Weaver bu TV'de ama çalışmıyor. Weaver'ı bir kez açın, sonra yeniden bakın.",
+  "tvSetup.weaverNotAnswering": "Weaver yanıt vermiyor. Bu TV'de Weaver'ı açın, sonra yeniden bakın.",
   "tvSetup.weaverNotRecognised": "Bu TV'deki Weaver, Scryer'ın bu kopyasından gelen istekleri kabul etmiyor.",
   "tvSetup.weaverNoAddress": "Weaver nerede çalıştığını bildirmedi. Weaver'ı bir kez açın, sonra yeniden bakın.",
   "tvSetup.lookAgain": "Yeniden bak",

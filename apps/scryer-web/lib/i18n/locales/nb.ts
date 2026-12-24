@@ -17145,6 +17145,7 @@ const nb: LocaleDictionary = {
   "tvSetup.downloaderTitle": "Hva skal laste ned for Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver er ikke på denne TV-en ennå.",
   "tvSetup.weaverNotStarted": "Weaver er på denne TV-en, men kjører ikke. Åpne Weaver én gang, og se så på nytt.",
+  "tvSetup.weaverNotAnswering": "Weaver svarer ikke. Åpne Weaver på denne TV-en, og se så på nytt.",
   "tvSetup.weaverNotRecognised": "Weaver på denne TV-en godtar ikke forespørsler fra denne kopien av Scryer.",
   "tvSetup.weaverNoAddress": "Weaver sa ikke hvor den kjører. Åpne Weaver én gang, og se så på nytt.",
   "tvSetup.lookAgain": "Se på nytt",

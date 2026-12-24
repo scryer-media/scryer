@@ -17122,6 +17122,7 @@ const ja: LocaleDictionary = {
   "tvSetup.downloaderTitle": "Scryer のために何がダウンロードしますか？",
   "tvSetup.weaverNotInstalled": "Weaver はまだこのテレビにありません。",
   "tvSetup.weaverNotStarted": "Weaver はこのテレビにありますが、動いていません。Weaver を一度開いてから、もう一度確認してください。",
+  "tvSetup.weaverNotAnswering": "Weaver が応答しません。このテレビで Weaver を開いてから、もう一度確認してください。",
   "tvSetup.weaverNotRecognised": "このテレビの Weaver は、この Scryer からのリクエストを受け付けません。",
   "tvSetup.weaverNoAddress": "Weaver が動作場所を伝えてきませんでした。Weaver を一度開いてから、もう一度確認してください。",
   "tvSetup.lookAgain": "もう一度確認",

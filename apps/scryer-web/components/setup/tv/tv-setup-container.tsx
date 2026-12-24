@@ -25,11 +25,13 @@ import {
   setupStatusQuery,
   setupVisibilitySettingsQuery,
   storageLocationsQuery,
+  weaverLinkAvailabilityQuery,
   weaverLinkQuery,
 } from "@/lib/graphql/queries";
 import type {
   DownloadClientRecord,
   WeaverLink,
+  WeaverLinkAvailability,
 } from "@/lib/types/download-clients";
 import type { Facet, LibraryRecord } from "@/lib/types/titles";
 import {
@@ -505,16 +507,31 @@ export function TvSetupContainer({
         candidate ? { id: candidate.id, onThisTv: here != null } : null,
       );
       if (candidate) {
-        const linked = await client
-          .query<{ weaverLink: WeaverLink | null }>(
-            weaverLinkQuery,
-            { clientId: candidate.id },
-            { requestPolicy: "network-only" },
-          )
-          .toPromise();
+        // The link is what Scryer saved; only asking Weaver shows whether it
+        // is running now.
+        const [linked, asked] = await Promise.all([
+          client
+            .query<{ weaverLink: WeaverLink | null }>(
+              weaverLinkQuery,
+              { clientId: candidate.id },
+              { requestPolicy: "network-only" },
+            )
+            .toPromise(),
+          client
+            .query<{ weaverLinkAvailability: WeaverLinkAvailability }>(
+              weaverLinkAvailabilityQuery,
+              { clientId: candidate.id },
+              { requestPolicy: "network-only" },
+            )
+            .toPromise(),
+        ]);
         const link = linked.data?.weaverLink;
         if (link && !link.problem) {
-          setDownloader({ kind: "connected", scope: link.scope });
+          setDownloader(
+            asked.data?.weaverLinkAvailability === "UNREACHABLE"
+              ? { kind: "silent" }
+              : { kind: "connected", scope: link.scope },
+          );
           return;
         }
       }

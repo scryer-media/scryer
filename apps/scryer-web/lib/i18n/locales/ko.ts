@@ -16716,6 +16716,7 @@ const ko: LocaleDictionary = {
   "tvSetup.downloaderTitle": "Scryer를 위해 무엇이 다운로드할까요?",
   "tvSetup.weaverNotInstalled": "Weaver가 아직 이 TV에 없습니다.",
   "tvSetup.weaverNotStarted": "Weaver가 이 TV에 있지만 실행 중이 아닙니다. Weaver를 한 번 연 다음 다시 확인하세요.",
+  "tvSetup.weaverNotAnswering": "Weaver가 응답하지 않습니다. 이 TV에서 Weaver를 연 다음 다시 확인하세요.",
   "tvSetup.weaverNotRecognised": "이 TV의 Weaver는 이 Scryer의 요청을 받지 않습니다.",
   "tvSetup.weaverNoAddress": "Weaver가 실행 위치를 알려 주지 않았습니다. Weaver를 한 번 연 다음 다시 확인하세요.",
   "tvSetup.lookAgain": "다시 확인",

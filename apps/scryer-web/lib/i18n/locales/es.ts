@@ -17407,6 +17407,7 @@ const es: LocaleDictionary = {
   "tvSetup.downloaderTitle": "¿Qué debe descargar para Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver aún no está en este televisor.",
   "tvSetup.weaverNotStarted": "Weaver está en este televisor pero no está en marcha. Abre Weaver una vez y vuelve a mirar.",
+  "tvSetup.weaverNotAnswering": "Weaver no responde. Abre Weaver en este televisor y vuelve a mirar.",
   "tvSetup.weaverNotRecognised": "El Weaver de este televisor no acepta peticiones de esta copia de Scryer.",
   "tvSetup.weaverNoAddress": "Weaver no ha dicho dónde funciona. Abre Weaver una vez y vuelve a mirar.",
   "tvSetup.lookAgain": "Volver a mirar",

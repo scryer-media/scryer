@@ -33,6 +33,8 @@ export type DownloaderState =
   /** Weaver answered: it runs on this TV and can be asked for access. */
   | { kind: "found" }
   | { kind: "connected"; scope: WeaverLinkScope }
+  /** Connected, but Weaver did not answer just now. */
+  | { kind: "silent" }
   | { kind: "problem"; problem: WeaverAddressProblem };
 
 function AppIcon({
@@ -104,7 +106,10 @@ export function DownloaderScreen({
   const hints: RemoteHint[] = [
     { keys: "ok", does: t("tvSetup.hintChoose") },
     {
-      keys: state.kind === "problem" ? "updown" : "sides",
+      keys:
+        state.kind === "problem" || state.kind === "silent"
+          ? "updown"
+          : "sides",
       does: t("tvSetup.hintMove"),
     },
     { keys: "back", does: t("tvSetup.hintBack") },
@@ -123,10 +128,16 @@ export function DownloaderScreen({
     );
   }
 
-  if (state.kind === "problem") {
+  if (state.kind === "problem" || state.kind === "silent") {
     return (
       <Frame progress={3} hints={hints}>
-        <Title sub={t(WEAVER_ADDRESS_PROBLEM_KEYS[state.problem])}>
+        <Title
+          sub={t(
+            state.kind === "silent"
+              ? "tvSetup.weaverNotAnswering"
+              : WEAVER_ADDRESS_PROBLEM_KEYS[state.problem],
+          )}
+        >
           {t("tvSetup.downloaderTitle")}
         </Title>
         <div className="tvs-split">

@@ -17453,6 +17453,7 @@ const ro: LocaleDictionary = {
   "tvSetup.downloaderTitle": "Ce să descarce pentru Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver nu este încă pe acest televizor.",
   "tvSetup.weaverNotStarted": "Weaver este pe acest televizor, dar nu rulează. Deschide Weaver o dată, apoi verifică din nou.",
+  "tvSetup.weaverNotAnswering": "Weaver nu răspunde. Deschide Weaver pe acest televizor, apoi verifică din nou.",
   "tvSetup.weaverNotRecognised": "Weaver de pe acest televizor nu acceptă cereri de la această copie de Scryer.",
   "tvSetup.weaverNoAddress": "Weaver nu a spus unde rulează. Deschide Weaver o dată, apoi verifică din nou.",
   "tvSetup.lookAgain": "Verifică din nou",

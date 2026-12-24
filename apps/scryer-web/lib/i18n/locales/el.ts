@@ -17500,6 +17500,7 @@ const el: LocaleDictionary = {
   "tvSetup.downloaderTitle": "Τι να κατεβάζει για το Scryer;",
   "tvSetup.weaverNotInstalled": "Το Weaver δεν υπάρχει ακόμη σε αυτή την τηλεόραση.",
   "tvSetup.weaverNotStarted": "Το Weaver υπάρχει σε αυτή την τηλεόραση αλλά δεν εκτελείται. Ανοίξτε το Weaver μία φορά και ελέγξτε ξανά.",
+  "tvSetup.weaverNotAnswering": "Το Weaver δεν απαντά. Ανοίξτε το Weaver σε αυτή την τηλεόραση και ελέγξτε ξανά.",
   "tvSetup.weaverNotRecognised": "Το Weaver σε αυτή την τηλεόραση δεν δέχεται αιτήματα από αυτό το αντίγραφο του Scryer.",
   "tvSetup.weaverNoAddress": "Το Weaver δεν είπε πού εκτελείται. Ανοίξτε το Weaver μία φορά και ελέγξτε ξανά.",
   "tvSetup.lookAgain": "Έλεγχος ξανά",

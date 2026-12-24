@@ -16924,6 +16924,7 @@ const cs: LocaleDictionary = {
   "tvSetup.downloaderTitle": "Co má pro Scryer stahovat?",
   "tvSetup.weaverNotInstalled": "Weaver na této televizi zatím není.",
   "tvSetup.weaverNotStarted": "Weaver na této televizi je, ale neběží. Jednou ho otevřete a pak se podívejte znovu.",
+  "tvSetup.weaverNotAnswering": "Weaver neodpovídá. Otevřete Weaver na této televizi a pak se podívejte znovu.",
   "tvSetup.weaverNotRecognised": "Weaver na této televizi nepřijímá požadavky od této kopie Scryeru.",
   "tvSetup.weaverNoAddress": "Weaver neuvedl, kde běží. Jednou ho otevřete a pak se podívejte znovu.",
   "tvSetup.lookAgain": "Podívat se znovu",

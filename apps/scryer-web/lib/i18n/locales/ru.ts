@@ -17293,6 +17293,7 @@ const ru: LocaleDictionary = {
   "tvSetup.downloaderTitle": "Что будет загружать для Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver на этом телевизоре пока нет.",
   "tvSetup.weaverNotStarted": "Weaver есть на этом телевизоре, но не запущен. Откройте Weaver один раз и проверьте снова.",
+  "tvSetup.weaverNotAnswering": "Weaver не отвечает. Откройте Weaver на этом телевизоре и проверьте снова.",
   "tvSetup.weaverNotRecognised": "Weaver на этом телевизоре не принимает запросы от этой копии Scryer.",
   "tvSetup.weaverNoAddress": "Weaver не сообщил, где он работает. Откройте Weaver один раз и проверьте снова.",
   "tvSetup.lookAgain": "Проверить снова",

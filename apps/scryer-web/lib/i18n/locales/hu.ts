@@ -17154,6 +17154,7 @@ const hu: LocaleDictionary = {
   "tvSetup.downloaderTitle": "Mi töltsön le a Scryernek?",
   "tvSetup.weaverNotInstalled": "A Weaver még nincs ezen a tévén.",
   "tvSetup.weaverNotStarted": "A Weaver ezen a tévén van, de nem fut. Nyissa meg egyszer a Weavert, majd nézze meg újra.",
+  "tvSetup.weaverNotAnswering": "A Weaver nem válaszol. Nyissa meg a Weavert ezen a tévén, majd nézze meg újra.",
   "tvSetup.weaverNotRecognised": "Az ezen a tévén lévő Weaver nem fogad kéréseket a Scryer ezen példányától.",
   "tvSetup.weaverNoAddress": "A Weaver nem közölte, hol fut. Nyissa meg egyszer a Weavert, majd nézze meg újra.",
   "tvSetup.lookAgain": "Újra megnézem",
