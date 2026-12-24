@@ -609,3 +609,74 @@ fn a_prepared_template_decides_as_an_unprepared_one_from_every_clone() {
         assert_eq!(got, run(&unprepared, input));
     }
 }
+
+/// A rule that fails part way through a statement whose `with` replaces a
+/// builtin and a document: 80 is divided by zero when the rating is 7.
+fn failing_with_policy(id: &str) -> ProbePolicy {
+    policy(
+        id,
+        "normal",
+        "ratios(n) := [80 / n]\n\n\
+         allow if {\n  ratios(input.facts.age_rating - 7)[_] > 0 \
+         with count as 5 with input.facts.genres as [\"replaced\"]\n}\n",
+    )
+}
+
+/// Allows on what the input holds: exactly one genre, and it is comedy.
+fn one_comedy_genre_policy(id: &str) -> ProbePolicy {
+    policy(
+        id,
+        "normal",
+        "allow if {\n  count(input.facts.genres) == 1\n  input.facts.genres[0] == \"comedy\"\n}\n",
+    )
+}
+
+/// What a failing rule replaced with `with` is gone before the next rule.
+#[test]
+fn a_failed_rules_replacements_do_not_reach_the_next_rule() {
+    let (records, errors) = evaluate(
+        &[
+            failing_with_policy("fails_first"),
+            one_comedy_genre_policy("reads_after"),
+        ],
+        &known_input(),
+        "normal",
+    );
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(errors[0].rule_set_id, "fails_first");
+    assert_eq!(records.len(), 1, "{records:?}");
+    assert_eq!(records[0].0, "reads_after");
+    assert_eq!(records[0].1.verdict, "allow");
+}
+
+/// What a failing rule replaced with `with` is gone before the evaluator's
+/// next input, for the rule that failed and for every other.
+#[test]
+fn a_failed_rules_replacements_do_not_reach_the_next_input() {
+    let engine = ProbeEngine::build(&[
+        one_comedy_genre_policy("reads_before"),
+        failing_with_policy("fails_last"),
+    ])
+    .expect("probe policies should compile");
+    let mut evaluator = engine.evaluator();
+    let first = evaluator
+        .evaluate_policies(&known_input(), "normal")
+        .expect("evaluation should succeed");
+    assert_eq!(first.errors.len(), 1, "{:?}", first.errors);
+
+    let mut next = known_input();
+    next.facts.age_rating = Observation::known(8);
+    let second = evaluator
+        .evaluate_policies(&next, "normal")
+        .expect("evaluation should succeed");
+    assert!(second.errors.is_empty(), "{:?}", second.errors);
+    let verdicts: Vec<_> = second
+        .records
+        .iter()
+        .map(|record| (record.rule_set_id.as_str(), record.decision.verdict))
+        .collect();
+    assert_eq!(
+        verdicts,
+        [("reads_before", "allow"), ("fails_last", "allow")]
+    );
+}

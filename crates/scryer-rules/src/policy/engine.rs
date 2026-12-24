@@ -8,7 +8,7 @@
 //! that matters, that a rule which could not be evaluated never decides.
 
 use core::marker::PhantomData;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Arc;
 
 use regorus::Engine;
@@ -19,7 +19,7 @@ use super::PolicyRecord;
 use super::observation::held_reason_codes;
 use super::telemetry::{PolicyObserver, PolicyTimer};
 use crate::runtime::{self, RuntimeLimits};
-use crate::{PolicyPart, RulesError};
+use crate::{PolicyPart, RulesError, pattern_cache};
 
 /// One loaded policy, with everything the evaluator needs to decide whether to
 /// consult it and how to attribute what it says.
@@ -172,6 +172,7 @@ impl<F: PolicyFamily> PolicyEngine<F> {
         let mut engine = runtime::configured_engine(&limits);
         let mut rules = Vec::with_capacity(policies.len());
         let mut reads_clock = false;
+        let mut patterns = HashSet::new();
 
         for policy in policies {
             let timer = PolicyTimer::new(
@@ -220,6 +221,11 @@ impl<F: PolicyFamily> PolicyEngine<F> {
             reads_clock |=
                 crate::validation::module_reads_clock(&engine.get_modules()[policy_module_index]);
 
+            pattern_cache::collect_literal_patterns(
+                &engine.get_modules()[policy_module_index],
+                &mut patterns,
+            );
+
             rules.push(RuleHandle {
                 id: policy.id().to_string(),
                 name: policy.name().to_string(),
@@ -232,6 +238,7 @@ impl<F: PolicyFamily> PolicyEngine<F> {
             timer.finish("ok");
         }
 
+        pattern_cache::make_room_for(patterns.len());
         if prepare {
             prepare_template(&mut engine);
         }
@@ -312,6 +319,7 @@ impl<F: PolicyFamily> PolicyEngine<F> {
                 }
             ],
             engine: (*self.template).clone(),
+            pristine: Arc::clone(&self.template),
             rules: self.rules.clone(),
             limits: self.limits,
             family: PhantomData,
@@ -343,6 +351,10 @@ pub struct PolicyEvaluator<F: PolicyFamily> {
     pub(crate) observer: Option<Arc<dyn PolicyObserver>>,
     observed_rules: Vec<bool>,
     pub(crate) engine: Engine,
+    /// The prepared template `engine` was cloned from. It never evaluates a
+    /// rule, so it is what a fresh working engine is taken from after a rule
+    /// fails.
+    pristine: Arc<Engine>,
     pub(crate) rules: Vec<RuleHandle<F::RuleExtra>>,
     pub(crate) limits: RuntimeLimits,
     pub(crate) family: PhantomData<fn() -> F>,
@@ -426,7 +438,7 @@ impl<F: PolicyFamily> PolicyEvaluator<F> {
         let input_timer =
             PolicyTimer::new(&self.observer, F::NAME, "input_prepare", phase, "", "none");
         let (input, unobservable) = prepare(&self.limits)?;
-        self.engine.set_input(input);
+        self.engine.set_input(input.clone());
         input_timer.finish("ok");
 
         for (index, rule) in self.rules.iter().enumerate() {
@@ -521,6 +533,12 @@ impl<F: PolicyFamily> PolicyEvaluator<F> {
                     }
                 },
                 Err(e) => {
+                    // A rule that fails inside a statement with `with` can
+                    // leave the replaced builtins and documents in the
+                    // engine, and setting the input does not clear them. No
+                    // later rule or input may be answered from that state.
+                    self.engine = (*self.pristine).clone();
+                    self.engine.set_input(input.clone());
                     warn!(
                         family = F::NAME,
                         rule_id = rule.id.as_str(),
