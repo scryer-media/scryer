@@ -159,6 +159,7 @@ fn evaluate_locale_pack(
             extra: None,
             indexer_languages: Some(&indexer_languages),
             info_hash: None,
+            tracker_torrent: None,
         },
         RuleContextInfo {
             title_id: Some("corpus-title"),

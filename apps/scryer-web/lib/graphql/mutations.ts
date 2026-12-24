@@ -2936,6 +2936,8 @@ export const testRuleSetMutation = `mutation TestRuleSet($input: TestRuleSetInpu
       isPasswordProtected
       indexerLanguages
       infoHash
+      tracker
+      trackerTorrentId
       extra
       capturedAt
     }

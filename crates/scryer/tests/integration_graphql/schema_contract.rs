@@ -2325,9 +2325,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TitleTrailerSiteValue, TitleTrailerKindValue, TitleWatchProviderPayload
     // and TitleWatchAccessValue, and a discovery title's collection adds
     // DiscoveryCollectionMembersInput: 1537.
+    // TorrentTracker: 1537->1538.
     assert_eq!(
         public_types.len(),
-        1537,
+        1538,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2756,7 +2757,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"RuleDisabledReasonValue"));
     // TitleTrailerSiteValue, TitleTrailerKindValue and TitleWatchAccessValue:
     // 390->393.
-    assert_eq!(kind_count("ENUM"), 393);
+    // TorrentTracker: 393->394.
+    assert!(public_type_names.contains(&"TorrentTracker"));
+    assert_eq!(kind_count("ENUM"), 394);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

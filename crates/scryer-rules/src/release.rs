@@ -262,6 +262,12 @@ pub struct ReleaseDoc {
     /// BitTorrent v1 info hash as 40 lowercase hex digits, when the listing or
     /// its magnet link gave one. Null for every other release.
     pub info_hash: Option<String>,
+    /// The tracker whose page the listing links to, when it is one that
+    /// numbers its torrents. Null whenever `tracker_torrent_id` is null.
+    pub tracker: Option<TorrentTracker>,
+    /// The torrent's id on `tracker`, in decimal digits without leading zeros.
+    /// Null whenever `tracker` is null.
+    pub tracker_torrent_id: Option<String>,
     /// Arbitrary plugin-supplied metadata, accessible as `input.release.extra.*` in Rego.
     // Open plugin metadata with no fixed shape, passed to the engine as is.
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
@@ -294,6 +300,23 @@ impl ReleaseProtocol {
             Self::Http => "http",
         }
     }
+}
+
+/// A tracker whose torrent pages carry a number that names one torrent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TorrentTracker {
+    /// `animebytes.tv`
+    AnimeBytes,
+    /// `nyaa.si`
+    Nyaa,
+}
+
+/// One torrent on one tracker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct TrackerTorrent {
+    pub tracker: TorrentTracker,
+    pub id: u32,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -2425,6 +2448,8 @@ score_entry["internal"] := 300 if {
                 thumbs_down: None,
                 extra: Default::default(),
                 info_hash: None,
+                tracker: None,
+                tracker_torrent_id: None,
             },
             profile: ProfileDoc {
                 id: "4k".to_string(),

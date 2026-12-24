@@ -3595,6 +3595,8 @@ const sv: LocaleDictionary = {
     "Versionen är inte en giltig semantisk version.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Antalet röster kan inte vara negativt.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Detaljlänken måste vara en torrents sida på AnimeBytes eller Nyaa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Infohash måste vara 40 hexadecimala siffror eller 32 base32-tecken.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -8699,6 +8701,10 @@ const sv: LocaleDictionary = {
     "Tumme ner-röster hos indexeraren. En uppgift från indexerarens listning, fryst när utgåvan hämtades; null när indexeraren inte rapporterade röster, och null för filer som söktes in, adopterades eller importerades innan ögonblicksbilder av listningar sparades",
   "settings.refReleaseInfoHash":
     "BitTorrent v1-infohash för den listade torrenten, som 40 gemena hexadecimala siffror. Null för Usenet, för torrenter med enbart v2 och när indexeraren inte angav någon",
+  "settings.refReleaseTracker":
+    "Trackern vars torrentsida listningen länkar till: animebytes eller nyaa. Null för alla andra listningar",
+  "settings.refReleaseTrackerTorrentId":
+    "Torrentens nummer på den trackern, som text. Null när tracker är null",
   "settings.refReleaseExtra":
     "Indexerarspecifika listningsattribut (enkla värden och listor av värden), läsbara som input.release.extra.<key>. Uppgifter från indexerarens listning, frysta när utgåvan hämtades; ett tomt objekt för filer som söktes in, adopterades eller importerades innan ögonblicksbilder av listningar sparades, så varje uppslag av input.release.extra.<key> är undefined (inte null) och en jämförelse som == null matchar inte",
   "settings.refReleaseProtocol":
@@ -8727,6 +8733,8 @@ const sv: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Tumme upp",
   "settings.ruleTestListingThumbsDown": "Tumme ner",
   "settings.ruleTestListingInfoHash": "Infohash",
+  "settings.ruleTestListingDetailsUrl": "Detaljlänk (AnimeBytes eller Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent på trackern",
   "settings.ruleTestListingPasswordProtected": "Lösenordsskyddad",
   "settings.ruleTestListingUnknown": "Okänt",
   "settings.ruleTestListingYes": "Ja",

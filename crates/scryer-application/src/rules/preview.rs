@@ -12,6 +12,7 @@ use crate::canonical_scoring::ListingFacts;
 use crate::quality::release_listing::{
     ReleaseListingSnapshot, bounded_extra, bounded_indexer_languages, v1_info_hash,
 };
+use crate::quality::tracker_torrent::tracker_torrent_from_link;
 use crate::{AppError, AppResult, AppUseCase};
 
 /// The unsaved fields from the scoring-rule editor.
@@ -61,6 +62,9 @@ pub struct RuleSetTestListingInput {
     pub indexer_languages: Option<Vec<String>>,
     /// BitTorrent v1 info hash, in hex or base32.
     pub info_hash: Option<String>,
+    /// Link to the torrent's page on a known tracker. Only the tracker and the
+    /// torrent id are read from it.
+    pub details_url: Option<String>,
     /// Indexer-specific scalars; bounded the same way a live listing's are.
     pub extra: Option<serde_json::Map<String, Value>>,
 }
@@ -74,6 +78,7 @@ impl RuleSetTestListingInput {
             && self.is_password_protected.is_none()
             && self.indexer_languages.is_none()
             && self.info_hash.is_none()
+            && self.details_url.is_none()
             && self.extra.is_none()
     }
 
@@ -102,6 +107,10 @@ impl RuleSetTestListingInput {
                 .as_deref()
                 .or_else(|| extra.get("info_hash").and_then(Value::as_str))
                 .and_then(v1_info_hash),
+            tracker_torrent: self
+                .details_url
+                .as_deref()
+                .and_then(tracker_torrent_from_link),
             extra: bounded_extra(&extra),
             captured_at: now,
         }
@@ -121,6 +130,7 @@ pub struct RuleSetTestListingFacts {
     pub is_password_protected: Option<bool>,
     pub indexer_languages: Vec<String>,
     pub info_hash: Option<String>,
+    pub tracker_torrent: Option<scryer_rules::TrackerTorrent>,
     pub extra: BTreeMap<String, Value>,
     pub captured_at: DateTime<Utc>,
 }
@@ -137,6 +147,7 @@ impl RuleSetTestListingFacts {
             is_password_protected: snapshot.is_password_protected,
             indexer_languages: snapshot.indexer_languages.clone(),
             info_hash: snapshot.info_hash.clone(),
+            tracker_torrent: snapshot.tracker_torrent,
             extra: snapshot.extra.clone(),
             captured_at: snapshot.captured_at,
         }
@@ -945,6 +956,13 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
         .is_some_and(|raw| v1_info_hash(raw).is_none())
     {
         return Err(crate::rules::refusal::RuleRefusal::TestInfoHashInvalid.into_app_error());
+    }
+    if listing
+        .details_url
+        .as_deref()
+        .is_some_and(|raw| tracker_torrent_from_link(raw).is_none())
+    {
+        return Err(crate::rules::refusal::RuleRefusal::TestDetailsUrlUnsupported.into_app_error());
     }
     Ok(())
 }

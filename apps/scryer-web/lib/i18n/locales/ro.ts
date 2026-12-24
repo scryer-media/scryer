@@ -3649,6 +3649,8 @@ const ro: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "Versiunea nu este o versiune semantică validă.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Voturile nu pot fi negative.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Linkul de detalii trebuie să fie pagina unui torrent de pe AnimeBytes sau Nyaa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Info hash-ul trebuie să aibă 40 de cifre hexazecimale sau 32 de caractere base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -8852,6 +8854,10 @@ const ro: LocaleDictionary = {
     "Voturi negative la indexator. Un fapt al listării indexatorului, fixat la preluarea lansării; null când indexatorul nu a raportat voturi și null pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare",
   "settings.refReleaseInfoHash":
     "Info hash BitTorrent v1 al torrentului listat, ca 40 de cifre hexazecimale minuscule. Null pentru Usenet, pentru torrentele exclusiv v2 și când indexatorul nu a raportat niciunul",
+  "settings.refReleaseTracker":
+    "Trackerul către a cărui pagină de torrent trimite anunțul: animebytes sau nyaa. Null pentru orice alt anunț",
+  "settings.refReleaseTrackerTorrentId":
+    "Numărul torrentului pe acel tracker, ca text. Null ori de câte ori tracker este null",
   "settings.refReleaseExtra":
     "Atribute de listare specifice indexatorului (valori simple și liste de valori), citibile ca input.release.extra.<key>. Fapte ale listării indexatorului, fixate la preluarea lansării; un obiect gol pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare, așa că orice căutare input.release.extra.<key> este nedefinită (nu null), iar o comparație precum == null nu se potrivește",
   "settings.refReleaseProtocol":
@@ -8881,6 +8887,8 @@ const ro: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Voturi pozitive",
   "settings.ruleTestListingThumbsDown": "Voturi negative",
   "settings.ruleTestListingInfoHash": "Info hash",
+  "settings.ruleTestListingDetailsUrl": "Link de detalii (AnimeBytes sau Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent pe tracker",
   "settings.ruleTestListingPasswordProtected": "Protejat prin parolă",
   "settings.ruleTestListingUnknown": "Necunoscut",
   "settings.ruleTestListingYes": "Da",

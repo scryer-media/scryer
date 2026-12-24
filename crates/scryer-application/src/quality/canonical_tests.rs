@@ -2640,6 +2640,7 @@ fn frozen_listing() -> crate::quality::release_listing::ReleaseListingSnapshot {
             .unwrap()
             .with_timezone(&chrono::Utc),
         info_hash: None,
+        tracker_torrent: None,
     }
 }
 

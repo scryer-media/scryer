@@ -10,6 +10,8 @@ use crate::{AppError, AppResult};
 pub enum RuleRefusal {
     /// The tested listing's info hash is not a BitTorrent v1 hash.
     TestInfoHashInvalid,
+    /// The tested listing's details link names no torrent on a known tracker.
+    TestDetailsUrlUnsupported,
     /// One settings change names the same template's facet scope twice.
     PackFacetScopeTemplateDuplicated,
     /// A facet scope names a facet the pack's rule does not declare.
@@ -38,6 +40,7 @@ impl From<UnreadableRulePart> for RuleRefusal {
 impl RuleRefusal {
     pub const ALL: &'static [Self] = &[
         Self::TestInfoHashInvalid,
+        Self::TestDetailsUrlUnsupported,
         Self::PackFacetScopeTemplateDuplicated,
         Self::PackFacetScopeOutsideDeclared,
         Self::FacetInvalid,
@@ -50,6 +53,7 @@ impl RuleRefusal {
     pub const fn code(self) -> &'static str {
         match self {
             Self::TestInfoHashInvalid => "RULE_TEST_INFO_HASH_INVALID",
+            Self::TestDetailsUrlUnsupported => "RULE_TEST_DETAILS_URL_UNSUPPORTED",
             Self::PackFacetScopeTemplateDuplicated => {
                 "RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED"
             }
@@ -73,6 +77,9 @@ impl RuleRefusal {
         match self {
             Self::TestInfoHashInvalid => {
                 "info hash must be 40 hexadecimal digits or 32 base32 characters"
+            }
+            Self::TestDetailsUrlUnsupported => {
+                "the details link must be a torrent's page on AnimeBytes or Nyaa"
             }
             Self::PackFacetScopeTemplateDuplicated => "duplicate rule pack facet scope template ID",
             Self::PackFacetScopeOutsideDeclared => {

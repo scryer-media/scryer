@@ -5372,6 +5372,10 @@ const zh_HK: LocaleDictionary = {
   "settings.refReleaseThumbsDown": "索引器差評 / 反對票數",
   "settings.refReleaseInfoHash":
     "所列種子的 BitTorrent v1 資訊雜湊，為 40 位小寫十六進位數字。Usenet、僅 v2 的種子以及索引器未回報時為 null",
+  "settings.refReleaseTracker":
+    "列表項目所連結種子頁面的 Tracker：animebytes 或 nyaa。其他項目均為 null",
+  "settings.refReleaseTrackerTorrentId":
+    "該種子在此 Tracker 上的編號（文字）。tracker 為 null 時必為 null",
   "settings.refReleaseExtra":
     "插件提供的元數據對象，可透過 input.release.extra.<key> 讀取",
   "settings.refReleaseProtocol":
@@ -5398,6 +5402,8 @@ const zh_HK: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "讚",
   "settings.ruleTestListingThumbsDown": "倒讚",
   "settings.ruleTestListingInfoHash": "資訊雜湊",
+  "settings.ruleTestListingDetailsUrl": "詳情連結（AnimeBytes 或 Nyaa）",
+  "settings.ruleTestListingTrackerTorrent": "Tracker 上的種子",
   "settings.ruleTestListingPasswordProtected": "受密碼保護",
   "settings.ruleTestListingUnknown": "不明",
   "settings.ruleTestListingYes": "是",
@@ -9072,6 +9078,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.RULE_VALIDATION_FAILED": "規則驗證失敗。",
   "error.reason.RULE_VERSION_INVALID": "此版本不是有效的語意化版本。",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票數不能為負數。",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "詳情連結必須是 AnimeBytes 或 Nyaa 上的種子頁面。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "資訊雜湊必須是 40 位十六進位數字或 32 個 base32 字元。",
   "error.reason.SCRIPTS_FACET_INVALID":

@@ -3719,6 +3719,7 @@ mod tests {
                 extra: None,
                 indexer_languages: None,
                 info_hash: None,
+                tracker_torrent: None,
             },
             crate::user_rule_input::RuleContextInfo {
                 title_id: None,
@@ -3832,6 +3833,7 @@ mod tests {
             extra: Default::default(),
             captured_at: chrono::Utc.with_ymd_and_hms(2024, 2, 1, 12, 0, 0).unwrap(),
             info_hash: None,
+            tracker_torrent: None,
         }
         .to_json_string();
 
@@ -3943,6 +3945,7 @@ mod tests {
                 extra: None,
                 indexer_languages: None,
                 info_hash: None,
+                tracker_torrent: None,
             },
             crate::user_rule_input::RuleContextInfo {
                 title_id: Some("title-rule-gate"),

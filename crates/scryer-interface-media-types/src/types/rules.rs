@@ -1,6 +1,7 @@
 use super::{Long, MediaFacetValue};
 use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
+use scryer_application::TorrentTracker;
 use scryer_application::arr_custom_format::{
     ArrCustomFormatTranslation, ArrDiagnostic, ArrDiagnosticSeverity, ArrFormatStatus,
     ArrSourceApplication,
@@ -184,6 +185,9 @@ pub struct RuleSetTestListingInput {
     pub indexer_languages: Option<Vec<String>>,
     /// BitTorrent v1 info hash, as 40 hex digits or 32 base32 characters.
     pub info_hash: Option<String>,
+    /// Link to the torrent's page on AnimeBytes or Nyaa. Rules see the tracker
+    /// and the torrent id it names, never the link.
+    pub details_url: Option<String>,
     /// Indexer-specific attributes as a flat JSON object. Nested values are
     /// dropped and the map is size-bounded, as for a live listing.
     // async-graphql's JSON scalar is built on serde_json::Value.
@@ -323,6 +327,26 @@ pub struct RuleSetTestErrorPayload {
     pub rule_set_id: Option<String>,
 }
 
+/// A tracker whose torrent pages carry a number that names one torrent.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(name = "TorrentTracker", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TorrentTrackerValue {
+    /// animebytes.tv
+    #[graphql(name = "ANIMEBYTES")]
+    AnimeBytes,
+    /// nyaa.si
+    Nyaa,
+}
+
+impl TorrentTrackerValue {
+    pub fn from_domain(tracker: TorrentTracker) -> Self {
+        match tracker {
+            TorrentTracker::AnimeBytes => Self::AnimeBytes,
+            TorrentTracker::Nyaa => Self::Nyaa,
+        }
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// Indexer listing facts a scoring preview read, as rules saw them.
 pub struct RuleSetTestListingPayload {
@@ -343,6 +367,10 @@ pub struct RuleSetTestListingPayload {
     pub indexer_languages: Vec<String>,
     /// BitTorrent v1 info hash as 40 lowercase hex digits, or null when unknown.
     pub info_hash: Option<String>,
+    /// Tracker whose torrent page the listing links to, or null when unknown.
+    pub tracker: Option<TorrentTrackerValue>,
+    /// The torrent's number on `tracker`, or null when `tracker` is null.
+    pub tracker_torrent_id: Option<String>,
     /// Bounded indexer-specific attributes rules read as `input.release.extra`.
     // async-graphql's JSON scalar is built on serde_json::Value.
     pub extra: Json<serde_json::Value>,

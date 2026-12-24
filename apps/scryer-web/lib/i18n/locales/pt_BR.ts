@@ -3119,6 +3119,8 @@ const pt_BR: LocaleDictionary = {
     "A versão não é uma versão semântica válida.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Os votos não podem ser negativos.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "O link de detalhes deve ser a página de um torrent no AnimeBytes ou no Nyaa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "O info hash deve ter 40 dígitos hexadecimais ou 32 caracteres base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -9055,6 +9057,10 @@ const pt_BR: LocaleDictionary = {
     "Votos negativos no indexador. Um dado da listagem do indexador congelado quando o lançamento foi capturado; null quando o indexador não informou votos, e null para arquivos verificados, adotados ou importados antes de os instantâneos de listagem serem mantidos",
   "settings.refReleaseInfoHash":
     "Info hash BitTorrent v1 do torrent listado, em 40 dígitos hexadecimais minúsculos. Nulo para Usenet, para torrents somente v2 e quando o indexador não informou nenhum",
+  "settings.refReleaseTracker":
+    "Tracker para cuja página de torrent o anúncio aponta: animebytes ou nyaa. Null em qualquer outro anúncio",
+  "settings.refReleaseTrackerTorrentId":
+    "Número do torrent nesse tracker, como texto. Null sempre que tracker for null",
   "settings.refReleaseExtra":
     "Atributos de listagem específicos do indexador (valores simples e listas de valores), legíveis como input.release.extra.<key>. Dados da listagem do indexador congelados quando o lançamento foi capturado; um objeto vazio para arquivos verificados, adotados ou importados antes de os instantâneos de listagem serem mantidos, então toda consulta input.release.extra.<key> é undefined (não null) e uma comparação como == null não corresponde",
   "settings.refReleaseProtocol":
@@ -9084,6 +9090,8 @@ const pt_BR: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Votos positivos",
   "settings.ruleTestListingThumbsDown": "Votos negativos",
   "settings.ruleTestListingInfoHash": "Info hash",
+  "settings.ruleTestListingDetailsUrl": "Link de detalhes (AnimeBytes ou Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent no tracker",
   "settings.ruleTestListingPasswordProtected": "Protegido por senha",
   "settings.ruleTestListingUnknown": "Desconhecido",
   "settings.ruleTestListingYes": "Sim",

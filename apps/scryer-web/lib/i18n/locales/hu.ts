@@ -3620,6 +3620,8 @@ const hu: LocaleDictionary = {
     "A verzió nem érvényes szemantikus verzió.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "A szavazatok száma nem lehet negatív.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "A részletek hivatkozásának egy torrent oldalára kell mutatnia az AnimeBytes vagy a Nyaa oldalán.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Az info hash 40 hexadecimális számjegyből vagy 32 base32 karakterből kell álljon.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -8732,6 +8734,10 @@ const hu: LocaleDictionary = {
     "Az indexelő negatív szavazatai. A letöltés indításakor rögzített indexelőlista-adat; null, ha az indexelő nem jelentett szavazatokat, és null azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak",
   "settings.refReleaseInfoHash":
     "A listázott torrent BitTorrent v1 info hash értéke 40 kisbetűs hexadecimális számjegyként. Null Usenet esetén, csak v2-es torrenteknél, és ha az indexelő nem adott meg ilyet",
+  "settings.refReleaseTracker":
+    "Az a tracker, amelynek torrentoldalára a találat hivatkozik: animebytes vagy nyaa. Minden más találatnál null",
+  "settings.refReleaseTrackerTorrentId":
+    "A torrent száma ezen a trackeren, szövegként. Null, ha a tracker értéke null",
   "settings.refReleaseExtra":
     "Indexelőspecifikus listaattribútumok (egyszerű értékek és értéklisták), input.release.extra.<key> formában olvashatók. A letöltés indításakor rögzített indexelőlista-adatok; üres objektum azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak, így minden input.release.extra.<key> lekérdezés undefined (nem null), és egy olyan összehasonlítás, mint az == null, nem illeszkedik",
   "settings.refReleaseProtocol":
@@ -8761,6 +8767,9 @@ const hu: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Pozitív szavazatok",
   "settings.ruleTestListingThumbsDown": "Negatív szavazatok",
   "settings.ruleTestListingInfoHash": "Info hash",
+  "settings.ruleTestListingDetailsUrl":
+    "Részletek hivatkozása (AnimeBytes vagy Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent a trackeren",
   "settings.ruleTestListingPasswordProtected": "Jelszóval védett",
   "settings.ruleTestListingUnknown": "Ismeretlen",
   "settings.ruleTestListingYes": "Igen",

@@ -3598,6 +3598,8 @@ const fi: LocaleDictionary = {
     "Versio ei ole kelvollinen semanttinen versio.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Äänet eivät voi olla negatiivisia.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Tietolinkin on johdettava torrentin sivulle AnimeBytesissa tai Nyaassa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Infohashin on oltava 40 heksadesimaalimerkkiä tai 32 base32-merkkiä.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -8670,6 +8672,10 @@ const fi: LocaleDictionary = {
     "Hakupalvelun peukku alas -äänet. Hakupalvelun listauksen tieto, joka jäädytettiin julkaisun kaappaushetkellä; null, jos hakupalvelu ei ilmoittanut ääniä, ja null tiedostoille, jotka tarkistettiin, otettiin hallintaan tai tuotiin ennen kuin listausten tilannekuvia säilytettiin",
   "settings.refReleaseInfoHash":
     "Listatun torrentin BitTorrent v1 -infohash 40 pienenä heksadesimaalimerkkinä. Null Usenetille, pelkille v2-torrenteille ja kun hakupalvelu ei ilmoittanut sitä",
+  "settings.refReleaseTracker":
+    "Seurantapalvelin, jonka torrent-sivulle listaus linkittää: animebytes tai nyaa. Null kaikissa muissa listauksissa",
+  "settings.refReleaseTrackerTorrentId":
+    "Torrentin numero kyseisellä seurantapalvelimella tekstinä. Null aina, kun tracker on null",
   "settings.refReleaseExtra":
     "Hakupalvelukohtaiset listausattribuutit (yksittäiset arvot ja arvolistat), luettavissa muodossa input.release.extra.<key>. Hakupalvelun listauksen tietoja, jotka jäädytettiin julkaisun kaappaushetkellä; tyhjä olio tiedostoille, jotka tarkistettiin, otettiin hallintaan tai tuotiin ennen kuin listausten tilannekuvia säilytettiin, joten jokainen input.release.extra.<key>-haku on undefined (ei null) eikä vertailu kuten == null täsmää",
   "settings.refReleaseProtocol":
@@ -8698,6 +8704,8 @@ const fi: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Peukku ylös",
   "settings.ruleTestListingThumbsDown": "Peukku alas",
   "settings.ruleTestListingInfoHash": "Infohash",
+  "settings.ruleTestListingDetailsUrl": "Tietolinkki (AnimeBytes tai Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent seurantapalvelimella",
   "settings.ruleTestListingPasswordProtected": "Salasanasuojattu",
   "settings.ruleTestListingUnknown": "Tuntematon",
   "settings.ruleTestListingYes": "Kyllä",

@@ -3595,6 +3595,8 @@ const uk: LocaleDictionary = {
     "Версія не є дійсною семантичною версією.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Кількість голосів не може бути від'ємною.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Посилання на подробиці має вести на сторінку торента на AnimeBytes або Nyaa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Інфохеш має складатися з 40 шістнадцяткових цифр або 32 символів base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -8696,6 +8698,10 @@ const uk: LocaleDictionary = {
     "Голоси «не подобається» в індексаторі. Факт запису індексатора, зафіксований під час отримання релізу; null, якщо індексатор не повідомив голосів, і null для файлів, просканованих, прийнятих чи імпортованих до того, як почали зберігатися знімки записів",
   "settings.refReleaseInfoHash":
     "Інфохеш BitTorrent v1 торента із запису: 40 шістнадцяткових цифр у нижньому регістрі. Null для Usenet, для торентів лише v2 і якщо індексатор його не повідомив",
+  "settings.refReleaseTracker":
+    "Трекер, на сторінку торента якого посилається запис: animebytes або nyaa. Для всіх інших записів null",
+  "settings.refReleaseTrackerTorrentId":
+    "Номер торента на цьому трекері у вигляді тексту. Null, якщо tracker дорівнює null",
   "settings.refReleaseExtra":
     "Специфічні для індексатора атрибути запису (прості значення та списки значень), доступні як input.release.extra.<key>. Факти запису індексатора, зафіксовані під час отримання релізу; порожній об'єкт для файлів, просканованих, прийнятих чи імпортованих до того, як почали зберігатися знімки записів, тож кожен пошук input.release.extra.<key> дає undefined (не null), і порівняння на кшталт == null не збігається",
   "settings.refReleaseProtocol":
@@ -8724,6 +8730,9 @@ const uk: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Подобається",
   "settings.ruleTestListingThumbsDown": "Не подобається",
   "settings.ruleTestListingInfoHash": "Інфохеш",
+  "settings.ruleTestListingDetailsUrl":
+    "Посилання на подробиці (AnimeBytes або Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Торент на трекері",
   "settings.ruleTestListingPasswordProtected": "Захищено паролем",
   "settings.ruleTestListingUnknown": "Невідомо",
   "settings.ruleTestListingYes": "Так",

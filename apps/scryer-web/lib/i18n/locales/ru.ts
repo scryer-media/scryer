@@ -3043,6 +3043,10 @@ const ru: LocaleDictionary = {
     "Отрицательные голоса индексатора. Факт листинга индексатора, зафиксированный при захвате релиза; null, если индексатор не сообщил голоса, и null для файлов, которые были найдены сканированием, приняты или импортированы до того, как начали сохраняться снимки листинга",
   "settings.refReleaseInfoHash":
     "Инфохеш BitTorrent v1 торрента из листинга: 40 шестнадцатеричных цифр в нижнем регистре. Null для Usenet, для торрентов только v2 и если индексатор его не сообщил",
+  "settings.refReleaseTracker":
+    "Трекер, на страницу торрента которого ссылается запись: animebytes или nyaa. Для всех остальных записей null",
+  "settings.refReleaseTrackerTorrentId":
+    "Номер торрента на этом трекере в виде текста. Null, если tracker равен null",
   "settings.refReleaseExtra":
     "Атрибуты листинга, специфичные для индексатора (простые значения и списки значений), доступны через input.release.extra.<key>. Факты листинга индексатора, зафиксированные при захвате релиза; пустой объект для файлов, найденных сканированием, принятых или импортированных до того, как начали сохраняться снимки листинга, поэтому любое обращение к input.release.extra.<key> даёт undefined (а не null), и сравнение вида == null не срабатывает",
   "settings.refSectionProfile": "— Конфигурация активного профиля качества",
@@ -10942,6 +10946,8 @@ const ru: LocaleDictionary = {
     "Версия не соответствует формату семантического версионирования.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Количество голосов не может быть отрицательным.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Ссылка на подробности должна вести на страницу торрента на AnimeBytes или Nyaa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Инфохеш должен состоять из 40 шестнадцатеричных цифр или 32 символов base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -12934,6 +12940,9 @@ const ru: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Положительные голоса",
   "settings.ruleTestListingThumbsDown": "Отрицательные голоса",
   "settings.ruleTestListingInfoHash": "Инфохеш",
+  "settings.ruleTestListingDetailsUrl":
+    "Ссылка на подробности (AnimeBytes или Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Торрент на трекере",
   "settings.ruleTestListingPasswordProtected": "Защищён паролем",
   "settings.ruleTestListingUnknown": "Неизвестно",
   "settings.ruleTestListingYes": "Да",

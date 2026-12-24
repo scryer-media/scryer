@@ -3117,6 +3117,8 @@ const ja: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "バージョンが有効なセマンティックバージョンではありません。",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "投票数は負の値にできません。",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "詳細リンクは AnimeBytes または Nyaa のトレントページである必要があります。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "infohash は 16 進数 40 桁または base32 で 32 文字である必要があります。",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -8982,6 +8984,10 @@ const ja: LocaleDictionary = {
     "インデクサーの低評価の票数。リリースの取得時に固定されるインデクサーの掲載情報のファクトです。インデクサーが票数を報告しなかった場合、および掲載情報のスナップショットを保持する前にスキャン、取り込み、インポートされたファイルでは null",
   "settings.refReleaseInfoHash":
     "掲載されたトレントの BitTorrent v1 infohash（小文字の 16 進数 40 桁）。Usenet、v2 専用トレント、インデクサーが報告しなかった場合は null",
+  "settings.refReleaseTracker":
+    "掲載情報のリンク先トレントページがあるトラッカー: animebytes または nyaa。その他の掲載情報では null",
+  "settings.refReleaseTrackerTorrentId":
+    "そのトラッカーでのトレント番号（文字列）。tracker が null の場合は常に null",
   "settings.refReleaseExtra":
     "インデクサー固有の掲載属性（単一の値と値のリスト）で、input.release.extra.<key> として読み取れます。リリースの取得時に固定されるインデクサーの掲載情報のファクトです。掲載情報のスナップショットを保持する前にスキャン、取り込み、インポートされたファイルでは空のオブジェクトになるため、input.release.extra.<key> の参照はすべて undefined（null ではない）となり、== null のような比較には一致しません",
   "settings.refReleaseProtocol":
@@ -9011,6 +9017,8 @@ const ja: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "高評価",
   "settings.ruleTestListingThumbsDown": "低評価",
   "settings.ruleTestListingInfoHash": "infohash",
+  "settings.ruleTestListingDetailsUrl": "詳細リンク（AnimeBytes または Nyaa）",
+  "settings.ruleTestListingTrackerTorrent": "トラッカー上のトレント",
   "settings.ruleTestListingPasswordProtected": "パスワード保護",
   "settings.ruleTestListingUnknown": "不明",
   "settings.ruleTestListingYes": "はい",
