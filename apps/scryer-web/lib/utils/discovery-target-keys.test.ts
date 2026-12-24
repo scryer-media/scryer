@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  discoveryLookUpFacet,
   discoveryTargetKeys,
   discoveryTitlePath,
 } from "./discovery-target-keys.ts";
@@ -68,6 +69,14 @@ test("ids that name nothing give no key", () => {
     ]),
     [],
   );
+});
+
+test("a key that names its kind is looked up as that, another as asked", () => {
+  assert.equal(discoveryLookUpFacet("tmdb:movie:42", "ANIME"), "MOVIE");
+  assert.equal(discoveryLookUpFacet("tvdb:series:219"), "SERIES");
+  assert.equal(discoveryLookUpFacet("mal:anime:7"), "ANIME");
+  assert.equal(discoveryLookUpFacet("imdb:title:tt0000219", "MOVIE"), "MOVIE");
+  assert.equal(discoveryLookUpFacet("imdb:title:tt0000219"), undefined);
 });
 
 test("the path opens the discovery panel on the key", () => {

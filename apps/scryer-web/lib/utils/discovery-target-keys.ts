@@ -8,6 +8,27 @@ export function discoveryTitlePath(targetKey: string): string {
   return `/discovery?${new URLSearchParams({ [DISCOVERY_PANEL_PARAM]: targetKey })}`;
 }
 
+/**
+ * The facet to look a title discovery does not hold up as, from its key. A key
+ * that names a movie, a series or an anime says so itself; one that does not,
+ * such as an IMDb key, takes `facet`, the one the caller knows the title by.
+ */
+export function discoveryLookUpFacet(
+  targetKey: string,
+  facet?: Facet,
+): Facet | undefined {
+  switch (targetKey.split(":")[1]?.trim().toLowerCase()) {
+    case "movie":
+      return "MOVIE";
+    case "series":
+      return "SERIES";
+    case "anime":
+      return "ANIME";
+    default:
+      return facet;
+  }
+}
+
 type TitleKind = "movie" | "series";
 
 const MAX_NUMERIC_ID = 2_147_483_647;

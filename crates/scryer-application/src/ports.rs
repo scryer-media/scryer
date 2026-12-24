@@ -902,6 +902,11 @@ pub struct DiscoveryItemsResult {
 pub struct DiscoveryItemDetailQuery {
     pub target_key: String,
     pub include_unresolved: bool,
+    /// When set and discovery stores no item for the key, the title is read
+    /// from the metadata gateway. The facet says whether a key that names no
+    /// kind, such as an IMDb or AniList one, is a movie or a series; it
+    /// decides nothing else.
+    pub look_up_facet: Option<MediaFacet>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

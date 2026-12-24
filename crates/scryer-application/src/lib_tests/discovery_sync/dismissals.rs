@@ -219,6 +219,7 @@ async fn a_dismissed_title_leaves_every_suggestion_of_that_viewer_only() {
             DiscoveryItemDetailQuery {
                 target_key: leading.clone(),
                 include_unresolved: true,
+                look_up_facet: None,
             },
         )
         .await

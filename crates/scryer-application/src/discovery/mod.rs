@@ -264,6 +264,7 @@ pub(crate) use catalog::canonical_genre_tag_is_corroborated;
 mod context;
 mod dismissals;
 mod franchise;
+mod gateway_item;
 mod home;
 mod language;
 mod library_graph;
@@ -432,12 +433,27 @@ impl AppUseCase {
         items: &[DiscoveryItemRecord],
         readable_library_ids: &HashSet<String>,
     ) -> AppResult<Vec<DiscoveryItemOwnership>> {
+        let target_keys = items
+            .iter()
+            .map(|item| item.target_key.as_str())
+            .collect::<Vec<_>>();
+        self.discovery_target_keys_readable_ownership(&target_keys, readable_library_ids)
+            .await
+    }
+
+    /// [`Self::discovery_items_readable_ownership`] for target keys. One
+    /// entry per key, in order.
+    pub(super) async fn discovery_target_keys_readable_ownership(
+        &self,
+        target_keys: &[&str],
+        readable_library_ids: &HashSet<String>,
+    ) -> AppResult<Vec<DiscoveryItemOwnership>> {
         let readable_library_id_list = sorted_discovery_library_ids(readable_library_ids);
-        let mut item_lookup_indexes = vec![Vec::<usize>::new(); items.len()];
+        let mut item_lookup_indexes = vec![Vec::<usize>::new(); target_keys.len()];
         let mut lookups = Vec::new();
         let mut series_movie_lookups = Vec::new();
-        for (item_index, item) in items.iter().enumerate() {
-            let Some((source, kind, value)) = discovery_target_key_parts(&item.target_key) else {
+        for (item_index, target_key) in target_keys.iter().enumerate() {
+            let Some((source, kind, value)) = discovery_target_key_parts(target_key) else {
                 continue;
             };
             let is_movie = kind == "movie";
@@ -1370,14 +1386,21 @@ impl AppUseCase {
         if items.is_empty() {
             // A watchlist card built from the viewer's own list rows has no
             // stored item; it reads back under the rail's own gates.
-            return self
+            let row_card = self
                 .discovery_watchlist_row_card_detail(
                     actor,
                     &visibility,
                     target_key,
                     query.include_unresolved,
                 )
-                .await;
+                .await?;
+            return match (row_card, &query.look_up_facet) {
+                (None, Some(facet)) if query.include_unresolved => {
+                    self.discovery_gateway_item(&visibility, target_key, facet)
+                        .await
+                }
+                (row_card, _) => Ok(row_card),
+            };
         }
         if let Some(context_run_id) = context_run_id.as_deref() {
             let submitted_subjects = self
@@ -1402,6 +1425,11 @@ impl AppUseCase {
         actor: &User,
         query: DiscoveryItemDetailQuery,
     ) -> AppResult<Option<Vec<DiscoveryRankComponent>>> {
+        // Only a stored item has components, so no other is looked up.
+        let query = DiscoveryItemDetailQuery {
+            look_up_facet: None,
+            ..query
+        };
         let Some(item) = self.discovery_item_detail(actor, query).await? else {
             return Ok(None);
         };

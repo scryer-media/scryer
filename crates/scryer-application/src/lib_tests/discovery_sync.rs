@@ -46,6 +46,7 @@ use std::sync::Arc;
 use tokio::sync::{Mutex, Notify};
 
 mod dismissals;
+mod gateway_items;
 mod hidden_facets;
 mod rail_screening;
 mod viewer_lowering;
@@ -1264,6 +1265,7 @@ async fn discovery_filters_every_read_path_by_request_or_manage_facet() {
             DiscoveryItemDetailQuery {
                 target_key: "tmdb:movie:100".to_string(),
                 include_unresolved: true,
+                look_up_facet: None,
             },
         )
         .await
@@ -1276,6 +1278,7 @@ async fn discovery_filters_every_read_path_by_request_or_manage_facet() {
                 DiscoveryItemDetailQuery {
                     target_key: target_key.to_string(),
                     include_unresolved: true,
+                    look_up_facet: None,
                 },
             )
             .await
@@ -9260,6 +9263,7 @@ async fn discovery_reads_with_personalized_disabled_serve_public_rows_only() {
             DiscoveryItemDetailQuery {
                 target_key: "tmdb:movie:910002".to_string(),
                 include_unresolved: true,
+                look_up_facet: None,
             },
         )
         .await
@@ -9274,6 +9278,7 @@ async fn discovery_reads_with_personalized_disabled_serve_public_rows_only() {
             DiscoveryItemDetailQuery {
                 target_key: "tmdb:movie:910001".to_string(),
                 include_unresolved: true,
+                look_up_facet: None,
             },
         )
         .await
@@ -9661,6 +9666,7 @@ async fn discovery_home_shows_each_viewer_only_their_own_watchlist() {
     let detail_query = |target_key: &str| DiscoveryItemDetailQuery {
         target_key: target_key.to_string(),
         include_unresolved: true,
+        look_up_facet: None,
     };
     let row_card = app
         .discovery_item_detail(&first_viewer, detail_query("tmdb:movie:7999"))

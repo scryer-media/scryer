@@ -23,6 +23,7 @@ import {
   externalIdsFromDiscoverySignals,
   normalizedDiscoveryItemFacet,
 } from "@/lib/utils/discovery-actions";
+import { discoveryLookUpFacet } from "@/lib/utils/discovery-target-keys";
 
 /** What a card must carry for the panel to open on it. */
 export type DiscoveryPanelSubject = Pick<
@@ -241,7 +242,11 @@ export function useDiscoveryTitlePanel(
 
     void client
       .query(discoveryItemDetailQuery, {
-        input: { targetKey, includeUnresolved: true },
+        input: {
+          targetKey,
+          includeUnresolved: true,
+          lookUpFacet: discoveryLookUpFacet(targetKey, facet ?? undefined),
+        },
       })
       .toPromise()
       .then(({ data, error }) => {
