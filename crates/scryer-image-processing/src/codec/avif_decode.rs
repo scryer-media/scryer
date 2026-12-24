@@ -2,7 +2,7 @@
 //! time, as they are decoded, into a buffer the caller owns. That buffer is
 //! the only full-size copy.
 
-use dav1fe::{Av1Error, DecodeError, Transform};
+use dav1fe::{DecodeError, Transform};
 
 use crate::{ImageError, ImageResult, Rgba8, decode_failed};
 
@@ -39,6 +39,8 @@ impl AvifStill<'_> {
         self.0.transforms().iter().any(|transform| match transform {
             Transform::Rotate(_) | Transform::FlipVertical | Transform::FlipHorizontal => true,
             Transform::Crop { .. } => false,
+            // The list can grow; a kind this code does not know is not a turn.
+            _ => false,
         })
     }
 
@@ -84,16 +86,16 @@ fn image_error(error: DecodeError) -> ImageError {
         DecodeError::TooLarge {
             width,
             height,
-            max_pixels,
+            limits,
         } => ImageError::DimensionsTooLarge {
             width,
             height,
-            max_pixels,
+            max_pixels: limits.max_pixels(),
             pixels: u64::from(width) * u64::from(height),
         },
-        DecodeError::OutOfMemory
-        | DecodeError::BufferLength { .. }
-        | DecodeError::Av1(Av1Error::Decoder) => ImageError::Decoder(error.to_string()),
+        DecodeError::OutOfMemory | DecodeError::BufferLength { .. } => {
+            ImageError::Decoder(error.to_string())
+        }
         error => decode_failed(error),
     }
 }

@@ -82,10 +82,12 @@ impl From<EncodeError> for AvifEncodeError {
 /// Encode RGBA8 pixels (row-major, no padding) as AVIF, attaching
 /// `exif` (a TIFF block, or an already framed HEIF Exif item) when given.
 ///
-/// The encoder's parallel work stays on the calling Rayon pool, so
-/// concurrent encodes on one pool together use at most its threads; the tile
-/// count comes from the picture alone. Called off any pool, that work lands
-/// on the global pool.
+/// The encoder is asked for as many threads as the calling Rayon pool has,
+/// and on a pool thread that pool does the work, so concurrent encodes on
+/// one pool together use at most its threads; the tile count comes from the
+/// picture alone. Called off any pool, the encoder starts its own threads
+/// for the call, as many as the global pool has and no more than there are
+/// tiles.
 pub fn encode_rgba8(
     rgba: &[u8],
     width: u32,
@@ -120,7 +122,8 @@ fn encode(
     quality: u8,
     exif: Option<&[u8]>,
 ) -> Result<Vec<u8>, AvifEncodeError> {
-    let mut options = EncodeOptions::new(speed, quality);
+    let threads = u16::try_from(rayon::current_num_threads()).unwrap_or(u16::MAX);
+    let mut options = EncodeOptions::new(speed, quality).with_threads(threads);
     if let Some(exif) = exif {
         options = options.with_exif(exif);
     }

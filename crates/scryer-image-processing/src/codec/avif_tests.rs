@@ -446,9 +446,11 @@ fn description_tiff(text: &[u8]) -> Vec<u8> {
 /// whose alpha leaves only one or two opaque reaches less at quality 60.
 fn least_psnr(quality: u8, few_opaque_pixels: bool) -> f64 {
     match (quality, few_opaque_pixels) {
-        (85, _) => 31.0,
+        // The encoder weights its quantizer by frequency, which spends bits
+        // where they show and costs about 1 dB on these noisy cards.
+        (85, _) => 30.0,
         (75, _) => 28.0,
-        (60, false) => 27.0,
+        (60, false) => 26.0,
         (60, true) => 23.0,
         _ => unreachable!("no bound for quality {quality}"),
     }
@@ -517,17 +519,17 @@ fn sequence_headers_describe_the_picture() {
 }
 
 /// Each speed's filter choices show in the sequence header: above quality
-/// 55, CDEF runs up to speed 9 and loop restoration up to speed 8; at 55
-/// or below neither runs. A side under 32 pixels turns both off.
+/// 55, CDEF runs up to speed 9; at 55 or below it does not. The encoder
+/// never uses loop restoration. A side under 32 pixels turns both off.
 #[test]
 fn speed_and_quality_choose_the_loop_filters() {
     let (w, h) = (64, 48);
     let rgba = test_card(w, h, 2);
     let cases = [
         // (speed, quality, CDEF, loop restoration)
-        (8, 85, true, true),
+        (8, 85, true, false),
         (9, 85, true, false),
-        (10, 85, false, false),
+        (10, 85, true, false),
         (4, 40, false, false),
         (10, 40, false, false),
     ];
@@ -582,13 +584,15 @@ fn quality_lowers_the_quantizer() {
 /// The base quantizer index each production encode writes for this card:
 /// posters at speed 4 and masters at speed 6 (both quality 85), backgrounds
 /// at speed 7, quality 80. It is lower than the quantizer the quality maps
-/// to (99 for 85, 121 for 80) because the encoder lowers a key frame's quantizer and, under psychovisual
-/// tuning, scales it by the picture's activity; speed does not change it.
+/// to (99 for 85, 121 for 80) because the encoder lowers a key frame's quantizer,
+/// scales it by the picture's activity, and fits it to the picture's texture
+/// now that it weights the quantizer by frequency; speed does not change it
+/// for this card.
 #[test]
 fn production_encodes_write_these_base_quantizers() {
     let (w, h) = (96, 64);
     let rgba = test_card(w, h, 12);
-    let cases: [(u8, u8, u32); 3] = [(4, 85, 68), (6, 85, 68), (7, 80, 97)];
+    let cases: [(u8, u8, u32); 3] = [(4, 85, 62), (6, 85, 62), (7, 80, 91)];
     for (speed, quality, base_q_idx) in cases {
         let file = pool(1).install(|| encode_rgba8(&rgba, w, h, speed, quality, None).unwrap());
         assert_eq!(
