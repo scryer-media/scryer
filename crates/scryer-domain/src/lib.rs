@@ -1225,6 +1225,10 @@ pub struct ExternalId {
 }
 
 impl ExternalId {
+    /// The kind of an id from an anime catalogue (AniDB, MyAnimeList, AniList).
+    /// It names an entry in that catalogue, not a facet.
+    pub const ANIME_KIND: &'static str = "anime";
+
     /// An id whose entity kind is unknown: user input, plugins, legacy rows.
     pub fn new(source: impl Into<String>, value: impl Into<String>) -> Self {
         Self {

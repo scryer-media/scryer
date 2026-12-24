@@ -8,9 +8,9 @@ use async_trait::async_trait;
 use aws_lc_rs::digest;
 use reqwest::Client;
 use scryer_application::{
-    AnimeEpisodeMapping, AnimeMapping, AnimeMovie, AppError, AppResult, BulkArtworkUrlResult,
-    BulkMetadataResult, ContentCertification, ContentRating, DiscoveryContextChangesInput,
-    DiscoveryContextChangesResult, DiscoveryContextSnapshotAckResult,
+    AdultTitles, AnimeEpisodeMapping, AnimeMapping, AnimeMovie, AppError, AppResult,
+    BulkArtworkUrlResult, BulkMetadataResult, ContentCertification, ContentRating,
+    DiscoveryContextChangesInput, DiscoveryContextChangesResult, DiscoveryContextSnapshotAckResult,
     DiscoveryContextSnapshotPageResult, DiscoveryContextSnapshotStatusResult,
     DiscoveryContextSnapshotSubmitInput, DiscoveryContextSnapshotSubmitResult,
     DiscoveryDashboardResult, DiscoveryPublicFeedInput, DiscoveryRelatedResult, EpisodeArtworkUrls,
@@ -20,8 +20,8 @@ use scryer_application::{
     SeasonMetadata, SeriesArtworkUrls, SeriesMetadata, SeriesTitleBulkResult, SeriesTitleRef,
     SettingsRepository, SmgScryerUpdateNotice, TitleArtworkUrls, TitleAward, TitleCredit,
     TitleExternalRating, TitleExternalRef, TitleRatingSummary, TitleRecommendationRelation,
-    TitleRecommendationsInput, TitleResolution, TitleTrailer, TitleTrailerKind, TitleTrailerSite,
-    TitleWatchAccess, TitleWatchProvider,
+    TitleRecommendationsInput, TitleResolution, TitleResolutionReason, TitleTrailer,
+    TitleTrailerKind, TitleTrailerSite, TitleWatchAccess, TitleWatchProvider,
 };
 use scryer_domain::{
     AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, CanonicalMediaTag,
@@ -1497,7 +1497,7 @@ impl MetadataGatewayClient {
     ///
     /// Refs without an SMG title id are resolved first (`resolveTitles`, by
     /// provider id). A stored SMG id the gateway reports missing without a
-    /// redirect is re-resolved once from the ref's TVDB/TMDB ids, so a deleted
+    /// redirect is re-resolved once from the ref's provider ids, so a deleted
     /// SMG row does not park the title forever. `take` pulls the kind's items
     /// out of one `titles` answer, keyed by SMG title id.
     async fn fetch_titles_by_ref<T: Clone>(
@@ -1513,6 +1513,7 @@ impl MetadataGatewayClient {
             .map(|reference| reference.id)
             .collect::<Vec<_>>();
         let mut missing_ref_indexes = HashSet::new();
+        let mut unresolved_reasons = HashMap::new();
 
         let unresolved_refs = refs
             .iter()
@@ -1526,6 +1527,7 @@ impl MetadataGatewayClient {
                 kind.resolve_kind(),
                 &mut title_ids_by_ref,
                 &mut missing_ref_indexes,
+                &mut unresolved_reasons,
             )
             .await?;
         }
@@ -1591,6 +1593,7 @@ impl MetadataGatewayClient {
                 kind.resolve_kind(),
                 &mut title_ids_by_ref,
                 &mut missing_ref_indexes,
+                &mut unresolved_reasons,
             )
             .await?;
 
@@ -1660,30 +1663,49 @@ impl MetadataGatewayClient {
             by_ref_index,
             redirects,
             missing_ref_indexes,
+            unresolved_reasons,
         })
     }
 
     /// Resolve `(original_index, ref)` pairs and record each outcome against
     /// the original ref index.
+    ///
+    /// Refs that name a series only by anime ids are asked for in a request of
+    /// their own that lets SMG create what is missing: nothing else would ever
+    /// bring such a series into being. All other refs are only looked up.
     async fn apply_title_ref_resolutions(
         &self,
         pending: &[(usize, TitleRefQuery<'_>)],
         kind: TitleRefKind,
         title_ids_by_ref: &mut [Option<i64>],
         missing_ref_indexes: &mut HashSet<usize>,
+        unresolved_reasons: &mut HashMap<usize, TitleResolutionReason>,
     ) -> AppResult<()> {
-        let inputs = pending
+        let (creatable, known) = pending
             .iter()
-            .map(|(_, reference)| *reference)
-            .collect::<Vec<_>>();
-        for resolution in self.resolve_title_ref_inputs(&inputs, kind, false).await? {
-            let Some((original_index, _)) = pending.get(resolution.ref_index) else {
+            .copied()
+            .partition::<Vec<_>, _>(|(_, reference)| reference.is_anime_creatable(kind));
+        for (group, create_missing) in [(known, false), (creatable, true)] {
+            if group.is_empty() {
                 continue;
-            };
-            if resolution.resolved {
-                title_ids_by_ref[*original_index] = resolution.smg_id;
-            } else {
-                missing_ref_indexes.insert(*original_index);
+            }
+            let inputs = group
+                .iter()
+                .map(|(_, reference)| *reference)
+                .collect::<Vec<_>>();
+            for resolution in self
+                .resolve_title_ref_inputs(&inputs, kind, create_missing)
+                .await?
+            {
+                let Some((original_index, _)) = group.get(resolution.ref_index) else {
+                    continue;
+                };
+                if resolution.resolved {
+                    title_ids_by_ref[*original_index] = resolution.smg_id;
+                } else {
+                    missing_ref_indexes.insert(*original_index);
+                    unresolved_reasons.insert(*original_index, resolution.reason);
+                }
             }
         }
         Ok(())
@@ -2471,12 +2493,20 @@ struct SearchTvdbRichVariables<'a> {
     year: Option<i32>,
 }
 
-/// The variables of `searchTvdbMulti` and `searchTitlesMulti`.
 #[derive(Serialize)]
-struct SearchMultiVariables<'a> {
+struct SearchTvdbMultiVariables<'a> {
     query: &'a str,
     limit: i32,
     language: &'a str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SearchTitlesMultiVariables<'a> {
+    query: &'a str,
+    limit: i32,
+    language: &'a str,
+    include_adult: bool,
 }
 
 #[derive(Serialize)]
@@ -2517,12 +2547,14 @@ struct ResolveTitlesVariables<'a, R> {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct SearchTitlesVariables<'a> {
     query: &'a str,
     kind: &'a str,
     limit: i32,
     language: &'a str,
     year: Option<i32>,
+    include_adult: bool,
 }
 
 #[derive(Serialize)]
@@ -2532,6 +2564,7 @@ struct SearchTitlesBatchVariables<'a> {
     kind: &'a str,
     language: &'a str,
     create_missing: bool,
+    include_adult: bool,
 }
 
 /// `{"input": ...}`.
@@ -2752,6 +2785,7 @@ fn movie_metadata_from_item_for_release_market(
         tmdb_id: m.tmdb_id,
         popularity: m.tmdb_popularity,
         anidb_id: m.anidb_id,
+        is_adult: m.is_adult,
         canonical_tags: canonical_tags_from_gateway(m.canonical_tags),
         studio: m.studio,
         production_companies: production_companies_from_gateway(
@@ -2822,6 +2856,7 @@ fn series_metadata_from_item(s: SeriesItem) -> SeriesMetadata {
         artworks: artwork_listings(&s.artworks),
         original_language: s.original_language,
         country: s.country,
+        is_adult: s.is_adult,
         canonical_tags: canonical_tags_from_gateway(s.canonical_tags),
         aliases: s.aliases,
         tagged_aliases: s
@@ -3060,14 +3095,15 @@ mod tests {
     };
     use base64::Engine as _;
     use scryer_application::{
-        AppError, DiscoveryContextChangeType, DiscoveryContextChangedSubjectInput,
+        AdultTitles, AppError, DiscoveryContextChangeType, DiscoveryContextChangedSubjectInput,
         DiscoveryContextChangesInput, DiscoveryContextMediumMixInput, DiscoveryPublicFeedInput,
         DiscoverySubjectInput, MetadataGateway, TitleCredit, TitleRecommendationRelation,
-        TitleRecommendationsInput, TitleTrailer, TitleTrailerKind, TitleTrailerSite,
-        TitleWatchAccess, TitleWatchProvider,
+        TitleRecommendationsInput, TitleResolutionReason, TitleTrailer, TitleTrailerKind,
+        TitleTrailerSite, TitleWatchAccess, TitleWatchProvider,
     };
     use serde_json::json;
     use std::assert_matches;
+    use std::collections::HashMap;
 
     #[test]
     fn gateway_external_ids_carry_the_entity_kind() {
@@ -3139,12 +3175,14 @@ mod tests {
             "resolve_titles" => {
                 json!({ "refs": (1..=50).map(|id| json!({ "id": id })).collect::<Vec<_>>(), "kind": "movie", "createMissing": false })
             }
-            "search_titles_multi" => json!({ "query": "Fixture", "limit": 25, "language": "eng" }),
+            "search_titles_multi" => {
+                json!({ "query": "Fixture", "limit": 25, "language": "eng", "includeAdult": false })
+            }
             "search_titles" => {
-                json!({ "query": "Fixture", "kind": "movie", "limit": 25, "language": "eng", "year": 2024 })
+                json!({ "query": "Fixture", "kind": "movie", "limit": 25, "language": "eng", "year": 2024, "includeAdult": false })
             }
             "search_titles_batch" => {
-                json!({ "requests": batch_requests, "kind": "movie", "language": "eng", "createMissing": false })
+                json!({ "requests": batch_requests, "kind": "movie", "language": "eng", "createMissing": false, "includeAdult": true })
             }
             "discover_public_feed" => {
                 json!({ "input": { "region": "US", "language": "eng", "sectionTypes": [], "limitPerSection": 100, "includeUnresolved": false, "fullSections": true } })
@@ -3782,6 +3820,44 @@ mod tests {
                 .all(|query| query.contains("original_language"))
         );
         assert!(queries.iter().all(|query| !query.contains("target_key")));
+    }
+
+    /// Each document selects the title's own adult answer beside its tags, not
+    /// only the per-tag mark inside them.
+    #[test]
+    fn title_documents_select_the_title_level_adult_answer() {
+        for (document, selection, titles) in [
+            (graphql_docs::TITLES_QUERY, "\n      is_adult\n", 2),
+            (graphql_docs::GET_MOVIE_QUERY, "\n      is_adult\n", 1),
+            (graphql_docs::METADATA_BULK_QUERY, "\n  is_adult\n", 2),
+        ] {
+            assert_eq!(document.matches(selection).count(), titles, "{document}");
+        }
+    }
+
+    #[test]
+    fn the_adult_answer_is_the_titles_own_and_not_its_tags() {
+        for adult in [true, false] {
+            // The tag says the opposite of the title.
+            let tags = json!([{
+                "key": "canonical:genre:fixture", "category": "genre", "name": "Fixture",
+                "confidence": 0.9, "sources": ["fixture"], "source_tag_keys": [],
+                "is_adult": !adult, "is_spoiler": false
+            }]);
+            let mut movie = movie_item_payload(101);
+            movie["is_adult"] = json!(adult);
+            movie["canonical_tags"] = tags.clone();
+            let movie = movie_metadata_from_item(serde_json::from_value(movie).unwrap());
+            assert_eq!(movie.is_adult, adult);
+            assert_eq!(movie.canonical_tags[0].is_adult, !adult);
+
+            let mut series = series_item_payload(202);
+            series["is_adult"] = json!(adult);
+            series["canonical_tags"] = tags;
+            let series = series_metadata_from_item(serde_json::from_value(series).unwrap());
+            assert_eq!(series.is_adult, adult);
+            assert_eq!(series.canonical_tags[0].is_adult, !adult);
+        }
     }
 
     #[test]
@@ -6027,13 +6103,15 @@ mod tests {
         assert!(graphql_docs::SEARCH_TITLES_BATCH_QUERY.contains("searchTitlesBatch"));
     }
 
-    /// SMG serves TMDB-primary series only to documents that declare the
-    /// capability, so every title-surface document Scryer sends
-    /// must carry it on its root field.
+    /// SMG serves TMDB-primary and anime-primary series only to documents that
+    /// declare the capabilities, so every title-surface document Scryer sends
+    /// must carry both on its root field.
     #[test]
-    fn every_title_surface_document_declares_tmdb_primary_series() {
+    fn every_title_surface_document_declares_the_primary_series_capabilities() {
         for (field, document) in [
             ("titles(", graphql_docs::TITLES_QUERY),
+            ("titles(", graphql_docs::TITLE_TRAILERS_QUERY),
+            ("titles(", graphql_docs::TITLE_WATCH_PROVIDERS_QUERY),
             ("resolveTitles(", graphql_docs::RESOLVE_TITLES_QUERY),
             ("searchTitles(", graphql_docs::SEARCH_TITLES_QUERY),
             (
@@ -6050,8 +6128,14 @@ mod tests {
                 .find(|line| line.trim_start().starts_with(field))
                 .unwrap_or_else(|| panic!("{field} root field missing"));
             assert!(
-                root_call.contains("clientCapabilities: [TMDB_PRIMARY_SERIES]"),
-                "{field} must declare TMDB_PRIMARY_SERIES: {root_call}"
+                root_call
+                    .contains("clientCapabilities: [TMDB_PRIMARY_SERIES, ANIME_PRIMARY_SERIES]"),
+                "{field} must declare both primary series capabilities: {root_call}"
+            );
+            assert_eq!(
+                root_call.contains("includeAdult: $includeAdult"),
+                field.starts_with("searchTitles"),
+                "every title search, and nothing else, says whether it wants adult titles: {root_call}"
             );
         }
     }
@@ -6479,6 +6563,244 @@ mod tests {
         );
     }
 
+    /// A request's GraphQL variables.
+    fn request_variables(request: &Request) -> serde_json::Value {
+        request
+            .url
+            .query_pairs()
+            .find_map(|(name, value)| {
+                (name == "variables").then(|| {
+                    serde_json::from_str::<serde_json::Value>(&value).expect("variables JSON")
+                })
+            })
+            .unwrap_or_default()
+    }
+
+    fn unresolved_series(ref_index: usize, reason: &str) -> serde_json::Value {
+        json!({
+            "ref_index": ref_index,
+            "resolved": false,
+            "title_id": null,
+            "kind": "series",
+            "primary_source": "",
+            "redirected_from": null,
+            "created": false,
+            "external_ids": [],
+            "reason": reason
+        })
+    }
+
+    async fn mount_resolutions(
+        server: &MockServer,
+        create_missing: bool,
+        resolutions: serde_json::Value,
+    ) {
+        Mock::given(method("GET"))
+            .and(path("/graphql"))
+            .and(query_param("operationName", super::OP_RESOLVE_TITLES))
+            .and(move |request: &Request| {
+                request_variables(request)["createMissing"] == json!(create_missing)
+            })
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({ "data": { "resolveTitles": resolutions } })),
+            )
+            .expect(1)
+            .mount(server)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn get_series_titles_creates_only_series_named_by_anime_ids_and_reports_why_they_wait() {
+        let server = MockServer::start().await;
+        mount_resolutions(&server, false, json!([unresolved_series(0, "not_found")])).await;
+        mount_resolutions(
+            &server,
+            true,
+            json!([
+                unresolved_series(0, "anime_pending"),
+                unresolved_series(1, "a_reason_from_a_later_gateway"),
+            ]),
+        )
+        .await;
+        let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
+
+        let result = client
+            .get_series_titles(
+                &[
+                    SeriesTitleRef {
+                        anidb_id: Some(9001),
+                        anilist_id: Some(9002),
+                        ..Default::default()
+                    },
+                    SeriesTitleRef {
+                        tvdb_id: Some(5151),
+                        ..Default::default()
+                    },
+                    SeriesTitleRef {
+                        mal_id: Some(9003),
+                        ..Default::default()
+                    },
+                ],
+                "eng",
+                true,
+                false,
+            )
+            .await
+            .expect("unresolved series are an answer, not an error");
+
+        assert!(result.by_ref_index.is_empty());
+        assert_eq!(result.missing_ref_indexes, vec![0, 1, 2]);
+        assert_eq!(
+            result.unresolved_reasons,
+            HashMap::from([
+                (0, TitleResolutionReason::AnimePending),
+                (1, TitleResolutionReason::NotFound),
+                (2, TitleResolutionReason::Unknown),
+            ])
+        );
+        let requests = server.received_requests().await.expect("captured requests");
+        let created = requests
+            .iter()
+            .map(request_variables)
+            .find(|variables| variables["createMissing"] == json!(true))
+            .expect("creating request");
+        assert_eq!(
+            created["refs"],
+            json!([
+                { "externalIds": [
+                    { "source": "anidb", "kind": "series", "id": "9001" },
+                    { "source": "anilist", "kind": "series", "id": "9002" },
+                ] },
+                { "externalIds": [{ "source": "mal", "kind": "series", "id": "9003" }] },
+            ])
+        );
+    }
+
+    /// `titles` does not serve a series SMG has not filled, so a stored title
+    /// id answers "missing" and the reason comes from the provider ids.
+    #[tokio::test]
+    async fn an_unfilled_series_known_by_its_title_id_reports_that_it_is_pending() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/graphql"))
+            .and(query_param("operationName", super::OP_TITLES))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "titles": {
+                    "movies": [], "series": [], "missing_ids": [606], "redirects": []
+                } }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        mount_resolutions(
+            &server,
+            true,
+            json!([unresolved_series(0, "anidb_record_unavailable")]),
+        )
+        .await;
+        let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
+
+        let result = client
+            .get_series_titles(
+                &[SeriesTitleRef {
+                    smg_id: Some(606),
+                    anidb_id: Some(9001),
+                    ..Default::default()
+                }],
+                "eng",
+                true,
+                false,
+            )
+            .await
+            .expect("an unfilled series is an answer, not an error");
+
+        assert_eq!(result.missing_ref_indexes, vec![0]);
+        assert_eq!(
+            result.unresolved_reasons.get(&0),
+            Some(&TitleResolutionReason::AniDbRecordUnavailable)
+        );
+    }
+
+    #[tokio::test]
+    async fn get_series_titles_maps_an_anime_primary_series_without_provider_episode_ids() {
+        let server = MockServer::start().await;
+        let series = merge_json(
+            minimal_series_item_fields(),
+            json!({
+                "id": 606,
+                "kind": "series",
+                "primary_source": "anime",
+                "tvdb_id": null,
+                "tmdb_id": null,
+                "external_ids": [
+                    { "source": "anidb", "kind": "anime", "id": "9001", "key": "anidb:anime:9001" }
+                ],
+                "name": "Synthetic Anime Series",
+                "seasons": [
+                    { "tvdb_id": null, "tmdb_id": null, "number": 0, "label": "Specials", "episode_type": "official" },
+                    { "tvdb_id": null, "tmdb_id": null, "number": 1, "label": "Season 1", "episode_type": "official" }
+                ],
+                "episodes": [{
+                    "tvdb_id": null,
+                    "tmdb_id": null,
+                    "episode_number": 2,
+                    "season_number": 1,
+                    "name": "Second",
+                    "aired": "2024-01-08",
+                    "runtime_minutes": 24,
+                    "is_filler": false,
+                    "is_recap": false,
+                    "overview": "",
+                    "absolute_number": "",
+                    "contiguous_absolute_number": null,
+                    "image_url": ""
+                }],
+                "anime_numbering_bridge": null
+            }),
+        );
+        Mock::given(method("GET"))
+            .and(path("/graphql"))
+            .and(query_param("operationName", super::OP_TITLES))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": { "titles": {
+                    "movies": [], "series": [series], "missing_ids": [], "redirects": []
+                } }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
+
+        let result = client
+            .get_series_titles(
+                &[SeriesTitleRef {
+                    smg_id: Some(606),
+                    ..Default::default()
+                }],
+                "eng",
+                true,
+                false,
+            )
+            .await
+            .expect("an anime-primary series is served by its title id");
+
+        let series = result.by_ref_index.get(&0).expect("served series");
+        assert_eq!(series.primary_source, "anime");
+        assert_eq!((series.tvdb_id, series.tmdb_id), (0, None));
+        assert!(
+            series
+                .external_ids
+                .iter()
+                .any(|id| id.source == "anidb" && id.value == "9001")
+        );
+        assert_eq!(series.seasons.len(), 2);
+        assert_eq!(series.episodes[0].tvdb_id, 0);
+        assert_eq!(series.episodes[0].tmdb_id, None);
+        assert_eq!(series.episodes[0].season_number, 1);
+        assert_eq!(series.episodes[0].episode_number, 2);
+    }
+
     #[test]
     fn titles_document_selects_series_with_provider_typed_ids() {
         let query = graphql_docs::TITLES_QUERY;
@@ -6588,14 +6910,14 @@ mod tests {
 
         assert!(
             client
-                .search_titles("fixture", "movie", 100, "eng", None)
+                .search_titles("fixture", "movie", 100, "eng", None, AdultTitles::LeaveOut)
                 .await
                 .expect("a limit above the cap is clamped, not rejected")
                 .is_empty()
         );
         assert!(
             client
-                .search_titles("fixture", "movie", 0, "eng", None)
+                .search_titles("fixture", "movie", 0, "eng", None, AdultTitles::LeaveOut)
                 .await
                 .expect("a limit below the floor is clamped, not rejected")
                 .is_empty()
@@ -6628,7 +6950,7 @@ mod tests {
         let server = MockServer::start().await;
         let item = |id: i64, tvdb: Option<i64>, source: &str, kind: &str| {
             json!({
-                "title_id": id, "tvdb_id": tvdb, "primary_source": source,
+                "title_id": id, "is_adult": id == 101, "tvdb_id": tvdb, "primary_source": source,
                 "imdb_id": "", "type": kind, "name": "作品", "slug": "fixture",
                 "year": 0, "status": "Released", "overview": "日本語の概要",
                 "poster_url": "", "language": "jpn", "runtime_minutes": 90,
@@ -6652,10 +6974,12 @@ mod tests {
         let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
         for limit in [100, 0] {
             let result = client
-                .search_titles_multi("作品", limit, "jpn")
+                .search_titles_multi("作品", limit, "jpn", AdultTitles::Include)
                 .await
                 .unwrap();
             assert_eq!(result.movies[0].smg_id, Some(101));
+            assert!(result.movies[0].is_adult);
+            assert!(!result.series[0].is_adult);
             assert!(result.movies[0].tvdb_id.is_empty());
             assert_eq!(result.movies[0].primary_source.as_deref(), Some("tmdb"));
             assert_eq!(result.movies[0].external_ids[0].source, "tmdb");
@@ -6681,7 +7005,7 @@ mod tests {
             let variables: serde_json::Value = serde_json::from_str(&variables).unwrap();
             assert_eq!(
                 variables,
-                json!({"query": "作品", "limit": limit, "language": "jpn"})
+                json!({"query": "作品", "limit": limit, "language": "jpn", "includeAdult": true})
             );
         }
     }
@@ -6754,12 +7078,12 @@ mod tests {
                     .map(|_| ())
                     .expect_err("resolve titles error"),
                 client
-                    .search_titles("fixture", "movie", 10, "eng", None)
+                    .search_titles("fixture", "movie", 10, "eng", None, AdultTitles::LeaveOut)
                     .await
                     .map(|_| ())
                     .expect_err("search titles error"),
                 client
-                    .search_titles_batch(&queries, "movie", "eng", false)
+                    .search_titles_batch(&queries, "movie", "eng", false, AdultTitles::LeaveOut)
                     .await
                     .map(|_| ())
                     .expect_err("search titles batch error"),
@@ -6772,6 +7096,85 @@ mod tests {
             }
         }
         assert_eq!(server.received_requests().await.unwrap().len(), 10);
+    }
+
+    #[tokio::test]
+    async fn every_title_search_sends_the_callers_adult_choice() {
+        let server = MockServer::start().await;
+        for (operation, data) in [
+            (
+                super::OP_SEARCH_TITLES,
+                json!({ "searchTitles": { "results": [] } }),
+            ),
+            (
+                super::OP_SEARCH_TITLES_MULTI,
+                json!({ "searchTitlesMulti": { "movies": [], "series": [], "anime": [] } }),
+            ),
+        ] {
+            Mock::given(method("GET"))
+                .and(path("/graphql"))
+                .and(query_param("operationName", operation))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "data": data })))
+                .mount(&server)
+                .await;
+        }
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "data": {
+                "searchTitlesBatch": [{
+                    "query": "Fixture Movie", "type": "movie", "year": 2020, "results": []
+                }]
+            } })))
+            .mount(&server)
+            .await;
+        let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
+        let queries = [MetadataSearchQuery {
+            query: "Fixture Movie".to_string(),
+            type_hint: "movie".to_string(),
+            year: Some(2020),
+            imdb_id: None,
+            tmdb_id: None,
+            tvdb_id: None,
+            other_ids: Vec::new(),
+        }];
+
+        for (choice, sent) in [(AdultTitles::Include, true), (AdultTitles::LeaveOut, false)] {
+            client
+                .search_titles("fixture", "movie", 10, "eng", None, choice)
+                .await
+                .expect("title search");
+            client
+                .search_titles_multi("fixture", 10, "eng", choice)
+                .await
+                .expect("combined title search");
+            client
+                .search_titles_batch(&queries, "movie", "eng", false, choice)
+                .await
+                .expect("title batch search");
+
+            let requests = server.received_requests().await.unwrap();
+            let sent_choices = requests
+                .iter()
+                .rev()
+                .take(3)
+                .map(|request| {
+                    let variables = request
+                        .url
+                        .query_pairs()
+                        .find(|(name, _)| name == "variables")
+                        .map(|(_, value)| {
+                            serde_json::from_str::<serde_json::Value>(&value).unwrap()
+                        })
+                        .unwrap_or_else(|| {
+                            serde_json::from_slice::<serde_json::Value>(&request.body).unwrap()
+                                ["variables"]
+                                .clone()
+                        });
+                    variables["includeAdult"].clone()
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(sent_choices, vec![json!(sent); 3]);
+        }
     }
 
     #[tokio::test]
@@ -6789,7 +7192,7 @@ mod tests {
             .await;
         let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
         let error = client
-            .search_titles_multi("fixture", 25, "eng")
+            .search_titles_multi("fixture", 25, "eng", AdultTitles::LeaveOut)
             .await
             .unwrap_err();
         assert!(error.to_string().contains("Cannot query field"));
@@ -7294,6 +7697,7 @@ struct SearchTitlesMultiResult {
 
 #[derive(Deserialize)]
 struct TitleSearchItem {
+    is_adult: bool,
     title_id: i64,
     primary_source: String,
     tvdb_id: Option<i64>,
@@ -7316,6 +7720,7 @@ struct TitleSearchItem {
 
 fn rich_metadata_from_title_search_item(item: TitleSearchItem) -> RichMetadataSearchItem {
     RichMetadataSearchItem {
+        is_adult: item.is_adult,
         tvdb_id: item.tvdb_id.map_or_default(|id| id.to_string()),
         smg_id: Some(item.title_id),
         primary_source: Some(item.primary_source),
@@ -7352,6 +7757,7 @@ struct SearchTitlesBatchItem {
 
 #[derive(Deserialize)]
 struct TitleSearchBatchResultItem {
+    is_adult: bool,
     title_id: i64,
     primary_source: String,
     tvdb_id: Option<i64>,
@@ -7473,7 +7879,7 @@ impl From<TitleResolutionItem> for TitleResolution {
             redirected_from: item.redirected_from,
             created: item.created,
             external_ids: external_ids_from_gateway(item.external_ids),
-            reason: item.reason,
+            reason: TitleResolutionReason::from_wire(&item.reason),
         }
     }
 }
@@ -7509,6 +7915,21 @@ struct TitleRefQuery<'a> {
     external_ids: &'a [MetadataExternalIdInput],
 }
 
+impl TitleRefQuery<'_> {
+    /// Whether the ref names a series by an id SMG creates anime series from,
+    /// and by no id of a TVDB or TMDB show.
+    fn is_anime_creatable(&self, kind: TitleRefKind) -> bool {
+        let names = |wanted: &[ExternalIdSource]| {
+            self.external_ids
+                .iter()
+                .any(|external_id| wanted.contains(&external_id.source))
+        };
+        kind == TitleRefKind::Series
+            && names(&[ExternalIdSource::AniDb, ExternalIdSource::Mal])
+            && !names(&[ExternalIdSource::Tvdb, ExternalIdSource::Tmdb])
+    }
+}
+
 #[derive(Serialize)]
 struct MetadataExternalIdInput {
     source: ExternalIdSource,
@@ -7523,13 +7944,16 @@ enum ExternalIdSource {
     Tvdb,
     Tmdb,
     Imdb,
+    AniDb,
+    Mal,
+    AniList,
 }
 
 impl ExternalIdSource {
     /// Stable enough to re-resolve a deleted SMG title from.
     fn is_stable(self) -> bool {
         match self {
-            Self::Tvdb | Self::Tmdb => true,
+            Self::Tvdb | Self::Tmdb | Self::AniDb | Self::Mal | Self::AniList => true,
             Self::Imdb => false,
         }
     }
@@ -7563,13 +7987,27 @@ fn title_ref_input_from_ref(reference: &MovieTitleRef) -> TitleRefInput {
 }
 
 fn series_title_ref_input_from_ref(reference: &SeriesTitleRef) -> TitleRefInput {
-    title_ref_input(
+    let mut input = title_ref_input(
         reference.smg_id,
         TitleRefKind::Series,
         reference.tvdb_id,
         reference.tmdb_id,
         reference.imdb_id.as_deref(),
-    )
+    );
+    for (source, id) in [
+        (ExternalIdSource::AniDb, reference.anidb_id),
+        (ExternalIdSource::Mal, reference.mal_id),
+        (ExternalIdSource::AniList, reference.anilist_id),
+    ] {
+        if let Some(id) = id {
+            input.external_ids.push(MetadataExternalIdInput {
+                source,
+                kind: TitleRefKind::Series,
+                id: id.to_string(),
+            });
+        }
+    }
+    input
 }
 
 fn title_ref_input(
@@ -7653,6 +8091,7 @@ struct TitleRefFetch<T> {
     by_ref_index: HashMap<usize, T>,
     redirects: Vec<(i64, i64)>,
     missing_ref_indexes: Vec<usize>,
+    unresolved_reasons: HashMap<usize, TitleResolutionReason>,
 }
 
 #[derive(Deserialize)]
@@ -7688,6 +8127,10 @@ struct MovieItem {
     tmdb_vote_count: Option<i64>,
     #[serde(default)]
     anidb_id: Option<i64>,
+    /// The gateway's own answer for the title. A tag's `is_adult` says only
+    /// that the tag is adult.
+    #[serde(default)]
+    is_adult: bool,
     #[serde(default)]
     canonical_tags: Vec<CanonicalTagItem>,
     #[serde(default)]
@@ -8264,6 +8707,10 @@ struct SeriesItem {
     #[serde(default)]
     original_language: Option<String>,
     country: String,
+    /// The gateway's own answer for the title. A tag's `is_adult` says only
+    /// that the tag is adult.
+    #[serde(default)]
+    is_adult: bool,
     #[serde(default)]
     canonical_tags: Vec<CanonicalTagItem>,
     #[serde(default)]
@@ -8569,6 +9016,7 @@ impl MetadataGateway for MetadataGatewayClient {
             .results
             .into_iter()
             .map(|item| MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: item.tvdb_id.to_string(),
                 smg_id: item.title_id,
                 primary_source: None,
@@ -8640,6 +9088,7 @@ impl MetadataGateway for MetadataGatewayClient {
                     .results
                     .into_iter()
                     .map(|entry| MetadataSearchItem {
+                        is_adult: false,
                         tvdb_id: entry.tvdb_id.to_string(),
                         smg_id: entry.title_id,
                         primary_source: None,
@@ -8706,6 +9155,7 @@ impl MetadataGateway for MetadataGatewayClient {
             .results
             .into_iter()
             .map(|item| RichMetadataSearchItem {
+                is_adult: false,
                 tvdb_id: item.tvdb_id.to_string(),
                 smg_id: item.title_id,
                 primary_source: None,
@@ -8737,7 +9187,7 @@ impl MetadataGateway for MetadataGatewayClient {
                 OP_SEARCH_TVDB_MULTI,
                 graphql_docs::SEARCH_TVDB_MULTI_QUERY,
                 &self.search_multi_hash,
-                &SearchMultiVariables {
+                &SearchTvdbMultiVariables {
                     query,
                     limit,
                     language,
@@ -8749,6 +9199,7 @@ impl MetadataGateway for MetadataGatewayClient {
             items
                 .into_iter()
                 .map(|item| RichMetadataSearchItem {
+                    is_adult: false,
                     tvdb_id: item.tvdb_id.to_string(),
                     smg_id: item.title_id,
                     primary_source: None,
@@ -8920,6 +9371,7 @@ impl MetadataGateway for MetadataGatewayClient {
             by_ref_index: fetched.by_ref_index,
             redirects: fetched.redirects,
             missing_ref_indexes: fetched.missing_ref_indexes,
+            unresolved_reasons: fetched.unresolved_reasons,
         })
     }
 
@@ -9009,6 +9461,7 @@ impl MetadataGateway for MetadataGatewayClient {
         query: &str,
         limit: i32,
         language: &str,
+        adult_titles: AdultTitles,
     ) -> AppResult<MultiMetadataSearchResult> {
         let limit = limit.clamp(1, METADATA_GATEWAY_MAX_TITLE_SEARCH_LIMIT);
         let data: SearchTitlesMultiResponse = self
@@ -9016,10 +9469,11 @@ impl MetadataGateway for MetadataGatewayClient {
                 OP_SEARCH_TITLES_MULTI,
                 graphql_docs::SEARCH_TITLES_MULTI_QUERY,
                 &self.search_titles_multi_hash,
-                &SearchMultiVariables {
+                &SearchTitlesMultiVariables {
                     query,
                     limit,
                     language,
+                    include_adult: adult_titles.included(),
                 },
             )
             .await?;
@@ -9043,6 +9497,7 @@ impl MetadataGateway for MetadataGatewayClient {
         limit: i32,
         language: &str,
         year: Option<i32>,
+        adult_titles: AdultTitles,
     ) -> AppResult<Vec<RichMetadataSearchItem>> {
         // Scryer's public metadata search documents and clamps `limit` to
         // 1..=100 and passes it straight through, so a caller asking for more
@@ -9067,6 +9522,7 @@ impl MetadataGateway for MetadataGatewayClient {
                     limit,
                     language,
                     year,
+                    include_adult: adult_titles.included(),
                 },
             )
             .await?;
@@ -9084,6 +9540,7 @@ impl MetadataGateway for MetadataGatewayClient {
         kind: &str,
         language: &str,
         create_missing: bool,
+        adult_titles: AdultTitles,
     ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         if kind.trim().is_empty() {
             return Err(AppError::Validation(
@@ -9110,6 +9567,7 @@ impl MetadataGateway for MetadataGatewayClient {
                         kind,
                         language,
                         create_missing,
+                        include_adult: adult_titles.included(),
                     },
                     extensions: None,
                 })
@@ -9128,6 +9586,7 @@ impl MetadataGateway for MetadataGatewayClient {
                     .results
                     .into_iter()
                     .map(|entry| MetadataSearchItem {
+                        is_adult: entry.is_adult,
                         tvdb_id: entry.tvdb_id.map_or_default(|id| id.to_string()),
                         smg_id: Some(entry.title_id),
                         primary_source: Some(entry.primary_source),

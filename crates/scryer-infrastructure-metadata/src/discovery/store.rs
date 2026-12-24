@@ -1239,6 +1239,7 @@ impl DiscoveryRepository for DiscoveryStore {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        leave_out_adult: bool,
     ) -> AppResult<Vec<DiscoveryFacetRecord>> {
         fetch_personalized_facets(
             &self.datastore,
@@ -1246,6 +1247,7 @@ impl DiscoveryRepository for DiscoveryStore {
             readable_library_ids,
             allowed_media_kinds,
             include_unresolved,
+            leave_out_adult,
         )
         .await
     }
@@ -1298,6 +1300,7 @@ impl DiscoveryRepository for DiscoveryStore {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        leave_out_adult: bool,
     ) -> AppResult<DiscoveryHomeFilterOptions> {
         fetch_discovery_home_filter_options(
             &self.datastore,
@@ -1306,6 +1309,7 @@ impl DiscoveryRepository for DiscoveryStore {
             readable_library_ids,
             allowed_media_kinds,
             include_unresolved,
+            leave_out_adult,
         )
         .await
     }
@@ -1317,6 +1321,7 @@ impl DiscoveryRepository for DiscoveryStore {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        leave_out_adult: bool,
         field: DiscoveryValueField,
         limit: usize,
     ) -> AppResult<Vec<String>> {
@@ -1330,6 +1335,7 @@ impl DiscoveryRepository for DiscoveryStore {
             readable_library_ids,
             allowed_media_kinds,
             include_unresolved,
+            leave_out_adult,
             &mut args,
         );
         if branches.is_empty() {
@@ -1399,6 +1405,7 @@ impl DiscoveryRepository for DiscoveryStore {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
         fetch_catalog_public_items(
@@ -1408,6 +1415,7 @@ impl DiscoveryRepository for DiscoveryStore {
             excluded_identity_keys,
             media_kind,
             include_unresolved,
+            leave_out_adult,
             limit.clamp(1, 1_000),
         )
         .await
@@ -1420,6 +1428,7 @@ impl DiscoveryRepository for DiscoveryStore {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit_per_section: i64,
     ) -> AppResult<Vec<CatalogDiscoverySectionCandidatesRecord>> {
         fetch_catalog_public_sections(
@@ -1429,6 +1438,7 @@ impl DiscoveryRepository for DiscoveryStore {
             excluded_identity_keys,
             media_kind,
             include_unresolved,
+            leave_out_adult,
             limit_per_section.clamp(1, 1_000),
         )
         .await
@@ -1441,6 +1451,7 @@ impl DiscoveryRepository for DiscoveryStore {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
         fetch_catalog_personalized_items(
@@ -1450,6 +1461,7 @@ impl DiscoveryRepository for DiscoveryStore {
             excluded_identity_keys,
             media_kind,
             include_unresolved,
+            leave_out_adult,
             limit.clamp(1, 1_000),
         )
         .await
@@ -3430,6 +3442,10 @@ async fn fetch_discovery_home_top_rated_candidates(
     fetch_discovery_home_rating_candidates_with_sql(datastore, &sql, &args).await
 }
 
+/// Leaves out the titles known to be adult (`t` is `discovery_titles`). The
+/// flag is on a row every such read already joins by primary key.
+const DISCOVERY_TITLE_NOT_ADULT: &str = "t.is_adult = FALSE";
+
 /// One `SELECT DISTINCT i.discovery_title_id` per run the caller may read:
 /// the unowned, live items of the public run and, with readable libraries,
 /// of the context run. Joined with `UNION`, they are the titles filter
@@ -3440,6 +3456,7 @@ fn discovery_filter_option_title_branches(
     readable_library_ids: &[String],
     allowed_media_kinds: &[String],
     include_unresolved: bool,
+    leave_out_adult: bool,
     args: &mut Vec<SqlArg>,
 ) -> Vec<String> {
     let mut branches = Vec::new();
@@ -3452,6 +3469,9 @@ fn discovery_filter_option_title_branches(
         args.push(SqlArg::Text(run_id.to_string()));
         if !include_unresolved {
             clauses.push("t.resolved = TRUE".to_string());
+        }
+        if leave_out_adult {
+            clauses.push(DISCOVERY_TITLE_NOT_ADULT.to_string());
         }
         append_authoritative_media_kind_filter(&mut clauses, args, "t", allowed_media_kinds, false);
         branches.push(format!(
@@ -3472,6 +3492,9 @@ fn discovery_filter_option_title_branches(
         args.push(SqlArg::Text(run_id.to_string()));
         if !include_unresolved {
             clauses.push("t.resolved = TRUE".to_string());
+        }
+        if leave_out_adult {
+            clauses.push(DISCOVERY_TITLE_NOT_ADULT.to_string());
         }
         append_authoritative_media_kind_filter(&mut clauses, args, "t", allowed_media_kinds, false);
         clauses.push(library_provenance_exists_clause(
@@ -3498,6 +3521,7 @@ async fn fetch_discovery_home_filter_options(
     readable_library_ids: &[String],
     allowed_media_kinds: &[String],
     include_unresolved: bool,
+    leave_out_adult: bool,
 ) -> AppResult<DiscoveryHomeFilterOptions> {
     if allowed_media_kinds.is_empty() {
         return Ok(DiscoveryHomeFilterOptions::default());
@@ -3509,6 +3533,7 @@ async fn fetch_discovery_home_filter_options(
         readable_library_ids,
         allowed_media_kinds,
         include_unresolved,
+        leave_out_adult,
         &mut args,
     );
     if branches.is_empty() {
@@ -3568,6 +3593,7 @@ async fn fetch_discovery_home_filter_options(
     Ok(options)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn fetch_catalog_public_items(
     datastore: &StoreDatastore,
     run_id: &str,
@@ -3575,12 +3601,18 @@ async fn fetch_catalog_public_items(
     excluded_identity_keys: &[String],
     media_kind: &str,
     include_unresolved: bool,
+    leave_out_adult: bool,
     limit: i64,
 ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
     let resolved_clause = if include_unresolved {
         ""
     } else {
         " AND t.resolved = TRUE"
+    };
+    let adult_clause = if leave_out_adult {
+        format!(" AND {DISCOVERY_TITLE_NOT_ADULT}")
+    } else {
+        String::new()
     };
     let mut args = vec![
         SqlArg::Text(run_id.to_string()),
@@ -3638,6 +3670,7 @@ async fn fetch_catalog_public_items(
               {owned_clause}
               {excluded_identity_clause}
               {resolved_clause}
+              {adult_clause}
          ),
          deduped AS (
             SELECT * FROM candidates WHERE identity_rank = 1
@@ -3660,6 +3693,7 @@ async fn fetch_catalog_public_items(
     fetch_catalog_candidates_with_sql(datastore, &sql, &args, false).await
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn fetch_catalog_public_sections(
     datastore: &StoreDatastore,
     run_id: &str,
@@ -3667,12 +3701,18 @@ async fn fetch_catalog_public_sections(
     excluded_identity_keys: &[String],
     media_kind: &str,
     include_unresolved: bool,
+    leave_out_adult: bool,
     limit_per_section: i64,
 ) -> AppResult<Vec<CatalogDiscoverySectionCandidatesRecord>> {
     let resolved_clause = if include_unresolved {
         ""
     } else {
         " AND t.resolved = TRUE"
+    };
+    let adult_clause = if leave_out_adult {
+        format!(" AND {DISCOVERY_TITLE_NOT_ADULT}")
+    } else {
+        String::new()
     };
     let mut args = vec![
         SqlArg::Text(run_id.to_string()),
@@ -3735,6 +3775,7 @@ async fn fetch_catalog_public_sections(
               {owned_clause}
               {excluded_identity_clause}
               {resolved_clause}
+              {adult_clause}
          ),
          deduped AS (
             SELECT * FROM candidates WHERE identity_rank = 1
@@ -3792,6 +3833,7 @@ async fn fetch_catalog_public_sections(
     Ok(sections)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn fetch_catalog_personalized_items(
     datastore: &StoreDatastore,
     run_id: &str,
@@ -3799,6 +3841,7 @@ async fn fetch_catalog_personalized_items(
     excluded_identity_keys: &[String],
     media_kind: &str,
     include_unresolved: bool,
+    leave_out_adult: bool,
     limit: i64,
 ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
     if readable_library_ids.is_empty() {
@@ -3818,6 +3861,9 @@ async fn fetch_catalog_personalized_items(
     ];
     if !include_unresolved {
         clauses.push("t.resolved = TRUE".to_string());
+    }
+    if leave_out_adult {
+        clauses.push(DISCOVERY_TITLE_NOT_ADULT.to_string());
     }
     clauses.push(library_provenance_exists_clause(
         "i",
@@ -3932,6 +3978,7 @@ async fn fetch_personalized_facets(
     readable_library_ids: &[String],
     allowed_media_kinds: &[String],
     include_unresolved: bool,
+    leave_out_adult: bool,
 ) -> AppResult<Vec<DiscoveryFacetRecord>> {
     if readable_library_ids.is_empty() || allowed_media_kinds.is_empty() {
         return Ok(Vec::new());
@@ -3958,6 +4005,9 @@ async fn fetch_personalized_facets(
     ];
     if !include_unresolved {
         title_clauses.push("dt.resolved = TRUE".to_string());
+    }
+    if leave_out_adult {
+        title_clauses.push("dt.is_adult = FALSE".to_string());
     }
     append_authoritative_media_kind_filter(
         &mut title_clauses,
@@ -4324,6 +4374,9 @@ fn append_discovery_home_filters(
         &filters.content_types,
         filters.anime_films_as_movies,
     );
+    if filters.leave_out_adult {
+        clauses.push(DISCOVERY_TITLE_NOT_ADULT.to_string());
+    }
     append_canonical_tag_key_filter(clauses, args, "genre", &filters.genre_tag_keys);
     append_canonical_tag_key_filter(clauses, args, "theme", &filters.theme_tag_keys);
     append_term_filter(clauses, args, "studio", &filters.studio_slugs);
@@ -8275,6 +8328,7 @@ mod tests {
             &[library_id.to_string()],
             &["movie".to_string()],
             true,
+            false,
         )
         .await
         .expect("filter options should load");
@@ -8434,6 +8488,7 @@ mod tests {
             maximum_year: Some(2024),
             minimum_rating: Some(8.5),
             anime_films_as_movies: false,
+            leave_out_adult: false,
             conditions: Default::default(),
         };
         let candidates = fetch_personalized_home_candidates(
@@ -8600,6 +8655,194 @@ mod tests {
                 sorted(page.items.into_iter().map(|item| item.target_key).collect()),
                 expected
             );
+        }
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    #[tokio::test]
+    async fn adult_titles_leave_every_suggestion_read_only_when_asked() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_discovery_adult_titles_{}.db",
+            Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("sqlite services should initialize");
+        let store = DiscoveryStore::new(services.datastore());
+        let now = Utc::now();
+        let run_id = "run-adult-titles";
+        let libraries = ["movie-library".to_string()];
+        let kinds = ["movie".to_string()];
+        store
+            .upsert_discovery_sync_run(&discovery_prune_run(
+                run_id,
+                "context_snapshot",
+                "complete",
+                now,
+            ))
+            .await
+            .expect("run should upsert");
+        // Before the items: replacing sections clears the run's section members,
+        // which the items' own section ids then fill.
+        store
+            .replace_discovery_sections(
+                run_id,
+                &[DiscoverySectionRecord {
+                    id: format!("{run_id}:section:popular"),
+                    run_id: run_id.to_string(),
+                    section_id: "popular".to_string(),
+                    section_type: "POPULAR".to_string(),
+                    surface: "public".to_string(),
+                    title: "Popular".to_string(),
+                    sort_index: 0,
+                    created_at: now,
+                    updated_at: now,
+                }],
+            )
+            .await
+            .expect("section should upsert");
+        let item = |target_key: &str, language: &str, is_adult: bool| {
+            let mut item = discovery_prune_item(run_id, now);
+            item.id = format!("{run_id}:{target_key}");
+            item.target_key = target_key.to_string();
+            item.is_adult = is_adult;
+            item.section_id = Some("popular".to_string());
+            item.original_language = Some(language.to_string());
+            item.poster_url = Some("https://example.invalid/poster.jpg".to_string());
+            item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
+                subject_key: "tmdb:movie:1".to_string(),
+                title_id: Some("library-title-1".to_string()),
+                library_id: Some(libraries[0].clone()),
+            }];
+            item
+        };
+        store
+            .replace_discovery_items(
+                run_id,
+                &[
+                    item("tmdb:movie:300", "en", false),
+                    item("tmdb:movie:301", "fr", true),
+                ],
+            )
+            .await
+            .expect("items should upsert");
+
+        for (leave_out_adult, expected, languages) in [
+            (
+                false,
+                vec!["tmdb:movie:300", "tmdb:movie:301"],
+                vec!["en", "fr"],
+            ),
+            (true, vec!["tmdb:movie:300"], vec!["en"]),
+        ] {
+            let filters = DiscoveryHomeFilters {
+                leave_out_adult,
+                ..DiscoveryHomeFilters::default()
+            };
+            let home = store
+                .list_personalized_discovery_home_items(
+                    run_id,
+                    &libraries,
+                    &kinds,
+                    true,
+                    false,
+                    &[],
+                    &filters,
+                    25,
+                )
+                .await
+                .expect("home candidates should load");
+            let page = store
+                .query_discovery_items(&DiscoveryItemsStorageQuery {
+                    context_run_id: Some(run_id.to_string()),
+                    readable_library_ids: libraries.to_vec(),
+                    allowed_media_kinds: kinds.to_vec(),
+                    home_filters: filters,
+                    filters: scryer_application::DiscoveryItemsQuery {
+                        include_unresolved: true,
+                        ..Default::default()
+                    },
+                    limit: 25,
+                    ..DiscoveryItemsStorageQuery::default()
+                })
+                .await
+                .expect("items should load");
+            let catalog = store
+                .list_catalog_personalized_discovery_items(
+                    run_id,
+                    &libraries,
+                    &[],
+                    "movie",
+                    true,
+                    leave_out_adult,
+                    25,
+                )
+                .await
+                .expect("catalog items should load");
+            let public_catalog = store
+                .list_catalog_public_discovery_items(
+                    run_id,
+                    &[],
+                    &[],
+                    "movie",
+                    true,
+                    leave_out_adult,
+                    25,
+                )
+                .await
+                .expect("public catalog items should load");
+            let mut values = store
+                .list_discovery_value_options(
+                    None,
+                    Some(run_id),
+                    &libraries,
+                    &kinds,
+                    true,
+                    leave_out_adult,
+                    scryer_application::DiscoveryValueField::OriginalLanguage,
+                    25,
+                )
+                .await
+                .expect("value options should load");
+            values.sort();
+
+            assert_eq!(page.total_count, expected.len() as i64);
+            for (read, mut keys) in [
+                (
+                    "home candidates",
+                    home.into_iter()
+                        .map(|candidate| candidate.item.target_key)
+                        .collect::<Vec<_>>(),
+                ),
+                (
+                    "item page",
+                    page.items.into_iter().map(|item| item.target_key).collect(),
+                ),
+                (
+                    "personalized catalog",
+                    catalog
+                        .items
+                        .into_iter()
+                        .map(|item| item.target_key)
+                        .collect(),
+                ),
+                (
+                    "public catalog",
+                    public_catalog
+                        .items
+                        .into_iter()
+                        .map(|item| item.target_key)
+                        .collect(),
+                ),
+            ] {
+                keys.sort();
+                assert_eq!(
+                    keys, expected,
+                    "{read}, leave_out_adult = {leave_out_adult}"
+                );
+            }
+            assert_eq!(values, languages);
         }
 
         let _ = std::fs::remove_file(db);
@@ -9101,7 +9344,7 @@ mod tests {
         assert_eq!(sections[0].items[0].item.target_key, "tvdb:movie:5");
 
         let catalog_sections = store
-            .list_catalog_public_discovery_sections(run_id, &[], &[], "movie", true, 10)
+            .list_catalog_public_discovery_sections(run_id, &[], &[], "movie", true, false, 10)
             .await
             .expect("catalog public sections should list");
         assert_eq!(catalog_sections.len(), 1);
@@ -9209,7 +9452,7 @@ mod tests {
         };
 
         let unfiltered = store
-            .list_catalog_public_discovery_items(run_id, &[], &[], "movie", true, 10)
+            .list_catalog_public_discovery_items(run_id, &[], &[], "movie", true, false, 10)
             .await
             .expect("unfiltered catalog items should list");
         assert_eq!(
@@ -9227,7 +9470,15 @@ mod tests {
         large_exclusion.extend((0..40_000).map(|index| format!("tmdb:movie:filler-{index}")));
 
         let small = store
-            .list_catalog_public_discovery_items(run_id, &[], &small_exclusion, "movie", true, 10)
+            .list_catalog_public_discovery_items(
+                run_id,
+                &[],
+                &small_exclusion,
+                "movie",
+                true,
+                false,
+                10,
+            )
             .await
             .expect("small exclusion list should list");
         assert_eq!(
@@ -9236,7 +9487,15 @@ mod tests {
         );
 
         let large = store
-            .list_catalog_public_discovery_items(run_id, &[], &large_exclusion, "movie", true, 10)
+            .list_catalog_public_discovery_items(
+                run_id,
+                &[],
+                &large_exclusion,
+                "movie",
+                true,
+                false,
+                10,
+            )
             .await
             .expect("oversized exclusion list should list");
         assert_eq!(target_keys(&large), target_keys(&small));
@@ -9249,6 +9508,7 @@ mod tests {
                 &large_exclusion,
                 "movie",
                 true,
+                false,
                 10,
             )
             .await
@@ -9949,6 +10209,7 @@ mod tests {
                     &[library_id.to_string()],
                     &["movie".to_string()],
                     true,
+                    false,
                     field,
                     2_000,
                 )
@@ -9965,6 +10226,7 @@ mod tests {
                     &["another-library".to_string()],
                     &["movie".to_string()],
                     true,
+                    false,
                     language,
                     2_000,
                 )
@@ -11088,6 +11350,7 @@ mod tests {
                 &[],
                 "movie",
                 false,
+                false,
                 10,
             )
             .await
@@ -11101,6 +11364,7 @@ mod tests {
                 &[],
                 "movie",
                 false,
+                false,
                 10,
             )
             .await
@@ -11111,6 +11375,7 @@ mod tests {
                 "run-1",
                 &["series-library-a".to_string()],
                 &["movie".to_string(), "series".to_string()],
+                false,
                 false,
             )
             .await
@@ -11141,6 +11406,7 @@ mod tests {
                 &["series-library-a".to_string()],
                 &["series".to_string()],
                 false,
+                false,
             )
             .await
             .expect("personalized facets should apply media-kind scope before counting");
@@ -11153,6 +11419,7 @@ mod tests {
                 "run-1",
                 &["series-library-b".to_string()],
                 &["movie".to_string(), "series".to_string()],
+                false,
                 false,
             )
             .await
@@ -13412,6 +13679,7 @@ mod tests {
                     excluded,
                     "movie",
                     true,
+                    false,
                     18,
                 )
                 .await
@@ -13582,6 +13850,7 @@ mod tests {
             &["movie-library".to_string()],
             &["movie".to_string()],
             true,
+            false,
         )
         .await
         .expect("facets should load");
@@ -13947,6 +14216,7 @@ mod tests {
                 None,
                 &[],
                 &["movie".into()],
+                false,
                 false,
             )
             .await

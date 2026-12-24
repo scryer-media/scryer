@@ -333,6 +333,8 @@ const sr: LocaleDictionary = {
   "error.fallback.failedToSave": "Чување није успело",
   "error.fallback.failedToUpdateFacetVisibility":
     "Ажурирање приказаних врста медија није успело.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Ажурирање приказа наслова за одрасле није успело.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Ажурирање подешавања спонзорства није успело.",
   "error.fallback.importFailed": "Увоз није успео",
@@ -736,6 +738,16 @@ const sr: LocaleDictionary = {
     "Стављање додатне датотеке у ред чекања подржава само наслов или појединачну епизоду.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Стављање додатне датотеке наслова у ред чекања подржава само филмове.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB не познаје овај AniDB ID.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB нема употребљив запис за ову серију.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Сервис метаподатака тренутно не додаје серије на основу AniDB или MyAnimeList ID-ова.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Није пронађена серија за овај MyAnimeList ID.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Метаподаци за овај аниме се још прикупљају. Покушајте поново касније.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Претрага најбољег издања није подржана за колекције.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -4189,6 +4201,8 @@ const sr: LocaleDictionary = {
     "Бар једна врста медија мора остати видљива.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Бар једна врста медија мора остати укључена.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Садржај за одрасле није дозвољен на овој инстанци.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Ова врста медија је искључена за ову инстанцу.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -6720,6 +6734,9 @@ const sr: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Функције",
   "settings.hiddenSubsystemsHelp":
     "Искључите функцију коју овде нико не користи да бисте је свима уклонили из менија и претраге. Мења се само оно што се приказује: све што је већ подешено наставља да ради и ништа се не брише.",
+  "settings.adultContentAllowedLabel": "Дозволи садржај за одрасле",
+  "settings.adultContentAllowedHelp":
+    "Омогућава сваком кориснику да изабере да ли ће видети наслове за одрасле у откривању и претрази. Никоме се не приказују док то не укључи и у свом профилу. То не утиче на наслове које већ имате.",
   "settings.disabledFacetsLabel": "Врсте медија",
   "settings.disabledFacetsHelp":
     "Искључује врсту медија за све кориснике. Она нестаје из навигације, откривања, претраге и бирача, а њене претраге, скенирања и освежавања се заустављају. Наслови које већ имате остају доступни.",
@@ -7478,6 +7495,18 @@ const sr: LocaleDictionary = {
     "Наслову већ припада друга фасцикла",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Претрага метаподатака није могла да разреши спољни ID ове фасцикле; следеће скенирање ће покушати поново",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Метаподаци за овај аниме се још прикупљају; следеће скенирање ће поново проверити ову фасциклу",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Сервис метаподатака тренутно није могао да потражи ID ове фасцикле; следеће скенирање ће покушати поново",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB нема употребљив запис за AniDB ID ове фасцикле",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB не познаје AniDB ID ове фасцикле",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Није пронађена серија за MyAnimeList ID ове фасцикле",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Сервис метаподатака тренутно не додаје серије на основу AniDB или MyAnimeList ID-ова",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Корисник је променио власништво фасцикле",
   "pendingImports.folderOwnershipChangedHelp":
@@ -10216,6 +10245,14 @@ const sr: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Администратор је искључио ову врсту медија за све.",
   "profile.facetVisibilitySaved": "Преференција врсте медија је сачувана.",
+  "profile.discoveryShowAdult":
+    "Прикажи наслове за одрасле у откривању и претрази",
+  "profile.discoveryShowAdultDescription":
+    "Наслови за одрасле изостављају се из откривања, предлога и претраге наслова док ово не укључите. То не утиче на наслове које већ имате.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Администратор није дозволио садржај за одрасле на овој инстанци.",
+  "profile.discoveryShowAdultSaved":
+    "Преференција за наслове за одрасле је сачувана.",
   "profile.appearanceDescription": "Прилагодите изглед Scryer-а за свој налог.",
   "profile.highlightColor": "Боја истицања",
   "profile.highlightColorHelp":

@@ -16,13 +16,15 @@ use crate::library_filename_parser::{
     LibraryFilenameParseInput, parse_library_filename, strip_parser_unknown_id_tags,
 };
 use crate::library_scan_coordinator::LibraryScanCoordinator;
+use crate::library_scan_unmatched::AnimeIdLookupReason;
 use crate::nfo::{NfoMetadata, NfoRootKind, parse_nfo, parse_plexmatch};
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{
-    AppError, AppResult, ExternalIdHint, ExternalIdLookup, ExternalIdProvider, LibraryFile,
-    LibraryScanHint, LibraryScanHintFacet, LibraryScanHintSet, LibraryScanHintSource,
-    LibraryScanUnmatchedSearchAttempt, LibraryScanner, MetadataGateway, MetadataSearchItem,
-    MetadataSearchQuery, TitleExternalRef, TitleResolution, await_cancellable_app_result,
+    AdultSearchResults, AdultTitles, AppError, AppResult, ExternalIdHint, ExternalIdLookup,
+    ExternalIdProvider, LibraryFile, LibraryScanHint, LibraryScanHintFacet, LibraryScanHintSet,
+    LibraryScanHintSource, LibraryScanUnmatchedSearchAttempt, LibraryScanner, MetadataGateway,
+    MetadataSearchItem, MetadataSearchQuery, TitleExternalRef, TitleResolution,
+    await_cancellable_app_result,
 };
 
 pub(crate) const METADATA_TYPE_MOVIE: &str = "movie";
@@ -76,6 +78,11 @@ impl MetadataIdentityHint {
             || self.tmdb_id.is_some()
             || self.tvdb_id.is_some()
             || !self.other_ids.is_empty()
+    }
+
+    /// Whether the hint names a TVDB, IMDb or TMDB id.
+    pub(crate) fn has_primary_ids(&self) -> bool {
+        self.imdb_id.is_some() || self.tmdb_id.is_some() || self.tvdb_id.is_some()
     }
 
     pub(crate) fn is_external_import_hint(&self) -> bool {
@@ -135,6 +142,24 @@ impl BatchMetadataSearchKey {
         self.has_external_id() && !self.search_query(None).has_external_id()
     }
 
+    /// Whether the gateway may create a series from this key's AniDB or
+    /// MyAnimeList id, and so can say why it has none yet. It creates nothing
+    /// from those ids when the key also names a TMDB id.
+    fn may_create_anime_series(&self) -> bool {
+        self.type_hint == METADATA_TYPE_SERIES
+            && self.tmdb_id.is_none()
+            && self.anime_source_ids().next().is_some()
+    }
+
+    fn anime_source_ids(&self) -> impl Iterator<Item = &ExternalIdHint> {
+        self.other_ids.iter().filter(|id| {
+            matches!(
+                id.provider,
+                ExternalIdProvider::AniDb | ExternalIdProvider::Mal
+            )
+        })
+    }
+
     /// The search request for this key. `resolved` is the id the title
     /// resolver gave for a key that [needs one](Self::needs_id_resolution).
     fn search_query(&self, resolved: Option<&ExternalIdHint>) -> MetadataSearchQuery {
@@ -173,7 +198,58 @@ impl BatchMetadataSearchKey {
 }
 
 type SharedMetadataSearchItems = Arc<Vec<MetadataSearchItem>>;
-pub(crate) type MetadataSearchResults = HashMap<BatchMetadataSearchKey, SharedMetadataSearchItems>;
+
+/// What the gateway answered for each lookup a scan made.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct MetadataSearchResults {
+    items: HashMap<BatchMetadataSearchKey, SharedMetadataSearchItems>,
+    /// Why a lookup by an AniDB or MyAnimeList id found nothing, for those the
+    /// gateway gave a reason for.
+    anime_id_reasons: HashMap<BatchMetadataSearchKey, AnimeIdLookupReason>,
+}
+
+impl MetadataSearchResults {
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    pub(crate) fn contains_key(&self, key: &BatchMetadataSearchKey) -> bool {
+        self.items.contains_key(key)
+    }
+
+    pub(crate) fn get(&self, key: &BatchMetadataSearchKey) -> Option<&SharedMetadataSearchItems> {
+        self.items.get(key)
+    }
+
+    pub(crate) fn insert(&mut self, key: BatchMetadataSearchKey, items: SharedMetadataSearchItems) {
+        self.items.insert(key, items);
+    }
+
+    pub(crate) fn extend(&mut self, other: Self) {
+        self.items.extend(other.items);
+        self.anime_id_reasons.extend(other.anime_id_reasons);
+    }
+
+    fn anime_id_reason(&self, key: &BatchMetadataSearchKey) -> Option<AnimeIdLookupReason> {
+        self.anime_id_reasons.get(key).copied()
+    }
+}
+
+impl FromIterator<(BatchMetadataSearchKey, SharedMetadataSearchItems)> for MetadataSearchResults {
+    fn from_iter<I>(items: I) -> Self
+    where
+        I: IntoIterator<Item = (BatchMetadataSearchKey, SharedMetadataSearchItems)>,
+    {
+        Self {
+            items: items.into_iter().collect(),
+            anime_id_reasons: HashMap::new(),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct MetadataLookupBatchStats {
@@ -350,7 +426,13 @@ fn metadata_identity_hint_from_nfo(
             .tvdb_id
             .as_deref()
             .and_then(crate::normalize::normalize_numeric_id),
-        other_ids: Vec::new(),
+        other_ids: meta
+            .anidb_id
+            .as_deref()
+            .filter(|_| !meta.has_external_ids())
+            .and_then(|id| ExternalIdHint::normalized(ExternalIdProvider::AniDb, id))
+            .into_iter()
+            .collect(),
         title: normalized_non_empty(meta.title.as_deref()),
         year: meta.year.map(|value| value as u32).or(fallback_year),
     };
@@ -501,8 +583,27 @@ fn select_metadata_identity_hint(
         hint => (None, hint),
     };
 
+    // A sidecar whose only id is an AniDB one yields to a folder or file name
+    // that carries a TVDB, IMDb or TMDB id.
+    let (sidecar_id_hint, sidecar_anime_hint) = match sidecar_id_hint {
+        Some(hint) if !hint.has_primary_ids() => (None, Some(hint)),
+        hint => (hint, None),
+    };
+
     metadata_identity_hint_from_library_scan_hint(library_scan_hint)
         .or(sidecar_id_hint)
+        .or_else(|| {
+            sidecar_anime_hint.map(|sidecar| {
+                [file_walk, folder_walk]
+                    .into_iter()
+                    .flatten()
+                    .find(|walk| {
+                        walk.imdb_id.is_some() || walk.tmdb_id.is_some() || walk.tvdb_id.is_some()
+                    })
+                    .and_then(|walk| metadata_identity_hint_from_title_walk(Some(walk)))
+                    .unwrap_or(sidecar)
+            })
+        })
         // A walk that carries an external id wins over one that only produced a
         // title. `Quiet Meridian (2019) {tmdb-900001}/Quiet Meridian (2019)
         // Bluray-1080p.mkv` parses a title out of the file name and the id out
@@ -585,6 +686,16 @@ pub(crate) fn build_library_scan_unmatched_search_attempts(
                             .take(3)
                             .map(summarize_metadata_search_item)
                             .collect(),
+                        adult_results: AdultSearchResults {
+                            count: results.iter().filter(|item| item.is_adult).count(),
+                            top_results: results
+                                .iter()
+                                .take(3)
+                                .enumerate()
+                                .filter(|(_, item)| item.is_adult)
+                                .map(|(index, _)| index)
+                                .collect(),
+                        },
                     })
                 })
                 .collect::<Vec<_>>()
@@ -677,13 +788,13 @@ pub(crate) async fn execute_batch_metadata_searches(
     cancel_token: Option<&CancellationToken>,
 ) -> AppResult<MetadataSearchResults> {
     if search_keys.is_empty() {
-        return Ok(HashMap::new());
+        return Ok(MetadataSearchResults::new());
     }
 
     let Some(resolved_ids) =
         resolve_search_key_ids(metadata_gateway.as_ref(), &search_keys, cancel_token).await?
     else {
-        return Ok(HashMap::new());
+        return Ok(MetadataSearchResults::new());
     };
     // A key whose only ids name no title the gateway knows has no search: the
     // empty result leaves it unmatched by id, never by its text.
@@ -727,11 +838,14 @@ pub(crate) async fn execute_batch_metadata_searches(
                 METADATA_TYPE_MOVIE,
                 metadata_language,
                 create_missing,
+                // The files are already the operator's; an adult title has
+                // to be found for them to be matched.
+                AdultTitles::Include,
             ),
         )
         .await?
         else {
-            return Ok(HashMap::new());
+            return Ok(MetadataSearchResults::new());
         };
         batched_results.extend(movie_results);
     }
@@ -757,16 +871,19 @@ pub(crate) async fn execute_batch_metadata_searches(
                 METADATA_TYPE_SERIES,
                 metadata_language,
                 create_missing,
+                // The files are already the operator's; an adult title has
+                // to be found for them to be matched.
+                AdultTitles::Include,
             ),
         )
         .await?
         else {
-            return Ok(HashMap::new());
+            return Ok(MetadataSearchResults::new());
         };
         batched_results.extend(series_results);
     }
 
-    let mut results = HashMap::new();
+    let mut results = MetadataSearchResults::new();
     for (key, query) in search_keys.into_iter().zip(queries) {
         let items = query
             .and_then(|query| batched_results.get(&query).cloned())
@@ -774,7 +891,90 @@ pub(crate) async fn execute_batch_metadata_searches(
         results.insert(key, Arc::new(items));
     }
 
+    results.anime_id_reasons =
+        unanswered_anime_id_reasons(metadata_gateway.as_ref(), &results, cancel_token).await?;
     Ok(results)
+}
+
+/// Why the gateway has no series for each anime id it left unanswered.
+///
+/// The search answers such an id with an empty list whatever the cause, so the
+/// title resolver is asked, in one request for all of them and in none when
+/// every id was answered. That request failing leaves those lookups unanswered
+/// for now; it does not fail the rest of the batch.
+async fn unanswered_anime_id_reasons(
+    metadata_gateway: &dyn MetadataGateway,
+    results: &MetadataSearchResults,
+    cancel_token: Option<&CancellationToken>,
+) -> AppResult<HashMap<BatchMetadataSearchKey, AnimeIdLookupReason>> {
+    let (keys, refs): (Vec<_>, Vec<_>) = results
+        .items
+        .iter()
+        .filter(|(key, items)| items.is_empty() && key.may_create_anime_series())
+        .map(|(key, _)| {
+            let external_ids = key
+                .tvdb_id
+                .iter()
+                .map(|id| ExternalId::new(ExternalIdProvider::Tvdb.as_str(), id.as_str()))
+                .chain(key.anime_source_ids().map(resolver_external_id))
+                .collect();
+            (
+                key,
+                TitleExternalRef {
+                    smg_id: None,
+                    external_ids,
+                },
+            )
+        })
+        .unzip();
+    if refs.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let resolutions = match await_cancellable_app_result(
+        cancel_token,
+        metadata_gateway.resolve_titles(&refs, METADATA_TYPE_SERIES, true),
+    )
+    .await
+    {
+        Ok(Some(resolutions)) => resolutions,
+        Ok(None) => return Ok(HashMap::new()),
+        Err(error) => {
+            tracing::warn!(
+                %error,
+                ids = keys.len(),
+                "library scan could not ask why anime ids are unresolved"
+            );
+            return Ok(keys
+                .into_iter()
+                .map(|key| (key.clone(), AnimeIdLookupReason::GatewayUnavailable))
+                .collect());
+        }
+    };
+    Ok(resolutions
+        .iter()
+        .filter(|resolution| !resolution.resolved)
+        .filter_map(|resolution| {
+            let key = *keys.get(resolution.ref_index)?;
+            let reason = AnimeIdLookupReason::from_resolution(resolution.reason)?;
+            Some((key.clone(), reason))
+        })
+        .collect())
+}
+
+/// The gateway's reason for having no series behind a candidate's anime id.
+pub(crate) fn series_id_lookup_reason(
+    candidate: &PreparedSeriesLibraryScanCandidate,
+    batch_search_results: &MetadataSearchResults,
+) -> Option<AnimeIdLookupReason> {
+    candidate.search_candidates.iter().find_map(|query| {
+        let key = BatchMetadataSearchKey::new(
+            METADATA_TYPE_SERIES,
+            query,
+            candidate.year_hint,
+            candidate.identity_hint.as_ref(),
+        )?;
+        batch_search_results.anime_id_reason(&key)
+    })
 }
 
 /// The searchable id behind each key whose own ids the title search does not
@@ -847,8 +1047,8 @@ fn resolver_external_id(id: &ExternalIdHint) -> ExternalId {
     }
 }
 
-/// The TVDB, TMDB or IMDb id a resolved title is searched by: the one of the
-/// provider the title is built from when it has it.
+/// The id a resolved title is searched by: the one of the provider the title is
+/// built from when it has it, then TVDB, TMDB or IMDb, then an anime id.
 fn searchable_id_of_resolution(
     resolution: &TitleResolution,
     facet: &MediaFacet,
@@ -870,6 +1070,9 @@ fn searchable_id_of_resolution(
             ExternalIdProvider::Tvdb,
             ExternalIdProvider::Tmdb,
             ExternalIdProvider::Imdb,
+            ExternalIdProvider::AniDb,
+            ExternalIdProvider::Mal,
+            ExternalIdProvider::AniList,
         ])
         .filter(|provider| provider.lookup() == ExternalIdLookup::Search)
         .find_map(id_of)
@@ -2022,7 +2225,7 @@ mod tests {
     use crate::library_discovery::extract_library_queries;
     use crate::{
         BulkMetadataResult, LibraryFileBatchReceiver, MovieMetadata, MultiMetadataSearchResult,
-        RichMetadataSearchItem,
+        RichMetadataSearchItem, TitleResolutionReason,
     };
     use async_trait::async_trait;
     use std::assert_matches;
@@ -2130,6 +2333,7 @@ mod tests {
             _kind: &str,
             language: &str,
             _create_missing: bool,
+            _adult_titles: AdultTitles,
         ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
             self.search_tvdb_batch(queries, language).await
         }
@@ -2237,6 +2441,7 @@ mod tests {
             _kind: &str,
             language: &str,
             _create_missing: bool,
+            _adult_titles: AdultTitles,
         ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
             self.search_tvdb_batch(queries, language).await
         }
@@ -2482,6 +2687,7 @@ mod tests {
     #[test]
     fn select_safe_batch_match_trusts_smg_auto_match_safe() {
         let pelton_tvdb_signal = MetadataSearchItem {
+            is_adult: false,
             tvdb_id: "2502".to_string(),
             smg_id: None,
             primary_source: None,
@@ -2602,6 +2808,7 @@ mod tests {
         results.insert(
             key,
             Arc::new(vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "2502".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -2944,10 +3151,11 @@ mod tests {
             candidate.identity_hint.as_ref(),
         )
         .expect("series key");
-        let mut results = HashMap::new();
+        let mut results = MetadataSearchResults::new();
         results.insert(
             key,
             Arc::new(vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "415677".into(),
                 smg_id: None,
                 primary_source: None,
@@ -3097,6 +3305,7 @@ mod tests {
 
     fn year_retry_search_item(auto_match_safe: bool) -> MetadataSearchItem {
         MetadataSearchItem {
+            is_adult: false,
             tvdb_id: "movie-harborlight".into(),
             smg_id: None,
             primary_source: None,
@@ -3221,10 +3430,11 @@ mod tests {
         let candidate = build_prepared_movie_candidate(&["Glass Harbor"]);
         let key = BatchMetadataSearchKey::new(METADATA_TYPE_MOVIE, "Glass Harbor", None, None)
             .expect("metadata search key");
-        let mut results = HashMap::new();
+        let mut results = MetadataSearchResults::new();
         results.insert(
             key,
             Arc::new(vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "movie-1".into(),
                 smg_id: None,
                 primary_source: None,
@@ -3248,10 +3458,11 @@ mod tests {
         let candidate = build_prepared_movie_candidate(&["Glass Harbor"]);
         let key = BatchMetadataSearchKey::new(METADATA_TYPE_MOVIE, "Glass Harbor", None, None)
             .expect("metadata search key");
-        let mut results = HashMap::new();
+        let mut results = MetadataSearchResults::new();
         results.insert(
             key,
             Arc::new(vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "movie-1".into(),
                 smg_id: None,
                 primary_source: None,
@@ -3288,10 +3499,11 @@ mod tests {
             candidate.identity_hint.as_ref(),
         )
         .expect("metadata search key");
-        let mut results = HashMap::new();
+        let mut results = MetadataSearchResults::new();
         results.insert(
             key,
             Arc::new(vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "movie-1".into(),
                 smg_id: None,
                 primary_source: None,
@@ -3329,10 +3541,11 @@ mod tests {
             candidate.identity_hint.as_ref(),
         )
         .expect("metadata search key");
-        let mut results = HashMap::new();
+        let mut results = MetadataSearchResults::new();
         results.insert(
             key,
             Arc::new(vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "movie-1".into(),
                 smg_id: None,
                 primary_source: None,
@@ -3374,10 +3587,11 @@ mod tests {
             candidate.identity_hint.as_ref(),
         )
         .expect("metadata search key");
-        let mut results = HashMap::new();
+        let mut results = MetadataSearchResults::new();
         results.insert(
             key,
             Arc::new(vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "movie-1".into(),
                 smg_id: None,
                 primary_source: None,
@@ -3415,10 +3629,11 @@ mod tests {
             candidate.identity_hint.as_ref(),
         )
         .expect("metadata search key");
-        let mut results = HashMap::new();
+        let mut results = MetadataSearchResults::new();
         results.insert(
             key,
             Arc::new(vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "movie-1".into(),
                 smg_id: None,
                 primary_source: None,
@@ -3456,10 +3671,11 @@ mod tests {
             candidate.identity_hint.as_ref(),
         )
         .expect("metadata search key");
-        let mut results = HashMap::new();
+        let mut results = MetadataSearchResults::new();
         results.insert(
             key,
             Arc::new(vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "2502".into(),
                 smg_id: None,
                 primary_source: None,
@@ -3497,10 +3713,11 @@ mod tests {
             candidate.identity_hint.as_ref(),
         )
         .expect("metadata search key");
-        let mut results = HashMap::new();
+        let mut results = MetadataSearchResults::new();
         results.insert(
             key,
             Arc::new(vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "157390".into(),
                 smg_id: None,
                 primary_source: None,
@@ -3528,7 +3745,7 @@ mod tests {
 
         let chunk = next_metadata_search_chunk(
             &candidates,
-            &HashMap::new(),
+            &MetadataSearchResults::new(),
             2,
             movie_candidate_batch_search_keys,
         )
@@ -3629,7 +3846,7 @@ mod tests {
 
         let chunk = next_metadata_search_chunk(
             &[alpha_one, alpha_two],
-            &HashMap::new(),
+            &MetadataSearchResults::new(),
             50,
             movie_candidate_batch_search_keys,
         )
@@ -3644,7 +3861,7 @@ mod tests {
     fn split_ready_metadata_candidates_waits_for_all_movie_search_results() {
         let ready_candidate = build_prepared_movie_candidate(&["Alpha", "Beta"]);
         let pending_candidate = build_prepared_movie_candidate(&["Gamma"]);
-        let mut search_results = HashMap::new();
+        let mut search_results = MetadataSearchResults::new();
         search_results.insert(
             BatchMetadataSearchKey::new(METADATA_TYPE_MOVIE, "Alpha", None, None)
                 .expect("alpha key"),
@@ -3688,10 +3905,11 @@ mod tests {
             pending_candidate.identity_hint.as_ref(),
         )
         .expect("exact id key");
-        let mut search_results = HashMap::new();
+        let mut search_results = MetadataSearchResults::new();
         search_results.insert(
             exact_key,
             Arc::new(vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "12345".into(),
                 smg_id: None,
                 primary_source: None,
@@ -3727,11 +3945,12 @@ mod tests {
     fn split_ready_metadata_candidates_accepts_first_non_empty_movie_result() {
         let ready_candidate = build_prepared_movie_candidate(&["Alpha", "Beta"]);
         let pending_candidate = build_prepared_movie_candidate(&["Gamma"]);
-        let mut search_results = HashMap::new();
+        let mut search_results = MetadataSearchResults::new();
         search_results.insert(
             BatchMetadataSearchKey::new(METADATA_TYPE_MOVIE, "Alpha", None, None)
                 .expect("alpha key"),
             Arc::new(vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "12345".into(),
                 smg_id: None,
                 primary_source: None,
@@ -3840,6 +4059,7 @@ mod tests {
             METADATA_TYPE_MOVIE,
             "Glass Harbor",
             vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "movie-1".into(),
                 smg_id: None,
                 primary_source: None,
@@ -3887,6 +4107,7 @@ mod tests {
             METADATA_TYPE_MOVIE,
             "MY LIGHTHOUSE",
             vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "movie-2".into(),
                 smg_id: None,
                 primary_source: None,
@@ -3956,6 +4177,7 @@ mod tests {
             METADATA_TYPE_SERIES,
             "Silver Horizon",
             vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "series-1".into(),
                 smg_id: None,
                 primary_source: None,
@@ -4070,6 +4292,7 @@ mod tests {
     {
         let gateway = CountingMetadataGateway::default();
         let wrong_year_match = vec![MetadataSearchItem {
+            is_adult: false,
             tvdb_id: "wrong-series".into(),
             smg_id: None,
             primary_source: None,
@@ -4440,6 +4663,7 @@ mod tests {
 
     fn safe_metadata_search_item(name: &str, year: i32, tvdb_id: &str) -> MetadataSearchItem {
         MetadataSearchItem {
+            is_adult: false,
             tvdb_id: tvdb_id.into(),
             smg_id: None,
             primary_source: None,
@@ -4571,6 +4795,8 @@ mod tests {
     #[derive(Clone, Default)]
     struct IdLookupGateway {
         searches: Arc<Mutex<Vec<MetadataSearchQuery>>>,
+        /// The adult choice of every search, in order.
+        adult_choices: Arc<Mutex<Vec<AdultTitles>>>,
         resolved_refs: Arc<Mutex<Vec<(String, Vec<TitleExternalRef>)>>>,
     }
 
@@ -4599,7 +4825,9 @@ mod tests {
             _kind: &str,
             _language: &str,
             _create_missing: bool,
+            adult_titles: AdultTitles,
         ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
+            self.adult_choices.lock().unwrap().push(adult_titles);
             self.searches.lock().unwrap().extend_from_slice(queries);
             Ok(queries
                 .iter()
@@ -4655,7 +4883,7 @@ mod tests {
                         } else {
                             Vec::new()
                         },
-                        reason: String::new(),
+                        reason: crate::TitleResolutionReason::Unknown,
                     }
                 })
                 .collect())
@@ -4780,6 +5008,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_scan_search_includes_adult_titles_of_both_kinds() {
+        let gateway = IdLookupGateway::default();
+        let key = |kind| {
+            BatchMetadataSearchKey::new(kind, "Quiet Meridian", Some(2019), None)
+                .expect("search key")
+        };
+
+        execute_batch_metadata_searches(
+            Arc::new(gateway.clone()),
+            vec![key(METADATA_TYPE_MOVIE), key(METADATA_TYPE_SERIES)],
+            "eng",
+            None,
+        )
+        .await
+        .expect("batch search");
+
+        assert_eq!(
+            *gateway.adult_choices.lock().unwrap(),
+            [AdultTitles::Include, AdultTitles::Include]
+        );
+    }
+
+    #[tokio::test]
     async fn searchable_id_tags_ask_the_resolver_for_nothing() {
         let gateway = IdLookupGateway::default();
         let candidate = series_folder_candidate("Copper Vale [anidb-4321] [trakt-77]", None).await;
@@ -4794,6 +5045,205 @@ mod tests {
 
         assert!(gateway.resolved_refs.lock().unwrap().is_empty());
         assert_eq!(gateway.searches.lock().unwrap()[0].other_ids.len(), 1);
+    }
+
+    /// Answers no search, and gives each AniDB id its own reason. An id it has
+    /// no reason for is `not_found`; with `resolver_down` it answers nothing.
+    #[derive(Clone, Default)]
+    struct UnfilledAnimeGateway {
+        resolver_down: bool,
+        resolved_refs: Arc<Mutex<Vec<Vec<TitleExternalRef>>>>,
+    }
+
+    #[async_trait]
+    impl MetadataGateway for UnfilledAnimeGateway {
+        async fn search_tvdb(
+            &self,
+            _query: &str,
+            _type_hint: &str,
+            _year: Option<i32>,
+        ) -> AppResult<Vec<MetadataSearchItem>> {
+            panic!("unused in test")
+        }
+
+        async fn search_tvdb_batch(
+            &self,
+            _queries: &[MetadataSearchQuery],
+            _language: &str,
+        ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
+            panic!("unused in test")
+        }
+
+        async fn search_titles_batch(
+            &self,
+            queries: &[MetadataSearchQuery],
+            _kind: &str,
+            _language: &str,
+            _create_missing: bool,
+            _adult_titles: AdultTitles,
+        ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
+            Ok(queries
+                .iter()
+                .map(|query| (query.clone(), Vec::new()))
+                .collect())
+        }
+
+        async fn resolve_titles(
+            &self,
+            refs: &[TitleExternalRef],
+            kind: &str,
+            create_missing: bool,
+        ) -> AppResult<Vec<TitleResolution>> {
+            assert!(create_missing);
+            assert_eq!(kind, METADATA_TYPE_SERIES);
+            self.resolved_refs.lock().unwrap().push(refs.to_vec());
+            if self.resolver_down {
+                return Err(AppError::Repository("gateway down".to_string()));
+            }
+            Ok(refs
+                .iter()
+                .enumerate()
+                .map(|(ref_index, reference)| TitleResolution {
+                    ref_index,
+                    resolved: false,
+                    smg_id: None,
+                    kind: kind.to_string(),
+                    primary_source: String::new(),
+                    redirected_from: None,
+                    created: false,
+                    external_ids: Vec::new(),
+                    reason: match reference.external_ids[0].value.as_str() {
+                        "101" => TitleResolutionReason::AnimePending,
+                        "102" => TitleResolutionReason::AniDbUnknown,
+                        _ => TitleResolutionReason::NotFound,
+                    },
+                })
+                .collect())
+        }
+
+        async fn search_tvdb_rich(
+            &self,
+            _query: &str,
+            _type_hint: &str,
+            _limit: i32,
+            _language: &str,
+            _year: Option<i32>,
+        ) -> AppResult<Vec<RichMetadataSearchItem>> {
+            panic!("unused in test")
+        }
+
+        async fn search_tvdb_multi(
+            &self,
+            _query: &str,
+            _limit: i32,
+            _language: &str,
+        ) -> AppResult<MultiMetadataSearchResult> {
+            panic!("unused in test")
+        }
+
+        async fn get_movie(&self, _tvdb_id: i64, _language: &str) -> AppResult<MovieMetadata> {
+            panic!("unused in test")
+        }
+
+        async fn get_metadata_bulk(
+            &self,
+            _movie_tvdb_ids: &[i64],
+            _series_tvdb_ids: &[i64],
+            _language: &str,
+        ) -> AppResult<BulkMetadataResult> {
+            panic!("unused in test")
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unanswered_anime_id_carries_the_gateways_reason() {
+        let gateway = UnfilledAnimeGateway::default();
+        // A bare id folder has no text of its own and is still looked up.
+        let pending = series_folder_candidate("{anidb-101}", None).await;
+        let unknown = series_folder_candidate("Hollow Pier {anidb-102}", None).await;
+        let other = series_folder_candidate("Copper Vale {mal-103}", None).await;
+        let tmdb = series_folder_candidate("Lantern Reach {tmdb-104} {anidb-104}", None).await;
+        assert!(pending.metadata_lookup_attempted);
+
+        let results = execute_batch_metadata_searches(
+            Arc::new(gateway.clone()),
+            [&pending, &unknown, &other, &tmdb]
+                .map(series_candidate_key)
+                .to_vec(),
+            "eng",
+            None,
+        )
+        .await
+        .expect("batch search");
+
+        assert_eq!(
+            [&pending, &unknown, &other, &tmdb]
+                .map(|candidate| series_id_lookup_reason(candidate, &results)),
+            [
+                Some(AnimeIdLookupReason::Pending),
+                Some(AnimeIdLookupReason::AnidbIdUnknown),
+                None,
+                None,
+            ]
+        );
+        // One request for all of them; an id beside a TMDB id is not asked for.
+        let refs = gateway.resolved_refs.lock().unwrap().clone();
+        assert_eq!(refs.len(), 1);
+        assert_eq!(refs[0].len(), 3);
+    }
+
+    #[tokio::test]
+    async fn a_failed_reason_lookup_holds_the_folder_and_keeps_the_batch() {
+        let gateway = UnfilledAnimeGateway {
+            resolver_down: true,
+            ..Default::default()
+        };
+        let anime = series_folder_candidate("{anidb-101}", None).await;
+        let ordinary = series_folder_candidate("Harbor Lantern {tvdb-900011}", None).await;
+
+        let results = execute_batch_metadata_searches(
+            Arc::new(gateway),
+            [&anime, &ordinary].map(series_candidate_key).to_vec(),
+            "eng",
+            None,
+        )
+        .await
+        .expect("the batch survives");
+
+        assert_eq!(
+            series_id_lookup_reason(&anime, &results),
+            Some(AnimeIdLookupReason::GatewayUnavailable)
+        );
+        assert_eq!(series_id_lookup_reason(&ordinary, &results), None);
+    }
+
+    #[tokio::test]
+    async fn a_sidecar_with_only_an_anidb_id_yields_to_a_tvdb_folder_tag() {
+        let anidb_only = "<tvshow><title>Copper Vale</title>\
+             <uniqueid type=\"anidb\" default=\"true\">4321</uniqueid></tvshow>";
+
+        let untagged = series_folder_candidate("Copper Vale", Some(anidb_only)).await;
+        let hint = untagged.identity_hint.as_ref().expect("identity hint");
+        assert_eq!(hint.source, MetadataIdentitySource::Nfo);
+        assert_eq!(
+            hint.other_ids,
+            vec![ExternalIdHint {
+                provider: ExternalIdProvider::AniDb,
+                value: "4321".to_string(),
+            }]
+        );
+
+        let tagged = series_folder_candidate("Copper Vale {tvdb-900031}", Some(anidb_only)).await;
+        let hint = tagged.identity_hint.as_ref().expect("identity hint");
+        assert_eq!(hint.tvdb_id.as_deref(), Some("900031"));
+        assert!(hint.other_ids.is_empty());
+
+        let both = "<tvshow><title>Copper Vale</title><tvdbid>900031</tvdbid>\
+             <anidbid>4321</anidbid></tvshow>";
+        let both = series_folder_candidate("Copper Vale", Some(both)).await;
+        let hint = both.identity_hint.as_ref().expect("identity hint");
+        assert_eq!(hint.tvdb_id.as_deref(), Some("900031"));
+        assert!(hint.other_ids.is_empty());
     }
 
     #[tokio::test]

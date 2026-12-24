@@ -172,6 +172,9 @@ pub struct GeneralSettings {
     pub discovery_country: DiscoveryCountry,
     pub srrdb_filename_recovery_enabled: bool,
     pub thediscdb_lookup_enabled: bool,
+    /// Whether adult content is allowed on this instance. Each user still
+    /// opts in for themselves.
+    pub adult_content_allowed: bool,
     pub keep_history_forever: bool,
     pub history_retention_days: i32,
     pub image_cache_max_size_mb: i32,
@@ -216,6 +219,7 @@ pub struct UpdateGeneralSettings {
     pub discovery_country: Option<DiscoveryCountry>,
     pub srrdb_filename_recovery_enabled: Option<bool>,
     pub thediscdb_lookup_enabled: Option<bool>,
+    pub adult_content_allowed: Option<bool>,
     pub keep_history_forever: Option<bool>,
     pub history_retention_days: Option<i32>,
     pub image_cache_max_size_mb: Option<i32>,
@@ -287,6 +291,8 @@ pub struct InstanceFeatures {
     pub personalized_discovery_enabled: bool,
     pub disabled_facets: Vec<MediaFacet>,
     pub hidden_subsystems: Vec<Subsystem>,
+    /// An administrator allows adult content, so a user may opt in to it.
+    pub adult_content_allowed: bool,
     /// The host turned transcoding off with `SCRYER_DISABLE_TRANSCODING`.
     pub transcoding_disabled_by_environment: bool,
 }
@@ -505,6 +511,7 @@ impl AppUseCase {
             personalized_discovery_enabled: self.personalized_discovery_enabled().await?,
             disabled_facets: self.disabled_facets().await?,
             hidden_subsystems: self.hidden_subsystems().await?,
+            adult_content_allowed: self.adult_content_allowed().await?,
             transcoding_disabled_by_environment: self.transcoding_disabled_by_environment(),
         })
     }
@@ -520,6 +527,7 @@ impl AppUseCase {
         let discovery_country = self.discovery_country().await?;
         let srrdb_filename_recovery_enabled = self.srrdb_filename_recovery_enabled().await?;
         let thediscdb_lookup_enabled = self.thediscdb_lookup_enabled().await?;
+        let adult_content_allowed = self.adult_content_allowed().await?;
         let keep_history_forever = self
             .read_setting_bool_value(HISTORY_KEEP_FOREVER_KEY, None)
             .await?
@@ -569,6 +577,7 @@ impl AppUseCase {
             discovery_country,
             srrdb_filename_recovery_enabled,
             thediscdb_lookup_enabled,
+            adult_content_allowed,
             keep_history_forever,
             history_retention_days,
             image_cache_max_size_mb,
@@ -741,6 +750,9 @@ impl AppUseCase {
         let thediscdb_lookup_enabled = input
             .thediscdb_lookup_enabled
             .unwrap_or(current.thediscdb_lookup_enabled);
+        let adult_content_allowed = input
+            .adult_content_allowed
+            .unwrap_or(current.adult_content_allowed);
         let keep_history_forever = input
             .keep_history_forever
             .unwrap_or(current.keep_history_forever);
@@ -881,6 +893,15 @@ impl AppUseCase {
             .await?;
             changed_keys.push(THEDISCDB_LOOKUP_ENABLED_KEY.to_string());
         }
+        if input.adult_content_allowed.is_some() {
+            self.upsert_system_setting_json(
+                ADULT_CONTENT_ALLOWED_KEY,
+                &adult_content_allowed,
+                Some(actor.id.clone()),
+            )
+            .await?;
+            changed_keys.push(ADULT_CONTENT_ALLOWED_KEY.to_string());
+        }
         if input.keep_history_forever.is_some() {
             self.upsert_system_setting_json(
                 HISTORY_KEEP_FOREVER_KEY,
@@ -945,6 +966,7 @@ impl AppUseCase {
             discovery_country,
             srrdb_filename_recovery_enabled,
             thediscdb_lookup_enabled,
+            adult_content_allowed,
             keep_history_forever,
             history_retention_days,
             image_cache_max_size_mb,

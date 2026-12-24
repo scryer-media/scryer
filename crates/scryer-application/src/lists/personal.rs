@@ -411,7 +411,7 @@ impl AppUseCase {
             created_at: now,
             updated_at: now,
         };
-        self.run_preview(&row, HashMap::new()).await
+        self.run_preview(actor, &row, HashMap::new()).await
     }
     pub async fn update_visible_list(
         &self,
@@ -568,18 +568,40 @@ impl AppUseCase {
         if !self.is_personal_list(actor, id).await? {
             return self.public_list_memberships(actor, id, limit, offset).await;
         }
-        let mut page = membership_page(
-            self.services
-                .lists
-                .memberships
-                .list_by_subscription(id)
-                .await?
-                .into_iter()
-                .filter(|row| row.left_at.is_none())
-                .collect(),
-            limit,
-            offset,
-        );
+        let rows = self
+            .services
+            .lists
+            .memberships
+            .list_by_subscription(id)
+            .await?
+            .into_iter()
+            .filter(|row| row.left_at.is_none())
+            .collect::<Vec<_>>();
+        let adult_titles = self.adult_titles_for(actor).await?;
+        let unanswered = if adult_titles.included() {
+            Vec::new()
+        } else {
+            rows.iter()
+                .filter(|row| row.is_adult != Some(false))
+                .filter_map(|row| row.title_id.clone())
+                .collect::<Vec<_>>()
+        };
+        let in_visible_library = if unanswered.is_empty() {
+            std::collections::HashSet::new()
+        } else {
+            self.filter_title_ids_for_permission(
+                actor,
+                &unanswered,
+                scryer_domain::LibraryPermission::View,
+            )
+            .await?
+            .into_iter()
+            .collect::<std::collections::HashSet<_>>()
+        };
+        let rows = super::evaluate::rows_shown_with(adult_titles, rows, |title_id| {
+            in_visible_library.contains(title_id)
+        });
+        let mut page = membership_page(rows, limit, offset);
         let title_ids = page
             .items
             .iter()
@@ -667,6 +689,6 @@ impl AppUseCase {
             .into_iter()
             .map(|row| (row.item_key.clone(), row))
             .collect();
-        self.run_preview(&row, existing).await
+        self.run_preview(actor, &row, existing).await
     }
 }

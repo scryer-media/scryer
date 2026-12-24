@@ -1421,7 +1421,7 @@ export function useGlobalSearch({
           const animeResults = canViewCatalog
             ? filterCatalogedMetadataResults(rankedAnime, nextCatalogLookup)
             : rankedAnime;
-          // A TMDB-primary result has no TVDB id, so results are told apart
+          // A result TVDB does not have has no TVDB id, so results are told apart
           // by SMG id first; an empty key never joins the set, or every
           // TVDB-less series would be dropped as a duplicate of one anime.
           const animeIdentityKeys = new Set(

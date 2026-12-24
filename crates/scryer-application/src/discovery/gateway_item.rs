@@ -159,6 +159,7 @@ struct GatewayTitle {
     overview: String,
     poster_url: String,
     background_url: Option<String>,
+    is_adult: bool,
     canonical_tags: Vec<CanonicalMediaTag>,
     ratings: TitleRatingSummary,
     content_ratings: Vec<ContentRating>,
@@ -179,6 +180,7 @@ impl From<MovieMetadata> for GatewayTitle {
             overview: movie.overview,
             poster_url: movie.poster_url,
             background_url: movie.background_url,
+            is_adult: movie.is_adult,
             canonical_tags: movie.canonical_tags,
             ratings: movie.ratings,
             content_ratings: movie.content_ratings,
@@ -202,6 +204,7 @@ impl From<SeriesMetadata> for GatewayTitle {
             overview: series.overview,
             poster_url: series.poster_url,
             background_url: series.background_url,
+            is_adult: series.is_adult,
             canonical_tags: series.canonical_tags,
             ratings: series.ratings,
             content_ratings: series.content_ratings,
@@ -282,7 +285,7 @@ impl GatewayTitle {
             poster_url: non_empty_string(&self.poster_url),
             background_url: self.background_url.as_deref().and_then(non_empty_string),
             overview: non_empty_string(&self.overview),
-            is_adult: self.canonical_tags.iter().any(|tag| tag.is_adult),
+            is_adult: self.is_adult,
             canonical_tags: self.canonical_tags,
             content_ratings: self.content_ratings,
             rating: self.ratings.rating,
@@ -346,7 +349,11 @@ impl AppUseCase {
         let Some(mut item) = title.into_item(&ask, self.runtime.environment.now()) else {
             return Ok(None);
         };
-        if !visibility.allows_item(&item) {
+        if !visibility
+            .presentation
+            .item_facet(&item)
+            .is_some_and(|facet| visibility.allows_facet(&facet))
+        {
             return Ok(None);
         }
 
@@ -373,6 +380,10 @@ impl AppUseCase {
             .into_iter()
             .find_map(|owned| owned.readable_title_id);
         item.resolved = item.resolved_title_id.is_some();
+        // A title in the viewer's own library opens whatever they are shown.
+        if !item.owned_in_input && !visibility.presentation.adult_setting_shows(&item) {
+            return Ok(None);
+        }
         Ok(Some(item))
     }
 
@@ -406,6 +417,7 @@ impl AppUseCase {
                         tvdb_id: ids.tvdb_id,
                         tmdb_id: ids.tmdb_id,
                         imdb_id: ids.imdb_id,
+                        ..Default::default()
                     }],
                     &language,
                     false,

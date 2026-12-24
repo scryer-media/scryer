@@ -14,10 +14,30 @@ use scryer_domain::{LibraryPermission, User};
 const ANIME_FILM: &str = "tmdb:movie:20000";
 const ANIME_SERIES: &str = "tvdb:series:20001";
 
-/// Every user has the same preferences.
-pub(super) struct ViewerSettings {
-    pub(super) hidden_facets: Vec<UiSettingsFacet>,
-    pub(super) hide_watched: bool,
+/// Every user has the same preferences, but for who shows adult titles.
+pub(in crate::lib_tests) struct ViewerSettings {
+    pub(in crate::lib_tests) hidden_facets: Vec<UiSettingsFacet>,
+    pub(in crate::lib_tests) hide_watched: bool,
+    /// The ids of the users who opted in to adult titles. They are shown them
+    /// only while the instance allows adult content too.
+    pub(in crate::lib_tests) adult_shown_to: Vec<String>,
+}
+
+/// Turns the administrator's adult content switch on or off.
+pub(in crate::lib_tests) async fn allow_adult_content(app: &crate::AppUseCase, allowed: bool) {
+    app.services
+        .config
+        .settings
+        .upsert_setting_json(
+            SETTINGS_SCOPE_SYSTEM,
+            crate::ADULT_CONTENT_ALLOWED_KEY,
+            None,
+            allowed.to_string(),
+            "test",
+            None,
+        )
+        .await
+        .expect("store the setting");
 }
 
 fn unused<T>() -> AppResult<T> {
@@ -30,6 +50,8 @@ impl UserUiSettingsRepository for ViewerSettings {
         let mut settings = UiSettings::defaults_for_user(user_id.to_string());
         settings.hidden_facets = self.hidden_facets.clone();
         settings.discovery_hide_watched = self.hide_watched;
+        settings.discovery_show_adult =
+            crate::AdultOptIn::from_saved(self.adult_shown_to.iter().any(|id| id == user_id));
         Ok(Some(settings))
     }
     async fn upsert(&self, _: &str, _: UiSettingsUpdate) -> AppResult<UiSettings> {
@@ -96,6 +118,7 @@ async fn mixed_fixture(
         builder.with_user_ui_settings_store(Arc::new(ViewerSettings {
             hidden_facets: hidden,
             hide_watched: true,
+            adult_shown_to: Vec::new(),
         }))
     });
     {

@@ -2255,7 +2255,12 @@ async fn private_follow_lifecycle_waits_for_fetch_then_stale_sync_snapshot_is_sk
         ListSubscriptionRepository::create(harness.lists.as_ref(), snapshot.clone())
             .await
             .unwrap();
-        let resolver = FixtureResolver::default();
+        // The gateway answers for the title, which is not adult: the owner here
+        // is not shown adult titles, so an unknown one would stay out.
+        let resolver = FixtureResolver {
+            facts: std::sync::Mutex::new(Some(Default::default())),
+            ..Default::default()
+        };
         let charts = ScriptedCharts::default();
         let configs = crate::lists::provider_settings::ListProviderConfigs::default();
         let actions = crate::lists::AppListActions::new(&harness.app);

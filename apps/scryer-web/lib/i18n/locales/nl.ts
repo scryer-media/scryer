@@ -201,6 +201,16 @@ const nl: LocaleDictionary = {
     "Extra bestanden in de wachtrij zetten ondersteunt alleen titelbereiken en bereiken van één aflevering.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Extra bestanden voor een titel in de wachtrij zetten ondersteunt alleen filmtitels.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB kent dit AniDB-id niet.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB heeft geen bruikbare vermelding voor deze serie.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "De metadataservice voegt momenteel geen series toe op basis van AniDB- of MyAnimeList-id's.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Er is geen serie gevonden voor dit MyAnimeList-id.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "De metadata van deze anime worden nog verzameld. Probeer het later opnieuw.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Zoeken naar de beste release wordt niet ondersteund voor collectiebereiken.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -3847,6 +3857,8 @@ const nl: LocaleDictionary = {
   "error.fallback.failedToSave": "Opslaan mislukt",
   "error.fallback.failedToUpdateFacetVisibility":
     "Bijwerken van de getoonde mediatypen mislukt.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Bijwerken of titels voor volwassenen worden getoond, is mislukt.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Sponsorvoorkeur bijwerken mislukt.",
   "error.fallback.importFailed": "Import mislukt",
@@ -6420,6 +6432,9 @@ const nl: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Functies",
   "settings.hiddenSubsystemsHelp":
     "Schakel een functie uit die niemand hier gebruikt om die voor iedereen uit de menu's en de zoekfunctie te halen. Dit verandert alleen wat wordt getoond: alles wat al is ingesteld blijft werken en er wordt niets verwijderd.",
+  "settings.adultContentAllowedLabel": "Inhoud voor volwassenen toestaan",
+  "settings.adultContentAllowedHelp":
+    "Laat iedereen zelf kiezen of titels voor volwassenen te zien zijn in Ontdekken en zoekresultaten. Niemand krijgt ze te zien totdat dit ook in het eigen profiel is ingeschakeld. Dit heeft geen invloed op titels die je al hebt.",
   "settings.disabledFacetsLabel": "Mediatypen",
   "settings.disabledFacetsHelp":
     "Schakel een mediatype uit voor iedereen. Het verdwijnt uit navigatie, Ontdekken, zoeken en keuzelijsten, en de zoekopdrachten, scans en vernieuwingen ervan stoppen. Titels die je al hebt, blijven bereikbaar.",
@@ -7250,6 +7265,8 @@ const nl: LocaleDictionary = {
     "Er moet minstens één mediatype zichtbaar blijven.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Er moet minstens één mediatype ingeschakeld blijven.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Inhoud voor volwassenen is niet toegestaan voor deze instantie.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Dit mediatype is uitgeschakeld voor deze instantie.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -7690,6 +7707,18 @@ const nl: LocaleDictionary = {
     "Titel heeft al een andere map",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Het opzoeken van metadata kon het externe id van deze map niet bepalen; de volgende scan probeert het opnieuw",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "De metadata van deze anime worden nog verzameld; de volgende scan controleert deze map opnieuw",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "De metadataservice kon het id van deze map nu niet opzoeken; de volgende scan probeert het opnieuw",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB heeft geen bruikbare vermelding voor het AniDB-id van deze map",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB kent het AniDB-id van deze map niet",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Er is geen serie gevonden voor het MyAnimeList-id van deze map",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "De metadataservice voegt momenteel geen series toe op basis van AniDB- of MyAnimeList-id's",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Mapeigendom gewijzigd door gebruiker",
   "pendingImports.folderOwnershipChangedHelp":
@@ -10174,6 +10203,14 @@ const nl: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Een beheerder heeft dit mediatype voor iedereen uitgeschakeld.",
   "profile.facetVisibilitySaved": "Voorkeur voor mediatypen opgeslagen.",
+  "profile.discoveryShowAdult":
+    "Titels voor volwassenen tonen in Ontdekken en zoekresultaten",
+  "profile.discoveryShowAdultDescription":
+    "Titels voor volwassenen worden weggelaten uit Ontdekken, suggesties en het zoeken naar titels totdat je dit inschakelt. Dit heeft geen invloed op titels die je al hebt.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Een beheerder heeft inhoud voor volwassenen niet toegestaan voor deze instantie.",
+  "profile.discoveryShowAdultSaved":
+    "Voorkeur voor titels voor volwassenen opgeslagen.",
   "profile.appearanceDescription":
     "Personaliseer hoe Scryer eruitziet voor je account.",
   "profile.highlightColor": "Accentkleur",

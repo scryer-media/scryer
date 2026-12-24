@@ -199,6 +199,16 @@ const ko: LocaleDictionary = {
     "추가 파일 대기열 등록은 타이틀 및 단일 에피소드 범위만 지원합니다.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "추가 파일 타이틀 대기열 등록은 영화 타이틀만 지원합니다.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB에 이 AniDB ID가 없습니다.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB에 이 시리즈에 대한 사용 가능한 정보가 없습니다.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "메타데이터 서비스가 현재 AniDB 또는 MyAnimeList ID로 시리즈를 추가하지 않습니다.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "이 MyAnimeList ID에 해당하는 시리즈를 찾지 못했습니다.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "이 애니메이션의 메타데이터를 아직 수집하는 중입니다. 나중에 다시 시도하세요.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "컬렉션 범위에서는 최적 릴리스 검색을 지원하지 않습니다.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -3820,6 +3830,8 @@ const ko: LocaleDictionary = {
   "error.fallback.failedToSave": "저장하지 못했습니다",
   "error.fallback.failedToUpdateFacetVisibility":
     "표시할 미디어 유형을 업데이트하지 못했습니다.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "성인 타이틀 표시 여부를 업데이트하지 못했습니다.",
   "error.fallback.failedToUpdateSponsorPreference":
     "후원자 설정을 업데이트하지 못했습니다.",
   "error.fallback.importFailed": "가져오기 실패",
@@ -6376,6 +6388,9 @@ const ko: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "기능",
   "settings.hiddenSubsystemsHelp":
     "여기서 아무도 쓰지 않는 기능을 끄면 모든 사용자의 메뉴와 검색에서 사라집니다. 표시되는 내용만 바뀝니다. 이미 설정된 것은 계속 실행되고 아무것도 삭제되지 않습니다.",
+  "settings.adultContentAllowedLabel": "성인 콘텐츠 허용",
+  "settings.adultContentAllowedHelp":
+    "사용자마다 추천과 검색에서 성인 타이틀을 볼지 선택할 수 있게 합니다. 각자 자신의 프로필에서도 켜기 전에는 누구에게도 표시되지 않습니다. 이미 있는 타이틀에는 영향을 주지 않습니다.",
   "settings.disabledFacetsLabel": "미디어 유형",
   "settings.disabledFacetsHelp":
     "모든 사용자에게 미디어 유형을 끕니다. 탐색, 추천, 검색, 선택 목록에서 사라지고 해당 유형의 검색, 스캔, 새로 고침이 멈춥니다. 이미 있는 타이틀은 계속 열 수 있습니다.",
@@ -7161,6 +7176,8 @@ const ko: LocaleDictionary = {
     "미디어 유형을 하나 이상 표시해야 합니다.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "미디어 유형을 하나 이상 켜 두어야 합니다.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "이 인스턴스에서는 성인 콘텐츠가 허용되지 않습니다.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "이 인스턴스에서는 이 미디어 유형이 꺼져 있습니다.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -7627,6 +7644,18 @@ const ko: LocaleDictionary = {
     "타이틀이 이미 다른 폴더를 소유하고 있음",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "메타데이터 조회로 이 폴더의 외부 ID를 확인하지 못했습니다. 다음 스캔에서 다시 시도합니다",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "이 애니메이션의 메타데이터를 아직 수집하는 중입니다. 다음 스캔에서 이 폴더를 다시 확인합니다",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "메타데이터 서비스가 지금 이 폴더의 ID를 조회하지 못했습니다. 다음 스캔에서 다시 시도합니다",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB에 이 폴더의 AniDB ID에 대한 사용 가능한 정보가 없습니다",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB에 이 폴더의 AniDB ID가 없습니다",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "이 폴더의 MyAnimeList ID에 해당하는 시리즈를 찾지 못했습니다",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "메타데이터 서비스가 현재 AniDB 또는 MyAnimeList ID로 시리즈를 추가하지 않습니다",
   "tvdb.searchResults": "TVDB 검색 결과",
   "tvdb.searchPrompt": "위에 제목을 입력하여 TVDB를 검색하세요.",
   "tvdb.searchByTvdb": "TVDB 검색",
@@ -9938,6 +9967,12 @@ const ko: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "관리자가 모든 사용자에게 이 미디어 유형을 껐습니다.",
   "profile.facetVisibilitySaved": "미디어 유형 기본 설정을 저장했습니다.",
+  "profile.discoveryShowAdult": "추천과 검색에 성인 타이틀 표시",
+  "profile.discoveryShowAdultDescription":
+    "이 설정을 켤 때까지 성인 타이틀은 추천과 타이틀 검색에 표시되지 않습니다. 이미 있는 타이틀에는 영향을 주지 않습니다.",
+  "profile.discoveryShowAdultNotAllowed":
+    "관리자가 이 인스턴스에서 성인 콘텐츠를 허용하지 않았습니다.",
+  "profile.discoveryShowAdultSaved": "성인 타이틀 기본 설정을 저장했습니다.",
   "profile.appearanceDescription":
     "계정에 표시되는 Scryer의 모양을 원하는 대로 설정하세요.",
   "profile.highlightColor": "강조 색상",

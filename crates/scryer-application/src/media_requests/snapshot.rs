@@ -239,7 +239,7 @@ impl MediaRequestMetadataSnapshot {
             release_date: movie.tmdb_release_date.clone().and_then(non_empty),
             first_aired: None,
             awards: movie.awards.clone(),
-            is_adult: movie.canonical_tags.iter().any(|tag| tag.is_adult),
+            is_adult: movie.is_adult,
             series_shape: None,
             release_dates: Some(SnapshotReleaseDates::from_movie(movie)),
         }
@@ -274,7 +274,7 @@ impl MediaRequestMetadataSnapshot {
             release_date: None,
             first_aired: non_empty(series.first_aired.clone()),
             awards: series.awards.clone(),
-            is_adult: series.canonical_tags.iter().any(|tag| tag.is_adult),
+            is_adult: series.is_adult,
             series_shape: Some(SnapshotSeriesShape::from_episodes(episodes, captured_at)),
             release_dates: None,
         }

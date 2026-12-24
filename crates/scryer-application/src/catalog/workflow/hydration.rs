@@ -167,9 +167,20 @@ pub(crate) struct HydrationBatchOutcome {
 pub(crate) struct HydrationFailure {
     pub(crate) message: String,
     pub(crate) repository_kind: Option<crate::RepositoryErrorKind>,
+    /// Set when SMG said why an anime-only series has no metadata.
+    pub(crate) anime_series: Option<AnimeSeriesReason>,
 }
 impl HydrationFailure {
+    /// The reason to come back later, when SMG has the series but not its
+    /// metadata yet. Such a title is waiting, not broken.
+    pub(crate) fn waiting(&self) -> Option<AnimeSeriesReason> {
+        self.anime_series.filter(|reason| reason.is_waiting())
+    }
+
     pub(crate) fn into_app_error(self) -> AppError {
+        if let Some(reason) = self.anime_series {
+            return reason.refusal_with(self.message);
+        }
         match self.repository_kind {
             Some(kind) => AppError::repository_failure(kind, self.message),
             None => AppError::Repository(self.message),
@@ -181,6 +192,7 @@ impl From<String> for HydrationFailure {
         Self {
             message,
             repository_kind: None,
+            anime_series: None,
         }
     }
 }
@@ -188,6 +200,7 @@ impl From<AppError> for HydrationFailure {
     fn from(error: AppError) -> Self {
         Self {
             repository_kind: error.repository_kind(),
+            anime_series: AnimeSeriesReason::of(&error),
             message: error.to_string(),
         }
     }
@@ -243,6 +256,9 @@ pub(crate) fn library_layout_write_lock() -> &'static tokio::sync::Mutex<()> {
 
 pub(crate) fn is_non_retryable_hydration_failure(failure: &HydrationFailure) -> bool {
     failure.repository_kind == Some(crate::RepositoryErrorKind::TitleExternalIdConflict)
+        || failure
+            .anime_series
+            .is_some_and(|reason| !reason.is_waiting())
 }
 
 /// Derive a numbering bridge from the episode orders TVDB publishes.
@@ -1035,8 +1051,29 @@ pub(crate) fn series_hydration_ref(target: &HydrationTarget) -> Option<SeriesTit
 
 const SERIES_METADATA_MISSING_TITLE: &str = "series metadata response missing title";
 
+/// Whether a hydration may find that SMG has no metadata for the title yet.
+/// Its Started row is written once the metadata is there, so a title that waits
+/// is not shown as one being refreshed.
+fn hydration_may_wait(target: &HydrationTarget) -> bool {
+    match crate::facet_definition(&target.title.facet).metadata_entity {
+        crate::MetadataEntity::Movie => false,
+        crate::MetadataEntity::Series => {
+            series_hydration_ref(target).is_some_and(|reference| reference.may_await_gateway())
+        }
+    }
+}
+
 /// The failure reported for a series SMG's title surface does not have.
-pub(crate) fn series_missing_from_gateway(reference: &SeriesTitleRef) -> AppError {
+/// `reason` is SMG's own answer for the ref, when it gave one.
+pub(crate) fn series_missing_from_gateway(
+    reference: &SeriesTitleRef,
+    reason: Option<crate::TitleResolutionReason>,
+) -> AppError {
+    if let Some(reason) =
+        reason.and_then(|reason| AnimeSeriesReason::from_resolution(reference, reason))
+    {
+        return reason.refusal();
+    }
     match reference.smg_id {
         Some(smg_id) => AppError::not_found_reason(
             crate::error_reasons::catalog::SMG_NO_SERIES_NOT_FOUND,
@@ -1052,9 +1089,10 @@ pub(crate) fn series_missing_from_gateway(reference: &SeriesTitleRef) -> AppErro
 }
 
 /// Fetch one series by its identity through SMG's title surface: by SMG title
-/// id, or by resolving the ref's provider ids (TVDB, TMDB, IMDb) to one when it
-/// has none. There is no legacy TVDB-keyed path for series; SMG is always the
-/// latest release, so a series the title surface cannot reach is a failure.
+/// id, or by resolving the ref's provider ids (TVDB, TMDB, IMDb, or the anime
+/// catalogues') to one when it has none. There is no legacy TVDB-keyed path for
+/// series; SMG is always the latest release, so a series the title surface
+/// cannot reach is a failure.
 ///
 /// Returns the series and the SMG redirects its fetch followed.
 pub(crate) async fn fetch_series_by_ref(
@@ -1076,7 +1114,9 @@ pub(crate) async fn fetch_series_by_ref(
         .by_ref_index
         .remove(&0)
         .map(|series| (series, result.redirects))
-        .ok_or_else(|| series_missing_from_gateway(series_ref))
+        .ok_or_else(|| {
+            series_missing_from_gateway(series_ref, result.unresolved_reasons.get(&0).copied())
+        })
 }
 
 impl AppUseCase {
@@ -1121,6 +1161,7 @@ impl AppUseCase {
                 self.emit_title_activity_events(
                     chunk
                         .iter()
+                        .filter(|target| !hydration_may_wait(target))
                         .map(|target| {
                             crate::events::activity_api::metadata_hydration_updated_domain_event(
                                 &target.title,
@@ -1290,6 +1331,17 @@ impl AppUseCase {
                         let title_source = target.source;
                         let (series, redirects) = match fetched {
                             Ok(fetched) => fetched,
+                            Err(failure) if failure.waiting().is_some() => {
+                                debug!(
+                                    hydration_source = title_source.as_str(),
+                                    facet = title_facet.as_str(),
+                                    title_id = %title_id,
+                                    reason = %failure,
+                                    "title hydration is waiting for the metadata gateway"
+                                );
+                                outcome.failed_titles.insert(title_id, failure);
+                                continue;
+                            }
                             Err(reason) => {
                                 warn!(
                                     hydration_source = title_source.as_str(),
@@ -1303,6 +1355,9 @@ impl AppUseCase {
                                 continue;
                             }
                         };
+                        if hydration_may_wait(&target) {
+                            self.emit_hydration_started(&target.title).await;
+                        }
                         let mut result = super::series_to_hydration_result(series, &language);
                         result.movie_metadata = movie_metadata.clone();
                         let refreshed = match self
@@ -1360,7 +1415,10 @@ impl AppUseCase {
         target: HydrationTarget,
         language: &str,
     ) -> AppResult<Title> {
-        self.emit_hydration_started(&target.title).await;
+        let may_wait = hydration_may_wait(&target);
+        if !may_wait {
+            self.emit_hydration_started(&target.title).await;
+        }
         match crate::facet_definition(&target.title.facet).metadata_entity {
             crate::MetadataEntity::Movie => {
                 let movie_ref = target
@@ -1398,6 +1456,9 @@ impl AppUseCase {
                 let (series, redirects) = self
                     .fetch_series_for_single_hydration(&series_ref, language)
                     .await?;
+                if may_wait {
+                    self.emit_hydration_started(&target.title).await;
+                }
                 let result = super::series_to_hydration_result(series, language);
                 let refreshed = self
                     .persist_series_hydration(target, result, &redirects)
@@ -1443,7 +1504,7 @@ impl AppUseCase {
         series_targets: &[(HydrationTarget, SeriesTitleRef)],
         language: &str,
         cancel_token: Option<&tokio_util::sync::CancellationToken>,
-    ) -> Option<Vec<Result<(SeriesMetadata, Vec<(i64, i64)>), String>>> {
+    ) -> Option<Vec<Result<(SeriesMetadata, Vec<(i64, i64)>), HydrationFailure>>> {
         const MISSING: &str = "bulk metadata response missing title";
         let gateway = &self.services.library.metadata_gateway;
         let refs = series_targets
@@ -1458,16 +1519,25 @@ impl AppUseCase {
         .await?
         {
             Ok(mut result) => Some(
-                (0..refs.len())
-                    .map(|index| match result.by_ref_index.remove(&index) {
-                        Some(series) => Ok((series, result.redirects.clone())),
-                        None => Err(MISSING.to_string()),
+                refs.iter()
+                    .enumerate()
+                    .map(|(index, series_ref)| {
+                        if let Some(series) = result.by_ref_index.remove(&index) {
+                            return Ok((series, result.redirects.clone()));
+                        }
+                        let reason = result.unresolved_reasons.get(&index).and_then(|reason| {
+                            AnimeSeriesReason::from_resolution(series_ref, *reason)
+                        });
+                        Err(match reason {
+                            Some(reason) => HydrationFailure::from(reason.refusal()),
+                            None => HydrationFailure::from(MISSING.to_string()),
+                        })
                     })
                     .collect(),
             ),
             Err(error) => {
-                let reason = error.to_string();
-                Some(refs.iter().map(|_| Err(reason.clone())).collect())
+                let failure = HydrationFailure::from(error);
+                Some(refs.iter().map(|_| Err(failure.clone())).collect())
             }
         }
     }

@@ -136,6 +136,7 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
         discovery_country: settings.discovery_country.as_str().to_string(),
         srrdb_filename_recovery_enabled: settings.srrdb_filename_recovery_enabled,
         thediscdb_lookup_enabled: settings.thediscdb_lookup_enabled,
+        adult_content_allowed: settings.adult_content_allowed,
         keep_history_forever: settings.keep_history_forever,
         history_retention_days: settings.history_retention_days,
         image_cache_max_size_mb: settings.image_cache_max_size_mb,
@@ -891,7 +892,7 @@ impl SettingsMutations {
         &self,
         ctx: &Context<'_>,
         #[graphql(
-            desc = "Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, discovery_hide_watched, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value."
+            desc = "Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, discovery_hide_watched, discovery_show_adult, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value."
         )]
         input: SetMyUiSettingsInput,
     ) -> GqlResult<UiSettingsPayload> {
@@ -1333,6 +1334,7 @@ impl SettingsMutations {
                     personalized_discovery_enabled: input.personalized_discovery_enabled,
                     srrdb_filename_recovery_enabled: input.srrdb_filename_recovery_enabled,
                     thediscdb_lookup_enabled: input.thediscdb_lookup_enabled,
+                    adult_content_allowed: input.adult_content_allowed,
                     keep_history_forever: input.keep_history_forever,
                     history_retention_days: input.history_retention_days,
                     image_cache_max_size_mb: input.image_cache_max_size_mb,

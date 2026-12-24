@@ -242,6 +242,7 @@ impl MetadataGateway for NestedDiscoveryGateway {
                 });
                 let items = result.map_or_default(|(id, name)| {
                     vec![MetadataSearchItem {
+                        is_adult: false,
                         tvdb_id: id.to_string(),
                         name: (*name).into(),
                         year: Some(2024),
@@ -262,6 +263,7 @@ impl MetadataGateway for NestedDiscoveryGateway {
         _kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         self.search_tvdb_batch(queries, language).await
     }
@@ -578,6 +580,7 @@ impl MetadataGateway for HydratingMovieSearchGateway {
         kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<std::collections::HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
     }
@@ -671,6 +674,7 @@ impl MetadataGateway for CountingRecommendationMetadataGateway {
         kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<std::collections::HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
     }
@@ -1164,6 +1168,7 @@ impl MetadataGateway for RecordingExactIdMetadataGateway {
                 (
                     query,
                     vec![MetadataSearchItem {
+                        is_adult: false,
                         name: format!("Deliberately Different Identity Title {tvdb_id}"),
                         tvdb_id,
                         smg_id: self.rich_external_ids.then_some(5_555),
@@ -1184,6 +1189,7 @@ impl MetadataGateway for RecordingExactIdMetadataGateway {
         kind: &str,
         language: &str,
         create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         if kind != "movie" {
             // Series always search through the title surface; this fixture
@@ -1210,6 +1216,7 @@ impl MetadataGateway for RecordingExactIdMetadataGateway {
                 (
                     query,
                     vec![MetadataSearchItem {
+                        is_adult: false,
                         name: "TMDB Primary Match".to_string(),
                         tvdb_id: if self.rich_external_ids {
                             "444444".to_string()
@@ -1320,6 +1327,7 @@ impl MetadataGateway for BlockingBulkHydrationMetadataGateway {
         kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<std::collections::HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
     }
@@ -5180,6 +5188,7 @@ async fn movie_full_scan_records_duplicate_same_title_sibling_folder_as_ownershi
         build_test_library_files(&[first_path.as_path(), second_path.as_path()]),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "112233".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -5494,6 +5503,7 @@ async fn movie_full_scan_repoints_stale_folder_ownership_to_the_scanned_folder()
         build_test_library_files(&[movie_path.as_path()]),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "445566".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -5559,6 +5569,7 @@ async fn movie_full_scan_keeps_ownership_when_the_owned_root_is_unmounted() {
         build_test_library_files(&[movie_path.as_path()]),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "556677".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -5791,6 +5802,7 @@ async fn movie_full_scan_title_create_failure_from_search_persists_unmatched_ite
         unmatched_items.clone(),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "123456".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -5862,6 +5874,7 @@ async fn movie_full_scan_creates_no_title_for_a_folder_it_cannot_claim() {
         unmatched_items.clone(),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "123456".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -5909,6 +5922,7 @@ impl MetadataGateway for FixedSeriesSearchMetadataGateway {
         _kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         self.0.search_tvdb_batch(queries, language).await
     }
@@ -5993,6 +6007,7 @@ async fn series_full_scan_creates_no_title_for_a_folder_it_cannot_claim() {
             Arc::new(FixedSeriesSearchMetadataGateway(
                 FixedBatchSearchMetadataGateway {
                     results: vec![MetadataSearchItem {
+                        is_adult: false,
                         tvdb_id: "123456".to_string(),
                         smg_id: None,
                         primary_source: None,
@@ -7037,6 +7052,7 @@ async fn movie_full_scan_completes_title_match_while_inventory_walk_is_blocked()
         Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "445566".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -7420,6 +7436,7 @@ async fn movie_full_scan_by_id_uses_selected_library_scope() {
         unmatched_items,
         Arc::new(HydratingMovieSearchGateway {
             search_item: MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "778899".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -7544,6 +7561,7 @@ async fn movie_full_scan_ignores_empty_folder_until_media_arrives() {
         Vec::new(),
         Arc::new(FixedBatchSearchMetadataGateway {
             results: vec![MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "667788".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -9308,6 +9326,7 @@ async fn bulk_ignore_gives_each_id_the_outcome_a_serial_ignore_gives() {
             unmatched_items.clone(),
             Arc::new(HydratingMovieSearchGateway {
                 search_item: MetadataSearchItem {
+                    is_adult: false,
                     tvdb_id: "123456".to_string(),
                     smg_id: None,
                     primary_source: None,
@@ -9427,6 +9446,7 @@ async fn bulk_ignore_refuses_more_distinct_ids_than_the_maximum_and_counts_repea
         unmatched_items.clone(),
         Arc::new(HydratingMovieSearchGateway {
             search_item: MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "123456".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -9551,6 +9571,7 @@ async fn ignore_pending_import_moves_item_out_of_pending_counts() {
         unmatched_items.clone(),
         Arc::new(HydratingMovieSearchGateway {
             search_item: MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "123456".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -10781,6 +10802,8 @@ struct PendingImportSearchMetadataGateway {
     results: Vec<RichMetadataSearchItem>,
     /// The search type of every title search, in order.
     searched_kinds: std::sync::Mutex<Vec<String>>,
+    /// The adult choice of every title search, in order.
+    adult_choices: std::sync::Mutex<Vec<AdultTitles>>,
     /// Series served to hydration through the title surface, keyed by TVDB id.
     series: HashMap<i64, SeriesMetadata>,
 }
@@ -10835,7 +10858,12 @@ impl MetadataGateway for PendingImportSearchMetadataGateway {
         _limit: i32,
         _language: &str,
         _year: Option<i32>,
+        adult_titles: AdultTitles,
     ) -> AppResult<Vec<RichMetadataSearchItem>> {
+        self.adult_choices
+            .lock()
+            .expect("adult choices lock")
+            .push(adult_titles);
         self.searched_kinds
             .lock()
             .expect("searched kinds lock")
@@ -10893,6 +10921,7 @@ impl MetadataGateway for PendingImportSearchMetadataGateway {
 
 fn pending_import_search_result(tvdb_id: &str, name: &str) -> RichMetadataSearchItem {
     RichMetadataSearchItem {
+        is_adult: false,
         tvdb_id: tvdb_id.to_string(),
         smg_id: None,
         primary_source: None,
@@ -11014,11 +11043,135 @@ async fn pending_import_title_search_annotates_same_library_titles_only() {
     );
 }
 
+/// Matching a folder by hand is a user's search, so it follows what that user
+/// is shown and not the scan, which asks for every title. The candidates the
+/// scan stored are read the same way.
+#[tokio::test]
+async fn pending_imports_offer_adult_titles_only_to_a_user_shown_them() {
+    use super::discovery_sync::hidden_facets::{ViewerSettings, allow_adult_content};
+
+    let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
+    let gateway = Arc::new(PendingImportSearchMetadataGateway {
+        results: vec![
+            pending_import_search_result("820001", "Quiet Meridian"),
+            RichMetadataSearchItem {
+                is_adult: true,
+                ..pending_import_search_result("820002", "Synthetic Adult Title")
+            },
+        ],
+        ..Default::default()
+    });
+    let (app, user, _titles) = bootstrap_with_scan_unmatched_and_metadata_tracking_and_titles(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MutableLibraryScanner::default()),
+        unmatched_items.clone(),
+        gateway.clone(),
+    );
+    let app = app.with_test_overrides(|builder| {
+        builder.with_user_ui_settings_store(Arc::new(ViewerSettings {
+            hidden_facets: Vec::new(),
+            hide_watched: false,
+            adult_shown_to: vec!["fixture-adult-viewer".to_string()],
+        }))
+    });
+    let mut item = build_test_unmatched_item(
+        "movie-adult-choice-1",
+        MediaFacet::Movie,
+        "/movies",
+        "/movies/Quiet.Meridian.2020.mkv",
+        "Quiet Meridian",
+        "Quiet Meridian",
+        Some(2020),
+    );
+    item.search_attempts = vec![crate::LibraryScanUnmatchedSearchAttempt {
+        query: "Quiet Meridian".to_string(),
+        result_count: 3,
+        top_results: vec![
+            "Synthetic Adult Title".to_string(),
+            "Quiet Meridian".to_string(),
+        ],
+        adult_results: crate::AdultSearchResults {
+            count: 1,
+            top_results: vec![0],
+        },
+    }];
+    unmatched_items
+        .upsert_library_scan_unmatched_item(&item)
+        .await
+        .expect("seed pending import");
+    let mut viewer = user.clone();
+    viewer.id = "fixture-adult-viewer".to_string();
+
+    for (allowed, actor, shown) in [
+        (true, &user, false),
+        (true, &viewer, true),
+        (false, &viewer, false),
+    ] {
+        allow_adult_content(&app, allowed).await;
+        let found = app
+            .pending_import_title_search(
+                actor,
+                "movie-adult-choice-1",
+                "Quiet Meridian",
+                8,
+                "eng",
+                None,
+            )
+            .await
+            .expect("search pending import titles");
+        assert_eq!(found.len(), if shown { 2 } else { 1 });
+
+        let page = app
+            .pending_imports(
+                actor,
+                MediaFacet::Movie,
+                None,
+                PendingImportStatus::Pending,
+                50,
+                0,
+            )
+            .await
+            .expect("pending imports");
+        assert_eq!(page.total, 1, "the file itself is never hidden");
+        let attempt = &page.items[0].search_attempts[0];
+        assert_eq!(attempt.result_count, if shown { 3 } else { 2 });
+        assert_eq!(
+            attempt.summary.contains("Synthetic Adult Title")
+                || attempt
+                    .top_results
+                    .iter()
+                    .any(|name| name == "Synthetic Adult Title"),
+            shown
+        );
+    }
+
+    assert_eq!(
+        *gateway.adult_choices.lock().expect("adult choices lock"),
+        [
+            AdultTitles::LeaveOut,
+            AdultTitles::Include,
+            AdultTitles::LeaveOut
+        ]
+    );
+}
+
+/// An attempt stored before adult results were recorded still reads, as one
+/// that holds none.
+#[test]
+fn an_older_search_attempt_reads_as_holding_no_adult_result() {
+    let attempt: crate::LibraryScanUnmatchedSearchAttempt = scryer_codec::json::from_str(
+        r#"{"query":"Quiet Meridian","result_count":1,"top_results":["Quiet Meridian"]}"#,
+    )
+    .expect("an older row");
+    assert_eq!(attempt.adult_results, crate::AdultSearchResults::default());
+}
+
 /// One movie, one series SMG has classified as anime and one it has not, all
 /// answering the same query, searched for a folder in a library of `facet`.
 /// Returns the search types asked for and the names offered.
 async fn folder_match_search(facet: MediaFacet) -> (Vec<String>, Vec<String>) {
     let candidate = |tvdb_id: &str, name: &str, type_hint: &str| RichMetadataSearchItem {
+        is_adult: false,
         type_hint: Some(type_hint.to_string()),
         ..pending_import_search_result(tvdb_id, name)
     };
@@ -11854,6 +12007,7 @@ async fn pending_movie_attachment_preserves_boundary(nested: bool) {
         unmatched_items.clone(),
         Arc::new(HydratingMovieSearchGateway {
             search_item: MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "123456".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -12544,6 +12698,7 @@ async fn resolve_pending_movie_directory_retries_until_every_file_is_attached() 
         unmatched_items.clone(),
         Arc::new(HydratingMovieSearchGateway {
             search_item: MetadataSearchItem {
+                is_adult: false,
                 tvdb_id: "123456".to_string(),
                 smg_id: None,
                 primary_source: None,
@@ -14598,6 +14753,7 @@ fn pending_import_search_result_with_ids(
     external_ids: Vec<ExternalId>,
 ) -> RichMetadataSearchItem {
     RichMetadataSearchItem {
+        is_adult: false,
         tvdb_id: String::new(),
         external_ids,
         type_hint: Some(type_hint.to_string()),
@@ -16419,6 +16575,7 @@ impl LinkedLibraryFixture {
             build_test_library_files(&[file.as_path()]),
             Arc::new(FixedBatchSearchMetadataGateway {
                 results: vec![MetadataSearchItem {
+                    is_adult: false,
                     tvdb_id: "778899".to_string(),
                     smg_id: None,
                     primary_source: None,

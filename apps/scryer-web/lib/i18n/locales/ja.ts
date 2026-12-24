@@ -202,6 +202,16 @@ const ja: LocaleDictionary = {
     "追加ファイルのキュー登録は、タイトルと単一エピソードの範囲のみに対応しています。",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "タイトル単位の追加ファイルのキュー登録は、映画タイトルのみに対応しています。",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "この AniDB ID は AniDB に存在しません。",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "このシリーズの利用可能な情報が AniDB にありません。",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "メタデータサービスは現在、AniDB または MyAnimeList の ID からのシリーズ追加を行っていません。",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "この MyAnimeList ID に対応するシリーズが見つかりませんでした。",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "このアニメのメタデータはまだ収集中です。後でもう一度お試しください。",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "最適なリリースの検索は、コレクション範囲には対応していません。",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -3886,6 +3896,8 @@ const ja: LocaleDictionary = {
   "error.fallback.failedToSave": "保存できませんでした",
   "error.fallback.failedToUpdateFacetVisibility":
     "表示するメディアタイプを更新できませんでした。",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "成人向けタイトルの表示設定を更新できませんでした。",
   "error.fallback.failedToUpdateSponsorPreference":
     "スポンサー設定を更新できませんでした。",
   "error.fallback.importFailed": "インポートに失敗しました",
@@ -6509,6 +6521,9 @@ const ja: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "機能",
   "settings.hiddenSubsystemsHelp":
     "ここで誰も使わない機能をオフにすると、全員のメニューと検索から消えます。変わるのは表示だけです。設定済みのものは動き続け、何も削除されません。",
+  "settings.adultContentAllowedLabel": "成人向けコンテンツを許可",
+  "settings.adultContentAllowedHelp":
+    "各ユーザーが、ディスカバリーと検索に成人向けタイトルを表示するかどうかを選べるようにします。本人が自分のプロフィールでもオンにするまで、誰にも表示されません。すでにあるタイトルには影響しません。",
   "settings.disabledFacetsLabel": "メディアタイプ",
   "settings.disabledFacetsHelp":
     "メディアタイプを全員に対してオフにします。ナビゲーション、ディスカバリー、検索、選択肢から外れ、その検索、スキャン、更新は停止します。すでにあるタイトルには引き続きアクセスできます。",
@@ -7305,6 +7320,8 @@ const ja: LocaleDictionary = {
     "少なくとも 1 つのメディアタイプを表示したままにする必要があります。",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "少なくとも 1 つのメディアタイプをオンのままにする必要があります。",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "このインスタンスでは成人向けコンテンツが許可されていません。",
   "error.reason.SETTINGS_FACET_DISABLED":
     "このメディアタイプはこのインスタンスでオフになっています。",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -7786,6 +7803,18 @@ const ja: LocaleDictionary = {
     "タイトルはすでに別のフォルダーを所有しています",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "メタデータの検索でこのフォルダーの外部 ID を解決できませんでした。次回のスキャンで再試行します",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "このアニメのメタデータはまだ収集中です。次回のスキャンでこのフォルダーを再確認します",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "メタデータサービスは現在このフォルダーの ID を検索できませんでした。次回のスキャンで再試行します",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "このフォルダーの AniDB ID に対応する利用可能な情報が AniDB にありません",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "このフォルダーの AniDB ID は AniDB に存在しません",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "このフォルダーの MyAnimeList ID に対応するシリーズが見つかりませんでした",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "メタデータサービスは現在、AniDB または MyAnimeList の ID からのシリーズ追加を行っていません",
   "tvdb.searchResults": "TVDB検索結果",
   "tvdb.searchPrompt": "上にタイトルを入力してTVDBを検索してください。",
   "tvdb.searchByTvdb": "TVDB検索",
@@ -10184,6 +10213,12 @@ const ja: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "管理者がこのメディアタイプを全員に対してオフにしています。",
   "profile.facetVisibilitySaved": "メディアタイプの設定を保存しました。",
+  "profile.discoveryShowAdult": "ディスカバリーと検索に成人向けタイトルを表示",
+  "profile.discoveryShowAdultDescription":
+    "オンにするまで、成人向けタイトルはディスカバリー、おすすめ、タイトル検索に表示されません。すでにあるタイトルには影響しません。",
+  "profile.discoveryShowAdultNotAllowed":
+    "管理者がこのインスタンスで成人向けコンテンツを許可していません。",
+  "profile.discoveryShowAdultSaved": "成人向けタイトルの設定を保存しました。",
   "profile.appearanceDescription":
     "アカウントでの Scryer の見た目をカスタマイズします。",
   "profile.highlightColor": "強調色",

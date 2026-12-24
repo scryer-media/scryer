@@ -228,6 +228,11 @@ fn document(context: RequestInputContext) -> serde_json::Value {
     serde_json::to_value(build_request_input(context)).expect("input serializes")
 }
 
+/// What request rules read for a request whose title has `snapshot`.
+pub(super) fn document_with_snapshot(snapshot: MediaRequestMetadataSnapshot) -> serde_json::Value {
+    document(context_with(snapshot))
+}
+
 fn status_of(document: &serde_json::Value, fact: &str) -> String {
     document["observations"][fact]["status"]
         .as_str()

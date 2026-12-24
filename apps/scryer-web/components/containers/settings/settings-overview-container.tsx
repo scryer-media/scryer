@@ -51,6 +51,7 @@ const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
   pluginHttpCaBundlePem: "",
   pluginHttpTrustedCertificates: [],
   disabledFacets: [],
+  adultContentAllowed: false,
   hiddenSubsystems: [],
   metadataLanguage: "",
 };
@@ -364,6 +365,7 @@ export function SettingsOverviewContainer({
         // provider for the gated surfaces to react without a reload.
         if (
           update.disabledFacets !== undefined ||
+          update.adultContentAllowed !== undefined ||
           update.hiddenSubsystems !== undefined ||
           update.apiExplorerEnabled !== undefined ||
           update.experimentalFeaturesEnabled !== undefined ||

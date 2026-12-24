@@ -1055,8 +1055,7 @@ impl AppUseCase {
             )
             .await?;
         let mut section_query = section_query.clone();
-        section_query.filters.anime_films_as_movies =
-            visibility.presentation.anime_films_as_movies();
+        visibility.presentation.apply_to(&mut section_query.filters);
         let section_query = &section_query;
         let can_view_personalized =
             !visibility.readable_library_ids.is_empty() && personalized_discovery_enabled;

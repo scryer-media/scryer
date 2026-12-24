@@ -205,6 +205,16 @@ const es: LocaleDictionary = {
     "Poner en cola archivos adicionales solo admite ámbitos de título y de un solo episodio.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Poner en cola archivos adicionales por título solo admite títulos de película.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB no conoce este id de AniDB.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB no tiene un registro utilizable para esta serie.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "El servicio de metadatos no está añadiendo series a partir de ids de AniDB o MyAnimeList en este momento.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "No se encontró ninguna serie para este id de MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Los metadatos de este anime todavía se están recopilando. Inténtalo de nuevo más tarde.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "La búsqueda del mejor lanzamiento no es compatible con ámbitos de colección.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -3895,6 +3905,8 @@ const es: LocaleDictionary = {
   "error.fallback.failedToSave": "No se pudo guardar",
   "error.fallback.failedToUpdateFacetVisibility":
     "No se pudo actualizar qué tipos de medios se muestran.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "No se pudo actualizar si se muestran los títulos para adultos.",
   "error.fallback.failedToUpdateSponsorPreference":
     "No se pudo actualizar la preferencia de Sponsor.",
   "error.fallback.importFailed": "Falló la importación",
@@ -6560,6 +6572,9 @@ const es: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Funciones",
   "settings.hiddenSubsystemsHelp":
     "Desactiva una función que nadie usa aquí para quitarla de los menús y de la búsqueda para todos. Solo cambia lo que se muestra: lo que ya esté configurado sigue funcionando y no se elimina nada.",
+  "settings.adultContentAllowedLabel": "Permitir contenido para adultos",
+  "settings.adultContentAllowedHelp":
+    "Permite que cada persona elija ver títulos para adultos en Descubrir y en la búsqueda. No se muestran a nadie hasta que también lo active en su propio perfil. Los títulos que ya tienes no se ven afectados.",
   "settings.disabledFacetsLabel": "Tipos de contenido",
   "settings.disabledFacetsHelp":
     "Desactiva un tipo de contenido para todos. Sale de la navegación, el descubrimiento, la búsqueda y los selectores, y se detienen sus búsquedas, escaneos y actualizaciones. Los títulos que ya tienes siguen accesibles.",
@@ -7389,6 +7404,8 @@ const es: LocaleDictionary = {
     "Al menos un tipo de medio debe seguir visible.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Al menos un tipo de medio debe seguir activado.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "El contenido para adultos no está permitido en esta instancia.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Este tipo de medio está desactivado en esta instancia.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -7866,6 +7883,18 @@ const es: LocaleDictionary = {
     "El título ya posee otra carpeta",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "La búsqueda de metadatos no pudo resolver el id externo de esta carpeta; el próximo escaneo lo reintenta",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Los metadatos de este anime aún se están recopilando; el próximo escaneo volverá a comprobar esta carpeta",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "El servicio de metadatos no pudo consultar ahora el id de esta carpeta; el próximo escaneo lo reintenta",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB no tiene un registro utilizable para el id de AniDB de esta carpeta",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB no conoce el id de AniDB de esta carpeta",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "No se encontró ninguna serie para el id de MyAnimeList de esta carpeta",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "El servicio de metadatos no está añadiendo series a partir de ids de AniDB o MyAnimeList en este momento",
   "tvdb.searchResults": "Resultados de búsqueda en TVDB",
   "tvdb.searchPrompt": "Busca en TVDB introduciendo un título arriba.",
   "tvdb.searchByTvdb": "Buscar en TVDB",
@@ -10310,6 +10339,14 @@ const es: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Un administrador desactivó este tipo de contenido para todos.",
   "profile.facetVisibilitySaved": "Preferencia de tipos de contenido guardada.",
+  "profile.discoveryShowAdult":
+    "Mostrar títulos para adultos en Descubrir y en la búsqueda",
+  "profile.discoveryShowAdultDescription":
+    "Los títulos para adultos no aparecen en Descubrir, en las sugerencias ni en la búsqueda de títulos hasta que actives esta opción. Los títulos que ya tienes no se ven afectados.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Un administrador no ha permitido el contenido para adultos en esta instancia.",
+  "profile.discoveryShowAdultSaved":
+    "Preferencia de títulos para adultos guardada.",
   "profile.appearanceDescription":
     "Personaliza el aspecto de Scryer para tu cuenta.",
   "profile.highlightColor": "Color de resaltado",

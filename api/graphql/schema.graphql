@@ -10081,6 +10081,10 @@ type GeneralSettingsPayload {
 	"""
 	thediscdbLookupEnabled: Boolean!
 	"""
+	Whether adult content is allowed on this instance. Allowing it shows nobody an adult title by itself: each user still opts in for themselves.
+	"""
+	adultContentAllowed: Boolean!
+	"""
 	Whether import history is retained indefinitely.
 	"""
 	keepHistoryForever: Boolean!
@@ -12128,6 +12132,11 @@ type InstanceFeaturesPayload {
 	Subsystems an administrator hid in the web app for the whole instance.
 	"""
 	hiddenSubsystems: [SubsystemValue!]!
+	"""
+	Whether an administrator allows adult content on this instance. A user
+	can opt in to adult titles only while this is true.
+	"""
+	adultContentAllowed: Boolean!
 	"""
 	Facets the current user can view, request into, add titles to or
 	manage a library of.
@@ -23407,7 +23416,7 @@ Metadata gateway season record.
 type MetadataSeasonPayload {
 	"""
 	TVDB season ID, or an empty string when the season has none (a
-	TMDB-primary series).
+	series TVDB does not have).
 	"""
 	tvdbId: String!
 	"""
@@ -23466,7 +23475,7 @@ Full metadata gateway series record with seasons and optional episodes.
 """
 type MetadataSeriesPayload {
 	"""
-	TVDB series ID, or an empty string for a TMDB-primary series.
+	TVDB series ID, or an empty string for a series TVDB does not have.
 	"""
 	tvdbId: String!
 	"""
@@ -24520,7 +24529,7 @@ type MutationRoot {
 	"""
 	setMyUiSettings(
 		"""
-		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, discovery_hide_watched, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value.
+		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, discovery_hide_watched, discovery_show_adult, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value.
 		"""
 		input: SetMyUiSettingsInput!
 	): UiSettingsPayload!
@@ -43011,6 +43020,13 @@ input SetMyUiSettingsInput {
 	"""
 	discoveryHideWatched: Boolean
 	"""
+	Whether discovery suggestions, title searches and lists include adult
+	titles; omitted or null preserves the saved value. Turning it on is
+	refused with `SETTINGS_ADULT_CONTENT_NOT_ALLOWED` while the instance does
+	not allow adult content.
+	"""
+	discoveryShowAdult: Boolean
+	"""
 	Whether a catalog with no default saved filter reopens with the filters
 	and sort last used; omitted or null preserves the saved value.
 	"""
@@ -52258,6 +52274,12 @@ type UiSettingsPayload {
 	"""
 	discoveryHideWatched: Boolean!
 	"""
+	Whether the user asked for adult titles in discovery suggestions, title
+	searches and lists. It takes effect only while the instance allows adult
+	content.
+	"""
+	discoveryShowAdult: Boolean!
+	"""
 	Whether a catalog with no default saved filter reopens with the filters
 	and sort last used.
 	"""
@@ -52675,6 +52697,10 @@ input UpdateGeneralSettingsInput {
 	Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film. Omission preserves the saved setting.
 	"""
 	thediscdbLookupEnabled: Boolean
+	"""
+	Whether adult content is allowed on this instance. While it is not, no user is shown adult titles and no user can opt in; choices saved earlier are kept and apply again once it is allowed. Omission preserves the saved setting.
+	"""
+	adultContentAllowed: Boolean
 	"""
 	Whether history is retained without expiry.
 	"""

@@ -2,6 +2,7 @@ use super::*;
 use crate::catalog_workflow::{
     HYDRATION_BULK_BATCH_SIZE, HydrationSource, HydrationTarget, movie_title_ref, series_title_ref,
 };
+use crate::error_reasons::catalog::AnimeSeriesReason;
 use crate::escalation_backoff::METADATA_GATEWAY_BATCH_BACKOFF_LADDER;
 use crate::polling_worker::PollingWorker;
 use std::time::Duration;
@@ -12,6 +13,9 @@ const TITLE_HYDRATION_IDLE_POLL_INTERVAL: Duration = Duration::from_secs(30);
 const TITLE_HYDRATION_RETRY_BASE: Duration = Duration::from_secs(10);
 const TITLE_HYDRATION_RETRY_MAX: Duration = Duration::from_mins(5);
 const TITLE_HYDRATION_MAX_ATTEMPTS: i64 = 12;
+const GATEWAY_WAIT_MIN: chrono::Duration = chrono::Duration::minutes(1);
+const GATEWAY_WAIT_MAX: chrono::Duration = chrono::Duration::hours(6);
+const GATEWAY_WAIT_LONG: chrono::Duration = chrono::Duration::hours(24);
 const MOVIE_SMG_IDENTITY_BACKFILL_MAX_BATCH: usize = 200;
 const MOVIE_SMG_IDENTITY_BACKFILL_MAX_ATTEMPTS: i64 = 5;
 const MOVIE_SMG_IDENTITY_BACKFILL_TICK_INTERVAL: Duration = Duration::from_secs(5);
@@ -555,7 +559,11 @@ async fn title_hydration_loop(
         for due_title in due_titles {
             original_attempts.insert(
                 due_title.title.id.clone(),
-                (due_title.attempt_count, due_title.title.facet.clone()),
+                DueAttempt {
+                    attempt_count: due_title.attempt_count,
+                    facet: due_title.title.facet.clone(),
+                    title_created_at: due_title.title.created_at,
+                },
             );
             let requested_movie_ref = movie_title_ref(&due_title.title);
             let hydratable = match crate::facet_definition(&due_title.title.facet).metadata_entity {
@@ -629,8 +637,13 @@ async fn title_hydration_loop(
         let batch = app.hydrate_titles_bulk(targets).await;
         match &batch {
             Ok(outcome) => {
+                let failed = outcome
+                    .failed_titles
+                    .values()
+                    .filter(|failure| failure.waiting().is_none())
+                    .count();
                 burst
-                    .batch_done(outcome.hydrated_titles.len(), outcome.failed_titles.len())
+                    .batch_done(outcome.hydrated_titles.len(), failed)
                     .await
             }
             Err(error) => {
@@ -646,10 +659,17 @@ async fn title_hydration_loop(
                 }
 
                 for (title_id, reason) in outcome.failed_titles {
+                    if let Some(waiting) = reason.waiting() {
+                        metrics::counter!("scryer_title_metadata_hydration_waiting_total")
+                            .increment(1);
+                        if let Some(attempt) = original_attempts.remove(&title_id) {
+                            schedule_waiting_title_hydration(&app, &title_id, &attempt, waiting)
+                                .await;
+                        }
+                        continue;
+                    }
                     metrics::counter!("scryer_title_metadata_hydration_failure_total").increment(1);
-                    if let Some((previous_attempt_count, facet)) =
-                        original_attempts.remove(&title_id)
-                    {
+                    if let Some(attempt) = original_attempts.remove(&title_id) {
                         if crate::catalog_workflow::is_non_retryable_hydration_failure(&reason) {
                             clear_non_retryable_title_hydration(&app, &title_id, &reason).await;
                             continue;
@@ -657,8 +677,8 @@ async fn title_hydration_loop(
                         if let Some(retry_at) = schedule_title_hydration_retry(
                             &app,
                             &title_id,
-                            &facet,
-                            previous_attempt_count,
+                            &attempt.facet,
+                            attempt.attempt_count,
                         )
                         .await
                         {
@@ -696,9 +716,7 @@ async fn title_hydration_loop(
                     == Some(crate::RepositoryErrorKind::TitleExternalIdConflict);
                 for title_id in title_ids {
                     metrics::counter!("scryer_title_metadata_hydration_failure_total").increment(1);
-                    if let Some((previous_attempt_count, facet)) =
-                        original_attempts.get(&title_id).cloned()
-                    {
+                    if let Some(attempt) = original_attempts.get(&title_id) {
                         if non_retryable {
                             clear_non_retryable_title_hydration(&app, &title_id, &reason).await;
                             continue;
@@ -706,8 +724,8 @@ async fn title_hydration_loop(
                         if let Some(retry_at) = schedule_title_hydration_retry(
                             &app,
                             &title_id,
-                            &facet,
-                            previous_attempt_count,
+                            &attempt.facet,
+                            attempt.attempt_count,
                         )
                         .await
                         {
@@ -755,6 +773,64 @@ async fn clear_non_retryable_title_hydration(app: &AppUseCase, title_id: &str, r
             error = %error,
             "title hydration loop: failed to clear non-retryable retry state"
         );
+    }
+}
+
+/// What a due title brought into its batch, for scheduling its next attempt.
+struct DueAttempt {
+    attempt_count: i64,
+    facet: MediaFacet,
+    title_created_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// Look at a title again once SMG may have its metadata. Waiting spends none of
+/// the title's attempts, and does not hold the open burst.
+async fn schedule_waiting_title_hydration(
+    app: &AppUseCase,
+    title_id: &str,
+    attempt: &DueAttempt,
+    reason: AnimeSeriesReason,
+) {
+    let now = app.runtime.environment.now();
+    let next_attempt_at = now + gateway_wait(now, attempt.title_created_at, reason);
+    if let Err(error) = app
+        .services
+        .catalog
+        .titles
+        .schedule_title_metadata_hydration_retry(
+            title_id,
+            &next_attempt_at.to_rfc3339(),
+            attempt.attempt_count,
+        )
+        .await
+    {
+        warn!(
+            hydration_source = HydrationSource::BackgroundDue.as_str(),
+            facet = attempt.facet.as_str(),
+            title_id = %title_id,
+            next_attempt_at = %next_attempt_at,
+            error = %error,
+            "title hydration loop: failed to schedule a waiting title"
+        );
+    }
+}
+
+/// How long a waiting title is left alone. A series SMG is fetching is asked for
+/// again after half the title's age, so a new one is picked up soon and an old
+/// one costs few calls.
+fn gateway_wait(
+    now: chrono::DateTime<chrono::Utc>,
+    title_created_at: chrono::DateTime<chrono::Utc>,
+    reason: AnimeSeriesReason,
+) -> chrono::Duration {
+    match reason {
+        AnimeSeriesReason::Pending => {
+            ((now - title_created_at) / 2).clamp(GATEWAY_WAIT_MIN, GATEWAY_WAIT_MAX)
+        }
+        AnimeSeriesReason::AniDbRecordUnavailable
+        | AnimeSeriesReason::CreateDisabled
+        | AnimeSeriesReason::AniDbIdUnknown
+        | AnimeSeriesReason::MalIdUnknown => GATEWAY_WAIT_LONG,
     }
 }
 
@@ -865,6 +941,39 @@ mod tests {
             "UNIQUE constraint failed: title_external_ids".to_string(),
         );
         assert!(!crate::catalog_workflow::is_non_retryable_hydration_failure(&text));
+    }
+
+    #[test]
+    fn a_series_the_gateway_is_filling_waits_and_an_unknown_id_is_final() {
+        for reason in AnimeSeriesReason::ALL {
+            let failure = crate::catalog_workflow::HydrationFailure::from(reason.refusal());
+            assert_eq!(failure.anime_series, Some(*reason));
+            assert_eq!(failure.waiting().is_some(), reason.is_waiting());
+            assert_eq!(
+                crate::catalog_workflow::is_non_retryable_hydration_failure(&failure),
+                !reason.is_waiting()
+            );
+            let error = failure.into_app_error();
+            assert_eq!(AnimeSeriesReason::of(&error), Some(*reason));
+            assert_eq!(error.retry_delay().is_some(), reason.is_waiting());
+        }
+    }
+
+    #[test]
+    fn a_waiting_series_is_asked_for_less_often_as_it_ages() {
+        let now = chrono::DateTime::from_timestamp(1_900_000_000, 0).expect("fixture instant");
+        let pending =
+            |age: chrono::Duration| gateway_wait(now, now - age, AnimeSeriesReason::Pending);
+        assert_eq!(pending(chrono::Duration::zero()), GATEWAY_WAIT_MIN);
+        assert_eq!(
+            pending(chrono::Duration::hours(1)),
+            chrono::Duration::minutes(30)
+        );
+        assert_eq!(pending(chrono::Duration::days(30)), GATEWAY_WAIT_MAX);
+        assert_eq!(
+            gateway_wait(now, now, AnimeSeriesReason::AniDbRecordUnavailable),
+            GATEWAY_WAIT_LONG
+        );
     }
 
     #[test]

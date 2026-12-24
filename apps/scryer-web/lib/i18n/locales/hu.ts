@@ -336,6 +336,8 @@ const hu: LocaleDictionary = {
   "error.fallback.failedToSave": "A mentés sikertelen",
   "error.fallback.failedToUpdateFacetVisibility":
     "Nem sikerült frissíteni, mely médiatípusok jelenjenek meg.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Nem sikerült frissíteni, hogy megjelenjenek-e a felnőtt tartalmú címek.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Nem sikerült frissíteni a Támogatás beállítást.",
   "error.fallback.importFailed": "Az importálás sikertelen",
@@ -747,6 +749,16 @@ const hu: LocaleDictionary = {
     "A további fájlok sorba állítása csak cím- és egyepizódos hatókört támogat.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "A további fájlok címszintű sorba állítása csak filmcímeket támogat.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "Az AniDB nem ismeri ezt az AniDB-azonosítót.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "Az AniDB-nek nincs használható bejegyzése ehhez a sorozathoz.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "A metaadat-szolgáltatás jelenleg nem ad hozzá sorozatokat AniDB- vagy MyAnimeList-azonosító alapján.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Nem található sorozat ehhez a MyAnimeList-azonosítóhoz.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Az anime metaadatainak gyűjtése még folyamatban van. Próbáld újra később.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "A legjobb kiadás keresése gyűjteményhatókörre nem támogatott.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -4216,6 +4228,8 @@ const hu: LocaleDictionary = {
     "Legalább egy médiatípusnak láthatónak kell maradnia.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Legalább egy médiatípusnak bekapcsolva kell maradnia.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "A felnőtt tartalom nem engedélyezett ennél a példánynál.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Ez a médiatípus ki van kapcsolva ennél a példánynál.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -6745,6 +6759,9 @@ const hu: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Funkciók",
   "settings.hiddenSubsystemsHelp":
     "Kapcsolj ki egy funkciót, amelyet itt senki sem használ, és mindenkinél eltűnik a menükből és a keresésből. Ez csak a megjelenítést változtatja meg: ami már be van állítva, tovább működik, és semmi sem törlődik.",
+  "settings.adultContentAllowedLabel": "Felnőtt tartalom engedélyezése",
+  "settings.adultContentAllowedHelp":
+    "Mindenki maga döntheti el, hogy lát-e felnőtt tartalmú címeket a felfedezésben és a keresésben. Senkinek sem jelennek meg, amíg a saját profiljában is be nem kapcsolja. A már meglévő címeket ez nem érinti.",
   "settings.disabledFacetsLabel": "Médiatípusok",
   "settings.disabledFacetsHelp":
     "Médiatípus kikapcsolása mindenki számára. Eltűnik a navigációból, a felfedezésből, a keresésből és a választókból, keresései, átvizsgálásai és frissítései leállnak. A már meglévő címek elérhetők maradnak.",
@@ -7496,6 +7513,18 @@ const hu: LocaleDictionary = {
     "A címhez már másik mappa tartozik",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "A metaadat-keresés nem tudta feloldani a mappa külső azonosítóját; a következő átvizsgálás újrapróbálja",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Az anime metaadatainak gyűjtése még tart; a következő átvizsgálás újra ellenőrzi ezt a mappát",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "A metaadat-szolgáltatás most nem tudta lekérdezni a mappa azonosítóját; a következő átvizsgálás újrapróbálja",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "Az AniDB-nek nincs használható bejegyzése a mappa AniDB-azonosítójához",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "Az AniDB nem ismeri a mappa AniDB-azonosítóját",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Nem található sorozat a mappa MyAnimeList-azonosítójához",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "A metaadat-szolgáltatás jelenleg nem ad hozzá sorozatokat AniDB- vagy MyAnimeList-azonosító alapján",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "A mappa tulajdonjogát a felhasználó módosította",
   "pendingImports.folderOwnershipChangedHelp":
@@ -10271,6 +10300,14 @@ const hu: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Egy rendszergazda mindenki számára kikapcsolta ezt a médiatípust.",
   "profile.facetVisibilitySaved": "Médiatípus-beállítás mentve.",
+  "profile.discoveryShowAdult":
+    "Felnőtt tartalmú címek megjelenítése a felfedezésben és a keresésben",
+  "profile.discoveryShowAdultDescription":
+    "A felnőtt tartalmú címek kimaradnak a felfedezésből, az ajánlásokból és a címkeresésből, amíg ezt be nem kapcsolja. A már meglévő címeit ez nem érinti.",
+  "profile.discoveryShowAdultNotAllowed":
+    "A rendszergazda nem engedélyezte a felnőtt tartalmat ennél a példánynál.",
+  "profile.discoveryShowAdultSaved":
+    "A felnőtt tartalmú címek beállítása mentve.",
   "profile.appearanceDescription":
     "Szabja személyre, hogyan nézzen ki a Scryer az Ön fiókjában.",
   "profile.highlightColor": "Kiemelőszín",

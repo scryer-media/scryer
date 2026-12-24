@@ -118,6 +118,7 @@ fn discovery_home_filters_from_input(
         maximum_year: filters.maximum_year,
         minimum_rating,
         anime_films_as_movies: false,
+        leave_out_adult: false,
         conditions,
     })
 }

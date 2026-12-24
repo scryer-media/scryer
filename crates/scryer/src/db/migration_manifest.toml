@@ -5863,3 +5863,37 @@ kind = "sql"
 file = "postgres/migrations/0442_optical_disc_place.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 443
+description = "discovery show adult"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0443_discovery_show_adult.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0443_discovery_show_adult.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 444
+description = "list membership adult"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0444_list_membership_adult.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0444_list_membership_adult.sql"
+engine = "postgres"
+scope = "all"

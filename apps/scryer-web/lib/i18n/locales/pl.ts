@@ -342,6 +342,8 @@ const pl: LocaleDictionary = {
   "error.fallback.failedToSave": "Nie udało się zapisać",
   "error.fallback.failedToUpdateFacetVisibility":
     "Nie udało się zaktualizować wyświetlanych typów mediów.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Nie udało się zaktualizować wyświetlania tytułów dla dorosłych.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Nie udało się zaktualizować ustawienia przycisku Wesprzyj.",
   "error.fallback.importFailed": "Import nie powiódł się",
@@ -751,6 +753,16 @@ const pl: LocaleDictionary = {
     "Kolejkowanie dodatkowych plików obsługuje tylko zakresy tytułu i pojedynczego odcinka.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Kolejkowanie dodatkowych plików dla tytułu obsługuje tylko filmy.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB nie zna tego identyfikatora AniDB.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB nie ma użytecznego wpisu dla tego serialu.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Usługa metadanych nie dodaje obecnie seriali na podstawie identyfikatorów AniDB ani MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Nie znaleziono serialu dla tego identyfikatora MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Metadane tego anime są jeszcze zbierane. Spróbuj ponownie później.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Wyszukiwanie najlepszego wydania nie jest obsługiwane dla zakresów kolekcji.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -4236,6 +4248,8 @@ const pl: LocaleDictionary = {
     "Co najmniej jeden typ mediów musi pozostać widoczny.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Co najmniej jeden typ mediów musi pozostać włączony.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Treści dla dorosłych nie są dozwolone w tej instancji.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Ten typ mediów jest wyłączony w tej instancji.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -6788,6 +6802,9 @@ const pl: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Funkcje",
   "settings.hiddenSubsystemsHelp":
     "Wyłącz funkcję, której nikt tutaj nie używa, aby usunąć ją z menu i wyszukiwania u wszystkich. Zmienia to tylko to, co jest wyświetlane: wszystko, co już skonfigurowano, działa dalej i nic nie jest usuwane.",
+  "settings.adultContentAllowedLabel": "Zezwalaj na treści dla dorosłych",
+  "settings.adultContentAllowedHelp":
+    "Pozwala każdej osobie zdecydować, czy chce widzieć tytuły dla dorosłych w odkrywaniu i wyszukiwaniu. Nikt ich nie zobaczy, dopóki nie włączy tej opcji także w swoim profilu. Nie dotyczy to tytułów, które już masz.",
   "settings.disabledFacetsLabel": "Typy mediów",
   "settings.disabledFacetsHelp":
     "Wyłącz typ mediów dla wszystkich. Znika on z nawigacji, odkrywania, wyszukiwania i list wyboru, a jego wyszukiwania, skanowania i odświeżania się zatrzymują. Tytuły, które już masz, pozostają dostępne.",
@@ -7546,6 +7563,18 @@ const pl: LocaleDictionary = {
     "Tytuł ma już inny folder",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Wyszukiwanie metadanych nie ustaliło zewnętrznego identyfikatora tego folderu; następne skanowanie spróbuje ponownie",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Metadane tego anime są nadal zbierane; następne skanowanie ponownie sprawdzi ten folder",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Usługa metadanych nie mogła teraz wyszukać identyfikatora tego folderu; następne skanowanie spróbuje ponownie",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB nie ma użytecznego wpisu dla identyfikatora AniDB tego folderu",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB nie zna identyfikatora AniDB tego folderu",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Nie znaleziono serialu dla identyfikatora MyAnimeList tego folderu",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Usługa metadanych nie dodaje obecnie seriali na podstawie identyfikatorów AniDB ani MyAnimeList",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Własność folderu zmieniona przez użytkownika",
   "pendingImports.folderOwnershipChangedHelp":
@@ -10331,6 +10360,14 @@ const pl: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Administrator wyłączył ten typ mediów dla wszystkich.",
   "profile.facetVisibilitySaved": "Zapisano preferencję typów mediów.",
+  "profile.discoveryShowAdult":
+    "Pokazuj tytuły dla dorosłych w odkrywaniu i wyszukiwaniu",
+  "profile.discoveryShowAdultDescription":
+    "Tytuły dla dorosłych są pomijane w odkrywaniu, propozycjach i wyszukiwaniu tytułów, dopóki nie włączysz tej opcji. Nie dotyczy to tytułów, które już masz.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Administrator nie zezwolił na treści dla dorosłych w tej instancji.",
+  "profile.discoveryShowAdultSaved":
+    "Zapisano preferencję tytułów dla dorosłych.",
   "profile.appearanceDescription": "Dostosuj wygląd Scryera dla swojego konta.",
   "profile.highlightColor": "Kolor wyróżnienia",
   "profile.highlightColorHelp":

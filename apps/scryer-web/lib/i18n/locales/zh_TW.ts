@@ -174,6 +174,16 @@ const zh_TW: LocaleDictionary = {
     "額外檔案排入佇列只支援作品與單一集數範圍。",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "額外檔案的作品排入佇列只支援電影作品。",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB 沒有此 AniDB ID。",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB 沒有此影集的可用紀錄。",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "中繼資料服務目前不會依 AniDB 或 MyAnimeList ID 新增影集。",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "找不到與此 MyAnimeList ID 對應的影集。",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "此動漫的中繼資料仍在收集中。請稍後再試。",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "合集範圍不支援最佳發行搜尋。",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND": "找不到封鎖清單項目。",
@@ -936,6 +946,8 @@ const zh_TW: LocaleDictionary = {
     "無法重新開始 Prowlarr 探索",
   "error.fallback.failedToSave": "無法儲存",
   "error.fallback.failedToUpdateFacetVisibility": "無法更新要顯示的媒體類型。",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "無法更新是否顯示成人作品。",
   "error.fallback.failedToUpdateSponsorPreference": "無法更新贊助偏好設定。",
   "error.fallback.importFailed": "匯入失敗",
   "error.fallback.theCreateResultIsUncertainReloadOAuthApplicationsBeforeTryingAgain":
@@ -3064,6 +3076,9 @@ const zh_TW: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "功能",
   "settings.hiddenSubsystemsHelp":
     "關閉這裡沒有人使用的功能，它會從所有人的選單和搜尋中移除。這只會改變顯示的內容：已設定的一切會繼續執行，不會刪除任何內容。",
+  "settings.adultContentAllowedLabel": "允許成人內容",
+  "settings.adultContentAllowedHelp":
+    "讓每位使用者自行選擇是否在探索與搜尋中顯示成人作品。使用者也必須在自己的個人檔案中開啟，否則不會向任何人顯示。已擁有的作品不受影響。",
   "settings.disabledFacetsLabel": "媒體類型",
   "settings.disabledFacetsHelp":
     "為所有人關閉某個媒體類型。它會從導覽、探索、搜尋與選擇器中消失，其搜尋、掃描與重新整理也會停止。已擁有的作品仍可存取。",
@@ -3758,6 +3773,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SETTINGS_UI_ALL_FACETS_HIDDEN":
     "至少必須保持一種媒體類型可見。",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED": "至少必須保持一種媒體類型開啟。",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "此執行個體不允許成人內容。",
   "error.reason.SETTINGS_FACET_DISABLED": "此執行個體已關閉此媒體類型。",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
     "表格的欄位設定多次列出同一個欄位。",
@@ -4272,6 +4289,18 @@ const zh_TW: LocaleDictionary = {
     "作品已擁有另一個資料夾",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "中繼資料查詢無法解析此資料夾的外部 ID；下次掃描將重試",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "此動漫的中繼資料仍在收集中；下次掃描將重新檢查此資料夾",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "中繼資料服務暫時無法查詢此資料夾的 ID；下次掃描將重試",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB 沒有與此資料夾的 AniDB ID 對應的可用紀錄",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB 沒有此資料夾的 AniDB ID",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "找不到與此資料夾的 MyAnimeList ID 對應的影集",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "中繼資料服務目前不會依 AniDB 或 MyAnimeList ID 新增影集",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "資料夾歸屬已由使用者更改",
   "pendingImports.folderOwnershipChangedHelp":
@@ -6488,6 +6517,12 @@ const zh_TW: LocaleDictionary = {
   "profile.facetVisibilityLastVisible": "至少必須保持一種媒體類型可見。",
   "profile.facetVisibilityDisabledByAdmin": "管理員已為所有人關閉此媒體類型。",
   "profile.facetVisibilitySaved": "已儲存媒體類型偏好設定。",
+  "profile.discoveryShowAdult": "在探索與搜尋中顯示成人作品",
+  "profile.discoveryShowAdultDescription":
+    "開啟此選項之前，探索、推薦與作品搜尋中不會出現成人作品。您已擁有的作品不受影響。",
+  "profile.discoveryShowAdultNotAllowed":
+    "管理員尚未在此執行個體上允許成人內容。",
+  "profile.discoveryShowAdultSaved": "已儲存成人作品偏好設定。",
   "profile.appearanceDescription": "個人化您帳號的 Scryer 外觀樣式。",
   "profile.highlightColor": "強調色彩",
   "profile.highlightColorHelp": "用於選取項目、當前導覽、徽章及主要操作。",

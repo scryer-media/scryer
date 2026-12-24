@@ -215,6 +215,8 @@ export function SettingsProfileContainer({ userId, username }: Props) {
   >(null);
   const [savingSponsorPreference, setSavingSponsorPreference] = useState(false);
   const [savingHiddenFacets, setSavingHiddenFacets] = useState(false);
+  const [savingDiscoveryShowAdult, setSavingDiscoveryShowAdult] =
+    useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -611,6 +613,55 @@ export function SettingsProfileContainer({ userId, username }: Props) {
       setGlobalStatus,
       setUiSettings,
       uiSettings,
+      uiSettingsLoaded,
+      uiSettingsLoading,
+      t,
+    ],
+  );
+
+  const handleDiscoveryShowAdultChange = useCallback(
+    async (discoveryShowAdult: boolean) => {
+      if (!uiSettingsLoaded || uiSettingsLoading || savingDiscoveryShowAdult) {
+        return;
+      }
+
+      setSavingDiscoveryShowAdult(true);
+      const failed = (error: unknown) => {
+        setGlobalStatus(
+          userFacingGraphQlErrorMessage(
+            error,
+            t("error.fallback.failedToUpdateDiscoveryShowAdult"),
+            t,
+          ),
+          { level: "ERROR" },
+        );
+      };
+      try {
+        // The server applies this choice to every discovery answer, so the
+        // switch follows what was saved and is never ahead of it.
+        const result = await saveUiSettings((latest) => ({
+          ...uiSettingsInputFromSettings(latest),
+          discoveryShowAdult,
+        }));
+        if (result.error || !result.data?.setMyUiSettings) {
+          failed(result.error);
+          return;
+        }
+        setUiSettings(result.data.setMyUiSettings);
+        setGlobalStatus(t("profile.discoveryShowAdultSaved"), {
+          level: "SUCCESS",
+        });
+      } catch (error) {
+        failed(error);
+      } finally {
+        setSavingDiscoveryShowAdult(false);
+      }
+    },
+    [
+      saveUiSettings,
+      savingDiscoveryShowAdult,
+      setGlobalStatus,
+      setUiSettings,
       uiSettingsLoaded,
       uiSettingsLoading,
       t,
@@ -1886,6 +1937,10 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         hiddenFacets={uiSettings.hiddenFacets}
         savingHiddenFacets={savingHiddenFacets}
         onHiddenFacetsChange={handleHiddenFacetsChange}
+        discoveryShowAdult={uiSettings.discoveryShowAdult}
+        discoveryShowAdultDisabled={!uiSettingsLoaded || uiSettingsLoading}
+        savingDiscoveryShowAdult={savingDiscoveryShowAdult}
+        onDiscoveryShowAdultChange={handleDiscoveryShowAdultChange}
         currentPassword={currentPassword}
         newPassword={newPassword}
         confirmPassword={confirmPassword}

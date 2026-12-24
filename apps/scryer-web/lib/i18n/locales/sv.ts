@@ -342,6 +342,8 @@ const sv: LocaleDictionary = {
   "error.fallback.failedToSave": "Det gick inte att spara",
   "error.fallback.failedToUpdateFacetVisibility":
     "Det gick inte att uppdatera vilka medietyper som visas.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Det gick inte att uppdatera om vuxentitlar visas.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Det gick inte att uppdatera inställningen för Sponsor.",
   "error.fallback.importFailed": "Importen misslyckades",
@@ -747,6 +749,16 @@ const sv: LocaleDictionary = {
     "Köning av extra filer stöder bara en titel eller ett enskilt avsnitt som omfång.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Köning av extra filer för en titel stöder bara filmtitlar.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB känner inte till detta AniDB-ID.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB har ingen användbar post för den här serien.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Metadatatjänsten lägger för närvarande inte till serier utifrån AniDB- eller MyAnimeList-ID:n.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Ingen serie hittades för detta MyAnimeList-ID.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Metadata för denna anime samlas fortfarande in. Försök igen senare.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Sökning efter bästa utgåva stöds inte för samlingar.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -4190,6 +4202,8 @@ const sv: LocaleDictionary = {
     "Minst en medietyp måste förbli synlig.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Minst en medietyp måste förbli på.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Vuxeninnehåll är inte tillåtet på den här instansen.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Den här medietypen är avstängd för den här instansen.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -6709,6 +6723,9 @@ const sv: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Funktioner",
   "settings.hiddenSubsystemsHelp":
     "Stäng av en funktion som ingen här använder för att ta bort den från menyerna och sökningen för alla. Det ändrar bara vad som visas: allt som redan är inställt fortsätter att köras och inget tas bort.",
+  "settings.adultContentAllowedLabel": "Tillåt vuxeninnehåll",
+  "settings.adultContentAllowedHelp":
+    "Låter varje person välja att se vuxentitlar i Upptäck och sökning. Ingen får se dem förrän de också slår på det i sin egen profil. Titlar som du redan har påverkas inte.",
   "settings.disabledFacetsLabel": "Medietyper",
   "settings.disabledFacetsHelp":
     "Stäng av en medietyp för alla. Den försvinner från navigering, Upptäck, sökning och väljare, och dess sökningar, genomsökningar och uppdateringar stoppas. Titlar du redan har går fortfarande att nå.",
@@ -7469,6 +7486,18 @@ const sv: LocaleDictionary = {
     "Titeln äger redan en annan mapp",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Metadatauppslaget kunde inte lösa mappens externa ID; nästa genomsökning försöker igen",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Metadata för den här animen samlas fortfarande in; nästa genomsökning kontrollerar mappen igen",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Metadatatjänsten kunde inte slå upp mappens ID just nu; nästa genomsökning försöker igen",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB har ingen användbar post för mappens AniDB-ID",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB känner inte till mappens AniDB-ID",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Ingen serie hittades för mappens MyAnimeList-ID",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Metadatatjänsten lägger för närvarande inte till serier utifrån AniDB- eller MyAnimeList-ID:n",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Mappens ägare ändrades av användaren",
   "pendingImports.folderOwnershipChangedHelp":
@@ -10255,6 +10284,13 @@ const sv: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "En administratör har stängt av den här medietypen för alla.",
   "profile.facetVisibilitySaved": "Inställningen för medietyper har sparats.",
+  "profile.discoveryShowAdult": "Visa vuxentitlar i Upptäck och sökning",
+  "profile.discoveryShowAdultDescription":
+    "Vuxentitlar utelämnas från Upptäck, förslag och titelsökning tills du slår på detta. Titlar som du redan har påverkas inte.",
+  "profile.discoveryShowAdultNotAllowed":
+    "En administratör har inte tillåtit vuxeninnehåll på den här instansen.",
+  "profile.discoveryShowAdultSaved":
+    "Inställningen för vuxentitlar har sparats.",
   "profile.appearanceDescription": "Anpassa hur Scryer ser ut för ditt konto.",
   "profile.highlightColor": "Markeringsfärg",
   "profile.highlightColorHelp":

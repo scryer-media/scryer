@@ -2433,6 +2433,7 @@ fn response_attributes(
         tvdb_id: response_id("tvdb_id", "response_tvdbid"),
         tmdb_id: response_id("tmdb_id", "response_tmdbid"),
         imdb_id: response_id("imdb_id", "response_imdbid"),
+        anidb_id: response_id("anidb_id", "response_anidbid"),
         categories: response_attribute_categories(extra, standard_category_names),
         ..Default::default()
     }

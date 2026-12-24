@@ -2743,6 +2743,13 @@ impl PendingImportReasonClass {
             | "no_metadata_match"
             | "metadata_id_lookup_unresolved"
             | "episode_lookup_failed" => Self::Unmatched,
+            // An anime id with no series behind it. A folder still held for the
+            // gateway's answer has not failed to match.
+            code if crate::library_scan_unmatched::AnimeIdLookupReason::from_code(code)
+                .is_some_and(|reason| !reason.is_held()) =>
+            {
+                Self::Unmatched
+            }
             // A lookup produced candidates but none could be accepted.
             "no_acceptable_metadata_match" => Self::Ambiguous,
             // Media analysis failed, so the file's quality is unknown.
@@ -2884,6 +2891,25 @@ pub struct LibraryScanUnmatchedSearchAttempt {
     pub query: String,
     pub result_count: usize,
     pub top_results: Vec<String>,
+    /// Which of the results are adult titles. Attempts stored before this was
+    /// recorded read as holding none.
+    #[serde(default, skip_serializing_if = "AdultSearchResults::is_empty")]
+    pub adult_results: AdultSearchResults,
+}
+
+/// The adult titles among one search's results.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdultSearchResults {
+    /// How many of all the results are adult.
+    pub count: usize,
+    /// Positions of the adult ones in the attempt's `top_results`.
+    pub top_results: Vec<usize>,
+}
+
+impl AdultSearchResults {
+    fn is_empty(&self) -> bool {
+        self.count == 0 && self.top_results.is_empty()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -3508,13 +3534,17 @@ pub struct IndexerResponseAttributes {
     pub tvdb_id: Option<String>,
     pub tmdb_id: Option<String>,
     pub imdb_id: Option<String>,
+    pub anidb_id: Option<String>,
     pub categories: Vec<String>,
 }
 
 impl IndexerResponseAttributes {
     /// Whether the indexer asserted any external id on this result.
     pub fn has_external_ids(&self) -> bool {
-        self.tvdb_id.is_some() || self.tmdb_id.is_some() || self.imdb_id.is_some()
+        self.tvdb_id.is_some()
+            || self.tmdb_id.is_some()
+            || self.imdb_id.is_some()
+            || self.anidb_id.is_some()
     }
 }
 
@@ -6478,6 +6508,10 @@ pub struct UiSettings {
     /// Discovery suggestions leave out movies the user watched and rank series
     /// they are well into lower.
     pub discovery_hide_watched: bool,
+    /// The user asked for adult titles. Off unless they do. Shown only while
+    /// the instance allows adult content too: ask
+    /// [`crate::AppUseCase::adult_titles_for`], never this.
+    pub discovery_show_adult: crate::AdultOptIn,
     /// Where no saved filter is the default, a catalog reopens with the
     /// filters and sort last used.
     pub restore_last_catalog_filters: bool,
@@ -6517,6 +6551,10 @@ pub struct UiSettingsUpdate {
     /// Discovery suggestions leave out movies the user watched and rank series
     /// they are well into lower.
     pub discovery_hide_watched: bool,
+    /// The user asked for adult titles. Off unless they do. Shown only while
+    /// the instance allows adult content too: ask
+    /// [`crate::AppUseCase::adult_titles_for`], never this.
+    pub discovery_show_adult: crate::AdultOptIn,
     /// Where no saved filter is the default, a catalog reopens with the
     /// filters and sort last used.
     pub restore_last_catalog_filters: bool,
@@ -6547,6 +6585,7 @@ impl UiSettings {
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
             discovery_hide_watched: true,
+            discovery_show_adult: crate::AdultOptIn::default(),
             restore_last_catalog_filters: true,
             density: UiDensity::default(),
             sidebar_mode: UiSidebarMode::default(),
@@ -6996,6 +7035,31 @@ mod pending_import_reason_class_tests {
             (
                 "metadata_id_lookup_unresolved",
                 PendingImportReasonClass::Unmatched,
+            ),
+            (
+                "LIBRARY_SCAN_ANIDB_ID_UNKNOWN",
+                PendingImportReasonClass::Unmatched,
+            ),
+            (
+                "LIBRARY_SCAN_MAL_ID_UNKNOWN",
+                PendingImportReasonClass::Unmatched,
+            ),
+            (
+                "LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE",
+                PendingImportReasonClass::Unmatched,
+            ),
+            (
+                "LIBRARY_SCAN_ANIME_CREATE_DISABLED",
+                PendingImportReasonClass::Unmatched,
+            ),
+            // Held for the gateway's answer, not a failed match.
+            (
+                "LIBRARY_SCAN_ANIME_PENDING",
+                PendingImportReasonClass::Other,
+            ),
+            (
+                "LIBRARY_SCAN_GATEWAY_UNAVAILABLE",
+                PendingImportReasonClass::Other,
             ),
             (
                 "no_acceptable_metadata_match",

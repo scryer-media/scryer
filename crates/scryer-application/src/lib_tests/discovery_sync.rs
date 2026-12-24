@@ -45,9 +45,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use tokio::sync::{Mutex, Notify};
 
+mod adult_titles;
 mod dismissals;
 mod gateway_items;
-mod hidden_facets;
+pub(super) mod hidden_facets;
 mod rail_screening;
 mod viewer_lowering;
 mod watched_rails;
@@ -3579,6 +3580,7 @@ fn update_discovery_country(country: &str) -> crate::UpdateGeneralSettings {
         ),
         srrdb_filename_recovery_enabled: None,
         thediscdb_lookup_enabled: None,
+        adult_content_allowed: None,
         keep_history_forever: None,
         history_retention_days: None,
         image_cache_max_size_mb: None,
@@ -7393,6 +7395,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        leave_out_adult: bool,
     ) -> AppResult<Vec<DiscoveryFacetRecord>> {
         *self.personalized_facet_calls.lock().await += 1;
         let items = recording_visible_personalized_items(
@@ -7403,6 +7406,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         )
         .into_iter()
         .filter(|item| recording_item_is_allowed(item, allowed_media_kinds))
+        .filter(|item| !(leave_out_adult && item.is_adult))
         .collect::<Vec<_>>();
         Ok(recording_canonical_facet_records(run_id, &items))
     }
@@ -7511,6 +7515,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         _readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _leave_out_adult: bool,
     ) -> AppResult<DiscoveryHomeFilterOptions> {
         self.filter_option_context_run_ids
             .lock()
@@ -7530,6 +7535,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
         let excluded_identity_keys = excluded_identity_keys
@@ -7554,6 +7560,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
             })
             .filter(|item| include_unresolved || item.resolved)
             .filter(|item| recording_discovery_item_media_kind(item).as_deref() == Some(media_kind))
+            .filter(|item| !(leave_out_adult && item.is_adult))
             .cloned()
             .collect::<Vec<_>>();
         recording_dedupe_and_sort(&mut items);
@@ -7570,6 +7577,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit_per_section: i64,
     ) -> AppResult<Vec<CatalogDiscoverySectionCandidatesRecord>> {
         let excluded_identity_keys = excluded_identity_keys
@@ -7606,6 +7614,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                 .filter(|item| {
                     recording_discovery_item_media_kind(item).as_deref() == Some(media_kind)
                 })
+                .filter(|item| !(leave_out_adult && item.is_adult))
                 .cloned()
                 .collect::<Vec<_>>();
             recording_dedupe_preserving_order(&mut items);
@@ -7631,6 +7640,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
         let mut items = recording_visible_personalized_items(
@@ -7643,6 +7653,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
             recording_discovery_item_media_kind(item).as_deref() == Some(media_kind)
         });
         items.retain(|item| !recording_item_is_excluded(item, excluded_identity_keys));
+        items.retain(|item| !(leave_out_adult && item.is_adult));
         recording_dedupe_and_sort(&mut items);
         let total_count = items.len() as i64;
         let limit = limit.max(0) as usize;
@@ -7684,7 +7695,8 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                         &query.allowed_media_kinds,
                         &query.home_filters,
                     )
-            }) && recording_item_matches_query(item, &query.filters)
+            }) && !(query.home_filters.leave_out_adult && item.is_adult)
+                && recording_item_matches_query(item, &query.filters)
                 && query.browse_label.as_ref().is_none_or(|(kind, label)| {
                     recording_canonical_facet_values_match(item, kind, std::slice::from_ref(label))
                 })
@@ -8331,6 +8343,9 @@ fn recording_item_is_listed(
     allowed_media_kinds: &[String],
     filters: &DiscoveryHomeFilters,
 ) -> bool {
+    if filters.leave_out_adult && item.is_adult {
+        return false;
+    }
     recording_item_is_allowed(item, allowed_media_kinds)
         || (filters.anime_films_as_movies
             && recording_item_media_kind(item) == Some("anime")

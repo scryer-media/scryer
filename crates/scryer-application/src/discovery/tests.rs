@@ -3492,6 +3492,7 @@ fn watchlist_member(
         first_seen_at: Utc.timestamp_opt(first_seen_at, 0).unwrap(),
         rank: None,
         declined: false,
+        is_adult: Some(false),
     }
 }
 
@@ -3873,6 +3874,24 @@ fn watchlist_title_on_two_lists_is_offered_unless_every_row_declined_it() {
     let composition = WatchlistFixture::default().compose(&[declined.clone(), declined], items);
     assert!(composition.section.is_none());
     assert_eq!(composition.claimed_item_keys, claimed(&["tmdb:movie:1"]));
+}
+
+#[test]
+fn watchlist_title_on_two_lists_is_adult_when_either_row_says_so() {
+    for (answers, left_out) in [
+        ([Some(false), None], false),
+        ([Some(false), Some(true)], true),
+        ([None, Some(true)], true),
+        ([None, None], true),
+    ] {
+        let members = answers.map(|is_adult| DiscoveryWatchlistMember {
+            is_adult,
+            ..watchlist_member(MediaFacet::Movie, &[("tmdb", "1")], 0)
+        });
+        let titles = group_discovery_watchlist_members(&members);
+        assert_eq!(titles.len(), 1);
+        assert_eq!(titles[0].left_out_as_adult(), left_out, "{answers:?}");
+    }
 }
 
 #[test]

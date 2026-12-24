@@ -195,7 +195,7 @@ export function MonitorSelectionPicker({
   const client = useClient();
   const normalizedTvdbId = tvdbId.trim();
   const normalizedSmgId = smgId != null && smgId > 0 ? smgId : null;
-  // A TMDB-primary series has no TVDB id: its SMG title id identifies it.
+  // A series TVDB does not have is identified by its SMG title id.
   const seriesIdentityKey = normalizedSmgId
     ? `smg:${normalizedSmgId}`
     : normalizedTvdbId

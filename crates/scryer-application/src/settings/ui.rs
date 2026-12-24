@@ -81,6 +81,8 @@ impl AppUseCase {
         input: UiSettingsUpdate,
     ) -> AppResult<UiSettings> {
         let input = validate_ui_settings_update(input)?;
+        self.ensure_adult_opt_in_allowed(actor, input.discovery_show_adult)
+            .await?;
         let settings = self
             .services
             .identity
@@ -556,6 +558,7 @@ mod hidden_facet_tests {
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
             discovery_hide_watched: true,
+            discovery_show_adult: crate::AdultOptIn::default(),
             restore_last_catalog_filters: true,
             density: defaults.density,
             sidebar_mode: defaults.sidebar_mode,
