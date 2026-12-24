@@ -462,7 +462,7 @@ mod tests {
     #[tokio::test]
     async fn avif_nested_work_stays_on_background_pool_when_global_pool_is_busy() {
         // Nextest runs this test in its own process. A blocked, normal-priority global
-        // worker detects accidental fallback anywhere in image -> ravif -> rav1e.
+        // worker detects accidental fallback anywhere on the way to the AV1 encoder.
         rayon::ThreadPoolBuilder::new()
             .num_threads(1)
             .build_global()
@@ -502,7 +502,7 @@ mod tests {
                         .unwrap();
                         assert!(!bytes.is_empty());
                         assert_eq!(image::guess_format(&bytes).unwrap(), ImageFormat::Avif);
-                        // ravif's color/alpha join and all nested parallel operations
+                        // The encoder's color/alpha join and all nested parallel operations
                         // share this pool's fixed total worker budget.
                         assert_eq!(rayon::current_num_threads(), workers);
                     }

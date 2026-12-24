@@ -37,10 +37,7 @@ zenwebp = { version = "0.5.2", default-features = false, features = ["std"], opt
 zune-core = { version = "=0.5.4", optional = true }
 zune-jpeg = { version = "0.5.15", optional = true }
 
-# The tests compare against `image`'s codecs and resizers, and encode the
-# 10-bit, BT.709 and limited-range AVIFs the decoder is tested on with
-# ravif.
+# The tests compare against `image`'s codecs and resizers.
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
-ravif = { version = "0.13", default-features = false }
 rayon = "=1.12.0"

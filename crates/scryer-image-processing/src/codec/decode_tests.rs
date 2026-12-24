@@ -154,60 +154,48 @@ fn to_ycbcr_10(rgb: [u8; 3], kr: f64, kb: f64, full: bool) -> [u16; 3] {
     [y, c(cb), c(cr)].map(|v| v.round().clamp(0.0, 1023.0) as u16)
 }
 
+/// `pixels` in 10 bits, each the three planes' samples, as an opaque 4:4:4
+/// AVIF whose container and AV1 header both name `matrix` and the range.
+fn ten_bit_avif(
+    (width, height): (u32, u32),
+    pixels: impl Iterator<Item = [u16; 3]>,
+    matrix: u16,
+    full: bool,
+) -> Vec<u8> {
+    use dav1fe::{Cicp, EncodeOptions, InputPlane, Layout, PlanarImage, Samples};
+    let mut samples: [Vec<u16>; 3] = Default::default();
+    for pixel in pixels {
+        for (plane, sample) in samples.iter_mut().zip(pixel) {
+            plane.push(sample);
+        }
+    }
+    let planes = samples
+        .each_ref()
+        .map(|plane| InputPlane::new(Samples::U16(plane), width as usize));
+    let cicp = Cicp::new(1, 13, matrix, full);
+    let image = PlanarImage::new(width, height, Layout::I444, 10, cicp, &planes);
+    dav1fe::encode_planes(&image, &EncodeOptions::new(8, 98)).expect("encodes")
+}
+
 #[test]
 fn ten_bit_avifs_decode_with_their_matrix_and_range() {
     let source = gradient(96, 64, |_, _| 255);
-    let encoder = ravif::Encoder::new().with_quality(98.0).with_speed(8);
-    let cases: [(ravif::MatrixCoefficients, ravif::PixelRange, f64, f64, bool); 3] = [
-        (
-            ravif::MatrixCoefficients::BT709,
-            ravif::PixelRange::Limited,
-            0.2126,
-            0.0722,
-            false,
-        ),
-        (
-            ravif::MatrixCoefficients::BT601,
-            ravif::PixelRange::Full,
-            0.299,
-            0.114,
-            true,
-        ),
-        (
-            ravif::MatrixCoefficients::BT2020NCL,
-            ravif::PixelRange::Full,
-            0.2627,
-            0.0593,
-            true,
-        ),
-    ];
-    for (matrix, range, kr, kb, full) in cases {
-        let planes = source
+    // BT.709, BT.601 and BT.2020 with non-constant luminance.
+    for (matrix, kr, kb, full) in [
+        (1, 0.2126, 0.0722, false),
+        (6, 0.299, 0.114, true),
+        (9, 0.2627, 0.0593, true),
+    ] {
+        let pixels = source
             .pixels()
-            .map(|pixel| to_ycbcr_10([pixel[0], pixel[1], pixel[2]], kr, kb, full))
-            .collect::<Vec<_>>();
-        let encoded = encoder
-            .encode_raw_planes_10_bit(96, 64, planes, None::<[u16; 0]>, range, matrix)
-            .expect("ravif encodes");
-        let mut file = encoded.avif_file;
-        if !full {
-            // ravif states the range it was given in the AV1 header only: its
-            // container says full range for any planes. The container's word
-            // is the one that counts, so make it true.
-            let colr = file
-                .windows(8)
-                .position(|window| window == b"colrnclx")
-                .expect("a colour description");
-            // After it: three 16-bit codes, then the range in the top bit.
-            assert_eq!(file[colr + 14], 0x80);
-            file[colr + 14] = 0;
-        }
+            .map(|pixel| to_ycbcr_10([pixel[0], pixel[1], pixel[2]], kr, kb, full));
+        let file = ten_bit_avif((96, 64), pixels, matrix, full);
         let (width, height, decoded) = decode_straight(&file);
         assert_eq!((width, height), (96, 64));
         let error = mean_error(source.as_raw(), &decoded);
         assert!(
             error[..3].iter().all(|e| *e < 2.0),
-            "{matrix:?} {range:?}: {error:?}"
+            "matrix {matrix}, full range {full}: {error:?}"
         );
     }
 }
@@ -215,23 +203,12 @@ fn ten_bit_avifs_decode_with_their_matrix_and_range() {
 #[test]
 fn identity_matrix_avif_decodes_gbr_planes() {
     let source = gradient(64, 64, |_, _| 255);
-    let encoder = ravif::Encoder::new().with_quality(98.0).with_speed(8);
     // AV1's identity matrix stores G, B, R in the Y, U, V planes.
-    let planes = source
+    let pixels = source
         .pixels()
-        .map(|pixel| [pixel[1], pixel[2], pixel[0]].map(|v| (u32::from(v) * 1023 / 255) as u16))
-        .collect::<Vec<_>>();
-    let encoded = encoder
-        .encode_raw_planes_10_bit(
-            64,
-            64,
-            planes,
-            None::<[u16; 0]>,
-            ravif::PixelRange::Full,
-            ravif::MatrixCoefficients::Identity,
-        )
-        .expect("ravif encodes");
-    let (_, _, decoded) = decode_straight(&encoded.avif_file);
+        .map(|pixel| [pixel[1], pixel[2], pixel[0]].map(|v| (u32::from(v) * 1023 / 255) as u16));
+    let file = ten_bit_avif((64, 64), pixels, 0, true);
+    let (_, _, decoded) = decode_straight(&file);
     let error = mean_error(source.as_raw(), &decoded);
     assert!(error[..3].iter().all(|e| *e < 2.0), "{error:?}");
 }

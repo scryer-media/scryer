@@ -142,9 +142,6 @@ opt-level = 3
 [profile.dev.package.rav1e]
 opt-level = 3
 
-[profile.dev.package.ravif]
-opt-level = 3
-
 [profile.dev.package.rav1d]
 opt-level = 3
 
@@ -565,11 +562,9 @@ opt-level = 3
 [profile.dev.package.wasmtime-internal-cranelift]
 opt-level = 3
 
-# Scryer's forks of image crates, pinned to one revision of the forks
-# repository: the JPEG decoder can refuse a truncated image instead of
-# filling in what is missing, and decode row by row. The AV1 encoder is only
-# built for ravif, which encodes test pictures.
+# Scryer's fork of the JPEG decoder, pinned to one revision of the forks
+# repository: it can refuse a truncated image instead of filling in what is
+# missing, and decode row by row.
 [patch.crates-io]
-rav1e = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
 zune-core = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
 zune-jpeg = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
