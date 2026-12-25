@@ -347,6 +347,7 @@ pub use ports::{
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
+pub use api_keys::reasons::ApiKeyReason;
 pub use api_keys::{
     API_KEY_PREFIX, ApiKeyAuthentication, ApiKeyExpiryPreset, ApiKeySummary, CreateApiKey,
     CreatedApiKey, DevelopmentApiKeySeed, UpdateApiKeyAccess, parse_api_key,

@@ -3948,51 +3948,51 @@ pub mod media_requests {
 pub mod api_keys {
     /// Environment-seeded API keys are managed by SCRYER_DEV_API_KEYS.
     pub const ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS: &str =
-        "API_KEY_ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS";
+        crate::ApiKeyReason::EnvironmentSeededApiKeysManagedScryerDevApiKeys.code();
     /// Invalid API key.
-    pub const VALUE_INVALID: &str = "API_KEY_VALUE_INVALID";
+    pub const VALUE_INVALID: &str = crate::ApiKeyReason::ValueInvalid.code();
     /// API key is expired or revoked.
-    pub const EXPIRED_REVOKED: &str = "API_KEY_EXPIRED_REVOKED";
+    pub const EXPIRED_REVOKED: &str = crate::ApiKeyReason::ExpiredRevoked.code();
     /// API key owner no longer exists.
-    pub const OWNER_NO_LONGER_EXISTS: &str = "API_KEY_OWNER_NO_LONGER_EXISTS";
+    pub const OWNER_NO_LONGER_EXISTS: &str = crate::ApiKeyReason::OwnerNoLongerExists.code();
     /// API key owner is disabled.
-    pub const OWNER_DISABLED: &str = "API_KEY_OWNER_DISABLED";
+    pub const OWNER_DISABLED: &str = crate::ApiKeyReason::OwnerDisabled.code();
     /// Invalid development API key declaration.
     pub const DEVELOPMENT_API_KEY_DECLARATION_INVALID: &str =
-        "API_KEY_DEVELOPMENT_API_KEY_DECLARATION_INVALID";
+        crate::ApiKeyReason::DevelopmentApiKeyDeclarationInvalid.code();
     /// Development API key declarations must have unique lookup IDs.
     pub const DEVELOPMENT_API_KEY_DECLARATIONS_INVALID: &str =
-        "API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID";
+        crate::ApiKeyReason::DevelopmentApiKeyDeclarationsInvalid.code();
     /// Development API key owner does not exist.
     pub const DEVELOPMENT_API_KEY_OWNER_DOES_NOT_EXIST: &str =
-        "API_KEY_DEVELOPMENT_API_KEY_OWNER_DOES_NOT_EXIST";
+        crate::ApiKeyReason::DevelopmentApiKeyOwnerDoesNotExist.code();
     /// Development API key lookup ID collides with a user-managed key.
     pub const DEVELOPMENT_API_KEY_LOOKUP_ID_COLLIDES_USER_MANAGED_KEY: &str =
-        "API_KEY_DEVELOPMENT_API_KEY_LOOKUP_ID_COLLIDES_USER_MANAGED_KEY";
+        crate::ApiKeyReason::DevelopmentApiKeyLookupIdCollidesUserManagedKey.code();
     /// Development API key lookup ID has a different secret.
     pub const DEVELOPMENT_API_KEY_LOOKUP_ID_DIFFERENT_SECRET: &str =
-        "API_KEY_DEVELOPMENT_API_KEY_LOOKUP_ID_DIFFERENT_SECRET";
+        crate::ApiKeyReason::DevelopmentApiKeyLookupIdDifferentSecret.code();
     /// API keys are restricted to users who manage system settings.
     pub const API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS: &str =
-        "API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS";
+        crate::ApiKeyReason::ApiKeysRestrictedUsersWhoManageSystemSettings.code();
     /// API key label is required.
-    pub const LABEL_REQUIRED: &str = "API_KEY_LABEL_REQUIRED";
+    pub const LABEL_REQUIRED: &str = crate::ApiKeyReason::LabelRequired.code();
     /// API key label must not exceed 120 characters.
-    pub const LABEL_TOO_LONG: &str = "API_KEY_LABEL_TOO_LONG";
+    pub const LABEL_TOO_LONG: &str = crate::ApiKeyReason::LabelTooLong.code();
     /// API key label must not contain control characters.
-    pub const LABEL_CONTROL_CHARACTER: &str = "API_KEY_LABEL_CONTROL_CHARACTER";
+    pub const LABEL_CONTROL_CHARACTER: &str = crate::ApiKeyReason::LabelControlCharacter.code();
     /// A key was given a permission its owner does not hold.
-    pub const PERMISSION_NOT_HELD: &str = "API_KEY_PERMISSION_NOT_HELD";
+    pub const PERMISSION_NOT_HELD: &str = crate::ApiKeyReason::PermissionNotHeld.code();
     /// A key was given Manage Users or Manage Permissions, which no key may
     /// hold.
-    pub const PERMISSION_NOT_OFFERED: &str = "API_KEY_PERMISSION_NOT_OFFERED";
+    pub const PERMISSION_NOT_OFFERED: &str = crate::ApiKeyReason::PermissionNotOffered.code();
     /// A library named in a key's permissions does not exist.
-    pub const LIBRARY_NOT_FOUND: &str = "API_KEY_LIBRARY_NOT_FOUND";
+    pub const LIBRARY_NOT_FOUND: &str = crate::ApiKeyReason::LibraryNotFound.code();
     /// The owner has no unrevoked key of their own with this id.
-    pub const NOT_FOUND: &str = "API_KEY_NOT_FOUND";
+    pub const NOT_FOUND: &str = crate::ApiKeyReason::NotFound.code();
     /// The request needs a permission the key was not given, though its
     /// owner may hold it.
-    pub const OUTSIDE_KEY_PERMISSIONS: &str = "API_KEY_OUTSIDE_KEY_PERMISSIONS";
+    pub const OUTSIDE_KEY_PERMISSIONS: &str = crate::ApiKeyReason::OutsideKeyPermissions.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS,

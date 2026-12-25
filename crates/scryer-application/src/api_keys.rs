@@ -6,6 +6,8 @@ use chrono::{Duration, Utc};
 use scryer_domain::{ActorCapability, Id, User};
 use std::collections::HashSet;
 
+pub(crate) mod reasons;
+
 use crate::{
     ApiKeyAccess, ApiKeyProvisioningSource, ApiKeyRecord, AppError, AppResult, AppUseCase,
 };
@@ -203,7 +205,10 @@ impl AppUseCase {
             return Err(api_key_not_found());
         };
         if current.provisioning_source == ApiKeyProvisioningSource::Environment {
-            return Err(AppError::validation_refused(crate::error_reasons::api_keys::ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS, "environment-seeded API keys are managed by SCRYER_DEV_API_KEYS"));
+            return Err(AppError::validation_refused(
+                crate::ApiKeyReason::EnvironmentSeededApiKeysManagedScryerDevApiKeys,
+                "environment-seeded API keys are managed by SCRYER_DEV_API_KEYS",
+            ));
         }
         let access = match input.permissions {
             Some(permissions) => {
@@ -233,7 +238,10 @@ impl AppUseCase {
         if keys.iter().any(|key| {
             key.id == id && key.provisioning_source == ApiKeyProvisioningSource::Environment
         }) {
-            return Err(AppError::validation_refused(crate::error_reasons::api_keys::ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS, "environment-seeded API keys are managed by SCRYER_DEV_API_KEYS"));
+            return Err(AppError::validation_refused(
+                crate::ApiKeyReason::EnvironmentSeededApiKeysManagedScryerDevApiKeys,
+                "environment-seeded API keys are managed by SCRYER_DEV_API_KEYS",
+            ));
         }
         self.services
             .identity
@@ -253,13 +261,13 @@ impl AppUseCase {
         for seed in seeds {
             let (lookup_id, secret) = parse_api_key(&seed.raw_key).ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::api_keys::DEVELOPMENT_API_KEY_DECLARATION_INVALID,
+                    crate::ApiKeyReason::DevelopmentApiKeyDeclarationInvalid,
                     "invalid development API key declaration",
                 )
             })?;
             if !declared_lookup_ids.insert(lookup_id.clone()) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::api_keys::DEVELOPMENT_API_KEY_DECLARATIONS_INVALID,
+                    crate::ApiKeyReason::DevelopmentApiKeyDeclarationsInvalid,
                     "development API key declarations must have unique lookup IDs",
                 ));
             }
@@ -272,7 +280,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::api_keys::DEVELOPMENT_API_KEY_OWNER_DOES_NOT_EXIST,
+                        crate::ApiKeyReason::DevelopmentApiKeyOwnerDoesNotExist,
                         "development API key owner does not exist",
                     )
                 })?;
@@ -287,10 +295,16 @@ impl AppUseCase {
                 Some(existing)
                     if existing.provisioning_source != ApiKeyProvisioningSource::Environment =>
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::api_keys::DEVELOPMENT_API_KEY_LOOKUP_ID_COLLIDES_USER_MANAGED_KEY, "development API key lookup ID collides with a user-managed key"));
+                    return Err(AppError::validation_refused(
+                        crate::ApiKeyReason::DevelopmentApiKeyLookupIdCollidesUserManagedKey,
+                        "development API key lookup ID collides with a user-managed key",
+                    ));
                 }
                 Some(existing) if existing.secret_hash != secret_hash => {
-                    return Err(AppError::validation_refused(crate::error_reasons::api_keys::DEVELOPMENT_API_KEY_LOOKUP_ID_DIFFERENT_SECRET, "development API key lookup ID has a different secret"));
+                    return Err(AppError::validation_refused(
+                        crate::ApiKeyReason::DevelopmentApiKeyLookupIdDifferentSecret,
+                        "development API key lookup ID has a different secret",
+                    ));
                 }
                 Some(existing) => ApiKeyRecord {
                     id: existing.id,
@@ -358,7 +372,10 @@ impl AppUseCase {
                 .authorization
                 .has_app_permission(scryer_domain::AppPermission::ManageSystemSettings)
         {
-            return Err(AppError::unauthorized_reason(crate::error_reasons::api_keys::API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS, "API keys are restricted to users who manage system settings"));
+            return Err(AppError::unauthorized_reason(
+                crate::ApiKeyReason::ApiKeysRestrictedUsersWhoManageSystemSettings,
+                "API keys are restricted to users who manage system settings",
+            ));
         }
         Ok(())
     }
@@ -394,7 +411,7 @@ fn api_key_summary(record: ApiKeyRecord) -> AppResult<ApiKeySummary> {
 
 fn api_key_not_found() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::api_keys::NOT_FOUND,
+        crate::ApiKeyReason::NotFound,
         "you have no active API key with this id",
     )
 }
@@ -463,19 +480,19 @@ fn validate_api_key_label(label: String) -> AppResult<String> {
     let label = label.trim().to_string();
     if label.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::api_keys::LABEL_REQUIRED,
+            crate::ApiKeyReason::LabelRequired,
             "API key label is required",
         ));
     }
     if label.len() > API_KEY_LABEL_MAX_LENGTH {
         return Err(AppError::validation_refused(
-            crate::error_reasons::api_keys::LABEL_TOO_LONG,
+            crate::ApiKeyReason::LabelTooLong,
             format!("API key label must not exceed {API_KEY_LABEL_MAX_LENGTH} characters"),
         ));
     }
     if label.chars().any(char::is_control) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::api_keys::LABEL_CONTROL_CHARACTER,
+            crate::ApiKeyReason::LabelControlCharacter,
             "API key label must not contain control characters",
         ));
     }
