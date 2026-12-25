@@ -179,7 +179,8 @@ async fn graphql_passkey_management_requires_form_login_when_disabled() {
         .build()
         .expect("valid WebAuthn runtime");
     ctx.app.webauthn = scryer_application::RuntimeFeature::enabled(std::sync::Arc::new(webauthn));
-    ctx.schema = scryer_interface::context::build_schema(ctx.app.clone(), ctx.auth_runtime.clone());
+    ctx.schema = scryer_interface::context::build_schema(ctx.app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
 
     let admin = ctx
         .app

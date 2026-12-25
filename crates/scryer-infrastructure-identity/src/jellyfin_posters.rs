@@ -23,7 +23,6 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use base64::Engine as _;
 use reqwest::StatusCode;
 pub use scryer_application::overlays::silo_season_content_id;
 use scryer_application::overlays::{self, PosterOverlayJellyfinClient, reasons};
@@ -523,7 +522,7 @@ impl HttpJellyfinPosterClient {
         authorize(self.client.post(url), connection, key)
             .header("Content-Type", image_content_type(image))
             .timeout(UPLOAD_TIMEOUT)
-            .body(base64::engine::general_purpose::STANDARD.encode(image))
+            .body(base64_simd::STANDARD.encode_to_string(image))
             .send()
             .await
             .map_err(|error| request_error(server_name(connection), error))
@@ -1097,9 +1096,7 @@ mod tests {
             .and(path("/Items/item-1/Images/Primary"))
             .and(header("Content-Type", "image/jpeg"))
             .and(header("X-Emby-Token", "key-1"))
-            .and(body_string(
-                base64::engine::general_purpose::STANDARD.encode(&poster),
-            ))
+            .and(body_string(base64_simd::STANDARD.encode_to_string(&poster)))
             .respond_with(ResponseTemplate::new(204))
             .expect(1)
             .mount(&server)
@@ -1489,9 +1486,7 @@ mod tests {
                     Mock::given(method("POST"))
                         .and(path(format!("/Items/{item}/Images/Primary")))
                         .and(header("Content-Type", content_type))
-                        .and(body_string(
-                            base64::engine::general_purpose::STANDARD.encode(bytes),
-                        ))
+                        .and(body_string(base64_simd::STANDARD.encode_to_string(bytes)))
                         .respond_with(ResponseTemplate::new(204))
                         .expect(1)
                         .mount(&server)

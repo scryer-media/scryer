@@ -40,8 +40,8 @@ scryer-outbound-http = { path = "../scryer-outbound-http" }
 scryer-plugins = { path = "../scryer-plugins" }
 scryer-rules = { path = "../scryer-rules" }
 scryer-runtime-info = { path = "../scryer-runtime-info" }
-async-graphql = { workspace = true }
-async-graphql-axum = "=8.0.0-rc.5"
+graphql-turbo = { workspace = true, features = ["resolvers", "tempfile"] }
+graphql-turbo-axum = { version = "1.0.0", features = ["ws"] }
 axum = { version = "0.8", features = ["macros", "http1", "http2", "json", "multipart", "ws"] }
 futures-util = "0.3"
 axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }

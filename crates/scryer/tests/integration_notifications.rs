@@ -4,13 +4,13 @@
 
 mod common;
 
-use async_graphql::Request;
 use async_trait::async_trait;
 use chrono::Utc;
 use common::{
     TestContext, WAIT_UNTIL_TIMEOUT, disabled_auth_runtime_handle,
     initialize_wasm_runtime_for_tests, wait_until,
 };
+use graphql_turbo::Request;
 use scryer_application::DomainEventRepository as _;
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{
@@ -363,7 +363,8 @@ async fn schema_exec(
     _ctx: &TestContext,
     query: &str,
 ) -> Value {
-    let schema = build_schema(app.clone(), disabled_auth_runtime_handle());
+    let schema =
+        build_schema(app.clone(), disabled_auth_runtime_handle()).expect("the schema is valid");
     let user = default_user(app).await;
     let response = schema.execute(Request::new(query).data(user)).await;
     serde_json::to_value(&response).expect("serialize GraphQL response")

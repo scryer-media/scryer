@@ -4,8 +4,7 @@
 
 use std::collections::HashSet;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use jsonwebtoken::DecodingKey;
 use scryer_codec::json::lenient::StringOrNumber;
 
@@ -45,7 +44,7 @@ pub(crate) fn read_header(token: &str, allowed: &[SigningAlgorithm]) -> Result<H
         return Err(OAuthError::TokenMalformed);
     }
     let raw = URL_SAFE_NO_PAD
-        .decode(segments[0])
+        .decode_to_vec(segments[0])
         .map_err(|_| OAuthError::TokenMalformed)?;
     let header: HeaderWire =
         scryer_codec::json::from_slice(&raw).map_err(|_| OAuthError::TokenMalformed)?;
@@ -164,7 +163,7 @@ pub(crate) fn verify_signature(
     let payload = token
         .split('.')
         .nth(1)
-        .and_then(|segment| URL_SAFE_NO_PAD.decode(segment).ok())
+        .and_then(|segment| URL_SAFE_NO_PAD.decode_to_vec(segment).ok())
         .ok_or(OAuthError::TokenMalformed)?;
     parse_strict_object(&payload).ok_or(OAuthError::TokenMalformed)
 }
@@ -489,7 +488,7 @@ fn is_logout_type(typ: &str) -> bool {
 fn token_hash(alg: SigningAlgorithm, access_token: &str) -> String {
     let digest = aws_lc_rs::digest::digest(alg.token_hash(), access_token.as_bytes());
     let bytes = digest.as_ref();
-    URL_SAFE_NO_PAD.encode(&bytes[..bytes.len() / 2])
+    URL_SAFE_NO_PAD.encode_to_string(&bytes[..bytes.len() / 2])
 }
 
 fn required_text<'a>(claims: &'a Object, claim: &'static str) -> Result<&'a str, OAuthError> {
@@ -575,7 +574,7 @@ mod tests {
     }
 
     fn encode(value: &serde_json::Value) -> String {
-        URL_SAFE_NO_PAD.encode(value.to_string())
+        URL_SAFE_NO_PAD.encode_to_string(value.to_string())
     }
 
     #[test]
@@ -652,7 +651,7 @@ mod tests {
         ] {
             assert_eq!(
                 read_header(
-                    &format!("{}.e30.c2ln", URL_SAFE_NO_PAD.encode(header)),
+                    &format!("{}.e30.c2ln", URL_SAFE_NO_PAD.encode_to_string(header)),
                     &allowed
                 )
                 .unwrap_err(),

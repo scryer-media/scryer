@@ -3,8 +3,8 @@ use super::{
     EmbyConnectionModeValue, EmbyLocalSetupMethodValue, ExternalAccountProviderValue,
     LibraryPermissionValue, MediaServerProviderValue,
 };
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
 
 #[derive(SimpleObject, Clone)]
 /// A provider-native playback link for a server linked to the current user.
@@ -177,7 +177,7 @@ pub struct MediaServerWatchSignalSyncPayload {
 /// Identity returned after deleting a media-server connection.
 pub struct DeleteMediaServerConnectionPayload {
     /// Deleted connection identity.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(SimpleObject, Clone)]

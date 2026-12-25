@@ -2,8 +2,7 @@ mod support;
 
 use std::collections::HashMap;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use base64_simd::STANDARD;
 use scryer_oauth::oidc::claims::{GroupsClaim, GroupsClaimName, GroupsClaimProblem};
 use scryer_oauth::oidc::{OidcProvider, PendingSignIn, Prompt, SignIn, SignInOptions};
 use scryer_oauth::{Endpoint, OAuthError, ProviderErrorCode};
@@ -173,7 +172,7 @@ async fn a_full_sign_in_with_groups_from_userinfo() {
     let (_, pending) = started(&provider).await;
 
     let id_token = key.sign(&idp.id_claims(pending.nonce.expose()));
-    let basic = STANDARD.encode(format!("{CLIENT_ID}:{CLIENT_SECRET}"));
+    let basic = STANDARD.encode_to_string(format!("{CLIENT_ID}:{CLIENT_SECRET}"));
     Mock::given(method("POST"))
         .and(path("/token"))
         .and(header("authorization", format!("Basic {basic}").as_str()))

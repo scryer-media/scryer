@@ -1005,7 +1005,7 @@ async fn security_exec_from_host(
     host: &str,
 ) -> Value {
     let request =
-        async_graphql::Request::new(query)
+        graphql_turbo::Request::new(query)
             .data(user)
             .data(scryer_interface::context::RequestHost(Some(
                 host.to_string(),

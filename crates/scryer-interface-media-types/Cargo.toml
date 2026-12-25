@@ -3,11 +3,26 @@ name = "scryer-interface-media-types"
 version = "0.24.1"
 edition.workspace = true
 
+[features]
+default = ["resolvers"]
+# The bodies of the resolvers and what only they use. A build without it is the
+# one that exports the SDL.
+resolvers = [
+    "chrono/clock",
+    "chrono/serde",
+    "graphql-turbo/serde_json",
+    "graphql-turbo/resolvers",
+    "dep:scryer-application",
+    "dep:scryer-media-types",
+    "dep:scryer-domain",
+    "dep:scryer-interface-core",
+]
+
 [dependencies]
-async-graphql = { workspace = true }
-chrono = { workspace = true }
-scryer-application = { path = "../scryer-application" }
-scryer-media-types = { path = "../scryer-media-types" }
-scryer-domain = { path = "../scryer-domain" }
-scryer-interface-core = { path = "../scryer-interface-core" }
+graphql-turbo = { workspace = true }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+scryer-application = { path = "../scryer-application", optional = true }
+scryer-media-types = { path = "../scryer-media-types", optional = true }
+scryer-domain = { path = "../scryer-domain", optional = true }
+scryer-interface-core = { path = "../scryer-interface-core", optional = true }
 serde_json = { workspace = true }

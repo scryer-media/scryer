@@ -1,4 +1,4 @@
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+use base64_simd::STANDARD as BASE64;
 
 use crate::{
     DownloadInputKind, DownloadTorrentCapabilities, PluginCompletedDownload,
@@ -55,8 +55,8 @@ pub fn decode_torrent_bytes(source: &PluginDownloadSource) -> Result<Option<Vec<
         .as_deref()
         .map(|value| {
             BASE64
-                .decode(value)
-                .map_err(|error| format!("invalid torrent_bytes_base64: {error}"))
+                .decode_to_vec(value)
+                .map_err(|_| "invalid torrent_bytes_base64".to_string())
         })
         .transpose()
 }
@@ -161,5 +161,32 @@ fn fallback_source_kind(source: &PluginDownloadSource) -> Option<DownloadInputKi
         Some(DownloadInputKind::NzbUrl)
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn torrent_bytes_are_padded_standard_base64() {
+        let decode = |text: Option<&str>| {
+            let source: PluginDownloadSource = serde_json::from_value(serde_json::json!({
+                "kind": "torrent_bytes",
+                "torrent_bytes_base64": text,
+            }))
+            .expect("a torrent source");
+            decode_torrent_bytes(&source)
+        };
+        assert_eq!(decode(None), Ok(None));
+        assert_eq!(decode(Some("")), Ok(Some(Vec::new())));
+        assert_eq!(decode(Some("+/+/+w==")).unwrap().unwrap().len(), 4);
+        for refused in ["+/+/+w", "-_-_-w==", "+/!/+w==", "+/+/\n+w=="] {
+            assert_eq!(
+                decode(Some(refused)),
+                Err("invalid torrent_bytes_base64".to_string()),
+                "{refused:?}"
+            );
+        }
     }
 }

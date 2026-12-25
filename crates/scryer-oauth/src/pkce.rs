@@ -2,8 +2,7 @@
 //! implementation in Scryer, for its clients and for its own authorization
 //! server.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 
 use crate::error::OAuthError;
 use crate::secret::Secret;
@@ -29,7 +28,7 @@ pub fn generate_verifier() -> Result<Secret, OAuthError> {
 #[allow(clippy::disallowed_methods)]
 pub fn s256_challenge(verifier: &str) -> String {
     let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, verifier.as_bytes());
-    URL_SAFE_NO_PAD.encode(digest.as_ref())
+    URL_SAFE_NO_PAD.encode_to_string(digest.as_ref())
 }
 
 /// Accepts a verifier of 43 to 128 unreserved characters
@@ -62,7 +61,7 @@ pub fn verify_s256(verifier: &str, challenge: &str) -> bool {
 pub(crate) fn random_urlsafe(bytes: usize) -> Result<String, OAuthError> {
     let mut buffer = vec![0_u8; bytes];
     aws_lc_rs::rand::fill(&mut buffer).map_err(|_| OAuthError::RandomUnavailable)?;
-    Ok(URL_SAFE_NO_PAD.encode(buffer))
+    Ok(URL_SAFE_NO_PAD.encode_to_string(buffer))
 }
 
 fn is_base64url_byte(byte: u8) -> bool {

@@ -1146,17 +1146,15 @@ impl SubtitleManagedLibraries {
 
 /// The cursor a client sends back for the page after `row`.
 pub(crate) fn encode_missing_cursor(row: &SubtitleMissingRow) -> String {
-    use base64::Engine as _;
     let cursor = SubtitleMissingPageCursor::from(row);
-    base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .encode(scryer_codec::json::to_vec(&cursor).unwrap_or_default())
+    base64_simd::URL_SAFE_NO_PAD
+        .encode_to_string(scryer_codec::json::to_vec(&cursor).unwrap_or_default())
 }
 
 /// A cursor a client sent back, refused when the server did not make it.
 pub(crate) fn decode_missing_cursor(text: &str) -> AppResult<SubtitleMissingPageCursor> {
-    use base64::Engine as _;
-    base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(text.trim())
+    base64_simd::URL_SAFE_NO_PAD
+        .decode_to_vec(text.trim())
         .ok()
         .and_then(|bytes| scryer_codec::json::from_slice(&bytes).ok())
         .ok_or_else(|| {
@@ -1906,6 +1904,28 @@ mod tests {
         let mut rows = computed();
         assign_ocr_states(&mut rows, &current, &by_id, &origin, false);
         assert!(rows.iter().all(|row| row.ocr_state.is_none()));
+    }
+
+    #[test]
+    fn a_page_cursor_is_unpadded_base64_with_space_around_it_ignored() {
+        // Two characters past a whole group, so a padded form would differ.
+        let json = br#"{"library_id":"l","sort_title":"a title","media_file_id":"f"}"#;
+        let text = base64_simd::URL_SAFE_NO_PAD.encode_to_string(json);
+        for accepted in [text.clone(), format!(" {text}\n")] {
+            let cursor = decode_missing_cursor(&accepted).expect("a cursor the server made");
+            assert_eq!(cursor.library_id, "l");
+            assert_eq!(cursor.sort_title, "a title");
+            assert_eq!(cursor.media_file_id, "f");
+        }
+        let padding = "=".repeat((4 - text.len() % 4) % 4);
+        assert!(!padding.is_empty());
+        for refused in [
+            format!("{text}{padding}"),
+            text.replacen('e', "!", 1),
+            String::new(),
+        ] {
+            assert!(decode_missing_cursor(&refused).is_err(), "{refused:?}");
+        }
     }
 
     /// A due time moves up to the next whole second unless it is one.

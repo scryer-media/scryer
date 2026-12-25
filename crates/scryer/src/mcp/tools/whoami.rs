@@ -26,7 +26,7 @@ fn run(context: ToolContext, _arguments: Arguments) -> ToolFuture {
         let operation = CATALOG
             .get(OPERATION)
             .expect("the catalog serves one Me operation");
-        let request = async_graphql::Request::new(operation.text).operation_name(OPERATION);
+        let request = graphql_turbo::Request::new(operation.text).operation_name(OPERATION);
         let response = execute(&context, request).await;
         Ok(tool_result(response))
     })

@@ -4,8 +4,7 @@
 use std::net::IpAddr;
 use std::time::Duration;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use base64_simd::STANDARD;
 use reqwest::Url;
 use scryer_outbound_http::{BoundedBodyError, read_body_bounded, validate_operator_http_url};
 
@@ -95,7 +94,7 @@ impl HttpClient {
             );
             request = request.header(
                 reqwest::header::AUTHORIZATION,
-                format!("Basic {}", STANDARD.encode(credentials)),
+                format!("Basic {}", STANDARD.encode_to_string(credentials)),
             );
         }
         self.send(request, endpoint, limit).await

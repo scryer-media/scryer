@@ -1,4 +1,4 @@
-// async-graphql schema expansion exceeded the default macro recursion depth.
+// graphql-turbo schema expansion exceeded the default macro recursion depth.
 #![recursion_limit = "256"]
 // disk-guard: test, example and build-script code may call the filesystem directly.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
@@ -118,7 +118,7 @@ use std::sync::{
 use std::time::Duration;
 
 use axum::Router;
-use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
+use axum::extract::{Path as AxumPath, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -2550,7 +2550,7 @@ async fn bootstrap_application(
     );
     let log_buf_snapshot = log_ring_buffer.clone();
     let log_buf_subscribe = log_ring_buffer.clone();
-    let schema = build_schema_with_log_buffer_and_restore_and_application_upgrade(
+    let schema = match build_schema_with_log_buffer_and_restore_and_application_upgrade(
         app_use_case.clone(),
         auth_runtime.clone(),
         Some(LogBuffer::new(
@@ -2564,7 +2564,13 @@ async fn bootstrap_application(
             restart: restore_restart_controller.handle(app_use_case.restore_coordinator().clone()),
         }),
         application_upgrade_assessment,
-    );
+    ) {
+        Ok(schema) => schema,
+        Err(error) => {
+            tracing::error!(%error, "the GraphQL schema is not valid");
+            std::process::exit(1);
+        }
+    };
     let authless_access_allowlist_raw =
         normalize_env_option(UNAUTHENTICATED_PUBLIC_ACCESS_ALLOWLIST_ENV).unwrap_or_default();
     let authless_access_allowlist_env_configured =
@@ -2936,9 +2942,9 @@ async fn bootstrap_application(
         .route("/oauth/authorize", get(ui_fallback))
         .route(
             "/graphql",
-            post(graphql_handler)
-                .with_state(auth_state.clone())
-                .layer(DefaultBodyLimit::max(middleware::GRAPHQL_MAX_MESSAGE_BYTES)),
+            post(graphql_handler).with_state(auth_state.clone()).layer(
+                graphql_turbo_axum::GraphQLOptions(middleware::graphql_request_options()),
+            ),
         )
         .route(
             mcp::MCP_PATH,
@@ -5191,7 +5197,7 @@ mod tests {
         blob: Option<TitleImageBlob>,
     }
 
-    #[async_graphql::async_trait::async_trait]
+    #[async_trait::async_trait]
     impl TitleImageRepository for MockTitleImageRepository {
         async fn list_title_image_refresh_work(
             &self,

@@ -134,7 +134,8 @@ impl ProfilesFixture {
         let app = ctx
             .app
             .with_test_overrides(move |builder| builder.with_quality_profile_slot_store(store));
-        let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+        let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone())
+            .expect("the schema is valid");
         let admin = app
             .find_or_create_default_user()
             .await
@@ -158,8 +159,8 @@ impl ProfilesFixture {
         let response = self
             .schema
             .execute(
-                async_graphql::Request::new(query)
-                    .variables(async_graphql::Variables::from_json(variables))
+                graphql_turbo::Request::new(query)
+                    .variables(graphql_turbo::Variables::from_json(variables))
                     .data(actor.clone())
                     .data(loaders),
             )

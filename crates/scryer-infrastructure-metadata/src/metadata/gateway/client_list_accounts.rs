@@ -3,7 +3,7 @@
 use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Utc};
 use reqwest::{Client, RequestBuilder, StatusCode};
 use scryer_application::lists::account_transport::{
@@ -1030,7 +1030,7 @@ struct RefreshHandleBody<'a> {
 
 fn encode<T: Serialize>(value: &T) -> AppResult<String> {
     scryer_codec::json::to_vec(value)
-        .map(|v| URL_SAFE_NO_PAD.encode(v))
+        .map(|v| URL_SAFE_NO_PAD.encode_to_string(v))
         .map_err(|_| failure(AuthFailure::InvalidRequest))
 }
 fn decode<T: DeserializeOwned>(value: &str) -> AppResult<T> {
@@ -1038,7 +1038,7 @@ fn decode<T: DeserializeOwned>(value: &str) -> AppResult<T> {
         return Err(failure(AuthFailure::InvalidRequest));
     }
     let bytes = URL_SAFE_NO_PAD
-        .decode(value)
+        .decode_to_vec(value)
         .map_err(|_| failure(AuthFailure::InvalidRequest))?;
     scryer_codec::json::from_slice(&bytes).map_err(|_| failure(AuthFailure::InvalidRequest))
 }

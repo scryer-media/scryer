@@ -1,4 +1,4 @@
-use async_graphql::Result as GqlResult;
+use graphql_turbo::Result as GqlResult;
 use scryer_domain::{ExternalId, NewTitle};
 
 use crate::context::to_gql_error;
@@ -386,14 +386,10 @@ mod tests {
             let mut input = add_input(MediaFacetValue::Series, Vec::new());
             input.tags = vec![tag.to_string()];
             let error = map_add_input(input, None).expect_err(tag);
-            let code = error
-                .extensions
-                .as_ref()
-                .and_then(|extensions| extensions.get("reason"))
-                .cloned();
+            let code = error.extensions().get("reason").cloned();
             assert_eq!(
                 code,
-                Some(async_graphql::Value::from(
+                Some(graphql_turbo::Value::from(
                     scryer_interface_core::refusal::INTERFACE_RESERVED_TAG
                 )),
                 "{tag}"
@@ -421,12 +417,8 @@ mod tests {
         input.tags = bag(51);
         let error = map_add_input(input, None).expect_err("fifty-one labels should be refused");
         assert_eq!(
-            error
-                .extensions
-                .as_ref()
-                .and_then(|extensions| extensions.get("reason"))
-                .cloned(),
-            Some(async_graphql::Value::from("CATALOG_TITLE_CARRY_MOST_TAGS"))
+            error.extensions().get("reason").cloned(),
+            Some(graphql_turbo::Value::from("CATALOG_TITLE_CARRY_MOST_TAGS"))
         );
     }
 

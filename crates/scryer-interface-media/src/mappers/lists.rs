@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use async_graphql::MaybeUndefined;
-use async_graphql::resolver_utils::EnumType;
+use graphql_turbo::MaybeUndefined;
+use graphql_turbo::resolver_utils::EnumType;
 use scryer_application::AppError;
 use scryer_application::lists::catalog::{
     ListProviderGroup, ListProviderManifest, ListProviderNote, ListProviderTile, ListSourceParam,
@@ -305,19 +305,16 @@ fn route_from_input(input: ListRouteInput) -> Result<ListRoute, AppError> {
 
 /// The one-value list naming an option, spelled as the schema spells the enum.
 fn option_name<T: EnumType>(option: T) -> Vec<String> {
-    T::items()
-        .iter()
-        .filter(|item| item.value == option)
-        .map(|item| item.name.to_string())
-        .collect()
+    vec![option.name().to_owned()]
 }
 
 /// The option a value names; `None` for a value the schema enum does not have.
 fn option_named<T: EnumType>(name: &str) -> Option<T> {
-    T::items()
+    T::NAMES
         .iter()
-        .find(|item| item.name == name)
-        .map(|item| item.value)
+        .zip(T::VALUES)
+        .find(|(option, _)| **option == name)
+        .map(|(_, value)| *value)
 }
 
 fn from_filter(filter: ListFilter) -> ListFilterPayload {
@@ -730,7 +727,7 @@ mod episode_policy_tests {
     fn a_route_with_an_unknown_audio_language_names_the_rejected_code() {
         let error = route_from_input(ListRouteInput {
             kind: MediaFacetValue::Movie,
-            library_id: async_graphql::ID::from("library-movie"),
+            library_id: graphql_turbo::ID::from("library-movie"),
             quality_profile_id: None,
             root_folder_id: None,
             monitor_type: String::new(),

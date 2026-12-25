@@ -1048,14 +1048,14 @@ async fn log_search_stops_at_its_scan_budget_with_a_cursor_that_continues() {
 
 #[test]
 fn graphql_errors_become_tool_errors_built_from_extensions() {
-    let mut extensions = async_graphql::ErrorExtensionValues::default();
+    let mut extensions = graphql_turbo::ErrorExtensionValues::default();
     extensions.set("code", "RATE_LIMITED");
     extensions.set("reason", "FIXTURE_REASON");
     extensions.set("retryAfterSeconds", 7);
-    let mut coded = async_graphql::ServerError::new("slow down: code NOT_THIS", None);
-    coded.extensions = Some(extensions);
-    let uncoded = async_graphql::ServerError::new("Unknown field \"nope\"", None);
-    let response = async_graphql::Response::from_errors(vec![coded, uncoded]);
+    let mut coded = graphql_turbo::ServerError::new("slow down: code NOT_THIS", None);
+    *coded.extensions_mut() = extensions;
+    let uncoded = graphql_turbo::ServerError::new("Unknown field \"nope\"", None);
+    let response = graphql_turbo::Response::from_errors(vec![coded, uncoded]);
 
     let (content, failed) = server::graphql_value(response);
     assert!(failed);
@@ -1075,17 +1075,16 @@ fn graphql_errors_become_tool_errors_built_from_extensions() {
 
 #[test]
 fn a_partial_graphql_result_keeps_its_data_and_error_paths() {
-    let data = async_graphql::Value::from_json(json!({
+    let data = graphql_turbo::Value::from_json(json!({
         "me": {"username": "fixture"},
         "settings": null
     }))
     .expect("data");
-    let mut failed = async_graphql::ServerError::new("fixture failure", None);
-    failed.path = vec![
-        async_graphql::PathSegment::Field("settings".into()),
-        async_graphql::PathSegment::Index(0),
-    ];
-    let mut response = async_graphql::Response::new(data);
+    let failed = graphql_turbo::ServerError::new("fixture failure", None).with_path(vec![
+        graphql_turbo::PathSegment::Field("settings".into()),
+        graphql_turbo::PathSegment::Index(0),
+    ]);
+    let mut response = graphql_turbo::Response::new(data);
     response.errors.push(failed);
 
     let result = server::tool_result(response);
@@ -1110,10 +1109,10 @@ fn a_partial_graphql_result_keeps_its_data_and_error_paths() {
 
     // Data with nothing resolved is left out.
     let mut response =
-        async_graphql::Response::new(async_graphql::Value::from_json(json!({"me": null})).unwrap());
+        graphql_turbo::Response::new(graphql_turbo::Value::from_json(json!({"me": null})).unwrap());
     response
         .errors
-        .push(async_graphql::ServerError::new("fixture failure", None));
+        .push(graphql_turbo::ServerError::new("fixture failure", None));
     let (content, _) = server::graphql_value(response);
     assert!(content.get("data").is_none(), "{content}");
 }

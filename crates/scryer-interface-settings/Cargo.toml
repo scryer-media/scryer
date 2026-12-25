@@ -3,14 +3,31 @@ name = "scryer-interface-settings"
 version = "0.24.1"
 edition.workspace = true
 
+[features]
+default = ["resolvers"]
+# The bodies of the resolvers and what only they use. A build without it is the
+# one that exports the SDL.
+resolvers = [
+    "chrono/clock",
+    "chrono/serde",
+    "graphql-turbo/serde_json",
+    "graphql-turbo/resolvers",
+    "dep:scryer-codec",
+    "dep:scryer-application",
+    "dep:scryer-domain",
+    "dep:scryer-interface-core",
+    "dep:scryer-transcode-link",
+    "scryer-interface-media/resolvers",
+]
+
 [dependencies]
-scryer-codec = { path = "../scryer-codec" }
-async-graphql = { workspace = true }
-chrono = { workspace = true }
+scryer-codec = { path = "../scryer-codec", optional = true }
+graphql-turbo = { workspace = true }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
 # Disc inspection reads navigation files with media analysis.
-scryer-application = { path = "../scryer-application", features = ["runtime-media-analysis"] }
-scryer-domain = { path = "../scryer-domain" }
-scryer-interface-core = { path = "../scryer-interface-core" }
-scryer-interface-media = { path = "../scryer-interface-media" }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cb1db4a70286c2d88d6eb10628c8f8d5d1772501" }
+scryer-application = { path = "../scryer-application", features = ["runtime-media-analysis"], optional = true }
+scryer-domain = { path = "../scryer-domain", optional = true }
+scryer-interface-core = { path = "../scryer-interface-core", optional = true }
+scryer-interface-media = { path = "../scryer-interface-media", default-features = false }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cb1db4a70286c2d88d6eb10628c8f8d5d1772501", optional = true }
 serde_json = { workspace = true }
