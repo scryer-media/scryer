@@ -491,7 +491,7 @@ mod imported {
 
     use super::*;
     use crate::optical::menu::{ensure_folder_blocking, write_index_blocking};
-    use crate::optical::suggestions::tests::for_series;
+    use crate::optical::suggestions::tests::{catalog_episode, for_series, seed_episodes};
     use crate::optical::test_harness::{Harness, IMPORT_ID};
     use crate::optical::{OpticalTitleNotOfferedReason, folder, refusal, titles::tests::frame};
 
@@ -607,6 +607,146 @@ mod imported {
             list(None, many).await.unwrap_err().validation_reason(),
             Some(refusal::OpticalReason::SelectionTooLarge.code())
         );
+    }
+
+    /// A disc of two episodes and a title that plays both. Its menu lists
+    /// the episodes by name on one page, plays each from a page of its own,
+    /// and has one button that plays both.
+    #[tokio::test]
+    async fn a_menu_of_two_episode_pages_and_a_play_all_settles_the_disc() {
+        use crate::optical::menu_painted::{OpticalMenuWordsPlace, OpticalPaintedWords};
+        let with_filler = |episodes: &[u32]| -> Vec<DiscSegment> {
+            let cells = episodes.iter().flat_map(|nth| episode_cells(*nth));
+            cells.chain([filler()]).collect()
+        };
+        let harness = inspected_with(&crate::optical::dvd_fixture::dvd_files(&[
+            title_of("1", with_filler(&[0])),
+            title_of("2", with_filler(&[1])),
+            title_of("3", with_filler(&[])),
+            title_of("4", with_filler(&[0, 1])),
+        ]));
+        for_series(&harness, MediaFacet::Series).await;
+        seed_episodes(
+            &harness,
+            vec![
+                catalog_episode(0, 9, Some("Behind the Lanterns")),
+                catalog_episode(1, 8, Some("Harbour Lights")),
+                catalog_episode(1, 9, Some("Ember")),
+                catalog_episode(1, 10, Some("The Quiet Ferry")),
+            ],
+        )
+        .await;
+        let page = |page| ResolvedMenuTarget::Page { page };
+        let both = ResolvedMenuTarget::Titles {
+            title_ids: vec!["1".into(), "2".into()],
+            chapter: None,
+            play_all: true,
+        };
+        let store = |links: [&str; 2], both: ResolvedMenuTarget| {
+            let mut stored = menu(vec![page(1)]);
+            for (number, targets, words) in [
+                (
+                    1,
+                    vec![page(2), page(3), both, page(0)],
+                    vec![links[0], links[1], "Play ALL", "MAIN MENU"],
+                ),
+                (2, vec![to("1", None), page(1)], vec!["PLay", "INDEX"]),
+                (3, vec![to("2", None), page(1)], vec!["PLAY", "INDEX"]),
+            ] {
+                let mut each = menu(targets).pages.remove(0);
+                each.number = number;
+                each.id = number as u8 + 1;
+                for (button, words) in each.buttons.iter_mut().zip(words) {
+                    button.painted = vec![OpticalPaintedWords {
+                        place: OpticalMenuWordsPlace::OnButton,
+                        at: button.rect,
+                        text: Some(words.into()),
+                    }];
+                }
+                stored.pages.push(each);
+            }
+            stored.titles = title_buttons(&stored.pages);
+            write_index_blocking(&harness.previews(), harness.scratch(), IMPORT_ID, stored)
+                .unwrap();
+        };
+        let suggested = async || -> Vec<(String, String)> {
+            harness
+                .app
+                .optical_episode_suggestions(&harness.admin, IMPORT_ID, None, None, None)
+                .await
+                .unwrap()
+                .suggestions
+                .into_iter()
+                .map(|each| (each.title_id, each.episode_id))
+                .collect()
+        };
+        let marked = async || -> Vec<(String, bool, bool)> {
+            harness
+                .app
+                .optical_disc_titles(
+                    &harness.admin,
+                    IMPORT_ID,
+                    None,
+                    None,
+                    None,
+                    None,
+                    Vec::new(),
+                )
+                .await
+                .unwrap()
+                .titles
+                .into_iter()
+                .map(|title| (title.id, title.play_all, title.possible_play_all))
+                .collect()
+        };
+        let choose_fourth = async || {
+            let row = harness.imports.row.lock().unwrap().clone().unwrap();
+            let chosen = scryer_domain::OpticalSelectedTitle {
+                disc_title_id: "4".into(),
+                episode_ids: vec!["episode-1-9".into()],
+            };
+            let series = row.title_id.clone().unwrap();
+            harness
+                .app
+                .check_optical_selection(&row, &series, &[chosen])
+                .await
+        };
+        let listed = |fourth: (bool, bool)| {
+            [
+                ("1".to_string(), false, false),
+                ("2".to_string(), false, false),
+                ("4".to_string(), fourth.0, fourth.1),
+            ]
+        };
+        let nine = "EPISODE NINE: \u{201c}EMBER\u{201d}";
+        let ten = "EPISODE TEN: \u{201c}THE QUIET FERRY\u{201d}";
+
+        store([nine, ten], both);
+        assert_eq!(
+            suggested().await,
+            [
+                ("1".to_string(), "episode-1-9".to_string()),
+                ("2".to_string(), "episode-1-10".to_string()),
+            ]
+        );
+        assert_eq!(marked().await, listed((true, false)));
+        assert_eq!(
+            choose_fourth().await.unwrap_err().validation_reason(),
+            Some(refusal::OpticalReason::TitlePlayAll.code())
+        );
+
+        // The first link's number is not its title's, and no button plays
+        // both titles.
+        store(
+            ["EPISODE NINE: \u{201c}THE QUIET FERRY\u{201d}", ten],
+            page(0),
+        );
+        assert_eq!(
+            suggested().await,
+            [("2".to_string(), "episode-1-10".to_string())]
+        );
+        assert_eq!(marked().await, listed((false, true)));
+        choose_fourth().await.unwrap();
     }
 
     /// Chosen titles are read whole: a DVD's title is offered by its number,

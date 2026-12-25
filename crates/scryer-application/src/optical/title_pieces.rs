@@ -204,7 +204,7 @@ mod derived {
             }
         }
         let leading = leading(menu, named);
-        let listed = ListedTitles::of(disc, floor_seconds, !leading.is_empty());
+        let listed = ListedTitles::of(disc, menu, floor_seconds, !leading.is_empty());
         let mut splits = HashMap::with_capacity(disc.titles.len());
         for title in disc.titles.iter().filter(|title| title.part_of.is_none()) {
             if splits.contains_key(&title.id) {
@@ -270,7 +270,7 @@ mod derived {
     /// The disc's own titles, for telling whether it lists a title's
     /// episodes on their own.
     struct ListedTitles<'a> {
-        /// The titles of three or more others.
+        /// The titles that surely play others one after another.
         play_alls: HashSet<&'a str>,
         /// What each title plays without the filler it ends with, by its
         /// first segment.
@@ -280,7 +280,12 @@ mod derived {
     impl<'a> ListedTitles<'a> {
         /// Nothing when the menu leads to no title, as nothing is split
         /// then.
-        fn of(disc: &'a DiscMetadata, floor_seconds: f64, wanted: bool) -> Self {
+        fn of(
+            disc: &'a DiscMetadata,
+            menu: &OpticalDiscMenu,
+            floor_seconds: f64,
+            wanted: bool,
+        ) -> Self {
             if !wanted {
                 return Self {
                     play_alls: HashSet::new(),
@@ -301,7 +306,7 @@ mod derived {
                 }
             }
             Self {
-                play_alls: series_play_alls(&offered).sure,
+                play_alls: series_play_alls(&offered, &menu.play_alls()).sure,
                 by_first,
             }
         }

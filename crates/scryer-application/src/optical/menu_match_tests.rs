@@ -54,6 +54,68 @@ fn each_button_of_a_menu_names_its_episode() {
 }
 
 #[test]
+fn a_number_in_words_is_cut_off_and_must_not_contradict_the_title() {
+    const TITLES: [&str; 6] = [
+        "Harbour Lights",
+        "Ember",
+        "Seven Lanterns",
+        "The Quiet Ferry",
+        "One Long Winter",
+        "Part Two",
+    ];
+    for (text, number) in [
+        ("EPISODE TWO: \u{201c}EMBER\u{201d}", Some(2)),
+        ("Episode Four: \"The Quiet Ferry\"", Some(4)),
+        ("Ep. Four - The Quiet Fcrry", Some(4)),
+        ("EMBER", Some(2)),
+        // The word says another episode than the title does.
+        ("Episode Three: Ember", None),
+        ("Episode Two: The Quiet Fcrry", None),
+        // Digits only ever support a title, and so does a part's number.
+        ("Episode 3: Ember", Some(2)),
+        ("Part Three: Ember", Some(2)),
+        // A title of its own that starts with a number.
+        ("Seven Lanterns", Some(3)),
+        ("Episode Three: Seven Lanterns", Some(3)),
+        ("Seven: Ember", None),
+        // Only a number, or a title that is one.
+        ("Episode Two", None),
+        ("Part Two", Some(6)),
+        // Not read: another language's number, and no introducing word.
+        ("Folge zwei: Ember", None),
+    ] {
+        assert_eq!(named(text, &TITLES), number, "{text}");
+    }
+    assert_eq!(named("Episode Two", &["Episode One", "Episode Two"]), None);
+}
+
+#[test]
+fn a_number_of_two_words_is_read_both_ways() {
+    let mut titles = vec!["Filler"; 21];
+    let named_in = |text: &str, titles: &[&str]| named(text, titles);
+    titles[19] = "One Night";
+    titles[20] = "Harbour";
+    assert_eq!(named_in("Episode Twenty: One Night", &titles), Some(20));
+    assert_eq!(named_in("Episode Twenty-One: Harbour", &titles), Some(21));
+    assert_eq!(named_in("Episode Twenty: Harbour", &titles), None);
+}
+
+/// Menus of a later season may count on through the series.
+#[test]
+fn a_number_in_words_may_be_the_one_counted_through_the_series() {
+    let mut episodes = vec![catalog_episode(2, 1, Some("Ember"))];
+    let named = |episodes: &[Episode]| {
+        matches!(
+            Titles::stored(episodes).named_by(&Form::of("Episode Nine: Ember")),
+            Named::One(_)
+        )
+    };
+    assert!(!named(&episodes));
+    episodes[0].absolute_number = Some("9".into());
+    assert!(named(&episodes));
+}
+
+#[test]
 fn small_reading_errors_are_allowed_for() {
     assert_eq!(named("03. Rcvenge Mateh", &KAIJU), Some(3), "two of twelve");
     assert_eq!(named("03. Rcvenqe Mateh", &KAIJU), None, "three of twelve");
@@ -499,6 +561,31 @@ fn a_link_to_a_page_that_plays_one_title_suggests_its_episode() {
     );
     menu.pages[2].buttons[0].text = Some("05. Joining Up".into());
     assert_eq!(suggested(&menu, &[]).len(), 1);
+}
+
+#[test]
+fn a_menus_play_all_counts_when_its_titles_have_buttons_of_their_own() {
+    use crate::media::disc_selection::MenuPlayAlls;
+    let together = MenuPlayAlls(vec![vec!["1".into(), "2".into()]]);
+    let index = [("Play All", 1)];
+    let menu = linked(
+        &index,
+        &[
+            vec![plays(&["1", "2"])],
+            vec![plays(&["1"])],
+            vec![plays(&["2"]), plays(&["1", "2"])],
+        ],
+    );
+    assert_eq!(menu.play_alls(), together);
+    // One button alone may start a long episode listed in two halves; a
+    // scene of a half is not its start.
+    let scene = ResolvedMenuTarget::Titles {
+        title_ids: vec!["2".into()],
+        chapter: Some(3),
+        play_all: false,
+    };
+    let menu = linked(&index, &[vec![plays(&["1", "2"]), plays(&["1"]), scene]]);
+    assert_eq!(menu.play_alls(), MenuPlayAlls::default());
 }
 
 #[test]

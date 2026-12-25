@@ -143,7 +143,10 @@ pub(in crate::optical) fn catalog_episode(
 }
 
 /// Give the series `episodes`.
-async fn seed_episodes(harness: &Harness, episodes: Vec<scryer_domain::Episode>) {
+pub(in crate::optical) async fn seed_episodes(
+    harness: &Harness,
+    episodes: Vec<scryer_domain::Episode>,
+) {
     for episode in episodes {
         harness
             .app

@@ -164,10 +164,11 @@ which Scryer decides when the read starts (`discPlace` on
    - A series play-all is often listed with one title per episode after it:
      those have `partOf` (the play-all's id and the item, from 0), and the
      play-all has `partCount`. Choose the episode titles. A title with
-     `playAll: true` plays three or more listed titles one after another
-     and is refused with `OPTICAL_TITLE_PLAY_ALL`; give its episodes to the
-     titles it plays. One with `possiblePlayAll: true` plays two: it is a
-     play-all of two episodes or one long episode the disc also lists in
+     `playAll: true` plays three or more listed titles one after another,
+     or two that the disc's menu starts together and each on its own. It
+     is refused with `OPTICAL_TITLE_PLAY_ALL`; give its episodes to the
+     titles it plays. One with `possiblePlayAll: true` plays two and the
+     menu does not settle it: it is a play-all of two episodes or one long episode the disc also lists in
      two halves, so ask which. Either way a title is refused beside a title
      it plays.
    - One title that holds several episodes is split where the buttons of the
@@ -382,8 +383,8 @@ which Scryer decides when the read starts (`discPlace` on
    which takes minutes as a rule, and up to two and a half hours for a
    protected menu in a slow drive. With `aheadFetchProgress` the worker
    reads a copy-protected menu from the disc (`READING_PROTECTED_MENU`) and
-   has `readBytes` of the `totalBytes` it needs; once both are equal it draws
-   the menu. `aheadFetch` says how the fetch ended
+   has `readBytes` of the `totalBytes` it needs; it is null again once the
+   menu is read and the worker draws it. `aheadFetch` says how the fetch ended
    (`NO_REGISTRATION`, `LIBRARY_MISSING`, `WORKER_FFMPEG_UNSUPPORTED` when
    the worker's ffmpeg does no menu work, `SCRAMBLED` when the disc's copy
    protection kept the worker from reading the menu early, `STALLED` when

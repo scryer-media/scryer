@@ -550,11 +550,10 @@ impl LinkHandler {
                         convert::disc_progress(read_bytes, total_bytes, reader_phase)
                     });
                 if scryer_application::optical::is_navigation_job(&job) {
-                    if let Some(convert::DiscProgress::Menu(progress)) = said {
-                        self.app
-                            .optical_menu_fetch_progress(worker_id, &job, progress)
-                            .await;
-                    }
+                    // Progress that is not the menu's says its read is over.
+                    self.app
+                        .optical_menu_fetch_progress(worker_id, &job, convert::menu_progress(said))
+                        .await;
                     return;
                 }
                 match said {

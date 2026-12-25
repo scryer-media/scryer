@@ -440,7 +440,8 @@ impl AppUseCase {
         );
         let offered: Vec<&scryer_media_types::DiscTitle> =
             disc_selection::episode_titles(&disc, floor_seconds).collect();
-        let listed = disc_selection::series_play_alls(&offered);
+        let menu = self.optical_menu_now(row).await;
+        let listed = disc_selection::series_play_alls(&offered, &menu.play_alls());
         episodes::check_series_assignment(titles, &ranges, &play_alls, &listed)?;
         let ids: Vec<String> = titles
             .iter()

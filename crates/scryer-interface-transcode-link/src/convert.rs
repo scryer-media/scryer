@@ -428,6 +428,17 @@ pub(crate) enum DiscProgress {
     Menu(scryer_application::optical::early_menu::MenuFetchProgress),
 }
 
+/// How far a protected menu's read has come, by what a worker said of the
+/// job; `None` when it said it does something else.
+pub(crate) fn menu_progress(
+    said: Option<DiscProgress>,
+) -> Option<scryer_application::optical::early_menu::MenuFetchProgress> {
+    match said {
+        Some(DiscProgress::Menu(progress)) => Some(progress),
+        Some(DiscProgress::Reader(_)) | None => None,
+    }
+}
+
 /// What a worker says it has read of a disc, as Scryer keeps it. A phase this
 /// Scryer does not know is as if it had said none.
 pub(crate) fn disc_progress(
@@ -520,18 +531,22 @@ mod tests {
     /// The bytes of a protected menu are never those of a read's reader.
     #[test]
     fn a_protected_menus_bytes_are_told_apart_from_a_readers() {
-        use super::{DiscProgress, disc_progress};
+        use super::{DiscProgress, disc_progress, menu_progress};
         use scryer_application::optical::early_menu::{MenuFetchPhase, MenuFetchProgress};
         use scryer_transcode_link::messages::ReaderPhase;
         for (read, kept) in [(0, 0), (40, 40), (130, 100)] {
-            assert_eq!(
-                disc_progress(read, 100, Some(ReaderPhase::MenuImage)),
-                DiscProgress::Menu(MenuFetchProgress {
-                    phase: MenuFetchPhase::ReadingProtectedMenu,
-                    read_bytes: kept,
-                    total_bytes: 100,
-                })
-            );
+            let said = disc_progress(read, 100, Some(ReaderPhase::MenuImage));
+            let progress = MenuFetchProgress {
+                phase: MenuFetchPhase::ReadingProtectedMenu,
+                read_bytes: kept,
+                total_bytes: 100,
+            };
+            assert_eq!(said, DiscProgress::Menu(progress));
+            assert_eq!(menu_progress(Some(said)), Some(progress));
         }
+        // Drawing has no count of bytes, and a reader's is not the menu's.
+        assert_eq!(menu_progress(None), None);
+        let reader = disc_progress(40, 100, Some(ReaderPhase::Reading));
+        assert_eq!(menu_progress(Some(reader)), None);
     }
 }

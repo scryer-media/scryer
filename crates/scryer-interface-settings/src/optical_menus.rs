@@ -878,8 +878,7 @@ impl From<MenuFetchPhase> for OpticalMenuFetchPhaseValue {
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalMenuFetchProgress")]
 pub struct OpticalMenuFetchProgressPayload {
-    /// What the worker does. Once `readBytes` is `totalBytes` this is done,
-    /// and the menu is being drawn.
+    /// What the worker does.
     phase: OpticalMenuFetchPhaseValue,
     /// The bytes it has so far.
     read_bytes: Long,
@@ -937,8 +936,9 @@ pub struct OpticalDiscMenuPayload {
     /// Whether a worker is fetching and drawing the menu ahead of the disc's
     /// read now, which may take many minutes.
     fetching_ahead: bool,
-    /// While that runs, how far its long part has come. Null when the worker
-    /// tells nothing of it, and when none runs.
+    /// While that runs, how far the long part it is in has come. Null while
+    /// it is in none, as once a protected menu is read and is being drawn,
+    /// and when none runs.
     ahead_fetch_progress: Option<OpticalMenuFetchProgressPayload>,
     /// How the last fetch ahead of the read ended. Null when none ended.
     ahead_fetch: Option<OpticalMenuFetchValue>,

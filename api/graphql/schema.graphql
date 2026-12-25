@@ -20096,11 +20096,11 @@ type ManualImportDiscFolderTitlePayload {
 	"""
 	partCount: Int!
 	"""
-	A series disc's play-all: it plays two or more of the listed titles one after another, is not offered, and is refused with OPTICAL_TITLE_PLAY_ALL. Always false for a film's list.
+	A series disc's play-all: it plays three or more of the listed titles one after another, or two that the disc's menu starts together and each on its own. It is not offered, and is refused with OPTICAL_TITLE_PLAY_ALL. Always false for a film's list.
 	"""
 	playAll: Boolean!
 	"""
-	A series disc's title that plays two of the listed titles one after another: a play-all of two episodes, or one long episode the disc also lists in two halves. It can be chosen, but not together with a title it plays.
+	A series disc's title that plays two of the listed titles one after another, where the disc's menu does not say it is a play-all: a play-all of two episodes, or one long episode the disc also lists in two halves. It can be chosen, but not together with a title it plays.
 	"""
 	possiblePlayAll: Boolean!
 	"""
@@ -29003,8 +29003,9 @@ type OpticalDiscMenu {
 	"""
 	fetchingAhead: Boolean!
 	"""
-	While that runs, how far its long part has come. Null when the worker
-	tells nothing of it, and when none runs.
+	While that runs, how far the long part it is in has come. Null while
+	it is in none, as once a protected menu is read and is being drawn,
+	and when none runs.
 	"""
 	aheadFetchProgress: OpticalMenuFetchProgress
 	"""
@@ -30185,8 +30186,7 @@ How far a phase of a running menu fetch has come.
 """
 type OpticalMenuFetchProgress {
 	"""
-	What the worker does. Once `readBytes` is `totalBytes` this is done,
-	and the menu is being drawn.
+	What the worker does.
 	"""
 	phase: OpticalMenuFetchPhase!
 	"""

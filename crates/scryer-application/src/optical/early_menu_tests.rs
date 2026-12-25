@@ -612,21 +612,33 @@ pub(in crate::optical) mod with_the_reader {
         f.start();
         f.asked().await;
         let job = lock(&f.link.job).clone();
-        let at = |read| MenuFetchProgress::new(MenuFetchPhase::ReadingProtectedMenu, read, 100);
+        let at = |read| {
+            let phase = MenuFetchPhase::ReadingProtectedMenu;
+            Some(MenuFetchProgress::new(phase, read, 100))
+        };
         app.optical_menu_fetch_progress("other", &job, at(10)).await;
         app.optical_menu_fetch_progress("worker", "other", at(10))
             .await;
         assert_eq!(f.status().await.progress, None);
         assert!(changes.try_recv().is_err());
-        for read in [0, 40, 100] {
-            app.optical_menu_fetch_progress("worker", &job, at(read))
-                .await;
-            assert_eq!(f.status().await.progress, Some(at(read)));
+        // All of it read, or a word of anything else, ends the phase at once:
+        // the fetch goes on, and that is told once.
+        for (said, told) in [
+            (at(0), at(0)),
+            (at(40), at(40)),
+            (at(100), None),
+            (at(60), at(60)),
+            (None, None),
+        ] {
+            app.optical_menu_fetch_progress("worker", &job, said).await;
+            let status = f.status().await;
+            assert_eq!((status.running, status.progress), (true, told));
             assert_eq!(changes.try_recv().unwrap().id, IMPORT_ID);
         }
-        app.optical_menu_fetch_progress("worker", &job, at(100))
-            .await;
-        assert!(changes.try_recv().is_err());
+        for over in [at(100), None] {
+            app.optical_menu_fetch_progress("worker", &job, over).await;
+            assert!(changes.try_recv().is_err());
+        }
         f.link.gate.add_permits(1);
         f.ended().await;
         app.optical_menu_fetch_progress("worker", &job, at(40))

@@ -209,8 +209,8 @@ impl MenuFetchProgress {
 pub struct MenuFetchStatus {
     /// Whether one runs now.
     pub running: bool,
-    /// How far the one that runs has come; `None` while its worker tells
-    /// nothing of that.
+    /// How far the long part the one that runs is in has come; `None` while
+    /// it is in none.
     pub progress: Option<MenuFetchProgress>,
     /// How the last one ended; `None` when none ended.
     pub outcome: Option<OpticalMenuFetch>,
@@ -248,20 +248,24 @@ impl MenuFetches {
         lock(&self.0).get(id).map(|fetch| fetch.progress)
     }
 
-    /// Note what `worker_id` told of the fetch it does as `job`. Returns its
-    /// import when that is news; a job no fetch here runs as is ignored.
+    /// Note what `worker_id` told of the fetch it does as `job`: how far its
+    /// long part has come, or `None` when it does something else. A part
+    /// that is all done is over, though its worker may say so long before it
+    /// tells of anything after it. Returns the fetch's import when that is
+    /// news; a job no fetch here runs as is ignored.
     fn note_progress(
         &self,
         worker_id: &str,
         job: &str,
-        progress: MenuFetchProgress,
+        progress: Option<MenuFetchProgress>,
     ) -> Option<String> {
+        let progress = progress.filter(|progress| progress.read_bytes < progress.total_bytes);
         // At most one fetch per drive runs, so there are few to look through.
         let mut fetches = lock(&self.0);
         let (id, fetch) = fetches
             .iter_mut()
             .find(|(_, fetch)| fetch.job == job && fetch.worker_id == worker_id)?;
-        let news = fetch.progress.replace(progress) != Some(progress);
+        let news = std::mem::replace(&mut fetch.progress, progress) != progress;
         news.then(|| id.clone())
     }
 
@@ -368,14 +372,15 @@ impl AppUseCase {
         })
     }
 
-    /// Note how far the menu fetch `worker_id` does as `job` has come, and
-    /// announce its import when that is news. Kept in memory only, until the
+    /// Note how far the long part of the menu fetch `worker_id` does as `job`
+    /// has come, `None` when it is in none, and announce its import when that
+    /// is news. Kept in memory only, until the
     /// fetch ends.
     pub async fn optical_menu_fetch_progress(
         &self,
         worker_id: &str,
         job: &str,
-        progress: MenuFetchProgress,
+        progress: Option<MenuFetchProgress>,
     ) {
         let fetches = &self.runtime.imports.optical_menu_fetches;
         if let Some(id) = fetches.note_progress(worker_id, job, progress) {

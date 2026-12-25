@@ -6,6 +6,13 @@
 //!   case and one Unicode form, without punctuation or spaces. A number in
 //!   front ("05.", "Episode 5", "第5話") is also tried cut off. A part of a
 //!   title is never a match.
+//! - A number in front written as an English word ("Episode Nine: ...") is
+//!   tried cut off too, after a word that introduces one. The title that
+//!   follows is enough to name the episode. "Episode" with such a word must
+//!   not say another number than that episode's, in its season or counted
+//!   through the series: a text that contradicts itself names none. Numbers
+//!   written out in other languages are not read, so such a text is only
+//!   compared whole.
 //! - A text or title that is empty, one letter long or only a number names
 //!   nothing.
 //! - Text that is exactly one episode's title names it. Exactly two
@@ -36,6 +43,7 @@
 use std::collections::{HashMap, HashSet};
 
 use scryer_domain::Episode;
+use scryer_domain::number_words::leading_cardinals;
 use scryer_domain::title_spelling::normalize_title_spelling;
 
 use super::episode_names::{EpisodeName, names_of};
@@ -95,6 +103,16 @@ const NUMBER_WORDS: [&str; 36] = [
     "епизода",
 ];
 
+/// The English words of [`NUMBER_WORDS`] that a number written out may
+/// follow, and whether that number is the episode's: a part's or a chapter's
+/// may count something else.
+const ENGLISH_NUMBER_WORDS: [(&str, bool); 4] = [
+    ("episode", true),
+    ("ep", true),
+    ("chapter", false),
+    ("part", false),
+];
+
 /// What may stand between an episode's number and its title in Japanese,
 /// Chinese and Korean.
 const COUNTERS: [char; 8] = ['話', '话', '集', '回', '章', '夜', '화', '회'];
@@ -105,22 +123,69 @@ const HAN_DIGITS: &str = "〇零一二三四五六七八九十百";
 /// the words without the number in front of them.
 struct Form {
     whole: String,
-    /// The number in front, when one is and it is written in digits.
-    number: Option<u32>,
-    /// What follows the number in front.
-    rest: Option<String>,
+    /// The readings of a number in front that leave something to name: one,
+    /// or two of a number written out in words.
+    numbered: Vec<Numbered>,
+}
+
+/// What follows the number in front of a text.
+struct Numbered {
+    rest: String,
+    number: Option<FrontNumber>,
+}
+
+/// The number in front of a text, as far as it can be compared.
+#[derive(Clone, Copy)]
+enum FrontNumber {
+    /// In digits: it may be the button's place on the page, so it only ever
+    /// supports a title.
+    Digits(u32),
+    /// Written out after "Episode": it speaks of the episode, so it must not
+    /// contradict the title.
+    Spelled(u32),
+}
+
+impl FrontNumber {
+    /// Whether `episode` has another number than the text says it has.
+    fn contradicts(self, episode: &Episode) -> bool {
+        let Self::Spelled(number) = self else {
+            return false;
+        };
+        let mut known = [
+            whole_number(episode.episode_number.as_deref()),
+            whole_number(episode.absolute_number.as_deref()),
+            episode
+                .contiguous_absolute_number
+                .and_then(|number| u32::try_from(number).ok()),
+        ]
+        .into_iter()
+        .flatten()
+        .peekable();
+        known.peek().is_some() && known.all(|known| known != number)
+    }
+
+    /// Whether it is `episode`'s number in its season.
+    fn is_of(self, episode: &Episode) -> bool {
+        let (Self::Digits(number) | Self::Spelled(number)) = self;
+        whole_number(episode.episode_number.as_deref()) == Some(number)
+    }
 }
 
 impl Form {
     fn of(text: &str) -> Self {
         let words = normalize_title_spelling(text);
-        let (number, rest) = match after_number(&words) {
-            Some((number, rest)) => (number, Some(rest)),
-            None => (None, None),
-        };
+        let digits = after_number(&words)
+            .into_iter()
+            .map(|(number, rest)| (number.map(FrontNumber::Digits), rest));
         Self {
-            number,
-            rest: rest.filter(|rest| names_something(rest)).map(compact),
+            numbered: digits
+                .chain(after_written_number(&words))
+                .filter(|(_, rest)| names_something(rest))
+                .map(|(number, rest)| Numbered {
+                    rest: compact(rest),
+                    number,
+                })
+                .collect(),
             whole: if names_something(&words) {
                 compact(&words)
             } else {
@@ -129,11 +194,16 @@ impl Form {
         }
     }
 
-    /// The forms that name something, the whole one first.
-    fn names(&self) -> impl Iterator<Item = &str> {
-        std::iter::once(self.whole.as_str())
-            .chain(self.rest.as_deref())
-            .filter(|name| !name.is_empty())
+    /// The forms that name something, the whole one first, each with the
+    /// number that was in front of it.
+    fn names(&self) -> impl Iterator<Item = (&str, Option<FrontNumber>)> {
+        std::iter::once((self.whole.as_str(), None))
+            .chain(
+                self.numbered
+                    .iter()
+                    .map(|numbered| (numbered.rest.as_str(), numbered.number)),
+            )
+            .filter(|(name, _)| !name.is_empty())
     }
 }
 
@@ -173,9 +243,28 @@ fn after_number(words: &str) -> Option<(Option<u32>, &str)> {
         .map(|rest| (None, rest.trim()))
 }
 
-/// Whether `words` say more than a number, in at least two letters.
+/// The numbers written out in English words that `words` start with, after
+/// a word that introduces one, and what follows each.
+fn after_written_number(words: &str) -> impl Iterator<Item = (Option<FrontNumber>, &str)> {
+    let introduced = words.split_once(' ').and_then(|(first, rest)| {
+        let (_, of_episode) = ENGLISH_NUMBER_WORDS
+            .iter()
+            .find(|(word, _)| *word == first)?;
+        Some((*of_episode, rest))
+    });
+    introduced.into_iter().flat_map(|(of_episode, rest)| {
+        leading_cardinals(rest)
+            .map(move |(number, rest)| (of_episode.then_some(FrontNumber::Spelled(number)), rest))
+    })
+}
+
+/// Whether `words` say more than a number, in at least two letters. "Part
+/// Two" does: an episode may have that title.
 fn names_something(words: &str) -> bool {
-    words.chars().filter(|letter| *letter != ' ').count() > 1
+    let episode_number =
+        after_written_number(words).any(|(number, rest)| number.is_some() && rest.is_empty());
+    !episode_number
+        && words.chars().filter(|letter| *letter != ' ').count() > 1
         && !words.split(' ').all(|word| {
             NUMBER_WORDS.contains(&word)
                 || word.bytes().all(|byte| byte.is_ascii_digit())
@@ -258,13 +347,21 @@ impl<'a> Titles<'a> {
     }
 
     fn named_by(&self, form: &Form) -> Named<'a> {
-        let exact: HashSet<usize> = form
-            .names()
-            .filter_map(|name| self.exact.get(name))
-            .flatten()
-            .copied()
-            .collect();
-        if !exact.is_empty() {
+        let mut exact: HashSet<usize> = HashSet::new();
+        let mut contradicted = false;
+        for (name, number) in form.names() {
+            for at in self.exact.get(name).into_iter().flatten() {
+                let Some((episode, ..)) = self.episodes.get(*at) else {
+                    continue;
+                };
+                if number.is_some_and(|number| number.contradicts(episode)) {
+                    contradicted = true;
+                } else {
+                    exact.insert(*at);
+                }
+            }
+        }
+        if contradicted || !exact.is_empty() {
             let mut exact = exact
                 .into_iter()
                 .filter_map(|at| self.episodes.get(at))
@@ -281,12 +378,14 @@ impl<'a> Titles<'a> {
         for (episode, title, letters) in &self.episodes {
             let near = form
                 .names()
-                .filter_map(|name| {
+                .filter_map(|(name, number)| {
                     let shorter = name.chars().count().min(*letters);
                     let allowed = (shorter / LETTERS_PER_EDIT).min(MAX_EDITS);
                     bounded_levenshtein_distance(name, title, MAX_EDITS + CLEAR_MARGIN).map(
                         |distance| {
-                            let taken = distance <= allowed && digits(name).eq(digits(title));
+                            let taken = distance <= allowed
+                                && digits(name).eq(digits(title))
+                                && !number.is_some_and(|number| number.contradicts(episode));
                             (distance, !taken)
                         },
                     )
@@ -307,8 +406,9 @@ impl<'a> Titles<'a> {
             return Named::None;
         };
         let margin = next.saturating_sub(distance);
-        let numbered =
-            form.number.is_some() && form.number == whole_number(episode.episode_number.as_deref());
+        let numbered = form
+            .names()
+            .any(|(_, number)| number.is_some_and(|number| number.is_of(episode)));
         if margin >= CLEAR_MARGIN || (margin > 0 && numbered) {
             Named::One(episode)
         } else {

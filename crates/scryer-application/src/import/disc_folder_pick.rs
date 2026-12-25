@@ -179,10 +179,12 @@ pub struct DiscFolderTitle {
     /// How many titles the disc reader made of this title's play items.
     pub part_count: usize,
     /// A series disc's play-all, which is not offered: its episodes are the
-    /// titles it plays.
+    /// titles it plays. It plays three or more, or two that the disc's menu
+    /// starts together and each on its own.
     pub play_all: bool,
-    /// A series disc's title that plays two others: a play-all of two
-    /// episodes, or one long episode the disc also lists in two halves. It
+    /// A series disc's title that plays two others, and no menu says it is a
+    /// play-all: one of two episodes, or one long episode the disc also
+    /// lists in two halves. It
     /// is offered; the operator tells which.
     pub possible_play_all: bool,
 }
@@ -293,12 +295,14 @@ pub(crate) fn list_titles(
 /// title's chapters `disc` was given, or, when `ids` names
 /// titles, those of them that could be offered at all, whatever their
 /// length. A series disc has no automatic choice. Its play-alls among the
-/// titles at least `floor_seconds` long are marked and not offered.
+/// titles at least `floor_seconds` long are marked and not offered; `menu`
+/// makes one of two titles sure.
 #[cfg(any(feature = "runtime-media-analysis", test))]
 pub(crate) fn list_series_titles(
     disc: &DiscMetadata,
     floor_seconds: f64,
     ids: Option<&[String]>,
+    menu: &crate::media::disc_selection::MenuPlayAlls,
 ) -> DiscFolderTitles {
     use crate::media::disc_selection;
     let candidates = match ids {
@@ -306,7 +310,7 @@ pub(crate) fn list_series_titles(
         None => disc_selection::episode_candidates(disc, floor_seconds),
     };
     let offered: Vec<&DiscTitle> = disc_selection::episode_titles(disc, floor_seconds).collect();
-    let play_alls = disc_selection::series_play_alls(&offered);
+    let play_alls = disc_selection::series_play_alls(&offered, menu);
     DiscFolderTitles {
         hold_reason: None,
         automatic_title_id: None,

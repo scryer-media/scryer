@@ -488,7 +488,12 @@ impl AppUseCase {
                 // is.
                 add_named_pieces(&mut disc, ids.iter().map(String::as_str));
             }
-            let mut listed = disc_folder_pick::list_series_titles(&disc, floor_seconds, ids);
+            let mut listed = disc_folder_pick::list_series_titles(
+                &disc,
+                floor_seconds,
+                ids,
+                &split.menu.play_alls(),
+            );
             for title in &mut listed.titles {
                 title.split = split.splits.shown(&title.id);
                 // Its episodes are its parts, whatever is left over.

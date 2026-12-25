@@ -449,7 +449,8 @@ pub(crate) fn titles_of_several(disc: &DiscMetadata, floor_seconds: f64) -> Hash
         .iter()
         .filter(|title| long_enough(title, floor_seconds))
         .collect();
-    let play_alls = series_play_alls(&long);
+    // Sure or possible, it holds several.
+    let play_alls = series_play_alls(&long, &MenuPlayAlls::default());
     let split = long
         .iter()
         .filter(|title| is_chapter_piece(title))
@@ -1070,13 +1071,19 @@ pub(crate) fn covers(outer: &[PlayedRange], inner: &[PlayedRange]) -> bool {
 /// another, by id.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct SeriesPlayAlls<'a> {
-    /// Three titles or more: never offered, as its episodes are the titles
-    /// it plays.
+    /// Three titles or more, or two that the menu plays together and each on
+    /// its own: never offered, as its episodes are the titles it plays.
     pub sure: HashSet<&'a str>,
     /// Two titles: a play-all of two episodes, or one long episode the disc
     /// also lists in two halves. The disc cannot tell; the operator does.
     pub possible: HashSet<&'a str>,
 }
+
+/// The play-alls of a disc's menu: for each, the titles it plays, in order,
+/// every one of which the menu also starts on its own. Two halves of one
+/// long episode have no buttons of their own. Empty without a menu.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct MenuPlayAlls(pub Vec<Vec<String>>);
 
 /// The most of a play-all's length no title it plays accounts for: a logo or
 /// a warning between two episodes.
@@ -1089,10 +1096,13 @@ const PLAY_ALL_COMPARISONS: usize = 4_000_000;
 
 /// The titles among `offered`, the titles a series disc offers, that play
 /// two or more others whole, in order and without overlap, with next to
-/// nothing left over. Two titles that play the same are duplicates, not a
+/// nothing left over. `menu` makes one of two titles sure. Two titles that play the same are duplicates, not a
 /// play-all of each other. The filler cell every title of a DVD's title set
 /// ends with is no part of any of them.
-pub(crate) fn series_play_alls<'a>(offered: &[&'a DiscTitle]) -> SeriesPlayAlls<'a> {
+pub(crate) fn series_play_alls<'a>(
+    offered: &[&'a DiscTitle],
+    menu: &MenuPlayAlls,
+) -> SeriesPlayAlls<'a> {
     let filler = filler_endings(offered);
     let ranges: Vec<Vec<PlayedRange>> = offered
         .iter()
@@ -1107,6 +1117,7 @@ pub(crate) fn series_play_alls<'a>(offered: &[&'a DiscTitle]) -> SeriesPlayAlls<
                 .push(at);
         }
     }
+    let played_by_menu = played_by_menu(menu, offered, &ranges);
     let mut found = SeriesPlayAlls::default();
     let mut left = PLAY_ALL_COMPARISONS;
     for (at, title) in offered.iter().enumerate() {
@@ -1115,7 +1126,10 @@ pub(crate) fn series_play_alls<'a>(offered: &[&'a DiscTitle]) -> SeriesPlayAlls<
         };
         match played {
             0 | 1 => {}
-            2 => {
+            2 if !played_by_menu
+                .iter()
+                .any(|played| same_ranges(played, &ranges[at])) =>
+            {
                 found.possible.insert(title.id.as_str());
             }
             _ => {
@@ -1124,6 +1138,43 @@ pub(crate) fn series_play_alls<'a>(offered: &[&'a DiscTitle]) -> SeriesPlayAlls<
         }
     }
     found
+}
+
+/// What each play-all of `menu` plays, from the `ranges` of `offered`; one
+/// with a title that is not offered is left out.
+fn played_by_menu<'r>(
+    menu: &MenuPlayAlls,
+    offered: &[&DiscTitle],
+    ranges: &'r [Vec<PlayedRange>],
+) -> Vec<Vec<&'r PlayedRange>> {
+    if menu.0.is_empty() {
+        return Vec::new();
+    }
+    let by_id: HashMap<&str, &Vec<PlayedRange>> = offered
+        .iter()
+        .zip(ranges)
+        .map(|(title, ranges)| (title.id.as_str(), ranges))
+        .collect();
+    menu.0
+        .iter()
+        .filter_map(|titles| {
+            let played: Vec<_> = titles
+                .iter()
+                .map(|id| by_id.get(id.as_str()).copied())
+                .collect::<Option<_>>()?;
+            Some(played.into_iter().flatten().collect())
+        })
+        .collect()
+}
+
+fn same_ranges(played: &[&PlayedRange], title: &[PlayedRange]) -> bool {
+    let near = |a: f64, b: f64| (a - b).abs() <= SAME_TIME_SECONDS;
+    played.len() == title.len()
+        && played.iter().zip(title).all(|(a, b)| {
+            a.clip == b.clip
+                && near(a.in_seconds, b.in_seconds)
+                && near(a.out_seconds, b.out_seconds)
+        })
 }
 
 /// How many other titles the title at `at` plays one after another, when

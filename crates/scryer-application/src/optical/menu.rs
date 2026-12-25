@@ -9,7 +9,7 @@
 //! menu or has none is answered from the stored navigation files alone, read
 //! once.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -20,6 +20,7 @@ use super::menu_painted::OpticalPaintedWords;
 use super::menu_targets::ResolvedMenuTarget;
 use super::previews::OpticalPreviews;
 use super::{folder, refusal};
+use crate::media::disc_selection::MenuPlayAlls;
 use crate::{AppError, AppResult, AppUseCase, User};
 
 /// The previews of an import, in its folder.
@@ -325,6 +326,53 @@ pub enum OpticalMenuTextRead {
 pub struct OpticalMenuTitleButtons {
     pub title_id: String,
     pub buttons: Vec<OpticalMenuButtonRef>,
+}
+
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+impl OpticalDiscMenu {
+    /// The play-alls its buttons start, each once: those of titles that
+    /// other buttons start one by one, from the beginning.
+    pub(crate) fn play_alls(&self) -> MenuPlayAlls {
+        let targets = || {
+            self.pages
+                .iter()
+                .flat_map(|page| &page.buttons)
+                .flat_map(|button| &button.targets)
+        };
+        let alone: HashSet<&str> = targets()
+            .filter_map(|target| match &target.resolved {
+                ResolvedMenuTarget::Titles {
+                    title_ids,
+                    chapter: None | Some(1),
+                    play_all: false,
+                } => match title_ids.as_slice() {
+                    [id] => Some(id.as_str()),
+                    _ => None,
+                },
+                ResolvedMenuTarget::Titles { .. }
+                | ResolvedMenuTarget::Page { .. }
+                | ResolvedMenuTarget::Menu
+                | ResolvedMenuTarget::Unresolved => None,
+            })
+            .collect();
+        let together: BTreeSet<&Vec<String>> = targets()
+            .filter_map(|target| match &target.resolved {
+                ResolvedMenuTarget::Titles {
+                    title_ids,
+                    play_all: true,
+                    ..
+                } => title_ids
+                    .iter()
+                    .all(|id| alone.contains(id.as_str()))
+                    .then_some(title_ids),
+                ResolvedMenuTarget::Titles { .. }
+                | ResolvedMenuTarget::Page { .. }
+                | ResolvedMenuTarget::Menu
+                | ResolvedMenuTarget::Unresolved => None,
+            })
+            .collect();
+        MenuPlayAlls(together.into_iter().cloned().collect())
+    }
 }
 
 /// The buttons that lead to each title on its own, by title id; a play all

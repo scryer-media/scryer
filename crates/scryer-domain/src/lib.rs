@@ -24,6 +24,7 @@ pub use profile_slot::{
     EffectiveProfileSlot, LibraryProfileSlot, LifecycleEvaluationKey, ProfileSlot,
     ProfileSlotPlacement, TitleProfileSlotOverride, effective_profile_slots,
 };
+pub mod number_words;
 mod season_numbering;
 pub use season_numbering::season_ordinal_from_title;
 mod stored_facets;
