@@ -110,7 +110,7 @@ const nb: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Behold én mappe",
   "settings.copyVerificationTitle": "Kopiverifisering",
   "settings.copyVerificationScope":
-    "Gjelder import fra nedlastingsklienter og flytting av biblioteker og rotmapper. «Rask» er standard. Velg «Full» når du flytter fra en disk du har tenkt å slette.",
+    "Gjelder import fra nedlastingsklienter og flytting av biblioteker og rotmapper. «Rask» er standard.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Mediene kunne ikke verifiseres, så de kan ikke erstatte en eksisterende fil i biblioteket.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -5905,11 +5905,11 @@ const nb: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementer i .scry-ex-mappene i bibliotekrøttene som ikke ble laget av Scryer og blir liggende: {{unmarked}}",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Weaver-nedlastingsklienter der Weaver avsluttet tilkoblingen: {{clients}}. Koble dem til på nytt i innstillingene for nedlastingsklienter.",
+    "Weaver-nedlastingsklienter der Weaver avsluttet tilkoblingen: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver-nedlastingsklienter der Weaver ikke lenger kjenner Scryer: {{clients}}. Koble dem til på nytt i innstillingene for nedlastingsklienter.",
+    "Weaver-nedlastingsklienter der Weaver ikke lenger kjenner Scryer: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Weaver-nedlastingsklienter som nå peker på en annen Weaver enn den de ble koblet til: {{clients}}. Koble dem til på nytt i innstillingene for nedlastingsklienter.",
+    "Weaver-nedlastingsklienter som nå peker på en annen Weaver enn den de ble koblet til: {{clients}}.",
   "jobs.triggerSource.manual": "Manuell",
   "jobs.triggerSource.scheduledStartup": "Planlagt ved oppstart",
   "jobs.triggerSource.scheduledInterval": "Planlagt intervall",
@@ -10028,7 +10028,7 @@ const nb: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "Nedlastingsklienten avviste denne nedlastingen.",
   "plugins.failure.pathNotWritable":
-    "Programtillegget kunne ikke skrive til den konfigurerte mappen. Sjekk at den finnes og er skrivbar.",
+    "Programtillegget kunne ikke skrive til den konfigurerte mappen.",
   "plugins.failure.unknown":
     "Programtillegget rapporterte et problem: {{code}}.",
   "status.testingIndexerConnection": "Tester tilkoblingen…",
@@ -16972,20 +16972,20 @@ const nb: LocaleDictionary = {
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Bekreft heller med autentiseringsappen eller tilgangsnøkkelen din.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Fullfør påloggingen i nettleseren der du startet.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "Denne Weaver støtter ikke tilkobling. Bruk en API-nøkkel.",
+    "Denne Weaver støtter ikke tilkobling.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Fikk ikke kontakt med Weaver.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "Bare en Weaver-nedlastingsklient kan kobles til på denne måten.",
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "Nedlastingsklientens adresse er ikke gyldig.",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "Weaver-adressen for nettleseren din er ikke gyldig. Oppgi en fullstendig http- eller https-adresse.",
+    "Weaver-adressen for nettleseren din er ikke gyldig.",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "Åpne Scryer på den offentlige URL-en for å koble til, eller rett den offentlige URL-en i innstillingene.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "Tilkoblingen utløp eller ble startet i en annen nettleser. Koble til på nytt.",
+    "Tilkoblingen utløp eller ble startet i en annen nettleser.",
   "error.reason.WEAVER_LINK_BUSY":
-    "For mange tilkoblinger venter på svar. Prøv igjen om litt.",
+    "For mange tilkoblinger venter på svar.",
   "error.reason.WEAVER_LINK_DENIED": "Tilgangen ble avslått i Weaver.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver avviste forespørselen om å koble til.",
@@ -16996,13 +16996,13 @@ const nb: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver sendte et svar Scryer ikke kan bruke.",
   "error.reason.WEAVER_LINK_ENDED":
-    "Weaver avsluttet denne tilkoblingen. Koble til på nytt.",
+    "Weaver avsluttet denne tilkoblingen.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver kjenner ikke lenger Scryer. Koble til på nytt.",
+    "Weaver kjenner ikke lenger Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Adressen peker nå på en annen Weaver enn den som ble koblet til. Koble til på nytt.",
+    "Adressen peker nå på en annen Weaver enn den som ble koblet til.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "Weaver lar ikke en tilkoblet app gjøre dette. Oppdater Weaver.",
+    "Weaver lar ikke en tilkoblet app gjøre dette.",
   "error.reason.WEAVER_LINK_FAILED": "Scryer kunne ikke fullføre tilkoblingen.",
   "sso.issuerChangeTitle": "Endre utsteder?",
   "sso.issuerChangeConfirm": "En ny utsteder er en annen gruppe personer. Alle koblinger for enkel pålogging og alle gruppemedlemskap leverandøren har gitt, fjernes.",
@@ -17087,23 +17087,23 @@ const nb: LocaleDictionary = {
   "pairing.instructions": "Skann koden, eller åpne denne adressen og skriv inn koden nedenfor.",
   "pairing.newCodeIn": "Ny kode om {{time}}",
   "pairing.paused": "Paringen er satt på pause etter for mange feil koder. En ny kode vises om {{time}}.",
-  "pairing.networkOff": "Scryer lytter bare til denne enheten. Tillat tilgang fra andre datamaskiner nedenfor, og legg deretter til en enhet her.",
+  "pairing.networkOff": "Scryer lytter bare til denne enheten.",
   "pairing.noDevices": "Ingen andre enheter er paret.",
   "pairing.deviceLabel": "{{browser}} på {{platform}}",
   "pairing.unknownDevice": "Ukjent enhet",
   "pairing.added": "Lagt til {{date}}",
   "pairing.qrLabel": "QR-kode for paring",
-  "pairing.failed": "Noe gikk galt. Prøv igjen.",
+  "pairing.failed": "Noe gikk galt.",
   "pairing.enterTitle": "Par denne enheten",
   "pairing.enterDescription": "Skriv inn koden som vises på enheten som kjører Scryer, under Innstillinger, Sikkerhet.",
   "pairing.codeLabel": "Paringskode",
   "pairing.pair": "Par",
   "pairing.pairing": "Parer…",
-  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Ingen paringskode tilbys. Åpne paringsskjermen på enheten som kjører Scryer, og prøv igjen.",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Ingen paringskode tilbys.",
   "error.reason.DEVICE_PAIRING_CODE_WRONG": "Det er ikke koden på skjermen.",
-  "error.reason.DEVICE_PAIRING_PAUSED": "For mange feil koder. Vent et minutt og bruk den nye koden.",
-  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "For mange enheter er paret. Fjern én først.",
-  "error.reason.DEVICE_PAIRING_REMOVED": "Denne enheten ble fjernet. Par den på nytt for å fortsette.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "For mange feil koder.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "For mange enheter er paret.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Denne enheten ble fjernet.",
   "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Bare enheten som kjører Scryer, kan legge til eller fjerne enheter.",
   "error.reason.DEVICE_PAIRING_SESSION_FIXED": "En paret enhet kan ikke starte en ny økt.",
   "tvSetup.keyOk": "OK",
@@ -17142,11 +17142,11 @@ const nb: LocaleDictionary = {
   "tvSetup.storageRoom": "{{available}} ledig av {{total}}",
   "tvSetup.storageRoomUnknown": "Ledig plass ukjent",
   "tvSetup.storageSmall": "For lite for et bibliotek",
-  "tvSetup.storageNone": "Fant ingen lagring. Koble til en disk, eller velg mappene selv.",
+  "tvSetup.storageNone": "Fant ingen lagring.",
   "tvSetup.storagePlanTitle": "Et nytt bibliotek på {{name}}",
   "tvSetup.storageFits": "Filmer det er plass til i 1080p: omtrent {{count}}",
   "tvSetup.storageShared": "En medieserver på denne TV-en kan lese nye filer med en gang.",
-  "tvSetup.storageOwnPrivate": "Andre apper kan ikke lese denne mappen. Velg en disk hvis en medieserver skal spille av filene.",
+  "tvSetup.storageOwnPrivate": "Andre apper kan ikke lese denne mappen.",
   "tvSetup.storageUse": "Bruk denne disken",
   "tvSetup.chooseFolders": "Velg mapper",
   "tvSetup.foldersTitle": "Velg mappene",
@@ -17160,7 +17160,7 @@ const nb: LocaleDictionary = {
   "tvSetup.foldersUse": "Bruk {{name}}",
   "tvSetup.foldersNew": "Ny mappe: {{name}}",
   "tvSetup.foldersTooMany": "Viser de første {{count}} mappene.",
-  "tvSetup.foldersAllChosen": "Alle mappene er valgt. Velg en til venstre for å endre den.",
+  "tvSetup.foldersAllChosen": "Alle mappene er valgt.",
   "tvSetup.qualityTitle": "Hvor bra skal det se ut?",
   "tvSetup.qualityBody": "Bildet Scryer sikter mot. Den tar den beste utgivelsen opp til dette nivået og oppgraderer når en bedre dukker opp.",
   "tvSetup.qualityFilmSize": "En film tar omtrent",
@@ -17181,10 +17181,10 @@ const nb: LocaleDictionary = {
   "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent og andre på nettverket ditt",
   "tvSetup.downloaderTitle": "Hva skal laste ned for Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver er ikke på denne TV-en ennå.",
-  "tvSetup.weaverNotStarted": "Weaver er på denne TV-en, men kjører ikke. Åpne Weaver én gang, og se så på nytt.",
-  "tvSetup.weaverNotAnswering": "Weaver svarer ikke. Åpne Weaver på denne TV-en, og se så på nytt.",
+  "tvSetup.weaverNotStarted": "Weaver er på denne TV-en, men kjører ikke.",
+  "tvSetup.weaverNotAnswering": "Weaver svarer ikke.",
   "tvSetup.weaverNotRecognised": "Weaver på denne TV-en godtar ikke forespørsler fra denne kopien av Scryer.",
-  "tvSetup.weaverNoAddress": "Weaver sa ikke hvor den kjører. Åpne Weaver én gang, og se så på nytt.",
+  "tvSetup.weaverNoAddress": "Weaver sa ikke hvor den kjører.",
   "tvSetup.lookAgain": "Se på nytt",
   "tvSetup.lookAgainNote": "Weaver er installert og kjører nå",
   "tvSetup.skipDownloaderNote": "Scryer kan søke, men ingenting lastes ned ennå",
@@ -17243,7 +17243,7 @@ const nb: LocaleDictionary = {
   "tvApp.searchNewFailed": "Kunne ikke søke etter nye titler",
   "tvApp.emptyHomeSearchNote": "Søk etter en film eller en serie for å legge den til.",
   "networkShares.title": "Nettverksressurser",
-  "networkShares.help": "Scryer kobler selv til en delt ressurs på en NAS eller en annen datamaskin. Når den er lagt til, kan du bruke mapper under banen dens til biblioteker og nedlastinger.",
+  "networkShares.help": "Scryer kobler selv til en delt ressurs på en NAS eller en annen datamaskin.",
   "networkShares.empty": "Ingen nettverksressurser ennå.",
   "networkShares.share": "Delt ressurs",
   "networkShares.passwordKeep": "La stå tomt for å beholde gjeldende passord",
@@ -17263,16 +17263,16 @@ const nb: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "Porten må være fra 1 til 65535.",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Brukernavnet, passordet eller domenet er for langt.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Denne delte ressursen er allerede lagt til.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Det kan ikke legges til flere nettverksressurser. Fjern én først.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Det kan ikke legges til flere nettverksressurser.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Denne nettverksressursen finnes ikke lenger.",
-  "error.reason.NETWORK_SHARE_IN_USE": "En bibliotekmappe eller papirkurven ligger på denne delte ressursen. Flytt den først.",
+  "error.reason.NETWORK_SHARE_IN_USE": "En bibliotekmappe eller papirkurven ligger på denne delte ressursen.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Navnet på serveren ble ikke funnet.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Serveren kan ikke nås.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Serveren avviste tilkoblingen. Kontroller at fildeling er slått på og at porten er riktig.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Serveren avviste tilkoblingen.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Serveren svarte ikke i tide.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Tilkoblingen til serveren ble brutt.",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Serveren avviste brukernavnet eller passordet.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Serveren logget denne kontoen på som gjest. Kontroller brukernavn og passord.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Serveren logget denne kontoen på som gjest.",
   "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Serveren nektet å åpne en økt for denne kontoen.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Serveren kan ikke kryptere tilkoblingen.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Serveren krever kryptering, og det krever brukernavn og passord.",
@@ -17288,8 +17288,8 @@ const nb: LocaleDictionary = {
   "networkShares.chooseServer": "Velg en server",
   "networkShares.searchAgain": "Søk på nytt",
   "networkShares.searching": "Ser etter filservere på nettverket ditt…",
-  "networkShares.searchFailed": "Nettverket kunne ikke gjennomsøkes. Skriv inn serverens navn eller adresse nedenfor.",
-  "networkShares.noServersFound": "Ingen filservere svarte. Skriv inn serverens navn eller adresse nedenfor.",
+  "networkShares.searchFailed": "Nettverket kunne ikke gjennomsøkes.",
+  "networkShares.noServersFound": "Ingen filservere svarte.",
   "networkShares.unnamedServer": "Server uten navn",
   "networkShares.foundNote": "Disse serverne svarte på nettverket ditt. Scryer kobler bare til den du velger.",
   "networkShares.typeAddress": "Skriv inn et servernavn eller en adresse",
@@ -17321,8 +17321,6 @@ const nb: LocaleDictionary = {
   "tvApp.shareRemoved": "Fjernet {{share}}",
   "tvApp.shareRemoveNote":
     "Når den fjernes, slutter Scryer å bruke den delte ressursen og glemmer kontoen. Ingen filer slettes.",
-  "tvApp.shareGuestHint":
-    "Hvis serveren krever en konto for denne delte ressursen, logger du på med en.",
   "tvApp.more": "Mer",
   "tvApp.refreshTitle": "Oppdater denne tittelen",
   "tvApp.refreshStarted": "Oppdaterer {{title}}",

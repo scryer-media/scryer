@@ -3618,7 +3618,7 @@ const nl: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Eén map behouden",
   "settings.copyVerificationTitle": "Kopieercontrole",
   "settings.copyVerificationScope":
-    "Geldt voor imports uit de downloadclient en voor verplaatsingen van bibliotheken en hoofdmappen. Snel is de standaard. Kies Volledig als je verhuist van een schijf die je wilt wissen.",
+    "Geldt voor imports uit de downloadclient en voor verplaatsingen van bibliotheken en hoofdmappen. Snel is de standaard.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Het mediabestand kon niet worden geverifieerd en kan daarom geen bestaand bibliotheekbestand vervangen.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -5624,11 +5624,11 @@ const nl: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} item(s) in de .scry-ex-mappen van bibliotheekhoofdmappen zijn niet door Scryer gemaakt en blijven staan",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Weaver-downloadclients waarvan Weaver de verbinding heeft beëindigd: {{clients}}. Verbind ze opnieuw in de instellingen voor downloadclients.",
+    "Weaver-downloadclients waarvan Weaver de verbinding heeft beëindigd: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver-downloadclients waarvan Weaver Scryer niet meer kent: {{clients}}. Verbind ze opnieuw in de instellingen voor downloadclients.",
+    "Weaver-downloadclients waarvan Weaver Scryer niet meer kent: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Weaver-downloadclients die nu naar een andere Weaver wijzen dan waarmee ze verbonden waren: {{clients}}. Verbind ze opnieuw in de instellingen voor downloadclients.",
+    "Weaver-downloadclients die nu naar een andere Weaver wijzen dan waarmee ze verbonden waren: {{clients}}.",
   "jobs.triggerSource.manual": "Handmatig",
   "jobs.triggerSource.scheduledStartup": "Gepland bij opstarten",
   "jobs.triggerSource.scheduledInterval": "Gepland interval",
@@ -9950,7 +9950,7 @@ const nl: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "De downloadclient heeft deze download geweigerd.",
   "plugins.failure.pathNotWritable":
-    "De plugin kon niet schrijven naar de ingestelde map. Controleer of de map bestaat en beschrijfbaar is.",
+    "De plugin kon niet schrijven naar de ingestelde map.",
   "plugins.failure.unknown": "De plugin heeft een probleem gemeld: {{code}}.",
   "status.testingIndexerConnection": "Verbinding testen…",
   "status.indexerConnectionTestPassed":
@@ -17024,20 +17024,20 @@ const nl: LocaleDictionary = {
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Bevestig liever met je authenticator-app of passkey.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Rond het aanmelden af in de browser waarin je bent begonnen.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "Deze Weaver ondersteunt verbinden niet. Gebruik een API-sleutel.",
+    "Deze Weaver ondersteunt verbinden niet.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver is niet bereikbaar.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "Alleen een Weaver-downloadclient kan zo worden verbonden.",
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "Het adres van de downloadclient is niet geldig.",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "Het Weaver-adres voor je browser is niet geldig. Voer een volledig http- of https-adres in.",
+    "Het Weaver-adres voor je browser is niet geldig.",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "Open Scryer op de openbare URL om te verbinden, of corrigeer de openbare URL in de instellingen.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "De verbinding is verlopen of in een andere browser gestart. Verbind opnieuw.",
+    "De verbinding is verlopen of in een andere browser gestart.",
   "error.reason.WEAVER_LINK_BUSY":
-    "Er wachten te veel verbindingen op antwoord. Probeer het zo opnieuw.",
+    "Er wachten te veel verbindingen op antwoord.",
   "error.reason.WEAVER_LINK_DENIED": "De toegang is in Weaver geweigerd.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver heeft het verzoek om te verbinden afgewezen.",
@@ -17048,13 +17048,13 @@ const nl: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver stuurde een antwoord dat Scryer niet kan gebruiken.",
   "error.reason.WEAVER_LINK_ENDED":
-    "Weaver heeft deze verbinding beëindigd. Verbind opnieuw.",
+    "Weaver heeft deze verbinding beëindigd.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver kent Scryer niet meer. Verbind opnieuw.",
+    "Weaver kent Scryer niet meer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Het adres wijst nu naar een andere Weaver dan de verbonden Weaver. Verbind opnieuw.",
+    "Het adres wijst nu naar een andere Weaver dan de verbonden Weaver.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "Weaver staat dit niet toe aan een verbonden app. Werk Weaver bij.",
+    "Weaver staat dit niet toe aan een verbonden app.",
   "error.reason.WEAVER_LINK_FAILED": "Scryer kon de verbinding niet voltooien.",
   "sso.issuerChangeTitle": "Issuer wijzigen?",
   "sso.issuerChangeConfirm": "Een nieuwe issuer is een andere groep mensen. Alle single-sign-on-koppelingen en alle groepslidmaatschappen die de provider gaf, worden verwijderd.",
@@ -17139,23 +17139,23 @@ const nl: LocaleDictionary = {
   "pairing.instructions": "Scan de code, of open dit adres en voer de onderstaande code in.",
   "pairing.newCodeIn": "Nieuwe code over {{time}}",
   "pairing.paused": "Koppelen is gepauzeerd na te veel onjuiste codes. Over {{time}} verschijnt een nieuwe code.",
-  "pairing.networkOff": "Scryer luistert alleen naar dit apparaat. Sta hieronder toegang vanaf andere computers toe en voeg daarna hier een apparaat toe.",
+  "pairing.networkOff": "Scryer luistert alleen naar dit apparaat.",
   "pairing.noDevices": "Er zijn geen andere apparaten gekoppeld.",
   "pairing.deviceLabel": "{{browser}} op {{platform}}",
   "pairing.unknownDevice": "Onbekend apparaat",
   "pairing.added": "Toegevoegd op {{date}}",
   "pairing.qrLabel": "QR-code voor koppelen",
-  "pairing.failed": "Er is iets misgegaan. Probeer het opnieuw.",
+  "pairing.failed": "Er is iets misgegaan.",
   "pairing.enterTitle": "Dit apparaat koppelen",
   "pairing.enterDescription": "Voer de code in die wordt getoond op het apparaat waarop Scryer draait, onder Instellingen, Beveiliging.",
   "pairing.codeLabel": "Koppelcode",
   "pairing.pair": "Koppelen",
   "pairing.pairing": "Koppelen…",
-  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Er wordt geen koppelcode aangeboden. Open het koppelscherm op het apparaat waarop Scryer draait en probeer het opnieuw.",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Er wordt geen koppelcode aangeboden.",
   "error.reason.DEVICE_PAIRING_CODE_WRONG": "Dat is niet de code op het scherm.",
-  "error.reason.DEVICE_PAIRING_PAUSED": "Te veel onjuiste codes. Wacht een minuut en gebruik de nieuwe code.",
-  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Er zijn te veel apparaten gekoppeld. Verwijder er eerst een.",
-  "error.reason.DEVICE_PAIRING_REMOVED": "Dit apparaat is verwijderd. Koppel het opnieuw om door te gaan.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "Te veel onjuiste codes.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Er zijn te veel apparaten gekoppeld.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Dit apparaat is verwijderd.",
   "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Alleen het apparaat waarop Scryer draait, kan apparaten toevoegen of verwijderen.",
   "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Een gekoppeld apparaat kan geen andere sessie starten.",
   "tvSetup.keyOk": "OK",
@@ -17194,11 +17194,11 @@ const nl: LocaleDictionary = {
   "tvSetup.storageRoom": "{{available}} vrij van {{total}}",
   "tvSetup.storageRoomUnknown": "Vrije ruimte onbekend",
   "tvSetup.storageSmall": "Te klein voor een bibliotheek",
-  "tvSetup.storageNone": "Geen opslag gevonden. Sluit een schijf aan of kies zelf de mappen.",
+  "tvSetup.storageNone": "Geen opslag gevonden.",
   "tvSetup.storagePlanTitle": "Een nieuwe bibliotheek op {{name}}",
   "tvSetup.storageFits": "Films die passen in 1080p: ongeveer {{count}}",
   "tvSetup.storageShared": "Een mediaserver op deze tv kan nieuwe bestanden meteen lezen.",
-  "tvSetup.storageOwnPrivate": "Andere apps kunnen deze map niet lezen. Kies een schijf als een mediaserver de bestanden moet afspelen.",
+  "tvSetup.storageOwnPrivate": "Andere apps kunnen deze map niet lezen.",
   "tvSetup.storageUse": "Deze schijf gebruiken",
   "tvSetup.chooseFolders": "Mappen kiezen",
   "tvSetup.foldersTitle": "Kies de mappen",
@@ -17212,7 +17212,7 @@ const nl: LocaleDictionary = {
   "tvSetup.foldersUse": "{{name}} gebruiken",
   "tvSetup.foldersNew": "Nieuwe map: {{name}}",
   "tvSetup.foldersTooMany": "De eerste {{count}} mappen worden getoond.",
-  "tvSetup.foldersAllChosen": "Alle mappen zijn gekozen. Kies er links een om die te wijzigen.",
+  "tvSetup.foldersAllChosen": "Alle mappen zijn gekozen.",
   "tvSetup.qualityTitle": "Hoe goed moet het eruitzien?",
   "tvSetup.qualityBody": "Het beeld waar Scryer naar streeft. Het pakt de beste release tot dit niveau en vervangt die zodra er een betere verschijnt.",
   "tvSetup.qualityFilmSize": "Een film neemt ongeveer",
@@ -17233,10 +17233,10 @@ const nl: LocaleDictionary = {
   "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent en andere op je netwerk",
   "tvSetup.downloaderTitle": "Wat moet er voor Scryer downloaden?",
   "tvSetup.weaverNotInstalled": "Weaver staat nog niet op deze tv.",
-  "tvSetup.weaverNotStarted": "Weaver staat op deze tv maar draait niet. Open Weaver één keer en kijk dan opnieuw.",
-  "tvSetup.weaverNotAnswering": "Weaver reageert niet. Open Weaver op deze tv en kijk dan opnieuw.",
+  "tvSetup.weaverNotStarted": "Weaver staat op deze tv maar draait niet.",
+  "tvSetup.weaverNotAnswering": "Weaver reageert niet.",
   "tvSetup.weaverNotRecognised": "De Weaver op deze tv accepteert geen verzoeken van deze kopie van Scryer.",
-  "tvSetup.weaverNoAddress": "Weaver heeft niet gezegd waar het draait. Open Weaver één keer en kijk dan opnieuw.",
+  "tvSetup.weaverNoAddress": "Weaver heeft niet gezegd waar het draait.",
   "tvSetup.lookAgain": "Opnieuw kijken",
   "tvSetup.lookAgainNote": "Weaver is nu geïnstalleerd en draait",
   "tvSetup.skipDownloaderNote": "Scryer kan zoeken, maar er wordt nog niets gedownload",
@@ -17295,7 +17295,7 @@ const nl: LocaleDictionary = {
   "tvApp.searchNewFailed": "Nieuwe titels konden niet worden gezocht",
   "tvApp.emptyHomeSearchNote": "Zoek een film of serie om die toe te voegen.",
   "networkShares.title": "Netwerkshares",
-  "networkShares.help": "Scryer maakt zelf verbinding met een share op een NAS of een andere computer. Na het toevoegen gebruik je mappen onder het pad ervan voor bibliotheken en downloads.",
+  "networkShares.help": "Scryer maakt zelf verbinding met een share op een NAS of een andere computer.",
   "networkShares.empty": "Nog geen netwerkshares.",
   "networkShares.share": "Share",
   "networkShares.passwordKeep": "Laat leeg om het huidige wachtwoord te behouden",
@@ -17315,16 +17315,16 @@ const nl: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "De poort moet tussen 1 en 65535 liggen.",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "De gebruikersnaam, het wachtwoord of het domein is te lang.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Deze share is al toegevoegd.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Er kunnen geen netwerkshares meer worden toegevoegd. Verwijder er eerst een.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Er kunnen geen netwerkshares meer worden toegevoegd.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Deze netwerkshare bestaat niet meer.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Er staat een bibliotheekmap of de prullenbak op deze share. Verplaats die eerst.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Er staat een bibliotheekmap of de prullenbak op deze share.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "De naam van de server is niet gevonden.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "De server is niet bereikbaar.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "De server heeft de verbinding geweigerd. Controleer of bestandsdeling aanstaat en of de poort klopt.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "De server heeft de verbinding geweigerd.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "De server heeft niet op tijd geantwoord.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "De verbinding met de server is verbroken.",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "De server heeft de gebruikersnaam of het wachtwoord geweigerd.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "De server heeft dit account als gast aangemeld. Controleer de gebruikersnaam en het wachtwoord.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "De server heeft dit account als gast aangemeld.",
   "error.reason.NETWORK_SHARE_SESSION_REFUSED": "De server heeft geweigerd een sessie voor dit account te openen.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "De server kan de verbinding niet versleutelen.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "De server vereist versleuteling, waarvoor een gebruikersnaam en wachtwoord nodig zijn.",
@@ -17340,8 +17340,8 @@ const nl: LocaleDictionary = {
   "networkShares.chooseServer": "Kies een server",
   "networkShares.searchAgain": "Opnieuw zoeken",
   "networkShares.searching": "Zoeken naar bestandsservers in je netwerk…",
-  "networkShares.searchFailed": "Het netwerk kon niet worden doorzocht. Typ hieronder de naam of het adres van de server.",
-  "networkShares.noServersFound": "Geen enkele bestandsserver antwoordde. Typ hieronder de naam of het adres van de server.",
+  "networkShares.searchFailed": "Het netwerk kon niet worden doorzocht.",
+  "networkShares.noServersFound": "Geen enkele bestandsserver antwoordde.",
   "networkShares.unnamedServer": "Naamloze server",
   "networkShares.foundNote": "Deze servers antwoordden in je netwerk. Scryer maakt alleen verbinding met de server die je kiest.",
   "networkShares.typeAddress": "Typ een servernaam of adres",
@@ -17374,8 +17374,6 @@ const nl: LocaleDictionary = {
   "tvApp.shareRemoved": "{{share}} verwijderd",
   "tvApp.shareRemoveNote":
     "Na het verwijderen gebruikt Scryer de share niet meer en vergeet het account. Er wordt geen bestand verwijderd.",
-  "tvApp.shareGuestHint":
-    "Als de server voor deze share een account vraagt, meld je dan aan met een account.",
   "tvApp.more": "Meer",
   "tvApp.refreshTitle": "Deze titel vernieuwen",
   "tvApp.refreshStarted": "{{title}} vernieuwen",

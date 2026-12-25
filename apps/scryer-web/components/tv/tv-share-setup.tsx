@@ -452,9 +452,6 @@ function ShareStep({ setup }: { setup: NetworkShareSetup }) {
             </div>
           )}
           <Alert setup={setup} />
-          {guestRefused ? (
-            <p className="tvs-p">{t("tvApp.shareGuestHint")}</p>
-          ) : null}
         </div>
         <aside className="tvs-card tvs-aside" style={{ height: 660 }}>
           <div className="tvs-note">

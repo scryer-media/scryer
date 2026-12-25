@@ -110,7 +110,7 @@ const el: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Διατήρηση ενός φακέλου",
   "settings.copyVerificationTitle": "Επαλήθευση αντιγραφής",
   "settings.copyVerificationScope":
-    "Ισχύει για εισαγωγές από πρόγραμμα λήψης και για μετακινήσεις βιβλιοθηκών και ριζικών φακέλων. Η Γρήγορη είναι η προεπιλογή. Επιλέξτε Πλήρη όταν μετακινείτε δεδομένα από δίσκο που σκοπεύετε να διαγράψετε.",
+    "Ισχύει για εισαγωγές από πρόγραμμα λήψης και για μετακινήσεις βιβλιοθηκών και ριζικών φακέλων. Η Γρήγορη είναι η προεπιλογή.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Δεν ήταν δυνατή η επαλήθευση των πολυμέσων, οπότε δεν μπορούν να αντικαταστήσουν υπάρχον αρχείο της βιβλιοθήκης.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -6015,11 +6015,11 @@ const el: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Στοιχεία στους φακέλους .scry-ex των ριζικών φακέλων βιβλιοθήκης που δεν δημιουργήθηκαν από το Scryer και παραμένουν στη θέση τους: {{unmarked}}",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Προγράμματα λήψης Weaver των οποίων τη σύνδεση τερμάτισε το Weaver: {{clients}}. Συνδέστε τα ξανά στις ρυθμίσεις των προγραμμάτων λήψης.",
+    "Προγράμματα λήψης Weaver των οποίων τη σύνδεση τερμάτισε το Weaver: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Προγράμματα λήψης Weaver των οποίων το Weaver δεν αναγνωρίζει πλέον το Scryer: {{clients}}. Συνδέστε τα ξανά στις ρυθμίσεις των προγραμμάτων λήψης.",
+    "Προγράμματα λήψης Weaver των οποίων το Weaver δεν αναγνωρίζει πλέον το Scryer: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Προγράμματα λήψης Weaver που οδηγούν πλέον σε άλλο Weaver από αυτό με το οποίο είχαν συνδεθεί: {{clients}}. Συνδέστε τα ξανά στις ρυθμίσεις των προγραμμάτων λήψης.",
+    "Προγράμματα λήψης Weaver που οδηγούν πλέον σε άλλο Weaver από αυτό με το οποίο είχαν συνδεθεί: {{clients}}.",
   "jobs.triggerSource.manual": "Χειροκίνητα",
   "jobs.triggerSource.scheduledStartup": "Προγραμματισμένα κατά την εκκίνηση",
   "jobs.triggerSource.scheduledInterval": "Προγραμματισμένο διάστημα",
@@ -10227,7 +10227,7 @@ const el: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "Το πρόγραμμα λήψης αρνήθηκε αυτή τη λήψη.",
   "plugins.failure.pathNotWritable":
-    "Το πρόσθετο δεν μπόρεσε να γράψει στον ρυθμισμένο φάκελο. Ελέγξτε ότι υπάρχει και είναι εγγράψιμος.",
+    "Το πρόσθετο δεν μπόρεσε να γράψει στον ρυθμισμένο φάκελο.",
   "plugins.failure.unknown": "Το πρόσθετο ανέφερε πρόβλημα: {{code}}.",
   "status.testingIndexerConnection": "Δοκιμή σύνδεσης…",
   "status.indexerConnectionTestPassed": "Η δοκιμή σύνδεσης του indexer πέτυχε.",
@@ -17325,7 +17325,7 @@ const el: LocaleDictionary = {
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Επιβεβαιώστε καλύτερα με την εφαρμογή ελέγχου ταυτότητας ή το κλειδί πρόσβασής σας.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Ολοκληρώστε τη σύνδεση στο πρόγραμμα περιήγησης όπου την ξεκινήσατε.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "Αυτό το Weaver δεν υποστηρίζει σύνδεση. Χρησιμοποιήστε κλειδί API.",
+    "Αυτό το Weaver δεν υποστηρίζει σύνδεση.",
   "error.reason.WEAVER_LINK_UNREACHABLE":
     "Δεν ήταν δυνατή η πρόσβαση στο Weaver.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
@@ -17333,13 +17333,13 @@ const el: LocaleDictionary = {
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "Η διεύθυνση του προγράμματος λήψης δεν είναι έγκυρη.",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "Η διεύθυνση του Weaver για το πρόγραμμα περιήγησής σας δεν είναι έγκυρη. Εισαγάγετε πλήρη διεύθυνση http ή https.",
+    "Η διεύθυνση του Weaver για το πρόγραμμα περιήγησής σας δεν είναι έγκυρη.",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "Ανοίξτε το Scryer στη δημόσια διεύθυνση URL του για να συνδεθείτε ή διορθώστε τη δημόσια διεύθυνση URL στις ρυθμίσεις.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "Η σύνδεση έληξε ή ξεκίνησε σε άλλο πρόγραμμα περιήγησης. Συνδεθείτε ξανά.",
+    "Η σύνδεση έληξε ή ξεκίνησε σε άλλο πρόγραμμα περιήγησης.",
   "error.reason.WEAVER_LINK_BUSY":
-    "Πάρα πολλές συνδέσεις περιμένουν απάντηση. Δοκιμάστε ξανά σε λίγο.",
+    "Πάρα πολλές συνδέσεις περιμένουν απάντηση.",
   "error.reason.WEAVER_LINK_DENIED": "Η πρόσβαση απορρίφθηκε στο Weaver.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Το Weaver αρνήθηκε το αίτημα σύνδεσης.",
@@ -17350,13 +17350,13 @@ const el: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Το Weaver έστειλε απάντηση που το Scryer δεν μπορεί να χρησιμοποιήσει.",
   "error.reason.WEAVER_LINK_ENDED":
-    "Το Weaver τερμάτισε αυτή τη σύνδεση. Συνδεθείτε ξανά.",
+    "Το Weaver τερμάτισε αυτή τη σύνδεση.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Το Weaver δεν αναγνωρίζει πλέον το Scryer. Συνδεθείτε ξανά.",
+    "Το Weaver δεν αναγνωρίζει πλέον το Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Η διεύθυνση οδηγεί πλέον σε άλλο Weaver από αυτό που είχε συνδεθεί. Συνδεθείτε ξανά.",
+    "Η διεύθυνση οδηγεί πλέον σε άλλο Weaver από αυτό που είχε συνδεθεί.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "Το Weaver δεν το επιτρέπει σε συνδεδεμένη εφαρμογή. Ενημερώστε το Weaver.",
+    "Το Weaver δεν το επιτρέπει σε συνδεδεμένη εφαρμογή.",
   "error.reason.WEAVER_LINK_FAILED":
     "Το Scryer δεν μπόρεσε να ολοκληρώσει τη σύνδεση.",
   "sso.issuerChangeTitle": "Αλλαγή εκδότη;",
@@ -17442,23 +17442,23 @@ const el: LocaleDictionary = {
   "pairing.instructions": "Σαρώστε τον κωδικό ή ανοίξτε αυτή τη διεύθυνση και πληκτρολογήστε τον παρακάτω κωδικό.",
   "pairing.newCodeIn": "Νέος κωδικός σε {{time}}",
   "pairing.paused": "Η σύζευξη τέθηκε σε παύση μετά από πάρα πολλούς λανθασμένους κωδικούς. Νέος κωδικός θα εμφανιστεί σε {{time}}.",
-  "pairing.networkOff": "Το Scryer ακούει μόνο αυτή τη συσκευή. Επιτρέψτε παρακάτω την πρόσβαση από άλλους υπολογιστές και μετά προσθέστε εδώ μια συσκευή.",
+  "pairing.networkOff": "Το Scryer ακούει μόνο αυτή τη συσκευή.",
   "pairing.noDevices": "Δεν έχει γίνει σύζευξη άλλων συσκευών.",
   "pairing.deviceLabel": "{{browser}} σε {{platform}}",
   "pairing.unknownDevice": "Άγνωστη συσκευή",
   "pairing.added": "Προστέθηκε στις {{date}}",
   "pairing.qrLabel": "Κωδικός QR σύζευξης",
-  "pairing.failed": "Κάτι πήγε στραβά. Δοκιμάστε ξανά.",
+  "pairing.failed": "Κάτι πήγε στραβά.",
   "pairing.enterTitle": "Σύζευξη αυτής της συσκευής",
   "pairing.enterDescription": "Πληκτρολογήστε τον κωδικό που εμφανίζεται στη συσκευή όπου εκτελείται το Scryer, στις Ρυθμίσεις, Ασφάλεια.",
   "pairing.codeLabel": "Κωδικός σύζευξης",
   "pairing.pair": "Σύζευξη",
   "pairing.pairing": "Σύζευξη…",
-  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Δεν προσφέρεται κωδικός σύζευξης. Ανοίξτε την οθόνη σύζευξης στη συσκευή όπου εκτελείται το Scryer και δοκιμάστε ξανά.",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Δεν προσφέρεται κωδικός σύζευξης.",
   "error.reason.DEVICE_PAIRING_CODE_WRONG": "Αυτός δεν είναι ο κωδικός στην οθόνη.",
-  "error.reason.DEVICE_PAIRING_PAUSED": "Πάρα πολλοί λανθασμένοι κωδικοί. Περιμένετε ένα λεπτό και χρησιμοποιήστε τον νέο κωδικό.",
-  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Έχει γίνει σύζευξη πάρα πολλών συσκευών. Αφαιρέστε πρώτα μία.",
-  "error.reason.DEVICE_PAIRING_REMOVED": "Αυτή η συσκευή αφαιρέθηκε. Κάντε ξανά σύζευξη για να συνεχίσετε.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "Πάρα πολλοί λανθασμένοι κωδικοί.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Έχει γίνει σύζευξη πάρα πολλών συσκευών.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Αυτή η συσκευή αφαιρέθηκε.",
   "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Μόνο η συσκευή όπου εκτελείται το Scryer μπορεί να προσθέτει ή να αφαιρεί συσκευές.",
   "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Μια συζευγμένη συσκευή δεν μπορεί να ξεκινήσει άλλη συνεδρία.",
   "tvSetup.keyOk": "OK",
@@ -17497,11 +17497,11 @@ const el: LocaleDictionary = {
   "tvSetup.storageRoom": "{{available}} ελεύθερα από {{total}}",
   "tvSetup.storageRoomUnknown": "Άγνωστος ελεύθερος χώρος",
   "tvSetup.storageSmall": "Πολύ μικρός για βιβλιοθήκη",
-  "tvSetup.storageNone": "Δεν βρέθηκε χώρος αποθήκευσης. Συνδέστε έναν δίσκο ή επιλέξτε μόνοι σας τους φακέλους.",
+  "tvSetup.storageNone": "Δεν βρέθηκε χώρος αποθήκευσης.",
   "tvSetup.storagePlanTitle": "Νέα βιβλιοθήκη σε: {{name}}",
   "tvSetup.storageFits": "Ταινίες που χωρούν σε 1080p: περίπου {{count}}",
   "tvSetup.storageShared": "Ένας διακομιστής πολυμέσων σε αυτή την τηλεόραση διαβάζει αμέσως τα νέα αρχεία.",
-  "tvSetup.storageOwnPrivate": "Άλλες εφαρμογές δεν μπορούν να διαβάσουν αυτόν τον φάκελο. Επιλέξτε δίσκο αν τα αρχεία θα τα αναπαράγει διακομιστής πολυμέσων.",
+  "tvSetup.storageOwnPrivate": "Άλλες εφαρμογές δεν μπορούν να διαβάσουν αυτόν τον φάκελο.",
   "tvSetup.storageUse": "Χρήση αυτού του δίσκου",
   "tvSetup.chooseFolders": "Επιλογή φακέλων",
   "tvSetup.foldersTitle": "Επιλέξτε τους φακέλους",
@@ -17515,7 +17515,7 @@ const el: LocaleDictionary = {
   "tvSetup.foldersUse": "Χρήση: {{name}}",
   "tvSetup.foldersNew": "Νέος φάκελος: {{name}}",
   "tvSetup.foldersTooMany": "Εμφανίζονται οι πρώτοι {{count}} φάκελοι.",
-  "tvSetup.foldersAllChosen": "Όλοι οι φάκελοι έχουν επιλεγεί. Διαλέξτε έναν αριστερά για να τον αλλάξετε.",
+  "tvSetup.foldersAllChosen": "Όλοι οι φάκελοι έχουν επιλεγεί.",
   "tvSetup.qualityTitle": "Πόσο καλή να είναι η εικόνα;",
   "tvSetup.qualityBody": "Η εικόνα που επιδιώκει το Scryer. Παίρνει την καλύτερη κυκλοφορία έως αυτό το επίπεδο και την αναβαθμίζει όταν εμφανιστεί καλύτερη.",
   "tvSetup.qualityFilmSize": "Μια ταινία πιάνει περίπου",
@@ -17536,10 +17536,10 @@ const el: LocaleDictionary = {
   "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent και άλλα στο δίκτυό σας",
   "tvSetup.downloaderTitle": "Τι να κατεβάζει για το Scryer;",
   "tvSetup.weaverNotInstalled": "Το Weaver δεν υπάρχει ακόμη σε αυτή την τηλεόραση.",
-  "tvSetup.weaverNotStarted": "Το Weaver υπάρχει σε αυτή την τηλεόραση αλλά δεν εκτελείται. Ανοίξτε το Weaver μία φορά και ελέγξτε ξανά.",
-  "tvSetup.weaverNotAnswering": "Το Weaver δεν απαντά. Ανοίξτε το Weaver σε αυτή την τηλεόραση και ελέγξτε ξανά.",
+  "tvSetup.weaverNotStarted": "Το Weaver υπάρχει σε αυτή την τηλεόραση αλλά δεν εκτελείται.",
+  "tvSetup.weaverNotAnswering": "Το Weaver δεν απαντά.",
   "tvSetup.weaverNotRecognised": "Το Weaver σε αυτή την τηλεόραση δεν δέχεται αιτήματα από αυτό το αντίγραφο του Scryer.",
-  "tvSetup.weaverNoAddress": "Το Weaver δεν είπε πού εκτελείται. Ανοίξτε το Weaver μία φορά και ελέγξτε ξανά.",
+  "tvSetup.weaverNoAddress": "Το Weaver δεν είπε πού εκτελείται.",
   "tvSetup.lookAgain": "Έλεγχος ξανά",
   "tvSetup.lookAgainNote": "Το Weaver είναι πλέον εγκατεστημένο και εκτελείται",
   "tvSetup.skipDownloaderNote": "Το Scryer μπορεί να αναζητά, αλλά δεν κατεβαίνει τίποτα ακόμη",
@@ -17598,7 +17598,7 @@ const el: LocaleDictionary = {
   "tvApp.searchNewFailed": "Δεν ήταν δυνατή η αναζήτηση νέων τίτλων",
   "tvApp.emptyHomeSearchNote": "Αναζητήστε μια ταινία ή μια σειρά για να την προσθέσετε.",
   "networkShares.title": "Κοινόχρηστοι φάκελοι δικτύου",
-  "networkShares.help": "Το Scryer συνδέεται το ίδιο σε έναν κοινόχρηστο φάκελο σε NAS ή άλλον υπολογιστή. Μετά την προσθήκη, χρησιμοποιήστε φακέλους κάτω από τη διαδρομή του για βιβλιοθήκες και λήψεις.",
+  "networkShares.help": "Το Scryer συνδέεται το ίδιο σε έναν κοινόχρηστο φάκελο σε NAS ή άλλον υπολογιστή.",
   "networkShares.empty": "Δεν υπάρχουν ακόμη κοινόχρηστοι φάκελοι δικτύου.",
   "networkShares.share": "Κοινόχρηστος φάκελος",
   "networkShares.passwordKeep": "Αφήστε το κενό για να διατηρηθεί ο τρέχων κωδικός",
@@ -17618,16 +17618,16 @@ const el: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "Η θύρα πρέπει να είναι από 1 έως 65535.",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Το όνομα χρήστη, ο κωδικός ή ο τομέας είναι πολύ μεγάλα.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Αυτός ο κοινόχρηστος φάκελος έχει ήδη προστεθεί.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Δεν μπορούν να προστεθούν άλλοι κοινόχρηστοι φάκελοι δικτύου. Αφαιρέστε πρώτα έναν.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Δεν μπορούν να προστεθούν άλλοι κοινόχρηστοι φάκελοι δικτύου.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Αυτός ο κοινόχρηστος φάκελος δικτύου δεν υπάρχει πλέον.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Ένας φάκελος βιβλιοθήκης ή ο κάδος ανακύκλωσης βρίσκεται σε αυτόν τον κοινόχρηστο φάκελο. Μετακινήστε τον πρώτα.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Ένας φάκελος βιβλιοθήκης ή ο κάδος ανακύκλωσης βρίσκεται σε αυτόν τον κοινόχρηστο φάκελο.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Το όνομα του διακομιστή δεν βρέθηκε.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Δεν είναι δυνατή η πρόσβαση στον διακομιστή.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Ο διακομιστής αρνήθηκε τη σύνδεση. Ελέγξτε ότι η κοινή χρήση αρχείων είναι ενεργή και ότι η θύρα είναι σωστή.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Ο διακομιστής αρνήθηκε τη σύνδεση.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Ο διακομιστής δεν απάντησε εγκαίρως.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Η σύνδεση με τον διακομιστή χάθηκε.",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Ο διακομιστής απέρριψε το όνομα χρήστη ή τον κωδικό.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Ο διακομιστής συνέδεσε αυτόν τον λογαριασμό ως επισκέπτη. Ελέγξτε το όνομα χρήστη και τον κωδικό.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Ο διακομιστής συνέδεσε αυτόν τον λογαριασμό ως επισκέπτη.",
   "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Ο διακομιστής αρνήθηκε να ανοίξει συνεδρία για αυτόν τον λογαριασμό.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Ο διακομιστής δεν μπορεί να κρυπτογραφήσει τη σύνδεση.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Ο διακομιστής απαιτεί κρυπτογράφηση, για την οποία χρειάζονται όνομα χρήστη και κωδικός.",
@@ -17643,8 +17643,8 @@ const el: LocaleDictionary = {
   "networkShares.chooseServer": "Επιλέξτε διακομιστή",
   "networkShares.searchAgain": "Νέα αναζήτηση",
   "networkShares.searching": "Αναζήτηση διακομιστών αρχείων στο δίκτυό σας…",
-  "networkShares.searchFailed": "Δεν ήταν δυνατή η αναζήτηση στο δίκτυο. Πληκτρολογήστε παρακάτω το όνομα ή τη διεύθυνση του διακομιστή.",
-  "networkShares.noServersFound": "Δεν απάντησε κανένας διακομιστής αρχείων. Πληκτρολογήστε παρακάτω το όνομα ή τη διεύθυνση του διακομιστή.",
+  "networkShares.searchFailed": "Δεν ήταν δυνατή η αναζήτηση στο δίκτυο.",
+  "networkShares.noServersFound": "Δεν απάντησε κανένας διακομιστής αρχείων.",
   "networkShares.unnamedServer": "Διακομιστής χωρίς όνομα",
   "networkShares.foundNote": "Αυτοί οι διακομιστές απάντησαν στο δίκτυό σας. Το Scryer συνδέεται μόνο σε αυτόν που θα επιλέξετε.",
   "networkShares.typeAddress": "Πληκτρολογήστε όνομα ή διεύθυνση διακομιστή",
@@ -17679,8 +17679,6 @@ const el: LocaleDictionary = {
   "tvApp.shareRemoved": "Αφαιρέθηκε: {{share}}",
   "tvApp.shareRemoveNote":
     "Με την αφαίρεση, το Scryer σταματά να χρησιμοποιεί τον κοινόχρηστο φάκελο και ξεχνά τον λογαριασμό του. Δεν διαγράφεται κανένα αρχείο.",
-  "tvApp.shareGuestHint":
-    "Αν ο διακομιστής ζητά λογαριασμό για αυτόν τον κοινόχρηστο φάκελο, συνδεθείτε με έναν.",
   "tvApp.more": "Περισσότερα",
   "tvApp.refreshTitle": "Ανανέωση αυτού του τίτλου",
   "tvApp.refreshStarted": "Ανανέωση: {{title}}",

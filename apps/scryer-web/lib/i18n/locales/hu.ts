@@ -106,7 +106,7 @@ const hu: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Egy mappa megtartása",
   "settings.copyVerificationTitle": "Másolás ellenőrzése",
   "settings.copyVerificationScope":
-    "A letöltőkliensből történő importálásokra, valamint a könyvtár- és gyökéráthelyezésekre vonatkozik. Az alapértelmezés a Gyors. Válassza a Teljest, ha olyan lemezről helyez át, amelyet törölni szeretne.",
+    "A letöltőkliensből történő importálásokra, valamint a könyvtár- és gyökéráthelyezésekre vonatkozik. Az alapértelmezés a Gyors.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "A médiát nem sikerült ellenőrizni, így nem cserélhet le egy meglévő könyvtárfájlt.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -5931,11 +5931,11 @@ const hu: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "A könyvtárgyökerek .scry-ex mappáiban {{unmarked}} elemet nem a Scryer hozott létre; ezek a helyükön maradnak",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Weaver letöltőkliensek, amelyek kapcsolatát a Weaver megszüntette: {{clients}}. Csatlakoztassa őket újra a letöltőkliensek beállításaiban.",
+    "Weaver letöltőkliensek, amelyek kapcsolatát a Weaver megszüntette: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver letöltőkliensek, amelyek Weavere már nem ismeri a Scryert: {{clients}}. Csatlakoztassa őket újra a letöltőkliensek beállításaiban.",
+    "Weaver letöltőkliensek, amelyek Weavere már nem ismeri a Scryert: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Weaver letöltőkliensek, amelyek most másik Weaverre mutatnak, mint amelyhez csatlakoztak: {{clients}}. Csatlakoztassa őket újra a letöltőkliensek beállításaiban.",
+    "Weaver letöltőkliensek, amelyek most másik Weaverre mutatnak, mint amelyhez csatlakoztak: {{clients}}.",
   "jobs.triggerSource.manual": "Kézi",
   "jobs.triggerSource.scheduledStartup": "Ütemezett, indításkor",
   "jobs.triggerSource.scheduledInterval": "Ütemezett, időközönként",
@@ -10051,7 +10051,7 @@ const hu: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "A letöltőkliens elutasította ezt a letöltést.",
   "plugins.failure.pathNotWritable":
-    "A bővítmény nem tudott írni a beállított mappába. Ellenőrizze, hogy létezik-e és írható-e.",
+    "A bővítmény nem tudott írni a beállított mappába.",
   "plugins.failure.unknown": "A bővítmény hibát jelentett: {{code}}.",
   "status.testingIndexerConnection": "Kapcsolat tesztelése…",
   "status.indexerConnectionTestPassed": "Az indexelő kapcsolattesztje sikeres.",
@@ -16980,20 +16980,20 @@ const hu: LocaleDictionary = {
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Inkább a hitelesítő alkalmazással vagy jelkulccsal erősítse meg.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Fejezze be a bejelentkezést abban a böngészőben, amelyben elkezdte.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "Ez a Weaver nem támogatja a csatlakozást. Használjon API-kulcsot.",
+    "Ez a Weaver nem támogatja a csatlakozást.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "A Weaver nem érhető el.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "Csak Weaver letöltőkliens csatlakoztatható így.",
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "A letöltőkliens címe érvénytelen.",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "A Weaver böngészőben használt címe érvénytelen. Adjon meg egy teljes http- vagy https-címet.",
+    "A Weaver böngészőben használt címe érvénytelen.",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "A csatlakozáshoz nyissa meg a Scryert a nyilvános URL-jén, vagy javítsa a nyilvános URL-t a beállításokban.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "A csatlakozás lejárt, vagy másik böngészőben indult. Csatlakozzon újra.",
+    "A csatlakozás lejárt, vagy másik böngészőben indult.",
   "error.reason.WEAVER_LINK_BUSY":
-    "Túl sok csatlakozás vár válaszra. Próbálja újra kis idő múlva.",
+    "Túl sok csatlakozás vár válaszra.",
   "error.reason.WEAVER_LINK_DENIED": "A hozzáférést a Weaverben elutasították.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "A Weaver elutasította a csatlakozási kérést.",
@@ -17004,13 +17004,13 @@ const hu: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "A Weaver olyan választ küldött, amelyet a Scryer nem tud használni.",
   "error.reason.WEAVER_LINK_ENDED":
-    "A Weaver megszüntette ezt a kapcsolatot. Csatlakozzon újra.",
+    "A Weaver megszüntette ezt a kapcsolatot.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "A Weaver már nem ismeri a Scryert. Csatlakozzon újra.",
+    "A Weaver már nem ismeri a Scryert.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "A cím most egy másik Weaverre mutat, mint amelyhez csatlakozott. Csatlakozzon újra.",
+    "A cím most egy másik Weaverre mutat, mint amelyhez csatlakozott.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "A Weaver ezt nem engedi egy csatlakoztatott alkalmazásnak. Frissítse a Weavert.",
+    "A Weaver ezt nem engedi egy csatlakoztatott alkalmazásnak.",
   "error.reason.WEAVER_LINK_FAILED":
     "A Scryer nem tudta befejezni a csatlakozást.",
   "sso.issuerChangeTitle": "Módosítja a kibocsátót?",
@@ -17096,23 +17096,23 @@ const hu: LocaleDictionary = {
   "pairing.instructions": "Olvassa be a kódot, vagy nyissa meg ezt a címet, és írja be az alábbi kódot.",
   "pairing.newCodeIn": "Új kód {{time}} múlva",
   "pairing.paused": "A párosítás túl sok hibás kód után szünetel. Új kód jelenik meg {{time}} múlva.",
-  "pairing.networkOff": "A Scryer csak erre az eszközre figyel. Engedélyezze lent a hozzáférést más számítógépekről, majd adjon hozzá itt egy eszközt.",
+  "pairing.networkOff": "A Scryer csak erre az eszközre figyel.",
   "pairing.noDevices": "Nincs más párosított eszköz.",
   "pairing.deviceLabel": "{{browser}}, {{platform}}",
   "pairing.unknownDevice": "Ismeretlen eszköz",
   "pairing.added": "Hozzáadva: {{date}}",
   "pairing.qrLabel": "Párosítási QR-kód",
-  "pairing.failed": "Hiba történt. Próbálja újra.",
+  "pairing.failed": "Hiba történt.",
   "pairing.enterTitle": "Az eszköz párosítása",
   "pairing.enterDescription": "Írja be a Scryert futtató eszközön a Beállítások, Biztonság alatt látható kódot.",
   "pairing.codeLabel": "Párosítási kód",
   "pairing.pair": "Párosítás",
   "pairing.pairing": "Párosítás…",
-  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Nincs elérhető párosítási kód. Nyissa meg a párosítási képernyőt a Scryert futtató eszközön, és próbálja újra.",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Nincs elérhető párosítási kód.",
   "error.reason.DEVICE_PAIRING_CODE_WRONG": "Ez nem a képernyőn látható kód.",
-  "error.reason.DEVICE_PAIRING_PAUSED": "Túl sok hibás kód. Várjon egy percet, és használja az új kódot.",
-  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Túl sok eszköz van párosítva. Előbb távolítson el egyet.",
-  "error.reason.DEVICE_PAIRING_REMOVED": "Ezt az eszközt eltávolították. A folytatáshoz párosítsa újra.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "Túl sok hibás kód.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Túl sok eszköz van párosítva.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Ezt az eszközt eltávolították.",
   "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Csak a Scryert futtató eszköz adhat hozzá vagy távolíthat el eszközöket.",
   "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Egy párosított eszköz nem indíthat másik munkamenetet.",
   "tvSetup.keyOk": "OK",
@@ -17151,11 +17151,11 @@ const hu: LocaleDictionary = {
   "tvSetup.storageRoom": "{{available}} szabad, összesen {{total}}",
   "tvSetup.storageRoomUnknown": "A szabad hely ismeretlen",
   "tvSetup.storageSmall": "Túl kicsi egy könyvtárhoz",
-  "tvSetup.storageNone": "Nem található tárhely. Csatlakoztasson meghajtót, vagy válassza ki a mappákat saját maga.",
+  "tvSetup.storageNone": "Nem található tárhely.",
   "tvSetup.storagePlanTitle": "Új könyvtár itt: {{name}}",
   "tvSetup.storageFits": "Elférő filmek 1080p-ben: körülbelül {{count}}",
   "tvSetup.storageShared": "Az ezen a tévén futó médiaszerver azonnal olvashatja az új fájlokat.",
-  "tvSetup.storageOwnPrivate": "Más alkalmazások nem olvashatják ezt a mappát. Válasszon meghajtót, ha médiaszervernek kell lejátszania a fájlokat.",
+  "tvSetup.storageOwnPrivate": "Más alkalmazások nem olvashatják ezt a mappát.",
   "tvSetup.storageUse": "Ennek a meghajtónak a használata",
   "tvSetup.chooseFolders": "Mappák kiválasztása",
   "tvSetup.foldersTitle": "Válassza ki a mappákat",
@@ -17169,7 +17169,7 @@ const hu: LocaleDictionary = {
   "tvSetup.foldersUse": "Használat: {{name}}",
   "tvSetup.foldersNew": "Új mappa: {{name}}",
   "tvSetup.foldersTooMany": "Az első {{count}} mappa látható.",
-  "tvSetup.foldersAllChosen": "Minden mappa ki van választva. A módosításhoz válasszon egyet a bal oldalon.",
+  "tvSetup.foldersAllChosen": "Minden mappa ki van választva.",
   "tvSetup.qualityTitle": "Milyen jól nézzen ki?",
   "tvSetup.qualityBody": "A kép, amelyre a Scryer törekszik. Eddig a szintig a legjobb kiadást veszi, és lecseréli, amikor jobb jelenik meg.",
   "tvSetup.qualityFilmSize": "Egy film mérete körülbelül",
@@ -17190,10 +17190,10 @@ const hu: LocaleDictionary = {
   "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent és mások a hálózatán",
   "tvSetup.downloaderTitle": "Mi töltsön le a Scryernek?",
   "tvSetup.weaverNotInstalled": "A Weaver még nincs ezen a tévén.",
-  "tvSetup.weaverNotStarted": "A Weaver ezen a tévén van, de nem fut. Nyissa meg egyszer a Weavert, majd nézze meg újra.",
-  "tvSetup.weaverNotAnswering": "A Weaver nem válaszol. Nyissa meg a Weavert ezen a tévén, majd nézze meg újra.",
+  "tvSetup.weaverNotStarted": "A Weaver ezen a tévén van, de nem fut.",
+  "tvSetup.weaverNotAnswering": "A Weaver nem válaszol.",
   "tvSetup.weaverNotRecognised": "Az ezen a tévén lévő Weaver nem fogad kéréseket a Scryer ezen példányától.",
-  "tvSetup.weaverNoAddress": "A Weaver nem közölte, hol fut. Nyissa meg egyszer a Weavert, majd nézze meg újra.",
+  "tvSetup.weaverNoAddress": "A Weaver nem közölte, hol fut.",
   "tvSetup.lookAgain": "Újra megnézem",
   "tvSetup.lookAgainNote": "A Weaver már telepítve van és fut",
   "tvSetup.skipDownloaderNote": "A Scryer tud keresni, de még semmi sem töltődik le",
@@ -17252,7 +17252,7 @@ const hu: LocaleDictionary = {
   "tvApp.searchNewFailed": "Az új címek keresése nem sikerült",
   "tvApp.emptyHomeSearchNote": "Keressen egy filmet vagy sorozatot a hozzáadásához.",
   "networkShares.title": "Hálózati megosztások",
-  "networkShares.help": "A Scryer maga csatlakozik egy NAS-on vagy másik számítógépen lévő megosztáshoz. Hozzáadás után az elérési útja alatti mappákat használhatja könyvtárakhoz és letöltésekhez.",
+  "networkShares.help": "A Scryer maga csatlakozik egy NAS-on vagy másik számítógépen lévő megosztáshoz.",
   "networkShares.empty": "Még nincs hálózati megosztás.",
   "networkShares.share": "Megosztás",
   "networkShares.passwordKeep": "Hagyja üresen a jelenlegi jelszó megtartásához",
@@ -17272,16 +17272,16 @@ const hu: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "A portnak 1 és 65535 között kell lennie.",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "A felhasználónév, a jelszó vagy a tartomány túl hosszú.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Ez a megosztás már hozzá van adva.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Nem adható hozzá több hálózati megosztás. Előbb távolítson el egyet.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Nem adható hozzá több hálózati megosztás.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Ez a hálózati megosztás már nem létezik.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Egy könyvtármappa vagy a lomtár ezen a megosztáson van. Előbb helyezze át.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Egy könyvtármappa vagy a lomtár ezen a megosztáson van.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "A kiszolgáló neve nem található.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "A kiszolgáló nem érhető el.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "A kiszolgáló elutasította a kapcsolatot. Ellenőrizze, hogy a fájlmegosztás be van-e kapcsolva, és helyes-e a port.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "A kiszolgáló elutasította a kapcsolatot.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "A kiszolgáló nem válaszolt időben.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Megszakadt a kapcsolat a kiszolgálóval.",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "A kiszolgáló elutasította a felhasználónevet vagy a jelszót.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "A kiszolgáló vendégként jelentkeztette be ezt a fiókot. Ellenőrizze a felhasználónevet és a jelszót.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "A kiszolgáló vendégként jelentkeztette be ezt a fiókot.",
   "error.reason.NETWORK_SHARE_SESSION_REFUSED": "A kiszolgáló nem engedélyezett munkamenetet ennek a fióknak.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "A kiszolgáló nem tudja titkosítani a kapcsolatot.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "A kiszolgáló titkosítást követel meg, amelyhez felhasználónév és jelszó szükséges.",
@@ -17297,8 +17297,8 @@ const hu: LocaleDictionary = {
   "networkShares.chooseServer": "Válasszon kiszolgálót",
   "networkShares.searchAgain": "Keresés újra",
   "networkShares.searching": "Fájlkiszolgálók keresése a hálózaton…",
-  "networkShares.searchFailed": "A hálózatot nem sikerült átkutatni. Írja be alább a kiszolgáló nevét vagy címét.",
-  "networkShares.noServersFound": "Egyetlen fájlkiszolgáló sem válaszolt. Írja be alább a kiszolgáló nevét vagy címét.",
+  "networkShares.searchFailed": "A hálózatot nem sikerült átkutatni.",
+  "networkShares.noServersFound": "Egyetlen fájlkiszolgáló sem válaszolt.",
   "networkShares.unnamedServer": "Névtelen kiszolgáló",
   "networkShares.foundNote": "Ezek a kiszolgálók válaszoltak a hálózaton. A Scryer csak ahhoz csatlakozik, amelyiket kiválasztja.",
   "networkShares.typeAddress": "Írja be a kiszolgáló nevét vagy címét",
@@ -17331,8 +17331,6 @@ const hu: LocaleDictionary = {
   "tvApp.shareRemoved": "Eltávolítva: {{share}}",
   "tvApp.shareRemoveNote":
     "Eltávolítás után a Scryer nem használja többé a megosztást, és elfelejti a fiókját. Egyetlen fájl sem törlődik.",
-  "tvApp.shareGuestHint":
-    "Ha a szerver fiókot kér ehhez a megosztáshoz, jelentkezz be eggyel.",
   "tvApp.more": "Továbbiak",
   "tvApp.refreshTitle": "Cím frissítése",
   "tvApp.refreshStarted": "Frissítés: {{title}}",

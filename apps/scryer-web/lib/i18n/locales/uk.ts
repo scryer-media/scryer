@@ -115,7 +115,7 @@ const uk: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Залишити одну папку",
   "settings.copyVerificationTitle": "Перевірка копіювання",
   "settings.copyVerificationScope":
-    "Застосовується до імпорту з клієнтів завантаження та переміщення бібліотек і кореневих папок. Типово — «Швидка». Виберіть «Повна», якщо переносите дані з диска, який збираєтеся стерти.",
+    "Застосовується до імпорту з клієнтів завантаження та переміщення бібліотек і кореневих папок. Типово — «Швидка».",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Медіа не вдалося перевірити, тому воно не може замінити наявний файл бібліотеки.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -5919,11 +5919,11 @@ const uk: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Елементів у папках .scry-ex кореневих папок бібліотек, створених не Scryer: {{unmarked}}; їх залишено на місці",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Клієнтів завантаження Weaver, підключення яких завершив Weaver: {{clients}}. Підключіть їх знову в налаштуваннях клієнтів завантаження.",
+    "Клієнтів завантаження Weaver, підключення яких завершив Weaver: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Клієнтів завантаження Weaver, у яких Weaver більше не розпізнає Scryer: {{clients}}. Підключіть їх знову в налаштуваннях клієнтів завантаження.",
+    "Клієнтів завантаження Weaver, у яких Weaver більше не розпізнає Scryer: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Клієнтів завантаження Weaver, які тепер ведуть до іншого Weaver, а не до підключеного: {{clients}}. Підключіть їх знову в налаштуваннях клієнтів завантаження.",
+    "Клієнтів завантаження Weaver, які тепер ведуть до іншого Weaver, а не до підключеного: {{clients}}.",
   "jobs.triggerSource.manual": "Вручну",
   "jobs.triggerSource.scheduledStartup": "За розкладом під час запуску",
   "jobs.triggerSource.scheduledInterval": "За розкладом з інтервалом",
@@ -10023,7 +10023,7 @@ const uk: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "Клієнт завантаження відхилив це завантаження.",
   "plugins.failure.pathNotWritable":
-    "Плагін не зміг записати до налаштованої папки. Перевірте, що вона існує й доступна для запису.",
+    "Плагін не зміг записати до налаштованої папки.",
   "plugins.failure.unknown": "Плагін повідомив про проблему: {{code}}.",
   "status.testingIndexerConnection": "Перевірка з'єднання…",
   "status.indexerConnectionTestPassed":
@@ -16985,20 +16985,20 @@ const uk: LocaleDictionary = {
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Краще підтвердьте застосунком-автентифікатором або ключем доступу.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Завершіть вхід у браузері, в якому ви його почали.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "Цей Weaver не підтримує підключення. Використовуйте API-ключ.",
+    "Цей Weaver не підтримує підключення.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Не вдалося зв'язатися з Weaver.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "Так можна підключити лише клієнт завантаження Weaver.",
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "Адреса клієнта завантаження недійсна.",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "Адреса Weaver для вашого браузера недійсна. Введіть повну адресу http або https.",
+    "Адреса Weaver для вашого браузера недійсна.",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "Щоб підключитися, відкрийте Scryer за його публічним URL або виправте публічний URL у налаштуваннях.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "Час підключення минув, або його розпочато в іншому браузері. Підключіться знову.",
+    "Час підключення минув, або його розпочато в іншому браузері.",
   "error.reason.WEAVER_LINK_BUSY":
-    "Забагато підключень очікують на відповідь. Спробуйте ще раз трохи згодом.",
+    "Забагато підключень очікують на відповідь.",
   "error.reason.WEAVER_LINK_DENIED": "У доступі відмовлено у Weaver.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver відхилив запит на підключення.",
@@ -17009,13 +17009,13 @@ const uk: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver надіслав відповідь, яку Scryer не може використати.",
   "error.reason.WEAVER_LINK_ENDED":
-    "Weaver завершив це підключення. Підключіться знову.",
+    "Weaver завершив це підключення.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver більше не розпізнає Scryer. Підключіться знову.",
+    "Weaver більше не розпізнає Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Адреса тепер веде до іншого Weaver, а не до підключеного. Підключіться знову.",
+    "Адреса тепер веде до іншого Weaver, а не до підключеного.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "Weaver не дозволяє це підключеному застосунку. Оновіть Weaver.",
+    "Weaver не дозволяє це підключеному застосунку.",
   "error.reason.WEAVER_LINK_FAILED": "Scryer не вдалося завершити підключення.",
   "sso.issuerChangeTitle": "Змінити видавця?",
   "sso.issuerChangeConfirm": "Новий видавець — це інші люди. Усі прив'язки єдиного входу та всі членства в групах, надані постачальником, буде вилучено.",
@@ -17100,23 +17100,23 @@ const uk: LocaleDictionary = {
   "pairing.instructions": "Відскануйте код або відкрийте цю адресу та введіть код нижче.",
   "pairing.newCodeIn": "Новий код через {{time}}",
   "pairing.paused": "Сполучення призупинено після надто великої кількості хибних кодів. Новий код з’явиться через {{time}}.",
-  "pairing.networkOff": "Scryer приймає підключення лише з цього пристрою. Дозвольте нижче доступ з інших комп’ютерів, а потім додайте пристрій тут.",
+  "pairing.networkOff": "Scryer приймає підключення лише з цього пристрою.",
   "pairing.noDevices": "Інших пристроїв не сполучено.",
   "pairing.deviceLabel": "{{browser}} на {{platform}}",
   "pairing.unknownDevice": "Невідомий пристрій",
   "pairing.added": "Додано {{date}}",
   "pairing.qrLabel": "QR-код для сполучення",
-  "pairing.failed": "Щось пішло не так. Спробуйте ще раз.",
+  "pairing.failed": "Щось пішло не так.",
   "pairing.enterTitle": "Сполучити цей пристрій",
   "pairing.enterDescription": "Введіть код, показаний на пристрої, де працює Scryer, у розділі «Налаштування», «Безпека».",
   "pairing.codeLabel": "Код сполучення",
   "pairing.pair": "Сполучити",
   "pairing.pairing": "Сполучення…",
-  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Код сполучення не пропонується. Відкрийте екран сполучення на пристрої, де працює Scryer, і спробуйте ще раз.",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Код сполучення не пропонується.",
   "error.reason.DEVICE_PAIRING_CODE_WRONG": "Це не той код, що на екрані.",
-  "error.reason.DEVICE_PAIRING_PAUSED": "Забагато хибних кодів. Зачекайте хвилину та скористайтеся новим кодом.",
-  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Сполучено забагато пристроїв. Спершу вилучіть один.",
-  "error.reason.DEVICE_PAIRING_REMOVED": "Цей пристрій вилучено. Сполучіть його знову, щоб продовжити.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "Забагато хибних кодів.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Сполучено забагато пристроїв.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Цей пристрій вилучено.",
   "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Додавати та вилучати пристрої можна лише на пристрої, де працює Scryer.",
   "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Сполучений пристрій не може розпочати інший сеанс.",
   "tvSetup.keyOk": "OK",
@@ -17155,11 +17155,11 @@ const uk: LocaleDictionary = {
   "tvSetup.storageRoom": "Вільно {{available}} із {{total}}",
   "tvSetup.storageRoomUnknown": "Вільне місце невідоме",
   "tvSetup.storageSmall": "Замало для бібліотеки",
-  "tvSetup.storageNone": "Сховище не знайдено. Під'єднайте диск або виберіть папки самостійно.",
+  "tvSetup.storageNone": "Сховище не знайдено.",
   "tvSetup.storagePlanTitle": "Нова бібліотека на: {{name}}",
   "tvSetup.storageFits": "Фільмів поміститься у 1080p: близько {{count}}",
   "tvSetup.storageShared": "Медіасервер на цьому телевізорі одразу зможе читати нові файли.",
-  "tvSetup.storageOwnPrivate": "Інші застосунки не можуть читати цю папку. Виберіть диск, якщо файли має відтворювати медіасервер.",
+  "tvSetup.storageOwnPrivate": "Інші застосунки не можуть читати цю папку.",
   "tvSetup.storageUse": "Використати цей диск",
   "tvSetup.chooseFolders": "Вибрати папки",
   "tvSetup.foldersTitle": "Виберіть папки",
@@ -17173,7 +17173,7 @@ const uk: LocaleDictionary = {
   "tvSetup.foldersUse": "Використати: {{name}}",
   "tvSetup.foldersNew": "Нова папка: {{name}}",
   "tvSetup.foldersTooMany": "Показано перші папки: {{count}}.",
-  "tvSetup.foldersAllChosen": "Усі папки вибрано. Виберіть ліворуч ту, яку треба змінити.",
+  "tvSetup.foldersAllChosen": "Усі папки вибрано.",
   "tvSetup.qualityTitle": "Наскільки гарною має бути картинка?",
   "tvSetup.qualityBody": "Якість, до якої прагне Scryer. Він бере найкращий реліз аж до цього рівня й замінює його, коли з'являється кращий.",
   "tvSetup.qualityFilmSize": "Фільм займає близько",
@@ -17194,10 +17194,10 @@ const uk: LocaleDictionary = {
   "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent та інші у вашій мережі",
   "tvSetup.downloaderTitle": "Що завантажуватиме для Scryer?",
   "tvSetup.weaverNotInstalled": "Weaver на цьому телевізорі ще немає.",
-  "tvSetup.weaverNotStarted": "Weaver є на цьому телевізорі, але не запущений. Відкрийте Weaver один раз і перевірте знову.",
-  "tvSetup.weaverNotAnswering": "Weaver не відповідає. Відкрийте Weaver на цьому телевізорі і перевірте знову.",
+  "tvSetup.weaverNotStarted": "Weaver є на цьому телевізорі, але не запущений.",
+  "tvSetup.weaverNotAnswering": "Weaver не відповідає.",
   "tvSetup.weaverNotRecognised": "Weaver на цьому телевізорі не приймає запити від цієї копії Scryer.",
-  "tvSetup.weaverNoAddress": "Weaver не повідомив, де він працює. Відкрийте Weaver один раз і перевірте знову.",
+  "tvSetup.weaverNoAddress": "Weaver не повідомив, де він працює.",
   "tvSetup.lookAgain": "Перевірити знову",
   "tvSetup.lookAgainNote": "Weaver уже встановлено й запущено",
   "tvSetup.skipDownloaderNote": "Scryer може шукати, але поки що нічого не завантажується",
@@ -17256,7 +17256,7 @@ const uk: LocaleDictionary = {
   "tvApp.searchNewFailed": "Не вдалося виконати пошук нових тайтлів",
   "tvApp.emptyHomeSearchNote": "Знайдіть фільм або серіал, щоб додати його.",
   "networkShares.title": "Мережеві папки",
-  "networkShares.help": "Scryer сам підключається до мережевої папки на NAS або іншому комп'ютері. Після додавання використовуйте папки в межах її шляху для бібліотек і завантажень.",
+  "networkShares.help": "Scryer сам підключається до мережевої папки на NAS або іншому комп'ютері.",
   "networkShares.empty": "Мережевих папок ще немає.",
   "networkShares.share": "Мережева папка",
   "networkShares.passwordKeep": "Залиште порожнім, щоб зберегти поточний пароль",
@@ -17276,16 +17276,16 @@ const uk: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "Порт має бути від 1 до 65535.",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Ім'я користувача, пароль або домен задовгі.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Цю мережеву папку вже додано.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Більше мережевих папок додати не можна. Спершу вилучіть одну.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Більше мережевих папок додати не можна.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Цієї мережевої папки більше немає.",
-  "error.reason.NETWORK_SHARE_IN_USE": "У цій мережевій папці розташовано папку бібліотеки або кошик. Спершу перемістіть її.",
+  "error.reason.NETWORK_SHARE_IN_USE": "У цій мережевій папці розташовано папку бібліотеки або кошик.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Ім'я сервера не знайдено.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Сервер недоступний.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Сервер відхилив підключення. Перевірте, чи ввімкнено спільний доступ до файлів і чи правильний порт.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Сервер відхилив підключення.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Сервер не відповів вчасно.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "З'єднання із сервером втрачено.",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Сервер відхилив ім'я користувача або пароль.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Сервер виконав вхід цього облікового запису як гостя. Перевірте ім'я користувача та пароль.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Сервер виконав вхід цього облікового запису як гостя.",
   "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Сервер відмовився відкрити сеанс для цього облікового запису.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Сервер не може шифрувати з'єднання.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Сервер вимагає шифрування, для якого потрібні ім'я користувача та пароль.",
@@ -17301,8 +17301,8 @@ const uk: LocaleDictionary = {
   "networkShares.chooseServer": "Виберіть сервер",
   "networkShares.searchAgain": "Шукати знову",
   "networkShares.searching": "Пошук файлових серверів у вашій мережі…",
-  "networkShares.searchFailed": "Не вдалося виконати пошук у мережі. Введіть нижче ім'я або адресу сервера.",
-  "networkShares.noServersFound": "Жоден файловий сервер не відповів. Введіть нижче ім'я або адресу сервера.",
+  "networkShares.searchFailed": "Не вдалося виконати пошук у мережі.",
+  "networkShares.noServersFound": "Жоден файловий сервер не відповів.",
   "networkShares.unnamedServer": "Сервер без імені",
   "networkShares.foundNote": "Ці сервери відповіли у вашій мережі. Scryer підключається лише до того, який ви виберете.",
   "networkShares.typeAddress": "Введіть ім'я або адресу сервера",
@@ -17333,8 +17333,6 @@ const uk: LocaleDictionary = {
   "tvApp.shareRemoved": "Вилучено: {{share}}",
   "tvApp.shareRemoveNote":
     "Після вилучення Scryer перестане використовувати мережеву папку й забуде її обліковий запис. Жоден файл не видаляється.",
-  "tvApp.shareGuestHint":
-    "Якщо сервер вимагає обліковий запис для цієї папки, увійдіть із ним.",
   "tvApp.more": "Більше",
   "tvApp.refreshTitle": "Оновити цей тайтл",
   "tvApp.refreshStarted": "Оновлення: {{title}}",

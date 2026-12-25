@@ -190,7 +190,7 @@ fn refusal_message(refusal: PairingRefusal) -> &'static str {
         PairingRefusal::NotOffered => "no pairing code is on offer",
         PairingRefusal::WrongCode => "that is not the code on the screen",
         PairingRefusal::Paused { .. } => "pairing is paused after too many wrong codes",
-        PairingRefusal::DeviceLimit => "too many devices are paired; remove one first",
+        PairingRefusal::DeviceLimit => "too many devices are paired",
         PairingRefusal::Removed => "this device was removed",
         PairingRefusal::OwnScreenOnly => {
             "only the screen of the app that runs Scryer manages paired devices"
