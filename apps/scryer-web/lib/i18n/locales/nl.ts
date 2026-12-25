@@ -7585,6 +7585,8 @@ const nl: LocaleDictionary = {
     "Titelmap moet worden hersteld",
   "pendingImports.invalidOwnershipHelp":
     "Deze titel claimt ten onrechte een hoofdmap van de bibliotheek of de bovenliggende map daarvan. Controleer het herstel van titelmappen in Activiteit. De originele bestanden blijven behouden; verplaats geen bestanden naar de vastgelegde hoofdmap.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Geen enkel metadataresultaat kwam voldoende overeen",
   "pendingImports.reason.title_already_owns_another_folder":
     "Titel heeft al een andere map",
   "pendingImports.reason.metadata_id_lookup_unresolved":

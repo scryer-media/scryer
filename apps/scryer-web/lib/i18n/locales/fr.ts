@@ -7782,6 +7782,8 @@ const fr: LocaleDictionary = {
     "Le dossier du titre doit être récupéré",
   "pendingImports.invalidOwnershipHelp":
     "Ce titre revendique à tort une racine de bibliothèque ou son parent. Consultez la récupération des dossiers de titres dans Activité. Les fichiers d'origine sont conservés ; ne déplacez pas de fichiers dans la racine enregistrée.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Aucun résultat de métadonnées ne correspondait suffisamment",
   "pendingImports.reason.title_already_owns_another_folder":
     "Le titre possède déjà un autre dossier",
   "pendingImports.reason.metadata_id_lookup_unresolved":

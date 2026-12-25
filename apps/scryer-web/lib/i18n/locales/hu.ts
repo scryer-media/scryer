@@ -7386,6 +7386,8 @@ const hu: LocaleDictionary = {
     "A cím mappáját helyre kell állítani",
   "pendingImports.invalidOwnershipHelp":
     "Ez a cím tévesen egy könyvtárgyökeret vagy annak szülőjét birtokolja. Ellenőrizze a cím mappájának helyreállítását a Tevékenység alatt. Az eredeti fájlok megmaradnak; ne helyezzen fájlokat a rögzített gyökérbe.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Egyik metaadat-találat sem egyezett elég pontosan",
   "pendingImports.reason.title_already_owns_another_folder":
     "A címhez már másik mappa tartozik",
   "pendingImports.reason.metadata_id_lookup_unresolved":

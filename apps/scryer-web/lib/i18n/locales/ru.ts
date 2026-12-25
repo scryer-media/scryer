@@ -2007,6 +2007,8 @@ const ru: LocaleDictionary = {
   "pendingImports.pageRange": "{{start}}–{{end}} / {{total}}",
   "pendingImports.library": "Библиотека:",
   "pendingImports.knownTitle": "Известное название:",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Ни один результат поиска метаданных не совпал достаточно точно",
   "pendingImports.reason.title_already_owns_another_folder":
     "Материал уже связан с другой папкой",
   "pendingImports.reason.folder_ownership_changed_by_user":

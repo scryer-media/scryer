@@ -7437,6 +7437,8 @@ const pl: LocaleDictionary = {
     "Folder tytułu wymaga odzyskania",
   "pendingImports.invalidOwnershipHelp":
     "Ten tytuł niesłusznie zajmuje folder główny biblioteki lub jego folder nadrzędny. Sprawdź odzyskiwanie folderu tytułu w „Aktywności”. Oryginalne pliki są zachowane; nie przenoś plików do zapisanego folderu głównego.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Żaden wynik metadanych nie pasował wystarczająco dokładnie",
   "pendingImports.reason.title_already_owns_another_folder":
     "Tytuł ma już inny folder",
   "pendingImports.reason.metadata_id_lookup_unresolved":

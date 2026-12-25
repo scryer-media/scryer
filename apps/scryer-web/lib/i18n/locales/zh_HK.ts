@@ -4189,6 +4189,8 @@ const zh_HK: LocaleDictionary = {
   "pendingImports.reason.invalid_title_folder_ownership": "作品資料夾需要復原",
   "pendingImports.invalidOwnershipHelp":
     "此作品錯誤地宣告了媒體庫根目錄或其上層目錄。請在「活動」中檢查作品資料夾復原。原始檔案已保留；請勿將檔案移入記錄的根目錄。",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "沒有足夠相符的中繼資料結果",
   "pendingImports.reason.title_already_owns_another_folder":
     "作品已擁有另一個資料夾",
   "pendingImports.reason.metadata_id_lookup_unresolved":

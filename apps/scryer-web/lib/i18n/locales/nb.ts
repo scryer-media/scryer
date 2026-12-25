@@ -7368,6 +7368,8 @@ const nb: LocaleDictionary = {
     "Tittelmappen må gjenopprettes",
   "pendingImports.invalidOwnershipHelp":
     "Denne tittelen gjør feilaktig krav på en bibliotekrot eller mappen over den. Sjekk gjenoppretting av tittelmapper under Aktivitet. Originalfilene er bevart; ikke flytt filer inn i den registrerte roten.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Ingen metadataresultater samsvarte godt nok",
   "pendingImports.reason.title_already_owns_another_folder":
     "Tittelen eier allerede en annen mappe",
   "pendingImports.reason.metadata_id_lookup_unresolved":

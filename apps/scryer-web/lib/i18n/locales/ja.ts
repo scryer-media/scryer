@@ -7680,6 +7680,8 @@ const ja: LocaleDictionary = {
     "タイトルフォルダーの復旧が必要です",
   "pendingImports.invalidOwnershipHelp":
     "このタイトルは、ライブラリのルートまたはその親を誤って自分のフォルダーとしています。アクティビティでタイトルフォルダーの復旧を確認してください。元のファイルは保持されています。記録されたルートにファイルを移動しないでください。",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "十分に一致するメタデータの検索結果がありませんでした",
   "pendingImports.reason.title_already_owns_another_folder":
     "タイトルはすでに別のフォルダーを所有しています",
   "pendingImports.reason.metadata_id_lookup_unresolved":

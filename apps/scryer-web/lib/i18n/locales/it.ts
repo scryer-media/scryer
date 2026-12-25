@@ -7731,6 +7731,8 @@ const it: LocaleDictionary = {
     "La cartella del titolo deve essere recuperata",
   "pendingImports.invalidOwnershipHelp":
     "Questo titolo rivendica erroneamente una radice della libreria o la sua cartella superiore. Controlla il recupero della cartella del titolo in Attività. I file originali sono conservati; non spostare file nella radice registrata.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Nessun risultato dei metadati corrispondeva abbastanza",
   "pendingImports.reason.title_already_owns_another_folder":
     "Il titolo possiede già un'altra cartella",
   "pendingImports.reason.metadata_id_lookup_unresolved":

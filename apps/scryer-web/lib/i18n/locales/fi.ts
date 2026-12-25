@@ -7341,6 +7341,8 @@ const fi: LocaleDictionary = {
     "Nimikkeen kansio on palautettava",
   "pendingImports.invalidOwnershipHelp":
     "Tämä nimike omistaa virheellisesti kirjaston juuren tai sen yläkansion. Tarkista nimikekansion palautus Toiminta-näkymästä. Alkuperäiset tiedostot säilytetään; älä siirrä tiedostoja tallennettuun juureen.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Mikään metatietotulos ei vastannut riittävän tarkasti",
   "pendingImports.reason.title_already_owns_another_folder":
     "Nimike omistaa jo toisen kansion",
   "pendingImports.reason.metadata_id_lookup_unresolved":

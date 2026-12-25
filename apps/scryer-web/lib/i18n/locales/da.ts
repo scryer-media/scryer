@@ -7363,6 +7363,8 @@ const da: LocaleDictionary = {
     "Titelmappen skal genoprettes",
   "pendingImports.invalidOwnershipHelp":
     "Denne titel gør fejlagtigt krav på en biblioteksrod eller dens overmappe. Se genopretning af titelmapper under Aktivitet. De originale filer bevares; flyt ikke filer ind i den registrerede rod.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Intet metadataresultat matchede tæt nok",
   "pendingImports.reason.title_already_owns_another_folder":
     "Titlen ejer allerede en anden mappe",
   "pendingImports.reason.metadata_id_lookup_unresolved":

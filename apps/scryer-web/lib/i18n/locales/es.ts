@@ -7761,6 +7761,8 @@ const es: LocaleDictionary = {
     "La carpeta del título necesita recuperación",
   "pendingImports.invalidOwnershipHelp":
     "Este título reclama por error una raíz de biblioteca o su carpeta superior. Revisa la recuperación de carpetas de títulos en Actividad. Los archivos originales se conservan; no muevas archivos a la raíz registrada.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Ningún resultado de metadatos coincidió lo suficiente",
   "pendingImports.reason.title_already_owns_another_folder":
     "El título ya posee otra carpeta",
   "pendingImports.reason.metadata_id_lookup_unresolved":

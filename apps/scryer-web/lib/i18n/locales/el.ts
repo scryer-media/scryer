@@ -7520,6 +7520,8 @@ const el: LocaleDictionary = {
     "Ο φάκελος του τίτλου χρειάζεται ανάκτηση",
   "pendingImports.invalidOwnershipHelp":
     "Αυτός ο τίτλος έχει κατοχυρώσει εσφαλμένα μια ρίζα βιβλιοθήκης ή τον γονικό της φάκελο. Ελέγξτε την ανάκτηση φακέλου τίτλου στη Δραστηριότητα. Τα αρχικά αρχεία διατηρούνται· μη μετακινείτε αρχεία στην καταγεγραμμένη ρίζα.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Κανένα αποτέλεσμα μεταδεδομένων δεν ταίριαζε αρκετά",
   "pendingImports.reason.title_already_owns_another_folder":
     "Ο τίτλος έχει ήδη άλλον φάκελο",
   "pendingImports.reason.metadata_id_lookup_unresolved":

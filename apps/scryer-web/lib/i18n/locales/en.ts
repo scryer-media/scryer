@@ -7242,6 +7242,8 @@ const en: LocaleDictionary = {
     "Title folder needs recovery",
   "pendingImports.invalidOwnershipHelp":
     "This title incorrectly claims a library root or its parent. Check title folder recovery in Activity. Original files are preserved; do not move files into the recorded root.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "No metadata result matched closely enough",
   "pendingImports.reason.title_already_owns_another_folder":
     "Title already owns another folder",
   "pendingImports.reason.metadata_id_lookup_unresolved":

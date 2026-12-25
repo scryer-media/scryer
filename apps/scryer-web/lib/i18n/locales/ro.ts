@@ -7509,6 +7509,8 @@ const ro: LocaleDictionary = {
     "Folderul titlului trebuie recuperat",
   "pendingImports.invalidOwnershipHelp":
     "Acest titlu revendică în mod greșit o rădăcină a bibliotecii sau părintele ei. Verificați recuperarea folderului titlului în Activitate. Fișierele originale sunt păstrate; nu mutați fișiere în rădăcina înregistrată.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Niciun rezultat de metadate nu s-a potrivit suficient",
   "pendingImports.reason.title_already_owns_another_folder":
     "Titlul deține deja alt folder",
   "pendingImports.reason.metadata_id_lookup_unresolved":

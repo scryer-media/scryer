@@ -4467,6 +4467,8 @@ const cs: LocaleDictionary = {
     "Složka titulu vyžaduje obnovu",
   "pendingImports.invalidOwnershipHelp":
     "Tento titul si nesprávně nárokuje kořenovou složku knihovny nebo její nadřazenou složku. Zkontrolujte obnovu složky titulu v sekci Aktivita. Původní soubory jsou zachovány; nepřesouvejte soubory do zaznamenaného kořene.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Žádný výsledek metadat neodpovídal dostatečně přesně",
   "pendingImports.reason.title_already_owns_another_folder":
     "Titul již vlastní jinou složku",
   "pendingImports.reason.metadata_id_lookup_unresolved":

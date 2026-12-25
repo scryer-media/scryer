@@ -7193,6 +7193,8 @@ const zh_CN: LocaleDictionary = {
   "pendingImports.reason.invalid_title_folder_ownership": "作品文件夹需要恢复",
   "pendingImports.invalidOwnershipHelp":
     "此作品错误地宣告了媒体库根目录或其上层目录。请在“活动”中检查作品文件夹恢复。原始文件已保留；请勿将文件移入记录的根目录。",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "没有足够匹配的中继数据结果",
   "pendingImports.reason.title_already_owns_another_folder":
     "作品已拥有另一个文件夹",
   "pendingImports.reason.metadata_id_lookup_unresolved":

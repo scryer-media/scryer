@@ -7737,6 +7737,8 @@ const pt_BR: LocaleDictionary = {
     "A pasta do título precisa de recuperação",
   "pendingImports.invalidOwnershipHelp":
     "Este título reivindica indevidamente uma raiz da biblioteca ou a pasta acima dela. Verifique a recuperação de pastas de título em Atividade. Os arquivos originais são preservados; não mova arquivos para a raiz registrada.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Nenhum resultado de metadados correspondeu o suficiente",
   "pendingImports.reason.title_already_owns_another_folder":
     "O título já é titular de outra pasta",
   "pendingImports.reason.metadata_id_lookup_unresolved":

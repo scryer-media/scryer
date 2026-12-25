@@ -7728,6 +7728,8 @@ const de: LocaleDictionary = {
     "Titelordner muss wiederhergestellt werden",
   "pendingImports.invalidOwnershipHelp":
     "Dieser Titel beansprucht fälschlicherweise einen Bibliotheks-Stammordner oder dessen übergeordneten Ordner. Prüfe die Wiederherstellung des Titelordners unter Aktivität. Die Originaldateien bleiben erhalten; verschiebe keine Dateien in den erfassten Stammordner.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Kein Metadatenergebnis stimmte genau genug überein",
   "pendingImports.reason.title_already_owns_another_folder":
     "Titel besitzt bereits einen anderen Ordner",
   "pendingImports.reason.metadata_id_lookup_unresolved":

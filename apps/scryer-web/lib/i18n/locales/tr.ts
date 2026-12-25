@@ -7241,6 +7241,8 @@ const tr: LocaleDictionary = {
     "Yapım klasörünün kurtarılması gerekiyor",
   "pendingImports.invalidOwnershipHelp":
     "Bu yapım yanlışlıkla bir kitaplık kökünü veya onun üst klasörünü sahipleniyor. Etkinlik bölümünde yapım klasörü kurtarmayı denetleyin. Özgün dosyalar korunur; dosyaları kaydedilen köke taşımayın.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Hiçbir üst veri sonucu yeterince eşleşmedi",
   "pendingImports.reason.title_already_owns_another_folder":
     "Yapım zaten başka bir klasörün sahibi",
   "pendingImports.reason.metadata_id_lookup_unresolved":

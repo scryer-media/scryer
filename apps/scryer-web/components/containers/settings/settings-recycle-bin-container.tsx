@@ -600,7 +600,9 @@ export function SettingsRecycleBinContainer() {
           pendingAction?.type === "restore"
             ? pendingAction.conflictPolicy === "REPLACE_EXISTING"
               ? t("settings.recycleBinReplaceExistingAndRestore")
-              : t("settings.recycleBinKeepBothAndRestore")
+              : pendingAction.occupiedCount > 0
+                ? t("settings.recycleBinKeepBothAndRestore")
+                : t("settings.recycleBinRestore")
             : pendingAction?.type === "empty"
               ? t("settings.recycleBinEmptyAll")
               : t("settings.recycleBinDelete")

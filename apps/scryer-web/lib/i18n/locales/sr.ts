@@ -7374,6 +7374,8 @@ const sr: LocaleDictionary = {
     "Фасцикла наслова захтева опоравак",
   "pendingImports.invalidOwnershipHelp":
     "Овај наслов погрешно присваја коренску фасциклу библиотеке или њену надређену фасциклу. Проверите опоравак фасцикле наслова у Активности. Изворне датотеке су сачуване; не премештајте датотеке у забележени корен.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Ниједан резултат метаподатака није се довољно подударао",
   "pendingImports.reason.title_already_owns_another_folder":
     "Наслову већ припада друга фасцикла",
   "pendingImports.reason.metadata_id_lookup_unresolved":

@@ -7526,6 +7526,8 @@ const ko: LocaleDictionary = {
     "타이틀 폴더 복구 필요",
   "pendingImports.invalidOwnershipHelp":
     "이 타이틀이 라이브러리 루트나 그 상위 폴더를 잘못 소유하고 있습니다. 활동에서 타이틀 폴더 복구를 확인하세요. 원본 파일은 보존되어 있으니 기록된 루트로 파일을 옮기지 마세요.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "충분히 일치하는 메타데이터 결과가 없음",
   "pendingImports.reason.title_already_owns_another_folder":
     "타이틀이 이미 다른 폴더를 소유하고 있음",
   "pendingImports.reason.metadata_id_lookup_unresolved":

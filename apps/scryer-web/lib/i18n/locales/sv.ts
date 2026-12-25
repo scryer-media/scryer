@@ -7366,6 +7366,8 @@ const sv: LocaleDictionary = {
     "Titelmappen behöver återställas",
   "pendingImports.invalidOwnershipHelp":
     "Den här titeln gör felaktigt anspråk på en biblioteksrot eller dess överordnade mapp. Kontrollera återställningen av titelmappar under Aktivitet. Originalfilerna bevaras; flytta inte filer till den registrerade roten.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Inget metadataresultat matchade tillräckligt väl",
   "pendingImports.reason.title_already_owns_another_folder":
     "Titeln äger redan en annan mapp",
   "pendingImports.reason.metadata_id_lookup_unresolved":

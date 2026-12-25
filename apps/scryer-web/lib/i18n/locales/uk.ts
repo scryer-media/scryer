@@ -7377,6 +7377,8 @@ const uk: LocaleDictionary = {
     "Папка тайтлу потребує відновлення",
   "pendingImports.invalidOwnershipHelp":
     "Цей тайтл помилково претендує на кореневу папку бібліотеки або її батьківську папку. Перевірте відновлення папки тайтлу в «Активності». Оригінальні файли збережено; не переміщуйте файли в записану кореневу папку.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Жоден результат метаданих не збігся достатньо точно",
   "pendingImports.reason.title_already_owns_another_folder":
     "Тайтл уже володіє іншою папкою",
   "pendingImports.reason.metadata_id_lookup_unresolved":
