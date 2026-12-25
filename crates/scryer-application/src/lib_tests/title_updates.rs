@@ -3917,8 +3917,10 @@ async fn an_unknown_audio_language_is_refused_with_its_code() {
     .err()
     .expect("an unknown code must be refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::settings::AUDIO_LANGUAGE_UNKNOWN),
+        error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::AudioLanguageUnknown),
         "{error:?}"
     );
 }

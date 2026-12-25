@@ -466,7 +466,7 @@ pub(crate) fn compute_next_subtitle_ocr_run_at(
         day = day.succ_opt().unwrap_or(day);
     }
     Err(crate::AppError::validation_refused(
-        crate::error_reasons::settings::SUBTITLE_OCR_BACKLOG_TIME_INVALID,
+        crate::SettingsReason::SubtitleOcrBacklogTimeInvalid,
         format!("the OCR start time {time_local} cannot be resolved"),
     ))
 }

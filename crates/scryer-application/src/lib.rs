@@ -1017,6 +1017,7 @@ pub use settings::keys::{
     TOTP_REQUIRE_EMBY_LOGIN_KEY, TOTP_REQUIRE_JELLYFIN_LOGIN_KEY, USE_SEASON_FOLDERS_KEY,
     VERIFICATION_DEPTH_KEY,
 };
+pub use settings::refusal::SettingsReason;
 pub use settings::runtime::{is_bootstrap_default_library_root_set, mcp_enabled_env_override};
 pub use types::DeleteLibraryJobAccepted;
 pub(crate) use types::JwtClaims;

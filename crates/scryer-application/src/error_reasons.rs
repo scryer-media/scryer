@@ -3963,229 +3963,249 @@ pub mod download_client_config {
 
 pub mod settings {
     /// Catalog view columns must match the saved device class and facet.
-    pub const CATALOG_VIEW_COLUMNS_INVALID: &str = "SETTINGS_CATALOG_VIEW_COLUMNS_INVALID";
+    pub const CATALOG_VIEW_COLUMNS_INVALID: &str =
+        crate::SettingsReason::CatalogViewColumnsInvalid.code();
     /// A catalog sort key is not one the catalog can sort by.
-    pub const CATALOG_SORT_KEY_UNSUPPORTED: &str = "SETTINGS_CATALOG_SORT_KEY_UNSUPPORTED";
+    pub const CATALOG_SORT_KEY_UNSUPPORTED: &str =
+        crate::SettingsReason::CatalogSortKeyUnsupported.code();
     /// A catalog sort was saved for a device class and facet with no saved layout; a view mode creates one.
-    pub const CATALOG_VIEW_MODE_REQUIRED: &str = "SETTINGS_CATALOG_VIEW_MODE_REQUIRED";
+    pub const CATALOG_VIEW_MODE_REQUIRED: &str =
+        crate::SettingsReason::CatalogViewModeRequired.code();
     /// A dashboard layout's column count is outside the supported range.
     pub const DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE: &str =
-        "SETTINGS_DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE";
+        crate::SettingsReason::DashboardLayoutColumnsOutOfRange.code();
     /// A dashboard layout has more panels than one layout may hold.
-    pub const DASHBOARD_LAYOUT_TOO_MANY_ITEMS: &str = "SETTINGS_DASHBOARD_LAYOUT_TOO_MANY_ITEMS";
+    pub const DASHBOARD_LAYOUT_TOO_MANY_ITEMS: &str =
+        crate::SettingsReason::DashboardLayoutTooManyItems.code();
     /// A dashboard panel id is empty, too long, or uses characters other than lowercase letters, digits and hyphens.
-    pub const DASHBOARD_PANEL_ID_INVALID: &str = "SETTINGS_DASHBOARD_PANEL_ID_INVALID";
+    pub const DASHBOARD_PANEL_ID_INVALID: &str =
+        crate::SettingsReason::DashboardPanelIdInvalid.code();
     /// A dashboard layout places the same panel more than once.
-    pub const DASHBOARD_PANEL_ID_DUPLICATED: &str = "SETTINGS_DASHBOARD_PANEL_ID_DUPLICATED";
+    pub const DASHBOARD_PANEL_ID_DUPLICATED: &str =
+        crate::SettingsReason::DashboardPanelIdDuplicated.code();
     /// A dashboard panel starts at a negative row or column.
     pub const DASHBOARD_ITEM_POSITION_OUT_OF_RANGE: &str =
-        "SETTINGS_DASHBOARD_ITEM_POSITION_OUT_OF_RANGE";
+        crate::SettingsReason::DashboardItemPositionOutOfRange.code();
     /// A dashboard panel is less than one cell wide or tall.
-    pub const DASHBOARD_ITEM_SIZE_OUT_OF_RANGE: &str = "SETTINGS_DASHBOARD_ITEM_SIZE_OUT_OF_RANGE";
+    pub const DASHBOARD_ITEM_SIZE_OUT_OF_RANGE: &str =
+        crate::SettingsReason::DashboardItemSizeOutOfRange.code();
     /// A dashboard panel extends past the layout's last column.
-    pub const DASHBOARD_ITEM_EXCEEDS_COLUMNS: &str = "SETTINGS_DASHBOARD_ITEM_EXCEEDS_COLUMNS";
+    pub const DASHBOARD_ITEM_EXCEEDS_COLUMNS: &str =
+        crate::SettingsReason::DashboardItemExceedsColumns.code();
     /// A dashboard panel's settings are not a JSON object, or are larger than one panel may store.
-    pub const DASHBOARD_PANEL_SETTINGS_INVALID: &str = "SETTINGS_DASHBOARD_PANEL_SETTINGS_INVALID";
+    pub const DASHBOARD_PANEL_SETTINGS_INVALID: &str =
+        crate::SettingsReason::DashboardPanelSettingsInvalid.code();
     /// Language must be a language code of at most 16 letters, digits or hyphens.
-    pub const LANGUAGE_OUT_OF_RANGE: &str = "SETTINGS_LANGUAGE_OUT_OF_RANGE";
+    pub const LANGUAGE_OUT_OF_RANGE: &str = crate::SettingsReason::LanguageOutOfRange.code();
     /// A tour id is empty, too long, or uses characters other than lowercase letters, digits, dots and hyphens.
-    pub const UI_TOUR_ID_INVALID: &str = "SETTINGS_UI_TOUR_ID_INVALID";
+    pub const UI_TOUR_ID_INVALID: &str = crate::SettingsReason::UiTourIdInvalid.code();
     /// Hidden facets would hide every facet; at least one must stay visible.
-    pub const UI_ALL_FACETS_HIDDEN: &str = "SETTINGS_UI_ALL_FACETS_HIDDEN";
+    pub const UI_ALL_FACETS_HIDDEN: &str = crate::SettingsReason::UiAllFacetsHidden.code();
     /// Disabled facets would turn off every facet; at least one must stay on.
-    pub const ALL_FACETS_DISABLED: &str = "SETTINGS_ALL_FACETS_DISABLED";
+    pub const ALL_FACETS_DISABLED: &str = crate::SettingsReason::AllFacetsDisabled.code();
     /// The work belongs to a facet an administrator turned off for this instance.
-    pub const FACET_DISABLED: &str = "SETTINGS_FACET_DISABLED";
+    pub const FACET_DISABLED: &str = crate::SettingsReason::FacetDisabled.code();
     /// The discovery country is not an assigned ISO 3166-1 alpha-2 country code.
-    pub const DISCOVERY_COUNTRY_INVALID: &str = "SETTINGS_DISCOVERY_COUNTRY_INVALID";
+    pub const DISCOVERY_COUNTRY_INVALID: &str =
+        crate::SettingsReason::DiscoveryCountryInvalid.code();
     /// A tour progress update names no tour, or more tours than one update may record.
-    pub const UI_TOUR_COUNT_OUT_OF_RANGE: &str = "SETTINGS_UI_TOUR_COUNT_OUT_OF_RANGE";
+    pub const UI_TOUR_COUNT_OUT_OF_RANGE: &str =
+        crate::SettingsReason::UiTourCountOutOfRange.code();
     /// The color must be a #RRGGBB hex color.
-    pub const MUST_RRGGBB_HEX_COLOR: &str = "SETTINGS_MUST_RRGGBB_HEX_COLOR";
+    pub const MUST_RRGGBB_HEX_COLOR: &str = crate::SettingsReason::MustRrggbbHexColor.code();
     /// A table's column settings list the same column more than once.
     pub const UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED: &str =
-        "SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED";
+        crate::SettingsReason::UiTableColumnSettingColumnDuplicated.code();
     /// Table column order must be greater than or equal to 0.
-    pub const TABLE_COLUMN_ORDER_OUT_OF_RANGE: &str = "SETTINGS_TABLE_COLUMN_ORDER_OUT_OF_RANGE";
+    pub const TABLE_COLUMN_ORDER_OUT_OF_RANGE: &str =
+        crate::SettingsReason::TableColumnOrderOutOfRange.code();
     /// A table column is not supported.
-    pub const TABLE_COLUMN_UNSUPPORTED: &str = "SETTINGS_TABLE_COLUMN_UNSUPPORTED";
+    pub const TABLE_COLUMN_UNSUPPORTED: &str = crate::SettingsReason::TableColumnUnsupported.code();
     /// Movies table settings cannot include the episodes column.
     pub const MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN: &str =
-        "SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN";
+        crate::SettingsReason::MoviesTableSettingsCannotIncludeEpisodesColumn.code();
     /// Title image cache refresh is already running.
     pub const TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING: &str =
-        "SETTINGS_TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING";
+        crate::SettingsReason::TitleImageCacheRefreshAlreadyRunning.code();
     /// Session duration must be between 1 and 365 days.
-    pub const SESSION_DURATION_OUT_OF_RANGE: &str = "SETTINGS_SESSION_DURATION_OUT_OF_RANGE";
+    pub const SESSION_DURATION_OUT_OF_RANGE: &str =
+        crate::SettingsReason::SessionDurationOutOfRange.code();
     /// Password minimum length must be at least 8.
     pub const PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE: &str =
-        "SETTINGS_PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE";
+        crate::SettingsReason::PasswordMinimumLengthOutOfRange.code();
     /// Change the default admin password before enabling form login.
     pub const CHANGE_DEFAULT_ADMIN_PASSWORD_BEFORE_ENABLING_FORM_LOGIN: &str =
-        "SETTINGS_CHANGE_DEFAULT_ADMIN_PASSWORD_BEFORE_ENABLING_FORM_LOGIN";
+        crate::SettingsReason::ChangeDefaultAdminPasswordBeforeEnablingFormLogin.code();
     /// Configure an enabled full administrator login before enabling form login.
     pub const CONFIGURE_ENABLED_FULL_ADMINISTRATOR_LOGIN_BEFORE_ENABLING_FORM_LOGIN: &str =
-        "SETTINGS_CONFIGURE_ENABLED_FULL_ADMINISTRATOR_LOGIN_BEFORE_ENABLING_FORM_LOGIN";
+        crate::SettingsReason::ConfigureEnabledFullAdministratorLoginBeforeEnablingFormLogin.code();
     /// Form login cannot be turned off while SCRYER_DISABLE_DEFAULT_ADMIN is true, because running without login uses the default admin account; remove that setting and restart first.
     pub const FORM_LOGIN_REQUIRED_DEFAULT_ADMIN_DISABLED: &str =
-        "SETTINGS_FORM_LOGIN_REQUIRED_DEFAULT_ADMIN_DISABLED";
+        crate::SettingsReason::FormLoginRequiredDefaultAdminDisabled.code();
     /// Cannot save and reset trusted proxies together.
     pub const CANNOT_SAVE_RESET_TRUSTED_PROXIES_TOGETHER: &str =
-        "SETTINGS_CANNOT_SAVE_RESET_TRUSTED_PROXIES_TOGETHER";
+        crate::SettingsReason::CannotSaveResetTrustedProxiesTogether.code();
     /// Default movie availability must be announced, in_cinemas, or released.
     pub const DEFAULT_MOVIE_AVAILABILITY_INVALID: &str =
-        "SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID";
+        crate::SettingsReason::DefaultMovieAvailabilityInvalid.code();
     /// Movie release market must be a two-letter ISO-3166 country code.
-    pub const MOVIE_RELEASE_MARKET_INVALID: &str = "SETTINGS_MOVIE_RELEASE_MARKET_INVALID";
+    pub const MOVIE_RELEASE_MARKET_INVALID: &str =
+        crate::SettingsReason::MovieReleaseMarketInvalid.code();
     /// Root folder path is required.
-    pub const ROOT_FOLDER_PATH_REQUIRED: &str = "SETTINGS_ROOT_FOLDER_PATH_REQUIRED";
+    pub const ROOT_FOLDER_PATH_REQUIRED: &str =
+        crate::SettingsReason::RootFolderPathRequired.code();
     /// At least one root folder is required.
-    pub const ROOT_REQUIRED: &str = "SETTINGS_ROOT_REQUIRED";
+    pub const ROOT_REQUIRED: &str = crate::SettingsReason::RootRequired.code();
     /// The interpreter must be an absolute path or a command name without path separators.
     pub const MUST_ABSOLUTE_PATH_COMMAND_NAME_WITHOUT_PATH_SEPARATORS: &str =
-        "SETTINGS_MUST_ABSOLUTE_PATH_COMMAND_NAME_WITHOUT_PATH_SEPARATORS";
+        crate::SettingsReason::MustAbsolutePathCommandNameWithoutPathSeparators.code();
     /// You do not have permission to view verification settings.
     pub const VIEW_VERIFICATION_SETTINGS_PERMISSION_DENIED: &str =
-        "SETTINGS_VIEW_VERIFICATION_SETTINGS_PERMISSION_DENIED";
+        crate::SettingsReason::ViewVerificationSettingsPermissionDenied.code();
     /// Subtitle search interval must be at least 1 hour.
     pub const SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE: &str =
-        "SETTINGS_SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE";
+        crate::SettingsReason::SubtitleSearchIntervalOutOfRange.code();
     /// Subtitle minimum score percentages must be between 0 and 100.
     pub const SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE: &str =
-        "SETTINGS_SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE";
+        crate::SettingsReason::SubtitleMinimumScorePercentagesOutOfRange.code();
     /// Subtitle sync threshold percentages must be between 0 and 100.
     pub const SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE: &str =
-        "SETTINGS_SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE";
+        crate::SettingsReason::SubtitleSyncThresholdPercentagesOutOfRange.code();
     /// Subtitle sync max offset cannot be negative.
     pub const SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE: &str =
-        "SETTINGS_SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE";
+        crate::SettingsReason::SubtitleSyncMaxOffsetCannotNegative.code();
     /// The subtitle upgrade window is outside 1 to 30 days.
     pub const SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE: &str =
-        "SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE";
+        crate::SettingsReason::SubtitleUpgradeWindowOutOfRange.code();
     /// The nightly OCR start time is not a 24-hour `HH:MM` time.
     pub const SUBTITLE_OCR_BACKLOG_TIME_INVALID: &str =
-        "SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID";
+        crate::SettingsReason::SubtitleOcrBacklogTimeInvalid.code();
     /// The nightly OCR run length is outside 1 to 24 hours.
     pub const SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE: &str =
-        "SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE";
+        crate::SettingsReason::SubtitleOcrBacklogHoursOutOfRange.code();
     /// This setting value is invalid. A permissions mask takes a 3 or 4 digit octal number.
-    pub const SETTING_VALUE_INVALID: &str = "SETTINGS_SETTING_VALUE_INVALID";
+    pub const SETTING_VALUE_INVALID: &str = crate::SettingsReason::SettingValueInvalid.code();
     /// The permissions group is invalid: its numeric group id is out of range.
     pub const PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID: &str =
-        "SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID";
+        crate::SettingsReason::PermissionsChownGroupSettingValueInvalid.code();
     /// Season folder templates are only supported for series and anime.
     pub const SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME: &str =
-        "SETTINGS_SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME";
+        crate::SettingsReason::SeasonFolderTemplatesOnlySupportedSeriesAnime.code();
     /// Movie availability settings require scope movie.
     pub const MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE: &str =
-        "SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE";
+        crate::SettingsReason::MovieAvailabilitySettingsRequireScopeMovie.code();
     /// Plexmatch_write_on_import is only valid for series and anime.
     pub const PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME: &str =
-        "SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME";
+        crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnime.code();
     /// Anime-specific settings require scope anime.
     pub const ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME: &str =
-        "SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME";
+        crate::SettingsReason::AnimeSpecificSettingsRequireScopeAnime.code();
     /// At least one media setting change is required.
-    pub const MEDIA_SETTING_CHANGE_REQUIRED: &str = "SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED";
+    pub const MEDIA_SETTING_CHANGE_REQUIRED: &str =
+        crate::SettingsReason::MediaSettingChangeRequired.code();
     /// Automatic backup key must be at least 8 non-whitespace characters.
     pub const AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE: &str =
-        "SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE";
+        crate::SettingsReason::AutomaticBackupKeyOutOfRange.code();
     /// Automatic backup key cannot be replaced and cleared in the same request.
     pub const AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST: &str =
-        "SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST";
+        crate::SettingsReason::AutomaticBackupKeyCannotReplacedClearedSameRequest.code();
     /// Automatic backup key cannot be cleared while automatic backups are enabled.
     pub const AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED: &str =
-        "SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED";
+        crate::SettingsReason::AutomaticBackupKeyCannotClearedWhileAutomaticBackupsDisabled.code();
     /// Automatic backups require a backup key.
     pub const AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY: &str =
-        "SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY";
+        crate::SettingsReason::AutomaticBackupsRequireBackupKey.code();
     /// Trusted certificate bundle must contain PEM-encoded X.509 certificates.
     pub const TRUSTED_CERTIFICATE_BUNDLE_INVALID: &str =
-        "SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_INVALID";
+        crate::SettingsReason::TrustedCertificateBundleInvalid.code();
     /// Trusted certificate bundle may only contain X.509 certificate PEM blocks.
     pub const TRUSTED_CERTIFICATE_BUNDLE_MAY_ONLY_CONTAIN_X_509_CERTIFICATE_PEM_BLOCKS: &str =
-        "SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_MAY_ONLY_CONTAIN_X_509_CERTIFICATE_PEM_BLOCKS";
+        crate::SettingsReason::TrustedCertificateBundleMayOnlyContainX509CertificatePemBlocks
+            .code();
     /// Trusted certificate bundle did not contain a readable X.509 certificate.
-    pub const CERTIFICATE_BUNDLE_EMPTY: &str = "SETTINGS_CERTIFICATE_BUNDLE_EMPTY";
+    pub const CERTIFICATE_BUNDLE_EMPTY: &str = crate::SettingsReason::CertificateBundleEmpty.code();
     /// Failed to parse trusted certificate PEM block.
     pub const FAILED_PARSE_TRUSTED_CERTIFICATE_PEM_BLOCK: &str =
-        "SETTINGS_FAILED_PARSE_TRUSTED_CERTIFICATE_PEM_BLOCK";
+        crate::SettingsReason::FailedParseTrustedCertificatePemBlock.code();
     /// Failed to parse trailing PEM content for trusted certificate.
     pub const FAILED_PARSE_TRAILING_PEM_CONTENT_TRUSTED_CERTIFICATE: &str =
-        "SETTINGS_FAILED_PARSE_TRAILING_PEM_CONTENT_TRUSTED_CERTIFICATE";
+        crate::SettingsReason::FailedParseTrailingPemContentTrustedCertificate.code();
     /// Each trusted certificate entry must contain exactly one X.509 certificate.
     pub const EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID: &str =
-        "SETTINGS_EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID";
+        crate::SettingsReason::EachTrustedCertificateEntryInvalid.code();
     /// Backup path must be a directory.
-    pub const BACKUP_PATH_INVALID: &str = "SETTINGS_BACKUP_PATH_INVALID";
+    pub const BACKUP_PATH_INVALID: &str = crate::SettingsReason::BackupPathInvalid.code();
     /// Failed to create backup directory.
-    pub const FAILED_CREATE_BACKUP_DIRECTORY: &str = "SETTINGS_FAILED_CREATE_BACKUP_DIRECTORY";
+    pub const FAILED_CREATE_BACKUP_DIRECTORY: &str =
+        crate::SettingsReason::FailedCreateBackupDirectory.code();
     /// Backup path is not writable.
-    pub const BACKUP_PATH_NOT_WRITABLE: &str = "SETTINGS_BACKUP_PATH_NOT_WRITABLE";
+    pub const BACKUP_PATH_NOT_WRITABLE: &str = crate::SettingsReason::BackupPathNotWritable.code();
     /// Failed to remove backup path probe.
-    pub const FAILED_REMOVE_BACKUP_PATH_PROBE: &str = "SETTINGS_FAILED_REMOVE_BACKUP_PATH_PROBE";
+    pub const FAILED_REMOVE_BACKUP_PATH_PROBE: &str =
+        crate::SettingsReason::FailedRemoveBackupPathProbe.code();
     /// History retention days must be at least 1.
     pub const HISTORY_RETENTION_DAYS_OUT_OF_RANGE: &str =
-        "SETTINGS_HISTORY_RETENTION_DAYS_OUT_OF_RANGE";
+        crate::SettingsReason::HistoryRetentionDaysOutOfRange.code();
     /// Image cache maximum size must be at least 1 MiB.
     pub const IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE: &str =
-        "SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE";
+        crate::SettingsReason::ImageCacheMaximumSizeOutOfRange.code();
     /// Acquisition thresholds cannot be negative.
     pub const ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE: &str =
-        "SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE";
+        crate::SettingsReason::AcquisitionThresholdsCannotNegative.code();
     /// Acquisition poll interval must be at least 1 second.
     pub const ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE: &str =
-        "SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE";
+        crate::SettingsReason::AcquisitionPollIntervalOutOfRange.code();
     /// Acquisition walk interval must be at least 1 second.
     pub const ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE: &str =
-        "SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE";
+        crate::SettingsReason::AcquisitionWalkIntervalOutOfRange.code();
     /// The stalled torrent timeout must be between 1 and 720 hours.
     pub const STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE: &str =
-        "SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE";
+        crate::SettingsReason::StalledTorrentTimeoutOutOfRange.code();
     /// Convergence per-cycle scope ceiling must be at least 1.
     pub const CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE: &str =
-        "SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE";
+        crate::SettingsReason::ConvergencePerCycleScopeCeilingOutOfRange.code();
     /// Re-converge backstop cannot be negative.
     pub const RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE: &str =
-        "SETTINGS_RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE";
+        crate::SettingsReason::ReConvergeBackstopCannotNegative.code();
     /// This quality profile id is ambiguous because profile ids differ only by letter case.
     pub const QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE: &str =
-        "SETTINGS_QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE";
+        crate::SettingsReason::QualityProfileIdAmbiguousProfileIdsDifferOnlyAsciiCase.code();
     /// Quality profile id is required.
-    pub const QUALITY_PROFILE_ID_REQUIRED: &str = "SETTINGS_QUALITY_PROFILE_ID_REQUIRED";
+    pub const QUALITY_PROFILE_ID_REQUIRED: &str =
+        crate::SettingsReason::QualityProfileIdRequired.code();
     /// Two quality profile ids differ only by letter case.
     pub const QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE: &str =
-        "SETTINGS_QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE";
+        crate::SettingsReason::QualityProfileIdsDifferOnlyAsciiCase.code();
     /// A delay profile names an unknown library.
     pub const DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY: &str =
-        "SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY";
+        crate::SettingsReason::DelayProfileNamesUnknownLibrary.code();
     /// You do not have permission to view quality profiles.
     pub const VIEW_QUALITY_PROFILES_PERMISSION_DENIED: &str =
-        "SETTINGS_VIEW_QUALITY_PROFILES_PERMISSION_DENIED";
+        crate::SettingsReason::ViewQualityProfilesPermissionDenied.code();
     /// The quality profile is unknown.
-    pub const QUALITY_PROFILE_UNKNOWN: &str = "SETTINGS_QUALITY_PROFILE_UNKNOWN";
+    pub const QUALITY_PROFILE_UNKNOWN: &str = crate::SettingsReason::QualityProfileUnknown.code();
     /// Cannot remove this quality profile because it is the global default.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_GLOBAL_DEFAULT: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_GLOBAL_DEFAULT";
+        crate::SettingsReason::CannotRemoveQualityProfileGlobalDefault.code();
     /// Cannot remove this quality profile because it is the configured profile for a media type.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_NOT_CONFIGURED: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_NOT_CONFIGURED";
+        crate::SettingsReason::CannotRemoveQualityProfileNotConfigured.code();
     /// Cannot remove this quality profile because a library uses it.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_REFERENCES: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_REFERENCES";
+        crate::SettingsReason::CannotRemoveQualityProfileLibraryReferences.code();
     /// Cannot remove this quality profile because a library allows it for requests.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_ALLOWS_REQUESTS: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_ALLOWS_REQUESTS";
+        crate::SettingsReason::CannotRemoveQualityProfileLibraryAllowsRequests.code();
     /// Cannot remove this quality profile because titles use it.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_TITLE_S_REFERENCE: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_TITLE_S_REFERENCE";
+        crate::SettingsReason::CannotRemoveQualityProfileTitleSReference.code();
     /// Cannot remove this quality profile because pending media requests use it.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE";
+        crate::SettingsReason::CannotRemoveQualityProfilePendingMediaRequestSReference.code();
     /// Cannot remove this quality profile because a library adds it beside
     /// its main one, or a title fills an added quality profile with it.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES";
+        crate::SettingsReason::CannotRemoveQualityProfileAddedProfileReferences.code();
     /// Fact on an added-profile reference refusal: the quality profile that
     /// is still in use.
     pub const ADDED_PROFILE_REFERENCE_QUALITY_PROFILE_ID_FACT: &str = "qualityProfileId";
@@ -4194,103 +4214,116 @@ pub mod settings {
     pub const ADDED_PROFILE_REFERENCE_LIBRARY_ID_FACT: &str = "libraryId";
     /// Profile_id is required when inherit_global is false.
     pub const PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE: &str =
-        "SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE";
+        crate::SettingsReason::ProfileIdRequiredWhenInheritGlobalFalse.code();
     /// Persona is required when inherit_global is false.
     pub const PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE: &str =
-        "SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE";
+        crate::SettingsReason::PersonaRequiredWhenInheritGlobalFalse.code();
     /// Profile_id is required.
-    pub const PROFILE_ID_REQUIRED: &str = "SETTINGS_PROFILE_ID_REQUIRED";
+    pub const PROFILE_ID_REQUIRED: &str = crate::SettingsReason::ProfileIdRequired.code();
     /// Quality profile was not found.
-    pub const QUALITY_PROFILE_NOT_FOUND: &str = "SETTINGS_QUALITY_PROFILE_NOT_FOUND";
+    pub const QUALITY_PROFILE_NOT_FOUND: &str =
+        crate::SettingsReason::QualityProfileNotFound.code();
     /// Delay profile id is required.
-    pub const DELAY_PROFILE_ID_REQUIRED: &str = "SETTINGS_DELAY_PROFILE_ID_REQUIRED";
+    pub const DELAY_PROFILE_ID_REQUIRED: &str =
+        crate::SettingsReason::DelayProfileIdRequired.code();
     /// Delay profile was not found.
-    pub const DELAY_PROFILE_NOT_FOUND: &str = "SETTINGS_DELAY_PROFILE_NOT_FOUND";
+    pub const DELAY_PROFILE_NOT_FOUND: &str = crate::SettingsReason::DelayProfileNotFound.code();
     /// Download client routing entry requires client_id.
     pub const DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID: &str =
-        "SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID";
+        crate::SettingsReason::DownloadClientRoutingEntryRequiresClientId.code();
     /// Indexer routing entry requires indexer_id.
     pub const INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID: &str =
-        "SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID";
+        crate::SettingsReason::IndexerRoutingEntryRequiresIndexerId.code();
     /// You do not have permission to view recycle bin settings.
     pub const VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED: &str =
-        "SETTINGS_VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED";
+        crate::SettingsReason::ViewRecycleBinSettingsPermissionDenied.code();
     /// Recycle bin retention must be between 1 and 3650 days.
     pub const RECYCLE_BIN_RETENTION_OUT_OF_RANGE: &str =
-        "SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE";
+        crate::SettingsReason::RecycleBinRetentionOutOfRange.code();
     /// The free space the recycle bin keeps clear is outside the range its
     /// unit allows.
     pub const RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE: &str =
-        "SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE";
+        crate::SettingsReason::RecycleBinFreeSpaceThresholdOutOfRange.code();
     /// Limit is required and must be greater than zero.
-    pub const LIMIT_REQUIRED_OUT_OF_RANGE: &str = "SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE";
+    pub const LIMIT_REQUIRED_OUT_OF_RANGE: &str =
+        crate::SettingsReason::LimitRequiredOutOfRange.code();
     /// Source is required.
-    pub const SOURCE_REQUIRED: &str = "SETTINGS_SOURCE_REQUIRED";
+    pub const SOURCE_REQUIRED: &str = crate::SettingsReason::SourceRequired.code();
     /// Default  library was not found.
-    pub const DEFAULT_LIBRARY_NOT_FOUND: &str = "SETTINGS_DEFAULT_LIBRARY_NOT_FOUND";
+    pub const DEFAULT_LIBRARY_NOT_FOUND: &str =
+        crate::SettingsReason::DefaultLibraryNotFound.code();
     /// Library was not found.
-    pub const LIBRARY_NOT_FOUND: &str = "SETTINGS_LIBRARY_NOT_FOUND";
+    pub const LIBRARY_NOT_FOUND: &str = crate::SettingsReason::LibraryNotFound.code();
     /// You do not have access to this library.
-    pub const LIBRARY_ACCESS_DENIED: &str = "SETTINGS_LIBRARY_ACCESS_DENIED";
+    pub const LIBRARY_ACCESS_DENIED: &str = crate::SettingsReason::LibraryAccessDenied.code();
     /// Monitor_specials is only valid for anime libraries. No longer raised:
     /// series libraries take it too, and movies get
     /// [`MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES`].
     pub const MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES: &str =
-        "SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES";
+        crate::SettingsReason::MonitorSpecialsOnlyValidAnimeLibraries.code();
     /// Monitor specials applies to series and anime; movies have no specials.
     pub const MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES: &str =
-        "SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES";
+        crate::SettingsReason::MonitorSpecialsNotValidForMovies.code();
     /// Plexmatch_write_on_import is only valid for series and anime libraries.
     pub const PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES: &str =
-        "SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES";
+        crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnimeLibraries.code();
     /// The metadata language is not one Scryer offers.
-    pub const METADATA_LANGUAGE_INVALID: &str = "SETTINGS_METADATA_LANGUAGE_INVALID";
+    pub const METADATA_LANGUAGE_INVALID: &str =
+        crate::SettingsReason::MetadataLanguageInvalid.code();
     /// Anime-specific settings require an anime library.
     pub const ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY: &str =
-        "SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY";
+        crate::SettingsReason::AnimeSpecificSettingsRequireAnimeLibrary.code();
     /// Season folders are only valid for series and anime libraries.
     pub const SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES: &str =
-        "SETTINGS_SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES";
+        crate::SettingsReason::SeasonFoldersOnlyValidSeriesAnimeLibraries.code();
     /// Movie availability settings require a movie library.
     pub const MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY: &str =
-        "SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY";
+        crate::SettingsReason::MovieAvailabilitySettingsRequireMovieLibrary.code();
     /// A request quality profile is unknown.
-    pub const REQUEST_QUALITY_PROFILE_UNKNOWN: &str = "SETTINGS_REQUEST_QUALITY_PROFILE_UNKNOWN";
+    pub const REQUEST_QUALITY_PROFILE_UNKNOWN: &str =
+        crate::SettingsReason::RequestQualityProfileUnknown.code();
     /// The recycle bin path is unsafe or overlaps managed media.
-    pub const RECYCLE_BIN_PATH_UNSAFE: &str = "SETTINGS_RECYCLE_BIN_PATH_UNSAFE";
+    pub const RECYCLE_BIN_PATH_UNSAFE: &str = crate::SettingsReason::RecycleBinPathUnsafe.code();
     /// The delay profile catalog is invalid.
-    pub const DELAY_PROFILE_CATALOG_INVALID: &str = "SETTINGS_DELAY_PROFILE_CATALOG_INVALID";
+    pub const DELAY_PROFILE_CATALOG_INVALID: &str =
+        crate::SettingsReason::DelayProfileCatalogInvalid.code();
     /// The trusted proxy policy is invalid.
-    pub const TRUSTED_PROXY_POLICY_INVALID: &str = "SETTINGS_TRUSTED_PROXY_POLICY_INVALID";
+    pub const TRUSTED_PROXY_POLICY_INVALID: &str =
+        crate::SettingsReason::TrustedProxyPolicyInvalid.code();
     /// An allowed-host entry is not a host name or IP literal, or the list is
     /// longer than the limit.
-    pub const LOCAL_TRUST_HOST_INVALID: &str = "SETTINGS_LOCAL_TRUST_HOST_INVALID";
+    pub const LOCAL_TRUST_HOST_INVALID: &str = crate::SettingsReason::LocalTrustHostInvalid.code();
     /// The allowed-host list would refuse the host the saving request used.
-    pub const LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT: &str = "SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT";
+    pub const LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT: &str =
+        crate::SettingsReason::LocalTrustHostsWouldLockOut.code();
     /// Restricting local trust to listed proxies needs a non-empty trusted
     /// proxy list.
-    pub const LOCAL_TRUST_PROXY_LIST_EMPTY: &str = "SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY";
+    pub const LOCAL_TRUST_PROXY_LIST_EMPTY: &str =
+        crate::SettingsReason::LocalTrustProxyListEmpty.code();
     /// A required, preferred or optional audio language list names a language
     /// Scryer does not know.
-    pub const AUDIO_LANGUAGE_UNKNOWN: &str = "SETTINGS_AUDIO_LANGUAGE_UNKNOWN";
+    pub const AUDIO_LANGUAGE_UNKNOWN: &str = crate::SettingsReason::AudioLanguageUnknown.code();
     /// The extension naming the rejected code on an
     /// [`AUDIO_LANGUAGE_UNKNOWN`] refusal, and on the list route refusal that
     /// relays it.
     pub const AUDIO_LANGUAGE_FACT: &str = "audioLanguage";
     /// A saved filter was submitted with a blank name.
-    pub const SAVED_FILTER_NAME_REQUIRED: &str = "SETTINGS_SAVED_FILTER_NAME_REQUIRED";
+    pub const SAVED_FILTER_NAME_REQUIRED: &str =
+        crate::SettingsReason::SavedFilterNameRequired.code();
     /// A saved filter name is longer than the allowed length.
-    pub const SAVED_FILTER_NAME_TOO_LONG: &str = "SETTINGS_SAVED_FILTER_NAME_TOO_LONG";
+    pub const SAVED_FILTER_NAME_TOO_LONG: &str =
+        crate::SettingsReason::SavedFilterNameTooLong.code();
     /// The user already has a saved filter with this name in the same scope.
-    pub const SAVED_FILTER_NAME_TAKEN: &str = "SETTINGS_SAVED_FILTER_NAME_TAKEN";
+    pub const SAVED_FILTER_NAME_TAKEN: &str = crate::SettingsReason::SavedFilterNameTaken.code();
     /// The user already holds the maximum number of saved filters in this scope.
-    pub const SAVED_FILTER_LIMIT_REACHED: &str = "SETTINGS_SAVED_FILTER_LIMIT_REACHED";
+    pub const SAVED_FILTER_LIMIT_REACHED: &str =
+        crate::SettingsReason::SavedFilterLimitReached.code();
     /// No saved filter with this id belongs to the user.
-    pub const SAVED_FILTER_NOT_FOUND: &str = "SETTINGS_SAVED_FILTER_NOT_FOUND";
+    pub const SAVED_FILTER_NOT_FOUND: &str = crate::SettingsReason::SavedFilterNotFound.code();
     /// The saved filter's conditions or view are larger than allowed.
-    pub const SAVED_FILTER_TOO_LARGE: &str = "SETTINGS_SAVED_FILTER_TOO_LARGE";
+    pub const SAVED_FILTER_TOO_LARGE: &str = crate::SettingsReason::SavedFilterTooLarge.code();
     /// The saved filter's conditions or view are not a JSON object.
-    pub const SAVED_FILTER_INVALID: &str = "SETTINGS_SAVED_FILTER_INVALID";
+    pub const SAVED_FILTER_INVALID: &str = crate::SettingsReason::SavedFilterInvalid.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SAVED_FILTER_NAME_REQUIRED,

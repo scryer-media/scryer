@@ -486,7 +486,7 @@ async fn linking_while_either_facet_is_off_is_refused() {
     let error = fixture.link().await.expect_err("a frozen facet is refused");
     assert_eq!(
         refusal_code(&error),
-        Some(crate::error_reasons::settings::FACET_DISABLED)
+        Some(crate::SettingsReason::FacetDisabled.code())
     );
     assert!(fixture.record().await.is_none());
 }

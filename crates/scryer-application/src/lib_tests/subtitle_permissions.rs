@@ -2385,8 +2385,10 @@ async fn subtitle_batch_is_refused_for_a_facet_turned_off() {
         .await
         .unwrap_err();
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::settings::FACET_DISABLED)
+        error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::FacetDisabled)
     );
     assert!(
         app.active_job_runs(&fixture.admin)

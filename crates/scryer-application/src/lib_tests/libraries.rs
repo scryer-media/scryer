@@ -4594,8 +4594,10 @@ async fn movie_monitor_specials_are_refused_with_the_movie_reason() {
         .await
         .expect_err("movies have no specials setting");
     assert_eq!(
-        facet_error.validation_reason(),
-        Some(crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES)
+        facet_error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::MonitorSpecialsNotValidForMovies)
     );
 
     let library_error = app
@@ -4610,8 +4612,10 @@ async fn movie_monitor_specials_are_refused_with_the_movie_reason() {
         .await
         .expect_err("movie libraries have no specials setting");
     assert_eq!(
-        library_error.validation_reason(),
-        Some(crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES)
+        library_error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::MonitorSpecialsNotValidForMovies)
     );
 }
 
@@ -4619,7 +4623,6 @@ async fn movie_monitor_specials_are_refused_with_the_movie_reason() {
 /// for the facet's own settings and for a library's overrides.
 #[tokio::test]
 async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
-    use crate::error_reasons::settings as reasons;
     let (app, user) = bootstrap();
     let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
     let episodic = [false, true, true];
@@ -4638,7 +4641,7 @@ async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
                 ..empty_update_media_settings()
             }),
             episodic,
-            reasons::SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME,
+            crate::SettingsReason::SeasonFolderTemplatesOnlySupportedSeriesAnime,
         ),
         (
             media(UpdateMediaSettings {
@@ -4646,7 +4649,7 @@ async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
                 ..empty_update_media_settings()
             }),
             episodic,
-            reasons::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
+            crate::SettingsReason::MonitorSpecialsNotValidForMovies,
         ),
         (
             media(UpdateMediaSettings {
@@ -4654,7 +4657,7 @@ async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
                 ..empty_update_media_settings()
             }),
             episodic,
-            reasons::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME,
+            crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnime,
         ),
         (
             media(UpdateMediaSettings {
@@ -4662,7 +4665,7 @@ async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
                 ..empty_update_media_settings()
             }),
             anime_only,
-            reasons::ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME,
+            crate::SettingsReason::AnimeSpecificSettingsRequireScopeAnime,
         ),
         (
             media(UpdateMediaSettings {
@@ -4670,7 +4673,7 @@ async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
                 ..empty_update_media_settings()
             }),
             movies_only,
-            reasons::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE,
+            crate::SettingsReason::MovieAvailabilitySettingsRequireScopeMovie,
         ),
     ];
     for (update, allowed, reason) in media_cases {
@@ -4679,7 +4682,10 @@ async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
                 .update_media_settings(&user, facet.clone(), update.clone())
                 .await;
             assert_eq!(
-                saved.err().and_then(|error| error.validation_reason()),
+                saved
+                    .err()
+                    .and_then(|error| error.validation_reason())
+                    .and_then(crate::SettingsReason::parse),
                 (!allowed).then_some(reason),
                 "{facet:?}: {reason}"
             );
@@ -4693,7 +4699,7 @@ async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
                 ..empty_library_settings_override()
             },
             episodic,
-            reasons::SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES,
+            crate::SettingsReason::SeasonFoldersOnlyValidSeriesAnimeLibraries,
         ),
         (
             LibrarySettingsOverrideDraft {
@@ -4701,7 +4707,7 @@ async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
                 ..empty_library_settings_override()
             },
             episodic,
-            reasons::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES,
+            crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnimeLibraries,
         ),
         (
             LibrarySettingsOverrideDraft {
@@ -4709,7 +4715,7 @@ async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
                 ..empty_library_settings_override()
             },
             anime_only,
-            reasons::ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY,
+            crate::SettingsReason::AnimeSpecificSettingsRequireAnimeLibrary,
         ),
         (
             LibrarySettingsOverrideDraft {
@@ -4717,7 +4723,7 @@ async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
                 ..empty_library_settings_override()
             },
             movies_only,
-            reasons::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY,
+            crate::SettingsReason::MovieAvailabilitySettingsRequireMovieLibrary,
         ),
     ];
     for (draft, allowed, reason) in library_cases {
@@ -4727,7 +4733,10 @@ async fn settings_that_belong_to_some_facets_are_refused_for_the_others() {
                 .update_library_settings(&user, &library_id, draft.clone())
                 .await;
             assert_eq!(
-                saved.err().and_then(|error| error.validation_reason()),
+                saved
+                    .err()
+                    .and_then(|error| error.validation_reason())
+                    .and_then(crate::SettingsReason::parse),
                 (!allowed).then_some(reason),
                 "{facet:?}: {reason}"
             );

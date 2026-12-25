@@ -381,7 +381,7 @@ async fn a_quality_profile_an_added_profile_uses_cannot_be_deleted() {
     );
     assert_eq!(
         refusal(error),
-        crate::error_reasons::settings::CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES
+        crate::SettingsReason::CannotRemoveQualityProfileAddedProfileReferences.code()
     );
 
     // Once the library no longer adds it, the delete goes ahead.

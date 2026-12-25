@@ -763,7 +763,7 @@ mod tests {
     fn a_facet_turned_off_is_named_by_the_settings_own_code() {
         assert_eq!(
             FacetReason::Disabled.code(),
-            crate::error_reasons::settings::FACET_DISABLED
+            crate::SettingsReason::FacetDisabled.code()
         );
     }
 

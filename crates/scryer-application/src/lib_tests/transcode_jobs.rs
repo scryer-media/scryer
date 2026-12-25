@@ -5304,8 +5304,10 @@ async fn a_file_of_a_facet_turned_off_is_not_queued_by_hand() {
         .await
         .expect_err("refused");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::settings::FACET_DISABLED)
+        refused
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::FacetDisabled)
     );
     assert_eq!(f.jobs.writes(), writes, "nothing is written");
 
@@ -5454,7 +5456,7 @@ async fn a_facet_s_queued_jobs_end_in_one_write() {
         assert_eq!(ended.state, TranscodeJobState::Cancelled);
         assert_eq!(
             ended.reason.as_ref().map(|reason| reason.code()),
-            Some(crate::error_reasons::settings::FACET_DISABLED)
+            Some(crate::SettingsReason::FacetDisabled.code())
         );
         assert!(ended.finished_at.is_some());
         assert!(f.run(job).await.is_none(), "none had a run");
@@ -5519,7 +5521,7 @@ async fn turning_a_facet_off_cancels_its_queued_jobs_at_the_next_pass() {
     assert_eq!(cancelled.state, TranscodeJobState::Cancelled);
     assert_eq!(
         cancelled.reason.as_ref().map(|reason| reason.code()),
-        Some(crate::error_reasons::settings::FACET_DISABLED)
+        Some(crate::SettingsReason::FacetDisabled.code())
     );
     assert!(f.run(&frozen).await.is_none(), "its run ended");
     let still_running = f.job(&running.id).await;
