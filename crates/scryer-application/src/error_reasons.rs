@@ -1900,155 +1900,161 @@ pub mod security {
 
 pub mod rules {
     /// The rule pack is already up to date.
-    pub const PACK_UP_TO_DATE: &str = "RULE_PACK_UP_TO_DATE";
+    pub const PACK_UP_TO_DATE: &str = crate::RuleReason::PackUpToDate.code();
     /// The rule uses a retired input field.
-    pub const INPUT_RETIRED: &str = "RULE_INPUT_RETIRED";
+    pub const INPUT_RETIRED: &str = crate::RuleReason::InputRetired.code();
     /// Request rules cannot target a person.
-    pub const TARGETS_PERSON: &str = "RULE_TARGETS_PERSON";
+    pub const TARGETS_PERSON: &str = crate::RuleReason::TargetsPerson.code();
     /// Rule validation failed.
-    pub const VALIDATION_FAILED: &str = "RULE_VALIDATION_FAILED";
+    pub const VALIDATION_FAILED: &str = crate::RuleReason::ValidationFailed.code();
     /// At least one rule set field must be provided.
-    pub const SET_FIELD_REQUIRED: &str = "RULE_SET_FIELD_REQUIRED";
+    pub const SET_FIELD_REQUIRED: &str = crate::RuleReason::SetFieldRequired.code();
     /// Rule set was not found.
-    pub const SET_NOT_FOUND: &str = "RULE_SET_NOT_FOUND";
+    pub const SET_NOT_FOUND: &str = crate::RuleReason::SetNotFound.code();
     /// This rule is tracked by a community pack. Change its settings through the tracked pack so membership revisions remain atomic, or copy it to customize its content.
-    pub const TRACKED_COMMUNITY_PACK: &str = "RULE_TRACKED_COMMUNITY_PACK";
+    pub const TRACKED_COMMUNITY_PACK: &str = crate::RuleReason::TrackedCommunityPack.code();
     /// This rule is managed by a convenience setting. Change the setting instead of editing the rule directly.
-    pub const MANAGED_CONVENIENCE_SETTING: &str = "RULE_MANAGED_CONVENIENCE_SETTING";
+    pub const MANAGED_CONVENIENCE_SETTING: &str =
+        crate::RuleReason::ManagedConvenienceSetting.code();
     /// Managed TRaSH Guides locale packs use their predefined locale policy and cannot be filtered.
-    pub const MANAGED_LOCALE_FILTER_FORBIDDEN: &str = "RULE_MANAGED_LOCALE_FILTER_FORBIDDEN";
+    pub const MANAGED_LOCALE_FILTER_FORBIDDEN: &str =
+        crate::RuleReason::ManagedLocaleFilterForbidden.code();
     /// A tag filter only applies to managed rule sets.
     pub const TAG_FILTER_ONLY_APPLIES_MANAGED_RULE_SETS: &str =
-        "RULE_TAG_FILTER_ONLY_APPLIES_MANAGED_RULE_SETS";
+        crate::RuleReason::TagFilterOnlyAppliesManagedRuleSets.code();
     /// Rule validation error.
-    pub const VALIDATION_ERROR: &str = "RULE_VALIDATION_ERROR";
+    pub const VALIDATION_ERROR: &str = crate::RuleReason::ValidationError.code();
     /// Only one enabled rule may use an exclusive group.
     pub const ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP: &str =
-        "RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP";
+        crate::RuleReason::OnlyOneEnabledRuleMayUseExclusiveGroup.code();
     /// Failed to build rules engine.
-    pub const FAILED_BUILD_RULES_ENGINE: &str = "RULE_FAILED_BUILD_RULES_ENGINE";
+    pub const FAILED_BUILD_RULES_ENGINE: &str = crate::RuleReason::FailedBuildRulesEngine.code();
     /// Media file  of title was not found.
-    pub const MEDIA_FILE_NOT_FOUND: &str = "RULE_MEDIA_FILE_NOT_FOUND";
+    pub const MEDIA_FILE_NOT_FOUND: &str = crate::RuleReason::MediaFileNotFound.code();
     /// The media file does not cover this episode.
-    pub const MEDIA_FILE_DOES_NOT_COVER_EPISODE: &str = "RULE_MEDIA_FILE_DOES_NOT_COVER_EPISODE";
+    pub const MEDIA_FILE_DOES_NOT_COVER_EPISODE: &str =
+        crate::RuleReason::MediaFileDoesNotCoverEpisode.code();
     /// Episode was not found.
-    pub const EPISODE_NOT_FOUND: &str = "RULE_EPISODE_NOT_FOUND";
+    pub const EPISODE_NOT_FOUND: &str = crate::RuleReason::EpisodeNotFound.code();
     /// The episode does not belong to this title.
-    pub const EPISODE_DOES_NOT_BELONG_TITLE: &str = "RULE_EPISODE_DOES_NOT_BELONG_TITLE";
+    pub const EPISODE_DOES_NOT_BELONG_TITLE: &str =
+        crate::RuleReason::EpisodeDoesNotBelongTitle.code();
     /// An episode cannot be selected when testing a movie rule.
     pub const EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE: &str =
-        "RULE_EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE";
+        crate::RuleReason::EpisodeCannotSelectedWhenTestingMovieRule.code();
     /// An episode is required when testing a series or anime rule.
     pub const EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE: &str =
-        "RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE";
+        crate::RuleReason::EpisodeRequiredWhenTestingSeriesAnimeRule.code();
     /// Testing a saved rule cannot include a draft, edit, or copy context.
     pub const TESTING_SAVED_RULE_CANNOT_INCLUDE_DRAFT_EDIT_COPY_CONTEXT: &str =
-        "RULE_TESTING_SAVED_RULE_CANNOT_INCLUDE_DRAFT_EDIT_COPY_CONTEXT";
+        crate::RuleReason::TestingSavedRuleCannotIncludeDraftEditCopyContext.code();
     /// A preview requires either a draft or a saved rule set.
     pub const PREVIEW_REQUIRES_EITHER_DRAFT_SAVED_RULE_SET: &str =
-        "RULE_PREVIEW_REQUIRES_EITHER_DRAFT_SAVED_RULE_SET";
+        crate::RuleReason::PreviewRequiresEitherDraftSavedRuleSet.code();
     /// A preview cannot edit and copy a rule at the same time.
     pub const PREVIEW_CANNOT_EDIT_COPY_RULE_SAME_TIME: &str =
-        "RULE_PREVIEW_CANNOT_EDIT_COPY_RULE_SAME_TIME";
+        crate::RuleReason::PreviewCannotEditCopyRuleSameTime.code();
     /// Copy_disables_source requires a copy source rule set.
     pub const COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET: &str =
-        "RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET";
+        crate::RuleReason::CopyDisablesSourceRequiresCopySourceRuleSet.code();
     /// Managed or tracked rules must be copied before editing.
-    pub const MANAGED_TRACKED_RULES_INVALID: &str = "RULE_MANAGED_TRACKED_RULES_INVALID";
+    pub const MANAGED_TRACKED_RULES_INVALID: &str =
+        crate::RuleReason::ManagedTrackedRulesInvalid.code();
     /// Rules from this pack cannot be copied.
-    pub const RULES_PACK_CANNOT_COPIED: &str = "RULE_RULES_PACK_CANNOT_COPIED";
+    pub const RULES_PACK_CANNOT_COPIED: &str = crate::RuleReason::RulesPackCannotCopied.code();
     /// Copying a tracked rule requires disabling its source.
     pub const COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE: &str =
-        "RULE_COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE";
+        crate::RuleReason::CopyingTrackedRuleRequiresDisablingSource.code();
     /// Rule source uses retired fields.
-    pub const SOURCE_USES_RETIRED_FIELDS: &str = "RULE_SOURCE_USES_RETIRED_FIELDS";
+    pub const SOURCE_USES_RETIRED_FIELDS: &str = crate::RuleReason::SourceUsesRetiredFields.code();
     /// A title is required.
-    pub const TITLE_REQUIRED: &str = "RULE_TITLE_REQUIRED";
+    pub const TITLE_REQUIRED: &str = crate::RuleReason::TitleRequired.code();
     /// Test either a release name or a stored media file, not both.
     pub const TEST_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_NOT_BOTH: &str =
-        "RULE_TEST_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_NOT_BOTH";
+        crate::RuleReason::TestEitherReleaseNameStoredMediaFileNotBoth.code();
     /// Title and either a release name or a stored media file are required.
     pub const TITLE_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_REQUIRED: &str =
-        "RULE_TITLE_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_REQUIRED";
+        crate::RuleReason::TitleEitherReleaseNameStoredMediaFileRequired.code();
     /// Release name is too large for a scoring preview.
     pub const RELEASE_NAME_TOO_LARGE_SCORING_PREVIEW: &str =
-        "RULE_RELEASE_NAME_TOO_LARGE_SCORING_PREVIEW";
+        crate::RuleReason::ReleaseNameTooLargeScoringPreview.code();
     /// A stored media file is scored from its own size and listing facts; size and listing inputs apply only to a release name.
     pub const STORED_MEDIA_FILE_SCORED_OWN_SIZE_LISTING_FACTS: &str =
-        "RULE_STORED_MEDIA_FILE_SCORED_OWN_SIZE_LISTING_FACTS";
+        crate::RuleReason::StoredMediaFileScoredOwnSizeListingFacts.code();
     /// Size bytes cannot be negative.
-    pub const SIZE_BYTES_CANNOT_NEGATIVE: &str = "RULE_SIZE_BYTES_CANNOT_NEGATIVE";
+    pub const SIZE_BYTES_CANNOT_NEGATIVE: &str = crate::RuleReason::SizeBytesCannotNegative.code();
     /// Published at must be an RFC 2822 or RFC 3339 timestamp.
-    pub const PUBLISHED_INVALID: &str = "RULE_PUBLISHED_INVALID";
+    pub const PUBLISHED_INVALID: &str = crate::RuleReason::PublishedInvalid.code();
     /// Votes cannot be negative.
-    pub const VOTES_CANNOT_NEGATIVE: &str = "RULE_VOTES_CANNOT_NEGATIVE";
+    pub const VOTES_CANNOT_NEGATIVE: &str = crate::RuleReason::VotesCannotNegative.code();
     /// Indexer languages are too large for a scoring preview.
     pub const INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW: &str =
-        "RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW";
+        crate::RuleReason::IndexerLanguagesTooLargeScoringPreview.code();
     /// Bundled rule pack installation conflicted with another change.
     pub const BUNDLED_RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE: &str =
-        "RULE_BUNDLED_RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE";
+        crate::RuleReason::BundledRulePackInstallationConflictedAnotherChange.code();
     /// Enabled templates must be unique members of the selected pack.
-    pub const ENABLED_TEMPLATES_INVALID: &str = "RULE_ENABLED_TEMPLATES_INVALID";
+    pub const ENABLED_TEMPLATES_INVALID: &str = crate::RuleReason::EnabledTemplatesInvalid.code();
     /// This rule pack is already installed.
-    pub const PACK_ALREADY_INSTALLED: &str = "RULE_PACK_ALREADY_INSTALLED";
+    pub const PACK_ALREADY_INSTALLED: &str = crate::RuleReason::PackAlreadyInstalled.code();
     /// Rule pack installation conflicted with another change.
     pub const PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE: &str =
-        "RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE";
+        crate::RuleReason::PackInstallationConflictedAnotherChange.code();
     /// Rule pack version or digest did not match the verified catalog release.
     pub const PACK_VERSION_DIGEST_DID_NOT_MATCH_VERIFIED_CATALOG_RELEASE: &str =
-        "RULE_PACK_VERSION_DIGEST_DID_NOT_MATCH_VERIFIED_CATALOG_RELEASE";
+        crate::RuleReason::PackVersionDigestDidNotMatchVerifiedCatalogRelease.code();
     /// Tracked rule pack was not found.
-    pub const TRACKED_RULE_PACK_NOT_FOUND: &str = "RULE_TRACKED_RULE_PACK_NOT_FOUND";
+    pub const TRACKED_RULE_PACK_NOT_FOUND: &str = crate::RuleReason::TrackedRulePackNotFound.code();
     /// Duplicate rule pack template ID.
-    pub const PACK_TEMPLATE_ID_DUPLICATED: &str = "RULE_PACK_TEMPLATE_ID_DUPLICATED";
+    pub const PACK_TEMPLATE_ID_DUPLICATED: &str =
+        crate::RuleReason::PackTemplateIdDuplicated.code();
     /// Duplicate rule pack priority template ID.
     pub const PACK_PRIORITY_TEMPLATE_ID_DUPLICATED: &str =
-        "RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED";
+        crate::RuleReason::PackPriorityTemplateIdDuplicated.code();
     /// Duplicate rule pack tag filter template ID.
     pub const PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED: &str =
-        "RULE_PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED";
+        crate::RuleReason::PackTagFilterTemplateIdDuplicated.code();
     /// Rule pack settings reference an unknown or removed template.
     pub const PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE: &str =
-        "RULE_PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE";
+        crate::RuleReason::PackSettingsReferenceUnknownRemovedTemplate.code();
     /// A tracked rule is missing.
-    pub const TRACKED_RULE_REQUIRED: &str = "RULE_TRACKED_RULE_REQUIRED";
+    pub const TRACKED_RULE_REQUIRED: &str = crate::RuleReason::TrackedRuleRequired.code();
     /// Rule set is not tracked by a rule pack.
-    pub const SET_NOT_TRACKED_RULE_PACK: &str = "RULE_SET_NOT_TRACKED_RULE_PACK";
+    pub const SET_NOT_TRACKED_RULE_PACK: &str = crate::RuleReason::SetNotTrackedRulePack.code();
     /// Tracked rule pack automatic updates are disabled.
     pub const TRACKED_RULE_PACK_AUTOMATIC_UPDATES_DISABLED: &str =
-        "RULE_TRACKED_RULE_PACK_AUTOMATIC_UPDATES_DISABLED";
+        crate::RuleReason::TrackedRulePackAutomaticUpdatesDisabled.code();
     /// Rule pack update must be a newer version.
-    pub const PACK_UPDATE_INVALID: &str = "RULE_PACK_UPDATE_INVALID";
+    pub const PACK_UPDATE_INVALID: &str = crate::RuleReason::PackUpdateInvalid.code();
     /// Automatic rule pack updates require a stable patch on the installed major/minor.
     pub const AUTOMATIC_RULE_PACK_UPDATES_REQUIRE_STABLE_PATCH_INSTALLED_MAJOR_MINOR: &str =
-        "RULE_AUTOMATIC_RULE_PACK_UPDATES_REQUIRE_STABLE_PATCH_INSTALLED_MAJOR_MINOR";
+        crate::RuleReason::AutomaticRulePackUpdatesRequireStablePatchInstalledMajorMinor.code();
     /// The version is not a valid semantic version.
-    pub const VERSION_INVALID: &str = "RULE_VERSION_INVALID";
+    pub const VERSION_INVALID: &str = crate::RuleReason::VersionInvalid.code();
     /// Cannot adopt duplicate legacy locale rules for this template.
     pub const CANNOT_ADOPT_DUPLICATE_LEGACY_LOCALE_RULES: &str =
-        "RULE_CANNOT_ADOPT_DUPLICATE_LEGACY_LOCALE_RULES";
+        crate::RuleReason::CannotAdoptDuplicateLegacyLocaleRules.code();
     /// The rule pack facet is invalid.
-    pub const PACK_FACET_INVALID: &str = "RULE_PACK_FACET_INVALID";
+    pub const PACK_FACET_INVALID: &str = crate::RuleReason::PackFacetInvalid.code();
     /// Tracked rule pack changed; reload and retry.
-    pub const TRACKED_RULE_PACK_CHANGED: &str = "RULE_TRACKED_RULE_PACK_CHANGED";
+    pub const TRACKED_RULE_PACK_CHANGED: &str = crate::RuleReason::TrackedRulePackChanged.code();
     /// Invalid bundled TRaSH pack.
-    pub const BUNDLED_TRASH_PACK_INVALID: &str = "RULE_BUNDLED_TRASH_PACK_INVALID";
+    pub const BUNDLED_TRASH_PACK_INVALID: &str = crate::RuleReason::BundledTrashPackInvalid.code();
     /// Bundled TRaSH pack has an unsupported identity or schema.
     pub const BUNDLED_TRASH_PACK_UNSUPPORTED_IDENTITY_SCHEMA: &str =
-        "RULE_BUNDLED_TRASH_PACK_UNSUPPORTED_IDENTITY_SCHEMA";
+        crate::RuleReason::BundledTrashPackUnsupportedIdentitySchema.code();
     /// Bundled TRaSH pack contains no templates.
     pub const BUNDLED_TRASH_PACK_CONTAINS_NO_TEMPLATES: &str =
-        "RULE_BUNDLED_TRASH_PACK_CONTAINS_NO_TEMPLATES";
+        crate::RuleReason::BundledTrashPackContainsNoTemplates.code();
     /// The rule source is invalid.
-    pub const SOURCE_INVALID: &str = "RULE_SOURCE_INVALID";
+    pub const SOURCE_INVALID: &str = crate::RuleReason::SourceInvalid.code();
     /// A builder document is not an object naming this rule's family and a
     /// document version.
-    pub const BUILDER_MODEL_INVALID: &str = "RULE_BUILDER_MODEL_INVALID";
+    pub const BUILDER_MODEL_INVALID: &str = crate::RuleReason::BuilderModelInvalid.code();
     /// A builder document is larger than a rule may store.
-    pub const BUILDER_MODEL_TOO_LARGE: &str = "RULE_BUILDER_MODEL_TOO_LARGE";
+    pub const BUILDER_MODEL_TOO_LARGE: &str = crate::RuleReason::BuilderModelTooLarge.code();
     /// The rule builder has no schema for the asked family.
-    pub const BUILDER_FAMILY_UNKNOWN: &str = "RULE_BUILDER_FAMILY_UNKNOWN";
+    pub const BUILDER_FAMILY_UNKNOWN: &str = crate::RuleReason::BuilderFamilyUnknown.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BUILDER_MODEL_INVALID,

@@ -313,7 +313,7 @@ impl AppUseCase {
                 episode_ids.dedup();
                 let file = rows.into_iter().next().ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::rules::MEDIA_FILE_NOT_FOUND,
+                        crate::RuleReason::MediaFileNotFound,
                         format!("media file {media_file_id} of title {}", title.id),
                     )
                 })?;
@@ -321,7 +321,7 @@ impl AppUseCase {
                     && !episode_ids.iter().any(|id| id == episode_id)
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::rules::MEDIA_FILE_DOES_NOT_COVER_EPISODE,
+                        crate::RuleReason::MediaFileDoesNotCoverEpisode,
                         format!("media file {media_file_id} does not cover episode {episode_id}"),
                     ));
                 }
@@ -347,13 +347,13 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::rules::EPISODE_NOT_FOUND,
+                            crate::RuleReason::EpisodeNotFound,
                             format!("episode {episode_id}"),
                         )
                     })?;
                 if episode.title_id != title.id {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::rules::EPISODE_DOES_NOT_BELONG_TITLE,
+                        crate::RuleReason::EpisodeDoesNotBelongTitle,
                         format!("episode {episode_id} does not belong to title {}", title.id),
                     ));
                 }
@@ -364,14 +364,14 @@ impl AppUseCase {
         let has_episodes = crate::facet_definition(&title.facet).has_episodes;
         if !has_episodes && episode.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE,
+                crate::RuleReason::EpisodeCannotSelectedWhenTestingMovieRule,
                 "an episode cannot be selected when testing a movie rule",
             ));
         }
         // A stored file bound to no episode is scored over the whole file.
         if has_episodes && episode.is_none() && stored_file.is_none() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE,
+                crate::RuleReason::EpisodeRequiredWhenTestingSeriesAnimeRule,
                 "an episode is required when testing a series or anime rule",
             ));
         }
@@ -382,23 +382,26 @@ impl AppUseCase {
                 || request.copy_source_rule_set_id.is_some()
                 || request.copy_disables_source)
         {
-            return Err(AppError::validation_refused(crate::error_reasons::rules::TESTING_SAVED_RULE_CANNOT_INCLUDE_DRAFT_EDIT_COPY_CONTEXT, "testing a saved rule cannot include a draft, edit, or copy context"));
+            return Err(AppError::validation_refused(
+                crate::RuleReason::TestingSavedRuleCannotIncludeDraftEditCopyContext,
+                "testing a saved rule cannot include a draft, edit, or copy context",
+            ));
         }
         if request.test_rule_set_id.is_none() && request.draft.is_none() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PREVIEW_REQUIRES_EITHER_DRAFT_SAVED_RULE_SET,
+                crate::RuleReason::PreviewRequiresEitherDraftSavedRuleSet,
                 "a preview requires either a draft or a saved rule set",
             ));
         }
         if request.edit_rule_set_id.is_some() && request.copy_source_rule_set_id.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PREVIEW_CANNOT_EDIT_COPY_RULE_SAME_TIME,
+                crate::RuleReason::PreviewCannotEditCopyRuleSameTime,
                 "a preview cannot edit and copy a rule at the same time",
             ));
         }
         if request.copy_disables_source && request.copy_source_rule_set_id.is_none() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET,
+                crate::RuleReason::CopyDisablesSourceRequiresCopySourceRuleSet,
                 "copy_disables_source requires a copy source rule set",
             ));
         }
@@ -436,7 +439,7 @@ impl AppUseCase {
                     .is_some();
                 if source.is_managed || tracked {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::rules::MANAGED_TRACKED_RULES_INVALID,
+                        crate::RuleReason::ManagedTrackedRulesInvalid,
                         "managed or tracked rules must be copied before editing",
                     ));
                 }
@@ -464,7 +467,7 @@ impl AppUseCase {
                     .await?;
                 if tracked.as_ref().is_some_and(|pack| !pack.customizable) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::rules::RULES_PACK_CANNOT_COPIED,
+                        crate::RuleReason::RulesPackCannotCopied,
                         "rules from this pack cannot be copied",
                     ));
                 }
@@ -479,7 +482,7 @@ impl AppUseCase {
                 }
                 if tracked && !request.copy_disables_source {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::rules::COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE,
+                        crate::RuleReason::CopyingTrackedRuleRequiresDisablingSource,
                         "copying a tracked rule requires disabling its source",
                     ));
                 }
@@ -600,9 +603,9 @@ impl AppUseCase {
                 &compute_draft.id,
             );
             let retired = scryer_rules::validation::retired_release_input_fields(&rewritten_source)
-                .map_err(|error| AppError::validation_refused(crate::error_reasons::rules::VALIDATION_ERROR, format!("rule validation error: {error}")))?;
+                .map_err(|error| AppError::validation_refused(crate::RuleReason::ValidationError, format!("rule validation error: {error}")))?;
             if !retired.is_empty() {
-                return Err(AppError::validation_refused(crate::error_reasons::rules::SOURCE_USES_RETIRED_FIELDS, format!(
+                return Err(AppError::validation_refused(crate::RuleReason::SourceUsesRetiredFields, format!(
                     "Rule source uses retired fields: {}. Update the source before testing or enabling it.",
                     retired.join(", ")
                 )));
@@ -610,10 +613,10 @@ impl AppUseCase {
             let validation =
                 scryer_rules::validation::validate_user_rule(&rewritten_source, &compute_draft.id)
                     .map_err(|error| {
-                        AppError::validation_refused(crate::error_reasons::rules::VALIDATION_ERROR, format!("rule validation error: {error}"))
+                        AppError::validation_refused(crate::RuleReason::ValidationError, format!("rule validation error: {error}"))
                     })?;
             if !validation.valid {
-                return Err(AppError::validation_refused(crate::error_reasons::rules::VALIDATION_FAILED, format!(
+                return Err(AppError::validation_refused(crate::RuleReason::ValidationFailed, format!(
                     "Rule validation failed:\n- {}",
                     validation.errors.join("\n- ")
                 )));
@@ -852,10 +855,7 @@ impl AppUseCase {
             .get_rule_set(id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::rules::SET_NOT_FOUND,
-                    format!("rule set {id}"),
-                )
+                AppError::not_found_reason(crate::RuleReason::SetNotFound, format!("rule set {id}"))
             })
     }
 }
@@ -876,7 +876,7 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
     const MAX_INDEXER_LANGUAGE_BYTES: usize = 64;
     if request.title_id.trim().is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::TITLE_REQUIRED,
+            crate::RuleReason::TitleRequired,
             "a title is required",
         ));
     }
@@ -891,25 +891,25 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
     match (release_name, media_file_id) {
         (Some(_), Some(_)) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::TEST_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_NOT_BOTH,
+                crate::RuleReason::TestEitherReleaseNameStoredMediaFileNotBoth,
                 "test either a release name or a stored media file, not both",
             ));
         }
         (None, None) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::TITLE_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_REQUIRED,
+                crate::RuleReason::TitleEitherReleaseNameStoredMediaFileRequired,
                 "title and either a release name or a stored media file are required",
             ));
         }
         (Some(name), None) if name.len() > MAX_RELEASE_NAME_BYTES => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::RELEASE_NAME_TOO_LARGE_SCORING_PREVIEW,
+                crate::RuleReason::ReleaseNameTooLargeScoringPreview,
                 "release name is too large for a scoring preview",
             ));
         }
         (None, Some(_)) if request.size_bytes.is_some() || !request.listing.is_empty() => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::STORED_MEDIA_FILE_SCORED_OWN_SIZE_LISTING_FACTS,
+                crate::RuleReason::StoredMediaFileScoredOwnSizeListingFacts,
                 "a stored media file is scored from its own size and listing facts; \
                  size and listing inputs apply only to a release name",
             ));
@@ -918,7 +918,7 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
     }
     if request.size_bytes.is_some_and(|size| size < 0) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::SIZE_BYTES_CANNOT_NEGATIVE,
+            crate::RuleReason::SizeBytesCannotNegative,
             "size bytes cannot be negative",
         ));
     }
@@ -927,7 +927,7 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
         && crate::quality_profile::parse_published_at(raw.trim()).is_none()
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::PUBLISHED_INVALID,
+            crate::RuleReason::PublishedInvalid,
             format!("published at must be an RFC 2822 or RFC 3339 timestamp, got {raw:?}"),
         ));
     }
@@ -935,7 +935,7 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
         || listing.thumbs_down.is_some_and(|votes| votes < 0)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::VOTES_CANNOT_NEGATIVE,
+            crate::RuleReason::VotesCannotNegative,
             "votes cannot be negative",
         ));
     }
@@ -946,7 +946,7 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
                 .any(|language| language.len() > MAX_INDEXER_LANGUAGE_BYTES))
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW,
+            crate::RuleReason::IndexerLanguagesTooLargeScoringPreview,
             "indexer languages are too large for a scoring preview",
         ));
     }

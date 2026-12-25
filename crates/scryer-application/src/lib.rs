@@ -224,6 +224,7 @@ pub use rules::preview::{
     RuleSetTestError, RuleSetTestListingFacts, RuleSetTestListingInput, RuleSetTestParsed,
     RuleSetTestRequest, RuleSetTestResult, RuleSetTestRuleSetResult,
 };
+pub use rules::reasons::RuleReason;
 pub use rules::tracked_packs::{RulePackPreviewChange, TrackedRulePackPreview};
 pub use rules::workflow::{ClaimedNewRuleSet, ClaimedRuleSetOutcome, NewRuleSet};
 mod scheduler;
