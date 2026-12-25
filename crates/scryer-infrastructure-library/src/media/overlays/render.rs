@@ -15,6 +15,7 @@ use std::io::Cursor;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use resvg::{tiny_skia, usvg};
+use scryer_application::host_tier::host_tier;
 use scryer_application::overlays::{
     MAX_PUSH_SIZE_STEPS, OverlayTemplateShape, PUSH_SIZE_STEP_PERCENT, PosterOverlayRendered,
     PosterOverlayVariant, PushComposeSource, PushImageFormat, PushPixels, PushShape, fit_within,
@@ -25,8 +26,8 @@ use scryer_application::{AppError, AppResult, TitleImageVariantSpec};
 use super::template;
 use crate::media::images::encode_policy::{
     COLLECTION_LOGO_PNG_COMPRESSION, OVERLAY_MASTER_AVIF_QUALITY, OVERLAY_MASTER_AVIF_SPEED,
-    POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED, PUSHED_PNG_COMPRESSION, PUSHED_WEBP_CHROMA,
-    PUSHED_WEBP_QUALITY, TEMPLATE_PREVIEW_WEBP_CHROMA, TEMPLATE_PREVIEW_WEBP_QUALITY,
+    PUSHED_PNG_COMPRESSION, PUSHED_WEBP_CHROMA, PUSHED_WEBP_QUALITY, TEMPLATE_PREVIEW_WEBP_CHROMA,
+    TEMPLATE_PREVIEW_WEBP_QUALITY, poster_avif,
 };
 use crate::media::images::pixels::{self, artwork_error, load_premultiplied};
 use crate::media::images::sniff::{ImageFormat, sniff};
@@ -179,12 +180,8 @@ impl OverlayRenderer {
                     width: variant.width().unwrap_or(composed.width()),
                 })
                 .collect();
-            let records = pixels::build_width_variants(
-                composed,
-                &specs,
-                POSTER_AVIF_SPEED,
-                POSTER_AVIF_QUALITY,
-            )?;
+            let (speed, quality) = poster_avif(host_tier());
+            let records = pixels::build_width_variants(composed, &specs, speed, quality)?;
             Ok(PosterOverlayVariant::ALL
                 .into_iter()
                 .zip(records)
@@ -503,8 +500,8 @@ fn resized(image: Rgba8, width: u32, height: u32) -> AppResult<Rgba8> {
 }
 
 /// Encode `image` as `format`, with the marker when given. WebP is lossy at
-/// [`PUSHED_WEBP_QUALITY`] through zenwebp; PNG is lossless at the encoder's high
-/// compression. Both keep alpha.
+/// [`PUSHED_WEBP_QUALITY`] through webp-turbo; PNG is lossless at the encoder's
+/// high compression. Both keep alpha.
 pub(crate) fn encode_image(
     image: Rgba8View<'_>,
     format: PushImageFormat,
@@ -1254,8 +1251,8 @@ mod stage_measure {
         let tiny_pixels = [90, 60, 30, 255].repeat(16 * 24);
         let tiny = artwork::encode_avif(
             Rgba8View::new(16, 24, &tiny_pixels).unwrap(),
-            POSTER_AVIF_SPEED,
-            POSTER_AVIF_QUALITY,
+            crate::media::images::encode_policy::POSTER_AVIF_SPEED,
+            crate::media::images::encode_policy::POSTER_AVIF_QUALITY,
             1,
         )
         .unwrap();

@@ -1,5 +1,4 @@
 use super::*;
-use crate::ImageError;
 use crate::codec::avif_decode::{AlphaOutput, DecodeLimits, read_avif};
 
 /// The items of an encoded file.
@@ -1197,13 +1196,15 @@ fn rows_that_do_not_make_the_picture_are_refused() {
     for _ in 0..4 {
         full.push_row(&row).unwrap();
     }
-    assert_eq!(full.push_row(&row), Err(ImageError::Avif(count(5))));
+    let refused =
+        |pushed: Result<(), SinkError>| *pushed.unwrap_err().downcast::<ImageError>().unwrap();
+    assert_eq!(refused(full.push_row(&row)), ImageError::Avif(count(5)));
     assert_eq!(
-        rows().push_row(&row[1..]),
-        Err(ImageError::Avif(AvifEncodeError::RowLength {
+        refused(rows().push_row(&row[1..])),
+        ImageError::Avif(AvifEncodeError::RowLength {
             expected: 24,
             actual: 23
-        }))
+        })
     );
 }
 

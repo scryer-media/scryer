@@ -1,6 +1,6 @@
 //! File formats the artwork pipeline reads and writes directly: AVIF
 //! encoding and decoding through avif-turbo, and WebP encoding and decoding
-//! through zenwebp.
+//! through webp-turbo.
 
 pub mod avif;
 pub mod avif_decode;

@@ -140,8 +140,13 @@ fn poster_pixel(x: u32, y: u32, width: u32, height: u32, state: u32) -> image::R
     image::Rgba([level(rgb[0]), level(rgb[1]), level(rgb[2]), 255])
 }
 
-#[path = "bin/resize_harness/counting.rs"]
+#[path = "counting.rs"]
 mod counting;
+
+#[path = "jpeg_measurements.rs"]
+mod jpeg_paths;
+#[path = "jpeg_trials.rs"]
+mod jpeg_trials;
 
 #[global_allocator]
 static ALLOCATOR: counting::Counting = counting::Counting;
@@ -491,27 +496,31 @@ fn least_of<I, T>(mut prepare: impl FnMut() -> I, mut run: impl FnMut(I) -> T) -
     least
 }
 
+/// What a JPEG is decoded to on its own.
+#[derive(Clone, Copy, Debug)]
+enum Colours {
+    Rgb,
+    /// The components as the file stores them, neither upsampled nor
+    /// converted.
+    Stored,
+}
+
 /// A JPEG decoded to rows of `colours` that go nowhere.
-fn decode_to(
-    jpeg: &[u8],
-    colours: zune_core::colorspace::ColorSpace,
-    progressive: crate::jpeg::ProgressiveRows,
-) {
-    let options = zune_core::options::DecoderOptions::default()
-        .jpeg_set_out_colorspace(colours)
-        .set_max_width(usize::from(u16::MAX))
-        .set_max_height(usize::from(u16::MAX));
-    let mut decoder = zune_jpeg::JpegDecoder::new_with_options(
-        zune_core::bytestream::ZCursor::new(jpeg),
-        options,
-    );
-    decoder.set_refuse_truncated(true);
-    decoder.set_progressive_bands(progressive == crate::jpeg::ProgressiveRows::Banded);
-    decoder
-        .decode_rows(&mut |row| {
-            std::hint::black_box(row);
-        })
-        .unwrap();
+fn decode_to(jpeg: &[u8], colours: Colours, progressive: crate::jpeg::ProgressiveRows) {
+    let still = jpeg_turbo::read(jpeg, u64::MAX)
+        .unwrap()
+        .with_progressive_bands(progressive == crate::jpeg::ProgressiveRows::Banded);
+    match colours {
+        Colours::Rgb => still.decode_rgb_rows(|rows| {
+            std::hint::black_box(rows.pixels());
+            Ok::<_, jpeg_turbo::DecodeError>(())
+        }),
+        Colours::Stored => still.decode_coded_rows(|rows| {
+            std::hint::black_box(rows.planes());
+            Ok(())
+        }),
+    }
+    .unwrap();
 }
 
 /// What the encoder's conversion of an opaque RGBA picture costs, its scan
@@ -548,8 +557,7 @@ fn conversion_ms((width, height): (u32, u32)) -> (f64, f64) {
 fn title_artwork_stages() {
     use crate::artwork::{encode_avif_owned, scaled_height};
     use crate::jpeg::{ProgressiveRows, decode_jpeg_rows, jpeg_dimensions, resize_jpeg_rows};
-    use crate::{Kernel, Lanes, OpaqueResize};
-    use zune_core::colorspace::ColorSpace;
+    use image_resize_turbo::{OpaqueResize, PixelLayout, ResizeOptions};
 
     let pools = [pool(1), pool(4)];
     let ms = |from: Instant| from.elapsed().as_secs_f64() * 1000.0;
@@ -570,7 +578,7 @@ fn title_artwork_stages() {
                 jpeg.len()
             );
             let new_resize = |sizes: &[(u32, u32)]| {
-                OpaqueResize::new(Kernel::dispatched(), Lanes::Rgb, source, sizes).unwrap()
+                OpaqueResize::new(PixelLayout::Rgb, source, sizes, &ResizeOptions::new()).unwrap()
             };
 
             for progressive in [ProgressiveRows::WholePlanes, ProgressiveRows::Banded] {
@@ -608,11 +616,11 @@ fn title_artwork_stages() {
                             let start = Instant::now();
                             let pushed = resize.push(row);
                             resizing += start.elapsed();
-                            pushed
+                            Ok(pushed?)
                         })
                         .unwrap();
                         let finishing = Instant::now();
-                        let resized = resize.finish().unwrap();
+                        let resized = crate::pictures(resize.finish()).unwrap();
                         resizing += finishing.elapsed();
                         let resizing = resizing.as_secs_f64() * 1000.0;
                         took.extend([ms(start) - resizing, resizing]);
@@ -632,7 +640,7 @@ fn title_artwork_stages() {
                     println!(
                         "  {progressive:?} dimensions, decode, resize, encodes: {stages:.2?} ms"
                     );
-                    for colours in [ColorSpace::RGB, ColorSpace::YCbCr, ColorSpace::Luma] {
+                    for colours in [Colours::Rgb, Colours::Stored] {
                         let least = least_of(|| (), |()| decode_to(&jpeg, colours, progressive));
                         let (_, peak) = counting::peak(|| decode_to(&jpeg, colours, progressive));
                         println!(
@@ -659,7 +667,7 @@ fn title_artwork_stages() {
                     for row in rgb.chunks_exact(source.0 as usize * 3) {
                         resize.push(row).unwrap();
                     }
-                    resize.finish().unwrap()
+                    crate::pictures(resize.finish()).unwrap()
                 };
                 for only in sizes.iter().map(std::slice::from_ref).chain([&sizes[..]]) {
                     let least = least_of(|| (), |()| resize(only));

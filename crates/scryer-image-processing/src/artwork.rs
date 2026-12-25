@@ -1,7 +1,9 @@
 //! Artwork pixels on [`Rgba8`]: EXIF orientation, resizing to width
 //! variants, and AVIF encoding on the artwork pool.
 
-use super::{ImageError, ImageResult, Rgba8, Rgba8View};
+use image_resize_turbo::{OpaqueResize, PixelLayout, ResizeOptions, TranslucentResize};
+
+use super::{ImageError, ImageResult, Rgba8, Rgba8View, limits, pictures};
 #[cfg(feature = "codecs")]
 use crate::codec::avif as avif_encoder;
 
@@ -81,21 +83,23 @@ pub fn resize(picture: Rgba8View<'_>, width: u32, height: u32) -> ImageResult<Rg
         .ok_or(ImageError::NoPixels)
 }
 
-/// Resizes `picture` to each of `sizes` in one pass over its rows, by the
-/// crate's one resize: Lanczos3 in sRGB gamma, in fixed point, by the
-/// fastest kernel this host runs. An opaque picture is filtered as it is;
-/// any other is premultiplied by its alpha first.
+/// Resizes `picture` to each of `sizes` in one pass over its rows: Lanczos3 in
+/// sRGB gamma, by the fastest kernel this host runs. An opaque picture is
+/// filtered as it is; any other is premultiplied by its alpha first. A size
+/// with a side more than 4,096 times smaller than the picture's is refused,
+/// and so are sizes that together may take more than the resize of the largest
+/// source artwork may.
 pub fn resize_many(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> ImageResult<Vec<Rgba8>> {
-    if sizes
-        .iter()
-        .any(|&(width, height)| width == 0 || height == 0)
-    {
-        return Err(ImageError::TargetEmpty);
-    }
-    let kernel = crate::Kernel::dispatched();
-    Ok(if picture.is_opaque() {
-        crate::resize_opaque(kernel, picture, sizes)
+    let source = (picture.width(), picture.height());
+    let options =
+        ResizeOptions::new().with_max_memory(limits::resize_memory(limits::MAX_SOURCE_PIXELS));
+    if picture.is_opaque() {
+        let mut resize = OpaqueResize::new(PixelLayout::Rgba, source, sizes, &options)?;
+        picture.rows().try_for_each(|row| resize.push(row))?;
+        pictures(resize.finish())
     } else {
-        crate::resize_translucent(kernel, picture, sizes)
-    })
+        let mut resize = TranslucentResize::new(source, sizes, &options)?;
+        picture.rows().try_for_each(|row| resize.push(row))?;
+        pictures(resize.finish())
+    }
 }

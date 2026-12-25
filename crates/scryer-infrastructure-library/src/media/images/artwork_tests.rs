@@ -5,6 +5,7 @@
 use std::borrow::Cow;
 
 use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
+use scryer_application::host_tier::HostTier;
 use scryer_application::{AppError, TitleImageKind, TitleImageVariantSpec};
 
 use super::pixels::{build_width_variants, load, load_width_variants_within, load_within};
@@ -21,6 +22,9 @@ use scryer_image_processing::codec::avif::pool_threads;
 use scryer_image_processing::jpeg::ProgressiveRows;
 
 const LIMIT: u64 = scryer_image_processing::limits::MAX_SOURCE_PIXELS;
+
+/// How far a decoded JPEG sample may be from the `image` crate's.
+const JPEG_ROUNDING: u8 = 2;
 
 fn pattern(width: u32, height: u32, alpha: bool) -> RgbaImage {
     RgbaImage::from_fn(width, height, |x, y| {
@@ -224,7 +228,21 @@ fn decoded_pixels_match_the_image_crate() {
         let old = image_oracle(&bytes, orientation);
         let (_, new) = load_within(&bytes, LIMIT).unwrap();
         assert_eq!((new.width(), new.height()), old.dimensions(), "{name}");
-        assert_eq!(new.as_bytes(), old.as_raw().as_slice(), "{name}");
+        // A JPEG decodes to libjpeg-turbo's samples, which the `image`
+        // crate's decoder rounds differently by a step; every other format
+        // is exact.
+        let allowed = if name.starts_with("jpeg") {
+            JPEG_ROUNDING
+        } else {
+            0
+        };
+        let apart = new
+            .as_bytes()
+            .iter()
+            .zip(old.as_raw())
+            .map(|(new, old)| new.abs_diff(*old))
+            .max();
+        assert!(apart <= Some(allowed), "{name}: {apart:?} apart");
     }
 }
 
@@ -294,7 +312,7 @@ fn refusals_carry_their_codes_and_facts() {
     }
 }
 
-/// WebP decodes through zenwebp, losslessly here; a bare AVIF header with
+/// WebP decodes through webp-turbo, losslessly here; a bare AVIF header with
 /// no picture is refused as undecodable.
 #[test]
 fn webp_and_avif_sources_decode_through_the_codecs() {
@@ -1163,7 +1181,7 @@ async fn title_artwork_load_memory() {
             TitleImageKind::Fanart => width_specs(&[("w1280", 1280)]),
             TitleImageKind::Poster => width_specs(&[("w250", 250), ("w70", 70)]),
         };
-        let (speed, quality) = encode_policy::title_artwork_avif(kind);
+        let (speed, quality) = encode_policy::title_artwork_avif(kind, HostTier::Standard);
         let whole = || {
             let (_, picture) = load_within(bytes, LIMIT).unwrap();
             build_width_variants(Cow::Owned(picture), &specs, speed, quality).unwrap()
@@ -1264,7 +1282,7 @@ async fn title_artwork_tier_profiles() {
             TitleImageKind::Fanart => width_specs(&[("w1280", 1280)]),
             TitleImageKind::Poster => width_specs(&[("w250", 250), ("w70", 70)]),
         };
-        let (speed, quality) = encode_policy::title_artwork_avif(kind);
+        let (speed, quality) = encode_policy::title_artwork_avif(kind, HostTier::Standard);
         for (profile, workers, rows) in profiles {
             let pool = artwork_pool(workers);
             let batch = || {

@@ -15,9 +15,7 @@ use scryer_image_processing::artwork::{self, read_exif_orientation, resize_many,
 use scryer_image_processing::codec::avif::AvifRows;
 use scryer_image_processing::codec::avif_decode::{self, AlphaOutput, AvifStill, DecodeLimits};
 use scryer_image_processing::codec::webp;
-use scryer_image_processing::{
-    ImageError, Rgba8, Rgba8View, RowSink, alpha, jpeg, orient, png, proxy,
-};
+use scryer_image_processing::{ImageError, Rgba8, Rgba8View, alpha, jpeg, orient, png, proxy};
 
 use super::MAX_SOURCE_BYTES;
 use super::encode_policy::{PROXY_WEBP_CHROMA, PROXY_WEBP_QUALITY};
@@ -48,12 +46,12 @@ pub(crate) fn artwork_error(error: ImageError) -> AppError {
                 RefusalFact::new("pixels", pixels.to_string()),
             ],
         ),
-        ImageError::DecodeFailed(_) | ImageError::DecodeTooMuchMemory { .. } => {
-            AppError::validation_refused(
-                error_reasons::MEDIA_IMAGE_DECODE_FAILED,
-                error.to_string(),
-            )
-        }
+        ImageError::DecodeFailed(_)
+        | ImageError::DecodeTooMuchMemory { .. }
+        | ImageError::ResizeRefused(_) => AppError::validation_refused(
+            error_reasons::MEDIA_IMAGE_DECODE_FAILED,
+            error.to_string(),
+        ),
         ImageError::JpegSamplingUnsupported => AppError::validation_refused(
             error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED,
             error.to_string(),
@@ -67,6 +65,7 @@ pub(crate) fn artwork_error(error: ImageError) -> AppError {
         | ImageError::NoPixels
         | ImageError::RowLength { .. }
         | ImageError::RowCount { .. }
+        | ImageError::ResizeFailed(_)
         | ImageError::Avif(_) => AppError::Repository(error.to_string()),
     }
 }
@@ -111,9 +110,16 @@ pub(crate) fn load_within(bytes: &[u8], max_pixels: u64) -> AppResult<(ImageForm
         });
     };
     // An AVIF whose container turns it comes upright from the decoder, and
-    // its EXIF orientation, if any, describes that same turn.
+    // its EXIF orientation, if any, describes that same turn. A JPEG's rows
+    // are written upright as they are decoded, so it has no other copy.
     let (picture, upright) = match format {
-        ImageFormat::Jpeg => jpeg::decode_jpeg(bytes, max_pixels).map(|picture| (picture, false)),
+        ImageFormat::Jpeg => jpeg::decode_jpeg_upright(
+            bytes,
+            max_pixels,
+            PROGRESSIVE_ROWS,
+            read_exif_orientation(bytes).unwrap_or(1),
+        )
+        .map(|picture| (picture, true)),
         ImageFormat::Png => png::decode_png(bytes, max_pixels).map(|picture| (picture, false)),
         ImageFormat::Webp => decode_webp(bytes, max_pixels).map(|picture| (picture, false)),
         ImageFormat::Avif => decode_avif(bytes, max_pixels, AlphaOutput::Straight),
@@ -265,10 +271,7 @@ impl<'a> SourceRows<'a> {
             .iter()
             .map(|&(width, height)| AvifRows::new(width, height, speed, quality, encoder_threads))
             .collect();
-        let targets = encoders
-            .iter_mut()
-            .map(|encoder| (encoder.size(), encoder as &mut dyn RowSink))
-            .collect();
+        let targets = encoders.iter_mut().map(AvifRows::target).collect();
         match self {
             &Self::Jpeg {
                 bytes,
@@ -320,7 +323,7 @@ pub(crate) fn encode_fitted_avif(
     encode_avif_owned(picture, speed, quality)
 }
 
-/// A WebP through zenwebp, as straight-alpha RGBA.
+/// A WebP through webp-turbo, as straight-alpha RGBA.
 fn decode_webp(bytes: &[u8], max_pixels: u64) -> Result<Rgba8, ImageError> {
     let mut rgba = Vec::new();
     let (width, height) = webp::decode_webp_into(bytes, max_pixels, &mut rgba)?;

@@ -59,7 +59,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
 dependencies = [
  "cfg-if",
- "getrandom 0.3.4",
  "getrandom 0.4.4",
  "once_cell",
  "serde",
@@ -215,28 +214,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "84a22b5d51209f6de83d37a0b33d320acb8da88823e42a94c075140708f032a5"
 dependencies = [
  "rustversion",
-]
-
-[[package]]
-name = "archmage"
-version = "0.9.33"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2261f8722a6b01db495cddca47194ddcb293747025192ae189ab5412e724e358"
-dependencies = [
- "archmage-macros",
- "safe_unaligned_simd",
- "winarm-cpufeatures",
-]
-
-[[package]]
-name = "archmage-macros"
-version = "0.9.33"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4cbd5e93a65bd3c08bc1f8fdddc1eff1f42a39bf2b4395f11281eb939d097ba8"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]
@@ -517,6 +494,8 @@ dependencies = [
 [[package]]
 name = "avif-turbo"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bb4e48eee191b06b5ade8518048db7d51d21c2ff650b1e2d66a7b46884f8f59c"
 dependencies = [
  "arg_enum_proc_macro",
  "arrayvec",
@@ -1885,12 +1864,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "enough"
-version = "0.4.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "877362cb7b70d1c617f0cd3c67708bd58d894a86af5104018e2c10ebaee3c02f"
-
-[[package]]
 name = "enum_dispatch"
 version = "0.3.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2309,15 +2282,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "garb"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5ce29d5e0ef3d0073d8925ac410f010313e7a402436b0cbbf7e42eec95f751c1"
-dependencies = [
- "archmage",
-]
-
-[[package]]
 name = "generator"
 version = "0.8.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2720,15 +2684,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "how-far"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "090dfeab9752b8574ff7b6fcfc96af46f4e4fc5b2cd0a3462e6d419b076eb7d1"
-dependencies = [
- "enough",
-]
-
-[[package]]
 name = "html-escape"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3087,6 +3042,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "image-resize-turbo"
+version = "0.1.0"
+source = "git+https://github.com/scryer-media/image-resize-turbo.git?rev=256608dae2dac8ac3436b7adfede9513f95dda9e#256608dae2dac8ac3436b7adfede9513f95dda9e"
+
+[[package]]
 name = "image-webp"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3367,6 +3327,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "jpeg-turbo"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6fc97f1d52b4789e9fe7d0ba0ae12a77f26cedd0ed606b67776e5f5698b32408"
+
+[[package]]
 name = "js-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3516,30 +3482,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "linear-srgb"
-version = "0.6.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c78311da2a69cea1b2c7e23da07684ad024f0fdd13d96da300a19a3cf361cd13"
-dependencies = [
- "archmage",
- "magemath",
- "magetypes",
- "num-traits",
-]
-
-[[package]]
-name = "linear-srgb"
-version = "0.7.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f0875925502bc058e2420f09a1bf5ec90f27f73837e8ba8f485c999f3933729"
-dependencies = [
- "archmage",
- "magemath",
- "magetypes",
- "num-traits",
-]
-
-[[package]]
 name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3629,26 +3571,6 @@ name = "mach2"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
-
-[[package]]
-name = "magemath"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "62f25cb4021b6804927a86171a7263361f19bfce90440967c712c042ce444780"
-dependencies = [
- "archmage",
- "magetypes",
-]
-
-[[package]]
-name = "magetypes"
-version = "0.9.33"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c97530899f0a93eebffd5e8a9ce8e733e35236e7349ada63ad4126142014bf45"
-dependencies = [
- "archmage",
- "rustversion",
-]
 
 [[package]]
 name = "managed"
@@ -4125,7 +4047,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
 dependencies = [
  "autocfg",
- "libm",
 ]
 
 [[package]]
@@ -5562,12 +5483,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dccddaf2c6e900112434038ebc36130d4d8c03c1bc7ecab394f6912b6ef32940"
 
 [[package]]
-name = "safe_unaligned_simd"
-version = "0.2.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9c874fb993656d484725d58fbfddb39dfcf98ebcadc1a1d09568aa6b39bafba"
-
-[[package]]
 name = "same-file"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5840,12 +5755,12 @@ version = "0.24.1"
 dependencies = [
  "avif-turbo",
  "image",
+ "image-resize-turbo",
+ "jpeg-turbo",
  "kamadak-exif",
  "png",
  "rayon",
- "zenwebp",
- "zune-core",
- "zune-jpeg",
+ "webp-turbo",
 ]
 
 [[package]]
@@ -6707,12 +6622,6 @@ dependencies = [
  "core-foundation-sys",
  "libc",
 ]
-
-[[package]]
-name = "self_cell"
-version = "1.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ab42ca02749e120097e328d91d415325bdf43b1c72c4c8badf37375fe40a813"
 
 [[package]]
 name = "semver"
@@ -7731,7 +7640,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -9053,6 +8962,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "webp-turbo"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dae73c5a3c56fed0eaa4b95c8f7054baee47468fbeab56efac5ef0b504ca78b7"
+
+[[package]]
 name = "webpki-root-certs"
 version = "1.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9123,12 +9038,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "whereat"
-version = "0.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ab90f361db038ba3135da12c938c328fb43a012992101879e3d6ebccb4d7eba8"
-
-[[package]]
 name = "whoami"
 version = "2.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9170,12 +9079,6 @@ name = "winapi-x86_64-pc-windows-gnu"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
-
-[[package]]
-name = "winarm-cpufeatures"
-version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d107c80dd656e1a2c254dfb1d57ece73b7f515b8a8684c270c23cab68f4a440d"
 
 [[package]]
 name = "windows"
@@ -9661,112 +9564,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "zencodec"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dab4e272f3da44a1570399832108007da33b25651b5ede25f52aaeb0cd4b8848"
-dependencies = [
- "bytemuck",
- "enough",
- "how-far",
- "spin 0.12.3",
- "whereat",
- "zenpixels",
-]
-
-[[package]]
-name = "zenmeta"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f48f9eb3cc5b843c3fdb6186e3fb06b4f08f602c94a7d6d5d1fff0c971afe0f7"
-dependencies = [
- "zencodec",
- "zenpixels",
-]
-
-[[package]]
-name = "zenpixels"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5f655a3e7017a7ea205a3cf821c94273d81b5297b41c7ebfb7541e29aa800f6e"
-dependencies = [
- "bytemuck",
- "whereat",
-]
-
-[[package]]
-name = "zenpixels-convert"
-version = "0.6.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9826ecf998abea685c9a6a7d75eb25d23704bbc54ea6ca7745c7239569ece06f"
-dependencies = [
- "archmage",
- "bytemuck",
- "enough",
- "garb",
- "how-far",
- "libm",
- "linear-srgb 0.7.1",
- "magemath",
- "magetypes",
- "once_cell",
- "whereat",
- "zenpixels",
-]
-
-[[package]]
-name = "zenpsy-api"
-version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "daa785df9bd403ca91cb35d4eaf7ad1a9d8c07cf57f3760b6f922f6cedf6a3f1"
-dependencies = [
- "enough",
- "how-far",
- "whereat",
- "zenpixels",
-]
-
-[[package]]
-name = "zenwebp"
-version = "0.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95653596bee0cceaa66ccea0d8f10b07bda28a519aa6d1f7925f42e8f7c7cfee"
-dependencies = [
- "archmage",
- "bytemuck",
- "byteorder-lite",
- "enough",
- "garb",
- "hashbrown 0.17.2",
- "how-far",
- "libm",
- "linear-srgb 0.7.1",
- "magetypes",
- "self_cell",
- "thiserror 2.0.21",
- "whereat",
- "zencodec",
- "zenmeta",
- "zenpixels",
- "zenpixels-convert",
- "zenpsy-api",
- "zenyuv",
-]
-
-[[package]]
-name = "zenyuv"
-version = "0.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6eca8f745696b57918b5529772fa7d0c112a07c86269277928bae2fd1d7aabae"
-dependencies = [
- "archmage",
- "libm",
- "linear-srgb 0.6.15",
- "magetypes",
- "safe_unaligned_simd",
-]
-
-[[package]]
 name = "zerocopy"
 version = "0.7.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9925,13 +9722,15 @@ dependencies = [
 
 [[package]]
 name = "zune-core"
-version = "0.5.4+scryer.1"
-source = "git+https://github.com/scryer-media/scryer-image-forks?rev=717aca46696fc2b7ba195cc2c175277711a83df1#717aca46696fc2b7ba195cc2c175277711a83df1"
+version = "0.5.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c1a65ee146f41cb456b005bc898af3ab1495ded4ee61ac3637103f40ccacac18"
 
 [[package]]
 name = "zune-jpeg"
-version = "0.5.15+scryer.3"
-source = "git+https://github.com/scryer-media/scryer-image-forks?rev=717aca46696fc2b7ba195cc2c175277711a83df1#717aca46696fc2b7ba195cc2c175277711a83df1"
+version = "0.5.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296"
 dependencies = [
  "zune-core",
 ]

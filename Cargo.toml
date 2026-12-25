@@ -139,19 +139,13 @@ opt-level = 3
 [profile.dev.package.avif-turbo]
 opt-level = 3
 
-[profile.dev.package.zenwebp]
+[profile.dev.package.image-resize-turbo]
 opt-level = 3
 
-[profile.dev.package.zenyuv]
+[profile.dev.package.jpeg-turbo]
 opt-level = 3
 
-[profile.dev.package.garb]
-opt-level = 3
-
-[profile.dev.package.archmage]
-opt-level = 3
-
-[profile.dev.package.magetypes]
+[profile.dev.package.webp-turbo]
 opt-level = 3
 
 [profile.dev.package.image]
@@ -164,12 +158,6 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.fdeflate]
-opt-level = 3
-
-[profile.dev.package.zune-jpeg]
-opt-level = 3
-
-[profile.dev.package.zune-core]
 opt-level = 3
 
 [profile.dev.package.resvg]
@@ -344,28 +332,16 @@ opt-level = 3
 [profile.release-lean.package.avif-turbo]
 opt-level = 3
 
+[profile.release-lean.package.image-resize-turbo]
+opt-level = 3
+
+[profile.release-lean.package.jpeg-turbo]
+opt-level = 3
+
 [profile.release-lean.package.scryer-image-processing]
 opt-level = 3
 
-[profile.release-lean.package.zenwebp]
-opt-level = 3
-
-[profile.release-lean.package.zenyuv]
-opt-level = 3
-
-[profile.release-lean.package.garb]
-opt-level = 3
-
-[profile.release-lean.package.archmage]
-opt-level = 3
-
-[profile.release-lean.package.magetypes]
-opt-level = 3
-
-[profile.release-lean.package.zune-jpeg]
-opt-level = 3
-
-[profile.release-lean.package.zune-core]
+[profile.release-lean.package.webp-turbo]
 opt-level = 3
 
 [profile.release-lean.package.png]
@@ -450,28 +426,16 @@ opt-level = 3
 [profile.rc.package.avif-turbo]
 opt-level = 3
 
+[profile.rc.package.image-resize-turbo]
+opt-level = 3
+
+[profile.rc.package.jpeg-turbo]
+opt-level = 3
+
 [profile.rc.package.scryer-image-processing]
 opt-level = 3
 
-[profile.rc.package.zenwebp]
-opt-level = 3
-
-[profile.rc.package.zenyuv]
-opt-level = 3
-
-[profile.rc.package.garb]
-opt-level = 3
-
-[profile.rc.package.archmage]
-opt-level = 3
-
-[profile.rc.package.magetypes]
-opt-level = 3
-
-[profile.rc.package.zune-jpeg]
-opt-level = 3
-
-[profile.rc.package.zune-core]
+[profile.rc.package.webp-turbo]
 opt-level = 3
 
 [profile.rc.package.png]
@@ -543,10 +507,3 @@ opt-level = 3
 
 [profile.dev.package.wasmtime-internal-cranelift]
 opt-level = 3
-
-# Scryer's fork of the JPEG decoder, pinned to one revision of the forks
-# repository: it can refuse a truncated image instead of filling in what is
-# missing, and decode row by row.
-[patch.crates-io]
-zune-core = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
-zune-jpeg = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }

@@ -4,10 +4,10 @@
 
 use avif_turbo::{DecodeError, Transform};
 
-use crate::{
-    ImageError, ImageResult, Kernel, Lanes, OpaqueResize, Rgba8, RowSink, TranslucentResize,
-    decode_failed, orient,
-};
+use image_resize_turbo::{OpaqueResize, PixelLayout, ResizeOptions, RowSink, TranslucentResize};
+
+use crate::limits::resize_memory;
+use crate::{ImageError, ImageResult, Rgba8, decode_failed, orient, pictures};
 
 /// How alpha lands in the output: straight, as `image` and the encoders
 /// expect, or multiplied into the colour, as tiny-skia's canvas holds it.
@@ -17,37 +17,44 @@ pub use avif_turbo::AlphaOutput;
 pub use avif_turbo::DecodeLimits;
 
 /// An AVIF still whose container is read and checked, not yet decoded.
-pub struct AvifStill<'a>(avif_turbo::Still<'a>);
+pub struct AvifStill<'a> {
+    still: avif_turbo::Still<'a>,
+    /// The most pixels it was allowed, which its resizes go by.
+    max_pixels: u64,
+}
 
 impl AvifStill<'_> {
     pub fn width(&self) -> u32 {
-        self.0.width()
+        self.still.width()
     }
 
     pub fn height(&self) -> u32 {
-        self.0.height()
+        self.still.height()
     }
 
     /// Bytes [`Self::write_rgba`] fills.
     pub fn rgba_len(&self) -> usize {
-        self.0.rgba_len()
+        self.still.rgba_len()
     }
 
     /// True when the image carries an alpha plane.
     pub fn has_alpha(&self) -> bool {
-        self.0.has_alpha()
+        self.still.has_alpha()
     }
 
     /// True when the container rotates or mirrors the picture. The size and
     /// the pixels already have that applied, so an EXIF orientation in the
     /// same file, which says the same thing again, must not be.
     pub fn is_turned(&self) -> bool {
-        self.0.transforms().iter().any(|transform| match transform {
-            Transform::Rotate(_) | Transform::FlipVertical | Transform::FlipHorizontal => true,
-            Transform::Crop { .. } => false,
-            // The list can grow; a kind this code does not know is not a turn.
-            _ => false,
-        })
+        self.still
+            .transforms()
+            .iter()
+            .any(|transform| match transform {
+                Transform::Rotate(_) | Transform::FlipVertical | Transform::FlipHorizontal => true,
+                Transform::Crop { .. } => false,
+                // The list can grow; a kind this code does not know is not a turn.
+                _ => false,
+            })
     }
 
     /// Decode the picture into `out` as RGBA8, `rgba_len` bytes, rows
@@ -57,7 +64,7 @@ impl AvifStill<'_> {
     /// does all the work: it is already one of the artwork pool's parallel
     /// workers.
     pub fn write_rgba(&self, out: &mut [u8], alpha: AlphaOutput) -> ImageResult<()> {
-        self.0.write_rgba8(out, alpha).map_err(ImageError::from)
+        self.still.write_rgba8(out, alpha).map_err(ImageError::from)
     }
 
     /// Decode the picture and hand each row to `push`, top first, as packed
@@ -73,14 +80,14 @@ impl AvifStill<'_> {
     fn for_each_row(&self, mut push: impl FnMut(&[u8]) -> ImageResult<()>) -> ImageResult<()> {
         let stride = self.width() as usize * 4;
         let last_row_first =
-            self.0.transforms().iter().any(|transform| {
+            self.still.transforms().iter().any(|transform| {
                 matches!(transform, Transform::Rotate(_) | Transform::FlipVertical)
             });
         if last_row_first {
             let picture = self.to_rgba(AlphaOutput::Straight)?;
             return picture.as_bytes().chunks_exact(stride).try_for_each(push);
         }
-        self.0.decode_pixel_rows(AlphaOutput::Straight, |rows| {
+        self.still.decode_pixel_rows(AlphaOutput::Straight, |rows| {
             rows.pixels().chunks_exact(stride).try_for_each(&mut push)
         })
     }
@@ -113,19 +120,20 @@ pub fn resize_avif_rows(
     orientation: u16,
     sizes: &[(u32, u32)],
 ) -> ImageResult<Vec<Rgba8>> {
-    let kernel = Kernel::dispatched();
+    let max_memory = resize_memory(still.max_pixels);
     if !still.has_alpha() {
-        return feed_opaque_rows(still, orientation, |upright| {
-            OpaqueResize::new(kernel, Lanes::Rgb, upright, sizes)
-        })?
-        .finish();
+        let options = ResizeOptions::new().with_max_memory(max_memory);
+        let resize = feed_opaque_rows(still, orientation, |layout, upright| {
+            Ok(OpaqueResize::new(layout, upright, sizes, &options)?)
+        })?;
+        return pictures(resize.finish());
     }
     orient::feed_upright_rows(
         (still.width(), still.height()),
         4,
         orientation,
         |push| still.for_each_row(push),
-        |upright| AlphaResize::new(kernel, upright, sizes),
+        |upright| AlphaResize::new(upright, sizes, max_memory),
         AlphaResize::push,
     )?
     .finish()
@@ -145,20 +153,37 @@ pub fn resize_avif_rows_into(
             "an AVIF with alpha has no opaque rows".to_string(),
         ));
     }
-    feed_opaque_rows(still, orientation, |upright| {
-        OpaqueResize::into_sinks(Kernel::dispatched(), upright, targets)
+    let options = ResizeOptions::new().with_max_memory(resize_memory(still.max_pixels));
+    feed_opaque_rows(still, orientation, |layout, upright| {
+        Ok(OpaqueResize::with_sinks_for(
+            layout, upright, targets, &options,
+        )?)
     })?
-    .finish()
-    .map(drop)
+    .finish()?;
+    Ok(())
 }
 
-/// The resize that `resize` makes for the upright size, fed every upright row
-/// of a `still` without alpha as RGB.
+/// The resize that `resize` makes for a row layout and the upright size, fed
+/// every upright row of a `still` without alpha.
+///
+/// Orientations 1 and 2 hold no row, so the decoder's RGBA rows go to the
+/// resize as they are, with no copy. The others hold the stored picture
+/// until its last row, and hold it as RGB, a quarter smaller.
 fn feed_opaque_rows<'s>(
     still: &AvifStill<'_>,
     orientation: u16,
-    resize: impl FnOnce((u32, u32)) -> ImageResult<OpaqueResize<'s>>,
+    resize: impl FnOnce(PixelLayout, (u32, u32)) -> ImageResult<OpaqueResize<'s>>,
 ) -> ImageResult<OpaqueResize<'s>> {
+    if !(3..=8).contains(&orientation) {
+        return orient::feed_upright_rows(
+            (still.width(), still.height()),
+            4,
+            orientation,
+            |push| still.for_each_row(push),
+            |upright| resize(PixelLayout::Rgba, upright),
+            |resize, row| Ok(resize.push(row)?),
+        );
+    }
     orient::feed_upright_rows(
         (still.width(), still.height()),
         3,
@@ -173,8 +198,8 @@ fn feed_opaque_rows<'s>(
                 push(&rgb)
             })
         },
-        resize,
-        OpaqueResize::push,
+        |upright| resize(PixelLayout::Rgb, upright),
+        |resize, row| Ok(resize.push(row)?),
     )
 }
 
@@ -188,10 +213,13 @@ struct AlphaResize {
 }
 
 impl AlphaResize {
-    fn new(kernel: Kernel, source: (u32, u32), sizes: &[(u32, u32)]) -> ImageResult<Self> {
+    /// Both resizes together hold no more than `max_memory`.
+    fn new(source: (u32, u32), sizes: &[(u32, u32)], max_memory: usize) -> ImageResult<Self> {
+        let options = ResizeOptions::new().with_max_memory(max_memory / 2);
+        let opaque = OpaqueResize::new(PixelLayout::Rgba, source, sizes, &options)?;
         Ok(Self {
-            opaque: Some(OpaqueResize::new(kernel, Lanes::Rgba, source, sizes)?),
-            translucent: TranslucentResize::new(kernel, source, sizes)?,
+            opaque: Some(opaque),
+            translucent: TranslucentResize::new(source, sizes, &options)?,
         })
     }
 
@@ -202,13 +230,13 @@ impl AlphaResize {
         if let Some(opaque) = &mut self.opaque {
             opaque.push(row)?;
         }
-        self.translucent.push(row)
+        Ok(self.translucent.push(row)?)
     }
 
     fn finish(self) -> ImageResult<Vec<Rgba8>> {
         match self.opaque {
-            Some(opaque) => opaque.finish(),
-            None => self.translucent.finish(),
+            Some(opaque) => pictures(opaque.finish()),
+            None => pictures(self.translucent.finish()),
         }
     }
 }
@@ -217,9 +245,10 @@ impl AlphaResize {
 /// they declare more than `limits` allow. Nothing is decoded until
 /// [`AvifStill::write_rgba`].
 pub fn read_avif(bytes: &[u8], limits: impl Into<DecodeLimits>) -> ImageResult<AvifStill<'_>> {
-    avif_turbo::read(bytes, limits)
-        .map(AvifStill)
-        .map_err(ImageError::from)
+    let limits = limits.into();
+    let max_pixels = limits.max_pixels();
+    let still = avif_turbo::read(bytes, limits)?;
+    Ok(AvifStill { still, max_pixels })
 }
 
 /// A decoder's refusal as this crate reports it: a picture over the limit,

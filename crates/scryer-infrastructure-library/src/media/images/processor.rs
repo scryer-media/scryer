@@ -371,7 +371,7 @@ impl HttpTitleImageProcessor {
         source_last_modified: Option<String>,
         variant_specs: Vec<TitleImageVariantSpec>,
     ) -> AppResult<TitleImageSourceResult> {
-        let (speed, quality) = encode_policy::title_artwork_avif(kind);
+        let (speed, quality) = encode_policy::title_artwork_avif(kind, host_tier());
         let (source_format, (source_width, source_height), variants) =
             pixels::load_width_variants(bytes, PROGRESSIVE_ROWS, &variant_specs, speed, quality)?;
 

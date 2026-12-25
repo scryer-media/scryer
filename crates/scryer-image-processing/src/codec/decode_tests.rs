@@ -379,10 +379,11 @@ fn with_alpha_plane(source: &RgbaImage) -> Vec<u8> {
 #[test]
 fn an_avif_resized_by_its_rows_is_the_whole_picture_resized() {
     use super::avif_decode::{resize_avif_rows, resize_avif_rows_into};
-    use crate::{ImageResult, RowSink, artwork::resize_many, orient};
+    use crate::{artwork::resize_many, orient};
+    use image_resize_turbo::{RowSink, SinkError};
     struct Collected(Vec<u8>);
     impl RowSink for Collected {
-        fn push_row(&mut self, rgb: &[u8]) -> ImageResult<()> {
+        fn push_row(&mut self, rgb: &[u8]) -> Result<(), SinkError> {
             self.0.extend_from_slice(rgb);
             Ok(())
         }

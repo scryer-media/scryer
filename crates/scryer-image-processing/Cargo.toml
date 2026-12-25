@@ -5,19 +5,18 @@ edition.workspace = true
 publish = false
 
 [features]
-default = ["codecs"]
+default = ["codecs", "jpeg-reduced"]
 # JPEG, PNG, AVIF and WebP decoding, PNG, AVIF and WebP encoding, and EXIF
-# orientation. The resize engines need none of it: without this feature the
-# crate has no third-party dependency.
-codecs = ["dep:avif-turbo", "dep:kamadak-exif", "dep:png", "dep:rayon", "dep:zenwebp", "dep:zune-core", "dep:zune-jpeg"]
-# Builds the `resize_harness` binary, which checks and times the resize on
-# the host it runs on. It is a binary rather than an example, so it never
-# pulls in the test-only dependencies.
-harness = []
-
-[[bin]]
-name = "resize_harness"
-required-features = ["harness"]
+# orientation. A resize needs none of it: without this feature the crate has
+# no third-party dependency but image-resize-turbo, which has none itself.
+codecs = ["dep:avif-turbo", "dep:jpeg-turbo", "dep:kamadak-exif", "dep:png", "dep:rayon", "dep:webp-turbo"]
+# Resizes a JPEG from a decode at a half or a quarter of its size when that
+# is at least three times as large as what it is resized to. Without it every
+# JPEG is decoded at its full size.
+jpeg-reduced = ["codecs"]
+# A trial, off by default: encoding a JPEG's own planes to AVIF without going
+# through RGB. The tests build it.
+jpeg-planes = ["codecs"]
 
 [dependencies]
 # AVIF encoding and decoding: rav1e and rav1d forked into one crate for
@@ -27,21 +26,25 @@ required-features = ["harness"]
 # Both halves pick their assembly at run time: the x86-64 build needs NASM,
 # and ARM64 assembles the GNU-syntax sources with the C compiler, which has
 # to be clang (clang-cl on Windows).
-# LOCAL DEVELOPMENT ONLY: a checkout beside this repository, reached from one
-# of its worktrees, to be replaced with a published revision before this is
-# merged.
-avif-turbo = { path = "../../../../../dav1fe", optional = true }
+avif-turbo = { version = "0.1.0", optional = true }
+# Every resize: Lanczos3 in fixed point, by rows or whole. Its SIMD is picked
+# at run time.
+# Pinned to a revision until its first release is on crates.io; a release of
+# Scryer takes the published crate.
+image-resize-turbo = { git = "https://github.com/scryer-media/image-resize-turbo.git", rev = "256608dae2dac8ac3436b7adfede9513f95dda9e" }
+# JPEG decoding, whole or by rows: zune-jpeg forked into one crate for
+# stills. Its SIMD is picked at run time.
+jpeg-turbo = { version = "0.1.0", optional = true }
 kamadak-exif = { version = "0.6", optional = true }
 png = { version = "0.18", optional = true }
 # Only to ask the calling pool how many threads it has, for the AVIF encoder.
 rayon = { version = "=1.12.0", optional = true }
-# WebP encode and decode in Rust, with no C code. Its SIMD (SSE4.1 and AVX2
-# on x86-64, NEON on ARM64) needs no feature and is picked at run time.
-zenwebp = { version = "0.5.2", default-features = false, features = ["std"], optional = true }
-zune-core = { version = "=0.5.4", optional = true }
-zune-jpeg = { version = "0.5.15", optional = true }
+# WebP encode and decode in Rust, with no C code, no dependencies and no
+# features. Its SIMD (SSE2 to AVX-512 on x86-64, NEON on ARM64) is picked at
+# run time.
+webp-turbo = { version = "0.1.0", optional = true }
 
-# The tests compare against `image`'s codecs and resizers.
+# The tests compare against `image`'s codecs.
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 rayon = "=1.12.0"

@@ -16,7 +16,9 @@ use std::borrow::Cow;
 
 use avif_turbo::{EncodeError, EncodeOptions, RowEncoder};
 
-use crate::{ImageResult, RowSink};
+use image_resize_turbo::{RowSink, SinkError};
+
+use crate::ImageError;
 
 /// The longest frame side the encoder accepts.
 pub const MAX_DIMENSION: u32 = avif_turbo::MAX_DIMENSION;
@@ -151,7 +153,12 @@ pub fn pool_threads() -> u16 {
     u16::try_from(rayon::current_num_threads()).unwrap_or(u16::MAX)
 }
 
-fn options(speed: u8, quality: u8, exif: Option<&[u8]>, threads: u16) -> EncodeOptions<'_> {
+pub(crate) fn options(
+    speed: u8,
+    quality: u8,
+    exif: Option<&[u8]>,
+    threads: u16,
+) -> EncodeOptions<'_> {
     let options = EncodeOptions::new(speed, quality).with_threads(threads);
     match exif {
         Some(exif) => options.with_exif(exif),
@@ -191,6 +198,11 @@ impl AvifRows {
         (self.width, self.height)
     }
 
+    /// This encoder as what a resize hands its rows to, at the size it takes.
+    pub fn target(&mut self) -> ((u32, u32), &mut dyn RowSink) {
+        (self.size(), self)
+    }
+
     fn make(&self) -> Result<RowEncoder<'static>, AvifEncodeError> {
         let options = options(self.speed, self.quality, None, (self.threads)());
         Ok(RowEncoder::rgb8(self.width, self.height, &options)?)
@@ -208,12 +220,14 @@ impl AvifRows {
 }
 
 impl RowSink for AvifRows {
-    fn push_row(&mut self, rgb: &[u8]) -> ImageResult<()> {
+    /// Refuses a row with an [`ImageError`].
+    fn push_row(&mut self, rgb: &[u8]) -> Result<(), SinkError> {
         if self.encoder.is_none() {
-            self.encoder = Some(self.make()?);
+            self.encoder = Some(self.make().map_err(ImageError::from)?);
         }
         if let Some(encoder) = &mut self.encoder {
-            encoder.push_rows(rgb).map_err(AvifEncodeError::from)?;
+            let pushed = encoder.push_rows(rgb).map_err(AvifEncodeError::from);
+            pushed.map_err(ImageError::from)?;
         }
         Ok(())
     }

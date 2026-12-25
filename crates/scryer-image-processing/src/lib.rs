@@ -1,11 +1,11 @@
 //! Artwork pixels without the `image` crate: an owned RGBA8 buffer and a
 //! borrowed view of one, JPEG and PNG decoding into it, PNG encoding from
-//! it, EXIF orientation and resizing. Every resize is one algorithm:
-//! Lanczos3 in sRGB gamma, in fixed point, premultiplied when the picture
-//! has alpha ([`artwork::resize`], [`artwork::resize_many`]). Each decoder
-//! refuses oversized artwork on its own header, before any pixel buffer
-//! exists. Nothing here knows about the application: refusals are
-//! [`ImageError`]s, which the caller maps to its own reason codes.
+//! it, EXIF orientation and resizing. Every resize is image-resize-turbo's:
+//! Lanczos3 in sRGB gamma, premultiplied when the picture has alpha
+//! ([`artwork::resize`], [`artwork::resize_many`]). Each decoder refuses
+//! oversized artwork on its own header, before any pixel buffer exists.
+//! Nothing here knows about the application: refusals are [`ImageError`]s,
+//! which the caller maps to its own reason codes.
 
 // disk-guard: test, example and build-script code may call the filesystem directly.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
@@ -17,16 +17,13 @@ pub mod codec;
 pub mod error;
 #[cfg(feature = "codecs")]
 pub mod jpeg;
+#[cfg(all(feature = "codecs", any(test, feature = "jpeg-planes")))]
+pub mod jpeg_planes;
+#[cfg(feature = "codecs")]
+mod jpeg_reduced;
 #[cfg(feature = "codecs")]
 mod jpeg_sampling;
-mod lanczos_fixed;
-#[cfg(test)]
-mod lanczos_fixed_tests;
 pub mod limits;
-// The f64 reference and the tests against it read pictures through the
-// `image` dev-dependency, which the codec-free kernel build leaves out.
-#[cfg(all(test, feature = "codecs"))]
-mod lanczos_tests;
 #[cfg(all(test, feature = "codecs"))]
 mod measurements;
 pub mod orient;
@@ -34,24 +31,11 @@ pub mod orient;
 pub mod png;
 #[cfg(feature = "codecs")]
 pub mod proxy;
-#[cfg(all(test, feature = "codecs"))]
-mod resample_reference;
 
 #[cfg(feature = "codecs")]
 use error::decode_failed;
 pub use error::{ImageError, ImageResult};
-pub use lanczos_fixed::RowSink;
-// The kernel-choosing resize is public only to the `resize_harness` binary,
-// which checks and times each kernel; every other dependent resizes through
-// `artwork::resize` and `artwork::resize_many`.
-#[cfg(feature = "harness")]
-pub use lanczos_fixed::{
-    Kernel, Lanes, OpaqueResize, TranslucentResize, resize_opaque, resize_translucent,
-};
-#[cfg(not(feature = "harness"))]
-use lanczos_fixed::{Kernel, resize_opaque, resize_translucent};
-#[cfg(all(feature = "codecs", not(feature = "harness")))]
-use lanczos_fixed::{Lanes, OpaqueResize, TranslucentResize};
+use image_resize_turbo::{ResizeError, RgbaImage};
 
 /// An owned RGBA8 picture, rows packed with no padding.
 #[derive(Clone)]
@@ -72,9 +56,35 @@ impl PartialEq for Rgba8 {
 
 impl Eq for Rgba8 {}
 
-/// Whether every alpha byte in packed RGBA8 `rows` is 255.
-fn all_opaque<'a>(mut rows: impl Iterator<Item = &'a [u8]>) -> bool {
-    rows.all(|row| row.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255))
+/// Whether every alpha byte is 255 in the `height` rows of `width` RGBA8
+/// pixels that start `stride` bytes apart in `data`.
+fn all_opaque(data: &[u8], width: u32, height: u32, stride: usize) -> bool {
+    use image_resize_turbo::{ImageView, PixelLayout};
+    match ImageView::with_stride(PixelLayout::Rgba, data, width, height, stride) {
+        Ok(view) => view.is_opaque(),
+        // A rectangle whose bytes end with its last pixel is not a picture
+        // to the resizer: read its alphas one by one.
+        Err(_) => (0..height as usize).all(|y| {
+            let row = &data[y * stride..][..width as usize * 4];
+            row.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255)
+        }),
+    }
+}
+
+impl From<RgbaImage> for Rgba8 {
+    fn from(image: RgbaImage) -> Self {
+        Self {
+            width: image.width(),
+            height: image.height(),
+            opaque: image.is_opaque(),
+            data: image.into_vec(),
+        }
+    }
+}
+
+/// What a resize finished with, as this crate's pictures.
+fn pictures(finished: Result<Vec<RgbaImage>, ResizeError>) -> ImageResult<Vec<Rgba8>> {
+    Ok(finished?.into_iter().map(Rgba8::from).collect())
 }
 
 impl std::fmt::Debug for Rgba8 {
@@ -116,7 +126,7 @@ impl Rgba8 {
 
     /// Whether every alpha is 255: known from the decoder, or scanned.
     pub fn is_opaque(&self) -> bool {
-        self.opaque || all_opaque(std::iter::once(self.data.as_slice()))
+        self.opaque || all_opaque(&self.data, self.width, self.height, self.width as usize * 4)
     }
 
     pub fn width(&self) -> u32 {
@@ -195,7 +205,7 @@ impl<'a> Rgba8View<'a> {
 
     /// Whether every alpha is 255: known from the decoder, or scanned.
     pub fn is_opaque(&self) -> bool {
-        self.opaque || all_opaque(self.rows())
+        self.opaque || all_opaque(self.data, self.width, self.height, self.stride)
     }
 
     /// The packed bytes, when the rows have no gaps between them.
