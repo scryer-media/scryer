@@ -209,7 +209,15 @@ export function defaultAccessibleRoute(
   canManageSystemSettings: boolean,
   canManageCatalogSettings: boolean,
   canManageLibrarySettings: boolean,
+  requestOnly = false,
 ): AccessibleRoute {
+  // A user who can only request media has one home: Discovery.
+  if (requestOnly) {
+    return {
+      view: "discovery",
+    };
+  }
+
   const canManageConfig = canManageSystemSettings || canManageCatalogSettings;
 
   // The dashboard is the operator home, so it outranks the catalog for anyone

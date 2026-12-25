@@ -1667,6 +1667,8 @@ const zh_TW: LocaleDictionary = {
   "nav.group.overview": "概覽",
   "nav.group.catalogs": "目錄",
   "nav.group.discover": "探索",
+  "discovery.requesterEmpty":
+    "這裡還沒有可瀏覽的內容。搜尋想看的內容並送出請求。",
   "nav.group.requests": "請求",
   "nav.group.automation": "自動化",
   "nav.group.integrations": "整合",
@@ -3366,6 +3368,9 @@ const zh_TW: LocaleDictionary = {
   "monitorSelection.summaryMovies": "電影：{{movies}}",
   "search.adding": "新增中…",
   "search.request": "請求",
+  "search.requesterPrompt": "搜尋想看的內容…",
+  "search.requesterHint": "輸入片名中的至少 2 個字元，然後請求你想看的內容。",
+  "search.requesterNoMatches": "找不到？請檢查拼字或嘗試其他片名。",
   "search.requesting": "請求中…",
   "search.facetMovie": "電影",
   "search.facetSeries": "影集",
@@ -6666,6 +6671,8 @@ const zh_TW: LocaleDictionary = {
   "nav.requests": "請求",
   "requests.empty": "此篩選條件下沒有待處理的請求。",
   "requests.emptyMine": "此篩選條件下沒有您的請求。",
+  "requests.requesterPreflightDeny": "此請求將被婉拒。",
+  "requests.requesterEmpty": "你還沒有請求任何內容。找到想看的內容並送出請求。",
   "requests.mode.admin": "佇列",
   "requests.mode.mine": "我的請求",
   "requests.approve": "核准",
@@ -13640,15 +13647,21 @@ const zh_TW: LocaleDictionary = {
   "tours.onboarding.welcome.title": "歡迎使用 Scryer",
   "tours.onboarding.welcome.body":
     "Scryer 會搜尋、下載並整理你的電影、影集和動畫。以下帶你快速認識一下，隨時都能略過。",
+  "tours.onboarding.welcome.requesterBody":
+    "找到想看的內容並送出請求。以下帶你快速了解一下，你可以隨時略過。",
   "tours.onboarding.search.title": "搜尋一切",
   "tours.onboarding.search.body":
     "在任何地方尋找影片、設定或操作。按 ⌘K 或 Ctrl+K 即可用鍵盤開啟搜尋。",
+  "tours.onboarding.search.requesterBody":
+    "隨時隨地尋找影片並送出請求。按 ⌘K 或 Ctrl+K 即可用鍵盤開啟搜尋。",
   "tours.onboarding.libraries.title": "你的媒體庫",
   "tours.onboarding.libraries.body":
     "電影、影集和動畫各有一個媒體庫：已有的、缺少的和正在取得的都在這裡。",
   "tours.onboarding.discover.title": "探索與請求",
   "tours.onboarding.discover.body":
     "瀏覽依你媒體庫推薦的內容，請求影片，並在「請求」中追蹤每個請求。",
+  "tours.onboarding.discover.requesterBody":
+    "瀏覽推薦、請求影片，並在「我的請求」中追蹤每個請求。",
   "tours.onboarding.lists.title": "清單",
   "tours.onboarding.lists.body":
     "追蹤 Trakt 或你的 Plex 待看清單等來源的清單。Scryer 會保持同步，並替你加入或請求其中的影片。",

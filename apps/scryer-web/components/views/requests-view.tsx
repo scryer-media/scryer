@@ -1,5 +1,6 @@
 import { Hint } from "@/components/common/hint";
 import * as React from "react";
+import { Link } from "react-router";
 import { PageHeader } from "@/components/common/page-header";
 import { PageTabStrip } from "@/components/common/page-tab-strip";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -92,7 +93,9 @@ import {
   RequestQueueStatus,
 } from "@/components/views/request-queue-card";
 import { formatAudioLanguageLabels } from "@/lib/constants/audio-languages";
+import { useRequester } from "@/lib/context/requester-context";
 import { useTranslate } from "@/lib/context/translate-context";
+import { OWN_TITLE_STATE_LABEL_KEY } from "@/lib/utils/own-request-state";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
   facetPassesToggles,
@@ -276,6 +279,8 @@ type RequestsViewProps = {
   requests: MediaRequestRecord[];
   qualityProfileOptions: QualityProfileOption[];
   loading: boolean;
+  /** Why the last load failed; null once one succeeds. */
+  loadError: string | null;
   actionRequestId: string | null;
   onRefresh: () => void;
   onLoadQualityProfileOptions: () => void;
@@ -473,6 +478,7 @@ function requestProfileOptionsForLibrary(
 function statusFilterOptions(
   mode: RequestsMode,
   t: ReturnType<typeof useTranslate>,
+  requestOnly: boolean,
 ): Array<{
   value: RequestStatusFilter;
   label: string;
@@ -489,7 +495,14 @@ function statusFilterOptions(
     { value: "all", label: t("label.all") },
     { value: "PENDING", label: t("requests.status.pending") },
     { value: "APPROVED", label: t("requests.status.approved") },
-    { value: "REJECTED", label: t("requests.status.dismissed") },
+    {
+      value: "REJECTED",
+      label: t(
+        requestOnly
+          ? OWN_TITLE_STATE_LABEL_KEY.REJECTED
+          : "requests.status.dismissed",
+      ),
+    },
     { value: "CANCELED", label: t("requests.status.canceled") },
   ];
 }
@@ -789,6 +802,54 @@ function RequestClaimsPanel({
   );
 }
 
+/** What stands in for a requester's list: loading, a failed read, or nothing. */
+function RequesterEmptyState({
+  loading,
+  loadError,
+  hasRequests,
+  onRetry,
+}: {
+  loading: boolean;
+  loadError: string | null;
+  /** The filters hide requests rather than there being none. */
+  hasRequests: boolean;
+  onRetry: () => void;
+}) {
+  const t = useTranslate();
+  if (loading) {
+    return (
+      <div
+        role="status"
+        aria-label={t("label.loading")}
+        className="flex justify-center py-10"
+      >
+        <LoadingMark className="h-6 w-6 text-[var(--scry-accent)]" />
+      </div>
+    );
+  }
+  return (
+    <div
+      id="requests-empty-mine"
+      role={loadError ? "alert" : undefined}
+      className="flex flex-col items-center gap-4 rounded-[14px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surf)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]"
+    >
+      <p>
+        {loadError ??
+          t(hasRequests ? "requests.emptyMine" : "requests.requesterEmpty")}
+      </p>
+      {loadError ? (
+        <Button type="button" variant="outline" onClick={onRetry}>
+          {t("label.retry")}
+        </Button>
+      ) : hasRequests ? null : (
+        <Button asChild variant="outline">
+          <Link to="/discovery">{t("nav.group.discover")}</Link>
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function RequestsView({
   mode,
   canShowAdminMode,
@@ -809,6 +870,7 @@ export function RequestsView({
   requests,
   qualityProfileOptions,
   loading,
+  loadError,
   actionRequestId,
   onRefresh,
   onLoadQualityProfileOptions,
@@ -826,15 +888,17 @@ export function RequestsView({
   claimActionId,
 }: RequestsViewProps) {
   const t = useTranslate();
+  const { requestOnly } = useRequester();
   const { isVisible: isFacetVisible } = useFacets();
   const dateTimeFormat = useUiDateTimeFormat();
   const showModeSwitch = canShowAdminMode && canShowRequesterMode;
+  const showLibraryChoice = !requestOnly || libraries.length > 1;
   const HeadingIcon = mode === "admin" ? Inbox : Clock;
   const headingTitle = t(
     mode === "admin" ? "requests.queueTitle" : "requests.myTitle",
   );
   const headingCopy = mode === "admin" ? null : t("requests.myCopy");
-  const filters = statusFilterOptions(mode, t);
+  const filters = statusFilterOptions(mode, t, requestOnly);
   const showReports = canReviewMediaIssues && queueType !== "title";
   // Bumped by Refresh so the report queue loads afresh with the requests.
   const [reportsReloadCount, setReportsReloadCount] = React.useState(0);
@@ -1361,6 +1425,14 @@ export function RequestsView({
     const libraryLabel =
       libraries.find((library) => library.id === request.libraryId)?.name ??
       request.libraryId;
+    // A requester is shown only what they had a choice in.
+    const showProfileChoice =
+      !requestOnly ||
+      requestProfileOptionsForLibrary(
+        libraries,
+        request.libraryId,
+        qualityProfileOptions,
+      ).length > 1;
     const requestedProfile =
       profileLabel(
         request.requestedQualityProfileId,
@@ -1430,16 +1502,23 @@ export function RequestsView({
               <RequestQueueStatus
                 id={mediaRequestStatusId(request.id)}
                 status={request.status}
+                labelKey={
+                  requestOnly && request.status === "REJECTED"
+                    ? OWN_TITLE_STATE_LABEL_KEY.REJECTED
+                    : undefined
+                }
               />
               <RequestLeaseBadge
                 request={request}
                 dateTimeFormat={dateTimeFormat}
               />
-              {decision ? (
+              {decision && !requestOnly ? (
                 <RequestDecisionChip request={request} decision={decision} />
               ) : null}
             </div>
-            {request.status === "PENDING" && policyTags.length > 0 ? (
+            {!requestOnly &&
+            request.status === "PENDING" &&
+            policyTags.length > 0 ? (
               <div
                 id={mediaRequestPolicyTagsId(request.id)}
                 className="mt-2 flex flex-wrap items-center gap-1"
@@ -1454,7 +1533,7 @@ export function RequestsView({
                 ))}
               </div>
             ) : null}
-            {denyReasons.length > 0 ? (
+            {!requestOnly && denyReasons.length > 0 ? (
               <p
                 id={mediaRequestDenyReasonId(request.id)}
                 className="mt-2 text-xs text-[var(--scry-danger-text)]"
@@ -1635,25 +1714,32 @@ export function RequestsView({
           </div>
         ) : null}
         <RequestQueueFacts>
-          <RequestQueueFact icon={User} label={t("requests.requesters")}>
-            <div className="flex items-center gap-1.5">
-              <RequesterAvatarStack request={request} />
-              <span>{requesters || t("label.unknown")}</span>
-            </div>
-          </RequestQueueFact>
-          <RequestQueueFact icon={BookOpen} label={t("nav.library")}>
-            {libraryLabel}
-          </RequestQueueFact>
-          <RequestQueueFact
-            icon={SlidersVertical}
-            label={t("requests.requestedQualityProfile")}
-          >
-            {requestedProfile}
-          </RequestQueueFact>
+          {requestOnly ? null : (
+            <RequestQueueFact icon={User} label={t("requests.requesters")}>
+              <div className="flex items-center gap-1.5">
+                <RequesterAvatarStack request={request} />
+                <span>{requesters || t("label.unknown")}</span>
+              </div>
+            </RequestQueueFact>
+          )}
+          {showLibraryChoice ? (
+            <RequestQueueFact icon={BookOpen} label={t("nav.library")}>
+              {libraryLabel}
+            </RequestQueueFact>
+          ) : null}
+          {showProfileChoice ? (
+            <RequestQueueFact
+              icon={SlidersVertical}
+              label={t("requests.requestedQualityProfile")}
+            >
+              {requestedProfile}
+            </RequestQueueFact>
+          ) : null}
           <RequestQueueFact icon={History} label={t("requests.updated")}>
             {formatUiDateTime(request.updatedAt, dateTimeFormat)}
           </RequestQueueFact>
-          {requestedMonitorType ? (
+          {requestedMonitorType &&
+          !(requestOnly && request.facet === "MOVIE") ? (
             <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 col-span-2 xl:col-span-4">
               <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
                 <CircleCheck className="h-3.5 w-3.5" />
@@ -1718,7 +1804,7 @@ export function RequestsView({
       >
         <PageHeader
           className="mb-2"
-          trail={[t("nav.group.discover")]}
+          trail={requestOnly ? [] : [t("nav.group.discover")]}
           icon={HeadingIcon}
           title={headingTitle}
           description={headingCopy ?? undefined}
@@ -1748,12 +1834,14 @@ export function RequestsView({
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
-          <LibraryMultiSelect
-            libraries={libraries}
-            selectedLibraryIds={selectedLibraryIds}
-            onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
-            triggerClassName="h-10 w-full rounded-[11px] sm:w-64"
-          />
+          {showLibraryChoice ? (
+            <LibraryMultiSelect
+              libraries={libraries}
+              selectedLibraryIds={selectedLibraryIds}
+              onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
+              triggerClassName="h-10 w-full rounded-[11px] sm:w-64"
+            />
+          ) : null}
           {canReviewMediaIssues ? (
             <Select
               value={queueType}
@@ -1915,6 +2003,13 @@ export function RequestsView({
                   {t("requests.noMatchingQueueItems")}
                 </div>
               }
+            />
+          ) : requestOnly && displayedRequests.length === 0 ? (
+            <RequesterEmptyState
+              loading={loading}
+              loadError={loadError}
+              hasRequests={requests.length > 0 || selectedLibraryIds.length > 0}
+              onRetry={onRefresh}
             />
           ) : displayedRequests.length === 0 && !loading ? (
             <div

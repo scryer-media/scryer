@@ -5243,6 +5243,8 @@ const ro: LocaleDictionary = {
   "nav.group.overview": "Prezentare generală",
   "nav.group.catalogs": "Cataloage",
   "nav.group.discover": "Descoperire",
+  "discovery.requesterEmpty":
+    "Nu e încă nimic de răsfoit aici. Caută ceva de urmărit și cere-l.",
   "nav.group.requests": "Cereri",
   "nav.group.automation": "Automatizare",
   "nav.group.integrations": "Integrări",
@@ -7222,6 +7224,11 @@ const ro: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Filme: {{movies}}",
   "search.adding": "Se adaugă…",
   "search.request": "Solicită",
+  "search.requesterPrompt": "Caută ceva de urmărit…",
+  "search.requesterHint":
+    "Scrie cel puțin 2 caractere dintr-un titlu, apoi cere ce vrei să urmărești.",
+  "search.requesterNoMatches":
+    "Nu îl găsești? Verifică ortografia sau încearcă alt titlu.",
   "search.requesting": "Se solicită…",
   "search.facetMovie": "Film",
   "search.facetSeries": "Serial",
@@ -10628,6 +10635,9 @@ const ro: LocaleDictionary = {
   "nav.requests": "Cereri",
   "requests.empty": "Nicio cerere în așteptare pentru acest filtru.",
   "requests.emptyMine": "Nicio cerere pentru acest filtru.",
+  "requests.requesterPreflightDeny": "Această cerere ar fi refuzată.",
+  "requests.requesterEmpty":
+    "Nu ai cerut nimic încă. Găsește ceva ce vrei să urmărești și cere-l.",
   "requests.mode.admin": "Coadă",
   "requests.mode.mine": "Ale mele",
   "requests.approve": "Aprobă",
@@ -15832,15 +15842,21 @@ const ro: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Bun venit în Scryer",
   "tours.onboarding.welcome.body":
     "Scryer găsește, descarcă și organizează filmele, serialele și anime-urile dvs. Iată un scurt tur; îl puteți omite oricând.",
+  "tours.onboarding.welcome.requesterBody":
+    "Găsește ceva de urmărit și cere-l. Iată un tur rapid; îl poți sări oricând.",
   "tours.onboarding.search.title": "Caută orice",
   "tours.onboarding.search.body":
     "Găsiți un titlu, o setare sau o acțiune de oriunde. Apăsați ⌘K sau Ctrl+K pentru a deschide căutarea de la tastatură.",
+  "tours.onboarding.search.requesterBody":
+    "Găsește un titlu de oriunde și cere-l. Apasă ⌘K sau Ctrl+K pentru a deschide căutarea de la tastatură.",
   "tours.onboarding.libraries.title": "Bibliotecile dvs.",
   "tours.onboarding.libraries.body":
     "Filmele, serialele și anime-urile au fiecare câte o bibliotecă: ce aveți, ce lipsește și ce este pe drum.",
   "tours.onboarding.discover.title": "Descoperă și cere",
   "tours.onboarding.discover.body":
     "Răsfoiți sugestii bazate pe bibliotecile dvs., cereți un titlu și urmăriți fiecare cerere în Cereri.",
+  "tours.onboarding.discover.requesterBody":
+    "Răsfoiește sugestiile, cere un titlu și urmărește fiecare cerere în Cererile mele.",
   "tours.onboarding.lists.title": "Liste",
   "tours.onboarding.lists.body":
     "Urmăriți liste de la furnizori precum Trakt sau lista de urmărit Plex. Scryer le ține sincronizate și le adaugă sau cere titlurile pentru dvs.",

@@ -4909,6 +4909,9 @@ const es: LocaleDictionary = {
   "nav.requests": "Solicitudes",
   "requests.empty": "No hay solicitudes pendientes para este filtro.",
   "requests.emptyMine": "No hay solicitudes para este filtro.",
+  "requests.requesterPreflightDeny": "Esta solicitud se rechazaría.",
+  "requests.requesterEmpty":
+    "Aún no has solicitado nada. Encuentra algo que quieras ver y solicítalo.",
   "requests.mode.admin": "Cola",
   "requests.mode.mine": "Mías",
   "requests.approve": "Aprobar",
@@ -4937,6 +4940,8 @@ const es: LocaleDictionary = {
   "nav.group.overview": "Resumen",
   "nav.group.catalogs": "Catálogos",
   "nav.group.discover": "Descubrir",
+  "discovery.requesterEmpty":
+    "Todavía no hay nada que explorar aquí. Busca algo para ver y solicítalo.",
   "nav.group.requests": "Solicitudes",
   "nav.group.automation": "Automatización",
   "nav.group.integrations": "Integraciones",
@@ -6923,6 +6928,11 @@ const es: LocaleDictionary = {
   "search.unavailable": "No disponible",
   "search.configureAdd": "Configurar opciones de añadir",
   "search.request": "Solicitar",
+  "search.requesterPrompt": "Busca algo para ver…",
+  "search.requesterHint":
+    "Escribe al menos 2 caracteres de un título y solicita lo que quieras ver.",
+  "search.requesterNoMatches":
+    "¿No lo encuentras? Revisa la ortografía o prueba con otro título.",
   "search.requesting": "Solicitando…",
   "search.addConfigLibrary": "Biblioteca",
   "search.addConfigQualityProfile": "Perfil de calidad",
@@ -15480,15 +15490,21 @@ const es: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Te damos la bienvenida a Scryer",
   "tours.onboarding.welcome.body":
     "Scryer busca, descarga y organiza tus películas, series y anime. Aquí tienes un recorrido rápido; puedes omitirlo cuando quieras.",
+  "tours.onboarding.welcome.requesterBody":
+    "Encuentra algo para ver y solicítalo. Aquí tienes un breve recorrido; puedes omitirlo en cualquier momento.",
   "tours.onboarding.search.title": "Busca cualquier cosa",
   "tours.onboarding.search.body":
     "Encuentra un título, un ajuste o una acción desde cualquier lugar. Pulsa ⌘K o Ctrl+K para abrir la búsqueda con el teclado.",
+  "tours.onboarding.search.requesterBody":
+    "Encuentra un título desde cualquier lugar y solicítalo. Pulsa ⌘K o Ctrl+K para abrir la búsqueda con el teclado.",
   "tours.onboarding.libraries.title": "Tus bibliotecas",
   "tours.onboarding.libraries.body":
     "Películas, series y anime tienen cada uno su biblioteca: lo que tienes, lo que falta y lo que está en camino.",
   "tours.onboarding.discover.title": "Descubre y solicita",
   "tours.onboarding.discover.body":
     "Explora sugerencias basadas en tus bibliotecas, solicita un título y sigue cada solicitud en Solicitudes.",
+  "tours.onboarding.discover.requesterBody":
+    "Explora sugerencias, solicita un título y sigue cada solicitud en Mis solicitudes.",
   "tours.onboarding.lists.title": "Listas",
   "tours.onboarding.lists.body":
     "Sigue listas de proveedores como Trakt o tu lista de seguimiento de Plex. Scryer las mantiene sincronizadas y añade o solicita sus títulos por ti.",

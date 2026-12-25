@@ -5173,6 +5173,8 @@ const sr: LocaleDictionary = {
   "nav.group.overview": "Преглед",
   "nav.group.catalogs": "Каталози",
   "nav.group.discover": "Откриј",
+  "discovery.requesterEmpty":
+    "Овде још нема ничега за прегледање. Потражите нешто за гледање и затражите то.",
   "nav.group.requests": "Захтеви",
   "nav.group.automation": "Аутоматизација",
   "nav.group.integrations": "Интеграције",
@@ -7086,6 +7088,11 @@ const sr: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Филмови: {{movies}}",
   "search.adding": "Додавање…",
   "search.request": "Затражи",
+  "search.requesterPrompt": "Потражите нешто за гледање…",
+  "search.requesterHint":
+    "Унесите најмање 2 знака наслова, па затражите оно што желите да гледате.",
+  "search.requesterNoMatches":
+    "Не можете да пронађете? Проверите правопис или пробајте други наслов.",
   "search.requesting": "Слање захтева…",
   "search.facetMovie": "Филм",
   "search.facetSeries": "Серија",
@@ -10407,6 +10414,9 @@ const sr: LocaleDictionary = {
   "nav.requests": "Захтеви",
   "requests.empty": "Нема захтева на чекању за овај филтер.",
   "requests.emptyMine": "Нема захтева за овај филтер.",
+  "requests.requesterPreflightDeny": "Овај захтев би био одбијен.",
+  "requests.requesterEmpty":
+    "Још ништа нисте затражили. Пронађите нешто што желите да гледате и затражите то.",
   "requests.mode.admin": "Ред",
   "requests.mode.mine": "Моји",
   "requests.approve": "Одобри",
@@ -15539,15 +15549,21 @@ const sr: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Добро дошли у Scryer",
   "tours.onboarding.welcome.body":
     "Scryer проналази, преузима и организује ваше филмове, серије и аниме. Ево кратког обиласка; можете га прескочити у било ком тренутку.",
+  "tours.onboarding.welcome.requesterBody":
+    "Пронађите нешто за гледање и затражите то. Ево кратког обиласка; можете га прескочити у било ком тренутку.",
   "tours.onboarding.search.title": "Претражите све",
   "tours.onboarding.search.body":
     "Пронађите наслов, подешавање или радњу са било ког места. Притисните ⌘K или Ctrl+K да отворите претрагу са тастатуре.",
+  "tours.onboarding.search.requesterBody":
+    "Пронађите наслов са било ког места и затражите га. Притисните ⌘K или Ctrl+K да отворите претрагу са тастатуре.",
   "tours.onboarding.libraries.title": "Ваше библиотеке",
   "tours.onboarding.libraries.body":
     "Филмови, серије и аниме имају сваки своју библиотеку: шта имате, шта недостаје и шта је на путу.",
   "tours.onboarding.discover.title": "Откријте и затражите",
   "tours.onboarding.discover.body":
     "Прегледајте предлоге засноване на вашим библиотекама, затражите наслов и пратите сваки захтев у Захтевима.",
+  "tours.onboarding.discover.requesterBody":
+    "Прегледајте предлоге, затражите наслов и пратите сваки захтев у одељку Моји захтеви.",
   "tours.onboarding.lists.title": "Листе",
   "tours.onboarding.lists.body":
     "Пратите листе добављача као што је Trakt или вашу Plex листу за гледање. Scryer их одржава синхронизованим и додаје или тражи њихове наслове за вас.",

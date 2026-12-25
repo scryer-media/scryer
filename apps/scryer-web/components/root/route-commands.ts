@@ -56,6 +56,7 @@ import {
   hasAnyAppPermission,
   hasAnyLibraryPermission,
   hasAnyPrivilegedLibraryAccess,
+  isRequestOnlyUser,
 } from "../../lib/utils/permissions.ts";
 import {
   canAccessDashboard,
@@ -137,6 +138,8 @@ export function buildRouteCommands({
   onNavigatePath,
   onNavigate,
 }: BuildRouteCommandsArgs): RouteCommand[] {
+  // Their navigation already lists every page they have.
+  if (isRequestOnlyUser(user)) return [];
   const canViewCatalog = hasAnyLibraryPermission(
     user,
     LIBRARY_PERMISSIONS.view,
