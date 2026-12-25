@@ -4511,6 +4511,7 @@ const tr: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papirüs",
   "palette.terminal": "Terminal",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "Arktik",
   "palette.highContrast": "Yüksek kontrast",
   "palette.dune": "Kum Tepesi",

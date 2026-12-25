@@ -4608,6 +4608,7 @@ const hu: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papirusz",
   "palette.terminal": "Terminál",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "Sarkvidék",
   "palette.highContrast": "Nagy kontraszt",
   "palette.dune": "Dűne",

@@ -4589,6 +4589,7 @@ const fi: LocaleDictionary = {
   "palette.graphite": "Grafiitti",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Pääte",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "Arktinen",
   "palette.highContrast": "Suuri kontrasti",
   "palette.dune": "Dyyni",

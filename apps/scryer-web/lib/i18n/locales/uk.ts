@@ -4581,6 +4581,7 @@ const uk: LocaleDictionary = {
   "palette.graphite": "Графіт",
   "palette.papyrus": "Папірус",
   "palette.terminal": "Термінал",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "Арктика",
   "palette.highContrast": "Висока контрастність",
   "palette.dune": "Дюна",

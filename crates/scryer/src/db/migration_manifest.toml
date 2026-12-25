@@ -4798,3 +4798,20 @@ kind = "sql"
 file = "postgres/migrations/0385_arr_compat_history_indexes.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 386
+description = "catppuccin frappe palette"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0386_catppuccin_frappe_palette.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0386_catppuccin_frappe_palette.sql"
+engine = "postgres"
+scope = "all"

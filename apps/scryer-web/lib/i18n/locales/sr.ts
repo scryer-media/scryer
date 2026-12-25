@@ -4585,6 +4585,7 @@ const sr: LocaleDictionary = {
   "palette.graphite": "Графит",
   "palette.papyrus": "Папирус",
   "palette.terminal": "Терминал",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "Арктик",
   "palette.highContrast": "Висок контраст",
   "palette.dune": "Дина",

@@ -3570,6 +3570,7 @@ const zh_CN: LocaleDictionary = {
   "palette.graphite": "石墨",
   "palette.papyrus": "莎草纸",
   "palette.terminal": "终端",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "极地",
   "palette.highContrast": "高对比度",
   "palette.dune": "沙丘",

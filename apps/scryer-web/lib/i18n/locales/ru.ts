@@ -11640,6 +11640,7 @@ const ru: LocaleDictionary = {
   "palette.graphite": "Графит",
   "palette.papyrus": "Папирус",
   "palette.terminal": "Терминал",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "Арктика",
   "palette.highContrast": "Высокий контраст",
   "palette.dune": "Дюна",

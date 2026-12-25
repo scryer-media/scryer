@@ -3987,6 +3987,7 @@ const ko: LocaleDictionary = {
   "palette.graphite": "그래파이트",
   "palette.papyrus": "파피루스",
   "palette.terminal": "터미널",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "북극",
   "palette.highContrast": "고대비",
   "palette.dune": "사구",

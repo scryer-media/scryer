@@ -149,6 +149,7 @@ export type UiPalette =
   | "GRAPHITE"
   | "PAPYRUS"
   | "TERMINAL"
+  | "CATPPUCCIN_FRAPPE"
   | "ARCTIC"
   | "HIGH_CONTRAST"
   | "DUNE"

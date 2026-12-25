@@ -4586,6 +4586,7 @@ const da: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "Arktisk",
   "palette.highContrast": "Høj kontrast",
   "palette.dune": "Klit",
