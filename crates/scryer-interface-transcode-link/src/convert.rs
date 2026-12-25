@@ -332,6 +332,15 @@ pub fn disc_read_spec(
     }
 }
 
+/// The language the menu a disc read brings is wanted in.
+pub fn menu_language(
+    start: &scryer_application::transcoding::jobs::OpticalReadStart,
+) -> Option<scryer_transcode_link::menu_pages::DiscLanguage> {
+    start
+        .menu_language
+        .and_then(scryer_transcode_link::menu_pages::DiscLanguage::new)
+}
+
 /// How a title of a title read ended, `None` when its file arrived.
 pub(crate) fn title_reason(
     result: &scryer_transcode_link::titles::TitleResult,
@@ -410,18 +419,38 @@ mod eject_tests {
     }
 }
 
-/// What a worker says of its disc reader, as Scryer keeps it; `None` for a
-/// phase this Scryer does not know, which is as if it had said none.
-pub(crate) fn reader_phase(
-    phase: scryer_transcode_link::messages::ReaderPhase,
-) -> Option<scryer_application::optical::OpticalReaderPhase> {
-    use scryer_application::optical::OpticalReaderPhase;
+/// What a worker's count of bytes read from a disc is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DiscProgress {
+    /// The reader of a disc read.
+    Reader(scryer_application::optical::OpticalReaderProgress),
+    /// The disc's menu, which no reader reads.
+    Menu(scryer_application::optical::early_menu::MenuFetchProgress),
+}
+
+/// What a worker says it has read of a disc, as Scryer keeps it. A phase this
+/// Scryer does not know is as if it had said none.
+pub(crate) fn disc_progress(
+    read_bytes: u64,
+    total_bytes: u64,
+    phase: Option<scryer_transcode_link::messages::ReaderPhase>,
+) -> DiscProgress {
+    use scryer_application::optical::early_menu::{MenuFetchPhase, MenuFetchProgress};
+    use scryer_application::optical::{OpticalReaderPhase, OpticalReaderProgress};
     use scryer_transcode_link::messages::ReaderPhase;
-    match phase {
-        ReaderPhase::Reading => Some(OpticalReaderPhase::Reading),
-        ReaderPhase::Finished => Some(OpticalReaderPhase::Finished),
-        ReaderPhase::Unknown => None,
-    }
+    let phase = match phase {
+        Some(ReaderPhase::Reading) => Some(OpticalReaderPhase::Reading),
+        Some(ReaderPhase::Finished) => Some(OpticalReaderPhase::Finished),
+        Some(ReaderPhase::MenuImage) => {
+            return DiscProgress::Menu(MenuFetchProgress::new(
+                MenuFetchPhase::ReadingProtectedMenu,
+                read_bytes,
+                total_bytes,
+            ));
+        }
+        Some(ReaderPhase::Unknown) | None => None,
+    };
+    DiscProgress::Reader(OpticalReaderProgress::new(read_bytes, total_bytes, phase))
 }
 
 #[cfg(test)]
@@ -460,7 +489,8 @@ mod tests {
     /// says none, or what this Scryer does not know, goes by its bytes.
     #[test]
     fn a_readers_phase_is_the_workers_word_or_else_its_bytes() {
-        use scryer_application::optical::{OpticalReaderPhase, OpticalReaderProgress};
+        use super::{DiscProgress, disc_progress};
+        use scryer_application::optical::OpticalReaderPhase;
         use scryer_transcode_link::messages::ReaderPhase;
         for (read, said, kept) in [
             (
@@ -480,9 +510,28 @@ mod tests {
                 OpticalReaderPhase::Finished,
             ),
         ] {
-            let progress =
-                OpticalReaderProgress::new(read, 100, said.and_then(super::reader_phase));
+            let DiscProgress::Reader(progress) = disc_progress(read, 100, said) else {
+                panic!("{read} {said:?}");
+            };
             assert_eq!(progress.phase, kept, "{read} {said:?}");
+        }
+    }
+
+    /// The bytes of a protected menu are never those of a read's reader.
+    #[test]
+    fn a_protected_menus_bytes_are_told_apart_from_a_readers() {
+        use super::{DiscProgress, disc_progress};
+        use scryer_application::optical::early_menu::{MenuFetchPhase, MenuFetchProgress};
+        use scryer_transcode_link::messages::ReaderPhase;
+        for (read, kept) in [(0, 0), (40, 40), (130, 100)] {
+            assert_eq!(
+                disc_progress(read, 100, Some(ReaderPhase::MenuImage)),
+                DiscProgress::Menu(MenuFetchProgress {
+                    phase: MenuFetchPhase::ReadingProtectedMenu,
+                    read_bytes: kept,
+                    total_bytes: 100,
+                })
+            );
         }
     }
 }

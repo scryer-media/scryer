@@ -222,6 +222,7 @@ impl ReadRecord {
         let tried = distinct(files.iter().flat_map(|file| file.tried.iter().copied()));
         let mut report = PassReport {
             menu_clips: None,
+            menu_pages: None,
             end: PassEnd::PassDone,
             reader: None,
             tried: tried
@@ -229,6 +230,7 @@ impl ReadRecord {
                 .map(|(reader, end)| ReaderAttempt::new(reader, end))
                 .collect(),
             read_cause: None,
+            navigation_fault: None,
             unreadable: Vec::new(),
             detail: String::new(),
             exit_code: None,
@@ -387,6 +389,7 @@ mod tests {
     fn said(end: PassEnd, unreadable: &[(u32, Option<u64>)]) -> PassReport {
         PassReport {
             menu_clips: None,
+            menu_pages: None,
             end,
             reader: Some(ReaderKind::MakeMkv),
             tried: vec![

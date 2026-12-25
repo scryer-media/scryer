@@ -15,7 +15,7 @@ use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
 use scryer_application::transcoding::workers::{LiveTranscodeWorker, WorkerLiveStatus};
 use scryer_transcode_command::{TrialEnd, TrialSpec};
 use scryer_transcode_link::accept::Closer;
-use scryer_transcode_link::checkin::Registration;
+use scryer_transcode_link::checkin::{Ffmpeg, Registration};
 use scryer_transcode_link::chunks::ReadId;
 use scryer_transcode_link::keys::MakeMkvKey;
 use scryer_transcode_link::messages::{Push, ReaderKind, TRIAL_CANCELLED};
@@ -100,15 +100,17 @@ struct Connection {
     /// first check-in.
     trials: Option<bool>,
     optical: Option<scryer_application::optical::inventory::OpticalWorker>,
+    /// The ffmpeg its last check-in named; `None` before its first one.
+    ffmpeg: Option<Arc<Ffmpeg>>,
     /// The key files last announced down its control stream.
     key_files: Option<Vec<scryer_transcode_link::keys::KeyFile>>,
     /// The announced key files it said it holds.
     held_keys: Vec<String>,
     /// What was last sent down its control stream of the MakeMKV key.
     makemkv_key: HandedMakeMkvKey,
-    /// Its last check-in, kept only when that check-in says it makes
-    /// previews: preview passes are allowed from it.
-    preview_check_in: Option<Arc<scryer_transcode_link::checkin::CheckIn>>,
+    /// Its last check-in, kept only when its ffmpeg does disc and menu
+    /// work: preview passes are allowed from it.
+    disc_and_menu_check_in: Option<Arc<scryer_transcode_link::checkin::CheckIn>>,
     /// The drives whose last job ended here, by resource, with that job: the
     /// worker frees a drive only once it has the answer to the job's end, so
     /// it holds the drive until a status without the job says otherwise. At
@@ -185,6 +187,9 @@ struct Inner {
 pub(crate) struct OpticalControl<'a> {
     pub id: ConnectionId,
     pub worker: &'a scryer_application::optical::inventory::OpticalWorker,
+    /// What the worker works with, which decides whether it takes disc and
+    /// menu work.
+    pub ffmpeg: &'a Arc<Ffmpeg>,
     pub control: &'a mpsc::Sender<Push>,
     opened: u64,
     releasing: &'a HashMap<String, String>,
@@ -230,6 +235,7 @@ impl Inner {
             Some(OpticalControl {
                 id,
                 worker: conn.optical.as_ref()?,
+                ffmpeg: conn.ffmpeg.as_ref()?,
                 control,
                 opened: conn.opened,
                 releasing: &conn.releasing,
@@ -293,10 +299,11 @@ impl Registry {
                 control: None,
                 trials: None,
                 optical: None,
+                ffmpeg: None,
                 key_files: None,
                 held_keys: Vec::new(),
                 makemkv_key: HandedMakeMkvKey::Nothing,
-                preview_check_in: None,
+                disc_and_menu_check_in: None,
                 releasing: HashMap::new(),
                 released_offered: false,
             },
@@ -478,16 +485,18 @@ impl Registry {
         }
     }
 
-    /// Keep connection `id`'s check-in when it says the worker makes
-    /// previews or reads menu text, and forget it when it does neither.
-    pub fn note_previews(
+    /// Keep connection `id`'s check-in when the worker's ffmpeg does disc
+    /// and menu work, previews among it, and forget it when it does not.
+    pub fn note_disc_and_menu_work(
         &self,
         id: ConnectionId,
         check_in: &scryer_transcode_link::checkin::CheckIn,
     ) {
         if let Some(conn) = self.lock().connections.get_mut(&id) {
-            conn.preview_check_in =
-                (check_in.previews || check_in.menu_text).then(|| Arc::new(check_in.clone()));
+            conn.disc_and_menu_check_in = check_in
+                .ffmpeg
+                .does_disc_and_menu_work()
+                .then(|| Arc::new(check_in.clone()));
         }
     }
 
@@ -497,8 +506,10 @@ impl Registry {
         id: ConnectionId,
         off: bool,
         optical: Option<scryer_transcode_link::checkin::Optical>,
+        ffmpeg: &Ffmpeg,
     ) {
         if let Some(conn) = self.lock().connections.get_mut(&id) {
+            conn.ffmpeg = Some(Arc::new(ffmpeg.clone()));
             conn.optical = Some(scryer_application::optical::inventory::OpticalWorker {
                 worker_id: conn.worker_id.clone(),
                 name: conn.name.clone(),
@@ -679,8 +690,8 @@ impl Registry {
     }
 
     /// The latest check-in of each worker whose latest open connection
-    /// says it makes previews or reads menu text, by worker id.
-    pub fn preview_check_ins(
+    /// says its ffmpeg does disc and menu work, by worker id.
+    pub fn disc_and_menu_check_ins(
         &self,
     ) -> HashMap<String, Arc<scryer_transcode_link::checkin::CheckIn>> {
         let inner = self.lock();
@@ -698,9 +709,9 @@ impl Registry {
             }
             let slot = latest
                 .entry(conn.worker_id.as_str())
-                .or_insert((conn.opened, conn.preview_check_in.as_ref()));
+                .or_insert((conn.opened, conn.disc_and_menu_check_in.as_ref()));
             if conn.opened >= slot.0 {
-                *slot = (conn.opened, conn.preview_check_in.as_ref());
+                *slot = (conn.opened, conn.disc_and_menu_check_in.as_ref());
             }
         }
         latest
@@ -1056,6 +1067,17 @@ impl Registry {
     }
 }
 
+/// An ffmpeg that does disc and menu work.
+#[cfg(test)]
+pub(crate) fn disc_ffmpeg() -> Ffmpeg {
+    use scryer_transcode_link::checkin::{FfmpegSource, ForkLevel};
+    Ffmpeg {
+        found: true,
+        fork: Some(ForkLevel::DISC_AND_MENU_WORK),
+        ..Ffmpeg::missing(FfmpegSource::Bundled)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::Duration;
@@ -1163,7 +1185,7 @@ mod tests {
         registry
             .open(1, "fp-a", Closer::default(), Utc::now())
             .unwrap();
-        registry.note_optical(1, true, None);
+        registry.note_optical(1, true, None, &crate::registry::disc_ffmpeg());
         assert!(registry.optical_workers().is_empty());
         let (send, _receive) = mpsc::channel(1);
         registry.set_control(1, send);
@@ -1173,7 +1195,7 @@ mod tests {
             false,
             Some(scryer_transcode_link::checkin::Optical {
                 menu_clips: false,
-                java_menu: false,
+                menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -1181,6 +1203,7 @@ mod tests {
                 readers: vec![],
                 drives: vec![],
             }),
+            &crate::registry::disc_ffmpeg(),
         );
         assert!(registry.optical_workers()[0].optical.is_some());
         registry.close(1);
@@ -1513,7 +1536,7 @@ mod tests {
             registry.set_control(id, sender);
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
                 menu_clips: false,
-                java_menu: false,
+                menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -1521,7 +1544,7 @@ mod tests {
                 readers: vec![],
                 drives: vec![],
             });
-            registry.note_optical(id, false, optical);
+            registry.note_optical(id, false, optical, &crate::registry::disc_ffmpeg());
             streams.push(pushes);
         }
         let file = KeyFile::new("k1", b"synthetic key bytes");
@@ -1601,7 +1624,7 @@ mod tests {
             registry.set_control(id, sender);
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
                 menu_clips: false,
-                java_menu: false,
+                menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -1609,7 +1632,7 @@ mod tests {
                 readers: vec![],
                 drives: vec![],
             });
-            registry.note_optical(id, false, optical);
+            registry.note_optical(id, false, optical, &crate::registry::disc_ffmpeg());
             pushes
         };
         let fetch = || {
@@ -1670,7 +1693,7 @@ mod tests {
             false,
             Some(Optical {
                 menu_clips: false,
-                java_menu: false,
+                menu_pages: false,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![Reader {
                     kind: ReaderKind::MakeMkv,
@@ -1685,6 +1708,7 @@ mod tests {
                 hold_reads: false,
                 title_builds: None,
             }),
+            &crate::registry::disc_ffmpeg(),
         );
     }
 
@@ -1742,7 +1766,7 @@ mod tests {
         let mut own = makemkv_worker(&registry, 1, "own-key", Some(Registration::Worker));
         let mut old = makemkv_worker(&registry, 2, "takes-none", None);
         let mut plain = makemkv_worker(&registry, 3, "no-discs", Some(Registration::None));
-        registry.note_optical(3, false, None);
+        registry.note_optical(3, false, None, &crate::registry::disc_ffmpeg());
         let mut off = makemkv_worker(&registry, 4, "turned-off", Some(Registration::None));
         let mut takes = makemkv_worker(&registry, 5, "takes", Some(Registration::None));
         for id in [1, 2, 3] {

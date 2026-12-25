@@ -121,6 +121,7 @@ impl Keeping {
                 resume_reads: resumes,
                 ..optical_inventory()
             }),
+            &crate::registry::disc_ffmpeg(),
         );
         (id, pushes)
     }
@@ -137,6 +138,7 @@ impl Keeping {
                 title_builds: None,
                 ..optical_inventory()
             }),
+            &crate::registry::disc_ffmpeg(),
         );
         pushes
     }
@@ -1669,6 +1671,7 @@ fn connect_titles(core: &mut Keeping, index: usize) -> mpsc::Receiver<Push> {
             readers: vec![makemkv],
             ..optical_inventory()
         }),
+        &crate::registry::disc_ffmpeg(),
     );
     pushes
 }

@@ -115,6 +115,7 @@ mod held_reads;
 #[path = "navigation.rs"]
 mod navigation;
 use held_reads::ReadForm;
+pub(crate) use navigation::takes as is_direct;
 
 /// What the served jobs ask of the use cases.
 #[async_trait]
@@ -212,6 +213,18 @@ pub trait JobSink: Send + Sync {
     ) -> bool {
         let _ = (worker_id, job_id, target, path, size);
         false
+    }
+    /// What the worker of the disc read `job_id` brought of the disc's menu,
+    /// asked for in the menu language `language`: its pages, or why there are
+    /// none. It is kept behind the caller, and never decides how the read
+    /// ends.
+    fn optical_menu_brought(
+        &self,
+        job_id: &str,
+        language: Option<&'static str>,
+        menu: scryer_application::optical::early_menu::FetchedMenu,
+    ) {
+        let _ = (job_id, language, menu);
     }
 }
 
@@ -322,6 +335,15 @@ impl JobSink for AppUseCase {
     ) -> bool {
         self.record_optical_preview_file(worker_id, job_id, target, path, size)
             .await
+    }
+
+    fn optical_menu_brought(
+        &self,
+        job_id: &str,
+        language: Option<&'static str>,
+        menu: scryer_application::optical::early_menu::FetchedMenu,
+    ) {
+        self.keep_optical_menu_of_read(job_id, language, menu);
     }
 }
 
@@ -703,7 +725,7 @@ fn listed_index(target: Target) -> Option<u32> {
         | Target::CompareSource { .. }
         | Target::CompareEncode { .. }
         | Target::Navigation { .. }
-        | Target::MenuClips { .. }
+        | Target::MenuPages { .. }
         | Target::Still { .. }
         | Target::Clip { .. } => None,
     }
@@ -790,6 +812,8 @@ struct Served {
     taken: HashMap<Target, Taken>,
     /// When the job was last told how much of a file is here.
     arriving_told: Option<Instant>,
+    /// The frame of the disc's menu a disc read's run sends with it.
+    menu: navigation::Arriving,
     /// The grant that last gave the job, in the order grants were made.
     granted: u64,
     /// Watched by the job's file work, which stops once it ends.
@@ -1102,7 +1126,7 @@ fn optical_read_report(
     report: &PassReport,
     files: &[scryer_application::transcoding::jobs::OpticalReadFile],
 ) -> OpticalReadReport {
-    use scryer_application::optical::read_cause;
+    use scryer_application::optical::{read_cause, with_navigation_fault};
     use scryer_transcode_command::ReaderKind;
     use scryer_transcode_link::read_cause::ReadCause;
     let kind = |reader: ReaderKind| match reader {
@@ -1117,6 +1141,10 @@ fn optical_read_report(
             })
         })
     };
+    // One that comes with how the menu's making failed and no cause is of the
+    // look for the menu after the read, which that does not change.
+    let of_read = report.read_cause.is_some() || report.menu_pages.is_none();
+    let navigation_fault = report.navigation_fault.as_ref().filter(|_| of_read);
     OpticalReadReport {
         reader: report.reader.and_then(kind),
         tried: report
@@ -1157,7 +1185,7 @@ fn optical_read_report(
         held: None,
         // The queue bounds and adds it, with the pass's end.
         detail: None,
-        cause: cause(&report.read_cause),
+        cause: with_navigation_fault(cause(&report.read_cause), navigation_fault),
         titles: report
             .titles
             .iter()
@@ -1297,7 +1325,6 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         carried: report.carried,
         exit_code: report.exit_code,
         fields_found: report.fields.as_ref().and_then(fields_found),
-        menu_text: report.menu_text,
         ran: report.ran.map(|ran| {
             let fields = report
                 .fields
@@ -1368,6 +1395,7 @@ pub fn worker_refusal(reason: JobRefusal, held: Option<String>) -> TranscodeWork
     match reason {
         JobRefusal::WorkerHoldsAnother => TranscodeWorkerRefusal::HoldsAnother(held),
         JobRefusal::SourceSizeOutOfRange => TranscodeWorkerRefusal::SourceSizeOutOfRange,
+        JobRefusal::FfmpegBuild => TranscodeWorkerRefusal::FfmpegUnsupported,
         JobRefusal::ResourceUnavailable | JobRefusal::Unknown => TranscodeWorkerRefusal::Other,
     }
 }
@@ -1578,6 +1606,7 @@ impl LinkJobs {
                         unchecked: HashMap::new(),
                         taken: HashMap::new(),
                         arriving_told: None,
+                        menu: navigation::Arriving::default(),
                         granted,
                         lease,
                     },
@@ -1750,7 +1779,12 @@ impl LinkJobs {
     /// file on the worker, nothing. Whether the job is leased for that.
     fn allow(&self, worker_id: &str, job_id: &str, run: u32, title_build: bool) -> bool {
         if title_build {
-            self.leases.allow_title_build(worker_id, job_id, run)
+            self.registry
+                .with_optical_control(worker_id, |conn| conn.ffmpeg.clone())
+                .is_some_and(|ffmpeg| {
+                    self.leases
+                        .allow_title_build(worker_id, job_id, run, &ffmpeg)
+                })
         } else {
             self.leases.allow_run(worker_id, job_id, run)
         }
@@ -1781,6 +1815,7 @@ impl LinkJobs {
             mapped: start.mapped.as_ref().map(mapped_source),
             resume: None,
             title: title_use(&start.pass),
+            menu_language: None,
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if given {
@@ -1811,6 +1846,7 @@ impl LinkJobs {
             mapped: start.mapped.as_ref().map(mapped_source),
             resume: None,
             title: None,
+            menu_language: None,
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if !given {
@@ -1827,7 +1863,7 @@ impl LinkJobs {
         if self.scratch.is_none() || !is_preview_job(&start.job_id) {
             return false;
         }
-        let Some(check_in) = self.registry.preview_check_ins().remove(worker_id) else {
+        let Some(check_in) = self.registry.disc_and_menu_check_ins().remove(worker_id) else {
             return false;
         };
         let job =
@@ -1874,6 +1910,7 @@ impl LinkJobs {
             mapped: None,
             resume: None,
             title: None,
+            menu_language: None,
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if !given {
@@ -1903,13 +1940,24 @@ impl LinkJobs {
         if let Some(earlier) = earlier {
             self.end(&earlier, job_id);
         }
+        // A worker that draws the menu sends its pages with the read, and is
+        // granted exactly the room for them beside the files.
+        let menu_room = self
+            .registry
+            .with_optical_control(worker_id, |conn| {
+                conn.worker
+                    .optical
+                    .as_ref()
+                    .map_or(0, scryer_transcode_link::accept::menu_pages_room)
+            })
+            .unwrap_or(0);
         self.leases.grant(
             worker_id,
             JobGrant {
                 job: job_id.to_string(),
                 handle: String::new(),
                 size: 0,
-                output_budget: start.total_bytes(),
+                output_budget: start.total_bytes().saturating_add(menu_room),
             },
         );
         {
@@ -1935,6 +1983,7 @@ impl LinkJobs {
                         unchecked: HashMap::new(),
                         taken: HashMap::new(),
                         arriving_told: None,
+                        menu: navigation::Arriving::default(),
                         granted,
                         lease,
                     },
@@ -1986,6 +2035,7 @@ impl LinkJobs {
             mapped: None,
             resume: None,
             title: None,
+            menu_language: convert::menu_language(start),
         };
         self.registry.drive_job_given(worker_id, &start.drive_id);
         self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass)
@@ -2077,6 +2127,7 @@ impl LinkJobs {
                     mapped: mapped.as_ref().map(mapped_source),
                     resume: None,
                     title,
+                    menu_language: None,
                 };
                 if !self.registry.push(worker_id, &pass) {
                     debug!(job_id = %job_id, worker_id, "no control stream took a transcode pass");
@@ -2372,11 +2423,8 @@ impl LinkJobs {
             }
             Err(error) => return Err(error.into()),
         };
-        if matches!(
-            upload.target(),
-            Target::Navigation { .. } | Target::MenuClips { .. }
-        ) {
-            let (bytes, limit) = self.navigation_bytes(worker_id, upload.job())?;
+        if navigation::takes(upload.target()) {
+            let (bytes, limit) = self.navigation_bytes(worker_id, upload)?;
             self.blocking(move || {
                 navigation::write_block(&bytes, limit, offset, data, crc)?;
                 block.written();
@@ -2609,7 +2657,7 @@ impl LinkJobs {
         finish: UploadFinish,
     ) -> Result<u64, LinkError> {
         let target = upload.target();
-        if matches!(target, Target::Navigation { .. } | Target::MenuClips { .. }) {
+        if navigation::takes(target) {
             return self.finish_navigation(worker_id, upload, finish).await;
         }
         let sealed = match self.take_unchecked(worker_id, upload, &finish) {
@@ -2781,6 +2829,18 @@ impl LinkJobs {
             });
         let answer = if let Some((start, form, lease)) = drive {
             held_reads::log_read_causes(worker_id, pass.job(), pass.run(), &report);
+            let brought = {
+                let frame = self
+                    .lock()
+                    .jobs
+                    .get_mut(pass.job())
+                    .filter(|served| served.worker == worker_id)
+                    .and_then(|served| served.menu.take());
+                navigation::brought_menu(&report, frame)
+            };
+            if let Some(menu) = brought {
+                sink.optical_menu_brought(pass.job(), start.menu_language, menu);
+            }
             let report = match form {
                 Some(ReadForm::Chunks(held)) => {
                     self.settle_report(pass.job(), held, lease, &start, report)

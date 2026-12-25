@@ -35,7 +35,7 @@ use scryer_transcode_link::{ErrorKind, LinkError};
 use tracing::{debug, info, warn};
 
 use crate::convert;
-use crate::jobs::{LinkJobs, worker_refusal};
+use crate::jobs::{LinkJobs, is_direct, worker_refusal};
 use crate::registry::{ConnectionId, Known, Registry};
 
 pub struct LinkHandler {
@@ -240,10 +240,7 @@ impl Handler for LinkHandler {
                             let job = match &authorized {
                                 Authorized::UploadBlock { upload, .. }
                                 | Authorized::UploadFinish { upload }
-                                    if matches!(
-                                        upload.target(),
-                                        Target::Navigation { .. } | Target::MenuClips { .. }
-                                    ) =>
+                                    if is_direct(upload.target()) =>
                                 {
                                     Some(upload.job())
                                 }
@@ -345,12 +342,17 @@ impl LinkHandler {
     ) -> Result<(), LinkError> {
         let bytes = read_body(body, MAX_CHECKIN).await?;
         let check_in = CheckIn::decode_for(&bytes, who)?;
-        self.registry
-            .note_optical(id, check_in.optical_off, check_in.optical.clone());
+        // First, so the drives are never seen without what reads them.
+        self.registry.note_disc_and_menu_work(id, &check_in);
+        self.registry.note_optical(
+            id,
+            check_in.optical_off,
+            check_in.optical.clone(),
+            &check_in.ffmpeg,
+        );
         self.registry.note_held_jobs(id, &check_in.status);
         self.app
             .transcode_optical_drives_reported(&worker.worker_id);
-        self.registry.note_previews(id, &check_in);
         self.offer_key_files(id).await;
         self.jobs.offer_released(id).await;
         self.offer_makemkv_key(id).await;
@@ -542,21 +544,28 @@ impl LinkHandler {
                 total_bytes,
                 reader_phase,
             } => {
+                let said = read_bytes
+                    .zip(total_bytes)
+                    .map(|(read_bytes, total_bytes)| {
+                        convert::disc_progress(read_bytes, total_bytes, reader_phase)
+                    });
                 if scryer_application::optical::is_navigation_job(&job) {
+                    if let Some(convert::DiscProgress::Menu(progress)) = said {
+                        self.app
+                            .optical_menu_fetch_progress(worker_id, &job, progress)
+                            .await;
+                    }
                     return;
                 }
-                match (read_bytes, total_bytes) {
-                    (Some(read_bytes), Some(total_bytes)) => {
-                        let progress = scryer_application::optical::OpticalReaderProgress::new(
-                            read_bytes,
-                            total_bytes,
-                            reader_phase.and_then(convert::reader_phase),
-                        );
+                match said {
+                    Some(convert::DiscProgress::Reader(progress)) => {
                         self.app
                             .optical_reader_progress(worker_id, &job, run, progress)
                             .await;
                     }
-                    (Some(_), None) | (None, Some(_)) | (None, None) => {
+                    // A read's own files are all read by then.
+                    Some(convert::DiscProgress::Menu(_)) => {}
+                    None => {
                         self.app
                             .transcode_job_encoded_progress(worker_id, &job, run, encoded_us)
                             .await;

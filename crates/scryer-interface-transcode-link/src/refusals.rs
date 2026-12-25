@@ -42,7 +42,7 @@ pub fn target_facts(target: Target) -> TargetFacts {
         Target::CompareSource { .. } => ("compare_source", None),
         Target::CompareEncode { .. } => ("compare_encode", None),
         Target::Navigation { .. } => ("navigation", None),
-        Target::MenuClips { .. } => ("menu_clips", None),
+        Target::MenuPages { .. } => ("menu_pages", None),
         Target::Disc { index, .. } => ("disc", Some(index)),
         Target::Still { index, .. } => ("still", Some(index)),
         Target::Clip { .. } => ("clip", None),

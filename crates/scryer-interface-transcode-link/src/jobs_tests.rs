@@ -58,9 +58,17 @@ struct Sink {
     withdrawn: Mutex<Vec<(String, u32, u32)>>,
     /// Files told of while they were sent: job, run, file and bytes here.
     arriving: Mutex<Vec<(String, u32, u32, u64)>>,
+    /// Menus that came with disc reads: job, language asked and what came.
+    menus: Mutex<Vec<BroughtMenu>>,
     /// Recording a piece panics.
     broken: AtomicBool,
 }
+
+type BroughtMenu = (
+    String,
+    Option<&'static str>,
+    scryer_application::optical::early_menu::FetchedMenu,
+);
 
 struct RoomGate {
     asked: Semaphore,
@@ -69,6 +77,18 @@ struct RoomGate {
 
 #[async_trait]
 impl JobSink for Sink {
+    fn optical_menu_brought(
+        &self,
+        job_id: &str,
+        language: Option<&'static str>,
+        menu: scryer_application::optical::early_menu::FetchedMenu,
+    ) {
+        self.menus
+            .lock()
+            .unwrap()
+            .push((job_id.to_string(), language, menu));
+    }
+
     async fn record_piece(
         &self,
         _worker_id: &str,
@@ -306,6 +326,7 @@ fn report(end: PassEnd) -> PassReport {
         title: None,
         phases: Vec::new(),
         menu_clips: None,
+        menu_pages: None,
         reader: None,
         tried: Vec::new(),
         unreadable: Vec::new(),
@@ -330,6 +351,7 @@ fn report(end: PassEnd) -> PassReport {
         menu_text: None,
         titles: Vec::new(),
         read_cause: None,
+        navigation_fault: None,
         kept: None,
         accepted: Vec::new(),
     }
@@ -949,6 +971,7 @@ async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
             resume: None,
             title: None,
             mapped,
+            menu_language: None,
         } => {
             assert_eq!((job.as_str(), run, keep_from), (JOB, 2, Some(0)));
             assert!(spec.video.is_none());
