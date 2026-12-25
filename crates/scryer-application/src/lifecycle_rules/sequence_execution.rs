@@ -2405,8 +2405,10 @@ impl AppUseCase {
         {
             Ok(receipt) => receipt,
             Err(error)
-                if error.validation_reason()
-                    == Some(crate::error_reasons::acquisition::SEARCH_RUNNING) =>
+                if error
+                    .validation_reason()
+                    .and_then(crate::AcquisitionReason::parse)
+                    == Some(crate::AcquisitionReason::SearchRunning) =>
             {
                 return Ok(SequenceStepResult::Held(
                     execution_reason::ACTIVE_ACQUISITION,

@@ -2409,112 +2409,127 @@ pub mod lifecycle {
 
 pub mod acquisition {
     /// An acquisition search is already running.
-    pub const SEARCH_RUNNING: &str = "ACQUISITION_SEARCH_RUNNING";
+    pub const SEARCH_RUNNING: &str = crate::AcquisitionReason::SearchRunning.code();
     /// The indexer resolved a different item; refusing to submit.
-    pub const INDEXER_RESOLVED_DIFFERENT_ITEM: &str = "ACQUISITION_INDEXER_RESOLVED_DIFFERENT_ITEM";
+    pub const INDEXER_RESOLVED_DIFFERENT_ITEM: &str =
+        crate::AcquisitionReason::IndexerResolvedDifferentItem.code();
     /// The indexer resolved a different page; refusing to submit.
-    pub const INDEXER_RESOLVED_DIFFERENT_PAGE: &str = "ACQUISITION_INDEXER_RESOLVED_DIFFERENT_PAGE";
+    pub const INDEXER_RESOLVED_DIFFERENT_PAGE: &str =
+        crate::AcquisitionReason::IndexerResolvedDifferentPage.code();
     /// Canonical download submission requires a download id.
     pub const CANONICAL_DOWNLOAD_SUBMISSION_REQUIRES_DOWNLOAD_ID: &str =
-        "ACQUISITION_CANONICAL_DOWNLOAD_SUBMISSION_REQUIRES_DOWNLOAD_ID";
+        crate::AcquisitionReason::CanonicalDownloadSubmissionRequiresDownloadId.code();
     /// The selected library is unavailable or incompatible with this endpoint.
     pub const SELECTED_LIBRARY_UNAVAILABLE_INCOMPATIBLE_ENDPOINT: &str =
-        "ACQUISITION_SELECTED_LIBRARY_UNAVAILABLE_INCOMPATIBLE_ENDPOINT";
+        crate::AcquisitionReason::SelectedLibraryUnavailableIncompatibleEndpoint.code();
     /// Matched title was not found.
     pub const MATCHED_TITLE_NO_LONGER_EXISTS_NOT_FOUND: &str =
-        "ACQUISITION_MATCHED_TITLE_NO_LONGER_EXISTS_NOT_FOUND";
+        crate::AcquisitionReason::MatchedTitleNoLongerExistsNotFound.code();
     /// Release URL or flag list exceeds the input limit.
     pub const RELEASE_URL_FLAG_LIST_EXCEEDS_INPUT_LIMIT: &str =
-        "ACQUISITION_RELEASE_URL_FLAG_LIST_EXCEEDS_INPUT_LIMIT";
+        crate::AcquisitionReason::ReleaseUrlFlagListExceedsInputLimit.code();
     /// Release name and source are required and must be bounded.
     pub const RELEASE_NAME_SOURCE_REQUIRED_INVALID: &str =
-        "ACQUISITION_RELEASE_NAME_SOURCE_REQUIRED_INVALID";
+        crate::AcquisitionReason::ReleaseNameSourceRequiredInvalid.code();
     /// Release size must not be negative.
-    pub const RELEASE_SIZE_OUT_OF_RANGE: &str = "ACQUISITION_RELEASE_SIZE_OUT_OF_RANGE";
+    pub const RELEASE_SIZE_OUT_OF_RANGE: &str =
+        crate::AcquisitionReason::ReleaseSizeOutOfRange.code();
     /// A magnet requires the torrent protocol.
     pub const MAGNET_REQUIRES_TORRENT_PROTOCOL: &str =
-        "ACQUISITION_MAGNET_REQUIRES_TORRENT_PROTOCOL";
+        crate::AcquisitionReason::MagnetRequiresTorrentProtocol.code();
     /// Release download URL is invalid.
-    pub const RELEASE_DOWNLOAD_URL_INVALID: &str = "ACQUISITION_RELEASE_DOWNLOAD_URL_INVALID";
+    pub const RELEASE_DOWNLOAD_URL_INVALID: &str =
+        crate::AcquisitionReason::ReleaseDownloadUrlInvalid.code();
     /// Release URL must use HTTP, HTTPS, or a valid magnet.
-    pub const RELEASE_URL_INVALID: &str = "ACQUISITION_RELEASE_URL_INVALID";
+    pub const RELEASE_URL_INVALID: &str = crate::AcquisitionReason::ReleaseUrlInvalid.code();
     /// Unsupported release flag.
-    pub const RELEASE_FLAG_UNSUPPORTED: &str = "ACQUISITION_RELEASE_FLAG_UNSUPPORTED";
+    pub const RELEASE_FLAG_UNSUPPORTED: &str =
+        crate::AcquisitionReason::ReleaseFlagUnsupported.code();
     /// Download submission was not found.
-    pub const DOWNLOAD_SUBMISSION_NOT_FOUND: &str = "ACQUISITION_DOWNLOAD_SUBMISSION_NOT_FOUND";
+    pub const DOWNLOAD_SUBMISSION_NOT_FOUND: &str =
+        crate::AcquisitionReason::DownloadSubmissionNotFound.code();
     /// Wanted item was not found.
-    pub const WANTED_ITEM_NOT_FOUND: &str = "ACQUISITION_WANTED_ITEM_NOT_FOUND";
+    pub const WANTED_ITEM_NOT_FOUND: &str = crate::AcquisitionReason::WantedItemNotFound.code();
     /// Title was not found.
-    pub const TITLE_NOT_FOUND: &str = "ACQUISITION_TITLE_NOT_FOUND";
+    pub const TITLE_NOT_FOUND: &str = crate::AcquisitionReason::TitleNotFound.code();
     /// Acquisition is paused for content covered by this release. Resume it before searching.
-    pub const PAUSED_CONTENT_COVERED_RELEASE: &str = "ACQUISITION_PAUSED_CONTENT_COVERED_RELEASE";
+    pub const PAUSED_CONTENT_COVERED_RELEASE: &str =
+        crate::AcquisitionReason::PausedContentCoveredRelease.code();
     /// Title has no name or external IDs.
-    pub const TITLE_NO_NAME_EXTERNAL_IDS: &str = "ACQUISITION_TITLE_NO_NAME_EXTERNAL_IDS";
+    pub const TITLE_NO_NAME_EXTERNAL_IDS: &str =
+        crate::AcquisitionReason::TitleNoNameExternalIds.code();
     /// Season and episode are required.
-    pub const SEASON_EPISODE_REQUIRED: &str = "ACQUISITION_SEASON_EPISODE_REQUIRED";
+    pub const SEASON_EPISODE_REQUIRED: &str =
+        crate::AcquisitionReason::SeasonEpisodeRequired.code();
     /// Season and episode must include numeric values.
-    pub const SEASON_EPISODE_INVALID: &str = "ACQUISITION_SEASON_EPISODE_INVALID";
+    pub const SEASON_EPISODE_INVALID: &str = crate::AcquisitionReason::SeasonEpisodeInvalid.code();
     /// Invalid season value.
-    pub const SEASON_VALUE_INVALID: &str = "ACQUISITION_SEASON_VALUE_INVALID";
+    pub const SEASON_VALUE_INVALID: &str = crate::AcquisitionReason::SeasonValueInvalid.code();
     /// Invalid episode value.
-    pub const EPISODE_VALUE_INVALID: &str = "ACQUISITION_EPISODE_VALUE_INVALID";
+    pub const EPISODE_VALUE_INVALID: &str = crate::AcquisitionReason::EpisodeValueInvalid.code();
     /// Season pack search subject has no searchable title or external IDs.
     pub const SEASON_PACK_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE_EXTERNAL_IDS: &str =
-        "ACQUISITION_SEASON_PACK_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE_EXTERNAL_IDS";
+        crate::AcquisitionReason::SeasonPackSearchSubjectNoSearchableTitleExternalIds.code();
     /// Series movie search subject has no searchable title.
     pub const SERIES_MOVIE_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE: &str =
-        "ACQUISITION_SERIES_MOVIE_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE";
+        crate::AcquisitionReason::SeriesMovieSearchSubjectNoSearchableTitle.code();
     /// Season must be a whole number.
-    pub const SEASON_INVALID: &str = "ACQUISITION_SEASON_INVALID";
+    pub const SEASON_INVALID: &str = crate::AcquisitionReason::SeasonInvalid.code();
     /// Automatic search requires a title and cannot select a Wanted item.
     pub const AUTOMATIC_SEARCH_REQUIRES_TITLE_CANNOT_SELECT_WANTED_ITEM: &str =
-        "ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE_CANNOT_SELECT_WANTED_ITEM";
+        crate::AcquisitionReason::AutomaticSearchRequiresTitleCannotSelectWantedItem.code();
     /// Another search is running. Wait for it to finish or cancel it before starting this search.
-    pub const ANOTHER_SEARCH_RUNNING: &str = "ACQUISITION_ANOTHER_SEARCH_RUNNING";
+    pub const ANOTHER_SEARCH_RUNNING: &str = crate::AcquisitionReason::AnotherSearchRunning.code();
     /// Lifecycle Search dispatch requires a preallocated job run id.
     pub const LIFECYCLE_SEARCH_DISPATCH_REQUIRES_PREALLOCATED_JOB_RUN_ID: &str =
-        "ACQUISITION_LIFECYCLE_SEARCH_DISPATCH_REQUIRES_PREALLOCATED_JOB_RUN_ID";
+        crate::AcquisitionReason::LifecycleSearchDispatchRequiresPreallocatedJobRunId.code();
     /// Lifecycle Search dispatch requires an accepted receipt intent.
     pub const LIFECYCLE_SEARCH_DISPATCH_REQUIRES_ACCEPTED_RECEIPT_INTENT: &str =
-        "ACQUISITION_LIFECYCLE_SEARCH_DISPATCH_REQUIRES_ACCEPTED_RECEIPT_INTENT";
+        crate::AcquisitionReason::LifecycleSearchDispatchRequiresAcceptedReceiptIntent.code();
     /// Recovery search job was not found.
-    pub const RECOVERY_SEARCH_JOB_NOT_FOUND: &str = "ACQUISITION_RECOVERY_SEARCH_JOB_NOT_FOUND";
+    pub const RECOVERY_SEARCH_JOB_NOT_FOUND: &str =
+        crate::AcquisitionReason::RecoverySearchJobNotFound.code();
     /// Unsupported saved search version.
-    pub const SEARCH_VERSION_UNSUPPORTED: &str = "ACQUISITION_SEARCH_VERSION_UNSUPPORTED";
+    pub const SEARCH_VERSION_UNSUPPORTED: &str =
+        crate::AcquisitionReason::SearchVersionUnsupported.code();
     /// Invalid saved wanted kind.
-    pub const WANTED_KIND_INVALID: &str = "ACQUISITION_WANTED_KIND_INVALID";
+    pub const WANTED_KIND_INVALID: &str = crate::AcquisitionReason::WantedKindInvalid.code();
     /// Invalid saved search facet.
-    pub const SEARCH_FACET_INVALID: &str = "ACQUISITION_SEARCH_FACET_INVALID";
+    pub const SEARCH_FACET_INVALID: &str = crate::AcquisitionReason::SearchFacetInvalid.code();
     /// Search actor is unavailable.
-    pub const SEARCH_ACTOR_UNAVAILABLE: &str = "ACQUISITION_SEARCH_ACTOR_UNAVAILABLE";
+    pub const SEARCH_ACTOR_UNAVAILABLE: &str =
+        crate::AcquisitionReason::SearchActorUnavailable.code();
     /// Search actor no longer exists.
-    pub const SEARCH_ACTOR_NO_LONGER_EXISTS: &str = "ACQUISITION_SEARCH_ACTOR_NO_LONGER_EXISTS";
+    pub const SEARCH_ACTOR_NO_LONGER_EXISTS: &str =
+        crate::AcquisitionReason::SearchActorNoLongerExists.code();
     /// Search actor is disabled.
-    pub const SEARCH_ACTOR_DISABLED: &str = "ACQUISITION_SEARCH_ACTOR_DISABLED";
+    pub const SEARCH_ACTOR_DISABLED: &str = crate::AcquisitionReason::SearchActorDisabled.code();
     /// Automatic search requires a title.
-    pub const AUTOMATIC_SEARCH_REQUIRES_TITLE: &str = "ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE";
+    pub const AUTOMATIC_SEARCH_REQUIRES_TITLE: &str =
+        crate::AcquisitionReason::AutomaticSearchRequiresTitle.code();
     /// The selected title was not found.
     pub const TITLE_NO_LONGER_EXISTS_NOT_FOUND: &str =
-        "ACQUISITION_TITLE_NO_LONGER_EXISTS_NOT_FOUND";
+        crate::AcquisitionReason::TitleNoLongerExistsNotFound.code();
     /// This title is being moved. Search is available when the move finishes.
     pub const TITLE_BEING_MOVED_SEARCH_UNAVAILABLE: &str =
-        "ACQUISITION_TITLE_BEING_MOVED_SEARCH_UNAVAILABLE";
+        crate::AcquisitionReason::TitleBeingMovedSearchUnavailable.code();
     /// The selected season no longer matches this title. Refresh the title and try again.
     pub const SELECTED_SEASON_NO_LONGER_MATCHES_TITLE: &str =
-        "ACQUISITION_SELECTED_SEASON_NO_LONGER_MATCHES_TITLE";
+        crate::AcquisitionReason::SelectedSeasonNoLongerMatchesTitle.code();
     /// The matching episodes are paused or already downloading. Resume paused acquisition or wait for the download to finish.
     pub const MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING: &str =
-        "ACQUISITION_MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING";
+        crate::AcquisitionReason::MatchingEpisodesPausedAlreadyDownloading.code();
     /// No acquisition scope for was not found.
-    pub const SCOPE_NOT_FOUND: &str = "ACQUISITION_SCOPE_NOT_FOUND";
+    pub const SCOPE_NOT_FOUND: &str = crate::AcquisitionReason::ScopeNotFound.code();
     /// Acquisition was paused while this search was waiting. Resume it before searching.
-    pub const PAUSED_WHILE_SEARCH_WAITING: &str = "ACQUISITION_PAUSED_WHILE_SEARCH_WAITING";
+    pub const PAUSED_WHILE_SEARCH_WAITING: &str =
+        crate::AcquisitionReason::PausedWhileSearchWaiting.code();
     /// The download client is still finishing an earlier operation that holds this entry, such as its own delete.
     pub const DOWNLOAD_CLIENT_DELETE_IN_PROGRESS: &str =
-        "ACQUISITION_DOWNLOAD_CLIENT_DELETE_IN_PROGRESS";
+        crate::AcquisitionReason::DownloadClientDeleteInProgress.code();
     /// A search named both a title and a wanted item, and the wanted item
     /// belongs to another title.
-    pub const WANTED_ITEM_OTHER_TITLE: &str = "ACQUISITION_WANTED_ITEM_OTHER_TITLE";
+    pub const WANTED_ITEM_OTHER_TITLE: &str = crate::AcquisitionReason::WantedItemOtherTitle.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SEARCH_RUNNING,

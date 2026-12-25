@@ -728,6 +728,7 @@ pub(crate) const LIBRARY_SCAN_EPISODIC_TITLE_ANALYSIS_GROUP_CONCURRENCY: usize =
 pub(crate) const LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize = 1;
 pub(crate) const LIBRARY_SCAN_EPISODIC_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize = 6;
 pub(crate) const GLOBAL_LIBRARY_SCAN_ANALYSIS_CONCURRENCY: usize = 24;
+pub use acquisition::reasons::AcquisitionReason;
 pub use acquisition::recorded_decision::RecordedReleaseDecisionCode;
 pub use acquisition::release_search::{ReleaseAutoDecisionCode, release_strategy_kind_for_label};
 pub use helpers::{
