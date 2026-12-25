@@ -396,6 +396,7 @@ pub use plugins::catalog::verify_split_digest as plugin_wasm_verify_split_digest
 pub use plugins::managed_rules;
 pub use plugins::plugins::RuntimePluginLoadReport;
 pub use plugins::plugins::decode_persisted_plugin_wasm_payload;
+pub use plugins::reasons::PluginReason;
 pub use plugins::settings::PluginSettingsView;
 pub use plugins::update_refusal::PluginUpdateRefusalReason;
 pub use quality::evaluations::{
@@ -687,6 +688,7 @@ pub use security::backup_bundle::{
     validate_restore_manifest_table_set,
 };
 pub use security::external_accounts::{ExternalAuthRuntimeConnection, ExternalAuthRuntimeSettings};
+pub use security::reasons::SecurityReason;
 pub use security::restore_control::refusal as restore_refusal;
 pub use security::restore_control::{
     RESTORE_WORK_BUDGET, RestoreDeadline, RestoreReader, check_restore_deadline,

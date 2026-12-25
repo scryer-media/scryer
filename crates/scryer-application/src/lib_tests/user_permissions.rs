@@ -991,13 +991,13 @@ async fn form_login_prevents_demoting_or_deleting_the_last_usable_full_admin() {
         .await
         .unwrap_err();
     assert_eq!(
-        demotion.reason(),
-        Some(crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR)
+        crate::SecurityReason::of(&demotion),
+        Some(crate::SecurityReason::CannotDemoteLastFullAdministrator)
     );
     let deletion = app.delete_user(&actor, &full_admin.id).await.unwrap_err();
     assert_eq!(
-        deletion.reason(),
-        Some(crate::error_reasons::security::CANNOT_DELETE_LAST_FULL_ADMINISTRATOR)
+        crate::SecurityReason::of(&deletion),
+        Some(crate::SecurityReason::CannotDeleteLastFullAdministrator)
     );
     let stored = app
         .load_user_authorization(&full_admin)

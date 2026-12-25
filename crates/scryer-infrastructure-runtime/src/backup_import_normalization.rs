@@ -881,7 +881,7 @@ mod tests {
         assert!(matches!(
             &error,
             scryer_application::AppError::ValidationRefused { reason, .. }
-                if *reason == scryer_application::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG
+                if scryer_application::SecurityReason::parse(reason) == Some(scryer_application::SecurityReason::BackupBundleTableSetDoesNotMatchCurrentRestoreCatalog)
         ));
         assert!(error.to_string().contains("rule_pack_installations"));
     }

@@ -1597,7 +1597,10 @@ mod tests {
                 "TITLE_NOT_FOUND",
             ),
             (
-                AppError::unauthorized_reason("RELEASE_TOKEN_EXPIRED", "new words"),
+                AppError::unauthorized_reason(
+                    scryer_application::SecurityReason::ReleaseTokenExpired,
+                    "new words",
+                ),
                 "UNAUTHORIZED",
                 "RELEASE_TOKEN_EXPIRED",
             ),
