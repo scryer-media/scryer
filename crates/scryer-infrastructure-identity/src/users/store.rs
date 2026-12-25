@@ -2557,6 +2557,28 @@ mod tests {
                 .await
                 .expect("honeycomb palette accepted");
         }
+        let frappe =
+            include_str!("../../../scryer/src/db/migrations/0386_catppuccin_frappe_palette.sql");
+        assert_eq!(
+            frappe,
+            include_str!(
+                "../../../scryer/src/db/postgres/migrations/0386_catppuccin_frappe_palette.sql"
+            )
+        );
+        sqlx::raw_sql(frappe)
+            .execute(&pool)
+            .await
+            .expect("catppuccin frappe palette migration");
+        let palette: (String,) =
+            sqlx::query_as("SELECT palette FROM user_ui_settings WHERE user_id = 'existing'")
+                .fetch_one(&pool)
+                .await
+                .expect("preserved synthwave preference");
+        assert_eq!(palette.0, "SYNTHWAVE");
+        sqlx::query("UPDATE user_ui_settings SET palette = 'CATPPUCCIN_FRAPPE'")
+            .execute(&pool)
+            .await
+            .expect("catppuccin frappe accepted");
         for style in ["SQUARE", "GLASS", "STANDARD"] {
             sqlx::query("UPDATE user_ui_settings SET style = ?")
                 .bind(style)

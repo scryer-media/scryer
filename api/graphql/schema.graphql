@@ -44713,6 +44713,10 @@ enum UiPaletteValue {
 	"""
 	TERMINAL
 	"""
+	Catppuccin Frappé with a mauve accent, always dark.
+	"""
+	CATPPUCCIN_FRAPPE
+	"""
 	Ice grey and steel blue, light or dark; layered waves in the Glass style.
 	"""
 	ARCTIC

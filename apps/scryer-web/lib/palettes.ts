@@ -84,6 +84,15 @@ export const PALETTES = [
     ink: "#ffffff",
   },
   {
+    id: "CATPPUCCIN_FRAPPE",
+    labelKey: "palette.catppuccinFrappe",
+    mode: "dark",
+    background: "#303446",
+    surface: "#292c3c",
+    accent: "#ca9ee6",
+    ink: "#c6d0f5",
+  },
+  {
     id: "ARCTIC",
     labelKey: "palette.arctic",
     mode: null,

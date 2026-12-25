@@ -4589,6 +4589,7 @@ const nb: LocaleDictionary = {
   "palette.graphite": "Grafitt",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "Arktisk",
   "palette.highContrast": "Høy kontrast",
   "palette.dune": "Dyne",

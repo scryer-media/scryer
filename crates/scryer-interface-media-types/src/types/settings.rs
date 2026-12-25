@@ -410,6 +410,8 @@ pub enum UiPaletteValue {
     Papyrus,
     /// Black with a terminal-green accent, always dark.
     Terminal,
+    /// Catppuccin Frappé with a mauve accent, always dark.
+    CatppuccinFrappe,
     /// Ice grey and steel blue, light or dark; layered waves in the Glass style.
     Arctic,
     /// Black and white with strong borders, light or dark.

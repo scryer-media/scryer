@@ -1084,6 +1084,7 @@ const zh_TW: LocaleDictionary = {
   "palette.graphite": "石墨",
   "palette.papyrus": "莎草紙",
   "palette.terminal": "終端機",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "極地",
   "palette.highContrast": "高對比",
   "palette.dune": "沙丘",

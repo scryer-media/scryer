@@ -4650,6 +4650,7 @@ const ro: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papirus",
   "palette.terminal": "Terminal",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "Arctic",
   "palette.highContrast": "Contrast ridicat",
   "palette.dune": "Dună",

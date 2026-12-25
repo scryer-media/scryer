@@ -146,6 +146,20 @@ html[data-palette="TERMINAL"] {
   --scry-muted: #b2b2b2;
 }
 
+/* Catppuccin Frappé with the mauve accent: base, mantle, text and subtext 0
+   from https://catppuccin.com/palette/ */
+html[data-palette="CATPPUCCIN_FRAPPE"] {
+  --palette-page: #303446;
+  --palette-surface: #292c3c;
+  --palette-ink: #c6d0f5;
+  --palette-on-accent: #232634;
+  --scry-accent: #ca9ee6;
+  --scry-accent-rgb: 202, 158, 230;
+  --scry-accent2: #babbf1;
+  --scry-accent-text: #ca9ee6;
+  --scry-muted: #a5adce;
+}
+
 /* Square: square corners and flat surfaces, after Weaver. */
 html[data-style="SQUARE"] {
   --radius: 0px;

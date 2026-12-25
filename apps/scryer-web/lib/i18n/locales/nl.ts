@@ -4013,6 +4013,7 @@ const nl: LocaleDictionary = {
   "palette.graphite": "Grafiet",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "Arctisch",
   "palette.highContrast": "Hoog contrast",
   "palette.dune": "Duin",

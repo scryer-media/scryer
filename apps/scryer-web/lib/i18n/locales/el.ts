@@ -4665,6 +4665,7 @@ const el: LocaleDictionary = {
   "palette.graphite": "Γραφίτης",
   "palette.papyrus": "Πάπυρος",
   "palette.terminal": "Τερματικό",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "Αρκτικό",
   "palette.highContrast": "Υψηλή αντίθεση",
   "palette.dune": "Αμμόλοφος",

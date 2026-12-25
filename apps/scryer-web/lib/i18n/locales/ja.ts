@@ -4052,6 +4052,7 @@ const ja: LocaleDictionary = {
   "palette.graphite": "グラファイト",
   "palette.papyrus": "パピルス",
   "palette.terminal": "ターミナル",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "アークティック",
   "palette.highContrast": "ハイコントラスト",
   "palette.dune": "砂丘",

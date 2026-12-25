@@ -4059,6 +4059,7 @@ const pt_BR: LocaleDictionary = {
   "palette.graphite": "Grafite",
   "palette.papyrus": "Papiro",
   "palette.terminal": "Terminal",
+  "palette.catppuccinFrappe": "Catppuccin Frappé",
   "palette.arctic": "Ártico",
   "palette.highContrast": "Alto contraste",
   "palette.dune": "Duna",
