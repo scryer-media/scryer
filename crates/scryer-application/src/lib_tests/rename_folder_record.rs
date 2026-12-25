@@ -30,7 +30,7 @@ impl LibraryRenamer for MovingRenamer {
                 final_path: Some(target),
                 write_action: item.write_action.clone(),
                 status: RenameApplyStatus::Applied,
-                reason_code: "renamed".into(),
+                reason_code: crate::StoredRenameReason::parse("renamed"),
                 error_message: None,
             });
         }
@@ -133,7 +133,7 @@ async fn rename_fixture() -> RenameFixture {
             proposed_path: Some(new_file.to_string_lossy().into_owned()),
             normalized_filename: None,
             collision: false,
-            reason_code: "rename".into(),
+            reason_code: crate::StoredRenameReason::parse("rename"),
             write_action: RenameWriteAction::Move,
             source_size_bytes: None,
             source_mtime_unix_ms: None,
@@ -192,7 +192,7 @@ async fn a_rename_whose_folder_record_is_refused_keeps_the_previous_folder() {
     assert_eq!(result.failed, 1, "{:?}", result.items);
     assert_eq!(
         result.items[0].reason_code,
-        crate::library::rename::RENAME_FOLDER_RECORD_FAILED
+        crate::RenameReason::FolderRecordFailed.into()
     );
     assert_eq!(
         std::fs::read(&fixture.new_file).unwrap(),
@@ -320,7 +320,7 @@ async fn apply_three_file_rename(
             proposed_path: Some(new_file.to_string_lossy().into_owned()),
             normalized_filename: None,
             collision: false,
-            reason_code: "rename".into(),
+            reason_code: crate::StoredRenameReason::parse("rename"),
             write_action: RenameWriteAction::Move,
             source_size_bytes: None,
             source_mtime_unix_ms: None,

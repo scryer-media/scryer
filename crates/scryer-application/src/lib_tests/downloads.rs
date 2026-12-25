@@ -6916,7 +6916,12 @@ async fn only_a_movie_folder_move_is_blocked_by_an_additional_file_left_behind()
             .preview_rename_for_title(&fixture.user, &title.id, facet.clone())
             .await
             .expect("preview with the additional file");
-        at_plan.push(preview.items.iter().any(|item| item.reason_code == blocked));
+        at_plan.push(
+            preview
+                .items
+                .iter()
+                .any(|item| item.reason_code.code() == blocked),
+        );
         at_preflight.push(
             app.apply_rename_plan(&fixture.user, earlier)
                 .await
@@ -23526,7 +23531,10 @@ async fn manual_import_preview_matches_foreign_series_movie_before_numeric_title
         fallback_policy: LibraryFilenameFallbackPolicy::WhenNeeded,
         anime_numbering_bridge: None,
     });
-    assert_eq!(parsed.unmatched_reason(), Some("series_movie_ambiguous"));
+    assert_eq!(
+        parsed.unmatched_reason(),
+        Some(crate::LibraryScanReason::SeriesMovieAmbiguous)
+    );
 }
 
 /// A fused-label file that now names an episode outside the grab is left

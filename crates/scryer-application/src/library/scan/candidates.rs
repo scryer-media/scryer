@@ -7,10 +7,9 @@ use crate::library_scan_titles::{
     series_title_index_by_provider_ids,
 };
 use crate::library_scan_unmatched::{
-    AnimeIdLookupReason, IgnoredLibraryScanItemArgs, LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
-    LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER, build_title_bound_unmatched_scan_item,
-    persist_ignored_library_scan_item, persist_library_scan_unmatched_item,
-    series_unmatched_display_name,
+    AnimeIdLookupReason, IgnoredLibraryScanItemArgs, LibraryScanReason,
+    build_title_bound_unmatched_scan_item, persist_ignored_library_scan_item,
+    persist_library_scan_unmatched_item, series_unmatched_display_name,
 };
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use scryer_domain::Library;
@@ -45,7 +44,7 @@ async fn persist_title_folder_ownership_conflict(
         display_name,
         query,
         year_hint,
-        LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER,
+        LibraryScanReason::TitleAlreadyOwnsAnotherFolder,
         // Folder-ownership conflicts are recorded against a folder, not a file.
         None,
     );
@@ -1306,7 +1305,7 @@ pub(super) async fn process_movie_full_scan_candidate(
                 display_name,
                 query,
                 year_hint: candidate.year_hint,
-                reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+                reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
                 error_message: None,
                 size_bytes: candidate.file.size_bytes,
             },
@@ -1428,7 +1427,7 @@ pub(super) async fn process_series_full_scan_candidate(
                 display_name: &item_path,
                 query: &item_path,
                 year_hint: candidate.year_hint,
-                reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+                reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
                 error_message: None,
                 // Series candidates are folder-shaped; no single file size.
                 size_bytes: None,
@@ -1538,7 +1537,7 @@ pub(super) async fn process_series_full_scan_candidate(
                 display_name,
                 query,
                 year_hint: candidate.year_hint,
-                reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+                reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
                 error_message: None,
                 // Series candidates are folder-shaped; no single file size.
                 size_bytes: None,
@@ -1700,7 +1699,7 @@ pub(super) async fn process_resolved_movie_full_scan_candidate(
                 library_path,
                 &candidate,
                 batch_search_results,
-                Some("title_create_from_search_failed"),
+                Some(LibraryScanReason::TitleCreateFromSearchFailed),
                 Some(error.to_string()),
             );
             persist_library_scan_unmatched_item(app, &unmatched_item).await?;
@@ -1834,7 +1833,7 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
                 display_name: &item_path,
                 query: &item_path,
                 year_hint: candidate.year_hint,
-                reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+                reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
                 error_message: None,
                 // Series candidates are folder-shaped; no single file size.
                 size_bytes: None,
@@ -1965,7 +1964,7 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
             library_path,
             &candidate,
             batch_search_results,
-            Some("title_folder_boundary_unresolved"),
+            Some(LibraryScanReason::TitleFolderBoundaryUnresolved),
             Some(error.to_string()),
         );
         let stage = std::time::Instant::now();
@@ -2072,7 +2071,7 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
                 library_path,
                 &candidate,
                 batch_search_results,
-                Some("title_create_from_search_failed"),
+                Some(LibraryScanReason::TitleCreateFromSearchFailed),
                 Some(error.to_string()),
             );
             let stage = std::time::Instant::now();
@@ -2290,7 +2289,7 @@ pub(super) async fn process_resolved_series_refresh_candidate(
             library_path,
             &candidate,
             batch_search_results,
-            Some("title_folder_boundary_unresolved"),
+            Some(LibraryScanReason::TitleFolderBoundaryUnresolved),
             Some(error.to_string()),
         );
         let stage = std::time::Instant::now();

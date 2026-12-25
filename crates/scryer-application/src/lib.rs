@@ -143,6 +143,10 @@ mod library_scan_progress;
 mod library_scan_titles;
 #[path = "library/scan/unmatched.rs"]
 mod library_scan_unmatched;
+pub use library::linked_adoption::LinkedFolderReason;
+pub use library_scan_unmatched::{
+    AnimeIdLookupReason, LibraryScanReason, PendingImportReason, StoredPendingImportReason,
+};
 pub mod lifecycle_claims;
 pub mod lists;
 pub mod media_file_profile_move_refusal;
@@ -608,11 +612,10 @@ pub use integration::workflow::{
 pub use jobs::jobs::start_background_custom_job_scheduler;
 pub use jobs::jobs::start_background_library_refresh_loop;
 pub use library::rename::{
-    LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer,
-    RENAME_COLLISION_WITH_OTHER_EPISODE, RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
-    RenameApplyItemResult, RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy,
-    RenameMissingMetadataPolicy, RenamePlan, RenamePlanItem, RenamePlanTitleFolder,
-    RenameSkipReason, RenameWriteAction, build_rename_plan_fingerprint, render_rename_template,
+    LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer, RenameApplyItemResult,
+    RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy, RenameMissingMetadataPolicy,
+    RenamePlan, RenamePlanItem, RenamePlanTitleFolder, RenameReason, RenameWriteAction,
+    StoredRenameReason, build_rename_plan_fingerprint, render_rename_template,
     sanitize_filesystem_component,
 };
 pub(crate) use library::rename::{

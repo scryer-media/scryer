@@ -596,7 +596,7 @@ async fn a_new_title_clears_only_a_bound_row_that_is_an_ownership_conflict() {
     insert_bound_pending_import(
         &pool,
         "conflict-row",
-        scryer_application::location::conflicts::PENDING_REASON,
+        scryer_application::location::conflicts::PENDING_REASON.code(),
     )
     .await;
     insert_bound_pending_import(&pool, "other-bound-row", "synthetic_other_reason").await;

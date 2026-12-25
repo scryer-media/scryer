@@ -496,8 +496,9 @@ async fn assert_fresh_nested_discovery(facet: MediaFacet) {
             assert!(
                 pending.iter().all(|item| {
                     item.status == PendingImportStatus::Ignored
-                        && item.reason_code
-                            == crate::library_scan_unmatched::LIBRARY_SCAN_INVALID_TITLE_BOUNDARY
+                        && item
+                            .reason_code
+                            .is(crate::LibraryScanReason::InvalidTitleBoundary)
                 }),
                 "{pending:?}"
             );
@@ -1500,8 +1501,7 @@ async fn movie_full_scan_persists_and_reconciles_unmatched_items() {
 #[tokio::test]
 async fn library_scan_reconcile_preserves_unseen_descendants_of_current_ignored_boundaries() {
     use crate::library_scan_unmatched::{
-        IgnoredLibraryScanItemArgs, LIBRARY_SCAN_INVALID_TITLE_BOUNDARY,
-        LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE, build_ignored_library_scan_item,
+        IgnoredLibraryScanItemArgs, LibraryScanReason, build_ignored_library_scan_item,
         reconcile_library_scan_unmatched_items,
     };
 
@@ -1509,8 +1509,8 @@ async fn library_scan_reconcile_preserves_unseen_descendants_of_current_ignored_
     let scan_root = tempdir.path().to_string_lossy().to_string();
     for facet in [MediaFacet::Movie, MediaFacet::Series] {
         for reason in [
-            LIBRARY_SCAN_INVALID_TITLE_BOUNDARY,
-            LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+            LibraryScanReason::InvalidTitleBoundary,
+            LibraryScanReason::SkippedUnusableTitleEvidence,
         ] {
             let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
             let (app, _) = bootstrap_with_scan_unmatched_tracking(
@@ -1544,7 +1544,7 @@ async fn library_scan_reconcile_preserves_unseen_descendants_of_current_ignored_
                         display_name: relative,
                         query: relative,
                         year_hint: None,
-                        reason_code: reason,
+                        reason_code: reason.into(),
                         error_message: None,
                         size_bytes: None,
                     },
@@ -1643,8 +1643,9 @@ async fn movie_full_scan_keeps_refused_title_boundary_rows_across_reconcile() {
             .iter()
             .filter(|item| {
                 item.item_path == mixed_parent.to_string_lossy()
-                    && item.reason_code
-                        == crate::library_scan_unmatched::LIBRARY_SCAN_INVALID_TITLE_BOUNDARY
+                    && item
+                        .reason_code
+                        .is(crate::LibraryScanReason::InvalidTitleBoundary)
             })
             .count()
     };
@@ -5214,7 +5215,7 @@ async fn movie_full_scan_records_duplicate_same_title_sibling_folder_as_ownershi
     assert_eq!(unmatched.len(), 1);
     assert_eq!(
         unmatched[0].reason_code,
-        crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER
+        crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder.into()
     );
     assert_eq!(unmatched[0].title_id.as_ref(), Some(&title.id));
     assert_eq!(unmatched[0].item_path, second_path.to_string_lossy());
@@ -5371,7 +5372,7 @@ impl CaseSplitSeriesFixture {
             "Case Split Fixture",
             "Case Split Fixture",
             None,
-            crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER,
+            crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder,
             None,
         );
         crate::library_scan_unmatched::persist_library_scan_unmatched_item(&self.app, &item)
@@ -5440,7 +5441,7 @@ async fn series_full_scan_records_case_distinct_folder_as_ownership_conflict() {
     assert_eq!(unmatched.len(), 1);
     assert_eq!(
         unmatched[0].reason_code,
-        crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER
+        crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder.into()
     );
     assert_eq!(unmatched[0].title_id.as_ref(), Some(&fixture.title_id));
     assert_eq!(
@@ -5608,7 +5609,7 @@ async fn movie_full_scan_keeps_ownership_when_the_owned_root_is_unmounted() {
     assert_eq!(unmatched.len(), 1);
     assert_eq!(
         unmatched[0].reason_code,
-        crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER
+        crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder.into()
     );
     assert_eq!(unmatched[0].title_id.as_ref(), Some(&title.id));
     let unchanged = app
@@ -5768,7 +5769,7 @@ async fn movie_full_scan_external_id_nfo_without_gateway_match_persists_unmatche
     // The NFO carries a tvdb id, so the only lookup is the id-anchored one and
     // an empty answer means that id did not resolve — reported with its own
     // reason rather than the generic "nothing matched the name".
-    assert_eq!(items[0].reason_code, "metadata_id_lookup_unresolved");
+    assert_eq!(items[0].reason_code.code(), "metadata_id_lookup_unresolved");
     assert_eq!(items[0].error_message, None);
     assert_eq!(items[0].item_path, movie_path.to_string_lossy());
 }
@@ -5837,7 +5838,10 @@ async fn movie_full_scan_title_create_failure_from_search_persists_unmatched_ite
 
     let items = unmatched_items.items().await;
     assert_eq!(items.len(), 1);
-    assert_eq!(items[0].reason_code, "title_create_from_search_failed");
+    assert_eq!(
+        items[0].reason_code.code(),
+        "title_create_from_search_failed"
+    );
     assert_eq!(
         items[0].error_message.as_deref(),
         Some("repository: forced movie title creation failure from search")
@@ -5906,7 +5910,10 @@ async fn movie_full_scan_creates_no_title_for_a_folder_it_cannot_claim() {
     );
     let items = unmatched_items.items().await;
     assert_eq!(items.len(), 1);
-    assert_eq!(items[0].reason_code, "title_create_from_search_failed");
+    assert_eq!(
+        items[0].reason_code.code(),
+        "title_create_from_search_failed"
+    );
     assert_eq!(items[0].item_path, movie_path.to_string_lossy());
     assert_eq!(std::fs::read(&movie_path).unwrap(), b"movie");
 }
@@ -6043,7 +6050,10 @@ async fn series_full_scan_creates_no_title_for_a_folder_it_cannot_claim() {
         );
         let items = unmatched_items.items().await;
         assert_eq!(items.len(), 1);
-        assert_eq!(items[0].reason_code, "title_create_from_search_failed");
+        assert_eq!(
+            items[0].reason_code.code(),
+            "title_create_from_search_failed"
+        );
         assert_eq!(items[0].item_path, series_folder.to_string_lossy());
         assert_eq!(std::fs::read(&episode_path).unwrap(), b"episode");
     }
@@ -7870,7 +7880,7 @@ async fn title_scan_records_unreadable_file_skip_as_ignored_pending_import() {
     );
     assert_eq!(
         ignored.items[0].reason,
-        crate::library_scan_unmatched::LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE
+        crate::LibraryScanReason::SkippedFileMetadataUnreadable.into()
     );
 }
 
@@ -9192,8 +9202,7 @@ async fn pending_import_counts_and_items_are_facet_scoped() {
         Some(2020),
     );
     ownership_conflict.title_id = Some(known_movie_title.title.id.clone());
-    ownership_conflict.reason_code =
-        crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER.to_string();
+    ownership_conflict.reason_code = crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder.into();
     unmatched_items
         .upsert_library_scan_unmatched_item(&ownership_conflict)
         .await
@@ -11589,7 +11598,7 @@ async fn nested_title_pending_import_rejects_boundary_rows_on_the_server() {
         "Example",
         Some(2001),
     );
-    item.reason_code = crate::library_scan_unmatched::LIBRARY_SCAN_INVALID_TITLE_BOUNDARY.into();
+    item.reason_code = crate::LibraryScanReason::InvalidTitleBoundary.into();
     unmatched
         .upsert_library_scan_unmatched_item(&item)
         .await
@@ -12837,8 +12846,7 @@ async fn ownership_conflict_pending_import_cannot_be_bound_or_adopted() {
         None,
     );
     conflict.title_id = Some(title.id.clone());
-    conflict.reason_code =
-        crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER.to_string();
+    conflict.reason_code = crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder.into();
     unmatched_items
         .upsert_library_scan_unmatched_item(&conflict)
         .await
@@ -12959,8 +12967,7 @@ async fn fix_match_fixture() -> FixMatchFixture {
         Some(2023),
     );
     conflict.title_id = Some(wrong_title.id.clone());
-    conflict.reason_code =
-        crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER.to_string();
+    conflict.reason_code = crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder.into();
     unmatched_items
         .upsert_library_scan_unmatched_item(&conflict)
         .await
@@ -13583,7 +13590,7 @@ fn title_scan_unmatched_row(
         None,
     );
     item.title_id = Some(title_id.to_string());
-    item.reason_code = "episode_identity_missing".to_string();
+    item.reason_code = crate::LibraryScanReason::EpisodeIdentityMissing.into();
     item
 }
 
@@ -15932,8 +15939,8 @@ async fn arr_snapshot_scan_skips_unhydratable_title_and_adopts_healthy_pack() {
 #[tokio::test]
 async fn cleared_unmatched_rows_are_removed_together_and_failures_are_only_warned() {
     use crate::library_scan_unmatched::{
-        ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
-        LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE, build_ignored_library_scan_item,
+        ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs, LibraryScanReason,
+        build_ignored_library_scan_item,
     };
 
     let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
@@ -15981,7 +15988,7 @@ async fn cleared_unmatched_rows_are_removed_together_and_failures_are_only_warne
                 display_name: item_path,
                 query: item_path,
                 year_hint: None,
-                reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+                reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
                 error_message: None,
                 size_bytes: None,
             },
@@ -16068,8 +16075,8 @@ async fn cleared_unmatched_rows_are_removed_together_and_failures_are_only_warne
 #[tokio::test]
 async fn cleared_unmatched_row_persisted_again_in_the_same_walk_is_kept_as_new() {
     use crate::library_scan_unmatched::{
-        ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
-        LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE, build_ignored_library_scan_item,
+        ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs, LibraryScanReason,
+        build_ignored_library_scan_item,
     };
 
     let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
@@ -16091,7 +16098,7 @@ async fn cleared_unmatched_row_persisted_again_in_the_same_walk_is_kept_as_new()
                 display_name: item_path,
                 query: item_path,
                 year_hint: None,
-                reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+                reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
                 error_message: None,
                 size_bytes: None,
             },
@@ -16128,8 +16135,8 @@ async fn cleared_unmatched_row_persisted_again_in_the_same_walk_is_kept_as_new()
 #[tokio::test]
 async fn cleared_unmatched_rows_of_a_dropped_walk_are_still_removed() {
     use crate::library_scan_unmatched::{
-        ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
-        LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE, build_ignored_library_scan_item,
+        ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs, LibraryScanReason,
+        build_ignored_library_scan_item,
     };
 
     let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
@@ -16150,7 +16157,7 @@ async fn cleared_unmatched_rows_of_a_dropped_walk_are_still_removed() {
             display_name: item_path,
             query: item_path,
             year_hint: None,
-            reason_code: LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE,
+            reason_code: LibraryScanReason::SkippedUnusableTitleEvidence.into(),
             error_message: None,
             size_bytes: None,
         },
@@ -16316,8 +16323,9 @@ async fn a_repeat_refresh_leaves_an_unchanged_refused_boundary_row_alone() {
             .into_iter()
             .filter(|item| {
                 item.item_path == mixed_parent.to_string_lossy()
-                    && item.reason_code
-                        == crate::library_scan_unmatched::LIBRARY_SCAN_INVALID_TITLE_BOUNDARY
+                    && item
+                        .reason_code
+                        .is(crate::LibraryScanReason::InvalidTitleBoundary)
             })
             .collect();
         assert_eq!(rows.len(), 1, "{rows:?}");
@@ -17280,7 +17288,7 @@ async fn a_refresh_retries_a_recorded_linked_folder_refusal_only_after_a_retarge
     assert_eq!(first.len(), 1, "{first:?}");
     assert_eq!(first[0].status, PendingImportStatus::Ignored);
     assert_eq!(
-        first[0].reason_code,
+        first[0].reason_code.code(),
         crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
     );
     assert!(first[0].linked_target.is_some(), "{first:?}");
@@ -17340,7 +17348,7 @@ async fn movie_full_scan_records_a_refused_linked_title_folder_under_its_code() 
     assert_eq!(unmatched.len(), 1, "{unmatched:?}");
     assert_eq!(unmatched[0].status, PendingImportStatus::Ignored);
     assert_eq!(
-        unmatched[0].reason_code,
+        unmatched[0].reason_code.code(),
         crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
     );
     assert_eq!(std::fs::read_link(&link).unwrap(), recorded);
@@ -17429,7 +17437,7 @@ async fn series_full_scan_records_a_refused_linked_season_folder_under_its_code(
     assert_eq!(items.len(), 1, "{items:?}");
     assert_eq!(items[0].status, PendingImportStatus::Ignored);
     assert_eq!(
-        items[0].reason_code,
+        items[0].reason_code.code(),
         crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER
     );
     assert_eq!(
@@ -17809,7 +17817,10 @@ async fn a_title_scan_converts_the_linked_series_folder_its_title_records() {
         .await
         .into_iter()
         .filter(|item| {
-            crate::library::linked_adoption::REFUSALS.contains(&item.reason_code.as_str())
+            matches!(
+                item.reason_code.known(),
+                Some(crate::PendingImportReason::LinkedFolder(_))
+            )
         })
         .collect::<Vec<_>>();
     assert!(refusals.is_empty(), "{refusals:?}");
@@ -17856,7 +17867,7 @@ async fn a_title_scan_records_a_refused_linked_folder_and_leaves_the_link() {
     assert_eq!(items.len(), 1, "{items:?}");
     assert_eq!(items[0].status, PendingImportStatus::Ignored);
     assert_eq!(
-        items[0].reason_code,
+        items[0].reason_code.code(),
         crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY
     );
     assert_eq!(
@@ -17993,7 +18004,10 @@ async fn a_linked_season_folder_of_an_owned_series_folder_is_converted() {
         let items = fixture.unmatched_items.items().await;
         assert!(
             items.iter().all(|item| {
-                !crate::library::linked_adoption::REFUSALS.contains(&item.reason_code.as_str())
+                !matches!(
+                    item.reason_code.known(),
+                    Some(crate::PendingImportReason::LinkedFolder(_))
+                )
             }),
             "{scan:?}: {items:?}"
         );
@@ -18136,7 +18150,7 @@ impl SharedDeadLinks {
             .into_iter()
             .filter(|item| {
                 item.reason_code
-                    == crate::library_scan_unmatched::LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE
+                    .is(crate::LibraryScanReason::SkippedFileMetadataUnreadable)
             })
             .map(|item| item.item_path)
             .collect()
@@ -18298,7 +18312,7 @@ async fn a_movie_scan_where_listings_hide_links_judges_dead_links_as_files_not_f
         .into_iter()
         .filter(|item| {
             item.reason_code
-                == crate::library_scan_unmatched::LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE
+                .is(crate::LibraryScanReason::SkippedFileMetadataUnreadable)
         })
         .count();
     assert_eq!(unreadable, 0);

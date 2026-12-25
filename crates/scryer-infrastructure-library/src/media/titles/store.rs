@@ -8156,7 +8156,11 @@ async fn resolve_pending_import_for_created_title_tx(
                 SqlArg::Text(pending_import_id.to_string()),
                 SqlArg::Text(title.library_id.clone()),
                 SqlArg::Text(title.facet.as_str().to_string()),
-                SqlArg::Text(scryer_application::location::conflicts::PENDING_REASON.to_string()),
+                SqlArg::Text(
+                    scryer_application::location::conflicts::PENDING_REASON
+                        .code()
+                        .to_owned(),
+                ),
             ],
         )
         .await?;

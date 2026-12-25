@@ -1610,7 +1610,7 @@ async fn taking_over_a_folder_surfaces_the_displaced_title_for_repair() {
     assert_eq!(repair.title_id, displaced.id);
     assert_eq!(
         repair.repair_reason_code,
-        crate::library_scan_unmatched::LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER
+        crate::LibraryScanReason::FolderOwnershipChangedByUser.into()
     );
 
     let unmatched = fixture.unmatched_items.items().await;
@@ -1620,7 +1620,7 @@ async fn taking_over_a_folder_surfaces_the_displaced_title_for_repair() {
         .expect("displaced title surfaces in unmatched discovery");
     assert_eq!(
         item.reason_code,
-        crate::library_scan_unmatched::LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER
+        crate::LibraryScanReason::FolderOwnershipChangedByUser.into()
     );
     assert_eq!(item.item_path, owned_folder.to_string_lossy());
     assert_eq!(snapshot_tree(fixture.root.path()), before);
@@ -2290,8 +2290,9 @@ async fn a_takeover_that_fails_while_rescanning_restores_both_titles_and_queues_
     // Nothing was displaced, so nothing should be asking the user to repair it.
     let unmatched = fixture.unmatched_items.items().await;
     assert!(
-        unmatched.iter().all(|item| item.reason_code
-            != crate::library_scan_unmatched::LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER),
+        unmatched.iter().all(|item| !item
+            .reason_code
+            .is(crate::LibraryScanReason::FolderOwnershipChangedByUser)),
         "a failed takeover should queue no repair item, got {unmatched:?}"
     );
 }

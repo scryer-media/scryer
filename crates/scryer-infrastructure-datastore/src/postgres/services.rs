@@ -1100,7 +1100,9 @@ mod tests {
                 display_name: "Test Movie (2024)".to_string(),
                 query: "Test Movie".to_string(),
                 year_hint: Some(2024),
-                reason_code: "title_binding_check".to_string(),
+                reason_code: scryer_application::StoredPendingImportReason::parse(
+                    "title_binding_check",
+                ),
                 error_message: Some("no exact metadata match".to_string()),
                 search_attempts: vec![LibraryScanUnmatchedSearchAttempt {
                     adult_results: Default::default(),

@@ -1271,7 +1271,7 @@ async fn a_chain_whose_occupant_path_cannot_be_recorded_keeps_every_file_tracked
             .items
             .iter()
             .find(|item| item.current_path == path)
-            .map(|item| (item.status.as_str(), item.reason_code.clone()))
+            .map(|item| (item.status.as_str(), item.reason_code.code().to_string()))
             .expect("item reported")
     };
     assert_eq!(
@@ -1289,7 +1289,7 @@ async fn a_chain_whose_occupant_path_cannot_be_recorded_keeps_every_file_tracked
         reason_of(&before[0]),
         (
             "skipped",
-            scryer_application::RENAME_COLLISION_WITH_OTHER_EPISODE.to_string()
+            scryer_application::RenameReason::CollisionWithOtherEpisode.to_string()
         )
     );
 

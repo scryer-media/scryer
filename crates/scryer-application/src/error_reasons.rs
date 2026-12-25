@@ -346,18 +346,22 @@ pub mod library {
         "LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING";
     /// A linked title folder points at a library root, at a folder that holds
     /// one, or at a folder inside one, so it is not converted.
-    pub const LINKED_FOLDER_TARGET_IN_LIBRARY: &str = "LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY";
+    pub const LINKED_FOLDER_TARGET_IN_LIBRARY: &str =
+        crate::LinkedFolderReason::TargetInLibrary.code();
     /// A linked title folder points at a title's recorded folder, at a folder
     /// inside one, or at a folder that holds one, so it is not converted.
     pub const LINKED_FOLDER_TARGET_IN_TITLE_FOLDER: &str =
-        "LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER";
+        crate::LinkedFolderReason::TargetInTitleFolder.code();
     /// The folder a linked title folder points at cannot be read.
-    pub const LINKED_FOLDER_TARGET_UNAVAILABLE: &str = "LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE";
+    pub const LINKED_FOLDER_TARGET_UNAVAILABLE: &str =
+        crate::LinkedFolderReason::TargetUnavailable.code();
     /// The library's filesystem cannot hold the links a linked title folder
     /// is converted into.
-    pub const LINKED_FOLDER_LINKS_NOT_SUPPORTED: &str = "LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED";
+    pub const LINKED_FOLDER_LINKS_NOT_SUPPORTED: &str =
+        crate::LinkedFolderReason::LinksNotSupported.code();
     /// Converting a linked title folder failed and was undone.
-    pub const LINKED_FOLDER_CONVERSION_FAILED: &str = "LIBRARY_LINKED_FOLDER_CONVERSION_FAILED";
+    pub const LINKED_FOLDER_CONVERSION_FAILED: &str =
+        crate::LinkedFolderReason::ConversionFailed.code();
     /// Automatic title discovery depth limit reached.
     pub const AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED: &str =
         "LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED";

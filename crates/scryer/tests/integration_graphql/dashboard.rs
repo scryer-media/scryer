@@ -791,7 +791,7 @@ async fn seed_pending_import_row(
         display_name: display_name.to_string(),
         query: display_name.to_string(),
         year_hint: Some(2026),
-        reason_code: reason_code.to_string(),
+        reason_code: scryer_application::StoredPendingImportReason::parse(reason_code),
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes,
