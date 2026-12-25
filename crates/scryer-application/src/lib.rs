@@ -800,6 +800,7 @@ pub use library_scan::{
 pub use library_scan_progress::{LibraryScanPhaseProgress, LibraryScanSession, LibraryScanTracker};
 pub use location::model::VerificationDepth;
 pub use media::analyzer::NativeMediaAnalyzer;
+pub use media::unreadable::{MediaSourceUnreadable, MediaSourceUnreadableCause};
 pub use notifications::dispatcher::start_notification_dispatcher;
 pub use null_repositories::NullIndexerErrorRepository;
 pub use null_repositories::{
@@ -846,8 +847,8 @@ pub use escalation_backoff::DownloadClientStatus as DownloadClientBackoffStatus;
 pub use null_repositories::{NullMediaServerSignalRepository, NullMediaServerSignalSource};
 pub use ports::{
     ARCHIVE_HOLD_REASON_PAYLOAD_KEY, ARCHIVE_HOLD_RELEASED_PAYLOAD_KEY,
-    AcquisitionScopeStateRepository, AcquisitionStateRepository, ArchiveExtractorClient,
-    ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
+    AcquisitionScopeStateRepository, AcquisitionStateRepository, AnalysisStart,
+    ArchiveExtractorClient, ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
     BackgroundIndexerSearchStrategyState, BlocklistRepository,
     BuiltinDownloadClientConnectionTester, CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY,
     DISC_DOWNLOAD_KEPT_PAYLOAD_KEY, DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY, DatastoreInfo,

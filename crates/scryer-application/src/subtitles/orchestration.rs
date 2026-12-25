@@ -4492,6 +4492,7 @@ mod tests {
         crate::TitleMediaFile {
             analysis_details: Default::default(),
             analysis_attempt: None,
+            analysis_attempt_of_this_source: false,
             id: "mf-1".into(),
             title_id: "title-1".into(),
             episode_id: Some("episode-1".into()),

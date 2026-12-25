@@ -544,6 +544,7 @@ fn analysed_source() -> AnalysisDetails {
     };
     video.metadata.bit_depth = Some(10);
     AnalysisDetails {
+        revision: scryer_media_types::ANALYSIS_REVISION,
         container_format: Some("matroska".to_string()),
         streams: vec![
             video,
@@ -609,8 +610,19 @@ impl Fixture {
     }
 
     async fn profile(&self, name: &str, hardware: TranscodeHardware) -> String {
+        self.profile_in_depth(name, hardware, simple_video().bit_depth)
+            .await
+    }
+
+    async fn profile_in_depth(
+        &self,
+        name: &str,
+        hardware: TranscodeHardware,
+        depth: crate::transcode_profiles::TranscodeBitDepth,
+    ) -> String {
         // The hardware choice is offered from the intermediate level up.
         let mut video = simple_video();
+        video.bit_depth = depth;
         video.hardware = hardware;
         video.quality_preset = None;
         video.quality_scale = Some(7);
@@ -710,11 +722,18 @@ impl Fixture {
             .expect("queued")
     }
 
+    /// Dispatch until nothing more follows: a pass, and another after the
+    /// sources it had read, as the dispatcher runs when they ring it.
     async fn pass(&self) {
-        self.app
-            .transcode_dispatch_pass()
-            .await
-            .expect("dispatch pass");
+        loop {
+            self.app
+                .transcode_dispatch_pass()
+                .await
+                .expect("dispatch pass");
+            if !self.app.transcode_queue().source_reads_done().await {
+                return;
+            }
+        }
     }
 
     async fn job(&self, id: &str) -> TranscodeJob {
@@ -2600,6 +2619,24 @@ async fn a_proof_read_does_not_hold_up_the_queue() {
         Some(worker.as_str())
     );
     assert_eq!(gate.entered.available_permits(), 0, "one read for the pair");
+}
+
+/// A share that hangs while a mapped source is proven holds its job for a
+/// bounded time only; the job then reads over the link.
+#[tokio::test(start_paused = true)]
+async fn a_proof_that_never_ends_is_given_up_and_the_job_starts() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    f.map_storage(&worker, "/synthetic-library", "/mnt/synthetic")
+        .await;
+    f.queue(&f.media_file("file-hung").await, &profile).await;
+    f.app
+        .hold_transcode_proofs(Arc::new(crate::transcoding::jobs::ProofGate::default()));
+    f.pass().await;
+    let started = f.started();
+    assert_eq!(started.len(), 1);
+    assert!(started[0].mapped.is_none());
 }
 
 #[tokio::test]
@@ -6344,7 +6381,7 @@ impl MediaAnalyzer for PictureScanAnalyzer {
     }
 }
 
-/// An analysis from before the picture scan: an H.264 film whose sequence
+/// An analysis without the picture scan: an H.264 film whose sequence
 /// header allows fields, read as interlaced from that alone.
 fn old_shaped_h264() -> AnalysisDetails {
     let mut source = analysed_source();
@@ -6354,7 +6391,7 @@ fn old_shaped_h264() -> AnalysisDetails {
     source
 }
 
-/// A stored analysis from before the picture scan is read again once when
+/// A stored analysis without the picture scan is read again once when
 /// the plan needs the scan: progressive pictures queue the job and the new
 /// analysis is stored; a read that still gives no pictures is refused.
 #[tokio::test]
@@ -6396,7 +6433,7 @@ async fn an_analysis_without_the_picture_scan_is_read_again_before_planning() {
     }
 }
 
-/// A rule's batch queues a file whose stored analysis predates the picture
+/// A rule's batch queues a file whose stored analysis lacks the picture
 /// scan without reading it; the one re-read comes when its job is about to
 /// start, and the job then starts or is refused for review.
 #[tokio::test]
@@ -6479,6 +6516,1622 @@ async fn a_rule_batch_reads_the_pictures_only_when_the_job_is_about_to_start() {
             );
         }
     }
+}
+
+use crate::transcoding::jobs::refusal::PlanWait;
+
+/// What an [`AtmosAnalyzer`] says of a file.
+#[derive(Clone)]
+enum SourceAnswer {
+    Reads(AnalysisDetails),
+    /// The file cannot be read just now.
+    Unreadable(crate::MediaSourceUnreadableCause),
+    /// The file was read and is no media.
+    Invalid,
+    /// The analyzer itself fails.
+    Fails,
+    /// The read never ends.
+    Hangs,
+    /// The read ends, with the answer, once the test lets it.
+    After(Arc<tokio::sync::Semaphore>, Box<SourceAnswer>),
+}
+
+/// Reads every file as `source_with_atmos()` until a test says otherwise,
+/// and counts the reads.
+struct AtmosAnalyzer {
+    answer: std::sync::Mutex<SourceAnswer>,
+    /// The answers for single files, by file name.
+    of: std::sync::Mutex<HashMap<String, SourceAnswer>>,
+    read: std::sync::Mutex<Vec<String>>,
+    calls: AtomicUsize,
+    /// Told of each read that begins.
+    began: tokio::sync::Notify,
+}
+
+impl AtmosAnalyzer {
+    fn install(f: &mut Fixture) -> Arc<Self> {
+        let analyzer = Arc::new(Self {
+            answer: std::sync::Mutex::new(SourceAnswer::Reads(source_with_atmos())),
+            of: std::sync::Mutex::default(),
+            read: std::sync::Mutex::default(),
+            calls: AtomicUsize::new(0),
+            began: tokio::sync::Notify::new(),
+        });
+        f.app.services.library.media_analyzer = analyzer.clone();
+        analyzer
+    }
+
+    fn answers(&self, answer: SourceAnswer) {
+        *self.answer.lock().unwrap() = answer;
+    }
+
+    fn answers_for(&self, id: &str, answer: SourceAnswer) {
+        self.of.lock().unwrap().insert(format!("{id}.mkv"), answer);
+    }
+
+    /// How often the file `id` was read.
+    fn reads_of(&self, id: &str) -> usize {
+        let name = format!("{id}.mkv");
+        self.read
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|read| **read == name)
+            .count()
+    }
+
+    fn calls(&self) -> usize {
+        self.calls.load(AtomicOrdering::SeqCst)
+    }
+}
+
+#[async_trait::async_trait]
+impl MediaAnalyzer for AtmosAnalyzer {
+    async fn analyze_file(&self, path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
+        self.calls.fetch_add(1, AtomicOrdering::SeqCst);
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let answer = self.of.lock().unwrap().get(&name).cloned();
+        let mut answer = answer.unwrap_or_else(|| self.answer.lock().unwrap().clone());
+        self.read.lock().unwrap().push(name);
+        self.began.notify_one();
+        while let SourceAnswer::After(gate, then) = answer {
+            gate.acquire().await.unwrap().forget();
+            answer = *then;
+        }
+        match answer {
+            SourceAnswer::Reads(details) => {
+                Ok(MediaAnalysisOutcome::Valid(Box::new(MediaFileAnalysis {
+                    details,
+                    ..Default::default()
+                })))
+            }
+            SourceAnswer::Unreadable(cause) => Ok(MediaAnalysisOutcome::Unreadable(
+                crate::MediaSourceUnreadable {
+                    cause,
+                    message: "synthetic read failure".into(),
+                },
+            )),
+            SourceAnswer::Invalid => Ok(MediaAnalysisOutcome::Invalid("no media".into())),
+            SourceAnswer::Fails => Err(AppError::Repository("synthetic failure".into())),
+            SourceAnswer::Hangs => std::future::pending().await,
+            SourceAnswer::After(..) => unreachable!("waited for above"),
+        }
+    }
+}
+
+/// `analysed_source()` with E-AC-3 Atmos audio, as a current analysis types
+/// it.
+fn source_with_atmos() -> AnalysisDetails {
+    let mut source = analysed_source();
+    source.streams[1].codec = Some("eac3".into());
+    source.streams[1].channels = Some(6);
+    source.streams[1].metadata.object_audio = Some(scryer_media_types::ObjectAudio::DolbyAtmos);
+    source
+}
+
+/// The same file as an older revision analysed it: its E-AC-3 track, and no
+/// word of the objects it carries.
+fn outdated_source_with_atmos() -> AnalysisDetails {
+    let mut source = source_with_atmos();
+    source.revision = scryer_media_types::ANALYSIS_REVISION - 1;
+    source.streams[1].metadata.object_audio = None;
+    source
+}
+
+/// The share under `root` is back: it lists an entry.
+fn mount(root: &Scratch) {
+    std::fs::write(root.0.join("synthetic-entry"), b"synthetic").unwrap();
+}
+
+/// A source that is not at its path.
+const MISSING: SourceAnswer = SourceAnswer::Unreadable(crate::MediaSourceUnreadableCause::Missing);
+
+fn assert_copies_atmos(plan: &crate::transcoding::jobs::plan::TranscodePlan) {
+    use crate::transcoding::jobs::notice::{self, PlanNotice};
+    use crate::transcoding::jobs::plan::PlannedTrack;
+    std::assert_matches!(
+        plan.tracks.as_slice(),
+        [PlannedTrack::Copy {
+            stream: 1,
+            subtitle: None,
+            ..
+        }]
+    );
+    assert_eq!(
+        plan.notices
+            .iter()
+            .filter(|found| found.code.known() == Some(notice::PlanNoticeCode::ObjectAudioCopied))
+            .cloned()
+            .collect::<Vec<_>>(),
+        vec![
+            PlanNotice::new(notice::PlanNoticeCode::ObjectAudioCopied)
+                .with(notice::STREAM_FACT, "1")
+                .with(notice::OBJECT_AUDIO_FACT, "dolby_atmos")
+        ]
+    );
+    assert_eq!(
+        plan.analysis_revision,
+        scryer_media_types::ANALYSIS_REVISION
+    );
+}
+
+impl Fixture {
+    async fn set_analysis(&self, id: &str, details: AnalysisDetails) {
+        let mut store = self.files.store.lock().await;
+        let file = store.iter_mut().find(|file| file.id == id).expect("file");
+        file.analysis_details = details;
+    }
+
+    /// Queues every stored file for a rule with the profile `profile_id`.
+    async fn queue_all_for_rule(&self, profile_id: &str) -> Vec<TranscodeJob> {
+        assert_eq!(self.rule_refusals(profile_id).await, []);
+        self.jobs.list_open(100).await.expect("jobs")
+    }
+
+    /// Queues every stored file for a rule; the files refused, and why.
+    async fn rule_refusals(&self, profile_id: &str) -> Vec<(String, &'static str)> {
+        let profile = self
+            .app
+            .services
+            .config
+            .transcode_profiles
+            .get(profile_id)
+            .await
+            .expect("profile read")
+            .expect("profile");
+        let files: Vec<TitleMediaFile> = self.files.store.lock().await.clone();
+        self.app
+            .queue_rule_transcode_jobs(
+                &files,
+                &profile,
+                crate::transcoding::jobs::TranscodeJobOrigin {
+                    queued_by: None,
+                    original: None,
+                    trigger: JobTriggerSource::Rule,
+                    trigger_ref_id: Some("synthetic-rule".to_string()),
+                },
+            )
+            .await
+            .expect("queued")
+            .refused
+            .into_iter()
+            .map(|(file, reason)| (file, reason.code()))
+            .collect()
+    }
+
+    /// Queues for a rule the stored files without an open job; the one job
+    /// that adds.
+    async fn queue_all_for_rule_but_open(&self, profile_id: &str) -> String {
+        let before = self.app.transcode_queue_order().await;
+        self.rule_refusals(profile_id).await;
+        let mut added = self.app.transcode_queue_order().await;
+        added.retain(|id| !before.contains(id));
+        assert_eq!(added.len(), 1);
+        added.remove(0)
+    }
+
+    /// Puts every file of [`Self::media_file`] in a library whose root is
+    /// not there, as when its share is away.
+    fn library_root_away(&mut self) {
+        self.libraries_at(&["/synthetic-library"]);
+    }
+
+    /// One library at each of `roots`.
+    fn libraries_at(&mut self, roots: &[&str]) -> Arc<MockLibraryRepo> {
+        let libraries = roots
+            .iter()
+            .enumerate()
+            .map(|(index, root)| {
+                let mut library =
+                    custom_movie_library(&format!("synthetic-{index}"), &format!("Lib {index}"));
+                library.roots[0].path = root.to_string();
+                library
+            })
+            .collect();
+        let libraries = Arc::new(MockLibraryRepo::with_libraries(libraries));
+        self.app.services.catalog.libraries = libraries.clone();
+        libraries
+    }
+
+    /// Files of an outdated analysis in a library at `root`, a folder of the
+    /// test's own: empty, as a share that is not mounted leaves it, until
+    /// [`mount`].
+    async fn files_in(&mut self, root: &Scratch, ids: &[&str]) -> Arc<MockLibraryRepo> {
+        let libraries = self.libraries_at(&[root.0.to_str().unwrap()]);
+        for id in ids {
+            self.media_file(id).await;
+            let path = root.0.join(format!("{id}.mkv"));
+            move_stored_file(self, id, path.to_str().unwrap()).await;
+            self.set_analysis(id, outdated_source_with_atmos()).await;
+        }
+        libraries
+    }
+
+    /// The queue as a restart leaves it, with `change` made to the stored
+    /// job before.
+    async fn restart_with(&mut self, id: &str, change: impl FnOnce(&mut TranscodeJob)) {
+        let mut job = self.job(id).await;
+        change(&mut job);
+        self.jobs.inner.update(&job, None).await.expect("stored");
+        self.app.services.config.transcode_queue = Arc::default();
+    }
+
+    async fn compare(&self, file: &str, profile_id: &str) -> AppError {
+        let profile = self
+            .app
+            .services
+            .config
+            .transcode_profiles
+            .get(profile_id)
+            .await
+            .expect("profile read")
+            .expect("profile");
+        self.app
+            .start_transcode_comparison(
+                &self.admin,
+                crate::transcoding::compare::ComparisonRequest {
+                    media_file_id: file.to_string(),
+                    profile: TranscodeProfileDraft {
+                        name: String::new(),
+                        kind: profile.kind,
+                        level: profile.level,
+                        video: profile.video,
+                        audio: profile.audio,
+                        expert: None,
+                    },
+                    start_seconds: 0.0,
+                    machine: crate::transcode_profiles::arguments_test::TestMachine::RemoteWorker(
+                        "synthetic-absent-worker".to_string(),
+                    ),
+                },
+            )
+            .await
+            .expect_err("no such worker")
+    }
+}
+
+/// One file analysed by an older revision is analysed again when it is
+/// queued, and planned whole from what that reads.
+#[tokio::test]
+async fn an_outdated_analysis_is_renewed_before_one_file_is_planned() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("atmos-film").await;
+    f.set_analysis(&file, outdated_source_with_atmos()).await;
+
+    let job = f.queue(&file, &profile).await;
+    assert_copies_atmos(&job.plan);
+    assert_eq!(analyzer.calls(), 1);
+    assert_eq!(
+        f.files.store.lock().await[0].analysis_details,
+        source_with_atmos(),
+        "the new analysis is stored"
+    );
+}
+
+#[tokio::test]
+async fn a_current_analysis_is_planned_from_without_a_read() {
+    use crate::transcode_profiles::arguments_test::refusal::ArgumentsTestReason;
+
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("queued-alone").await;
+    f.set_analysis(&file, source_with_atmos()).await;
+    assert_eq!(
+        f.compare(&file, &profile).await.validation_reason(),
+        Some(ArgumentsTestReason::MachineNotFound.code())
+    );
+    assert_copies_atmos(&f.queue(&file, &profile).await.plan);
+    assert_eq!(analyzer.calls(), 0);
+
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("queued-by-rule").await;
+    f.set_analysis(&file, source_with_atmos()).await;
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.worker("Only", software_worker()).await;
+    f.pass().await;
+    let job = f.job(&jobs[0].id).await;
+    assert_eq!(job.state, TranscodeJobState::Running);
+    assert_copies_atmos(&job.plan);
+    assert_eq!(analyzer.calls(), 0);
+}
+
+/// A batch of files analysed by an older revision, one of them never
+/// analysed at all, is queued without a read. Each is read once, when a
+/// worker is there to start its job, and planned whole from that.
+#[tokio::test]
+async fn a_rule_batch_renews_each_outdated_analysis_as_its_job_starts() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    for id in ["film-a", "film-b", "never-analysed"] {
+        f.media_file(id).await;
+        f.set_analysis(id, outdated_source_with_atmos()).await;
+    }
+    f.set_analysis("never-analysed", AnalysisDetails::default())
+        .await;
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.pass().await;
+    assert_eq!(analyzer.calls(), 0, "nothing is read at queue time");
+
+    f.worker("First", software_worker()).await;
+    f.pass().await;
+    assert_eq!(analyzer.calls(), 1, "only the job that starts is read");
+
+    f.worker("Second", software_worker()).await;
+    f.worker("Third", software_worker()).await;
+    f.pass().await;
+    assert_eq!(analyzer.calls(), 3, "each file is read once");
+    for job in &jobs {
+        let job = f.job(&job.id).await;
+        assert_eq!(job.state, TranscodeJobState::Running);
+        assert_copies_atmos(&job.plan);
+        assert!(job.plan.video.is_some());
+    }
+    f.pass().await;
+    assert_eq!(analyzer.calls(), 3);
+}
+
+/// The library refresh got to the file while its job waited: the job is
+/// planned from the analysis that stored, and nothing is read.
+#[tokio::test]
+async fn a_waiting_job_takes_the_analysis_the_library_refresh_stored() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("atmos-film").await;
+    f.set_analysis(&file, outdated_source_with_atmos()).await;
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.set_analysis(&file, source_with_atmos()).await;
+
+    f.worker("Only", software_worker()).await;
+    f.pass().await;
+    let job = f.job(&jobs[0].id).await;
+    assert_eq!(job.state, TranscodeJobState::Running);
+    assert_copies_atmos(&job.plan);
+    assert_eq!(analyzer.calls(), 0);
+}
+
+/// A source that cannot be read just now keeps its job: it is tried again
+/// after each wait, and starts once the source reads.
+#[tokio::test]
+async fn a_job_whose_source_cannot_be_read_waits_and_starts_when_it_can() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(SourceAnswer::Unreadable(
+        crate::MediaSourceUnreadableCause::Unreachable,
+    ));
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("atmos-film").await;
+    f.set_analysis(&file, outdated_source_with_atmos()).await;
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.worker("Only", software_worker()).await;
+
+    for attempts in 1..=2usize {
+        f.pass().await;
+        f.pass().await;
+        assert_eq!(analyzer.calls(), attempts, "read once a wait");
+        let job = f.job(&jobs[0].id).await;
+        assert_eq!(job.state, TranscodeJobState::Queued);
+        assert_eq!(
+            job.reason.as_ref().map(|reason| reason.code()),
+            Some(PlanWait::ForSource.reason().code())
+        );
+        assert_eq!(
+            fact(&job, refusal::SOURCE_CAUSE_FACT),
+            Some("DISK_PATH_UNREACHABLE")
+        );
+        assert_eq!(
+            fact(&job, refusal::SOURCE_ATTEMPTS_FACT),
+            Some(attempts.to_string().as_str())
+        );
+        assert!(fact(&job, refusal::RETRY_AT_FACT).is_some());
+        assert_eq!(
+            f.waiting_for(&job).await.as_deref(),
+            Some(PlanWait::ForSource.reason().code())
+        );
+        f.app.end_source_waits_now().await;
+    }
+    assert!(
+        f.files.store.lock().await[0].analysis_attempt.is_none(),
+        "nothing is held against the file"
+    );
+
+    analyzer.answers(SourceAnswer::Reads(source_with_atmos()));
+    f.pass().await;
+    let job = f.job(&jobs[0].id).await;
+    assert_eq!(job.state, TranscodeJobState::Running);
+    assert_eq!(job.reason, None);
+    assert_copies_atmos(&job.plan);
+}
+
+/// While a library root is away one read finds it so; the whole batch then
+/// stays queued and unread, with one look at the root a wait, and starts
+/// when the root lists again.
+#[tokio::test]
+async fn a_batch_waits_out_an_outage_with_one_read() {
+    let mut f = fixture();
+    let root = Scratch::new("outage");
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(MISSING);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let ids: Vec<String> = (0..20).map(|index| format!("film-{index}")).collect();
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    f.files_in(&root, &ids).await;
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.worker("Only", software_worker()).await;
+
+    for waits in 1..=3u32 {
+        f.pass().await;
+        f.pass().await;
+        assert_eq!(analyzer.calls(), 1, "one read finds the root away");
+        assert_eq!(
+            f.app.transcode_queue().roots_away(),
+            [(root.0.clone(), waits)]
+        );
+        for job in &jobs {
+            let job = f.job(&job.id).await;
+            assert_eq!(job.state, TranscodeJobState::Queued);
+            assert_eq!(
+                f.waiting_for(&job).await.as_deref(),
+                Some(PlanWait::ForSource.reason().code())
+            );
+            if job.reason.is_some() {
+                assert_eq!(fact(&job, refusal::SOURCE_FOLDER_FACT), Some("AWAY"));
+                assert_eq!(
+                    fact(&job, refusal::SOURCE_ATTEMPTS_FACT),
+                    Some(waits.to_string().as_str()),
+                    "it says when the root is looked at next"
+                );
+            }
+        }
+        let writes = f.jobs.writes();
+        f.app.end_source_waits_now().await;
+        assert!(f.jobs.writes() <= writes + 1, "one write a wait");
+    }
+
+    mount(&root);
+    analyzer.answers(SourceAnswer::Reads(source_with_atmos()));
+    f.app.end_source_waits_now().await;
+    assert!(
+        f.app.transcode_queue().take_ring().await,
+        "the dispatcher is told"
+    );
+    f.pass().await;
+    assert_eq!(f.started().len(), 1);
+    assert_eq!(analyzer.calls(), 2, "only the job that starts is read");
+}
+
+/// A pass over thousands of jobs under a folder that is away reads and
+/// writes nothing, and a further look at the folder writes at most once.
+#[tokio::test]
+async fn thousands_of_waiting_jobs_cost_a_pass_no_read_and_no_write() {
+    let mut f = fixture();
+    let root = Scratch::new("thousands");
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(MISSING);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let ids: Vec<String> = (0..2_000).map(|index| format!("film-{index}")).collect();
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    f.files_in(&root, &ids).await;
+    f.queue_all_for_rule(&profile).await;
+    f.worker("One", software_worker()).await;
+    f.worker("Two", software_worker()).await;
+    f.pass().await;
+    let (reads, writes) = (analyzer.calls(), f.jobs.writes());
+    assert!(reads <= 2, "one a worker: {reads}");
+
+    f.pass().await;
+    f.pass().await;
+    assert_eq!((analyzer.calls(), f.jobs.writes()), (reads, writes));
+    f.app.end_source_waits_now().await;
+    f.pass().await;
+    assert_eq!(analyzer.calls(), reads);
+    assert!(f.jobs.writes() <= writes + 1);
+}
+
+/// Asked for one job, the queue says what a pass over all jobs is told: the
+/// job's own wait first, then a folder that is away or a read hangs in.
+#[tokio::test]
+async fn a_job_asked_for_alone_waits_for_what_a_pass_is_told() {
+    let f = fixture();
+    let (away, hung) = ("/synthetic-away", "/synthetic-hung");
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let mut jobs = HashMap::new();
+    for (id, folder) in [
+        ("waits-itself", "/synthetic-library"),
+        ("waits-to-plan-under-away", away),
+        ("under-away", away),
+        ("under-hung", hung),
+        ("under-neither", "/synthetic-library"),
+        ("beside-away", "/synthetic-away-not"),
+        ("disc-under-away", away),
+    ] {
+        f.media_file(id).await;
+        move_stored_file(&f, id, &format!("{folder}/{id}.mkv")).await;
+        jobs.insert(id, f.queue(id, &profile).await);
+    }
+    let disc = jobs.get_mut("disc-under-away").unwrap();
+    disc.subject = crate::transcoding::jobs::TranscodeSubject::DiscImport {
+        import_id: "synthetic-import".into(),
+        disc_title_id: "synthetic-disc-title".into(),
+    };
+    let queue = f.app.transcode_queue();
+    for job in jobs.values() {
+        assert_eq!(queue.source_hold_alone_and_in_a_pass(job), (None, None));
+    }
+
+    queue.note_job_waits(&jobs["waits-itself"], PlanWait::ForSource);
+    queue.note_job_waits(&jobs["waits-to-plan-under-away"], PlanWait::ToPlan);
+    queue.note_root_away(std::path::Path::new(away));
+    queue.note_read_hangs_in(std::path::Path::new(hung));
+    for (id, waits_for) in [
+        ("waits-itself", Some(PlanWait::ForSource)),
+        ("waits-to-plan-under-away", Some(PlanWait::ToPlan)),
+        ("under-away", Some(PlanWait::ForSource)),
+        ("under-hung", Some(PlanWait::ForSource)),
+        ("under-neither", None),
+        ("beside-away", None),
+        ("disc-under-away", None),
+    ] {
+        assert_eq!(
+            queue.source_hold_alone_and_in_a_pass(&jobs[id]),
+            (waits_for, waits_for),
+            "{id}"
+        );
+    }
+}
+
+/// Two readers that find the same folder away in one outage count it once.
+#[tokio::test]
+async fn one_outage_two_readers_find_lengthens_the_wait_once() {
+    let mut f = fixture();
+    let root = Scratch::new("two-readers");
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let gate = Arc::new(tokio::sync::Semaphore::new(0));
+    analyzer.answers(SourceAnswer::After(gate.clone(), Box::new(MISSING)));
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.files_in(&root, &["film-a", "film-b"]).await;
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.worker("One", software_worker()).await;
+    f.worker("Two", software_worker()).await;
+    f.app
+        .transcode_dispatch_pass()
+        .await
+        .expect("dispatch pass");
+    wait_until("both sources are being read", || async {
+        analyzer.calls() == 2
+    })
+    .await;
+    gate.add_permits(2);
+    f.pass().await;
+
+    assert_eq!(f.app.transcode_queue().roots_away(), [(root.0.clone(), 1)]);
+    let retries: Vec<String> = {
+        let mut retries = Vec::new();
+        for job in &jobs {
+            let job = f.job(&job.id).await;
+            assert_eq!(fact(&job, refusal::SOURCE_ATTEMPTS_FACT), Some("1"));
+            retries.push(fact(&job, refusal::RETRY_AT_FACT).unwrap().to_string());
+        }
+        retries
+    };
+    assert_eq!(retries.len(), 2);
+}
+
+/// A job whose plan is current does not go to a worker either while its
+/// folder is known to be away, and a library scan that lists the folder lets
+/// it go on at once.
+#[tokio::test]
+async fn a_job_with_a_current_plan_waits_for_its_folder_until_a_scan_lists_it() {
+    let mut f = fixture();
+    let root = Scratch::new("current-plan");
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(MISSING);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.files_in(&root, &["outdated-film"]).await;
+    f.queue_all_for_rule(&profile).await;
+    f.worker("Only", software_worker()).await;
+    f.pass().await;
+
+    let current = f.media_file("current-film").await;
+    let path = root.0.join("current-film.mkv");
+    move_stored_file(&f, &current, path.to_str().unwrap()).await;
+    let job = f.queue(&current, &profile).await;
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
+    assert_eq!(f.started().len(), 0);
+    assert_eq!(
+        f.waiting_for(&job).await.as_deref(),
+        Some(PlanWait::ForSource.reason().code())
+    );
+
+    f.app.transcode_queue().take_ring().await;
+    f.app
+        .transcode_queue()
+        .library_root_listed(std::path::Path::new("/synthetic-other"));
+    assert!(!f.app.transcode_queue().take_ring().await, "another folder");
+    f.app.transcode_queue().library_root_listed(&root.0);
+    assert!(f.app.transcode_queue().take_ring().await);
+    analyzer.answers(SourceAnswer::Reads(source_with_atmos()));
+    f.worker("Second", software_worker()).await;
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
+}
+
+/// A file that is gone, or may not be read, while its folder is there is
+/// waited for a day of tries and says so; then its job is refused with the
+/// cause.
+#[tokio::test]
+async fn a_source_gone_from_a_folder_that_is_there_ends_its_job_after_a_day() {
+    for (cause, code) in [
+        (
+            crate::MediaSourceUnreadableCause::Missing,
+            "DISK_PATH_MISSING",
+        ),
+        (
+            crate::MediaSourceUnreadableCause::PermissionDenied,
+            "DISK_PERMISSION_DENIED",
+        ),
+    ] {
+        let mut f = fixture();
+        let root = Scratch::new("gone");
+        mount(&root);
+        let analyzer = AtmosAnalyzer::install(&mut f);
+        analyzer.answers(SourceAnswer::Unreadable(cause));
+        let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+        f.files_in(&root, &["gone-film"]).await;
+        let id = f.queue_all_for_rule(&profile).await.remove(0).id;
+        f.worker("Only", software_worker()).await;
+        f.pass().await;
+        assert!(f.app.transcode_queue().roots_away().is_empty());
+        let job = f.job(&id).await;
+        assert_eq!(job.state, TranscodeJobState::Queued);
+        assert_eq!(fact(&job, refusal::SOURCE_CAUSE_FACT), Some(code));
+        assert_eq!(fact(&job, refusal::SOURCE_FOLDER_FACT), Some("PRESENT"));
+        assert!(fact(&job, refusal::SOURCE_GIVE_UP_AT_FACT).is_some());
+
+        f.restart_with(&id, |job| {
+            let delay = job.ledger.plan_delay.as_mut().expect("counted");
+            let unreadable = delay.unreadable.as_mut().expect("counted from");
+            assert_eq!(unreadable.tries, 1);
+            unreadable.since -= chrono::Duration::hours(23);
+            unreadable.tries = 40;
+        })
+        .await;
+        f.pass().await;
+        assert_eq!(f.job(&id).await.state, TranscodeJobState::Queued);
+
+        f.restart_with(&id, |job| {
+            let delay = job.ledger.plan_delay.as_mut().expect("counted");
+            let unreadable = delay.unreadable.as_mut().expect("counted from");
+            unreadable.since -= chrono::Duration::hours(1);
+            // The next is the 24th.
+            unreadable.tries = 23;
+        })
+        .await;
+        f.pass().await;
+        let job = f.job(&id).await;
+        assert_eq!(job.state, TranscodeJobState::Refused);
+        assert_eq!(
+            job.reason.as_ref().map(|reason| reason.code()),
+            Some(refusal::JobReason::SourceUnreadable.code())
+        );
+        assert_eq!(fact(&job, refusal::SOURCE_CAUSE_FACT), Some(code));
+        assert_eq!(fact(&job, refusal::SOURCE_FOLDER_FACT), Some("PRESENT"));
+    }
+}
+
+/// The files that cannot be read under one folder that is there cost a round
+/// one read of the library folders and one look at the folder, whichever
+/// reader asks; the next round asks anew.
+#[tokio::test]
+async fn unreadable_files_under_one_folder_share_one_look_a_round() {
+    let mut f = fixture();
+    let root = Scratch::new("shared-look");
+    mount(&root);
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(MISSING);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let ids: Vec<String> = (0..10).map(|index| format!("gone-{index}")).collect();
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let libraries = f.files_in(&root, &ids).await;
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.worker("One", software_worker()).await;
+    f.worker("Two", software_worker()).await;
+
+    for round in 1..=2 {
+        let before = libraries.list_reads.load(AtomicOrdering::SeqCst);
+        f.pass().await;
+        assert_eq!(analyzer.calls(), 10 * round, "each file is tried");
+        assert_eq!(
+            libraries.list_reads.load(AtomicOrdering::SeqCst) - before,
+            1
+        );
+        assert_eq!(f.app.transcode_queue().root_looks(), round as u64);
+        for job in &jobs {
+            let job = f.job(&job.id).await;
+            assert_eq!(fact(&job, refusal::SOURCE_FOLDER_FACT), Some("PRESENT"));
+        }
+        f.app.end_source_waits_now().await;
+    }
+}
+
+/// Library folders that could not be read are read again for the next file
+/// of the round, and that answer serves the rest.
+#[tokio::test]
+async fn a_failed_read_of_the_library_folders_is_not_shared() {
+    let mut f = fixture();
+    let root = Scratch::new("failed-look");
+    mount(&root);
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(MISSING);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let libraries = f.files_in(&root, &["gone-a", "gone-b", "gone-c"]).await;
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.worker("Only", software_worker()).await;
+
+    let before = libraries.list_reads.load(AtomicOrdering::SeqCst);
+    libraries.list_failures.store(1, AtomicOrdering::SeqCst);
+    f.pass().await;
+    assert_eq!(analyzer.calls(), 3);
+    assert_eq!(
+        libraries.list_reads.load(AtomicOrdering::SeqCst) - before,
+        2
+    );
+    assert_eq!(f.app.transcode_queue().root_looks(), 1);
+    let mut folders = Vec::new();
+    for job in &jobs {
+        let job = f.job(&job.id).await;
+        folders.push(fact(&job, refusal::SOURCE_FOLDER_FACT).map(str::to_string));
+    }
+    folders.sort();
+    assert_eq!(
+        folders,
+        [None, Some("PRESENT".into()), Some("PRESENT".into())]
+    );
+}
+
+/// Scryer was stopped for more than a day after one failed try: the next
+/// failed try is only the second, so the job goes on waiting.
+#[tokio::test]
+async fn a_day_without_tries_does_not_end_a_job_whose_source_is_gone() {
+    let mut f = fixture();
+    let root = Scratch::new("day-without-tries");
+    mount(&root);
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(MISSING);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.files_in(&root, &["gone-film"]).await;
+    let id = f.queue_all_for_rule(&profile).await.remove(0).id;
+    f.worker("Only", software_worker()).await;
+    f.pass().await;
+
+    f.restart_with(&id, |job| {
+        let delay = job.ledger.plan_delay.as_mut().expect("counted");
+        let unreadable = delay.unreadable.as_mut().expect("counted from");
+        unreadable.since -= chrono::Duration::hours(25);
+    })
+    .await;
+    f.pass().await;
+    assert_eq!(analyzer.calls(), 2);
+    let job = f.job(&id).await;
+    assert_eq!(job.state, TranscodeJobState::Queued);
+    assert_eq!(
+        job.reason.as_ref().map(|reason| reason.code()),
+        Some(PlanWait::ForSource.reason().code())
+    );
+    let give_up_at = fact(&job, refusal::SOURCE_GIVE_UP_AT_FACT).expect("said");
+    let give_up_at = chrono::DateTime::parse_from_rfc3339(give_up_at).expect("a time");
+    assert!(give_up_at > Utc::now(), "a time to come");
+    let delay = job.ledger.plan_delay.expect("counted");
+    assert_eq!(delay.unreadable.expect("counted from").tries, 2);
+}
+
+/// A folder that is away ends no job, however long its source was
+/// unreadable before.
+#[tokio::test]
+async fn a_folder_that_is_away_is_waited_for_without_a_limit() {
+    let mut f = fixture();
+    let root = Scratch::new("long-outage");
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(MISSING);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.files_in(&root, &["film-a"]).await;
+    let id = f.queue_all_for_rule(&profile).await.remove(0).id;
+    f.worker("Only", software_worker()).await;
+    f.restart_with(&id, |job| {
+        job.ledger.plan_delay = Some(crate::transcoding::jobs::TranscodePlanDelay {
+            attempts: 40,
+            unreadable: Some(crate::transcoding::jobs::TranscodeSourceUnreadable {
+                since: Utc::now() - chrono::Duration::days(3),
+                tries: 40,
+            }),
+        });
+    })
+    .await;
+    f.pass().await;
+    let job = f.job(&id).await;
+    assert_eq!(job.state, TranscodeJobState::Queued);
+    assert_eq!(fact(&job, refusal::SOURCE_FOLDER_FACT), Some("AWAY"));
+    assert_eq!(fact(&job, refusal::SOURCE_GIVE_UP_AT_FACT), None);
+    let delay = job.ledger.plan_delay.expect("counted");
+    assert_eq!(delay.unreadable, None, "the count starts over");
+}
+
+/// After a restart a waiting job is tried at once, its failed tries still
+/// counted.
+#[tokio::test]
+async fn a_restart_tries_a_waiting_job_at_once_and_keeps_its_count() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(MISSING);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("film-a").await;
+    f.set_analysis(&file, outdated_source_with_atmos()).await;
+    let id = f.queue_all_for_rule(&profile).await.remove(0).id;
+    let worker = f.worker("Only", software_worker()).await;
+    f.pass().await;
+    f.app = restarted(&f);
+    f.pass().await;
+    assert_eq!(analyzer.calls(), 2);
+    assert_eq!(
+        fact(&f.job(&id).await, refusal::SOURCE_ATTEMPTS_FACT),
+        Some("2")
+    );
+    f.app = restarted(&f);
+    // The worker says again what its encoders can do, as it does once it is
+    // connected again.
+    f.report_as(
+        &worker,
+        software_worker(),
+        listed_capabilities(&software_worker(), &[8, 10]),
+    )
+    .await;
+    analyzer.answers(SourceAnswer::Reads(source_with_atmos()));
+    f.pass().await;
+    let job = f.job(&id).await;
+    assert_eq!(job.state, TranscodeJobState::Running);
+    assert_eq!(job.ledger.plan_delay, None);
+}
+
+/// A job that waits for its source and whose file Scryer renamed is tried
+/// at once, from the new path.
+#[tokio::test]
+async fn a_waiting_job_whose_source_scryer_renamed_is_tried_at_once() {
+    let mut w = source_watch().await;
+    let analyzer = AtmosAnalyzer::install(&mut w.f);
+    analyzer.answers(MISSING);
+    let profile = w.f.profile("Other", TranscodeHardware::PreferGpu).await;
+    let file = w.f.media_file("file-waits").await;
+    w.f.set_analysis(&file, outdated_source_with_atmos()).await;
+    let queued = w.f.queue_all_for_rule_but_open(&profile).await;
+    w.f.worker("Second", software_worker()).await;
+    w.f.worker("Third", software_worker()).await;
+    w.f.pass().await;
+    let job = w.f.job(&queued).await;
+    assert_eq!(
+        job.reason.as_ref().map(|reason| reason.code()),
+        Some(PlanWait::ForSource.reason().code())
+    );
+    let reads = analyzer.calls();
+
+    let to = "/synthetic-library/file-waits renamed.mkv";
+    let from = stored_file(&w.f, &file).await.file_path;
+    move_stored_file(&w.f, &file, to).await;
+    w.f.app.transcode_queue().take_ring().await;
+    w.watch(vec![crate::library_rename::media_file_renamed_payload(
+        &synthetic_title(),
+        &[
+            crate::activity::NotificationMediaUpdate::deleted(from),
+            crate::activity::NotificationMediaUpdate::created(to),
+        ],
+        Vec::new(),
+    )])
+    .await;
+    assert!(w.f.app.transcode_queue().take_ring().await);
+    let job = w.f.job(&queued).await;
+    assert_eq!((job.source_path.as_str(), job.reason), (to, None));
+    analyzer.answers(SourceAnswer::Reads(source_with_atmos()));
+    w.f.pass().await;
+    assert_eq!(analyzer.calls(), reads + 1);
+    assert_eq!(w.f.job(&queued).await.state, TranscodeJobState::Running);
+}
+
+/// What someone does to a job while its source is read stands: the read's
+/// answer changes a job no longer queued in nothing.
+#[tokio::test]
+async fn a_job_changed_while_its_source_is_read_stays_as_it_was_left() {
+    enum Meanwhile {
+        Cancelled,
+        Paused,
+        FileReplaced,
+    }
+    for meanwhile in [
+        Meanwhile::Cancelled,
+        Meanwhile::Paused,
+        Meanwhile::FileReplaced,
+    ] {
+        for then in [
+            SourceAnswer::Reads(source_with_atmos()),
+            SourceAnswer::Fails,
+            MISSING,
+        ] {
+            let mut f = fixture();
+            let analyzer = AtmosAnalyzer::install(&mut f);
+            let gate = Arc::new(tokio::sync::Semaphore::new(0));
+            let reads = matches!(then, SourceAnswer::Reads(_));
+            analyzer.answers(SourceAnswer::After(gate.clone(), Box::new(then)));
+            let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+            let file = f.media_file("film-a").await;
+            f.set_analysis(&file, outdated_source_with_atmos()).await;
+            let id = f.queue_all_for_rule(&profile).await.remove(0).id;
+            f.worker("Only", software_worker()).await;
+            f.app
+                .transcode_dispatch_pass()
+                .await
+                .expect("dispatch pass");
+            within_deadline("the source is read", analyzer.began.notified()).await;
+            let expected = match meanwhile {
+                Meanwhile::Cancelled => {
+                    f.app.cancel_transcode_job_now(&id).await.unwrap();
+                    TranscodeJobState::Cancelled
+                }
+                Meanwhile::Paused => {
+                    f.app.pause_transcode_job_now(&id).await.unwrap();
+                    TranscodeJobState::Paused
+                }
+                Meanwhile::FileReplaced => {
+                    f.files.store.lock().await[0].size_bytes += 1;
+                    TranscodeJobState::Queued
+                }
+            };
+            let before = f.job(&id).await;
+            gate.add_permits(1);
+            f.app.transcode_queue().source_reads_done().await;
+            let after = f.job(&id).await;
+            assert_eq!(after.state, expected);
+            if expected == TranscodeJobState::Queued {
+                assert_eq!(f.started().len(), 0);
+                if reads {
+                    let stored = &f.files.store.lock().await[0];
+                    assert_eq!(
+                        stored.analysis_details,
+                        outdated_source_with_atmos(),
+                        "what was read of the old bytes is not kept"
+                    );
+                }
+            } else {
+                assert_eq!(after.reason, before.reason);
+                assert_eq!(after.plan, before.plan);
+            }
+        }
+    }
+}
+
+/// A read that goes on after it was given up keeps its reader: nothing else
+/// is read in its folder, never more than two are held, and what was given
+/// up for want of a reader says so. The jobs go on once the reads end.
+#[tokio::test(start_paused = true)]
+async fn reads_that_outlive_their_limit_never_hold_more_than_their_readers() {
+    let mut f = fixture();
+    f.libraries_at(&["/synthetic-one", "/synthetic-two", "/synthetic-three"]);
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let gate = Arc::new(tokio::sync::Semaphore::new(0));
+    let reads = SourceAnswer::Reads(source_with_atmos());
+    analyzer.answers(SourceAnswer::After(gate.clone(), Box::new(reads.clone())));
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    for (id, folder) in [
+        ("film-a", "one"),
+        ("film-b", "one"),
+        ("film-c", "two"),
+        ("film-d", "three"),
+    ] {
+        f.media_file(id).await;
+        move_stored_file(&f, id, &format!("/synthetic-{folder}/{id}.mkv")).await;
+        f.set_analysis(id, outdated_source_with_atmos()).await;
+    }
+    for (id, cause, calls) in [
+        ("film-a", "DISK_TIMED_OUT", 1),
+        ("film-b", "DISK_TIMED_OUT", 1),
+        ("film-c", "DISK_TIMED_OUT", 2),
+        ("film-d", "MEDIA_READERS_BUSY", 2),
+    ] {
+        let error = f
+            .app
+            .queue_transcode_job(&f.admin, id, &profile)
+            .await
+            .expect_err("not read");
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::JobReason::SourceUnreadable.code())
+        );
+        assert!(
+            error
+                .refusal_facts()
+                .contains(&RefusalFact::new(refusal::SOURCE_CAUSE_FACT, cause)),
+            "{id}: {:?}",
+            error.refusal_facts()
+        );
+        assert_eq!(analyzer.calls(), calls, "{id}");
+    }
+
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.worker("Only", software_worker()).await;
+    f.pass().await;
+    assert_eq!(analyzer.calls(), 2, "no reader is free");
+    for job in &jobs {
+        assert_eq!(
+            f.waiting_for(job).await.as_deref(),
+            Some(PlanWait::ForSource.reason().code())
+        );
+    }
+
+    f.app.transcode_queue().take_ring().await;
+    analyzer.answers(reads);
+    gate.add_permits(2);
+    f.app.transcode_queue().source_analyses_done().await;
+    assert!(
+        f.app.transcode_queue().take_ring().await,
+        "the ended reads say so"
+    );
+    f.pass().await;
+    assert_eq!(f.started().len(), 1);
+}
+
+/// A read that waited out its limit behind other reads never began: it is
+/// told apart from one that did not end.
+#[tokio::test(start_paused = true)]
+async fn a_source_no_reader_was_free_for_says_so() {
+    struct NeverItsTurn;
+    #[async_trait::async_trait]
+    impl MediaAnalyzer for NeverItsTurn {
+        async fn analyze_file(&self, _: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
+            std::future::pending().await
+        }
+        async fn analyze_file_noting_start(
+            &self,
+            path: std::path::PathBuf,
+            _: &crate::AnalysisStart,
+        ) -> AppResult<MediaAnalysisOutcome> {
+            self.analyze_file(path).await
+        }
+    }
+    let mut f = fixture();
+    f.app.services.library.media_analyzer = Arc::new(NeverItsTurn);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("film-a").await;
+    f.set_analysis(&file, outdated_source_with_atmos()).await;
+    let error = f
+        .app
+        .queue_transcode_job(&f.admin, &file, &profile)
+        .await
+        .expect_err("not read");
+    assert_eq!(
+        error.refusal_facts(),
+        [RefusalFact::new(
+            refusal::SOURCE_CAUSE_FACT,
+            "MEDIA_READERS_BUSY"
+        )]
+    );
+}
+
+/// A library root that is away holds only the jobs under it: a job whose
+/// source is elsewhere starts in the same pass.
+#[tokio::test]
+async fn a_job_on_a_reachable_folder_starts_while_another_folder_is_away() {
+    let mut f = fixture();
+    f.library_root_away();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(SourceAnswer::Unreadable(
+        crate::MediaSourceUnreadableCause::Missing,
+    ));
+    analyzer.answers_for("film-here", SourceAnswer::Reads(source_with_atmos()));
+    let reachable = Scratch::new("reachable");
+    let source = reachable.0.join("film-here.mkv");
+    std::fs::write(&source, vec![5u8; 4096]).unwrap();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let away: Vec<String> = (0..10).map(|index| format!("film-away-{index}")).collect();
+    for id in &away {
+        f.media_file(id).await;
+    }
+    f.media_file_at("film-here", &source).await;
+    for id in away.iter().map(String::as_str).chain(["film-here"]) {
+        f.set_analysis(id, outdated_source_with_atmos()).await;
+    }
+    let jobs = f.queue_all_for_rule(&profile).await;
+    assert_eq!(jobs.len(), 11);
+    f.worker("Only", software_worker()).await;
+    f.pass().await;
+
+    for job in &jobs {
+        let job = f.job(&job.id).await;
+        let state = if job.subject.media_file_id() == Some("film-here") {
+            TranscodeJobState::Running
+        } else {
+            TranscodeJobState::Queued
+        };
+        assert_eq!(job.state, state);
+    }
+    assert_eq!(analyzer.reads_of("film-here"), 1);
+    let away_reads: usize = away.iter().map(|id| analyzer.reads_of(id)).sum();
+    assert!(away_reads <= 2, "read {away_reads} times");
+}
+
+/// A file that was read and gives no analysis is refused with that reason,
+/// its run says why, and nothing reads it again for the same answer.
+#[tokio::test]
+async fn a_file_that_gives_no_analysis_is_refused_once_read() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(SourceAnswer::Invalid);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("damaged-film").await;
+    f.set_analysis(&file, outdated_source_with_atmos()).await;
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.worker("Only", software_worker()).await;
+    f.pass().await;
+
+    let job = f.job(&jobs[0].id).await;
+    assert_eq!(job.state, TranscodeJobState::Refused);
+    assert_eq!(
+        job.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::SourceAnalysisFailed.code())
+    );
+    let runs = f.transcode_runs().await;
+    assert_eq!(runs.len(), 1, "one ended run shows the refusal");
+    assert_eq!(runs[0].status, crate::JobRunStatus::Failed);
+    assert_eq!(
+        runs[0].activity.outcome_reason.as_deref(),
+        Some(refusal::JobReason::SourceAnalysisFailed.code())
+    );
+    assert_eq!(
+        runs[0].activity.subject.media_file_id.as_deref(),
+        Some(file.as_str())
+    );
+    {
+        let stored = &f.files.store.lock().await[0];
+        assert_eq!(stored.analysis_details, outdated_source_with_atmos());
+        assert!(stored.analysis_attempt.is_some(), "the attempt is kept");
+    }
+
+    // A rule decides from the attempt; someone who asks has it read.
+    assert_eq!(
+        f.rule_refusals(&profile).await,
+        vec![(
+            file.clone(),
+            refusal::JobReason::SourceAnalysisFailed.code()
+        )]
+    );
+    let error = f
+        .app
+        .queue_transcode_job(&f.admin, &file, &profile)
+        .await
+        .expect_err("refused");
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::JobReason::SourceAnalysisFailed.code())
+    );
+    assert_eq!(
+        f.compare(&file, &profile).await.validation_reason(),
+        Some(refusal::JobReason::SourceAnalysisFailed.code())
+    );
+    assert_eq!(analyzer.calls(), 3);
+
+    // Repaired in place: asked for, it is read and queued at once.
+    analyzer.answers(SourceAnswer::Reads(source_with_atmos()));
+    assert_copies_atmos(&f.queue(&file, &profile).await.plan);
+}
+
+/// A failed attempt at bytes since replaced, and one as 0.24.0 recorded
+/// every failure, say nothing about the file: a rule queues it, and it is
+/// read.
+#[tokio::test]
+async fn an_attempt_that_says_nothing_of_the_file_does_not_refuse_it() {
+    for (code, of_this_source) in [("refresh_rejected", false), ("refresh_failed", true)] {
+        let mut f = fixture();
+        let analyzer = AtmosAnalyzer::install(&mut f);
+        let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+        let file = f.media_file("film-a").await;
+        f.set_analysis(&file, outdated_source_with_atmos()).await;
+        {
+            let mut report = scryer_media_types::ProbeReport {
+                status: scryer_media_types::ProbeStatus::Incomplete,
+                ..Default::default()
+            };
+            report.warnings.push(scryer_media_types::ProbeWarning {
+                code: code.into(),
+                ..Default::default()
+            });
+            let stored = &mut f.files.store.lock().await[0];
+            stored.analysis_attempt_of_this_source = of_this_source;
+            stored.analysis_attempt = Some(scryer_media_types::AnalysisAttempt {
+                revision: scryer_media_types::ANALYSIS_REVISION,
+                attempted_at: Utc::now().to_rfc3339(),
+                succeeded: false,
+                report,
+                disc: None,
+            });
+        }
+        let id = f.queue_all_for_rule(&profile).await.remove(0).id;
+        f.worker("Only", software_worker()).await;
+        f.pass().await;
+        assert_eq!(f.job(&id).await.state, TranscodeJobState::Running, "{code}");
+        assert_eq!(analyzer.calls(), 1);
+    }
+}
+
+/// Someone who waits for the answer is told the file could not be read, and
+/// the file is read again at the next try.
+#[tokio::test]
+async fn one_unreadable_file_is_refused_as_unreadable() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(SourceAnswer::Unreadable(
+        crate::MediaSourceUnreadableCause::Missing,
+    ));
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("atmos-film").await;
+    // The outdated analysis alone would be refused for its container.
+    let mut outdated = outdated_source_with_atmos();
+    outdated.container_format = Some("synthetic-container".to_string());
+    f.set_analysis(&file, outdated).await;
+
+    let queued = f
+        .app
+        .queue_transcode_job(&f.admin, &file, &profile)
+        .await
+        .expect_err("not readable");
+    let compared = f.compare(&file, &profile).await;
+    for error in [queued, compared] {
+        assert_eq!(
+            error.validation_reason(),
+            Some(refusal::JobReason::SourceUnreadable.code())
+        );
+        assert_eq!(
+            error.refusal_facts(),
+            [RefusalFact::new(
+                refusal::SOURCE_CAUSE_FACT,
+                "DISK_PATH_MISSING"
+            )]
+        );
+    }
+    assert!(f.files.store.lock().await[0].analysis_attempt.is_none());
+
+    analyzer.answers(SourceAnswer::Reads(source_with_atmos()));
+    assert_copies_atmos(&f.queue(&file, &profile).await.plan);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_read_that_never_ends_is_given_up() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(SourceAnswer::Hangs);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("atmos-film").await;
+    f.set_analysis(&file, outdated_source_with_atmos()).await;
+    let error = f
+        .app
+        .queue_transcode_job(&f.admin, &file, &profile)
+        .await
+        .expect_err("given up");
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::JobReason::SourceUnreadable.code())
+    );
+    assert_eq!(
+        error.refusal_facts(),
+        [RefusalFact::new(
+            refusal::SOURCE_CAUSE_FACT,
+            "DISK_TIMED_OUT"
+        )]
+    );
+}
+
+/// A job Scryer fails to plan waits by itself; the jobs behind it start.
+#[tokio::test]
+async fn one_job_that_fails_to_be_planned_does_not_hold_the_others() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    for id in ["bad-film", "good-film"] {
+        f.media_file(id).await;
+        f.set_analysis(id, outdated_source_with_atmos()).await;
+    }
+    let jobs = f.queue_all_for_rule(&profile).await;
+    analyzer.answers_for("bad-film", SourceAnswer::Fails);
+    let id_of = |file: &str| {
+        let job = jobs
+            .iter()
+            .find(|job| job.subject.media_file_id() == Some(file));
+        job.expect("queued").id.clone()
+    };
+    f.worker("Only", software_worker()).await;
+    f.pass().await;
+
+    let bad = f.job(&id_of("bad-film")).await;
+    assert_eq!(bad.state, TranscodeJobState::Queued);
+    assert_eq!(
+        bad.reason.as_ref().map(|reason| reason.code()),
+        Some(PlanWait::ToPlan.reason().code())
+    );
+    assert_eq!(
+        f.job(&id_of("good-film")).await.state,
+        TranscodeJobState::Running
+    );
+    assert_eq!(analyzer.reads_of("bad-film"), 1);
+}
+
+/// A run of refused jobs is read through beside the dispatcher, and the
+/// first job that can start gets the worker.
+#[tokio::test]
+async fn refused_jobs_give_their_worker_to_the_next_one() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(SourceAnswer::Invalid);
+    analyzer.answers_for("film-39", SourceAnswer::Reads(source_with_atmos()));
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    for index in 0..40 {
+        let id = f.media_file(&format!("film-{index}")).await;
+        f.set_analysis(&id, outdated_source_with_atmos()).await;
+    }
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.worker("Only", software_worker()).await;
+    f.pass().await;
+    let mut running = 0;
+    for job in &jobs {
+        let job = f.job(&job.id).await;
+        if job.subject.media_file_id() == Some("film-39") {
+            assert_eq!(job.state, TranscodeJobState::Running);
+            running += 1;
+        } else {
+            assert_eq!(job.state, TranscodeJobState::Refused);
+        }
+    }
+    assert_eq!(running, 1);
+    assert_eq!(analyzer.calls(), 40);
+}
+
+/// A slow read keeps its own worker only: a pass returns while it is under
+/// way, another worker takes the job behind it, and a stop ends the read.
+#[tokio::test]
+async fn a_slow_read_holds_neither_the_dispatcher_nor_other_workers() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(SourceAnswer::Hangs);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let slow = f.media_file("slow-film").await;
+    f.set_analysis(&slow, outdated_source_with_atmos()).await;
+    let first = f.queue_all_for_rule(&profile).await.remove(0);
+    let current = f.media_file("current-film").await;
+    let second = f.queue(&current, &profile).await;
+    f.worker("One", software_worker()).await;
+    f.worker("Two", software_worker()).await;
+
+    f.app
+        .transcode_dispatch_pass()
+        .await
+        .expect("dispatch pass");
+    assert_eq!(f.job(&first.id).await.state, TranscodeJobState::Queued);
+    assert_eq!(f.job(&second.id).await.state, TranscodeJobState::Running);
+    f.app
+        .transcode_dispatch_pass()
+        .await
+        .expect("dispatch pass");
+    f.app.transcode_queue().stop_source_reads().await;
+    assert!(analyzer.calls() <= 1, "read by one task");
+    assert_eq!(f.job(&first.id).await.state, TranscodeJobState::Queued);
+}
+
+/// An outdated analysis asks for a 10-bit encoder no worker has; the file
+/// is 8-bit, and its job starts once the plan is renewed. With no other
+/// job wanting a reader the batch is read one after the other, not one a
+/// recheck.
+#[tokio::test]
+async fn a_job_no_worker_meets_by_its_outdated_plan_is_renewed() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let mut eight_bit = source_with_atmos();
+    eight_bit.streams[0].metadata.bit_depth = Some(8);
+    analyzer.answers(SourceAnswer::Reads(eight_bit));
+    let profile = f
+        .profile_in_depth(
+            "Archive",
+            TranscodeHardware::PreferGpu,
+            crate::transcode_profiles::TranscodeBitDepth::SameAsSource,
+        )
+        .await;
+    for id in ["film-a", "film-b", "film-c", "film-d"] {
+        f.media_file(id).await;
+        f.set_analysis(id, outdated_source_with_atmos()).await;
+    }
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.worker_listing("Eight bits", software_worker(), &[8])
+        .await;
+    f.worker_listing("Eight bits too", software_worker(), &[8])
+        .await;
+    f.pass().await;
+    assert_eq!(f.started().len(), 2, "a job for each worker");
+    let mut running = 0;
+    for job in &jobs {
+        if f.job(&job.id).await.state == TranscodeJobState::Running {
+            running += 1;
+        }
+    }
+    assert_eq!(running, 2);
+    assert!(analyzer.calls() <= 4, "each is read at most once");
+}
+
+/// What no read can change is refused from what is stored.
+#[tokio::test]
+async fn a_refusal_no_read_can_change_reads_nothing() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let current_without_streams = AnalysisDetails {
+        revision: scryer_media_types::ANALYSIS_REVISION,
+        ..Default::default()
+    };
+    for (id, path, details, reason) in [
+        (
+            "old-pointer",
+            "/synthetic-library/old-pointer.strm",
+            AnalysisDetails::default(),
+            refusal::JobReason::SourceFormatUnsupported.code(),
+        ),
+        (
+            "current-pointer",
+            "/synthetic-library/current-pointer.strm",
+            current_without_streams.clone(),
+            refusal::JobReason::SourceFormatUnsupported.code(),
+        ),
+        (
+            "no-streams",
+            "/synthetic-library/no-streams.mkv",
+            current_without_streams,
+            refusal::JobReason::SourceNotAnalyzed.code(),
+        ),
+    ] {
+        f.files.store.lock().await.clear();
+        f.media_file(id).await;
+        f.files.store.lock().await[0].file_path = path.to_string();
+        f.set_analysis(id, details).await;
+        assert_eq!(
+            f.rule_refusals(&profile).await,
+            vec![(id.to_string(), reason)]
+        );
+        let error = f
+            .app
+            .queue_transcode_job(&f.admin, id, &profile)
+            .await
+            .expect_err("refused");
+        assert_eq!(error.validation_reason(), Some(reason), "{id}");
+        assert_eq!(
+            f.compare(id, &profile).await.validation_reason(),
+            Some(reason)
+        );
+    }
+    assert_eq!(analyzer.calls(), 0);
+}
+
+#[tokio::test]
+async fn a_file_already_queued_is_refused_before_it_is_read() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("atmos-film").await;
+    f.set_analysis(&file, outdated_source_with_atmos()).await;
+    f.queue_all_for_rule(&profile).await;
+    let error = f
+        .app
+        .queue_transcode_job(&f.admin, &file, &profile)
+        .await
+        .expect_err("already queued");
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::JobReason::AlreadyQueued.code())
+    );
+    assert_eq!(analyzer.calls(), 0);
+}
+
+/// A job that ran and kept no piece starts over, so its outdated plan is
+/// renewed; one with a piece keeps the plan the piece was made with.
+#[tokio::test]
+async fn a_requeued_job_keeps_an_outdated_plan_only_with_the_pieces_it_made() {
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("atmos-film").await;
+    f.set_analysis(&file, outdated_source_with_atmos()).await;
+    let mut job = f.queue_all_for_rule(&profile).await.remove(0);
+    job.started_at = Some(Utc::now());
+    f.jobs.update(&job, None).await.expect("stored");
+    // A new queue reads the stored job, as a restart does.
+    f.app.services.config.transcode_queue = Arc::default();
+    f.worker("Only", software_worker()).await;
+    f.pass().await;
+    let job = f.job(&job.id).await;
+    assert_eq!(job.state, TranscodeJobState::Running);
+    assert_copies_atmos(&job.plan);
+    assert_eq!(analyzer.calls(), 1);
+
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("atmos-film").await;
+    f.set_analysis(&file, outdated_source_with_atmos()).await;
+    let mut job = f.queue_all_for_rule(&profile).await.remove(0);
+    job.started_at = Some(Utc::now());
+    job.ledger.pieces.push(TranscodePiece {
+        run: 1,
+        segment: Some(0),
+        path: "/synthetic-scratch/r1-v0.mkv".to_string(),
+        size: 15,
+        crc: None,
+        item: None,
+        blake3: None,
+    });
+    f.jobs.update(&job, None).await.expect("stored");
+    f.app.services.config.transcode_queue = Arc::default();
+    f.worker("Only", software_worker()).await;
+    f.app
+        .transcode_dispatch_pass()
+        .await
+        .expect("dispatch pass");
+    f.app.transcode_queue().source_reads_done().await;
+    let started = f.job(&job.id).await;
+    assert_eq!(started.state, TranscodeJobState::Running);
+    // The start itself notes what the worker's encoder can do.
+    job.plan.variance_boost = started.plan.variance_boost;
+    assert_eq!(started.plan, job.plan);
+    assert_eq!(analyzer.calls(), 0, "its source is not read again");
+}
+
+/// A comparison of a file an older revision found no streams in analyses it
+/// again instead of refusing it, and only then looks for its machine.
+#[tokio::test]
+async fn a_comparison_renews_an_outdated_analysis() {
+    use crate::transcode_profiles::arguments_test::refusal::ArgumentsTestReason;
+
+    let mut f = fixture();
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("atmos-film").await;
+    f.set_analysis(&file, AnalysisDetails::default()).await;
+
+    assert_eq!(
+        f.compare(&file, &profile).await.validation_reason(),
+        Some(ArgumentsTestReason::MachineNotFound.code())
+    );
+    assert_eq!(analyzer.calls(), 1);
+    assert_eq!(
+        f.files.store.lock().await[0].analysis_details,
+        source_with_atmos()
+    );
 }
 
 /// Reads every copied title as a Dolby Vision profile 8.1 picture over an
@@ -10528,11 +12181,7 @@ async fn a_file_analysed_before_containers_were_named_is_planned_by_its_stored_c
     use crate::transcoding::jobs::plan::PlannedSourceFormat;
     let f = fixture();
     let profile_id = f.profile("Archive", TranscodeHardware::PreferGpu).await;
-
-    let file =
-        file_analysed_before_container(&f, "synthetic-revision-three", Some("matroska")).await;
-    let job = f.queue(&file, &profile_id).await;
-    assert_eq!(job.plan.source_format, PlannedSourceFormat::Matroska);
+    file_analysed_before_container(&f, "synthetic-revision-three", Some("matroska")).await;
 
     let profile = f
         .app
@@ -10565,35 +12214,9 @@ async fn a_file_analysed_before_containers_were_named_is_planned_by_its_stored_c
         "{:?}",
         queued.refused
     );
-
-    // A comparison plans the file too, and only then looks for its machine.
-    let compared = file_analysed_before_container(&f, "synthetic-compared", Some("mp4")).await;
-    let error = f
-        .app
-        .start_transcode_comparison(
-            &f.admin,
-            crate::transcoding::compare::ComparisonRequest {
-                media_file_id: compared,
-                profile: TranscodeProfileDraft {
-                    name: String::new(),
-                    kind: profile.kind,
-                    level: profile.level,
-                    video: profile.video.clone(),
-                    audio: profile.audio.clone(),
-                    expert: None,
-                },
-                start_seconds: 0.0,
-                machine: crate::transcode_profiles::arguments_test::TestMachine::RemoteWorker(
-                    "synthetic-absent-worker".to_string(),
-                ),
-            },
-        )
-        .await
-        .expect_err("no such worker");
-    assert_eq!(
-        error.validation_reason(),
-        Some(crate::transcode_profiles::arguments_test::refusal::ArgumentsTestReason::MachineNotFound.code())
-    );
+    // Until its source is read again, as its job starts.
+    let jobs = f.jobs.list_open(10).await.expect("jobs");
+    assert_eq!(jobs[0].plan.source_format, PlannedSourceFormat::Mov);
 }
 
 #[tokio::test]
@@ -10796,7 +12419,11 @@ async fn a_jobs_later_pass_repeats_the_field_treatment_its_first_pass_found() {
 
 #[tokio::test]
 async fn a_file_whose_container_nothing_names_is_still_refused() {
-    let f = fixture();
+    let mut f = fixture();
+    AtmosAnalyzer::install(&mut f).answers(SourceAnswer::Reads(AnalysisDetails {
+        container_format: None,
+        ..analysed_source()
+    }));
     let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
     let file = file_analysed_before_container(&f, "synthetic-no-container", None).await;
     let error = f

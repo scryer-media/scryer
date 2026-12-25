@@ -5177,6 +5177,8 @@ const fi: LocaleDictionary = {
   "nav.group.overview": "Yleiskatsaus",
   "nav.group.catalogs": "Luettelot",
   "nav.group.discover": "Löydä",
+  "discovery.requesterEmpty":
+    "Täällä ei ole vielä mitään selattavaa. Etsi katsottavaa ja pyydä sitä.",
   "nav.group.requests": "Pyynnöt",
   "nav.group.automation": "Automaatio",
   "nav.group.integrations": "Integraatiot",
@@ -7058,6 +7060,11 @@ const fi: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Elokuvat: {{movies}}",
   "search.adding": "Lisätään…",
   "search.request": "Pyydä",
+  "search.requesterPrompt": "Etsi katsottavaa…",
+  "search.requesterHint":
+    "Kirjoita vähintään 2 merkkiä nimestä ja pyydä sitten, mitä haluat katsoa.",
+  "search.requesterNoMatches":
+    "Etkö löydä sitä? Tarkista oikeinkirjoitus tai kokeile toista nimeä.",
   "search.requesting": "Pyydetään…",
   "search.facetMovie": "Elokuva",
   "search.facetSeries": "Sarja",
@@ -7740,6 +7747,28 @@ const fi: LocaleDictionary = {
     "Transkoodausjono on täynnä: siihen mahtuu enintään {{max}} päättymätöntä työtä.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Tiedostoa ei ole vielä analysoitu, joten sen raitoja ei tunneta. Analysoi se ensin.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Tämän tiedoston analyysi on vanhemmasta versiosta, ja uusi analyysi epäonnistui: tiedosto on vioittunut, päättyy liian aikaisin tai siinä ei ole videota.",
+  "transcoding.job.reason.waitingForSource":
+    "Odotetaan lähdetiedoston lukemista. Tehtävä alkaa, kun tiedosto voidaan lukea.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer ei voinut valmistella tätä tehtävää. Se pysyy jonossa.",
+  "transcoding.job.sourceFolderAway":
+    "Sen kirjastokansion sisältöä ei voida luetella. Sen verkkojakoa ei ehkä ole liitetty.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Jos tiedostoa ei vieläkään voida lukea viimeistään {{time}}, tehtävä päättyy.",
+  "transcoding.job.reason.queueFromTitle":
+    "Lisää tiedosto uudelleen jonoon sen nimikkeestä.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Muita tiedostoja luetaan vielä, joten tätä ei yritetty lukea.",
+  "transcoding.job.sourceCause.missing": "Tiedosto ei ole polussaan.",
+  "transcoding.job.sourceCause.unreachable": "Levy tai verkkojako ei vastaa.",
+  "transcoding.job.sourceCause.timedOut":
+    "Tiedoston lukeminen kesti liian kauan.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryerillä ei ole oikeutta lukea tiedostoa.",
+  "transcoding.job.sourceCause.io":
+    "Levy tai verkkojako petti tiedostoa luettaessa.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Transkoodaus ei pysty lukemaan tämän tiedoston säiliötä.",
   "transcoding.job.reason.nothingToChange":
@@ -10373,6 +10402,9 @@ const fi: LocaleDictionary = {
   "nav.requests": "Pyynnöt",
   "requests.empty": "Tällä suodattimella ei ole odottavia pyyntöjä.",
   "requests.emptyMine": "Tällä suodattimella ei ole pyyntöjä.",
+  "requests.requesterPreflightDeny": "Tämä pyyntö hylättäisiin.",
+  "requests.requesterEmpty":
+    "Et ole vielä pyytänyt mitään. Etsi jotain, jonka haluat katsoa, ja pyydä sitä.",
   "requests.mode.admin": "Jono",
   "requests.mode.mine": "Omat",
   "requests.approve": "Hyväksy",
@@ -15454,15 +15486,21 @@ const fi: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Tervetuloa Scryeriin",
   "tours.onboarding.welcome.body":
     "Scryer löytää, lataa ja järjestää elokuvasi, sarjasi ja animesi. Tässä on nopea esittely; voit ohittaa sen milloin tahansa.",
+  "tours.onboarding.welcome.requesterBody":
+    "Etsi katsottavaa ja pyydä sitä. Tässä on lyhyt esittely; voit ohittaa sen milloin tahansa.",
   "tours.onboarding.search.title": "Hae kaikkea",
   "tours.onboarding.search.body":
     "Löydä nimike, asetus tai toiminto mistä tahansa. Avaa haku näppäimistöltä painamalla ⌘K tai Ctrl+K.",
+  "tours.onboarding.search.requesterBody":
+    "Etsi nimike mistä tahansa ja pyydä sitä. Avaa haku näppäimistöllä painamalla ⌘K tai Ctrl+K.",
   "tours.onboarding.libraries.title": "Kirjastosi",
   "tours.onboarding.libraries.body":
     "Elokuvilla, sarjoilla ja animella on kullakin oma kirjasto: mitä sinulla on, mitä puuttuu ja mitä on tulossa.",
   "tours.onboarding.discover.title": "Löydä ja pyydä",
   "tours.onboarding.discover.body":
     "Selaa kirjastoihisi perustuvia ehdotuksia, pyydä nimikettä ja seuraa jokaista pyyntöä Pyynnöt-näkymässä.",
+  "tours.onboarding.discover.requesterBody":
+    "Selaa ehdotuksia, pyydä nimikettä ja seuraa pyyntöjäsi kohdassa Omat pyynnöt.",
   "tours.onboarding.lists.title": "Listat",
   "tours.onboarding.lists.body":
     "Seuraa listoja esimerkiksi Traktista tai Plexin katselulistaltasi. Scryer pitää ne synkronoituina ja lisää tai pyytää niiden nimikkeet puolestasi.",

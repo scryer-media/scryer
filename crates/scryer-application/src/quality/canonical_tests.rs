@@ -655,6 +655,7 @@ fn media_row_as_import_would_write(
     crate::TitleMediaFile {
         analysis_details: analyzed.analysis.details.clone(),
         analysis_attempt: None,
+        analysis_attempt_of_this_source: false,
         id: "file-1".into(),
         title_id: "title-1".into(),
         episode_id: None,

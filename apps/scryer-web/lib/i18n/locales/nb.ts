@@ -5179,6 +5179,8 @@ const nb: LocaleDictionary = {
   "nav.group.overview": "Oversikt",
   "nav.group.catalogs": "Kataloger",
   "nav.group.discover": "Oppdag",
+  "discovery.requesterEmpty":
+    "Det er ingenting å bla i her ennå. Søk etter noe å se, og be om det.",
   "nav.group.requests": "Forespørsler",
   "nav.group.automation": "Automatisering",
   "nav.group.integrations": "Integrasjoner",
@@ -7062,6 +7064,11 @@ const nb: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Filmer: {{movies}}",
   "search.adding": "Legger til…",
   "search.request": "Forespør",
+  "search.requesterPrompt": "Søk etter noe å se…",
+  "search.requesterHint":
+    "Skriv minst 2 tegn av en tittel, og be deretter om det du vil se.",
+  "search.requesterNoMatches":
+    "Finner du den ikke? Sjekk stavemåten, eller prøv en annen tittel.",
   "search.requesting": "Sender forespørsel…",
   "search.facetMovie": "Film",
   "search.facetSeries": "Serie",
@@ -7765,6 +7772,28 @@ const nb: LocaleDictionary = {
     "Omkodingskøen er full: den rommer høyst {{max}} jobber som ikke er ferdige.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Filen er ikke analysert ennå, så sporene er ukjente. Analyser den først.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Analysen av denne filen er fra en eldre utgave, og en ny analyse mislyktes: Filen er skadet, slutter for tidlig eller har ingen video.",
+  "transcoding.job.reason.waitingForSource":
+    "Venter på å lese kildefilen. Jobben starter når filen kan leses.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer kunne ikke klargjøre denne jobben. Den blir i køen.",
+  "transcoding.job.sourceFolderAway":
+    "Innholdet i bibliotekmappen kan ikke listes. Nettverksressursen er kanskje ikke montert.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Hvis filen fortsatt ikke kan leses innen {{time}}, avsluttes jobben.",
+  "transcoding.job.reason.queueFromTitle":
+    "Legg filen i kø på nytt fra tittelen.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Andre filer leses fortsatt, så denne ble ikke forsøkt.",
+  "transcoding.job.sourceCause.missing": "Filen finnes ikke på banen sin.",
+  "transcoding.job.sourceCause.unreachable":
+    "Disken eller nettverksressursen svarer ikke.",
+  "transcoding.job.sourceCause.timedOut": "Det tok for lang tid å lese filen.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer har ikke tillatelse til å lese filen.",
+  "transcoding.job.sourceCause.io":
+    "Disken eller nettverksressursen sviktet mens filen ble lest.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "En omkoding kan ikke lese containeren til denne filen.",
   "transcoding.job.reason.nothingToChange":
@@ -10416,6 +10445,9 @@ const nb: LocaleDictionary = {
   "nav.requests": "Forespørsler",
   "requests.empty": "Ingen ventende forespørsler for dette filteret.",
   "requests.emptyMine": "Ingen forespørsler for dette filteret.",
+  "requests.requesterPreflightDeny": "Denne forespørselen ville blitt avslått.",
+  "requests.requesterEmpty":
+    "Du har ikke bedt om noe ennå. Finn noe du vil se, og be om det.",
   "requests.mode.admin": "Kø",
   "requests.mode.mine": "Mine",
   "requests.approve": "Godkjenn",
@@ -15524,15 +15556,21 @@ const nb: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Velkommen til Scryer",
   "tours.onboarding.welcome.body":
     "Scryer finner, laster ned og organiserer filmene, seriene og animeen din. Her er en rask omvisning; du kan hoppe over den når som helst.",
+  "tours.onboarding.welcome.requesterBody":
+    "Finn noe å se, og be om det. Her er en rask omvisning; du kan hoppe over den når som helst.",
   "tours.onboarding.search.title": "Søk i alt",
   "tours.onboarding.search.body":
     "Finn en tittel, en innstilling eller en handling hvor som helst fra. Trykk ⌘K eller Ctrl+K for å åpne søket fra tastaturet.",
+  "tours.onboarding.search.requesterBody":
+    "Finn en tittel hvor som helst fra, og be om den. Trykk ⌘K eller Ctrl+K for å åpne søket fra tastaturet.",
   "tours.onboarding.libraries.title": "Bibliotekene dine",
   "tours.onboarding.libraries.body":
     "Filmer, serier og anime har hvert sitt bibliotek: hva du har, hva som mangler, og hva som er på vei.",
   "tours.onboarding.discover.title": "Oppdag og forespør",
   "tours.onboarding.discover.body":
     "Bla gjennom forslag basert på bibliotekene dine, forespør en tittel og følg hver forespørsel i Forespørsler.",
+  "tours.onboarding.discover.requesterBody":
+    "Bla gjennom forslag, be om en tittel, og følg hver forespørsel under Mine forespørsler.",
   "tours.onboarding.lists.title": "Lister",
   "tours.onboarding.lists.body":
     "Følg lister fra leverandører som Trakt eller ønskelisten din i Plex. Scryer holder dem synkronisert og legger til eller forespør titlene deres for deg.",

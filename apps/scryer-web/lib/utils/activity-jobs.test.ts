@@ -753,3 +753,29 @@ test("a run that failed the output check says which check from its facts", () =>
     general,
   );
 });
+
+test("a transcode ended over its source file says where to queue it again", () => {
+  assert.equal(
+    jobRunOutcomeText(
+      {
+        outcomeReason: "TRANSCODE_JOB_SOURCE_UNREADABLE",
+        outcomeFacts: [
+          { key: "sourceCause", value: "DISK_PATH_MISSING" },
+          { key: "sourceFolder", value: "PRESENT" },
+        ],
+      },
+      tp,
+    ),
+    "The source file could not be read. The file is not at its path. Queue the file again from its title.",
+  );
+  assert.equal(
+    jobRunOutcomeText(
+      {
+        outcomeReason: "TRANSCODE_JOB_SOURCE_ANALYSIS_FAILED",
+        outcomeFacts: [],
+      },
+      tp,
+    ),
+    `${en["transcoding.job.reason.sourceAnalysisFailed"]} ${en["transcoding.job.reason.queueFromTitle"]}`,
+  );
+});

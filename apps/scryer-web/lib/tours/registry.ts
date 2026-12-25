@@ -34,12 +34,14 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         id: "welcome",
         titleKey: "tours.onboarding.welcome.title",
         bodyKey: "tours.onboarding.welcome.body",
+        requesterBodyKey: "tours.onboarding.welcome.requesterBody",
         icon: "sparkles",
       },
       {
         id: "search",
         titleKey: "tours.onboarding.search.title",
         bodyKey: "tours.onboarding.search.body",
+        requesterBodyKey: "tours.onboarding.search.requesterBody",
         icon: "search",
         target: ["global-search-trigger"],
         mobileTarget: ["global-search-mobile-trigger"],
@@ -67,12 +69,14 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         id: "discover",
         titleKey: "tours.onboarding.discover.title",
         bodyKey: "tours.onboarding.discover.body",
+        requesterBodyKey: "tours.onboarding.discover.requesterBody",
         icon: "discover",
         path: {
           section: "discover",
           hops: [
             {
               labelKey: "nav.discovery",
+              requesterLabelKey: "nav.group.discover",
               target: ["root-sidebar-nav", "discovery"],
               route: "/discovery",
             },
@@ -418,6 +422,7 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
           hops: [
             {
               labelKey: "nav.settings",
+              requesterLabelKey: "settings.profile",
               target: ["root-sidebar-nav", "settings"],
               route: "/settings/profile",
             },

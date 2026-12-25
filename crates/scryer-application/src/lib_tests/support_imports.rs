@@ -439,6 +439,7 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
     TitleMediaFile {
         analysis_details: Default::default(),
         analysis_attempt: None,
+        analysis_attempt_of_this_source: false,
         id,
         title_id: input.title_id.clone(),
         episode_id: None,
@@ -1169,8 +1170,8 @@ impl MediaFileRepository for MockMediaFileRepo {
         expected: &TitleMediaFile,
         analysis: &MediaFileAnalysis,
     ) -> AppResult<bool> {
-        let rows = self.store.lock().await;
-        let Some(entry) = rows.iter().find(|row| row.id == expected.id) else {
+        let mut rows = self.store.lock().await;
+        let Some(entry) = rows.iter_mut().find(|row| row.id == expected.id) else {
             return Ok(false);
         };
         if entry.title_id != expected.title_id
@@ -1182,6 +1183,15 @@ impl MediaFileRepository for MockMediaFileRepo {
         {
             return Ok(false);
         }
+        entry.analysis_attempt = Some(scryer_media_types::AnalysisAttempt {
+            revision: analysis.details.revision,
+            attempted_at: Utc::now().to_rfc3339(),
+            succeeded: false,
+            report: analysis.details.report.clone(),
+            disc: None,
+        });
+        entry.analysis_attempt_of_this_source = true;
+        drop(rows);
         self.analysis_attempts
             .lock()
             .await

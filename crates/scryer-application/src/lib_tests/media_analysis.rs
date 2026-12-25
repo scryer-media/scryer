@@ -163,7 +163,15 @@ async fn deferred_analysis_failures_preserve_successful_metadata_and_reject_stal
                     attempt.details.report.status,
                     scryer_media_types::ProbeStatus::Incomplete
                 );
-                assert_eq!(attempt.details.report.warnings[0].code, "refresh_failed");
+                // A file that was read and refused, and a read that failed.
+                assert_eq!(
+                    attempt.details.report.warnings[0].code,
+                    if invalid {
+                        "refresh_rejected"
+                    } else {
+                        "refresh_not_read"
+                    }
+                );
             }
         }
     }
@@ -555,6 +563,87 @@ async fn stale_analysis_respects_batch_bounds_and_duplicate_candidates() {
         .await
         .unwrap();
     assert_eq!(seen.lock().await.len(), 25);
+}
+
+#[tokio::test]
+async fn stream_pointers_leave_the_stale_queue_after_one_pass() {
+    /// `.strm` files are read as the product reads them; any other file is
+    /// answered with a current analysis.
+    struct CountingAnalyzer {
+        read: Arc<Mutex<Vec<PathBuf>>>,
+    }
+    #[async_trait]
+    impl MediaAnalyzer for CountingAnalyzer {
+        async fn analyze_file(&self, path: PathBuf) -> AppResult<MediaAnalysisOutcome> {
+            self.read.lock().await.push(path.clone());
+            if path
+                .extension()
+                .is_some_and(|extension| extension == "strm")
+            {
+                return crate::NativeMediaAnalyzer.analyze_file(path).await;
+            }
+            let mut analysis = MediaFileAnalysis::default();
+            analysis.details.revision = scryer_media_types::ANALYSIS_REVISION;
+            Ok(MediaAnalysisOutcome::Valid(Box::new(analysis)))
+        }
+    }
+
+    let read = Arc::new(Mutex::new(Vec::new()));
+    let (app, _admin, files, id, dir) =
+        selection_fixture(Arc::new(CountingAnalyzer { read: read.clone() })).await;
+    let original = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+    let mut ids = Vec::new();
+    // Listed as the store lists them: the pointers, stored without a
+    // revision, before the real files of an older one.
+    for index in 0..30 {
+        let pointer = index < 25;
+        let path = dir.path().join(if pointer {
+            format!("pointer-{index}.strm")
+        } else {
+            format!("movie-{index}.mkv")
+        });
+        std::fs::write(&path, b"media fixture").unwrap();
+        let mut row = original.clone();
+        row.id = format!("row-{index}");
+        row.file_path = path.to_string_lossy().into_owned();
+        row.analysis_details.revision = if pointer {
+            0
+        } else {
+            scryer_media_types::ANALYSIS_REVISION - 1
+        };
+        ids.push(row.id.clone());
+        files.store.lock().await.push(row);
+    }
+    *files.pending_analysis_ids.lock().await = ids;
+    let refresh = async || {
+        app.refresh_stale_media_analysis("fixture-library")
+            .await
+            .unwrap()
+    };
+
+    assert_eq!(refresh().await, 20);
+    assert_eq!(refresh().await, 10);
+    let read_real = read
+        .lock()
+        .await
+        .iter()
+        .filter(|path| path.extension().is_some_and(|extension| extension == "mkv"))
+        .count();
+    assert_eq!(read_real, 5, "the second pass reaches the real files");
+    assert!(
+        files
+            .store
+            .lock()
+            .await
+            .iter()
+            .filter(|row| row.id != id)
+            .all(|row| row.analysis_details.revision == scryer_media_types::ANALYSIS_REVISION)
+    );
+
+    // Nothing is stale any more: nothing is read and nothing is written.
+    assert_eq!(refresh().await, 0);
+    assert_eq!(read.lock().await.len(), 30);
+    assert!(files.analysis_attempts.lock().await.is_empty());
 }
 
 #[tokio::test]
