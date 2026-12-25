@@ -229,7 +229,7 @@ fn rows_handed_to_sinks_are_the_picture_of_each_size() {
             .map(|(size, sink)| (size, sink as &mut dyn crate::RowSink))
             .collect();
         let mut rows = OpaqueResize::into_sinks(kernel, source, targets).unwrap();
-        for row in rgb.chunks_exact(37 * 3) {
+        for row in rgb.as_chunks::<{ 37 * 3 }>().0 {
             pictures.push(row).unwrap();
             rows.push(row).unwrap();
         }

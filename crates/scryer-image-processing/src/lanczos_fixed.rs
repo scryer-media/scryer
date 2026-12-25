@@ -1062,6 +1062,9 @@ pub struct OpaqueResize<'s> {
     pairs: Vec<i16>,
 }
 
+/// A size to resize to, and where its rows go: a sink, or a picture when
+/// there is none.
+type SizedTarget<'s> = ((u32, u32), Option<&'s mut dyn RowSink>);
 impl<'s> OpaqueResize<'s> {
     /// A resize of a `source`-sized picture whose rows will arrive as
     /// `lanes`, to each of `sizes`, by `kernel`. Refused when a side of the
@@ -1098,7 +1101,7 @@ impl<'s> OpaqueResize<'s> {
         kernel: Kernel,
         lanes: Lanes,
         source: (u32, u32),
-        targets: Vec<((u32, u32), Option<&'s mut dyn RowSink>)>,
+        targets: Vec<SizedTarget<'s>>,
     ) -> ImageResult<Self> {
         let passes = kernel.passes();
         if source.0 == 0 || source.1 == 0 {
