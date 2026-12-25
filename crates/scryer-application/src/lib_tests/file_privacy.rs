@@ -639,7 +639,7 @@ async fn privileged_root_queries_refuse_viewers_with_library_access_denied() {
         "download queue for title",
     );
 
-    let queue_denied = error_reasons::integration::LIBRARY_ACCESS_DENIED;
+    let queue_denied = crate::IntegrationReason::LibraryAccessDenied.code();
     assert_refused_with(
         app.list_download_queue(&viewer, true, false, true, DownloadActivityFilter::All)
             .await,

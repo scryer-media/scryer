@@ -266,7 +266,8 @@ async fn import_inner(
                 )];
                 return false;
             }
-            if error.reason() == Some(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED)
+            if crate::ImportReason::of(&error)
+                == Some(crate::ImportReason::DownloadAlreadyBeingImported)
             {
                 // Another import holds the client job or its source. Nothing
                 // of this download was tried, so it only waits its turn.

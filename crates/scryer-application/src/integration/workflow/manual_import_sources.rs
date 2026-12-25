@@ -146,7 +146,7 @@ fn manual_pick_files(
                 .get(mapping.candidate_id.as_str())
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::integration::MANUAL_IMPORT_CANDIDATE_UNAVAILABLE,
+                        crate::IntegrationReason::ManualImportCandidateUnavailable,
                         "manual import candidate is unavailable".to_string(),
                     )
                 })?;
@@ -177,7 +177,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::MANUAL_IMPORT_SELECTION_UNAVAILABLE,
+                    crate::IntegrationReason::ManualImportSelectionUnavailable,
                     "manual import selection is unavailable; reopen the import dialog".to_string(),
                 )
             })?;
@@ -193,7 +193,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE,
+                    crate::IntegrationReason::ManualImportSelectionTitleUnavailable,
                     "manual import selection title is unavailable".to_string(),
                 )
             })?;
@@ -215,7 +215,7 @@ impl AppUseCase {
             .filter(|value| !value.is_empty())
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::DOWNLOAD_UNAVAILABLE,
+                    crate::IntegrationReason::DownloadUnavailable,
                     "download is no longer available for manual import".to_string(),
                 )
             })?;
@@ -230,7 +230,7 @@ impl AppUseCase {
         .await
         .map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::integration::DOWNLOAD_UNAVAILABLE,
+                crate::IntegrationReason::DownloadUnavailable,
                 "download is no longer available for manual import".to_string(),
             )
         })?;
@@ -250,7 +250,7 @@ impl AppUseCase {
         if let Some(submission_title_id) = release_evidence.title_id()
             && submission_title_id != selection.title_id
         {
-            return Err(AppError::validation_refused(crate::error_reasons::integration::MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD, "manual import title does not match the Scryer submission that grabbed this download"
+            return Err(AppError::validation_refused(crate::IntegrationReason::ManualImportTitleDoesNotMatchScryerSubmissionGrabbedDownload, "manual import title does not match the Scryer submission that grabbed this download"
                     .to_string()));
         }
         let disk = crate::disk::Disk::process();
@@ -264,7 +264,7 @@ impl AppUseCase {
         }
         .map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::integration::MANUAL_IMPORT_FILES_UNAVAILABLE,
+                crate::IntegrationReason::ManualImportFilesUnavailable,
                 "manual import files are no longer available".to_string(),
             )
         })?;
@@ -299,13 +299,13 @@ impl AppUseCase {
             .await
             .map_err(|_| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::DOWNLOAD_UNAVAILABLE,
+                    crate::IntegrationReason::DownloadUnavailable,
                     "download is no longer available for manual import".to_string(),
                 )
             })?;
             if qualified.is_none() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::integration::DOWNLOAD_UNAVAILABLE,
+                    crate::IntegrationReason::DownloadUnavailable,
                     "download is no longer available for manual import".to_string(),
                 ));
             }
@@ -368,7 +368,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::MANUAL_IMPORT_SELECTION_CHANGED,
+                    crate::IntegrationReason::ManualImportSelectionChanged,
                     "manual import selection changed; reopen the import dialog".to_string(),
                 )
             })?;

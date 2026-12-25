@@ -4894,6 +4894,9 @@ const ja: LocaleDictionary = {
   "nav.requests": "リクエスト",
   "requests.empty": "このフィルターに該当する保留中のリクエストはありません。",
   "requests.emptyMine": "このフィルターに該当するリクエストはありません。",
+  "requests.requesterPreflightDeny": "このリクエストは却下されます。",
+  "requests.requesterEmpty":
+    "まだ何もリクエストしていません。観たい作品を見つけてリクエストしてください。",
   "requests.mode.admin": "キュー",
   "requests.mode.mine": "自分",
   "requests.approve": "承認",
@@ -4922,6 +4925,8 @@ const ja: LocaleDictionary = {
   "nav.group.overview": "概要",
   "nav.group.catalogs": "カタログ",
   "nav.group.discover": "見つける",
+  "discovery.requesterEmpty":
+    "ここにはまだ表示する作品がありません。観たい作品を検索してリクエストしてください。",
   "nav.group.requests": "リクエスト",
   "nav.group.automation": "自動化",
   "nav.group.integrations": "連携",
@@ -6844,6 +6849,11 @@ const ja: LocaleDictionary = {
   "search.unavailable": "利用不可",
   "search.configureAdd": "追加オプションを設定",
   "search.request": "リクエスト",
+  "search.requesterPrompt": "観たい作品を検索…",
+  "search.requesterHint":
+    "タイトルを2文字以上入力して、観たい作品をリクエストしてください。",
+  "search.requesterNoMatches":
+    "見つかりませんか？表記を確認するか、別のタイトルをお試しください。",
   "search.requesting": "リクエスト中…",
   "search.addConfigLibrary": "ライブラリ",
   "search.addConfigQualityProfile": "品質プロファイル",
@@ -8059,6 +8069,29 @@ const ja: LocaleDictionary = {
     "トランスコードキューがいっぱいです: 終わっていないジョブは最大 {{max}} 件までです。",
   "transcoding.job.reason.sourceNotAnalyzed":
     "ファイルがまだ解析されていないため、ストリームがわかりません。先に解析してください。",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "このファイルの解析結果は古いリリースのもので、再解析に失敗しました。ファイルが破損しているか、途中で終わっているか、映像がありません。",
+  "transcoding.job.reason.waitingForSource":
+    "ソースファイルの読み取りを待っています。ファイルを読み取れるようになるとジョブが開始します。",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer はこのジョブを準備できませんでした。ジョブはキューに残ります。",
+  "transcoding.job.sourceFolderAway":
+    "ライブラリフォルダーの内容を一覧できません。共有がマウントされていない可能性があります。",
+  "transcoding.job.reason.sourceGiveUp":
+    "{{time}} までにファイルを読み取れない場合、ジョブは終了します。",
+  "transcoding.job.reason.queueFromTitle":
+    "タイトルからファイルをもう一度キューに追加してください。",
+  "transcoding.job.sourceCause.readersBusy":
+    "ほかのファイルをまだ読み取り中のため、このファイルの読み取りは試行されませんでした。",
+  "transcoding.job.sourceCause.missing": "ファイルがパスにありません。",
+  "transcoding.job.sourceCause.unreachable":
+    "ディスクまたは共有が応答しません。",
+  "transcoding.job.sourceCause.timedOut":
+    "ファイルの読み取りに時間がかかりすぎました。",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer にファイルを読み取る権限がありません。",
+  "transcoding.job.sourceCause.io":
+    "ファイルの読み取り中にディスクまたは共有で障害が発生しました。",
   "transcoding.job.reason.sourceFormatUnsupported":
     "トランスコードはこのファイルのコンテナーを読み取れません。",
   "transcoding.job.reason.nothingToChange":
@@ -15187,15 +15220,21 @@ const ja: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Scryer へようこそ",
   "tours.onboarding.welcome.body":
     "Scryer は映画、シリーズ、アニメを探してダウンロードし、整理します。簡単にご案内します。いつでもスキップできます。",
+  "tours.onboarding.welcome.requesterBody":
+    "観たい作品を見つけてリクエストしましょう。簡単にご案内します。いつでもスキップできます。",
   "tours.onboarding.search.title": "なんでも検索",
   "tours.onboarding.search.body":
     "タイトル、設定、操作をどこからでも探せます。⌘K または Ctrl+K でキーボードから検索を開けます。",
+  "tours.onboarding.search.requesterBody":
+    "どこからでもタイトルを探してリクエストできます。⌘K または Ctrl+K を押すと、キーボードから検索を開けます。",
   "tours.onboarding.libraries.title": "ライブラリ",
   "tours.onboarding.libraries.body":
     "映画、シリーズ、アニメにはそれぞれライブラリがあり、持っているもの、足りないもの、取得中のものが分かります。",
   "tours.onboarding.discover.title": "見つけてリクエスト",
   "tours.onboarding.discover.body":
     "ライブラリに基づくおすすめを眺めてタイトルをリクエストし、各リクエストは「リクエスト」で確認できます。",
+  "tours.onboarding.discover.requesterBody":
+    "おすすめを見て作品をリクエストし、「自分のリクエスト」で状況を確認できます。",
   "tours.onboarding.lists.title": "リスト",
   "tours.onboarding.lists.body":
     "Trakt や Plex のウォッチリストなどのリストをフォローできます。Scryer は同期を保ち、そのタイトルを追加またはリクエストします。",

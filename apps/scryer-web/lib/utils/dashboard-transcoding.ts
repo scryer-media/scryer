@@ -34,6 +34,8 @@ export type TranscodeWaitingFor =
   | "WORKER_SCRATCH"
   | "PLACEMENT_SPACE"
   | "PLACEMENT_RETRY"
+  | "SOURCE"
+  | "PLANNING"
   | "TRANSCODING_DISABLED"
   | "UNKNOWN";
 
@@ -64,6 +66,8 @@ export const TRANSCODE_WAITING_FOR_KEYS: Record<
   WORKER_SCRATCH: "transcoding.job.reason.waitingForWorkerScratch",
   PLACEMENT_SPACE: "transcoding.job.reason.placementWaitingForSpace",
   PLACEMENT_RETRY: "transcoding.job.reason.placementWaiting",
+  SOURCE: "transcoding.job.reason.waitingForSource",
+  PLANNING: "transcoding.job.reason.waitingToPlan",
   TRANSCODING_DISABLED: "transcoding.refusal.disabledByEnvironment",
   UNKNOWN: null,
 };

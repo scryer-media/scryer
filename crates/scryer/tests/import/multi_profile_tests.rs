@@ -793,7 +793,8 @@ async fn an_added_profile_import_onto_mains_file_is_held_not_completed() {
     assert_eq!(
         codes,
         vec![Some(
-            scryer_application::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE
+            scryer_application::ImportReason::DestinationOtherQualityProfile
+                .code()
                 .to_string()
         )]
     );
@@ -850,7 +851,7 @@ async fn an_import_for_a_profile_the_title_lacks_is_held() {
     assert_eq!(result.decision, ImportDecision::Skipped, "{result:?}");
     assert_eq!(
         result.reason_code.as_deref(),
-        Some(scryer_application::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE)
+        Some(scryer_application::ImportReason::QualityProfileNotOnTitle.code())
     );
     assert!(source.exists());
     assert!(title_files(&ctx, &title).await.is_empty());
@@ -1103,8 +1104,10 @@ async fn a_manual_import_naming_a_profile_the_title_lacks_is_refused() {
     .expect_err("an unknown quality profile is refused");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(scryer_application::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE)
+        error
+            .validation_reason()
+            .and_then(scryer_application::ImportReason::parse),
+        Some(scryer_application::ImportReason::QualityProfileNotOnTitle)
     );
     assert!(movie.exists());
     assert!(title_files(&ctx, &title).await.is_empty());

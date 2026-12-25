@@ -1329,6 +1329,9 @@ impl From<&TitleMediaFile> for MediaFileCutoffSummary {
 pub struct TitleMediaFile {
     pub analysis_details: scryer_media_types::AnalysisDetails,
     pub analysis_attempt: Option<scryer_media_types::AnalysisAttempt>,
+    /// Whether that attempt was at the file as it is recorded now, and not
+    /// at bytes since replaced.
+    pub analysis_attempt_of_this_source: bool,
     pub id: String,
     pub title_id: String,
     pub episode_id: Option<String>,
@@ -1746,7 +1749,7 @@ pub struct DownloadRemovalOptions {
     /// The download client can be asked to delete the download's files.
     pub delete_files_available: bool,
     /// Why the files cannot be deleted with the removal, when they cannot.
-    pub delete_files_unavailable_reason: Option<&'static str>,
+    pub delete_files_unavailable_reason: Option<crate::IntegrationReason>,
     /// Whether "delete the files" starts ticked: the download client's
     /// "remove completed" setting for the download's library and facet.
     pub delete_files_by_default: bool,

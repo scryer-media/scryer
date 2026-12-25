@@ -53,7 +53,7 @@ fn destination_other_profile_outcome(
         blocklist: None,
         message: destination_other_profile_message(destination),
         reason_code: Some(
-            crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE.to_string(),
+            crate::ImportReason::DestinationOtherQualityProfile.code().to_string(),
         ),
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         episode_ids: target_episode_ids.to_vec(),
@@ -210,7 +210,7 @@ async fn execute_resolved_episode_import(
         let targets: std::collections::BTreeSet<_> = target_episode_ids.iter().collect();
         if mapped.is_empty() || mapped != targets {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::DISC_IMPORT_TARGETS_INVALID,
+                crate::ImportReason::DiscImportTargetsInvalid,
                 "disc import targets must exactly match its explicit episode mappings",
             ));
         }
@@ -1072,7 +1072,7 @@ async fn execute_resolved_episode_import(
             .parent()
             .and_then(|path| path.to_str())
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::import::MEDIA_ROOT_REQUIRED, format!(
+                AppError::validation_refused(crate::ImportReason::MediaRootRequired, format!(
                     "cannot safely upgrade {} because no configured media root could be resolved",
                     title.name
                 ))

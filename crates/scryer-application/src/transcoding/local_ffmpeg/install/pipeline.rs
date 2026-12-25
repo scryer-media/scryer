@@ -249,8 +249,10 @@ pub(super) async fn install_release(request: InstallRequest<'_>) -> AppResult<Pa
 /// The reason a failed signature check is reported under.
 #[cfg_attr(not(feature = "runtime-plugin-trust"), allow(dead_code))]
 pub(super) fn signature_failure(reasons: &InstallReasons, error: AppError) -> AppError {
-    if error.validation_reason()
-        == Some(crate::error_reasons::plugins::SIGNATURE_VERIFICATION_NOT_COMPILED_INTO_TARGET)
+    if error
+        .validation_reason()
+        .and_then(crate::PluginReason::parse)
+        == Some(crate::PluginReason::SignatureVerificationNotCompiledIntoTarget)
     {
         return refused(
             reasons.verification_not_compiled,

@@ -68,12 +68,12 @@ pub(crate) fn is_placement_wait(reason: Option<&refusal::StoredTranscodeReason>)
     )
 }
 
-/// How many times the job's placement has been tried and failed for a
-/// reason that may pass.
-fn attempts_of(job: &TranscodeJob) -> u32 {
+/// How many times the job was tried and failed for a reason that may pass,
+/// as its fact `key` counts them.
+fn attempts_of(job: &TranscodeJob, key: &str) -> u32 {
     job.reason_facts
         .iter()
-        .find(|fact| fact.key == refusal::PLACEMENT_ATTEMPTS_FACT)
+        .find(|fact| fact.key == key)
         .and_then(|fact| match &fact.value {
             crate::RefusalFactValue::Text(text) => text.parse().ok(),
             _ => None,
@@ -83,7 +83,7 @@ fn attempts_of(job: &TranscodeJob) -> u32 {
 
 /// The wait before the next attempt after `attempts` failed ones, from
 /// `first`: doubled each time, never longer than [`PLACEMENT_RETRY_MAX`].
-fn retry_after(first: StdDuration, attempts: u32) -> StdDuration {
+pub(super) fn retry_after(first: StdDuration, attempts: u32) -> StdDuration {
     let doublings = attempts.saturating_sub(1).min(16);
     first
         .saturating_mul(1u32 << doublings)
@@ -142,8 +142,9 @@ impl AppUseCase {
         }
     }
 
-    /// The first wait of a placement before it is tried again.
-    fn placement_retry_first(&self) -> StdDuration {
+    /// The first wait of a placement, or of a source, before it is tried
+    /// again.
+    pub(super) fn placement_retry_first(&self) -> StdDuration {
         #[cfg(test)]
         if let Some(first) = *self
             .transcode_queue()
@@ -189,7 +190,7 @@ impl AppUseCase {
         let Some(retry) = failure.retry.as_ref() else {
             return Ok(());
         };
-        let attempts = attempts_of(&job).saturating_add(1);
+        let attempts = attempts_of(&job, refusal::PLACEMENT_ATTEMPTS_FACT).saturating_add(1);
         let after = retry_after(self.placement_retry_first(), attempts);
         let retry_at = Utc::now() + chrono::Duration::from_std(after).unwrap_or_default();
         let short = room.short(retry);
@@ -273,10 +274,17 @@ impl AppUseCase {
     /// Hand a waiting placement to the recheck task, starting it when none
     /// runs.
     fn hold_placement_wait(&self, job_id: String, wait: PlacementWait) {
+        self.hold_wait(|waits| {
+            waits.placements.insert(job_id, wait);
+        });
+    }
+
+    /// Record a wait and start the recheck task when none runs.
+    pub(super) fn hold_wait(&self, record: impl FnOnce(&mut super::ScratchWaits)) {
         let queue = self.transcode_queue();
         let start = {
             let mut waits = queue.scratch_waits();
-            waits.placements.insert(job_id, wait);
+            record(&mut waits);
             let start = !waits.waiter;
             waits.waiter = true;
             #[cfg(test)]

@@ -354,6 +354,7 @@ pub use events::metrics::describe_domain_event_metrics;
 pub use events::retention::live_feed_domain_event_types;
 pub use import::failed_download as failed_download_handler;
 pub use import::post_processing as app_usecase_post_processing;
+pub use import::refusal::ImportReason;
 pub use import::srrdb::{SRRDB_API_BASE_URL, SrrdbHttpFilenameLookup};
 pub use import::thediscdb::{THEDISCDB_BASE_URL, TheDiscDbHttpLookup};
 pub use import::upgrade;
@@ -396,6 +397,7 @@ pub use plugins::catalog::verify_split_digest as plugin_wasm_verify_split_digest
 pub use plugins::managed_rules;
 pub use plugins::plugins::RuntimePluginLoadReport;
 pub use plugins::plugins::decode_persisted_plugin_wasm_payload;
+pub use plugins::reasons::PluginReason;
 pub use plugins::settings::PluginSettingsView;
 pub use plugins::update_refusal::PluginUpdateRefusalReason;
 pub use quality::evaluations::{
@@ -606,6 +608,7 @@ pub use import_workflow::{
 };
 pub use integration::download_queue_commands::start_background_download_delete_poller;
 pub(crate) use integration::integration::ManualImportSourceResolution;
+pub use integration::refusal::IntegrationReason;
 pub use integration::workflow::{
     ImportRecordResultOverlay, import_record_result_overlay, start_navigation_badge_facts_refresh,
 };
@@ -687,6 +690,7 @@ pub use security::backup_bundle::{
     validate_restore_manifest_table_set,
 };
 pub use security::external_accounts::{ExternalAuthRuntimeConnection, ExternalAuthRuntimeSettings};
+pub use security::reasons::SecurityReason;
 pub use security::restore_control::refusal as restore_refusal;
 pub use security::restore_control::{
     RESTORE_WORK_BUDGET, RestoreDeadline, RestoreReader, check_restore_deadline,
@@ -796,6 +800,7 @@ pub use library_scan::{
 pub use library_scan_progress::{LibraryScanPhaseProgress, LibraryScanSession, LibraryScanTracker};
 pub use location::model::VerificationDepth;
 pub use media::analyzer::NativeMediaAnalyzer;
+pub use media::unreadable::{MediaSourceUnreadable, MediaSourceUnreadableCause};
 pub use notifications::dispatcher::start_notification_dispatcher;
 pub use null_repositories::NullIndexerErrorRepository;
 pub use null_repositories::{
@@ -842,8 +847,8 @@ pub use escalation_backoff::DownloadClientStatus as DownloadClientBackoffStatus;
 pub use null_repositories::{NullMediaServerSignalRepository, NullMediaServerSignalSource};
 pub use ports::{
     ARCHIVE_HOLD_REASON_PAYLOAD_KEY, ARCHIVE_HOLD_RELEASED_PAYLOAD_KEY,
-    AcquisitionScopeStateRepository, AcquisitionStateRepository, ArchiveExtractorClient,
-    ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
+    AcquisitionScopeStateRepository, AcquisitionStateRepository, AnalysisStart,
+    ArchiveExtractorClient, ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
     BackgroundIndexerSearchStrategyState, BlocklistRepository,
     BuiltinDownloadClientConnectionTester, CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY,
     DISC_DOWNLOAD_KEPT_PAYLOAD_KEY, DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY, DatastoreInfo,

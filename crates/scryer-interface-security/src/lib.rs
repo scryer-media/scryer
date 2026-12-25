@@ -15,6 +15,7 @@ mod resolve;
 /// Stands in for the resolvers in the export.
 #[cfg(not(feature = "resolvers"))]
 mod resolve {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -23,9 +24,9 @@ mod tests {
     #[test]
     fn oauth_jellyfin_link_conflict_masks_both_sentence_and_reason() {
         for reason in [
-            "EXTERNAL_ACCOUNT_LINKED_ELSEWHERE",
-            "EXTERNAL_ACCOUNT_IDENTITY_MISMATCH",
-            "EXTERNAL_ACCOUNT_LINK_FAILED",
+            SecurityReason::ExternalAccountLinkedElsewhere,
+            SecurityReason::ExternalAccountIdentityMismatch,
+            SecurityReason::ExternalAccountLinkFailed,
         ] {
             let error =
                 to_oauth_jellyfin_link_gql_error(scryer_application::AppError::validation_refused(
@@ -332,7 +333,7 @@ impl UserMutations {
             .map_err(to_gql_error)?
             .ok_or_else(|| {
                 to_gql_error(scryer_application::AppError::not_found_reason(
-                    scryer_application::error_reasons::security::USER_NOT_FOUND,
+                    scryer_application::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 ))
             })?;

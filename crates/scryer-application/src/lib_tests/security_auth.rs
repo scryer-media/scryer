@@ -201,8 +201,8 @@ async fn existing_short_password_remains_valid_after_minimum_is_raised() {
         panic!("expected password refusal facts");
     };
     assert_eq!(
-        reason,
-        crate::error_reasons::security::PASSWORD_OUT_OF_RANGE
+        crate::SecurityReason::parse(reason),
+        Some(crate::SecurityReason::PasswordOutOfRange)
     );
     assert_eq!(facts, vec![crate::RefusalFact::new("minLength", "12")]);
     app.validate_new_local_password(&"x".repeat(11))
@@ -1075,8 +1075,8 @@ async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
     match error {
         AppError::UnauthorizedReason { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::security::OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS
+                crate::SecurityReason::parse(reason),
+                Some(crate::SecurityReason::OauthTokensCannotCarryAppPermissions)
             );
         }
         other => panic!("expected OAuth app-permission rejection, got {other}"),
@@ -1136,8 +1136,8 @@ async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication()
     match error {
         AppError::UnauthorizedReason { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::security::OAUTH_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES
+                crate::SecurityReason::parse(reason),
+                Some(crate::SecurityReason::OauthTokensCannotCarryActorCapabilities)
             );
         }
         other => panic!("expected OAuth actor-capability rejection, got {other}"),

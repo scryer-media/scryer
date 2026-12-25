@@ -1,7 +1,5 @@
 //! A global allocator that counts the heap one thread holds live, or every
-//! thread of the process, for the peak-heap figures of the measurement
-//! tests and the resize harness. Not part of the library: it is the
-//! harness binary's module, and the test build includes it by path.
+//! thread of the process, for the peak-heap figures of the measurement tests.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -77,7 +75,6 @@ pub(super) fn peak<T>(run: impl FnOnce() -> T) -> (T, usize) {
 /// at once while it ran, counted from zero at the start. For work that
 /// runs on a pool; meaningful only when nothing else in the process
 /// allocates meanwhile, so run such a bench alone.
-#[allow(dead_code, reason = "only the multi-threaded benches use it")]
 pub(super) fn peak_every_thread<T>(run: impl FnOnce() -> T) -> (T, usize) {
     CURRENT.store(0, Ordering::Relaxed);
     PEAK.store(0, Ordering::Relaxed);

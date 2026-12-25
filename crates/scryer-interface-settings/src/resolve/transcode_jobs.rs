@@ -159,6 +159,8 @@ impl From<TranscodeWaitingFor> for TranscodeWaitingForValue {
             TranscodeWaitingFor::WorkerScratch => Self::WorkerScratch,
             TranscodeWaitingFor::PlacementSpace => Self::PlacementSpace,
             TranscodeWaitingFor::PlacementRetry => Self::PlacementRetry,
+            TranscodeWaitingFor::Source => Self::Source,
+            TranscodeWaitingFor::Planning => Self::Planning,
             TranscodeWaitingFor::TranscodingDisabled => Self::TranscodingDisabled,
             TranscodeWaitingFor::Unknown => Self::Unknown,
         }

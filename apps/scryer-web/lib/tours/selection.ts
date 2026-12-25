@@ -34,9 +34,24 @@ function withCatalog(step: TourStep, catalogView: string): TourStep {
     path: {
       ...step.path,
       hops: step.path.hops.map((hop) => ({
+        ...hop,
         labelKey: fill(hop.labelKey),
         target: hop.target.map(fill),
         route: fill(hop.route),
+      })),
+    },
+  };
+}
+
+/** A request-only viewer has a flat menu and no automation to read about. */
+function forRequester(step: TourStep): TourStep {
+  return {
+    ...step,
+    bodyKey: step.requesterBodyKey ?? step.bodyKey,
+    path: step.path && {
+      hops: step.path.hops.map((hop) => ({
+        ...hop,
+        labelKey: hop.requesterLabelKey ?? hop.labelKey,
       })),
     },
   };
@@ -74,6 +89,9 @@ export function visibleSteps(
         (context.catalogView !== null || !pathNamesCatalog(step)),
     )
     .map((step) => withCatalog(step, context.catalogView ?? ""))
+    .map((step) =>
+      context.permissions.requestOnly ? forRequester(step) : step,
+    )
     .map((step) =>
       context.isMobile && step.mobileTarget
         ? { ...step, target: step.mobileTarget }
@@ -176,11 +194,13 @@ export function registryProblems(
       }
       stepIds.add(step.id);
       const keys = [step.titleKey, step.bodyKey];
+      if (step.requesterBodyKey) keys.push(step.requesterBodyKey);
       if (step.path) {
-        keys.push(`nav.group.${step.path.section}`);
+        if (step.path.section) keys.push(`nav.group.${step.path.section}`);
         // A catalog's own label is checked for the first of them.
         for (const hop of withCatalog(step, "movies").path?.hops ?? []) {
           keys.push(hop.labelKey);
+          if (hop.requesterLabelKey) keys.push(hop.requesterLabelKey);
         }
       }
       for (const key of keys) {

@@ -55,7 +55,7 @@ pub(crate) async fn complete_disc_import(
     let imports = &app.services.workflow.imports;
     let record = imports.get_import_by_id(import_id).await?.ok_or_else(|| {
         AppError::not_found_reason(
-            crate::error_reasons::import::RESOURCE_NOT_FOUND,
+            crate::ImportReason::ResourceNotFound,
             format!("import {import_id}"),
         )
     })?;
@@ -488,8 +488,11 @@ const DISC_TITLE_ALREADY_PLACED_MESSAGE: &str = "This download already placed a 
 /// download placed.
 fn placed_by_this_download(result: &ImportResult) -> bool {
     result.skip_reason == Some(scryer_domain::ImportSkipReason::AlreadyImported)
-        && result.reason_code.as_deref()
-            == Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD)
+        && result
+            .reason_code
+            .as_deref()
+            .and_then(crate::ImportReason::parse)
+            == Some(crate::ImportReason::IncumbentPlacedByThisDownload)
 }
 
 /// How [`settle_placed_disc_download`] tells the tracked row.
@@ -1263,7 +1266,7 @@ async fn disc_import_source(
 ) -> AppResult<DiscImportSource> {
     let unavailable = || {
         AppError::validation_refused(
-            crate::error_reasons::import::SOURCE_UNAVAILABLE,
+            crate::ImportReason::SourceUnavailable,
             "the disc import's download is no longer known",
         )
     };
@@ -1367,7 +1370,6 @@ pub(crate) mod disc_read_override {
 #[cfg(test)]
 mod ended_copy_tests {
     use super::*;
-    use crate::error_reasons::import as reason;
 
     const QUEUED: &str = "This download is a disc folder. Its film is being copied into one movie file, which this import places when the copy ends.";
 
@@ -1379,7 +1381,7 @@ mod ended_copy_tests {
             "episode_id": null, "episode_ids": [], "series_movie_link_id": null,
             "success": false, "skipped": false, "dest_path": null,
             "error_code": null, "error_message": QUEUED,
-            "reason_code": reason::DISC_REMUX_QUEUED,
+            "reason_code": crate::error_reasons::disc::DiscImportReason::RemuxQueued.code(),
         })];
         if let Some(failure) = failure {
             files.push(serde_json::json!({
@@ -1422,7 +1424,7 @@ mod ended_copy_tests {
         assert_eq!(ended.status, ImportStatus::Skipped);
         assert_eq!(
             ended.file_results[0].reason_code.as_deref(),
-            Some(reason::DISC_REMUX_ENDED)
+            Some(crate::error_reasons::disc::DiscImportReason::RemuxEnded.code())
         );
         assert_eq!(
             ended.error_message.as_deref(),

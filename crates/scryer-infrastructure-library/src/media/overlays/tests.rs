@@ -570,6 +570,7 @@ fn rendering_a_poster_measures_its_peak_memory() {
             rgba8(&pixels).view(),
             crate::media::images::encode_policy::POSTER_AVIF_SPEED,
             crate::media::images::encode_policy::POSTER_AVIF_QUALITY,
+            scryer_image_processing::codec::avif::pool_threads(),
         )
     })
     .expect("encode");
@@ -605,7 +606,7 @@ fn masters_are_avif_within_the_bounds_and_never_enlarged() {
         let master = encode_master(&poster(ImageFormat::Png, width, height)).expect("master");
         assert_eq!(image::guess_format(&master).unwrap(), ImageFormat::Avif);
         assert!(!has_marker(&master), "a master never carries a marker");
-        let picture = scryer_image_processing::codec::avif_decode::decode_avif(&master, u64::MAX)
+        let picture = scryer_image_processing::codec::avif_decode::read_avif(&master, u64::MAX)
             .expect("decode master");
         assert_eq!(
             (picture.width(), picture.height()),
@@ -2180,8 +2181,14 @@ fn measured_source(translucent: bool) -> Vec<u8> {
 fn measure_a_full_poster_render() {
     use crate::media::images::encode_policy::{POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED};
     use crate::media::images::processor::artwork_pool;
-    let encode =
-        |image: &Rgba8| artwork::encode_avif(image.view(), POSTER_AVIF_SPEED, POSTER_AVIF_QUALITY);
+    let encode = |image: &Rgba8| {
+        artwork::encode_avif(
+            image.view(),
+            POSTER_AVIF_SPEED,
+            POSTER_AVIF_QUALITY,
+            scryer_image_processing::codec::avif::pool_threads(),
+        )
+    };
     const RUNS: usize = 5;
     let renderer = OverlayRenderer::new();
     let values = sample_fields();

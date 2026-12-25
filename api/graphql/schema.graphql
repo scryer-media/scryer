@@ -51556,6 +51556,14 @@ enum TranscodeWaitingFor {
 	"""
 	PLACEMENT_RETRY
 	"""
+	Its source file to be readable again.
+	"""
+	SOURCE
+	"""
+	Its source file to be read again and the job planned from it.
+	"""
+	PLANNING
+	"""
 	Transcoding to be allowed: the host turned it off.
 	"""
 	TRANSCODING_DISABLED
@@ -55382,9 +55390,10 @@ type WaitingTranscodeJob {
 	"""
 	reasonFacts: [TranscodeJobFact!]!
 	"""
-	Stable code, prefixed `TRANSCODE_JOB_WAITING_FOR_`: what a queued
-	job waits for, as the dispatcher last found it; null before it has
-	looked.
+	Stable code, prefixed `TRANSCODE_JOB_WAITING_`, such as
+	`TRANSCODE_JOB_WAITING_FOR_WORKER` or
+	`TRANSCODE_JOB_WAITING_TO_PLAN`: what a queued job waits for, as the
+	dispatcher last found it; null before it has looked.
 	"""
 	waitingFor: String
 	"""

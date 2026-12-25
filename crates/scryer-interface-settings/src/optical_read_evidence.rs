@@ -191,6 +191,6 @@ pub struct OpticalTitleEvidencePayload {
     pub(crate) reread: Option<OpticalRereadValue>,
 }
 
-fn long(count: u64) -> Long {
+pub(crate) fn long(count: u64) -> Long {
     Long(i64::try_from(count).unwrap_or(i64::MAX))
 }

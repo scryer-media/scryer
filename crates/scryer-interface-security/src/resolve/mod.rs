@@ -6,7 +6,7 @@ mod root;
 pub(crate) use root::*;
 
 pub(crate) use scryer_application::{
-    LoginFailureTimingClass, LoginVerificationMethod, LoginVerificationRequirement,
+    LoginFailureTimingClass, LoginVerificationMethod, LoginVerificationRequirement, SecurityReason,
 };
 pub(crate) use scryer_domain::AppPermission;
 pub(crate) use scryer_interface_core::{

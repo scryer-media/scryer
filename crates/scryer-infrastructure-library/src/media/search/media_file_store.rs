@@ -5231,7 +5231,7 @@ fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr:
             mf.analysis_attempt_revision, mf.analysis_attempted_at, mf.analysis_attempt_status,
             (SELECT mfat.analysis FROM media_file_analysis_attempts mfat WHERE mfat.media_file_id = mf.id)
                 AS analysis_attempt,
-            mf.analysis_attempt_json,
+            mf.analysis_attempt_json, mf.analysis_attempt_source,
             mf.has_multiaudio,
             mf.scene_name, mf.release_group, mf.source_type, mf.resolution,
             mf.video_codec_parsed, mf.audio_codec_parsed, mf.audio_channels_parsed,
@@ -6616,8 +6616,20 @@ fn title_media_file_columns(
         original_file_path,
         release_hash,
     } = media_file_summary_from_row(row)?;
+    // As `record_media_analysis_attempt` writes it.
+    let analysis_attempt_of_this_source =
+        row.opt_text("analysis_attempt_source")?
+            .is_some_and(|source| {
+                source
+                    == format!(
+                        "{size_bytes}:{}:{}",
+                        source_signature_scheme.as_deref().unwrap_or_default(),
+                        source_signature_value.as_deref().unwrap_or_default()
+                    )
+            });
     Ok(TitleMediaFile {
         analysis_attempt,
+        analysis_attempt_of_this_source,
         id,
         title_id,
         episode_id,
@@ -9021,6 +9033,89 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn analysed_stream_pointers_leave_the_revision_queue_to_real_files() {
+        use scryer_application::MediaAnalyzer as _;
+
+        let db = std::env::temp_dir().join(format!(
+            "scryer_analysis_pointers_{}.db",
+            uuid::Uuid::new_v4()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("initialize migrated database");
+        let title = make_test_series_title("analysis-pointers");
+        title_store(&services).create(title.clone()).await.unwrap();
+        let files = media_file_store(&services);
+        let dir = tempfile::tempdir().unwrap();
+        let current = scryer_media_types::ANALYSIS_REVISION;
+        let retry_before = Utc::now() - chrono::Duration::hours(24);
+        for index in 0..30 {
+            let pointer = index < 25;
+            let extension = if pointer { "strm" } else { "mkv" };
+            let path = dir.path().join(format!("episode-{index}.{extension}"));
+            std::fs::write(&path, b"media fixture").unwrap();
+            let id = files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: path.to_string_lossy().into_owned(),
+                    size_bytes: 13,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            // A row an earlier release analysed: a pointer without a
+            // revision, a real file with an older one.
+            let row = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+            let mut earlier = MediaFileAnalysis::default();
+            earlier.details.revision = if pointer { 0 } else { current - 1 };
+            assert!(
+                files
+                    .update_media_file_analysis_if_unchanged(&row, earlier)
+                    .await
+                    .unwrap()
+            );
+        }
+        let batch = async || {
+            files
+                .list_media_files_needing_analysis(&title.library_id, current, retry_before, 20)
+                .await
+                .unwrap()
+        };
+
+        for (pointers, real) in [(20, 0), (5, 5)] {
+            let rows = batch().await;
+            let listed = rows
+                .iter()
+                .filter(|row| row.file_path.ends_with(".strm"))
+                .count();
+            assert_eq!((listed, rows.len() - listed), (pointers, real));
+            for row in rows {
+                let analysis = if row.file_path.ends_with(".strm") {
+                    let outcome = scryer_application::NativeMediaAnalyzer
+                        .analyze_file(row.file_path.clone().into())
+                        .await
+                        .unwrap();
+                    let scryer_application::MediaAnalysisOutcome::Valid(analysis) = outcome else {
+                        panic!("a stream pointer has a valid analysis");
+                    };
+                    *analysis
+                } else {
+                    let mut analysis = MediaFileAnalysis::default();
+                    analysis.details.revision = current;
+                    analysis
+                };
+                assert!(
+                    files
+                        .update_media_file_analysis_if_unchanged(&row, analysis)
+                        .await
+                        .unwrap()
+                );
+            }
+        }
+        assert!(batch().await.is_empty());
+    }
+
+    #[tokio::test]
     async fn analysis_revision_queue_preserves_success_and_guards_saved_disc_selection() {
         let db = std::env::temp_dir().join(format!(
             "scryer_analysis_revision_{}.db",
@@ -9182,6 +9277,8 @@ mod tests {
                 .await
                 .unwrap()
         );
+        let attempted = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert!(attempted.analysis_attempt_of_this_source);
         files
             .update_media_file_source_signature(
                 &id,
@@ -9191,6 +9288,12 @@ mod tests {
             )
             .await
             .unwrap();
+        let replaced = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert!(replaced.analysis_attempt.is_some());
+        assert!(
+            !replaced.analysis_attempt_of_this_source,
+            "the attempt was at the bytes since replaced"
+        );
         assert!(
             !files
                 .record_media_analysis_attempt(&selected, &failed)

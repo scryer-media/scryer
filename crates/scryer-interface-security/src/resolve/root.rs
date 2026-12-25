@@ -15,16 +15,16 @@ pub(crate) fn emby_connection_mode(
 
 pub(crate) fn to_oauth_jellyfin_link_gql_error(error: scryer_application::AppError) -> Error {
     if matches!(
-        error.validation_reason(),
+        error.validation_reason().and_then(SecurityReason::parse),
         Some(
-            "EXTERNAL_ACCOUNT_LINKED_ELSEWHERE"
-                | "EXTERNAL_ACCOUNT_IDENTITY_MISMATCH"
-                | "EXTERNAL_ACCOUNT_LINK_FAILED"
+            SecurityReason::ExternalAccountLinkedElsewhere
+                | SecurityReason::ExternalAccountIdentityMismatch
+                | SecurityReason::ExternalAccountLinkFailed
         )
     ) {
         return Error::new("Jellyfin account could not be linked").extend_with(|_, extensions| {
             extensions.set("code", "REQUEST_CONFLICT");
-            extensions.set("reason", "EXTERNAL_ACCOUNT_LINK_FAILED");
+            extensions.set("reason", SecurityReason::ExternalAccountLinkFailed.code());
         });
     }
     to_gql_error(error)

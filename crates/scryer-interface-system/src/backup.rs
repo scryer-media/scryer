@@ -208,7 +208,7 @@ impl BackupMutations {
         let password = normalize_password(password);
         if !upload.filename.to_ascii_lowercase().ends_with(".enc") {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_application::error_reasons::security::BACKUP_BUNDLE_INVALID,
+                scryer_application::SecurityReason::BackupBundleInvalid,
                 "restore requires an encrypted .enc backup bundle",
             )));
         }

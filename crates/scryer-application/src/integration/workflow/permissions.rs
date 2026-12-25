@@ -28,7 +28,7 @@ impl AppUseCase {
             .await?
             .is_empty()
         {
-            Err(AppError::unauthorized_reason(crate::error_reasons::integration::LIBRARY_ACCESS_DENIED, "You do not have access to this library".to_string()))
+            Err(AppError::unauthorized_reason(crate::IntegrationReason::LibraryAccessDenied, "You do not have access to this library".to_string()))
         } else {
             Ok(())
         }
@@ -49,7 +49,7 @@ impl AppUseCase {
             .collect::<HashSet<_>>();
         if library_ids.is_empty() {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::integration::LIBRARY_ACCESS_DENIED,
+                crate::IntegrationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ))
         } else {

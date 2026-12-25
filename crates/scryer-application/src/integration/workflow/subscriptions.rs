@@ -25,7 +25,7 @@ impl AppUseCase {
         actor: &User,
     ) -> AppResult<broadcast::Receiver<Vec<DownloadQueueItem>>> {
         if self.privileged_library_ids(actor, None).await?.is_empty() {
-            return Err(AppError::unauthorized_reason(crate::error_reasons::integration::LIBRARY_ACCESS_DENIED, "You do not have access to this library".to_string()));
+            return Err(AppError::unauthorized_reason(crate::IntegrationReason::LibraryAccessDenied, "You do not have access to this library".to_string()));
         }
 
         let (tx, rx) = broadcast::channel(32);
@@ -61,7 +61,7 @@ impl AppUseCase {
         actor: &User,
     ) -> AppResult<tokio::sync::watch::Receiver<DownloadQueueSync>> {
         if self.privileged_library_ids(actor, None).await?.is_empty() {
-            return Err(AppError::unauthorized_reason(crate::error_reasons::integration::LIBRARY_ACCESS_DENIED, "You do not have access to this library".to_string()));
+            return Err(AppError::unauthorized_reason(crate::IntegrationReason::LibraryAccessDenied, "You do not have access to this library".to_string()));
         }
         Ok(self.runtime.acquisition.download_queue_snapshot.subscribe())
     }

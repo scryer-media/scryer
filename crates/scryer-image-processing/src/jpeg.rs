@@ -1,74 +1,74 @@
-//! JPEG decoding through Scryer's zune-jpeg fork. Every decode starts in
-//! [`decoder`], which refuses the one sampling layout still refused ahead
-//! of the decoder before it reads the stream, and has the decoder refuse a
-//! JPEG whose data ends before its last pixel instead of filling the rest.
+//! JPEG decoding through jpeg-turbo. Every decode starts in [`open`], which
+//! refuses the one sampling layout still refused ahead of the decoder before
+//! it reads the stream, and has the decoder refuse a JPEG whose data ends
+//! before its last pixel instead of filling the rest.
 
-use zune_core::bytestream::ZCursor;
-use zune_core::colorspace::ColorSpace;
-use zune_core::options::DecoderOptions;
-use zune_jpeg::JpegDecoder;
-use zune_jpeg::errors::DecodeErrors;
+use image_resize_turbo::{OpaqueResize, RowSink};
+use jpeg_turbo::{DecodeError, DecodeLimits, Still};
 
+use super::jpeg_reduced::{KEEP, resize_jpeg_keeping, resize_jpeg_keeping_into};
 use super::jpeg_sampling::refuse_unsupported_jpeg_sampling;
-use super::{ImageError, ImageResult, Kernel, Lanes, OpaqueResize, Rgba8, decode_failed};
+use super::{ImageError, ImageResult, Rgba8, decode_failed, orient};
 
-/// RGBA output written by the decoder itself, and no side limit of the decoder's own: the caller's pixel
-/// limit decides, and a JPEG side cannot pass 65,535 anyway.
-fn options() -> DecoderOptions {
-    DecoderOptions::default()
-        .jpeg_set_out_colorspace(ColorSpace::RGBA)
-        .set_max_width(usize::from(u16::MAX))
-        .set_max_height(usize::from(u16::MAX))
+/// `max_pixels` alone: a JPEG side cannot pass 65,535 and the caller bounds
+/// the file, so neither a side nor the metadata has a limit of its own. The
+/// decoder keeps its own limit on the scans of a progressive JPEG.
+pub(crate) fn limits(max_pixels: u64) -> DecodeLimits {
+    DecodeLimits::new(max_pixels).with_max_metadata_bytes(u64::MAX)
 }
 
 /// A decoder's refusal or failure: data that ends before the last pixel is
-/// [`ImageError::JpegTruncated`], anything else a failed decode.
-fn decode_error(error: DecodeErrors) -> ImageError {
-    match error {
-        DecodeErrors::Truncated => ImageError::JpegTruncated,
-        error => decode_failed(error),
+/// [`ImageError::JpegTruncated`], a picture past the caller's limit
+/// [`ImageError::DimensionsTooLarge`], and anything else about the file a
+/// failed decode.
+impl From<DecodeError> for ImageError {
+    fn from(error: DecodeError) -> Self {
+        match error {
+            DecodeError::Truncated => Self::JpegTruncated,
+            DecodeError::TooLarge {
+                width,
+                height,
+                limits,
+            } => Self::DimensionsTooLarge {
+                width,
+                height,
+                max_pixels: limits.max_pixels(),
+                pixels: u64::from(width) * u64::from(height),
+            },
+            DecodeError::TooMuchMemory { estimate, limits } => Self::DecodeTooMuchMemory {
+                estimate,
+                max_memory: limits.max_memory(),
+            },
+            DecodeError::OutOfMemory => Self::Decoder(error.to_string()),
+            DecodeError::Malformed(what) => decode_failed(format_args!("{error}: {what}")),
+            DecodeError::Unsupported(what) => decode_failed(format_args!("{error}: {what}")),
+            error => decode_failed(error),
+        }
     }
 }
 
-/// A decoder over `bytes` with its headers read and its dimensions, once
-/// the sampling guard has let the stream through. The decoder refuses data
-/// that ends before the last pixel.
-#[allow(clippy::type_complexity)]
-fn decoder(
-    bytes: &[u8],
-    options: DecoderOptions,
-) -> ImageResult<(JpegDecoder<ZCursor<&[u8]>>, u32, u32)> {
+/// `bytes` with its headers read, within `max_pixels`, once the sampling
+/// guard has let the stream through.
+pub(crate) fn open(bytes: &[u8], max_pixels: u64) -> ImageResult<Still<'_>> {
     refuse_unsupported_jpeg_sampling(bytes)?;
-    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(bytes), options);
-    decoder.set_refuse_truncated(true);
-    decoder.decode_headers().map_err(decode_error)?;
-    let (width, height) = decoder
-        .dimensions()
-        .ok_or_else(|| decode_failed("no frame header"))?;
-    Ok((decoder, width as u32, height as u32))
+    Ok(jpeg_turbo::read(bytes, limits(max_pixels))?)
 }
 
 /// Decodes a JPEG to packed RGB8 with its width and height, after the same
 /// refusals as [`decode_jpeg`]: three bytes a pixel, a quarter less than
-/// RGBA, for a caller that resizes the rows and never needs alpha.
-pub fn decode_jpeg_rgb(bytes: &[u8], max_pixels: u64) -> ImageResult<(u32, u32, Vec<u8>)> {
-    let (mut decoder, width, height) =
-        decoder(bytes, options().jpeg_set_out_colorspace(ColorSpace::RGB))?;
-    let len = super::checked_len(width, height, max_pixels)? / 4 * 3;
-    if decoder.output_buffer_size() != Some(len) {
-        return Err(decode_failed("unexpected output size"));
-    }
-    let mut data = vec![0; len];
-    decoder.decode_into(&mut data).map_err(decode_error)?;
-    Ok((width, height, data))
+/// RGBA. The whole decode the streamed rows are held to.
+#[cfg(test)]
+pub(crate) fn decode_jpeg_rgb(bytes: &[u8], max_pixels: u64) -> ImageResult<(u32, u32, Vec<u8>)> {
+    let still = open(bytes, max_pixels)?;
+    Ok((still.width(), still.height(), still.to_rgb8()?))
 }
 
 /// The stored width and height of a JPEG, after every refusal of
 /// [`decode_jpeg`] that needs no pixel: the sampling guard, its headers and
-/// `max_pixels`. Reads no scan data.
+/// `max_pixels`. The scans are walked for their markers, not decoded.
 pub fn jpeg_dimensions(bytes: &[u8], max_pixels: u64) -> ImageResult<(u32, u32)> {
-    let (_, width, height) = row_decoder(bytes, max_pixels)?;
-    Ok((width, height))
+    let still = open(bytes, max_pixels)?;
+    Ok((still.width(), still.height()))
 }
 
 /// How a progressive JPEG is decoded into rows. A baseline JPEG is decoded
@@ -84,18 +84,6 @@ pub enum ProgressiveRows {
     /// With the whole image's coefficient planes held until the last scan:
     /// the faster decode, and the more memory.
     WholePlanes,
-}
-
-/// A decoder for RGB8 rows, refused past `max_pixels` before any pixel.
-#[allow(clippy::type_complexity)]
-fn row_decoder(
-    bytes: &[u8],
-    max_pixels: u64,
-) -> ImageResult<(JpegDecoder<ZCursor<&[u8]>>, u32, u32)> {
-    let (decoder, width, height) =
-        decoder(bytes, options().jpeg_set_out_colorspace(ColorSpace::RGB))?;
-    super::checked_len(width, height, max_pixels)?;
-    Ok((decoder, width, height))
 }
 
 /// Decodes a JPEG to packed RGB8 rows, top to bottom, handing each to
@@ -114,77 +102,162 @@ pub(crate) fn decode_jpeg_rows(
     progressive: ProgressiveRows,
     push: impl FnMut(&[u8]) -> ImageResult<()>,
 ) -> ImageResult<(u32, u32)> {
-    let (decoder, width, height) = row_decoder(bytes, max_pixels)?;
-    push_rows(decoder, progressive, push)?;
-    Ok((width, height))
+    let still = open(bytes, max_pixels)?;
+    let size = (still.width(), still.height());
+    push_rows(still, progressive, push)?;
+    Ok(size)
 }
 
-/// A JPEG resized to each of `sizes` by the crate's one resize, its rows
-/// going from the decoder straight into one opaque resize, mirrored left
-/// to right when `mirrored` (EXIF orientation 2): no whole-image buffer
-/// exists. The same pixels as [`decode_jpeg`], mirrored, through
-/// [`resize_many`](crate::artwork::resize_many). Refused as
-/// [`jpeg_dimensions`] refuses, before the resize is built.
+/// An upright JPEG resized to each of `sizes`, a size equal to the picture's
+/// leaving its pixels as they are. Refused as [`jpeg_dimensions`] refuses,
+/// before anything is held.
+///
+/// A picture at least six times as large as the largest of `sizes` is decoded
+/// at a half or a quarter of its size, three times that size or more, and the
+/// resize starts from there. From any other the pixels are those of
+/// [`decode_jpeg`] turned upright for EXIF `orientation`, through
+/// [`resize_many`](crate::artwork::resize_many), and they are from every
+/// picture without the `jpeg-reduced` feature.
+///
+/// For orientations 1 and 2 the rows go from the decoder straight into the
+/// resize, and no whole source exists. Orientations 3 to 8 need the last
+/// stored row first, so those are held as RGB, without an upright copy.
 pub fn resize_jpeg_rows(
     bytes: &[u8],
     max_pixels: u64,
     progressive: ProgressiveRows,
-    mirrored: bool,
+    orientation: u16,
     sizes: &[(u32, u32)],
 ) -> ImageResult<Vec<Rgba8>> {
-    let (decoder, width, height) = row_decoder(bytes, max_pixels)?;
-    let mut resize = OpaqueResize::new(Kernel::dispatched(), Lanes::Rgb, (width, height), sizes)?;
-    let mut flipped = Vec::new();
-    push_rows(decoder, progressive, |row| {
-        if !mirrored {
-            return resize.push(row);
-        }
-        flipped.clear();
-        flipped.extend(row.as_chunks::<3>().0.iter().rev().flatten());
-        resize.push(&flipped)
-    })?;
-    resize.finish()
+    resize_jpeg_keeping(bytes, max_pixels, progressive, orientation, KEEP, sizes)
 }
 
-/// Hands every row `decoder` produces to `push`, stopping at the first
-/// error `push` returns and returning it.
+/// [`resize_jpeg_rows`] handing the rows of each size to its sink as they
+/// are made, so that no resized picture is held either.
+pub fn resize_jpeg_rows_into(
+    bytes: &[u8],
+    max_pixels: u64,
+    progressive: ProgressiveRows,
+    orientation: u16,
+    targets: Vec<((u32, u32), &mut dyn RowSink)>,
+) -> ImageResult<()> {
+    resize_jpeg_keeping_into(bytes, max_pixels, progressive, orientation, KEEP, targets)
+}
+
+/// The resize that `resize` makes for the upright size, fed every upright
+/// row of `still` at the size it is to be decoded at.
+pub(crate) fn feed_still_rows<'s>(
+    still: Still<'_>,
+    progressive: ProgressiveRows,
+    orientation: u16,
+    resize: impl FnOnce((u32, u32)) -> ImageResult<OpaqueResize<'s>>,
+) -> ImageResult<OpaqueResize<'s>> {
+    orient::feed_upright_rows(
+        (still.scaled_width(), still.scaled_height()),
+        3,
+        orientation,
+        |push| push_rows(still, progressive, push),
+        resize,
+        |resize, row| Ok(resize.push(row)?),
+    )
+}
+
+/// Hands every row of `still` to `push`, stopping at the first error `push`
+/// returns and returning it.
 fn push_rows(
-    mut decoder: JpegDecoder<ZCursor<&[u8]>>,
+    still: Still<'_>,
     progressive: ProgressiveRows,
     mut push: impl FnMut(&[u8]) -> ImageResult<()>,
 ) -> ImageResult<()> {
-    decoder.set_progressive_bands(progressive == ProgressiveRows::Banded);
-    let mut refused = None;
-    decoder
-        .decode_rows(&mut |row| {
-            if refused.is_none()
-                && let Err(error) = push(row)
-            {
-                refused = Some(error);
+    still
+        .with_progressive_bands(progressive == ProgressiveRows::Banded)
+        .decode_rgb_rows(|row| push(row.pixels()))
+}
+
+/// Decodes a JPEG to RGBA8 turned upright for EXIF `orientation`, with the
+/// pixels of [`decode_jpeg`] and its refusals. The decoder's rows are written
+/// straight to where they belong in the upright picture, which is the only
+/// whole picture there is: a turned one has no second copy, and `progressive`
+/// chooses what a progressive JPEG's coefficients take beside it.
+pub fn decode_jpeg_upright(
+    bytes: &[u8],
+    max_pixels: u64,
+    progressive: ProgressiveRows,
+    orientation: u16,
+) -> ImageResult<Rgba8> {
+    let still = open(bytes, max_pixels)?;
+    let (w, h) = (still.width() as usize, still.height() as usize);
+    let (width, height) = orient::upright_size((still.width(), still.height()), orientation);
+    let mut picture = Rgba8::new(width, height, max_pixels)?;
+    let out = picture.as_bytes_mut().as_chunks_mut::<4>().0;
+    let mut sy = 0;
+    push_rows(still, progressive, |row| {
+        let row = row.as_chunks::<3>().0;
+        if row.len() != w {
+            return Err(ImageError::RowLength {
+                expected: w * 3,
+                actual: row.len() * 3,
+            });
+        }
+        if sy == h {
+            return Err(ImageError::RowCount {
+                expected: h as u32,
+                pushed: h as u32 + 1,
+            });
+        }
+        let rgba = |&[r, g, b]: &[u8; 3]| [r, g, b, 255];
+        match orientation {
+            // Turned: a stored row is a column of the upright picture, read
+            // down or up, from the left or from the right.
+            5..=8 => {
+                let x = if matches!(orientation, 6 | 7) {
+                    h - 1 - sy
+                } else {
+                    sy
+                };
+                let up = matches!(orientation, 7 | 8);
+                for (sx, pixel) in row.iter().enumerate() {
+                    let y = if up { w - 1 - sx } else { sx };
+                    out[y * h + x] = rgba(pixel);
+                }
             }
-        })
-        .map_err(decode_error)?;
-    match refused {
-        Some(error) => Err(error),
-        None => Ok(()),
+            _ => {
+                let y = if matches!(orientation, 3 | 4) {
+                    h - 1 - sy
+                } else {
+                    sy
+                };
+                let to = &mut out[y * w..][..w];
+                if matches!(orientation, 2 | 3) {
+                    to.iter_mut()
+                        .rev()
+                        .zip(row)
+                        .for_each(|(to, pixel)| *to = rgba(pixel));
+                } else {
+                    to.iter_mut()
+                        .zip(row)
+                        .for_each(|(to, pixel)| *to = rgba(pixel));
+                }
+            }
+        }
+        sy += 1;
+        Ok(())
+    })?;
+    if sy != h {
+        return Err(ImageError::RowCount {
+            expected: h as u32,
+            pushed: sy as u32,
+        });
     }
+    Ok(picture.known_opaque())
 }
 
 /// Decodes a JPEG to RGBA8, refusing it on its header's dimensions, before
 /// any pixel buffer exists, when it has more than `max_pixels`. Grey and
 /// CMYK JPEGs come out as RGB; alpha is opaque.
-///
-/// The decoder writes the alpha byte as it converts colour, which is
-/// byte-identical to decoding RGB and spreading it in place, and 3.5 to 8 ms
-/// faster on a 6 to 8 megapixel picture.
 pub fn decode_jpeg(bytes: &[u8], max_pixels: u64) -> ImageResult<Rgba8> {
-    let (mut decoder, width, height) = decoder(bytes, options())?;
-    let mut picture = Rgba8::new(width, height, max_pixels)?;
-    if decoder.output_buffer_size() != Some(picture.as_bytes().len()) {
-        return Err(decode_failed("unexpected output size"));
-    }
-    decoder
-        .decode_into(picture.as_bytes_mut())
-        .map_err(decode_error)?;
+    let still = open(bytes, max_pixels)?;
+    let mut picture = Rgba8::new(still.width(), still.height(), max_pixels)?;
+    still.write_rgba8(picture.as_bytes_mut())?;
     Ok(picture.known_opaque())
 }

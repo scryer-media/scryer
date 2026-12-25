@@ -1,4 +1,4 @@
-//! Every production path that reaches rav1e runs on the artwork pool: each
+//! Every production path that reaches avif-turbo runs on the artwork pool: each
 //! encode sees only the pool's threads, the global Rayon pool is never
 //! built, and the same encodes called from anywhere else are refused.
 
@@ -89,7 +89,7 @@ async fn avif_paths_stay_on_the_artwork_pool_and_never_build_the_global_pool() {
         image::ImageFormat::Avif
     );
 
-    // The same encodes off the pool are refused rather than reaching rav1e.
+    // The same encodes off the pool are refused rather than reaching avif-turbo.
     let off_pool = tokio::task::spawn_blocking(move || {
         (
             encode_artwork_avif(&card(8, 8)).is_err(),
@@ -136,4 +136,29 @@ fn a_pool_named_like_the_artwork_pool_is_refused() {
         .build()
         .unwrap();
     assert!(impostor.install(|| encode_artwork_avif(&card(8, 8)).is_err()));
+}
+
+/// An image alone on the pool encodes on all of its threads, and images side
+/// by side on one each; a job that is over, or that panicked, no longer
+/// counts.
+#[tokio::test]
+async fn encodes_side_by_side_take_one_thread_each() {
+    let processor = HttpTitleImageProcessor::with_workers(4);
+    let threads = || {
+        processor.run_on_artwork_pool(
+            "encoder threads",
+            || Ok(super::processor::encoder_threads()),
+        )
+    };
+    assert_eq!(threads().await.unwrap(), 4);
+    let other = processor.pool().await.unwrap().job();
+    assert_eq!(threads().await.unwrap(), 1);
+    drop(other);
+    let panicked = processor
+        .run_on_artwork_pool("panicking", || -> scryer_application::AppResult<()> {
+            panic!("on purpose")
+        })
+        .await;
+    assert!(panicked.is_err());
+    assert_eq!(threads().await.unwrap(), 4);
 }

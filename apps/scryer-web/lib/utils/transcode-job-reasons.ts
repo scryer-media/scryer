@@ -122,6 +122,10 @@ export const TRANSCODE_JOB_REASON_KEYS = {
   TRANSCODE_JOB_ALREADY_QUEUED: "transcoding.job.reason.alreadyQueued",
   TRANSCODE_JOB_QUEUE_FULL: "transcoding.job.reason.queueFull",
   TRANSCODE_JOB_SOURCE_NOT_ANALYZED: "transcoding.job.reason.sourceNotAnalyzed",
+  TRANSCODE_JOB_SOURCE_ANALYSIS_FAILED:
+    "transcoding.job.reason.sourceAnalysisFailed",
+  TRANSCODE_JOB_WAITING_FOR_SOURCE: "transcoding.job.reason.waitingForSource",
+  TRANSCODE_JOB_WAITING_TO_PLAN: "transcoding.job.reason.waitingToPlan",
   TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED:
     "transcoding.job.reason.sourceFormatUnsupported",
   TRANSCODE_JOB_NOTHING_TO_CHANGE: "transcoding.job.reason.nothingToChange",

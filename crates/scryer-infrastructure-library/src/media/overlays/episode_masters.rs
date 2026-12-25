@@ -60,7 +60,7 @@ use super::template::EPISODE_SHIPPED_TEMPLATE;
 use crate::media::images::encode_policy::{
     EPISODE_MASTER_WEBP_CHROMA, EPISODE_MASTER_WEBP_QUALITY,
 };
-use crate::media::images::pixels::{artwork_error, load};
+use crate::media::images::pixels::{artwork_error, load_fitted};
 use crate::media::images::processor::HttpTitleImageProcessor;
 use scryer_image_processing::artwork::{resize, scaled_height};
 use scryer_image_processing::codec::webp::encode_webp_lossy;
@@ -157,22 +157,18 @@ pub(crate) struct EncodedMaster {
 /// enlarging it, and encode the master and the small copy made from the
 /// master's pixels: each is one resize from the decoded still or the master
 /// and one lossy encode, so the small copy is never made from encoded
-/// bytes. CPU work: run it on the artwork pool.
-pub(crate) fn encode_master(bytes: &[u8]) -> AppResult<EncodedMaster> {
-    let (_, source) = load(bytes)?;
-    let (width, height) = (source.width(), source.height());
-    let (master_width, master_height) = fit_within(
-        width,
-        height,
-        (EPISODE_MASTER_MAX_WIDTH, EPISODE_MASTER_MAX_HEIGHT),
-    );
-    let master = if (master_width, master_height) == (width, height) {
-        source
-    } else {
-        let master = resize(source.view(), master_width, master_height).map_err(artwork_error)?;
-        drop(source);
-        master
-    };
+/// bytes. Owned `bytes` are freed before the encodes. CPU work: run it on
+/// the artwork pool.
+pub(crate) fn encode_master(bytes: impl AsRef<[u8]>) -> AppResult<EncodedMaster> {
+    let master = load_fitted(bytes.as_ref(), |(width, height)| {
+        fit_within(
+            width,
+            height,
+            (EPISODE_MASTER_MAX_WIDTH, EPISODE_MASTER_MAX_HEIGHT),
+        )
+    })?;
+    drop(bytes);
+    let (master_width, master_height) = (master.width(), master.height());
     let small_width = EPISODE_MASTER_SMALL_WIDTH.min(master_width);
     let small_height = scaled_height(master_width, master_height, small_width);
     let small_bytes = if small_width == master_width {
@@ -275,7 +271,7 @@ impl EpisodeMasterFiles for EpisodeMasterEngine {
         let bytes = self.fetcher.fetch(source_url).await?;
         let encoded = self
             .processor
-            .run_on_artwork_pool("episode master", move || encode_master(&bytes))
+            .run_on_artwork_pool("episode master", move || encode_master(bytes))
             .await?;
         let (master_width, master_height, master_bytes) = encoded.master;
         let (small_width, small_height, small_bytes) = encoded.small;

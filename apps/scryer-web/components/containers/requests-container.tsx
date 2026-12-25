@@ -272,6 +272,7 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
     QualityProfileOption[]
   >([]);
   const [loading, setLoading] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const [actionRequestId, setActionRequestId] = React.useState<string | null>(
     null,
   );
@@ -355,6 +356,19 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
     return true;
   }, []);
 
+  const reportLoadError = React.useCallback(
+    (error: unknown) => {
+      const message = userFacingGraphQlErrorMessage(
+        error,
+        t("status.apiError"),
+        t,
+      );
+      setLoadError(message);
+      setGlobalStatus(message, { level: "ERROR" });
+    },
+    [setGlobalStatus, t],
+  );
+
   const refresh = React.useCallback(
     async (options?: { includeLibraries?: boolean }) => {
       const refreshSeq = ++refreshSeqRef.current;
@@ -388,13 +402,8 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
           }
 
           if (adminLibrariesResult.error || requesterLibrariesResult.error) {
-            setGlobalStatus(
-              userFacingGraphQlErrorMessage(
-                adminLibrariesResult.error ?? requesterLibrariesResult.error,
-                t("status.apiError"),
-                t,
-              ),
-              { level: "ERROR" },
+            reportLoadError(
+              adminLibrariesResult.error ?? requesterLibrariesResult.error,
             );
             return;
           }
@@ -487,16 +496,10 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
           return;
         }
         if (requestsResult.error) {
-          setGlobalStatus(
-            userFacingGraphQlErrorMessage(
-              requestsResult.error,
-              t("status.apiError"),
-              t,
-            ),
-            { level: "ERROR" },
-          );
+          reportLoadError(requestsResult.error);
           return;
         }
+        setLoadError(null);
         const loadedRequests = requestsResult.rows;
         if (nextMode === "admin") {
           const adminRequests = loadedRequests;
@@ -512,10 +515,7 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
           setRequests(loadedRequests);
         }
       } catch (error) {
-        setGlobalStatus(
-          userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
-          { level: "ERROR" },
-        );
+        reportLoadError(error);
       } finally {
         if (
           refreshSeq === refreshSeqRef.current &&
@@ -533,8 +533,7 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
       requestFacet,
       selectedLibraryIds,
       selectedRequesterId,
-      setGlobalStatus,
-      t,
+      reportLoadError,
     ],
   );
 
@@ -967,6 +966,7 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
       requests={requests}
       qualityProfileOptions={qualityProfileOptions}
       loading={loading}
+      loadError={loadError}
       actionRequestId={actionRequestId}
       onRefresh={() => void refresh({ includeLibraries: true })}
       onLoadQualityProfileOptions={() => void refreshQualityProfileOptions()}

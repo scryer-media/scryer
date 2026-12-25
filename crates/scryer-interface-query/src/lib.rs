@@ -3386,7 +3386,7 @@ impl JobAndDownloadQueries {
             delete_files_available: options.delete_files_available,
             delete_files_unavailable_reason: options
                 .delete_files_unavailable_reason
-                .map(str::to_string),
+                .map(|reason| reason.code().to_string()),
             delete_files_by_default: options.delete_files_by_default,
         })
     }
