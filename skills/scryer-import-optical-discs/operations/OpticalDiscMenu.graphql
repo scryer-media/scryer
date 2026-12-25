@@ -42,6 +42,8 @@ query OpticalDiscMenu($importId: ID!) {
     }
     pages {
       number
+      aspect
+      wideFit
       buttons {
         number
         written
@@ -49,6 +51,7 @@ query OpticalDiscMenu($importId: ID!) {
         dependsOn
         targets {
           kind
+          byRunning
           resolved {
             kind
             titleIds

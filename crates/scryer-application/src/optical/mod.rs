@@ -50,7 +50,7 @@ pub mod titles;
 
 use std::time::Duration;
 
-use scryer_transcode_link::menu_clips::MAX_MENU_FILES_BYTES;
+use scryer_transcode_link::menu_clips::MENU_BOUND;
 
 pub use access::{
     OpticalDiscTitlePage, OpticalImportPage, OpticalImportViewer, OpticalImportsFilter,
@@ -114,27 +114,16 @@ pub const NAVIGATION_JOB_PREFIX: &str = "optical-nav-";
 /// The only bound on it: the link waits for the worker without one.
 pub const NAVIGATION_DEADLINE: Duration = Duration::from_secs(600);
 
-/// The longest a worker takes to bring a menu's files: three steps of 180 s
-/// each, and [`MAX_MENU_FILES_BYTES`] at a DVD's single speed of
-/// 1,375,000 bytes a second. 540 s + 6,247 s = 6,787 s, or 1 h 53 min.
-const MENU_FILES_BOUND: Duration = Duration::from_secs(3 * 180 + MAX_MENU_FILES_BYTES / 1_375_000);
-
-/// The longest a worker works on a menu once it has its files: following it,
-/// running it where it is a Java program, drawing its pages and reading what
-/// is on their buttons.
-const MENU_WORK_BOUND: Duration = Duration::from_secs(30 * 60);
-
-/// What a menu fetch has beside both: the check of the drive, up to 5 minutes
-/// in which the worker lets a stopped fetch end, and the upload of the pages.
-const MENU_FETCH_MARGIN: Duration = Duration::from_secs(15 * 60);
+/// What a menu fetch has beside its worker's own bound: the check of the
+/// drive before it and the upload of the pages after it.
+const MENU_FETCH_MARGIN: Duration = Duration::from_secs(600);
 
 /// How long a menu fetch may run, from the grant to its last upload: longer
-/// than its worker takes at most, so the worker's own bounds end it first and
-/// say why. 6,787 s + 1,800 s + 900 s = 9,487 s, or 2 h 38 min. The only bound
-/// on it here; whatever else needs the drive ends it sooner.
-pub const MENU_FETCH_DEADLINE: Duration = Duration::from_secs(
-    MENU_FILES_BOUND.as_secs() + MENU_WORK_BOUND.as_secs() + MENU_FETCH_MARGIN.as_secs(),
-);
+/// than its worker takes at most ([`MENU_BOUND`]), so the worker's own bounds
+/// end it first and say why. 8,887 s + 600 s = 9,487 s, or 2 h 38 min. The
+/// only bound on it here; whatever else needs the drive ends it sooner.
+pub const MENU_FETCH_DEADLINE: Duration =
+    Duration::from_secs(MENU_BOUND.as_secs() + MENU_FETCH_MARGIN.as_secs());
 
 /// An optical import whose state changed, with what decides who may see
 /// it: the library it imports into, or before that its owner.

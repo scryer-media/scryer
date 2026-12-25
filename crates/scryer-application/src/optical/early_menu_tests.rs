@@ -541,14 +541,6 @@ pub(in crate::optical) mod with_the_reader {
         assert_eq!(menu.asked_language.as_deref(), now);
     }
 
-    /// The worker's own bounds end a fetch before Scryer's does: 1 h 53 min
-    /// for the menu's files and half an hour for its pages.
-    #[test]
-    fn a_fetch_may_run_as_long_as_its_worker_takes_at_most() {
-        let worker = std::time::Duration::from_secs(6_787 + 30 * 60);
-        assert!(crate::optical::MENU_FETCH_DEADLINE > worker);
-    }
-
     #[tokio::test]
     async fn how_a_fetch_ended_is_kept_and_no_menu_is_shown() {
         for outcome in [

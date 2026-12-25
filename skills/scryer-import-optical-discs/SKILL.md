@@ -207,12 +207,17 @@ which Scryer decides when the read starts (`discPlace` on
      `FAILED` gives its reason in `failure`. It is null before a worker told.
      `status` is `JAVA` while no page of a menu that is a Java program is
      known, and `AVAILABLE` once its pages came: the operator can click them
-     in the web UI as any other menu's. `written` is the text a Java menu's
+     in the web UI as any other menu's. A DVD page's `aspect` is the shape it
+     is shown in there: `WIDE` is 16:9 and `STANDARD` 4:3, whatever the size
+     of its still; null means the still's own shape. `wideFit` only says how
+     the disc lets a `WIDE` page be shown on a 4:3 screen. `written` is the text a Java menu's
      program put on a button. A
      button with an `edge` only moves to another page. A button often says
      only "Play", with the episode's name elsewhere on the page: ask the
      operator which episode it is. A button whose target is
      `UNRESOLVED` assigns nothing: the menu does not settle which title it is.
+     `byRunning` is true when the worker found the target by running the
+     disc's commands; such a target is as good as any other.
      On a DVD `dependsOn` says why: what the button does hangs on the title
      that was playing (`RESUME`), on what was chosen or played before
      (`BEFORE`), on chance (`RANDOM`), on a timer (`TIMER`), on the button
