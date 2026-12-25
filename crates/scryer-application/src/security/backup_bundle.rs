@@ -101,7 +101,7 @@ impl BackupEncryptionMetadataV1 {
     fn from_bytes(bytes: &[u8]) -> AppResult<Self> {
         if bytes.len() != BACKUP_ENCRYPTION_METADATA_V1_LEN {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_ENCRYPTION_METADATA_INVALID,
+                crate::SecurityReason::BackupEncryptionMetadataInvalid,
                 "backup encryption metadata is invalid",
             ));
         }
@@ -335,7 +335,7 @@ impl<R: Read> AeadChunkReader<R> {
         let mut in_out = vec![0_u8; ciphertext_len];
         self.reader.read_exact(&mut in_out).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_TRUNCATED_INVALID,
+                crate::SecurityReason::EncryptedBackupPayloadTruncatedInvalid,
                 format!("encrypted backup payload is truncated or invalid: {error}"),
             )
         })?;
@@ -351,7 +351,7 @@ impl<R: Read> AeadChunkReader<R> {
             .open_in_place(nonce, Aad::from(aad.as_slice()), &mut in_out)
             .map_err(|_| {
                 AppError::validation_refused(
-                    crate::error_reasons::security::FAILED_DECRYPT_BACKUP_BUNDLE,
+                    crate::SecurityReason::FailedDecryptBackupBundle,
                     "failed to decrypt backup bundle: wrong password or corrupted data",
                 )
             })?;
@@ -1915,12 +1915,15 @@ pub fn validate_restore_manifest_table_set(
         .difference(&expected_tables)
         .cloned()
         .collect::<Vec<_>>();
-    Err(AppError::validation_refused(crate::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG, format!(
-        "backup bundle table set does not match the current restore catalog: missing [{}], unexpected [{}]. {}",
-        missing.join(", "),
-        unexpected.join(", "),
-        RESTORE_VERSION_CONTRACT_HINT
-    )))
+    Err(AppError::validation_refused(
+        crate::SecurityReason::BackupBundleTableSetDoesNotMatchCurrentRestoreCatalog,
+        format!(
+            "backup bundle table set does not match the current restore catalog: missing [{}], unexpected [{}]. {}",
+            missing.join(", "),
+            unexpected.join(", "),
+            RESTORE_VERSION_CONTRACT_HINT
+        ),
+    ))
 }
 
 /// Apply the restore gate to an inspected bundle before the operator commits to it.
@@ -2181,7 +2184,7 @@ impl BackupBundleStaging {
     ) -> AppResult<BackupExportOutcome> {
         if request.passphrase.trim().is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD,
+                crate::SecurityReason::BackupExportRequiresNonEmptyPassword,
                 "backup export requires a non-empty password",
             ));
         }
@@ -2466,7 +2469,7 @@ fn unpack_bundle_entries<R: Read>(
     dst: &Path,
     mut scratch_space: impl FnMut(&Path) -> io::Result<crate::helpers::FilesystemSpace>,
 ) -> AppResult<()> {
-    use crate::error_reasons::security as reasons;
+    use crate::SecurityReason;
     let invalid = |error: io::Error| {
         map_streaming_bundle_error(error, "backup payload is not a valid tar archive")
     };
@@ -2480,7 +2483,7 @@ fn unpack_bundle_entries<R: Read>(
         entries_seen += 1;
         if entries_seen > MAX_BUNDLE_ENTRIES {
             return Err(AppError::validation_refused_with_facts(
-                reasons::BACKUP_BUNDLE_TOO_MANY_ENTRIES,
+                SecurityReason::BackupBundleTooManyEntries,
                 format!("backup payload has more than {MAX_BUNDLE_ENTRIES} entries"),
                 vec![crate::RefusalFact::new(
                     "maxEntries",
@@ -2496,7 +2499,7 @@ fn unpack_bundle_entries<R: Read>(
             tar::EntryType::Regular => {}
             _ => {
                 return Err(AppError::validation_refused(
-                    reasons::BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED,
+                    SecurityReason::BackupBundleEntryTypeUnsupported,
                     "backup payload holds an entry that is not a regular file or directory",
                 ));
             }
@@ -2540,7 +2543,7 @@ fn ensure_scratch_room(
     let reserve = scratch_reserve_bytes(space.total_bytes);
     if space.available_bytes.saturating_sub(pending) < reserve {
         return Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::security::BACKUP_BUNDLE_SCRATCH_SPACE_LOW,
+            crate::SecurityReason::BackupBundleScratchSpaceLow,
             format!(
                 "unpacking this backup would leave less than {reserve} bytes free for restore scratch space"
             ),
@@ -2584,7 +2587,7 @@ fn open_bundle_payload_reader(
     if read == ENCRYPTED_BUNDLE_MAGIC.len() && prefix == ENCRYPTED_BUNDLE_MAGIC {
         let passphrase = passphrase.ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_BUNDLE_ENCRYPTED_REQUIRES_PASSWORD,
+                crate::SecurityReason::BackupBundleEncryptedRequiresPassword,
                 "this backup bundle is encrypted and requires a password",
             )
         })?;
@@ -2593,7 +2596,7 @@ fn open_bundle_payload_reader(
         Ok(Box::new(reader))
     } else {
         Err(AppError::validation_refused(
-            crate::error_reasons::security::BACKUP_BUNDLE_INVALID,
+            crate::SecurityReason::BackupBundleInvalid,
             "restore requires an encrypted backup bundle",
         ))
     }
@@ -2621,13 +2624,13 @@ fn parse_encrypted_bundle_header_after_magic(
     let mut version = [0_u8; 1];
     reader.read_exact(&mut version).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_HEADER_TRUNCATED,
+            crate::SecurityReason::EncryptedBackupHeaderTruncated,
             format!("encrypted backup header is truncated: {error}"),
         )
     })?;
     if version[0] != BACKUP_ENCRYPTION_VERSION_1 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_VERSION_UNSUPPORTED,
+            crate::SecurityReason::EncryptedBackupVersionUnsupported,
             format!("unsupported encrypted backup version {}", version[0]),
         ));
     }
@@ -2635,14 +2638,14 @@ fn parse_encrypted_bundle_header_after_magic(
     let mut metadata_len = [0_u8; 4];
     reader.read_exact(&mut metadata_len).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_METADATA_HEADER_TRUNCATED,
+            crate::SecurityReason::EncryptedBackupMetadataHeaderTruncated,
             format!("encrypted backup metadata header is truncated: {error}"),
         )
     })?;
     let metadata_len = u32::from_be_bytes(metadata_len) as usize;
     if metadata_len != BACKUP_ENCRYPTION_METADATA_V1_LEN {
         return Err(AppError::validation_refused(
-            crate::error_reasons::security::BACKUP_ENCRYPTION_METADATA_INVALID,
+            crate::SecurityReason::BackupEncryptionMetadataInvalid,
             "backup encryption metadata is invalid",
         ));
     }
@@ -2650,7 +2653,7 @@ fn parse_encrypted_bundle_header_after_magic(
     let mut metadata_bytes = [0_u8; BACKUP_ENCRYPTION_METADATA_V1_LEN];
     reader.read_exact(&mut metadata_bytes).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_METADATA_TRUNCATED,
+            crate::SecurityReason::EncryptedBackupMetadataTruncated,
             format!("encrypted backup metadata is truncated: {error}"),
         )
     })?;
@@ -2681,7 +2684,7 @@ fn derive_backup_encryption_key(
         .hash_password_into(passphrase.as_bytes(), salt, &mut key)
         .map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::security::FAILED_DERIVE_BACKUP_ENCRYPTION_KEY_PASSWORD,
+                crate::SecurityReason::FailedDeriveBackupEncryptionKeyPassword,
                 format!("failed to derive backup encryption key from password: {error}"),
             )
         })?;
@@ -2718,7 +2721,7 @@ fn read_encrypted_chunk_len(reader: &mut impl Read) -> AppResult<Option<usize>> 
     let mut len = [0_u8; 4];
     let read = reader.read(&mut len[..1]).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID,
+            crate::SecurityReason::EncryptedBackupPayloadLengthInvalid,
             format!("encrypted backup payload length is invalid: {error}"),
         )
     })?;
@@ -2728,7 +2731,7 @@ fn read_encrypted_chunk_len(reader: &mut impl Read) -> AppResult<Option<usize>> 
 
     reader.read_exact(&mut len[1..]).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_LENGTH_TRUNCATED,
+            crate::SecurityReason::EncryptedBackupPayloadLengthTruncated,
             format!("encrypted backup payload length is truncated: {error}"),
         )
     })?;
@@ -2737,7 +2740,7 @@ fn read_encrypted_chunk_len(reader: &mut impl Read) -> AppResult<Option<usize>> 
         .contains(&chunk_len)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID,
+            crate::SecurityReason::EncryptedBackupPayloadLengthInvalid,
             "encrypted backup payload length is invalid",
         ));
     }
@@ -2783,13 +2786,13 @@ fn load_manifest(root: &Path) -> AppResult<BackupBundleManifest> {
         .open_blocking(&path, Open::read())
         .map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_MANIFEST_MISSING,
+                crate::SecurityReason::BackupManifestMissing,
                 format!("backup manifest missing: {error}"),
             )
         })?;
     serde_json::from_reader(BufReader::new(file)).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::BACKUP_MANIFEST_INVALID,
+            crate::SecurityReason::BackupManifestInvalid,
             format!("backup manifest is invalid: {error}"),
         )
     })
@@ -2805,13 +2808,13 @@ fn load_instance_secrets(root: &Path) -> AppResult<BackupInstanceSecrets> {
         .open_blocking(&path, Open::read())
         .map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_SECRETS_PAYLOAD_MISSING,
+                crate::SecurityReason::BackupSecretsPayloadMissing,
                 format!("backup secrets payload missing: {error}"),
             )
         })?;
     serde_json::from_reader(BufReader::new(file)).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::security::BACKUP_SECRETS_PAYLOAD_INVALID,
+            crate::SecurityReason::BackupSecretsPayloadInvalid,
             format!("backup secrets payload is invalid: {error}"),
         )
     })
@@ -2872,10 +2875,13 @@ fn copy_directory_contents(source: &Path, target: &Path) -> AppResult<()> {
                 ))
             })?;
         } else {
-            return Err(AppError::validation_refused(crate::error_reasons::security::PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY, format!(
-                "prepared backup directory contains unsupported entry {}",
-                entry.path.display()
-            )));
+            return Err(AppError::validation_refused(
+                crate::SecurityReason::PreparedBackupDirectoryContainsUnsupportedEntry,
+                format!(
+                    "prepared backup directory contains unsupported entry {}",
+                    entry.path.display()
+                ),
+            ));
         }
     }
 
@@ -2885,7 +2891,7 @@ fn copy_directory_contents(source: &Path, target: &Path) -> AppResult<()> {
 fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> AppResult<()> {
     if manifest.format_version != BACKUP_FORMAT_VERSION {
         return Err(AppError::validation_refused(
-            crate::error_reasons::security::BACKUP_FORMAT_VERSION_UNSUPPORTED,
+            crate::SecurityReason::BackupFormatVersionUnsupported,
             format!(
                 "unsupported backup format version {}",
                 manifest.format_version
@@ -2905,7 +2911,7 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
         let part_path = Path::new(part);
         if part_path.is_absolute() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_PART_PATH_INVALID,
+                crate::SecurityReason::BackupPartPathInvalid,
                 format!("backup part path must be relative: {part}"),
             ));
         }
@@ -2914,7 +2920,7 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
             .any(|component| matches!(component, std::path::Component::ParentDir))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_PART_PATH_ESCAPES_BUNDLE_ROOT,
+                crate::SecurityReason::BackupPartPathEscapesBundleRoot,
                 format!("backup part path escapes the bundle root: {part}"),
             ));
         }
@@ -2923,13 +2929,13 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
             disk.canonicalize_blocking(&root.join(part_path))
                 .map_err(|error| {
                     AppError::validation_refused(
-                        crate::error_reasons::security::BACKUP_PART_PATH_INVALID,
+                        crate::SecurityReason::BackupPartPathInvalid,
                         format!("backup part path is invalid: {part}: {error}"),
                     )
                 })?;
         if !canonical_part.starts_with(&canonical_root) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_PART_PATH_ESCAPES_BUNDLE_ROOT,
+                crate::SecurityReason::BackupPartPathEscapesBundleRoot,
                 format!("backup part path escapes the bundle root: {part}"),
             ));
         }
@@ -2940,13 +2946,13 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
             } => {}
             PathReading::Known { .. } => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::security::BACKUP_PART_PATH_INVALID,
+                    crate::SecurityReason::BackupPartPathInvalid,
                     format!("backup part path must be a regular file: {part}"),
                 ));
             }
             _ => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::security::BACKUP_PART_PATH_UNREADABLE,
+                    crate::SecurityReason::BackupPartPathUnreadable,
                     format!("backup part path is unreadable: {part}"),
                 ));
             }
@@ -2955,7 +2961,7 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
         let actual_checksum = checksum_hex(&canonical_part)?;
         if &actual_checksum != expected_checksum {
             return Err(AppError::validation_refused(
-                crate::error_reasons::security::BACKUP_CHECKSUM_MISMATCH,
+                crate::SecurityReason::BackupChecksumMismatch,
                 format!("backup checksum mismatch for {part}"),
             ));
         }
@@ -2977,7 +2983,7 @@ fn validate_extracted_bundle(root: &Path, manifest: &BackupBundleManifest) -> Ap
             .cloned()
             .collect::<Vec<_>>();
         return Err(AppError::validation_refused(
-            crate::error_reasons::security::BACKUP_CHECKSUM_MANIFEST_INCOMPLETE,
+            crate::SecurityReason::BackupChecksumManifestIncomplete,
             format!(
                 "backup checksum manifest is incomplete: missing [{}], unexpected [{}]",
                 missing.join(", "),
@@ -3541,8 +3547,10 @@ mod tests {
         let error = unpack_bundle_entries(past_limit, &fresh_dir(&temp, "past"), roomy_scratch)
             .expect_err("a payload past the limit is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::security::BACKUP_BUNDLE_TOO_MANY_ENTRIES)
+            error
+                .validation_reason()
+                .and_then(crate::SecurityReason::parse),
+            Some(crate::SecurityReason::BackupBundleTooManyEntries)
         );
         assert_eq!(
             error.refusal_facts(),
@@ -3562,8 +3570,10 @@ mod tests {
             let error = unpack_bundle_entries(archive, temp.path(), roomy_scratch)
                 .expect_err("a link entry is refused");
             assert_eq!(
-                error.validation_reason(),
-                Some(crate::error_reasons::security::BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED),
+                error
+                    .validation_reason()
+                    .and_then(crate::SecurityReason::parse),
+                Some(crate::SecurityReason::BackupBundleEntryTypeUnsupported),
                 "{kind:?}"
             );
             assert!(temp.path().join("linked.json").symlink_metadata().is_err());
@@ -3617,8 +3627,10 @@ mod tests {
         let error = unpack_bundle_entries(too_big, &fresh_dir(&temp, "too-big"), tight)
             .expect_err("an entry that eats into the reserve is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::security::BACKUP_BUNDLE_SCRATCH_SPACE_LOW)
+            error
+                .validation_reason()
+                .and_then(crate::SecurityReason::parse),
+            Some(crate::SecurityReason::BackupBundleScratchSpaceLow)
         );
         assert!(
             error
@@ -3718,14 +3730,19 @@ mod tests {
     #[test]
     fn streaming_backup_errors_preserve_typed_reasons_through_nested_io() {
         for reason in [
-            crate::error_reasons::security::FAILED_DECRYPT_BACKUP_BUNDLE,
-            crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_TRUNCATED_INVALID,
-            crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID,
+            crate::SecurityReason::FailedDecryptBackupBundle,
+            crate::SecurityReason::EncryptedBackupPayloadTruncatedInvalid,
+            crate::SecurityReason::EncryptedBackupPayloadLengthInvalid,
         ] {
             let original = AppError::validation_refused(reason, "rewritten diagnostic");
             let wrapped = io::Error::other(app_error_to_io_error(original.clone()));
             let recovered = map_streaming_bundle_error(wrapped, "outer diagnostic");
-            assert_eq!(recovered.validation_reason(), Some(reason));
+            assert_eq!(
+                recovered
+                    .validation_reason()
+                    .and_then(crate::SecurityReason::parse),
+                Some(reason)
+            );
             assert_eq!(recovered.to_string(), original.to_string());
         }
         let repository = AppError::repository_failure(
@@ -3755,8 +3772,10 @@ mod tests {
         let error = inspect_backup_bundle(&bundle_path, Some("wrong"))
             .expect_err("wrong password should fail");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::security::FAILED_DECRYPT_BACKUP_BUNDLE)
+            error
+                .validation_reason()
+                .and_then(crate::SecurityReason::parse),
+            Some(crate::SecurityReason::FailedDecryptBackupBundle)
         );
         assert!(
             error
@@ -3845,8 +3864,10 @@ mod tests {
         let error = inspect_backup_bundle(&bundle_path, Some("correct"))
             .expect_err("truncated chunk should fail");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_TRUNCATED_INVALID)
+            error
+                .validation_reason()
+                .and_then(crate::SecurityReason::parse),
+            Some(crate::SecurityReason::EncryptedBackupPayloadTruncatedInvalid)
         );
         assert!(
             error
@@ -3866,8 +3887,10 @@ mod tests {
                 let error =
                     inspect_backup_bundle(&bundle_path, password).expect_err("plaintext refused");
                 assert_eq!(
-                    error.validation_reason(),
-                    Some(crate::error_reasons::security::BACKUP_BUNDLE_INVALID)
+                    error
+                        .validation_reason()
+                        .and_then(crate::SecurityReason::parse),
+                    Some(crate::SecurityReason::BackupBundleInvalid)
                 );
                 assert!(extract_bundle_to_tempdir(&bundle_path, password).is_err());
             }
@@ -4020,8 +4043,10 @@ mod tests {
         let error =
             inspect_backup_bundle(&rebuilt_path, Some("password")).expect_err("legacy format");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::security::BACKUP_FORMAT_VERSION_UNSUPPORTED)
+            error
+                .validation_reason()
+                .and_then(crate::SecurityReason::parse),
+            Some(crate::SecurityReason::BackupFormatVersionUnsupported)
         );
     }
 
@@ -4048,8 +4073,10 @@ mod tests {
         let error = inspect_backup_bundle(&bundle_path, Some("correct"))
             .expect_err("oversized chunk should fail");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::security::ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID)
+            error
+                .validation_reason()
+                .and_then(crate::SecurityReason::parse),
+            Some(crate::SecurityReason::EncryptedBackupPayloadLengthInvalid)
         );
         assert!(error.to_string().contains("payload length is invalid"));
     }
@@ -4289,7 +4316,7 @@ mod restore_gate_tests {
             assert!(matches!(
                 &error,
                 AppError::ValidationRefused { reason, .. }
-                    if *reason == crate::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG
+                    if crate::SecurityReason::parse(reason) == Some(crate::SecurityReason::BackupBundleTableSetDoesNotMatchCurrentRestoreCatalog)
             ));
         }
     }

@@ -1051,7 +1051,7 @@ mod tests {
             } else if filename.ends_with(".tar.zst") {
                 assert_eq!(
                     body["errors"][0]["extensions"]["reason"],
-                    scryer_application::error_reasons::security::BACKUP_BUNDLE_INVALID,
+                    scryer_application::SecurityReason::BackupBundleInvalid.code(),
                     "{body}"
                 );
                 assert!(context.app.restore_coordinator().snapshot().is_none());

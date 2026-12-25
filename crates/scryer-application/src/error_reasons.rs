@@ -1103,530 +1103,571 @@ pub mod catalog {
 
 pub mod security {
     /// The search results expired. Search again.
-    pub const RELEASE_TOKEN_EXPIRED: &str = "RELEASE_TOKEN_EXPIRED";
+    pub const RELEASE_TOKEN_EXPIRED: &str = crate::SecurityReason::ReleaseTokenExpired.code();
     /// The release selection could not be verified. Search again.
-    pub const RELEASE_TOKEN_INVALID: &str = "RELEASE_TOKEN_INVALID";
+    pub const RELEASE_TOKEN_INVALID: &str = crate::SecurityReason::ReleaseTokenInvalid.code();
     /// This account is already linked to another user.
-    pub const EXTERNAL_ACCOUNT_LINKED_ELSEWHERE: &str = "EXTERNAL_ACCOUNT_LINKED_ELSEWHERE";
+    pub const EXTERNAL_ACCOUNT_LINKED_ELSEWHERE: &str =
+        crate::SecurityReason::ExternalAccountLinkedElsewhere.code();
     /// This account is linked to another provider identity.
-    pub const EXTERNAL_ACCOUNT_IDENTITY_MISMATCH: &str = "EXTERNAL_ACCOUNT_IDENTITY_MISMATCH";
+    pub const EXTERNAL_ACCOUNT_IDENTITY_MISMATCH: &str =
+        crate::SecurityReason::ExternalAccountIdentityMismatch.code();
     /// This sign-in connection is not configured for external sign-in.
-    pub const CONNECTION_NOT_CONFIGURED: &str = "SECURITY_CONNECTION_NOT_CONFIGURED";
+    pub const CONNECTION_NOT_CONFIGURED: &str =
+        crate::SecurityReason::ConnectionNotConfigured.code();
     /// This sign-in connection is disabled.
-    pub const CONNECTION_DISABLED: &str = "SECURITY_CONNECTION_DISABLED";
+    pub const CONNECTION_DISABLED: &str = crate::SecurityReason::ConnectionDisabled.code();
     /// This sign-in provider is not enabled for this use.
-    pub const NOT_ENABLED: &str = "SECURITY_NOT_ENABLED";
+    pub const NOT_ENABLED: &str = crate::SecurityReason::NotEnabled.code();
     /// Plex server discovery is required before using Plex for auth.
     pub const PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH: &str =
-        "SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH";
+        crate::SecurityReason::PlexServerDiscoveryRequiredBeforeUsingPlexAuth.code();
     /// Verified external identity provider did not match the requested provider.
     pub const VERIFIED_EXTERNAL_IDENTITY_PROVIDER_DID_NOT_MATCH_REQUESTED_PROVIDER: &str =
-        "SECURITY_VERIFIED_EXTERNAL_IDENTITY_PROVIDER_DID_NOT_MATCH_REQUESTED_PROVIDER";
+        crate::SecurityReason::VerifiedExternalIdentityProviderDidNotMatchRequestedProvider.code();
     /// Verified external identity connection did not match the requested connection.
     pub const VERIFIED_EXTERNAL_IDENTITY_CONNECTION_DID_NOT_MATCH_REQUESTED_CONNECTION: &str =
-        "SECURITY_VERIFIED_EXTERNAL_IDENTITY_CONNECTION_DID_NOT_MATCH_REQUESTED_CONNECTION";
+        crate::SecurityReason::VerifiedExternalIdentityConnectionDidNotMatchRequestedConnection
+            .code();
     /// User was not found.
-    pub const USER_NOT_FOUND: &str = "SECURITY_USER_NOT_FOUND";
+    pub const USER_NOT_FOUND: &str = crate::SecurityReason::UserNotFound.code();
     /// Jellyfin invites require selecting a Jellyfin user from the picker.
     pub const JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER: &str =
-        "SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER";
+        crate::SecurityReason::JellyfinInvitesRequireSelectingJellyfinUserPicker.code();
     /// Jellyfin invites require a saved Jellyfin API key so Scryer can resolve the immutable user id.
-    pub const JELLYFIN_INVITE_API_KEY_REQUIRED: &str = "SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED";
+    pub const JELLYFIN_INVITE_API_KEY_REQUIRED: &str =
+        crate::SecurityReason::JellyfinInviteApiKeyRequired.code();
     /// Selected Jellyfin user was not found on the configured server.
     pub const SELECTED_JELLYFIN_USER_NOT_FOUND_CONFIGURED_SERVER: &str =
-        "SECURITY_SELECTED_JELLYFIN_USER_NOT_FOUND_CONFIGURED_SERVER";
+        crate::SecurityReason::SelectedJellyfinUserNotFoundConfiguredServer.code();
     /// Jellyfin account is already linked or invited.
     pub const JELLYFIN_ACCOUNT_ALREADY_LINKED_INVITED: &str =
-        "SECURITY_JELLYFIN_ACCOUNT_ALREADY_LINKED_INVITED";
+        crate::SecurityReason::JellyfinAccountAlreadyLinkedInvited.code();
     /// Plex invites require selecting a Plex user from the picker.
     pub const PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER: &str =
-        "SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER";
+        crate::SecurityReason::PlexInvitesRequireSelectingPlexUserPicker.code();
     /// Plex invites require a saved Plex token so Scryer can resolve the immutable user id.
-    pub const PLEX_INVITE_TOKEN_REQUIRED: &str = "SECURITY_PLEX_INVITE_TOKEN_REQUIRED";
+    pub const PLEX_INVITE_TOKEN_REQUIRED: &str =
+        crate::SecurityReason::PlexInviteTokenRequired.code();
     /// Selected Plex user was not found on the configured account.
     pub const SELECTED_PLEX_USER_NOT_FOUND_CONFIGURED_ACCOUNT: &str =
-        "SECURITY_SELECTED_PLEX_USER_NOT_FOUND_CONFIGURED_ACCOUNT";
+        crate::SecurityReason::SelectedPlexUserNotFoundConfiguredAccount.code();
     /// Plex account is already linked or invited.
     pub const PLEX_ACCOUNT_ALREADY_LINKED_INVITED: &str =
-        "SECURITY_PLEX_ACCOUNT_ALREADY_LINKED_INVITED";
+        crate::SecurityReason::PlexAccountAlreadyLinkedInvited.code();
     /// Emby invites require selecting an Emby user from the picker.
     pub const EMBY_INVITES_REQUIRE_SELECTING_EMBY_USER_PICKER: &str =
-        "SECURITY_EMBY_INVITES_REQUIRE_SELECTING_EMBY_USER_PICKER";
+        crate::SecurityReason::EmbyInvitesRequireSelectingEmbyUserPicker.code();
     /// Emby invites require a saved integration API key.
     pub const EMBY_INVITES_REQUIRE_SAVED_INTEGRATION_API_KEY: &str =
-        "SECURITY_EMBY_INVITES_REQUIRE_SAVED_INTEGRATION_API_KEY";
+        crate::SecurityReason::EmbyInvitesRequireSavedIntegrationApiKey.code();
     /// Selected Emby user was not found on the configured server.
     pub const SELECTED_EMBY_USER_NOT_FOUND_CONFIGURED_SERVER: &str =
-        "SECURITY_SELECTED_EMBY_USER_NOT_FOUND_CONFIGURED_SERVER";
+        crate::SecurityReason::SelectedEmbyUserNotFoundConfiguredServer.code();
     /// Emby account is already linked or invited.
     pub const EMBY_ACCOUNT_ALREADY_LINKED_INVITED: &str =
-        "SECURITY_EMBY_ACCOUNT_ALREADY_LINKED_INVITED";
+        crate::SecurityReason::EmbyAccountAlreadyLinkedInvited.code();
     /// Emby sign-in failed.
-    pub const EMBY_SIGN_FAILED: &str = "SECURITY_EMBY_SIGN_FAILED";
+    pub const EMBY_SIGN_FAILED: &str = crate::SecurityReason::EmbySignFailed.code();
     /// Emby connection has no verified server identity.
     pub const EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY: &str =
-        "SECURITY_EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY";
+        crate::SecurityReason::EmbyConnectionNoVerifiedServerIdentity.code();
     /// Emby Connect sign-in is disabled for this connection.
     pub const EMBY_CONNECT_SIGN_DISABLED_CONNECTION: &str =
-        "SECURITY_EMBY_CONNECT_SIGN_DISABLED_CONNECTION";
+        crate::SecurityReason::EmbyConnectSignDisabledConnection.code();
     /// External account is disabled and must be repaired by an administrator.
     pub const EXTERNAL_ACCOUNT_DISABLED_INVALID: &str =
-        "SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID";
+        crate::SecurityReason::ExternalAccountDisabledInvalid.code();
     /// Jellyfin user ID is invalid.
-    pub const JELLYFIN_USER_ID_INVALID: &str = "SECURITY_JELLYFIN_USER_ID_INVALID";
+    pub const JELLYFIN_USER_ID_INVALID: &str = crate::SecurityReason::JellyfinUserIdInvalid.code();
     /// OAuth grant is not eligible for Jellyfin linking.
-    pub const OAUTH_GRANT_UNAVAILABLE: &str = "SECURITY_OAUTH_GRANT_UNAVAILABLE";
+    pub const OAUTH_GRANT_UNAVAILABLE: &str = crate::SecurityReason::OauthGrantUnavailable.code();
     /// OAuth client is unavailable.
-    pub const OAUTH_CLIENT_UNAVAILABLE: &str = "SECURITY_OAUTH_CLIENT_UNAVAILABLE";
+    pub const OAUTH_CLIENT_UNAVAILABLE: &str = crate::SecurityReason::OauthClientUnavailable.code();
     /// Jellyfin connection is unavailable.
-    pub const JELLYFIN_CONNECTION_UNAVAILABLE: &str = "SECURITY_JELLYFIN_CONNECTION_UNAVAILABLE";
+    pub const JELLYFIN_CONNECTION_UNAVAILABLE: &str =
+        crate::SecurityReason::JellyfinConnectionUnavailable.code();
     /// Jellyfin connection authorization changed.
     pub const JELLYFIN_CONNECTION_AUTHORIZATION_CHANGED: &str =
-        "SECURITY_JELLYFIN_CONNECTION_AUTHORIZATION_CHANGED";
+        crate::SecurityReason::JellyfinConnectionAuthorizationChanged.code();
     /// Jellyfin user verification failed.
     pub const JELLYFIN_USER_VERIFICATION_FAILED: &str =
-        "SECURITY_JELLYFIN_USER_VERIFICATION_FAILED";
+        crate::SecurityReason::JellyfinUserVerificationFailed.code();
     /// Jellyfin link authorization changed.
     pub const JELLYFIN_LINK_AUTHORIZATION_CHANGED: &str =
-        "SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED";
+        crate::SecurityReason::JellyfinLinkAuthorizationChanged.code();
     /// Invalid Jellyfin credentials.
-    pub const JELLYFIN_CREDENTIALS_INVALID: &str = "SECURITY_JELLYFIN_CREDENTIALS_INVALID";
+    pub const JELLYFIN_CREDENTIALS_INVALID: &str =
+        crate::SecurityReason::JellyfinCredentialsInvalid.code();
     /// External account is not invited.
-    pub const EXTERNAL_ACCOUNT_NOT_INVITED: &str = "SECURITY_EXTERNAL_ACCOUNT_NOT_INVITED";
+    pub const EXTERNAL_ACCOUNT_NOT_INVITED: &str =
+        crate::SecurityReason::ExternalAccountNotInvited.code();
     /// Credentials unavailable.
-    pub const CREDENTIALS_UNAVAILABLE: &str = "SECURITY_CREDENTIALS_UNAVAILABLE";
+    pub const CREDENTIALS_UNAVAILABLE: &str = crate::SecurityReason::CredentialsUnavailable.code();
     /// External account is disabled.
-    pub const EXTERNAL_ACCOUNT_DISABLED: &str = "SECURITY_EXTERNAL_ACCOUNT_DISABLED";
+    pub const EXTERNAL_ACCOUNT_DISABLED: &str =
+        crate::SecurityReason::ExternalAccountDisabled.code();
     /// Could not allocate a Scryer username for the external account.
     pub const COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT: &str =
-        "SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT";
+        crate::SecurityReason::CouldNotAllocateScryerUsernameExternalAccount.code();
     /// External account was not found.
-    pub const EXTERNAL_ACCOUNT_NOT_FOUND: &str = "SECURITY_EXTERNAL_ACCOUNT_NOT_FOUND";
+    pub const EXTERNAL_ACCOUNT_NOT_FOUND: &str =
+        crate::SecurityReason::ExternalAccountNotFound.code();
     /// Cannot unlink the last external login without a local password or passkey.
     pub const LAST_EXTERNAL_LOGIN_REMOVAL_FORBIDDEN: &str =
-        "SECURITY_LAST_EXTERNAL_LOGIN_REMOVAL_FORBIDDEN";
+        crate::SecurityReason::LastExternalLoginRemovalForbidden.code();
     /// Password is required.
-    pub const PASSWORD_REQUIRED: &str = "SECURITY_PASSWORD_REQUIRED";
+    pub const PASSWORD_REQUIRED: &str = crate::SecurityReason::PasswordRequired.code();
     /// Release candidate expired; search again.
-    pub const RELEASE_CANDIDATE_EXPIRED: &str = "SECURITY_RELEASE_CANDIDATE_EXPIRED";
+    pub const RELEASE_CANDIDATE_EXPIRED: &str =
+        crate::SecurityReason::ReleaseCandidateExpired.code();
     /// Password must be at least the configured minimum length.
-    pub const PASSWORD_OUT_OF_RANGE: &str = "SECURITY_PASSWORD_OUT_OF_RANGE";
+    pub const PASSWORD_OUT_OF_RANGE: &str = crate::SecurityReason::PasswordOutOfRange.code();
     /// Invalid v2 password hash.
-    pub const V2_PASSWORD_HASH_INVALID: &str = "SECURITY_V2_PASSWORD_HASH_INVALID";
+    pub const V2_PASSWORD_HASH_INVALID: &str = crate::SecurityReason::V2PasswordHashInvalid.code();
     /// Unsupported password hash version.
     pub const PASSWORD_HASH_VERSION_UNSUPPORTED: &str =
-        "SECURITY_PASSWORD_HASH_VERSION_UNSUPPORTED";
+        crate::SecurityReason::PasswordHashVersionUnsupported.code();
     /// Unknown actor capability claim.
-    pub const ACTOR_CAPABILITY_CLAIM_UNKNOWN: &str = "SECURITY_ACTOR_CAPABILITY_CLAIM_UNKNOWN";
+    pub const ACTOR_CAPABILITY_CLAIM_UNKNOWN: &str =
+        crate::SecurityReason::ActorCapabilityClaimUnknown.code();
     /// Token subject no longer exists.
-    pub const TOKEN_SUBJECT_NO_LONGER_EXISTS: &str = "SECURITY_TOKEN_SUBJECT_NO_LONGER_EXISTS";
+    pub const TOKEN_SUBJECT_NO_LONGER_EXISTS: &str =
+        crate::SecurityReason::TokenSubjectNoLongerExists.code();
     /// Session duration must be between 1 and 365 days.
-    pub const SESSION_DURATION_OUT_OF_RANGE: &str = "SECURITY_SESSION_DURATION_OUT_OF_RANGE";
+    pub const SESSION_DURATION_OUT_OF_RANGE: &str =
+        crate::SecurityReason::SessionDurationOutOfRange.code();
     /// Authentication session was invalidated.
     pub const AUTHENTICATION_SESSION_INVALIDATED: &str =
-        "SECURITY_AUTHENTICATION_SESSION_INVALIDATED";
+        crate::SecurityReason::AuthenticationSessionInvalidated.code();
     /// Cannot resolve the backup download signing key for this user.
     pub const CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR: &str =
-        "SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR";
+        crate::SecurityReason::CannotResolveBackupDownloadSigningKeyActor.code();
     /// Cannot resolve the release candidate signing key for this user.
     pub const CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR: &str =
-        "SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR";
+        crate::SecurityReason::CannotResolveReleaseCandidateSigningKeyActor.code();
     /// Release candidate token missing episode scope id.
     pub const RELEASE_CANDIDATE_TOKEN_MISSING_EPISODE_SCOPE_ID: &str =
-        "SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_EPISODE_SCOPE_ID";
+        crate::SecurityReason::ReleaseCandidateTokenMissingEpisodeScopeId.code();
     /// Release candidate token missing episode-set scope id.
     pub const RELEASE_CANDIDATE_TOKEN_MISSING_EPISODE_SET_SCOPE_ID: &str =
-        "SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_EPISODE_SET_SCOPE_ID";
+        crate::SecurityReason::ReleaseCandidateTokenMissingEpisodeSetScopeId.code();
     /// Release candidate token has empty episode-set scope.
     pub const RELEASE_CANDIDATE_TOKEN_EMPTY_EPISODE_SET_SCOPE: &str =
-        "SECURITY_RELEASE_CANDIDATE_TOKEN_EMPTY_EPISODE_SET_SCOPE";
+        crate::SecurityReason::ReleaseCandidateTokenEmptyEpisodeSetScope.code();
     /// Release candidate token missing collection scope id.
     pub const RELEASE_CANDIDATE_TOKEN_MISSING_COLLECTION_SCOPE_ID: &str =
-        "SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_COLLECTION_SCOPE_ID";
+        crate::SecurityReason::ReleaseCandidateTokenMissingCollectionScopeId.code();
     /// Release candidate token missing series movie scope id.
     pub const RELEASE_CANDIDATE_TOKEN_MISSING_SERIES_MOVIE_SCOPE_ID: &str =
-        "SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_SERIES_MOVIE_SCOPE_ID";
+        crate::SecurityReason::ReleaseCandidateTokenMissingSeriesMovieScopeId.code();
     /// Release candidate token has unknown scope.
     pub const RELEASE_CANDIDATE_TOKEN_UNKNOWN_SCOPE: &str =
-        "SECURITY_RELEASE_CANDIDATE_TOKEN_UNKNOWN_SCOPE";
+        crate::SecurityReason::ReleaseCandidateTokenUnknownScope.code();
     /// Release candidate token requires a source hint.
     pub const RELEASE_CANDIDATE_TOKEN_REQUIRES_SOURCE_HINT: &str =
-        "SECURITY_RELEASE_CANDIDATE_TOKEN_REQUIRES_SOURCE_HINT";
+        crate::SecurityReason::ReleaseCandidateTokenRequiresSourceHint.code();
     /// Release candidate token requires a source title.
     pub const RELEASE_CANDIDATE_TOKEN_REQUIRES_SOURCE_TITLE: &str =
-        "SECURITY_RELEASE_CANDIDATE_TOKEN_REQUIRES_SOURCE_TITLE";
+        crate::SecurityReason::ReleaseCandidateTokenRequiresSourceTitle.code();
     /// Release candidate token scope does not match request.
     pub const RELEASE_CANDIDATE_TOKEN_SCOPE_DOES_NOT_MATCH_REQUEST: &str =
-        "SECURITY_RELEASE_CANDIDATE_TOKEN_SCOPE_DOES_NOT_MATCH_REQUEST";
+        crate::SecurityReason::ReleaseCandidateTokenScopeDoesNotMatchRequest.code();
     /// Malformed backup download token.
-    pub const MALFORMED_BACKUP_DOWNLOAD_TOKEN: &str = "SECURITY_MALFORMED_BACKUP_DOWNLOAD_TOKEN";
+    pub const MALFORMED_BACKUP_DOWNLOAD_TOKEN: &str =
+        crate::SecurityReason::MalformedBackupDownloadToken.code();
     /// Backup download token subject is empty.
     pub const BACKUP_DOWNLOAD_TOKEN_SUBJECT_EMPTY: &str =
-        "SECURITY_BACKUP_DOWNLOAD_TOKEN_SUBJECT_EMPTY";
+        crate::SecurityReason::BackupDownloadTokenSubjectEmpty.code();
     /// Invalid backup download token.
-    pub const BACKUP_DOWNLOAD_TOKEN_INVALID: &str = "SECURITY_BACKUP_DOWNLOAD_TOKEN_INVALID";
+    pub const BACKUP_DOWNLOAD_TOKEN_INVALID: &str =
+        crate::SecurityReason::BackupDownloadTokenInvalid.code();
     /// Invalid backup download token kind.
     pub const BACKUP_DOWNLOAD_TOKEN_KIND_INVALID: &str =
-        "SECURITY_BACKUP_DOWNLOAD_TOKEN_KIND_INVALID";
+        crate::SecurityReason::BackupDownloadTokenKindInvalid.code();
     /// Backup download token subject does not match actor.
     pub const BACKUP_DOWNLOAD_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR: &str =
-        "SECURITY_BACKUP_DOWNLOAD_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR";
+        crate::SecurityReason::BackupDownloadTokenSubjectDoesNotMatchActor.code();
     /// Backup download token filename does not match request.
     pub const BACKUP_DOWNLOAD_TOKEN_FILENAME_DOES_NOT_MATCH_REQUEST: &str =
-        "SECURITY_BACKUP_DOWNLOAD_TOKEN_FILENAME_DOES_NOT_MATCH_REQUEST";
+        crate::SecurityReason::BackupDownloadTokenFilenameDoesNotMatchRequest.code();
     /// Unknown backup download subject.
-    pub const BACKUP_DOWNLOAD_SUBJECT_UNKNOWN: &str = "SECURITY_BACKUP_DOWNLOAD_SUBJECT_UNKNOWN";
+    pub const BACKUP_DOWNLOAD_SUBJECT_UNKNOWN: &str =
+        crate::SecurityReason::BackupDownloadSubjectUnknown.code();
     /// Invalid release candidate token kind.
     pub const RELEASE_CANDIDATE_TOKEN_KIND_INVALID: &str =
-        "SECURITY_RELEASE_CANDIDATE_TOKEN_KIND_INVALID";
+        crate::SecurityReason::ReleaseCandidateTokenKindInvalid.code();
     /// Release candidate token subject does not match actor.
     pub const RELEASE_CANDIDATE_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR: &str =
-        "SECURITY_RELEASE_CANDIDATE_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR";
+        crate::SecurityReason::ReleaseCandidateTokenSubjectDoesNotMatchActor.code();
     /// Release candidate token title does not match request.
     pub const RELEASE_CANDIDATE_TOKEN_TITLE_DOES_NOT_MATCH_REQUEST: &str =
-        "SECURITY_RELEASE_CANDIDATE_TOKEN_TITLE_DOES_NOT_MATCH_REQUEST";
+        crate::SecurityReason::ReleaseCandidateTokenTitleDoesNotMatchRequest.code();
     /// The release reports fewer seeders than the minimum for this indexer.
     pub const RELEASE_REPORTS_SEEDERS_BELOW_MINIMUM_INDEXER: &str =
-        "SECURITY_RELEASE_REPORTS_SEEDERS_BELOW_MINIMUM_INDEXER";
+        crate::SecurityReason::ReleaseReportsSeedersBelowMinimumIndexer.code();
     /// Malformed token.
-    pub const MALFORMED_TOKEN: &str = "SECURITY_MALFORMED_TOKEN";
+    pub const MALFORMED_TOKEN: &str = crate::SecurityReason::MalformedToken.code();
     /// Unknown token subject.
-    pub const TOKEN_SUBJECT_UNKNOWN: &str = "SECURITY_TOKEN_SUBJECT_UNKNOWN";
+    pub const TOKEN_SUBJECT_UNKNOWN: &str = crate::SecurityReason::TokenSubjectUnknown.code();
     /// Invalid token.
-    pub const TOKEN_INVALID: &str = "SECURITY_TOKEN_INVALID";
+    pub const TOKEN_INVALID: &str = crate::SecurityReason::TokenInvalid.code();
     /// Invalid OAuth token claims.
-    pub const OAUTH_TOKEN_CLAIMS_INVALID: &str = "SECURITY_OAUTH_TOKEN_CLAIMS_INVALID";
+    pub const OAUTH_TOKEN_CLAIMS_INVALID: &str =
+        crate::SecurityReason::OauthTokenClaimsInvalid.code();
     /// OAuth tokens cannot carry app permissions.
     pub const OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS: &str =
-        "SECURITY_OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS";
+        crate::SecurityReason::OauthTokensCannotCarryAppPermissions.code();
     /// Invalid password-change enrollment token claims.
     pub const PASSWORD_CHANGE_ENROLLMENT_TOKEN_CLAIMS_INVALID: &str =
-        "SECURITY_PASSWORD_CHANGE_ENROLLMENT_TOKEN_CLAIMS_INVALID";
+        crate::SecurityReason::PasswordChangeEnrollmentTokenClaimsInvalid.code();
     /// OAuth tokens cannot carry actor capabilities.
     pub const OAUTH_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES: &str =
-        "SECURITY_OAUTH_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES";
+        crate::SecurityReason::OauthTokensCannotCarryActorCapabilities.code();
     /// Restricted authentication tokens cannot carry actor capabilities.
     pub const RESTRICTED_AUTHENTICATION_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES: &str =
-        "SECURITY_RESTRICTED_AUTHENTICATION_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES";
+        crate::SecurityReason::RestrictedAuthenticationTokensCannotCarryActorCapabilities.code();
     /// Username is required.
-    pub const USERNAME_REQUIRED: &str = "SECURITY_USERNAME_REQUIRED";
+    pub const USERNAME_REQUIRED: &str = crate::SecurityReason::UsernameRequired.code();
     /// Invalid credentials.
-    pub const CREDENTIALS_INVALID: &str = "SECURITY_CREDENTIALS_INVALID";
+    pub const CREDENTIALS_INVALID: &str = crate::SecurityReason::CredentialsInvalid.code();
     /// Current password is required for reauthentication.
     pub const CURRENT_PASSWORD_REQUIRED_REAUTHENTICATION: &str =
-        "SECURITY_CURRENT_PASSWORD_REQUIRED_REAUTHENTICATION";
+        crate::SecurityReason::CurrentPasswordRequiredReauthentication.code();
     /// Password reauthentication is unavailable for this account.
     pub const PASSWORD_REAUTHENTICATION_UNAVAILABLE_ACCOUNT: &str =
-        "SECURITY_PASSWORD_REAUTHENTICATION_UNAVAILABLE_ACCOUNT";
+        crate::SecurityReason::PasswordReauthenticationUnavailableAccount.code();
     /// Invalid current password.
-    pub const CURRENT_PASSWORD_INVALID: &str = "SECURITY_CURRENT_PASSWORD_INVALID";
+    pub const CURRENT_PASSWORD_INVALID: &str = crate::SecurityReason::CurrentPasswordInvalid.code();
     /// TOTP is already enabled.
-    pub const TOTP_ALREADY_ENABLED: &str = "SECURITY_TOTP_ALREADY_ENABLED";
+    pub const TOTP_ALREADY_ENABLED: &str = crate::SecurityReason::TotpAlreadyEnabled.code();
     /// Totp challenge was not found.
-    pub const TOTP_CHALLENGE_NOT_FOUND: &str = "SECURITY_TOTP_CHALLENGE_NOT_FOUND";
+    pub const TOTP_CHALLENGE_NOT_FOUND: &str = crate::SecurityReason::TotpChallengeNotFound.code();
     /// TOTP enrollment challenge has expired.
     pub const TOTP_ENROLLMENT_CHALLENGE_EXPIRED: &str =
-        "SECURITY_TOTP_ENROLLMENT_CHALLENGE_EXPIRED";
+        crate::SecurityReason::TotpEnrollmentChallengeExpired.code();
     /// Backup password is required for full backups.
     pub const BACKUP_PASSWORD_REQUIRED_FULL_BACKUPS: &str =
-        "SECURITY_BACKUP_PASSWORD_REQUIRED_FULL_BACKUPS";
+        crate::SecurityReason::BackupPasswordRequiredFullBackups.code();
     /// Backup export requires a configured encryption master key.
     pub const BACKUP_EXPORT_REQUIRES_CONFIGURED_ENCRYPTION_MASTER_KEY: &str =
-        "SECURITY_BACKUP_EXPORT_REQUIRES_CONFIGURED_ENCRYPTION_MASTER_KEY";
+        crate::SecurityReason::BackupExportRequiresConfiguredEncryptionMasterKey.code();
     /// A manual backup is already running.
-    pub const MANUAL_BACKUP_ALREADY_RUNNING: &str = "SECURITY_MANUAL_BACKUP_ALREADY_RUNNING";
+    pub const MANUAL_BACKUP_ALREADY_RUNNING: &str =
+        crate::SecurityReason::ManualBackupAlreadyRunning.code();
     /// Invalid backup filename.
-    pub const BACKUP_FILENAME_INVALID: &str = "SECURITY_BACKUP_FILENAME_INVALID";
+    pub const BACKUP_FILENAME_INVALID: &str = crate::SecurityReason::BackupFilenameInvalid.code();
     /// Backup metadata was not found.
-    pub const BACKUP_METADATA_NOT_FOUND: &str = "SECURITY_BACKUP_METADATA_NOT_FOUND";
+    pub const BACKUP_METADATA_NOT_FOUND: &str =
+        crate::SecurityReason::BackupMetadataNotFound.code();
     /// Backup bundle is still being created.
     pub const BACKUP_BUNDLE_STILL_BEING_CREATED: &str =
-        "SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED";
+        crate::SecurityReason::BackupBundleStillBeingCreated.code();
     /// Backup bundle was not found.
-    pub const BACKUP_BUNDLE_NOT_FOUND: &str = "SECURITY_BACKUP_BUNDLE_NOT_FOUND";
+    pub const BACKUP_BUNDLE_NOT_FOUND: &str = crate::SecurityReason::BackupBundleNotFound.code();
     /// Failed to resolve the configured local backup time.
     pub const FAILED_RESOLVE_CONFIGURED_LOCAL_BACKUP_TIME: &str =
-        "SECURITY_FAILED_RESOLVE_CONFIGURED_LOCAL_BACKUP_TIME";
+        crate::SecurityReason::FailedResolveConfiguredLocalBackupTime.code();
     /// Failed to compute next backup day.
-    pub const FAILED_COMPUTE_NEXT_BACKUP_DAY: &str = "SECURITY_FAILED_COMPUTE_NEXT_BACKUP_DAY";
+    pub const FAILED_COMPUTE_NEXT_BACKUP_DAY: &str =
+        crate::SecurityReason::FailedComputeNextBackupDay.code();
     /// Backup encryption metadata is invalid.
     pub const BACKUP_ENCRYPTION_METADATA_INVALID: &str =
-        "SECURITY_BACKUP_ENCRYPTION_METADATA_INVALID";
+        crate::SecurityReason::BackupEncryptionMetadataInvalid.code();
     /// Encrypted backup payload is truncated or invalid.
     pub const ENCRYPTED_BACKUP_PAYLOAD_TRUNCATED_INVALID: &str =
-        "SECURITY_ENCRYPTED_BACKUP_PAYLOAD_TRUNCATED_INVALID";
+        crate::SecurityReason::EncryptedBackupPayloadTruncatedInvalid.code();
     /// Failed to decrypt backup bundle: wrong password or corrupted data.
-    pub const FAILED_DECRYPT_BACKUP_BUNDLE: &str = "SECURITY_FAILED_DECRYPT_BACKUP_BUNDLE";
+    pub const FAILED_DECRYPT_BACKUP_BUNDLE: &str =
+        crate::SecurityReason::FailedDecryptBackupBundle.code();
     /// The backup's tables do not match what this version of Scryer can restore.
     pub const BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG: &str =
-        "SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG";
+        crate::SecurityReason::BackupBundleTableSetDoesNotMatchCurrentRestoreCatalog.code();
     /// Backup export requires a non-empty password.
     pub const BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD: &str =
-        "SECURITY_BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD";
+        crate::SecurityReason::BackupExportRequiresNonEmptyPassword.code();
     /// This backup bundle is encrypted and requires a password.
     pub const BACKUP_BUNDLE_ENCRYPTED_REQUIRES_PASSWORD: &str =
-        "SECURITY_BACKUP_BUNDLE_ENCRYPTED_REQUIRES_PASSWORD";
+        crate::SecurityReason::BackupBundleEncryptedRequiresPassword.code();
     /// A backup payload has more entries than a backup bundle holds.
-    pub const BACKUP_BUNDLE_TOO_MANY_ENTRIES: &str = "SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES";
+    pub const BACKUP_BUNDLE_TOO_MANY_ENTRIES: &str =
+        crate::SecurityReason::BackupBundleTooManyEntries.code();
     /// A backup payload holds an entry that is not a regular file or directory.
     pub const BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED: &str =
-        "SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED";
+        crate::SecurityReason::BackupBundleEntryTypeUnsupported.code();
     /// Unpacking a backup would leave too little free space for restore scratch.
-    pub const BACKUP_BUNDLE_SCRATCH_SPACE_LOW: &str = "SECURITY_BACKUP_BUNDLE_SCRATCH_SPACE_LOW";
+    pub const BACKUP_BUNDLE_SCRATCH_SPACE_LOW: &str =
+        crate::SecurityReason::BackupBundleScratchSpaceLow.code();
     /// Login verification challenge is unavailable.
     pub const LOGIN_VERIFICATION_CHALLENGE_UNAVAILABLE: &str =
-        "SECURITY_LOGIN_VERIFICATION_CHALLENGE_UNAVAILABLE";
+        crate::SecurityReason::LoginVerificationChallengeUnavailable.code();
     /// Login verification challenge has expired.
     pub const LOGIN_VERIFICATION_CHALLENGE_EXPIRED: &str =
-        "SECURITY_LOGIN_VERIFICATION_CHALLENGE_EXPIRED";
+        crate::SecurityReason::LoginVerificationChallengeExpired.code();
     /// Requested login verification factor is unavailable.
     pub const REQUESTED_LOGIN_VERIFICATION_FACTOR_UNAVAILABLE: &str =
-        "SECURITY_REQUESTED_LOGIN_VERIFICATION_FACTOR_UNAVAILABLE";
+        crate::SecurityReason::RequestedLoginVerificationFactorUnavailable.code();
     /// Login verification user is unavailable.
     pub const LOGIN_VERIFICATION_USER_UNAVAILABLE: &str =
-        "SECURITY_LOGIN_VERIFICATION_USER_UNAVAILABLE";
+        crate::SecurityReason::LoginVerificationUserUnavailable.code();
     /// Login verification challenge was invalidated.
     pub const LOGIN_VERIFICATION_CHALLENGE_INVALIDATED: &str =
-        "SECURITY_LOGIN_VERIFICATION_CHALLENGE_INVALIDATED";
+        crate::SecurityReason::LoginVerificationChallengeInvalidated.code();
     /// Login verification challenge was already used.
     pub const LOGIN_VERIFICATION_CHALLENGE_ALREADY_USED: &str =
-        "SECURITY_LOGIN_VERIFICATION_CHALLENGE_ALREADY_USED";
+        crate::SecurityReason::LoginVerificationChallengeAlreadyUsed.code();
     /// Passkey authentication is not configured.
     pub const PASSKEY_AUTHENTICATION_NOT_CONFIGURED: &str =
-        "SECURITY_PASSKEY_AUTHENTICATION_NOT_CONFIGURED";
+        crate::SecurityReason::PasskeyAuthenticationNotConfigured.code();
     /// Passkey authentication is unavailable while form login is disabled.
     pub const PASSKEY_AUTHENTICATION_UNAVAILABLE_WHILE_FORM_LOGIN_DISABLED: &str =
-        "SECURITY_PASSKEY_AUTHENTICATION_UNAVAILABLE_WHILE_FORM_LOGIN_DISABLED";
+        crate::SecurityReason::PasskeyAuthenticationUnavailableWhileFormLoginDisabled.code();
     /// Failed to start passkey registration.
     pub const FAILED_START_PASSKEY_REGISTRATION: &str =
-        "SECURITY_FAILED_START_PASSKEY_REGISTRATION";
+        crate::SecurityReason::FailedStartPasskeyRegistration.code();
     /// Passkey challenge was not found.
-    pub const PASSKEY_CHALLENGE_NOT_FOUND: &str = "SECURITY_PASSKEY_CHALLENGE_NOT_FOUND";
+    pub const PASSKEY_CHALLENGE_NOT_FOUND: &str =
+        crate::SecurityReason::PasskeyChallengeNotFound.code();
     /// Passkey challenge does not belong to the current user.
     pub const PASSKEY_CHALLENGE_DOES_NOT_BELONG_CURRENT_USER: &str =
-        "SECURITY_PASSKEY_CHALLENGE_DOES_NOT_BELONG_CURRENT_USER";
+        crate::SecurityReason::PasskeyChallengeDoesNotBelongCurrentUser.code();
     /// Passkey challenge is not a registration ceremony.
     pub const PASSKEY_CHALLENGE_NOT_REGISTRATION_CEREMONY: &str =
-        "SECURITY_PASSKEY_CHALLENGE_NOT_REGISTRATION_CEREMONY";
+        crate::SecurityReason::PasskeyChallengeNotRegistrationCeremony.code();
     /// Passkey challenge has an unexpected registration purpose.
     pub const PASSKEY_CHALLENGE_UNEXPECTED_REGISTRATION_PURPOSE: &str =
-        "SECURITY_PASSKEY_CHALLENGE_UNEXPECTED_REGISTRATION_PURPOSE";
+        crate::SecurityReason::PasskeyChallengeUnexpectedRegistrationPurpose.code();
     /// Passkey challenge has expired.
-    pub const PASSKEY_CHALLENGE_EXPIRED: &str = "SECURITY_PASSKEY_CHALLENGE_EXPIRED";
+    pub const PASSKEY_CHALLENGE_EXPIRED: &str =
+        crate::SecurityReason::PasskeyChallengeExpired.code();
     /// Invalid passkey registration response payload.
     pub const PASSKEY_REGISTRATION_RESPONSE_PAYLOAD_INVALID: &str =
-        "SECURITY_PASSKEY_REGISTRATION_RESPONSE_PAYLOAD_INVALID";
+        crate::SecurityReason::PasskeyRegistrationResponsePayloadInvalid.code();
     /// Passkey challenge stored an authentication ceremony.
     pub const PASSKEY_CHALLENGE_STORED_AUTHENTICATION_CEREMONY: &str =
-        "SECURITY_PASSKEY_CHALLENGE_STORED_AUTHENTICATION_CEREMONY";
+        crate::SecurityReason::PasskeyChallengeStoredAuthenticationCeremony.code();
     /// Failed to finish passkey registration.
     pub const FAILED_FINISH_PASSKEY_REGISTRATION: &str =
-        "SECURITY_FAILED_FINISH_PASSKEY_REGISTRATION";
+        crate::SecurityReason::FailedFinishPasskeyRegistration.code();
     /// A passkey with this credential id is already registered.
     pub const PASSKEY_CREDENTIAL_ID_ALREADY_REGISTERED: &str =
-        "SECURITY_PASSKEY_CREDENTIAL_ID_ALREADY_REGISTERED";
+        crate::SecurityReason::PasskeyCredentialIdAlreadyRegistered.code();
     /// Passkey reauthentication is unavailable for this account.
     pub const PASSKEY_REAUTHENTICATION_UNAVAILABLE_ACCOUNT: &str =
-        "SECURITY_PASSKEY_REAUTHENTICATION_UNAVAILABLE_ACCOUNT";
+        crate::SecurityReason::PasskeyReauthenticationUnavailableAccount.code();
     /// Failed to start passkey authentication.
     pub const FAILED_START_PASSKEY_AUTHENTICATION: &str =
-        "SECURITY_FAILED_START_PASSKEY_AUTHENTICATION";
+        crate::SecurityReason::FailedStartPasskeyAuthentication.code();
     /// Failed to start discoverable passkey authentication.
     pub const FAILED_START_DISCOVERABLE_PASSKEY_AUTHENTICATION: &str =
-        "SECURITY_FAILED_START_DISCOVERABLE_PASSKEY_AUTHENTICATION";
+        crate::SecurityReason::FailedStartDiscoverablePasskeyAuthentication.code();
     /// Passkey reauthentication challenge belongs to another user.
     pub const PASSKEY_REAUTHENTICATION_CHALLENGE_BELONGS_ANOTHER_USER: &str =
-        "SECURITY_PASSKEY_REAUTHENTICATION_CHALLENGE_BELONGS_ANOTHER_USER";
+        crate::SecurityReason::PasskeyReauthenticationChallengeBelongsAnotherUser.code();
     /// Passkey challenge is not an authentication ceremony.
     pub const PASSKEY_CHALLENGE_NOT_AUTHENTICATION_CEREMONY: &str =
-        "SECURITY_PASSKEY_CHALLENGE_NOT_AUTHENTICATION_CEREMONY";
+        crate::SecurityReason::PasskeyChallengeNotAuthenticationCeremony.code();
     /// Passkey challenge has an unexpected authentication purpose.
     pub const PASSKEY_CHALLENGE_UNEXPECTED_AUTHENTICATION_PURPOSE: &str =
-        "SECURITY_PASSKEY_CHALLENGE_UNEXPECTED_AUTHENTICATION_PURPOSE";
+        crate::SecurityReason::PasskeyChallengeUnexpectedAuthenticationPurpose.code();
     /// Passkey challenge does not belong to this login verification.
     pub const PASSKEY_CHALLENGE_DOES_NOT_BELONG_LOGIN_VERIFICATION: &str =
-        "SECURITY_PASSKEY_CHALLENGE_DOES_NOT_BELONG_LOGIN_VERIFICATION";
+        crate::SecurityReason::PasskeyChallengeDoesNotBelongLoginVerification.code();
     /// Passkey challenge is not actor-bound.
     pub const PASSKEY_CHALLENGE_NOT_ACTOR_BOUND: &str =
-        "SECURITY_PASSKEY_CHALLENGE_NOT_ACTOR_BOUND";
+        crate::SecurityReason::PasskeyChallengeNotActorBound.code();
     /// Passkey challenge session has been invalidated.
     pub const PASSKEY_CHALLENGE_SESSION_INVALIDATED: &str =
-        "SECURITY_PASSKEY_CHALLENGE_SESSION_INVALIDATED";
+        crate::SecurityReason::PasskeyChallengeSessionInvalidated.code();
     /// Invalid passkey authentication response payload.
     pub const PASSKEY_AUTHENTICATION_RESPONSE_PAYLOAD_INVALID: &str =
-        "SECURITY_PASSKEY_AUTHENTICATION_RESPONSE_PAYLOAD_INVALID";
+        crate::SecurityReason::PasskeyAuthenticationResponsePayloadInvalid.code();
     /// Passkey challenge stored a registration ceremony.
     pub const PASSKEY_CHALLENGE_STORED_REGISTRATION_CEREMONY: &str =
-        "SECURITY_PASSKEY_CHALLENGE_STORED_REGISTRATION_CEREMONY";
+        crate::SecurityReason::PasskeyChallengeStoredRegistrationCeremony.code();
     /// Passkey credential was not found.
-    pub const PASSKEY_CREDENTIAL_NOT_FOUND: &str = "SECURITY_PASSKEY_CREDENTIAL_NOT_FOUND";
+    pub const PASSKEY_CREDENTIAL_NOT_FOUND: &str =
+        crate::SecurityReason::PasskeyCredentialNotFound.code();
     /// Passkey credential does not belong to the challenge user.
     pub const PASSKEY_CREDENTIAL_DOES_NOT_BELONG_CHALLENGE_USER: &str =
-        "SECURITY_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_CHALLENGE_USER";
+        crate::SecurityReason::PasskeyCredentialDoesNotBelongChallengeUser.code();
     /// Failed to finish passkey authentication.
     pub const FAILED_FINISH_PASSKEY_AUTHENTICATION: &str =
-        "SECURITY_FAILED_FINISH_PASSKEY_AUTHENTICATION";
+        crate::SecurityReason::FailedFinishPasskeyAuthentication.code();
     /// Passkey credential changed during authentication.
     pub const PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION: &str =
-        "SECURITY_PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION";
+        crate::SecurityReason::PasskeyCredentialChangedDuringAuthentication.code();
     /// Failed to identify discoverable passkey authentication.
     pub const FAILED_IDENTIFY_DISCOVERABLE_PASSKEY_AUTHENTICATION: &str =
-        "SECURITY_FAILED_IDENTIFY_DISCOVERABLE_PASSKEY_AUTHENTICATION";
+        crate::SecurityReason::FailedIdentifyDiscoverablePasskeyAuthentication.code();
     /// Discoverable passkey credential was not found.
     pub const DISCOVERABLE_PASSKEY_CREDENTIAL_NOT_FOUND: &str =
-        "SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_NOT_FOUND";
+        crate::SecurityReason::DiscoverablePasskeyCredentialNotFound.code();
     /// Discoverable passkey credential does not belong to the resolved user.
     pub const DISCOVERABLE_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_RESOLVED_USER: &str =
-        "SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_RESOLVED_USER";
+        crate::SecurityReason::DiscoverablePasskeyCredentialDoesNotBelongResolvedUser.code();
     /// Failed to finish discoverable passkey authentication.
     pub const FAILED_FINISH_DISCOVERABLE_PASSKEY_AUTHENTICATION: &str =
-        "SECURITY_FAILED_FINISH_DISCOVERABLE_PASSKEY_AUTHENTICATION";
+        crate::SecurityReason::FailedFinishDiscoverablePasskeyAuthentication.code();
     /// Discoverable passkey credential changed during authentication.
     pub const DISCOVERABLE_PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION: &str =
-        "SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION";
+        crate::SecurityReason::DiscoverablePasskeyCredentialChangedDuringAuthentication.code();
     /// Passkey factor is no longer available.
-    pub const PASSKEY_FACTOR_UNAVAILABLE: &str = "SECURITY_PASSKEY_FACTOR_UNAVAILABLE";
+    pub const PASSKEY_FACTOR_UNAVAILABLE: &str =
+        crate::SecurityReason::PasskeyFactorUnavailable.code();
     /// Passkey credential does not belong to this login verification.
     pub const PASSKEY_CREDENTIAL_DOES_NOT_BELONG_LOGIN_VERIFICATION: &str =
-        "SECURITY_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_LOGIN_VERIFICATION";
+        crate::SecurityReason::PasskeyCredentialDoesNotBelongLoginVerification.code();
     /// Anonymous is reserved for authless audit attribution.
     pub const ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION: &str =
-        "SECURITY_ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION";
+        crate::SecurityReason::AnonymousReservedAuthlessAuditAttribution.code();
     /// The username recovery-admin is reserved for instance recovery.
-    pub const RESERVED_INSTANCE_RECOVERY: &str = "SECURITY_RESERVED_INSTANCE_RECOVERY";
+    pub const RESERVED_INSTANCE_RECOVERY: &str =
+        crate::SecurityReason::ReservedInstanceRecovery.code();
     /// Admin username is required.
-    pub const ADMIN_USERNAME_REQUIRED: &str = "SECURITY_ADMIN_USERNAME_REQUIRED";
+    pub const ADMIN_USERNAME_REQUIRED: &str = crate::SecurityReason::AdminUsernameRequired.code();
     /// Admin password is required.
-    pub const ADMIN_PASSWORD_REQUIRED: &str = "SECURITY_ADMIN_PASSWORD_REQUIRED";
+    pub const ADMIN_PASSWORD_REQUIRED: &str = crate::SecurityReason::AdminPasswordRequired.code();
     /// Admin is disabled by SCRYER_DISABLE_DEFAULT_ADMIN; remove that setting and restart before using the default administrator.
     pub const ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN: &str =
-        "SECURITY_ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN";
+        crate::SecurityReason::AdminDisabledScryerDisableDefaultAdmin.code();
     /// SCRYER_ADMIN_USERNAME must name a non-reserved local administrator.
     pub const SCRYER_ADMIN_USERNAME_MUST_NAME_NON_RESERVED_LOCAL_ADMINISTRATOR: &str =
-        "SECURITY_SCRYER_ADMIN_USERNAME_MUST_NAME_NON_RESERVED_LOCAL_ADMINISTRATOR";
+        crate::SecurityReason::ScryerAdminUsernameMustNameNonReservedLocalAdministrator.code();
     /// SCRYER_ADMIN_PASSWORD_RESET requires SCRYER_ADMIN_PASSWORD or SCRYER_ADMIN_PASSWORD_FILE.
-    pub const ADMIN_RESET_PASSWORD_REQUIRED: &str = "SECURITY_ADMIN_RESET_PASSWORD_REQUIRED";
+    pub const ADMIN_RESET_PASSWORD_REQUIRED: &str =
+        crate::SecurityReason::AdminResetPasswordRequired.code();
     /// Cannot provision or select admin while SCRYER_DISABLE_DEFAULT_ADMIN is true.
     pub const CANNOT_PROVISION_SELECT_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE: &str =
-        "SECURITY_CANNOT_PROVISION_SELECT_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE";
+        crate::SecurityReason::CannotProvisionSelectAdminWhileScryerDisableDefaultAdminTrue.code();
     /// SCRYER_ADMIN_USERNAME conflicts with an existing username; use its exact stored spelling.
     pub const SCRYER_ADMIN_USERNAME_CONFLICTS_EXISTING_USERNAME: &str =
-        "SECURITY_SCRYER_ADMIN_USERNAME_CONFLICTS_EXISTING_USERNAME";
+        crate::SecurityReason::ScryerAdminUsernameConflictsExistingUsername.code();
     /// Selected bootstrap account must already be an enabled local full administrator; use recovery for lockouts.
     pub const SELECTED_BOOTSTRAP_ACCOUNT_MUST_ALREADY_ENABLED_LOCAL_FULL_ADMINISTRATOR: &str =
-        "SECURITY_SELECTED_BOOTSTRAP_ACCOUNT_MUST_ALREADY_ENABLED_LOCAL_FULL_ADMINISTRATOR";
+        crate::SecurityReason::SelectedBootstrapAccountMustAlreadyEnabledLocalFullAdministrator
+            .code();
     /// New bootstrap administrator requires SCRYER_ADMIN_PASSWORD or SCRYER_ADMIN_PASSWORD_FILE.
     pub const BOOTSTRAP_ADMIN_PASSWORD_REQUIRED: &str =
-        "SECURITY_BOOTSTRAP_ADMIN_PASSWORD_REQUIRED";
+        crate::SecurityReason::BootstrapAdminPasswordRequired.code();
     /// SCRYER_DISABLE_DEFAULT_ADMIN requires another enabled local full administrator with a usable password.
-    pub const ALTERNATIVE_LOCAL_ADMIN_REQUIRED: &str = "SECURITY_ALTERNATIVE_LOCAL_ADMIN_REQUIRED";
+    pub const ALTERNATIVE_LOCAL_ADMIN_REQUIRED: &str =
+        crate::SecurityReason::AlternativeLocalAdminRequired.code();
     /// Bootstrap administrator has no usable credentials.
     pub const BOOTSTRAP_ADMINISTRATOR_NO_USABLE_CREDENTIALS: &str =
-        "SECURITY_BOOTSTRAP_ADMINISTRATOR_NO_USABLE_CREDENTIALS";
+        crate::SecurityReason::BootstrapAdministratorNoUsableCredentials.code();
     /// Cannot disable admin without another usable administrator.
     pub const CANNOT_DISABLE_ADMIN_WITHOUT_ANOTHER_USABLE_ADMINISTRATOR: &str =
-        "SECURITY_CANNOT_DISABLE_ADMIN_WITHOUT_ANOTHER_USABLE_ADMINISTRATOR";
+        crate::SecurityReason::CannotDisableAdminWithoutAnotherUsableAdministrator.code();
     /// Recovery admin user is externally managed and cannot be repaired for local login.
     pub const RECOVERY_ADMIN_USER_EXTERNALLY_MANAGED_CANNOT_REPAIRED_LOCAL_LOGIN: &str =
-        "SECURITY_RECOVERY_ADMIN_USER_EXTERNALLY_MANAGED_CANNOT_REPAIRED_LOCAL_LOGIN";
+        crate::SecurityReason::RecoveryAdminUserExternallyManagedCannotRepairedLocalLogin.code();
     /// Cannot create admin while SCRYER_DISABLE_DEFAULT_ADMIN is true.
     pub const CANNOT_CREATE_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE: &str =
-        "SECURITY_CANNOT_CREATE_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE";
+        crate::SecurityReason::CannotCreateAdminWhileScryerDisableDefaultAdminTrue.code();
     /// This user already exists.
-    pub const USER_ALREADY_EXISTS: &str = "SECURITY_USER_ALREADY_EXISTS";
+    pub const USER_ALREADY_EXISTS: &str = crate::SecurityReason::UserAlreadyExists.code();
     /// Externally managed users cannot set a Scryer password.
     pub const EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD: &str =
-        "SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD";
+        crate::SecurityReason::ExternallyManagedUsersCannotSetScryerPassword.code();
     /// Account has no password set.
-    pub const ACCOUNT_NO_PASSWORD_SET: &str = "SECURITY_ACCOUNT_NO_PASSWORD_SET";
+    pub const ACCOUNT_NO_PASSWORD_SET: &str = crate::SecurityReason::AccountNoPasswordSet.code();
     /// Current password is incorrect.
-    pub const CURRENT_PASSWORD_INCORRECT: &str = "SECURITY_CURRENT_PASSWORD_INCORRECT";
+    pub const CURRENT_PASSWORD_INCORRECT: &str =
+        crate::SecurityReason::CurrentPasswordIncorrect.code();
     /// Current password is required.
-    pub const CURRENT_PASSWORD_REQUIRED: &str = "SECURITY_CURRENT_PASSWORD_REQUIRED";
+    pub const CURRENT_PASSWORD_REQUIRED: &str =
+        crate::SecurityReason::CurrentPasswordRequired.code();
     /// Use change_own_password to update your own password.
     pub const USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD: &str =
-        "SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD";
+        crate::SecurityReason::UseChangeOwnPasswordUpdateOwnPassword.code();
     /// New password must differ from the temporary password.
     pub const NEW_PASSWORD_MUST_DIFFER_TEMPORARY_PASSWORD: &str =
-        "SECURITY_NEW_PASSWORD_MUST_DIFFER_TEMPORARY_PASSWORD";
+        crate::SecurityReason::NewPasswordMustDifferTemporaryPassword.code();
     /// Cannot remove your own user-management or permission-management access.
     pub const CANNOT_REMOVE_OWN_USER_MANAGEMENT_PERMISSION_MANAGEMENT_ACCESS: &str =
-        "SECURITY_CANNOT_REMOVE_OWN_USER_MANAGEMENT_PERMISSION_MANAGEMENT_ACCESS";
+        crate::SecurityReason::CannotRemoveOwnUserManagementPermissionManagementAccess.code();
     /// Cannot demote the last full administrator.
     pub const CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR: &str =
-        "SECURITY_CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR";
+        crate::SecurityReason::CannotDemoteLastFullAdministrator.code();
     /// Cannot change login status for the current user.
     pub const CANNOT_CHANGE_LOGIN_STATUS_CURRENT_USER: &str =
-        "SECURITY_CANNOT_CHANGE_LOGIN_STATUS_CURRENT_USER";
+        crate::SecurityReason::CannotChangeLoginStatusCurrentUser.code();
     /// Recovery-admin login is managed by the environment.
     pub const RECOVERY_ADMIN_LOGIN_MANAGED_ENVIRONMENT: &str =
-        "SECURITY_RECOVERY_ADMIN_LOGIN_MANAGED_ENVIRONMENT";
+        crate::SecurityReason::RecoveryAdminLoginManagedEnvironment.code();
     /// Cannot disable the last usable full administrator.
     pub const CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR: &str =
-        "SECURITY_CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR";
+        crate::SecurityReason::CannotDisableLastUsableFullAdministrator.code();
     /// Cannot delete current user.
-    pub const CANNOT_DELETE_CURRENT_USER: &str = "SECURITY_CANNOT_DELETE_CURRENT_USER";
+    pub const CANNOT_DELETE_CURRENT_USER: &str =
+        crate::SecurityReason::CannotDeleteCurrentUser.code();
     /// Cannot delete the default admin; disable its login instead.
-    pub const CANNOT_DELETE_DEFAULT_ADMIN: &str = "SECURITY_CANNOT_DELETE_DEFAULT_ADMIN";
+    pub const CANNOT_DELETE_DEFAULT_ADMIN: &str =
+        crate::SecurityReason::CannotDeleteDefaultAdmin.code();
     /// Cannot delete the last full administrator.
     pub const CANNOT_DELETE_LAST_FULL_ADMINISTRATOR: &str =
-        "SECURITY_CANNOT_DELETE_LAST_FULL_ADMINISTRATOR";
+        crate::SecurityReason::CannotDeleteLastFullAdministrator.code();
     /// Cannot reset your own authentication factors.
     pub const CANNOT_RESET_OWN_AUTHENTICATION_FACTORS: &str =
-        "SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS";
+        crate::SecurityReason::CannotResetOwnAuthenticationFactors.code();
     /// Encrypted backup header is truncated.
     pub const ENCRYPTED_BACKUP_HEADER_TRUNCATED: &str =
-        "SECURITY_ENCRYPTED_BACKUP_HEADER_TRUNCATED";
+        crate::SecurityReason::EncryptedBackupHeaderTruncated.code();
     /// This encrypted backup version is not supported.
     pub const ENCRYPTED_BACKUP_VERSION_UNSUPPORTED: &str =
-        "SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED";
+        crate::SecurityReason::EncryptedBackupVersionUnsupported.code();
     /// Encrypted backup metadata header is truncated.
     pub const ENCRYPTED_BACKUP_METADATA_HEADER_TRUNCATED: &str =
-        "SECURITY_ENCRYPTED_BACKUP_METADATA_HEADER_TRUNCATED";
+        crate::SecurityReason::EncryptedBackupMetadataHeaderTruncated.code();
     /// Encrypted backup metadata is truncated.
     pub const ENCRYPTED_BACKUP_METADATA_TRUNCATED: &str =
-        "SECURITY_ENCRYPTED_BACKUP_METADATA_TRUNCATED";
+        crate::SecurityReason::EncryptedBackupMetadataTruncated.code();
     /// Failed to derive backup encryption key from password.
     pub const FAILED_DERIVE_BACKUP_ENCRYPTION_KEY_PASSWORD: &str =
-        "SECURITY_FAILED_DERIVE_BACKUP_ENCRYPTION_KEY_PASSWORD";
+        crate::SecurityReason::FailedDeriveBackupEncryptionKeyPassword.code();
     /// Encrypted backup payload length is invalid.
     pub const ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID: &str =
-        "SECURITY_ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID";
+        crate::SecurityReason::EncryptedBackupPayloadLengthInvalid.code();
     /// Encrypted backup payload length is truncated.
     pub const ENCRYPTED_BACKUP_PAYLOAD_LENGTH_TRUNCATED: &str =
-        "SECURITY_ENCRYPTED_BACKUP_PAYLOAD_LENGTH_TRUNCATED";
+        crate::SecurityReason::EncryptedBackupPayloadLengthTruncated.code();
     /// Backup manifest missing.
-    pub const BACKUP_MANIFEST_MISSING: &str = "SECURITY_BACKUP_MANIFEST_MISSING";
+    pub const BACKUP_MANIFEST_MISSING: &str = crate::SecurityReason::BackupManifestMissing.code();
     /// Backup manifest is invalid.
-    pub const BACKUP_MANIFEST_INVALID: &str = "SECURITY_BACKUP_MANIFEST_INVALID";
+    pub const BACKUP_MANIFEST_INVALID: &str = crate::SecurityReason::BackupManifestInvalid.code();
     /// Backup secrets payload missing.
-    pub const BACKUP_SECRETS_PAYLOAD_MISSING: &str = "SECURITY_BACKUP_SECRETS_PAYLOAD_MISSING";
+    pub const BACKUP_SECRETS_PAYLOAD_MISSING: &str =
+        crate::SecurityReason::BackupSecretsPayloadMissing.code();
     /// Backup secrets payload is invalid.
-    pub const BACKUP_SECRETS_PAYLOAD_INVALID: &str = "SECURITY_BACKUP_SECRETS_PAYLOAD_INVALID";
+    pub const BACKUP_SECRETS_PAYLOAD_INVALID: &str =
+        crate::SecurityReason::BackupSecretsPayloadInvalid.code();
     /// The prepared backup directory contains an unsupported entry.
     pub const PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY: &str =
-        "SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY";
+        crate::SecurityReason::PreparedBackupDirectoryContainsUnsupportedEntry.code();
     /// This backup format version is not supported.
     pub const BACKUP_FORMAT_VERSION_UNSUPPORTED: &str =
-        "SECURITY_BACKUP_FORMAT_VERSION_UNSUPPORTED";
+        crate::SecurityReason::BackupFormatVersionUnsupported.code();
     /// Backup part path must be a regular file.
-    pub const BACKUP_PART_PATH_INVALID: &str = "SECURITY_BACKUP_PART_PATH_INVALID";
+    pub const BACKUP_PART_PATH_INVALID: &str = crate::SecurityReason::BackupPartPathInvalid.code();
     /// Backup part path escapes the bundle root.
     pub const BACKUP_PART_PATH_ESCAPES_BUNDLE_ROOT: &str =
-        "SECURITY_BACKUP_PART_PATH_ESCAPES_BUNDLE_ROOT";
+        crate::SecurityReason::BackupPartPathEscapesBundleRoot.code();
     /// Backup part path is unreadable.
-    pub const BACKUP_PART_PATH_UNREADABLE: &str = "SECURITY_BACKUP_PART_PATH_UNREADABLE";
+    pub const BACKUP_PART_PATH_UNREADABLE: &str =
+        crate::SecurityReason::BackupPartPathUnreadable.code();
     /// A backup checksum does not match.
-    pub const BACKUP_CHECKSUM_MISMATCH: &str = "SECURITY_BACKUP_CHECKSUM_MISMATCH";
+    pub const BACKUP_CHECKSUM_MISMATCH: &str = crate::SecurityReason::BackupChecksumMismatch.code();
     /// The backup checksum manifest is incomplete.
     pub const BACKUP_CHECKSUM_MANIFEST_INCOMPLETE: &str =
-        "SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE";
+        crate::SecurityReason::BackupChecksumManifestIncomplete.code();
     /// The backup could not be created.
-    pub const BACKUP_CREATION_FAILED: &str = "SECURITY_BACKUP_CREATION_FAILED";
+    pub const BACKUP_CREATION_FAILED: &str = crate::SecurityReason::BackupCreationFailed.code();
     /// The backup bundle is invalid.
-    pub const BACKUP_BUNDLE_INVALID: &str = "SECURITY_BACKUP_BUNDLE_INVALID";
+    pub const BACKUP_BUNDLE_INVALID: &str = crate::SecurityReason::BackupBundleInvalid.code();
     /// The external account could not be linked.
-    pub const EXTERNAL_ACCOUNT_LINK_FAILED: &str = "EXTERNAL_ACCOUNT_LINK_FAILED";
+    pub const EXTERNAL_ACCOUNT_LINK_FAILED: &str =
+        crate::SecurityReason::ExternalAccountLinkFailed.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         EXTERNAL_ACCOUNT_LINK_FAILED,

@@ -664,7 +664,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?;
@@ -1023,7 +1023,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?;
