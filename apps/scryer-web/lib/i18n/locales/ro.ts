@@ -17082,7 +17082,7 @@ const ro: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Dați acest șir de înrolare lucrătorului pentru a-l conecta. Conține adresa de legătură a Scryer, amprenta cheii sale și un token. Este afișat doar acum, funcționează o singură dată și expiră dacă nu este folosit.",
   "transcoding.workers.linkNotListening":
-    "Scryer nu are o adresă pe care să o dea acestui lucrător, așa că este afișat doar tokenul. Dacă Scryer ascultă conexiunile lucrătorilor, setați SCRYER_TRANSCODE_LINK_BIND și SCRYER_TRANSCODE_LINK_ADDRESS și reporniți Scryer pentru a emite șiruri de înrolare.",
+    "Scryer nu are o adresă pe care să o dea acestui lucrător, așa că este afișat doar tokenul. Dacă Scryer ascultă conexiunile lucrătorilor, setați SCRYER_TRANSCODE_LINK_ADDRESS și reporniți Scryer pentru a emite șiruri de înrolare.",
   "transcoding.link.listening":
     "Lucrătorii se conectează la Scryer pe portul TCP {{port}}. Dacă Scryer rulează în Docker, publicați și acest port.",
   "transcoding.link.portInUse":
@@ -17091,6 +17091,8 @@ const ro: LocaleDictionary = {
     "Lucrătorii nu se pot conecta: SCRYER_TRANSCODE_LINK_BIND sau SCRYER_TRANSCODE_LINK_ADDRESS nu este setată corect. Corectați-o și reporniți Scryer.",
   "transcoding.link.failed":
     "Lucrătorii nu se pot conecta: Scryer nu a putut deschide portul pentru ei. Jurnalul Scryer arată motivul.",
+  "transcoding.link.stopped":
+    "Lucrătorii nu se pot conecta: Scryer a încetat să le asculte conexiunile. Cât timp transcodarea este activată, Scryer încearcă singur să asculte din nou.",
   "transcoding.workers.disconnected": "Neconectat",
   "transcoding.workers.holdsJob": "Reține o sarcină",
   "transcoding.workers.tokenExpires": "Tokenul expiră {{time}}",

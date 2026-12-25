@@ -15113,7 +15113,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "把此註冊字串交給工作節點以連線。其中包含 Scryer 的連結位址、其金鑰指紋和權杖。它只在此時顯示，只能使用一次，未使用則會過期。",
   "transcoding.workers.linkNotListening":
-    "Scryer 沒有可提供給此工作節點的位址，因此只顯示權杖。如果 Scryer 正在監聽工作節點，請設定 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 並重新啟動 Scryer，即可核發註冊字串。",
+    "Scryer 沒有可提供給此工作節點的位址，因此只顯示權杖。如果 Scryer 正在監聽工作節點，請設定 SCRYER_TRANSCODE_LINK_ADDRESS 並重新啟動 Scryer，即可核發註冊字串。",
   "transcoding.link.listening":
     "工作節點透過 TCP 連接埠 {{port}} 連線到 Scryer。如果 Scryer 在 Docker 中執行，請一併發布該連接埠。",
   "transcoding.link.portInUse":
@@ -15122,6 +15122,8 @@ const zh_TW: LocaleDictionary = {
     "工作節點無法連線：SCRYER_TRANSCODE_LINK_BIND 或 SCRYER_TRANSCODE_LINK_ADDRESS 設定不正確。請更正並重新啟動 Scryer。",
   "transcoding.link.failed":
     "工作節點無法連線：Scryer 無法為其開啟連接埠。原因請查看 Scryer 的記錄檔。",
+  "transcoding.link.stopped":
+    "工作節點無法連線：Scryer 已停止監聽工作節點。只要轉碼處於開啟狀態，Scryer 就會自動嘗試重新監聽。",
   "transcoding.workers.disconnected": "未連線",
   "transcoding.workers.holdsJob": "仍佔用一個工作",
   "transcoding.workers.tokenExpires": "權杖到期時間：{{time}}",

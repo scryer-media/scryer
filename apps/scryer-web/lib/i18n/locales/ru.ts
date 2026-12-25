@@ -16928,7 +16928,7 @@ const ru: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Передайте эту строку регистрации обработчику для подключения. В ней адрес связи Scryer, отпечаток его ключа и токен. Она показана только сейчас, действует один раз и истекает, если не использована.",
   "transcoding.workers.linkNotListening":
-    "У Scryer нет адреса, который можно дать этому обработчику, поэтому показан только токен. Если Scryer принимает подключения обработчиков, задайте SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и перезапустите Scryer, чтобы выдавать строки регистрации.",
+    "У Scryer нет адреса, который можно дать этому обработчику, поэтому показан только токен. Если Scryer принимает подключения обработчиков, задайте SCRYER_TRANSCODE_LINK_ADDRESS и перезапустите Scryer, чтобы выдавать строки регистрации.",
   "transcoding.link.listening":
     "Обработчики подключаются к Scryer через TCP-порт {{port}}. Если Scryer работает в Docker, опубликуйте и этот порт.",
   "transcoding.link.portInUse":
@@ -16937,6 +16937,8 @@ const ru: LocaleDictionary = {
     "Обработчики не могут подключиться: SCRYER_TRANSCODE_LINK_BIND или SCRYER_TRANSCODE_LINK_ADDRESS задана неверно. Исправьте значение и перезапустите Scryer.",
   "transcoding.link.failed":
     "Обработчики не могут подключиться: Scryer не смог открыть для них порт. Причина указана в журнале Scryer.",
+  "transcoding.link.stopped":
+    "Обработчики не могут подключиться: Scryer перестал принимать их подключения. Пока перекодирование включено, Scryer сам пытается возобновить приём.",
   "transcoding.workers.disconnected": "Не подключён",
   "transcoding.workers.holdsJob": "Удерживает задание",
   "transcoding.workers.tokenExpires": "Токен истекает {{time}}",

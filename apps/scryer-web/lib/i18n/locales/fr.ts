@@ -17107,7 +17107,7 @@ const fr: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Donnez cette chaîne d’inscription au worker pour le connecter. Elle contient l’adresse de liaison de Scryer, l’empreinte de sa clé et un jeton. Elle n’est affichée que maintenant, ne fonctionne qu’une fois et expire si elle n’est pas utilisée.",
   "transcoding.workers.linkNotListening":
-    "Scryer n’a aucune adresse à donner à ce worker, seul le jeton est donc affiché. Si Scryer écoute les workers, définissez SCRYER_TRANSCODE_LINK_BIND et SCRYER_TRANSCODE_LINK_ADDRESS puis redémarrez Scryer pour émettre des chaînes d’inscription.",
+    "Scryer n’a aucune adresse à donner à ce worker, seul le jeton est donc affiché. Si Scryer écoute les workers, définissez SCRYER_TRANSCODE_LINK_ADDRESS puis redémarrez Scryer pour émettre des chaînes d’inscription.",
   "transcoding.link.listening":
     "Les workers se connectent à Scryer sur le port TCP {{port}}. Si Scryer s’exécute dans Docker, publiez aussi ce port.",
   "transcoding.link.portInUse":
@@ -17116,6 +17116,8 @@ const fr: LocaleDictionary = {
     "Les workers ne peuvent pas se connecter : SCRYER_TRANSCODE_LINK_BIND ou SCRYER_TRANSCODE_LINK_ADDRESS n’est pas correctement définie. Corrigez-la et redémarrez Scryer.",
   "transcoding.link.failed":
     "Les workers ne peuvent pas se connecter : Scryer n’a pas pu ouvrir le port pour eux. Le journal de Scryer en donne la raison.",
+  "transcoding.link.stopped":
+    "Les workers ne peuvent pas se connecter : Scryer a cessé de les écouter. Tant que le transcodage est activé, Scryer essaie de lui-même d’écouter à nouveau.",
   "transcoding.workers.disconnected": "Non connecté",
   "transcoding.workers.holdsJob": "Retient une tâche",
   "transcoding.workers.tokenExpires": "Le jeton expire le {{time}}",

@@ -403,7 +403,7 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
     assert_eq!(enrolment.token, registered.enrolment_token);
     assert_eq!(
         Some(enrolment.fingerprint.as_str()),
-        ctx.transcode_link.fingerprint()
+        ctx.transcode_link.fingerprint().as_deref()
     );
 
     // A token that was never issued is refused for good.

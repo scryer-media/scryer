@@ -19,10 +19,12 @@ test("a listening link names its port and an idle one says nothing", () => {
 });
 
 test("each failure is a problem, and one without its own text gets the general one", () => {
-  const key = (failure: "PORT_IN_USE" | "SETTING_INVALID" | "NOT_PERMITTED") =>
-    workerLinkNotice({ state: "FAILED", port: 7000, failure })?.key;
+  const key = (
+    failure: "PORT_IN_USE" | "SETTING_INVALID" | "STOPPED" | "NOT_PERMITTED",
+  ) => workerLinkNotice({ state: "FAILED", port: 7000, failure })?.key;
   assert.equal(key("PORT_IN_USE"), "transcoding.link.portInUse");
   assert.equal(key("SETTING_INVALID"), "transcoding.link.settingInvalid");
+  assert.equal(key("STOPPED"), "transcoding.link.stopped");
   assert.equal(key("NOT_PERMITTED"), "transcoding.link.failed");
   // A failure a later server names.
   assert.equal(

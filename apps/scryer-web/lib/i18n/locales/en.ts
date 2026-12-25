@@ -16434,7 +16434,7 @@ const en: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Give this enrolment string to the worker to connect it. It carries Scryer's link address, the fingerprint of its key and a token. It is shown only now, works once, and expires if it is not used.",
   "transcoding.workers.linkNotListening":
-    "Scryer has no address to give this worker, so only the token is shown. If Scryer is listening for workers, set SCRYER_TRANSCODE_LINK_BIND and SCRYER_TRANSCODE_LINK_ADDRESS and restart Scryer to issue enrolment strings.",
+    "Scryer has no address to give this worker, so only the token is shown. If Scryer is listening for workers, set SCRYER_TRANSCODE_LINK_ADDRESS and restart Scryer to issue enrolment strings.",
   "transcoding.link.listening":
     "Workers connect to Scryer on TCP port {{port}}. If Scryer runs in Docker, publish that port as well.",
   "transcoding.link.portInUse":
@@ -16443,6 +16443,8 @@ const en: LocaleDictionary = {
     "Workers cannot connect: SCRYER_TRANSCODE_LINK_BIND or SCRYER_TRANSCODE_LINK_ADDRESS is not set correctly. Correct it and restart Scryer.",
   "transcoding.link.failed":
     "Workers cannot connect: Scryer could not open the port for them. Scryer's log says why.",
+  "transcoding.link.stopped":
+    "Workers cannot connect: Scryer stopped listening for them. While transcoding is on, Scryer tries to listen again by itself.",
   "transcoding.workers.disconnected": "Not connected",
   "transcoding.workers.holdsJob": "Holds a job",
   "transcoding.workers.tokenExpires": "Token expires {{time}}",

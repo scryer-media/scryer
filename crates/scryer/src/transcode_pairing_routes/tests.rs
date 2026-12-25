@@ -182,7 +182,7 @@ async fn a_worker_pairs_and_collects_its_enrolment_once() {
     assert_eq!(started["expires_in_s"], 300);
     assert_eq!(
         started["core_key"].as_str(),
-        rig.context.transcode_link.fingerprint()
+        rig.context.transcode_link.fingerprint().as_deref()
     );
     assert_eq!(started["core_nonce"].as_str().map(str::len), Some(64));
     let id = started["pairing"].as_str().expect("id");

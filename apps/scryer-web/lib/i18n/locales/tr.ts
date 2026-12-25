@@ -16498,7 +16498,7 @@ const tr: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Bağlamak için bu kayıt dizesini çalışana verin. Scryer'ın bağlantı adresini, anahtarının parmak izini ve bir belirteci taşır. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
   "transcoding.workers.linkNotListening":
-    "Scryer'ın bu çalışana verecek bir adresi yok, bu yüzden yalnızca belirteç gösteriliyor. Scryer çalışanları dinliyorsa kayıt dizeleri vermek için SCRYER_TRANSCODE_LINK_BIND ve SCRYER_TRANSCODE_LINK_ADDRESS değerlerini ayarlayıp Scryer'ı yeniden başlatın.",
+    "Scryer'ın bu çalışana verecek bir adresi yok, bu yüzden yalnızca belirteç gösteriliyor. Scryer çalışanları dinliyorsa kayıt dizeleri vermek için SCRYER_TRANSCODE_LINK_ADDRESS değerini ayarlayıp Scryer'ı yeniden başlatın.",
   "transcoding.link.listening":
     "Çalışanlar Scryer'a {{port}} numaralı TCP bağlantı noktasından bağlanır. Scryer Docker'da çalışıyorsa bu bağlantı noktasını da yayımlayın.",
   "transcoding.link.portInUse":
@@ -16507,6 +16507,8 @@ const tr: LocaleDictionary = {
     "Çalışanlar bağlanamıyor: SCRYER_TRANSCODE_LINK_BIND veya SCRYER_TRANSCODE_LINK_ADDRESS doğru ayarlanmamış. Düzeltip Scryer'ı yeniden başlatın.",
   "transcoding.link.failed":
     "Çalışanlar bağlanamıyor: Scryer onlar için bağlantı noktasını açamadı. Nedeni Scryer günlüğünde yazıyor.",
+  "transcoding.link.stopped":
+    "Çalışanlar bağlanamıyor: Scryer onları dinlemeyi bıraktı. Dönüştürme açık olduğu sürece Scryer yeniden dinlemeyi kendiliğinden dener.",
   "transcoding.workers.disconnected": "Bağlı değil",
   "transcoding.workers.holdsJob": "Bir işi tutuyor",
   "transcoding.workers.tokenExpires": "Belirtecin sona ermesi: {{time}}",

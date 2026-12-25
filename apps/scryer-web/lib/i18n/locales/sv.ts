@@ -16804,7 +16804,7 @@ const sv: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Ge den här registreringssträngen till arbetaren för att ansluta den. Den innehåller Scryers länkadress, fingeravtrycket för dess nyckel och en token. Den visas bara nu, fungerar en gång och går ut om den inte används.",
   "transcoding.workers.linkNotListening":
-    "Scryer har ingen adress att ge den här arbetaren, så bara token visas. Om Scryer lyssnar efter arbetare anger du SCRYER_TRANSCODE_LINK_BIND och SCRYER_TRANSCODE_LINK_ADDRESS och startar om Scryer för att utfärda registreringssträngar.",
+    "Scryer har ingen adress att ge den här arbetaren, så bara token visas. Om Scryer lyssnar efter arbetare anger du SCRYER_TRANSCODE_LINK_ADDRESS och startar om Scryer för att utfärda registreringssträngar.",
   "transcoding.link.listening":
     "Arbetare ansluter till Scryer på TCP-port {{port}}. Om Scryer körs i Docker måste du publicera även den porten.",
   "transcoding.link.portInUse":
@@ -16813,6 +16813,8 @@ const sv: LocaleDictionary = {
     "Arbetare kan inte ansluta: SCRYER_TRANSCODE_LINK_BIND eller SCRYER_TRANSCODE_LINK_ADDRESS är inte rätt angiven. Rätta den och starta om Scryer.",
   "transcoding.link.failed":
     "Arbetare kan inte ansluta: Scryer kunde inte öppna porten för dem. Orsaken står i Scryers logg.",
+  "transcoding.link.stopped":
+    "Arbetare kan inte ansluta: Scryer har slutat lyssna efter dem. Så länge omkodning är på försöker Scryer själv börja lyssna igen.",
   "transcoding.workers.disconnected": "Inte ansluten",
   "transcoding.workers.holdsJob": "Håller ett jobb",
   "transcoding.workers.tokenExpires": "Token går ut {{time}}",

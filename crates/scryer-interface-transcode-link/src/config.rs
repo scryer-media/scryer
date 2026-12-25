@@ -16,7 +16,9 @@ pub const DEFAULT_LINK_PORT: u16 = 7975;
 pub const LINK_BIND_ENV: &str = "SCRYER_TRANSCODE_LINK_BIND";
 /// The `host:port` workers dial, written into each enrolment string. Needed
 /// behind a forwarded port, or where workers reach Scryer at another host
-/// than the web app is opened at. Taken only with [`LINK_BIND_ENV`].
+/// than the web app is opened at. It is told as it is written: its port may
+/// differ from the one the link listens on. It does not change when or where
+/// the link listens.
 pub const LINK_ADDRESS_ENV: &str = "SCRYER_TRANSCODE_LINK_ADDRESS";
 
 /// The address workers are told to dial.
@@ -71,15 +73,13 @@ pub enum LinkConfigError {
     BindInvalid,
     /// The worker address is not `host:port` with a nonzero port.
     AddressInvalid,
-    /// A worker address was given and no listening address.
-    BindRequired,
 }
 
 impl LinkConfigError {
     /// The variable the error is about.
     pub fn variable(&self) -> &'static str {
         match self {
-            Self::BindInvalid | Self::BindRequired => LINK_BIND_ENV,
+            Self::BindInvalid => LINK_BIND_ENV,
             Self::AddressInvalid => LINK_ADDRESS_ENV,
         }
     }
@@ -90,10 +90,6 @@ impl std::fmt::Display for LinkConfigError {
         match self {
             Self::BindInvalid => write!(f, "{LINK_BIND_ENV} is not a socket address"),
             Self::AddressInvalid => write!(f, "{LINK_ADDRESS_ENV} is not host:port"),
-            Self::BindRequired => write!(
-                f,
-                "{LINK_BIND_ENV} is required when {LINK_ADDRESS_ENV} is set"
-            ),
         }
     }
 }
@@ -122,23 +118,23 @@ impl LinkConfig {
                 .filter(|value| !value.is_empty())
                 .map(str::to_string)
         };
-        let (bind, address) = match (given(bind), given(address)) {
-            (None, None) => {
-                return Ok(Self {
-                    bind: SocketAddr::new(web, DEFAULT_LINK_PORT),
-                    address: LinkAddress::RequestHost,
-                    start: LinkStart::WithTranscoding,
-                });
+        let (bind, start, default_address) = match given(bind) {
+            Some(bind) => {
+                let bind: SocketAddr = bind.parse().map_err(|_| LinkConfigError::BindInvalid)?;
+                let address = if bind.ip().is_unspecified() {
+                    LinkAddress::RequestHost
+                } else {
+                    LinkAddress::Fixed(bind.to_string())
+                };
+                (bind, LinkStart::WithScryer, address)
             }
-            (None, Some(_)) => return Err(LinkConfigError::BindRequired),
-            (Some(bind), address) => (bind, address),
+            None => (
+                SocketAddr::new(web, DEFAULT_LINK_PORT),
+                LinkStart::WithTranscoding,
+                LinkAddress::RequestHost,
+            ),
         };
-        let bind: SocketAddr = bind.parse().map_err(|_| LinkConfigError::BindInvalid)?;
-        let address = match address {
-            Some(address) => LinkAddress::Fixed(address),
-            None if bind.ip().is_unspecified() => LinkAddress::RequestHost,
-            None => LinkAddress::Fixed(bind.to_string()),
-        };
+        let address = given(address).map_or(default_address, LinkAddress::Fixed);
         if let LinkAddress::Fixed(address) = &address
             && !dialable(address)
         {
@@ -147,7 +143,7 @@ impl LinkConfig {
         Ok(Self {
             bind,
             address,
-            start: LinkStart::WithScryer,
+            start,
         })
     }
 }
@@ -188,10 +184,23 @@ mod tests {
     }
 
     #[test]
-    fn a_worker_address_alone_opens_no_port() {
+    fn a_worker_address_alone_is_told_as_written_and_changes_nothing_else() {
+        // The port is another than the link's: something forwards it.
+        let config = LinkConfig::from_values(None, Some("Host.test:443"), WEB).unwrap();
         assert_eq!(
-            LinkConfig::from_values(None, Some("host.test:7979"), WEB),
-            Err(LinkConfigError::BindRequired)
+            config,
+            LinkConfig {
+                bind: SocketAddr::new(WEB, DEFAULT_LINK_PORT),
+                address: fixed("Host.test:443"),
+                start: LinkStart::WithTranscoding,
+            }
+        );
+        assert_eq!(
+            config
+                .address
+                .for_request(None, DEFAULT_LINK_PORT)
+                .as_deref(),
+            Some("Host.test:443")
         );
     }
 
@@ -227,11 +236,13 @@ mod tests {
             Err(LinkConfigError::BindInvalid)
         );
         for address in ["scryer.test", "scryer.test:0", "a b:1", "x/y:1", "a@b:1"] {
-            assert_eq!(
-                LinkConfig::from_values(Some("0.0.0.0:7979"), Some(address), WEB),
-                Err(LinkConfigError::AddressInvalid),
-                "{address}"
-            );
+            for bind in [None, Some("0.0.0.0:7979")] {
+                assert_eq!(
+                    LinkConfig::from_values(bind, Some(address), WEB),
+                    Err(LinkConfigError::AddressInvalid),
+                    "{bind:?} {address}"
+                );
+            }
         }
     }
 }

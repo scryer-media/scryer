@@ -15072,7 +15072,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的链接地址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
   "transcoding.workers.linkNotListening":
-    "Scryer 没有可提供给此工作节点的地址，因此只显示令牌。如果 Scryer 正在监听工作节点，请设置 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer，即可签发注册字符串。",
+    "Scryer 没有可提供给此工作节点的地址，因此只显示令牌。如果 Scryer 正在监听工作节点，请设置 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer，即可签发注册字符串。",
   "transcoding.link.listening":
     "工作节点通过 TCP 端口 {{port}} 连接到 Scryer。如果 Scryer 在 Docker 中运行，请同时发布该端口。",
   "transcoding.link.portInUse":
@@ -15081,6 +15081,8 @@ const zh_CN: LocaleDictionary = {
     "工作节点无法连接：SCRYER_TRANSCODE_LINK_BIND 或 SCRYER_TRANSCODE_LINK_ADDRESS 设置不正确。请更正并重启 Scryer。",
   "transcoding.link.failed":
     "工作节点无法连接：Scryer 无法为其打开端口。原因请查看 Scryer 的日志。",
+  "transcoding.link.stopped":
+    "工作节点无法连接：Scryer 已停止监听工作节点。只要转码处于开启状态，Scryer 就会自动尝试重新监听。",
   "transcoding.workers.disconnected": "未连接",
   "transcoding.workers.holdsJob": "仍占用一个任务",
   "transcoding.workers.tokenExpires": "令牌过期时间：{{time}}",

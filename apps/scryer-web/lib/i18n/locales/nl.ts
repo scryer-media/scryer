@@ -16829,7 +16829,7 @@ const nl: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Geef deze registratiereeks aan de worker om hem te verbinden. Ze bevat het linkadres van Scryer, de vingerafdruk van zijn sleutel en een token. Ze wordt alleen nu getoond, werkt één keer en verloopt als ze niet wordt gebruikt.",
   "transcoding.workers.linkNotListening":
-    "Scryer heeft geen adres om aan deze worker te geven, dus alleen het token wordt getoond. Als Scryer naar workers luistert, stel dan SCRYER_TRANSCODE_LINK_BIND en SCRYER_TRANSCODE_LINK_ADDRESS in en herstart Scryer om registratiereeksen uit te geven.",
+    "Scryer heeft geen adres om aan deze worker te geven, dus alleen het token wordt getoond. Als Scryer naar workers luistert, stel dan SCRYER_TRANSCODE_LINK_ADDRESS in en herstart Scryer om registratiereeksen uit te geven.",
   "transcoding.link.listening":
     "Workers verbinden met Scryer via TCP-poort {{port}}. Als Scryer in Docker draait, publiceer dan ook die poort.",
   "transcoding.link.portInUse":
@@ -16838,6 +16838,8 @@ const nl: LocaleDictionary = {
     "Workers kunnen geen verbinding maken: SCRYER_TRANSCODE_LINK_BIND of SCRYER_TRANSCODE_LINK_ADDRESS is niet juist ingesteld. Corrigeer dit en herstart Scryer.",
   "transcoding.link.failed":
     "Workers kunnen geen verbinding maken: Scryer kon de poort voor hen niet openen. De reden staat in het logboek van Scryer.",
+  "transcoding.link.stopped":
+    "Workers kunnen geen verbinding maken: Scryer luistert niet meer naar hen. Zolang transcoderen is ingeschakeld, probeert Scryer zelf weer te luisteren.",
   "transcoding.workers.disconnected": "Niet verbonden",
   "transcoding.workers.holdsJob": "Houdt een taak vast",
   "transcoding.workers.tokenExpires": "Token verloopt {{time}}",

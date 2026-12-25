@@ -16899,7 +16899,7 @@ const pl: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Przekaż ten ciąg rejestracji procesowi roboczemu, aby go połączyć. Zawiera adres łącza Scryera, odcisk jego klucza i token. Jest pokazywany tylko teraz, działa raz i wygasa, jeśli nie zostanie użyty.",
   "transcoding.workers.linkNotListening":
-    "Scryer nie ma adresu, który mógłby podać temu procesowi roboczemu, więc pokazano tylko token. Jeśli Scryer nasłuchuje procesów roboczych, ustaw SCRYER_TRANSCODE_LINK_BIND i SCRYER_TRANSCODE_LINK_ADDRESS i uruchom ponownie Scryera, aby wydawać ciągi rejestracji.",
+    "Scryer nie ma adresu, który mógłby podać temu procesowi roboczemu, więc pokazano tylko token. Jeśli Scryer nasłuchuje procesów roboczych, ustaw SCRYER_TRANSCODE_LINK_ADDRESS i uruchom ponownie Scryera, aby wydawać ciągi rejestracji.",
   "transcoding.link.listening":
     "Procesy robocze łączą się ze Scryerem przez port TCP {{port}}. Jeśli Scryer działa w Dockerze, opublikuj także ten port.",
   "transcoding.link.portInUse":
@@ -16908,6 +16908,8 @@ const pl: LocaleDictionary = {
     "Procesy robocze nie mogą się połączyć: zmienna SCRYER_TRANSCODE_LINK_BIND lub SCRYER_TRANSCODE_LINK_ADDRESS nie jest poprawnie ustawiona. Popraw ją i uruchom ponownie Scryera.",
   "transcoding.link.failed":
     "Procesy robocze nie mogą się połączyć: Scryer nie mógł otworzyć dla nich portu. Przyczynę podaje dziennik Scryera.",
+  "transcoding.link.stopped":
+    "Procesy robocze nie mogą się połączyć: Scryer przestał ich nasłuchiwać. Dopóki transkodowanie jest włączone, Scryer sam próbuje wznowić nasłuchiwanie.",
   "transcoding.workers.disconnected": "Niepołączony",
   "transcoding.workers.holdsJob": "Trzyma zadanie",
   "transcoding.workers.tokenExpires": "Token wygasa {{time}}",

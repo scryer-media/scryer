@@ -16754,7 +16754,7 @@ const ja: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "この登録文字列をワーカーに渡して接続してください。Scryer のリンクアドレス、その鍵のフィンガープリント、トークンが含まれます。表示されるのは今だけで、1 回だけ使え、使われないと期限切れになります。",
   "transcoding.workers.linkNotListening":
-    "このワーカーに渡せるアドレスがないため、トークンのみを表示しています。Scryer がワーカーを待ち受けている場合は、SCRYER_TRANSCODE_LINK_BIND と SCRYER_TRANSCODE_LINK_ADDRESS を設定して Scryer を再起動すると、登録文字列を発行できます。",
+    "このワーカーに渡せるアドレスがないため、トークンのみを表示しています。Scryer がワーカーを待ち受けている場合は、SCRYER_TRANSCODE_LINK_ADDRESS を設定して Scryer を再起動すると、登録文字列を発行できます。",
   "transcoding.link.listening":
     "ワーカーは TCP ポート {{port}} で Scryer に接続します。Scryer を Docker で実行している場合は、このポートも公開してください。",
   "transcoding.link.portInUse":
@@ -16763,6 +16763,8 @@ const ja: LocaleDictionary = {
     "ワーカーは接続できません。SCRYER_TRANSCODE_LINK_BIND または SCRYER_TRANSCODE_LINK_ADDRESS が正しく設定されていません。修正して Scryer を再起動してください。",
   "transcoding.link.failed":
     "ワーカーは接続できません。Scryer がワーカー用のポートを開けませんでした。理由は Scryer のログに記録されています。",
+  "transcoding.link.stopped":
+    "ワーカーは接続できません。Scryer がワーカーの待ち受けを停止しました。トランスコードがオンの間、Scryer は自動的に待ち受けの再開を試みます。",
   "transcoding.workers.disconnected": "未接続",
   "transcoding.workers.holdsJob": "ジョブを保持中",
   "transcoding.workers.tokenExpires": "トークンの期限: {{time}}",

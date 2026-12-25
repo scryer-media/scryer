@@ -16346,7 +16346,7 @@ const ko: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "이 등록 문자열을 워커에 전달해 연결하세요. Scryer의 링크 주소, 키 지문, 토큰이 담겨 있습니다. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
   "transcoding.workers.linkNotListening":
-    "이 워커에 알려 줄 주소가 없어 토큰만 표시됩니다. Scryer가 워커 연결을 수신 대기 중이라면 SCRYER_TRANSCODE_LINK_BIND와 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
+    "이 워커에 알려 줄 주소가 없어 토큰만 표시됩니다. Scryer가 워커 연결을 수신 대기 중이라면 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
   "transcoding.link.listening":
     "워커는 TCP 포트 {{port}}로 Scryer에 연결합니다. Scryer를 Docker에서 실행한다면 이 포트도 게시하세요.",
   "transcoding.link.portInUse":
@@ -16355,6 +16355,8 @@ const ko: LocaleDictionary = {
     "워커가 연결할 수 없습니다. SCRYER_TRANSCODE_LINK_BIND 또는 SCRYER_TRANSCODE_LINK_ADDRESS 설정이 올바르지 않습니다. 고친 뒤 Scryer를 다시 시작하세요.",
   "transcoding.link.failed":
     "워커가 연결할 수 없습니다. Scryer가 워커용 포트를 열지 못했습니다. 이유는 Scryer 로그에 있습니다.",
+  "transcoding.link.stopped":
+    "워커가 연결할 수 없습니다. Scryer가 워커 연결 수신 대기를 중단했습니다. 트랜스코딩이 켜져 있는 동안 Scryer가 스스로 수신 대기를 다시 시도합니다.",
   "transcoding.workers.disconnected": "연결 안 됨",
   "transcoding.workers.holdsJob": "작업을 보유 중",
   "transcoding.workers.tokenExpires": "토큰 만료: {{time}}",

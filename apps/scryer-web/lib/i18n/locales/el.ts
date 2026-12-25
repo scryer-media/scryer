@@ -17132,7 +17132,7 @@ const el: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Δώστε αυτή τη συμβολοσειρά εγγραφής στον εργάτη για να τον συνδέσετε. Περιέχει τη διεύθυνση σύνδεσης του Scryer, το αποτύπωμα του κλειδιού του και ένα διακριτικό. Εμφανίζεται μόνο τώρα, λειτουργεί μία φορά και λήγει αν δεν χρησιμοποιηθεί.",
   "transcoding.workers.linkNotListening":
-    "Το Scryer δεν έχει διεύθυνση να δώσει σε αυτόν τον εργάτη, οπότε εμφανίζεται μόνο το διακριτικό. Αν το Scryer βρίσκεται σε ακρόαση για εργάτες, ορίστε SCRYER_TRANSCODE_LINK_BIND και SCRYER_TRANSCODE_LINK_ADDRESS και επανεκκινήστε το Scryer για να εκδίδονται συμβολοσειρές εγγραφής.",
+    "Το Scryer δεν έχει διεύθυνση να δώσει σε αυτόν τον εργάτη, οπότε εμφανίζεται μόνο το διακριτικό. Αν το Scryer βρίσκεται σε ακρόαση για εργάτες, ορίστε SCRYER_TRANSCODE_LINK_ADDRESS και επανεκκινήστε το Scryer για να εκδίδονται συμβολοσειρές εγγραφής.",
   "transcoding.link.listening":
     "Οι εργάτες συνδέονται στο Scryer στη θύρα TCP {{port}}. Αν το Scryer εκτελείται στο Docker, δημοσιεύστε και αυτήν τη θύρα.",
   "transcoding.link.portInUse":
@@ -17141,6 +17141,8 @@ const el: LocaleDictionary = {
     "Οι εργάτες δεν μπορούν να συνδεθούν: το SCRYER_TRANSCODE_LINK_BIND ή το SCRYER_TRANSCODE_LINK_ADDRESS δεν έχει οριστεί σωστά. Διορθώστε το και επανεκκινήστε το Scryer.",
   "transcoding.link.failed":
     "Οι εργάτες δεν μπορούν να συνδεθούν: το Scryer δεν μπόρεσε να ανοίξει τη θύρα για αυτούς. Το αρχείο καταγραφής του Scryer αναφέρει τον λόγο.",
+  "transcoding.link.stopped":
+    "Οι εργάτες δεν μπορούν να συνδεθούν: το Scryer σταμάτησε να βρίσκεται σε ακρόαση για αυτούς. Όσο η διακωδικοποίηση είναι ενεργή, το Scryer προσπαθεί μόνο του να ξεκινήσει ξανά την ακρόαση.",
   "transcoding.workers.disconnected": "Μη συνδεδεμένος",
   "transcoding.workers.holdsJob": "Κρατά μια εργασία",
   "transcoding.workers.tokenExpires": "Το διακριτικό λήγει {{time}}",

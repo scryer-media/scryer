@@ -16768,7 +16768,7 @@ const sr: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Дајте овај низ за упис раднику да бисте га повезали. Садржи адресу Scryer-ове везе, отисак његовог кључа и токен. Приказује се само сада, ради једном и истиче ако се не искористи.",
   "transcoding.workers.linkNotListening":
-    "Scryer нема адресу коју би дао овом раднику, па се приказује само токен. Ако Scryer ослушкује раднике, подесите SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и поново покрените Scryer да бисте издавали низове за упис.",
+    "Scryer нема адресу коју би дао овом раднику, па се приказује само токен. Ако Scryer ослушкује раднике, подесите SCRYER_TRANSCODE_LINK_ADDRESS и поново покрените Scryer да бисте издавали низове за упис.",
   "transcoding.link.listening":
     "Радници се повезују са Scryer-ом преко TCP порта {{port}}. Ако Scryer ради у Docker-у, објавите и тај порт.",
   "transcoding.link.portInUse":
@@ -16777,6 +16777,8 @@ const sr: LocaleDictionary = {
     "Радници не могу да се повежу: SCRYER_TRANSCODE_LINK_BIND или SCRYER_TRANSCODE_LINK_ADDRESS није исправно подешена. Исправите је и поново покрените Scryer.",
   "transcoding.link.failed":
     "Радници не могу да се повежу: Scryer није могао да отвори порт за њих. Разлог је у Scryer дневнику.",
+  "transcoding.link.stopped":
+    "Радници не могу да се повежу: Scryer је престао да их ослушкује. Док је транскодирање укључено, Scryer сам покушава да поново почне да ослушкује.",
   "transcoding.workers.disconnected": "Није повезан",
   "transcoding.workers.holdsJob": "Држи посао",
   "transcoding.workers.tokenExpires": "Токен истиче {{time}}",

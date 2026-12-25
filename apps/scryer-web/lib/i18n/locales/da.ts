@@ -16741,7 +16741,7 @@ const da: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Giv denne tilmeldingsstreng til workeren for at tilslutte den. Den indeholder Scryers forbindelsesadresse, fingeraftrykket af dens nøgle og et token. Den vises kun nu, virker én gang og udløber, hvis den ikke bruges.",
   "transcoding.workers.linkNotListening":
-    "Scryer har ingen adresse at give denne worker, så kun tokenet vises. Hvis Scryer lytter efter workers, så angiv SCRYER_TRANSCODE_LINK_BIND og SCRYER_TRANSCODE_LINK_ADDRESS, og genstart Scryer for at udstede tilmeldingsstrenge.",
+    "Scryer har ingen adresse at give denne worker, så kun tokenet vises. Hvis Scryer lytter efter workers, så angiv SCRYER_TRANSCODE_LINK_ADDRESS, og genstart Scryer for at udstede tilmeldingsstrenge.",
   "transcoding.link.listening":
     "Workers opretter forbindelse til Scryer på TCP-port {{port}}. Hvis Scryer kører i Docker, skal den port også udgives.",
   "transcoding.link.portInUse":
@@ -16750,6 +16750,8 @@ const da: LocaleDictionary = {
     "Workers kan ikke oprette forbindelse: SCRYER_TRANSCODE_LINK_BIND eller SCRYER_TRANSCODE_LINK_ADDRESS er ikke angivet korrekt. Ret den, og genstart Scryer.",
   "transcoding.link.failed":
     "Workers kan ikke oprette forbindelse: Scryer kunne ikke åbne porten til dem. Årsagen står i Scryers log.",
+  "transcoding.link.stopped":
+    "Workers kan ikke oprette forbindelse: Scryer er holdt op med at lytte efter dem. Så længe transkodning er slået til, forsøger Scryer selv at lytte igen.",
   "transcoding.workers.disconnected": "Ikke tilsluttet",
   "transcoding.workers.holdsJob": "Holder et job",
   "transcoding.workers.tokenExpires": "Tokenet udløber {{time}}",

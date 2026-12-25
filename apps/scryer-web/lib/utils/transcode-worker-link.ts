@@ -18,7 +18,7 @@ const FAILURE_KEYS: Record<TranscodeWorkerLinkFailure, string> = {
   ADDRESS_UNAVAILABLE: FAILED_KEY,
   IDENTITY_UNAVAILABLE: FAILED_KEY,
   NOT_OPENED: FAILED_KEY,
-  STOPPED: FAILED_KEY,
+  STOPPED: "transcoding.link.stopped",
 };
 
 /** What to say about the listener workers connect to; null while it is off. */

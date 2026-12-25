@@ -16934,7 +16934,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Entregue esta string de registro ao worker para conectá-lo. Ela contém o endereço de link do Scryer, a impressão digital da sua chave e um token. Ela só é mostrada agora, funciona uma vez e expira se não for usada.",
   "transcoding.workers.linkNotListening":
-    "O Scryer não tem um endereço para dar a este worker, então só o token é mostrado. Se o Scryer está escutando workers, defina SCRYER_TRANSCODE_LINK_BIND e SCRYER_TRANSCODE_LINK_ADDRESS e reinicie o Scryer para emitir strings de registro.",
+    "O Scryer não tem um endereço para dar a este worker, então só o token é mostrado. Se o Scryer está escutando workers, defina SCRYER_TRANSCODE_LINK_ADDRESS e reinicie o Scryer para emitir strings de registro.",
   "transcoding.link.listening":
     "Os workers se conectam ao Scryer pela porta TCP {{port}}. Se o Scryer roda no Docker, publique essa porta também.",
   "transcoding.link.portInUse":
@@ -16943,6 +16943,8 @@ const pt_BR: LocaleDictionary = {
     "Os workers não conseguem se conectar: SCRYER_TRANSCODE_LINK_BIND ou SCRYER_TRANSCODE_LINK_ADDRESS não está definida corretamente. Corrija e reinicie o Scryer.",
   "transcoding.link.failed":
     "Os workers não conseguem se conectar: o Scryer não conseguiu abrir a porta para eles. O log do Scryer informa o motivo.",
+  "transcoding.link.stopped":
+    "Os workers não conseguem se conectar: o Scryer parou de escutá-los. Enquanto a transcodificação estiver ativada, o Scryer tenta voltar a escutar sozinho.",
   "transcoding.workers.disconnected": "Não conectado",
   "transcoding.workers.holdsJob": "Mantém um trabalho",
   "transcoding.workers.tokenExpires": "O token expira em {{time}}",

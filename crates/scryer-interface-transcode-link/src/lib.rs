@@ -74,13 +74,6 @@ use jobs::LinkJobs;
 use policy::{LinkPolicy, StartedPolicy};
 use registry::Registry;
 
-/// Where workers reach Scryer, known once the link listens.
-struct Endpoint {
-    address: LinkAddress,
-    port: u16,
-    fingerprint: String,
-}
-
 /// Why the link does not listen.
 #[derive(Debug)]
 pub enum LinkStartError {
@@ -93,7 +86,7 @@ pub enum LinkStartError {
     },
     /// The bound socket did not say where it listens.
     Listener(std::io::Error),
-    /// The link listens already, or did.
+    /// The link listens already.
     AlreadyStarted,
 }
 
@@ -142,7 +135,8 @@ pub struct TranscodeLink {
     registry: Arc<Registry>,
     logs: Arc<LogIntake>,
     jobs: Arc<LinkJobs>,
-    endpoint: OnceLock<Endpoint>,
+    /// What workers are told to dial, said by the start that listens.
+    address: watch::Sender<Option<LinkAddress>>,
     listener: watch::Sender<LinkListener>,
     serving: OnceLock<Serving>,
 }
@@ -160,7 +154,7 @@ impl TranscodeLink {
             jobs: Arc::new(LinkJobs::new(registry.clone(), None)),
             registry,
             logs: Arc::new(LogIntake::default()),
-            endpoint: OnceLock::new(),
+            address: watch::Sender::new(None),
             listener: watch::Sender::new(LinkListener::Off),
             serving: OnceLock::new(),
         }
@@ -175,8 +169,10 @@ impl TranscodeLink {
 
     /// Load or create Scryer's link identity, bind `config.bind` and serve
     /// until the listener fails. Returns once the link listens, with the
-    /// future that serves it; a bind or identity failure is returned, kept
-    /// for administrators to see, and the link may be started again.
+    /// future that serves it; a bind or identity failure is returned and kept
+    /// for administrators to see. After a failure, or once that future ended,
+    /// the link may be started again. Connected workers outlive the listener:
+    /// each connection has its own task.
     pub async fn start(
         self: &Arc<Self>,
         app: AppUseCase,
@@ -223,19 +219,20 @@ impl TranscodeLink {
         let (identity, handler) = self.prepare(app.clone(), limits).await?;
         let fingerprint = identity.fingerprint();
         let local = listener.local_addr().map_err(LinkStartError::Listener)?;
-        if self
-            .endpoint
-            .set(Endpoint {
-                address: address.into(),
-                port: local.port(),
-                fingerprint: fingerprint.clone(),
-            })
-            .is_err()
-        {
+        let address = address.into();
+        let started = self.listener.send_if_modified(|listener| {
+            if listener.is_listening() {
+                return false;
+            }
+            // Before the state is seen, so that no enrolment string is made
+            // of an earlier start's address.
+            self.address.send_replace(Some(address));
+            *listener = LinkListener::Listening { port: local.port() };
+            true
+        });
+        if !started {
             return Err(LinkStartError::AlreadyStarted);
         }
-        self.listener
-            .send_replace(LinkListener::Listening { port: local.port() });
         info!(
             listening = %local,
             fingerprint = %fingerprint,
@@ -290,16 +287,13 @@ impl TranscodeLink {
         Ok((serving.identity.clone(), serving.handler.clone()))
     }
 
-    /// Where workers reach Scryer, while the link listens.
-    fn endpoint(&self) -> Option<&Endpoint> {
-        let listening = self.listener.borrow().is_listening();
-        self.endpoint.get().filter(|_| listening)
-    }
-
     /// The fingerprint of Scryer's link key, while the link listens.
-    pub fn fingerprint(&self) -> Option<&str> {
-        self.endpoint()
-            .map(|endpoint| endpoint.fingerprint.as_str())
+    pub fn fingerprint(&self) -> Option<String> {
+        let listening = self.listener.borrow().is_listening();
+        self.serving
+            .get()
+            .filter(|_| listening)
+            .map(|serving| serving.identity.fingerprint())
     }
 }
 
@@ -318,16 +312,21 @@ impl TranscodeWorkerConnections for TranscodeLink {
     }
 
     fn link_address(&self, reached_by: Option<&LinkHost>) -> Option<String> {
-        let endpoint = self.endpoint()?;
-        endpoint.address.for_request(reached_by, endpoint.port)
+        let port = match *self.listener.borrow() {
+            LinkListener::Listening { port } => port,
+            LinkListener::Off | LinkListener::Failed { .. } => return None,
+        };
+        self.address
+            .borrow()
+            .as_ref()?
+            .for_request(reached_by, port)
     }
 
     fn enrolment_string(&self, token: &str, reached_by: Option<&LinkHost>) -> Option<String> {
-        let endpoint = self.endpoint()?;
         Some(
             Enrolment {
                 address: self.link_address(reached_by)?,
-                fingerprint: endpoint.fingerprint.clone(),
+                fingerprint: self.fingerprint()?,
                 token: token.to_string(),
             }
             .encode(),
@@ -335,7 +334,7 @@ impl TranscodeWorkerConnections for TranscodeLink {
     }
 
     fn enrolment_fingerprint(&self) -> Option<String> {
-        self.fingerprint().map(str::to_string)
+        self.fingerprint()
     }
 
     fn live(&self) -> std::collections::HashMap<String, LiveTranscodeWorker> {
