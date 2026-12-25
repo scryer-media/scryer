@@ -989,7 +989,7 @@ async fn smg_search_tvdb_rich_includes_year_hint() {
         .and(query_param("operationName", "SearchTitles"))
         .and(query_param(
             "variables",
-            r#"{"query":"Test Movie","kind":"movie","limit":25,"language":"eng","year":2024}"#,
+            r#"{"query":"Test Movie","kind":"movie","limit":25,"language":"eng","year":2024,"includeAdult":false}"#,
         ))
         .respond_with(ResponseTemplate::new(200).set_body_string(titles_fixture))
         .expect(1)
