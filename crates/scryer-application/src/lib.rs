@@ -806,6 +806,7 @@ pub use location::reasons::LocationReason;
 pub use media::analyzer::NativeMediaAnalyzer;
 pub use media::reasons::MediaReason;
 pub use notifications::dispatcher::start_notification_dispatcher;
+pub use notifications::reasons::NotificationReason;
 pub use null_repositories::NullIndexerErrorRepository;
 pub use null_repositories::{
     NullAcquisitionScopeStateRepository, NullAcquisitionStateRepository, NullBlocklistRepository,

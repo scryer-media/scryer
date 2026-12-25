@@ -7313,65 +7313,71 @@ pub mod import {
 
 pub mod notifications {
     /// Unknown notification event type.
-    pub const EVENT_TYPE_UNKNOWN: &str = "NOTIFICATION_EVENT_TYPE_UNKNOWN";
+    pub const EVENT_TYPE_UNKNOWN: &str = crate::NotificationReason::EventTypeUnknown.code();
     /// Notification event type is not subscribable.
-    pub const EVENT_TYPE_NOT_SUBSCRIBABLE: &str = "NOTIFICATION_EVENT_TYPE_NOT_SUBSCRIBABLE";
+    pub const EVENT_TYPE_NOT_SUBSCRIBABLE: &str =
+        crate::NotificationReason::EventTypeNotSubscribable.code();
     /// Channel name must not be empty.
-    pub const CHANNEL_NAME_REQUIRED: &str = "NOTIFICATION_CHANNEL_NAME_REQUIRED";
+    pub const CHANNEL_NAME_REQUIRED: &str = crate::NotificationReason::ChannelNameRequired.code();
     /// Invalid channel type.
-    pub const CHANNEL_TYPE_INVALID: &str = "NOTIFICATION_CHANNEL_TYPE_INVALID";
+    pub const CHANNEL_TYPE_INVALID: &str = crate::NotificationReason::ChannelTypeInvalid.code();
     /// Media server notification targets must be managed in Media Servers.
     pub const MEDIA_SERVER_NOTIFICATION_TARGETS_INVALID: &str =
-        "NOTIFICATION_MEDIA_SERVER_NOTIFICATION_TARGETS_INVALID";
+        crate::NotificationReason::MediaServerNotificationTargetsInvalid.code();
     /// Notification channels cannot reference media server connections.
     pub const CHANNELS_CANNOT_REFERENCE_MEDIA_SERVER_CONNECTIONS: &str =
-        "NOTIFICATION_CHANNELS_CANNOT_REFERENCE_MEDIA_SERVER_CONNECTIONS";
+        crate::NotificationReason::ChannelsCannotReferenceMediaServerConnections.code();
     /// Notification channel was not found.
-    pub const CHANNEL_NOT_FOUND: &str = "NOTIFICATION_CHANNEL_NOT_FOUND";
+    pub const CHANNEL_NOT_FOUND: &str = crate::NotificationReason::ChannelNotFound.code();
     /// This notification provider does not support test notifications.
     pub const PROVIDER_DOES_NOT_SUPPORT_TEST_NOTIFICATIONS: &str =
-        "NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_TEST_NOTIFICATIONS";
+        crate::NotificationReason::ProviderDoesNotSupportTestNotifications.code();
     /// No notification plugin for channel type was not found.
-    pub const PLUGIN_CHANNEL_TYPE_NOT_FOUND: &str = "NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND";
+    pub const PLUGIN_CHANNEL_TYPE_NOT_FOUND: &str =
+        crate::NotificationReason::PluginChannelTypeNotFound.code();
     /// Notification subscription was not found.
-    pub const SUBSCRIPTION_NOT_FOUND: &str = "NOTIFICATION_SUBSCRIPTION_NOT_FOUND";
+    pub const SUBSCRIPTION_NOT_FOUND: &str = crate::NotificationReason::SubscriptionNotFound.code();
     /// Notification channel is disabled.
-    pub const CHANNEL_DISABLED: &str = "NOTIFICATION_CHANNEL_DISABLED";
+    pub const CHANNEL_DISABLED: &str = crate::NotificationReason::ChannelDisabled.code();
     /// Media server notification providers must be targeted through media server connections.
     pub const MEDIA_SERVER_NOTIFICATION_PROVIDERS_INVALID: &str =
-        "NOTIFICATION_MEDIA_SERVER_NOTIFICATION_PROVIDERS_INVALID";
+        crate::NotificationReason::MediaServerNotificationProvidersInvalid.code();
     /// Media server connection was not found.
     pub const MEDIA_SERVER_CONNECTION_NOT_FOUND: &str =
-        "NOTIFICATION_MEDIA_SERVER_CONNECTION_NOT_FOUND";
+        crate::NotificationReason::MediaServerConnectionNotFound.code();
     /// Media server connection is disabled.
     pub const MEDIA_SERVER_CONNECTION_DISABLED: &str =
-        "NOTIFICATION_MEDIA_SERVER_CONNECTION_DISABLED";
+        crate::NotificationReason::MediaServerConnectionDisabled.code();
     /// This notification provider is not available.
-    pub const PROVIDER_UNAVAILABLE: &str = "NOTIFICATION_PROVIDER_UNAVAILABLE";
+    pub const PROVIDER_UNAVAILABLE: &str = crate::NotificationReason::ProviderUnavailable.code();
     /// This notification provider does not support one of the selected events.
     pub const PROVIDER_DOES_NOT_SUPPORT_EVENT: &str =
-        "NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_EVENT";
+        crate::NotificationReason::ProviderDoesNotSupportEvent.code();
     /// The media server provider is invalid.
-    pub const MEDIA_SERVER_PROVIDER_INVALID: &str = "NOTIFICATION_MEDIA_SERVER_PROVIDER_INVALID";
+    pub const MEDIA_SERVER_PROVIDER_INVALID: &str =
+        crate::NotificationReason::MediaServerProviderInvalid.code();
     /// Notification channel media server connection provider does not match channel type.
     pub const CHANNEL_MEDIA_SERVER_CONNECTION_PROVIDER_DOES_NOT_MATCH_CHANNEL_TYPE: &str =
-        "NOTIFICATION_CHANNEL_MEDIA_SERVER_CONNECTION_PROVIDER_DOES_NOT_MATCH_CHANNEL_TYPE";
+        crate::NotificationReason::ChannelMediaServerConnectionProviderDoesNotMatchChannelType
+            .code();
     /// The Plex media server base URL is invalid.
     pub const PLEX_MEDIA_SERVER_BASE_URL_INVALID: &str =
-        "NOTIFICATION_PLEX_MEDIA_SERVER_BASE_URL_INVALID";
+        crate::NotificationReason::PlexMediaServerBaseUrlInvalid.code();
     /// Notification configuration must be a JSON object.
-    pub const CONFIGURATION_INVALID: &str = "NOTIFICATION_CONFIGURATION_INVALID";
+    pub const CONFIGURATION_INVALID: &str = crate::NotificationReason::ConfigurationInvalid.code();
     /// This notification provider is missing a required setting.
-    pub const PROVIDER_REQUIRES: &str = "NOTIFICATION_PROVIDER_REQUIRES";
+    pub const PROVIDER_REQUIRES: &str = crate::NotificationReason::ProviderRequires.code();
     /// Invalid notification target kind.
-    pub const TARGET_KIND_INVALID: &str = "NOTIFICATION_TARGET_KIND_INVALID";
+    pub const TARGET_KIND_INVALID: &str = crate::NotificationReason::TargetKindInvalid.code();
     /// A notification target id is required for this target kind.
-    pub const TARGET_ID_REQUIRED_TARGET_KIND: &str = "NOTIFICATION_TARGET_ID_REQUIRED_TARGET_KIND";
+    pub const TARGET_ID_REQUIRED_TARGET_KIND: &str =
+        crate::NotificationReason::TargetIdRequiredTargetKind.code();
     /// Notification target kind is required when target id is provided.
     pub const TARGET_KIND_REQUIRED_WHEN_TARGET_ID_PROVIDED: &str =
-        "NOTIFICATION_TARGET_KIND_REQUIRED_WHEN_TARGET_ID_PROVIDED";
+        crate::NotificationReason::TargetKindRequiredWhenTargetIdProvided.code();
     /// Notification subscription target is required.
-    pub const SUBSCRIPTION_TARGET_REQUIRED: &str = "NOTIFICATION_SUBSCRIPTION_TARGET_REQUIRED";
+    pub const SUBSCRIPTION_TARGET_REQUIRED: &str =
+        crate::NotificationReason::SubscriptionTargetRequired.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         EVENT_TYPE_UNKNOWN,
