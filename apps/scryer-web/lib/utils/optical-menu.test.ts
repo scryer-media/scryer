@@ -8,24 +8,26 @@ import {
   type MenuResolvedTarget,
   choicePageOf,
   choicePages,
-  javaMenuItems,
-  javaMenuKey,
-  keySteps,
   menuButtonChoice,
   menuChoiceActive,
   menuChoiceActs,
-  menuDrawing,
   menuMayChange,
+  menuMissingKey,
   menuNavBack,
   menuNavOpen,
   menuNavReconcile,
   menuNavStart,
+  menuNothingKey,
   menuPageByNumber,
+  menuPageRatio,
   menuPicture,
   menuRectPercent,
+  menuRectRatio,
   menuWaitKey,
+  protectedMenuRead,
   titleButtons,
 } from "./optical-menu.ts";
+import { formatByteCount } from "./byte-size.ts";
 
 const RECT = { x: 100, y: 100, width: 200, height: 50 };
 
@@ -52,7 +54,7 @@ function button(
     number,
     autoAction,
     rect: RECT,
-    backgroundArea: null,
+    wordsArea: null,
     pictures: [
       { state: "NORMAL", rect: RECT, url: `/b${number}/normal` },
       { state: "SELECTED", rect: RECT, url: `/b${number}/selected` },
@@ -77,8 +79,8 @@ function page(
     passesOn,
     width: 1920,
     height: 1080,
-    hasBackground: true,
-    composites: [],
+    background: "INCLUDED",
+    still: null,
     buttons,
   };
 }
@@ -187,6 +189,45 @@ test("a button selects one title, is a play-all, opens a page, or selects nothin
   });
 });
 
+test("a page is shown in the shape the disc gives it, its areas with it", () => {
+  const dvd = { width: 720, height: 480 };
+  assert.equal(menuPageRatio({ ...dvd, aspect: "WIDE" }), 16 / 9);
+  assert.equal(menuPageRatio({ ...dvd, aspect: "STANDARD" }), 4 / 3);
+  assert.equal(menuPageRatio(dvd), 1.5);
+  assert.equal(menuPageRatio({ ...dvd, aspect: null }), 1.5);
+  const whole = { x: 0, y: 0, width: 720, height: 480 };
+  const half = { x: 0, y: 0, width: 360, height: 480 };
+  const wide = { ...dvd, aspect: "WIDE" as const };
+  assert.equal(menuRectRatio(whole, wide), 16 / 9);
+  assert.equal(menuRectRatio(half, wide), 8 / 9);
+  assert.equal(menuRectRatio(half, dvd), 0.75);
+  assert.equal(menuRectPercent(half, wide).width, 50);
+});
+
+test("a button that selects nothing says why where the disc's menu does", () => {
+  const nothing = "optical.menu.selectsNothing";
+  assert.equal(menuNothingKey({}), nothing);
+  assert.equal(menuNothingKey({ dependsOn: null }), nothing);
+  const reasons = [
+    "RESUME",
+    "BEFORE",
+    "RANDOM",
+    "TIMER",
+    "SELECTION",
+    "POSITION",
+    "UNREAD",
+    "NOWHERE",
+    "LIMIT",
+    "UNKNOWN",
+  ] as const;
+  const keys = reasons.map((dependsOn) => menuNothingKey({ dependsOn }));
+  assert.equal(new Set([...keys, nothing]).size, reasons.length + 1);
+  assert.equal(
+    menuNothingKey({ dependsOn: "A_LATER_REASON" as "UNKNOWN" }),
+    "optical.menu.dependsOn.unknown",
+  );
+});
+
 test("the same title named twice is one title, not a play-all", () => {
   const twice = button(0, [
     resolved("TITLES", { titleIds: ["00801"] }),
@@ -222,7 +263,7 @@ test("only title and page choices act, and a title's button is active while it i
 test("a button's picture is found by state", () => {
   const pictures = MENU.pages[1].buttons[1].pictures;
   assert.equal(menuPicture(pictures, "SELECTED")?.url, "/b1/selected");
-  assert.equal(menuPicture(pictures, "ACTIVATED"), null);
+  assert.equal(menuPicture([], "SELECTED"), null);
 });
 
 test("menu navigation moves between offered pages and back", () => {
@@ -282,7 +323,8 @@ test("each title is led to by the first button in menu order that selects it", (
 });
 
 test("a form without a menu says when it comes", () => {
-  assert.equal(menuWaitKey(null), "optical.menu.pending");
+  assert.equal(menuWaitKey(null), "label.loading");
+  assert.equal(menuWaitKey({}), "optical.menu.pending");
   assert.equal(
     menuWaitKey({ fetchingAhead: true, aheadFetch: "NO_REGISTRATION" }),
     "optical.menu.fetchingAhead",
@@ -296,12 +338,50 @@ test("a form without a menu says when it comes", () => {
     "optical.menu.aheadLibraryMissing",
   );
   assert.equal(
+    menuWaitKey({ aheadFetch: "NO_ROOM" }),
+    "optical.menu.aheadNoRoom",
+  );
+  assert.equal(
+    menuWaitKey({ aheadFetch: "SCRAMBLED" }),
+    "optical.menu.aheadCopyProtected",
+  );
+  assert.equal(
+    menuWaitKey({ aheadFetch: "STALLED" }),
+    "optical.menu.aheadStalled",
+  );
+  assert.equal(
+    menuWaitKey({ aheadFetch: "WORKER_FFMPEG_UNSUPPORTED" }),
+    "optical.refusal.workerFfmpegUnsupported",
+  );
+  assert.equal(
     menuWaitKey({ aheadFetch: "TIMED_OUT" }),
     "optical.menu.pending",
   );
 });
 
-test("a menu fetched ahead of the read is read again until the read draws it", () => {
+test("a form says how much of a protected menu was read while it is", () => {
+  const at = (readBytes: number | string, fetchingAhead = true) => ({
+    fetchingAhead,
+    aheadFetchProgress: {
+      phase: "READING_PROTECTED_MENU" as const,
+      readBytes,
+      totalBytes: "2097152",
+    },
+  });
+  assert.equal(menuWaitKey(at(1048576)), "optical.menu.fetchingProtected");
+  assert.deepEqual(protectedMenuRead(at("1048576")), {
+    read: formatByteCount(1048576),
+    total: formatByteCount(2097152),
+  });
+  // All of it is here: it is being drawn.
+  assert.equal(protectedMenuRead(at(2097152)), null);
+  assert.equal(menuWaitKey(at(2097152)), "optical.menu.fetchingAhead");
+  assert.equal(protectedMenuRead(at(0, false)), null);
+  assert.equal(protectedMenuRead({ fetchingAhead: true }), null);
+  assert.equal(protectedMenuRead(null), null);
+});
+
+test("a menu fetched ahead of the read is read again until the read brings it", () => {
   assert.equal(menuMayChange(null), true);
   assert.equal(menuMayChange({ status: "NOT_READY" }), true);
   assert.equal(
@@ -313,88 +393,42 @@ test("a menu fetched ahead of the read is read again until the read draws it", (
     false,
   );
   assert.equal(menuMayChange({ status: "JAVA", origin: null }), false);
-  // A Java menu is run after its files came.
+  // A worker is making it.
   assert.equal(
     menuMayChange({ status: "JAVA", origin: null, fetchingAhead: true }),
     true,
   );
 });
 
-test("a Java menu's items are found by the title they play", () => {
-  const item = (titleId: string | null) => ({
-    titleId,
-    keys: ["DOWN", "ENTER"] as const,
-    texts: [],
-    picture: null,
-  });
-  const first = item("4");
-  const items = javaMenuItems({
-    javaMenu: {
-      state: "COMPLETE",
-      failure: null,
-      items: [first, item(null), item("9")],
-    },
-  });
-  assert.deepEqual([...items.keys()], ["4", "9"]);
-  assert.equal(items.get("4"), first);
-  assert.equal(javaMenuItems(null).size, 0);
-  assert.equal(javaMenuItems({ javaMenu: null }).size, 0);
-});
-
-test("a run of one key is one step of a key path", () => {
-  assert.deepEqual(keySteps(["DOWN", "DOWN", "RIGHT", "DOWN", "ENTER"]), [
-    { key: "DOWN", times: 2 },
-    { key: "RIGHT", times: 1 },
-    { key: "DOWN", times: 1 },
-    { key: "ENTER", times: 1 },
-  ]);
-  assert.deepEqual(keySteps([]), []);
-});
-
-test("what is said of a Java menu follows its state", () => {
-  const items = [{ titleId: "4", keys: [], texts: [], picture: null }];
-  const found = (over: object) =>
-    javaMenuKey({
-      javaMenu: { state: "COMPLETE", failure: null, items, ...over },
-    });
-  assert.equal(
-    javaMenuKey({ fetchingAhead: true }),
-    "optical.menu.javaRunning",
-  );
-  assert.equal(
-    javaMenuKey({ aheadFetch: "JAVA_TOO_LARGE" }),
-    "optical.menu.javaTooLarge",
-  );
-  assert.equal(
-    javaMenuKey({ aheadFetch: "JAVA_UNREADABLE" }),
-    "optical.menu.javaUnreadable",
-  );
-  assert.equal(javaMenuKey({}), "optical.menu.java");
-  assert.equal(found({}), "optical.menu.javaFound");
-  assert.equal(found({ state: "PARTIAL" }), "optical.menu.javaPartial");
-  assert.equal(found({ items: [] }), "optical.menu.javaNothing");
-  for (const [failure, key] of [
-    ["FILE_MISSING", "optical.menu.javaDamaged"],
-    ["LIMIT_REACHED", "optical.menu.javaLimit"],
-    ["CODE_UNSUPPORTED", "optical.menu.javaFailed"],
-    ["A_LATER_REASON", "optical.menu.javaFailed"],
-  ]) {
-    assert.equal(found({ state: "FAILED", failure, items: [] }), key);
+test("what is said of a menu without pages follows how its making went", () => {
+  assert.equal(menuMissingKey({ status: "NONE" }), "optical.menu.none");
+  assert.equal(menuMissingKey({ status: "AVAILABLE" }), "optical.menu.nothing");
+  for (const [status, unknown] of [
+    ["JAVA", "optical.menu.java"],
+    ["UNREADABLE", "optical.menu.unreadable"],
+  ] as const) {
+    const found = (over: object) =>
+      menuMissingKey({
+        status,
+        pagesOutcome: { state: "COMPLETE", failure: null, ...over },
+      });
+    assert.equal(menuMissingKey({ status }), unknown);
+    assert.equal(found({}), "optical.menu.nothing");
+    // Cut short before a page was made: not that there is none.
+    assert.equal(found({ state: "PARTIAL" }), "optical.menu.cutShort");
+    assert.equal(found({ state: "UNKNOWN" }), unknown);
+    assert.equal(found({ state: "A_LATER_STATE" }), unknown);
+    for (const [failure, key] of [
+      ["NO_MENU", "optical.menu.none"],
+      ["FILE_MISSING", "optical.menu.damaged"],
+      ["MENU_MALFORMED", "optical.menu.damaged"],
+      ["SCRAMBLED", "optical.menu.scrambled"],
+      ["LIMIT_REACHED", "optical.menu.limit"],
+      ["CODE_UNSUPPORTED", "optical.menu.unreadable"],
+      ["NO_PAGE", "optical.menu.nothing"],
+      ["A_LATER_REASON", "optical.menu.unreadable"],
+    ]) {
+      assert.equal(found({ state: "FAILED", failure }), key);
+    }
   }
-});
-
-test("one drawing of a menu is told from another by its pictures", () => {
-  const drawn = (url: string): DiscMenu => ({
-    status: "AVAILABLE",
-    pages: [
-      { ...page(0, []), composites: [] },
-      {
-        ...page(1, []),
-        composites: [{ state: "NORMAL", rect: RECT, url }],
-      },
-    ],
-  });
-  assert.equal(menuDrawing(null), null);
-  assert.equal(menuDrawing({ status: "NOT_READY", pages: [] }), null);
-  assert.notEqual(menuDrawing(drawn("/a?v=1")), menuDrawing(drawn("/a?v=2")));
 });

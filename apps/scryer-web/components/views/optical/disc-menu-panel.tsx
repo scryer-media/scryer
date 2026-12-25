@@ -1,29 +1,26 @@
 import {
-  ArrowDown,
   ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  CornerDownLeft,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Disc3,
-  type LucideIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Translate } from "@/components/root/types";
+import { OpticalReadCauseLine } from "@/components/views/optical/optical-read-failure";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useOpticalFileUrl } from "@/lib/hooks/use-optical-file-url";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { formatLanguage } from "@/lib/utils/media-info-format";
 import { discTitleName, parseDiscTitleId } from "@/lib/utils/optical-pieces";
-import { opticalFileGone } from "@/lib/utils/optical-previews";
 import {
   type DiscMenu,
   type DiscMenuStop,
-  type JavaMenuItem,
-  MENU_TIMED_OUT,
   type MenuButton,
   type MenuButtonChoice,
   type MenuButtonPlace,
@@ -31,21 +28,22 @@ import {
   type MenuPage,
   type MenuRect,
   type MenuRectPercent,
-  type RemoteKey,
   choicePages,
-  javaMenuItems,
-  javaMenuKey,
-  keySteps,
   menuButtonChoice,
   menuChoiceActive,
+  menuMissingKey,
   menuNavBack,
   menuNavOpen,
   menuNavReconcile,
   menuNavStart,
+  menuNothingKey,
   menuPageByNumber,
+  menuPageRatio,
   menuPicture,
   menuRectPercent,
+  menuRectRatio,
   menuWaitKey,
+  protectedMenuRead,
 } from "@/lib/utils/optical-menu";
 
 /** A disc title the form offers, as the panel names it to the operator. */
@@ -71,8 +69,9 @@ function effectiveChoice(
   return choice;
 }
 
-/** What a button would select, in words, for its tooltip and label. */
+/** What `button` would select, in words, for its tooltip and label. */
 function describeChoice(
+  button: MenuButton,
   choice: MenuButtonChoice | { kind: "NOT_OFFERED" },
   labels: ReadonlyMap<string, string>,
   pages: readonly Pick<MenuPage, "number">[],
@@ -108,59 +107,28 @@ function describeChoice(
     case "NOT_OFFERED":
       return t("optical.menu.titleNotOffered");
     case "NONE":
-      return t("optical.menu.selectsNothing");
+      return t(menuNothingKey(button));
   }
-}
-
-/** The picture of a state: the button's own, or its place in the page's composite. */
-type ButtonPicture = { path: string; crop: MenuRectPercent | null };
-
-function buttonPicture(
-  button: MenuButton,
-  page: MenuPage,
-  state: "NORMAL" | "SELECTED",
-  place: MenuRectPercent,
-): ButtonPicture | null {
-  const own = menuPicture(button.pictures, state);
-  if (own) return { path: own.url, crop: null };
-  const composite = menuPicture(page.composites, state);
-  if (composite && place.width > 0 && place.height > 0) {
-    return { path: composite.url, crop: place };
-  }
-  return null;
 }
 
 function MenuImage({
   path,
   crop,
   className,
-  onGone,
-  onUndrawable,
 }: {
   path: string;
   crop: MenuRectPercent | null;
   className?: string;
-  /** The route says the file is no longer kept. */
-  onGone?: () => void;
-  /** The file came, but the browser cannot draw it. */
-  onUndrawable?: () => void;
 }) {
   const file = useOpticalFileUrl(path);
   const [undrawable, setUndrawable] = useState<string | null>(null);
-  const gone = file.state === "failed" && opticalFileGone(file.reason);
-  useEffect(() => {
-    if (gone) onGone?.();
-  }, [gone, onGone]);
   if (file.state !== "ready" || file.url === undrawable) return null;
   return (
     <img
       src={file.url}
       alt=""
       draggable={false}
-      onError={() => {
-        setUndrawable(file.url);
-        onUndrawable?.();
-      }}
+      onError={() => setUndrawable(file.url)}
       className={cn(
         "pointer-events-none absolute object-fill",
         !crop && "inset-0 h-full w-full",
@@ -182,56 +150,44 @@ function MenuImage({
 }
 
 /**
- * What shows a button beside its title: its own picture, or, when that has no
- * words on it, the part of the page's background they were painted into; null
- * while there is neither.
+ * What shows a button beside its title: its own picture, or, when its words
+ * stand beside it or it has no picture, that part of the page's still; null
+ * where there is neither.
  */
-function thumbnailPicture(
-  { page, button }: MenuButtonPlace,
-  backgroundPath: (page: MenuPage) => string | null,
-): (ButtonPicture & { rect: MenuRect }) | null {
-  const rect = button.backgroundArea ?? button.rect;
+function thumbnailPicture({ page, button }: MenuButtonPlace): {
+  path: string;
+  crop: MenuRectPercent | null;
+  rect: MenuRect;
+} | null {
+  const rect = button.wordsArea ?? button.rect;
   if (rect.width <= 0 || rect.height <= 0) return null;
-  const place = menuRectPercent(rect, page);
-  if (button.backgroundArea) {
-    const path = backgroundPath(page);
-    return path ? { path, crop: place, rect } : null;
-  }
-  const picture = buttonPicture(button, page, "NORMAL", place);
-  return picture ? { ...picture, rect } : null;
+  const own = button.wordsArea ? null : menuPicture(button.pictures, "NORMAL");
+  if (own) return { path: own.url, crop: null, rect };
+  const crop = menuRectPercent(rect, page);
+  return page.still && crop.width > 0 && crop.height > 0
+    ? { path: page.still.url, crop, rect }
+    : null;
 }
 
 /** Whether there is a picture of a button to show beside its title. */
-export function hasMenuButtonThumbnail(
-  place: MenuButtonPlace,
-  backgroundPath: (page: MenuPage) => string | null,
-) {
-  return thumbnailPicture(place, backgroundPath) !== null;
+export function hasMenuButtonThumbnail(place: MenuButtonPlace) {
+  return thumbnailPicture(place) !== null;
 }
 
-/**
- * The picture of the menu button that leads to a title, as small as a table
- * row; nothing while the page's background it is a part of is not made yet.
- */
+/** The picture of the menu button that leads to a title, as small as a table row. */
 export function MenuButtonThumbnail({
   id,
   place,
   label,
-  backgroundPath,
-  onBackgroundGone,
 }: {
   id: string;
   place: MenuButtonPlace;
   /** What the picture shows, for assistive technology. */
   label: string;
-  /** A page's background still, once its preview is ready. */
-  backgroundPath: (page: MenuPage) => string | null;
-  /** The background still is no longer kept. */
-  onBackgroundGone?: (page: MenuPage) => void;
 }) {
-  const picture = thumbnailPicture(place, backgroundPath);
+  const picture = thumbnailPicture(place);
   if (!picture) return null;
-  const { rect } = picture;
+  const ratio = menuRectRatio(picture.rect, place.page);
   return (
     <div
       id={id}
@@ -239,116 +195,73 @@ export function MenuButtonThumbnail({
       aria-label={label}
       className="relative max-w-full overflow-hidden rounded-[2px] bg-black/80"
       style={{
-        aspectRatio: `${rect.width} / ${rect.height}`,
-        width: `${(2 * rect.width) / rect.height}rem`,
+        aspectRatio: ratio,
+        width: `${2 * ratio}rem`,
       }}
     >
-      <MenuImage
-        path={picture.path}
-        crop={picture.crop}
-        onGone={
-          place.button.backgroundArea && onBackgroundGone
-            ? () => onBackgroundGone(place.page)
-            : undefined
-        }
-      />
+      <MenuImage path={picture.path} crop={picture.crop} />
     </div>
   );
 }
 
-/** Each key's name, and the sign that stands for it where it has one. */
-const REMOTE_KEYS: Record<
-  RemoteKey,
-  { name: string; sign: LucideIcon | null }
-> = {
-  UP: { name: "optical.menu.key.up", sign: ArrowUp },
-  DOWN: { name: "optical.menu.key.down", sign: ArrowDown },
-  LEFT: { name: "optical.menu.key.left", sign: ArrowLeft },
-  RIGHT: { name: "optical.menu.key.right", sign: ArrowRight },
-  ENTER: { name: "optical.menu.key.enter", sign: CornerDownLeft },
-  POPUP: { name: "optical.menu.key.popup", sign: null },
-  TOP_MENU: { name: "optical.menu.key.topMenu", sign: null },
-};
+const EDGE_ICONS = {
+  LEFT: ChevronLeft,
+  RIGHT: ChevronRight,
+  TOP: ChevronUp,
+  BOTTOM: ChevronDown,
+} as const;
 
 /**
- * The item of a disc's Java menu that plays a title: its picture as the menu
- * highlights it, or its text where it has none, and the keys that reach it.
+ * What a button without a picture of its own shows: the words a Java menu's
+ * program wrote on it, or the way over the page's edge it stands for. The
+ * button's label says both.
  */
-export function JavaMenuItemAid({
+function MenuButtonFace({
   id,
-  item,
-  label,
+  button,
+  page,
 }: {
   id: string;
-  item: JavaMenuItem;
-  /** What the picture shows, for assistive technology. */
-  label: string;
+  button: MenuButton;
+  page: MenuPage;
 }) {
-  const t = useTranslate();
-  const steps = keySteps(item.keys);
-  const names = steps
-    .map(({ key, times }) => {
-      const name = t(REMOTE_KEYS[key].name);
-      return times > 1 ? `${name} ×${times}` : name;
-    })
-    .join(", ");
-  const picture = item.picture;
+  const className =
+    "pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden bg-black/60 text-white [container-type:size]";
+  if (button.edge) {
+    const Icon = EDGE_ICONS[button.edge];
+    return (
+      <span id={id} aria-hidden="true" className={className}>
+        <Icon className="h-full max-h-6 w-full max-w-6" />
+      </span>
+    );
+  }
+  if (!button.written) return null;
+  // As large as the button's height and width leave room for.
+  const width = Math.max(1, [...button.written].length) * 0.62;
   return (
-    <span
-      id={id}
-      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
-    >
-      {picture ? (
-        <span
-          id={selectorId(id, "picture")}
-          role="img"
-          aria-label={label}
-          className="relative block max-w-full overflow-hidden rounded-[2px] bg-black/80"
-          style={{
-            aspectRatio: `${picture.rect.width} / ${picture.rect.height}`,
-            width: `${(2 * picture.rect.width) / picture.rect.height}rem`,
-          }}
-        >
-          <MenuImage path={picture.url} crop={null} />
-        </span>
-      ) : item.texts.length > 0 ? (
-        <span className="min-w-0 truncate text-sm">{item.texts.join(" ")}</span>
-      ) : null}
-      {steps.length > 0 ? (
-        <span
-          id={selectorId(id, "keys")}
-          role="img"
-          aria-label={t("optical.menu.keyPath", { keys: names })}
-          title={t("optical.menu.keyPath", { keys: names })}
-          className="flex flex-wrap items-center gap-1"
-        >
-          {steps.map(({ key, times }, index) => {
-            const { name, sign: Sign } = REMOTE_KEYS[key];
-            return (
-              <Badge key={index} className="px-1.5 tabular-nums">
-                {Sign ? <Sign aria-hidden="true" /> : t(name)}
-                {times > 1 ? `×${times}` : null}
-              </Badge>
-            );
-          })}
-        </span>
-      ) : null}
+    <span id={id} aria-hidden="true" className={className}>
+      <span
+        className="max-w-full truncate leading-none"
+        style={{
+          fontSize: `clamp(6px, min(70cqh, 96cqw / ${width.toFixed(2)}), ${page.height}px)`,
+        }}
+      >
+        {button.written}
+      </span>
     </span>
   );
 }
 
 /**
- * One menu page at any width: the frame it is drawn over, when there is
- * one, with its buttons over it. A button shows its selected look on hover
- * and focus, and while what it selects is selected in the form; its hot zone
- * is outlined on hover, because the disc may draw a button's text into the
- * video and leave its own picture empty. A button that selects nothing is
- * drawn but inert, with a tooltip that says so.
+ * One menu page at any width, in the shape the disc shows it in: its still, over the panel's own ground where
+ * the page has no video frame, with a button's selected look laid over it on
+ * hover and focus, and while what it selects is selected in the form. Its hot
+ * zone is outlined on hover, because a menu may set a chosen button apart
+ * only faintly. A button that selects nothing is drawn but inert, with a
+ * tooltip that says so.
  */
 export function DiscMenuPageView({
   page,
-  backgroundPath: backgroundFile,
-  onBackgroundGone,
   idPrefix,
   choices,
   describe,
@@ -358,10 +271,6 @@ export function DiscMenuPageView({
   onChoose,
 }: {
   page: MenuPage;
-  /** The page's background still, once its preview is ready. */
-  backgroundPath: string | null;
-  /** The background still is no longer kept. */
-  onBackgroundGone?: () => void;
   idPrefix: string;
   choices: ReadonlyMap<number, MenuButtonChoice | { kind: "NOT_OFFERED" }>;
   describe: (button: MenuButton) => string;
@@ -373,28 +282,13 @@ export function DiscMenuPageView({
   onChoose: (button: MenuButton) => void;
 }) {
   const t = useTranslate();
-  // A background the browser cannot draw is none: the page is shown from its
-  // buttons' pictures, as before the background came.
-  const [undrawable, setUndrawable] = useState<string | null>(null);
-  const backgroundPath = backgroundFile === undrawable ? null : backgroundFile;
-  const normalComposite = menuPicture(page.composites, "NORMAL");
   return (
     <div
       id={idPrefix}
       className="relative w-full overflow-hidden rounded-[12px] border border-[var(--scry-border2)] bg-black"
-      style={{ aspectRatio: `${page.width} / ${page.height}` }}
+      style={{ aspectRatio: menuPageRatio(page) }}
     >
-      {backgroundPath ? (
-        <MenuImage
-          path={backgroundPath}
-          crop={null}
-          onGone={onBackgroundGone}
-          onUndrawable={() => setUndrawable(backgroundPath)}
-        />
-      ) : null}
-      {!backgroundPath && normalComposite ? (
-        <MenuImage path={normalComposite.url} crop={null} />
-      ) : null}
+      {page.still ? <MenuImage path={page.still.url} crop={null} /> : null}
       {page.buttons.map((button, index) => {
         const place = menuRectPercent(button.rect, page);
         const choice = choices.get(button.number) ?? { kind: "NONE" };
@@ -403,12 +297,13 @@ export function DiscMenuPageView({
           choice.kind === "PAGE" ||
           (playAllActs && choice.kind === "PLAY_ALL");
         const isActive = active(button);
-        const label = describe(button);
-        const normal = buttonPicture(button, page, "NORMAL", place);
-        const selected = buttonPicture(button, page, "SELECTED", place);
-        // Without a background the composite is all that shows the page, so
-        // the normal pictures are drawn from it as a whole below.
-        const drawNormal = normal && !(normal.crop && !backgroundPath);
+        const action = describe(button);
+        const label = button.written ? `${button.written} · ${action}` : action;
+        // The still shows every button as it is while it is not chosen.
+        const normal = page.still
+          ? null
+          : menuPicture(button.pictures, "NORMAL");
+        const selected = menuPicture(button.pictures, "SELECTED");
         return (
           <button
             key={button.number}
@@ -440,10 +335,10 @@ export function DiscMenuPageView({
               height: `${place.height}%`,
             }}
           >
-            {drawNormal ? (
+            {normal ? (
               <MenuImage
-                path={normal.path}
-                crop={normal.crop}
+                path={normal.url}
+                crop={null}
                 className={cn(
                   selected &&
                     acts &&
@@ -454,14 +349,19 @@ export function DiscMenuPageView({
             ) : null}
             {selected && acts ? (
               <MenuImage
-                path={selected.path}
-                crop={selected.crop}
+                path={selected.url}
+                crop={null}
                 className={cn(
                   "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
                   isActive && "opacity-100",
                 )}
               />
             ) : null}
+            <MenuButtonFace
+              id={selectorId(idPrefix, "face", index)}
+              button={button}
+              page={page}
+            />
             <MenuButtonTag
               id={selectorId(idPrefix, "badge", index)}
               tags={badge?.(button) ?? []}
@@ -516,20 +416,24 @@ function MenuButtonTag({
 /** What the panel says when there is no menu page to show. */
 export function DiscMenuNotice({
   menu,
-  drawing = false,
   stopped = null,
+  idPrefix,
 }: {
+  idPrefix: string;
   menu: Pick<
     DiscMenu,
-    "status" | "fetchingAhead" | "aheadFetch" | "javaMenu"
+    | "status"
+    | "fetchingAhead"
+    | "aheadFetchProgress"
+    | "aheadFetch"
+    | "aheadFetchCause"
+    | "pagesOutcome"
   > | null;
-  /** The menu is being drawn: the wait is not a failure. */
-  drawing?: boolean;
   /** The menu's last read was refused. */
   stopped?: DiscMenuStop | null;
 }) {
   const t = useTranslate();
-  if (stopped && !drawing && (menu === null || menu.status === "NOT_READY")) {
+  if (stopped && (menu === null || menu.status === "NOT_READY")) {
     return (
       <div
         role="status"
@@ -540,43 +444,34 @@ export function DiscMenuNotice({
       </div>
     );
   }
-  if (drawing) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <LoadingMark className="h-4 w-4" />
-        {t("optical.menu.drawing")}
-      </div>
-    );
-  }
-  if (menu === null || menu.status === "NOT_READY") {
-    return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <LoadingMark className="h-4 w-4" />
-        {t(menuWaitKey(menu))}
-      </div>
-    );
-  }
-  if (menu.status === "JAVA" && menu.fetchingAhead && !menu.javaMenu) {
+  if (menu === null || menu.status === "NOT_READY" || menu.fetchingAhead) {
+    const cause = menu?.fetchingAhead
+      ? null
+      : (menu?.aheadFetchCause ?? menu?.pagesOutcome?.cause ?? null);
     return (
       <div
         role="status"
         className="flex items-center gap-2 text-sm text-muted-foreground"
       >
-        <LoadingMark className="h-4 w-4" />
-        {t(javaMenuKey(menu))}
+        <LoadingMark className="h-4 w-4 shrink-0" />
+        <div className="min-w-0 space-y-1">
+          <p>{t(menuWaitKey(menu), protectedMenuRead(menu) ?? undefined)}</p>
+          <OpticalReadCauseLine id={`${idPrefix}-fetch-cause`} cause={cause} />
+        </div>
       </div>
     );
   }
-  const key =
-    menu.status === "JAVA"
-      ? javaMenuKey(menu)
-      : menu.status === "UNREADABLE"
-        ? "optical.menu.unreadable"
-        : "optical.menu.none";
   return (
     <div className="flex items-start gap-2 text-sm text-muted-foreground">
       <Disc3 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <p>{t(key)}</p>
+      <div className="min-w-0 space-y-1">
+        <p>{t(menuMissingKey(menu))}</p>
+        <OpticalReadCauseLine
+          id={`${idPrefix}-pages-cause`}
+          cause={menu.pagesOutcome?.cause ?? null}
+          factsOnly
+        />
+      </div>
     </div>
   );
 }
@@ -590,22 +485,15 @@ export type MenuButtonBadge = { text: string; suggested: boolean };
  * title the form offers reports it, so the form can select or highlight it;
  * a button that opens another page moves the panel there, with Back to
  * return. `selected` names the titles the form has selected or highlighted,
- * whose buttons are drawn in their selected look. A Java menu has no pages:
- * where the form has no rows to show its items beside, `listsJavaItems` has
- * the panel list those that play a title the form offers.
+ * whose buttons are drawn in their selected look.
  */
 export function DiscMenuPanel({
   menu,
-  drawing = false,
   stopped = null,
   titles,
   selected,
-  backgroundPath,
   idPrefix = "optical-disc-menu",
   reachesUnlisted = false,
-  listsJavaItems = false,
-  onPageShown,
-  onBackgroundGone,
   tags,
   suggestedTags,
   hint,
@@ -615,28 +503,16 @@ export function DiscMenuPanel({
 }: {
   /** Null while it is first read. */
   menu: DiscMenu | null;
-  /** The server is drawing the menu, and answers once it is drawn. */
-  drawing?: boolean;
-  /**
-   * The menu's last read was refused; a menu shown before stays, with a
-   * line saying why its pages may be incomplete.
-   */
+  /** The menu's last read was refused; a menu shown before stays. */
   stopped?: DiscMenuStop | null;
   titles: readonly DiscMenuTitle[];
   selected: ReadonlySet<string>;
-  /** The background still of a page, once its preview is ready. */
-  backgroundPath: (page: MenuPage) => string | null;
   idPrefix?: string;
-  listsJavaItems?: boolean;
   /**
    * A button that selects a title not in `titles` still chooses it: the
    * form lists it once chosen.
    */
   reachesUnlisted?: boolean;
-  /** A page is shown: its background can be asked for. */
-  onPageShown?: (page: MenuPage) => void;
-  /** A shown page's background is no longer kept. */
-  onBackgroundGone?: (page: MenuPage) => void;
   /**
    * What the form has put on each title, by title id: shown on the buttons
    * leading to it and read out with their labels.
@@ -682,10 +558,6 @@ export function DiscMenuPanel({
   const offered = useMemo(() => new Set(labels.keys()), [labels]);
   const page = available ? menuPageByNumber(available, nav.page) : null;
 
-  useEffect(() => {
-    if (page) onPageShown?.(page);
-  }, [page, onPageShown]);
-
   const choices = useMemo(() => {
     const map = new Map<number, MenuButtonChoice | { kind: "NOT_OFFERED" }>();
     if (!page || !available) return map;
@@ -703,50 +575,18 @@ export function DiscMenuPanel({
   }, [page, available, offered, reachesUnlisted]);
 
   if (!available || !page || pages.length === 0) {
-    const items =
-      listsJavaItems && menu?.status === "JAVA"
-        ? [...javaMenuItems(menu)].filter(([titleId]) => offered.has(titleId))
-        : [];
     return (
-      <div id={idPrefix} className="space-y-2">
+      <div id={idPrefix}>
         <DiscMenuNotice
-          menu={available ? { status: "NONE" } : menu}
-          drawing={drawing && !available}
+          idPrefix={idPrefix}
+          menu={available ? { status: "AVAILABLE" } : menu}
           stopped={available ? null : stopped}
         />
-        {items.map(([titleId, item]) => {
-          const title = labels.get(titleId) ?? discTitleName(titleId, t);
-          return (
-            <Button
-              key={titleId}
-              id={selectorId(idPrefix, "item", titleId)}
-              type="button"
-              variant="outline"
-              aria-pressed={selected.has(titleId)}
-              onClick={() => onChooseTitle(titleId, null)}
-              className={cn(
-                "h-auto w-full flex-wrap justify-start gap-x-3 gap-y-1 py-2 text-left whitespace-normal",
-                selected.has(titleId) &&
-                  "ring-2 ring-[var(--scry-accent-ring)]",
-              )}
-            >
-              <span>{title}</span>
-              <JavaMenuItemAid
-                id={selectorId(idPrefix, "item", titleId, "aid")}
-                item={item}
-                label={t("optical.mapping.menuButton", { title })}
-              />
-            </Button>
-          );
-        })}
       </div>
     );
   }
 
   const pageIndex = pages.indexOf(page);
-  const backgroundGoneHere = onBackgroundGone
-    ? () => onBackgroundGone(page)
-    : undefined;
   const choiceOf = (button: MenuButton) =>
     choices.get(button.number) ?? { kind: "NONE" as const };
 
@@ -818,12 +658,16 @@ export function DiscMenuPanel({
       </div>
       <DiscMenuPageView
         page={page}
-        backgroundPath={backgroundPath(page)}
-        onBackgroundGone={backgroundGoneHere}
         idPrefix={selectorId(idPrefix, "page")}
         choices={choices}
         describe={(button) => {
-          const action = describeChoice(choiceOf(button), labels, pages, t);
+          const action = describeChoice(
+            button,
+            choiceOf(button),
+            labels,
+            pages,
+            t,
+          );
           const held = tagsOf(button);
           const described =
             held && held.length > 0
@@ -853,6 +697,15 @@ export function DiscMenuPanel({
       <p className="text-xs text-muted-foreground">
         {hint ?? t("optical.menu.hint")}
       </p>
+      {available.pagesOutcome?.state === "PARTIAL" ||
+      available.pagesOutcome?.state === "UNKNOWN" ? (
+        <p
+          id={selectorId(idPrefix, "partial")}
+          className="text-xs text-muted-foreground"
+        >
+          {t("optical.menu.partial")}
+        </p>
+      ) : null}
       {status}
       {stopped ? (
         <p
@@ -860,9 +713,7 @@ export function DiscMenuPanel({
           role="status"
           className="text-xs text-[var(--scry-warning-text)]"
         >
-          {stopped.reason === MENU_TIMED_OUT
-            ? t("optical.menu.restNotDrawn")
-            : stopped.message}
+          {stopped.message}
         </p>
       ) : null}
     </div>

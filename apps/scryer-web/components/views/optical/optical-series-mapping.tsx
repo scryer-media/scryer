@@ -31,7 +31,6 @@ import {
   DiscMenuPanel,
   type DiscMenuTitle,
   hasMenuButtonThumbnail,
-  JavaMenuItemAid,
   MenuButtonThumbnail,
 } from "@/components/views/optical/disc-menu-panel";
 import {
@@ -49,11 +48,9 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import {
   type DiscMenu,
   type DiscMenuStop,
-  type JavaMenuItem,
   type MenuButtonChoice,
   type MenuButtonPlace,
   choicePages,
-  javaMenuItems,
   titleButtons,
 } from "@/lib/utils/optical-menu";
 import {
@@ -75,7 +72,8 @@ import {
   type SuggestionOrigin,
   applySuggestions,
   openSuggestions,
-  suggestedBy,
+  suggestedByDiscDb,
+  suggestedByMenu,
   undoSuggestions,
 } from "@/lib/utils/optical-episode-suggestions";
 import type { OpticalPreviewAvailability } from "@/lib/graphql/optical";
@@ -150,6 +148,7 @@ export type OpticalSuggestionsView = {
 const ORIGIN_KEYS: Record<SuggestionOrigin, string> = {
   THE_DISC_DB: "optical.suggestions.sourceTheDiscDb",
   MENU_TEXT: "optical.suggestions.sourceMenuText",
+  MENU_PAGE_LINK: "optical.suggestions.sourceMenuPageLink",
   BOTH: "optical.suggestions.sourceBoth",
 };
 
@@ -174,7 +173,6 @@ export function OpticalMappingTable({
   previewsUnavailable,
   previewAvailability = null,
   buttons = null,
-  javaItems = null,
   locked = false,
   refusal = null,
   suggested = null,
@@ -202,8 +200,6 @@ export function OpticalMappingTable({
   previewAvailability?: ReadonlyMap<string, OpticalPreviewAvailability> | null;
   /** The menu button that leads to each title, when the menu is read. */
   buttons?: ReadonlyMap<string, MenuButtonPlace> | null;
-  /** The item of a Java menu that plays each title, when it was run. */
-  javaItems?: ReadonlyMap<string, JavaMenuItem> | null;
   /**
    * A confirmed mapping is shown, not edited, and offers no previews: they
    * help to choose.
@@ -233,15 +229,6 @@ export function OpticalMappingTable({
   useEffect(() => {
     if (locked) setPlaying(null);
   }, [locked]);
-  // Buttons whose words the disc painted into their page are shown by its
-  // background.
-  const { requestBackground } = previews;
-  useEffect(() => {
-    if (locked || !buttons) return;
-    for (const { page, button } of buttons.values()) {
-      if (button.backgroundArea) requestBackground(page);
-    }
-  }, [locked, buttons, requestBackground]);
   const columns = locked ? 3 : 4;
   // The title whose chapters are open.
   const [splitOpen, setSplitOpen] = useState<string | null>(null);
@@ -354,10 +341,7 @@ export function OpticalMappingTable({
           );
           const button = buttons?.get(title.id);
           const thumbnail =
-            button && hasMenuButtonThumbnail(button, previews.backgroundPath)
-              ? button
-              : undefined;
-          const javaItem = javaItems?.get(title.id);
+            button && hasMenuButtonThumbnail(button) ? button : undefined;
           const open = locked ? undefined : suggested?.get(title.id);
           const suggestion =
             open ?? (locked ? undefined : followed?.get(title.id));
@@ -384,7 +368,7 @@ export function OpticalMappingTable({
                 className={cn(
                   SECTION_TABLE_ROW_CLASS,
                   "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-start max-sm:gap-2 max-sm:p-3",
-                  (thumbnail || javaItem) && "border-b-0",
+                  thumbnail && "border-b-0",
                   highlighted.has(title.id) &&
                     "bg-[rgba(var(--scry-accent-rgb),0.1)]",
                 )}
@@ -630,7 +614,7 @@ export function OpticalMappingTable({
                   </TableCell>
                 )}
               </TableRow>
-              {thumbnail || javaItem ? (
+              {thumbnail ? (
                 // A line of its own: a wide button must not set the width of
                 // the title column and push the others out of the table.
                 <TableRow
@@ -647,27 +631,13 @@ export function OpticalMappingTable({
                       title.partOf && "sm:pl-8",
                     )}
                   >
-                    {thumbnail ? (
-                      <MenuButtonThumbnail
-                        id={selectorId(rowId, "button")}
-                        place={thumbnail}
-                        backgroundPath={previews.backgroundPath}
-                        onBackgroundGone={
-                          locked ? undefined : previews.backgroundGone
-                        }
-                        label={t("optical.mapping.menuButton", {
-                          title: title.label,
-                        })}
-                      />
-                    ) : javaItem ? (
-                      <JavaMenuItemAid
-                        id={selectorId(rowId, "button")}
-                        item={javaItem}
-                        label={t("optical.mapping.menuButton", {
-                          title: title.label,
-                        })}
-                      />
-                    ) : null}
+                    <MenuButtonThumbnail
+                      id={selectorId(rowId, "button")}
+                      place={thumbnail}
+                      label={t("optical.mapping.menuButton", {
+                        title: title.label,
+                      })}
+                    />
                   </TableCell>
                 </TableRow>
               ) : null}
@@ -776,7 +746,6 @@ export function OpticalSeriesMapping({
   id = "optical-series-mapping",
   showMenu = true,
   menu: discMenu,
-  menuDrawing = false,
   menuStopped = null,
   previews,
   previewsUnavailable,
@@ -798,8 +767,6 @@ export function OpticalSeriesMapping({
   showMenu?: boolean;
   /** Null until it is first read. */
   menu: DiscMenu | null;
-  /** The server is drawing the menu. */
-  menuDrawing?: boolean;
   /** The menu's last read was refused. */
   menuStopped?: DiscMenuStop | null;
   previews: OpticalPreviews;
@@ -838,10 +805,6 @@ export function OpticalSeriesMapping({
   );
   const buttons = useMemo(
     () => (menu?.status === "AVAILABLE" ? titleButtons(menu) : null),
-    [menu],
-  );
-  const javaItems = useMemo(
-    () => (menu?.status === "JAVA" ? javaMenuItems(menu) : null),
     [menu],
   );
   const clickable =
@@ -1082,7 +1045,7 @@ export function OpticalSeriesMapping({
       case "UNAVAILABLE":
         return t("optical.suggestions.unavailable");
       case "AVAILABLE":
-        return suggestedBy(suggestions.origins, "THE_DISC_DB")
+        return suggestedByDiscDb(suggestions.origins)
           ? t("optical.suggestions.available")
           : t("optical.suggestions.noMatch");
     }
@@ -1096,14 +1059,14 @@ export function OpticalSeriesMapping({
       case "NO_MENU":
       case "NOT_READY":
         return null;
+      case "NO_TITLES":
+        return t("optical.suggestions.menuNoTitles");
       case "UNAVAILABLE":
         return t("optical.suggestions.menuUnavailable");
-      case "READING":
-        return t("optical.suggestions.menuReading");
       case "FAILED":
         return t("optical.suggestions.menuFailed");
       case "READ":
-        return suggestedBy(suggestions.origins, "MENU_TEXT")
+        return suggestedByMenu(suggestions.origins)
           ? t("optical.suggestions.menuAvailable")
           : t("optical.suggestions.menuNoMatch");
     }
@@ -1317,13 +1280,9 @@ export function OpticalSeriesMapping({
           ) : null}
           <DiscMenuPanel
             menu={menu}
-            drawing={menuDrawing}
             stopped={menuStopped}
             titles={titles}
             selected={selected}
-            backgroundPath={(page) => previews.backgroundPath(page)}
-            onPageShown={locked ? undefined : previews.requestBackground}
-            onBackgroundGone={locked ? undefined : previews.backgroundGone}
             idPrefix={selectorId(id, "menu")}
             reachesUnlisted={onTitleWanted !== undefined}
             tags={tags}
@@ -1472,14 +1431,7 @@ export function OpticalSeriesMapping({
                     id={selectorId(id, "suggestions", "menu-text")}
                     className="flex min-w-0 items-center gap-1.5"
                   >
-                    {suggestions?.menuText === "READING" ? (
-                      <LoadingMark className="h-3 w-3 shrink-0" />
-                    ) : (
-                      <Sparkles
-                        className="h-3 w-3 shrink-0"
-                        aria-hidden="true"
-                      />
-                    )}
+                    <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
                     {menuTextStatus}
                   </p>
                 ) : null}
@@ -1554,7 +1506,6 @@ export function OpticalSeriesMapping({
           previewsUnavailable={previewsUnavailable}
           previewAvailability={previewAvailability}
           buttons={buttons}
-          javaItems={javaItems}
           locked={locked}
           refusal={refusal}
           suggested={open}

@@ -15985,6 +15985,8 @@ const fi: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Tarkista päivitykset",
   "transcoding.managedFfmpeg.install": "Asenna ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Päivitä versioon {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryerin ffmpeg {{installed}} on liian vanha lukemaan levyjä, näyttämään niiden valikoita tai tekemään esikatseluja. Muut transkoodaukset se tekee edelleen. Päivitä versioon {{required}} levyjen käsittelyä varten.",
   "transcoding.managedFfmpeg.installStarted":
     "Asennetaan Scryerin ffmpegiä taustalla.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16668,6 +16670,11 @@ const fi: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Löytyi järjestelmän polusta",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin-koontiversio",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Lähde tuntematon",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryerin koontiversio",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryerin koontiversio, liian vanha levyille ja valikoille",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Ulkopuolinen koontiversio, ei levyjä eikä valikoita",
   "transcoding.workers.encoders": "Kooderit",
   "transcoding.workers.hardwareEncoders": "Laitteistokooderit",
   "transcoding.workers.standing.behind": "Päivitys saatavilla: {{version}}",
@@ -16835,7 +16842,7 @@ const fi: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Ota välityspalvelin käyttöön ennen tämän isännän käyttöönottoa.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Anna ohjelman nimi, kuten ffmpeg, tai koko polku, jonka pituus on enintään {{max}} merkkiä.",
+    "Anna koko polku, jonka pituus on enintään {{max}} merkkiä, tai jätä tyhjäksi, niin käytetään työntekijän mukana tulevaa ffmpegiä.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Anna isännän kansio koodausten tulosteelle.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16957,10 +16964,10 @@ const fi: LocaleDictionary = {
     "Vain SSH-tunnelivälityspalvelimet luetellaan.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg-polku",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Ohjelman nimi isännän PATH-muuttujassa tai koko polku. Jätä tyhjäksi, niin käytetään ffmpegiä.",
+    "Jätä tyhjäksi, niin käytetään työntekijän mukana tulevaa ffmpegiä. Muu ffmpeg tarvitsee koko polun, sitä ei tueta eikä se käsittele levyjä tai valikoita.",
   "transcoding.sshHosts.workerPath": "Työntekijän polku",
   "transcoding.sshHosts.workerPathHelp":
-    "Ohjelman scryer-transcode-worker koko polku isännällä, esimerkiksi /usr/local/bin/scryer-transcode-worker.",
+    "Ohjelman scryer-transcode-worker koko polku isännällä, esimerkiksi /opt/scryer-transcode/scryer-transcode-worker. Pidä muu julkaisupaketin sisältö sen vieressä, myös ffmpeg-kansio.",
   "transcoding.sshHosts.scratchDir": "Työkansio",
   "transcoding.sshHosts.scratchDirHelp":
     "Isännän kansio, johon koodaukset kirjoittavat tulosteensa.",
@@ -17427,6 +17434,8 @@ const fi: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "Asemassa on toinen levy. Aseta takaisin levy, jota tämä tuonti luki.",
   "optical.refusal.discUnreadable": "Levyä ei voi lukea.",
+  "optical.refusal.discCopyProtected":
+    "Asema kieltäytyi lukemasta tämän levyn tietotiedostoja sen kopiosuojauksen vuoksi.",
   "optical.refusal.discFormatUnsupported": "Tätä levymuotoa ei tueta.",
   "optical.refusal.navigationTooLarge":
     "Levyn navigointitiedostot ovat liian suuria luettaviksi.",
@@ -17462,7 +17471,7 @@ const fi: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Liian monta nimikettä on valittu.",
   "optical.refusal.copyExpired": "Tämän levyn kopio on vanhentunut.",
   "optical.refusal.previewUnavailable":
-    "Mikään työntekijä ei voi tehdä esikatseluja juuri nyt. Yritä hetken päästä uudelleen.",
+    "Mikään yhdistetty työntekijä ei voi tehdä esikatseluja. Yhdistä työntekijä, joka käyttää Scryerin ffmpegiä.",
   "optical.refusal.previewLimit":
     "Esikatseluja on käynnissä liian monta. Yritä hetken päästä uudelleen.",
   "optical.refusal.settingInvalid":
@@ -17480,6 +17489,8 @@ const fi: LocaleDictionary = {
   "optical.refusal.ejectFailed": "Aseman levykelkkaa ei voitu avata.",
   "optical.refusal.workerDisabled":
     "Levyjen lukeminen on poistettu käytöstä tältä workerilta.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Tämä worker ei voi lukea levyjä, näyttää valikoita eikä tehdä esikatseluja, koska sillä ei ole riittävän uutta Scryerin ffmpeg-versiota. Päivitä worker ja sen ffmpeg, äläkä aseta sille muuta ffmpegiä.",
   "optical.refusal.keyFileNameInvalid":
     "Anna avaintiedostolle tavallinen tiedostonimi.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17501,7 +17512,6 @@ const fi: LocaleDictionary = {
     "Tätä leikettä ei voi enää avata. Avaa se uudelleen.",
   "optical.refusal.previewTicketExpired":
     "Pääsy tähän leikkeeseen on vanhentunut. Avaa se uudelleen.",
-  "optical.refusal.menuTimedOut": "Valikkoa ei saatu piirrettyä ajoissa.",
   "optical.drive.import": "Tuo",
   "optical.drive.viewImport": "Näytä tuonti",
   "optical.drive.viewTitleImport": "Näytä tämän nimikkeen tuonti",
@@ -17519,43 +17529,36 @@ const fi: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Valitse kirjaston nimike, johon tämä levy tuodaan.",
   "optical.discImport.titlePlaceholder": "Hae kirjastosta",
-  "optical.menu.pending":
-    "Levyn valikko näytetään heti, kun sen tiedostot on kopioitu levyltä.",
-  "optical.menu.fetchingAhead": "Haetaan valikkoa levyltä…",
+  "optical.menu.pending": "Levyn valikko näytetään, kun levy on kopioitu.",
+  "optical.menu.fetchingAhead":
+    "Haetaan ja piirretään levyn valikkoa… Tämä voi kestää monta minuuttia; nimikkeitä voi valita sillä välin.",
+  "optical.menu.fetchingProtected":
+    "Luetaan suojattua valikkoa levyltä: {{read}} / {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Valikko näytetään kopioinnin aikana. Se voi tulla ennen kopiointia, kun workerin MakeMKV on rekisteröity.",
+    "Valikko näytetään kopioinnin jälkeen. Se voi tulla ennen kopiointia, kun workerin MakeMKV on rekisteröity.",
   "optical.menu.aheadLibraryMissing":
-    "Valikko näytetään kopioinnin aikana: MakeMKV:n kirjastoa ei ole asennettu workerille.",
-  "optical.menu.drawing": "Levyn valikkoa piirretään…",
-  "optical.menu.restNotDrawn": "Valikon loppua ei saatu piirrettyä ajoissa.",
+    "Valikko näytetään kopioinnin jälkeen: MakeMKV:n kirjastoa ei ole asennettu workerille.",
+  "optical.menu.aheadNoRoom":
+    "Valikko näytetään kopioinnin jälkeen: workerilla ei ole tarpeeksi vapaata tilaa valikon tiedostoille.",
+  "optical.menu.aheadCopyProtected":
+    "Valikko näytetään kopioinnin jälkeen: levyn kopiosuojaus esti workeria lukemasta sitä aiemmin.",
+  "optical.menu.aheadStalled":
+    "Valikko näytetään kopioinnin jälkeen: levy lakkasi antamasta dataa, kun worker luki valikkoa.",
   "optical.menu.language": "Valikon kieli: {{language}}",
   "optical.menu.java":
     "Tämän levyn valikko on Java-valikko, eikä tiedetä, mitä sen kohteet toistavat. Toistojärjestys, lukujen kuvat ja leikkeet ovat yhä käytettävissä.",
-  "optical.menu.javaRunning":
-    "Haetaan ja suoritetaan tämän levyn Java-valikkoa… Tämä voi kestää useita minuutteja; nimikkeitä voi valita sillä välin.",
-  "optical.menu.javaFound":
-    "Tällä levyllä on Java-valikko. Jokaisen nimikkeen kohdalla, jonka sen kohteet toistavat, näkyvät kohde ja siihen johtavat näppäimet.",
-  "optical.menu.javaPartial":
-    "Tällä levyllä on Java-valikko. Jokaisen nimikkeen kohdalla, jonka sen kohteet toistavat, näkyvät kohde ja siihen johtavat näppäimet. Koko valikkoa ei kokeiltu, joten kohteita voi puuttua.",
-  "optical.menu.javaNothing":
-    "Tämän levyn Java-valikon suoritus ei löytänyt levyltä nimikettä, jonka se toistaisi.",
-  "optical.menu.javaTooLarge":
-    "Tämän levyn Java-valikon tiedostot ovat liian suuria, jotta Scryer voisi suorittaa sen.",
-  "optical.menu.javaUnreadable":
-    "Tämän levyn Java-valikon tiedostoja ei voitu lukea levyltä.",
-  "optical.menu.javaDamaged":
-    "Tämän levyn Java-valikkoa ei voitu suorittaa: sen tarvitsema tiedosto puuttuu tai on vioittunut.",
-  "optical.menu.javaLimit":
-    "Tämän levyn Java-valikkoa ei voitu suorittaa: se tarvitsee enemmän muistia tai aikaa kuin sille annetaan.",
-  "optical.menu.javaFailed": "Tämän levyn Java-valikkoa ei voitu suorittaa.",
-  "optical.menu.keyPath": "Näppäimet: {{keys}}",
-  "optical.menu.key.up": "Ylös",
-  "optical.menu.key.down": "Alas",
-  "optical.menu.key.left": "Vasen",
-  "optical.menu.key.right": "Oikea",
-  "optical.menu.key.enter": "Enter",
-  "optical.menu.key.popup": "Ponnahdusvalikko",
-  "optical.menu.key.topMenu": "Päävalikko",
+  "optical.menu.partial":
+    "Tämän levyn valikkoa ei voitu näyttää kokonaan, joten sivuja, kohteita tai kuvia voi puuttua.",
+  "optical.menu.nothing":
+    "Tämän levyn valikossa ei ole sivua, jolla olisi jotain valittavaa.",
+  "optical.menu.cutShort":
+    "Tämän levyn valikon piirtäminen keskeytyi ennen kuin yksikään sen sivu valmistui.",
+  "optical.menu.damaged":
+    "Tämän levyn valikkoa ei voitu näyttää: sen tarvitsema tiedosto puuttuu tai on vioittunut.",
+  "optical.menu.scrambled":
+    "Tämän levyn valikkoa ei voitu näyttää: sen tiedostot ovat yhä salattuja.",
+  "optical.menu.limit":
+    "Tämän levyn valikkoa ei voitu näyttää: se tarvitsee enemmän muistia tai aikaa kuin sille annetaan.",
   "optical.menu.none": "Tällä levyllä ei ole valikkoa.",
   "optical.menu.unreadable":
     "Levyn valikkoa ei voitu lukea. Toistojärjestys, lukujen kuvat ja leikkeet ovat yhä käytettävissä.",
@@ -17575,6 +17578,24 @@ const fi: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Toistaa nimikkeen, jota ei tarjota tuotavaksi",
   "optical.menu.selectsNothing": "Ei valitse mitään tältä levyltä",
+  "optical.menu.dependsOn.resume":
+    "Jatkaa nimikettä, joka oli toistossa, kun valikko avattiin",
+  "optical.menu.dependsOn.before":
+    "Se, mitä painike toistaa, riippuu siitä, mitä aiemmin valittiin tai toistettiin",
+  "optical.menu.dependsOn.random": "Toistaa jotain satunnaista",
+  "optical.menu.dependsOn.timer":
+    "Se, mitä painike toistaa, riippuu ajastimesta",
+  "optical.menu.dependsOn.selection":
+    "Se, mitä painike toistaa, riippuu siitä, mikä painike oli valittuna toisella sivulla",
+  "optical.menu.dependsOn.position":
+    "Se, mitä painike toistaa, riippuu siitä, kuinka pitkälle nimikettä toistettiin",
+  "optical.menu.dependsOn.unread":
+    "Ei tiedetä, mitä painike toistaa: osaa valikosta ei voitu lukea",
+  "optical.menu.dependsOn.nowhere": "Ei johda mihinkään tällä levyllä",
+  "optical.menu.dependsOn.limit":
+    "Ei tiedetä, mitä painike toistaa: sen komennot ovat liian pitkiä seurattaviksi",
+  "optical.menu.dependsOn.unknown":
+    "Se, mitä painike toistaa, ratkeaa vasta levyä toistettaessa",
   "optical.preview.showFrames": "Näytä lukujen kuvat",
   "optical.preview.show": "Esikatselu",
   "optical.preview.hide": "Piilota esikatselu",
@@ -17664,6 +17685,9 @@ const fi: LocaleDictionary = {
     "Tuo nämä kopioimalla koko levy, esimerkiksi jaksot, jotka MakeMKV tarjoaa vain yhtenä pitkänä nimikkeenä.",
   "optical.copy.noneOffered":
     "Mitään tämän levyn nimikettä ei voi lukea erikseen. Tuo ne valitsemalla koko levy.",
+  "optical.withheld.title": "Nimikkeet, joita Scryer ei voi tuoda",
+  "optical.withheld.help":
+    "Nämä nimikkeet ovat riittävän pitkiä jaksoiksi, joten niiden joukossa voi olla tämän levyn jakso.",
   "optical.reader.ready": "{{reader}} valmis",
   "optical.reader.missingExecutable": "{{reader}}: ei asennettu",
   "optical.reader.missingKeys": "{{reader}}: avaintiedosto puuttuu",
@@ -17777,6 +17801,11 @@ const fi: LocaleDictionary = {
     "Tämä nimike toistaa saman kuin toinen valittu nimike. Valitse niistä yksi.",
   "optical.refusal.titleUnsupported":
     "Scryer ei voi kopioida tätä nimikettä: levyn lukija ei pystynyt kuvaamaan sen sisältöä. Jätä se pois.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer ei pystynyt seuraamaan, miten levy toistaa tämän nimikkeen, joten sen sisältöä ei tunneta.",
+  "optical.refusal.titleStill": "Tämä nimike on pysäytyskuva.",
+  "optical.refusal.titleRepeatsClip":
+    "Tämä nimike toistaa saman kohdan levystä useammin kuin kerran, kuten valikon taustalla pyörivä silmukka.",
   "optical.refusal.titleDeleted":
     "Kirjaston nimike poistettiin ennen kuin tämä nimike sijoitettiin.",
   "optical.refusal.importCancelled":
@@ -17877,6 +17906,8 @@ const fi: LocaleDictionary = {
   "optical.read.workerSaid": "Mitä työntekijä ilmoitti",
   "optical.cause.driveCheck": "Asemaa ei voitu tarkistaa ennen luvun alkua.",
   "optical.cause.navigation": "Levyn navigointitiedostoja ei voitu lukea.",
+  "optical.cause.menuClips":
+    "Worker ei voinut hakea tiedostoja, joista levyn valikko piirretään.",
   "optical.cause.scratchRoom":
     "Työntekijällä ei ollut tarpeeksi vapaata tilaa levyn kopiointiin.",
   "optical.cause.rereadRoom":
@@ -18089,15 +18120,16 @@ const fi: LocaleDictionary = {
     "TheDiscDB tuntee levyn, mutta mikään sen jaksoista ei vastaa tämän sarjan jaksoja.",
   "optical.suggestions.sourceTheDiscDb": "TheDiscDB:stä",
   "optical.suggestions.sourceMenuText": "levyn valikosta",
+  "optical.suggestions.sourceMenuPageLink": "levyn valikon sivulta",
   "optical.suggestions.sourceBoth": "TheDiscDB:stä ja levyn valikosta",
-  "optical.suggestions.menuReading":
-    "Luetaan levyn valikon painikkeiden tekstiä…",
   "optical.suggestions.menuAvailable":
     "Levyn valikon painikkeiden teksti ehdottaa jaksoja levyn nimikkeille. Mitään ei linkitetä, ennen kuin hyväksyt ehdotuksen.",
   "optical.suggestions.menuNoMatch":
     "Levyn valikon painikkeiden teksti ei vastaa selvästi tämän sarjan jaksojen nimiä.",
+  "optical.suggestions.menuNoTitles":
+    "Levyn valikko on luettu, mutta ei tiedetä, mitä nimikkeitä sen painikkeet toistavat, joten sen teksti ei ehdota mitään.",
   "optical.suggestions.menuUnavailable":
-    "Mikään yhdistetty worker ei osaa lukea levyn valikon painikkeiden tekstiä.",
+    "Levyn valikon piirtänyt worker ei osaa lukea sen painikkeiden tekstiä.",
   "optical.suggestions.menuFailed":
     "Levyn valikon painikkeiden tekstiä ei voitu lukea.",
   "optical.suggestions.useAll": "Käytä ehdotuksia",

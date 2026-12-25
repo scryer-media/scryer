@@ -19,10 +19,12 @@ function worker(
     own = false,
     enabled = true,
     registration = "UNREGISTERED",
+    doesDiscAndMenuWork = true,
   }: {
     own?: boolean;
     enabled?: boolean;
     registration?: OpticalReaderRegistration;
+    doesDiscAndMenuWork?: boolean | null;
   } = {},
 ): OpticalWorker {
   return {
@@ -31,12 +33,25 @@ function worker(
     own,
     enabled,
     reading,
+    doesDiscAndMenuWork,
     readers: [
       { kind: "FREE_MKV", missing: "NONE", registration: null },
       { kind: "MAKE_MKV", missing: "REGISTRATION", registration },
     ],
   };
 }
+
+test("a worker whose ffmpeg does no disc work is marked, one not known is not", () => {
+  const rows = opticalWorkerRows([
+    worker("w-a", "a", "ON"),
+    worker("w-b", "b", "ON", { doesDiscAndMenuWork: false }),
+    worker("w-c", "c", "DISCONNECTED", { doesDiscAndMenuWork: null }),
+  ]);
+  assert.deepEqual(
+    rows.map((row) => row.ffmpegUnsupported),
+    [false, true, false],
+  );
+});
 
 test("the disc reading list puts Scryer's own worker first, then names in order", () => {
   const rows = opticalWorkerRows([

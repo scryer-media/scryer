@@ -130,6 +130,14 @@ export function OpticalWorkersSection({
                     </p>
                   ) : (
                     <>
+                      {row.ffmpegUnsupported ? (
+                        <p
+                          id={selectorId(rowId, "ffmpeg-unsupported")}
+                          className={cn("text-xs", STATUS_TONE_CLASS.warn)}
+                        >
+                          {t("optical.refusal.workerFfmpegUnsupported")}
+                        </p>
+                      ) : null}
                       <OpticalReaderLine readers={row.readers} />
                       {row.registration ? (
                         <p

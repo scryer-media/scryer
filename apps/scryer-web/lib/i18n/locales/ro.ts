@@ -16348,6 +16348,8 @@ const ro: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Caută actualizări",
   "transcoding.managedFfmpeg.install": "Instalează ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Actualizează la {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "ffmpeg-ul Scryer {{installed}} este prea vechi pentru a citi discuri, a le afișa meniurile sau a face previzualizări. Execută în continuare celelalte transcodări. Actualizează la {{required}} pentru lucrul cu discuri.",
   "transcoding.managedFfmpeg.installStarted":
     "Se instalează ffmpeg-ul Scryer în fundal.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -17031,6 +17033,11 @@ const ro: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Găsit în calea sistemului",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Versiunea Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Sursă necunoscută",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Versiunea Scryer",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Versiunea Scryer, prea veche pentru discuri și meniuri",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Versiune externă, fără discuri sau meniuri",
   "transcoding.workers.encoders": "Codificatoare",
   "transcoding.workers.hardwareEncoders": "Codificatoare hardware",
   "transcoding.workers.standing.behind": "Actualizare disponibilă: {{version}}",
@@ -17202,7 +17209,7 @@ const ro: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Activați proxy-ul înainte de a activa această gazdă.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Introduceți un nume de program, cum ar fi ffmpeg, sau o cale completă. Lungime maximă (caractere): {{max}}.",
+    "Introduceți o cale completă sau lăsați gol pentru ffmpeg-ul livrat cu lucrătorul. Lungime maximă (caractere): {{max}}.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Introduceți un folder de pe gazdă pentru rezultatul codificării.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -17325,10 +17332,10 @@ const ro: LocaleDictionary = {
     "Sunt listate doar proxy-urile de tunel SSH.",
   "transcoding.sshHosts.ffmpegPath": "Cale ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Un nume de program din PATH-ul gazdei sau o cale completă. Lăsați gol pentru ffmpeg.",
+    "Lăsați gol pentru ffmpeg-ul livrat cu lucrătorul. Orice alt ffmpeg are nevoie de o cale completă, nu este acceptat și nu lucrează cu discuri sau meniuri.",
   "transcoding.sshHosts.workerPath": "Calea lucrătorului",
   "transcoding.sshHosts.workerPathHelp":
-    "Calea completă către executabilul scryer-transcode-worker pe gazdă, de exemplu /usr/local/bin/scryer-transcode-worker.",
+    "Calea completă către executabilul scryer-transcode-worker pe gazdă, de exemplu /opt/scryer-transcode/scryer-transcode-worker. Păstrați lângă el restul arhivei versiunii, inclusiv folderul ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Folder de lucru",
   "transcoding.sshHosts.scratchDirHelp":
     "Un folder de pe gazdă în care codificările își scriu rezultatul.",
@@ -17802,6 +17809,8 @@ const ro: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "În unitate se află alt disc. Puneți înapoi discul pe care îl citea acest import.",
   "optical.refusal.discUnreadable": "Discul nu poate fi citit.",
+  "optical.refusal.discCopyProtected":
+    "Unitatea a refuzat să citească fișierele de informații ale acestui disc din cauza protecției la copiere.",
   "optical.refusal.discFormatUnsupported":
     "Acest format de disc nu este acceptat.",
   "optical.refusal.navigationTooLarge":
@@ -17838,7 +17847,7 @@ const ro: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Sunt selectate prea multe titluri.",
   "optical.refusal.copyExpired": "Copia acestui disc a expirat.",
   "optical.refusal.previewUnavailable":
-    "Niciun lucrător nu poate face previzualizări acum. Încearcă din nou în curând.",
+    "Niciun lucrător conectat nu poate face previzualizări. Conectează unul care rulează ffmpeg-ul Scryer.",
   "optical.refusal.previewLimit":
     "Rulează prea multe previzualizări. Încearcă din nou în curând.",
   "optical.refusal.settingInvalid":
@@ -17856,6 +17865,8 @@ const ro: LocaleDictionary = {
   "optical.refusal.ejectFailed": "Sertarul unității nu a putut fi deschis.",
   "optical.refusal.workerDisabled":
     "Citirea discurilor este oprită pentru acest worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Acest worker nu poate citi discuri, afișa meniuri sau face previzualizări, deoarece nu rulează o versiune suficient de recentă a ffmpeg-ului Scryer. Actualizează workerul și ffmpeg-ul lui și nu îi seta alt ffmpeg.",
   "optical.refusal.keyFileNameInvalid":
     "Dați fișierului de chei un nume simplu de fișier.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17880,7 +17891,6 @@ const ro: LocaleDictionary = {
     "Acest clip nu mai poate fi deschis. Deschideți-l din nou.",
   "optical.refusal.previewTicketExpired":
     "Accesul la acest clip a expirat. Deschideți-l din nou.",
-  "optical.refusal.menuTimedOut": "Meniul nu a putut fi desenat la timp.",
   "optical.drive.import": "Importă",
   "optical.drive.viewImport": "Vezi importul",
   "optical.drive.viewTitleImport": "Vezi importul acestui titlu",
@@ -17898,43 +17908,36 @@ const ro: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Alegeți titlul din bibliotecă în care se importă acest disc.",
   "optical.discImport.titlePlaceholder": "Căutați în bibliotecă",
-  "optical.menu.pending":
-    "Meniul discului apare imediat ce fișierele lui au fost copiate de pe disc.",
-  "optical.menu.fetchingAhead": "Se preia meniul de pe disc…",
+  "optical.menu.pending": "Meniul discului apare după ce discul a fost copiat.",
+  "optical.menu.fetchingAhead":
+    "Se preia și se desenează meniul discului… Poate dura multe minute; între timp se pot alege titluri.",
+  "optical.menu.fetchingProtected":
+    "Se citește meniul protejat de pe disc: {{read}} din {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Meniul apare în timpul copierii. Poate veni înainte de copiere când MakeMKV de pe worker este înregistrat.",
+    "Meniul apare după copiere. Poate veni înainte de copiere când MakeMKV de pe worker este înregistrat.",
   "optical.menu.aheadLibraryMissing":
-    "Meniul apare în timpul copierii: biblioteca MakeMKV nu este instalată pe worker.",
-  "optical.menu.drawing": "Se desenează meniul discului…",
-  "optical.menu.restNotDrawn": "Restul meniului nu a putut fi desenat la timp.",
+    "Meniul apare după copiere: biblioteca MakeMKV nu este instalată pe worker.",
+  "optical.menu.aheadNoRoom":
+    "Meniul apare după copiere: workerul nu are destul spațiu liber pentru fișierele meniului.",
+  "optical.menu.aheadCopyProtected":
+    "Meniul apare după copiere: protecția la copiere a discului a împiedicat workerul să îl citească mai devreme.",
+  "optical.menu.aheadStalled":
+    "Meniul apare după copiere: discul nu a mai furnizat date în timp ce workerul citea meniul.",
   "optical.menu.language": "Limba meniului: {{language}}",
   "optical.menu.java":
     "Meniul acestui disc este un meniu Java și nu se știe ce redau elementele lui. Ordinea de redare, cadrele capitolelor și clipurile rămân disponibile.",
-  "optical.menu.javaRunning":
-    "Se preia și se rulează meniul Java al acestui disc… Poate dura câteva minute; între timp se pot alege titluri.",
-  "optical.menu.javaFound":
-    "Acest disc are un meniu Java. La fiecare titlu redat de elementele lui apar elementul și tastele care duc la el.",
-  "optical.menu.javaPartial":
-    "Acest disc are un meniu Java. La fiecare titlu redat de elementele lui apar elementul și tastele care duc la el. Nu a fost încercat tot meniul, așa că pot lipsi elemente.",
-  "optical.menu.javaNothing":
-    "Rularea meniului Java al acestui disc nu a găsit niciun titlu de pe disc pe care să îl redea.",
-  "optical.menu.javaTooLarge":
-    "Fișierele meniului Java al acestui disc sunt prea mari pentru ca Scryer să îl ruleze.",
-  "optical.menu.javaUnreadable":
-    "Fișierele meniului Java nu au putut fi citite de pe disc.",
-  "optical.menu.javaDamaged":
-    "Meniul Java al acestui disc nu a putut fi rulat: un fișier necesar lipsește sau este deteriorat.",
-  "optical.menu.javaLimit":
-    "Meniul Java al acestui disc nu a putut fi rulat: are nevoie de mai multă memorie sau de mai mult timp decât primește.",
-  "optical.menu.javaFailed": "Meniul Java al acestui disc nu a putut fi rulat.",
-  "optical.menu.keyPath": "Taste: {{keys}}",
-  "optical.menu.key.up": "Sus",
-  "optical.menu.key.down": "Jos",
-  "optical.menu.key.left": "Stânga",
-  "optical.menu.key.right": "Dreapta",
-  "optical.menu.key.enter": "Enter",
-  "optical.menu.key.popup": "Meniu pop-up",
-  "optical.menu.key.topMenu": "Meniu principal",
+  "optical.menu.partial":
+    "Meniul acestui disc nu a putut fi afișat în întregime, așa că pot lipsi pagini, elemente sau imagini.",
+  "optical.menu.nothing":
+    "Meniul acestui disc nu are nicio pagină cu ceva de ales.",
+  "optical.menu.cutShort":
+    "Desenarea meniului acestui disc a fost întreruptă înainte să fie gata vreo pagină a lui.",
+  "optical.menu.damaged":
+    "Meniul acestui disc nu a putut fi afișat: un fișier necesar lipsește sau este deteriorat.",
+  "optical.menu.scrambled":
+    "Meniul acestui disc nu a putut fi afișat: fișierele lui sunt încă criptate.",
+  "optical.menu.limit":
+    "Meniul acestui disc nu a putut fi afișat: are nevoie de mai multă memorie sau de mai mult timp decât primește.",
   "optical.menu.none": "Acest disc nu are meniu.",
   "optical.menu.unreadable":
     "Meniul discului nu a putut fi citit. Ordinea de redare, cadrele capitolelor și clipurile rămân disponibile.",
@@ -17953,6 +17956,23 @@ const ro: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Redă un titlu care nu este oferit pentru import",
   "optical.menu.selectsNothing": "Nu selectează nimic pe acest disc",
+  "optical.menu.dependsOn.resume":
+    "Continuă titlul care era redat când s-a deschis meniul",
+  "optical.menu.dependsOn.before":
+    "Ce redă depinde de ce s-a ales sau s-a redat înainte",
+  "optical.menu.dependsOn.random": "Redă ceva la întâmplare",
+  "optical.menu.dependsOn.timer": "Ce redă depinde de un temporizator",
+  "optical.menu.dependsOn.selection":
+    "Ce redă depinde de butonul care era selectat pe altă pagină",
+  "optical.menu.dependsOn.position":
+    "Ce redă depinde de cât s-a redat dintr-un titlu",
+  "optical.menu.dependsOn.unread":
+    "Nu se știe ce redă: o parte a meniului nu a putut fi citită",
+  "optical.menu.dependsOn.nowhere": "Nu duce nicăieri pe acest disc",
+  "optical.menu.dependsOn.limit":
+    "Nu se știe ce redă: comenzile sale sunt prea lungi pentru a fi urmărite",
+  "optical.menu.dependsOn.unknown":
+    "Ce redă se stabilește abia în timpul redării discului",
   "optical.preview.showFrames": "Afișează cadrele capitolelor",
   "optical.preview.show": "Previzualizare",
   "optical.preview.hide": "Ascunde previzualizarea",
@@ -18041,6 +18061,9 @@ const ro: LocaleDictionary = {
     "Copiați întregul disc pentru a le importa, de exemplu episoade pe care MakeMKV le oferă doar ca un singur titlu lung.",
   "optical.copy.noneOffered":
     "Niciun titlu de pe acest disc nu poate fi citit separat. Alegeți întregul disc pentru a le importa.",
+  "optical.withheld.title": "Titluri pe care Scryer nu le poate importa",
+  "optical.withheld.help":
+    "Aceste titluri sunt destul de lungi pentru a fi un episod, așa că printre ele se poate afla un episod de pe acest disc.",
   "optical.reader.ready": "{{reader}} pregătit",
   "optical.reader.missingExecutable": "{{reader}}: nu este instalat",
   "optical.reader.missingKeys": "{{reader}}: lipsește fișierul de chei",
@@ -18159,6 +18182,11 @@ const ro: LocaleDictionary = {
     "Acest titlu redă același lucru ca alt titlu ales. Alegeți unul dintre ele.",
   "optical.refusal.titleUnsupported":
     "Scryer nu poate copia acest titlu: cititorul discului nu i-a putut descrie conținutul. Lăsați-l deoparte.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer nu a putut urmări cum redă discul acest titlu, așa că nu i se cunoaște conținutul.",
+  "optical.refusal.titleStill": "Acest titlu este o imagine statică.",
+  "optical.refusal.titleRepeatsClip":
+    "Acest titlu redă aceeași parte a discului de mai multe ori, ca o buclă din spatele unui meniu.",
   "optical.refusal.titleDeleted":
     "Titlul din bibliotecă a fost șters înainte ca acest titlu să fie plasat.",
   "optical.refusal.importCancelled":
@@ -18262,6 +18290,8 @@ const ro: LocaleDictionary = {
     "Unitatea nu a putut fi verificată înainte de începerea citirii.",
   "optical.cause.navigation":
     "Fișierele de navigare ale discului nu au putut fi citite.",
+  "optical.cause.menuClips":
+    "Workerul nu a putut prelua fișierele din care este desenat meniul discului.",
   "optical.cause.scratchRoom":
     "Lucrătorul nu a avut destul spațiu liber pentru a copia discul.",
   "optical.cause.rereadRoom":
@@ -18482,15 +18512,17 @@ const ro: LocaleDictionary = {
     "TheDiscDB cunoaște acest disc, dar niciunul dintre episoadele lui nu corespunde episoadelor acestui serial.",
   "optical.suggestions.sourceTheDiscDb": "din TheDiscDB",
   "optical.suggestions.sourceMenuText": "din meniul discului",
+  "optical.suggestions.sourceMenuPageLink":
+    "dintr-o pagină a meniului discului",
   "optical.suggestions.sourceBoth": "din TheDiscDB și din meniul discului",
-  "optical.suggestions.menuReading":
-    "Se citește textul butoanelor din meniul discului…",
   "optical.suggestions.menuAvailable":
     "Textul butoanelor din meniul discului sugerează episoade pentru titlurile lui. Nimic nu este asociat până nu accepți o sugestie.",
   "optical.suggestions.menuNoMatch":
     "Textul butoanelor din meniul discului nu corespunde clar titlurilor episoadelor acestui serial.",
+  "optical.suggestions.menuNoTitles":
+    "Meniul discului a fost citit, dar nu se știe ce titluri redau butoanele lui, așa că textul lui nu sugerează nimic.",
   "optical.suggestions.menuUnavailable":
-    "Niciun worker conectat nu poate citi textul butoanelor din meniul discului.",
+    "Workerul care a desenat meniul discului nu poate citi textul butoanelor.",
   "optical.suggestions.menuFailed":
     "Textul butoanelor din meniul discului nu a putut fi citit.",
   "optical.suggestions.useAll": "Folosește sugestiile",

@@ -13,6 +13,7 @@ export const OPTICAL_READ_CAUSE_KEYS: Readonly<
 > = {
   READ_DRIVE_CHECK_FAILED: "optical.cause.driveCheck",
   READ_NAVIGATION_FAILED: "optical.cause.navigation",
+  READ_MENU_CLIPS_FAILED: "optical.cause.menuClips",
   READ_SCRATCH_ROOM: "optical.cause.scratchRoom",
   READ_REREAD_ROOM: "optical.cause.rereadRoom",
   READ_SCRATCH_FOLDER: "optical.cause.scratchFolder",
@@ -128,7 +129,9 @@ export function opticalReadCauseText(
     facts.push(t("optical.fact.files", { count: String(cause.count) }));
   }
   const room =
-    cause.kind === "READ_SCRATCH_ROOM" || cause.kind === "READ_REREAD_ROOM";
+    cause.kind === "READ_SCRATCH_ROOM" ||
+    cause.kind === "READ_REREAD_ROOM" ||
+    cause.kind === "READ_MENU_CLIPS_FAILED";
   const wanted = size(cause.expectedBytes);
   const found = size(cause.actualBytes);
   // The size alone says nothing where the file has no other.
@@ -148,6 +151,7 @@ export function opticalReadCauseText(
     cause.message,
     cause.error,
     cause.exitStatus,
+    cause.ioFault === "UNKNOWN" ? null : cause.ioFault,
     cause.uploadStatus === null ? null : `HTTP ${cause.uploadStatus}`,
   ]) {
     if (code !== null) facts.push(t("optical.fact.code", { code }));

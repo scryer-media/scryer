@@ -15834,6 +15834,8 @@ const cs: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Zkontrolovat aktualizace",
   "transcoding.managedFfmpeg.install": "Nainstalovat ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Upgradovat na {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryerův ffmpeg {{installed}} je příliš starý na čtení disků, zobrazování jejich nabídek a vytváření náhledů. Ostatní transkódování dál provádí. Pro práci s disky upgradujte na {{required}}.",
   "transcoding.managedFfmpeg.installStarted":
     "ffmpeg Scryeru se instaluje na pozadí.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16508,6 +16510,11 @@ const cs: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Nalezeno v systémové cestě",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Sestavení Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Neznámý zdroj",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Sestavení Scryeru",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Sestavení Scryeru, příliš staré pro práci s disky a nabídkami",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Cizí sestavení, bez práce s disky a nabídkami",
   "transcoding.workers.encoders": "Kodéry",
   "transcoding.workers.hardwareEncoders": "Hardwarové kodéry",
   "transcoding.workers.standing.behind": "Dostupná aktualizace: {{version}}",
@@ -16670,7 +16677,7 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Před zapnutím tohoto hostitele zapněte proxy.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Zadejte název programu, například ffmpeg, nebo úplnou cestu o nejvýše {{max}} znacích.",
+    "Zadejte úplnou cestu o nejvýše {{max}} znacích, nebo pole nechte prázdné pro ffmpeg dodávaný s workerem.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Zadejte složku na hostiteli pro výstup kódování.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16790,10 +16797,10 @@ const cs: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Zobrazují se jen SSH tunel proxy.",
   "transcoding.sshHosts.ffmpegPath": "Cesta k ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Název programu v PATH hostitele, nebo úplná cesta. Pro ffmpeg nechte prázdné.",
+    "Pro ffmpeg dodávaný s workerem nechte prázdné. Jakýkoli jiný ffmpeg vyžaduje úplnou cestu, není podporován a nezvládá práci s disky ani nabídkami.",
   "transcoding.sshHosts.workerPath": "Cesta k workeru",
   "transcoding.sshHosts.workerPathHelp":
-    "Úplná cesta ke spustitelnému souboru scryer-transcode-worker na hostiteli, například /usr/local/bin/scryer-transcode-worker.",
+    "Úplná cesta ke spustitelnému souboru scryer-transcode-worker na hostiteli, například /opt/scryer-transcode/scryer-transcode-worker. Zbytek jeho archivu vydání ponechte vedle něj, včetně složky ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Pracovní složka",
   "transcoding.sshHosts.scratchDirHelp":
     "Složka na hostiteli, do které kódování zapisuje výstup.",
@@ -17255,6 +17262,8 @@ const cs: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "V mechanice je jiný disk. Vraťte disk, který tento import četl.",
   "optical.refusal.discUnreadable": "Disk nelze přečíst.",
+  "optical.refusal.discCopyProtected":
+    "Mechanika odmítla přečíst informační soubory tohoto disku kvůli jeho ochraně proti kopírování.",
   "optical.refusal.discFormatUnsupported":
     "Tento formát disku není podporován.",
   "optical.refusal.navigationTooLarge":
@@ -17291,7 +17300,7 @@ const cs: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Je vybráno příliš mnoho titulů.",
   "optical.refusal.copyExpired": "Platnost kopie tohoto disku vypršela.",
   "optical.refusal.previewUnavailable":
-    "Náhledy teď nemůže vytvořit žádný worker. Zkuste to za chvíli znovu.",
+    "Náhledy nemůže vytvořit žádný připojený worker. Připojte takový, který používá ffmpeg od Scryeru.",
   "optical.refusal.previewLimit":
     "Běží příliš mnoho náhledů. Zkuste to za chvíli znovu.",
   "optical.refusal.settingInvalid":
@@ -17308,6 +17317,8 @@ const cs: LocaleDictionary = {
   "optical.refusal.cursorInvalid": "Seznam se změnil. Načtěte ho znovu.",
   "optical.refusal.ejectFailed": "Mechaniku disku se nepodařilo otevřít.",
   "optical.refusal.workerDisabled": "Čtení disků je pro tento worker vypnuté.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Tento worker nemůže číst disky, zobrazovat nabídky ani vytvářet náhledy, protože nepoužívá dostatečně nové sestavení ffmpeg od Scryeru. Aktualizujte worker i jeho ffmpeg a nenastavujte mu žádný jiný ffmpeg.",
   "optical.refusal.keyFileNameInvalid":
     "Pojmenujte soubor s klíči prostým názvem souboru.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17328,7 +17339,6 @@ const cs: LocaleDictionary = {
     "Tento klip už nelze otevřít. Otevřete jej znovu.",
   "optical.refusal.previewTicketExpired":
     "Přístup k tomuto klipu vypršel. Otevřete jej znovu.",
-  "optical.refusal.menuTimedOut": "Nabídku se nepodařilo včas vykreslit.",
   "optical.drive.import": "Importovat",
   "optical.drive.viewImport": "Zobrazit import",
   "optical.drive.viewTitleImport": "Zobrazit import tohoto titulu",
@@ -17347,42 +17357,36 @@ const cs: LocaleDictionary = {
     "Vyberte titul knihovny, do kterého se má tento disk importovat.",
   "optical.discImport.titlePlaceholder": "Hledat v knihovně",
   "optical.menu.pending":
-    "Nabídka disku se zobrazí, jakmile se z disku zkopírují její soubory.",
-  "optical.menu.fetchingAhead": "Načítá se nabídka z disku…",
+    "Nabídka disku se zobrazí, jakmile bude disk zkopírován.",
+  "optical.menu.fetchingAhead":
+    "Načítá a vykresluje se nabídka disku… Může to trvat mnoho minut; tituly lze mezitím vybírat.",
+  "optical.menu.fetchingProtected":
+    "Čtení chráněné nabídky z disku: {{read}} z {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Nabídka se zobrazí během kopírování. Před kopírováním může přijít, když je MakeMKV na workeru registrován.",
+    "Nabídka se zobrazí po kopírování. Před kopírováním může přijít, když je MakeMKV na workeru registrován.",
   "optical.menu.aheadLibraryMissing":
-    "Nabídka se zobrazí během kopírování: na workeru není nainstalována knihovna MakeMKV.",
-  "optical.menu.drawing": "Kreslí se nabídka disku…",
-  "optical.menu.restNotDrawn": "Zbytek nabídky se nepodařilo včas vykreslit.",
+    "Nabídka se zobrazí po kopírování: na workeru není nainstalována knihovna MakeMKV.",
+  "optical.menu.aheadNoRoom":
+    "Nabídka se zobrazí po kopírování: worker nemá dost volného místa pro soubory nabídky.",
+  "optical.menu.aheadCopyProtected":
+    "Nabídka se zobrazí po kopírování: ochrana disku proti kopírování nedovolila workeru přečíst ji dříve.",
+  "optical.menu.aheadStalled":
+    "Nabídka se zobrazí po kopírování: disk přestal dodávat data, když worker nabídku četl.",
   "optical.menu.language": "Jazyk nabídky: {{language}}",
   "optical.menu.java":
     "Nabídka tohoto disku je nabídka Java a není známo, co její položky přehrávají. Pořadí přehrávání, snímky kapitol a klipy zůstávají k dispozici.",
-  "optical.menu.javaRunning":
-    "Načítá a spouští se nabídka Java tohoto disku… Může to trvat několik minut; tituly lze mezitím vybírat.",
-  "optical.menu.javaFound":
-    "Tento disk má nabídku Java. U každého titulu, který její položky přehrávají, je položka a klávesy, které k ní vedou.",
-  "optical.menu.javaPartial":
-    "Tento disk má nabídku Java. U každého titulu, který její položky přehrávají, je položka a klávesy, které k ní vedou. Nebyla vyzkoušena celá nabídka, některé položky proto mohou chybět.",
-  "optical.menu.javaNothing":
-    "Spuštěním nabídky Java tohoto disku se nenašel žádný titul disku, který by přehrávala.",
-  "optical.menu.javaTooLarge":
-    "Soubory nabídky Java tohoto disku jsou příliš velké, aby ji Scryer mohl spustit.",
-  "optical.menu.javaUnreadable":
-    "Soubory nabídky Java tohoto disku se nepodařilo z disku přečíst.",
-  "optical.menu.javaDamaged":
-    "Nabídku Java tohoto disku nelze spustit: potřebný soubor chybí nebo je poškozený.",
-  "optical.menu.javaLimit":
-    "Nabídku Java tohoto disku nelze spustit: potřebuje více paměti nebo času, než má k dispozici.",
-  "optical.menu.javaFailed": "Nabídku Java tohoto disku nelze spustit.",
-  "optical.menu.keyPath": "Klávesy: {{keys}}",
-  "optical.menu.key.up": "Nahoru",
-  "optical.menu.key.down": "Dolů",
-  "optical.menu.key.left": "Vlevo",
-  "optical.menu.key.right": "Vpravo",
-  "optical.menu.key.enter": "Enter",
-  "optical.menu.key.popup": "Vyskakovací nabídka",
-  "optical.menu.key.topMenu": "Hlavní nabídka",
+  "optical.menu.partial":
+    "Nabídku tohoto disku nelze zobrazit celou, některé stránky, položky nebo obrázky proto mohou chybět.",
+  "optical.menu.nothing":
+    "Nabídka tohoto disku nemá žádnou stránku, na které by se dalo něco vybrat.",
+  "optical.menu.cutShort":
+    "Vykreslování nabídky tohoto disku bylo přerušeno dříve, než vznikla některá její stránka.",
+  "optical.menu.damaged":
+    "Nabídku tohoto disku nelze zobrazit: potřebný soubor chybí nebo je poškozený.",
+  "optical.menu.scrambled":
+    "Nabídku tohoto disku nelze zobrazit: její soubory jsou stále zašifrované.",
+  "optical.menu.limit":
+    "Nabídku tohoto disku nelze zobrazit: potřebuje více paměti nebo času, než má k dispozici.",
   "optical.menu.none": "Tento disk nemá nabídku.",
   "optical.menu.unreadable":
     "Nabídku disku se nepodařilo přečíst. Pořadí přehrávání, snímky kapitol a klipy zůstávají k dispozici.",
@@ -17400,6 +17404,23 @@ const cs: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Přehrává titul, který není nabízen k importu",
   "optical.menu.selectsNothing": "Na tomto disku nic nevybírá",
+  "optical.menu.dependsOn.resume":
+    "Pokračuje v titulu, který se přehrával při otevření nabídky",
+  "optical.menu.dependsOn.before":
+    "Co přehraje, závisí na tom, co bylo zvoleno nebo přehráno předtím",
+  "optical.menu.dependsOn.random": "Přehraje něco náhodného",
+  "optical.menu.dependsOn.timer": "Co přehraje, závisí na časovači",
+  "optical.menu.dependsOn.selection":
+    "Co přehraje, závisí na tom, které tlačítko bylo vybráno na jiné stránce",
+  "optical.menu.dependsOn.position":
+    "Co přehraje, závisí na tom, kam až byl titul přehrán",
+  "optical.menu.dependsOn.unread":
+    "Co přehraje, není známo: část nabídky se nepodařilo přečíst",
+  "optical.menu.dependsOn.nowhere": "Na tomto disku nikam nevede",
+  "optical.menu.dependsOn.limit":
+    "Co přehraje, není známo: jeho příkazy jsou příliš dlouhé na sledování",
+  "optical.menu.dependsOn.unknown":
+    "Co přehraje, se rozhodne až při přehrávání disku",
   "optical.preview.showFrames": "Zobrazit snímky kapitol",
   "optical.preview.show": "Náhled",
   "optical.preview.hide": "Skrýt náhled",
@@ -17487,6 +17508,9 @@ const cs: LocaleDictionary = {
     "Chcete-li je importovat, zkopírujte celý disk. Týká se to třeba epizod, které MakeMKV nabízí jen jako jeden dlouhý titul.",
   "optical.copy.noneOffered":
     "Žádný titul tohoto disku nelze přečíst samostatně. Chcete-li je importovat, zvolte celý disk.",
+  "optical.withheld.title": "Tituly, které Scryer nemůže importovat",
+  "optical.withheld.help":
+    "Tyto tituly jsou dost dlouhé na to, aby byly epizodou, takže mezi nimi může být některá epizoda z tohoto disku.",
   "optical.reader.ready": "{{reader}} připraven",
   "optical.reader.missingExecutable": "{{reader}}: není nainstalován",
   "optical.reader.missingKeys": "{{reader}}: chybí soubor s klíči",
@@ -17602,6 +17626,11 @@ const cs: LocaleDictionary = {
     "Tento titul přehrává totéž co jiný vybraný titul. Vyberte jen jeden z nich.",
   "optical.refusal.titleUnsupported":
     "Scryer tento titul nemůže zkopírovat: čtečka disku nedokázala popsat jeho obsah. Vynechte ho.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer nedokázal sledovat, jak disk tento titul přehrává, takže jeho obsah není znám.",
+  "optical.refusal.titleStill": "Tento titul je statický obrázek.",
+  "optical.refusal.titleRepeatsClip":
+    "Tento titul přehrává stejnou část disku víckrát, jako smyčka na pozadí menu.",
   "optical.refusal.titleDeleted":
     "Titul v knihovně byl smazán dřív, než byl tento titul umístěn.",
   "optical.refusal.importCancelled":
@@ -17703,6 +17732,8 @@ const cs: LocaleDictionary = {
   "optical.cause.driveCheck":
     "Mechaniku se před začátkem čtení nepodařilo zkontrolovat.",
   "optical.cause.navigation": "Navigační soubory disku se nepodařilo přečíst.",
+  "optical.cause.menuClips":
+    "Worker nemohl načíst soubory, ze kterých se vykresluje nabídka disku.",
   "optical.cause.scratchRoom":
     "Worker neměl dost volného místa ke zkopírování disku.",
   "optical.cause.rereadRoom":
@@ -17912,14 +17943,16 @@ const cs: LocaleDictionary = {
     "TheDiscDB tento disk zná, ale žádná z jeho epizod neodpovídá epizodám tohoto seriálu.",
   "optical.suggestions.sourceTheDiscDb": "z TheDiscDB",
   "optical.suggestions.sourceMenuText": "z menu disku",
+  "optical.suggestions.sourceMenuPageLink": "ze stránky menu disku",
   "optical.suggestions.sourceBoth": "z TheDiscDB a menu disku",
-  "optical.suggestions.menuReading": "Čte se text tlačítek v menu disku…",
   "optical.suggestions.menuAvailable":
     "Text tlačítek v menu disku navrhuje epizody pro jeho tituly. Nic se nepropojí, dokud návrh nepřijmete.",
   "optical.suggestions.menuNoMatch":
     "Text tlačítek v menu disku jednoznačně neodpovídá názvům epizod tohoto seriálu.",
+  "optical.suggestions.menuNoTitles":
+    "Menu disku je přečtené, ale není známo, které tituly jeho tlačítka přehrávají, takže jeho text nic nenavrhuje.",
   "optical.suggestions.menuUnavailable":
-    "Žádný připojený worker neumí číst text tlačítek v menu disku.",
+    "Worker, který vykreslil menu disku, neumí číst text jeho tlačítek.",
   "optical.suggestions.menuFailed":
     "Text tlačítek v menu disku se nepodařilo přečíst.",
   "optical.suggestions.useAll": "Použít návrhy",

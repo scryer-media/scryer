@@ -676,9 +676,13 @@ export function transcodeWorkerDispatchRefusalMessage(
 /** The checks of a new binary whose failure has a sentence of its own. */
 type NewBinaryCheckReason =
   | "TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD"
+  | "TRANSCODE_LOCAL_FFMPEG_OUTDATED"
   | "TRANSCODE_MANAGED_WORKER_NEW_BINARY_WRONG_VERSION";
-const FFMPEG_TOO_OLD: NewBinaryCheckReason =
-  "TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD";
+/** The checks that found the new ffmpeg older than Scryer needs. */
+const FFMPEG_TOO_OLD: Readonly<Partial<Record<string, true>>> = {
+  TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD: true,
+  TRANSCODE_LOCAL_FFMPEG_OUTDATED: true,
+} satisfies Partial<Record<NewBinaryCheckReason, true>>;
 const WORKER_WRONG_VERSION: NewBinaryCheckReason =
   "TRANSCODE_MANAGED_WORKER_NEW_BINARY_WRONG_VERSION";
 
@@ -704,7 +708,9 @@ export function transcodeManagedFfmpegFailureMessage(
   if (code === "TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED") {
     // A check that ran and found the build too old reads differently from
     // one that did not run; any other reason reads as the one that did not.
-    const tooOld = failure.checkReason === FFMPEG_TOO_OLD;
+    const tooOld =
+      failure.checkReason !== null &&
+      Object.hasOwn(FFMPEG_TOO_OLD, failure.checkReason);
     const kept = failure.keptVersion;
     const key = tooOld
       ? "transcoding.refusal.managedFfmpegNewBinaryTooOld"
@@ -739,6 +745,34 @@ export function transcodeManagedFfmpegFailureMessage(
 export const TRANSCODE_MANAGED_WORKER_HELD_KEYS = {
   TRANSCODE_MANAGED_WORKER_OUTDATED: "transcoding.managedWorker.outdated",
 } as const satisfies Readonly<Record<string, string>>;
+
+/**
+ * What the installed managed ffmpeg does not do, by its stable code
+ * (`TranscodeManagedFfmpeg.heldReason`). A code this client does not know
+ * reads as the outdated one: an update is offered either way.
+ */
+export const TRANSCODE_MANAGED_FFMPEG_HELD_KEYS = {
+  TRANSCODE_LOCAL_FFMPEG_OUTDATED: "transcoding.managedFfmpeg.outdated",
+} as const satisfies Readonly<Record<string, string>>;
+
+/** The sentence for a managed ffmpeg too old for disc and menu work. */
+export function transcodeManagedFfmpegHeldMessage(
+  state: {
+    heldReason: string | null;
+    installedVersion: string | null;
+    defaultVersion: string;
+    updateVersion: string | null;
+  },
+  t: Translate,
+): string {
+  const held =
+    knownCode(TRANSCODE_MANAGED_FFMPEG_HELD_KEYS, state.heldReason) ??
+    "TRANSCODE_LOCAL_FFMPEG_OUTDATED";
+  return t(TRANSCODE_MANAGED_FFMPEG_HELD_KEYS[held], {
+    installed: state.installedVersion ?? "?",
+    required: state.updateVersion ?? state.defaultVersion,
+  });
+}
 
 /** The sentence for a managed worker Scryer does not start. */
 export function transcodeManagedWorkerHeldMessage(

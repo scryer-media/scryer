@@ -14412,6 +14412,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "检查更新",
   "transcoding.managedFfmpeg.install": "安装 ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "升级到 {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryer 的 ffmpeg {{installed}} 过旧，无法读取光盘、显示光盘菜单或生成预览。它仍会执行其他转码。如需处理光盘，请升级到 {{required}}。",
   "transcoding.managedFfmpeg.installStarted": "正在后台安装 Scryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.updateStarted": "正在后台更新 Scryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.phase.verifying": "正在验证版本 {{version}}…",
@@ -15029,6 +15031,10 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "在系统路径中找到",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin 构建版",
   "transcoding.workers.ffmpegSource.UNKNOWN": "来源未知",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryer 构建版",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryer 构建版，过旧，无法处理光盘和菜单",
+  "transcoding.workers.ffmpegBuild.OUTSIDE": "外部构建版，不处理光盘和菜单",
   "transcoding.workers.encoders": "编码器",
   "transcoding.workers.hardwareEncoders": "硬件编码器",
   "transcoding.workers.standing.behind": "有可用更新：{{version}}",
@@ -15180,7 +15186,7 @@ const zh_CN: LocaleDictionary = {
     "SSH 主机通过 SSH 隧道代理连接。请选择一个。",
   "transcoding.refusal.sshHostProxyDisabled": "请先启用代理，再启用此主机。",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "请输入程序名（例如 ffmpeg），或不超过 {{max}} 个字符的完整路径。",
+    "请输入不超过 {{max}} 个字符的完整路径，或留空以使用工作节点自带的 ffmpeg。",
   "transcoding.refusal.sshHostScratchDirRequired":
     "请输入主机上用于编码输出的文件夹。",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -15289,10 +15295,10 @@ const zh_CN: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "仅列出 SSH 隧道代理。",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg 路径",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "主机 PATH 中的程序名，或完整路径。留空则使用 ffmpeg。",
+    "留空则使用工作节点自带的 ffmpeg。任何其他 ffmpeg 都需要完整路径，不受支持，也不处理光盘或菜单。",
   "transcoding.sshHosts.workerPath": "工作节点路径",
   "transcoding.sshHosts.workerPathHelp":
-    "主机上 scryer-transcode-worker 可执行文件的完整路径，例如 /usr/local/bin/scryer-transcode-worker。",
+    "主机上 scryer-transcode-worker 可执行文件的完整路径，例如 /opt/scryer-transcode/scryer-transcode-worker。请将发布压缩包中的其余内容（包括 ffmpeg 文件夹）与它放在一起。",
   "transcoding.sshHosts.scratchDir": "临时文件夹",
   "transcoding.sshHosts.scratchDirHelp": "主机上供编码写入输出的文件夹。",
   "transcoding.sshHosts.workerNotStarted": "尚未启动",
@@ -15705,6 +15711,8 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "驱动器中是另一张光盘。请放回此导入正在读取的光盘。",
   "optical.refusal.discUnreadable": "无法读取该光盘。",
+  "optical.refusal.discCopyProtected":
+    "由于此光盘受复制保护，光驱拒绝读取其信息文件。",
   "optical.refusal.discFormatUnsupported": "不支持此光盘格式。",
   "optical.refusal.navigationTooLarge": "光盘的导航文件太大，无法读取。",
   "optical.refusal.readerUnavailable": "工作节点上没有可用的光盘读取器。",
@@ -15734,7 +15742,7 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "选择的标题过多。",
   "optical.refusal.copyExpired": "此光盘的副本已过期。",
   "optical.refusal.previewUnavailable":
-    "目前没有可生成预览的工作节点。请稍后重试。",
+    "已连接的工作节点都无法生成预览。请连接一个使用 Scryer ffmpeg 的工作节点。",
   "optical.refusal.previewLimit": "正在运行的预览过多。请稍后重试。",
   "optical.refusal.settingInvalid": "路径过长或包含控制字符。",
   "optical.discFormat.BLU_RAY": "Blu-ray",
@@ -15747,6 +15755,8 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.cursorInvalid": "列表已更改，请重新加载。",
   "optical.refusal.ejectFailed": "无法打开光驱托盘。",
   "optical.refusal.workerDisabled": "此工作节点已关闭光盘读取。",
+  "optical.refusal.workerFfmpegUnsupported":
+    "此工作节点未使用足够新的 Scryer ffmpeg 构建，因此无法读取光盘、显示菜单或生成预览。请更新该工作节点及其 ffmpeg，并且不要为它设置其他 ffmpeg。",
   "optical.refusal.keyFileNameInvalid": "请为密钥文件使用普通文件名。",
   "optical.refusal.makemkvKeyInvalid":
     "这不是 MakeMKV 注册密钥。请检查是否已完整复制。",
@@ -15764,7 +15774,6 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.previewTimedOut": "预览未能及时生成。",
   "optical.refusal.previewTicketInvalid": "此片段已无法打开。请重新打开。",
   "optical.refusal.previewTicketExpired": "此片段的访问已过期。请重新打开。",
-  "optical.refusal.menuTimedOut": "未能及时绘制菜单。",
   "optical.drive.import": "导入",
   "optical.drive.viewImport": "查看导入",
   "optical.drive.viewTitleImport": "查看此标题的导入",
@@ -15780,40 +15789,31 @@ const zh_CN: LocaleDictionary = {
   "optical.discImport.titleHeading": "导入光盘",
   "optical.discImport.chooseTitle": "选择要将此光盘导入的媒体库标题。",
   "optical.discImport.titlePlaceholder": "搜索媒体库",
-  "optical.menu.pending": "菜单文件从光盘复制完成后，将立即显示光盘菜单。",
-  "optical.menu.fetchingAhead": "正在从光盘获取菜单…",
+  "optical.menu.pending": "光盘复制完成后，将显示光盘菜单。",
+  "optical.menu.fetchingAhead":
+    "正在获取并绘制光盘菜单… 这可能需要较长时间；期间可以选择标题。",
+  "optical.menu.fetchingProtected":
+    "正在从光盘读取受保护的菜单：{{read}} / {{total}}",
   "optical.menu.aheadNoRegistration":
-    "菜单将在复制期间显示。如果工作节点上的 MakeMKV 已注册，菜单可在复制之前显示。",
+    "菜单将在复制之后显示。如果工作节点上的 MakeMKV 已注册，菜单可在复制之前显示。",
   "optical.menu.aheadLibraryMissing":
-    "菜单将在复制期间显示：工作节点上未安装 MakeMKV 的库。",
-  "optical.menu.drawing": "正在绘制光盘菜单…",
-  "optical.menu.restNotDrawn": "菜单的其余部分未能及时绘制。",
+    "菜单将在复制之后显示：工作节点上未安装 MakeMKV 的库。",
+  "optical.menu.aheadNoRoom":
+    "菜单将在复制之后显示：工作节点没有足够的可用空间来存放菜单的文件。",
+  "optical.menu.aheadCopyProtected":
+    "菜单将在复制之后显示：由于光盘的复制保护，工作节点无法提前读取菜单。",
+  "optical.menu.aheadStalled":
+    "菜单将在复制之后显示：工作节点读取菜单时，光盘不再提供数据。",
   "optical.menu.language": "菜单语言：{{language}}",
   "optical.menu.java":
     "此光盘的菜单是 Java 菜单，无法得知其菜单项播放什么。播放顺序、章节画面和片段仍然可用。",
-  "optical.menu.javaRunning":
-    "正在获取并运行此光盘的 Java 菜单… 这可能需要几分钟；期间可以选择标题。",
-  "optical.menu.javaFound":
-    "此光盘有 Java 菜单。菜单项所播放的每个标题旁会显示该菜单项以及到达它的按键。",
-  "optical.menu.javaPartial":
-    "此光盘有 Java 菜单。菜单项所播放的每个标题旁会显示该菜单项以及到达它的按键。并未尝试整个菜单，因此可能缺少一些菜单项。",
-  "optical.menu.javaNothing":
-    "运行此光盘的 Java 菜单后，未找到它所播放的光盘标题。",
-  "optical.menu.javaTooLarge": "此光盘的 Java 菜单文件过大，Scryer 无法运行。",
-  "optical.menu.javaUnreadable": "无法从光盘读取其 Java 菜单的文件。",
-  "optical.menu.javaDamaged":
-    "无法运行此光盘的 Java 菜单：所需的文件缺失或已损坏。",
-  "optical.menu.javaLimit":
-    "无法运行此光盘的 Java 菜单：它需要的内存或时间超出限额。",
-  "optical.menu.javaFailed": "无法运行此光盘的 Java 菜单。",
-  "optical.menu.keyPath": "按键：{{keys}}",
-  "optical.menu.key.up": "上",
-  "optical.menu.key.down": "下",
-  "optical.menu.key.left": "左",
-  "optical.menu.key.right": "右",
-  "optical.menu.key.enter": "确认",
-  "optical.menu.key.popup": "弹出菜单",
-  "optical.menu.key.topMenu": "主菜单",
+  "optical.menu.partial":
+    "无法完整显示此光盘的菜单，因此可能缺少一些页面、菜单项或图片。",
+  "optical.menu.nothing": "此光盘的菜单没有任何可供选择的页面。",
+  "optical.menu.cutShort": "此光盘的菜单在任何页面完成之前就已中止绘制。",
+  "optical.menu.damaged": "无法显示此光盘的菜单：所需的文件缺失或已损坏。",
+  "optical.menu.scrambled": "无法显示此光盘的菜单：其文件仍处于加密状态。",
+  "optical.menu.limit": "无法显示此光盘的菜单：它需要的内存或时间超出限额。",
   "optical.menu.none": "此光盘没有菜单。",
   "optical.menu.unreadable":
     "无法读取光盘菜单。播放顺序、章节画面和片段仍然可用。",
@@ -15829,6 +15829,17 @@ const zh_CN: LocaleDictionary = {
   "optical.menu.playAllAs": "以 {{title}} 播放全部，不选中任何内容",
   "optical.menu.titleNotOffered": "播放一个未提供导入的标题",
   "optical.menu.selectsNothing": "在此光盘上不选中任何内容",
+  "optical.menu.dependsOn.resume": "继续播放打开菜单时正在播放的标题",
+  "optical.menu.dependsOn.before": "播放的内容取决于之前选择或播放过什么",
+  "optical.menu.dependsOn.random": "随机播放内容",
+  "optical.menu.dependsOn.timer": "播放的内容取决于计时器",
+  "optical.menu.dependsOn.selection":
+    "播放的内容取决于在另一页面上选中了哪个按钮",
+  "optical.menu.dependsOn.position": "播放的内容取决于标题播放到了哪里",
+  "optical.menu.dependsOn.unread": "不知道会播放什么：菜单的一部分无法读取",
+  "optical.menu.dependsOn.nowhere": "在此光盘上不通向任何内容",
+  "optical.menu.dependsOn.limit": "不知道会播放什么：它的命令过长，无法跟踪",
+  "optical.menu.dependsOn.unknown": "播放的内容只有在光盘播放时才能确定",
   "optical.preview.showFrames": "显示章节画面",
   "optical.preview.show": "预览",
   "optical.preview.hide": "隐藏预览",
@@ -15913,6 +15924,9 @@ const zh_CN: LocaleDictionary = {
     "要导入这些标题，请复制整张光盘，例如 MakeMKV 仅作为一个长标题提供的剧集。",
   "optical.copy.noneOffered":
     "此光盘没有可单独读取的标题。请选择整张光盘以导入它们。",
+  "optical.withheld.title": "Scryer 无法导入的标题",
+  "optical.withheld.help":
+    "这些标题的长度足以是一集，因此此光盘的某一集可能就在其中。",
   "optical.reader.ready": "{{reader}} 就绪",
   "optical.reader.missingExecutable": "{{reader}}：未安装",
   "optical.reader.missingKeys": "{{reader}}：缺少密钥文件",
@@ -16018,6 +16032,11 @@ const zh_CN: LocaleDictionary = {
     "此标题播放的内容与另一个选中的标题相同。请只选择其中一个。",
   "optical.refusal.titleUnsupported":
     "Scryer 无法复制此标题：光盘读取器无法识别其内容。请不要选择它。",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer 无法跟踪光盘如何播放此标题，因此无法得知其内容。",
+  "optical.refusal.titleStill": "此标题是静止画面。",
+  "optical.refusal.titleRepeatsClip":
+    "此标题会多次播放光盘的同一部分，就像菜单背后的循环画面。",
   "optical.refusal.titleDeleted": "在放置此标题之前，媒体库中的标题已被删除。",
   "optical.refusal.importCancelled": "在放置此标题之前，导入已被取消。",
   "optical.refusal.titleNotRetryable":
@@ -16111,6 +16130,7 @@ const zh_CN: LocaleDictionary = {
   "optical.read.workerSaid": "工作节点的说明",
   "optical.cause.driveCheck": "开始读取前无法检查光驱。",
   "optical.cause.navigation": "无法读取光盘的导航文件。",
+  "optical.cause.menuClips": "工作节点无法获取用于绘制光盘菜单的文件。",
   "optical.cause.scratchRoom": "工作节点没有足够的可用空间来复制光盘。",
   "optical.cause.rereadRoom":
     "工作节点没有足够的可用空间在保留的文件之外再次复制光盘。",
@@ -16288,14 +16308,16 @@ const zh_CN: LocaleDictionary = {
     "TheDiscDB 收录了此光盘，但其中没有剧集与此剧集的分集相符。",
   "optical.suggestions.sourceTheDiscDb": "来自 TheDiscDB",
   "optical.suggestions.sourceMenuText": "来自光盘菜单",
+  "optical.suggestions.sourceMenuPageLink": "来自光盘菜单的页面",
   "optical.suggestions.sourceBoth": "来自 TheDiscDB 和光盘菜单",
-  "optical.suggestions.menuReading": "正在读取光盘菜单按钮上的文字…",
   "optical.suggestions.menuAvailable":
     "光盘菜单按钮上的文字为其标题建议了剧集。在你接受建议之前，不会关联任何内容。",
   "optical.suggestions.menuNoMatch":
     "光盘菜单按钮上的文字与此剧集的分集标题没有明确匹配。",
+  "optical.suggestions.menuNoTitles":
+    "已读取光盘菜单，但不知道其按钮播放哪些标题，因此其文字没有给出任何建议。",
   "optical.suggestions.menuUnavailable":
-    "没有已连接的工作节点能读取光盘菜单按钮上的文字。",
+    "绘制光盘菜单的工作节点无法读取按钮上的文字。",
   "optical.suggestions.menuFailed": "无法读取光盘菜单按钮上的文字。",
   "optical.suggestions.useAll": "使用建议",
   "optical.suggestions.used": "建议的分集已关联到原本没有分集的标题。",

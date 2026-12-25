@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useClient } from "urql";
+import { useClient, type Client, type OperationResult } from "urql";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
@@ -10,10 +10,12 @@ import {
   type OpticalCopyMode,
   type OpticalImport,
   type OpticalTitleNotOffered,
+  type OpticalTitlesNotOfferedPage,
 } from "@/lib/graphql/optical";
 import {
   opticalCopyModeShown,
   opticalTitlesModeOffered,
+  opticalTitlesWithheld,
 } from "@/lib/utils/optical-copy-mode";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
 
@@ -23,12 +25,51 @@ const WHOLE_DISC_ONLY: OpticalCopyChoices = {
   available: ["WHOLE_DISC"],
 };
 
+/** The most titles the server lists in one page. */
+const NOT_OFFERED_PAGE = 200;
+/** No disc has more titles than these pages hold. */
+const NOT_OFFERED_PAGES = 50;
+
+const NONE_WITHHELD: readonly OpticalTitleNotOffered[] = [];
+
+/** Every title of the disc that is not offered for the library title. */
+async function readNotOffered(
+  client: Client,
+  importId: string,
+  titleId: string,
+): Promise<{ scanned: boolean; titles: OpticalTitleNotOffered[] }> {
+  const titles: OpticalTitleNotOffered[] = [];
+  let scanned = false;
+  let after: string | null = null;
+  for (let page = 0; page < NOT_OFFERED_PAGES; page += 1) {
+    const result: OperationResult<{
+      opticalTitlesNotOffered: OpticalTitlesNotOfferedPage;
+    }> = await client
+      .query(
+        opticalTitlesNotOfferedQuery,
+        { importId, first: NOT_OFFERED_PAGE, after, titleId },
+        { requestPolicy: "network-only" },
+      )
+      .toPromise();
+    if (result.error) throw result.error;
+    const answer = result.data?.opticalTitlesNotOffered;
+    if (!answer) break;
+    titles.push(...answer.titles);
+    scanned = answer.scanned;
+    if (!answer.hasNextPage || answer.endCursor === null) break;
+    after = answer.endCursor;
+  }
+  return { scanned, titles };
+}
+
 /**
  * What an import's read copies: how its disc can be read, the operator's
- * choice, MakeMKV's scan of the disc and the titles it cannot deliver.
+ * choice, MakeMKV's scan of the disc, the titles it cannot deliver and those
+ * Scryer leaves out of its list for the library title `targetId`.
  */
 export function useOpticalCopyChoice(
   row: OpticalImport | null,
+  targetId: string | null,
   reload: (importId: string) => Promise<void>,
 ): {
   /** How the disc can be read is known, so a read can start. */
@@ -41,6 +82,8 @@ export function useOpticalCopyChoice(
   scan: () => Promise<void>;
   /** Null until the disc is scanned and the answer is read. */
   notOffered: readonly OpticalTitleNotOffered[] | null;
+  /** The titles Scryer leaves out of the disc's list, each with why. */
+  withheld: readonly OpticalTitleNotOffered[];
 } {
   const t = useTranslate();
   const client = useClient();
@@ -54,8 +97,10 @@ export function useOpticalCopyChoice(
     mode: OpticalCopyMode;
   } | null>(null);
   const [refused, setRefused] = useState<{
-    importId: string;
+    key: string;
+    scanned: boolean;
     titles: OpticalTitleNotOffered[];
+    withheld: OpticalTitleNotOffered[];
   } | null>(null);
   const [scanning, setScanning] = useState(false);
 
@@ -96,36 +141,45 @@ export function useOpticalCopyChoice(
     chosen !== null && chosen.importId === importId ? chosen.mode : null;
   const mode = row ? opticalCopyModeShown(row, own, choices) : "WHOLE_DISC";
 
+  // What is left out comes from the inspected disc and the library title;
+  // MakeMKV's scan adds what it cannot deliver.
+  const inspected =
+    row !== null &&
+    row.state === "OPEN" &&
+    row.readPhase !== "NAVIGATING" &&
+    row.readPhase !== "NAVIGATION_FAILED"
+      ? row.id
+      : null;
+  const scanned = row?.titleScan === "READY";
   const listed =
-    mode === "SELECTED_TITLES" && row?.titleScan === "READY" && choosing
-      ? choosing
+    inspected !== null && targetId !== null
+      ? `${inspected}:${targetId}:${scanned}`
       : null;
   useEffect(() => {
-    if (!listed) return;
+    if (listed === null || inspected === null || targetId === null) return;
     let current = true;
-    void client
-      .query<{ opticalTitlesNotOffered?: OpticalTitleNotOffered[] | null }>(
-        opticalTitlesNotOfferedQuery,
-        { importId: listed },
-        { requestPolicy: "network-only" },
-      )
-      .toPromise()
-      .then(({ data, error }) => {
+    readNotOffered(client, inspected, targetId).then(
+      (answer) => {
         if (!current) return;
-        if (error) {
-          setGlobalStatus(
-            opticalErrorMessage(error, t, t("status.failedToLoad")),
-            { level: "ERROR" },
-          );
-          return;
-        }
-        const titles = data?.opticalTitlesNotOffered ?? null;
-        setRefused(titles && { importId: listed, titles });
-      });
+        setRefused({
+          key: listed,
+          ...answer,
+          withheld: opticalTitlesWithheld(answer.titles),
+        });
+      },
+      (error: unknown) => {
+        if (!current) return;
+        setGlobalStatus(
+          opticalErrorMessage(error, t, t("status.failedToLoad")),
+          { level: "ERROR" },
+        );
+      },
+    );
     return () => {
       current = false;
     };
-  }, [client, listed, setGlobalStatus, t]);
+  }, [client, listed, inspected, targetId, setGlobalStatus, t]);
+  const answered = refused !== null && refused.key === listed ? refused : null;
 
   const scan = useCallback(async () => {
     if (!importId) return;
@@ -155,6 +209,10 @@ export function useOpticalCopyChoice(
     },
     scanning,
     scan,
-    notOffered: listed && refused?.importId === listed ? refused.titles : null,
+    notOffered:
+      mode === "SELECTED_TITLES" && choosing && answered?.scanned
+        ? answered.titles
+        : null,
+    withheld: answered?.withheld ?? NONE_WITHHELD,
   };
 }

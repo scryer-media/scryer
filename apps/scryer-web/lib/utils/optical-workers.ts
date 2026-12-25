@@ -27,6 +27,8 @@ export type OpticalWorkerRow = {
   enabled: boolean;
   /** The worker itself was started without disc reading. */
   startedWithout: boolean;
+  /** Its ffmpeg does no disc or menu work, so it reads no discs. */
+  ffmpegUnsupported: boolean;
   readers: { kind: OpticalReaderKind; missing: OpticalReaderMissing | null }[];
   /** Where its MakeMKV registration comes from; null without MakeMKV. */
   registration: OpticalReaderRegistration | null;
@@ -50,6 +52,7 @@ export function opticalWorkerRows(
       builtIn: worker.own,
       enabled: worker.enabled,
       startedWithout: worker.reading === "OFF",
+      ffmpegUnsupported: worker.doesDiscAndMenuWork === false,
       readers: worker.readers.map((reader) => ({
         kind: reader.kind,
         missing:

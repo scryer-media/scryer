@@ -16202,6 +16202,8 @@ const pt_BR: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Verificar atualizações",
   "transcoding.managedFfmpeg.install": "Instalar ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Atualizar para {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "O ffmpeg {{installed}} do Scryer é antigo demais para ler discos, exibir seus menus ou gerar prévias. Ele ainda faz as outras transcodificações. Atualize para {{required}} para trabalhar com discos.",
   "transcoding.managedFfmpeg.installStarted":
     "Instalando o ffmpeg do Scryer em segundo plano.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16885,6 +16887,11 @@ const pt_BR: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Encontrado no caminho do sistema",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Build do Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Origem desconhecida",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Build do Scryer",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Build do Scryer, antigo demais para discos e menus",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Build externo, sem discos nem menus",
   "transcoding.workers.encoders": "Codificadores",
   "transcoding.workers.hardwareEncoders": "Codificadores de hardware",
   "transcoding.workers.standing.behind": "Atualização disponível: {{version}}",
@@ -17055,7 +17062,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Ative o proxy antes de ativar este host.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Informe um nome de programa, como ffmpeg, ou um caminho completo de no máximo {{max}} caracteres.",
+    "Informe um caminho completo de no máximo {{max}} caracteres ou deixe vazio para usar o ffmpeg que vem com o worker.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Informe uma pasta no host para a saída da codificação.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -17178,10 +17185,10 @@ const pt_BR: LocaleDictionary = {
     "Somente proxies de túnel SSH são listados.",
   "transcoding.sshHosts.ffmpegPath": "Caminho do ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Um nome de programa no PATH do host ou um caminho completo. Deixe vazio para ffmpeg.",
+    "Deixe vazio para usar o ffmpeg que vem com o worker. Qualquer outro ffmpeg precisa de um caminho completo, não tem suporte e não trabalha com discos nem menus.",
   "transcoding.sshHosts.workerPath": "Caminho do worker",
   "transcoding.sshHosts.workerPathHelp":
-    "O caminho completo do executável scryer-transcode-worker no host, por exemplo /usr/local/bin/scryer-transcode-worker.",
+    "O caminho completo do executável scryer-transcode-worker no host, por exemplo /opt/scryer-transcode/scryer-transcode-worker. Mantenha ao lado dele o restante do arquivo da versão, incluindo a pasta ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Pasta de trabalho",
   "transcoding.sshHosts.scratchDirHelp":
     "Uma pasta no host onde as codificações gravam a saída.",
@@ -17651,6 +17658,8 @@ const pt_BR: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "Há outro disco na unidade. Coloque de volta o disco que esta importação estava lendo.",
   "optical.refusal.discUnreadable": "Não é possível ler o disco.",
+  "optical.refusal.discCopyProtected":
+    "A unidade se recusou a ler os arquivos de informações deste disco por causa da proteção contra cópia.",
   "optical.refusal.discFormatUnsupported":
     "Este formato de disco não é compatível.",
   "optical.refusal.navigationTooLarge":
@@ -17687,7 +17696,7 @@ const pt_BR: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Há títulos demais selecionados.",
   "optical.refusal.copyExpired": "A cópia deste disco expirou.",
   "optical.refusal.previewUnavailable":
-    "Nenhum worker pode gerar prévias agora. Tente novamente em instantes.",
+    "Nenhum worker conectado pode gerar prévias. Conecte um que use o ffmpeg do Scryer.",
   "optical.refusal.previewLimit":
     "Há prévias demais em andamento. Tente novamente em instantes.",
   "optical.refusal.settingInvalid":
@@ -17705,6 +17714,8 @@ const pt_BR: LocaleDictionary = {
   "optical.refusal.ejectFailed": "Não foi possível abrir a bandeja da unidade.",
   "optical.refusal.workerDisabled":
     "A leitura de discos está desativada para este worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Este worker não pode ler discos, exibir menus nem gerar prévias, porque não usa uma compilação recente o bastante do ffmpeg do Scryer. Atualize o worker e o ffmpeg dele e não configure outro ffmpeg para ele.",
   "optical.refusal.keyFileNameInvalid":
     "Dê ao arquivo de chaves um nome de arquivo simples.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17727,7 +17738,6 @@ const pt_BR: LocaleDictionary = {
     "Este clipe não pode mais ser aberto. Abra-o novamente.",
   "optical.refusal.previewTicketExpired":
     "O acesso a este clipe expirou. Abra-o novamente.",
-  "optical.refusal.menuTimedOut": "Não foi possível desenhar o menu a tempo.",
   "optical.drive.import": "Importar",
   "optical.drive.viewImport": "Ver importação",
   "optical.drive.viewTitleImport": "Ver a importação deste título",
@@ -17746,44 +17756,36 @@ const pt_BR: LocaleDictionary = {
     "Escolha o título da biblioteca para o qual importar este disco.",
   "optical.discImport.titlePlaceholder": "Pesquisar na biblioteca",
   "optical.menu.pending":
-    "O menu do disco é exibido assim que os arquivos dele são copiados do disco.",
-  "optical.menu.fetchingAhead": "Obtendo o menu do disco…",
+    "O menu do disco é exibido depois que o disco é copiado.",
+  "optical.menu.fetchingAhead":
+    "Obtendo e desenhando o menu do disco… Isso pode levar muitos minutos; enquanto isso, é possível escolher títulos.",
+  "optical.menu.fetchingProtected":
+    "Lendo o menu protegido do disco: {{read}} de {{total}}",
   "optical.menu.aheadNoRegistration":
-    "O menu é exibido durante a cópia. Ele pode chegar antes da cópia quando o MakeMKV do worker está registrado.",
+    "O menu é exibido depois da cópia. Ele pode chegar antes da cópia quando o MakeMKV do worker está registrado.",
   "optical.menu.aheadLibraryMissing":
-    "O menu é exibido durante a cópia: a biblioteca do MakeMKV não está instalada no worker.",
-  "optical.menu.drawing": "Desenhando o menu do disco…",
-  "optical.menu.restNotDrawn":
-    "O restante do menu não pôde ser desenhado a tempo.",
+    "O menu é exibido depois da cópia: a biblioteca do MakeMKV não está instalada no worker.",
+  "optical.menu.aheadNoRoom":
+    "O menu é exibido depois da cópia: o worker não tem espaço livre suficiente para os arquivos do menu.",
+  "optical.menu.aheadCopyProtected":
+    "O menu é exibido depois da cópia: a proteção contra cópia do disco impediu o worker de lê-lo antes.",
+  "optical.menu.aheadStalled":
+    "O menu é exibido depois da cópia: o disco parou de fornecer dados enquanto o worker lia o menu.",
   "optical.menu.language": "Idioma do menu: {{language}}",
   "optical.menu.java":
     "O menu deste disco é um menu Java, e não se sabe o que seus itens reproduzem. A ordem de reprodução, os quadros dos capítulos e os clipes continuam disponíveis.",
-  "optical.menu.javaRunning":
-    "Obtendo e executando o menu Java deste disco… Isso pode levar vários minutos; enquanto isso, é possível escolher títulos.",
-  "optical.menu.javaFound":
-    "Este disco tem um menu Java. Cada título que seus itens reproduzem mostra o item e as teclas que levam a ele.",
-  "optical.menu.javaPartial":
-    "Este disco tem um menu Java. Cada título que seus itens reproduzem mostra o item e as teclas que levam a ele. Nem todo o menu foi testado, então podem faltar itens.",
-  "optical.menu.javaNothing":
-    "A execução do menu Java deste disco não encontrou nenhum título do disco que ele reproduza.",
-  "optical.menu.javaTooLarge":
-    "Os arquivos do menu Java deste disco são grandes demais para o Scryer executá-lo.",
-  "optical.menu.javaUnreadable":
-    "Não foi possível ler do disco os arquivos do menu Java.",
-  "optical.menu.javaDamaged":
-    "Não foi possível executar o menu Java deste disco: um arquivo necessário está faltando ou danificado.",
-  "optical.menu.javaLimit":
-    "Não foi possível executar o menu Java deste disco: ele precisa de mais memória ou tempo do que recebe.",
-  "optical.menu.javaFailed":
-    "Não foi possível executar o menu Java deste disco.",
-  "optical.menu.keyPath": "Teclas: {{keys}}",
-  "optical.menu.key.up": "Para cima",
-  "optical.menu.key.down": "Para baixo",
-  "optical.menu.key.left": "Esquerda",
-  "optical.menu.key.right": "Direita",
-  "optical.menu.key.enter": "Enter",
-  "optical.menu.key.popup": "Menu pop-up",
-  "optical.menu.key.topMenu": "Menu principal",
+  "optical.menu.partial":
+    "Não foi possível exibir o menu deste disco por completo, então podem faltar páginas, itens ou imagens.",
+  "optical.menu.nothing":
+    "O menu deste disco não tem nenhuma página com algo para escolher.",
+  "optical.menu.cutShort":
+    "O desenho do menu deste disco foi interrompido antes que alguma de suas páginas ficasse pronta.",
+  "optical.menu.damaged":
+    "Não foi possível exibir o menu deste disco: um arquivo necessário está faltando ou danificado.",
+  "optical.menu.scrambled":
+    "Não foi possível exibir o menu deste disco: os arquivos dele ainda estão criptografados.",
+  "optical.menu.limit":
+    "Não foi possível exibir o menu deste disco: ele precisa de mais memória ou tempo do que recebe.",
   "optical.menu.none": "Este disco não tem menu.",
   "optical.menu.unreadable":
     "Não foi possível ler o menu do disco. A ordem de reprodução, os quadros dos capítulos e os clipes continuam disponíveis.",
@@ -17802,6 +17804,24 @@ const pt_BR: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Reproduz um título que não é oferecido para importação",
   "optical.menu.selectsNothing": "Não seleciona nada neste disco",
+  "optical.menu.dependsOn.resume":
+    "Continua o título que estava em reprodução quando o menu foi aberto",
+  "optical.menu.dependsOn.before":
+    "O que ele reproduz depende do que foi escolhido ou reproduzido antes",
+  "optical.menu.dependsOn.random": "Reproduz algo aleatório",
+  "optical.menu.dependsOn.timer":
+    "O que ele reproduz depende de um temporizador",
+  "optical.menu.dependsOn.selection":
+    "O que ele reproduz depende do botão que estava selecionado em outra página",
+  "optical.menu.dependsOn.position":
+    "O que ele reproduz depende de até onde um título foi reproduzido",
+  "optical.menu.dependsOn.unread":
+    "Não se sabe o que ele reproduz: não foi possível ler uma parte do menu",
+  "optical.menu.dependsOn.nowhere": "Não leva a lugar nenhum neste disco",
+  "optical.menu.dependsOn.limit":
+    "Não se sabe o que ele reproduz: seus comandos são longos demais para acompanhar",
+  "optical.menu.dependsOn.unknown":
+    "O que ele reproduz só é definido durante a reprodução do disco",
   "optical.preview.showFrames": "Mostrar quadros dos capítulos",
   "optical.preview.show": "Prévia",
   "optical.preview.hide": "Ocultar prévia",
@@ -17892,6 +17912,9 @@ const pt_BR: LocaleDictionary = {
     "Copie o disco inteiro para importá-los, como episódios que o MakeMKV só oferece como um único título longo.",
   "optical.copy.noneOffered":
     "Nenhum título deste disco pode ser lido separadamente. Escolha o disco inteiro para importá-los.",
+  "optical.withheld.title": "Títulos que o Scryer não pode importar",
+  "optical.withheld.help":
+    "Estes títulos são longos o bastante para ser um episódio, então pode haver um episódio deste disco entre eles.",
   "optical.reader.ready": "{{reader}} pronto",
   "optical.reader.missingExecutable": "{{reader}}: não instalado",
   "optical.reader.missingKeys": "{{reader}}: arquivo de chaves ausente",
@@ -18007,6 +18030,11 @@ const pt_BR: LocaleDictionary = {
     "Este título reproduz o mesmo que outro título escolhido. Escolha um deles.",
   "optical.refusal.titleUnsupported":
     "O Scryer não pode copiar este título: o leitor do disco não conseguiu descrever o conteúdo dele. Deixe-o de fora.",
+  "optical.refusal.titleNavigationUnsupported":
+    "O Scryer não conseguiu acompanhar como o disco reproduz este título, então o conteúdo dele não é conhecido.",
+  "optical.refusal.titleStill": "Este título é uma imagem estática.",
+  "optical.refusal.titleRepeatsClip":
+    "Este título reproduz a mesma parte do disco mais de uma vez, como um loop atrás de um menu.",
   "optical.refusal.titleDeleted":
     "O título da biblioteca foi excluído antes de este título ser colocado.",
   "optical.refusal.importCancelled":
@@ -18110,6 +18138,8 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível verificar a unidade antes de começar a leitura.",
   "optical.cause.navigation":
     "Não foi possível ler os arquivos de navegação do disco.",
+  "optical.cause.menuClips":
+    "O worker não conseguiu obter os arquivos com os quais o menu do disco é desenhado.",
   "optical.cause.scratchRoom":
     "O worker não tinha espaço livre suficiente para copiar o disco.",
   "optical.cause.rereadRoom":
@@ -18327,15 +18357,16 @@ const pt_BR: LocaleDictionary = {
     "O TheDiscDB conhece este disco, mas nenhum dos episódios corresponde aos episódios desta série.",
   "optical.suggestions.sourceTheDiscDb": "do TheDiscDB",
   "optical.suggestions.sourceMenuText": "do menu do disco",
+  "optical.suggestions.sourceMenuPageLink": "de uma página do menu do disco",
   "optical.suggestions.sourceBoth": "do TheDiscDB e do menu do disco",
-  "optical.suggestions.menuReading":
-    "Lendo o texto dos botões do menu do disco…",
   "optical.suggestions.menuAvailable":
     "O texto dos botões do menu do disco sugere episódios para os títulos. Nada é vinculado até você aceitar uma sugestão.",
   "optical.suggestions.menuNoMatch":
     "O texto dos botões do menu do disco não corresponde claramente aos títulos dos episódios desta série.",
+  "optical.suggestions.menuNoTitles":
+    "O menu do disco foi lido, mas não se sabe quais títulos seus botões reproduzem, então o texto dele não sugere nada.",
   "optical.suggestions.menuUnavailable":
-    "Nenhum worker conectado consegue ler o texto dos botões do menu do disco.",
+    "O worker que desenhou o menu do disco não consegue ler o texto dos botões.",
   "optical.suggestions.menuFailed":
     "Não foi possível ler o texto dos botões do menu do disco.",
   "optical.suggestions.useAll": "Usar sugestões",

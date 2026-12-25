@@ -16053,6 +16053,8 @@ const hu: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Frissítések keresése",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} telepítése",
   "transcoding.managedFfmpeg.update": "Frissítés erre: {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "A Scryer {{installed}} verziójú ffmpegje túl régi a lemezek olvasásához, a menüik megjelenítéséhez és az előnézetek készítéséhez. A többi átkódolást továbbra is elvégzi. A lemezekhez frissítsen erre: {{required}}.",
   "transcoding.managedFfmpeg.installStarted":
     "A Scryer ffmpeg-jének telepítése a háttérben.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16739,6 +16741,11 @@ const hu: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "A rendszerútvonalon található",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin-build",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Ismeretlen forrás",
+  "transcoding.workers.ffmpegBuild.CURRENT": "A Scryer buildje",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "A Scryer buildje, túl régi lemezekhez és menükhöz",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Külső build, lemezek és menük nélkül",
   "transcoding.workers.encoders": "Kódolók",
   "transcoding.workers.hardwareEncoders": "Hardveres kódolók",
   "transcoding.workers.standing.behind": "Frissítés érhető el: {{version}}",
@@ -16905,7 +16912,7 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Kapcsolja be a proxyt, mielőtt bekapcsolja ezt a gazdagépet.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Adjon meg egy programnevet, például ffmpeg, vagy egy legfeljebb {{max}} karakteres teljes útvonalat.",
+    "Adjon meg egy legfeljebb {{max}} karakteres teljes útvonalat, vagy hagyja üresen a feldolgozóhoz mellékelt ffmpeg használatához.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Adjon meg egy mappát a gazdagépen a kódolás kimenetéhez.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -17029,10 +17036,10 @@ const hu: LocaleDictionary = {
     "Csak SSH-alagútproxyk szerepelnek a listában.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg útvonala",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Programnév a gazdagép PATH-ján, vagy teljes útvonal. Az ffmpeg használatához hagyja üresen.",
+    "A feldolgozóhoz mellékelt ffmpeg használatához hagyja üresen. Minden más ffmpeghez teljes útvonal kell, nem támogatott, és nem kezel lemezeket vagy menüket.",
   "transcoding.sshHosts.workerPath": "Feldolgozó útvonala",
   "transcoding.sshHosts.workerPathHelp":
-    "A(z) scryer-transcode-worker futtatható fájl teljes útvonala a gazdagépen, például /usr/local/bin/scryer-transcode-worker.",
+    "A(z) scryer-transcode-worker futtatható fájl teljes útvonala a gazdagépen, például /opt/scryer-transcode/scryer-transcode-worker. A kiadás archívumának többi részét tartsa mellette, az ffmpeg mappát is.",
   "transcoding.sshHosts.scratchDir": "Munkamappa",
   "transcoding.sshHosts.scratchDirHelp":
     "Mappa a gazdagépen, ahová a kódolások a kimenetüket írják.",
@@ -17502,6 +17509,8 @@ const hu: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "Másik lemez van a meghajtóban. Tegye vissza azt a lemezt, amelyet ez az importálás olvasott.",
   "optical.refusal.discUnreadable": "A lemez nem olvasható.",
+  "optical.refusal.discCopyProtected":
+    "A meghajtó a másolásvédelem miatt megtagadta a lemez információs fájljainak olvasását.",
   "optical.refusal.discFormatUnsupported": "Ez a lemezformátum nem támogatott.",
   "optical.refusal.navigationTooLarge":
     "A lemez navigációs fájljai túl nagyok a beolvasáshoz.",
@@ -17537,7 +17546,7 @@ const hu: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Túl sok cím van kijelölve.",
   "optical.refusal.copyExpired": "A lemez másolata lejárt.",
   "optical.refusal.previewUnavailable":
-    "Jelenleg egyetlen feldolgozó sem tud előnézetet készíteni. Próbálja újra egy kicsit később.",
+    "Egyetlen csatlakoztatott feldolgozó sem tud előnézetet készíteni. Csatlakoztasson olyat, amely a Scryer ffmpegjét futtatja.",
   "optical.refusal.previewLimit":
     "Túl sok előnézet fut. Próbálja újra egy kicsit később.",
   "optical.refusal.settingInvalid":
@@ -17555,6 +17564,8 @@ const hu: LocaleDictionary = {
   "optical.refusal.ejectFailed": "A meghajtó tálcáját nem sikerült kinyitni.",
   "optical.refusal.workerDisabled":
     "A lemezolvasás ki van kapcsolva ennél a workernél.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Ez a worker nem tud lemezeket olvasni, menüket megjeleníteni vagy előnézeteket készíteni, mert nem a Scryer ffmpegjének elég friss változatát futtatja. Frissítse a workert és az ffmpegjét, és ne állítson be neki másik ffmpeget.",
   "optical.refusal.keyFileNameInvalid":
     "Adjon a kulcsfájlnak egyszerű fájlnevet.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17575,7 +17586,6 @@ const hu: LocaleDictionary = {
     "Ez a klip már nem nyitható meg. Nyissa meg újra.",
   "optical.refusal.previewTicketExpired":
     "A klip elérése lejárt. Nyissa meg újra.",
-  "optical.refusal.menuTimedOut": "A menüt nem sikerült időben megrajzolni.",
   "optical.drive.import": "Importálás",
   "optical.drive.viewImport": "Importálás megtekintése",
   "optical.drive.viewTitleImport": "E cím importálásának megtekintése",
@@ -17594,44 +17604,36 @@ const hu: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Válassza ki a könyvtár címét, amelybe ez a lemez kerül.",
   "optical.discImport.titlePlaceholder": "Keresés a könyvtárban",
-  "optical.menu.pending":
-    "A lemez menüje megjelenik, amint a fájljai átmásolódtak a lemezről.",
-  "optical.menu.fetchingAhead": "A menü lekérése a lemezről…",
+  "optical.menu.pending": "A lemez menüje a lemez átmásolása után jelenik meg.",
+  "optical.menu.fetchingAhead":
+    "A lemez menüjének lekérése és kirajzolása… Ez sok percig is tarthat; közben lehet címeket választani.",
+  "optical.menu.fetchingProtected":
+    "A védett menü olvasása a lemezről: {{read}} / {{total}}",
   "optical.menu.aheadNoRegistration":
-    "A menü másolás közben jelenik meg. A másolás előtt is megérkezhet, ha a worker MakeMKV programja regisztrálva van.",
+    "A menü a másolás után jelenik meg. A másolás előtt is megérkezhet, ha a worker MakeMKV programja regisztrálva van.",
   "optical.menu.aheadLibraryMissing":
-    "A menü másolás közben jelenik meg: a MakeMKV könyvtára nincs telepítve a workeren.",
-  "optical.menu.drawing": "A lemezmenü rajzolása…",
-  "optical.menu.restNotDrawn":
-    "A menü többi részét nem sikerült időben megrajzolni.",
+    "A menü a másolás után jelenik meg: a MakeMKV könyvtára nincs telepítve a workeren.",
+  "optical.menu.aheadNoRoom":
+    "A menü a másolás után jelenik meg: a workeren nincs elég szabad hely a menü fájljaihoz.",
+  "optical.menu.aheadCopyProtected":
+    "A menü a másolás után jelenik meg: a lemez másolásvédelme miatt a worker korábban nem tudta beolvasni.",
+  "optical.menu.aheadStalled":
+    "A menü a másolás után jelenik meg: a lemez nem adott több adatot, miközben a worker a menüt olvasta.",
   "optical.menu.language": "Menü nyelve: {{language}}",
   "optical.menu.java":
     "Ennek a lemeznek a menüje Java-menü, és nem ismert, hogy az elemei mit játszanak le. A lejátszási sorrend, a fejezetképek és a klipek továbbra is elérhetők.",
-  "optical.menu.javaRunning":
-    "A lemez Java-menüjének lekérése és futtatása… Ez több percig is tarthat; közben lehet címeket választani.",
-  "optical.menu.javaFound":
-    "Ennek a lemeznek Java-menüje van. Minden címnél, amelyet az elemei lejátszanak, látható az elem és a hozzá vezető gombok.",
-  "optical.menu.javaPartial":
-    "Ennek a lemeznek Java-menüje van. Minden címnél, amelyet az elemei lejátszanak, látható az elem és a hozzá vezető gombok. Nem a teljes menü lett kipróbálva, ezért elemek hiányozhatnak.",
-  "optical.menu.javaNothing":
-    "A lemez Java-menüjének futtatása nem talált olyan címet a lemezen, amelyet lejátszik.",
-  "optical.menu.javaTooLarge":
-    "A lemez Java-menüjének fájljai túl nagyok ahhoz, hogy a Scryer futtassa.",
-  "optical.menu.javaUnreadable":
-    "A lemez Java-menüjének fájljait nem sikerült beolvasni a lemezről.",
-  "optical.menu.javaDamaged":
-    "A lemez Java-menüjét nem sikerült futtatni: egy szükséges fájl hiányzik vagy sérült.",
-  "optical.menu.javaLimit":
-    "A lemez Java-menüjét nem sikerült futtatni: több memóriára vagy időre van szüksége, mint amennyit kap.",
-  "optical.menu.javaFailed": "A lemez Java-menüjét nem sikerült futtatni.",
-  "optical.menu.keyPath": "Gombok: {{keys}}",
-  "optical.menu.key.up": "Fel",
-  "optical.menu.key.down": "Le",
-  "optical.menu.key.left": "Balra",
-  "optical.menu.key.right": "Jobbra",
-  "optical.menu.key.enter": "Enter",
-  "optical.menu.key.popup": "Felugró menü",
-  "optical.menu.key.topMenu": "Főmenü",
+  "optical.menu.partial":
+    "Ennek a lemeznek a menüjét nem sikerült teljesen megjeleníteni, ezért oldalak, elemek vagy képek hiányozhatnak.",
+  "optical.menu.nothing":
+    "Ennek a lemeznek a menüjében nincs olyan oldal, amelyen választani lehetne.",
+  "optical.menu.cutShort":
+    "A lemez menüjének kirajzolása megszakadt, mielőtt bármelyik oldala elkészült volna.",
+  "optical.menu.damaged":
+    "A lemez menüjét nem sikerült megjeleníteni: egy szükséges fájl hiányzik vagy sérült.",
+  "optical.menu.scrambled":
+    "A lemez menüjét nem sikerült megjeleníteni: a fájljai még titkosítva vannak.",
+  "optical.menu.limit":
+    "A lemez menüjét nem sikerült megjeleníteni: több memóriára vagy időre van szüksége, mint amennyit kap.",
   "optical.menu.none": "Ezen a lemezen nincs menü.",
   "optical.menu.unreadable":
     "A lemez menüjét nem sikerült beolvasni. A lejátszási sorrend, a fejezetképek és a klipek továbbra is elérhetők.",
@@ -17651,6 +17653,23 @@ const hu: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Olyan címet játszik le, amely nem érhető el importálásra",
   "optical.menu.selectsNothing": "Ezen a lemezen semmit sem választ ki",
+  "optical.menu.dependsOn.resume":
+    "A menü megnyitásakor lejátszott címet folytatja",
+  "optical.menu.dependsOn.before":
+    "Hogy mit játszik le, attól függ, mit választottak ki vagy játszottak le korábban",
+  "optical.menu.dependsOn.random": "Véletlenszerűen játszik le valamit",
+  "optical.menu.dependsOn.timer": "Hogy mit játszik le, egy időzítőtől függ",
+  "optical.menu.dependsOn.selection":
+    "Hogy mit játszik le, attól függ, melyik gomb volt kijelölve egy másik oldalon",
+  "optical.menu.dependsOn.position":
+    "Hogy mit játszik le, attól függ, meddig játszottak le egy címet",
+  "optical.menu.dependsOn.unread":
+    "Nem tudható, mit játszik le: a menü egy részét nem sikerült beolvasni",
+  "optical.menu.dependsOn.nowhere": "Ezen a lemezen sehová sem vezet",
+  "optical.menu.dependsOn.limit":
+    "Nem tudható, mit játszik le: a parancsai túl hosszúak a követéshez",
+  "optical.menu.dependsOn.unknown":
+    "Hogy mit játszik le, csak a lemez lejátszása közben dől el",
   "optical.preview.showFrames": "Fejezetképek megjelenítése",
   "optical.preview.show": "Előnézet",
   "optical.preview.hide": "Előnézet elrejtése",
@@ -17739,6 +17758,9 @@ const hu: LocaleDictionary = {
     "Az importálásukhoz másolja át az egész lemezt, például ha a MakeMKV az epizódokat csak egyetlen hosszú címként kínálja.",
   "optical.copy.noneOffered":
     "A lemez egyetlen címe sem olvasható önállóan. Az importálásukhoz válassza a teljes lemezt.",
+  "optical.withheld.title": "Címek, amelyeket a Scryer nem tud importálni",
+  "optical.withheld.help":
+    "Ezek a címek elég hosszúak ahhoz, hogy epizódok legyenek, ezért a lemez valamelyik epizódja köztük lehet.",
   "optical.reader.ready": "{{reader}} kész",
   "optical.reader.missingExecutable": "{{reader}}: nincs telepítve",
   "optical.reader.missingKeys": "{{reader}}: hiányzik a kulcsfájl",
@@ -17854,6 +17876,11 @@ const hu: LocaleDictionary = {
     "Ez a cím ugyanazt játssza le, mint egy másik kiválasztott cím. Válasszon közülük egyet.",
   "optical.refusal.titleUnsupported":
     "A Scryer nem tudja másolni ezt a címet: a lemezolvasó nem tudta leírni a tartalmát. Hagyja ki.",
+  "optical.refusal.titleNavigationUnsupported":
+    "A Scryer nem tudta követni, hogyan játssza le a lemez ezt a címet, ezért a tartalma nem ismert.",
+  "optical.refusal.titleStill": "Ez a cím egy állókép.",
+  "optical.refusal.titleRepeatsClip":
+    "Ez a cím a lemez ugyanazon részét többször is lejátssza, mint egy menü mögötti ismétlődő háttér.",
   "optical.refusal.titleDeleted":
     "A könyvtárbeli címet törölték, mielőtt ez a cím a helyére került.",
   "optical.refusal.importCancelled":
@@ -17958,6 +17985,8 @@ const hu: LocaleDictionary = {
     "A meghajtót nem sikerült ellenőrizni az olvasás kezdete előtt.",
   "optical.cause.navigation":
     "A lemez navigációs fájljait nem sikerült beolvasni.",
+  "optical.cause.menuClips":
+    "A worker nem tudta lekérni azokat a fájlokat, amelyekből a lemez menüje készül.",
   "optical.cause.scratchRoom":
     "A feldolgozónak nem volt elég szabad helye a lemez másolásához.",
   "optical.cause.rereadRoom":
@@ -18173,15 +18202,16 @@ const hu: LocaleDictionary = {
     "A TheDiscDB ismeri a lemezt, de egyik epizódja sem egyezik a sorozat epizódjaival.",
   "optical.suggestions.sourceTheDiscDb": "a TheDiscDB-ből",
   "optical.suggestions.sourceMenuText": "a lemez menüjéből",
+  "optical.suggestions.sourceMenuPageLink": "a lemez menüjének egyik oldaláról",
   "optical.suggestions.sourceBoth": "a TheDiscDB-ből és a lemez menüjéből",
-  "optical.suggestions.menuReading":
-    "A lemezmenü gombjain lévő szöveg olvasása…",
   "optical.suggestions.menuAvailable":
     "A lemezmenü gombjain lévő szöveg epizódokat javasol a lemez címeihez. Semmi sem kapcsolódik össze, amíg el nem fogad egy javaslatot.",
   "optical.suggestions.menuNoMatch":
     "A lemezmenü gombjain lévő szöveg nem egyezik egyértelműen a sorozat epizódcímeivel.",
+  "optical.suggestions.menuNoTitles":
+    "A lemez menüje be van olvasva, de nem ismert, hogy a gombjai mely címeket játsszák le, ezért a szövege semmit sem javasol.",
   "optical.suggestions.menuUnavailable":
-    "Egyetlen csatlakoztatott worker sem tudja olvasni a lemezmenü gombjain lévő szöveget.",
+    "A lemezmenüt kirajzoló worker nem tudja olvasni a gombokon lévő szöveget.",
   "optical.suggestions.menuFailed":
     "A lemezmenü gombjain lévő szöveget nem sikerült elolvasni.",
   "optical.suggestions.useAll": "Javaslatok használata",

@@ -6,6 +6,7 @@ import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { OpticalDrive } from "@/lib/graphql/optical";
 import type {
   TranscodeWorker,
+  TranscodeWorkerFfmpegBuild,
   TranscodeWorkerFfmpegSource,
 } from "@/lib/graphql/transcoding";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,14 @@ const FFMPEG_SOURCE_KEYS: Record<TranscodeWorkerFfmpegSource, string> = {
   PATH: "transcoding.workers.ffmpegSource.PATH",
   JELLYFIN: "transcoding.workers.ffmpegSource.JELLYFIN",
   UNKNOWN: "transcoding.workers.ffmpegSource.UNKNOWN",
+};
+
+/** Whose build the ffmpeg is; nothing is said while it is not known. */
+const FFMPEG_BUILD_KEYS: Record<TranscodeWorkerFfmpegBuild, string | null> = {
+  CURRENT: "transcoding.workers.ffmpegBuild.CURRENT",
+  OUTDATED: "transcoding.workers.ffmpegBuild.OUTDATED",
+  OUTSIDE: "transcoding.workers.ffmpegBuild.OUTSIDE",
+  UNKNOWN: null,
 };
 
 function Fact({ label, value }: { label: string; value: string | null }) {
@@ -169,6 +178,7 @@ export function TranscodeWorkerDetail({
   const dateTimeFormat = useUiDateTimeFormat();
   const checkIn = worker.checkIn;
   const probing = workerIsProbing(worker);
+  const ffmpegBuildKey = FFMPEG_BUILD_KEYS[worker.ffmpegBuild];
   const scratch =
     checkIn?.scratchFreeBytes != null && checkIn.scratchTotalBytes != null
       ? t("transcoding.workers.scratchFreeOfTotal", {
@@ -315,6 +325,7 @@ export function TranscodeWorkerDetail({
                     worker.ffmpegRelease ??
                       t("transcoding.workers.ffmpegNoRelease"),
                     t(FFMPEG_SOURCE_KEYS[worker.ffmpegSource]),
+                    ...(ffmpegBuildKey ? [t(ffmpegBuildKey)] : []),
                   ].join(" · ")
                 : probing
                   ? null

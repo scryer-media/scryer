@@ -16384,6 +16384,8 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Έλεγχος για ενημερώσεις",
   "transcoding.managedFfmpeg.install": "Εγκατάσταση ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Αναβάθμιση σε {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Το ffmpeg {{installed}} του Scryer είναι πολύ παλιό για ανάγνωση δίσκων, εμφάνιση των μενού τους ή δημιουργία προεπισκοπήσεων. Εξακολουθεί να εκτελεί άλλες μετακωδικοποιήσεις. Αναβαθμίστε σε {{required}} για εργασίες δίσκων.",
   "transcoding.managedFfmpeg.installStarted":
     "Εγκατάσταση του ffmpeg του Scryer στο παρασκήνιο.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -17081,6 +17083,11 @@ const el: LocaleDictionary = {
     "Βρέθηκε στη διαδρομή του συστήματος",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Έκδοση Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Άγνωστη πηγή",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Έκδοση του Scryer",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Έκδοση του Scryer, πολύ παλιά για δίσκους και μενού",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Εξωτερική έκδοση, χωρίς δίσκους ή μενού",
   "transcoding.workers.encoders": "Κωδικοποιητές",
   "transcoding.workers.hardwareEncoders": "Κωδικοποιητές υλικού",
   "transcoding.workers.standing.behind": "Διαθέσιμη ενημέρωση: {{version}}",
@@ -17250,7 +17257,7 @@ const el: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Ενεργοποιήστε το proxy πριν ενεργοποιήσετε αυτόν τον κεντρικό υπολογιστή.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Εισαγάγετε όνομα προγράμματος, όπως ffmpeg, ή πλήρη διαδρομή έως {{max}} χαρακτήρες.",
+    "Εισαγάγετε πλήρη διαδρομή έως {{max}} χαρακτήρες ή αφήστε το κενό για το ffmpeg που συνοδεύει τον εργάτη.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Εισαγάγετε φάκελο στον κεντρικό υπολογιστή για την έξοδο κωδικοποίησης.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -17374,10 +17381,10 @@ const el: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Εμφανίζονται μόνο proxy σήραγγας SSH.",
   "transcoding.sshHosts.ffmpegPath": "Διαδρομή ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Όνομα προγράμματος στο PATH του κεντρικού υπολογιστή ή πλήρης διαδρομή. Αφήστε κενό για ffmpeg.",
+    "Αφήστε κενό για το ffmpeg που συνοδεύει τον εργάτη. Κάθε άλλο ffmpeg χρειάζεται πλήρη διαδρομή, δεν υποστηρίζεται και δεν χειρίζεται δίσκους ή μενού.",
   "transcoding.sshHosts.workerPath": "Διαδρομή εργάτη",
   "transcoding.sshHosts.workerPathHelp":
-    "Η πλήρης διαδρομή του εκτελέσιμου scryer-transcode-worker στον κεντρικό υπολογιστή, για παράδειγμα /usr/local/bin/scryer-transcode-worker.",
+    "Η πλήρης διαδρομή του εκτελέσιμου scryer-transcode-worker στον κεντρικό υπολογιστή, για παράδειγμα /opt/scryer-transcode/scryer-transcode-worker. Κρατήστε δίπλα του το υπόλοιπο αρχείο της έκδοσης, μαζί με τον φάκελο ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Προσωρινός φάκελος",
   "transcoding.sshHosts.scratchDirHelp":
     "Φάκελος στον κεντρικό υπολογιστή όπου οι κωδικοποιήσεις γράφουν την έξοδό τους.",
@@ -17852,6 +17859,8 @@ const el: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "Υπάρχει άλλος δίσκος στη μονάδα. Επανατοποθετήστε τον δίσκο που διάβαζε αυτή η εισαγωγή.",
   "optical.refusal.discUnreadable": "Ο δίσκος δεν μπορεί να διαβαστεί.",
+  "optical.refusal.discCopyProtected":
+    "Η μονάδα αρνήθηκε να διαβάσει τα αρχεία πληροφοριών αυτού του δίσκου λόγω της προστασίας αντιγραφής του.",
   "optical.refusal.discFormatUnsupported":
     "Αυτή η μορφή δίσκου δεν υποστηρίζεται.",
   "optical.refusal.navigationTooLarge":
@@ -17889,7 +17898,7 @@ const el: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Έχουν επιλεγεί πάρα πολλοί τίτλοι.",
   "optical.refusal.copyExpired": "Το αντίγραφο αυτού του δίσκου έληξε.",
   "optical.refusal.previewUnavailable":
-    "Κανένας εργάτης δεν μπορεί να δημιουργήσει προεπισκοπήσεις αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.",
+    "Κανένας συνδεδεμένος εργάτης δεν μπορεί να δημιουργήσει προεπισκοπήσεις. Συνδέστε έναν που εκτελεί το ffmpeg του Scryer.",
   "optical.refusal.previewLimit":
     "Εκτελούνται πάρα πολλές προεπισκοπήσεις. Δοκιμάστε ξανά σε λίγο.",
   "optical.refusal.settingInvalid":
@@ -17907,6 +17916,8 @@ const el: LocaleDictionary = {
   "optical.refusal.ejectFailed": "Η θήκη της μονάδας δεν μπόρεσε να ανοίξει.",
   "optical.refusal.workerDisabled":
     "Η ανάγνωση δίσκων είναι απενεργοποιημένη για αυτόν τον worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Αυτός ο worker δεν μπορεί να διαβάσει δίσκους, να εμφανίσει μενού ή να δημιουργήσει προεπισκοπήσεις, επειδή δεν εκτελεί αρκετά πρόσφατη έκδοση του ffmpeg του Scryer. Ενημερώστε τον worker και το ffmpeg του και μην ορίσετε άλλο ffmpeg για αυτόν.",
   "optical.refusal.keyFileNameInvalid":
     "Δώστε στο αρχείο κλειδιών ένα απλό όνομα αρχείου.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17932,8 +17943,6 @@ const el: LocaleDictionary = {
     "Αυτό το απόσπασμα δεν μπορεί πλέον να ανοίξει. Ανοίξτε το ξανά.",
   "optical.refusal.previewTicketExpired":
     "Η πρόσβαση σε αυτό το απόσπασμα έληξε. Ανοίξτε το ξανά.",
-  "optical.refusal.menuTimedOut":
-    "Δεν ήταν δυνατή η σχεδίαση του μενού εγκαίρως.",
   "optical.drive.import": "Εισαγωγή",
   "optical.drive.viewImport": "Προβολή εισαγωγής",
   "optical.drive.viewTitleImport": "Προβολή εισαγωγής αυτού του τίτλου",
@@ -17952,44 +17961,36 @@ const el: LocaleDictionary = {
     "Επιλέξτε τον τίτλο της βιβλιοθήκης στον οποίο θα εισαχθεί ο δίσκος.",
   "optical.discImport.titlePlaceholder": "Αναζήτηση στη βιβλιοθήκη σας",
   "optical.menu.pending":
-    "Το μενού του δίσκου εμφανίζεται μόλις αντιγραφούν τα αρχεία του από τον δίσκο.",
-  "optical.menu.fetchingAhead": "Λήψη του μενού από τον δίσκο…",
+    "Το μενού του δίσκου εμφανίζεται μόλις αντιγραφεί ο δίσκος.",
+  "optical.menu.fetchingAhead":
+    "Λήψη και σχεδίαση του μενού του δίσκου… Μπορεί να διαρκέσει πολλά λεπτά· στο μεταξύ μπορείτε να επιλέξετε τίτλους.",
+  "optical.menu.fetchingProtected":
+    "Ανάγνωση του προστατευμένου μενού από τον δίσκο: {{read}} από {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Το μενού εμφανίζεται κατά την αντιγραφή. Μπορεί να έρθει πριν από αυτήν όταν το MakeMKV του worker είναι εγγεγραμμένο.",
+    "Το μενού εμφανίζεται μετά την αντιγραφή. Μπορεί να έρθει πριν από αυτήν όταν το MakeMKV του worker είναι εγγεγραμμένο.",
   "optical.menu.aheadLibraryMissing":
-    "Το μενού εμφανίζεται κατά την αντιγραφή: η βιβλιοθήκη του MakeMKV δεν είναι εγκατεστημένη στον worker.",
-  "optical.menu.drawing": "Σχεδιάζεται το μενού του δίσκου…",
-  "optical.menu.restNotDrawn":
-    "Το υπόλοιπο μενού δεν ήταν δυνατό να σχεδιαστεί εγκαίρως.",
+    "Το μενού εμφανίζεται μετά την αντιγραφή: η βιβλιοθήκη του MakeMKV δεν είναι εγκατεστημένη στον worker.",
+  "optical.menu.aheadNoRoom":
+    "Το μενού εμφανίζεται μετά την αντιγραφή: ο worker δεν έχει αρκετό ελεύθερο χώρο για τα αρχεία του μενού.",
+  "optical.menu.aheadCopyProtected":
+    "Το μενού εμφανίζεται μετά την αντιγραφή: η προστασία αντιγραφής του δίσκου εμπόδισε τον worker να το διαβάσει νωρίτερα.",
+  "optical.menu.aheadStalled":
+    "Το μενού εμφανίζεται μετά την αντιγραφή: ο δίσκος σταμάτησε να δίνει δεδομένα ενώ ο worker διάβαζε το μενού.",
   "optical.menu.language": "Γλώσσα μενού: {{language}}",
   "optical.menu.java":
     "Το μενού αυτού του δίσκου είναι μενού Java και δεν είναι γνωστό τι αναπαράγουν τα στοιχεία του. Η σειρά αναπαραγωγής, τα καρέ κεφαλαίων και τα αποσπάσματα παραμένουν διαθέσιμα.",
-  "optical.menu.javaRunning":
-    "Λήψη και εκτέλεση του μενού Java αυτού του δίσκου… Μπορεί να διαρκέσει αρκετά λεπτά· στο μεταξύ μπορείτε να επιλέξετε τίτλους.",
-  "optical.menu.javaFound":
-    "Αυτός ο δίσκος έχει μενού Java. Σε κάθε τίτλο που αναπαράγουν τα στοιχεία του εμφανίζονται το στοιχείο και τα πλήκτρα που οδηγούν σε αυτό.",
-  "optical.menu.javaPartial":
-    "Αυτός ο δίσκος έχει μενού Java. Σε κάθε τίτλο που αναπαράγουν τα στοιχεία του εμφανίζονται το στοιχείο και τα πλήκτρα που οδηγούν σε αυτό. Δεν δοκιμάστηκε ολόκληρο το μενού, οπότε μπορεί να λείπουν στοιχεία.",
-  "optical.menu.javaNothing":
-    "Η εκτέλεση του μενού Java αυτού του δίσκου δεν βρήκε κανέναν τίτλο του δίσκου που να αναπαράγει.",
-  "optical.menu.javaTooLarge":
-    "Τα αρχεία του μενού Java αυτού του δίσκου είναι πολύ μεγάλα για να το εκτελέσει το Scryer.",
-  "optical.menu.javaUnreadable":
-    "Δεν ήταν δυνατή η ανάγνωση των αρχείων του μενού Java από τον δίσκο.",
-  "optical.menu.javaDamaged":
-    "Δεν ήταν δυνατή η εκτέλεση του μενού Java αυτού του δίσκου: ένα αρχείο που χρειάζεται λείπει ή είναι κατεστραμμένο.",
-  "optical.menu.javaLimit":
-    "Δεν ήταν δυνατή η εκτέλεση του μενού Java αυτού του δίσκου: χρειάζεται περισσότερη μνήμη ή χρόνο από όσο του δίνεται.",
-  "optical.menu.javaFailed":
-    "Δεν ήταν δυνατή η εκτέλεση του μενού Java αυτού του δίσκου.",
-  "optical.menu.keyPath": "Πλήκτρα: {{keys}}",
-  "optical.menu.key.up": "Πάνω",
-  "optical.menu.key.down": "Κάτω",
-  "optical.menu.key.left": "Αριστερά",
-  "optical.menu.key.right": "Δεξιά",
-  "optical.menu.key.enter": "Enter",
-  "optical.menu.key.popup": "Αναδυόμενο μενού",
-  "optical.menu.key.topMenu": "Κύριο μενού",
+  "optical.menu.partial":
+    "Δεν ήταν δυνατή η πλήρης εμφάνιση του μενού αυτού του δίσκου, οπότε μπορεί να λείπουν σελίδες, στοιχεία ή εικόνες.",
+  "optical.menu.nothing":
+    "Το μενού αυτού του δίσκου δεν έχει σελίδα με κάτι για επιλογή.",
+  "optical.menu.cutShort":
+    "Η σχεδίαση του μενού αυτού του δίσκου διακόπηκε πριν ετοιμαστεί κάποια σελίδα του.",
+  "optical.menu.damaged":
+    "Δεν ήταν δυνατή η εμφάνιση του μενού αυτού του δίσκου: ένα αρχείο που χρειάζεται λείπει ή είναι κατεστραμμένο.",
+  "optical.menu.scrambled":
+    "Δεν ήταν δυνατή η εμφάνιση του μενού αυτού του δίσκου: τα αρχεία του είναι ακόμη κρυπτογραφημένα.",
+  "optical.menu.limit":
+    "Δεν ήταν δυνατή η εμφάνιση του μενού αυτού του δίσκου: χρειάζεται περισσότερη μνήμη ή χρόνο από όσο του δίνεται.",
   "optical.menu.none": "Αυτός ο δίσκος δεν έχει μενού.",
   "optical.menu.unreadable":
     "Δεν ήταν δυνατή η ανάγνωση του μενού του δίσκου. Η σειρά αναπαραγωγής, τα καρέ κεφαλαίων και τα αποσπάσματα παραμένουν διαθέσιμα.",
@@ -18009,6 +18010,24 @@ const el: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Αναπαράγει έναν τίτλο που δεν προσφέρεται για εισαγωγή",
   "optical.menu.selectsNothing": "Δεν επιλέγει τίποτα σε αυτόν τον δίσκο",
+  "optical.menu.dependsOn.resume":
+    "Συνεχίζει τον τίτλο που έπαιζε όταν άνοιξε το μενού",
+  "optical.menu.dependsOn.before":
+    "Το τι αναπαράγει εξαρτάται από το τι επιλέχθηκε ή αναπαράχθηκε πριν",
+  "optical.menu.dependsOn.random": "Αναπαράγει κάτι τυχαίο",
+  "optical.menu.dependsOn.timer":
+    "Το τι αναπαράγει εξαρτάται από έναν χρονοδιακόπτη",
+  "optical.menu.dependsOn.selection":
+    "Το τι αναπαράγει εξαρτάται από το ποιο κουμπί ήταν επιλεγμένο σε άλλη σελίδα",
+  "optical.menu.dependsOn.position":
+    "Το τι αναπαράγει εξαρτάται από το μέχρι πού αναπαράχθηκε ένας τίτλος",
+  "optical.menu.dependsOn.unread":
+    "Δεν είναι γνωστό τι αναπαράγει: ένα μέρος του μενού δεν ήταν δυνατό να διαβαστεί",
+  "optical.menu.dependsOn.nowhere": "Δεν οδηγεί πουθενά σε αυτόν τον δίσκο",
+  "optical.menu.dependsOn.limit":
+    "Δεν είναι γνωστό τι αναπαράγει: οι εντολές του είναι πολύ μεγάλες για να ακολουθηθούν",
+  "optical.menu.dependsOn.unknown":
+    "Το τι αναπαράγει κρίνεται μόνο κατά την αναπαραγωγή του δίσκου",
   "optical.preview.showFrames": "Εμφάνιση καρέ κεφαλαίων",
   "optical.preview.show": "Προεπισκόπηση",
   "optical.preview.hide": "Απόκρυψη προεπισκόπησης",
@@ -18100,6 +18119,9 @@ const el: LocaleDictionary = {
     "Αντιγράψτε ολόκληρο τον δίσκο για να τους εισαγάγετε, όπως επεισόδια που το MakeMKV προσφέρει μόνο ως έναν μεγάλο τίτλο.",
   "optical.copy.noneOffered":
     "Κανένας τίτλος αυτού του δίσκου δεν μπορεί να διαβαστεί ξεχωριστά. Επιλέξτε ολόκληρο τον δίσκο για να τους εισαγάγετε.",
+  "optical.withheld.title": "Τίτλοι που το Scryer δεν μπορεί να εισαγάγει",
+  "optical.withheld.help":
+    "Αυτοί οι τίτλοι έχουν αρκετή διάρκεια για επεισόδιο, οπότε ένα επεισόδιο αυτού του δίσκου μπορεί να είναι ανάμεσά τους.",
   "optical.reader.ready": "{{reader}} έτοιμο",
   "optical.reader.missingExecutable": "{{reader}}: δεν είναι εγκατεστημένο",
   "optical.reader.missingKeys": "{{reader}}: λείπει το αρχείο κλειδιών",
@@ -18218,6 +18240,11 @@ const el: LocaleDictionary = {
     "Αυτός ο τίτλος αναπαράγει το ίδιο με έναν άλλο επιλεγμένο τίτλο. Επιλέξτε έναν από τους δύο.",
   "optical.refusal.titleUnsupported":
     "Το Scryer δεν μπορεί να αντιγράψει αυτόν τον τίτλο: ο αναγνώστης του δίσκου δεν μπόρεσε να περιγράψει το περιεχόμενό του. Παραλείψτε τον.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Το Scryer δεν μπόρεσε να παρακολουθήσει πώς ο δίσκος αναπαράγει αυτόν τον τίτλο, οπότε το περιεχόμενό του δεν είναι γνωστό.",
+  "optical.refusal.titleStill": "Αυτός ο τίτλος είναι μια στατική εικόνα.",
+  "optical.refusal.titleRepeatsClip":
+    "Αυτός ο τίτλος αναπαράγει το ίδιο μέρος του δίσκου πάνω από μία φορά, όπως ένας βρόχος πίσω από μενού.",
   "optical.refusal.titleDeleted":
     "Ο τίτλος της βιβλιοθήκης διαγράφηκε πριν τοποθετηθεί αυτός ο τίτλος.",
   "optical.refusal.importCancelled":
@@ -18321,6 +18348,8 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατός ο έλεγχος της μονάδας πριν ξεκινήσει η ανάγνωση.",
   "optical.cause.navigation":
     "Δεν ήταν δυνατή η ανάγνωση των αρχείων πλοήγησης του δίσκου.",
+  "optical.cause.menuClips":
+    "Ο worker δεν μπόρεσε να λάβει τα αρχεία από τα οποία σχεδιάζεται το μενού του δίσκου.",
   "optical.cause.scratchRoom":
     "Ο εργάτης δεν είχε αρκετό ελεύθερο χώρο για να αντιγράψει τον δίσκο.",
   "optical.cause.rereadRoom":
@@ -18548,15 +18577,16 @@ const el: LocaleDictionary = {
     "Το TheDiscDB γνωρίζει τον δίσκο, αλλά κανένα επεισόδιό του δεν ταιριάζει με τα επεισόδια αυτής της σειράς.",
   "optical.suggestions.sourceTheDiscDb": "από το TheDiscDB",
   "optical.suggestions.sourceMenuText": "από το μενού του δίσκου",
+  "optical.suggestions.sourceMenuPageLink": "από σελίδα του μενού του δίσκου",
   "optical.suggestions.sourceBoth": "από το TheDiscDB και το μενού του δίσκου",
-  "optical.suggestions.menuReading":
-    "Ανάγνωση του κειμένου των κουμπιών στο μενού του δίσκου…",
   "optical.suggestions.menuAvailable":
     "Το κείμενο των κουμπιών στο μενού του δίσκου προτείνει επεισόδια για τους τίτλους του. Τίποτα δεν συνδέεται μέχρι να αποδεχτείτε μια πρόταση.",
   "optical.suggestions.menuNoMatch":
     "Το κείμενο των κουμπιών στο μενού του δίσκου δεν ταιριάζει ξεκάθαρα με τους τίτλους των επεισοδίων αυτής της σειράς.",
+  "optical.suggestions.menuNoTitles":
+    "Το μενού του δίσκου διαβάστηκε, αλλά δεν είναι γνωστό ποιους τίτλους αναπαράγουν τα κουμπιά του, οπότε το κείμενό του δεν προτείνει τίποτα.",
   "optical.suggestions.menuUnavailable":
-    "Κανένας συνδεδεμένος worker δεν μπορεί να διαβάσει το κείμενο των κουμπιών στο μενού του δίσκου.",
+    "Ο worker που σχεδίασε το μενού του δίσκου δεν μπορεί να διαβάσει το κείμενο των κουμπιών του.",
   "optical.suggestions.menuFailed":
     "Δεν ήταν δυνατή η ανάγνωση του κειμένου των κουμπιών στο μενού του δίσκου.",
   "optical.suggestions.useAll": "Χρήση προτάσεων",

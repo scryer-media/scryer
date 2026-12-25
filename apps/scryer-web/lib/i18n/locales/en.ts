@@ -15715,6 +15715,8 @@ const en: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Check for updates",
   "transcoding.managedFfmpeg.install": "Install ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Upgrade to {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryer's ffmpeg {{installed}} is too old to read discs, show their menus or make previews. It still runs other transcodes. Upgrade to {{required}} for disc work.",
   "transcoding.managedFfmpeg.installStarted":
     "Installing Scryer's ffmpeg in the background.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16387,6 +16389,11 @@ const en: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Found on the system path",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin build",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Source unknown",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryer's build",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryer's build, too old for disc and menu work",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Outside build, no disc or menu work",
   "transcoding.workers.encoders": "Encoders",
   "transcoding.workers.hardwareEncoders": "Hardware encoders",
   "transcoding.workers.standing.behind": "Update available: {{version}}",
@@ -16548,7 +16555,7 @@ const en: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Turn the proxy on before turning this host on.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Enter a program name, such as ffmpeg, or a full path of at most {{max}} characters.",
+    "Enter a full path of at most {{max}} characters, or leave it empty for the ffmpeg that comes with the worker.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Enter a folder on the host for encode output.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16669,10 +16676,10 @@ const en: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Only SSH tunnel proxies are listed.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg path",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "A program name on the host's PATH, or a full path. Leave empty for ffmpeg.",
+    "Leave empty for the ffmpeg that comes with the worker. Any other ffmpeg needs a full path, is not supported, and does no disc or menu work.",
   "transcoding.sshHosts.workerPath": "Worker path",
   "transcoding.sshHosts.workerPathHelp":
-    "The full path to the scryer-transcode-worker executable on the host, such as /usr/local/bin/scryer-transcode-worker.",
+    "The full path to the scryer-transcode-worker executable on the host, such as /opt/scryer-transcode/scryer-transcode-worker. Keep the rest of its release archive beside it, the ffmpeg folder included.",
   "transcoding.sshHosts.scratchDir": "Scratch folder",
   "transcoding.sshHosts.scratchDirHelp":
     "A folder on the host where encodes write their output.",
@@ -17133,6 +17140,8 @@ const en: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "Another disc is in the drive. Put back the disc this import was reading.",
   "optical.refusal.discUnreadable": "The disc cannot be read.",
+  "optical.refusal.discCopyProtected":
+    "The drive refused to read this disc's information files because of its copy protection.",
   "optical.refusal.discFormatUnsupported": "This disc format is not supported.",
   "optical.refusal.navigationTooLarge":
     "The disc's navigation files are too large to read.",
@@ -17168,7 +17177,7 @@ const en: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Too many titles are selected.",
   "optical.refusal.copyExpired": "The copy of this disc has expired.",
   "optical.refusal.previewUnavailable":
-    "No worker can make previews right now. Try again shortly.",
+    "No connected worker can make previews. Connect one that runs Scryer's ffmpeg.",
   "optical.refusal.previewLimit":
     "Too many previews are running. Try again shortly.",
   "optical.refusal.settingInvalid":
@@ -17186,6 +17195,8 @@ const en: LocaleDictionary = {
   "optical.refusal.ejectFailed": "The drive's tray could not be opened.",
   "optical.refusal.workerDisabled":
     "Disc reading is switched off for this worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "This worker cannot read discs, show menus or make previews, because it does not run a recent enough build of Scryer's ffmpeg. Update the worker and its ffmpeg, and set no other ffmpeg for it.",
   "optical.refusal.keyFileNameInvalid":
     "Name the key file with a plain file name.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17206,7 +17217,6 @@ const en: LocaleDictionary = {
     "This clip can no longer be opened. Open it again.",
   "optical.refusal.previewTicketExpired":
     "Access to this clip has lapsed. Open it again.",
-  "optical.refusal.menuTimedOut": "The menu could not be drawn in time.",
   "optical.drive.import": "Import",
   "optical.drive.viewImport": "View import",
   "optical.drive.viewTitleImport": "View this title's import",
@@ -17224,43 +17234,36 @@ const en: LocaleDictionary = {
     "Choose the library title to import this disc into.",
   "optical.discImport.titlePlaceholder": "Search your library",
   "optical.menu.pending":
-    "The disc's menu is shown as soon as its files have been copied from the disc.",
-  "optical.menu.fetchingAhead": "Getting the disc's menu from the disc…",
+    "The disc's menu is shown once the disc has been copied.",
+  "optical.menu.fetchingAhead":
+    "Getting and drawing the disc's menu… This can take many minutes; titles can be chosen meanwhile.",
+  "optical.menu.fetchingProtected":
+    "Reading the protected menu from the disc: {{read}} of {{total}}",
   "optical.menu.aheadNoRegistration":
-    "The menu is shown during the copy. It can come before the copy when the worker's MakeMKV is registered.",
+    "The menu is shown after the copy. It can come before the copy when the worker's MakeMKV is registered.",
   "optical.menu.aheadLibraryMissing":
-    "The menu is shown during the copy: MakeMKV's library is not installed on the worker.",
-  "optical.menu.drawing": "Drawing the disc's menu…",
-  "optical.menu.restNotDrawn":
-    "The rest of the menu could not be drawn in time.",
+    "The menu is shown after the copy: MakeMKV's library is not installed on the worker.",
+  "optical.menu.aheadNoRoom":
+    "The menu is shown after the copy: the worker does not have enough free space for the menu's files.",
+  "optical.menu.aheadCopyProtected":
+    "The menu is shown after the copy: the disc's copy protection kept the worker from reading it before.",
+  "optical.menu.aheadStalled":
+    "The menu is shown after the copy: the disc stopped giving data while the worker was reading the menu.",
   "optical.menu.language": "Menu language: {{language}}",
   "optical.menu.java":
     "This disc's menu is a Java menu, and what its items play is not known. Play order, chapter frames and clips are still available.",
-  "optical.menu.javaRunning":
-    "Getting and running this disc's Java menu… This can take several minutes; titles can be chosen meanwhile.",
-  "optical.menu.javaFound":
-    "This disc has a Java menu. Each title its items play shows the item and the keys that reach it.",
-  "optical.menu.javaPartial":
-    "This disc has a Java menu. Each title its items play shows the item and the keys that reach it. Not all of the menu was tried, so items may be missing.",
-  "optical.menu.javaNothing":
-    "Running this disc's Java menu found no title of the disc that it plays.",
-  "optical.menu.javaTooLarge":
-    "The files of this disc's Java menu are too large for Scryer to run it.",
-  "optical.menu.javaUnreadable":
-    "The files of this disc's Java menu could not be read from the disc.",
-  "optical.menu.javaDamaged":
-    "This disc's Java menu could not be run: a file it needs is missing or damaged.",
-  "optical.menu.javaLimit":
-    "This disc's Java menu could not be run: it needs more memory or time than it is given.",
-  "optical.menu.javaFailed": "This disc's Java menu could not be run.",
-  "optical.menu.keyPath": "Keys: {{keys}}",
-  "optical.menu.key.up": "Up",
-  "optical.menu.key.down": "Down",
-  "optical.menu.key.left": "Left",
-  "optical.menu.key.right": "Right",
-  "optical.menu.key.enter": "Enter",
-  "optical.menu.key.popup": "Popup menu",
-  "optical.menu.key.topMenu": "Top menu",
+  "optical.menu.partial":
+    "This disc's menu could not be shown in full, so pages, items or pictures may be missing.",
+  "optical.menu.nothing":
+    "This disc's menu has no page with anything to choose.",
+  "optical.menu.cutShort":
+    "Drawing this disc's menu was cut short before any of its pages was made.",
+  "optical.menu.damaged":
+    "This disc's menu could not be shown: a file it needs is missing or damaged.",
+  "optical.menu.scrambled":
+    "This disc's menu could not be shown: its files are still encrypted.",
+  "optical.menu.limit":
+    "This disc's menu could not be shown: it needs more memory or time than it is given.",
   "optical.menu.none": "This disc has no menu.",
   "optical.menu.unreadable":
     "The disc's menu could not be read. Play order, chapter frames and clips are still available.",
@@ -17278,6 +17281,23 @@ const en: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Plays a title that is not offered for import",
   "optical.menu.selectsNothing": "Selects nothing on this disc",
+  "optical.menu.dependsOn.resume":
+    "Goes on with the title that was playing when the menu was opened",
+  "optical.menu.dependsOn.before":
+    "What it plays depends on what was chosen or played before",
+  "optical.menu.dependsOn.random": "Plays something at random",
+  "optical.menu.dependsOn.timer": "What it plays depends on a timer",
+  "optical.menu.dependsOn.selection":
+    "What it plays depends on which button was selected on another page",
+  "optical.menu.dependsOn.position":
+    "What it plays depends on how far a title was played",
+  "optical.menu.dependsOn.unread":
+    "What it plays is not known: part of the menu could not be read",
+  "optical.menu.dependsOn.nowhere": "Leads nowhere on this disc",
+  "optical.menu.dependsOn.limit":
+    "What it plays is not known: its commands are too long to follow",
+  "optical.menu.dependsOn.unknown":
+    "What it plays is only settled while the disc plays",
   "optical.preview.showFrames": "Show chapter frames",
   "optical.preview.show": "Preview",
   "optical.preview.hide": "Hide preview",
@@ -17366,6 +17386,9 @@ const en: LocaleDictionary = {
     "Copy the whole disc to import these, such as episodes MakeMKV offers only as one long title.",
   "optical.copy.noneOffered":
     "None of this disc's titles can be read on its own. Choose the whole disc to import them.",
+  "optical.withheld.title": "Titles Scryer cannot import",
+  "optical.withheld.help":
+    "These titles are long enough to be an episode, so an episode of this disc may be among them.",
   "optical.reader.ready": "{{reader}} ready",
   "optical.reader.missingExecutable": "{{reader}}: not installed",
   "optical.reader.missingKeys": "{{reader}}: key file missing",
@@ -17479,6 +17502,11 @@ const en: LocaleDictionary = {
     "This title plays the same as another chosen title. Choose one of them.",
   "optical.refusal.titleUnsupported":
     "Scryer cannot copy this title: the disc reader could not describe its contents. Leave it out.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer could not follow how the disc plays this title, so what it holds is not known.",
+  "optical.refusal.titleStill": "This title is a still picture.",
+  "optical.refusal.titleRepeatsClip":
+    "This title plays the same part of the disc more than once, as a loop behind a menu does.",
   "optical.refusal.titleDeleted":
     "The library title was deleted before this title was placed.",
   "optical.refusal.importCancelled":
@@ -17580,6 +17608,8 @@ const en: LocaleDictionary = {
   "optical.cause.driveCheck":
     "The drive could not be checked before the read started.",
   "optical.cause.navigation": "The disc's navigation files could not be read.",
+  "optical.cause.menuClips":
+    "The worker could not fetch the files the disc's menu is drawn from.",
   "optical.cause.scratchRoom":
     "The worker did not have enough free space to copy the disc.",
   "optical.cause.rereadRoom":
@@ -17787,15 +17817,16 @@ const en: LocaleDictionary = {
     "TheDiscDB knows this disc, but none of its episodes match this series' episodes.",
   "optical.suggestions.sourceTheDiscDb": "from TheDiscDB",
   "optical.suggestions.sourceMenuText": "from the disc menu",
+  "optical.suggestions.sourceMenuPageLink": "from a page of the disc menu",
   "optical.suggestions.sourceBoth": "from TheDiscDB and the disc menu",
-  "optical.suggestions.menuReading":
-    "Reading the text of the disc's menu buttons…",
   "optical.suggestions.menuAvailable":
     "The text of the disc's menu buttons suggests episodes for its titles. Nothing is linked until you accept a suggestion.",
   "optical.suggestions.menuNoMatch":
     "The text of the disc's menu buttons does not clearly match this series' episode titles.",
+  "optical.suggestions.menuNoTitles":
+    "The disc's menu was read, but which titles its buttons play is not known, so its text suggests nothing.",
   "optical.suggestions.menuUnavailable":
-    "No connected worker can read the text of the disc's menu buttons.",
+    "The worker that drew the disc's menu cannot read the text of its buttons.",
   "optical.suggestions.menuFailed":
     "The text of the disc's menu buttons could not be read.",
   "optical.suggestions.useAll": "Use suggestions",

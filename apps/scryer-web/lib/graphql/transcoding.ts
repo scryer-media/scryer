@@ -161,6 +161,13 @@ export type TranscodeManagedFfmpeg = {
   /** The installed release's binary is gone; install or update puts it back. */
   binaryMissing: boolean;
   defaultVersion: string;
+  /**
+   * Why the installed release is held back; null when it is not. For ffmpeg
+   * `TRANSCODE_LOCAL_FFMPEG_OUTDATED`: it encodes but does no disc or menu
+   * work. For the worker `TRANSCODE_MANAGED_WORKER_OUTDATED`: it is not
+   * started.
+   */
+  heldReason: string | null;
   updateVersion: string | null;
   autoUpdate: boolean;
   progress: {
@@ -181,13 +188,7 @@ export type TranscodeManagedFfmpeg = {
 export type TranscodeManagedWorker = Omit<
   TranscodeManagedFfmpeg,
   "enabled" | "available"
-> & {
-  /**
-   * Why the installed worker is not started (`TRANSCODE_MANAGED_WORKER_OUTDATED`
-   * while it is older than `defaultVersion`); null when it is started.
-   */
-  heldReason: string | null;
-};
+>;
 
 /** The last install, update or check of Scryer's ffmpeg that failed. */
 export type TranscodeManagedFfmpegFailure = {
@@ -248,6 +249,10 @@ export type TranscodeWorkerProblem = {
 export type TranscodeWorkerFfmpegSource =
   "BUNDLED" | "OPERATOR" | "PATH" | "JELLYFIN" | "UNKNOWN";
 
+/** Whose build a worker's ffmpeg is; only `CURRENT` does disc and menu work. */
+export type TranscodeWorkerFfmpegBuild =
+  "CURRENT" | "OUTDATED" | "OUTSIDE" | "UNKNOWN";
+
 export type TranscodeWorker = {
   id: string;
   name: string;
@@ -267,6 +272,7 @@ export type TranscodeWorker = {
   problems: TranscodeWorkerProblem[];
   ffmpegRelease: string | null;
   ffmpegSource: TranscodeWorkerFfmpegSource;
+  ffmpegBuild: TranscodeWorkerFfmpegBuild;
   checkIn: TranscodeWorkerCheckIn | null;
   /** Jobs it parked that wait for an administrator to release them. */
   parkedJobCount: number;
@@ -454,6 +460,7 @@ export const TRANSCODE_WORKER_FIELDS = `
     problems { code ffmpegRelease minimumFfmpegRelease }
     ffmpegRelease
     ffmpegSource
+    ffmpegBuild
     checkIn {
       runtime osName osVersion architecture cpuModel cpuThreads memoryTotalBytes
       scratchTotalBytes scratchFreeBytes ffmpegFound
@@ -739,6 +746,7 @@ const MANAGED_FFMPEG_FIELDS = `
     path
     binaryMissing
     defaultVersion
+    heldReason
     updateVersion
     autoUpdate
     progress {

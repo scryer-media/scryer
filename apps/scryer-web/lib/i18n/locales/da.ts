@@ -16019,6 +16019,8 @@ const da: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Søg efter opdateringer",
   "transcoding.managedFfmpeg.install": "Installer ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Opgrader til {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryers ffmpeg {{installed}} er for gammel til at læse diske, vise deres menuer eller lave forhåndsvisninger. Den kører stadig andre transkodninger. Opgrader til {{required}} for at arbejde med diske.",
   "transcoding.managedFfmpeg.installStarted":
     "Installerer Scryers ffmpeg i baggrunden.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16694,6 +16696,11 @@ const da: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Fundet på systemstien",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin-build",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Ukendt kilde",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryers build",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryers build, for gammel til diske og menuer",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Fremmed build, ingen diske eller menuer",
   "transcoding.workers.encoders": "Encodere",
   "transcoding.workers.hardwareEncoders": "Hardware-encodere",
   "transcoding.workers.standing.behind": "Opdatering tilgængelig: {{version}}",
@@ -16858,7 +16865,7 @@ const da: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Slå proxyen til, før du slår denne vært til.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Angiv et programnavn, f.eks. ffmpeg, eller en fuld sti på højst {{max}} tegn.",
+    "Angiv en fuld sti på højst {{max}} tegn, eller lad feltet være tomt for at bruge den ffmpeg, der følger med workeren.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Angiv en mappe på værten til kodningsoutput.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16980,10 +16987,10 @@ const da: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Kun SSH-tunnelproxyer vises.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg-sti",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Et programnavn på værtens PATH eller en fuld sti. Lad være tom for ffmpeg.",
+    "Lad være tom for at bruge den ffmpeg, der følger med workeren. Enhver anden ffmpeg kræver en fuld sti, understøttes ikke og klarer hverken diske eller menuer.",
   "transcoding.sshHosts.workerPath": "Worker-sti",
   "transcoding.sshHosts.workerPathHelp":
-    "Den fulde sti til programmet scryer-transcode-worker på værten, f.eks. /usr/local/bin/scryer-transcode-worker.",
+    "Den fulde sti til programmet scryer-transcode-worker på værten, f.eks. /opt/scryer-transcode/scryer-transcode-worker. Behold resten af udgivelsens arkiv ved siden af det, også mappen ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Arbejdsmappe",
   "transcoding.sshHosts.scratchDirHelp":
     "En mappe på værten, hvor kodninger skriver deres output.",
@@ -17449,6 +17456,8 @@ const da: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "Der er en anden disk i drevet. Sæt den disk tilbage, som denne import læste.",
   "optical.refusal.discUnreadable": "Disken kan ikke læses.",
+  "optical.refusal.discCopyProtected":
+    "Drevet nægtede at læse denne disks informationsfiler på grund af dens kopibeskyttelse.",
   "optical.refusal.discFormatUnsupported":
     "Dette diskformat understøttes ikke.",
   "optical.refusal.navigationTooLarge":
@@ -17485,7 +17494,7 @@ const da: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Der er valgt for mange titler.",
   "optical.refusal.copyExpired": "Kopien af denne disk er udløbet.",
   "optical.refusal.previewUnavailable":
-    "Ingen worker kan lave forhåndsvisninger lige nu. Prøv igen om lidt.",
+    "Ingen tilsluttet worker kan lave forhåndsvisninger. Tilslut en, der kører Scryers ffmpeg.",
   "optical.refusal.previewLimit":
     "Der kører for mange forhåndsvisninger. Prøv igen om lidt.",
   "optical.refusal.settingInvalid":
@@ -17503,6 +17512,8 @@ const da: LocaleDictionary = {
   "optical.refusal.ejectFailed": "Drevets skuffe kunne ikke åbnes.",
   "optical.refusal.workerDisabled":
     "Disklæsning er slået fra for denne worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Denne worker kan ikke læse diske, vise menuer eller lave forhåndsvisninger, fordi den ikke kører en ny nok version af Scryers ffmpeg. Opdater workeren og dens ffmpeg, og angiv ingen anden ffmpeg til den.",
   "optical.refusal.keyFileNameInvalid":
     "Giv nøglefilen et almindeligt filnavn.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17524,7 +17535,6 @@ const da: LocaleDictionary = {
     "Dette klip kan ikke længere åbnes. Åbn det igen.",
   "optical.refusal.previewTicketExpired":
     "Adgangen til dette klip er udløbet. Åbn det igen.",
-  "optical.refusal.menuTimedOut": "Menuen kunne ikke tegnes i tide.",
   "optical.drive.import": "Importér",
   "optical.drive.viewImport": "Vis import",
   "optical.drive.viewTitleImport": "Vis denne titels import",
@@ -17542,43 +17552,35 @@ const da: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Vælg den titel i biblioteket, disken skal importeres til.",
   "optical.discImport.titlePlaceholder": "Søg i dit bibliotek",
-  "optical.menu.pending":
-    "Diskens menu vises, så snart dens filer er kopieret fra disken.",
-  "optical.menu.fetchingAhead": "Henter menuen fra disken…",
+  "optical.menu.pending": "Diskens menu vises, når disken er kopieret.",
+  "optical.menu.fetchingAhead":
+    "Henter og tegner diskens menu… Det kan tage mange minutter; titler kan vælges imens.",
+  "optical.menu.fetchingProtected":
+    "Læser den beskyttede menu fra disken: {{read}} af {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Menuen vises under kopieringen. Den kan komme før kopieringen, når workerens MakeMKV er registreret.",
+    "Menuen vises efter kopieringen. Den kan komme før kopieringen, når workerens MakeMKV er registreret.",
   "optical.menu.aheadLibraryMissing":
-    "Menuen vises under kopieringen: MakeMKV's bibliotek er ikke installeret på workeren.",
-  "optical.menu.drawing": "Diskmenuen tegnes…",
-  "optical.menu.restNotDrawn": "Resten af menuen kunne ikke tegnes i tide.",
+    "Menuen vises efter kopieringen: MakeMKV's bibliotek er ikke installeret på workeren.",
+  "optical.menu.aheadNoRoom":
+    "Menuen vises efter kopieringen: workeren har ikke nok ledig plads til menuens filer.",
+  "optical.menu.aheadCopyProtected":
+    "Menuen vises efter kopieringen: diskens kopibeskyttelse forhindrede workeren i at læse den før.",
+  "optical.menu.aheadStalled":
+    "Menuen vises efter kopieringen: disken holdt op med at levere data, mens workeren læste menuen.",
   "optical.menu.language": "Menusprog: {{language}}",
   "optical.menu.java":
     "Denne disks menu er en Java-menu, og det vides ikke, hvad dens punkter afspiller. Afspilningsrækkefølge, kapitelbilleder og klip er stadig tilgængelige.",
-  "optical.menu.javaRunning":
-    "Henter og kører denne disks Java-menu… Det kan tage flere minutter; titler kan vælges imens.",
-  "optical.menu.javaFound":
-    "Denne disk har en Java-menu. Ved hver titel, som dens punkter afspiller, vises punktet og de taster, der fører til det.",
-  "optical.menu.javaPartial":
-    "Denne disk har en Java-menu. Ved hver titel, som dens punkter afspiller, vises punktet og de taster, der fører til det. Ikke hele menuen blev afprøvet, så punkter kan mangle.",
-  "optical.menu.javaNothing":
-    "Kørslen af denne disks Java-menu fandt ingen titel på disken, som den afspiller.",
-  "optical.menu.javaTooLarge":
-    "Filerne til denne disks Java-menu er for store til, at Scryer kan køre den.",
-  "optical.menu.javaUnreadable":
-    "Filerne til denne disks Java-menu kunne ikke læses fra disken.",
-  "optical.menu.javaDamaged":
-    "Denne disks Java-menu kunne ikke køres: en fil, den har brug for, mangler eller er beskadiget.",
-  "optical.menu.javaLimit":
-    "Denne disks Java-menu kunne ikke køres: den kræver mere hukommelse eller tid, end den får.",
-  "optical.menu.javaFailed": "Denne disks Java-menu kunne ikke køres.",
-  "optical.menu.keyPath": "Taster: {{keys}}",
-  "optical.menu.key.up": "Op",
-  "optical.menu.key.down": "Ned",
-  "optical.menu.key.left": "Venstre",
-  "optical.menu.key.right": "Højre",
-  "optical.menu.key.enter": "Enter",
-  "optical.menu.key.popup": "Popup-menu",
-  "optical.menu.key.topMenu": "Hovedmenu",
+  "optical.menu.partial":
+    "Denne disks menu kunne ikke vises helt, så sider, punkter eller billeder kan mangle.",
+  "optical.menu.nothing": "Denne disks menu har ingen side med noget at vælge.",
+  "optical.menu.cutShort":
+    "Tegningen af denne disks menu blev afbrudt, før nogen af dens sider var færdig.",
+  "optical.menu.damaged":
+    "Denne disks menu kunne ikke vises: en fil, den har brug for, mangler eller er beskadiget.",
+  "optical.menu.scrambled":
+    "Denne disks menu kunne ikke vises: dens filer er stadig krypterede.",
+  "optical.menu.limit":
+    "Denne disks menu kunne ikke vises: den kræver mere hukommelse eller tid, end den får.",
   "optical.menu.none": "Denne disk har ingen menu.",
   "optical.menu.unreadable":
     "Diskens menu kunne ikke læses. Afspilningsrækkefølge, kapitelbilleder og klip er stadig tilgængelige.",
@@ -17597,6 +17599,23 @@ const da: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Afspiller en titel, der ikke tilbydes til import",
   "optical.menu.selectsNothing": "Vælger intet på denne disk",
+  "optical.menu.dependsOn.resume":
+    "Fortsætter titlen, der blev afspillet, da menuen blev åbnet",
+  "optical.menu.dependsOn.before":
+    "Hvad den afspiller, afhænger af, hvad der blev valgt eller afspillet før",
+  "optical.menu.dependsOn.random": "Afspiller noget tilfældigt",
+  "optical.menu.dependsOn.timer": "Hvad den afspiller, afhænger af en timer",
+  "optical.menu.dependsOn.selection":
+    "Hvad den afspiller, afhænger af, hvilken knap der var valgt på en anden side",
+  "optical.menu.dependsOn.position":
+    "Hvad den afspiller, afhænger af, hvor langt en titel blev afspillet",
+  "optical.menu.dependsOn.unread":
+    "Hvad den afspiller, vides ikke: en del af menuen kunne ikke læses",
+  "optical.menu.dependsOn.nowhere": "Fører ingen steder hen på denne disk",
+  "optical.menu.dependsOn.limit":
+    "Hvad den afspiller, vides ikke: dens kommandoer er for lange at følge",
+  "optical.menu.dependsOn.unknown":
+    "Hvad den afspiller, afgøres først, mens disken afspilles",
   "optical.preview.showFrames": "Vis kapitelbilleder",
   "optical.preview.show": "Forhåndsvisning",
   "optical.preview.hide": "Skjul forhåndsvisning",
@@ -17686,6 +17705,9 @@ const da: LocaleDictionary = {
     "Kopiér hele disken for at importere dem, for eksempel afsnit, som MakeMKV kun tilbyder som én lang titel.",
   "optical.copy.noneOffered":
     "Ingen af diskens titler kan læses for sig. Vælg hele disken for at importere dem.",
+  "optical.withheld.title": "Titler, som Scryer ikke kan importere",
+  "optical.withheld.help":
+    "Disse titler er lange nok til at være et afsnit, så et af diskens afsnit kan være blandt dem.",
   "optical.reader.ready": "{{reader}} klar",
   "optical.reader.missingExecutable": "{{reader}}: ikke installeret",
   "optical.reader.missingKeys": "{{reader}}: nøglefil mangler",
@@ -17799,6 +17821,11 @@ const da: LocaleDictionary = {
     "Denne titel afspiller det samme som en anden valgt titel. Vælg én af dem.",
   "optical.refusal.titleUnsupported":
     "Scryer kan ikke kopiere denne titel: diskens læser kunne ikke beskrive dens indhold. Udelad den.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer kunne ikke følge, hvordan disken afspiller denne titel, så dens indhold kendes ikke.",
+  "optical.refusal.titleStill": "Denne titel er et stillbillede.",
+  "optical.refusal.titleRepeatsClip":
+    "Denne titel afspiller den samme del af disken flere gange, som en sløjfe bag en menu gør.",
   "optical.refusal.titleDeleted":
     "Titlen i biblioteket blev slettet, før denne titel blev placeret.",
   "optical.refusal.importCancelled":
@@ -17901,6 +17928,8 @@ const da: LocaleDictionary = {
   "optical.cause.driveCheck":
     "Drevet kunne ikke kontrolleres, før læsningen startede.",
   "optical.cause.navigation": "Diskens navigationsfiler kunne ikke læses.",
+  "optical.cause.menuClips":
+    "Workeren kunne ikke hente de filer, diskens menu tegnes ud fra.",
   "optical.cause.scratchRoom":
     "Workeren havde ikke nok ledig plads til at kopiere disken.",
   "optical.cause.rereadRoom":
@@ -18109,15 +18138,16 @@ const da: LocaleDictionary = {
     "TheDiscDB kender disken, men ingen af dens afsnit passer til seriens afsnit.",
   "optical.suggestions.sourceTheDiscDb": "fra TheDiscDB",
   "optical.suggestions.sourceMenuText": "fra diskens menu",
+  "optical.suggestions.sourceMenuPageLink": "fra en side i diskens menu",
   "optical.suggestions.sourceBoth": "fra TheDiscDB og diskens menu",
-  "optical.suggestions.menuReading":
-    "Læser teksten på knapperne i diskens menu…",
   "optical.suggestions.menuAvailable":
     "Teksten på knapperne i diskens menu foreslår afsnit til dens titler. Intet knyttes, før du accepterer et forslag.",
   "optical.suggestions.menuNoMatch":
     "Teksten på knapperne i diskens menu passer ikke entydigt til seriens afsnitstitler.",
+  "optical.suggestions.menuNoTitles":
+    "Diskens menu er læst, men det vides ikke, hvilke titler knapperne afspiller, så teksten foreslår intet.",
   "optical.suggestions.menuUnavailable":
-    "Ingen tilsluttet worker kan læse teksten på knapperne i diskens menu.",
+    "Den worker, der tegnede diskens menu, kan ikke læse teksten på knapperne.",
   "optical.suggestions.menuFailed":
     "Teksten på knapperne i diskens menu kunne ikke læses.",
   "optical.suggestions.useAll": "Brug forslag",

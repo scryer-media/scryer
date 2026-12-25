@@ -6,7 +6,8 @@ import {
   applySuggestions,
   menuTextPending,
   openSuggestions,
-  suggestedBy,
+  suggestedByDiscDb,
+  suggestedByMenu,
   suggestedEpisodes,
   suggestionOrigins,
   undoSuggestions,
@@ -144,10 +145,13 @@ describe("suggestionOrigins", () => {
       suggestion("t3", "e3", ["THE_DISC_DB", "MENU_TEXT"]),
       suggestion("t4", "gone", ["MENU_TEXT"]),
       suggestion("t5", "e5", []),
+      suggestion("t6", "e6", ["MENU_PAGE_LINK"]),
+      suggestion("t7", "e7", ["MENU_TEXT", "MENU_PAGE_LINK"]),
+      suggestion("t8", "e8", ["THE_DISC_DB", "MENU_PAGE_LINK"]),
     ];
     const shown = suggestedEpisodes(
       suggestions,
-      new Set(["e1", "e2", "e3", "e5"]),
+      new Set(["e1", "e2", "e3", "e5", "e6", "e7", "e8"]),
     );
     const origins = suggestionOrigins(suggestions, shown);
     assert.deepEqual(
@@ -156,23 +160,29 @@ describe("suggestionOrigins", () => {
         ["t1", "THE_DISC_DB"],
         ["t2", "MENU_TEXT"],
         ["t3", "BOTH"],
+        ["t6", "MENU_PAGE_LINK"],
+        ["t7", "MENU_TEXT"],
+        ["t8", "BOTH"],
       ],
     );
   });
 
   it("counts a suggestion both sources give for each of them", () => {
     const both = new Map([["t1", "BOTH"]] as const);
-    assert.equal(suggestedBy(both, "THE_DISC_DB"), true);
-    assert.equal(suggestedBy(both, "MENU_TEXT"), true);
-    const menu = new Map([["t1", "MENU_TEXT"]] as const);
-    assert.equal(suggestedBy(menu, "THE_DISC_DB"), false);
-    assert.equal(suggestedBy(new Map(), "MENU_TEXT"), false);
+    assert.equal(suggestedByDiscDb(both), true);
+    assert.equal(suggestedByMenu(both), true);
+    for (const origin of ["MENU_TEXT", "MENU_PAGE_LINK"] as const) {
+      const menu = new Map([["t1", origin]]);
+      assert.equal(suggestedByDiscDb(menu), false);
+      assert.equal(suggestedByMenu(menu), true);
+    }
+    assert.equal(suggestedByMenu(new Map([["t1", "THE_DISC_DB"]])), false);
+    assert.equal(suggestedByMenu(new Map()), false);
   });
 });
 
 describe("menuTextPending", () => {
   it("waits while the text is read, and for a menu that is here or soon is", () => {
-    assert.equal(menuTextPending("READING", false), true);
     assert.equal(menuTextPending("NOT_READY", true), true);
   });
 
@@ -182,6 +192,7 @@ describe("menuTextPending", () => {
       null,
       "NOT_SERIES",
       "NO_MENU",
+      "NO_TITLES",
       "UNAVAILABLE",
       "READ",
       "FAILED",

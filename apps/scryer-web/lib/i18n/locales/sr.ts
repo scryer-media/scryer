@@ -16046,6 +16046,8 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Провери ажурирања",
   "transcoding.managedFfmpeg.install": "Инсталирај ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Надогради на {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryer-ов ffmpeg {{installed}} је престар да чита дискове, приказује њихове меније или прави прегледе. Остала транскодирања и даље обавља. За рад са дисковима надоградите на {{required}}.",
   "transcoding.managedFfmpeg.installStarted":
     "Scryer-ов ffmpeg се инсталира у позадини.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16717,6 +16719,11 @@ const sr: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Пронађен на системској путањи",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin верзија",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Извор непознат",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryer-ова верзија",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryer-ова верзија, престара за дискове и меније",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Страна верзија, без дискова и менија",
   "transcoding.workers.encoders": "Кодери",
   "transcoding.workers.hardwareEncoders": "Хардверски кодери",
   "transcoding.workers.standing.behind": "Доступно ажурирање: {{version}}",
@@ -16882,7 +16889,7 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Укључите прокси пре него што укључите овај хост.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Унесите име програма, на пример ffmpeg, или пуну путању од највише {{max}} знакова.",
+    "Унесите пуну путању од највише {{max}} знакова или оставите празно за ffmpeg који долази уз радника.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Унесите фасциклу на хосту за излаз кодирања.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -17000,10 +17007,10 @@ const sr: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Наведени су само SSH тунел проксији.",
   "transcoding.sshHosts.ffmpegPath": "Путања до ffmpeg-а",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Име програма на PATH-у хоста или пуна путања. Оставите празно за ffmpeg.",
+    "Оставите празно за ffmpeg који долази уз радника. Сваки други ffmpeg захтева пуну путању, није подржан и не ради са дисковима ни менијима.",
   "transcoding.sshHosts.workerPath": "Путања радника",
   "transcoding.sshHosts.workerPathHelp":
-    "Пуна путања до извршне датотеке scryer-transcode-worker на хосту, на пример /usr/local/bin/scryer-transcode-worker.",
+    "Пуна путања до извршне датотеке scryer-transcode-worker на хосту, на пример /opt/scryer-transcode/scryer-transcode-worker. Остатак архиве издања држите поред ње, укључујући фасциклу ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Радна фасцикла",
   "transcoding.sshHosts.scratchDirHelp":
     "Фасцикла на хосту у коју кодирања уписују свој излаз.",
@@ -17464,6 +17471,8 @@ const sr: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "У уређају је други диск. Вратите диск који је овај увоз читао.",
   "optical.refusal.discUnreadable": "Диск не може да се прочита.",
+  "optical.refusal.discCopyProtected":
+    "Уређај је одбио да прочита информационе датотеке овог диска због његове заштите од копирања.",
   "optical.refusal.discFormatUnsupported": "Овај формат диска није подржан.",
   "optical.refusal.navigationTooLarge":
     "Навигационе датотеке диска су превелике за читање.",
@@ -17499,7 +17508,7 @@ const sr: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Изабрано је превише наслова.",
   "optical.refusal.copyExpired": "Копија овог диска је истекла.",
   "optical.refusal.previewUnavailable":
-    "Тренутно ниједан радник не може да прави прегледе. Покушајте поново ускоро.",
+    "Ниједан повезани радник не може да прави прегледе. Повежите онај који користи Scryer-ов ffmpeg.",
   "optical.refusal.previewLimit":
     "Покренуто је превише прегледа. Покушајте поново ускоро.",
   "optical.refusal.settingInvalid":
@@ -17517,6 +17526,8 @@ const sr: LocaleDictionary = {
   "optical.refusal.ejectFailed": "Фиока уређаја није могла да се отвори.",
   "optical.refusal.workerDisabled":
     "Читање дискова је искључено за овај worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Овај воркер не може да чита дискове, приказује меније нити прави прегледе, јер не користи довољно нову верзију Scryer-овог ffmpeg-а. Ажурирајте воркер и његов ffmpeg и не подешавајте му други ffmpeg.",
   "optical.refusal.keyFileNameInvalid":
     "Дајте датотеци кључева обичан назив датотеке.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17538,7 +17549,6 @@ const sr: LocaleDictionary = {
     "Овај исечак више не може да се отвори. Отворите га поново.",
   "optical.refusal.previewTicketExpired":
     "Приступ овом исечку је истекао. Отворите га поново.",
-  "optical.refusal.menuTimedOut": "Мени није могао да се исцрта на време.",
   "optical.drive.import": "Увези",
   "optical.drive.viewImport": "Прикажи увоз",
   "optical.drive.viewTitleImport": "Прикажи увоз овог наслова",
@@ -17556,44 +17566,36 @@ const sr: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Изаберите наслов из библиотеке у који се увози овај диск.",
   "optical.discImport.titlePlaceholder": "Претражите библиотеку",
-  "optical.menu.pending":
-    "Мени диска се приказује чим се његове датотеке ископирају са диска.",
-  "optical.menu.fetchingAhead": "Преузима се мени са диска…",
+  "optical.menu.pending": "Мени диска се приказује када се диск ископира.",
+  "optical.menu.fetchingAhead":
+    "Преузима се и исцртава мени диска… То може потрајати много минута; у међувремену се могу бирати наслови.",
+  "optical.menu.fetchingProtected":
+    "Читање заштићеног менија са диска: {{read}} од {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Мени се приказује током копирања. Може стићи пре копирања када је MakeMKV на воркеру регистрован.",
+    "Мени се приказује после копирања. Може стићи пре копирања када је MakeMKV на воркеру регистрован.",
   "optical.menu.aheadLibraryMissing":
-    "Мени се приказује током копирања: библиотека MakeMKV није инсталирана на воркеру.",
-  "optical.menu.drawing": "Мени диска се црта…",
-  "optical.menu.restNotDrawn":
-    "Остатак менија није могао да се исцрта на време.",
+    "Мени се приказује после копирања: библиотека MakeMKV није инсталирана на воркеру.",
+  "optical.menu.aheadNoRoom":
+    "Мени се приказује после копирања: воркер нема довољно слободног простора за датотеке менија.",
+  "optical.menu.aheadCopyProtected":
+    "Мени се приказује после копирања: заштита диска од копирања спречила је воркер да га прочита раније.",
+  "optical.menu.aheadStalled":
+    "Мени се приказује после копирања: диск је престао да даје податке док је воркер читао мени.",
   "optical.menu.language": "Језик менија: {{language}}",
   "optical.menu.java":
     "Мени овог диска је Java мени и није познато шта његове ставке репродукују. Редослед репродукције, кадрови поглавља и исечци су и даље доступни.",
-  "optical.menu.javaRunning":
-    "Преузима се и покреће Java мени овог диска… То може потрајати неколико минута; у међувремену се могу бирати наслови.",
-  "optical.menu.javaFound":
-    "Овај диск има Java мени. Уз сваки наслов који његове ставке репродукују приказани су ставка и тастери који воде до ње.",
-  "optical.menu.javaPartial":
-    "Овај диск има Java мени. Уз сваки наслов који његове ставке репродукују приказани су ставка и тастери који воде до ње. Није испробан цео мени, па неке ставке могу недостајати.",
-  "optical.menu.javaNothing":
-    "Покретањем Java менија овог диска није пронађен ниједан наслов диска који он репродукује.",
-  "optical.menu.javaTooLarge":
-    "Датотеке Java менија овог диска су превелике да би га Scryer покренуо.",
-  "optical.menu.javaUnreadable":
-    "Датотеке Java менија нису могле да се прочитају са диска.",
-  "optical.menu.javaDamaged":
-    "Java мени овог диска није могао да се покрене: потребна датотека недостаје или је оштећена.",
-  "optical.menu.javaLimit":
-    "Java мени овог диска није могао да се покрене: потребно му је више меморије или времена него што добија.",
-  "optical.menu.javaFailed": "Java мени овог диска није могао да се покрене.",
-  "optical.menu.keyPath": "Тастери: {{keys}}",
-  "optical.menu.key.up": "Горе",
-  "optical.menu.key.down": "Доле",
-  "optical.menu.key.left": "Лево",
-  "optical.menu.key.right": "Десно",
-  "optical.menu.key.enter": "Enter",
-  "optical.menu.key.popup": "Искачући мени",
-  "optical.menu.key.topMenu": "Главни мени",
+  "optical.menu.partial":
+    "Мени овог диска није могао да се прикаже у целини, па неке странице, ставке или слике могу недостајати.",
+  "optical.menu.nothing":
+    "Мени овог диска нема страницу на којој се нешто може изабрати.",
+  "optical.menu.cutShort":
+    "Исцртавање менија овог диска је прекинуто пре него што је иједна његова страница била готова.",
+  "optical.menu.damaged":
+    "Мени овог диска није могао да се прикаже: потребна датотека недостаје или је оштећена.",
+  "optical.menu.scrambled":
+    "Мени овог диска није могао да се прикаже: његове датотеке су још увек шифроване.",
+  "optical.menu.limit":
+    "Мени овог диска није могао да се прикаже: потребно му је више меморије или времена него што добија.",
   "optical.menu.none": "Овај диск нема мени.",
   "optical.menu.unreadable":
     "Мени диска није могао да се прочита. Редослед репродукције, кадрови поглавља и исечци су и даље доступни.",
@@ -17609,6 +17611,23 @@ const sr: LocaleDictionary = {
   "optical.menu.playAllAs": "Пушта све као {{title}} и ништа не бира",
   "optical.menu.titleNotOffered": "Пушта наслов који није понуђен за увоз",
   "optical.menu.selectsNothing": "Ништа не бира на овом диску",
+  "optical.menu.dependsOn.resume":
+    "Наставља наслов који се пуштао када је мени отворен",
+  "optical.menu.dependsOn.before":
+    "Шта пушта зависи од тога шта је раније изабрано или пуштено",
+  "optical.menu.dependsOn.random": "Пушта нешто насумично",
+  "optical.menu.dependsOn.timer": "Шта пушта зависи од тајмера",
+  "optical.menu.dependsOn.selection":
+    "Шта пушта зависи од тога које је дугме било означено на другој страници",
+  "optical.menu.dependsOn.position":
+    "Шта пушта зависи од тога докле је наслов пуштен",
+  "optical.menu.dependsOn.unread":
+    "Није познато шта пушта: део менија није могао да се прочита",
+  "optical.menu.dependsOn.nowhere": "Не води никуда на овом диску",
+  "optical.menu.dependsOn.limit":
+    "Није познато шта пушта: његове команде су предугачке за праћење",
+  "optical.menu.dependsOn.unknown":
+    "Шта пушта одређује се тек током репродукције диска",
   "optical.preview.showFrames": "Прикажи кадрове поглавља",
   "optical.preview.show": "Преглед",
   "optical.preview.hide": "Сакриј преглед",
@@ -17695,6 +17714,9 @@ const sr: LocaleDictionary = {
     "Копирајте цео диск да бисте их увезли, на пример епизоде које MakeMKV нуди само као један дуг наслов.",
   "optical.copy.noneOffered":
     "Ниједан наслов са овог диска не може да се прочита засебно. Изаберите цео диск да бисте их увезли.",
+  "optical.withheld.title": "Наслови које Scryer не може да увезе",
+  "optical.withheld.help":
+    "Ови наслови су довољно дуги да буду епизода, па међу њима може бити епизода са овог диска.",
   "optical.reader.ready": "{{reader}} спреман",
   "optical.reader.missingExecutable": "{{reader}}: није инсталиран",
   "optical.reader.missingKeys": "{{reader}}: недостаје датотека кључева",
@@ -17810,6 +17832,11 @@ const sr: LocaleDictionary = {
     "Овај наслов пушта исто што и други изабрани наслов. Изаберите један од њих.",
   "optical.refusal.titleUnsupported":
     "Scryer не може да копира овај наслов: читач диска није могао да опише његов садржај. Изоставите га.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer није могао да испрати како диск пушта овај наслов, па његов садржај није познат.",
+  "optical.refusal.titleStill": "Овај наслов је статична слика.",
+  "optical.refusal.titleRepeatsClip":
+    "Овај наслов пушта исти део диска више пута, као петља иза менија.",
   "optical.refusal.titleDeleted":
     "Наслов у библиотеци је обрисан пре него што је овај наслов смештен.",
   "optical.refusal.importCancelled":
@@ -17912,6 +17939,8 @@ const sr: LocaleDictionary = {
     "Уређај није могао да се провери пре почетка читања.",
   "optical.cause.navigation":
     "Навигационе датотеке диска нису могле да се прочитају.",
+  "optical.cause.menuClips":
+    "Воркер није могао да преузме датотеке из којих се црта мени диска.",
   "optical.cause.scratchRoom":
     "Радник није имао довољно слободног простора да копира диск.",
   "optical.cause.rereadRoom":
@@ -18119,14 +18148,16 @@ const sr: LocaleDictionary = {
     "TheDiscDB познаје овај диск, али ниједна његова епизода не одговара епизодама ове серије.",
   "optical.suggestions.sourceTheDiscDb": "из TheDiscDB",
   "optical.suggestions.sourceMenuText": "из менија диска",
+  "optical.suggestions.sourceMenuPageLink": "са странице менија диска",
   "optical.suggestions.sourceBoth": "из TheDiscDB и менија диска",
-  "optical.suggestions.menuReading": "Чита се текст дугмади у менију диска…",
   "optical.suggestions.menuAvailable":
     "Текст дугмади у менију диска предлаже епизоде за његове наслове. Ништа се не повезује док не прихватите предлог.",
   "optical.suggestions.menuNoMatch":
     "Текст дугмади у менију диска се не поклапа јасно са насловима епизода ове серије.",
+  "optical.suggestions.menuNoTitles":
+    "Мени диска је прочитан, али није познато које наслове пуштају његова дугмад, па његов текст ништа не предлаже.",
   "optical.suggestions.menuUnavailable":
-    "Ниједан повезани воркер не може да прочита текст дугмади у менију диска.",
+    "Воркер који је исцртао мени диска не може да прочита текст његове дугмади.",
   "optical.suggestions.menuFailed":
     "Текст дугмади у менију диска није могао да се прочита.",
   "optical.suggestions.useAll": "Користи предлоге",

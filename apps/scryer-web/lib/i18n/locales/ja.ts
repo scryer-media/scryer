@@ -16027,6 +16027,8 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "アップデートを確認",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} をインストール",
   "transcoding.managedFfmpeg.update": "{{version}} にアップグレード",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryer の ffmpeg {{installed}} は古すぎるため、ディスクの読み取り、メニューの表示、プレビューの作成ができません。ほかのトランスコードは引き続き実行します。ディスクを扱うには {{required}} にアップグレードしてください。",
   "transcoding.managedFfmpeg.installStarted":
     "Scryer の ffmpeg をバックグラウンドでインストールしています。",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16705,6 +16707,11 @@ const ja: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "システムパスで検出",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin ビルド",
   "transcoding.workers.ffmpegSource.UNKNOWN": "入手元不明",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryer のビルド",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryer のビルド（ディスクとメニューには古すぎます）",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "外部のビルド（ディスクとメニューは不可）",
   "transcoding.workers.encoders": "エンコーダー",
   "transcoding.workers.hardwareEncoders": "ハードウェアエンコーダー",
   "transcoding.workers.standing.behind": "アップデートあり: {{version}}",
@@ -16871,7 +16878,7 @@ const ja: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "このホストを有効にする前に、プロキシを有効にしてください。",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "ffmpeg のようなプログラム名、または {{max}} 文字以内の完全なパスを入力してください。",
+    "{{max}} 文字以内の完全なパスを入力するか、ワーカーに付属の ffmpeg を使う場合は空のままにしてください。",
   "transcoding.refusal.sshHostScratchDirRequired":
     "エンコード出力用のホスト上のフォルダーを入力してください。",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16993,10 +17000,10 @@ const ja: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "SSH トンネルプロキシだけが表示されます。",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg のパス",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "ホストの PATH にあるプログラム名、または完全なパス。ffmpeg を使う場合は空のままにします。",
+    "ワーカーに付属の ffmpeg を使う場合は空のままにします。それ以外の ffmpeg は完全なパスが必要で、サポート対象外であり、ディスクやメニューを処理できません。",
   "transcoding.sshHosts.workerPath": "ワーカーのパス",
   "transcoding.sshHosts.workerPathHelp":
-    "ホスト上の実行ファイル scryer-transcode-worker の完全なパス。例: /usr/local/bin/scryer-transcode-worker",
+    "ホスト上の実行ファイル scryer-transcode-worker の完全なパス。例: /opt/scryer-transcode/scryer-transcode-worker。リリースのアーカイブの残りも、ffmpeg フォルダーを含めて同じ場所に置いてください。",
   "transcoding.sshHosts.scratchDir": "作業フォルダー",
   "transcoding.sshHosts.scratchDirHelp":
     "エンコードが出力を書き込むホスト上のフォルダー。",
@@ -17463,6 +17470,8 @@ const ja: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "ドライブに別のディスクが入っています。このインポートが読み取っていたディスクを戻してください。",
   "optical.refusal.discUnreadable": "ディスクを読み取れません。",
+  "optical.refusal.discCopyProtected":
+    "コピー保護のため、ドライブがこのディスクの情報ファイルの読み取りを拒否しました。",
   "optical.refusal.discFormatUnsupported":
     "このディスク形式には対応していません。",
   "optical.refusal.navigationTooLarge":
@@ -17500,7 +17509,7 @@ const ja: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "選択したタイトルが多すぎます。",
   "optical.refusal.copyExpired": "このディスクのコピーは期限切れです。",
   "optical.refusal.previewUnavailable":
-    "現在プレビューを作成できるワーカーがありません。しばらくしてからもう一度お試しください。",
+    "接続中のワーカーに、プレビューを作成できるものがありません。Scryer の ffmpeg を使うワーカーを接続してください。",
   "optical.refusal.previewLimit":
     "実行中のプレビューが多すぎます。しばらくしてからもう一度お試しください。",
   "optical.refusal.settingInvalid":
@@ -17520,6 +17529,8 @@ const ja: LocaleDictionary = {
   "optical.refusal.ejectFailed": "ドライブのトレイを開けませんでした。",
   "optical.refusal.workerDisabled":
     "このワーカーではディスクの読み取りがオフになっています。",
+  "optical.refusal.workerFfmpegUnsupported":
+    "このワーカーは、Scryer の十分に新しい ffmpeg ビルドを使っていないため、ディスクの読み取り、メニューの表示、プレビューの作成ができません。ワーカーとその ffmpeg を更新し、別の ffmpeg を設定しないでください。",
   "optical.refusal.keyFileNameInvalid":
     "キーファイルには通常のファイル名を付けてください。",
   "optical.refusal.makemkvKeyInvalid":
@@ -17544,7 +17555,6 @@ const ja: LocaleDictionary = {
     "このクリップは開けなくなりました。もう一度開いてください。",
   "optical.refusal.previewTicketExpired":
     "このクリップへのアクセスの有効期限が切れました。もう一度開いてください。",
-  "optical.refusal.menuTimedOut": "メニューを時間内に描画できませんでした。",
   "optical.drive.import": "インポート",
   "optical.drive.viewImport": "インポートを表示",
   "optical.drive.viewTitleImport": "このタイトルのインポートを表示",
@@ -17564,43 +17574,36 @@ const ja: LocaleDictionary = {
     "このディスクのインポート先となるライブラリのタイトルを選んでください。",
   "optical.discImport.titlePlaceholder": "ライブラリを検索",
   "optical.menu.pending":
-    "メニューのファイルがディスクからコピーされるとすぐにメニューが表示されます。",
-  "optical.menu.fetchingAhead": "ディスクからメニューを取得しています…",
+    "ディスクのメニューは、ディスクのコピーが終わると表示されます。",
+  "optical.menu.fetchingAhead":
+    "ディスクのメニューを取得して描画しています… 何分もかかることがあります。その間もタイトルを選択できます。",
+  "optical.menu.fetchingProtected":
+    "ディスクから保護されたメニューを読み取り中: {{total}} 中 {{read}}",
   "optical.menu.aheadNoRegistration":
-    "メニューはコピー中に表示されます。ワーカーの MakeMKV が登録済みであれば、コピーの前に表示できます。",
+    "メニューはコピー後に表示されます。ワーカーの MakeMKV が登録済みであれば、コピーの前に表示できます。",
   "optical.menu.aheadLibraryMissing":
-    "メニューはコピー中に表示されます。ワーカーに MakeMKV のライブラリがインストールされていません。",
-  "optical.menu.drawing": "ディスクメニューを描画しています…",
-  "optical.menu.restNotDrawn": "メニューの残りは時間内に描画できませんでした。",
+    "メニューはコピー後に表示されます。ワーカーに MakeMKV のライブラリがインストールされていません。",
+  "optical.menu.aheadNoRoom":
+    "メニューはコピー後に表示されます。ワーカーにメニューのファイルを置くための空き容量が足りません。",
+  "optical.menu.aheadCopyProtected":
+    "メニューはコピー後に表示されます。ディスクのコピー保護のため、ワーカーは事前にメニューを読み取れませんでした。",
+  "optical.menu.aheadStalled":
+    "メニューはコピー後に表示されます。ワーカーがメニューを読み取っている間に、ディスクからデータが届かなくなりました。",
   "optical.menu.language": "メニューの言語: {{language}}",
   "optical.menu.java":
     "このディスクのメニューは Java メニューで、各項目が何を再生するかは不明です。再生順、チャプターのフレーム、クリップは引き続き利用できます。",
-  "optical.menu.javaRunning":
-    "このディスクの Java メニューを取得して実行しています… 数分かかることがあります。その間もタイトルを選択できます。",
-  "optical.menu.javaFound":
-    "このディスクには Java メニューがあります。メニュー項目が再生する各タイトルに、その項目と、そこに到達するキーを表示します。",
-  "optical.menu.javaPartial":
-    "このディスクには Java メニューがあります。メニュー項目が再生する各タイトルに、その項目と、そこに到達するキーを表示します。メニュー全体は試されていないため、足りない項目があるかもしれません。",
-  "optical.menu.javaNothing":
-    "このディスクの Java メニューを実行しましたが、再生されるディスクのタイトルは見つかりませんでした。",
-  "optical.menu.javaTooLarge":
-    "このディスクの Java メニューのファイルが大きすぎるため、Scryer では実行できません。",
-  "optical.menu.javaUnreadable":
-    "このディスクの Java メニューのファイルをディスクから読み取れませんでした。",
-  "optical.menu.javaDamaged":
-    "このディスクの Java メニューを実行できませんでした。必要なファイルがないか、壊れています。",
-  "optical.menu.javaLimit":
-    "このディスクの Java メニューを実行できませんでした。割り当てを超えるメモリまたは時間が必要です。",
-  "optical.menu.javaFailed":
-    "このディスクの Java メニューを実行できませんでした。",
-  "optical.menu.keyPath": "キー: {{keys}}",
-  "optical.menu.key.up": "上",
-  "optical.menu.key.down": "下",
-  "optical.menu.key.left": "左",
-  "optical.menu.key.right": "右",
-  "optical.menu.key.enter": "決定",
-  "optical.menu.key.popup": "ポップアップメニュー",
-  "optical.menu.key.topMenu": "トップメニュー",
+  "optical.menu.partial":
+    "このディスクのメニューをすべては表示できなかったため、足りないページや項目、画像があるかもしれません。",
+  "optical.menu.nothing":
+    "このディスクのメニューには、選択できるもののあるページがありません。",
+  "optical.menu.cutShort":
+    "このディスクのメニューの描画は、ページができる前に打ち切られました。",
+  "optical.menu.damaged":
+    "このディスクのメニューを表示できませんでした。必要なファイルがないか、壊れています。",
+  "optical.menu.scrambled":
+    "このディスクのメニューを表示できませんでした。ファイルがまだ暗号化されています。",
+  "optical.menu.limit":
+    "このディスクのメニューを表示できませんでした。割り当てを超えるメモリまたは時間が必要です。",
   "optical.menu.none": "このディスクにはメニューがありません。",
   "optical.menu.unreadable":
     "ディスクのメニューを読み取れませんでした。再生順、チャプターのフレーム、クリップは引き続き利用できます。",
@@ -17618,6 +17621,23 @@ const ja: LocaleDictionary = {
   "optical.menu.playAllAs": "{{title}} としてすべてを再生し、何も選択しません",
   "optical.menu.titleNotOffered": "インポート対象ではないタイトルを再生します",
   "optical.menu.selectsNothing": "このディスクでは何も選択しません",
+  "optical.menu.dependsOn.resume":
+    "メニューを開いたときに再生していたタイトルの続きを再生します",
+  "optical.menu.dependsOn.before":
+    "再生する内容は、前に選択または再生したものによって変わります",
+  "optical.menu.dependsOn.random": "ランダムに何かを再生します",
+  "optical.menu.dependsOn.timer": "再生する内容はタイマーによって変わります",
+  "optical.menu.dependsOn.selection":
+    "再生する内容は、別のページで選択されていたボタンによって変わります",
+  "optical.menu.dependsOn.position":
+    "再生する内容は、タイトルをどこまで再生したかによって変わります",
+  "optical.menu.dependsOn.unread":
+    "再生する内容は不明です。メニューの一部を読み取れませんでした",
+  "optical.menu.dependsOn.nowhere": "このディスクではどこにもつながりません",
+  "optical.menu.dependsOn.limit":
+    "再生する内容は不明です。コマンドが長すぎて追跡できません",
+  "optical.menu.dependsOn.unknown":
+    "再生する内容は、ディスクの再生中に初めて決まります",
   "optical.preview.showFrames": "チャプターのフレームを表示",
   "optical.preview.show": "プレビュー",
   "optical.preview.hide": "プレビューを隠す",
@@ -17705,6 +17725,9 @@ const ja: LocaleDictionary = {
     "これらをインポートするにはディスク全体をコピーしてください。MakeMKV が 1 つの長いタイトルとしてしか提供しないエピソードなどが該当します。",
   "optical.copy.noneOffered":
     "このディスクには単独で読み取れるタイトルがありません。インポートするにはディスク全体を選択してください。",
+  "optical.withheld.title": "Scryer がインポートできないタイトル",
+  "optical.withheld.help":
+    "これらのタイトルはエピソードになり得る長さなので、このディスクのエピソードが含まれている可能性があります。",
   "optical.reader.ready": "{{reader}} 準備完了",
   "optical.reader.missingExecutable": "{{reader}}: 未インストール",
   "optical.reader.missingKeys": "{{reader}}: キーファイルがありません",
@@ -17819,6 +17842,11 @@ const ja: LocaleDictionary = {
     "このタイトルは、選択した別のタイトルと同じ内容を再生します。どちらか一方を選んでください。",
   "optical.refusal.titleUnsupported":
     "Scryer はこのタイトルをコピーできません。ディスクリーダーがその内容を判別できませんでした。このタイトルを外してください。",
+  "optical.refusal.titleNavigationUnsupported":
+    "ディスクがこのタイトルをどう再生するかを Scryer がたどれなかったため、内容は不明です。",
+  "optical.refusal.titleStill": "このタイトルは静止画です。",
+  "optical.refusal.titleRepeatsClip":
+    "このタイトルは、メニューの背景のループのように、ディスクの同じ部分を複数回再生します。",
   "optical.refusal.titleDeleted":
     "このタイトルが配置される前に、ライブラリのタイトルが削除されました。",
   "optical.refusal.importCancelled":
@@ -17924,6 +17952,8 @@ const ja: LocaleDictionary = {
     "読み取りを始める前にドライブを確認できませんでした。",
   "optical.cause.navigation":
     "ディスクのナビゲーションファイルを読み取れませんでした。",
+  "optical.cause.menuClips":
+    "ワーカーは、ディスクのメニューの描画に使うファイルを取得できませんでした。",
   "optical.cause.scratchRoom":
     "ワーカーにディスクをコピーするための空き容量が足りませんでした。",
   "optical.cause.rereadRoom":
@@ -18147,15 +18177,16 @@ const ja: LocaleDictionary = {
     "TheDiscDB はこのディスクを知っていますが、どのエピソードもこのシリーズのエピソードと一致しません。",
   "optical.suggestions.sourceTheDiscDb": "TheDiscDB から",
   "optical.suggestions.sourceMenuText": "ディスクメニューから",
+  "optical.suggestions.sourceMenuPageLink": "ディスクメニューのページから",
   "optical.suggestions.sourceBoth": "TheDiscDB とディスクメニューから",
-  "optical.suggestions.menuReading":
-    "ディスクメニューのボタンの文字を読み取っています…",
   "optical.suggestions.menuAvailable":
     "ディスクメニューのボタンの文字から、タイトルに対応するエピソードの候補を示しています。候補を採用するまで何もリンクされません。",
   "optical.suggestions.menuNoMatch":
     "ディスクメニューのボタンの文字は、このシリーズのエピソードタイトルとはっきり一致しません。",
+  "optical.suggestions.menuNoTitles":
+    "ディスクメニューは読み取れましたが、ボタンがどのタイトルを再生するか分からないため、その文字からは何も提案されません。",
   "optical.suggestions.menuUnavailable":
-    "ディスクメニューのボタンの文字を読み取れるワーカーが接続されていません。",
+    "ディスクメニューを描画したワーカーは、ボタンの文字を読み取れません。",
   "optical.suggestions.menuFailed":
     "ディスクメニューのボタンの文字を読み取れませんでした。",
   "optical.suggestions.useAll": "候補を使う",

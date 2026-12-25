@@ -18,6 +18,7 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_DISC_CHANGED: "optical.refusal.discChanged",
   OPTICAL_DISC_REMOVED: "optical.refusal.discRemoved",
   OPTICAL_DISC_UNREADABLE: "optical.refusal.discUnreadable",
+  OPTICAL_DISC_COPY_PROTECTED: "optical.refusal.discCopyProtected",
   OPTICAL_READ_UNVOUCHED: "optical.refusal.readUnvouched",
   OPTICAL_EXISTING_FILES_UNANSWERED: "optical.refusal.existingFilesUnanswered",
   OPTICAL_EXISTING_FILE_KEPT: "optical.refusal.existingFileKept",
@@ -80,6 +81,10 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_TITLE_PLAY_ALL: "optical.refusal.titlePlayAll",
   OPTICAL_TITLE_DUPLICATE: "optical.refusal.titleDuplicate",
   OPTICAL_TITLE_UNSUPPORTED: "optical.refusal.titleUnsupported",
+  OPTICAL_TITLE_NAVIGATION_UNSUPPORTED:
+    "optical.refusal.titleNavigationUnsupported",
+  OPTICAL_TITLE_STILL: "optical.refusal.titleStill",
+  OPTICAL_TITLE_REPEATS_CLIP: "optical.refusal.titleRepeatsClip",
   OPTICAL_TITLE_DELETED: "optical.refusal.titleDeleted",
   OPTICAL_IMPORT_CANCELLED: "optical.refusal.importCancelled",
   OPTICAL_TITLE_NOT_RETRYABLE: "optical.refusal.titleNotRetryable",
@@ -96,6 +101,7 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_CURSOR_INVALID: "optical.refusal.cursorInvalid",
   OPTICAL_EJECT_FAILED: "optical.refusal.ejectFailed",
   OPTICAL_WORKER_DISABLED: "optical.refusal.workerDisabled",
+  OPTICAL_WORKER_FFMPEG_UNSUPPORTED: "optical.refusal.workerFfmpegUnsupported",
   OPTICAL_KEY_FILE_NAME_INVALID: "optical.refusal.keyFileNameInvalid",
   // `OpticalPieceReason` in `crates/scryer-domain/src/optical.rs`.
   OPTICAL_PIECE_RANGE_INVALID: "optical.refusal.pieceRangeInvalid",
@@ -115,7 +121,6 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_PREVIEW_NOT_FOUND: "optical.refusal.previewNotFound",
   OPTICAL_PREVIEW_CANNOT_BE_REMADE: "optical.refusal.previewCannotBeRemade",
   OPTICAL_PREVIEW_TIMED_OUT: "optical.refusal.previewTimedOut",
-  OPTICAL_MENU_TIMED_OUT: "optical.refusal.menuTimedOut",
   OPTICAL_PREVIEW_TICKET_INVALID: "optical.refusal.previewTicketInvalid",
   OPTICAL_PREVIEW_TICKET_EXPIRED: "optical.refusal.previewTicketExpired",
   // A preview's pass failed on a fault ffmpeg named; the job's reason

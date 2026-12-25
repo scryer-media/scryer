@@ -16080,6 +16080,8 @@ const sv: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Sök efter uppdateringar",
   "transcoding.managedFfmpeg.install": "Installera ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Uppgradera till {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryers ffmpeg {{installed}} är för gammal för att läsa skivor, visa deras menyer eller göra förhandsvisningar. Den kör fortfarande andra omkodningar. Uppgradera till {{required}} för att arbeta med skivor.",
   "transcoding.managedFfmpeg.installStarted":
     "Installerar Scryers ffmpeg i bakgrunden.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16754,6 +16756,11 @@ const sv: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Hittad i systemets sökväg",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin-bygge",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Okänd källa",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryers bygge",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryers bygge, för gammalt för skivor och menyer",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Externt bygge, inga skivor eller menyer",
   "transcoding.workers.encoders": "Kodare",
   "transcoding.workers.hardwareEncoders": "Hårdvarukodare",
   "transcoding.workers.standing.behind": "Uppdatering tillgänglig: {{version}}",
@@ -16917,7 +16924,7 @@ const sv: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Slå på proxyn innan du slår på den här värden.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Ange ett programnamn, till exempel ffmpeg, eller en fullständig sökväg på högst {{max}} tecken.",
+    "Ange en fullständig sökväg på högst {{max}} tecken, eller lämna tomt för den ffmpeg som följer med arbetaren.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Ange en mapp på värden för kodningsutdata.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -17038,10 +17045,10 @@ const sv: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Bara SSH-tunnelproxyer listas.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg-sökväg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Ett programnamn i värdens PATH, eller en fullständig sökväg. Lämna tomt för ffmpeg.",
+    "Lämna tomt för den ffmpeg som följer med arbetaren. All annan ffmpeg kräver en fullständig sökväg, stöds inte och hanterar varken skivor eller menyer.",
   "transcoding.sshHosts.workerPath": "Arbetarsökväg",
   "transcoding.sshHosts.workerPathHelp":
-    "Den fullständiga sökvägen till programmet scryer-transcode-worker på värden, till exempel /usr/local/bin/scryer-transcode-worker.",
+    "Den fullständiga sökvägen till programmet scryer-transcode-worker på värden, till exempel /opt/scryer-transcode/scryer-transcode-worker. Behåll resten av versionens arkiv bredvid det, även mappen ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Arbetsmapp",
   "transcoding.sshHosts.scratchDirHelp":
     "En mapp på värden där kodningar skriver sina utdata.",
@@ -17505,6 +17512,8 @@ const sv: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "En annan skiva ligger i enheten. Sätt tillbaka skivan som den här importen läste.",
   "optical.refusal.discUnreadable": "Skivan kan inte läsas.",
+  "optical.refusal.discCopyProtected":
+    "Enheten vägrade läsa skivans informationsfiler på grund av dess kopieringsskydd.",
   "optical.refusal.discFormatUnsupported": "Det här skivformatet stöds inte.",
   "optical.refusal.navigationTooLarge":
     "Skivans navigeringsfiler är för stora för att läsas.",
@@ -17540,7 +17549,7 @@ const sv: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "För många titlar är valda.",
   "optical.refusal.copyExpired": "Kopian av den här skivan har gått ut.",
   "optical.refusal.previewUnavailable":
-    "Ingen arbetare kan göra förhandsvisningar just nu. Försök igen om en stund.",
+    "Ingen ansluten arbetare kan göra förhandsvisningar. Anslut en som kör Scryers ffmpeg.",
   "optical.refusal.previewLimit":
     "För många förhandsvisningar pågår. Försök igen om en stund.",
   "optical.refusal.settingInvalid":
@@ -17557,6 +17566,8 @@ const sv: LocaleDictionary = {
   "optical.refusal.cursorInvalid": "Listan har ändrats. Läs in den igen.",
   "optical.refusal.ejectFailed": "Enhetens lucka kunde inte öppnas.",
   "optical.refusal.workerDisabled": "Skivläsning är avstängd för denna worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Den här workern kan inte läsa skivor, visa menyer eller göra förhandsvisningar, eftersom den inte kör en tillräckligt ny version av Scryers ffmpeg. Uppdatera workern och dess ffmpeg, och ange ingen annan ffmpeg för den.",
   "optical.refusal.keyFileNameInvalid": "Ge nyckelfilen ett vanligt filnamn.",
   "optical.refusal.makemkvKeyInvalid":
     "Det är inte en MakeMKV-registreringsnyckel. Kontrollera att hela nyckeln har kopierats.",
@@ -17577,7 +17588,6 @@ const sv: LocaleDictionary = {
     "Det här klippet kan inte längre öppnas. Öppna det igen.",
   "optical.refusal.previewTicketExpired":
     "Åtkomsten till det här klippet har gått ut. Öppna det igen.",
-  "optical.refusal.menuTimedOut": "Menyn kunde inte ritas i tid.",
   "optical.drive.import": "Importera",
   "optical.drive.viewImport": "Visa import",
   "optical.drive.viewTitleImport": "Visa den här titelns import",
@@ -17594,43 +17604,36 @@ const sv: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Välj titeln i biblioteket som skivan ska importeras till.",
   "optical.discImport.titlePlaceholder": "Sök i biblioteket",
-  "optical.menu.pending":
-    "Skivans meny visas så snart dess filer har kopierats från skivan.",
-  "optical.menu.fetchingAhead": "Hämtar menyn från skivan…",
+  "optical.menu.pending": "Skivans meny visas när skivan har kopierats.",
+  "optical.menu.fetchingAhead":
+    "Hämtar och ritar skivans meny… Det kan ta många minuter; titlar kan väljas under tiden.",
+  "optical.menu.fetchingProtected":
+    "Läser den skyddade menyn från skivan: {{read}} av {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Menyn visas under kopieringen. Den kan komma före kopieringen när MakeMKV på workern är registrerat.",
+    "Menyn visas efter kopieringen. Den kan komma före kopieringen när MakeMKV på workern är registrerat.",
   "optical.menu.aheadLibraryMissing":
-    "Menyn visas under kopieringen: MakeMKV:s bibliotek är inte installerat på workern.",
-  "optical.menu.drawing": "Skivmenyn ritas…",
-  "optical.menu.restNotDrawn": "Resten av menyn kunde inte ritas i tid.",
+    "Menyn visas efter kopieringen: MakeMKV:s bibliotek är inte installerat på workern.",
+  "optical.menu.aheadNoRoom":
+    "Menyn visas efter kopieringen: workern har inte tillräckligt med ledigt utrymme för menyns filer.",
+  "optical.menu.aheadCopyProtected":
+    "Menyn visas efter kopieringen: skivans kopieringsskydd hindrade workern från att läsa den tidigare.",
+  "optical.menu.aheadStalled":
+    "Menyn visas efter kopieringen: skivan slutade ge data medan workern läste menyn.",
   "optical.menu.language": "Menyspråk: {{language}}",
   "optical.menu.java":
     "Menyn på den här skivan är en Java-meny, och vad dess alternativ spelar upp är inte känt. Uppspelningsordning, kapitelbilder och klipp finns fortfarande.",
-  "optical.menu.javaRunning":
-    "Hämtar och kör Java-menyn på den här skivan… Det kan ta flera minuter; titlar kan väljas under tiden.",
-  "optical.menu.javaFound":
-    "Den här skivan har en Java-meny. Vid varje titel som dess alternativ spelar upp visas alternativet och tangenterna som leder till det.",
-  "optical.menu.javaPartial":
-    "Den här skivan har en Java-meny. Vid varje titel som dess alternativ spelar upp visas alternativet och tangenterna som leder till det. Hela menyn provades inte, så alternativ kan saknas.",
-  "optical.menu.javaNothing":
-    "Körningen av Java-menyn på den här skivan hittade ingen titel på skivan som den spelar upp.",
-  "optical.menu.javaTooLarge":
-    "Filerna till Java-menyn på den här skivan är för stora för att Scryer ska kunna köra den.",
-  "optical.menu.javaUnreadable":
-    "Filerna till Java-menyn kunde inte läsas från skivan.",
-  "optical.menu.javaDamaged":
-    "Java-menyn på den här skivan kunde inte köras: en fil den behöver saknas eller är skadad.",
-  "optical.menu.javaLimit":
-    "Java-menyn på den här skivan kunde inte köras: den behöver mer minne eller tid än den får.",
-  "optical.menu.javaFailed": "Java-menyn på den här skivan kunde inte köras.",
-  "optical.menu.keyPath": "Tangenter: {{keys}}",
-  "optical.menu.key.up": "Upp",
-  "optical.menu.key.down": "Ned",
-  "optical.menu.key.left": "Vänster",
-  "optical.menu.key.right": "Höger",
-  "optical.menu.key.enter": "Enter",
-  "optical.menu.key.popup": "Popupmeny",
-  "optical.menu.key.topMenu": "Huvudmeny",
+  "optical.menu.partial":
+    "Menyn på den här skivan kunde inte visas i sin helhet, så sidor, alternativ eller bilder kan saknas.",
+  "optical.menu.nothing":
+    "Menyn på den här skivan har ingen sida med något att välja.",
+  "optical.menu.cutShort":
+    "Ritandet av menyn på den här skivan avbröts innan någon av dess sidor var klar.",
+  "optical.menu.damaged":
+    "Menyn på den här skivan kunde inte visas: en fil den behöver saknas eller är skadad.",
+  "optical.menu.scrambled":
+    "Menyn på den här skivan kunde inte visas: dess filer är fortfarande krypterade.",
+  "optical.menu.limit":
+    "Menyn på den här skivan kunde inte visas: den behöver mer minne eller tid än den får.",
   "optical.menu.none": "Den här skivan har ingen meny.",
   "optical.menu.unreadable":
     "Skivans meny kunde inte läsas. Uppspelningsordning, kapitelbilder och klipp finns fortfarande.",
@@ -17650,6 +17653,23 @@ const sv: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Spelar upp en titel som inte erbjuds för import",
   "optical.menu.selectsNothing": "Väljer ingenting på den här skivan",
+  "optical.menu.dependsOn.resume":
+    "Fortsätter titeln som spelades upp när menyn öppnades",
+  "optical.menu.dependsOn.before":
+    "Vad den spelar upp beror på vad som valdes eller spelades upp tidigare",
+  "optical.menu.dependsOn.random": "Spelar upp något slumpmässigt",
+  "optical.menu.dependsOn.timer": "Vad den spelar upp beror på en timer",
+  "optical.menu.dependsOn.selection":
+    "Vad den spelar upp beror på vilken knapp som var markerad på en annan sida",
+  "optical.menu.dependsOn.position":
+    "Vad den spelar upp beror på hur långt en titel har spelats upp",
+  "optical.menu.dependsOn.unread":
+    "Det är okänt vad den spelar upp: en del av menyn kunde inte läsas",
+  "optical.menu.dependsOn.nowhere": "Leder ingenstans på den här skivan",
+  "optical.menu.dependsOn.limit":
+    "Det är okänt vad den spelar upp: dess kommandon är för långa att följa",
+  "optical.menu.dependsOn.unknown":
+    "Vad den spelar upp avgörs först när skivan spelas upp",
   "optical.preview.showFrames": "Visa kapitelbilder",
   "optical.preview.show": "Förhandsvisning",
   "optical.preview.hide": "Dölj förhandsvisning",
@@ -17738,6 +17758,9 @@ const sv: LocaleDictionary = {
     "Kopiera hela skivan för att importera dem, till exempel avsnitt som MakeMKV bara erbjuder som en enda lång titel.",
   "optical.copy.noneOffered":
     "Ingen av skivans titlar kan läsas för sig. Välj hela skivan för att importera dem.",
+  "optical.withheld.title": "Titlar som Scryer inte kan importera",
+  "optical.withheld.help":
+    "De här titlarna är långa nog för att vara ett avsnitt, så ett av skivans avsnitt kan finnas bland dem.",
   "optical.reader.ready": "{{reader}} redo",
   "optical.reader.missingExecutable": "{{reader}}: inte installerad",
   "optical.reader.missingKeys": "{{reader}}: nyckelfil saknas",
@@ -17853,6 +17876,11 @@ const sv: LocaleDictionary = {
     "Den här titeln spelar samma sak som en annan vald titel. Välj en av dem.",
   "optical.refusal.titleUnsupported":
     "Scryer kan inte kopiera den här titeln: skivläsaren kunde inte beskriva dess innehåll. Utelämna den.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer kunde inte följa hur skivan spelar den här titeln, så innehållet är inte känt.",
+  "optical.refusal.titleStill": "Den här titeln är en stillbild.",
+  "optical.refusal.titleRepeatsClip":
+    "Den här titeln spelar samma del av skivan mer än en gång, som en slinga bakom en meny.",
   "optical.refusal.titleDeleted":
     "Titeln i biblioteket togs bort innan den här titeln placerades.",
   "optical.refusal.importCancelled":
@@ -17955,6 +17983,8 @@ const sv: LocaleDictionary = {
   "optical.cause.driveCheck":
     "Enheten kunde inte kontrolleras innan läsningen började.",
   "optical.cause.navigation": "Skivans navigeringsfiler kunde inte läsas.",
+  "optical.cause.menuClips":
+    "Workern kunde inte hämta filerna som skivans meny ritas från.",
   "optical.cause.scratchRoom":
     "Arbetaren hade inte tillräckligt med ledigt utrymme för att kopiera skivan.",
   "optical.cause.rereadRoom":
@@ -18168,15 +18198,16 @@ const sv: LocaleDictionary = {
     "TheDiscDB känner till skivan, men inget av dess avsnitt matchar seriens avsnitt.",
   "optical.suggestions.sourceTheDiscDb": "från TheDiscDB",
   "optical.suggestions.sourceMenuText": "från skivans meny",
+  "optical.suggestions.sourceMenuPageLink": "från en sida i skivans meny",
   "optical.suggestions.sourceBoth": "från TheDiscDB och skivans meny",
-  "optical.suggestions.menuReading":
-    "Läser texten på knapparna i skivans meny…",
   "optical.suggestions.menuAvailable":
     "Texten på knapparna i skivans meny föreslår avsnitt för dess titlar. Inget kopplas förrän du godkänner ett förslag.",
   "optical.suggestions.menuNoMatch":
     "Texten på knapparna i skivans meny matchar inte tydligt seriens avsnittstitlar.",
+  "optical.suggestions.menuNoTitles":
+    "Skivans meny har lästs, men det är inte känt vilka titlar dess knappar spelar, så texten föreslår ingenting.",
   "optical.suggestions.menuUnavailable":
-    "Ingen ansluten worker kan läsa texten på knapparna i skivans meny.",
+    "Workern som ritade skivans meny kan inte läsa texten på knapparna.",
   "optical.suggestions.menuFailed":
     "Texten på knapparna i skivans meny kunde inte läsas.",
   "optical.suggestions.useAll": "Använd förslag",

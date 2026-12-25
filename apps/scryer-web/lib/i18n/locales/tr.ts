@@ -15778,6 +15778,8 @@ const tr: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Güncellemeleri denetle",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} kur",
   "transcoding.managedFfmpeg.update": "Şu sürüme yükselt: {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryer'ın ffmpeg'i {{installed}}, disk okumak, menülerini göstermek veya önizleme yapmak için çok eski. Diğer dönüştürmeleri yapmaya devam eder. Disk işleri için {{required}} sürümüne yükseltin.",
   "transcoding.managedFfmpeg.installStarted":
     "Scryer'ın ffmpeg'i arka planda kuruluyor.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16450,6 +16452,11 @@ const tr: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Sistem yolunda bulunan",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin derlemesi",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Kaynak bilinmiyor",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryer derlemesi",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryer derlemesi, disk ve menü işleri için çok eski",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Harici derleme, disk veya menü işi yapmaz",
   "transcoding.workers.encoders": "Kodlayıcılar",
   "transcoding.workers.hardwareEncoders": "Donanım kodlayıcıları",
   "transcoding.workers.standing.behind": "Güncelleme var: {{version}}",
@@ -16612,7 +16619,7 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Bu ana makineyi açmadan önce proksiyi açın.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "ffmpeg gibi bir program adı veya en fazla {{max}} karakterlik tam bir yol girin.",
+    "En fazla {{max}} karakterlik tam bir yol girin veya çalışanla birlikte gelen ffmpeg için boş bırakın.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Ana makinede kodlama çıktısı için bir klasör girin.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16734,10 +16741,10 @@ const tr: LocaleDictionary = {
     "Yalnızca SSH tüneli proksileri listelenir.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg yolu",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Ana makinenin PATH'indeki bir program adı veya tam bir yol. ffmpeg için boş bırakın.",
+    "Çalışanla birlikte gelen ffmpeg için boş bırakın. Başka bir ffmpeg tam yol gerektirir, desteklenmez ve disk veya menü işi yapmaz.",
   "transcoding.sshHosts.workerPath": "Çalışan yolu",
   "transcoding.sshHosts.workerPathHelp":
-    "Ana makinedeki scryer-transcode-worker yürütülebilir dosyasının tam yolu, örneğin /usr/local/bin/scryer-transcode-worker.",
+    "Ana makinedeki scryer-transcode-worker yürütülebilir dosyasının tam yolu, örneğin /opt/scryer-transcode/scryer-transcode-worker. Sürüm arşivinin geri kalanını, ffmpeg klasörü dahil, onun yanında tutun.",
   "transcoding.sshHosts.scratchDir": "Geçici klasör",
   "transcoding.sshHosts.scratchDirHelp":
     "Ana makinede kodlamaların çıktılarını yazdığı klasör.",
@@ -17195,6 +17202,8 @@ const tr: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "Sürücüde başka bir disk var. Bu içe aktarmanın okuduğu diski geri takın.",
   "optical.refusal.discUnreadable": "Disk okunamıyor.",
+  "optical.refusal.discCopyProtected":
+    "Sürücü, kopya koruması nedeniyle bu diskin bilgi dosyalarını okumayı reddetti.",
   "optical.refusal.discFormatUnsupported": "Bu disk biçimi desteklenmiyor.",
   "optical.refusal.navigationTooLarge":
     "Diskin gezinme dosyaları okunamayacak kadar büyük.",
@@ -17229,7 +17238,7 @@ const tr: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Çok fazla başlık seçildi.",
   "optical.refusal.copyExpired": "Bu diskin kopyasının süresi doldu.",
   "optical.refusal.previewUnavailable":
-    "Şu anda önizleme yapabilecek bir çalışan yok. Birazdan yeniden deneyin.",
+    "Bağlı hiçbir çalışan önizleme yapamıyor. Scryer'ın ffmpeg'ini çalıştıran birini bağlayın.",
   "optical.refusal.previewLimit":
     "Çok fazla önizleme çalışıyor. Birazdan yeniden deneyin.",
   "optical.refusal.settingInvalid":
@@ -17246,6 +17255,8 @@ const tr: LocaleDictionary = {
   "optical.refusal.cursorInvalid": "Liste değişti. Yeniden yükleyin.",
   "optical.refusal.ejectFailed": "Sürücünün tepsisi açılamadı.",
   "optical.refusal.workerDisabled": "Bu worker için disk okuma kapalı.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Bu worker, Scryer'ın yeterince yeni bir ffmpeg derlemesini çalıştırmadığı için disk okuyamaz, menü gösteremez veya önizleme yapamaz. Worker'ı ve ffmpeg'ini güncelleyin ve ona başka bir ffmpeg ayarlamayın.",
   "optical.refusal.keyFileNameInvalid":
     "Anahtar dosyasına düz bir dosya adı verin.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17267,7 +17278,6 @@ const tr: LocaleDictionary = {
     "Bu klip artık açılamıyor. Yeniden açın.",
   "optical.refusal.previewTicketExpired":
     "Bu klibe erişimin süresi doldu. Yeniden açın.",
-  "optical.refusal.menuTimedOut": "Menü zamanında çizilemedi.",
   "optical.drive.import": "İçe aktar",
   "optical.drive.viewImport": "İçe aktarmayı görüntüle",
   "optical.drive.viewTitleImport": "Bu başlığın içe aktarmasını görüntüle",
@@ -17285,41 +17295,36 @@ const tr: LocaleDictionary = {
     "Bu diskin içe aktarılacağı kütüphane başlığını seçin.",
   "optical.discImport.titlePlaceholder": "Kütüphanenizde arayın",
   "optical.menu.pending":
-    "Diskin menüsü, dosyaları diskten kopyalanır kopyalanmaz gösterilir.",
-  "optical.menu.fetchingAhead": "Menü diskten alınıyor…",
+    "Diskin menüsü, disk kopyalandıktan sonra gösterilir.",
+  "optical.menu.fetchingAhead":
+    "Diskin menüsü alınıp çiziliyor… Bu uzun sürebilir; bu sırada başlıklar seçilebilir.",
+  "optical.menu.fetchingProtected":
+    "Korumalı menü diskten okunuyor: {{read}} / {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Menü kopyalama sırasında gösterilir. Worker'daki MakeMKV kayıtlıysa kopyalamadan önce gelebilir.",
+    "Menü kopyalamadan sonra gösterilir. Worker'daki MakeMKV kayıtlıysa kopyalamadan önce gelebilir.",
   "optical.menu.aheadLibraryMissing":
-    "Menü kopyalama sırasında gösterilir: MakeMKV kitaplığı worker'da kurulu değil.",
-  "optical.menu.drawing": "Disk menüsü çiziliyor…",
-  "optical.menu.restNotDrawn": "Menünün geri kalanı zamanında çizilemedi.",
+    "Menü kopyalamadan sonra gösterilir: MakeMKV kitaplığı worker'da kurulu değil.",
+  "optical.menu.aheadNoRoom":
+    "Menü kopyalamadan sonra gösterilir: worker'da menünün dosyaları için yeterli boş alan yok.",
+  "optical.menu.aheadCopyProtected":
+    "Menü kopyalamadan sonra gösterilir: diskin kopya koruması, worker'ın menüyü daha önce okumasını engelledi.",
+  "optical.menu.aheadStalled":
+    "Menü kopyalamadan sonra gösterilir: worker menüyü okurken disk veri vermeyi bıraktı.",
   "optical.menu.language": "Menü dili: {{language}}",
   "optical.menu.java":
     "Bu diskin menüsü bir Java menüsüdür ve öğelerinin ne oynattığı bilinmiyor. Oynatma sırası, bölüm kareleri ve klipler hâlâ kullanılabilir.",
-  "optical.menu.javaRunning":
-    "Bu diskin Java menüsü alınıp çalıştırılıyor… Bu birkaç dakika sürebilir; bu sırada başlıklar seçilebilir.",
-  "optical.menu.javaFound":
-    "Bu diskte bir Java menüsü var. Öğelerinin oynattığı her başlıkta öğe ve ona ulaştıran tuşlar gösterilir.",
-  "optical.menu.javaPartial":
-    "Bu diskte bir Java menüsü var. Öğelerinin oynattığı her başlıkta öğe ve ona ulaştıran tuşlar gösterilir. Menünün tamamı denenmedi, bu yüzden eksik öğeler olabilir.",
-  "optical.menu.javaNothing":
-    "Bu diskin Java menüsü çalıştırıldığında, diskte oynattığı bir başlık bulunamadı.",
-  "optical.menu.javaTooLarge":
-    "Bu diskin Java menüsünün dosyaları, Scryer'ın çalıştıramayacağı kadar büyük.",
-  "optical.menu.javaUnreadable": "Java menüsünün dosyaları diskten okunamadı.",
-  "optical.menu.javaDamaged":
-    "Bu diskin Java menüsü çalıştırılamadı: gereken bir dosya eksik veya bozuk.",
-  "optical.menu.javaLimit":
-    "Bu diskin Java menüsü çalıştırılamadı: verilenden fazla bellek veya süre gerekiyor.",
-  "optical.menu.javaFailed": "Bu diskin Java menüsü çalıştırılamadı.",
-  "optical.menu.keyPath": "Tuşlar: {{keys}}",
-  "optical.menu.key.up": "Yukarı",
-  "optical.menu.key.down": "Aşağı",
-  "optical.menu.key.left": "Sol",
-  "optical.menu.key.right": "Sağ",
-  "optical.menu.key.enter": "Enter",
-  "optical.menu.key.popup": "Açılır menü",
-  "optical.menu.key.topMenu": "Ana menü",
+  "optical.menu.partial":
+    "Bu diskin menüsü tam olarak gösterilemedi, bu yüzden eksik sayfalar, öğeler veya resimler olabilir.",
+  "optical.menu.nothing":
+    "Bu diskin menüsünde seçilecek bir şey olan sayfa yok.",
+  "optical.menu.cutShort":
+    "Bu diskin menüsünün çizimi, herhangi bir sayfası hazır olmadan yarıda kesildi.",
+  "optical.menu.damaged":
+    "Bu diskin menüsü gösterilemedi: gereken bir dosya eksik veya bozuk.",
+  "optical.menu.scrambled":
+    "Bu diskin menüsü gösterilemedi: dosyaları hâlâ şifreli.",
+  "optical.menu.limit":
+    "Bu diskin menüsü gösterilemedi: verilenden fazla bellek veya süre gerekiyor.",
   "optical.menu.none": "Bu diskin menüsü yok.",
   "optical.menu.unreadable":
     "Diskin menüsü okunamadı. Oynatma sırası, bölüm kareleri ve klipler hâlâ kullanılabilir.",
@@ -17338,6 +17343,23 @@ const tr: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "İçe aktarma için sunulmayan bir başlığı oynatır",
   "optical.menu.selectsNothing": "Bu diskte hiçbir şey seçmez",
+  "optical.menu.dependsOn.resume":
+    "Menü açıldığında oynatılan başlığa devam eder",
+  "optical.menu.dependsOn.before":
+    "Ne oynattığı, daha önce neyin seçildiğine veya oynatıldığına bağlıdır",
+  "optical.menu.dependsOn.random": "Rastgele bir şey oynatır",
+  "optical.menu.dependsOn.timer": "Ne oynattığı bir zamanlayıcıya bağlıdır",
+  "optical.menu.dependsOn.selection":
+    "Ne oynattığı, başka bir sayfada hangi düğmenin seçili olduğuna bağlıdır",
+  "optical.menu.dependsOn.position":
+    "Ne oynattığı, bir başlığın nereye kadar oynatıldığına bağlıdır",
+  "optical.menu.dependsOn.unread":
+    "Ne oynattığı bilinmiyor: menünün bir bölümü okunamadı",
+  "optical.menu.dependsOn.nowhere": "Bu diskte hiçbir yere gitmez",
+  "optical.menu.dependsOn.limit":
+    "Ne oynattığı bilinmiyor: komutları izlenemeyecek kadar uzun",
+  "optical.menu.dependsOn.unknown":
+    "Ne oynattığı ancak disk oynatılırken belli olur",
   "optical.preview.showFrames": "Bölüm karelerini göster",
   "optical.preview.show": "Önizleme",
   "optical.preview.hide": "Önizlemeyi gizle",
@@ -17427,6 +17449,9 @@ const tr: LocaleDictionary = {
     "Bunları içe aktarmak için diskin tamamını kopyalayın; örneğin MakeMKV'nin yalnızca tek bir uzun başlık olarak sunduğu bölümler.",
   "optical.copy.noneOffered":
     "Bu diskin hiçbir başlığı tek başına okunamıyor. İçe aktarmak için diskin tamamını seçin.",
+  "optical.withheld.title": "Scryer'ın içe aktaramadığı başlıklar",
+  "optical.withheld.help":
+    "Bu başlıklar bir bölüm olacak kadar uzun, bu yüzden bu diskin bir bölümü aralarında olabilir.",
   "optical.reader.ready": "{{reader}} hazır",
   "optical.reader.missingExecutable": "{{reader}}: yüklü değil",
   "optical.reader.missingKeys": "{{reader}}: anahtar dosyası eksik",
@@ -17540,6 +17565,11 @@ const tr: LocaleDictionary = {
     "Bu başlık seçilen başka bir başlıkla aynı şeyi oynatır. Bunlardan birini seçin.",
   "optical.refusal.titleUnsupported":
     "Scryer bu başlığı kopyalayamaz: disk okuyucu içeriğini tanımlayamadı. Bunu dışarıda bırakın.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer, diskin bu başlığı nasıl oynattığını izleyemedi, bu yüzden içeriği bilinmiyor.",
+  "optical.refusal.titleStill": "Bu başlık bir durağan görüntü.",
+  "optical.refusal.titleRepeatsClip":
+    "Bu başlık, bir menünün arkasındaki döngü gibi diskin aynı kısmını birden çok kez oynatıyor.",
   "optical.refusal.titleDeleted":
     "Bu başlık yerleştirilmeden önce kitaplıktaki başlık silindi.",
   "optical.refusal.importCancelled":
@@ -17641,6 +17671,8 @@ const tr: LocaleDictionary = {
   "optical.read.workerSaid": "Çalışanın bildirdiği",
   "optical.cause.driveCheck": "Okuma başlamadan önce sürücü denetlenemedi.",
   "optical.cause.navigation": "Diskin gezinme dosyaları okunamadı.",
+  "optical.cause.menuClips":
+    "Worker, disk menüsünün çizildiği dosyaları alamadı.",
   "optical.cause.scratchRoom":
     "Çalışanda diski kopyalamak için yeterli boş alan yoktu.",
   "optical.cause.rereadRoom":
@@ -17844,15 +17876,16 @@ const tr: LocaleDictionary = {
     "TheDiscDB bu diski tanıyor ancak bölümlerinin hiçbiri bu dizinin bölümleriyle eşleşmiyor.",
   "optical.suggestions.sourceTheDiscDb": "TheDiscDB'den",
   "optical.suggestions.sourceMenuText": "disk menüsünden",
+  "optical.suggestions.sourceMenuPageLink": "disk menüsünün bir sayfasından",
   "optical.suggestions.sourceBoth": "TheDiscDB ve disk menüsünden",
-  "optical.suggestions.menuReading":
-    "Disk menüsündeki düğmelerin metni okunuyor…",
   "optical.suggestions.menuAvailable":
     "Disk menüsündeki düğmelerin metni, diskin başlıkları için bölüm öneriyor. Bir öneriyi kabul edene kadar hiçbir şey bağlanmaz.",
   "optical.suggestions.menuNoMatch":
     "Disk menüsündeki düğmelerin metni bu dizinin bölüm adlarıyla açıkça eşleşmiyor.",
+  "optical.suggestions.menuNoTitles":
+    "Disk menüsü okundu, ancak düğmelerinin hangi başlıkları oynattığı bilinmiyor, bu yüzden metni hiçbir şey önermiyor.",
   "optical.suggestions.menuUnavailable":
-    "Bağlı hiçbir worker disk menüsündeki düğmelerin metnini okuyamıyor.",
+    "Disk menüsünü çizen worker, düğmelerin metnini okuyamıyor.",
   "optical.suggestions.menuFailed":
     "Disk menüsündeki düğmelerin metni okunamadı.",
   "optical.suggestions.useAll": "Önerileri kullan",

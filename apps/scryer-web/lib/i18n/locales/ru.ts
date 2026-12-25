@@ -16194,6 +16194,8 @@ const ru: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Проверить обновления",
   "transcoding.managedFfmpeg.install": "Установить ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Обновить до {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "ffmpeg от Scryer {{installed}} слишком стар, чтобы читать диски, показывать их меню и создавать предпросмотры. Остальные перекодирования он по-прежнему выполняет. Для работы с дисками обновите до {{required}}.",
   "transcoding.managedFfmpeg.installStarted":
     "ffmpeg от Scryer устанавливается в фоне.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16875,6 +16877,11 @@ const ru: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Найден в системном пути",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Сборка Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Источник неизвестен",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Сборка Scryer",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Сборка Scryer, слишком старая для дисков и меню",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Сторонняя сборка, без дисков и меню",
   "transcoding.workers.encoders": "Кодировщики",
   "transcoding.workers.hardwareEncoders": "Аппаратные кодировщики",
   "transcoding.workers.standing.behind": "Доступно обновление: {{version}}",
@@ -17042,7 +17049,7 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Включи прокси, прежде чем включать этот хост.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Укажи имя программы, например ffmpeg, или полный путь длиной не больше {{max}} символов.",
+    "Укажи полный путь длиной не больше {{max}} символов или оставь поле пустым для ffmpeg, который поставляется с обработчиком.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Укажи папку на хосте для результата кодирования.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -17161,10 +17168,10 @@ const ru: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Показаны только прокси SSH-туннеля.",
   "transcoding.sshHosts.ffmpegPath": "Путь к ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Имя программы из PATH хоста или полный путь. Оставь пустым для ffmpeg.",
+    "Оставь пустым для ffmpeg, который поставляется с обработчиком. Любому другому ffmpeg нужен полный путь, он не поддерживается и не работает с дисками и меню.",
   "transcoding.sshHosts.workerPath": "Путь к обработчику",
   "transcoding.sshHosts.workerPathHelp":
-    "Полный путь к исполняемому файлу scryer-transcode-worker на хосте, например /usr/local/bin/scryer-transcode-worker.",
+    "Полный путь к исполняемому файлу scryer-transcode-worker на хосте, например /opt/scryer-transcode/scryer-transcode-worker. Держи рядом остальное содержимое архива выпуска, включая папку ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Рабочая папка",
   "transcoding.sshHosts.scratchDirHelp":
     "Папка на хосте, куда кодирование записывает результат.",
@@ -17628,6 +17635,8 @@ const ru: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "В приводе другой диск. Верните диск, который читал этот импорт.",
   "optical.refusal.discUnreadable": "Диск не читается.",
+  "optical.refusal.discCopyProtected":
+    "Привод отказался читать информационные файлы этого диска из-за его защиты от копирования.",
   "optical.refusal.discFormatUnsupported":
     "Этот формат диска не поддерживается.",
   "optical.refusal.navigationTooLarge":
@@ -17665,7 +17674,7 @@ const ru: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Выбрано слишком много заголовков.",
   "optical.refusal.copyExpired": "Срок действия копии этого диска истёк.",
   "optical.refusal.previewUnavailable":
-    "Сейчас ни один обработчик не может создавать предпросмотры. Повторите попытку чуть позже.",
+    "Ни один подключённый обработчик не может создавать предпросмотры. Подключите тот, что использует ffmpeg от Scryer.",
   "optical.refusal.previewLimit":
     "Запущено слишком много предпросмотров. Повторите попытку чуть позже.",
   "optical.refusal.settingInvalid":
@@ -17683,6 +17692,8 @@ const ru: LocaleDictionary = {
   "optical.refusal.ejectFailed": "Не удалось открыть лоток привода.",
   "optical.refusal.workerDisabled":
     "Чтение дисков для этого воркера выключено.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Этот воркер не может читать диски, показывать меню и создавать предпросмотры, потому что не использует достаточно новую сборку ffmpeg от Scryer. Обновите воркер и его ffmpeg и не задавайте ему другой ffmpeg.",
   "optical.refusal.keyFileNameInvalid":
     "Назовите файл ключей простым именем файла.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17704,7 +17715,6 @@ const ru: LocaleDictionary = {
     "Этот фрагмент больше нельзя открыть. Откройте его снова.",
   "optical.refusal.previewTicketExpired":
     "Доступ к этому фрагменту истёк. Откройте его снова.",
-  "optical.refusal.menuTimedOut": "Не удалось вовремя отрисовать меню.",
   "optical.drive.import": "Импортировать",
   "optical.drive.viewImport": "Открыть импорт",
   "optical.drive.viewTitleImport": "Открыть импорт этого названия",
@@ -17723,44 +17733,36 @@ const ru: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Выберите тайтл библиотеки, в который импортировать этот диск.",
   "optical.discImport.titlePlaceholder": "Поиск в библиотеке",
-  "optical.menu.pending":
-    "Меню диска появится, как только его файлы будут скопированы с диска.",
-  "optical.menu.fetchingAhead": "Получение меню с диска…",
+  "optical.menu.pending": "Меню диска появится, когда диск будет скопирован.",
+  "optical.menu.fetchingAhead":
+    "Получение и отрисовка меню диска… Это может занять много минут; тем временем можно выбирать тайтлы.",
+  "optical.menu.fetchingProtected":
+    "Чтение защищённого меню с диска: {{read}} из {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Меню появится во время копирования. Оно может прийти до копирования, если MakeMKV на воркере зарегистрирован.",
+    "Меню появится после копирования. Оно может прийти до копирования, если MakeMKV на воркере зарегистрирован.",
   "optical.menu.aheadLibraryMissing":
-    "Меню появится во время копирования: библиотека MakeMKV не установлена на воркере.",
-  "optical.menu.drawing": "Меню диска рисуется…",
-  "optical.menu.restNotDrawn":
-    "Остальную часть меню не удалось вовремя отрисовать.",
+    "Меню появится после копирования: библиотека MakeMKV не установлена на воркере.",
+  "optical.menu.aheadNoRoom":
+    "Меню появится после копирования: воркеру не хватает свободного места для файлов меню.",
+  "optical.menu.aheadCopyProtected":
+    "Меню появится после копирования: защита диска от копирования не позволила воркеру прочитать его раньше.",
+  "optical.menu.aheadStalled":
+    "Меню появится после копирования: диск перестал отдавать данные, пока воркер читал меню.",
   "optical.menu.language": "Язык меню: {{language}}",
   "optical.menu.java":
     "Меню этого диска — Java-меню, и что воспроизводят его пункты, неизвестно. Порядок воспроизведения, кадры глав и фрагменты по-прежнему доступны.",
-  "optical.menu.javaRunning":
-    "Получение и запуск Java-меню этого диска… Это может занять несколько минут; тем временем можно выбирать тайтлы.",
-  "optical.menu.javaFound":
-    "На этом диске есть Java-меню. У каждого тайтла, который воспроизводят его пункты, показаны пункт и ведущие к нему клавиши.",
-  "optical.menu.javaPartial":
-    "На этом диске есть Java-меню. У каждого тайтла, который воспроизводят его пункты, показаны пункт и ведущие к нему клавиши. Меню опробовано не полностью, поэтому пункты могут отсутствовать.",
-  "optical.menu.javaNothing":
-    "При запуске Java-меню этого диска не найдено ни одного тайтла диска, который оно воспроизводит.",
-  "optical.menu.javaTooLarge":
-    "Файлы Java-меню этого диска слишком велики, чтобы Scryer мог его запустить.",
-  "optical.menu.javaUnreadable":
-    "Не удалось прочитать с диска файлы его Java-меню.",
-  "optical.menu.javaDamaged":
-    "Не удалось запустить Java-меню этого диска: нужный файл отсутствует или повреждён.",
-  "optical.menu.javaLimit":
-    "Не удалось запустить Java-меню этого диска: ему нужно больше памяти или времени, чем выделено.",
-  "optical.menu.javaFailed": "Не удалось запустить Java-меню этого диска.",
-  "optical.menu.keyPath": "Клавиши: {{keys}}",
-  "optical.menu.key.up": "Вверх",
-  "optical.menu.key.down": "Вниз",
-  "optical.menu.key.left": "Влево",
-  "optical.menu.key.right": "Вправо",
-  "optical.menu.key.enter": "Ввод",
-  "optical.menu.key.popup": "Всплывающее меню",
-  "optical.menu.key.topMenu": "Главное меню",
+  "optical.menu.partial":
+    "Меню этого диска не удалось показать полностью, поэтому страницы, пункты или изображения могут отсутствовать.",
+  "optical.menu.nothing":
+    "В меню этого диска нет страницы, на которой можно что-то выбрать.",
+  "optical.menu.cutShort":
+    "Отрисовка меню этого диска была прервана до того, как была готова хотя бы одна его страница.",
+  "optical.menu.damaged":
+    "Не удалось показать меню этого диска: нужный файл отсутствует или повреждён.",
+  "optical.menu.scrambled":
+    "Не удалось показать меню этого диска: его файлы всё ещё зашифрованы.",
+  "optical.menu.limit":
+    "Не удалось показать меню этого диска: ему нужно больше памяти или времени, чем выделено.",
   "optical.menu.none": "На этом диске нет меню.",
   "optical.menu.unreadable":
     "Не удалось прочитать меню диска. Порядок воспроизведения, кадры глав и фрагменты по-прежнему доступны.",
@@ -17779,6 +17781,23 @@ const ru: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Воспроизводит тайтл, который не предлагается для импорта",
   "optical.menu.selectsNothing": "Ничего не выбирает на этом диске",
+  "optical.menu.dependsOn.resume":
+    "Продолжает тайтл, который воспроизводился при открытии меню",
+  "optical.menu.dependsOn.before":
+    "Что она воспроизводит, зависит от того, что было выбрано или воспроизведено раньше",
+  "optical.menu.dependsOn.random": "Воспроизводит что-то случайное",
+  "optical.menu.dependsOn.timer": "Что она воспроизводит, зависит от таймера",
+  "optical.menu.dependsOn.selection":
+    "Что она воспроизводит, зависит от того, какая кнопка была выделена на другой странице",
+  "optical.menu.dependsOn.position":
+    "Что она воспроизводит, зависит от того, до какого места был воспроизведён тайтл",
+  "optical.menu.dependsOn.unread":
+    "Неизвестно, что она воспроизводит: часть меню не удалось прочитать",
+  "optical.menu.dependsOn.nowhere": "Никуда не ведёт на этом диске",
+  "optical.menu.dependsOn.limit":
+    "Неизвестно, что она воспроизводит: её команды слишком длинные, чтобы их проследить",
+  "optical.menu.dependsOn.unknown":
+    "Что она воспроизводит, определяется только при воспроизведении диска",
   "optical.preview.showFrames": "Показать кадры глав",
   "optical.preview.show": "Предпросмотр",
   "optical.preview.hide": "Скрыть предпросмотр",
@@ -17868,6 +17887,9 @@ const ru: LocaleDictionary = {
     "Чтобы импортировать их, скопируйте весь диск. Например, это эпизоды, которые MakeMKV предлагает только одним длинным заголовком.",
   "optical.copy.noneOffered":
     "Ни один заголовок этого диска нельзя прочитать отдельно. Чтобы импортировать их, выберите весь диск.",
+  "optical.withheld.title": "Заголовки, которые Scryer не может импортировать",
+  "optical.withheld.help":
+    "Эти заголовки достаточно длинные, чтобы быть серией, поэтому среди них может быть серия с этого диска.",
   "optical.reader.ready": "{{reader}} готов",
   "optical.reader.missingExecutable": "{{reader}}: не установлен",
   "optical.reader.missingKeys": "{{reader}}: нет файла ключей",
@@ -17983,6 +18005,11 @@ const ru: LocaleDictionary = {
     "Этот заголовок воспроизводит то же, что и другой выбранный заголовок. Выберите один из них.",
   "optical.refusal.titleUnsupported":
     "Scryer не может скопировать этот заголовок: программа чтения диска не смогла описать его содержимое. Исключите его.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer не смог проследить, как диск воспроизводит этот заголовок, поэтому его содержимое неизвестно.",
+  "optical.refusal.titleStill": "Этот заголовок — неподвижный кадр.",
+  "optical.refusal.titleRepeatsClip":
+    "Этот заголовок воспроизводит одну и ту же часть диска несколько раз, как зацикленный фон меню.",
   "optical.refusal.titleDeleted":
     "Тайтл в библиотеке был удалён до того, как этот заголовок был размещён.",
   "optical.refusal.importCancelled":
@@ -18085,6 +18112,8 @@ const ru: LocaleDictionary = {
   "optical.cause.driveCheck":
     "Не удалось проверить привод перед началом чтения.",
   "optical.cause.navigation": "Не удалось прочитать навигационные файлы диска.",
+  "optical.cause.menuClips":
+    "Воркер не смог получить файлы, из которых рисуется меню диска.",
   "optical.cause.scratchRoom":
     "Обработчику не хватило свободного места, чтобы скопировать диск.",
   "optical.cause.rereadRoom":
@@ -18300,14 +18329,16 @@ const ru: LocaleDictionary = {
     "TheDiscDB знает этот диск, но ни одна его серия не совпадает с сериями этого сериала.",
   "optical.suggestions.sourceTheDiscDb": "из TheDiscDB",
   "optical.suggestions.sourceMenuText": "из меню диска",
+  "optical.suggestions.sourceMenuPageLink": "со страницы меню диска",
   "optical.suggestions.sourceBoth": "из TheDiscDB и меню диска",
-  "optical.suggestions.menuReading": "Чтение текста кнопок меню диска…",
   "optical.suggestions.menuAvailable":
     "Текст кнопок меню диска подсказывает серии для его заголовков. Ничего не связывается, пока вы не примете предложение.",
   "optical.suggestions.menuNoMatch":
     "Текст кнопок меню диска не совпадает однозначно с названиями серий этого сериала.",
+  "optical.suggestions.menuNoTitles":
+    "Меню диска прочитано, но неизвестно, какие заголовки воспроизводят его кнопки, поэтому его текст ничего не предлагает.",
   "optical.suggestions.menuUnavailable":
-    "Ни один подключённый воркер не умеет читать текст кнопок меню диска.",
+    "Воркер, отрисовавший меню диска, не умеет читать текст его кнопок.",
   "optical.suggestions.menuFailed":
     "Не удалось прочитать текст кнопок меню диска.",
   "optical.suggestions.useAll": "Использовать предложения",
