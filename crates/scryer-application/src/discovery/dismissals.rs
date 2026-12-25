@@ -441,7 +441,9 @@ impl AppUseCase {
         actor: &User,
         target_keys: &[String],
     ) -> AppResult<HashMap<String, DiscoveryDismissalRecord>> {
-        let visibility = self.discovery_visibility(actor).await?;
+        let mut visibility = self.discovery_visibility(actor).await?;
+        self.apply_viewer_presentation(actor, &mut visibility, false)
+            .await?;
         let can_view_personalized = !visibility.readable_library_ids.is_empty()
             && self.personalized_discovery_enabled().await?;
         let state = self

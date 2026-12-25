@@ -634,6 +634,9 @@ pub struct DiscoveryHomeFilters {
     /// it when the Anime facet is left out of the answer; a caller's own value
     /// is replaced.
     pub anime_films_as_movies: bool,
+    /// Titles known to be adult are left out. The use cases set it from the
+    /// viewer's own setting; a caller's own value is replaced.
+    pub leave_out_adult: bool,
     /// The filter builder's finer conditions, ANDed with the fields above.
     pub conditions: DiscoveryConditions,
 }
@@ -902,6 +905,11 @@ pub struct DiscoveryItemsResult {
 pub struct DiscoveryItemDetailQuery {
     pub target_key: String,
     pub include_unresolved: bool,
+    /// When set and discovery stores no item for the key, the title is read
+    /// from the metadata gateway. The facet says whether a key that names no
+    /// kind, such as an IMDb or AniList one, is a movie or a series; it
+    /// decides nothing else.
+    pub look_up_facet: Option<MediaFacet>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1104,7 +1112,7 @@ pub struct DiscoveryItemRecord {
     pub id: String,
     pub run_id: String,
     pub base_generation_id: Option<String>,
-    pub source_run_kind: String,
+    pub source_run_kind: crate::StoredDiscoveryItemRunKind,
     pub section_id: Option<String>,
     pub sort_index: i32,
     pub target_key: String,
@@ -1657,6 +1665,7 @@ pub trait DiscoveryRepository: Send + Sync {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        leave_out_adult: bool,
     ) -> AppResult<Vec<DiscoveryFacetRecord>>;
     #[allow(clippy::too_many_arguments)]
     async fn list_discovery_home_top_rated_items(
@@ -1687,6 +1696,7 @@ pub trait DiscoveryRepository: Send + Sync {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        leave_out_adult: bool,
     ) -> AppResult<DiscoveryHomeFilterOptions>;
     /// The distinct stored values of `field` over the same titles
     /// [`Self::list_discovery_home_filter_options`] reads, sorted and at most
@@ -1699,6 +1709,7 @@ pub trait DiscoveryRepository: Send + Sync {
         _readable_library_ids: &[String],
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _leave_out_adult: bool,
         _field: DiscoveryValueField,
         _limit: usize,
     ) -> AppResult<Vec<String>> {
@@ -1712,6 +1723,7 @@ pub trait DiscoveryRepository: Send + Sync {
     ) -> AppResult<()> {
         Ok(())
     }
+    #[allow(clippy::too_many_arguments)]
     async fn list_catalog_public_discovery_items(
         &self,
         run_id: &str,
@@ -1719,8 +1731,10 @@ pub trait DiscoveryRepository: Send + Sync {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord>;
+    #[allow(clippy::too_many_arguments)]
     async fn list_catalog_public_discovery_sections(
         &self,
         run_id: &str,
@@ -1728,8 +1742,10 @@ pub trait DiscoveryRepository: Send + Sync {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit_per_section: i64,
     ) -> AppResult<Vec<CatalogDiscoverySectionCandidatesRecord>>;
+    #[allow(clippy::too_many_arguments)]
     async fn list_catalog_personalized_discovery_items(
         &self,
         run_id: &str,
@@ -1737,6 +1753,7 @@ pub trait DiscoveryRepository: Send + Sync {
         excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
+        leave_out_adult: bool,
         limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord>;
     async fn query_discovery_items(
@@ -10265,12 +10282,12 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
     async fn delete_for_title(&self, title_id: &str) -> AppResult<u32>;
 
     /// Remove the pending rows bound to `title_id` whose reason is
-    /// `reason_code`, and return how many went. Only catalog rows; no file is
+    /// `reason`, and return how many went. Only catalog rows; no file is
     /// touched. Stores without the rows remove nothing.
     async fn delete_pending_for_title_with_reason(
         &self,
         _title_id: &str,
-        _reason_code: &str,
+        _reason: crate::LibraryScanReason,
     ) -> AppResult<u32> {
         Ok(0)
     }
@@ -10293,7 +10310,13 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
                 )
                 .await?;
             let complete = page.len() < 1_000;
-            matches.extend(page.into_iter().filter(|item| item.library_id == library_id && item.title_id.as_deref() == Some(title_id) && item.reason_code == crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER));
+            matches.extend(page.into_iter().filter(|item| {
+                item.library_id == library_id
+                    && item.title_id.as_deref() == Some(title_id)
+                    && item
+                        .reason_code
+                        .is(crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder)
+            }));
             if complete {
                 return Ok(matches);
             }
@@ -10322,12 +10345,12 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
 
     /// Pending movie, series and anime rows per `(library id, facet)` that
     /// still need a person: the reason code is one of
-    /// `folder_ownership_reason_codes`, or the row is not a movie bound to a
+    /// `folder_ownership_reasons`, or the row is not a movie bound to a
     /// title. A row without a library counts under its facet's default
     /// library. `None` when the store cannot count in place.
     async fn count_pending_library_scan_items_requiring_action(
         &self,
-        _folder_ownership_reason_codes: &[&str],
+        _folder_ownership_reasons: &[crate::LibraryScanReason],
     ) -> AppResult<Option<Vec<(String, MediaFacet, i64)>>> {
         Ok(None)
     }
@@ -10343,7 +10366,7 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
         _facet: MediaFacet,
         _status: PendingImportStatus,
         _library_ids: &[String],
-        _folder_ownership_reason_codes: &[&str],
+        _folder_ownership_reasons: &[crate::LibraryScanReason],
         _limit: i64,
         _offset: i64,
     ) -> AppResult<Option<(i64, Vec<LibraryScanUnmatchedItem>)>> {
@@ -11511,6 +11534,17 @@ pub trait ImportRepository: Send + Sync {
         &self,
         _optical_id: &str,
     ) -> AppResult<Vec<scryer_domain::OpticalUnreadableFile>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// What the worker's look at the bytes of the last read of `optical_id`
+    /// found; `None` when it did not look at them.
+    async fn optical_read_evidence(
+        &self,
+        _optical_id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalReadEvidence>> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),
         ))

@@ -94,6 +94,37 @@ fn the_seek_lands_before_the_earliest_place_counted_from_the_source_start() {
     assert_eq!(resume.first_segment, 2);
 }
 
+/// A pass that repeats film's rate reads from far enough before its trim for
+/// the worker, counted from the picture's first frame: the usual margin
+/// does, and a picture that starts late moves the seek earlier.
+#[test]
+fn a_film_rate_pass_seeks_far_enough_before_its_trim() {
+    use super::super::plan::{FieldTreatment, FoundFields, PlannedFields};
+    use crate::transcoding::record::{FieldsOutcome, FilmRateOutcome};
+    for (first_frame_us, seek_cs) in [(0, 30_038), (1_500_000, 29_986)] {
+        let mut pass = copy_copy_opus();
+        pass.tracks.clear();
+        pass.opus.clear();
+        pass.video.as_mut().expect("encoded").fields = Some(PlannedFields {
+            found: Some(FoundFields {
+                class: FieldsOutcome::SoftTelecine,
+                treatment: FieldTreatment::FilmRate { first_frame_us },
+                film_rate: Some(FilmRateOutcome::Applied),
+            }),
+            ..PlannedFields::sampled(1_331_500_000)
+        });
+        let point = resume_point(&pass, video(2, 0, 301_383), &[]);
+        let resume = point.resume.expect("resume");
+        assert_eq!(resume.seek_cs, seek_cs);
+        assert!(
+            resume.trim_us.expect("trimmed")
+                >= first_frame_us
+                    + u64::from(resume.seek_cs) * 10_000
+                    + scryer_transcode_command::FILM_RATE_REACH_US
+        );
+    }
+}
+
 #[test]
 fn an_mpegts_source_seeks_further_back() {
     let mut pass = copy_copy_opus();

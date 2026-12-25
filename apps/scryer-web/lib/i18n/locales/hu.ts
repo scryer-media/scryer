@@ -336,6 +336,8 @@ const hu: LocaleDictionary = {
   "error.fallback.failedToSave": "A mentés sikertelen",
   "error.fallback.failedToUpdateFacetVisibility":
     "Nem sikerült frissíteni, mely médiatípusok jelenjenek meg.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Nem sikerült frissíteni, hogy megjelenjenek-e a felnőtt tartalmú címek.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Nem sikerült frissíteni a Támogatás beállítást.",
   "error.fallback.importFailed": "Az importálás sikertelen",
@@ -747,6 +749,16 @@ const hu: LocaleDictionary = {
     "A további fájlok sorba állítása csak cím- és egyepizódos hatókört támogat.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "A további fájlok címszintű sorba állítása csak filmcímeket támogat.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "Az AniDB nem ismeri ezt az AniDB-azonosítót.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "Az AniDB-nek nincs használható bejegyzése ehhez a sorozathoz.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "A metaadat-szolgáltatás jelenleg nem ad hozzá sorozatokat AniDB- vagy MyAnimeList-azonosító alapján.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Nem található sorozat ehhez a MyAnimeList-azonosítóhoz.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Az anime metaadatainak gyűjtése még folyamatban van. Próbáld újra később.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "A legjobb kiadás keresése gyűjteményhatókörre nem támogatott.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -3620,6 +3632,8 @@ const hu: LocaleDictionary = {
     "A verzió nem érvényes szemantikus verzió.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "A szavazatok száma nem lehet negatív.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "A részletek hivatkozásának egy torrent oldalára kell mutatnia az AnimeBytes vagy a Nyaa oldalán.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Az info hash 40 hexadecimális számjegyből vagy 32 base32 karakterből kell álljon.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -4216,6 +4230,8 @@ const hu: LocaleDictionary = {
     "Legalább egy médiatípusnak láthatónak kell maradnia.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Legalább egy médiatípusnak bekapcsolva kell maradnia.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "A felnőtt tartalom nem engedélyezett ennél a példánynál.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Ez a médiatípus ki van kapcsolva ennél a példánynál.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -6745,6 +6761,9 @@ const hu: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Funkciók",
   "settings.hiddenSubsystemsHelp":
     "Kapcsolj ki egy funkciót, amelyet itt senki sem használ, és mindenkinél eltűnik a menükből és a keresésből. Ez csak a megjelenítést változtatja meg: ami már be van állítva, tovább működik, és semmi sem törlődik.",
+  "settings.adultContentAllowedLabel": "Felnőtt tartalom engedélyezése",
+  "settings.adultContentAllowedHelp":
+    "Mindenki maga döntheti el, hogy lát-e felnőtt tartalmú címeket a felfedezésben és a keresésben. Senkinek sem jelennek meg, amíg a saját profiljában is be nem kapcsolja. A már meglévő címeket ez nem érinti.",
   "settings.disabledFacetsLabel": "Médiatípusok",
   "settings.disabledFacetsHelp":
     "Médiatípus kikapcsolása mindenki számára. Eltűnik a navigációból, a felfedezésből, a keresésből és a választókból, keresései, átvizsgálásai és frissítései leállnak. A már meglévő címek elérhetők maradnak.",
@@ -7496,6 +7515,18 @@ const hu: LocaleDictionary = {
     "A címhez már másik mappa tartozik",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "A metaadat-keresés nem tudta feloldani a mappa külső azonosítóját; a következő átvizsgálás újrapróbálja",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Az anime metaadatainak gyűjtése még tart; a következő átvizsgálás újra ellenőrzi ezt a mappát",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "A metaadat-szolgáltatás most nem tudta lekérdezni a mappa azonosítóját; a következő átvizsgálás újrapróbálja",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "Az AniDB-nek nincs használható bejegyzése a mappa AniDB-azonosítójához",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "Az AniDB nem ismeri a mappa AniDB-azonosítóját",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Nem található sorozat a mappa MyAnimeList-azonosítójához",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "A metaadat-szolgáltatás jelenleg nem ad hozzá sorozatokat AniDB- vagy MyAnimeList-azonosító alapján",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "A mappa tulajdonjogát a felhasználó módosította",
   "pendingImports.folderOwnershipChangedHelp":
@@ -8732,6 +8763,10 @@ const hu: LocaleDictionary = {
     "Az indexelő negatív szavazatai. A letöltés indításakor rögzített indexelőlista-adat; null, ha az indexelő nem jelentett szavazatokat, és null azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak",
   "settings.refReleaseInfoHash":
     "A listázott torrent BitTorrent v1 info hash értéke 40 kisbetűs hexadecimális számjegyként. Null Usenet esetén, csak v2-es torrenteknél, és ha az indexelő nem adott meg ilyet",
+  "settings.refReleaseTracker":
+    "Az a tracker, amelynek torrentoldalára a találat hivatkozik: animebytes vagy nyaa. Minden más találatnál null",
+  "settings.refReleaseTrackerTorrentId":
+    "A torrent száma ezen a trackeren, szövegként. Null, ha a tracker értéke null",
   "settings.refReleaseExtra":
     "Indexelőspecifikus listaattribútumok (egyszerű értékek és értéklisták), input.release.extra.<key> formában olvashatók. A letöltés indításakor rögzített indexelőlista-adatok; üres objektum azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak, így minden input.release.extra.<key> lekérdezés undefined (nem null), és egy olyan összehasonlítás, mint az == null, nem illeszkedik",
   "settings.refReleaseProtocol":
@@ -8761,6 +8796,9 @@ const hu: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Pozitív szavazatok",
   "settings.ruleTestListingThumbsDown": "Negatív szavazatok",
   "settings.ruleTestListingInfoHash": "Info hash",
+  "settings.ruleTestListingDetailsUrl":
+    "Részletek hivatkozása (AnimeBytes vagy Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent a trackeren",
   "settings.ruleTestListingPasswordProtected": "Jelszóval védett",
   "settings.ruleTestListingUnknown": "Ismeretlen",
   "settings.ruleTestListingYes": "Igen",
@@ -10271,6 +10309,14 @@ const hu: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Egy rendszergazda mindenki számára kikapcsolta ezt a médiatípust.",
   "profile.facetVisibilitySaved": "Médiatípus-beállítás mentve.",
+  "profile.discoveryShowAdult":
+    "Felnőtt tartalmú címek megjelenítése a felfedezésben és a keresésben",
+  "profile.discoveryShowAdultDescription":
+    "A felnőtt tartalmú címek kimaradnak a felfedezésből, az ajánlásokból és a címkeresésből, amíg ezt be nem kapcsolja. A már meglévő címeit ez nem érinti.",
+  "profile.discoveryShowAdultNotAllowed":
+    "A rendszergazda nem engedélyezte a felnőtt tartalmat ennél a példánynál.",
+  "profile.discoveryShowAdultSaved":
+    "A felnőtt tartalmú címek beállítása mentve.",
   "profile.appearanceDescription":
     "Szabja személyre, hogyan nézzen ki a Scryer az Ön fiókjában.",
   "profile.highlightColor": "Kiemelőszín",
@@ -16031,6 +16077,11 @@ const hu: LocaleDictionary = {
     "Leállt: a munkamappája nem használható.",
   "transcoding.localWorker.exit.scratchLocked":
     "Leállt: egy másik feldolgozófolyamat használja a munkamappáját.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Leállt: nincs regisztrálva a Scryernél.",
+  "transcoding.localWorker.exit.refused": "Leállt: a Scryer elutasította.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Leállt: nem az a Scryer válaszolt, amelynél regisztrálták.",
   "transcoding.localWorker.exit.failed":
     "Hiba után leállt. A részletek a Scryer naplójában vannak.",
   "transcoding.localWorker.exit.killed":
@@ -16053,6 +16104,8 @@ const hu: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Frissítések keresése",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} telepítése",
   "transcoding.managedFfmpeg.update": "Frissítés erre: {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "A Scryer {{installed}} verziójú ffmpegje túl régi a lemezek olvasásához, a menüik megjelenítéséhez és az előnézetek készítéséhez. A többi átkódolást továbbra is elvégzi. A lemezekhez frissítsen erre: {{required}}.",
   "transcoding.managedFfmpeg.installStarted":
     "A Scryer ffmpeg-jének telepítése a háttérben.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16389,6 +16442,27 @@ const hu: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Vegyes vagy bizonytalan, félképsebességgel megszüntetve",
   "transcoding.record.fields.UNKNOWN": "Ez a verzió nem ismeri",
+  "transcoding.record.filmRate.APPLIED":
+    "Film pulldown-jelzőkkel, a film képkockasebességére állítva",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film pulldown-jelzőkkel, az eredményt ez a verzió nem ismeri",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: az első képkockának nincs időbélyege",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: egy képkockának nincs időbélyege",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: egy képkocka nem 2 vagy 3 félképig látszik",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: egy képkocka nem illeszkedik a film képkockasebességéhez",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: a képkockák időbélyegei nem olvashatók",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: az összes képkocka beolvasása túl sokáig tartott",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: az összehasonlítások megtartják a forrás időzítését",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: az okot ez a verzió nem ismeri",
+  "transcoding.record.filmRate.atFrame": "{{reason}} ({{frame}}. képkocka)",
   "transcoding.record.bitDepth.SOURCE": "Ugyanaz, mint a forrás",
   "transcoding.record.sourceBitDepth": "Forrás bitmélysége",
   "transcoding.record.bits": "{{count}} bit",
@@ -16673,6 +16747,8 @@ const hu: LocaleDictionary = {
     "A feldolgozó nem tudta biztonságossá tenni, hogyan olvassa az ffmpeg a forrásfájlokat, ezért nem vállal feladatot.",
   "transcoding.health.probing":
     "A feldolgozó indul, és még teszteli a munkamappáját és az ffmpeget. A tesztek végeztével kap feladatot.",
+  "transcoding.health.paused":
+    "A feldolgozó a saját gépén szünetel. Nem kap új feladatot, amíg ott nem folytatják.",
   "transcoding.health.ffmpegTooOld":
     "A feldolgozó ffmpeg {{release}} verziója régebbi, mint a(z) {{minimum}}, a Scryer által használt legrégebbi kiadás, ezért nem kap feladatot.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16739,6 +16815,11 @@ const hu: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "A rendszerútvonalon található",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin-build",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Ismeretlen forrás",
+  "transcoding.workers.ffmpegBuild.CURRENT": "A Scryer buildje",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "A Scryer buildje, túl régi lemezekhez és menükhöz",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Külső build, lemezek és menük nélkül",
   "transcoding.workers.encoders": "Kódolók",
   "transcoding.workers.hardwareEncoders": "Hardveres kódolók",
   "transcoding.workers.standing.behind": "Frissítés érhető el: {{version}}",
@@ -16905,7 +16986,7 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Kapcsolja be a proxyt, mielőtt bekapcsolja ezt a gazdagépet.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Adjon meg egy programnevet, például ffmpeg, vagy egy legfeljebb {{max}} karakteres teljes útvonalat.",
+    "Adjon meg egy legfeljebb {{max}} karakteres teljes útvonalat, vagy hagyja üresen a feldolgozóhoz mellékelt ffmpeg használatához.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Adjon meg egy mappát a gazdagépen a kódolás kimenetéhez.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16938,6 +17019,12 @@ const hu: LocaleDictionary = {
     "A feldolgozó nem tudta használni a munkamappát.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Egy másik feldolgozó használja a munkamappát.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "A feldolgozó nincs regisztrálva a Scryernél.",
+  "transcoding.refusal.sshWorkerRefused":
+    "A Scryer elutasította a feldolgozót.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Nem az a Scryer válaszolt, amelynél a feldolgozót regisztrálták.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Valami a gazdagépen szöveget írt ki, mielőtt a feldolgozó elindult, általában egy shell indítófájl. Gondoskodjon róla, hogy terminál nélkül ne írjon ki semmit.",
   "transcoding.refusal.sshWorkerFailed": "A feldolgozó hibával leállt.",
@@ -17029,10 +17116,10 @@ const hu: LocaleDictionary = {
     "Csak SSH-alagútproxyk szerepelnek a listában.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg útvonala",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Programnév a gazdagép PATH-ján, vagy teljes útvonal. Az ffmpeg használatához hagyja üresen.",
+    "A feldolgozóhoz mellékelt ffmpeg használatához hagyja üresen. Minden más ffmpeghez teljes útvonal kell, nem támogatott, és nem kezel lemezeket vagy menüket.",
   "transcoding.sshHosts.workerPath": "Feldolgozó útvonala",
   "transcoding.sshHosts.workerPathHelp":
-    "A(z) scryer-transcode-worker futtatható fájl teljes útvonala a gazdagépen, például /usr/local/bin/scryer-transcode-worker.",
+    "A(z) scryer-transcode-worker futtatható fájl teljes útvonala a gazdagépen, például /opt/scryer-transcode/scryer-transcode-worker. A kiadás archívumának többi részét tartsa mellette, az ffmpeg mappát is.",
   "transcoding.sshHosts.scratchDir": "Munkamappa",
   "transcoding.sshHosts.scratchDirHelp":
     "Mappa a gazdagépen, ahová a kódolások a kimenetüket írják.",
@@ -17502,6 +17589,8 @@ const hu: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "Másik lemez van a meghajtóban. Tegye vissza azt a lemezt, amelyet ez az importálás olvasott.",
   "optical.refusal.discUnreadable": "A lemez nem olvasható.",
+  "optical.refusal.discCopyProtected":
+    "A meghajtó a másolásvédelem miatt megtagadta a lemez információs fájljainak olvasását.",
   "optical.refusal.discFormatUnsupported": "Ez a lemezformátum nem támogatott.",
   "optical.refusal.navigationTooLarge":
     "A lemez navigációs fájljai túl nagyok a beolvasáshoz.",
@@ -17537,7 +17626,7 @@ const hu: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Túl sok cím van kijelölve.",
   "optical.refusal.copyExpired": "A lemez másolata lejárt.",
   "optical.refusal.previewUnavailable":
-    "Jelenleg egyetlen feldolgozó sem tud előnézetet készíteni. Próbálja újra egy kicsit később.",
+    "Egyetlen csatlakoztatott feldolgozó sem tud előnézetet készíteni. Csatlakoztasson olyat, amely a Scryer ffmpegjét futtatja.",
   "optical.refusal.previewLimit":
     "Túl sok előnézet fut. Próbálja újra egy kicsit később.",
   "optical.refusal.settingInvalid":
@@ -17555,6 +17644,10 @@ const hu: LocaleDictionary = {
   "optical.refusal.ejectFailed": "A meghajtó tálcáját nem sikerült kinyitni.",
   "optical.refusal.workerDisabled":
     "A lemezolvasás ki van kapcsolva ennél a workernél.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Ez a worker nem tud lemezeket olvasni, menüket megjeleníteni vagy előnézeteket készíteni, mert nem a Scryer ffmpegjének elég friss változatát futtatja. Frissítse a workert és az ffmpegjét, és ne állítson be neki másik ffmpeget.",
+  "optical.refusal.workerPaused":
+    "Ennek a meghajtónak a workere a saját gépén szünetel. Folytassa ott, majd próbálja újra.",
   "optical.refusal.keyFileNameInvalid":
     "Adjon a kulcsfájlnak egyszerű fájlnevet.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17575,7 +17668,6 @@ const hu: LocaleDictionary = {
     "Ez a klip már nem nyitható meg. Nyissa meg újra.",
   "optical.refusal.previewTicketExpired":
     "A klip elérése lejárt. Nyissa meg újra.",
-  "optical.refusal.menuTimedOut": "A menüt nem sikerült időben megrajzolni.",
   "optical.drive.import": "Importálás",
   "optical.drive.viewImport": "Importálás megtekintése",
   "optical.drive.viewTitleImport": "E cím importálásának megtekintése",
@@ -17594,19 +17686,36 @@ const hu: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Válassza ki a könyvtár címét, amelybe ez a lemez kerül.",
   "optical.discImport.titlePlaceholder": "Keresés a könyvtárban",
-  "optical.menu.pending":
-    "A lemez menüje megjelenik, amint a fájljai átmásolódtak a lemezről.",
-  "optical.menu.fetchingAhead": "A menü lekérése a lemezről…",
+  "optical.menu.pending": "A lemez menüje a lemez átmásolása után jelenik meg.",
+  "optical.menu.fetchingAhead":
+    "A lemez menüjének lekérése és kirajzolása… Ez sok percig is tarthat; közben lehet címeket választani.",
+  "optical.menu.fetchingProtected":
+    "A védett menü olvasása a lemezről: {{read}} / {{total}}",
   "optical.menu.aheadNoRegistration":
-    "A menü másolás közben jelenik meg. A másolás előtt is megérkezhet, ha a worker MakeMKV programja regisztrálva van.",
+    "A menü a másolás után jelenik meg. A másolás előtt is megérkezhet, ha a worker MakeMKV programja regisztrálva van.",
   "optical.menu.aheadLibraryMissing":
-    "A menü másolás közben jelenik meg: a MakeMKV könyvtára nincs telepítve a workeren.",
-  "optical.menu.drawing": "A lemezmenü rajzolása…",
-  "optical.menu.restNotDrawn":
-    "A menü többi részét nem sikerült időben megrajzolni.",
+    "A menü a másolás után jelenik meg: a MakeMKV könyvtára nincs telepítve a workeren.",
+  "optical.menu.aheadNoRoom":
+    "A menü a másolás után jelenik meg: a workeren nincs elég szabad hely a menü fájljaihoz.",
+  "optical.menu.aheadCopyProtected":
+    "A menü a másolás után jelenik meg: a lemez másolásvédelme miatt a worker korábban nem tudta beolvasni.",
+  "optical.menu.aheadStalled":
+    "A menü a másolás után jelenik meg: a lemez nem adott több adatot, miközben a worker a menüt olvasta.",
   "optical.menu.language": "Menü nyelve: {{language}}",
   "optical.menu.java":
-    "Ennek a lemeznek a menüje Java-menü, és nem olvasható be. A lejátszási sorrend, a fejezetképek és a klipek továbbra is elérhetők.",
+    "Ennek a lemeznek a menüje Java-menü, és nem ismert, hogy az elemei mit játszanak le. A lejátszási sorrend, a fejezetképek és a klipek továbbra is elérhetők.",
+  "optical.menu.partial":
+    "Ennek a lemeznek a menüjét nem sikerült teljesen megjeleníteni, ezért oldalak, elemek vagy képek hiányozhatnak.",
+  "optical.menu.nothing":
+    "Ennek a lemeznek a menüjében nincs olyan oldal, amelyen választani lehetne.",
+  "optical.menu.cutShort":
+    "A lemez menüjének kirajzolása megszakadt, mielőtt bármelyik oldala elkészült volna.",
+  "optical.menu.damaged":
+    "A lemez menüjét nem sikerült megjeleníteni: egy szükséges fájl hiányzik vagy sérült.",
+  "optical.menu.scrambled":
+    "A lemez menüjét nem sikerült megjeleníteni: a fájljai még titkosítva vannak.",
+  "optical.menu.limit":
+    "A lemez menüjét nem sikerült megjeleníteni: több memóriára vagy időre van szüksége, mint amennyit kap.",
   "optical.menu.none": "Ezen a lemezen nincs menü.",
   "optical.menu.unreadable":
     "A lemez menüjét nem sikerült beolvasni. A lejátszási sorrend, a fejezetképek és a klipek továbbra is elérhetők.",
@@ -17626,6 +17735,23 @@ const hu: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Olyan címet játszik le, amely nem érhető el importálásra",
   "optical.menu.selectsNothing": "Ezen a lemezen semmit sem választ ki",
+  "optical.menu.dependsOn.resume":
+    "A menü megnyitásakor lejátszott címet folytatja",
+  "optical.menu.dependsOn.before":
+    "Hogy mit játszik le, attól függ, mit választottak ki vagy játszottak le korábban",
+  "optical.menu.dependsOn.random": "Véletlenszerűen játszik le valamit",
+  "optical.menu.dependsOn.timer": "Hogy mit játszik le, egy időzítőtől függ",
+  "optical.menu.dependsOn.selection":
+    "Hogy mit játszik le, attól függ, melyik gomb volt kijelölve egy másik oldalon",
+  "optical.menu.dependsOn.position":
+    "Hogy mit játszik le, attól függ, meddig játszottak le egy címet",
+  "optical.menu.dependsOn.unread":
+    "Nem tudható, mit játszik le: a menü egy részét nem sikerült beolvasni",
+  "optical.menu.dependsOn.nowhere": "Ezen a lemezen sehová sem vezet",
+  "optical.menu.dependsOn.limit":
+    "Nem tudható, mit játszik le: a parancsai túl hosszúak a követéshez",
+  "optical.menu.dependsOn.unknown":
+    "Hogy mit játszik le, csak a lemez lejátszása közben dől el",
   "optical.preview.showFrames": "Fejezetképek megjelenítése",
   "optical.preview.show": "Előnézet",
   "optical.preview.hide": "Előnézet elrejtése",
@@ -17668,6 +17794,8 @@ const hu: LocaleDictionary = {
   "optical.progress.starting": "A lemez olvasásának indítása a workeren",
   "optical.progress.workerReadOf":
     "A lemez olvasása a workeren: {{read}} / {{total}}",
+  "optical.progress.checkingOf":
+    "A beolvasott adatok ellenőrzése a workeren: {{checked}} / {{total}}",
   "optical.progress.copyOf": "Másolás a Scryerbe: {{received}} / {{total}}",
   "optical.progress.copySoFar": "Másolás a Scryerbe: eddig {{received}}",
   "optical.progress.resuming":
@@ -17714,6 +17842,9 @@ const hu: LocaleDictionary = {
     "Az importálásukhoz másolja át az egész lemezt, például ha a MakeMKV az epizódokat csak egyetlen hosszú címként kínálja.",
   "optical.copy.noneOffered":
     "A lemez egyetlen címe sem olvasható önállóan. Az importálásukhoz válassza a teljes lemezt.",
+  "optical.withheld.title": "Címek, amelyeket a Scryer nem tud importálni",
+  "optical.withheld.help":
+    "Ezek a címek elég hosszúak ahhoz, hogy epizódok legyenek, ezért a lemez valamelyik epizódja köztük lehet.",
   "optical.reader.ready": "{{reader}} kész",
   "optical.reader.missingExecutable": "{{reader}}: nincs telepítve",
   "optical.reader.missingKeys": "{{reader}}: hiányzik a kulcsfájl",
@@ -17791,6 +17922,8 @@ const hu: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV-regisztráció: csak magán a workeren, amely nem fogad kulcsot a Scryertől",
   "optical.registration.unknown": "MakeMKV-regisztráció: ismeretlen forrás",
+  "optical.registration.keyUnused":
+    "A MakeMKV a feldolgozó gépén már meglévő regisztrációt használja. A feldolgozónál lévő kulcs nincs használatban.",
   "optical.registration.enter": "Kulcs megadása",
   "optical.keyFiles.title": "Saját kulcsfájlok",
   "optical.keyFiles.help":
@@ -17829,6 +17962,11 @@ const hu: LocaleDictionary = {
     "Ez a cím ugyanazt játssza le, mint egy másik kiválasztott cím. Válasszon közülük egyet.",
   "optical.refusal.titleUnsupported":
     "A Scryer nem tudja másolni ezt a címet: a lemezolvasó nem tudta leírni a tartalmát. Hagyja ki.",
+  "optical.refusal.titleNavigationUnsupported":
+    "A Scryer nem tudta követni, hogyan játssza le a lemez ezt a címet, ezért a tartalma nem ismert.",
+  "optical.refusal.titleStill": "Ez a cím egy állókép.",
+  "optical.refusal.titleRepeatsClip":
+    "Ez a cím a lemez ugyanazon részét többször is lejátssza, mint egy menü mögötti ismétlődő háttér.",
   "optical.refusal.titleDeleted":
     "A könyvtárbeli címet törölték, mielőtt ez a cím a helyére került.",
   "optical.refusal.importCancelled":
@@ -17933,6 +18071,8 @@ const hu: LocaleDictionary = {
     "A meghajtót nem sikerült ellenőrizni az olvasás kezdete előtt.",
   "optical.cause.navigation":
     "A lemez navigációs fájljait nem sikerült beolvasni.",
+  "optical.cause.menuClips":
+    "A worker nem tudta lekérni azokat a fájlokat, amelyekből a lemez menüje készül.",
   "optical.cause.scratchRoom":
     "A feldolgozónak nem volt elég szabad helye a lemez másolásához.",
   "optical.cause.rereadRoom":
@@ -17976,6 +18116,8 @@ const hu: LocaleDictionary = {
     "A feldolgozó még használta az olvasás egy korábbi kísérletéből megtartott fájlokat.",
   "optical.cause.damaged":
     "Néhány fájlban olyan részek vannak, amelyeket az olvasó nem tudott beolvasni.",
+  "optical.cause.unvouched":
+    "Minden fájl átmásolódott, de az olvasó nem tudja megerősíteni, hogy helyesek.",
   "optical.cause.readsDisagree":
     "A lemez két beolvasása néhány fájlnál eltérő adatokat adott.",
   "optical.cause.notHeld": "Az olvasott lemez már nem volt a meghajtóban.",
@@ -18052,6 +18194,24 @@ const hu: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Ez a cím sikertelen volt, és a Scryer nem rögzített okot. Próbálja újra.",
   "optical.status.titleHeld": "Egy cím figyelmet igényel",
+  "optical.refusal.readNotDescrambled":
+    "A lemezről beolvasottak egy része még titkosított, és nem játszható le. Tisztítsd meg a lemezt, és olvasd be újra.",
+  "optical.refusal.readIncompleteTitle":
+    "A lemezről beolvasottak a cím vége előtt véget érnek. Tisztítsd meg a lemezt, és olvasd be újra.",
+  "optical.import.notDescrambledHeld":
+    "A cím egy része még titkosított, és nem játszható le: {{files}}. Tisztítsd meg a lemezt, és olvasd be újra, vagy használd ezt a beolvasást úgy, ahogy van.",
+  "optical.import.incompleteHeld":
+    "Ez a beolvasás a cím vége előtt véget ér: {{files}}. Tisztítsd meg a lemezt, és olvasd be újra, vagy használd ezt a beolvasást úgy, ahogy van.",
+  "optical.evidence.vouched":
+    "Ellenőrizve: a cím teljes egészében be lett olvasva.",
+  "optical.evidence.damaged": "Ellenőrizve: a cím egy része sérült.",
+  "optical.evidence.notDescrambled":
+    "Ellenőrizve: a cím egy része még titkosított.",
+  "optical.evidence.incomplete": "Ellenőrizve: a cím vége hiányzik.",
+  "optical.evidence.inconclusive":
+    "Ellenőrizve, de nem biztos, hogy a cím teljes egészében be lett olvasva.",
+  "optical.evidence.badAt":
+    "{{size}} hibás, először itt: {{file}}, {{sector}}. szektor.",
   "optical.import.unvouchedHeld":
     "Az olvasó nem jelzett hibát, de nem tudja megerősíteni, hogy ezt a címet teljes egészében beolvasta: {{files}}. Használja ezt a beolvasást így, vagy olvassa be újra a lemezt.",
   "optical.film.inspectingNoTitle":
@@ -18148,15 +18308,16 @@ const hu: LocaleDictionary = {
     "A TheDiscDB ismeri a lemezt, de egyik epizódja sem egyezik a sorozat epizódjaival.",
   "optical.suggestions.sourceTheDiscDb": "a TheDiscDB-ből",
   "optical.suggestions.sourceMenuText": "a lemez menüjéből",
+  "optical.suggestions.sourceMenuPageLink": "a lemez menüjének egyik oldaláról",
   "optical.suggestions.sourceBoth": "a TheDiscDB-ből és a lemez menüjéből",
-  "optical.suggestions.menuReading":
-    "A lemezmenü gombjain lévő szöveg olvasása…",
   "optical.suggestions.menuAvailable":
     "A lemezmenü gombjain lévő szöveg epizódokat javasol a lemez címeihez. Semmi sem kapcsolódik össze, amíg el nem fogad egy javaslatot.",
   "optical.suggestions.menuNoMatch":
     "A lemezmenü gombjain lévő szöveg nem egyezik egyértelműen a sorozat epizódcímeivel.",
+  "optical.suggestions.menuNoTitles":
+    "A lemez menüje be van olvasva, de nem ismert, hogy a gombjai mely címeket játsszák le, ezért a szövege semmit sem javasol.",
   "optical.suggestions.menuUnavailable":
-    "Egyetlen csatlakoztatott worker sem tudja olvasni a lemezmenü gombjain lévő szöveget.",
+    "A lemezmenüt kirajzoló worker nem tudja olvasni a gombokon lévő szöveget.",
   "optical.suggestions.menuFailed":
     "A lemezmenü gombjain lévő szöveget nem sikerült elolvasni.",
   "optical.suggestions.useAll": "Javaslatok használata",

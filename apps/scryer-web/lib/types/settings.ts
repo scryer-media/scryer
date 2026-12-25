@@ -107,6 +107,8 @@ export type GeneralSettings = {
   pluginHttpTrustedCertificates: TrustedCertificateEntry[];
   /** Facets turned off for every user; they run no background work. */
   disabledFacets: Facet[];
+  /** Whether each user may opt in to adult titles at all. */
+  adultContentAllowed: boolean;
   /** Subsystems hidden in the web app for every user; display only. */
   hiddenSubsystems: Subsystem[];
   /**
@@ -120,6 +122,7 @@ export type GeneralSettingsUpdate = Partial<
   Pick<
     GeneralSettings,
     | "disabledFacets"
+    | "adultContentAllowed"
     | "hiddenSubsystems"
     | "apiExplorerEnabled"
     | "experimentalFeaturesEnabled"
@@ -151,6 +154,11 @@ export type InstanceFeatures = {
   transcodingDisabledByEnvironment: boolean;
   /** Facets an administrator turned off for every user of the instance. */
   disabledFacets: Facet[];
+  /**
+   * Whether an administrator lets users opt in to adult titles. While false,
+   * a user's saved `discoveryShowAdult` has no effect.
+   */
+  adultContentAllowed: boolean;
   /** Subsystems an administrator hid in the web app for the instance. */
   hiddenSubsystems: Subsystem[];
   /**
@@ -228,6 +236,8 @@ export type UiSettings = {
   discoveryGridHideRequested: boolean;
   /** Whether personal suggestions leave out what the viewer watched. */
   discoveryHideWatched: boolean;
+  /** Whether discovery suggests titles known to be adult. */
+  discoveryShowAdult: boolean;
   density: "COMPACT" | "COMFORTABLE";
   sidebarMode: "EXPANDED" | "COLLAPSED";
   defaultLandingView:
@@ -329,6 +339,7 @@ export type SetMyUiSettingsInput = Omit<
   | "discoveryGridHideOwned"
   | "discoveryGridHideRequested"
   | "discoveryHideWatched"
+  | "discoveryShowAdult"
   | "hiddenFacets"
   | "restoreLastCatalogFilters"
 > & {
@@ -343,6 +354,8 @@ export type SetMyUiSettingsInput = Omit<
   discoveryGridHideRequested?: boolean;
   /** Omitted keeps the saved value. */
   discoveryHideWatched?: boolean;
+  /** Omitted keeps the saved value. */
+  discoveryShowAdult?: boolean;
 };
 
 export type SetMyCatalogViewInput = {

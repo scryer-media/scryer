@@ -1,5 +1,5 @@
 use async_graphql::{ComplexObject, Context, ID, Result as GqlResult};
-use scryer_application::{AcquisitionScopeStatesQuery, ReleaseDecisionsQuery};
+use scryer_application::{AcquisitionScopeStatesQuery, EpisodeStreamFacts, ReleaseDecisionsQuery};
 use scryer_interface_core::{
     actor_from_ctx, app_from_ctx, loaders::loaders_from_ctx, to_gql_error,
 };
@@ -1900,24 +1900,47 @@ impl EpisodePayload {
         .await
     }
 
+    /// Whether more than one audio stream is present in the available media.
+    async fn has_multi_audio(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        let files = self.live_media_files(ctx).await?;
+        Ok(EpisodeStreamFacts::of_files(&files)
+            .map_or(self.recorded_multi_audio, |facts| facts.multi_audio))
+    }
+
+    /// Whether at least one subtitle stream is present in the available media.
+    async fn has_subtitle(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        let files = self.live_media_files(ctx).await?;
+        Ok(EpisodeStreamFacts::of_files(&files)
+            .map_or(self.recorded_subtitle, |facts| facts.subtitle))
+    }
+
     /// Media files associated with this episode, or an empty list when none are available.
     async fn media_files(&self, ctx: &Context<'_>) -> GqlResult<Vec<TitleMediaFilePayload>> {
+        let files = self.live_media_files(ctx).await?;
+        Ok(files.into_iter().map(from_title_media_file).collect())
+    }
+}
+
+impl EpisodePayload {
+    /// The episode's files as the caller may see them. The request's loader
+    /// reads them once for every field, and every episode, that asks.
+    async fn live_media_files(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<scryer_application::TitleMediaFile>> {
         if let Some(loaders) = loaders_from_ctx(ctx) {
-            let files = loaders
+            return Ok(loaders
                 .episode_media_files
                 .load_one((self.title_id.to_string(), self.id.to_string()))
                 .await?
-                .unwrap_or_default();
-            return Ok(files.into_iter().map(from_title_media_file).collect());
+                .unwrap_or_default());
         }
         Box::pin(async move {
             let app = app_from_ctx(ctx)?;
             let actor = actor_from_ctx(ctx)?;
-            let files = app
-                .list_episode_media_files(&actor, self.title_id.as_ref(), self.id.as_ref())
+            app.list_episode_media_files(&actor, self.title_id.as_ref(), self.id.as_ref())
                 .await
-                .map_err(to_gql_error)?;
-            Ok(files.into_iter().map(from_title_media_file).collect())
+                .map_err(to_gql_error)
         })
         .await
     }

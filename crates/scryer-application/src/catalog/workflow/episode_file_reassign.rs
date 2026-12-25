@@ -8,7 +8,7 @@
 
 use super::*;
 use crate::episode_file_reassign_refusal as refusal;
-use crate::library_rename::ReassignedFileRename;
+use crate::library_rename::{ReassignedFileRename, RenameReason};
 use crate::{
     EpisodeFileReassignOutcome, EpisodeFileReassignRequest, EpisodeFileReassignment,
     ReassignEpisodeFileResult, RefusalFact,
@@ -176,7 +176,7 @@ impl AppUseCase {
         {
             Ok(rename) => rename,
             Err(error) => ReassignedFileRename::Failed {
-                reason_code: "rename_plan_failed".into(),
+                reason_code: RenameReason::PlanFailed.into(),
                 message: error.to_string(),
             },
         };
@@ -282,7 +282,10 @@ fn reassignment_rename_refusal(rename: ReassignedFileRename) -> AppError {
                 format!(
                     "the file could not be renamed for the new episode ({reason_code}); it was left as it was"
                 ),
-                vec![RefusalFact::new(refusal::RENAME_REASON_FACT, reason_code)],
+                vec![RefusalFact::new(
+                    refusal::RENAME_REASON_FACT,
+                    reason_code.code(),
+                )],
             )
         }
         ReassignedFileRename::Failed {
@@ -291,7 +294,10 @@ fn reassignment_rename_refusal(rename: ReassignedFileRename) -> AppError {
         } => AppError::validation_refused_with_facts(
             refusal::RENAME_FAILED,
             format!("moving the file to its new name failed: {message}; it was left as it was"),
-            vec![RefusalFact::new(refusal::RENAME_REASON_FACT, reason_code)],
+            vec![RefusalFact::new(
+                refusal::RENAME_REASON_FACT,
+                reason_code.code(),
+            )],
         ),
     }
 }

@@ -346,6 +346,8 @@ const el: LocaleDictionary = {
   "error.fallback.failedToSave": "Η αποθήκευση απέτυχε",
   "error.fallback.failedToUpdateFacetVisibility":
     "Η ενημέρωση των τύπων πολυμέσων που εμφανίζονται απέτυχε.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Η ενημέρωση της εμφάνισης τίτλων για ενηλίκους απέτυχε.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Η ενημέρωση της προτίμησης χορηγίας απέτυχε.",
   "error.fallback.importFailed": "Η εισαγωγή απέτυχε",
@@ -760,6 +762,16 @@ const el: LocaleDictionary = {
     "Η προσθήκη πρόσθετου αρχείου στην ουρά υποστηρίζει μόνο τίτλους και μεμονωμένα επεισόδια.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Η προσθήκη πρόσθετου αρχείου τίτλου στην ουρά υποστηρίζει μόνο τίτλους ταινιών.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "Το AniDB δεν γνωρίζει αυτό το αναγνωριστικό AniDB.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "Το AniDB δεν έχει αξιοποιήσιμη εγγραφή για αυτήν τη σειρά.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Η υπηρεσία μεταδεδομένων δεν προσθέτει αυτήν τη στιγμή σειρές από αναγνωριστικά AniDB ή MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Δεν βρέθηκε σειρά για αυτό το αναγνωριστικό MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Τα μεταδεδομένα αυτού του anime συλλέγονται ακόμη. Δοκιμάστε ξανά αργότερα.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Η αναζήτηση της καλύτερης κυκλοφορίας δεν υποστηρίζεται για συλλογές.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -3666,6 +3678,8 @@ const el: LocaleDictionary = {
     "Η έκδοση δεν είναι έγκυρη σημασιολογική έκδοση.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Οι ψήφοι δεν μπορούν να είναι αρνητικοί.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Ο σύνδεσμος λεπτομερειών πρέπει να οδηγεί στη σελίδα ενός torrent στο AnimeBytes ή στο Nyaa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -4267,6 +4281,8 @@ const el: LocaleDictionary = {
     "Τουλάχιστον ένας τύπος πολυμέσων πρέπει να παραμένει ορατός.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Τουλάχιστον ένας τύπος πολυμέσων πρέπει να παραμένει ενεργός.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Το περιεχόμενο για ενηλίκους δεν επιτρέπεται σε αυτή την εγκατάσταση.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Αυτός ο τύπος πολυμέσων είναι απενεργοποιημένος σε αυτή την εγκατάσταση.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -6848,6 +6864,10 @@ const el: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Λειτουργίες",
   "settings.hiddenSubsystemsHelp":
     "Απενεργοποιήστε μια λειτουργία που δεν χρησιμοποιεί κανείς εδώ, για να αφαιρεθεί από τα μενού και την αναζήτηση για όλους. Αλλάζει μόνο ό,τι εμφανίζεται: ό,τι έχει ήδη ρυθμιστεί συνεχίζει να εκτελείται και τίποτα δεν διαγράφεται.",
+  "settings.adultContentAllowedLabel":
+    "Να επιτρέπεται περιεχόμενο για ενηλίκους",
+  "settings.adultContentAllowedHelp":
+    "Επιτρέπει σε κάθε χρήστη να επιλέξει αν θα βλέπει τίτλους για ενηλίκους στην ανακάλυψη και την αναζήτηση. Δεν εμφανίζονται σε κανέναν μέχρι να το ενεργοποιήσει και στο δικό του προφίλ. Οι τίτλοι που έχετε ήδη δεν επηρεάζονται.",
   "settings.disabledFacetsLabel": "Τύποι πολυμέσων",
   "settings.disabledFacetsHelp":
     "Απενεργοποιήστε έναν τύπο πολυμέσων για όλους. Αφαιρείται από την πλοήγηση, την ανακάλυψη, την αναζήτηση και τους επιλογείς, και σταματούν οι αναζητήσεις, οι σαρώσεις και οι ανανεώσεις του. Οι τίτλοι που ήδη έχετε παραμένουν προσβάσιμοι.",
@@ -7630,6 +7650,18 @@ const el: LocaleDictionary = {
     "Ο τίτλος έχει ήδη άλλον φάκελο",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Η αναζήτηση μεταδεδομένων δεν μπόρεσε να επιλύσει το εξωτερικό αναγνωριστικό αυτού του φακέλου· η επόμενη σάρωση θα το ξαναδοκιμάσει",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Τα μεταδεδομένα αυτού του anime συλλέγονται ακόμη· η επόμενη σάρωση θα ελέγξει ξανά αυτόν τον φάκελο",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Η υπηρεσία μεταδεδομένων δεν μπόρεσε να αναζητήσει τώρα το αναγνωριστικό αυτού του φακέλου· η επόμενη σάρωση θα το ξαναδοκιμάσει",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "Το AniDB δεν έχει αξιοποιήσιμη εγγραφή για το αναγνωριστικό AniDB αυτού του φακέλου",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "Το AniDB δεν γνωρίζει το αναγνωριστικό AniDB αυτού του φακέλου",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Δεν βρέθηκε σειρά για το αναγνωριστικό MyAnimeList αυτού του φακέλου",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Η υπηρεσία μεταδεδομένων δεν προσθέτει αυτήν τη στιγμή σειρές από αναγνωριστικά AniDB ή MyAnimeList",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Αλλαγή κατοχής φακέλου από τον χρήστη",
   "pendingImports.folderOwnershipChangedHelp":
@@ -8875,6 +8907,10 @@ const el: LocaleDictionary = {
     "Αρνητικές ψήφοι του indexer. Στοιχείο καταχώρισης indexer παγωμένο τη στιγμή της λήψης της κυκλοφορίας· null όταν ο indexer δεν ανέφερε ψήφους, και null για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων",
   "settings.refReleaseInfoHash":
     "Info hash BitTorrent v1 του torrent της καταχώρισης, ως 40 πεζά δεκαεξαδικά ψηφία. Null για Usenet, για torrent μόνο v2 και όταν ο indexer δεν ανέφερε κανένα",
+  "settings.refReleaseTracker":
+    "Ο tracker στη σελίδα torrent του οποίου παραπέμπει η καταχώριση: animebytes ή nyaa. Null για κάθε άλλη καταχώριση",
+  "settings.refReleaseTrackerTorrentId":
+    "Ο αριθμός του torrent σε αυτόν τον tracker, ως κείμενο. Null όποτε το tracker είναι null",
   "settings.refReleaseExtra":
     "Χαρακτηριστικά καταχώρισης ειδικά για τον indexer (απλές τιμές και λίστες τιμών), αναγνώσιμα ως input.release.extra.<key>. Στοιχεία καταχώρισης indexer παγωμένα τη στιγμή της λήψης της κυκλοφορίας· κενό αντικείμενο για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων, οπότε κάθε αναζήτηση input.release.extra.<key> είναι undefined (όχι null) και μια σύγκριση όπως == null δεν ταιριάζει",
   "settings.refReleaseProtocol":
@@ -8904,6 +8940,9 @@ const el: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Θετικές ψήφοι",
   "settings.ruleTestListingThumbsDown": "Αρνητικές ψήφοι",
   "settings.ruleTestListingInfoHash": "Info hash",
+  "settings.ruleTestListingDetailsUrl":
+    "Σύνδεσμος λεπτομερειών (AnimeBytes ή Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent στον tracker",
   "settings.ruleTestListingPasswordProtected": "Προστασία με κωδικό πρόσβασης",
   "settings.ruleTestListingUnknown": "Άγνωστο",
   "settings.ruleTestListingYes": "Ναι",
@@ -10450,6 +10489,14 @@ const el: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Ένας διαχειριστής απενεργοποίησε αυτόν τον τύπο πολυμέσων για όλους.",
   "profile.facetVisibilitySaved": "Η προτίμηση τύπων πολυμέσων αποθηκεύτηκε.",
+  "profile.discoveryShowAdult":
+    "Εμφάνιση τίτλων για ενηλίκους στην ανακάλυψη και την αναζήτηση",
+  "profile.discoveryShowAdultDescription":
+    "Οι τίτλοι για ενηλίκους δεν εμφανίζονται στην ανακάλυψη, στις προτάσεις και στην αναζήτηση τίτλων μέχρι να ενεργοποιήσετε αυτή την επιλογή. Οι τίτλοι που έχετε ήδη δεν επηρεάζονται.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Κανένας διαχειριστής δεν έχει επιτρέψει περιεχόμενο για ενηλίκους σε αυτή την εγκατάσταση.",
+  "profile.discoveryShowAdultSaved":
+    "Η προτίμηση για τους τίτλους για ενηλίκους αποθηκεύτηκε.",
   "profile.appearanceDescription":
     "Προσαρμόστε την εμφάνιση του Scryer για τον λογαριασμό σας.",
   "profile.highlightColor": "Χρώμα έμφασης",
@@ -16362,6 +16409,11 @@ const el: LocaleDictionary = {
     "Σταμάτησε: ο φάκελος εργασίας του δεν μπορούσε να χρησιμοποιηθεί.",
   "transcoding.localWorker.exit.scratchLocked":
     "Σταμάτησε: άλλη διεργασία εργάτη χρησιμοποιεί τον φάκελο εργασίας του.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Σταμάτησε: δεν είναι εγγεγραμμένος στο Scryer.",
+  "transcoding.localWorker.exit.refused": "Σταμάτησε: το Scryer τον απέρριψε.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Σταμάτησε: απάντησε διαφορετικό Scryer από εκείνο στο οποίο είχε εγγραφεί.",
   "transcoding.localWorker.exit.failed":
     "Σταμάτησε μετά από σφάλμα. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
   "transcoding.localWorker.exit.killed":
@@ -16384,6 +16436,8 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Έλεγχος για ενημερώσεις",
   "transcoding.managedFfmpeg.install": "Εγκατάσταση ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Αναβάθμιση σε {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Το ffmpeg {{installed}} του Scryer είναι πολύ παλιό για ανάγνωση δίσκων, εμφάνιση των μενού τους ή δημιουργία προεπισκοπήσεων. Εξακολουθεί να εκτελεί άλλες μετακωδικοποιήσεις. Αναβαθμίστε σε {{required}} για εργασίες δίσκων.",
   "transcoding.managedFfmpeg.installStarted":
     "Εγκατάσταση του ffmpeg του Scryer στο παρασκήνιο.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16728,6 +16782,27 @@ const el: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Μικτό ή ασαφές, αποπλέξη στον ρυθμό πεδίων",
   "transcoding.record.fields.UNKNOWN": "Άγνωστο σε αυτή την έκδοση",
+  "transcoding.record.filmRate.APPLIED":
+    "Ταινία με σημαίες pulldown, ορίστηκε στον ρυθμό της ταινίας",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Ταινία με σημαίες pulldown, αποτέλεσμα άγνωστο σε αυτή την έκδοση",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: το πρώτο καρέ δεν έχει χρονική σήμανση",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: ένα καρέ δεν έχει χρονική σήμανση",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: ένα καρέ δεν εμφανίζεται για 2 ή 3 πεδία",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: ένα καρέ δεν ταιριάζει στον ρυθμό της ταινίας",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: δεν ήταν δυνατή η ανάγνωση των χρονικών σημάνσεων των καρέ",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: η ανάγνωση όλων των καρέ διήρκεσε πολύ",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: οι συγκρίσεις διατηρούν τον χρονισμό της πηγής",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: ο λόγος είναι άγνωστος σε αυτή την έκδοση",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (καρέ {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Ίδιο με την πηγή",
   "transcoding.record.sourceBitDepth": "Βάθος bit πηγής",
   "transcoding.record.bits": "{{count}} bit",
@@ -17014,6 +17089,8 @@ const el: LocaleDictionary = {
     "Ο εργάτης δεν μπόρεσε να ασφαλίσει τον τρόπο που το ffmpeg διαβάζει τα αρχεία πηγής, οπότε δεν αναλαμβάνει εργασίες.",
   "transcoding.health.probing":
     "Ο εργάτης ξεκινά και ελέγχει ακόμη τον προσωρινό φάκελο και το ffmpeg. Θα του ανατεθούν εργασίες μόλις τελειώσουν οι έλεγχοι.",
+  "transcoding.health.paused":
+    "Ο εργάτης είναι σε παύση στο μηχάνημά του. Δεν θα λάβει νέες εργασίες μέχρι να συνεχιστεί από εκεί.",
   "transcoding.health.ffmpegTooOld":
     "Το ffmpeg {{release}} του εργάτη είναι παλαιότερο από το {{minimum}}, την παλαιότερη έκδοση που χρησιμοποιεί το Scryer, οπότε δεν του ανατίθενται εργασίες.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -17081,6 +17158,11 @@ const el: LocaleDictionary = {
     "Βρέθηκε στη διαδρομή του συστήματος",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Έκδοση Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Άγνωστη πηγή",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Έκδοση του Scryer",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Έκδοση του Scryer, πολύ παλιά για δίσκους και μενού",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Εξωτερική έκδοση, χωρίς δίσκους ή μενού",
   "transcoding.workers.encoders": "Κωδικοποιητές",
   "transcoding.workers.hardwareEncoders": "Κωδικοποιητές υλικού",
   "transcoding.workers.standing.behind": "Διαθέσιμη ενημέρωση: {{version}}",
@@ -17250,7 +17332,7 @@ const el: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Ενεργοποιήστε το proxy πριν ενεργοποιήσετε αυτόν τον κεντρικό υπολογιστή.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Εισαγάγετε όνομα προγράμματος, όπως ffmpeg, ή πλήρη διαδρομή έως {{max}} χαρακτήρες.",
+    "Εισαγάγετε πλήρη διαδρομή έως {{max}} χαρακτήρες ή αφήστε το κενό για το ffmpeg που συνοδεύει τον εργάτη.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Εισαγάγετε φάκελο στον κεντρικό υπολογιστή για την έξοδο κωδικοποίησης.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -17283,6 +17365,11 @@ const el: LocaleDictionary = {
     "Ο εργάτης δεν μπόρεσε να χρησιμοποιήσει τον προσωρινό φάκελο.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Άλλος εργάτης χρησιμοποιεί τον προσωρινό φάκελο.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Ο εργάτης δεν είναι εγγεγραμμένος στο Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Το Scryer απέρριψε τον εργάτη.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Απάντησε διαφορετικό Scryer από εκείνο στο οποίο είχε εγγραφεί ο εργάτης.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Κάτι στον κεντρικό υπολογιστή εμφάνισε κείμενο πριν ξεκινήσει ο εργάτης, συνήθως ένα αρχείο εκκίνησης του shell. Φροντίστε να μην εμφανίζει τίποτα όταν δεν υπάρχει τερματικό.",
   "transcoding.refusal.sshWorkerFailed": "Ο εργάτης τερματίστηκε με σφάλμα.",
@@ -17374,10 +17461,10 @@ const el: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Εμφανίζονται μόνο proxy σήραγγας SSH.",
   "transcoding.sshHosts.ffmpegPath": "Διαδρομή ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Όνομα προγράμματος στο PATH του κεντρικού υπολογιστή ή πλήρης διαδρομή. Αφήστε κενό για ffmpeg.",
+    "Αφήστε κενό για το ffmpeg που συνοδεύει τον εργάτη. Κάθε άλλο ffmpeg χρειάζεται πλήρη διαδρομή, δεν υποστηρίζεται και δεν χειρίζεται δίσκους ή μενού.",
   "transcoding.sshHosts.workerPath": "Διαδρομή εργάτη",
   "transcoding.sshHosts.workerPathHelp":
-    "Η πλήρης διαδρομή του εκτελέσιμου scryer-transcode-worker στον κεντρικό υπολογιστή, για παράδειγμα /usr/local/bin/scryer-transcode-worker.",
+    "Η πλήρης διαδρομή του εκτελέσιμου scryer-transcode-worker στον κεντρικό υπολογιστή, για παράδειγμα /opt/scryer-transcode/scryer-transcode-worker. Κρατήστε δίπλα του το υπόλοιπο αρχείο της έκδοσης, μαζί με τον φάκελο ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Προσωρινός φάκελος",
   "transcoding.sshHosts.scratchDirHelp":
     "Φάκελος στον κεντρικό υπολογιστή όπου οι κωδικοποιήσεις γράφουν την έξοδό τους.",
@@ -17852,6 +17939,8 @@ const el: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "Υπάρχει άλλος δίσκος στη μονάδα. Επανατοποθετήστε τον δίσκο που διάβαζε αυτή η εισαγωγή.",
   "optical.refusal.discUnreadable": "Ο δίσκος δεν μπορεί να διαβαστεί.",
+  "optical.refusal.discCopyProtected":
+    "Η μονάδα αρνήθηκε να διαβάσει τα αρχεία πληροφοριών αυτού του δίσκου λόγω της προστασίας αντιγραφής του.",
   "optical.refusal.discFormatUnsupported":
     "Αυτή η μορφή δίσκου δεν υποστηρίζεται.",
   "optical.refusal.navigationTooLarge":
@@ -17889,7 +17978,7 @@ const el: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Έχουν επιλεγεί πάρα πολλοί τίτλοι.",
   "optical.refusal.copyExpired": "Το αντίγραφο αυτού του δίσκου έληξε.",
   "optical.refusal.previewUnavailable":
-    "Κανένας εργάτης δεν μπορεί να δημιουργήσει προεπισκοπήσεις αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.",
+    "Κανένας συνδεδεμένος εργάτης δεν μπορεί να δημιουργήσει προεπισκοπήσεις. Συνδέστε έναν που εκτελεί το ffmpeg του Scryer.",
   "optical.refusal.previewLimit":
     "Εκτελούνται πάρα πολλές προεπισκοπήσεις. Δοκιμάστε ξανά σε λίγο.",
   "optical.refusal.settingInvalid":
@@ -17907,6 +17996,10 @@ const el: LocaleDictionary = {
   "optical.refusal.ejectFailed": "Η θήκη της μονάδας δεν μπόρεσε να ανοίξει.",
   "optical.refusal.workerDisabled":
     "Η ανάγνωση δίσκων είναι απενεργοποιημένη για αυτόν τον worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Αυτός ο worker δεν μπορεί να διαβάσει δίσκους, να εμφανίσει μενού ή να δημιουργήσει προεπισκοπήσεις, επειδή δεν εκτελεί αρκετά πρόσφατη έκδοση του ffmpeg του Scryer. Ενημερώστε τον worker και το ffmpeg του και μην ορίσετε άλλο ffmpeg για αυτόν.",
+  "optical.refusal.workerPaused":
+    "Ο worker αυτής της μονάδας είναι σε παύση στο μηχάνημά του. Συνεχίστε τον από εκεί και δοκιμάστε ξανά.",
   "optical.refusal.keyFileNameInvalid":
     "Δώστε στο αρχείο κλειδιών ένα απλό όνομα αρχείου.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17932,8 +18025,6 @@ const el: LocaleDictionary = {
     "Αυτό το απόσπασμα δεν μπορεί πλέον να ανοίξει. Ανοίξτε το ξανά.",
   "optical.refusal.previewTicketExpired":
     "Η πρόσβαση σε αυτό το απόσπασμα έληξε. Ανοίξτε το ξανά.",
-  "optical.refusal.menuTimedOut":
-    "Δεν ήταν δυνατή η σχεδίαση του μενού εγκαίρως.",
   "optical.drive.import": "Εισαγωγή",
   "optical.drive.viewImport": "Προβολή εισαγωγής",
   "optical.drive.viewTitleImport": "Προβολή εισαγωγής αυτού του τίτλου",
@@ -17952,18 +18043,36 @@ const el: LocaleDictionary = {
     "Επιλέξτε τον τίτλο της βιβλιοθήκης στον οποίο θα εισαχθεί ο δίσκος.",
   "optical.discImport.titlePlaceholder": "Αναζήτηση στη βιβλιοθήκη σας",
   "optical.menu.pending":
-    "Το μενού του δίσκου εμφανίζεται μόλις αντιγραφούν τα αρχεία του από τον δίσκο.",
-  "optical.menu.fetchingAhead": "Λήψη του μενού από τον δίσκο…",
+    "Το μενού του δίσκου εμφανίζεται μόλις αντιγραφεί ο δίσκος.",
+  "optical.menu.fetchingAhead":
+    "Λήψη και σχεδίαση του μενού του δίσκου… Μπορεί να διαρκέσει πολλά λεπτά· στο μεταξύ μπορείτε να επιλέξετε τίτλους.",
+  "optical.menu.fetchingProtected":
+    "Ανάγνωση του προστατευμένου μενού από τον δίσκο: {{read}} από {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Το μενού εμφανίζεται κατά την αντιγραφή. Μπορεί να έρθει πριν από αυτήν όταν το MakeMKV του worker είναι εγγεγραμμένο.",
+    "Το μενού εμφανίζεται μετά την αντιγραφή. Μπορεί να έρθει πριν από αυτήν όταν το MakeMKV του worker είναι εγγεγραμμένο.",
   "optical.menu.aheadLibraryMissing":
-    "Το μενού εμφανίζεται κατά την αντιγραφή: η βιβλιοθήκη του MakeMKV δεν είναι εγκατεστημένη στον worker.",
-  "optical.menu.drawing": "Σχεδιάζεται το μενού του δίσκου…",
-  "optical.menu.restNotDrawn":
-    "Το υπόλοιπο μενού δεν ήταν δυνατό να σχεδιαστεί εγκαίρως.",
+    "Το μενού εμφανίζεται μετά την αντιγραφή: η βιβλιοθήκη του MakeMKV δεν είναι εγκατεστημένη στον worker.",
+  "optical.menu.aheadNoRoom":
+    "Το μενού εμφανίζεται μετά την αντιγραφή: ο worker δεν έχει αρκετό ελεύθερο χώρο για τα αρχεία του μενού.",
+  "optical.menu.aheadCopyProtected":
+    "Το μενού εμφανίζεται μετά την αντιγραφή: η προστασία αντιγραφής του δίσκου εμπόδισε τον worker να το διαβάσει νωρίτερα.",
+  "optical.menu.aheadStalled":
+    "Το μενού εμφανίζεται μετά την αντιγραφή: ο δίσκος σταμάτησε να δίνει δεδομένα ενώ ο worker διάβαζε το μενού.",
   "optical.menu.language": "Γλώσσα μενού: {{language}}",
   "optical.menu.java":
-    "Το μενού αυτού του δίσκου είναι μενού Java και δεν μπορεί να διαβαστεί. Η σειρά αναπαραγωγής, τα καρέ κεφαλαίων και τα αποσπάσματα παραμένουν διαθέσιμα.",
+    "Το μενού αυτού του δίσκου είναι μενού Java και δεν είναι γνωστό τι αναπαράγουν τα στοιχεία του. Η σειρά αναπαραγωγής, τα καρέ κεφαλαίων και τα αποσπάσματα παραμένουν διαθέσιμα.",
+  "optical.menu.partial":
+    "Δεν ήταν δυνατή η πλήρης εμφάνιση του μενού αυτού του δίσκου, οπότε μπορεί να λείπουν σελίδες, στοιχεία ή εικόνες.",
+  "optical.menu.nothing":
+    "Το μενού αυτού του δίσκου δεν έχει σελίδα με κάτι για επιλογή.",
+  "optical.menu.cutShort":
+    "Η σχεδίαση του μενού αυτού του δίσκου διακόπηκε πριν ετοιμαστεί κάποια σελίδα του.",
+  "optical.menu.damaged":
+    "Δεν ήταν δυνατή η εμφάνιση του μενού αυτού του δίσκου: ένα αρχείο που χρειάζεται λείπει ή είναι κατεστραμμένο.",
+  "optical.menu.scrambled":
+    "Δεν ήταν δυνατή η εμφάνιση του μενού αυτού του δίσκου: τα αρχεία του είναι ακόμη κρυπτογραφημένα.",
+  "optical.menu.limit":
+    "Δεν ήταν δυνατή η εμφάνιση του μενού αυτού του δίσκου: χρειάζεται περισσότερη μνήμη ή χρόνο από όσο του δίνεται.",
   "optical.menu.none": "Αυτός ο δίσκος δεν έχει μενού.",
   "optical.menu.unreadable":
     "Δεν ήταν δυνατή η ανάγνωση του μενού του δίσκου. Η σειρά αναπαραγωγής, τα καρέ κεφαλαίων και τα αποσπάσματα παραμένουν διαθέσιμα.",
@@ -17983,6 +18092,24 @@ const el: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Αναπαράγει έναν τίτλο που δεν προσφέρεται για εισαγωγή",
   "optical.menu.selectsNothing": "Δεν επιλέγει τίποτα σε αυτόν τον δίσκο",
+  "optical.menu.dependsOn.resume":
+    "Συνεχίζει τον τίτλο που έπαιζε όταν άνοιξε το μενού",
+  "optical.menu.dependsOn.before":
+    "Το τι αναπαράγει εξαρτάται από το τι επιλέχθηκε ή αναπαράχθηκε πριν",
+  "optical.menu.dependsOn.random": "Αναπαράγει κάτι τυχαίο",
+  "optical.menu.dependsOn.timer":
+    "Το τι αναπαράγει εξαρτάται από έναν χρονοδιακόπτη",
+  "optical.menu.dependsOn.selection":
+    "Το τι αναπαράγει εξαρτάται από το ποιο κουμπί ήταν επιλεγμένο σε άλλη σελίδα",
+  "optical.menu.dependsOn.position":
+    "Το τι αναπαράγει εξαρτάται από το μέχρι πού αναπαράχθηκε ένας τίτλος",
+  "optical.menu.dependsOn.unread":
+    "Δεν είναι γνωστό τι αναπαράγει: ένα μέρος του μενού δεν ήταν δυνατό να διαβαστεί",
+  "optical.menu.dependsOn.nowhere": "Δεν οδηγεί πουθενά σε αυτόν τον δίσκο",
+  "optical.menu.dependsOn.limit":
+    "Δεν είναι γνωστό τι αναπαράγει: οι εντολές του είναι πολύ μεγάλες για να ακολουθηθούν",
+  "optical.menu.dependsOn.unknown":
+    "Το τι αναπαράγει κρίνεται μόνο κατά την αναπαραγωγή του δίσκου",
   "optical.preview.showFrames": "Εμφάνιση καρέ κεφαλαίων",
   "optical.preview.show": "Προεπισκόπηση",
   "optical.preview.hide": "Απόκρυψη προεπισκόπησης",
@@ -18026,6 +18153,8 @@ const el: LocaleDictionary = {
   "optical.progress.starting": "Έναρξη ανάγνωσης του δίσκου στον worker",
   "optical.progress.workerReadOf":
     "Ανάγνωση του δίσκου στον worker: {{read}} από {{total}}",
+  "optical.progress.checkingOf":
+    "Έλεγχος των δεδομένων που διαβάστηκαν στον worker: {{checked}} από {{total}}",
   "optical.progress.copyOf": "Αντιγραφή στο Scryer: {{received}} από {{total}}",
   "optical.progress.copySoFar":
     "Αντιγραφή στο Scryer: {{received}} μέχρι στιγμής",
@@ -18074,6 +18203,9 @@ const el: LocaleDictionary = {
     "Αντιγράψτε ολόκληρο τον δίσκο για να τους εισαγάγετε, όπως επεισόδια που το MakeMKV προσφέρει μόνο ως έναν μεγάλο τίτλο.",
   "optical.copy.noneOffered":
     "Κανένας τίτλος αυτού του δίσκου δεν μπορεί να διαβαστεί ξεχωριστά. Επιλέξτε ολόκληρο τον δίσκο για να τους εισαγάγετε.",
+  "optical.withheld.title": "Τίτλοι που το Scryer δεν μπορεί να εισαγάγει",
+  "optical.withheld.help":
+    "Αυτοί οι τίτλοι έχουν αρκετή διάρκεια για επεισόδιο, οπότε ένα επεισόδιο αυτού του δίσκου μπορεί να είναι ανάμεσά τους.",
   "optical.reader.ready": "{{reader}} έτοιμο",
   "optical.reader.missingExecutable": "{{reader}}: δεν είναι εγκατεστημένο",
   "optical.reader.missingKeys": "{{reader}}: λείπει το αρχείο κλειδιών",
@@ -18154,6 +18286,8 @@ const el: LocaleDictionary = {
   "optical.registration.unsupported":
     "Καταχώριση MakeMKV: μόνο στον ίδιο τον worker, που δεν δέχεται κλειδί από το Scryer",
   "optical.registration.unknown": "Καταχώριση MakeMKV: άγνωστη προέλευση",
+  "optical.registration.keyUnused":
+    "Το MakeMKV χρησιμοποιεί την καταχώριση που υπάρχει ήδη στον κεντρικό υπολογιστή του εργάτη. Το κλειδί που έχει ο εργάτης δεν χρησιμοποιείται.",
   "optical.registration.enter": "Εισαγωγή κλειδιού",
   "optical.keyFiles.title": "Τα αρχεία κλειδιών σας",
   "optical.keyFiles.help":
@@ -18192,6 +18326,11 @@ const el: LocaleDictionary = {
     "Αυτός ο τίτλος αναπαράγει το ίδιο με έναν άλλο επιλεγμένο τίτλο. Επιλέξτε έναν από τους δύο.",
   "optical.refusal.titleUnsupported":
     "Το Scryer δεν μπορεί να αντιγράψει αυτόν τον τίτλο: ο αναγνώστης του δίσκου δεν μπόρεσε να περιγράψει το περιεχόμενό του. Παραλείψτε τον.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Το Scryer δεν μπόρεσε να παρακολουθήσει πώς ο δίσκος αναπαράγει αυτόν τον τίτλο, οπότε το περιεχόμενό του δεν είναι γνωστό.",
+  "optical.refusal.titleStill": "Αυτός ο τίτλος είναι μια στατική εικόνα.",
+  "optical.refusal.titleRepeatsClip":
+    "Αυτός ο τίτλος αναπαράγει το ίδιο μέρος του δίσκου πάνω από μία φορά, όπως ένας βρόχος πίσω από μενού.",
   "optical.refusal.titleDeleted":
     "Ο τίτλος της βιβλιοθήκης διαγράφηκε πριν τοποθετηθεί αυτός ο τίτλος.",
   "optical.refusal.importCancelled":
@@ -18295,6 +18434,8 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατός ο έλεγχος της μονάδας πριν ξεκινήσει η ανάγνωση.",
   "optical.cause.navigation":
     "Δεν ήταν δυνατή η ανάγνωση των αρχείων πλοήγησης του δίσκου.",
+  "optical.cause.menuClips":
+    "Ο worker δεν μπόρεσε να λάβει τα αρχεία από τα οποία σχεδιάζεται το μενού του δίσκου.",
   "optical.cause.scratchRoom":
     "Ο εργάτης δεν είχε αρκετό ελεύθερο χώρο για να αντιγράψει τον δίσκο.",
   "optical.cause.rereadRoom":
@@ -18342,6 +18483,8 @@ const el: LocaleDictionary = {
     "Ο εργάτης χρησιμοποιούσε ακόμη τα αρχεία που είχε κρατήσει από προηγούμενη προσπάθεια αυτής της ανάγνωσης.",
   "optical.cause.damaged":
     "Ορισμένα αρχεία περιέχουν τμήματα που το πρόγραμμα ανάγνωσης δεν μπόρεσε να διαβάσει.",
+  "optical.cause.unvouched":
+    "Αντιγράφηκαν όλα τα αρχεία, αλλά το πρόγραμμα ανάγνωσης δεν μπορεί να επιβεβαιώσει ότι είναι σωστά.",
   "optical.cause.readsDisagree":
     "Δύο αναγνώσεις του δίσκου έδωσαν διαφορετικά δεδομένα για ορισμένα αρχεία.",
   "optical.cause.notHeld": "Ο δίσκος που διαβαζόταν δεν ήταν πια στη μονάδα.",
@@ -18424,6 +18567,24 @@ const el: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Αυτός ο τίτλος απέτυχε και το Scryer δεν κατέγραψε αιτία. Δοκιμάστε ξανά.",
   "optical.status.titleHeld": "Ένας τίτλος χρειάζεται προσοχή",
+  "optical.refusal.readNotDescrambled":
+    "Μέρος όσων διαβάστηκαν από αυτόν τον δίσκο είναι ακόμη κρυπτογραφημένο και δεν θα αναπαραχθεί. Καθαρίστε τον δίσκο και διαβάστε τον ξανά.",
+  "optical.refusal.readIncompleteTitle":
+    "Όσα διαβάστηκαν από αυτόν τον δίσκο τελειώνουν πριν από αυτόν τον τίτλο. Καθαρίστε τον δίσκο και διαβάστε τον ξανά.",
+  "optical.import.notDescrambledHeld":
+    "Μέρος αυτού του τίτλου είναι ακόμη κρυπτογραφημένο και δεν θα αναπαραχθεί: {{files}}. Καθαρίστε τον δίσκο και διαβάστε τον ξανά ή χρησιμοποιήστε αυτήν την ανάγνωση όπως είναι.",
+  "optical.import.incompleteHeld":
+    "Αυτή η ανάγνωση τελειώνει πριν από αυτόν τον τίτλο: {{files}}. Καθαρίστε τον δίσκο και διαβάστε τον ξανά ή χρησιμοποιήστε αυτήν την ανάγνωση όπως είναι.",
+  "optical.evidence.vouched": "Ελέγχθηκε: αυτός ο τίτλος διαβάστηκε ολόκληρος.",
+  "optical.evidence.damaged":
+    "Ελέγχθηκε: μέρος αυτού του τίτλου είναι κατεστραμμένο.",
+  "optical.evidence.notDescrambled":
+    "Ελέγχθηκε: μέρος αυτού του τίτλου είναι ακόμη κρυπτογραφημένο.",
+  "optical.evidence.incomplete": "Ελέγχθηκε: λείπει το τέλος αυτού του τίτλου.",
+  "optical.evidence.inconclusive":
+    "Ελέγχθηκε, αλλά δεν είναι βέβαιο ότι αυτός ο τίτλος διαβάστηκε ολόκληρος.",
+  "optical.evidence.badAt":
+    "Ελαττωματικά: {{size}}, πρώτα στο {{file}}, στον τομέα {{sector}}.",
   "optical.import.unvouchedHeld":
     "Ο αναγνώστης δεν ανέφερε πρόβλημα, αλλά δεν μπορεί να επιβεβαιώσει ότι διάβασε ολόκληρο αυτόν τον τίτλο: {{files}}. Χρησιμοποιήστε αυτή την ανάγνωση ως έχει ή διαβάστε ξανά τον δίσκο.",
   "optical.film.inspectingNoTitle":
@@ -18522,15 +18683,16 @@ const el: LocaleDictionary = {
     "Το TheDiscDB γνωρίζει τον δίσκο, αλλά κανένα επεισόδιό του δεν ταιριάζει με τα επεισόδια αυτής της σειράς.",
   "optical.suggestions.sourceTheDiscDb": "από το TheDiscDB",
   "optical.suggestions.sourceMenuText": "από το μενού του δίσκου",
+  "optical.suggestions.sourceMenuPageLink": "από σελίδα του μενού του δίσκου",
   "optical.suggestions.sourceBoth": "από το TheDiscDB και το μενού του δίσκου",
-  "optical.suggestions.menuReading":
-    "Ανάγνωση του κειμένου των κουμπιών στο μενού του δίσκου…",
   "optical.suggestions.menuAvailable":
     "Το κείμενο των κουμπιών στο μενού του δίσκου προτείνει επεισόδια για τους τίτλους του. Τίποτα δεν συνδέεται μέχρι να αποδεχτείτε μια πρόταση.",
   "optical.suggestions.menuNoMatch":
     "Το κείμενο των κουμπιών στο μενού του δίσκου δεν ταιριάζει ξεκάθαρα με τους τίτλους των επεισοδίων αυτής της σειράς.",
+  "optical.suggestions.menuNoTitles":
+    "Το μενού του δίσκου διαβάστηκε, αλλά δεν είναι γνωστό ποιους τίτλους αναπαράγουν τα κουμπιά του, οπότε το κείμενό του δεν προτείνει τίποτα.",
   "optical.suggestions.menuUnavailable":
-    "Κανένας συνδεδεμένος worker δεν μπορεί να διαβάσει το κείμενο των κουμπιών στο μενού του δίσκου.",
+    "Ο worker που σχεδίασε το μενού του δίσκου δεν μπορεί να διαβάσει το κείμενο των κουμπιών του.",
   "optical.suggestions.menuFailed":
     "Δεν ήταν δυνατή η ανάγνωση του κειμένου των κουμπιών στο μενού του δίσκου.",
   "optical.suggestions.useAll": "Χρήση προτάσεων",

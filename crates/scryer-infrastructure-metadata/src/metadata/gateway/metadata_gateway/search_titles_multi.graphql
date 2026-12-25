@@ -1,7 +1,8 @@
-query SearchTitlesMulti($query: String!, $limit: Int!, $language: String!) {
-  searchTitlesMulti(query: $query, limit: $limit, language: $language, clientCapabilities: [TMDB_PRIMARY_SERIES]) {
+query SearchTitlesMulti($query: String!, $limit: Int!, $language: String!, $includeAdult: Boolean!) {
+  searchTitlesMulti(query: $query, limit: $limit, language: $language, clientCapabilities: [TMDB_PRIMARY_SERIES, ANIME_PRIMARY_SERIES], includeAdult: $includeAdult) {
     movies {
       title_id
+      is_adult
       primary_source
       tvdb_id
       imdb_id
@@ -20,6 +21,7 @@ query SearchTitlesMulti($query: String!, $limit: Int!, $language: String!) {
     }
     series {
       title_id
+      is_adult
       primary_source
       tvdb_id
       imdb_id
@@ -38,6 +40,7 @@ query SearchTitlesMulti($query: String!, $limit: Int!, $language: String!) {
     }
     anime {
       title_id
+      is_adult
       primary_source
       tvdb_id
       imdb_id

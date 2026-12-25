@@ -21,14 +21,18 @@ export type OpticalEpisodeSuggestionStatus =
 export type OpticalMenuTextStatus =
   | "NOT_SERIES"
   | "NO_MENU"
+  | "NO_TITLES"
   | "NOT_READY"
   | "UNAVAILABLE"
-  | "READING"
   | "READ"
   | "FAILED";
 
-/** What a suggestion comes from. */
-export type OpticalEpisodeSuggestionSource = "THE_DISC_DB" | "MENU_TEXT";
+/**
+ * What a suggestion comes from: TheDiscDB, a menu button that plays the
+ * title, or one that leads to a page that plays only the title.
+ */
+export type OpticalEpisodeSuggestionSource =
+  "THE_DISC_DB" | "MENU_TEXT" | "MENU_PAGE_LINK";
 
 /** One suggestion as the server sends it: a series episode for a title. */
 export type OpticalEpisodeSuggestion = {
@@ -37,7 +41,7 @@ export type OpticalEpisodeSuggestion = {
   sources: readonly OpticalEpisodeSuggestionSource[];
 };
 
-/** What the suggestions come from: one source, or both agreeing. */
+/** What the suggestions come from: one source, or TheDiscDB and the menu. */
 export type SuggestionOrigin = OpticalEpisodeSuggestionSource | "BOTH";
 
 /**
@@ -53,33 +57,41 @@ export function suggestionOrigins(
     if (suggested.get(titleId) !== episodeId) continue;
     const discDb = sources.includes("THE_DISC_DB");
     const menuText = sources.includes("MENU_TEXT");
-    if (discDb && menuText) origins.set(titleId, "BOTH");
+    const pageLink = sources.includes("MENU_PAGE_LINK");
+    if (discDb && (menuText || pageLink)) origins.set(titleId, "BOTH");
     else if (discDb) origins.set(titleId, "THE_DISC_DB");
     else if (menuText) origins.set(titleId, "MENU_TEXT");
+    else if (pageLink) origins.set(titleId, "MENU_PAGE_LINK");
   }
   return origins;
 }
 
-/** Whether any suggestion in `origins` comes from `source`. */
-export function suggestedBy(
+/** Whether any suggestion in `origins` comes from TheDiscDB. */
+export function suggestedByDiscDb(
   origins: ReadonlyMap<string, SuggestionOrigin>,
-  source: OpticalEpisodeSuggestionSource,
 ): boolean {
   return [...origins.values()].some(
-    (origin) => origin === source || origin === "BOTH",
+    (origin) => origin === "THE_DISC_DB" || origin === "BOTH",
   );
 }
 
+/** Whether any suggestion in `origins` comes from the text of the menu. */
+export function suggestedByMenu(
+  origins: ReadonlyMap<string, SuggestionOrigin>,
+): boolean {
+  return [...origins.values()].some((origin) => origin !== "THE_DISC_DB");
+}
+
 /**
- * Whether asking again may answer more: a worker reads the menu's text, or
- * it soon can, as the menu is here or the disc is read and its menu is still
- * being drawn. Before either there is nothing to ask for.
+ * Whether asking again may answer more: the menu's text comes with its pages,
+ * and those are here or the disc is read. Before either there is nothing to
+ * ask for.
  */
 export function menuTextPending(
   menuText: OpticalMenuTextStatus | null,
   menuExpected: boolean,
 ): boolean {
-  return menuText === "READING" || (menuText === "NOT_READY" && menuExpected);
+  return menuText === "NOT_READY" && menuExpected;
 }
 
 /**

@@ -384,6 +384,16 @@
           "descKey": "settings.refReleaseInfoHash"
         },
         {
+          "field": "tracker",
+          "type": "string?",
+          "descKey": "settings.refReleaseTracker"
+        },
+        {
+          "field": "tracker_torrent_id",
+          "type": "string?",
+          "descKey": "settings.refReleaseTrackerTorrentId"
+        },
+        {
           "field": "normalized_tokens",
           "type": "string[]",
           "descKey": "settings.refReleaseNormalizedTokens"

@@ -1,7 +1,8 @@
-query SearchTitles($query: String!, $kind: String!, $limit: Int!, $language: String!, $year: Int) {
-  searchTitles(query: $query, kind: $kind, limit: $limit, language: $language, year: $year, clientCapabilities: [TMDB_PRIMARY_SERIES]) {
+query SearchTitles($query: String!, $kind: String!, $limit: Int!, $language: String!, $year: Int, $includeAdult: Boolean!) {
+  searchTitles(query: $query, kind: $kind, limit: $limit, language: $language, year: $year, clientCapabilities: [TMDB_PRIMARY_SERIES, ANIME_PRIMARY_SERIES], includeAdult: $includeAdult) {
     results {
       title_id
+      is_adult
       primary_source
       tvdb_id
       imdb_id

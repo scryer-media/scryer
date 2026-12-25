@@ -2181,6 +2181,8 @@ fn synthetic_test_input() -> UserRuleInput {
             thumbs_down: Some(0),
             extra: Default::default(),
             info_hash: None,
+            tracker: None,
+            tracker_torrent_id: None,
         },
         profile: ProfileDoc {
             id: "test".to_string(),
@@ -2583,6 +2585,20 @@ mod tests {
             }
         "#;
         let result = validate_user_rule(source, "info_hash").unwrap();
+        assert!(result.valid, "{:?}", result.errors);
+    }
+
+    #[test]
+    fn tracker_torrent_rule_fields_validate() {
+        let source = r#"
+            package scryer.rules.user.tracker_torrent
+            import rego.v1
+            score_entry["listed_torrent"] := 50 if {
+                input.release.tracker == "animebytes"
+                input.release.tracker_torrent_id == "123456"
+            }
+        "#;
+        let result = validate_user_rule(source, "tracker_torrent").unwrap();
         assert!(result.valid, "{:?}", result.errors);
     }
 

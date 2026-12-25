@@ -396,6 +396,16 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "false",
             is_sensitive: false,
         },
+        // Whether adult content is allowed on this instance at all. Seeded
+        // false so nobody can opt in until an administrator allows it.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::ADULT_CONTENT_ALLOWED_KEY,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_GENERAL,
             scope: SETTINGS_SCOPE_SYSTEM,
@@ -3605,6 +3615,18 @@ mod tests {
                 && seed.key_name == scryer_application::DISCOVERY_REGION_KEY
                 && seed.data_type == "string"
                 && seed.default_value_json == default_json
+                && !seed.is_sensitive
+        }));
+    }
+
+    #[test]
+    fn service_setting_seeds_do_not_allow_adult_content() {
+        assert!(service_setting_seeds().iter().any(|seed| {
+            seed.category == SETTINGS_CATEGORY_GENERAL
+                && seed.scope == SETTINGS_SCOPE_SYSTEM
+                && seed.key_name == scryer_application::ADULT_CONTENT_ALLOWED_KEY
+                && seed.data_type == "boolean"
+                && seed.default_value_json == "false"
                 && !seed.is_sensitive
         }));
     }

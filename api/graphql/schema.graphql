@@ -5429,6 +5429,10 @@ input DiscoveryItemDetailInput {
 	Include the unresolved record when no local title is resolved; defaults to true.
 	"""
 	includeUnresolved: Boolean
+	"""
+	When discovery stores no item for the key, read the title from the metadata gateway, taking a key that names no kind as a title of this facet; omitted reads stored items only. Has no effect on rank components or when unresolved records are excluded.
+	"""
+	lookUpFacet: MediaFacetValue
 }
 
 """
@@ -8218,14 +8222,6 @@ type EpisodePayload {
 	"""
 	durationSeconds: Int
 	"""
-	Whether more than one audio stream is present in the available media.
-	"""
-	hasMultiAudio: Boolean!
-	"""
-	Whether at least one subtitle stream is present in the available media.
-	"""
-	hasSubtitle: Boolean!
-	"""
 	Whether the episode is classified as filler.
 	"""
 	isFiller: Boolean!
@@ -8288,6 +8284,14 @@ type EpisodePayload {
 	Media readiness for this episode, including missing and unmonitored states.
 	"""
 	mediaAvailability: EpisodeMediaAvailabilityPayload!
+	"""
+	Whether more than one audio stream is present in the available media.
+	"""
+	hasMultiAudio: Boolean!
+	"""
+	Whether at least one subtitle stream is present in the available media.
+	"""
+	hasSubtitle: Boolean!
 	"""
 	Media files associated with this episode, or an empty list when none are available.
 	"""
@@ -10076,6 +10080,10 @@ type GeneralSettingsPayload {
 	Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film.
 	"""
 	thediscdbLookupEnabled: Boolean!
+	"""
+	Whether adult content is allowed on this instance. Allowing it shows nobody an adult title by itself: each user still opts in for themselves.
+	"""
+	adultContentAllowed: Boolean!
 	"""
 	Whether import history is retained indefinitely.
 	"""
@@ -12124,6 +12132,11 @@ type InstanceFeaturesPayload {
 	Subsystems an administrator hid in the web app for the whole instance.
 	"""
 	hiddenSubsystems: [SubsystemValue!]!
+	"""
+	Whether an administrator allows adult content on this instance. A user
+	can opt in to adult titles only while this is true.
+	"""
+	adultContentAllowed: Boolean!
 	"""
 	Facets the current user can view, request into, add titles to or
 	manage a library of.
@@ -20096,11 +20109,11 @@ type ManualImportDiscFolderTitlePayload {
 	"""
 	partCount: Int!
 	"""
-	A series disc's play-all: it plays two or more of the listed titles one after another, is not offered, and is refused with OPTICAL_TITLE_PLAY_ALL. Always false for a film's list.
+	A series disc's play-all: it plays three or more of the listed titles one after another, or two that the disc's menu starts together and each on its own. It is not offered, and is refused with OPTICAL_TITLE_PLAY_ALL. Always false for a film's list.
 	"""
 	playAll: Boolean!
 	"""
-	A series disc's title that plays two of the listed titles one after another: a play-all of two episodes, or one long episode the disc also lists in two halves. It can be chosen, but not together with a title it plays.
+	A series disc's title that plays two of the listed titles one after another, where the disc's menu does not say it is a play-all: a play-all of two episodes, or one long episode the disc also lists in two halves. It can be chosen, but not together with a title it plays.
 	"""
 	possiblePlayAll: Boolean!
 	"""
@@ -23403,7 +23416,7 @@ Metadata gateway season record.
 type MetadataSeasonPayload {
 	"""
 	TVDB season ID, or an empty string when the season has none (a
-	TMDB-primary series).
+	series TVDB does not have).
 	"""
 	tvdbId: String!
 	"""
@@ -23462,7 +23475,7 @@ Full metadata gateway series record with seasons and optional episodes.
 """
 type MetadataSeriesPayload {
 	"""
-	TVDB series ID, or an empty string for a TMDB-primary series.
+	TVDB series ID, or an empty string for a series TVDB does not have.
 	"""
 	tvdbId: String!
 	"""
@@ -24516,7 +24529,7 @@ type MutationRoot {
 	"""
 	setMyUiSettings(
 		"""
-		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, discovery_hide_watched, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value.
+		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, discovery_hide_watched, discovery_show_adult, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value.
 		"""
 		input: SetMyUiSettingsInput!
 	): UiSettingsPayload!
@@ -28874,16 +28887,6 @@ type OidcSettingsPayload {
 }
 
 """
-The frame a menu page is drawn over.
-"""
-input OpticalBackgroundPreviewInput {
-	"""
-	The page's number in the menu's pages.
-	"""
-	page: Int!
-}
-
-"""
 How a disc title can be cut where a chapter starts.
 """
 enum OpticalChapterCut {
@@ -28960,6 +28963,28 @@ enum OpticalCopyMode {
 }
 
 """
+A title's scrambled sectors by what they show of the descrambling.
+"""
+type OpticalDescrambleCounts {
+	"""
+	Sectors that read as the streams they should be.
+	"""
+	passed: Long!
+	"""
+	Sectors that do not.
+	"""
+	failed: Long!
+	"""
+	Sectors that hold nothing to test.
+	"""
+	untested: Long!
+	"""
+	Sectors in stretches with too few that pass to speak for the rest.
+	"""
+	unproven: Long!
+}
+
+"""
 A disc format a drive reads.
 """
 enum OpticalDiscFormat {
@@ -29004,19 +29029,34 @@ type OpticalDiscMenu {
 	"""
 	language: String
 	"""
-	What the menu was drawn from. Null before it is drawn, and for one
-	drawn before Scryer kept this.
+	What the menu was drawn from. Null without pages.
 	"""
 	origin: OpticalMenuOrigin
 	"""
-	Whether the menu is being fetched from the disc ahead of its read
-	now.
+	Whether a worker is fetching and drawing the menu ahead of the disc's
+	read now, which may take many minutes.
 	"""
 	fetchingAhead: Boolean!
+	"""
+	While that runs, how far the long part it is in has come. Null while
+	it is in none, as once a protected menu is read and is being drawn,
+	and when none runs.
+	"""
+	aheadFetchProgress: OpticalMenuFetchProgress
 	"""
 	How the last fetch ahead of the read ended. Null when none ended.
 	"""
 	aheadFetch: OpticalMenuFetch
+	"""
+	Why the last fetch ahead of the read ended as `aheadFetch` says, with
+	the file it failed at. Null when the worker told no more, and after
+	Scryer restarted.
+	"""
+	aheadFetchCause: OpticalReadCause
+	"""
+	How a worker's work on the menu went. Null before one told.
+	"""
+	pagesOutcome: OpticalMenuPagesOutcome
 }
 
 """
@@ -29277,6 +29317,11 @@ enum OpticalEpisodeSuggestionSource {
 	The text of the disc's menu buttons that lead to the title.
 	"""
 	MENU_TEXT
+	"""
+	The text of the disc's menu buttons that lead to a page whose buttons
+	play the title and no other. Such a button plays nothing itself.
+	"""
+	MENU_PAGE_LINK
 }
 
 """
@@ -29387,7 +29432,8 @@ type OpticalImport {
 	"""
 	attentionFacts: JSON
 	"""
-	The reader of the current or last read; null before one ran.
+	The reader of the current or last read; null before one ran, and
+	while a read runs until its worker says which reader started.
 	"""
 	readerKind: OpticalReaderKind
 	"""
@@ -29463,17 +29509,23 @@ type OpticalImport {
 	"""
 	totalBytes: Long!
 	"""
-	Bytes Scryer has received from the worker so far.
+	Bytes of the disc Scryer has so far; 0 until the read sent any. With
+	a whole disc's read the files that came with its inspection count
+	too, so it ends at `totalBytes`. A worker that checks what its reader
+	wrote before sending it, as with a DVD, sends nothing until the reader
+	ended: `readerReadBytes` moves until then.
 	"""
 	receivedBytes: Long!
 	"""
 	Bytes the worker's reader has read of the disc, when it says; null
 	when unknown. A reader that copies the disc on the worker first, as
-	MakeMKV, reads it all before Scryer receives a byte.
+	MakeMKV, reads it all before Scryer receives a byte. While
+	`readerPhase` is `CHECKING`, the bytes the check has looked at.
 	"""
 	readerReadBytes: Long
 	"""
-	Bytes the worker's reader will read; null when unknown.
+	Bytes the worker's reader will read; null when unknown. While
+	`readerPhase` is `CHECKING`, the bytes the check will look at.
 	"""
 	readerTotalBytes: Long
 	"""
@@ -29537,9 +29589,9 @@ What the operator answered ahead for an import.
 """
 type OpticalImportAnswers {
 	"""
-	Files a reader reports nothing wrong with and cannot vouch for are
-	used. Never covers damage a reader reports, or a file two attempts
-	got different bytes of.
+	Titles nothing is known to be wrong with and nothing vouches for are
+	used. Never covers damage, a title still scrambled or cut short, or a
+	file two attempts got different bytes of.
 	"""
 	acceptUnvouched: Boolean!
 	"""
@@ -29569,9 +29621,10 @@ What the operator answers ahead, so an import can be left alone.
 """
 input OpticalImportAnswersInput {
 	"""
-	Use files a reader reports nothing wrong with and cannot vouch for,
-	as every file MakeMKV reads. Damage a reader reports still holds the
-	titles that play it.
+	Use titles nothing is known to be wrong with and nothing vouches for:
+	neither the worker's look at their bytes (see
+	`OpticalTitleEvidence`) nor, where it did not look, the reader. A
+	title found bad is held all the same.
 	"""
 	acceptUnvouched: Boolean!
 	"""
@@ -29707,7 +29760,10 @@ type OpticalImportTitle {
 	`OPTICAL_DISC_UNREADABLE`, `files` names the disc's stream files the
 	title plays that its read reported damage in, and those two attempts
 	got different bytes of; with `OPTICAL_READS_DISAGREE`, only such; and
-	with `OPTICAL_READ_UNVOUCHED`, those its reader cannot vouch for. With
+	with `OPTICAL_READ_UNVOUCHED`, those its reader cannot vouch for. Where
+	`evidence` found it bad, as with `OPTICAL_READ_NOT_DESCRAMBLED` and
+	`OPTICAL_READ_INCOMPLETE_TITLE`, `badSectors` and `bytes` say how much
+	of it, and `firstBadFile` and `firstBadSector` where first. With
 	`IMPORT_DISC_NAVIGATION_INCOMPLETE`, it names the file or folder
 	missing from what was read, where one is known.
 	"""
@@ -29717,6 +29773,13 @@ type OpticalImportTitle {
 	plays a file the read could not read whole.
 	"""
 	unreadableAccepted: Boolean!
+	"""
+	What the worker's look at the bytes of the disc's read found of it;
+	null when it did not look, as at a read of chosen titles or of a
+	Blu-ray: the reader's own word then decides. A run of a title's
+	chapters has its whole title's.
+	"""
+	evidence: OpticalTitleEvidence
 	"""
 	When it last changed.
 	"""
@@ -29774,6 +29837,88 @@ enum OpticalImportTitleState {
 }
 
 """
+How an operation of the worker's system failed.
+"""
+enum OpticalIoFaultKind {
+	"""
+	It is not there.
+	"""
+	IO_NOT_FOUND
+	"""
+	The worker may not read it.
+	"""
+	IO_PERMISSION_DENIED
+	"""
+	Another program uses it.
+	"""
+	IO_BUSY
+	"""
+	The drive failed to read it.
+	"""
+	IO_DEVICE_ERROR
+	"""
+	The drive refused because of the disc's copy protection.
+	"""
+	IO_COPY_PROTECTED
+	"""
+	The drive is not ready.
+	"""
+	IO_DEVICE_NOT_READY
+	"""
+	The drive is gone.
+	"""
+	IO_DEVICE_GONE
+	"""
+	The drive holds no disc.
+	"""
+	IO_NO_MEDIA
+	"""
+	The disc changed.
+	"""
+	IO_MEDIA_CHANGED
+	"""
+	What was read is not valid.
+	"""
+	IO_INVALID_DATA
+	"""
+	The system took the request as not valid.
+	"""
+	IO_INVALID_INPUT
+	"""
+	It ended early.
+	"""
+	IO_END_OF_FILE
+	"""
+	It is too large.
+	"""
+	IO_TOO_LARGE
+	"""
+	The system does not do this.
+	"""
+	IO_UNSUPPORTED
+	"""
+	It took too long.
+	"""
+	IO_TIMED_OUT
+	"""
+	It was interrupted.
+	"""
+	IO_INTERRUPTED
+	"""
+	The worker ran out of memory.
+	"""
+	IO_OUT_OF_MEMORY
+	"""
+	It failed for no named reason.
+	"""
+	IO_OTHER
+	"""
+	A fault this version does not know.
+	"""
+	UNKNOWN
+}
+
+"""
 One of the operator's own disc key files: never its bytes.
 """
 type OpticalKeyFile {
@@ -29820,6 +29965,26 @@ enum OpticalKeyFileState {
 }
 
 """
+Whether a page's still has the video frame the page is drawn over.
+"""
+enum OpticalMenuBackground {
+	"""
+	It has: the still is the finished page.
+	"""
+	INCLUDED
+	"""
+	The page has a frame that could not be taken from the disc: the still
+	is its graphics alone, over nothing.
+	"""
+	MISSING
+	"""
+	The page has no frame of its own, as one the disc shows over a
+	playing title: the still is its graphics alone, over nothing.
+	"""
+	NONE
+}
+
+"""
 One button of a menu page.
 """
 type OpticalMenuButton {
@@ -29837,22 +30002,36 @@ type OpticalMenuButton {
 	"""
 	rect: OpticalMenuRect!
 	"""
-	The part of the page that shows the button once it is cut from the
-	page's `BACKGROUND` preview: where its words were read, else its own
-	place. Null when a picture of its own shows it. The disc painted such
-	a button's words into the page, and its pictures are only a
-	highlight.
+	The part of the page's still that shows the button's words where they
+	stand beside it: its own place is then a highlight alone. Null when
+	its own place shows them.
 	"""
-	backgroundArea: OpticalMenuRect
+	wordsArea: OpticalMenuRect
 	"""
-	Its pictures, one per state it has one in. A picture may be fully
-	transparent when the disc draws the button into the video.
+	Its pictures, one per state it has one in: opaque, each laid over the
+	page's still at its `rect`.
 	"""
 	pictures: [OpticalMenuPicture!]!
 	"""
 	What it leads to, in the order the disc names them.
 	"""
 	targets: [OpticalMenuTarget!]!
+	"""
+	The words a Java menu's program wrote on it itself. No picture shows
+	them. Null when it wrote none, and in every other menu.
+	"""
+	written: String
+	"""
+	For a button that is not the disc's own but stands for a Java menu
+	moving on to another page over an edge of this one: that edge. It has
+	no pictures.
+	"""
+	edge: OpticalMenuEdge
+	"""
+	Why what a DVD's button leads to could not be settled: every target
+	of it is then `UNRESOLVED`. Null for any other button.
+	"""
+	dependsOn: OpticalMenuDependsOn
 }
 
 """
@@ -29881,10 +30060,75 @@ enum OpticalMenuButtonState {
 	While it is highlighted.
 	"""
 	SELECTED
+}
+
+"""
+What the outcome of a DVD menu button hangs on, so that it leads to no
+title.
+"""
+enum OpticalMenuDependsOn {
 	"""
-	While it is pressed.
+	It goes on with the title that was playing when the menu was opened.
 	"""
-	ACTIVATED
+	RESUME
+	"""
+	What was chosen or played before its page came up.
+	"""
+	BEFORE
+	"""
+	A random number.
+	"""
+	RANDOM
+	"""
+	A running timer.
+	"""
+	TIMER
+	"""
+	Which button was selected on a page that was left without choosing.
+	"""
+	SELECTION
+	"""
+	How far a title had been played.
+	"""
+	POSITION
+	"""
+	A part of the menu that could not be read.
+	"""
+	UNREAD
+	"""
+	Nothing: it leads nowhere the disc has.
+	"""
+	NOWHERE
+	"""
+	More commands than the worker follows.
+	"""
+	LIMIT
+	"""
+	Something of a newer worker that this server does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+An edge of a menu page.
+"""
+enum OpticalMenuEdge {
+	"""
+	The left edge of the page.
+	"""
+	LEFT
+	"""
+	The right edge of the page.
+	"""
+	RIGHT
+	"""
+	The top edge of the page.
+	"""
+	TOP
+	"""
+	The bottom edge of the page.
+	"""
+	BOTTOM
 }
 
 """
@@ -29905,6 +30149,11 @@ enum OpticalMenuFetch {
 	"""
 	NOT_SUPPORTED
 	"""
+	The worker does not run the version of Scryer's own ffmpeg that disc
+	and menu work needs.
+	"""
+	WORKER_FFMPEG_UNSUPPORTED
+	"""
 	MakeMKV's library is not installed on the worker.
 	"""
 	LIBRARY_MISSING
@@ -29917,6 +30166,11 @@ enum OpticalMenuFetch {
 	"""
 	TIMED_OUT
 	"""
+	The disc gave no more data for ten minutes while a protected menu was
+	read from it.
+	"""
+	STALLED
+	"""
 	A clip the menu plays was not found on the disc.
 	"""
 	CLIP_NOT_FOUND
@@ -29925,7 +30179,8 @@ enum OpticalMenuFetch {
 	"""
 	DECRYPT_FAILED
 	"""
-	The menu is encrypted, and MakeMKV could not decrypt it before the read.
+	The disc's copy protection kept the worker from reading its menu before
+	the read.
 	"""
 	SCRAMBLED
 	"""
@@ -29936,6 +30191,12 @@ enum OpticalMenuFetch {
 	The menu's clips are larger than Scryer takes.
 	"""
 	TOO_LARGE
+	"""
+	The worker's scratch folder has no room for the menu's files:
+	`aheadFetchCause` has the `expectedBytes` needed and the `actualBytes`
+	free.
+	"""
+	NO_ROOM
 	"""
 	No clip of the disc carries a menu.
 	"""
@@ -29953,7 +30214,8 @@ enum OpticalMenuFetch {
 	"""
 	DRIVE_NEEDED
 	"""
-	The clips came, but no menu could be drawn from them.
+	The menu was fetched, but no page of it could be drawn, as
+	`pagesOutcome` says.
 	"""
 	UNDRAWABLE
 	"""
@@ -29963,12 +30225,39 @@ enum OpticalMenuFetch {
 }
 
 """
+What the worker of a running menu fetch does that takes long.
+"""
+enum OpticalMenuFetchPhase {
+	"""
+	It reads a copy-protected menu from the disc.
+	"""
+	READING_PROTECTED_MENU
+}
+
+"""
+How far a phase of a running menu fetch has come.
+"""
+type OpticalMenuFetchProgress {
+	"""
+	What the worker does.
+	"""
+	phase: OpticalMenuFetchPhase!
+	"""
+	The bytes it has so far.
+	"""
+	readBytes: Long!
+	"""
+	The bytes it needs.
+	"""
+	totalBytes: Long!
+}
+
+"""
 What the menu shown was drawn from.
 """
 enum OpticalMenuOrigin {
 	"""
-	The menu's own clips, fetched from the disc ahead of its read. The
-	read's files replace it once they arrive.
+	The menu's own files, fetched from the disc ahead of its read.
 	"""
 	LIBRARY_FETCH
 	"""
@@ -30003,15 +30292,25 @@ type OpticalMenuPage {
 	"""
 	height: Int!
 	"""
-	Whether the disc names a frame the page is drawn over, which a
-	`BACKGROUND` preview makes.
+	The shape to show the page in, its still and every area on it
+	stretched to it: a DVD's pixels are not square. Null when the page's
+	size gives its shape, or the shape is not known.
 	"""
-	hasBackground: Boolean!
+	aspect: OpticalMenuPageAspect
 	"""
-	Every button drawn at page size over a transparent page, one per
-	state.
+	How the disc lets a `WIDE` page be shown on a 4:3 screen. The page's
+	areas are those of the wide picture. Null when not known.
 	"""
-	composites: [OpticalMenuPicture!]!
+	wideFit: OpticalMenuWideFit
+	"""
+	Whether `still` has the video frame the page is drawn over.
+	"""
+	background: OpticalMenuBackground!
+	"""
+	The picture of the whole page with no button chosen, at the page's
+	size. Null when none could be made.
+	"""
+	still: OpticalMenuPicture
 	"""
 	The page's buttons.
 	"""
@@ -30019,7 +30318,176 @@ type OpticalMenuPage {
 }
 
 """
-One PNG of the menu and where it is drawn on its page.
+The shape a DVD menu page is shown in.
+"""
+enum OpticalMenuPageAspect {
+	"""
+	4:3.
+	"""
+	STANDARD
+	"""
+	16:9.
+	"""
+	WIDE
+}
+
+"""
+Why a disc's menu gave no pages.
+"""
+enum OpticalMenuPagesFault {
+	"""
+	The disc has no menu.
+	"""
+	NO_MENU
+	"""
+	The disc lacks a file the menu needs.
+	"""
+	FILE_MISSING
+	"""
+	A file of it could not be read.
+	"""
+	FILE_UNREADABLE
+	"""
+	A file of it is encrypted.
+	"""
+	SCRAMBLED
+	"""
+	A file of it is damaged.
+	"""
+	FILE_MALFORMED
+	"""
+	The menu itself is damaged.
+	"""
+	MENU_MALFORMED
+	"""
+	A Java menu whose program is damaged.
+	"""
+	CODE_MALFORMED
+	"""
+	A Java menu whose program does something the worker does not run.
+	"""
+	CODE_UNSUPPORTED
+	"""
+	It needs more memory or time than one menu is given.
+	"""
+	LIMIT_REACHED
+	"""
+	The disc names no Java program as its menu.
+	"""
+	NO_JAVA_TITLE
+	"""
+	A Java menu whose program ended before it showed anything.
+	"""
+	PROGRAM_ENDED
+	"""
+	No page with anything to choose was found.
+	"""
+	NO_PAGE
+	"""
+	It failed for no named reason.
+	"""
+	FAILED
+}
+
+"""
+How a worker's work on a disc's menu went. The pages it made are the
+menu's.
+"""
+type OpticalMenuPagesOutcome {
+	"""
+	How it ended.
+	"""
+	state: OpticalMenuPagesState!
+	"""
+	For `PARTIAL`, what kept the rest from coming.
+	"""
+	stopReason: OpticalMenuPagesStop
+	"""
+	For `FAILED`, why it gave no pages.
+	"""
+	failure: OpticalMenuPagesFault
+	"""
+	For `FAILED`, the file it failed at, and how. Null when the worker
+	told no more.
+	"""
+	cause: OpticalReadCause
+}
+
+"""
+How a worker's work on a disc's menu ended.
+"""
+enum OpticalMenuPagesState {
+	"""
+	Every page the menu has came.
+	"""
+	COMPLETE
+	"""
+	Something of it is missing, as `stopReason` says; what was made until
+	then is the menu's.
+	"""
+	PARTIAL
+	"""
+	It gave no pages; `failure` says why.
+	"""
+	FAILED
+	"""
+	The worker is newer than Scryer and named an end Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+What kept a disc's menu from coming whole.
+"""
+enum OpticalMenuPagesStop {
+	"""
+	A Java menu whose screens lie too many keys apart.
+	"""
+	DEPTH
+	"""
+	A Java menu with too many screens.
+	"""
+	SCREENS
+	"""
+	A Java menu that took more steps than one is given.
+	"""
+	INSTRUCTIONS
+	"""
+	A Java menu that needs more memory or time than one is given.
+	"""
+	LIMIT_REACHED
+	"""
+	A Java menu that left itself while a way through it was tried.
+	"""
+	STRAYED
+	"""
+	A Java menu whose program ended while a way through it was tried.
+	"""
+	PATH_ENDED
+	"""
+	It has more pages than one menu may have.
+	"""
+	PAGE_LIMIT
+	"""
+	Its pictures are larger than one menu's may be.
+	"""
+	PICTURE_BYTES_LIMIT
+	"""
+	Drawing its pages took too long.
+	"""
+	DRAWING_DEADLINE
+	"""
+	The video frame of a page could not be taken from the disc.
+	"""
+	BACKGROUND_MISSING
+	"""
+	A picture of a page could not be made.
+	"""
+	PICTURES_MISSING
+}
+
+"""
+One picture of the menu and where it is drawn on its page.
 """
 type OpticalMenuPicture {
 	"""
@@ -30033,7 +30501,7 @@ type OpticalMenuPicture {
 	"""
 	Where it is served, from the server's root: a same-origin route that
 	needs the caller's session in the `Authorization` header. It changes
-	when the menu is drawn again from other clips.
+	with the picture.
 	"""
 	url: String!
 }
@@ -30117,11 +30585,13 @@ What Scryer knows of an import's menu.
 """
 enum OpticalMenuStatus {
 	"""
-	The menu was read; its pages are listed.
+	A worker drew the menu; its pages are listed.
 	"""
 	AVAILABLE
 	"""
-	The disc runs a Java menu, which Scryer does not read.
+	The disc's menu is a Java program and no page of it is known: none
+	came yet, or its worker found none, as `pagesOutcome` says. Once its
+	pages come the status is `AVAILABLE`.
 	"""
 	JAVA
 	"""
@@ -30129,11 +30599,12 @@ enum OpticalMenuStatus {
 	"""
 	NONE
 	"""
-	The menu could not be read or drawn within its bounds.
+	The read ended and no page of the menu came; `pagesOutcome` says why
+	where a worker told.
 	"""
 	UNREADABLE
 	"""
-	The disc's files have not all arrived yet.
+	No page of the menu came yet, and the read has not ended.
 	"""
 	NOT_READY
 }
@@ -30163,6 +30634,11 @@ type OpticalMenuTarget {
 	Whether the disc computes the target while it plays.
 	"""
 	computed: Boolean!
+	"""
+	Whether a worker found the target by running the disc's commands,
+	which came to it every time.
+	"""
+	byRunning: Boolean!
 	"""
 	What it resolves to.
 	"""
@@ -30200,8 +30676,8 @@ enum OpticalMenuTargetKind {
 }
 
 """
-Where the text of an import's menu buttons stands, which a connected
-worker reads for matching with the series' episode titles.
+Where the text of an import's menu buttons stands, which the worker that
+draws the menu reads for matching with the series' episode titles.
 """
 enum OpticalMenuTextStatus {
 	"""
@@ -30209,23 +30685,22 @@ enum OpticalMenuTextStatus {
 	"""
 	NOT_SERIES
 	"""
-	The disc has no menu Scryer reads, or none of its buttons leads to a
-	title.
+	The disc has no menu Scryer reads.
 	"""
 	NO_MENU
 	"""
-	The menu is not there yet: the disc is still being read, or its menu
-	drawn.
+	The menu is known and its text was read, but which title any of its
+	buttons plays is not, so it suggests nothing.
+	"""
+	NO_TITLES
+	"""
+	The menu's pages have not come yet.
 	"""
 	NOT_READY
 	"""
-	No connected worker reads this menu's text; asking again may succeed.
+	The worker that drew the menu read no text.
 	"""
 	UNAVAILABLE
-	"""
-	A worker is reading it; ask again.
-	"""
-	READING
 	"""
 	It was read; what it suggests is listed.
 	"""
@@ -30248,6 +30723,28 @@ type OpticalMenuTitleButtons {
 	The buttons that play it.
 	"""
 	buttons: [OpticalMenuButtonRef!]!
+}
+
+"""
+How the disc lets a 16:9 menu page be shown on a 4:3 screen.
+"""
+enum OpticalMenuWideFit {
+	"""
+	Cut at the sides, or with bars above and below.
+	"""
+	PAN_SCAN_OR_LETTERBOX
+	"""
+	Cut at the sides only.
+	"""
+	PAN_SCAN
+	"""
+	With bars above and below only.
+	"""
+	LETTERBOX
+	"""
+	Neither way is allowed.
+	"""
+	NEITHER
 }
 
 """
@@ -30277,14 +30774,9 @@ type OpticalPreview {
 	"""
 	kind: OpticalPreviewKind!
 	"""
-	For `BACKGROUND`, the menu page's number.
+	The disc title, as `opticalDiscTitles` names it.
 	"""
-	page: Int
-	"""
-	For a title's preview, the disc title, as `opticalDiscTitles` names
-	it.
-	"""
-	titleId: String
+	titleId: String!
 	"""
 	For `CLIP`, where it starts in the title, in milliseconds.
 	"""
@@ -30364,10 +30856,6 @@ What a preview shows.
 """
 enum OpticalPreviewKind {
 	"""
-	The frame a menu page is drawn over, at full size.
-	"""
-	BACKGROUND
-	"""
 	Four frames after each chapter mark of a disc title, in sheets.
 	"""
 	CHAPTER_FRAMES
@@ -30386,10 +30874,6 @@ enum OpticalPreviewKind {
 Which preview to make: exactly one.
 """
 input OpticalPreviewRequestInput @oneOf {
-	"""
-	The frame a menu page is drawn over.
-	"""
-	background: OpticalBackgroundPreviewInput
 	"""
 	Four frames after each chapter mark of a disc title.
 	"""
@@ -30515,6 +30999,11 @@ type OpticalReadCause {
 	"""
 	exitStatus: Int
 	"""
+	How the worker's system failed at `file`, or at the disc when that is
+	null.
+	"""
+	ioFault: OpticalIoFaultKind
+	"""
 	With `READ_UPLOAD_FAILED`: which part of the upload failed. With another
 	kind: that of an earlier upload that was not made good.
 	"""
@@ -30549,6 +31038,12 @@ enum OpticalReadCauseKind {
 	The disc's navigation files could not be read.
 	"""
 	READ_NAVIGATION_FAILED
+	"""
+	The files the disc's menu is drawn from could not be fetched. When the
+	worker's scratch folder has no room for them, `expectedBytes` needed and
+	`actualBytes` free.
+	"""
+	READ_MENU_CLIPS_FAILED
 	"""
 	The worker's scratch folder is short of room: `expectedBytes` needed, `actualBytes` free.
 	"""
@@ -30673,6 +31168,11 @@ enum OpticalReadCauseKind {
 	"""
 	READ_DAMAGED
 	"""
+	Everything was sent and no damage was found: the reader cannot confirm
+	`count` files itself, as MakeMKV confirms none.
+	"""
+	READ_UNVOUCHED
+	"""
 	Two reads of `count` of `of` files got different bytes from the disc.
 	"""
 	READ_READS_DISAGREE
@@ -30708,6 +31208,68 @@ enum OpticalReadCauseKind {
 	A cause this version does not know; the worker's own words say it.
 	"""
 	UNKNOWN
+}
+
+"""
+What a check of a disc read looks at.
+"""
+enum OpticalReadCheck {
+	"""
+	The files are as long as the title needs.
+	"""
+	EXTENT
+	"""
+	Each sector is whole and not filled in.
+	"""
+	PACKS
+	"""
+	Each sector is where its own numbers say.
+	"""
+	POSITION
+	"""
+	The disc's navigation leads through the title to its end.
+	"""
+	CHAIN
+	"""
+	No sector says it is scrambled.
+	"""
+	SCRAMBLING_CONTROL
+	"""
+	What was scrambled reads as the streams it should be.
+	"""
+	DESCRAMBLED
+}
+
+"""
+How a check of a disc read ended.
+"""
+enum OpticalReadCheckOutcome {
+	"""
+	It found nothing wrong.
+	"""
+	PASSED
+	"""
+	It found the title bad.
+	"""
+	FAILED
+	"""
+	It could not tell for too much of the title.
+	"""
+	UNDECIDED
+}
+
+"""
+A check that ran on a title, and how it ended.
+"""
+type OpticalReadCheckRan {
+	"""
+	The check.
+	"""
+	check: OpticalReadCheck!
+	"""
+	How it ended.
+	"""
+	outcome: OpticalReadCheckOutcome!
 }
 
 """
@@ -30785,6 +31347,53 @@ enum OpticalReadPhase {
 }
 
 """
+Why the checks of a disc read cannot tell.
+"""
+enum OpticalReadUndecided {
+	"""
+	The disc's navigation could not be read.
+	"""
+	NAVIGATION_UNREAD
+	"""
+	The navigation does not say which parts of the disc the title plays.
+	"""
+	CELLS_UNKNOWN
+	"""
+	The title's set plays more parts than are looked at.
+	"""
+	TOO_MANY_CELLS
+	"""
+	A file it plays was not part of the read.
+	"""
+	FILE_NOT_LISTED
+	"""
+	A file it plays was no longer there to look at, or is not the one that
+	was looked at.
+	"""
+	FILE_GONE
+	"""
+	Too much of it holds nothing that can be tested.
+	"""
+	TOO_LITTLE_TESTED
+	"""
+	The reader missed bytes that the checks did not find.
+	"""
+	READER_MISSED_BYTES
+	"""
+	The checks ran out of time.
+	"""
+	OUT_OF_TIME
+	"""
+	The worker vouches only for what it also decoded.
+	"""
+	NEEDS_DECODE
+	"""
+	The worker did not say, or gave a reason Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
 A program that reads a disc's streams.
 """
 enum OpticalReaderKind {
@@ -30836,6 +31445,11 @@ enum OpticalReaderPhase {
 	The reader is reading the disc.
 	"""
 	READING
+	"""
+	The reader has ended, and the worker checks what it read before
+	sending it.
+	"""
+	CHECKING
 	"""
 	The reader has ended, however far it read; what it read may still be
 	on its way to Scryer.
@@ -30897,6 +31511,74 @@ type OpticalReaderTried {
 	stay below it.
 	"""
 	totalBytes: Long
+}
+
+"""
+What came of reading a disc once more after a check failed.
+"""
+enum OpticalReread {
+	"""
+	The bad files came out the same.
+	"""
+	SAME
+	"""
+	At least one came out otherwise and took the first one's place.
+	"""
+	REPLACED
+	"""
+	The worker's scratch folder had no room for it.
+	"""
+	NO_ROOM
+	"""
+	The reader did not finish it.
+	"""
+	READER_FAILED
+	"""
+	The worker keeps nothing to compare a second read with.
+	"""
+	NOT_KEPT
+	"""
+	The worker named an outcome Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+What is wrong with a sector of a disc read.
+"""
+enum OpticalSectorFault {
+	"""
+	The files end before it.
+	"""
+	MISSING
+	"""
+	It holds zeros only.
+	"""
+	ZERO_FILLED
+	"""
+	It does not start as a sector of video does.
+	"""
+	NOT_A_PACK
+	"""
+	Its own numbers place it elsewhere on the disc.
+	"""
+	MISPLACED
+	"""
+	It is still scrambled.
+	"""
+	STILL_SCRAMBLED
+	"""
+	It was descrambled wrongly.
+	"""
+	DESCRAMBLE_FAILED
+	"""
+	The disc's navigation does not account for it.
+	"""
+	CHAIN_BROKEN
+	"""
+	The worker named a fault Scryer does not know.
+	"""
+	UNKNOWN
 }
 
 """
@@ -31072,7 +31754,79 @@ type OpticalTitleChapterPayload {
 }
 
 """
-A title of a disc MakeMKV cannot deliver alone.
+What the worker's look at the bytes of a disc read found of one title.
+It decides whether the title is held, whichever reader read the disc.
+"""
+type OpticalTitleEvidence {
+	"""
+	What the checks make of it.
+	"""
+	verdict: OpticalTitleVerdict!
+	"""
+	Why the checks cannot tell, with `INCONCLUSIVE`; null otherwise.
+	"""
+	undecided: OpticalReadUndecided
+	"""
+	The checks that ran, each once.
+	"""
+	checks: [OpticalReadCheckRan!]!
+	"""
+	The sectors of 2,048 bytes it plays, each counted once.
+	"""
+	expectedSectors: Long!
+	"""
+	Those that were there to look at.
+	"""
+	walkedSectors: Long!
+	"""
+	Those that are bad.
+	"""
+	badSectors: Long!
+	"""
+	What is wrong with the bad ones, each kind once.
+	"""
+	faults: [OpticalTitleFault!]!
+	"""
+	The one of `faults` the verdict is about, to name first; null when
+	there are none.
+	"""
+	firstFault: OpticalTitleFault
+	"""
+	Its scrambled sectors by what they show of the descrambling.
+	"""
+	descramble: OpticalDescrambleCounts!
+	"""
+	What came of reading the disc once more; null when no check failed on
+	the first read.
+	"""
+	reread: OpticalReread
+}
+
+"""
+The sectors of a title with one kind of fault, and where the first is.
+"""
+type OpticalTitleFault {
+	"""
+	What is wrong with them.
+	"""
+	kind: OpticalSectorFault!
+	"""
+	How many sectors have it.
+	"""
+	sectors: Long!
+	"""
+	The disc's file with the first one; null when the worker named none.
+	"""
+	firstFile: String
+	"""
+	The first one, counted in sectors of 2,048 bytes from the start of its
+	file.
+	"""
+	firstSector: Long!
+}
+
+"""
+A title of a disc that is not offered.
 """
 type OpticalTitleNotOffered {
 	"""
@@ -31080,9 +31834,41 @@ type OpticalTitleNotOffered {
 	"""
 	discTitleId: ID!
 	"""
-	Why MakeMKV cannot deliver it.
+	Why it is not.
 	"""
 	reason: OpticalTitleReason!
+	"""
+	What of its navigation Scryer could not follow; empty for any reason
+	but `OPTICAL_TITLE_NAVIGATION_UNSUPPORTED`.
+	"""
+	navigation: [MediaDvdNavigationWarningValue!]!
+	"""
+	Its length in seconds; null for a title MakeMKV cannot deliver alone.
+	"""
+	durationSeconds: Float
+}
+
+"""
+A page of the titles of an import's disc that are not offered.
+"""
+type OpticalTitleNotOfferedConnection {
+	"""
+	Whether MakeMKV scanned the disc, so the titles it cannot deliver
+	alone are among them. Until then nothing is known of those.
+	"""
+	scanned: Boolean!
+	"""
+	The titles of this page.
+	"""
+	titles: [OpticalTitleNotOffered!]!
+	"""
+	The cursor to pass as `after` for the next page.
+	"""
+	endCursor: String
+	"""
+	Whether another page follows.
+	"""
+	hasNextPage: Boolean!
 }
 
 """
@@ -31129,8 +31915,7 @@ input OpticalTitlePreviewInput {
 }
 
 """
-Why a title of a disc cannot be, or was not, read alone. Each value is
-the title reason of the same name.
+Why a title of a disc is not offered, or cannot be read alone.
 """
 enum OpticalTitleReason {
 	"""
@@ -31189,6 +31974,24 @@ enum OpticalTitleReason {
 	No read delivered it yet.
 	"""
 	OPTICAL_TITLE_NOT_READ
+	"""
+	Scryer could not follow its navigation, for what `navigation` names,
+	so it cannot tell what the title plays.
+	"""
+	OPTICAL_TITLE_NAVIGATION_UNSUPPORTED
+	"""
+	Scryer cannot read what it plays.
+	"""
+	OPTICAL_TITLE_UNSUPPORTED
+	"""
+	It is a still picture.
+	"""
+	OPTICAL_TITLE_STILL
+	"""
+	It plays one of its clips more than once, as a loop behind a menu
+	does.
+	"""
+	OPTICAL_TITLE_REPEATS_CLIP
 }
 
 """
@@ -31204,7 +32007,7 @@ enum OpticalTitleScan {
 	"""
 	SCANNING
 	"""
-	The scan ended: `opticalTitlesNotOffered` tells what it found.
+	The scan ended: `opticalTitlesNotOffered` includes what it found.
 	"""
 	READY
 	"""
@@ -31261,6 +32064,36 @@ enum OpticalTitleStage {
 	Its copy was cancelled.
 	"""
 	CANCELLED
+}
+
+"""
+What the checks of a disc read make of one title.
+"""
+enum OpticalTitleVerdict {
+	"""
+	Every sector it plays was looked at and no check failed: it needs
+	nobody's acceptance, whichever reader read it.
+	"""
+	VOUCHED
+	"""
+	Sectors it plays are bad. Held as `OPTICAL_DISC_UNREADABLE`.
+	"""
+	DAMAGED
+	"""
+	Sectors it plays are still scrambled, or were descrambled wrongly.
+	Held as `OPTICAL_READ_NOT_DESCRAMBLED`.
+	"""
+	NOT_DESCRAMBLED
+	"""
+	The read's files end before it does. Held as
+	`OPTICAL_READ_INCOMPLETE_TITLE`.
+	"""
+	INCOMPLETE
+	"""
+	The checks cannot tell; `undecided` says why. Held as
+	`OPTICAL_READ_UNVOUCHED` unless unvouched files were accepted.
+	"""
+	INCONCLUSIVE
 }
 
 """
@@ -31412,6 +32245,14 @@ type OpticalWorker {
 	"""
 	reading: OpticalWorkerReading!
 	"""
+	Whether the worker's ffmpeg does disc and menu work: Scryer's own
+	build, recent enough. While false, reads, menus and previews on this
+	worker are refused with `OPTICAL_WORKER_FFMPEG_UNSUPPORTED`; ejecting
+	a disc still works. Null while the worker is not connected. A worker
+	paused on its machine is refused with `OPTICAL_WORKER_PAUSED` instead.
+	"""
+	doesDiscAndMenuWork: Boolean
+	"""
 	The worker's readers. Empty unless `reading` is `ON`.
 	"""
 	readers: [OpticalWorkerReader!]!
@@ -31441,6 +32282,12 @@ type OpticalWorkerReader {
 	Where its registration comes from; null for a reader that needs none.
 	"""
 	registration: OpticalReaderRegistration
+	"""
+	The registration already on the worker's host is in use, and a key the
+	worker holds, its own or Scryer's, was not applied: a worker replaces
+	no registration it did not write.
+	"""
+	keyUnused: Boolean!
 }
 
 """
@@ -36995,26 +37842,43 @@ type QueryRoot {
 		importId: ID!
 	): OpticalCopyChoices!
 	"""
-	The titles of an import's disc MakeMKV cannot deliver alone, each
-	with why, as its scan of the disc says; every other title it can.
-	Null before `scanOpticalTitles` left `titleScan` `READY`.
+	The titles of an import's disc that are not offered, each once with
+	why. For a series, first those as long as an episode that
+	`opticalDiscTitles` leaves out because Scryer cannot tell what they
+	play, or because they are a still or a loop, in disc order; a shorter
+	title is left out of both, and so is one whose length the disc does
+	not give. Then, once `scanOpticalTitles` left `titleScan` `READY`,
+	those MakeMKV cannot deliver alone; `scanned` says whether they are
+	among them. Refused with `OPTICAL_IMPORT_NOT_READY` for a series
+	before the disc is inspected. Visible to whoever may see the import.
 	"""
 	opticalTitlesNotOffered(
 		"""
 		The optical import.
 		"""
-		importId: ID!
-	): [OpticalTitleNotOffered!]
+		importId: ID!,
+		"""
+		Titles to list: 50 when omitted, at most 200.
+		"""
+		first: Int,
+		"""
+		The `endCursor` of the page before.
+		"""
+		after: String,
+		"""
+		List as for this library title until the import has one of its own. Needs `RESOLVE_IMPORTS` in the title's library.
+		"""
+		titleId: ID
+	): OpticalTitleNotOfferedConnection!
 	"""
 	An import's disc menu: its pages, their buttons with hot zones and
-	pictures, and what each button leads to. Drawn when the read ends,
-	in the menu language `language` names; a call made while it is
-	drawn, or after the metadata language changed, waits for the
-	drawing. During a read of the whole disc it is drawn as soon as
-	every file it shows has arrived, and on a worker that can, it is
-	fetched from an inspected disc ahead of its read; `origin` tells
-	which one is shown. Before that, a Java menu or none is
-	known from the navigation files and anything else is `NOT_READY`.
+	pictures, and what each button leads to. A worker draws it, in the
+	instance's metadata language where the disc has it: ahead of the read
+	on a worker that can fetch a menu from an inspected disc, else with
+	the read; `origin` tells which one is shown. Before that, a Java menu
+	or none is known from the navigation files and anything else is
+	`NOT_READY`. A call made after the metadata language changed has the
+	menu fetched again while its disc is in the drive.
 	Once the import is for a series, a button to a chapter leads to the
 	run of chapters `opticalDiscTitles` lists for the episode that holds
 	it, and a button to the whole title to all of its runs. Before that
@@ -41191,6 +42055,11 @@ input RuleSetTestListingInput {
 	"""
 	infoHash: String
 	"""
+	Link to the torrent's page on AnimeBytes or Nyaa. Rules see the tracker
+	and the torrent id it names, never the link.
+	"""
+	detailsUrl: String
+	"""
 	Indexer-specific attributes as a flat JSON object. Nested values are
 	dropped and the map is size-bounded, as for a live listing.
 	"""
@@ -41234,6 +42103,14 @@ type RuleSetTestListingPayload {
 	BitTorrent v1 info hash as 40 lowercase hex digits, or null when unknown.
 	"""
 	infoHash: String
+	"""
+	Tracker whose torrent page the listing links to, or null when unknown.
+	"""
+	tracker: TorrentTracker
+	"""
+	The torrent's number on `tracker`, or null when `tracker` is null.
+	"""
+	trackerTorrentId: String
 	"""
 	Bounded indexer-specific attributes rules read as `input.release.extra`.
 	"""
@@ -43006,6 +43883,13 @@ input SetMyUiSettingsInput {
 	value.
 	"""
 	discoveryHideWatched: Boolean
+	"""
+	Whether discovery suggestions, title searches and lists include adult
+	titles; omitted or null preserves the saved value. Turning it on is
+	refused with `SETTINGS_ADULT_CONTENT_NOT_ALLOWED` while the instance does
+	not allow adult content.
+	"""
+	discoveryShowAdult: Boolean
 	"""
 	Whether a catalog with no default saved filter reopens with the filters
 	and sort last used; omitted or null preserves the saved value.
@@ -47958,6 +48842,20 @@ input ToggleRuleSetInput {
 }
 
 """
+A tracker whose torrent pages carry a number that names one torrent.
+"""
+enum TorrentTracker {
+	"""
+	animebytes.tv
+	"""
+	ANIMEBYTES
+	"""
+	nyaa.si
+	"""
+	NYAA
+}
+
+"""
 TOTP enrollment completion request.
 """
 input TotpEnrollmentCompleteInput {
@@ -49185,6 +50083,13 @@ type TranscodeManagedFfmpeg {
 	"""
 	defaultVersion: String!
 	"""
+	Why the installed ffmpeg does no disc or menu work, as a stable code:
+	`TRANSCODE_LOCAL_FFMPEG_OUTDATED` while it is below the level that
+	work needs. It still encodes; installing or updating to
+	`defaultVersion` clears it. Null otherwise.
+	"""
+	heldReason: String
+	"""
 	The newest published release, from the last lookup that succeeded.
 	"""
 	latestVersion: String
@@ -49637,6 +50542,11 @@ type TranscodeRecordChoices {
 	"""
 	fields: TranscodeRecordFields
 	"""
+	Whether film flagged for 3:2 pulldown was given film's rate; null
+	when the source was not such film or the run did not ask.
+	"""
+	filmRate: TranscodeRecordFilmRate
+	"""
 	The depth the encode writes.
 	"""
 	bitDepth: TranscodeRecordBitDepth
@@ -49768,7 +50678,8 @@ enum TranscodeRecordFields {
 	"""
 	PROGRESSIVE
 	"""
-	Film flagged for 3:2 pulldown: decoded at film rate, nothing done.
+	Film flagged for 3:2 pulldown: its frames are whole. `filmRate` says
+	what became of its rate; when that is null, nothing was done.
 	"""
 	SOFT_TELECINE
 	"""
@@ -49787,6 +50698,82 @@ enum TranscodeRecordFields {
 	MIXED
 	"""
 	A class this version does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+What became of film flagged for 3:2 pulldown when the run asked its
+worker for film's rate.
+"""
+type TranscodeRecordFilmRate {
+	"""
+	What became of its rate.
+	"""
+	kind: TranscodeRecordFilmRateKind!
+	"""
+	Why the source's times were kept; null otherwise.
+	"""
+	keptReason: TranscodeRecordFilmRateKept
+	"""
+	The frame that decided it, counted from 0; null when no one frame
+	did.
+	"""
+	frame: Long
+}
+
+"""
+Why flagged film kept its own times.
+"""
+enum TranscodeRecordFilmRateKept {
+	"""
+	The source's first frame has no time to count from.
+	"""
+	NO_FIRST_FRAME
+	"""
+	A frame has no time.
+	"""
+	NO_TIME
+	"""
+	A frame is not shown for 2 or 3 fields.
+	"""
+	UNEVEN_STEP
+	"""
+	A frame is too far from where film's rate would put it.
+	"""
+	OFF_RATE
+	"""
+	ffmpeg gave no frame times that read.
+	"""
+	UNREAD
+	"""
+	Reading every frame's time took longer than the worker allows.
+	"""
+	OUT_OF_TIME
+	"""
+	The pass was a comparison, which keeps its copy's times.
+	"""
+	COMPARISON
+	"""
+	A reason this version does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+Whether film flagged for 3:2 pulldown was given film's rate.
+"""
+enum TranscodeRecordFilmRateKind {
+	"""
+	Every frame fits film's rate, and the encode has it.
+	"""
+	APPLIED
+	"""
+	The encode kept the source's own times.
+	"""
+	KEPT
+	"""
+	An outcome this version does not know.
 	"""
 	UNKNOWN
 }
@@ -50128,12 +51115,15 @@ type TranscodeSshHost {
 	"""
 	proxyEnabled: Boolean!
 	"""
-	The ffmpeg the host runs: a program name on its PATH, or an absolute
-	path.
+	The ffmpeg the host's worker runs: `ffmpeg` for the one shipped with
+	the worker, or the absolute path of another, which is not supported
+	and does no disc or menu work.
 	"""
 	ffmpegPath: String!
 	"""
-	The absolute path of `scryer-transcode-worker` on the host.
+	The absolute path of `scryer-transcode-worker` on the host, in the
+	folder its release archive unpacks to: the worker runs the ffmpeg in
+	the `ffmpeg` folder beside it.
 	"""
 	workerPath: String!
 	"""
@@ -50198,8 +51188,9 @@ input TranscodeSshHostSettingsInput {
 	"""
 	proxyConfigId: ID!
 	"""
-	A program name on the host's PATH, or an absolute path; `ffmpeg` when
-	omitted or blank.
+	The absolute path of an ffmpeg to use in place of the one shipped with
+	the worker. Omitted, blank or `ffmpeg` uses the shipped one, which
+	disc and menu work needs.
 	"""
 	ffmpegPath: String
 	"""
@@ -50676,8 +51667,9 @@ type TranscodeWorker {
 	"""
 	busy: Boolean!
 	"""
-	Whether it may be given jobs. A worker that may not stays listed;
-	`problems`, `standing` and `status` say why.
+	Whether it may be given jobs; false while it is paused on its machine.
+	A worker that may not stays listed; `problems`, `standing` and
+	`status` say why.
 	"""
 	takesJobs: Boolean!
 	"""
@@ -50694,6 +51686,11 @@ type TranscodeWorker {
 	Where the ffmpeg it chose came from.
 	"""
 	ffmpegSource: TranscodeWorkerFfmpegSourceValue!
+	"""
+	Whether the ffmpeg it chose is Scryer's own build, recent enough for
+	reading discs, drawing their menus and making previews.
+	"""
+	ffmpegBuild: TranscodeWorkerFfmpegBuildValue!
 	"""
 	Its last check-in.
 	"""
@@ -50934,6 +51931,29 @@ type TranscodeWorkerFfmpegBuild {
 	The compiler it was built with, when ffmpeg names it.
 	"""
 	compiler: String
+}
+
+"""
+Whose build a worker's ffmpeg is. Reading discs, drawing their menus and
+making previews need Scryer's own build at a recent enough level.
+"""
+enum TranscodeWorkerFfmpegBuildValue {
+	"""
+	Scryer's own build, recent enough for disc and menu work.
+	"""
+	CURRENT
+	"""
+	Scryer's own build, too old for disc and menu work.
+	"""
+	OUTDATED
+	"""
+	A build that is not Scryer's: it does no disc or menu work.
+	"""
+	OUTSIDE
+	"""
+	No ffmpeg was reported.
+	"""
+	UNKNOWN
 }
 
 """
@@ -52254,6 +53274,12 @@ type UiSettingsPayload {
 	"""
 	discoveryHideWatched: Boolean!
 	"""
+	Whether the user asked for adult titles in discovery suggestions, title
+	searches and lists. It takes effect only while the instance allows adult
+	content.
+	"""
+	discoveryShowAdult: Boolean!
+	"""
 	Whether a catalog with no default saved filter reopens with the filters
 	and sort last used.
 	"""
@@ -52671,6 +53697,10 @@ input UpdateGeneralSettingsInput {
 	Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film. Omission preserves the saved setting.
 	"""
 	thediscdbLookupEnabled: Boolean
+	"""
+	Whether adult content is allowed on this instance. While it is not, no user is shown adult titles and no user can opt in; choices saved earlier are kept and apply again once it is allowed. Omission preserves the saved setting.
+	"""
+	adultContentAllowed: Boolean
 	"""
 	Whether history is retained without expiry.
 	"""

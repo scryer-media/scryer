@@ -1,6 +1,5 @@
 //! Which bytes of which of a disc's files a title plays: the one place a
-//! title's segments, or a menu page's background, are matched to files. A
-//! Blu-ray play item plays a range of its own clip file. A DVD cell names
+//! title's segments are matched to files. A Blu-ray play item plays a range of its own clip file. A DVD cell names
 //! sectors of its title set, whose video lies in up to nine numbered files
 //! taken as one.
 
@@ -84,23 +83,6 @@ impl<'a> DiscFiles<'a> {
     /// order, across its files; `None` when the files end before `last`.
     pub(crate) fn of_sectors(&self, set: u8, first: u32, last: u32) -> Option<Vec<FileRange<'a>>> {
         sector_ranges(self.sets.get(&set)?.values().copied(), first, last)
-    }
-
-    /// What the clip of a menu page's background plays: a clip file whole on
-    /// a Blu-ray, a run of a menu file's sectors (`path#first-last`) on a
-    /// DVD; `None` when the file listed does not hold all of it.
-    pub(crate) fn of_background(&self, clip: &str) -> Option<FileRange<'a>> {
-        let listed = |path: &str| self.by_path.get(&path.to_ascii_uppercase()).copied();
-        let Some((path, run)) = clip.split_once('#') else {
-            let (path, length) = listed(clip)?;
-            return Some(FileRange {
-                path,
-                offset: 0,
-                length,
-            });
-        };
-        let (first, last) = run.split_once('-')?;
-        sector_ranges([listed(path)?], first.parse().ok()?, last.parse().ok()?)?.pop()
     }
 
     /// Everything `title` of `disc` plays and the copy reads, in the order

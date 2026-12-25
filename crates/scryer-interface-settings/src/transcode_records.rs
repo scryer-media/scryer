@@ -6,8 +6,9 @@ use scryer_application::transcoding::jobs::plan::{
     PassPreset, PassRate, PlannedBitDepth, PlannedQuality, TranscodePass,
 };
 use scryer_application::transcoding::record::{
-    ArgumentsOrigin, EncoderInput, FfmpegDistribution, FieldsOutcome, HdrOutcome, PresetSource,
-    ProfileSnapshot, RecordChoices, RecordExecutor, ToolIdentity, TranscodeRecord,
+    ArgumentsOrigin, EncoderInput, FfmpegDistribution, FieldsOutcome, FilmRateKept,
+    FilmRateOutcome, HdrOutcome, PresetSource, ProfileSnapshot, RecordChoices, RecordExecutor,
+    ToolIdentity, TranscodeRecord,
 };
 use scryer_application::transcoding::tuning::{TuningChange, TuningSkip};
 use scryer_interface_media::types::Long;
@@ -195,7 +196,8 @@ impl From<HdrOutcome> for TranscodeRecordHdr {
 pub enum TranscodeRecordFields {
     /// Whole frames: nothing was done.
     Progressive,
-    /// Film flagged for 3:2 pulldown: decoded at film rate, nothing done.
+    /// Film flagged for 3:2 pulldown: its frames are whole. `filmRate` says
+    /// what became of its rate; when that is null, nothing was done.
     SoftTelecine,
     /// Film with the pulldown in its pictures: inverse telecined to film
     /// rate.
@@ -218,6 +220,88 @@ impl From<FieldsOutcome> for TranscodeRecordFields {
             FieldsOutcome::Interlaced => Self::Interlaced,
             FieldsOutcome::Mixed => Self::Mixed,
             FieldsOutcome::Unknown => Self::Unknown,
+        }
+    }
+}
+
+/// Whether film flagged for 3:2 pulldown was given film's rate.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "TranscodeRecordFilmRateKind")]
+pub enum TranscodeRecordFilmRateKind {
+    /// Every frame fits film's rate, and the encode has it.
+    Applied,
+    /// The encode kept the source's own times.
+    Kept,
+    /// An outcome this version does not know.
+    Unknown,
+}
+
+/// Why flagged film kept its own times.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "TranscodeRecordFilmRateKept")]
+pub enum TranscodeRecordFilmRateKept {
+    /// The source's first frame has no time to count from.
+    NoFirstFrame,
+    /// A frame has no time.
+    NoTime,
+    /// A frame is not shown for 2 or 3 fields.
+    UnevenStep,
+    /// A frame is too far from where film's rate would put it.
+    OffRate,
+    /// ffmpeg gave no frame times that read.
+    Unread,
+    /// Reading every frame's time took longer than the worker allows.
+    OutOfTime,
+    /// The pass was a comparison, which keeps its copy's times.
+    Comparison,
+    /// A reason this version does not know.
+    Unknown,
+}
+
+impl From<FilmRateKept> for TranscodeRecordFilmRateKept {
+    fn from(value: FilmRateKept) -> Self {
+        match value {
+            FilmRateKept::NoFirstFrame => Self::NoFirstFrame,
+            FilmRateKept::NoTime => Self::NoTime,
+            FilmRateKept::UnevenStep => Self::UnevenStep,
+            FilmRateKept::OffRate => Self::OffRate,
+            FilmRateKept::Unread => Self::Unread,
+            FilmRateKept::OutOfTime => Self::OutOfTime,
+            FilmRateKept::Comparison => Self::Comparison,
+            FilmRateKept::Unknown => Self::Unknown,
+        }
+    }
+}
+
+/// What became of film flagged for 3:2 pulldown when the run asked its
+/// worker for film's rate.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeRecordFilmRate")]
+pub struct TranscodeRecordFilmRatePayload {
+    /// What became of its rate.
+    kind: TranscodeRecordFilmRateKind,
+    /// Why the source's times were kept; null otherwise.
+    kept_reason: Option<TranscodeRecordFilmRateKept>,
+    /// The frame that decided it, counted from 0; null when no one frame
+    /// did.
+    frame: Option<Long>,
+}
+
+impl From<FilmRateOutcome> for TranscodeRecordFilmRatePayload {
+    fn from(value: FilmRateOutcome) -> Self {
+        let (kind, kept_reason, frame) = match value {
+            FilmRateOutcome::Applied => (TranscodeRecordFilmRateKind::Applied, None, None),
+            FilmRateOutcome::Kept { why, frame } => (
+                TranscodeRecordFilmRateKind::Kept,
+                Some(why.into()),
+                frame.and_then(|frame| i64::try_from(frame).ok()).map(Long),
+            ),
+            FilmRateOutcome::Unknown => (TranscodeRecordFilmRateKind::Unknown, None, None),
+        };
+        Self {
+            kind,
+            kept_reason,
+            frame,
         }
     }
 }
@@ -358,6 +442,9 @@ pub struct TranscodeRecordChoicesPayload {
     /// them, and so what the encode did with its fields; null when it did
     /// not sample them.
     fields: Option<TranscodeRecordFields>,
+    /// Whether film flagged for 3:2 pulldown was given film's rate; null
+    /// when the source was not such film or the run did not ask.
+    film_rate: Option<TranscodeRecordFilmRatePayload>,
     /// The depth the encode writes.
     bit_depth: Option<TranscodeRecordBitDepth>,
     /// The source's depth, when the analysis read it.
@@ -401,6 +488,7 @@ impl From<RecordChoices> for TranscodeRecordChoicesPayload {
             preset_source: value.preset_source.map(Into::into),
             hdr: value.hdr.map(Into::into),
             fields: value.fields.map(Into::into),
+            film_rate: value.film_rate.map(Into::into),
             bit_depth: value.bit_depth.map(Into::into),
             source_bit_depth: value.source_bit_depth.map(i32::from),
             notices: value.notices.into_iter().map(Into::into).collect(),

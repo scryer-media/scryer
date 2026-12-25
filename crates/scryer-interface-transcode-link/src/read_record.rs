@@ -10,8 +10,11 @@
 //! reader had not had its last word, is not taken for a good one, and the
 //! worker is asked.
 //!
-//! The record is text: a header, a line for each file, and the BLAKE3 of
-//! all that. Anything else is no record.
+//! What a worker found when it looked at the bytes themselves is kept too, and
+//! is said again only of the same bytes: it goes when a file changes.
+//!
+//! The record is text: a header, a line for each file, one for that evidence
+//! when there is any, and the BLAKE3 of all that. Anything else is no record.
 
 use std::collections::BTreeMap;
 
@@ -19,6 +22,7 @@ use scryer_transcode_command::ReaderKind;
 use scryer_transcode_link::chunks::{
     AcceptedFile, FileDamage, Hash, hash_header_value, parse_hash_header,
 };
+use scryer_transcode_link::evidence::{DiscEvidence, Undecided};
 use scryer_transcode_link::messages::{CacheFacts, PassEnd, PassReport, ReaderAttempt, Unreadable};
 
 const HEADER: &str = "scryer disc read reports 1";
@@ -27,6 +31,9 @@ const NONE: &str = "-";
 /// The last field of a file two reads of the disc got different bytes of;
 /// any other file has no such field.
 const DISAGREE: &str = "disagree";
+/// What the line of the evidence starts with; the rest of it is a report with
+/// nothing else in it, as the link writes one.
+const EVIDENCE: &str = "evidence ";
 
 /// What was said of a file.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,6 +48,66 @@ struct FileReport {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReadRecord {
     files: BTreeMap<u32, FileReport>,
+    /// What a look at those files found: of the bytes they are named by, and
+    /// of all of them it says a title plays.
+    evidence: Option<DiscEvidence>,
+}
+
+/// A report that says nothing.
+fn blank_report() -> PassReport {
+    PassReport {
+        menu_clips: None,
+        menu_pages: None,
+        end: PassEnd::PassDone,
+        reader: None,
+        tried: Vec::new(),
+        read_cause: None,
+        navigation_fault: None,
+        unreadable: Vec::new(),
+        detail: String::new(),
+        exit_code: None,
+        wall_ms: 0,
+        peak_scratch_bytes: 0,
+        cache: CacheFacts::default(),
+        problems: Vec::new(),
+        guard: None,
+        guard_filter: None,
+        guard_stream: None,
+        source: None,
+        attachments: None,
+        ran: None,
+        fault: None,
+        hashes_unverified: false,
+        carried: None,
+        fields: None,
+        title_scan: None,
+        title: None,
+        phases: Vec::new(),
+        menu_text: None,
+        titles: Vec::new(),
+        kept: None,
+        accepted: Vec::new(),
+        evidence: None,
+    }
+}
+
+/// Whether `evidence` is of the bytes Scryer has: the run names every file it
+/// says a title plays by the hash it was `accepted` by.
+fn is_of(
+    evidence: &DiscEvidence,
+    named: &BTreeMap<u32, AcceptedFile>,
+    accepted: &BTreeMap<u32, Hash>,
+) -> bool {
+    evidence
+        .files
+        .iter()
+        .filter(|file| file.played_sectors > 0)
+        .all(|file| {
+            named
+                .get(&file.file)
+                .zip(accepted.get(&file.file))
+                .is_some_and(|(named, root)| named.blake3 == *root)
+        })
 }
 
 fn reader_code(reader: ReaderKind) -> &'static str {
@@ -185,6 +252,20 @@ impl ReadRecord {
         for file in self.files.values() {
             text.push_str(&file.encode());
         }
+        // It was decoded from a report, so a report of it alone encodes; were
+        // it left out, the worker's word on each file would stand alone.
+        let evidence = self.evidence.clone().and_then(|evidence| {
+            let report = PassReport {
+                evidence: Some(evidence),
+                ..blank_report()
+            };
+            String::from_utf8(report.encode().ok()?).ok()
+        });
+        if let Some(evidence) = evidence {
+            text.push_str(EVIDENCE);
+            text.push_str(&evidence);
+            text.push('\n');
+        }
         let seal = blake3::hash(text.as_bytes()).to_hex();
         text.push_str(&seal);
         text.push('\n');
@@ -202,8 +283,19 @@ impl ReadRecord {
         if lines.next()? != HEADER {
             return None;
         }
-        let files = lines.map(FileReport::decode).collect::<Option<_>>()?;
-        Some(Self { files })
+        let mut record = Self::default();
+        for line in lines {
+            match line.strip_prefix(EVIDENCE) {
+                Some(evidence) => {
+                    record.evidence = PassReport::decode(evidence.as_bytes()).ok()?.evidence;
+                }
+                None => {
+                    let (index, file) = FileReport::decode(line)?;
+                    record.files.insert(index, file);
+                }
+            }
+        }
+        Some(record)
     }
 
     fn of(&self, index: u32, root: &Hash) -> Option<&FileReport> {
@@ -221,38 +313,11 @@ impl ReadRecord {
             .collect::<Option<Vec<_>>>()?;
         let tried = distinct(files.iter().flat_map(|file| file.tried.iter().copied()));
         let mut report = PassReport {
-            menu_clips: None,
-            end: PassEnd::PassDone,
-            reader: None,
             tried: tried
                 .into_iter()
                 .map(|(reader, end)| ReaderAttempt::new(reader, end))
                 .collect(),
-            read_cause: None,
-            unreadable: Vec::new(),
-            detail: String::new(),
-            exit_code: None,
-            wall_ms: 0,
-            peak_scratch_bytes: 0,
-            cache: CacheFacts::default(),
-            problems: Vec::new(),
-            guard: None,
-            guard_filter: None,
-            guard_stream: None,
-            source: None,
-            attachments: None,
-            ran: None,
-            fault: None,
-            hashes_unverified: false,
-            carried: None,
-            fields: None,
-            title_scan: None,
-            title: None,
-            phases: Vec::new(),
-            menu_text: None,
-            titles: Vec::new(),
-            kept: None,
-            accepted: Vec::new(),
+            ..blank_report()
         };
         self.clone().settle(&mut report, accepted, &[]);
         report.accepted = files.iter().map(|file| file.said).collect();
@@ -363,11 +428,48 @@ impl ReadRecord {
         let settled = |index: &u32| files.get(index).is_some_and(|file| !file.said.provisional);
         if every && !accepted.keys().chain(unread).all(settled) {
             report.end = PassEnd::PassUploadFailed;
-        } else if report.end == PassEnd::PassDone && !report.unreadable.is_empty() {
+        }
+        let of_these = report
+            .evidence
+            .as_ref()
+            .map(|evidence| is_of(evidence, &named, accepted));
+        let evidence = match of_these {
+            Some(true) => report.evidence.clone(),
+            // It looked at other bytes than those it leaves Scryer with, which
+            // nothing then vouches for.
+            Some(false) if every => Some(DiscEvidence {
+                reread: report.evidence.as_ref().and_then(|found| found.reread),
+                ..DiscEvidence::nothing(Undecided::FileGone)
+            }),
+            // It says it again once every file is here.
+            Some(false) => None,
+            None => self.evidence.clone().filter(|_| {
+                self.files.iter().all(|(index, before)| {
+                    files
+                        .get(index)
+                        .is_some_and(|file| file.said.blake3 == before.said.blake3)
+                })
+            }),
+        };
+        if every || of_these.is_none() {
+            report.evidence.clone_from(&evidence);
+        }
+        // Where the titles' bytes were looked at and none is bad, a file its
+        // reader only cannot tell of leaves the read done. Bytes a reader
+        // counted as missed do not.
+        let none_bad = evidence
+            .as_ref()
+            .is_some_and(|found| !found.titles.is_empty() && !found.failed());
+        let counted = report.unreadable.iter().any(|file| file.bytes.is_some());
+        if report.end == PassEnd::PassDone
+            && !report.unreadable.is_empty()
+            && (counted || !none_bad)
+        {
             report.end = PassEnd::PassDiscUnreadable;
         }
-        let changed = files != self.files;
+        let changed = files != self.files || evidence != self.evidence;
         self.files = files;
+        self.evidence = evidence;
         changed
     }
 }
@@ -386,7 +488,6 @@ mod tests {
     /// A worker's report, built from the empty record's own.
     fn said(end: PassEnd, unreadable: &[(u32, Option<u64>)]) -> PassReport {
         PassReport {
-            menu_clips: None,
             end,
             reader: Some(ReaderKind::MakeMkv),
             tried: vec![
@@ -429,6 +530,143 @@ mod tests {
         assert!(again.hashes_unverified);
         // Said again, it changes nothing to write.
         assert!(!record.settle(&mut first, &files, &[]));
+    }
+
+    fn evidence_of(played: &[u32]) -> DiscEvidence {
+        use scryer_transcode_link::evidence::{
+            DescrambleTests, FileEvidence, FileFinding, ReaderWord, TitleEvidence, TitleVerdict,
+        };
+        DiscEvidence {
+            titles: vec![TitleEvidence {
+                title: 1,
+                aliases: Vec::new(),
+                verdict: TitleVerdict::Vouched,
+                why: None,
+                checks: Vec::new(),
+                expected_sectors: 10,
+                walked_sectors: 10,
+                bad_sectors: 0,
+                faults: Vec::new(),
+                descramble: DescrambleTests::default(),
+            }],
+            files: played
+                .iter()
+                .map(|&file| FileEvidence {
+                    file,
+                    expected_bytes: 20_480,
+                    found_bytes: Some(20_480),
+                    said: ReaderWord::CannotTell,
+                    finding: FileFinding::Vouched,
+                    played_sectors: 10,
+                    bad_sectors: 0,
+                    first_bad: None,
+                })
+                .collect(),
+            ..DiscEvidence::default()
+        }
+    }
+
+    #[test]
+    fn what_was_found_of_the_bytes_is_said_again_of_the_same_bytes_only() {
+        let files = accepted(&[(0, 1), (1, 2)]);
+        let looked = |end, named: &[AcceptedFile]| PassReport {
+            evidence: Some(evidence_of(&[0, 1])),
+            ..naming(end, named)
+        };
+        let mut record = ReadRecord::default();
+        let mut whole = looked(PassEnd::PassDone, &[vouched(0, 1), vouched(1, 2)]);
+        assert!(record.settle(&mut whole, &files, &[]));
+        assert_eq!(whole.evidence, Some(evidence_of(&[0, 1])));
+        let kept = ReadRecord::decode(&record.encode()).unwrap();
+        assert_eq!(kept, record);
+        // A run that found every file held says it again, one that names them
+        // without a look too.
+        assert_eq!(kept.report(&files).unwrap().evidence, whole.evidence);
+        let mut silent = naming(PassEnd::PassDone, &[vouched(0, 1), vouched(1, 2)]);
+        assert!(!record.settle(&mut silent, &files, &[]));
+        assert_eq!(silent.evidence, whole.evidence);
+        // Other bytes of one file: nothing was looked at.
+        let mut other = naming(PassEnd::PassDone, &[vouched(0, 1), vouched(1, 9)]);
+        record.settle(&mut other, &accepted(&[(0, 1), (1, 9)]), &[]);
+        assert_eq!(other.evidence, None);
+        assert_eq!(record.evidence, None);
+    }
+
+    /// A read whose titles were looked at and none found bad stays done with
+    /// a file its reader cannot tell of, also said again; one nobody looked
+    /// at, with a bad title or with bytes counted as missed does not.
+    #[test]
+    fn a_done_read_stays_done_unless_a_title_or_bytes_are_bad() {
+        use scryer_transcode_link::evidence::TitleVerdict;
+        let files = accepted(&[(0, 1), (1, 2)]);
+        let looked = |verdict| {
+            let mut evidence = evidence_of(&[0, 1]);
+            evidence.titles[0].verdict = verdict;
+            Some(evidence)
+        };
+        let (done, unreadable) = (PassEnd::PassDone, PassEnd::PassDiscUnreadable);
+        for (evidence, bytes, end) in [
+            (looked(TitleVerdict::Vouched), None, done),
+            (looked(TitleVerdict::Inconclusive), None, done),
+            (looked(TitleVerdict::Damaged), None, unreadable),
+            (looked(TitleVerdict::Vouched), Some(4096), unreadable),
+            (None, None, unreadable),
+            (
+                Some(DiscEvidence::nothing(Undecided::FileGone)),
+                None,
+                unreadable,
+            ),
+        ] {
+            let untold = AcceptedFile {
+                reader: ReaderKind::MakeMkv,
+                unreadable: Some(FileDamage { bytes }),
+                ..vouched(1, 2)
+            };
+            let mut record = ReadRecord::default();
+            let mut report = PassReport {
+                evidence: evidence.clone(),
+                ..naming(done, &[vouched(0, 1), untold])
+            };
+            assert!(record.settle(&mut report, &files, &[]));
+            let again = record.report(&files).unwrap();
+            for said in [&report, &again] {
+                assert_eq!(said.end, end, "{evidence:?} {bytes:?}");
+                assert_eq!(said.unreadable, [Unreadable { index: 1, bytes }]);
+                assert_eq!(said.evidence, evidence);
+            }
+        }
+    }
+
+    #[test]
+    fn evidence_of_other_bytes_than_scryer_has_vouches_for_nothing() {
+        let files = accepted(&[(0, 1), (1, 2)]);
+        // The second was accepted of an earlier run, and this one does not
+        // name it.
+        let mut record = ReadRecord::default();
+        record.settle(
+            &mut naming(PassEnd::PassUploadFailed, &[vouched(1, 2)]),
+            &files,
+            &[],
+        );
+        let mut done = PassReport {
+            evidence: Some(evidence_of(&[0, 1])),
+            ..naming(PassEnd::PassDone, &[vouched(0, 1)])
+        };
+        record.settle(&mut done, &files, &[]);
+        assert_eq!(done.end, PassEnd::PassDone);
+        assert_eq!(
+            done.evidence,
+            Some(DiscEvidence::nothing(Undecided::FileGone))
+        );
+        assert_eq!(record.report(&files).unwrap().evidence, done.evidence);
+        // One that ended early says it again later.
+        let mut record = ReadRecord::default();
+        let mut early = PassReport {
+            evidence: Some(evidence_of(&[0, 1])),
+            ..naming(PassEnd::PassUploadFailed, &[vouched(0, 1)])
+        };
+        record.settle(&mut early, &accepted(&[(0, 1)]), &[]);
+        assert_eq!(record.evidence, None);
     }
 
     #[test]

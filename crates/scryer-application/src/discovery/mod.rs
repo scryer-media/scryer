@@ -203,9 +203,11 @@ impl DiscoveryVisibility {
     }
 
     fn allows_item(&self, item: &DiscoveryItemRecord) -> bool {
-        self.presentation
-            .item_facet(item)
-            .is_some_and(|facet| self.allows_facet(&facet))
+        self.presentation.adult_setting_shows(item)
+            && self
+                .presentation
+                .item_facet(item)
+                .is_some_and(|facet| self.allows_facet(&facet))
     }
 
     fn sorted_allowed_media_kinds(&self) -> Vec<String> {
@@ -264,7 +266,10 @@ pub(crate) use catalog::canonical_genre_tag_is_corroborated;
 mod context;
 mod dismissals;
 mod franchise;
+mod gateway_item;
 mod home;
+mod item_run_kind;
+pub use item_run_kind::{DiscoveryItemRunKind, StoredDiscoveryItemRunKind};
 mod language;
 mod library_graph;
 mod medium;
@@ -403,7 +408,10 @@ impl AppUseCase {
             item.owned_in_input = false;
         }
         let exclusions = self.discovery_viewer_exclusions(actor).await?;
-        items.retain(|item| !exclusions.item_is_dismissed(item));
+        let presentation = self.viewer_adult_presentation(actor).await?;
+        items.retain(|item| {
+            presentation.adult_setting_shows(item) && !exclusions.item_is_dismissed(item)
+        });
         let ownership = self
             .discovery_items_readable_ownership(&items, &readable_library_ids)
             .await?;
@@ -432,12 +440,27 @@ impl AppUseCase {
         items: &[DiscoveryItemRecord],
         readable_library_ids: &HashSet<String>,
     ) -> AppResult<Vec<DiscoveryItemOwnership>> {
+        let target_keys = items
+            .iter()
+            .map(|item| item.target_key.as_str())
+            .collect::<Vec<_>>();
+        self.discovery_target_keys_readable_ownership(&target_keys, readable_library_ids)
+            .await
+    }
+
+    /// [`Self::discovery_items_readable_ownership`] for target keys. One
+    /// entry per key, in order.
+    pub(super) async fn discovery_target_keys_readable_ownership(
+        &self,
+        target_keys: &[&str],
+        readable_library_ids: &HashSet<String>,
+    ) -> AppResult<Vec<DiscoveryItemOwnership>> {
         let readable_library_id_list = sorted_discovery_library_ids(readable_library_ids);
-        let mut item_lookup_indexes = vec![Vec::<usize>::new(); items.len()];
+        let mut item_lookup_indexes = vec![Vec::<usize>::new(); target_keys.len()];
         let mut lookups = Vec::new();
         let mut series_movie_lookups = Vec::new();
-        for (item_index, item) in items.iter().enumerate() {
-            let Some((source, kind, value)) = discovery_target_key_parts(&item.target_key) else {
+        for (item_index, target_key) in target_keys.iter().enumerate() {
+            let Some((source, kind, value)) = discovery_target_key_parts(target_key) else {
                 continue;
             };
             let is_movie = kind == "movie";
@@ -556,6 +579,7 @@ impl AppUseCase {
                 &scope.readable_library_ids,
                 &scope.allowed_media_kinds,
                 query.include_unresolved,
+                scope.leave_out_adult,
             )
             .await
     }
@@ -579,13 +603,15 @@ impl AppUseCase {
                 &scope.readable_library_ids,
                 &scope.allowed_media_kinds,
                 query.include_unresolved,
+                scope.leave_out_adult,
                 field,
                 crate::TITLE_CATALOG_VALUE_OPTION_LIMIT,
             )
             .await
     }
 
-    /// The runs, libraries and media kinds a caller's filter options read.
+    /// The runs, libraries and media kinds a caller's filter options read, and
+    /// whether they leave out adult titles.
     async fn discovery_filter_option_scope(
         &self,
         actor: &User,
@@ -624,6 +650,10 @@ impl AppUseCase {
                 .flatten(),
             readable_library_ids: sorted_discovery_library_ids(readable_library_ids),
             allowed_media_kinds,
+            leave_out_adult: self
+                .viewer_adult_presentation(actor)
+                .await?
+                .leaves_out_adult(),
         })
     }
 
@@ -689,7 +719,7 @@ impl AppUseCase {
         Option<Vec<scryer_domain::MediaRequest>>,
         DiscoveryViewerTaste,
     )> {
-        query.filters.anime_films_as_movies = visibility.presentation.anime_films_as_movies();
+        visibility.presentation.apply_to(&mut query.filters);
         let readable_library_ids = &visibility.readable_library_ids;
         let can_view_personalized =
             !readable_library_ids.is_empty() && personalized_discovery_enabled;
@@ -935,6 +965,7 @@ impl AppUseCase {
                         &readable_library_id_list,
                         &allowed_media_kinds,
                         include_unresolved,
+                        visibility.presentation.leaves_out_adult(),
                     )
                     .await?;
             }
@@ -1249,7 +1280,7 @@ impl AppUseCase {
                 .await;
         }
         let mut visibility = self.discovery_visibility(actor).await?;
-        self.apply_viewer_hidden_facets(actor, &mut visibility, query.apply_my_hidden_facets)
+        self.apply_viewer_presentation(actor, &mut visibility, query.apply_my_hidden_facets)
             .await?;
         let readable_library_ids = &visibility.readable_library_ids;
         // The instance-wide switch is a second input to the same per-caller
@@ -1277,10 +1308,7 @@ impl AppUseCase {
             readable_library_ids: readable_library_id_list,
             allowed_media_kinds: visibility.sorted_allowed_media_kinds(),
             filters: query,
-            home_filters: crate::ports::DiscoveryHomeFilters {
-                anime_films_as_movies: visibility.presentation.anime_films_as_movies(),
-                ..Default::default()
-            },
+            home_filters: visibility.presentation.home_filters(),
             limit,
             offset,
             ..DiscoveryItemsStorageQuery::default()
@@ -1321,7 +1349,10 @@ impl AppUseCase {
             return Ok(None);
         }
 
-        let visibility = self.discovery_visibility(actor).await?;
+        let mut visibility = self.discovery_visibility(actor).await?;
+        self.apply_viewer_presentation(actor, &mut visibility, false)
+            .await?;
+        let visibility = visibility;
         let readable_library_ids = &visibility.readable_library_ids;
         // The instance-wide switch is a second input to the same per-caller
         // gate, so every read path below serves public rows only when it is
@@ -1353,9 +1384,11 @@ impl AppUseCase {
                 offset: 0,
                 ..DiscoveryItemsQuery::default()
             },
+            // An adult title the viewer is not shown is read all the same and
+            // judged below, where it is known whether they own it.
             home_filters: crate::ports::DiscoveryHomeFilters {
-                anime_films_as_movies: visibility.presentation.anime_films_as_movies(),
-                ..Default::default()
+                leave_out_adult: false,
+                ..visibility.presentation.home_filters()
             },
             limit: 1,
             offset: 0,
@@ -1370,14 +1403,36 @@ impl AppUseCase {
         if items.is_empty() {
             // A watchlist card built from the viewer's own list rows has no
             // stored item; it reads back under the rail's own gates.
-            return self
+            let row_card = self
                 .discovery_watchlist_row_card_detail(
                     actor,
                     &visibility,
                     target_key,
                     query.include_unresolved,
                 )
-                .await;
+                .await?;
+            return match (row_card, &query.look_up_facet) {
+                (None, Some(facet)) if query.include_unresolved => {
+                    self.discovery_gateway_item(&visibility, target_key, facet)
+                        .await
+                }
+                (row_card, _) => Ok(row_card),
+            };
+        }
+        // A title in the viewer's own library opens whatever they are shown.
+        if let Some(item) = items
+            .iter()
+            .find(|item| !visibility.presentation.adult_setting_shows(item))
+        {
+            let owned = self
+                .owned_visibility_for_targets(
+                    &sorted_discovery_library_ids(&visibility.owned_library_ids),
+                    [(item.target_key.as_str(), item.resolved_title_id.as_deref())],
+                )
+                .await?;
+            if !owned.target_is_owned(&item.target_key, item.resolved_title_id.as_deref()) {
+                return Ok(None);
+            }
         }
         if let Some(context_run_id) = context_run_id.as_deref() {
             let submitted_subjects = self
@@ -1402,6 +1457,11 @@ impl AppUseCase {
         actor: &User,
         query: DiscoveryItemDetailQuery,
     ) -> AppResult<Option<Vec<DiscoveryRankComponent>>> {
+        // Only a stored item has components, so no other is looked up.
+        let query = DiscoveryItemDetailQuery {
+            look_up_facet: None,
+            ..query
+        };
         let Some(item) = self.discovery_item_detail(actor, query).await? else {
             return Ok(None);
         };
@@ -1418,7 +1478,7 @@ impl AppUseCase {
         actor: &User,
         query: CatalogDiscoveryQuery,
     ) -> AppResult<CatalogDiscoveryResult> {
-        let visibility = self.discovery_visibility(actor).await?;
+        let mut visibility = self.discovery_visibility(actor).await?;
         if !visibility.allows_facet(&query.facet) {
             return Ok(CatalogDiscoveryResult {
                 groups: Vec::new(),
@@ -1460,12 +1520,12 @@ impl AppUseCase {
         let owned_visibility = self
             .owned_discovery_visibility(&owned_library_id_list, &state)
             .await?;
-        // Only the personalized groups leave out what was watched.
-        let hide_watched =
-            can_view_personalized && self.get_my_ui_settings(actor).await?.discovery_hide_watched;
+        // Only the personalized groups leave out what was watched. The caller
+        // named the facet it lists, so the viewer's hidden facets do not apply.
         let exclusions = self
-            .discovery_suggestion_exclusions(actor, hide_watched)
+            .apply_viewer_preferences(actor, &mut visibility, false, can_view_personalized)
             .await?;
+        let leave_out_adult = visibility.presentation.leaves_out_adult();
         let excluded_public_identity_keys =
             exclusions.dismissed_keys_with(owned_visibility.excluded_discovery_identity_keys());
 
@@ -1480,6 +1540,7 @@ impl AppUseCase {
                         &excluded_public_identity_keys,
                         media_kind,
                         query.include_unresolved,
+                        leave_out_adult,
                         candidate_limit as i64,
                     )
                     .await?
@@ -1508,6 +1569,7 @@ impl AppUseCase {
                     &exclusions.suggestion_keys(),
                     media_kind,
                     query.include_unresolved,
+                    leave_out_adult,
                     candidate_limit as i64,
                 )
                 .await?
@@ -2128,4 +2190,5 @@ struct DiscoveryFilterOptionScope {
     context_run_id: Option<String>,
     readable_library_ids: Vec<String>,
     allowed_media_kinds: Vec<String>,
+    leave_out_adult: bool,
 }

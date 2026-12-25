@@ -15,6 +15,24 @@ pub trait ReasonCode: Copy + Eq + 'static {
     fn parse(code: &str) -> Option<Self>;
 }
 
+/// What an error constructor takes as its reason: a variant of an area's
+/// reasons, or the code of a reason that is still a string constant.
+pub trait IntoReasonCode {
+    fn into_reason_code(self) -> &'static str;
+}
+
+impl<R: ReasonCode> IntoReasonCode for R {
+    fn into_reason_code(self) -> &'static str {
+        self.code()
+    }
+}
+
+impl IntoReasonCode for &'static str {
+    fn into_reason_code(self) -> &'static str {
+        self
+    }
+}
+
 /// Declares an area's reasons: the variants with their codes. It gives the
 /// enum `ALL`, `CODES`, `code`, `parse`, and `of`, which reads the reason of
 /// an application error.
@@ -184,6 +202,11 @@ impl<R: ReasonCode> StoredReason<R> {
             Self::Known(reason) => Some(*reason),
             Self::Unknown(_) => None,
         }
+    }
+
+    /// Whether this is `reason`.
+    pub fn is(&self, reason: impl Into<R>) -> bool {
+        self.known() == Some(reason.into())
     }
 }
 

@@ -71,14 +71,50 @@ export function readCachedDiscoveryHome(
   });
 }
 
-/** Stores the home; a null home clears the entry. */
+/**
+ * The home without its adult titles. A kept home is drawn before the server
+ * says what the viewer may still be shown, so it never holds one: the user or
+ * an administrator can have turned them off since.
+ */
+function discoveryHomeWithoutAdultTitles(
+  home: DiscoveryHomePayload,
+): DiscoveryHomePayload {
+  const shown = (sections: DiscoveryHomePayload["publicSections"]) =>
+    sections
+      // A section of nothing but adult titles goes with them.
+      .filter(
+        (section) =>
+          section.items.length === 0 ||
+          section.items.some((item) => !item.isAdult),
+      )
+      .map((section) => ({
+        ...section,
+        items: section.items.filter((item) => !item.isAdult),
+      }));
+  return {
+    ...home,
+    heroItem: home.heroItem?.isAdult ? null : home.heroItem,
+    publicSections: shown(home.publicSections),
+    personalizedSections: shown(home.personalizedSections),
+    completeCollection: home.completeCollection
+      ? (shown([home.completeCollection])[0] ?? null)
+      : null,
+  };
+}
+
+/** Stores the home without its adult titles; a null home clears the entry. */
 export function writeCachedDiscoveryHome(
   store: BrowserCacheStore,
   key: string,
   home: DiscoveryHomePayload | null,
   codec: () => Promise<BrowserCacheCodec>,
 ): Promise<void> {
-  return writeBrowserCache(store, key, home, codec);
+  return writeBrowserCache(
+    store,
+    key,
+    home && discoveryHomeWithoutAdultTitles(home),
+    codec,
+  );
 }
 
 /** The home without the titles its viewer hid, for keeping. */

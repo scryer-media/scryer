@@ -598,7 +598,7 @@ pub fn from_pending_import_item(
         folder_path: item.folder_path,
         query: item.query,
         year_hint: item.year_hint,
-        reason: item.reason,
+        reason: item.reason.code().to_owned(),
         reason_class: PendingImportReasonClassValue::from_application(item.reason_class),
         search_attempts: item
             .search_attempts
@@ -880,7 +880,7 @@ fn from_media_rename_plan_item(item: RenamePlanItem) -> MediaRenamePlanItemPaylo
         proposed_path: item.proposed_path,
         normalized_filename: item.normalized_filename,
         collision: item.collision,
-        reason_code: item.reason_code,
+        reason_code: item.reason_code.code().to_owned(),
         write_action: item.write_action.as_str().to_string(),
         source_size_bytes: item.source_size_bytes.map(Long::from_u64_saturating),
         source_mtime_unix_ms: item.source_mtime_unix_ms.map(Long::from),
@@ -917,7 +917,7 @@ fn from_media_rename_apply_item(item: RenameApplyItemResult) -> MediaRenameApply
         final_path: item.final_path,
         write_action: item.write_action.as_str().to_string(),
         status: item.status.as_str().to_string(),
-        reason_code: item.reason_code,
+        reason_code: item.reason_code.code().to_owned(),
         error_message: item.error_message,
     }
 }
@@ -1013,8 +1013,8 @@ pub fn from_episode(app: &AppUseCase, episode: Episode) -> EpisodePayload {
         overview: episode.overview,
         air_date: parse_date(episode.air_date),
         duration_seconds: episode.duration_seconds,
-        has_multi_audio: episode.has_multi_audio,
-        has_subtitle: episode.has_subtitle,
+        recorded_multi_audio: episode.has_multi_audio,
+        recorded_subtitle: episode.has_subtitle,
         is_filler: episode.is_filler,
         is_recap: episode.is_recap,
         absolute_number: episode.absolute_number,
@@ -1430,7 +1430,7 @@ fn from_displaced_title_repair(displaced: DisplacedTitleRepair) -> DisplacedTitl
         id: ID::from(displaced.title_id),
         name: displaced.title_name,
         previous_folder_path: display_path(&displaced.previous_folder_path),
-        repair_reason_code: displaced.repair_reason_code,
+        repair_reason_code: displaced.repair_reason_code.code().to_owned(),
     }
 }
 

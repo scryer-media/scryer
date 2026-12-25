@@ -1,16 +1,15 @@
 use super::*;
 
 #[test]
-fn ffmpeg_path_is_a_program_name_or_an_absolute_path() {
+fn ffmpeg_path_is_the_shipped_one_or_an_absolute_path() {
     assert_eq!(checked_ffmpeg_path(None).unwrap(), DEFAULT_FFMPEG_PATH);
     assert_eq!(
         checked_ffmpeg_path(Some("  ")).unwrap(),
         DEFAULT_FFMPEG_PATH
     );
-    assert_eq!(checked_ffmpeg_path(Some("ffmpeg7")).unwrap(), "ffmpeg7");
     assert_eq!(
-        checked_ffmpeg_path(Some("ffmpeg.exe")).unwrap(),
-        "ffmpeg.exe"
+        checked_ffmpeg_path(Some("ffmpeg")).unwrap(),
+        DEFAULT_FFMPEG_PATH
     );
     assert_eq!(
         checked_ffmpeg_path(Some("/opt/ffmpeg/bin/ffmpeg")).unwrap(),
@@ -21,6 +20,8 @@ fn ffmpeg_path_is_a_program_name_or_an_absolute_path() {
         "C:\\Program Files\\ffmpeg\\ffmpeg.exe"
     );
     for bad in [
+        "ffmpeg7",
+        "ffmpeg.exe",
         "bin/ffmpeg",
         "..",
         "C:ffmpeg",

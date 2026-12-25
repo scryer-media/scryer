@@ -19,6 +19,7 @@ use crate::contracts::{
 use crate::domain_events::{
     DomainEventActor, deleted_media_update, new_title_domain_event, title_context_snapshot,
 };
+use crate::error_reasons::catalog::AnimeSeriesReason;
 use crate::quality::release_listing::ReleaseListingSnapshot;
 use crate::settings::settings::root_folder_entries_from_library_roots;
 use crate::title_delete as deletion_reason;

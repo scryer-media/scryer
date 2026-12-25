@@ -23,7 +23,7 @@ use scryer_plugin_sdk::{
 
 use super::gateway::ListChartCatalogEntry;
 use super::provider_settings::{ListProviderSettingField, declared_server_fields};
-use super::refusal::{self, refused};
+use super::refusal::{ListReason, refused};
 use crate::AppResult;
 
 /// Source types of gateway charts start with this, then `{chart_key}:{scope}`.
@@ -356,7 +356,7 @@ fn check_required_params(
         }
         if param.required && value.is_none_or(str::is_empty) {
             return Err(refused(
-                refusal::PARAM_REQUIRED,
+                ListReason::ParamRequired,
                 format!("{} is required", param.label),
             ));
         }
@@ -366,7 +366,7 @@ fn check_required_params(
             && !param.options.iter().any(|option| option == value)
         {
             return Err(refused(
-                refusal::PARAM_INVALID,
+                ListReason::ParamInvalid,
                 format!("{} must be one of the listed options", param.label),
             ));
         }
@@ -403,7 +403,7 @@ pub fn classify_public_source(
                     && chart.chart_key == chart_key
                     && chart.scope == scope
             })
-            .ok_or_else(|| refused(refusal::CHART_UNAVAILABLE, "that chart is not available"))?;
+            .ok_or_else(|| refused(ListReason::ChartUnavailable, "that chart is not available"))?;
         return Ok(ClassifiedSource {
             source: ListSource {
                 provider,
@@ -425,19 +425,19 @@ pub fn classify_public_source(
         .find(|manifest| manifest.provider_type == provider)
         .ok_or_else(|| {
             refused(
-                refusal::PROVIDER_NOT_INSTALLED,
+                ListReason::ProviderNotInstalled,
                 "that list provider is not installed",
             )
         })?;
     let item = find_item(manifest, source_type).ok_or_else(|| {
         refused(
-            refusal::SOURCE_NOT_OFFERED,
+            ListReason::SourceNotOffered,
             "that provider has no such list",
         )
     })?;
     if item.personal || member_only_providers.iter().any(|entry| entry == &provider) {
         return Err(refused(
-            refusal::MEMBER_ACCOUNT_ONLY,
+            ListReason::MemberAccountOnly,
             "that list needs a member's own account and cannot be followed for everyone",
         ));
     }

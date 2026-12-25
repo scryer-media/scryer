@@ -35,7 +35,7 @@ use scryer_transcode_link::{ErrorKind, LinkError};
 use tracing::{debug, info, warn};
 
 use crate::convert;
-use crate::jobs::{LinkJobs, worker_refusal};
+use crate::jobs::{LinkJobs, is_direct, worker_refusal};
 use crate::registry::{ConnectionId, Known, Registry};
 
 pub struct LinkHandler {
@@ -217,8 +217,18 @@ impl Handler for LinkHandler {
             let sent = Sent::of(request.headers());
             let mut body = request.into_body();
             let result = match route {
-                Route::CheckIn => self.check_in(id, &who, &worker, &mut body).await,
-                Route::Heartbeat => self.heartbeat(id, &mut body).await,
+                Route::CheckIn => {
+                    let paused = self.app.transcode_worker_paused(&worker.worker_id);
+                    let taken = self.check_in(id, &who, &worker, &mut body).await;
+                    self.status_taken(&worker, paused, &taken).await;
+                    taken
+                }
+                Route::Heartbeat => {
+                    let paused = self.app.transcode_worker_paused(&worker.worker_id);
+                    let taken = self.heartbeat(id, &mut body).await;
+                    self.status_taken(&worker, paused, &taken).await;
+                    taken
+                }
                 Route::Log => self.log(&who, &worker, &mut body).await,
                 Route::Park { job } => self.park(&worker, &job, &mut body).await,
                 Route::Metrics => take_worker_report(&*self, &who, &Authorized::Metrics, &mut body)
@@ -235,15 +245,16 @@ impl Handler for LinkHandler {
                 | Route::Report { .. }
                 | Route::KeyFile { .. } => {
                     let asked = UploadAsked::of(&route);
+                    let reported = match &route {
+                        Route::Report { job, run } => Some((job.clone(), *run)),
+                        _ => None,
+                    };
                     match self.jobs.leases().authorize(&worker.worker_id, route) {
                         Ok(authorized) => {
                             let job = match &authorized {
                                 Authorized::UploadBlock { upload, .. }
                                 | Authorized::UploadFinish { upload }
-                                    if matches!(
-                                        upload.target(),
-                                        Target::Navigation { .. } | Target::MenuClips { .. }
-                                    ) =>
+                                    if is_direct(upload.target()) =>
                                 {
                                     Some(upload.job())
                                 }
@@ -261,6 +272,9 @@ impl Handler for LinkHandler {
                                 .await;
                         }
                         Err(error) => {
+                            if let Some((job, run)) = &reported {
+                                self.stopped_report(&worker, job, *run, &mut body).await;
+                            }
                             self.log_refused(&worker.worker_id, asked.as_ref(), &error);
                             Err(error)
                         }
@@ -345,12 +359,17 @@ impl LinkHandler {
     ) -> Result<(), LinkError> {
         let bytes = read_body(body, MAX_CHECKIN).await?;
         let check_in = CheckIn::decode_for(&bytes, who)?;
-        self.registry
-            .note_optical(id, check_in.optical_off, check_in.optical.clone());
+        // First, so the drives are never seen without what reads them.
+        self.registry.note_disc_and_menu_work(id, &check_in);
+        self.registry.note_optical(
+            id,
+            check_in.optical_off,
+            check_in.optical.clone(),
+            &check_in.ffmpeg,
+        );
         self.registry.note_held_jobs(id, &check_in.status);
         self.app
             .transcode_optical_drives_reported(&worker.worker_id);
-        self.registry.note_previews(id, &check_in);
         self.offer_key_files(id).await;
         self.jobs.offer_released(id).await;
         self.offer_makemkv_key(id).await;
@@ -413,6 +432,34 @@ impl LinkHandler {
         self.reconcile_parked(id, &check_in.status).await;
         self.settle(&worker.worker_id, &check_in.status).await;
         Ok(())
+    }
+
+    /// Give out what waited for `worker` once the status it sent, if that was
+    /// taken, no longer says it is paused; `was_paused` is what was known of
+    /// it before.
+    async fn status_taken(&self, worker: &Known, was_paused: bool, taken: &Result<(), LinkError>) {
+        if taken.is_ok() {
+            self.app
+                .transcode_worker_status_taken(&worker.worker_id, was_paused)
+                .await;
+        }
+    }
+
+    /// Read the report of a job its worker was told to stop, whose lease is
+    /// over: what its pass found of the source is kept, and the report is
+    /// refused as any other without a lease. No other body is read.
+    async fn stopped_report(&self, worker: &Known, job: &str, run: u32, body: &mut h2::RecvStream) {
+        if !self.jobs.was_stopped(&worker.worker_id, job, run) {
+            return;
+        }
+        let report = read_body(body, MAX_REPORT)
+            .await
+            .and_then(|bytes| PassReport::decode(&bytes));
+        if let Ok(report) = report {
+            self.jobs
+                .stopped_report(&self.app, &worker.worker_id, job, run, &report)
+                .await;
+        }
     }
 
     async fn heartbeat(
@@ -541,22 +588,29 @@ impl LinkHandler {
                 read_bytes,
                 total_bytes,
                 reader_phase,
+                reader,
             } => {
+                let said = read_bytes
+                    .zip(total_bytes)
+                    .map(|(read_bytes, total_bytes)| {
+                        convert::disc_progress(read_bytes, total_bytes, reader_phase, reader)
+                    });
                 if scryer_application::optical::is_navigation_job(&job) {
+                    // Progress that is not the menu's says its read is over.
+                    self.app
+                        .optical_menu_fetch_progress(worker_id, &job, convert::menu_progress(said))
+                        .await;
                     return;
                 }
-                match (read_bytes, total_bytes) {
-                    (Some(read_bytes), Some(total_bytes)) => {
-                        let progress = scryer_application::optical::OpticalReaderProgress::new(
-                            read_bytes,
-                            total_bytes,
-                            reader_phase.and_then(convert::reader_phase),
-                        );
+                match said {
+                    Some(convert::DiscProgress::Reader(progress)) => {
                         self.app
                             .optical_reader_progress(worker_id, &job, run, progress)
                             .await;
                     }
-                    (Some(_), None) | (None, Some(_)) | (None, None) => {
+                    // A read's own files are all read by then.
+                    Some(convert::DiscProgress::Menu(_)) => {}
+                    None => {
                         self.app
                             .transcode_job_encoded_progress(worker_id, &job, run, encoded_us)
                             .await;

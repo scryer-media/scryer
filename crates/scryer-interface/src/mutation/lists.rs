@@ -1,6 +1,6 @@
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use scryer_application::lists::accounts::ListAccountKeyLink;
-use scryer_application::lists::refusal::{self, refused};
+use scryer_application::lists::refusal::{ListReason, refused};
 
 use crate::context::{actor_from_ctx, app_from_ctx, to_gql_error};
 use crate::mappers::{
@@ -203,7 +203,7 @@ impl ListMutations {
                 &actor,
                 account_id.as_deref().ok_or_else(|| {
                     to_gql_error(refused(
-                        refusal::ACCOUNT_REQUIRED,
+                        ListReason::AccountRequired,
                         "choose a linked account",
                     ))
                 })?,

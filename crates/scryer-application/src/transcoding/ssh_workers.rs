@@ -56,6 +56,14 @@ pub mod refusal {
             ScratchUnusable => "TRANSCODE_SSH_WORKER_SCRATCH_UNUSABLE",
             /// Another worker holds the scratch folder.
             ScratchLocked => "TRANSCODE_SSH_WORKER_SCRATCH_LOCKED",
+            /// The worker has no enrolment with Scryer and was given none.
+            NotEnrolled => "TRANSCODE_SSH_WORKER_NOT_ENROLLED",
+            /// Scryer refused the worker with a decision that starting it again
+            /// does not change.
+            Refused => "TRANSCODE_SSH_WORKER_REFUSED",
+            /// The Scryer that answered is not the one the worker is enrolled
+            /// with.
+            CoreNotTrusted => "TRANSCODE_SSH_WORKER_CORE_NOT_TRUSTED",
             /// The worker ended with another failure.
             Failed => "TRANSCODE_SSH_WORKER_FAILED",
             /// Something on the host wrote to the command's output before the
@@ -131,39 +139,58 @@ fn exit_refusal(exit: &RemoteExit) -> Option<AppError> {
     let RemoteExit::Status(status) = exit else {
         return None;
     };
+    // The shell's own codes, which are none of the worker's.
     let (reason, message) = match *status {
-        0 => return None,
         // 9009: Windows `cmd.exe` found no such program.
         127 | 9009 => (
-            refusal::SshWorkerReason::NotFound.code(),
+            refusal::SshWorkerReason::NotFound,
             "The host found no worker at that path.",
         ),
         126 => (
-            refusal::SshWorkerReason::NotExecutable.code(),
+            refusal::SshWorkerReason::NotExecutable,
             "The worker at that path cannot run on the host: it was not found or is not executable, or is built for another architecture.",
         ),
-        s if s == u32::from(exit::USAGE) => (
-            refusal::SshWorkerReason::Usage.code(),
-            "The worker did not accept Scryer's command line; it may be too old to run over SSH.",
-        ),
-        s if s == u32::from(exit::STATE_UNUSABLE) => (
-            refusal::SshWorkerReason::StateUnusable.code(),
-            "The worker could not use its state folder in the scratch folder.",
-        ),
-        s if s == u32::from(exit::SCRATCH_UNUSABLE) => (
-            refusal::SshWorkerReason::ScratchUnusable.code(),
-            "The worker could not use the scratch folder.",
-        ),
-        s if s == u32::from(exit::SCRATCH_LOCKED) => (
-            refusal::SshWorkerReason::ScratchLocked.code(),
-            "Another worker is using the scratch folder.",
-        ),
-        _ => (
-            refusal::SshWorkerReason::Failed.code(),
-            "The worker ended with a failure.",
-        ),
+        status => match i32::try_from(status)
+            .ok()
+            .and_then(exit::ExitReason::from_code)
+        {
+            Some(exit::ExitReason::Ended) => return None,
+            Some(exit::ExitReason::Usage) => (
+                refusal::SshWorkerReason::Usage,
+                "The worker did not accept Scryer's command line; it may be too old to run over SSH.",
+            ),
+            Some(exit::ExitReason::StateUnusable) => (
+                refusal::SshWorkerReason::StateUnusable,
+                "The worker could not use its state folder in the scratch folder.",
+            ),
+            Some(exit::ExitReason::ScratchUnusable) => (
+                refusal::SshWorkerReason::ScratchUnusable,
+                "The worker could not use the scratch folder.",
+            ),
+            Some(exit::ExitReason::ScratchLocked) => (
+                refusal::SshWorkerReason::ScratchLocked,
+                "Another worker is using the scratch folder.",
+            ),
+            Some(exit::ExitReason::NotEnrolled) => (
+                refusal::SshWorkerReason::NotEnrolled,
+                "The worker is not enrolled with Scryer.",
+            ),
+            Some(exit::ExitReason::Refused) => (
+                refusal::SshWorkerReason::Refused,
+                "Scryer refused the worker.",
+            ),
+            Some(exit::ExitReason::CoreNotTrusted) => (
+                refusal::SshWorkerReason::CoreNotTrusted,
+                "The Scryer that answered is not the one the worker is enrolled with.",
+            ),
+            // A code this build does not know is a failure.
+            Some(exit::ExitReason::Failure) | None => (
+                refusal::SshWorkerReason::Failed,
+                "The worker ended with a failure.",
+            ),
+        },
     };
-    Some(AppError::validation_refused(reason, message))
+    Some(AppError::validation_refused(reason.code(), message))
 }
 
 impl AppUseCase {
@@ -553,24 +580,58 @@ impl SshWorkerRunner {
         match served {
             None => Ok(false),
             Some(Ok(())) => Ok(true),
-            // A start-up exit code says more than the link did, and output
-            // that never was a link says more than the handshake's failure.
-            // A plain failure exit says less than a link refusal with a
-            // code, such as a key that does not match.
-            Some(Err(error)) => {
-                let exited = exit.as_ref().and_then(exit_refusal);
-                let plain = exited.as_ref().is_some_and(|e| {
-                    e.validation_reason() == Some(refusal::SshWorkerReason::Failed.code())
-                });
-                Err(match exited {
-                    Some(exited) if !plain => exited,
-                    _ if clean.get() == Some(&false) => stream_not_clean(),
-                    _ if error.validation_reason().is_some() => error,
-                    Some(exited) => exited,
-                    None => error,
-                })
-            }
+            Some(Err(error)) => Err(why_not_linked(exit.as_ref(), clean.get().copied(), error)),
         }
+    }
+}
+
+/// Why a worker whose link failed with `link` is not connected: `exit` is how
+/// the host said it ended, `clean` whether its output began as a link does.
+///
+/// A start-up exit code says more than the link did, and output that never
+/// was a link says more than the handshake's failure. A plain failure exit
+/// says less than a link refusal with a code, and an exit that says Scryer
+/// refused the worker says less than the link's own word for why, such as a
+/// key that does not match.
+fn why_not_linked(exit: Option<&RemoteExit>, clean: Option<bool>, link: AppError) -> AppError {
+    use crate::transcoding::started_workers::refusal::StartedWorkerReason;
+    use refusal::SshWorkerReason;
+    let exited = exit.and_then(exit_refusal);
+    let exit_says_more = match exited.as_ref().and_then(SshWorkerReason::of) {
+        None | Some(SshWorkerReason::Failed) => false,
+        Some(SshWorkerReason::Refused) => match StartedWorkerReason::of(&link) {
+            Some(
+                StartedWorkerReason::KeyMismatch
+                | StartedWorkerReason::Revoked
+                | StartedWorkerReason::ProtocolMismatch,
+            ) => false,
+            Some(
+                StartedWorkerReason::HandshakeFailed
+                | StartedWorkerReason::LinkTimeout
+                | StartedWorkerReason::LinkDown
+                | StartedWorkerReason::NotFound,
+            )
+            | None => true,
+        },
+        Some(
+            SshWorkerReason::StreamsMissing
+            | SshWorkerReason::NotFound
+            | SshWorkerReason::NotExecutable
+            | SshWorkerReason::Usage
+            | SshWorkerReason::StateUnusable
+            | SshWorkerReason::ScratchUnusable
+            | SshWorkerReason::ScratchLocked
+            | SshWorkerReason::NotEnrolled
+            | SshWorkerReason::CoreNotTrusted
+            | SshWorkerReason::StreamNotClean,
+        ) => true,
+    };
+    match exited {
+        Some(exited) if exit_says_more => exited,
+        _ if clean == Some(false) => stream_not_clean(),
+        _ if link.validation_reason().is_some() => link,
+        Some(exited) => exited,
+        None => link,
     }
 }
 
@@ -758,6 +819,16 @@ mod tests {
             code(u32::from(exit::SCRATCH_LOCKED)).as_deref(),
             Some(refusal::SshWorkerReason::ScratchLocked.code())
         );
+        for (said, expected) in [
+            (exit::NOT_ENROLLED, refusal::SshWorkerReason::NotEnrolled),
+            (exit::REFUSED, refusal::SshWorkerReason::Refused),
+            (
+                exit::CORE_NOT_TRUSTED,
+                refusal::SshWorkerReason::CoreNotTrusted,
+            ),
+        ] {
+            assert_eq!(code(u32::from(said)).as_deref(), Some(expected.code()));
+        }
         assert_eq!(
             code(u32::from(exit::FAILURE)).as_deref(),
             Some(refusal::SshWorkerReason::Failed.code())

@@ -176,11 +176,7 @@ impl MetadataGatewayClient {
                 || response.targets.len() != chunk.len()
                 || chunk.iter().any(|id| !returned.contains(id))
                 || response.targets.iter().any(|row| {
-                    row.parents.len() > 2
-                        || row
-                            .parents
-                            .iter()
-                            .any(|parent| parent.title_id <= 0 || parent.tvdb_id <= 0)
+                    row.parents.len() > 2 || row.parents.iter().any(|parent| parent.title_id <= 0)
                 })
             {
                 return Err(scryer_application::AppError::Repository(

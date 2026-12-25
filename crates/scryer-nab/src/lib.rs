@@ -1119,6 +1119,7 @@ async fn search_with_paging<C: NabContext>(
                 tvdb_id.as_deref(),
                 tvrage_id.as_deref(),
                 tvmaze_id.as_deref(),
+                anidb_id.as_deref(),
                 newznab_cat.as_deref(),
                 page_limit,
                 req.season,
@@ -1142,6 +1143,7 @@ async fn search_with_paging<C: NabContext>(
                 tvdb_id.as_deref(),
                 tvrage_id.as_deref(),
                 tvmaze_id.as_deref(),
+                anidb_id.as_deref(),
                 newznab_cat.as_deref(),
                 page_limit,
                 req.season,
@@ -1365,6 +1367,7 @@ async fn raw_search_with_paging<C: NabContext>(
             None,
             None,
             None,
+            None, // no anidb_id
             newznab_cat.as_deref(),
             page_limit,
             None,
@@ -1641,6 +1644,7 @@ async fn execute_rss_search<C: NabContext>(
                 None, // no tvdb_id
                 None, // no tvrage_id
                 None, // no tvmaze_id
+                None, // no anidb_id
                 Some(cat_str),
                 page_size,
                 None, // no season
@@ -2261,6 +2265,9 @@ struct NabSearchIds<'a> {
     tvdb: Option<&'a str>,
     tvrage: Option<&'a str>,
     tvmaze: Option<&'a str>,
+    /// Sent only to a mode whose caps list it, and only when no other id is
+    /// known: AniDB numbers each cour of a series on its own.
+    anidb: Option<&'a str>,
 }
 
 impl<'a> NabSearchIds<'a> {
@@ -2270,6 +2277,16 @@ impl<'a> NabSearchIds<'a> {
             || self.tvdb.is_some()
             || self.tvrage.is_some()
             || self.tvmaze.is_some()
+            || self.anidb.is_some()
+    }
+
+    /// These ids, with `anidb` added when it is the only one.
+    fn or_anidb(self, anidb: Option<&'a str>) -> Self {
+        if self.any() {
+            self
+        } else {
+            Self { anidb, ..self }
+        }
     }
 
     /// The ids a mode can carry regardless of caps: `t=movie` only takes the
@@ -2293,6 +2310,7 @@ impl<'a> NabSearchIds<'a> {
             tvdb: self.tvdb.filter(|_| mode.supports("tvdbid")),
             tvrage: self.tvrage.filter(|_| mode.supports("rid")),
             tvmaze: self.tvmaze.filter(|_| mode.supports("tvmazeid")),
+            anidb: self.anidb.filter(|_| mode.supports("anidbid")),
         }
     }
 }
@@ -2348,7 +2366,10 @@ fn plan_nab_search<'a>(
     let Some(caps) = caps else {
         return NabSearchPlan {
             search_type: requested,
-            ids: ids.for_mode(requested),
+            ids: NabSearchIds {
+                anidb: None,
+                ..ids.for_mode(requested)
+            },
             season,
             episode,
             supports_query: true,
@@ -2679,6 +2700,7 @@ async fn execute_exact_anime_search<C: NabContext>(
     tvdb_id: Option<&str>,
     tvrage_id: Option<&str>,
     tvmaze_id: Option<&str>,
+    anidb_id: Option<&str>,
     cat: Option<&str>,
     limit: usize,
     season: Option<u32>,
@@ -2694,7 +2716,9 @@ async fn execute_exact_anime_search<C: NabContext>(
         tvdb: tvdb_id,
         tvrage: tvrage_id,
         tvmaze: tvmaze_id,
-    };
+        anidb: None,
+    }
+    .or_anidb(anidb_id);
     let id_plan = plan_nab_search(
         caps,
         "tvsearch",
@@ -2718,6 +2742,7 @@ async fn execute_exact_anime_search<C: NabContext>(
             id_plan.ids.tvdb,
             id_plan.ids.tvrage,
             id_plan.ids.tvmaze,
+            id_plan.ids.anidb,
             cat,
             limit,
             id_plan.season,
@@ -2766,6 +2791,7 @@ async fn execute_exact_anime_search<C: NabContext>(
             None,
             None,
             None,
+            None, // no anidb_id
             cat,
             limit,
             text_plan.season,
@@ -2802,6 +2828,7 @@ async fn execute_tiered_search<C: NabContext>(
     tvdb_id: Option<&str>,
     tvrage_id: Option<&str>,
     tvmaze_id: Option<&str>,
+    anidb_id: Option<&str>,
     cat: Option<&str>,
     limit: usize,
     season: Option<u32>,
@@ -2817,7 +2844,9 @@ async fn execute_tiered_search<C: NabContext>(
         tvdb: tvdb_id,
         tvrage: tvrage_id,
         tvmaze: tvmaze_id,
-    };
+        anidb: None,
+    }
+    .or_anidb(anidb_id);
     let plan = plan_nab_search(caps, search_type, requested_ids, season, episode);
     if plan.search_type != search_type
         || plan.ids != requested_ids.for_mode(search_type)
@@ -2856,6 +2885,7 @@ async fn execute_tiered_search<C: NabContext>(
             plan.ids.tvdb,
             plan.ids.tvrage,
             plan.ids.tvmaze,
+            plan.ids.anidb,
             cat,
             limit,
             plan.season,
@@ -2908,6 +2938,7 @@ async fn execute_tiered_search<C: NabContext>(
                 None,
                 None,
                 None,
+                None, // no anidb_id
                 cat,
                 limit,
                 text_plan.season,
@@ -3034,6 +3065,7 @@ async fn execute_search<C: NabContext>(
     tvdb_id: Option<&str>,
     tvrage_id: Option<&str>,
     tvmaze_id: Option<&str>,
+    anidb_id: Option<&str>,
     cat: Option<&str>,
     limit: usize,
     season: Option<u32>,
@@ -3052,6 +3084,7 @@ async fn execute_search<C: NabContext>(
         tvdb_id,
         tvrage_id,
         tvmaze_id,
+        anidb_id,
         cat,
         limit,
         season,
@@ -3636,6 +3669,7 @@ fn build_search_url(
         tvdb_id,
         tvrage_id,
         tvmaze_id,
+        None,
         cat,
         limit,
         season,
@@ -3674,6 +3708,7 @@ fn build_exact_search_url(
         tvdb_id,
         tvrage_id,
         tvmaze_id,
+        None,
         cat,
         limit,
         season,
@@ -3695,6 +3730,7 @@ fn build_search_url_with_values(
     tvdb_id: Option<&str>,
     tvrage_id: Option<&str>,
     tvmaze_id: Option<&str>,
+    anidb_id: Option<&str>,
     cat: Option<&str>,
     limit: usize,
     season: Option<u32>,
@@ -3737,6 +3773,9 @@ fn build_search_url_with_values(
         }
         if let Some(id) = tvmaze_id.map(str::trim).filter(|value| !value.is_empty()) {
             pairs.append_pair("tvmazeid", id);
+        }
+        if let Some(id) = anidb_id.map(str::trim).filter(|value| !value.is_empty()) {
+            pairs.append_pair("anidbid", id);
         }
         if let Some(c) = cat.map(str::trim).filter(|value| !value.is_empty()) {
             pairs.append_pair("cat", c);
@@ -4526,6 +4565,7 @@ pub async fn newznab_connection_test<C: NabContext>(
         None,
         None,
         None,
+        None, // no anidb_id
         None,
         1,
         None,
@@ -8172,6 +8212,7 @@ mod tests {
         tvdb: Some("22"),
         tvrage: Some("33"),
         tvmaze: Some("44"),
+        anidb: None,
     };
 
     #[test]
@@ -8357,6 +8398,31 @@ mod tests {
         assert_eq!(plan.ids, held_rid);
         assert!(!plan.supports_query, "an id-only mode skips the text tier");
         assert_eq!((plan.season, plan.episode), (Some(1), Some(2)));
+    }
+
+    #[test]
+    fn an_anidb_id_is_sent_only_alone_and_only_where_caps_list_it() {
+        let listed = NewznabSearchCaps {
+            tv_search: mode(true, &["q", "tvdbid", "anidbid", "season", "ep"]),
+            ..sample_caps()
+        };
+        let anidb_only = NabSearchIds::default().or_anidb(Some("55"));
+        assert_eq!(anidb_only.anidb, Some("55"));
+        assert_eq!(IDS.or_anidb(Some("55")), IDS, "any other id wins");
+
+        let plan = plan_nab_search(Some(&listed), "tvsearch", anidb_only, Some(1), Some(2));
+        assert_eq!(plan.ids, anidb_only);
+        assert_eq!((plan.season, plan.episode), (Some(1), Some(2)));
+
+        let unlisted = sample_caps();
+        let plan = plan_nab_search(Some(&unlisted), "tvsearch", anidb_only, Some(1), Some(2));
+        assert_eq!(plan.ids, NabSearchIds::default());
+        let plan = plan_nab_search(None, "tvsearch", anidb_only, Some(1), Some(2));
+        assert_eq!(
+            plan.ids,
+            NabSearchIds::default(),
+            "unknown caps list nothing"
+        );
     }
 
     #[test]

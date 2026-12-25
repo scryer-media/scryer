@@ -30,7 +30,7 @@ impl AppUseCase {
     /// The other films of the collection `query` names a film of, by release
     /// year with undated films last. A film in a library the viewer can read
     /// is marked owned and carries its title id. What the viewer dismissed is
-    /// left out.
+    /// left out, and adult films unless the viewer shows them.
     ///
     /// Gated like [`Self::discovery_neighbors`], and cached beside its answers
     /// on the same schedule.
@@ -54,7 +54,10 @@ impl AppUseCase {
             .cached_discovery_collection_members(&target_key, subject)
             .await?;
         let exclusions = self.discovery_viewer_exclusions(actor).await?;
-        members.retain(|item| !exclusions.item_is_dismissed(item));
+        let presentation = self.viewer_adult_presentation(actor).await?;
+        members.retain(|item| {
+            presentation.adult_setting_shows(item) && !exclusions.item_is_dismissed(item)
+        });
         members.sort_by(|left, right| {
             (left.year.is_none(), left.year)
                 .cmp(&(right.year.is_none(), right.year))

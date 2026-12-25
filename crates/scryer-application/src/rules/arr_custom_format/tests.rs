@@ -673,6 +673,7 @@ fn synthetic_input() -> scryer_rules::UserRuleInput {
             extra: None,
             indexer_languages: None,
             info_hash: None,
+            tracker_torrent: None,
         },
         RuleContextInfo {
             title_id: None,

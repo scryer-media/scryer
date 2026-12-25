@@ -13,8 +13,10 @@ pub mod lists;
 pub mod newznab_categories;
 mod optical;
 mod optical_read_cause;
+mod optical_read_evidence;
 pub use optical::*;
 pub use optical_read_cause::*;
+pub use optical_read_evidence::*;
 pub mod publish_time;
 pub mod title_naming;
 pub mod title_normalization;
@@ -24,6 +26,7 @@ pub use profile_slot::{
     EffectiveProfileSlot, LibraryProfileSlot, LifecycleEvaluationKey, ProfileSlot,
     ProfileSlotPlacement, TitleProfileSlotOverride, effective_profile_slots,
 };
+pub mod number_words;
 mod season_numbering;
 pub use season_numbering::season_ordinal_from_title;
 mod stored_facets;
@@ -1225,6 +1228,10 @@ pub struct ExternalId {
 }
 
 impl ExternalId {
+    /// The kind of an id from an anime catalogue (AniDB, MyAnimeList, AniList).
+    /// It names an entry in that catalogue, not a facet.
+    pub const ANIME_KIND: &'static str = "anime";
+
     /// An id whose entity kind is unknown: user input, plugins, legacy rows.
     pub fn new(source: impl Into<String>, value: impl Into<String>) -> Self {
         Self {

@@ -995,6 +995,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _readable_library_ids: &[String],
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _leave_out_adult: bool,
     ) -> AppResult<Vec<DiscoveryFacetRecord>> {
         Ok(Vec::new())
     }
@@ -1035,6 +1036,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _readable_library_ids: &[String],
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _leave_out_adult: bool,
     ) -> AppResult<DiscoveryHomeFilterOptions> {
         Ok(DiscoveryHomeFilterOptions::default())
     }
@@ -1046,6 +1048,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _excluded_identity_keys: &[String],
         _media_kind: &str,
         _include_unresolved: bool,
+        _leave_out_adult: bool,
         _limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
         Ok(CatalogDiscoveryCandidatesRecord::default())
@@ -1058,6 +1061,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _excluded_identity_keys: &[String],
         _media_kind: &str,
         _include_unresolved: bool,
+        _leave_out_adult: bool,
         _limit_per_section: i64,
     ) -> AppResult<Vec<crate::ports::CatalogDiscoverySectionCandidatesRecord>> {
         Ok(Vec::new())
@@ -1070,6 +1074,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _excluded_identity_keys: &[String],
         _media_kind: &str,
         _include_unresolved: bool,
+        _leave_out_adult: bool,
         _limit: i64,
     ) -> AppResult<CatalogDiscoveryCandidatesRecord> {
         Ok(CatalogDiscoveryCandidatesRecord::default())
@@ -4834,6 +4839,7 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
         current.discovery_grid_hide_owned = settings.discovery_grid_hide_owned;
         current.discovery_grid_hide_requested = settings.discovery_grid_hide_requested;
         current.discovery_hide_watched = settings.discovery_hide_watched;
+        current.discovery_show_adult = settings.discovery_show_adult;
         current.restore_last_catalog_filters = settings.restore_last_catalog_filters;
         current.density = settings.density;
         current.sidebar_mode = settings.sidebar_mode;

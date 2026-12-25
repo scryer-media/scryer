@@ -11,11 +11,11 @@ use scryer_application::{
     ExternalImportSetupSecretDraft as AppExternalImportSetupSecretDraft,
     ExternalImportSetupSecretDraftStatus, ExternalImportSetupSecretInstanceKind,
     ExternalImportSetupSecretOverrideDraft, ImageProxyKind, ImageProxyOwnerType, JwtSessionScope,
-    OAuthAuthorizationSource, RenamePlan, RenameWriteAction, RulePackRegistryEntry,
-    RuntimePathStyle, SCRYER_VERSION, SortDirection, TitleCatalogSort, TitleCatalogSortKey,
-    TitleHistoryFilter, is_supported_title_history_event_type, supported_title_history_event_types,
+    OAuthAuthorizationSource, RenamePlan, RenameWriteAction, RuntimePathStyle, SCRYER_VERSION,
+    SortDirection, TitleCatalogSort, TitleCatalogSortKey, TitleHistoryFilter,
+    is_supported_title_history_event_type, supported_title_history_event_types,
 };
-use scryer_domain::{AppPermission, RulePackInstallation, RuleSet, TitleHistoryEventType};
+use scryer_domain::{AppPermission, TitleHistoryEventType};
 use scryer_interface_metadata::MetadataQueries;
 use scryer_interface_settings::SettingsQueries;
 use std::{collections::HashMap, path::Path};
@@ -270,63 +270,6 @@ fn parse_required_datetime(value: &str, field: &str) -> Result<DateTime<Utc>, Ap
                 format!("invalid {field} timestamp: {error}"),
             )
         })
-}
-
-fn from_tracked_rule_pack(
-    installation: RulePackInstallation,
-    available: Option<RulePackRegistryEntry>,
-    auto_update_available: bool,
-    rule_sets: &HashMap<String, RuleSet>,
-) -> TrackedRulePackPayload {
-    TrackedRulePackPayload {
-        pack_id: installation.pack_id,
-        name: installation.name,
-        version: installation.version,
-        digest: installation.digest,
-        customizable: installation.customizable,
-        revision: installation.revision.into(),
-        auto_update: installation.auto_update,
-        available_version: available.map(|candidate| candidate.version),
-        auto_update_available,
-        last_error: installation.last_error,
-        last_updated: installation.last_updated,
-        members: installation
-            .members
-            .into_iter()
-            .map(|member| {
-                let rule_set = rule_sets.get(&member.rule_set_id);
-                TrackedRulePackMemberPayload {
-                    template_id: member.template_id,
-                    rule_set_id: ID::from(member.rule_set_id),
-                    removed: member.removed,
-                    enabled: rule_set.map(|rule_set| rule_set.enabled),
-                    priority: rule_set.map(|rule_set| rule_set.priority),
-                    name: rule_set.map(|rule_set| rule_set.name.clone()),
-                    description: rule_set.map(|rule_set| rule_set.description.clone()),
-                    applied_facets: rule_set.map_or_default(|rule_set| {
-                        rule_set
-                            .applied_facets
-                            .known()
-                            .map(|facet| facet.as_str().to_string())
-                            .collect()
-                    }),
-                    facet_scope: rule_set.map_or_default(|rule_set| {
-                        rule_set
-                            .facet_scope
-                            .known()
-                            .cloned()
-                            .map(MediaFacetValue::from_domain)
-                            .collect()
-                    }),
-                    managed_tag_filter: rule_set
-                        .and_then(|rule_set| rule_set.managed_tag_filter.clone()),
-                    tag_filter_supported: rule_set.is_some_and(|rule_set| {
-                        scryer_application::reads_configured_tags(&rule_set.rego_source)
-                    }),
-                }
-            })
-            .collect(),
-    }
 }
 
 fn parse_supported_title_history_event_types(
@@ -4685,6 +4628,7 @@ impl SystemQueries {
             api_explorer_enabled: features.api_explorer_enabled,
             experimental_features_enabled: features.experimental_features_enabled,
             personalized_discovery_enabled: features.personalized_discovery_enabled,
+            adult_content_allowed: features.adult_content_allowed,
             transcoding_disabled_by_environment: features.transcoding_disabled_by_environment,
             disabled_facets: features
                 .disabled_facets
@@ -5949,9 +5893,9 @@ impl AcquisitionQueries {
             } else {
                 false
             };
-            payloads.push(from_tracked_rule_pack(
+            payloads.push(crate::mappers::from_tracked_rule_pack(
                 installation,
-                available,
+                available.map(|candidate| candidate.version),
                 auto_update_available,
                 &rule_sets,
             ));

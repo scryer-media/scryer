@@ -5642,6 +5642,25 @@ fn external_ids_support_title_hydration(facet: &MediaFacet, external_ids: &[Exte
                             )
                     })
             }
+            // The anime catalogues name a series SMG can answer or create; a
+            // movie is never looked up by them.
+            "anidb" | "mal" | "anilist" => {
+                scryer_application::facet_definition(facet).metadata_entity
+                    == scryer_application::MetadataEntity::Series
+                    && external_id
+                        .value
+                        .trim()
+                        .parse::<i64>()
+                        .is_ok_and(|id| id > 0)
+                    && external_id.kind.as_deref().is_none_or(|kind| {
+                        let kind = kind.trim();
+                        kind.is_empty()
+                            || kind.eq_ignore_ascii_case(
+                                scryer_application::MetadataEntity::Series.as_str(),
+                            )
+                            || kind.eq_ignore_ascii_case(ExternalId::ANIME_KIND)
+                    })
+            }
             _ => false,
         }
     })
@@ -8137,7 +8156,11 @@ async fn resolve_pending_import_for_created_title_tx(
                 SqlArg::Text(pending_import_id.to_string()),
                 SqlArg::Text(title.library_id.clone()),
                 SqlArg::Text(title.facet.as_str().to_string()),
-                SqlArg::Text(scryer_application::location::conflicts::PENDING_REASON.to_string()),
+                SqlArg::Text(
+                    scryer_application::location::conflicts::PENDING_REASON
+                        .code()
+                        .to_owned(),
+                ),
             ],
         )
         .await?;
@@ -10702,6 +10725,30 @@ mod tests {
                     &hydration_identity(source, "  ")
                 ));
             }
+            for source in ["anidb", "mal", "anilist"] {
+                for kind in ["", "series", "anime"] {
+                    assert!(external_ids_support_title_hydration(
+                        &facet,
+                        &[ExternalId::with_kind(source, kind, "4242")]
+                    ));
+                }
+                assert!(!external_ids_support_title_hydration(
+                    &facet,
+                    &[ExternalId::with_kind(source, "movie", "4242")]
+                ));
+                for value in ["  ", "0", "not-a-number"] {
+                    assert!(!external_ids_support_title_hydration(
+                        &facet,
+                        &hydration_identity(source, value)
+                    ));
+                }
+            }
+        }
+        for source in ["anidb", "mal", "anilist"] {
+            assert!(!external_ids_support_title_hydration(
+                &MediaFacet::Movie,
+                &hydration_identity(source, "4242")
+            ));
         }
 
         // An anime row carries its mapped movies' ids; those alone do not

@@ -135,6 +135,7 @@ async fn compat_matching_titles(
             candidate.info.tvdb_id.as_deref(),
             candidate.info.tmdb_id.as_deref(),
             candidate.info.imdb_id.as_deref(),
+            candidate.info.anidb_id.as_deref(),
         );
         if asserted == Some(false) {
             continue;
@@ -153,6 +154,7 @@ async fn compat_matching_titles(
             candidate.info.tvdb_id.as_deref(),
             candidate.info.tmdb_id.as_deref(),
             candidate.info.imdb_id.as_deref(),
+            candidate.info.anidb_id.as_deref(),
         );
         if evidence_match.requires_external_id && agreement != Some(true) {
             continue;

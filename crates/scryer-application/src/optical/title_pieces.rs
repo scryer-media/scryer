@@ -80,7 +80,7 @@ mod derived {
     use crate::optical::menu::{
         OpticalDiscMenu, OpticalMenuStatus, OpticalMenuTextRead, title_buttons,
     };
-    use crate::optical::menu_match::{self, ButtonEpisodes};
+    use crate::optical::menu_match::{self, ButtonEpisodes, NamedButtons};
     use crate::optical::menu_targets::ResolvedMenuTarget;
     use crate::optical::menu_text;
     use crate::{AppError, AppResult, AppUseCase};
@@ -204,7 +204,7 @@ mod derived {
             }
         }
         let leading = leading(menu, named);
-        let listed = ListedTitles::of(disc, floor_seconds, !leading.is_empty());
+        let listed = ListedTitles::of(disc, menu, floor_seconds, !leading.is_empty());
         let mut splits = HashMap::with_capacity(disc.titles.len());
         for title in disc.titles.iter().filter(|title| title.part_of.is_none()) {
             if splits.contains_key(&title.id) {
@@ -270,7 +270,7 @@ mod derived {
     /// The disc's own titles, for telling whether it lists a title's
     /// episodes on their own.
     struct ListedTitles<'a> {
-        /// The titles of three or more others.
+        /// The titles that surely play others one after another.
         play_alls: HashSet<&'a str>,
         /// What each title plays without the filler it ends with, by its
         /// first segment.
@@ -280,7 +280,12 @@ mod derived {
     impl<'a> ListedTitles<'a> {
         /// Nothing when the menu leads to no title, as nothing is split
         /// then.
-        fn of(disc: &'a DiscMetadata, floor_seconds: f64, wanted: bool) -> Self {
+        fn of(
+            disc: &'a DiscMetadata,
+            menu: &OpticalDiscMenu,
+            floor_seconds: f64,
+            wanted: bool,
+        ) -> Self {
             if !wanted {
                 return Self {
                     play_alls: HashSet::new(),
@@ -301,7 +306,7 @@ mod derived {
                 }
             }
             Self {
-                play_alls: series_play_alls(&offered).sure,
+                play_alls: series_play_alls(&offered, &menu.play_alls()).sure,
                 by_first,
             }
         }
@@ -614,8 +619,9 @@ mod derived {
         pub(crate) menu: Arc<OpticalDiscMenu>,
         pub(crate) splits: DiscSplits,
         /// The episode each of the menu's buttons names, when it was asked
-        /// for or decides a split.
-        pub(crate) named: ButtonEpisodes,
+        /// for or decides a split; those that lead to another page only when
+        /// it was asked for.
+        pub(crate) named: NamedButtons,
     }
 
     impl AppUseCase {
@@ -637,17 +643,17 @@ mod derived {
             let floor_seconds = self.optical_episode_floor_seconds(&series.id).await?;
             let split = move |disc: DiscMetadata,
                               menu: Arc<OpticalDiscMenu>,
-                              named: ButtonEpisodes,
+                              named: NamedButtons,
                               asked: Vec<OpticalTitlePieces>| {
                 tokio::task::spawn_blocking(move || {
-                    let splits = split_titles(&disc, &menu, &named, floor_seconds, &asked);
+                    let splits = split_titles(&disc, &menu, &named.titles, floor_seconds, &asked);
                     (disc, menu, named, asked, splits)
                 })
             };
             let failed =
                 |error| AppError::Repository(format!("splitting a disc's titles: {error}"));
             let (mut disc, mut menu, mut named, asked, mut splits) =
-                split(disc, menu, ButtonEpisodes::new(), asked)
+                split(disc, menu, NamedButtons::default(), asked)
                     .await
                     .map_err(failed)?;
             let read = menu.text == Some(OpticalMenuTextRead::Read)
@@ -660,7 +666,7 @@ mod derived {
                 let titles = self.episode_names_in(series, language).await;
                 let text = menu.clone();
                 let read = tokio::task::spawn_blocking(move || {
-                    menu_match::button_episodes(&text, &episodes, &titles)
+                    menu_match::button_episodes(&text, &episodes, &titles, names)
                 })
                 .await
                 .map_err(|error| {
@@ -743,7 +749,7 @@ mod derived {
             let split = self.optical_menu_splits(row, menu.clone()).await;
             let mut menu = OpticalDiscMenu::clone(&menu);
             match split {
-                Ok(Some(split)) => lead_to_pieces(&mut menu, &split.splits, &split.named),
+                Ok(Some(split)) => lead_to_pieces(&mut menu, &split.splits, &split.named.titles),
                 Ok(None) => {}
                 Err(error) => tracing::debug!(
                     optical_import_id = %row.id,

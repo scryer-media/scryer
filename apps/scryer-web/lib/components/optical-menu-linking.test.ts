@@ -40,7 +40,7 @@ const button = (
   number,
   autoAction: false,
   rect: { x, y: 900, width: 200, height: 40 },
-  backgroundArea: null,
+  wordsArea: null,
   pictures: [],
   targets: [
     {
@@ -59,8 +59,8 @@ const page: MenuPage = {
   passesOn: false,
   width: 1920,
   height: 1080,
-  hasBackground: true,
-  composites: [],
+  background: "INCLUDED",
+  still: null,
   buttons: ["t1", "t2", "t3"].map((id, index) =>
     button(
       index + 1,
@@ -125,7 +125,6 @@ const renderPanel = (over: object = {}) =>
     menu,
     titles,
     selected: new Set<string>(),
-    backgroundPath: () => null,
     onChooseTitle: () => {},
     ...over,
   });
@@ -134,9 +133,6 @@ const noneAsked = {
   previews: [],
   refusal: null,
   request: () => {},
-  backgroundPath: () => null,
-  requestBackground: () => {},
-  backgroundGone: () => {},
   ticket: async () => ({ reason: null }),
 };
 const renderMapping = (assignments: [string, string[]][], over: object = {}) =>
@@ -201,6 +197,51 @@ test("linking keeps the same controls above the menu and its status below", () =
     element(renderMapping([]), "map-linking-unlink", "button"),
     / disabled=""/,
   );
+});
+
+test("assigned episodes stay with their titles when another menu comes", () => {
+  const assignments: [string, string[]][] = [
+    ["t1", ["e1"]],
+    ["t3", ["e2"]],
+  ];
+  const changes: unknown[] = [];
+  /** The tags on the menu's buttons, by the button's place on the page. */
+  const tagged = (shown: DiscMenu) => {
+    const html = renderMapping(assignments, {
+      menu: shown,
+      onAssignmentsChange: (next: unknown) => changes.push(next),
+    });
+    return [0, 1, 2].map(
+      (index) =>
+        /S\d\dE\d\d/.exec(
+          element(html, `map-menu-page-button-${index}`, "button"),
+        )?.[0] ?? null,
+    );
+  };
+  // The same menu, brought by a later source.
+  const ahead: DiscMenu = { ...menu, origin: "LIBRARY_FETCH" };
+  assert.deepEqual(tagged(ahead), ["S01E01", null, "S01E02"]);
+  assert.deepEqual(tagged({ ...menu, origin: "FULL_READ" }), tagged(ahead));
+  // Another one in its place: its pages and buttons are numbered anew.
+  const other: DiscMenu = {
+    ...menu,
+    origin: "FULL_READ",
+    pages: [
+      {
+        ...page,
+        number: 7,
+        buttons: ["t3", "t2", "t1"].map((id, index) =>
+          button(
+            index + 11,
+            200 + index * 200,
+            resolved({ kind: "TITLES", titleIds: [id] }),
+          ),
+        ),
+      },
+    ],
+  };
+  assert.deepEqual(tagged(other), ["S01E02", null, "S01E01"]);
+  assert.deepEqual(changes, []);
 });
 
 test("a followed suggestion's line takes no room", () => {
@@ -310,42 +351,102 @@ test("a confirmed mapping offers no previews until it is opened again", () => {
   }
 });
 
-test("a button painted into its page is shown by that part of the background", () => {
+test("a button is shown beside its title by its picture, or by the still where its words are", () => {
   const box = {
     state: "NORMAL",
     rect: { x: 0, y: 0, width: 200, height: 40 },
-    url: "/box.png",
+    url: "/box.webp",
   };
   const area = { x: 0, y: 900, width: 1000, height: 40 };
-  const painted = {
-    ...menu,
-    pages: [
-      {
-        ...page,
-        buttons: page.buttons.map((button, index) => ({
-          ...button,
-          pictures: [box],
-          backgroundArea: index === 0 ? area : null,
-        })),
-      },
-    ],
-  };
-  const shown = (backgroundPath: () => string | null) => {
+  const shown = (still: object | null) => {
     const html = renderMapping([], {
-      menu: painted,
-      previews: { ...noneAsked, backgroundPath },
+      menu: {
+        ...menu,
+        pages: [
+          {
+            ...page,
+            still,
+            buttons: page.buttons.map((button, index) => ({
+              ...button,
+              pictures: index === 1 ? [box] : [],
+              wordsArea: index === 0 ? area : null,
+            })),
+          },
+        ],
+      },
     });
-    return [0, 1].map((index) =>
+    return [0, 1, 2].map((index) =>
       html.includes(`id="map-titles-title-${index}-button"`)
         ? element(html, `map-titles-title-${index}-button`, "div")
         : null,
     );
   };
-  // Its own picture is a plain box, so nothing shows it until the page's
-  // background is made; the other's picture does.
-  const [waiting, own] = shown(() => null);
-  assert.equal(waiting, null);
-  assert.match(own ?? "", /aspect-ratio:200 \/ 40/);
-  const [cut] = shown(() => "/background.png");
-  assert.match(cut ?? "", /aspect-ratio:1000 \/ 40/);
+  const ratio = (html: string | null | undefined) =>
+    Number(Number(/aspect-ratio:([\d.]+)/.exec(html ?? "")?.[1]).toFixed(3));
+  const whole = { x: 0, y: 0, width: 1920, height: 1080 };
+  const [words, own, bare] = shown({
+    state: "NORMAL",
+    rect: whole,
+    url: "/still.webp",
+  });
+  assert.equal(ratio(words), 25);
+  assert.equal(ratio(own), 5);
+  assert.equal(ratio(bare), 5);
+  // Without a still only a button's own picture is left.
+  const [noWords, ownStill, nothing] = shown(null);
+  assert.equal(noWords, null);
+  assert.equal(ratio(ownStill), 5);
+  assert.equal(nothing, null);
+});
+
+test("the panel says that a worker is making the menu, whatever its kind", () => {
+  for (const status of ["JAVA", "NOT_READY"]) {
+    const html = renderPanel({
+      menu: { status, pages: [], fetchingAhead: true },
+    });
+    assert.match(html, /role="status"/);
+    assert.ok(
+      html.includes(en["optical.menu.fetchingAhead"].replaceAll("'", "&#x27;")),
+    );
+  }
+});
+
+test("a menu without pages names the file at fault", () => {
+  const shown = (file: string | null) =>
+    renderPanel({
+      menu: {
+        status: "JAVA",
+        pages: [],
+        pagesOutcome: {
+          state: "FAILED",
+          failure: "FILE_MALFORMED",
+          cause: {
+            kind: "READ_MENU_CLIPS_FAILED",
+            file,
+            count: null,
+            of: null,
+            expectedBytes: null,
+            actualBytes: null,
+            message: null,
+            error: null,
+            exitStatus: null,
+            ioFault: null,
+            uploadFault: null,
+            uploadStatus: null,
+            uploadRefusal: null,
+          },
+        },
+      },
+    });
+  const html = shown("BDMV/JAR/00000.jar");
+  assert.ok(html.includes('id="menu-pages-cause"'));
+  assert.ok(html.includes("BDMV/JAR/00000.jar"));
+  assert.ok(!shown(null).includes('id="menu-pages-cause"'));
+});
+
+test("a menu that came in part says so under its page", () => {
+  const under = (state: string) =>
+    renderPanel({ menu: { ...menu, pagesOutcome: { state, failure: null } } });
+  assert.ok(under("PARTIAL").includes('id="menu-partial"'));
+  assert.ok(!under("COMPLETE").includes('id="menu-partial"'));
 });

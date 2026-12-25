@@ -21,9 +21,11 @@ use scryer_application::{
 use super::{
     catalog_view_update_from_input, dashboard_layout_from_input, from_api_key, from_delay_profile,
     from_oauth_client_registration, from_plugin_auto_update_settings, from_recycle_bin_settings,
-    from_saved_filter, from_title_tag_definition, from_title_tag_rewrite_counts, from_ui_settings,
-    from_verification_settings, into_oauth_client_kind, to_app_saved_filter_scope,
-    to_app_ui_dashboard_breakpoint, to_verification_depth, ui_settings_update_from_input,
+    from_saved_filter, from_subtitle_settings, from_title_tag_definition,
+    from_title_tag_rewrite_counts, from_ui_settings, from_verification_settings,
+    into_oauth_client_kind, parse_optional_datetime, parse_required_datetime,
+    to_app_saved_filter_scope, to_app_ui_dashboard_breakpoint, to_verification_depth,
+    ui_settings_update_from_input,
 };
 use scryer_interface_core::{
     AuthlessDefaultSession, LoginAttemptPrincipal, LoginErrorClassification,
@@ -51,46 +53,6 @@ const MEDIA_SERVER_LOGIN_REQUIRES_FORM_LOGIN: &str =
 
 fn parse_import_mode_input(raw: Option<ImportModeValue>) -> Option<scryer_domain::ImportMode> {
     raw.map(Into::into)
-}
-
-fn parse_required_datetime(value: &str, field: &str) -> DateTime<Utc> {
-    DateTime::parse_from_rfc3339(value)
-        .map(|value| value.with_timezone(&Utc))
-        .unwrap_or_else(|error| panic!("invalid {field} timestamp: {error}"))
-}
-
-fn parse_optional_datetime(value: Option<String>, field: &str) -> Option<DateTime<Utc>> {
-    value.map(|value| parse_required_datetime(&value, field))
-}
-
-fn from_subtitle_settings(
-    settings: scryer_application::SubtitleSettings,
-) -> SubtitleSettingsPayload {
-    SubtitleSettingsPayload {
-        enabled: settings.enabled,
-        languages: settings
-            .languages
-            .into_iter()
-            .map(SubtitleLanguagePreferencePayload::from)
-            .collect(),
-        auto_download_on_import: settings.auto_download_on_import,
-        minimum_score_series: settings.minimum_score_series,
-        minimum_score_movie: settings.minimum_score_movie,
-        search_interval_hours: settings.search_interval_hours,
-        include_ai_translated: settings.include_ai_translated,
-        include_machine_translated: settings.include_machine_translated,
-        sync_enabled: settings.sync_enabled,
-        sync_threshold_series: settings.sync_threshold_series,
-        sync_threshold_movie: settings.sync_threshold_movie,
-        sync_max_offset_seconds: settings.sync_max_offset_seconds,
-        count_embedded_image_subtitles: settings.count_embedded_image_subtitles,
-        upgrade_enabled: settings.upgrade_enabled,
-        upgrade_window_days: settings.upgrade_window_days,
-        clean_downloaded_subtitles: settings.clean_downloaded_subtitles,
-        ocr_enabled: settings.ocr_enabled,
-        ocr_backlog_time: settings.ocr_backlog_time,
-        ocr_backlog_hours: settings.ocr_backlog_hours,
-    }
 }
 
 fn from_acquisition_settings(
@@ -136,6 +98,7 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
         discovery_country: settings.discovery_country.as_str().to_string(),
         srrdb_filename_recovery_enabled: settings.srrdb_filename_recovery_enabled,
         thediscdb_lookup_enabled: settings.thediscdb_lookup_enabled,
+        adult_content_allowed: settings.adult_content_allowed,
         keep_history_forever: settings.keep_history_forever,
         history_retention_days: settings.history_retention_days,
         image_cache_max_size_mb: settings.image_cache_max_size_mb,
@@ -891,7 +854,7 @@ impl SettingsMutations {
         &self,
         ctx: &Context<'_>,
         #[graphql(
-            desc = "Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, discovery_hide_watched, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value."
+            desc = "Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, discovery_hide_watched, discovery_show_adult, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value."
         )]
         input: SetMyUiSettingsInput,
     ) -> GqlResult<UiSettingsPayload> {
@@ -1333,6 +1296,7 @@ impl SettingsMutations {
                     personalized_discovery_enabled: input.personalized_discovery_enabled,
                     srrdb_filename_recovery_enabled: input.srrdb_filename_recovery_enabled,
                     thediscdb_lookup_enabled: input.thediscdb_lookup_enabled,
+                    adult_content_allowed: input.adult_content_allowed,
                     keep_history_forever: input.keep_history_forever,
                     history_retention_days: input.history_retention_days,
                     image_cache_max_size_mb: input.image_cache_max_size_mb,

@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { LoadingMark } from "@/components/common/loading-mark";
 import { Panel } from "@/components/common/panel";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
@@ -20,7 +21,6 @@ import {
   Database,
   ExternalLink,
   Film,
-  Loader2,
   Pause,
   Play,
   Search,
@@ -416,7 +416,7 @@ function DiagnosticsBundleAction() {
         onClick={handleDownload}
       >
         {downloading ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <LoadingMark className="h-3.5 w-3.5" />
         ) : (
           <FileDown className="h-3.5 w-3.5" />
         )}

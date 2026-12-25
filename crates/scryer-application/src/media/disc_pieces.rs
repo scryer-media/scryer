@@ -233,6 +233,7 @@ pub(crate) fn chapter_piece(
         streams: title.streams.clone(),
         subpicture_palette: title.subpicture_palette.clone(),
         report: title.report.clone(),
+        dvd_entry_guards: title.dvd_entry_guards.clone(),
         part_of: Some(DiscTitlePart {
             title_id: title.id.clone(),
             item: first.saturating_sub(1),

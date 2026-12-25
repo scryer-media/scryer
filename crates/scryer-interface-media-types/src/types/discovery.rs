@@ -279,6 +279,8 @@ pub struct DiscoveryItemDetailInput {
     pub target_key: String,
     /// Include the unresolved record when no local title is resolved; defaults to true.
     pub include_unresolved: Option<bool>,
+    /// When discovery stores no item for the key, read the title from the metadata gateway, taking a key that names no kind as a title of this facet; omitted reads stored items only. Has no effect on rank components or when unresolved records are excluded.
+    pub look_up_facet: Option<MediaFacetValue>,
 }
 
 #[derive(SimpleObject, Clone)]

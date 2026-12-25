@@ -225,15 +225,34 @@ impl crate::ImportRepository for OneImport {
 #[derive(Default)]
 pub(crate) struct PreviewLink {
     pub(crate) workers: Mutex<Vec<String>>,
-    /// The workers it reports as reading menu text.
-    pub(crate) menu_text_workers: Mutex<Vec<String>>,
-    /// Those of them that it reports as reading pictures alone.
-    pub(crate) picture_only_workers: Mutex<Vec<String>>,
     pub(crate) started: Mutex<Vec<(String, crate::optical::OpticalPreviewStart)>>,
     /// The jobs it was told to stop, with their workers.
     pub(crate) stopped: Mutex<Vec<(String, String)>>,
     /// Its starts and stops, in order.
     pub(crate) calls: Mutex<Vec<PreviewCall>>,
+    /// The workers that say they are paused on their machine.
+    pub(crate) paused: Mutex<Vec<String>>,
+}
+
+/// `workers` connected, each saying it is paused on its machine.
+pub(crate) fn paused_workers(
+    workers: &[String],
+) -> std::collections::HashMap<String, crate::transcoding::workers::LiveTranscodeWorker> {
+    use crate::transcoding::workers::{
+        LiveTranscodeWorker, WorkerLiveStatus, check_in::WorkerHealth,
+    };
+    let live = || LiveTranscodeWorker {
+        last_seen_at: chrono::Utc::now(),
+        status: Some(WorkerLiveStatus {
+            health_problems: vec![WorkerHealth::Paused],
+            ..Default::default()
+        }),
+        trials: false,
+    };
+    workers
+        .iter()
+        .map(|worker| (worker.clone(), live()))
+        .collect()
 }
 
 /// A preview's job pushed to a worker, or its stop.
@@ -247,19 +266,14 @@ pub(crate) enum PreviewCall {
 impl TranscodeWorkerConnections for PreviewLink {
     async fn end_connections(&self, _: &str) {}
 
-    fn preview_workers(&self) -> Vec<String> {
+    fn live(
+        &self,
+    ) -> std::collections::HashMap<String, crate::transcoding::workers::LiveTranscodeWorker> {
+        paused_workers(&self.paused.lock().unwrap())
+    }
+
+    fn disc_and_menu_workers(&self) -> Vec<String> {
         self.workers.lock().unwrap().clone()
-    }
-
-    fn menu_text_workers(&self) -> Vec<String> {
-        self.menu_text_workers.lock().unwrap().clone()
-    }
-
-    fn menu_frame_workers(&self) -> Vec<String> {
-        let pictures_alone = self.picture_only_workers.lock().unwrap();
-        let mut workers = self.menu_text_workers();
-        workers.retain(|worker| !pictures_alone.contains(worker));
-        workers
     }
 
     fn start_optical_preview(

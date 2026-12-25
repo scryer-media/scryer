@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
 import {
+  OPTICAL_KEY_UNUSED_KEY,
   OPTICAL_REGISTRATION_KEYS,
   opticalWorkerRows,
   type OpticalWorkerRow,
@@ -130,6 +131,14 @@ export function OpticalWorkersSection({
                     </p>
                   ) : (
                     <>
+                      {row.ffmpegUnsupported ? (
+                        <p
+                          id={selectorId(rowId, "ffmpeg-unsupported")}
+                          className={cn("text-xs", STATUS_TONE_CLASS.warn)}
+                        >
+                          {t("optical.refusal.workerFfmpegUnsupported")}
+                        </p>
+                      ) : null}
                       <OpticalReaderLine readers={row.readers} />
                       {row.registration ? (
                         <p
@@ -137,6 +146,11 @@ export function OpticalWorkersSection({
                           className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
                         >
                           {t(OPTICAL_REGISTRATION_KEYS[row.registration])}
+                          {row.keyUnused ? (
+                            <span id={selectorId(rowId, "key-unused")}>
+                              {t(OPTICAL_KEY_UNUSED_KEY)}
+                            </span>
+                          ) : null}
                           {row.takesKey && canManage ? (
                             <Button
                               id={selectorId(rowId, "enter-key")}

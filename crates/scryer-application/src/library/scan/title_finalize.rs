@@ -1,8 +1,7 @@
 use super::*;
 use crate::arr_file_snapshot::{ArrSnapshotFile, ArrSnapshotFileMatch};
 use crate::library_scan_unmatched::{
-    IgnoredLibraryScanItemArgs, LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
-    persist_ignored_library_scan_item,
+    IgnoredLibraryScanItemArgs, LibraryScanReason, persist_ignored_library_scan_item,
 };
 use crate::stored_paths::stored_path_to_path_buf;
 
@@ -992,7 +991,7 @@ async fn persist_ignored_movie_scan_file_metadata_error(
             display_name: &display_name,
             query: &display_name,
             year_hint: title.year.and_then(|year| u32::try_from(year).ok()),
-            reason_code: LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
+            reason_code: LibraryScanReason::SkippedFileMetadataUnreadable.into(),
             error_message: Some(error_message),
             size_bytes: file.size_bytes,
         },

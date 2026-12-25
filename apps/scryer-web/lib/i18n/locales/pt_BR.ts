@@ -205,6 +205,16 @@ const pt_BR: LocaleDictionary = {
     "Enfileirar arquivos adicionais só é compatível com escopos de título e de episódio único.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Enfileirar arquivos adicionais por título só é compatível com títulos de filme.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "O AniDB não conhece este ID do AniDB.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "O AniDB não tem um registro utilizável para esta série.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "No momento, o serviço de metadados não está adicionando séries a partir de IDs do AniDB ou do MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Nenhuma série foi encontrada para este ID do MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Os metadados deste anime ainda estão sendo coletados. Tente novamente mais tarde.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "A busca pelo melhor lançamento não é compatível com escopos de coleção.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -3119,6 +3129,8 @@ const pt_BR: LocaleDictionary = {
     "A versão não é uma versão semântica válida.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Os votos não podem ser negativos.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "O link de detalhes deve ser a página de um torrent no AnimeBytes ou no Nyaa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "O info hash deve ter 40 dígitos hexadecimais ou 32 caracteres base32.",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -3888,6 +3900,8 @@ const pt_BR: LocaleDictionary = {
   "error.fallback.failedToSave": "Falha ao salvar",
   "error.fallback.failedToUpdateFacetVisibility":
     "Falha ao atualizar quais tipos de mídia são exibidos.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Falha ao atualizar a exibição de títulos adultos.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Falha ao atualizar a preferência de Patrocinador.",
   "error.fallback.importFailed": "Falha na importação",
@@ -6539,6 +6553,9 @@ const pt_BR: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Recursos",
   "settings.hiddenSubsystemsHelp":
     "Desative um recurso que ninguém usa aqui para removê-lo dos menus e da busca para todos. Isso só muda o que é exibido: o que já está configurado continua funcionando e nada é excluído.",
+  "settings.adultContentAllowedLabel": "Permitir conteúdo adulto",
+  "settings.adultContentAllowedHelp":
+    "Permite que cada pessoa escolha ver títulos adultos na Descoberta e na busca. Eles não aparecem para ninguém até que a pessoa também ative a opção no próprio perfil. Os títulos que você já tem não são afetados.",
   "settings.disabledFacetsLabel": "Tipos de mídia",
   "settings.disabledFacetsHelp":
     "Desliga um tipo de mídia para todos. Ele sai da navegação, da descoberta, da busca e dos seletores, e as buscas, verificações e atualizações dele param. Os títulos que você já tem continuam acessíveis.",
@@ -7368,6 +7385,8 @@ const pt_BR: LocaleDictionary = {
     "Pelo menos um tipo de mídia deve continuar visível.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Pelo menos um tipo de mídia deve continuar ativado.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Conteúdo adulto não é permitido nesta instância.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Este tipo de mídia está desativado nesta instância.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -7843,6 +7862,18 @@ const pt_BR: LocaleDictionary = {
     "O título já é titular de outra pasta",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "A consulta de metadados não conseguiu resolver o ID externo desta pasta; a próxima verificação tentará novamente",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Os metadados deste anime ainda estão sendo coletados; a próxima verificação conferirá esta pasta novamente",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "O serviço de metadados não conseguiu consultar o ID desta pasta agora; a próxima verificação tentará novamente",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "O AniDB não tem um registro utilizável para o ID do AniDB desta pasta",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "O AniDB não conhece o ID do AniDB desta pasta",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Nenhuma série foi encontrada para o ID do MyAnimeList desta pasta",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "No momento, o serviço de metadados não está adicionando séries a partir de IDs do AniDB ou do MyAnimeList",
   "tvdb.searchResults": "Resultados da pesquisa no TVDB",
   "tvdb.searchPrompt": "Pesquise no TVDB digitando um título acima.",
   "tvdb.searchByTvdb": "Pesquisar no TVDB",
@@ -9055,6 +9086,10 @@ const pt_BR: LocaleDictionary = {
     "Votos negativos no indexador. Um dado da listagem do indexador congelado quando o lançamento foi capturado; null quando o indexador não informou votos, e null para arquivos verificados, adotados ou importados antes de os instantâneos de listagem serem mantidos",
   "settings.refReleaseInfoHash":
     "Info hash BitTorrent v1 do torrent listado, em 40 dígitos hexadecimais minúsculos. Nulo para Usenet, para torrents somente v2 e quando o indexador não informou nenhum",
+  "settings.refReleaseTracker":
+    "Tracker para cuja página de torrent o anúncio aponta: animebytes ou nyaa. Null em qualquer outro anúncio",
+  "settings.refReleaseTrackerTorrentId":
+    "Número do torrent nesse tracker, como texto. Null sempre que tracker for null",
   "settings.refReleaseExtra":
     "Atributos de listagem específicos do indexador (valores simples e listas de valores), legíveis como input.release.extra.<key>. Dados da listagem do indexador congelados quando o lançamento foi capturado; um objeto vazio para arquivos verificados, adotados ou importados antes de os instantâneos de listagem serem mantidos, então toda consulta input.release.extra.<key> é undefined (não null) e uma comparação como == null não corresponde",
   "settings.refReleaseProtocol":
@@ -9084,6 +9119,8 @@ const pt_BR: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Votos positivos",
   "settings.ruleTestListingThumbsDown": "Votos negativos",
   "settings.ruleTestListingInfoHash": "Info hash",
+  "settings.ruleTestListingDetailsUrl": "Link de detalhes (AnimeBytes ou Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent no tracker",
   "settings.ruleTestListingPasswordProtected": "Protegido por senha",
   "settings.ruleTestListingUnknown": "Desconhecido",
   "settings.ruleTestListingYes": "Sim",
@@ -10259,6 +10296,13 @@ const pt_BR: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Um administrador desligou este tipo de mídia para todos.",
   "profile.facetVisibilitySaved": "Preferência de tipos de mídia salva.",
+  "profile.discoveryShowAdult":
+    "Mostrar títulos adultos na Descoberta e na busca",
+  "profile.discoveryShowAdultDescription":
+    "Os títulos adultos ficam fora da Descoberta, das sugestões e da busca de títulos até você ativar esta opção. Os títulos que você já tem não são afetados.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Um administrador não permitiu conteúdo adulto nesta instância.",
+  "profile.discoveryShowAdultSaved": "Preferência de títulos adultos salva.",
   "profile.appearanceDescription":
     "Personalize a aparência do Scryer na sua conta.",
   "profile.highlightColor": "Cor de destaque",
@@ -16180,6 +16224,11 @@ const pt_BR: LocaleDictionary = {
     "Ele parou: a pasta de trabalho dele não pôde ser usada.",
   "transcoding.localWorker.exit.scratchLocked":
     "Ele parou: outro processo de worker está usando a pasta de trabalho dele.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Ele parou: não está registrado no Scryer.",
+  "transcoding.localWorker.exit.refused": "Ele parou: o Scryer o recusou.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Ele parou: o Scryer que respondeu não é aquele em que ele foi registrado.",
   "transcoding.localWorker.exit.failed":
     "Ele parou após um erro. O log do Scryer tem os detalhes.",
   "transcoding.localWorker.exit.killed":
@@ -16202,6 +16251,8 @@ const pt_BR: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Verificar atualizações",
   "transcoding.managedFfmpeg.install": "Instalar ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Atualizar para {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "O ffmpeg {{installed}} do Scryer é antigo demais para ler discos, exibir seus menus ou gerar prévias. Ele ainda faz as outras transcodificações. Atualize para {{required}} para trabalhar com discos.",
   "transcoding.managedFfmpeg.installStarted":
     "Instalando o ffmpeg do Scryer em segundo plano.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16540,6 +16591,27 @@ const pt_BR: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Misto ou incerto, desentrelaçado na taxa de campos",
   "transcoding.record.fields.UNKNOWN": "Desconhecido para esta versão",
+  "transcoding.record.filmRate.APPLIED":
+    "Filme com sinalizadores de pulldown, ajustado para a taxa do filme",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Filme com sinalizadores de pulldown, resultado desconhecido para esta versão",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: o primeiro quadro não tem marca de tempo",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: um quadro não tem marca de tempo",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: um quadro não é exibido por 2 ou 3 campos",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: um quadro não se encaixa na taxa do filme",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: não foi possível ler as marcas de tempo dos quadros",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: a leitura de todos os quadros demorou demais",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: comparações mantêm os tempos da origem",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: motivo desconhecido para esta versão",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (quadro {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Igual à origem",
   "transcoding.record.sourceBitDepth": "Profundidade de bits da origem",
   "transcoding.record.bits": "{{count}} bits",
@@ -16821,6 +16893,8 @@ const pt_BR: LocaleDictionary = {
     "O worker não conseguiu proteger a forma como o ffmpeg lê os arquivos de origem, por isso não aceita tarefas.",
   "transcoding.health.probing":
     "O worker está iniciando e ainda testa a pasta de trabalho e o ffmpeg. Ele receberá tarefas quando os testes terminarem.",
+  "transcoding.health.paused":
+    "O worker está pausado na máquina dele. Ele não receberá novas tarefas até ser retomado lá.",
   "transcoding.health.ffmpegTooOld":
     "O ffmpeg {{release}} do worker é anterior a {{minimum}}, a versão mais antiga que o Scryer usa, por isso ele não recebe tarefas.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16885,6 +16959,11 @@ const pt_BR: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Encontrado no caminho do sistema",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Build do Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Origem desconhecida",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Build do Scryer",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Build do Scryer, antigo demais para discos e menus",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Build externo, sem discos nem menus",
   "transcoding.workers.encoders": "Codificadores",
   "transcoding.workers.hardwareEncoders": "Codificadores de hardware",
   "transcoding.workers.standing.behind": "Atualização disponível: {{version}}",
@@ -17055,7 +17134,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Ative o proxy antes de ativar este host.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Informe um nome de programa, como ffmpeg, ou um caminho completo de no máximo {{max}} caracteres.",
+    "Informe um caminho completo de no máximo {{max}} caracteres ou deixe vazio para usar o ffmpeg que vem com o worker.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Informe uma pasta no host para a saída da codificação.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -17088,6 +17167,11 @@ const pt_BR: LocaleDictionary = {
     "O worker não conseguiu usar a pasta de trabalho.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Outro worker está usando a pasta de trabalho.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "O worker não está registrado no Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "O Scryer recusou o worker.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "O Scryer que respondeu não é aquele em que o worker foi registrado.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Algo no host exibiu texto antes de o worker iniciar, geralmente um arquivo de inicialização do shell. Faça com que ele não exiba nada quando não houver terminal.",
   "transcoding.refusal.sshWorkerFailed": "O worker terminou com uma falha.",
@@ -17178,10 +17262,10 @@ const pt_BR: LocaleDictionary = {
     "Somente proxies de túnel SSH são listados.",
   "transcoding.sshHosts.ffmpegPath": "Caminho do ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Um nome de programa no PATH do host ou um caminho completo. Deixe vazio para ffmpeg.",
+    "Deixe vazio para usar o ffmpeg que vem com o worker. Qualquer outro ffmpeg precisa de um caminho completo, não tem suporte e não trabalha com discos nem menus.",
   "transcoding.sshHosts.workerPath": "Caminho do worker",
   "transcoding.sshHosts.workerPathHelp":
-    "O caminho completo do executável scryer-transcode-worker no host, por exemplo /usr/local/bin/scryer-transcode-worker.",
+    "O caminho completo do executável scryer-transcode-worker no host, por exemplo /opt/scryer-transcode/scryer-transcode-worker. Mantenha ao lado dele o restante do arquivo da versão, incluindo a pasta ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Pasta de trabalho",
   "transcoding.sshHosts.scratchDirHelp":
     "Uma pasta no host onde as codificações gravam a saída.",
@@ -17651,6 +17735,8 @@ const pt_BR: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "Há outro disco na unidade. Coloque de volta o disco que esta importação estava lendo.",
   "optical.refusal.discUnreadable": "Não é possível ler o disco.",
+  "optical.refusal.discCopyProtected":
+    "A unidade se recusou a ler os arquivos de informações deste disco por causa da proteção contra cópia.",
   "optical.refusal.discFormatUnsupported":
     "Este formato de disco não é compatível.",
   "optical.refusal.navigationTooLarge":
@@ -17687,7 +17773,7 @@ const pt_BR: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Há títulos demais selecionados.",
   "optical.refusal.copyExpired": "A cópia deste disco expirou.",
   "optical.refusal.previewUnavailable":
-    "Nenhum worker pode gerar prévias agora. Tente novamente em instantes.",
+    "Nenhum worker conectado pode gerar prévias. Conecte um que use o ffmpeg do Scryer.",
   "optical.refusal.previewLimit":
     "Há prévias demais em andamento. Tente novamente em instantes.",
   "optical.refusal.settingInvalid":
@@ -17705,6 +17791,10 @@ const pt_BR: LocaleDictionary = {
   "optical.refusal.ejectFailed": "Não foi possível abrir a bandeja da unidade.",
   "optical.refusal.workerDisabled":
     "A leitura de discos está desativada para este worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Este worker não pode ler discos, exibir menus nem gerar prévias, porque não usa uma compilação recente o bastante do ffmpeg do Scryer. Atualize o worker e o ffmpeg dele e não configure outro ffmpeg para ele.",
+  "optical.refusal.workerPaused":
+    "O worker desta unidade está pausado na máquina dele. Retome-o lá e tente novamente.",
   "optical.refusal.keyFileNameInvalid":
     "Dê ao arquivo de chaves um nome de arquivo simples.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17727,7 +17817,6 @@ const pt_BR: LocaleDictionary = {
     "Este clipe não pode mais ser aberto. Abra-o novamente.",
   "optical.refusal.previewTicketExpired":
     "O acesso a este clipe expirou. Abra-o novamente.",
-  "optical.refusal.menuTimedOut": "Não foi possível desenhar o menu a tempo.",
   "optical.drive.import": "Importar",
   "optical.drive.viewImport": "Ver importação",
   "optical.drive.viewTitleImport": "Ver a importação deste título",
@@ -17746,18 +17835,36 @@ const pt_BR: LocaleDictionary = {
     "Escolha o título da biblioteca para o qual importar este disco.",
   "optical.discImport.titlePlaceholder": "Pesquisar na biblioteca",
   "optical.menu.pending":
-    "O menu do disco é exibido assim que os arquivos dele são copiados do disco.",
-  "optical.menu.fetchingAhead": "Obtendo o menu do disco…",
+    "O menu do disco é exibido depois que o disco é copiado.",
+  "optical.menu.fetchingAhead":
+    "Obtendo e desenhando o menu do disco… Isso pode levar muitos minutos; enquanto isso, é possível escolher títulos.",
+  "optical.menu.fetchingProtected":
+    "Lendo o menu protegido do disco: {{read}} de {{total}}",
   "optical.menu.aheadNoRegistration":
-    "O menu é exibido durante a cópia. Ele pode chegar antes da cópia quando o MakeMKV do worker está registrado.",
+    "O menu é exibido depois da cópia. Ele pode chegar antes da cópia quando o MakeMKV do worker está registrado.",
   "optical.menu.aheadLibraryMissing":
-    "O menu é exibido durante a cópia: a biblioteca do MakeMKV não está instalada no worker.",
-  "optical.menu.drawing": "Desenhando o menu do disco…",
-  "optical.menu.restNotDrawn":
-    "O restante do menu não pôde ser desenhado a tempo.",
+    "O menu é exibido depois da cópia: a biblioteca do MakeMKV não está instalada no worker.",
+  "optical.menu.aheadNoRoom":
+    "O menu é exibido depois da cópia: o worker não tem espaço livre suficiente para os arquivos do menu.",
+  "optical.menu.aheadCopyProtected":
+    "O menu é exibido depois da cópia: a proteção contra cópia do disco impediu o worker de lê-lo antes.",
+  "optical.menu.aheadStalled":
+    "O menu é exibido depois da cópia: o disco parou de fornecer dados enquanto o worker lia o menu.",
   "optical.menu.language": "Idioma do menu: {{language}}",
   "optical.menu.java":
-    "O menu deste disco é um menu Java e não pode ser lido. A ordem de reprodução, os quadros dos capítulos e os clipes continuam disponíveis.",
+    "O menu deste disco é um menu Java, e não se sabe o que seus itens reproduzem. A ordem de reprodução, os quadros dos capítulos e os clipes continuam disponíveis.",
+  "optical.menu.partial":
+    "Não foi possível exibir o menu deste disco por completo, então podem faltar páginas, itens ou imagens.",
+  "optical.menu.nothing":
+    "O menu deste disco não tem nenhuma página com algo para escolher.",
+  "optical.menu.cutShort":
+    "O desenho do menu deste disco foi interrompido antes que alguma de suas páginas ficasse pronta.",
+  "optical.menu.damaged":
+    "Não foi possível exibir o menu deste disco: um arquivo necessário está faltando ou danificado.",
+  "optical.menu.scrambled":
+    "Não foi possível exibir o menu deste disco: os arquivos dele ainda estão criptografados.",
+  "optical.menu.limit":
+    "Não foi possível exibir o menu deste disco: ele precisa de mais memória ou tempo do que recebe.",
   "optical.menu.none": "Este disco não tem menu.",
   "optical.menu.unreadable":
     "Não foi possível ler o menu do disco. A ordem de reprodução, os quadros dos capítulos e os clipes continuam disponíveis.",
@@ -17776,6 +17883,24 @@ const pt_BR: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Reproduz um título que não é oferecido para importação",
   "optical.menu.selectsNothing": "Não seleciona nada neste disco",
+  "optical.menu.dependsOn.resume":
+    "Continua o título que estava em reprodução quando o menu foi aberto",
+  "optical.menu.dependsOn.before":
+    "O que ele reproduz depende do que foi escolhido ou reproduzido antes",
+  "optical.menu.dependsOn.random": "Reproduz algo aleatório",
+  "optical.menu.dependsOn.timer":
+    "O que ele reproduz depende de um temporizador",
+  "optical.menu.dependsOn.selection":
+    "O que ele reproduz depende do botão que estava selecionado em outra página",
+  "optical.menu.dependsOn.position":
+    "O que ele reproduz depende de até onde um título foi reproduzido",
+  "optical.menu.dependsOn.unread":
+    "Não se sabe o que ele reproduz: não foi possível ler uma parte do menu",
+  "optical.menu.dependsOn.nowhere": "Não leva a lugar nenhum neste disco",
+  "optical.menu.dependsOn.limit":
+    "Não se sabe o que ele reproduz: seus comandos são longos demais para acompanhar",
+  "optical.menu.dependsOn.unknown":
+    "O que ele reproduz só é definido durante a reprodução do disco",
   "optical.preview.showFrames": "Mostrar quadros dos capítulos",
   "optical.preview.show": "Prévia",
   "optical.preview.hide": "Ocultar prévia",
@@ -17818,6 +17943,8 @@ const pt_BR: LocaleDictionary = {
   "optical.progress.starting": "Iniciando a leitura do disco no worker",
   "optical.progress.workerReadOf":
     "Lendo o disco no worker: {{read}} de {{total}}",
+  "optical.progress.checkingOf":
+    "Verificando o que foi lido no worker: {{checked}} de {{total}}",
   "optical.progress.copyOf":
     "Copiando para o Scryer: {{received}} de {{total}}",
   "optical.progress.copySoFar":
@@ -17866,6 +17993,9 @@ const pt_BR: LocaleDictionary = {
     "Copie o disco inteiro para importá-los, como episódios que o MakeMKV só oferece como um único título longo.",
   "optical.copy.noneOffered":
     "Nenhum título deste disco pode ser lido separadamente. Escolha o disco inteiro para importá-los.",
+  "optical.withheld.title": "Títulos que o Scryer não pode importar",
+  "optical.withheld.help":
+    "Estes títulos são longos o bastante para ser um episódio, então pode haver um episódio deste disco entre eles.",
   "optical.reader.ready": "{{reader}} pronto",
   "optical.reader.missingExecutable": "{{reader}}: não instalado",
   "optical.reader.missingKeys": "{{reader}}: arquivo de chaves ausente",
@@ -17943,6 +18073,8 @@ const pt_BR: LocaleDictionary = {
   "optical.registration.unsupported":
     "Registro do MakeMKV: só no próprio worker, que não aceita chave do Scryer",
   "optical.registration.unknown": "Registro do MakeMKV: origem desconhecida",
+  "optical.registration.keyUnused":
+    "O MakeMKV usa o registro que já existe no host do worker. A chave que o worker tem não é usada.",
   "optical.registration.enter": "Inserir uma chave",
   "optical.keyFiles.title": "Seus arquivos de chaves",
   "optical.keyFiles.help":
@@ -17981,6 +18113,11 @@ const pt_BR: LocaleDictionary = {
     "Este título reproduz o mesmo que outro título escolhido. Escolha um deles.",
   "optical.refusal.titleUnsupported":
     "O Scryer não pode copiar este título: o leitor do disco não conseguiu descrever o conteúdo dele. Deixe-o de fora.",
+  "optical.refusal.titleNavigationUnsupported":
+    "O Scryer não conseguiu acompanhar como o disco reproduz este título, então o conteúdo dele não é conhecido.",
+  "optical.refusal.titleStill": "Este título é uma imagem estática.",
+  "optical.refusal.titleRepeatsClip":
+    "Este título reproduz a mesma parte do disco mais de uma vez, como um loop atrás de um menu.",
   "optical.refusal.titleDeleted":
     "O título da biblioteca foi excluído antes de este título ser colocado.",
   "optical.refusal.importCancelled":
@@ -18084,6 +18221,8 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível verificar a unidade antes de começar a leitura.",
   "optical.cause.navigation":
     "Não foi possível ler os arquivos de navegação do disco.",
+  "optical.cause.menuClips":
+    "O worker não conseguiu obter os arquivos com os quais o menu do disco é desenhado.",
   "optical.cause.scratchRoom":
     "O worker não tinha espaço livre suficiente para copiar o disco.",
   "optical.cause.rereadRoom":
@@ -18125,6 +18264,8 @@ const pt_BR: LocaleDictionary = {
     "O worker ainda estava usando os arquivos que guardou de uma tentativa anterior desta leitura.",
   "optical.cause.damaged":
     "Alguns arquivos contêm partes que o leitor não conseguiu ler.",
+  "optical.cause.unvouched":
+    "Todos os arquivos foram copiados, mas o leitor não consegue confirmar que estão corretos.",
   "optical.cause.readsDisagree":
     "Duas leituras do disco retornaram dados diferentes para alguns arquivos.",
   "optical.cause.notHeld":
@@ -18207,6 +18348,23 @@ const pt_BR: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Este título falhou e o Scryer não registrou a causa. Tente novamente.",
   "optical.status.titleHeld": "Um título precisa de atenção",
+  "optical.refusal.readNotDescrambled":
+    "Parte do que foi lido deste disco ainda está criptografada e não será reproduzida. Limpe o disco e leia-o novamente.",
+  "optical.refusal.readIncompleteTitle":
+    "O que foi lido deste disco termina antes deste título. Limpe o disco e leia-o novamente.",
+  "optical.import.notDescrambledHeld":
+    "Parte deste título ainda está criptografada e não será reproduzida: {{files}}. Limpe o disco e leia-o novamente ou use esta leitura como está.",
+  "optical.import.incompleteHeld":
+    "Esta leitura termina antes deste título: {{files}}. Limpe o disco e leia-o novamente ou use esta leitura como está.",
+  "optical.evidence.vouched": "Verificado: este título foi lido por inteiro.",
+  "optical.evidence.damaged": "Verificado: parte deste título está danificada.",
+  "optical.evidence.notDescrambled":
+    "Verificado: parte deste título ainda está criptografada.",
+  "optical.evidence.incomplete": "Verificado: falta o final deste título.",
+  "optical.evidence.inconclusive":
+    "Verificado, mas não há certeza de que este título foi lido por inteiro.",
+  "optical.evidence.badAt":
+    "{{size}} com defeito, primeiro em {{file}} no setor {{sector}}.",
   "optical.import.unvouchedHeld":
     "O leitor não relatou problemas, mas não consegue confirmar que leu este título por inteiro: {{files}}. Use esta leitura como está ou leia o disco novamente.",
   "optical.film.inspectingNoTitle":
@@ -18301,15 +18459,16 @@ const pt_BR: LocaleDictionary = {
     "O TheDiscDB conhece este disco, mas nenhum dos episódios corresponde aos episódios desta série.",
   "optical.suggestions.sourceTheDiscDb": "do TheDiscDB",
   "optical.suggestions.sourceMenuText": "do menu do disco",
+  "optical.suggestions.sourceMenuPageLink": "de uma página do menu do disco",
   "optical.suggestions.sourceBoth": "do TheDiscDB e do menu do disco",
-  "optical.suggestions.menuReading":
-    "Lendo o texto dos botões do menu do disco…",
   "optical.suggestions.menuAvailable":
     "O texto dos botões do menu do disco sugere episódios para os títulos. Nada é vinculado até você aceitar uma sugestão.",
   "optical.suggestions.menuNoMatch":
     "O texto dos botões do menu do disco não corresponde claramente aos títulos dos episódios desta série.",
+  "optical.suggestions.menuNoTitles":
+    "O menu do disco foi lido, mas não se sabe quais títulos seus botões reproduzem, então o texto dele não sugere nada.",
   "optical.suggestions.menuUnavailable":
-    "Nenhum worker conectado consegue ler o texto dos botões do menu do disco.",
+    "O worker que desenhou o menu do disco não consegue ler o texto dos botões.",
   "optical.suggestions.menuFailed":
     "Não foi possível ler o texto dos botões do menu do disco.",
   "optical.suggestions.useAll": "Usar sugestões",

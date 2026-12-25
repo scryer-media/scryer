@@ -60,3 +60,47 @@ fn hiding_what_the_instance_left_on_leaves_only_the_instance_choice() {
         DiscoveryPresentation::new(&[MediaFacet::Anime], &[])
     );
 }
+
+#[test]
+fn only_a_title_known_to_be_adult_is_left_out_and_only_until_the_viewer_is_shown_them() {
+    let plain = item("movie", None);
+    let mut adult = item("movie", None);
+    adult.is_adult = true;
+    let settings = crate::UiSettings::defaults_for_user("viewer".to_string());
+    for presentation in [
+        DiscoveryPresentation::default(),
+        DiscoveryPresentation::new(&[], &[]),
+    ] {
+        assert!(
+            !visibility(presentation).allows_item(&adult),
+            "a read that never asked about its viewer leaves them out"
+        );
+    }
+    let mut visibility = visibility(DiscoveryPresentation::default());
+    assert!(visibility.allows_item(&plain));
+    assert!(visibility.presentation.home_filters().leave_out_adult);
+
+    visibility.follow_viewer(&settings, AdultTitles::LeaveOut, false);
+    assert!(!visibility.allows_item(&adult));
+    assert!(visibility.allows_item(&plain));
+    assert!(visibility.presentation.home_filters().leave_out_adult);
+
+    visibility.follow_viewer(&settings, AdultTitles::Include, false);
+    assert!(visibility.allows_item(&adult));
+    assert!(!visibility.presentation.home_filters().leave_out_adult);
+}
+
+#[test]
+fn hidden_facets_and_the_adult_setting_hold_together() {
+    let mut settings = crate::UiSettings::defaults_for_user("viewer".to_string());
+    settings.hidden_facets = vec![UiSettingsFacet::Anime];
+    let mut visibility = visibility(DiscoveryPresentation::default());
+    visibility.follow_viewer(&settings, AdultTitles::LeaveOut, true);
+    visibility.leave_out_hidden_facets(&settings.hidden_facets);
+
+    let mut film = item("movie", Some("anime"));
+    assert!(visibility.allows_item(&film));
+    film.is_adult = true;
+    assert!(!visibility.allows_item(&film));
+    assert!(!visibility.allows_item(&item("series", Some("anime"))));
+}

@@ -1,6 +1,6 @@
 /**
- * An optical import's previews as the import form shows them: a menu page's
- * background, a disc title's chapter frames, and a short clip. Their files
+ * An optical import's previews as the import form shows them: a disc
+ * title's chapter frames, and a short clip. Their files
  * and the menu's pictures are served by authenticated routes the GraphQL
  * payloads name; the page fetches them with the session's token in a header,
  * never in the URL.
@@ -101,40 +101,12 @@ export const PREVIEWS_UNAVAILABLE_KEYS: Record<PreviewsUnavailable, string> = {
 };
 
 export type OpticalPreviewView = {
-  kind: "BACKGROUND" | "CHAPTER_FRAMES" | "SCRUB_STRIP" | "CLIP";
-  page: number | null;
-  titleId: string | null;
+  kind: "CHAPTER_FRAMES" | "SCRUB_STRIP" | "CLIP";
+  titleId: string;
   state: "WAITING" | "RUNNING" | "READY" | "FAILED";
   reasonCode: string | null;
   files: readonly { index: number; url: string }[];
 };
-
-/** The import's preview of a menu page's background, latest first. */
-export function backgroundPreview<P extends OpticalPreviewView>(
-  previews: readonly P[],
-  page: number,
-): P | null {
-  return (
-    previews.findLast(
-      (preview) => preview.kind === "BACKGROUND" && preview.page === page,
-    ) ?? null
-  );
-}
-
-/** The server ends a background this way when its menu is drawn again. */
-const MENU_REPLACED: OpticalRefusalReason = "OPTICAL_IMPORT_NOT_READY";
-
-/** Whether a page still wants its background asked for. */
-export function backgroundWanted(
-  previews: readonly OpticalPreviewView[],
-  page: number,
-): boolean {
-  const made = backgroundPreview(previews, page);
-  return (
-    made === null ||
-    (made.state === "FAILED" && made.reasonCode === MENU_REPLACED)
-  );
-}
 
 /** The import's latest preview of `kind` for a disc title. */
 export function titlePreview<P extends OpticalPreviewView>(

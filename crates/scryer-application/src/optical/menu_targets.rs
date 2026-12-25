@@ -853,4 +853,65 @@ mod tests {
         assert_eq!(play(16), played(&["00016"], None));
         assert_eq!(play(17), played(&["00017"], None));
     }
+
+    /// Cell `cell` of video object `object`, `at` cells into the title set.
+    fn cell(object: u16, cell: u8, at: u32) -> scryer_media_types::DiscSegment {
+        scryer_media_types::DiscSegment {
+            dvd_cell: Some(scryer_media_types::DvdCell {
+                vob_id: object,
+                cell_id: cell,
+                ..Default::default()
+            }),
+            ..segment(
+                &format!("VIDEO_TS/VTS_01_TITLE.VOB#{}-{}", at * 100, at * 100 + 99),
+                0.0,
+                300.0,
+            )
+        }
+    }
+
+    #[test]
+    fn titles_of_one_cell_do_not_hide_the_filler_a_play_all_ends_with() {
+        let nine = |object: u16, at: u32| -> Vec<_> {
+            (0..9)
+                .map(|nth| cell(object, nth as u8 + 1, at + nth))
+                .collect()
+        };
+        let filler = || vec![cell(1, 1, 0)];
+        let (a, b) = (nine(3, 10), nine(4, 20));
+        let mut disc = dvd();
+        disc.titles.clear();
+        for (id, segments) in [
+            ("1", [a.clone(), filler()].concat()),
+            ("2", [b.clone(), filler()].concat()),
+            ("3", filler()),
+            ("4", [a, b, filler()].concat()),
+            ("5", vec![cell(2, 1, 1)]),
+            ("6", vec![cell(5, 1, 40)]),
+        ] {
+            let mut made = title(id, &[]);
+            made.segments = segments;
+            disc.titles.push(made);
+        }
+        let menu = MenuDisc::new(&disc);
+        let play = |number| {
+            resolve_menu_target(
+                &target(MenuTargetKind::Title, Some(number)),
+                &menu,
+                &[],
+                &[],
+            )
+        };
+        assert_eq!(
+            play(4),
+            ResolvedMenuTarget::Titles {
+                title_ids: vec!["1".into(), "2".into()],
+                chapter: None,
+                play_all: true,
+            }
+        );
+        for (number, id) in [(1, "1"), (2, "2"), (3, "3"), (5, "5")] {
+            assert_eq!(play(number), played(&[id], None));
+        }
+    }
 }

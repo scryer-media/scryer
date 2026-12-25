@@ -37,11 +37,13 @@ import {
   uiSettingsInputFromSettings,
   useUiSettings,
 } from "@/lib/context/ui-settings-context";
+import { useInstanceFeatures } from "@/lib/context/instance-features-context";
 import type { LocaleCode } from "@/lib/i18n";
 import { discoveryItemDisplayTitle } from "@/lib/utils/discovery-display";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import type { CatalogDialogTarget } from "@/lib/utils/catalog-dialog-target";
 import { externalIdsFromDiscoverySignals } from "@/lib/utils/discovery-actions";
+import { discoveryLookUpFacet } from "@/lib/utils/discovery-target-keys";
 import {
   discoverySectionKeepsHiddenTitles,
   discoveryTitleIsHidden,
@@ -245,6 +247,10 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   const sectionId = discoveryBrowseSectionId(routeSectionId, filters);
   const { uiSettings, uiSettingsLoaded, setUiSettings, saveUiSettings } =
     useUiSettings();
+  // The server decides this for every answer; here it only says when to ask
+  // again.
+  const { adultContentAllowed } = useInstanceFeatures();
+  const adultTitlesShown = adultContentAllowed && uiSettings.discoveryShowAdult;
   const [sectionSort, setSectionSort] = useState<{
     sectionId: string | null;
     sort: DiscoverySectionSort;
@@ -300,6 +306,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   const viewerChoicesKey = JSON.stringify([
     visibleFacetIds,
     uiSettings.discoveryHideWatched,
+    adultTitlesShown,
   ]);
   const homeInput = useMemo<DiscoveryHomeInput>(
     () => ({ ...DISCOVERY_HOME_INPUT, filters }),
@@ -785,6 +792,8 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     client,
     filterOptionsInput,
     uiLanguage,
+    // The server leaves out what only adult titles would offer.
+    adultTitlesShown,
     userId,
   ]);
 
@@ -821,6 +830,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
               input: {
                 targetKey: item.targetKey,
                 includeUnresolved: true,
+                lookUpFacet: discoveryLookUpFacet(item.targetKey, facet),
               },
             },
             { requestPolicy: "network-only" },

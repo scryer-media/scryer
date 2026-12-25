@@ -410,6 +410,26 @@ export function SettingsOverviewSection({
               ) : null}
             </div>
 
+            <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Label>{t("settings.adultContentAllowedLabel")}</Label>
+                <InfoHelp
+                  text={t("settings.adultContentAllowedHelp")}
+                  ariaLabel={t("settings.adultContentAllowedLabel")}
+                />
+              </div>
+              <SettingsToggleSwitch
+                id="settings-general-adult-content-allowed"
+                checked={generalSettings.adultContentAllowed}
+                ariaLabel={t("settings.adultContentAllowedLabel")}
+                disabled={generalSaving}
+                // Shown only once the server has accepted it.
+                onChange={(nextValue) =>
+                  onGeneralSettingsCommit({ adultContentAllowed: nextValue })
+                }
+              />
+            </div>
+
             <div className="space-y-3">
               <div className="flex min-w-0 items-center gap-1.5">
                 <Label>{t("settings.disabledFacetsLabel")}</Label>

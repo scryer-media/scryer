@@ -6,6 +6,7 @@ import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { OpticalDrive } from "@/lib/graphql/optical";
 import type {
   TranscodeWorker,
+  TranscodeWorkerFfmpegBuild,
   TranscodeWorkerFfmpegSource,
 } from "@/lib/graphql/transcoding";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,9 @@ import {
   transcodeWorkerProblemMessage,
 } from "@/lib/utils/transcode-error-message";
 import {
+  TRANSCODE_WORKER_PAUSED,
   TRANSCODE_WORKER_PROBING,
+  workerIsPaused,
   workerIsProbing,
   workerReportedProblems,
 } from "@/lib/utils/transcode-worker-state";
@@ -34,6 +37,14 @@ const FFMPEG_SOURCE_KEYS: Record<TranscodeWorkerFfmpegSource, string> = {
   PATH: "transcoding.workers.ffmpegSource.PATH",
   JELLYFIN: "transcoding.workers.ffmpegSource.JELLYFIN",
   UNKNOWN: "transcoding.workers.ffmpegSource.UNKNOWN",
+};
+
+/** Whose build the ffmpeg is; nothing is said while it is not known. */
+const FFMPEG_BUILD_KEYS: Record<TranscodeWorkerFfmpegBuild, string | null> = {
+  CURRENT: "transcoding.workers.ffmpegBuild.CURRENT",
+  OUTDATED: "transcoding.workers.ffmpegBuild.OUTDATED",
+  OUTSIDE: "transcoding.workers.ffmpegBuild.OUTSIDE",
+  UNKNOWN: null,
 };
 
 function Fact({ label, value }: { label: string; value: string | null }) {
@@ -121,6 +132,8 @@ export function transcodeWorkerStatus(
         };
       if (workerIsProbing(worker))
         return { text: t("transcoding.workers.startingUp"), tone: "muted" };
+      if (worker.acceptsDispatch && workerIsPaused(worker))
+        return { text: t("jobs.status.paused"), tone: "muted" };
       if (!worker.takesJobs || !worker.acceptsDispatch)
         return { text: t("transcoding.workers.takesNoJobs"), tone: "warn" };
       return worker.busy
@@ -169,6 +182,7 @@ export function TranscodeWorkerDetail({
   const dateTimeFormat = useUiDateTimeFormat();
   const checkIn = worker.checkIn;
   const probing = workerIsProbing(worker);
+  const ffmpegBuildKey = FFMPEG_BUILD_KEYS[worker.ffmpegBuild];
   const scratch =
     checkIn?.scratchFreeBytes != null && checkIn.scratchTotalBytes != null
       ? t("transcoding.workers.scratchFreeOfTotal", {
@@ -205,6 +219,19 @@ export function TranscodeWorkerDetail({
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {transcodeWorkerHealthMessage(TRANSCODE_WORKER_PROBING, t)}
+        </p>
+      ) : null}
+      {worker.connected && workerIsPaused(worker) ? (
+        <p
+          id={selectorId(idPrefix, "paused")}
+          data-code={TRANSCODE_WORKER_PAUSED}
+          className={cn(
+            "flex items-start gap-2 text-sm",
+            STATUS_TONE_CLASS.muted,
+          )}
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          {transcodeWorkerHealthMessage(TRANSCODE_WORKER_PAUSED, t)}
         </p>
       ) : null}
       {workerHasProblems(worker) ? (
@@ -315,6 +342,7 @@ export function TranscodeWorkerDetail({
                     worker.ffmpegRelease ??
                       t("transcoding.workers.ffmpegNoRelease"),
                     t(FFMPEG_SOURCE_KEYS[worker.ffmpegSource]),
+                    ...(ffmpegBuildKey ? [t(ffmpegBuildKey)] : []),
                   ].join(" · ")
                 : probing
                   ? null

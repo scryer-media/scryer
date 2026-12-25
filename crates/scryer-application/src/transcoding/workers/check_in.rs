@@ -162,6 +162,32 @@ impl WorkerFfmpeg {
     pub fn reaches(&self, level: scryer_transcode_command::ForkLevel) -> bool {
         level.reached_by(self.fork_level.map(scryer_transcode_command::ForkLevel))
     }
+
+    /// Whose build it is, and whether it does disc and menu work.
+    pub fn build(&self) -> WorkerFfmpegBuild {
+        if !self.found {
+            WorkerFfmpegBuild::Unknown
+        } else if self.reaches(scryer_transcode_command::ForkLevel::DISC_AND_MENU_WORK) {
+            WorkerFfmpegBuild::Current
+        } else if self.fork_level.is_some() {
+            WorkerFfmpegBuild::Outdated
+        } else {
+            WorkerFfmpegBuild::Outside
+        }
+    }
+}
+
+/// Whose build a worker's ffmpeg is, against what disc and menu work needs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorkerFfmpegBuild {
+    /// Scryer's own build, at the level disc and menu work needs.
+    Current,
+    /// Scryer's own build, below that level.
+    Outdated,
+    /// A build that is not Scryer's.
+    Outside,
+    /// The worker reported no ffmpeg.
+    Unknown,
 }
 
 /// A worker's check-in.
@@ -212,6 +238,12 @@ impl WorkerCheckIn {
     /// missing ffmpeg say nothing. A check-in with the results follows.
     pub fn is_probing(&self) -> bool {
         self.health_problems.contains(&WorkerHealth::Probing)
+    }
+
+    /// Whether the worker is paused on its own machine, or lets its work end
+    /// before it stops: it takes no new job and goes on with those it holds.
+    pub fn is_paused(&self) -> bool {
+        self.health_problems.contains(&WorkerHealth::Paused)
     }
 
     /// The check-in with every text and list cut to its bounds.

@@ -2019,7 +2019,7 @@ async fn apply_media_rename_for_anime_rolls_back_when_media_file_update_fails() 
         .to_string();
     let item = &result.items[0];
     assert_eq!(item.status.as_str(), "failed");
-    assert_eq!(item.reason_code, "db_update_failed");
+    assert_eq!(item.reason_code.code(), "db_update_failed");
     assert_eq!(
         item.final_path.as_deref(),
         Some(source_path.to_string_lossy().as_ref())
@@ -3019,7 +3019,10 @@ async fn rename_preview_skips_a_title_whose_files_are_under_no_configured_root()
         .expect("preview rename plan");
     assert_eq!(preview.renamable, 0);
     assert_eq!(preview.items.len(), 1);
-    assert_eq!(preview.items[0].reason_code, "title_outside_library_roots");
+    assert_eq!(
+        preview.items[0].reason_code.code(),
+        "title_outside_library_roots"
+    );
     assert!(preview.items[0].proposed_path.is_none());
     assert!(std::fs::metadata(&source_path).is_ok(), "nothing moved");
 }
@@ -3074,7 +3077,10 @@ async fn rename_preview_refuses_an_item_whose_destination_leaves_its_source_root
         .await
         .expect("preview rename plan");
     assert_eq!(preview.renamable, 0);
-    assert_eq!(preview.items[0].reason_code, "cross_root_rename_refused");
+    assert_eq!(
+        preview.items[0].reason_code.code(),
+        "cross_root_rename_refused"
+    );
 
     ctx.app
         .apply_rename_for_title(&actor, &title.id, MediaFacet::Movie, &preview.fingerprint)
@@ -3290,7 +3296,7 @@ async fn a_rename_whose_folder_cannot_be_recorded_fails_and_keeps_both_folders()
         result
             .items
             .iter()
-            .all(|item| item.reason_code == "folder_record_failed"),
+            .all(|item| item.reason_code.code() == "folder_record_failed"),
         "every item of the title is reported failed: {:?}",
         result.items
     );
@@ -3885,7 +3891,7 @@ async fn apply_media_rename_skips_an_occupied_companion_target_without_blocking_
         .iter()
         .find(|item| item.current_path.ends_with(".hi.srt"))
         .expect("companion item");
-    assert_eq!(companion.reason_code, "target_exists");
+    assert_eq!(companion.reason_code.code(), "target_exists");
     assert_eq!(
         std::fs::read(&occupied).expect("occupied companion intact"),
         b"someone-elses-subs"
@@ -3976,14 +3982,17 @@ async fn apply_media_rename_leaves_companions_behind_when_the_primary_cannot_mov
         .iter()
         .find(|item| item.current_path.ends_with(".mkv"))
         .expect("primary item");
-    assert_eq!(primary.reason_code, "target_exists");
+    assert_eq!(primary.reason_code.code(), "target_exists");
     for companion in result
         .items
         .iter()
         .filter(|item| !item.current_path.ends_with(".mkv"))
     {
         assert_eq!(companion.status.as_str(), "skipped");
-        assert_eq!(companion.reason_code, "companion_primary_not_applied");
+        assert_eq!(
+            companion.reason_code.code(),
+            "companion_primary_not_applied"
+        );
     }
 
     assert!(source_path.is_file(), "the media file stayed put");
@@ -4061,7 +4070,7 @@ async fn apply_media_rename_rolls_companions_back_with_their_primary_on_a_db_fai
         .iter()
         .find(|item| item.current_path.ends_with(".mkv"))
         .expect("primary item");
-    assert_eq!(primary.reason_code, "db_update_failed");
+    assert_eq!(primary.reason_code.code(), "db_update_failed");
     assert!(
         primary
             .error_message
@@ -4076,7 +4085,10 @@ async fn apply_media_rename_rolls_companions_back_with_their_primary_on_a_db_fai
         .filter(|item| !item.current_path.ends_with(".mkv"))
     {
         assert_eq!(companion.status.as_str(), "failed");
-        assert_eq!(companion.reason_code, "companion_rolled_back_with_primary");
+        assert_eq!(
+            companion.reason_code.code(),
+            "companion_rolled_back_with_primary"
+        );
     }
 
     assert!(source_path.is_file(), "the media file is back");
@@ -4211,7 +4223,7 @@ async fn apply_media_rename_reports_a_companion_that_could_not_be_rolled_back_at
         .find(|item| item.current_path.ends_with(".srt"))
         .expect("subtitle item");
     assert_eq!(srt.status.as_str(), "failed");
-    assert_eq!(srt.reason_code, "companion_rollback_failed");
+    assert_eq!(srt.reason_code.code(), "companion_rollback_failed");
     let stranded_at = srt.final_path.clone().expect("destination kept");
     assert_ne!(stranded_at, srt.current_path);
     assert!(
@@ -4231,7 +4243,7 @@ async fn apply_media_rename_reports_a_companion_that_could_not_be_rolled_back_at
         .iter()
         .find(|item| item.current_path.ends_with(".nfo"))
         .expect("sidecar item");
-    assert_eq!(nfo.reason_code, "companion_rolled_back_with_primary");
+    assert_eq!(nfo.reason_code.code(), "companion_rolled_back_with_primary");
     assert_eq!(nfo.final_path.as_deref(), Some(nfo.current_path.as_str()));
     assert!(source_nfo.is_file(), "the sidecar is back");
     assert!(source_path.is_file(), "the media file is back");
@@ -4760,7 +4772,7 @@ async fn first_movie_rename_after_adoption_preserves_additional_media_and_compan
             assert!(
                 preview.items.iter().any(|item| {
                     item.write_action == scryer_application::RenameWriteAction::Error
-                        && item.reason_code == blocked
+                        && item.reason_code.code() == blocked
                 }),
                 "the preview names the blocked title's items"
             );
@@ -4780,7 +4792,7 @@ async fn first_movie_rename_after_adoption_preserves_additional_media_and_compan
             assert!(
                 result.items.iter().any(|item| item.status
                     == scryer_application::RenameApplyStatus::Failed
-                    && item.reason_code == blocked),
+                    && item.reason_code.code() == blocked),
                 "the blocked Primary is reported failed with the blocking reason"
             );
             assert_eq!(
@@ -4940,7 +4952,7 @@ async fn an_additional_movie_folder_target_collision_preserves_the_whole_title()
     assert!(
         preview.items.iter().any(|item| item.write_action
             == scryer_application::RenameWriteAction::Error
-            && item.reason_code == blocked),
+            && item.reason_code.code() == blocked),
         "the preview names the blocked title"
     );
     let result = ctx
@@ -5031,7 +5043,7 @@ async fn a_facet_rename_blocks_only_the_title_whose_additional_would_be_stranded
         blocked_item.write_action,
         scryer_application::RenameWriteAction::Error
     );
-    assert_eq!(blocked_item.reason_code, blocked);
+    assert_eq!(blocked_item.reason_code.code(), blocked);
     assert!(preview.errors > 0, "the blocked title counts as an error");
     assert!(
         preview.renamable > 0,
@@ -5045,7 +5057,8 @@ async fn a_facet_rename_blocks_only_the_title_whose_additional_would_be_stranded
         .expect("a blocked title does not refuse the whole batch");
     assert!(result.applied > 0);
     assert!(result.items.iter().any(|item| {
-        item.reason_code == blocked && item.status == scryer_application::RenameApplyStatus::Failed
+        item.reason_code.code() == blocked
+            && item.status == scryer_application::RenameApplyStatus::Failed
     }));
 
     assert_eq!(

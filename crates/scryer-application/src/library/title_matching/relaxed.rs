@@ -40,6 +40,7 @@ pub(crate) struct SpellingIdentity {
     pub tvdb_id: Option<String>,
     pub tmdb_id: Option<String>,
     pub imdb_id: Option<String>,
+    pub anidb_id: Option<String>,
 }
 
 impl SpellingIdentity {
@@ -87,6 +88,9 @@ impl SpellingIdentity {
                 &title.external_ids,
             ),
             imdb_id: crate::acquisition_search_queries::imdb_id_from_title(&title),
+            anidb_id: crate::acquisition_search_queries::anidb_id_from_external_ids(
+                &title.external_ids,
+            ),
         }
     }
 

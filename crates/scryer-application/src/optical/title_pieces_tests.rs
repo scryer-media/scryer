@@ -6,8 +6,9 @@ use crate::media::disc_pieces::tests::{
     CLOCK_START, bluray, cell, dvd, episode_cells, filler, six_episodes, title_of,
 };
 use crate::optical::menu::{
-    OpticalDiscMenu, OpticalMenuButton, OpticalMenuPage, OpticalMenuRect, OpticalMenuStatus,
-    OpticalMenuTarget, OpticalMenuTargetKind, OpticalMenuTextRead, title_buttons,
+    OpticalDiscMenu, OpticalMenuBackground, OpticalMenuButton, OpticalMenuPage, OpticalMenuRect,
+    OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind, OpticalMenuTextRead,
+    title_buttons,
 };
 use crate::optical::menu_match::ButtonEpisodes;
 use crate::optical::menu_targets::ResolvedMenuTarget;
@@ -50,10 +51,14 @@ fn menu(targets: Vec<ResolvedMenuTarget>) -> OpticalDiscMenu {
                 audio: None,
                 subtitle: None,
                 computed: resolved == ResolvedMenuTarget::Unresolved,
+                by_running: false,
                 run: Vec::new(),
                 resolved,
             }],
             text: None,
+            written: None,
+            edge: None,
+            depends_on: None,
             painted: Vec::new(),
         })
         .collect();
@@ -65,8 +70,10 @@ fn menu(targets: Vec<ResolvedMenuTarget>) -> OpticalDiscMenu {
         passes_on: false,
         width: 720,
         height: 480,
-        background: None,
-        composites: Vec::new(),
+        aspect: None,
+        wide_fit: None,
+        background: OpticalMenuBackground::None,
+        still: None,
         buttons,
         language: None,
     }];
@@ -132,6 +139,20 @@ fn asked(first_chapters: &[u32], last_chapter: Option<u32>) -> Vec<OpticalTitleP
         first_chapters: first_chapters.to_vec(),
         last_chapter,
     }]
+}
+
+#[test]
+fn a_title_that_plays_others_holds_several_episodes() {
+    let both: Vec<DiscSegment> = (0..2).flat_map(episode_cells).collect();
+    let disc = dvd(vec![
+        title_of("1", episode_cells(0)),
+        title_of("2", episode_cells(1)),
+        title_of("3", both),
+    ]);
+    assert_eq!(
+        crate::media::disc_selection::titles_of_several(&disc, FLOOR),
+        std::collections::HashSet::from(["3".to_owned()])
+    );
 }
 
 const SIX: [(u32, u32); 6] = [(1, 5), (6, 10), (11, 15), (16, 20), (21, 25), (26, 30)];
@@ -470,16 +491,20 @@ mod imported {
 
     use super::*;
     use crate::optical::menu::{ensure_folder_blocking, write_index_blocking};
-    use crate::optical::suggestions::tests::for_series;
+    use crate::optical::suggestions::tests::{catalog_episode, for_series, seed_episodes};
     use crate::optical::test_harness::{Harness, IMPORT_ID};
-    use crate::optical::{folder, refusal, titles::tests::frame};
+    use crate::optical::{OpticalTitleNotOfferedReason, folder, refusal, titles::tests::frame};
 
     /// An inspected DVD whose six episodes are one title, its menu drawn
     /// before the read.
     fn inspected() -> Harness {
+        inspected_with(&crate::optical::dvd_fixture::dvd_files(&[six_episodes()]))
+    }
+
+    /// The same of a DVD of `files`.
+    fn inspected_with(files: &[(&'static str, Vec<u8>)]) -> Harness {
         let harness = Harness::new(OpticalReadPhase::None);
-        let files = crate::optical::dvd_fixture::dvd_files(&[six_episodes()]);
-        folder::store_navigation_blocking(harness.scratch(), IMPORT_ID, &frame(&files)).unwrap();
+        folder::store_navigation_blocking(harness.scratch(), IMPORT_ID, &frame(files)).unwrap();
         harness
             .imports
             .row
@@ -584,6 +609,146 @@ mod imported {
         );
     }
 
+    /// A disc of two episodes and a title that plays both. Its menu lists
+    /// the episodes by name on one page, plays each from a page of its own,
+    /// and has one button that plays both.
+    #[tokio::test]
+    async fn a_menu_of_two_episode_pages_and_a_play_all_settles_the_disc() {
+        use crate::optical::menu_painted::{OpticalMenuWordsPlace, OpticalPaintedWords};
+        let with_filler = |episodes: &[u32]| -> Vec<DiscSegment> {
+            let cells = episodes.iter().flat_map(|nth| episode_cells(*nth));
+            cells.chain([filler()]).collect()
+        };
+        let harness = inspected_with(&crate::optical::dvd_fixture::dvd_files(&[
+            title_of("1", with_filler(&[0])),
+            title_of("2", with_filler(&[1])),
+            title_of("3", with_filler(&[])),
+            title_of("4", with_filler(&[0, 1])),
+        ]));
+        for_series(&harness, MediaFacet::Series).await;
+        seed_episodes(
+            &harness,
+            vec![
+                catalog_episode(0, 9, Some("Behind the Lanterns")),
+                catalog_episode(1, 8, Some("Harbour Lights")),
+                catalog_episode(1, 9, Some("Ember")),
+                catalog_episode(1, 10, Some("The Quiet Ferry")),
+            ],
+        )
+        .await;
+        let page = |page| ResolvedMenuTarget::Page { page };
+        let both = ResolvedMenuTarget::Titles {
+            title_ids: vec!["1".into(), "2".into()],
+            chapter: None,
+            play_all: true,
+        };
+        let store = |links: [&str; 2], both: ResolvedMenuTarget| {
+            let mut stored = menu(vec![page(1)]);
+            for (number, targets, words) in [
+                (
+                    1,
+                    vec![page(2), page(3), both, page(0)],
+                    vec![links[0], links[1], "Play ALL", "MAIN MENU"],
+                ),
+                (2, vec![to("1", None), page(1)], vec!["PLay", "INDEX"]),
+                (3, vec![to("2", None), page(1)], vec!["PLAY", "INDEX"]),
+            ] {
+                let mut each = menu(targets).pages.remove(0);
+                each.number = number;
+                each.id = number as u8 + 1;
+                for (button, words) in each.buttons.iter_mut().zip(words) {
+                    button.painted = vec![OpticalPaintedWords {
+                        place: OpticalMenuWordsPlace::OnButton,
+                        at: button.rect,
+                        text: Some(words.into()),
+                    }];
+                }
+                stored.pages.push(each);
+            }
+            stored.titles = title_buttons(&stored.pages);
+            write_index_blocking(&harness.previews(), harness.scratch(), IMPORT_ID, stored)
+                .unwrap();
+        };
+        let suggested = async || -> Vec<(String, String)> {
+            harness
+                .app
+                .optical_episode_suggestions(&harness.admin, IMPORT_ID, None, None, None)
+                .await
+                .unwrap()
+                .suggestions
+                .into_iter()
+                .map(|each| (each.title_id, each.episode_id))
+                .collect()
+        };
+        let marked = async || -> Vec<(String, bool, bool)> {
+            harness
+                .app
+                .optical_disc_titles(
+                    &harness.admin,
+                    IMPORT_ID,
+                    None,
+                    None,
+                    None,
+                    None,
+                    Vec::new(),
+                )
+                .await
+                .unwrap()
+                .titles
+                .into_iter()
+                .map(|title| (title.id, title.play_all, title.possible_play_all))
+                .collect()
+        };
+        let choose_fourth = async || {
+            let row = harness.imports.row.lock().unwrap().clone().unwrap();
+            let chosen = scryer_domain::OpticalSelectedTitle {
+                disc_title_id: "4".into(),
+                episode_ids: vec!["episode-1-9".into()],
+            };
+            let series = row.title_id.clone().unwrap();
+            harness
+                .app
+                .check_optical_selection(&row, &series, &[chosen])
+                .await
+        };
+        let listed = |fourth: (bool, bool)| {
+            [
+                ("1".to_string(), false, false),
+                ("2".to_string(), false, false),
+                ("4".to_string(), fourth.0, fourth.1),
+            ]
+        };
+        let nine = "EPISODE NINE: \u{201c}EMBER\u{201d}";
+        let ten = "EPISODE TEN: \u{201c}THE QUIET FERRY\u{201d}";
+
+        store([nine, ten], both);
+        assert_eq!(
+            suggested().await,
+            [
+                ("1".to_string(), "episode-1-9".to_string()),
+                ("2".to_string(), "episode-1-10".to_string()),
+            ]
+        );
+        assert_eq!(marked().await, listed((true, false)));
+        assert_eq!(
+            choose_fourth().await.unwrap_err().validation_reason(),
+            Some(refusal::OpticalReason::TitlePlayAll.code())
+        );
+
+        // The first link's number is not its title's, and no button plays
+        // both titles.
+        store(
+            ["EPISODE NINE: \u{201c}THE QUIET FERRY\u{201d}", ten],
+            page(0),
+        );
+        assert_eq!(
+            suggested().await,
+            [("2".to_string(), "episode-1-10".to_string())]
+        );
+        assert_eq!(marked().await, listed((false, true)));
+        choose_fourth().await.unwrap();
+    }
+
     /// Chosen titles are read whole: a DVD's title is offered by its number,
     /// and its parts are not.
     #[tokio::test]
@@ -594,11 +759,12 @@ mod imported {
         let not_offered = async || {
             harness
                 .app
-                .optical_titles_not_offered(&harness.admin, IMPORT_ID)
+                .optical_titles_not_offered(&harness.admin, IMPORT_ID, None, None, None)
                 .await
                 .unwrap()
         };
-        assert_eq!(not_offered().await, None, "no scan yet");
+        let page = not_offered().await;
+        assert!(!page.scanned && page.titles.is_empty(), "no scan yet");
         let cells = six_episodes().segments.len() as u32;
         let scan = TitleScan {
             count: 1,
@@ -624,9 +790,94 @@ mod imported {
             .title_scan = scryer_domain::OpticalTitleScan::Ready;
         let expected: Vec<_> = ids()
             .into_iter()
-            .map(|id| (id, crate::optical::OpticalTitleReason::PartOfClip))
+            .map(|id| {
+                let reason = crate::optical::OpticalTitleReason::PartOfClip;
+                (id, OpticalTitleNotOfferedReason::Reader(reason))
+            })
             .collect();
-        assert_eq!(not_offered().await, Some(expected));
+        let page = not_offered().await;
+        assert!(page.scanned && !page.has_next_page);
+        let found: Vec<_> = page
+            .titles
+            .into_iter()
+            .map(|title| (title.disc_title_id, title.reason))
+            .collect();
+        assert_eq!(found, expected);
+    }
+
+    /// Have the first cell of title `nth`, from 0, hold on a still, which
+    /// the disc reader does not follow.
+    fn hold_on_a_still(files: &mut [(&'static str, Vec<u8>)], nth: usize) {
+        let (_, set) = files
+            .iter_mut()
+            .find(|(path, _)| *path == "VIDEO_TS/VTS_01_0.IFO")
+            .unwrap();
+        let long = |bytes: &[u8], at: usize| {
+            u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()) as usize
+        };
+        let table = long(set, 0xcc) * 2048;
+        let chain = table + long(set, table + 12 + 8 * nth);
+        let cells = usize::from(u16::from_be_bytes([set[chain + 232], set[chain + 233]]));
+        set[chain + cells + 2] = 0xff;
+    }
+
+    #[tokio::test]
+    async fn a_long_title_the_disc_reader_cannot_follow_is_told_before_any_scan() {
+        use scryer_media_types::DvdNavigationWarning;
+        let cells = six_episodes().segments;
+        // The third is one cell long, shorter than an episode.
+        let titles = [
+            title_of("1", cells.clone()),
+            title_of("2", cells[..30].to_vec()),
+            title_of("3", cells[..1].to_vec()),
+            title_of("4", cells[5..].to_vec()),
+        ];
+        let mut files = crate::optical::dvd_fixture::dvd_files(&titles);
+        for nth in [0, 2, 3] {
+            hold_on_a_still(&mut files, nth);
+        }
+        let harness = inspected_with(&files);
+        let ask = async |first, after: Option<&str>| {
+            harness
+                .app
+                .optical_titles_not_offered(&harness.admin, IMPORT_ID, first, after, None)
+                .await
+        };
+        // Not of a series yet: nothing says how long an episode is.
+        assert_eq!(ask(None, None).await.unwrap(), Default::default());
+
+        for_series(&harness, MediaFacet::Series).await;
+        let page = ask(None, None).await.unwrap();
+        assert!(!page.scanned && !page.has_next_page);
+        let ids: Vec<&str> = page
+            .titles
+            .iter()
+            .map(|title| title.disc_title_id.as_str())
+            .collect();
+        assert_eq!(ids, ["1", "4"], "the short one is not reported");
+        for title in &page.titles {
+            assert_eq!(
+                title.reason,
+                OpticalTitleNotOfferedReason::NavigationUnsupported
+            );
+            assert_eq!(title.navigation, [DvdNavigationWarning::CellNavigation]);
+            assert!(
+                title
+                    .duration_seconds
+                    .is_some_and(|seconds| seconds > 3600.0)
+            );
+        }
+
+        let page = ask(Some(1), None).await.unwrap();
+        assert_eq!(page.titles[0].disc_title_id, "1");
+        assert!(page.has_next_page);
+        let page = ask(Some(1), page.end_cursor.as_deref()).await.unwrap();
+        assert_eq!(page.titles[0].disc_title_id, "4");
+        assert!(!page.has_next_page);
+        assert_eq!(
+            ask(None, Some("2")).await.unwrap_err().validation_reason(),
+            Some(refusal::OpticalReason::CursorInvalid.code())
+        );
     }
 
     #[tokio::test]
@@ -709,11 +960,14 @@ fn the_words_painted_beside_a_parts_buttons_suggest_its_episode() {
             text: words,
         }];
     }
-    let named = button_episodes(&menu, &episodes, &[]);
-    let splits = split_titles(&disc, &menu, &named, FLOOR, &[]).unwrap();
+    let named = button_episodes(&menu, &episodes, &[], false);
+    let splits = split_titles(&disc, &menu, &named.titles, FLOOR, &[]).unwrap();
     assert_eq!(parts(&disc, &splits, "1"), SIX);
-    lead_to_pieces(&mut menu, &splits, &named);
-    let mut suggested: Vec<_> = episodes_by_title(&menu, &named).into_iter().collect();
+    lead_to_pieces(&mut menu, &splits, &named.titles);
+    let mut suggested: Vec<_> = episodes_by_title(&menu, &named, &Default::default())
+        .into_iter()
+        .map(|(title, named)| (title, named.episode_id))
+        .collect();
     suggested.sort();
     let mut wanted: Vec<_> = SIX
         .iter()

@@ -1,13 +1,13 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
-    AppError, AppResult, SavedFilter, SavedFilterDraft, SavedFilterScope, SavedFilterUpdate,
-    SortDirection, UiCatalogSort, UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate,
-    UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem, UiDateTimeFormat,
-    UiDefaultLandingView, UiDensity, UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet,
-    UiSettingsUpdate, UiSidebarMode, UiStyle, UiTableColumnSetting, UiTableViewMode, UiTheme,
-    UiTourOutcome, UiTourProgress, UserExternalAccountRepository, UserLoginSnapshot,
-    UserRepository, UserUiSettingsRepository,
+    AdultOptIn, AppError, AppResult, SavedFilter, SavedFilterDraft, SavedFilterScope,
+    SavedFilterUpdate, SortDirection, UiCatalogSort, UiCatalogViewMode, UiCatalogViewSetting,
+    UiCatalogViewUpdate, UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem,
+    UiDateTimeFormat, UiDefaultLandingView, UiDensity, UiDeviceClass, UiPalette, UiSettings,
+    UiSettingsFacet, UiSettingsUpdate, UiSidebarMode, UiStyle, UiTableColumnSetting,
+    UiTableViewMode, UiTheme, UiTourOutcome, UiTourProgress, UserExternalAccountRepository,
+    UserLoginSnapshot, UserRepository, UserUiSettingsRepository,
 };
 use scryer_domain::{
     ExternalAccountProvider, ExternalAccountStatus, PermissionSet, User, UserAccountKind,
@@ -1811,8 +1811,8 @@ fn row_to_user(row: &SqlRow) -> AppResult<User> {
 const UI_SETTINGS_SELECT: &str =
     "SELECT user_id, theme, palette, style, date_time_format, highlight_color, secondary_color, high_contrast_mode,
             reduce_motion, hide_sponsor_button, discovery_grid_hide_owned,
-            discovery_grid_hide_requested, discovery_hide_watched, restore_last_catalog_filters,
-            density, sidebar_mode, default_landing_view, hidden_facets,
+            discovery_grid_hide_requested, discovery_hide_watched, discovery_show_adult,
+            restore_last_catalog_filters, density, sidebar_mode, default_landing_view, hidden_facets,
             (SELECT locale FROM users WHERE users.id = user_ui_settings.user_id) AS language,
             created_at, updated_at
        FROM user_ui_settings
@@ -1911,10 +1911,11 @@ async fn upsert_ui_settings_tx(
         "INSERT INTO user_ui_settings (
              user_id, theme, palette, style, date_time_format, highlight_color, secondary_color, high_contrast_mode, reduce_motion,
              hide_sponsor_button, discovery_grid_hide_owned, discovery_grid_hide_requested,
-             discovery_hide_watched, restore_last_catalog_filters, density, sidebar_mode, default_landing_view, hidden_facets,
+             discovery_hide_watched, discovery_show_adult, restore_last_catalog_filters, density, sidebar_mode,
+             default_landing_view, hidden_facets,
              created_at, updated_at
          )
-         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
          ON CONFLICT(user_id) DO UPDATE SET
              theme = excluded.theme,
              palette = excluded.palette,
@@ -1928,6 +1929,7 @@ async fn upsert_ui_settings_tx(
              discovery_grid_hide_owned = excluded.discovery_grid_hide_owned,
              discovery_grid_hide_requested = excluded.discovery_grid_hide_requested,
              discovery_hide_watched = excluded.discovery_hide_watched,
+             discovery_show_adult = excluded.discovery_show_adult,
              restore_last_catalog_filters = excluded.restore_last_catalog_filters,
              density = excluded.density,
              sidebar_mode = excluded.sidebar_mode,
@@ -1948,6 +1950,7 @@ async fn upsert_ui_settings_tx(
             SqlArg::Bool(settings.discovery_grid_hide_owned),
             SqlArg::Bool(settings.discovery_grid_hide_requested),
             SqlArg::Bool(settings.discovery_hide_watched),
+            SqlArg::Bool(settings.discovery_show_adult.saved_choice()),
             SqlArg::Bool(settings.restore_last_catalog_filters),
             SqlArg::Text(settings.density.as_str().to_string()),
             SqlArg::Text(settings.sidebar_mode.as_str().to_string()),
@@ -2050,6 +2053,7 @@ fn row_to_ui_settings(row: &SqlRow) -> AppResult<UiSettings> {
         discovery_grid_hide_owned: row.bool("discovery_grid_hide_owned")?,
         discovery_grid_hide_requested: row.bool("discovery_grid_hide_requested")?,
         discovery_hide_watched: row.bool("discovery_hide_watched")?,
+        discovery_show_adult: AdultOptIn::from_saved(row.bool("discovery_show_adult")?),
         restore_last_catalog_filters: row.bool("restore_last_catalog_filters")?,
         density: parse_ui_density(row.text("density")?)?,
         sidebar_mode: parse_ui_sidebar_mode(row.text("sidebar_mode")?)?,
@@ -2761,6 +2765,7 @@ mod tests {
                 discovery_grid_hide_owned INTEGER NOT NULL DEFAULT 1,
                 discovery_grid_hide_requested INTEGER NOT NULL DEFAULT 0,
                 discovery_hide_watched INTEGER NOT NULL DEFAULT 1,
+                discovery_show_adult INTEGER NOT NULL DEFAULT 0,
                 density TEXT NOT NULL DEFAULT 'comfortable',
                 sidebar_mode TEXT NOT NULL DEFAULT 'expanded',
                 default_landing_view TEXT NOT NULL DEFAULT 'movies',
@@ -3199,6 +3204,7 @@ mod tests {
             .expect("load missing UI settings")
             .expect("unsaved settings read as defaults");
         assert_eq!(missing, UiSettings::defaults_for_user(user.id.clone()));
+        assert!(!missing.discovery_show_adult.saved_choice());
 
         let stored = UserUiSettingsRepository::upsert(
             &store,
@@ -3216,6 +3222,7 @@ mod tests {
                 discovery_grid_hide_owned: false,
                 discovery_grid_hide_requested: true,
                 discovery_hide_watched: false,
+                discovery_show_adult: AdultOptIn::from_saved(true),
                 restore_last_catalog_filters: false,
                 density: UiDensity::Compact,
                 sidebar_mode: UiSidebarMode::Collapsed,
@@ -3253,6 +3260,7 @@ mod tests {
         assert!(!stored.discovery_grid_hide_owned);
         assert!(stored.discovery_grid_hide_requested);
         assert!(!stored.discovery_hide_watched);
+        assert!(stored.discovery_show_adult.saved_choice());
         assert!(!stored.restore_last_catalog_filters);
         assert_eq!(stored.hidden_facets, vec![UiSettingsFacet::Anime]);
         assert_eq!(stored.table_columns.len(), 2);
@@ -3277,6 +3285,7 @@ mod tests {
                 discovery_grid_hide_owned: true,
                 discovery_grid_hide_requested: false,
                 discovery_hide_watched: true,
+                discovery_show_adult: AdultOptIn::from_saved(false),
                 restore_last_catalog_filters: true,
                 density: UiDensity::Comfortable,
                 sidebar_mode: UiSidebarMode::Expanded,
@@ -3448,6 +3457,7 @@ mod tests {
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
             discovery_hide_watched: true,
+            discovery_show_adult: AdultOptIn::from_saved(false),
             restore_last_catalog_filters: true,
             density: loaded.density,
             sidebar_mode: loaded.sidebar_mode,
@@ -4329,6 +4339,7 @@ mod tests {
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
             discovery_hide_watched: true,
+            discovery_show_adult: AdultOptIn::from_saved(false),
             restore_last_catalog_filters: true,
             density: current.density,
             sidebar_mode: current.sidebar_mode,

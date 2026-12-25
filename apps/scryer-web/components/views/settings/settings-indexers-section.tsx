@@ -2243,252 +2243,6 @@ export function SettingsIndexersSection({
                             placeholder={t("form.indexerNamePlaceholder")}
                           />
                         </label>
-                        {!isManagedSyncProvider ? (
-                          <label>
-                            <Label
-                              className="mb-2 block"
-                              htmlFor="settings-indexer-rate-limit-seconds"
-                            >
-                              {t("form.indexerRateLimitSeconds")}
-                            </Label>
-                            <Input
-                              id="settings-indexer-rate-limit-seconds"
-                              type="number"
-                              inputMode="numeric"
-                              min={0}
-                              step={1}
-                              value={indexerDraft.rateLimitSeconds}
-                              onChange={(event) =>
-                                setIndexerDraft((prev: IndexerDraft) => ({
-                                  ...prev,
-                                  rateLimitSeconds: event.target.value,
-                                }))
-                              }
-                              placeholder={t(
-                                "form.indexerRateLimitSecondsPlaceholder",
-                              )}
-                            />
-                          </label>
-                        ) : null}
-                        {!isManagedSyncProvider ? (
-                          <p className="text-xs text-muted-foreground md:col-span-2">
-                            {t("form.indexerMonthlyLimitHelp")}
-                          </p>
-                        ) : null}
-                        {!isManagedSyncProvider ? (
-                          <label>
-                            <Label
-                              className="mb-2 block"
-                              htmlFor="settings-indexer-max-requests-per-month"
-                            >
-                              {t("form.indexerMaxRequestsPerMonth")}
-                            </Label>
-                            <Input
-                              id="settings-indexer-max-requests-per-month"
-                              type="number"
-                              inputMode="numeric"
-                              min={1}
-                              step={1}
-                              value={indexerDraft.maxRequestsPerMonth}
-                              onChange={(event) =>
-                                setIndexerDraft((prev: IndexerDraft) => ({
-                                  ...prev,
-                                  maxRequestsPerMonth: event.target.value,
-                                }))
-                              }
-                              placeholder={t(
-                                "form.indexerMonthlyLimitPlaceholder",
-                              )}
-                            />
-                          </label>
-                        ) : null}
-                        {!isManagedSyncProvider ? (
-                          <label>
-                            <Label
-                              className="mb-2 block"
-                              htmlFor="settings-indexer-max-grabs-per-month"
-                            >
-                              {t("form.indexerMaxGrabsPerMonth")}
-                            </Label>
-                            <Input
-                              id="settings-indexer-max-grabs-per-month"
-                              type="number"
-                              inputMode="numeric"
-                              min={1}
-                              step={1}
-                              value={indexerDraft.maxGrabsPerMonth}
-                              onChange={(event) =>
-                                setIndexerDraft((prev: IndexerDraft) => ({
-                                  ...prev,
-                                  maxGrabsPerMonth: event.target.value,
-                                }))
-                              }
-                              placeholder={t(
-                                "form.indexerMonthlyLimitPlaceholder",
-                              )}
-                            />
-                          </label>
-                        ) : null}
-                        {!isManagedSyncProvider ? (
-                          <p className="text-xs text-muted-foreground md:col-span-2">
-                            {t("form.indexerDailyLimitHelp")}
-                          </p>
-                        ) : null}
-                        {!isManagedSyncProvider ? (
-                          <label>
-                            <Label
-                              className="mb-2 block"
-                              htmlFor="settings-indexer-max-requests-per-day"
-                            >
-                              {t("form.indexerMaxRequestsPerDay")}
-                            </Label>
-                            <Input
-                              id="settings-indexer-max-requests-per-day"
-                              type="number"
-                              inputMode="numeric"
-                              min={1}
-                              step={1}
-                              value={indexerDraft.maxRequestsPerDay}
-                              onChange={(event) =>
-                                setIndexerDraft((prev: IndexerDraft) => ({
-                                  ...prev,
-                                  maxRequestsPerDay: event.target.value,
-                                }))
-                              }
-                              placeholder={t(
-                                "form.indexerMonthlyLimitPlaceholder",
-                              )}
-                            />
-                          </label>
-                        ) : null}
-                        {!isManagedSyncProvider ? (
-                          <label>
-                            <Label
-                              className="mb-2 block"
-                              htmlFor="settings-indexer-max-grabs-per-day"
-                            >
-                              {t("form.indexerMaxGrabsPerDay")}
-                            </Label>
-                            <Input
-                              id="settings-indexer-max-grabs-per-day"
-                              type="number"
-                              inputMode="numeric"
-                              min={1}
-                              step={1}
-                              value={indexerDraft.maxGrabsPerDay}
-                              onChange={(event) =>
-                                setIndexerDraft((prev: IndexerDraft) => ({
-                                  ...prev,
-                                  maxGrabsPerDay: event.target.value,
-                                }))
-                              }
-                              placeholder={t(
-                                "form.indexerMonthlyLimitPlaceholder",
-                              )}
-                            />
-                          </label>
-                        ) : null}
-                        {!isManagedSyncProvider ? (
-                          <label>
-                            <Label
-                              className="mb-2 block"
-                              htmlFor="settings-indexer-max-queries-per-minute"
-                            >
-                              {t("form.indexerMaxQueriesPerMinute")}
-                            </Label>
-                            <Input
-                              id="settings-indexer-max-queries-per-minute"
-                              type="number"
-                              inputMode="numeric"
-                              min={1}
-                              step={1}
-                              value={indexerDraft.maxQueriesPerMinute}
-                              onChange={(event) =>
-                                setIndexerDraft((prev: IndexerDraft) => ({
-                                  ...prev,
-                                  maxQueriesPerMinute: event.target.value,
-                                }))
-                              }
-                              placeholder={t(
-                                "form.indexerMaxQueriesPerMinutePlaceholder",
-                              )}
-                            />
-                          </label>
-                        ) : null}
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                        {!isManagedSyncProvider ? (
-                          <ProxyAssignmentSelect
-                            selectId="settings-indexer-proxy-select"
-                            label={t("settings.proxyAssignment")}
-                            proxies={proxyConfigs}
-                            value={indexerDraft.proxyConfigId}
-                            onChange={(proxyConfigId) =>
-                              setIndexerDraft((prev: IndexerDraft) => ({
-                                ...prev,
-                                proxyConfigId,
-                              }))
-                            }
-                          />
-                        ) : null}
-                        {indexerDownloadClientMappingCatalogResource.catalog ? (
-                          <IndexerDownloadClientSelect
-                            model={getIndexerDownloadClientDraftMappingViewModel(
-                              normalizedProviderType,
-                              indexerDraft.downloadClientId,
-                              indexerDownloadClientMappingCatalogResource.catalog,
-                            )}
-                            selectId="settings-indexer-download-client-form"
-                            label={t("settings.indexerDownloadClient")}
-                            isPending={mutatingIndexerId !== null}
-                            showLabel
-                            catalogError={
-                              indexerDownloadClientMappingCatalogResource.status ===
-                              "error"
-                                ? indexerDownloadClientMappingCatalogResource.error
-                                : null
-                            }
-                            onRetry={refreshIndexerDownloadClientMappingCatalog}
-                            onChange={(downloadClientId) =>
-                              setIndexerDraft((previous) => ({
-                                ...previous,
-                                downloadClientId,
-                              }))
-                            }
-                          />
-                        ) : (
-                          <IndexerDownloadClientCatalogPlaceholder
-                            resource={
-                              indexerDownloadClientMappingCatalogResource
-                            }
-                            selectId="settings-indexer-download-client-form"
-                            label={t("settings.indexerDownloadClient")}
-                            showLabel
-                            onRetry={refreshIndexerDownloadClientMappingCatalog}
-                          />
-                        )}
-                        {indexerDownloadClientMappingCatalogResource.catalog &&
-                        !isManagedSyncProvider &&
-                        supportsSeedingProfileAssignment(
-                          draftProtocolFamilies,
-                        ) ? (
-                          <IndexerSeedingProfileSelect
-                            selectId="settings-indexer-seeding-profile-form"
-                            label={t("settings.seedingProfileColumn")}
-                            value={indexerDraft.seedingProfileId}
-                            options={seedingProfileOptions}
-                            supported
-                            isPending={mutatingIndexerId !== null}
-                            showLabel
-                            onChange={(seedingProfileId) =>
-                              setIndexerDraft((previous) => ({
-                                ...previous,
-                                seedingProfileId,
-                              }))
-                            }
-                          />
-                        ) : null}
                       </div>
 
                       {selectedProviderFields.length > 0 ? (
@@ -2523,44 +2277,278 @@ export function SettingsIndexersSection({
                               })}
                             </p>
                           ) : null}
-                          {advancedProviderFields.length > 0 ? (
-                            <Collapsible
-                              open={advancedConfigOpen}
-                              onOpenChange={setAdvancedConfigOpen}
-                            >
-                              <CollapsibleTrigger asChild>
-                                <button
-                                  id="settings-indexer-advanced-toggle"
-                                  type="button"
-                                  className="flex items-center gap-1.5 rounded-[8px] py-1 text-sm font-medium text-[var(--scry-muted)] transition-colors hover:text-[var(--scry-ink2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                >
-                                  <ChevronRight
-                                    className={cn(
-                                      "h-4 w-4 transition-transform",
-                                      advancedConfigOpen && "rotate-90",
-                                    )}
-                                  />
-                                  {t("settings.advancedConfig")}
-                                  <span className="text-[var(--scry-faint)]">
-                                    ({advancedProviderFields.length})
-                                  </span>
-                                </button>
-                              </CollapsibleTrigger>
-                              <CollapsibleContent className="pt-3">
-                                <ProviderConfigFieldGroup
-                                  fields={advancedProviderFields}
-                                  draft={indexerDraft}
-                                  onChange={handleConfigValueChange}
-                                  loginChallenge={loginChallenge}
-                                  onRefreshLoginChallenge={
-                                    refreshLoginChallenge
-                                  }
-                                />
-                              </CollapsibleContent>
-                            </Collapsible>
-                          ) : null}
                         </div>
                       ) : null}
+
+                      <Collapsible
+                        open={advancedConfigOpen}
+                        onOpenChange={setAdvancedConfigOpen}
+                      >
+                        <CollapsibleTrigger asChild>
+                          <button
+                            id="settings-indexer-advanced-toggle"
+                            type="button"
+                            className="flex items-center gap-1.5 rounded-[8px] py-1 text-sm font-medium text-[var(--scry-muted)] transition-colors hover:text-[var(--scry-ink2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <ChevronRight
+                              className={cn(
+                                "h-4 w-4 transition-transform",
+                                advancedConfigOpen && "rotate-90",
+                              )}
+                            />
+                            {t("settings.advancedConfig")}
+                          </button>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent className="space-y-3 pt-3">
+                          {advancedProviderFields.length > 0 ? (
+                            <ProviderConfigFieldGroup
+                              fields={advancedProviderFields}
+                              draft={indexerDraft}
+                              onChange={handleConfigValueChange}
+                              loginChallenge={loginChallenge}
+                              onRefreshLoginChallenge={refreshLoginChallenge}
+                            />
+                          ) : null}
+                          {!isManagedSyncProvider ? (
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                              <label>
+                                <Label
+                                  className="mb-2 block"
+                                  htmlFor="settings-indexer-rate-limit-seconds"
+                                >
+                                  {t("form.indexerRateLimitSeconds")}
+                                </Label>
+                                <Input
+                                  id="settings-indexer-rate-limit-seconds"
+                                  type="number"
+                                  inputMode="numeric"
+                                  min={0}
+                                  step={1}
+                                  value={indexerDraft.rateLimitSeconds}
+                                  onChange={(event) =>
+                                    setIndexerDraft((prev: IndexerDraft) => ({
+                                      ...prev,
+                                      rateLimitSeconds: event.target.value,
+                                    }))
+                                  }
+                                  placeholder={t(
+                                    "form.indexerRateLimitSecondsPlaceholder",
+                                  )}
+                                />
+                              </label>
+                              <p className="text-xs text-muted-foreground md:col-span-2">
+                                {t("form.indexerMonthlyLimitHelp")}
+                              </p>
+                              <label>
+                                <Label
+                                  className="mb-2 block"
+                                  htmlFor="settings-indexer-max-requests-per-month"
+                                >
+                                  {t("form.indexerMaxRequestsPerMonth")}
+                                </Label>
+                                <Input
+                                  id="settings-indexer-max-requests-per-month"
+                                  type="number"
+                                  inputMode="numeric"
+                                  min={1}
+                                  step={1}
+                                  value={indexerDraft.maxRequestsPerMonth}
+                                  onChange={(event) =>
+                                    setIndexerDraft((prev: IndexerDraft) => ({
+                                      ...prev,
+                                      maxRequestsPerMonth: event.target.value,
+                                    }))
+                                  }
+                                  placeholder={t(
+                                    "form.indexerMonthlyLimitPlaceholder",
+                                  )}
+                                />
+                              </label>
+                              <label>
+                                <Label
+                                  className="mb-2 block"
+                                  htmlFor="settings-indexer-max-grabs-per-month"
+                                >
+                                  {t("form.indexerMaxGrabsPerMonth")}
+                                </Label>
+                                <Input
+                                  id="settings-indexer-max-grabs-per-month"
+                                  type="number"
+                                  inputMode="numeric"
+                                  min={1}
+                                  step={1}
+                                  value={indexerDraft.maxGrabsPerMonth}
+                                  onChange={(event) =>
+                                    setIndexerDraft((prev: IndexerDraft) => ({
+                                      ...prev,
+                                      maxGrabsPerMonth: event.target.value,
+                                    }))
+                                  }
+                                  placeholder={t(
+                                    "form.indexerMonthlyLimitPlaceholder",
+                                  )}
+                                />
+                              </label>
+                              <p className="text-xs text-muted-foreground md:col-span-2">
+                                {t("form.indexerDailyLimitHelp")}
+                              </p>
+                              <label>
+                                <Label
+                                  className="mb-2 block"
+                                  htmlFor="settings-indexer-max-requests-per-day"
+                                >
+                                  {t("form.indexerMaxRequestsPerDay")}
+                                </Label>
+                                <Input
+                                  id="settings-indexer-max-requests-per-day"
+                                  type="number"
+                                  inputMode="numeric"
+                                  min={1}
+                                  step={1}
+                                  value={indexerDraft.maxRequestsPerDay}
+                                  onChange={(event) =>
+                                    setIndexerDraft((prev: IndexerDraft) => ({
+                                      ...prev,
+                                      maxRequestsPerDay: event.target.value,
+                                    }))
+                                  }
+                                  placeholder={t(
+                                    "form.indexerMonthlyLimitPlaceholder",
+                                  )}
+                                />
+                              </label>
+                              <label>
+                                <Label
+                                  className="mb-2 block"
+                                  htmlFor="settings-indexer-max-grabs-per-day"
+                                >
+                                  {t("form.indexerMaxGrabsPerDay")}
+                                </Label>
+                                <Input
+                                  id="settings-indexer-max-grabs-per-day"
+                                  type="number"
+                                  inputMode="numeric"
+                                  min={1}
+                                  step={1}
+                                  value={indexerDraft.maxGrabsPerDay}
+                                  onChange={(event) =>
+                                    setIndexerDraft((prev: IndexerDraft) => ({
+                                      ...prev,
+                                      maxGrabsPerDay: event.target.value,
+                                    }))
+                                  }
+                                  placeholder={t(
+                                    "form.indexerMonthlyLimitPlaceholder",
+                                  )}
+                                />
+                              </label>
+                              <label>
+                                <Label
+                                  className="mb-2 block"
+                                  htmlFor="settings-indexer-max-queries-per-minute"
+                                >
+                                  {t("form.indexerMaxQueriesPerMinute")}
+                                </Label>
+                                <Input
+                                  id="settings-indexer-max-queries-per-minute"
+                                  type="number"
+                                  inputMode="numeric"
+                                  min={1}
+                                  step={1}
+                                  value={indexerDraft.maxQueriesPerMinute}
+                                  onChange={(event) =>
+                                    setIndexerDraft((prev: IndexerDraft) => ({
+                                      ...prev,
+                                      maxQueriesPerMinute: event.target.value,
+                                    }))
+                                  }
+                                  placeholder={t(
+                                    "form.indexerMaxQueriesPerMinutePlaceholder",
+                                  )}
+                                />
+                              </label>
+                            </div>
+                          ) : null}
+
+                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                            {!isManagedSyncProvider ? (
+                              <ProxyAssignmentSelect
+                                selectId="settings-indexer-proxy-select"
+                                label={t("settings.proxyAssignment")}
+                                proxies={proxyConfigs}
+                                value={indexerDraft.proxyConfigId}
+                                onChange={(proxyConfigId) =>
+                                  setIndexerDraft((prev: IndexerDraft) => ({
+                                    ...prev,
+                                    proxyConfigId,
+                                  }))
+                                }
+                              />
+                            ) : null}
+                            {indexerDownloadClientMappingCatalogResource.catalog ? (
+                              <IndexerDownloadClientSelect
+                                model={getIndexerDownloadClientDraftMappingViewModel(
+                                  normalizedProviderType,
+                                  indexerDraft.downloadClientId,
+                                  indexerDownloadClientMappingCatalogResource.catalog,
+                                )}
+                                selectId="settings-indexer-download-client-form"
+                                label={t("settings.indexerDownloadClient")}
+                                isPending={mutatingIndexerId !== null}
+                                showLabel
+                                catalogError={
+                                  indexerDownloadClientMappingCatalogResource.status ===
+                                  "error"
+                                    ? indexerDownloadClientMappingCatalogResource.error
+                                    : null
+                                }
+                                onRetry={
+                                  refreshIndexerDownloadClientMappingCatalog
+                                }
+                                onChange={(downloadClientId) =>
+                                  setIndexerDraft((previous) => ({
+                                    ...previous,
+                                    downloadClientId,
+                                  }))
+                                }
+                              />
+                            ) : (
+                              <IndexerDownloadClientCatalogPlaceholder
+                                resource={
+                                  indexerDownloadClientMappingCatalogResource
+                                }
+                                selectId="settings-indexer-download-client-form"
+                                label={t("settings.indexerDownloadClient")}
+                                showLabel
+                                onRetry={
+                                  refreshIndexerDownloadClientMappingCatalog
+                                }
+                              />
+                            )}
+                            {indexerDownloadClientMappingCatalogResource.catalog &&
+                            !isManagedSyncProvider &&
+                            supportsSeedingProfileAssignment(
+                              draftProtocolFamilies,
+                            ) ? (
+                              <IndexerSeedingProfileSelect
+                                selectId="settings-indexer-seeding-profile-form"
+                                label={t("settings.seedingProfileColumn")}
+                                value={indexerDraft.seedingProfileId}
+                                options={seedingProfileOptions}
+                                supported
+                                isPending={mutatingIndexerId !== null}
+                                showLabel
+                                onChange={(seedingProfileId) =>
+                                  setIndexerDraft((previous) => ({
+                                    ...previous,
+                                    seedingProfileId,
+                                  }))
+                                }
+                              />
+                            ) : null}
+                          </div>
+                        </CollapsibleContent>
+                      </Collapsible>
 
                       {isManagedSyncProvider ? (
                         <p className="text-sm text-muted-foreground">

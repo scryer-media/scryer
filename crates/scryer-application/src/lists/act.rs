@@ -14,7 +14,7 @@ use scryer_domain::{
 
 use super::fetch::ListFailure;
 use super::resolve::ResolvedItem;
-use crate::{AppError, AppResult};
+use crate::{AdultTitles, AppError, AppResult};
 
 /// A title the add action settled on.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,6 +31,9 @@ pub trait ListActions: Send + Sync {
     async fn owner_is_enabled(&self, _subscription: &ListSubscription) -> AppResult<bool> {
         Ok(true)
     }
+    /// Whether the subscription's owner is shown adult titles, which is the only
+    /// way a sync may add or request one. An owner who no longer exists is not.
+    async fn owner_adult_titles(&self, subscription: &ListSubscription) -> AppResult<AdultTitles>;
     async fn lock_account(
         &self,
         _subscription: &ListSubscription,

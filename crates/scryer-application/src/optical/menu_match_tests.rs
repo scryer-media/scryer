@@ -1,7 +1,7 @@
 use super::*;
 use crate::optical::menu::{
-    OpticalMenuButton, OpticalMenuButtonRef, OpticalMenuPage, OpticalMenuRect, OpticalMenuStatus,
-    OpticalMenuTitleButtons,
+    OpticalMenuBackground, OpticalMenuButton, OpticalMenuButtonRef, OpticalMenuPage,
+    OpticalMenuRect, OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTitleButtons, title_buttons,
 };
 use crate::optical::suggestions::tests::catalog_episode;
 
@@ -51,6 +51,68 @@ fn each_button_of_a_menu_names_its_episode() {
         Some(3),
         "a number that is not the episode's does not count against the title"
     );
+}
+
+#[test]
+fn a_number_in_words_is_cut_off_and_must_not_contradict_the_title() {
+    const TITLES: [&str; 6] = [
+        "Harbour Lights",
+        "Ember",
+        "Seven Lanterns",
+        "The Quiet Ferry",
+        "One Long Winter",
+        "Part Two",
+    ];
+    for (text, number) in [
+        ("EPISODE TWO: \u{201c}EMBER\u{201d}", Some(2)),
+        ("Episode Four: \"The Quiet Ferry\"", Some(4)),
+        ("Ep. Four - The Quiet Fcrry", Some(4)),
+        ("EMBER", Some(2)),
+        // The word says another episode than the title does.
+        ("Episode Three: Ember", None),
+        ("Episode Two: The Quiet Fcrry", None),
+        // Digits only ever support a title, and so does a part's number.
+        ("Episode 3: Ember", Some(2)),
+        ("Part Three: Ember", Some(2)),
+        // A title of its own that starts with a number.
+        ("Seven Lanterns", Some(3)),
+        ("Episode Three: Seven Lanterns", Some(3)),
+        ("Seven: Ember", None),
+        // Only a number, or a title that is one.
+        ("Episode Two", None),
+        ("Part Two", Some(6)),
+        // Not read: another language's number, and no introducing word.
+        ("Folge zwei: Ember", None),
+    ] {
+        assert_eq!(named(text, &TITLES), number, "{text}");
+    }
+    assert_eq!(named("Episode Two", &["Episode One", "Episode Two"]), None);
+}
+
+#[test]
+fn a_number_of_two_words_is_read_both_ways() {
+    let mut titles = vec!["Filler"; 21];
+    let named_in = |text: &str, titles: &[&str]| named(text, titles);
+    titles[19] = "One Night";
+    titles[20] = "Harbour";
+    assert_eq!(named_in("Episode Twenty: One Night", &titles), Some(20));
+    assert_eq!(named_in("Episode Twenty-One: Harbour", &titles), Some(21));
+    assert_eq!(named_in("Episode Twenty: Harbour", &titles), None);
+}
+
+/// Menus of a later season may count on through the series.
+#[test]
+fn a_number_in_words_may_be_the_one_counted_through_the_series() {
+    let mut episodes = vec![catalog_episode(2, 1, Some("Ember"))];
+    let named = |episodes: &[Episode]| {
+        matches!(
+            Titles::stored(episodes).named_by(&Form::of("Episode Nine: Ember")),
+            Named::One(_)
+        )
+    };
+    assert!(!named(&episodes));
+    episodes[0].absolute_number = Some("9".into());
+    assert!(named(&episodes));
 }
 
 #[test]
@@ -169,8 +231,10 @@ fn menu(buttons: &[(&str, &str)]) -> OpticalDiscMenu {
         passes_on: false,
         width: 1920,
         height: 1080,
-        background: None,
-        composites: Vec::new(),
+        aspect: None,
+        wide_fit: None,
+        background: OpticalMenuBackground::None,
+        still: None,
         buttons: Vec::new(),
         language: None,
     };
@@ -188,6 +252,9 @@ fn menu(buttons: &[(&str, &str)]) -> OpticalDiscMenu {
             pictures: Vec::new(),
             targets: Vec::new(),
             text: Some((*text).to_owned()),
+            written: None,
+            edge: None,
+            depends_on: None,
             painted: Vec::new(),
         });
         let at = OpticalMenuButtonRef {
@@ -210,10 +277,18 @@ fn menu(buttons: &[(&str, &str)]) -> OpticalDiscMenu {
     menu
 }
 
+/// The episode of each title, by title id.
+fn by_title(menu: &OpticalDiscMenu, named: &NamedButtons) -> HashMap<String, String> {
+    episodes_by_title(menu, named, &HashSet::new())
+        .into_iter()
+        .map(|(title, named)| (title, named.episode_id))
+        .collect()
+}
+
 fn placed(buttons: &[(&str, &str)]) -> Vec<(String, String)> {
     let menu = menu(buttons);
-    let named = button_episodes(&menu, &series(&KAIJU), &[]);
-    let mut placed: Vec<_> = episodes_by_title(&menu, &named).into_iter().collect();
+    let named = button_episodes(&menu, &series(&KAIJU), &[], true);
+    let mut placed: Vec<_> = by_title(&menu, &named).into_iter().collect();
     placed.sort();
     placed
 }
@@ -258,8 +333,8 @@ fn in_two(text: &str, stored: &[&str], translated: &[&str]) -> Vec<(String, Stri
         .map(|(text, number)| crate::optical::episode_names::tests::name((0, 0), 1, number, text))
         .collect();
     let menu = menu(&[("00800", text)]);
-    let named = button_episodes(&menu, &series(stored), &names);
-    episodes_by_title(&menu, &named).into_iter().collect()
+    let named = button_episodes(&menu, &series(stored), &names, false);
+    by_title(&menu, &named).into_iter().collect()
 }
 
 #[test]
@@ -313,7 +388,7 @@ fn painted(buttons: &[Readings<'_>]) -> Vec<Option<u32>> {
             )
             .collect();
     }
-    let named = button_episodes(&menu, &series(&KAIJU), &[]);
+    let named = button_episodes(&menu, &series(&KAIJU), &[], false).titles;
     (0..buttons.len() as u32)
         .map(|button| {
             let episode = named.get(&(0, button))?;
@@ -368,4 +443,191 @@ fn places_that_name_different_episodes_as_often_name_none() {
         painted(&[&[(OnButton, "Joining Up"), (Right, "Joining Up")]]),
         [Some(5)]
     );
+}
+
+/// A menu whose first page has a button for each of `links`, its words and
+/// the page it leads to, and whose further pages each have a button for
+/// each target of theirs.
+fn linked(links: &[(&str, u32)], pages: &[Vec<ResolvedMenuTarget>]) -> OpticalDiscMenu {
+    let words: Vec<_> = links.iter().map(|(text, _)| ("", *text)).collect();
+    let mut linked = menu(&words);
+    let leads = |resolved: ResolvedMenuTarget| OpticalMenuTarget {
+        kind: match resolved {
+            ResolvedMenuTarget::Page { .. } => OpticalMenuTargetKind::Page,
+            ResolvedMenuTarget::Menu => OpticalMenuTargetKind::Menu,
+            _ => OpticalMenuTargetKind::Title,
+        },
+        number: None,
+        chapter: None,
+        title_set: None,
+        audio: None,
+        subtitle: None,
+        computed: resolved == ResolvedMenuTarget::Unresolved,
+        by_running: false,
+        run: Vec::new(),
+        resolved,
+    };
+    for (button, (_, page)) in linked.pages[0].buttons.iter_mut().zip(links) {
+        button.targets = vec![leads(ResolvedMenuTarget::Page { page: *page })];
+    }
+    for (targets, number) in pages.iter().zip(1..) {
+        let blank: Vec<_> = targets.iter().map(|_| ("", "Play")).collect();
+        let mut page = menu(&blank).pages.remove(0);
+        page.number = number;
+        for (button, target) in page.buttons.iter_mut().zip(targets) {
+            button.targets = vec![leads(target.clone())];
+        }
+        linked.pages.push(page);
+    }
+    linked.titles = title_buttons(&linked.pages);
+    linked
+}
+
+fn plays(titles: &[&str]) -> ResolvedMenuTarget {
+    ResolvedMenuTarget::Titles {
+        title_ids: titles.iter().map(|title| (*title).to_owned()).collect(),
+        chapter: None,
+        play_all: titles.len() > 1,
+    }
+}
+
+/// What `menu` suggests, by title, with where each rests; `several` are the
+/// titles that hold more than one episode.
+fn suggested(
+    menu: &OpticalDiscMenu,
+    several: &[&str],
+) -> Vec<(String, String, Vec<OpticalEpisodeSuggestionSource>)> {
+    let named = button_episodes(menu, &series(&KAIJU), &[], true);
+    let several = several.iter().map(|title| (*title).to_owned()).collect();
+    let mut found: Vec<_> = episodes_by_title(menu, &named, &several)
+        .into_iter()
+        .map(|(title, named)| (title, named.episode_id, named.sources))
+        .collect();
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    found
+}
+
+#[test]
+fn a_link_to_a_page_that_plays_one_title_suggests_its_episode() {
+    use OpticalEpisodeSuggestionSource::{MenuPageLink, MenuText};
+    let scenes = ResolvedMenuTarget::Titles {
+        title_ids: vec!["1".into()],
+        chapter: Some(4),
+        play_all: false,
+    };
+    let mut menu = linked(
+        &[
+            ("03. Revenge Match", 1),
+            ("Revenge Match", 1),
+            // Names nothing, so it does not disagree.
+            ("Scenes", 1),
+            ("04. Fortitude 9.8", 2),
+        ],
+        &[
+            // Its scenes, the way back and the top menu play nothing else.
+            vec![
+                plays(&["1"]),
+                scenes,
+                ResolvedMenuTarget::Page { page: 0 },
+                ResolvedMenuTarget::Menu,
+            ],
+            vec![plays(&["2"])],
+        ],
+    );
+    let titles = menu.titles.clone();
+    assert_eq!(
+        suggested(&menu, &[]),
+        [
+            ("1".into(), "episode-1-3".into(), vec![MenuPageLink]),
+            ("2".into(), "episode-1-4".into(), vec![MenuPageLink]),
+        ]
+    );
+    // The links themselves lead to no title.
+    assert!(
+        titles
+            .iter()
+            .flat_map(|title| &title.buttons)
+            .all(|at| at.page != 0)
+    );
+    // The title's own button says the same, then something else.
+    menu.pages[2].buttons[0].text = Some("Fortitude 9.8".into());
+    assert_eq!(
+        suggested(&menu, &[])[1],
+        (
+            "2".into(),
+            "episode-1-4".into(),
+            vec![MenuText, MenuPageLink]
+        )
+    );
+    menu.pages[2].buttons[0].text = Some("05. Joining Up".into());
+    assert_eq!(suggested(&menu, &[]).len(), 1);
+}
+
+#[test]
+fn a_menus_play_all_counts_when_its_titles_have_buttons_of_their_own() {
+    use crate::media::disc_selection::MenuPlayAlls;
+    let together = MenuPlayAlls(vec![vec!["1".into(), "2".into()]]);
+    let index = [("Play All", 1)];
+    let menu = linked(
+        &index,
+        &[
+            vec![plays(&["1", "2"])],
+            vec![plays(&["1"])],
+            vec![plays(&["2"]), plays(&["1", "2"])],
+        ],
+    );
+    assert_eq!(menu.play_alls(), together);
+    // One button alone may start a long episode listed in two halves; a
+    // scene of a half is not its start.
+    let scene = ResolvedMenuTarget::Titles {
+        title_ids: vec!["2".into()],
+        chapter: Some(3),
+        play_all: false,
+    };
+    let menu = linked(&index, &[vec![plays(&["1", "2"]), plays(&["1"]), scene]]);
+    assert_eq!(menu.play_alls(), MenuPlayAlls::default());
+}
+
+#[test]
+fn two_links_to_a_page_that_disagree_suggest_nothing() {
+    let menu = linked(
+        &[("03. Revenge Match", 1), ("05. Joining Up", 1)],
+        &[vec![plays(&["1"])]],
+    );
+    assert!(suggested(&menu, &[]).is_empty());
+    // Nor do links to two pages that play the same title.
+    let menu = linked(
+        &[("03. Revenge Match", 1), ("05. Joining Up", 2)],
+        &[vec![plays(&["1"])], vec![plays(&["1"])]],
+    );
+    assert!(suggested(&menu, &[]).is_empty());
+}
+
+#[test]
+fn a_link_to_a_page_that_plays_two_titles_suggests_nothing() {
+    let link = [("03. Revenge Match", 1)];
+    let menu = linked(&link, &[vec![plays(&["1"]), plays(&["2"])]]);
+    assert!(suggested(&menu, &[]).is_empty());
+    // One it may play is not known.
+    let menu = linked(
+        &link,
+        &[vec![plays(&["1"]), ResolvedMenuTarget::Unresolved]],
+    );
+    assert!(suggested(&menu, &[]).is_empty());
+    // It plays none.
+    let menu = linked(&link, &[vec![ResolvedMenuTarget::Menu]]);
+    assert!(suggested(&menu, &[]).is_empty());
+}
+
+#[test]
+fn a_link_to_a_page_that_plays_a_play_all_suggests_nothing() {
+    let link = [("03. Revenge Match", 1)];
+    let menu = linked(&link, &[vec![plays(&["1", "2"])]]);
+    assert!(suggested(&menu, &[]).is_empty());
+    let menu = linked(&link, &[vec![plays(&["1"]), plays(&["1", "2"])]]);
+    assert!(suggested(&menu, &[]).is_empty());
+    // One title that holds, or may hold, several episodes.
+    let menu = linked(&link, &[vec![plays(&["4"])]]);
+    assert_eq!(suggested(&menu, &[]).len(), 1);
+    assert!(suggested(&menu, &["4"]).is_empty());
 }

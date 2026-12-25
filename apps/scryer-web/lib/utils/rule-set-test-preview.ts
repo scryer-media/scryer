@@ -13,6 +13,8 @@ export type RuleSetTestListingDraft = {
   /** Comma-separated language codes. */
   indexerLanguages: string;
   infoHash: string;
+  /** Link to the torrent's page; the server reads the torrent from it. */
+  detailsUrl: string;
   /** A JSON object. */
   extra: string;
 };
@@ -25,6 +27,7 @@ export const EMPTY_RULE_SET_TEST_LISTING: RuleSetTestListingDraft = {
   isPasswordProtected: "",
   indexerLanguages: "",
   infoHash: "",
+  detailsUrl: "",
   extra: "",
 };
 
@@ -47,8 +50,26 @@ export type RuleSetTestListingInput = {
   isPasswordProtected?: boolean;
   indexerLanguages?: string[];
   infoHash?: string;
+  detailsUrl?: string;
   extra?: Record<string, unknown>;
 };
+
+/** GraphQL `TorrentTracker`. */
+export type TorrentTracker = "ANIMEBYTES" | "NYAA";
+
+const TRACKER_NAMES: Record<TorrentTracker, string> = {
+  ANIMEBYTES: "AnimeBytes",
+  NYAA: "Nyaa",
+};
+
+/** "AnimeBytes 123456", or null when the listing names no torrent. */
+export function listingTrackerTorrent(
+  listing: Pick<RuleSetTestListingFacts, "tracker" | "trackerTorrentId">,
+): string | null {
+  if (!listing.tracker || !listing.trackerTorrentId) return null;
+  const tracker = TRACKER_NAMES[listing.tracker] ?? listing.tracker;
+  return `${tracker} ${listing.trackerTorrentId}`;
+}
 
 /** `TestRuleSetPayload.listing`: the listing facts the rules read. */
 export type RuleSetTestListingFacts = {
@@ -60,6 +81,8 @@ export type RuleSetTestListingFacts = {
   isPasswordProtected?: boolean | null;
   indexerLanguages?: string[];
   infoHash?: string | null;
+  tracker?: TorrentTracker | null;
+  trackerTorrentId?: string | null;
   extra?: Record<string, unknown> | null;
   capturedAt?: string;
 };
@@ -197,6 +220,8 @@ export function listingInputFromDraft(
     }
     value.infoHash = infoHash;
   }
+  const detailsUrl = draft.detailsUrl.trim();
+  if (detailsUrl) value.detailsUrl = detailsUrl;
   const extra = draft.extra.trim();
   if (extra) {
     let parsed: unknown;

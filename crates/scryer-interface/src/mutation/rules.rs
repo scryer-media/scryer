@@ -1,69 +1,12 @@
 use crate::context::{actor_from_ctx, app_from_ctx, require_config_app_permission, to_gql_error};
 use crate::types::*;
 use async_graphql::{Context, ID, Json, MaybeUndefined, Object, Result as GqlResult};
-use scryer_domain::{AppPermission, RulePackInstallation, RuleSet, User};
+use scryer_domain::{AppPermission, User};
 use std::collections::HashMap;
 
 async fn require_tracked_rule_pack_permission(ctx: &Context<'_>) -> GqlResult<User> {
     require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
     require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await
-}
-
-fn from_tracked_rule_pack(
-    installation: RulePackInstallation,
-    available_version: Option<String>,
-    auto_update_available: bool,
-    rule_sets: &HashMap<String, RuleSet>,
-) -> TrackedRulePackPayload {
-    TrackedRulePackPayload {
-        pack_id: installation.pack_id,
-        name: installation.name,
-        version: installation.version,
-        digest: installation.digest,
-        customizable: installation.customizable,
-        revision: installation.revision.into(),
-        auto_update: installation.auto_update,
-        available_version,
-        auto_update_available,
-        last_error: installation.last_error,
-        last_updated: installation.last_updated,
-        members: installation
-            .members
-            .into_iter()
-            .map(|member| {
-                let rule_set = rule_sets.get(&member.rule_set_id);
-                TrackedRulePackMemberPayload {
-                    template_id: member.template_id,
-                    rule_set_id: ID::from(member.rule_set_id),
-                    removed: member.removed,
-                    enabled: rule_set.map(|rule_set| rule_set.enabled),
-                    priority: rule_set.map(|rule_set| rule_set.priority),
-                    name: rule_set.map(|rule_set| rule_set.name.clone()),
-                    description: rule_set.map(|rule_set| rule_set.description.clone()),
-                    applied_facets: rule_set.map_or_default(|rule_set| {
-                        rule_set
-                            .applied_facets
-                            .known()
-                            .map(|facet| facet.as_str().to_string())
-                            .collect()
-                    }),
-                    facet_scope: rule_set.map_or_default(|rule_set| {
-                        rule_set
-                            .facet_scope
-                            .known()
-                            .cloned()
-                            .map(MediaFacetValue::from_domain)
-                            .collect()
-                    }),
-                    managed_tag_filter: rule_set
-                        .and_then(|rule_set| rule_set.managed_tag_filter.clone()),
-                    tag_filter_supported: rule_set.is_some_and(|rule_set| {
-                        scryer_application::reads_configured_tags(&rule_set.rego_source)
-                    }),
-                }
-            })
-            .collect(),
-    }
 }
 
 async fn tracked_rule_pack_payload(
@@ -102,7 +45,7 @@ async fn tracked_rule_pack_payload(
     } else {
         false
     };
-    Ok(from_tracked_rule_pack(
+    Ok(crate::mappers::from_tracked_rule_pack(
         installation,
         available_version,
         auto_update_available,
@@ -386,6 +329,12 @@ impl RulesMutations {
                 is_password_protected: listing.is_password_protected,
                 indexer_languages: listing.indexer_languages,
                 info_hash: listing.info_hash,
+                tracker: listing
+                    .tracker_torrent
+                    .map(|torrent| TorrentTrackerValue::from_domain(torrent.tracker)),
+                tracker_torrent_id: listing
+                    .tracker_torrent
+                    .map(|torrent| torrent.id.to_string()),
                 extra: Json(serde_json::Value::Object(
                     listing.extra.into_iter().collect(),
                 )),
@@ -650,6 +599,7 @@ fn listing_input(
         is_password_protected: input.is_password_protected,
         indexer_languages: input.indexer_languages,
         info_hash: input.info_hash,
+        details_url: input.details_url,
         extra,
     })
 }

@@ -118,6 +118,7 @@ fn discovery_home_filters_from_input(
         maximum_year: filters.maximum_year,
         minimum_rating,
         anime_films_as_movies: false,
+        leave_out_adult: false,
         conditions,
     })
 }
@@ -330,6 +331,7 @@ pub fn discovery_item_detail_query_from_input(
     DiscoveryItemDetailQuery {
         target_key: input.target_key,
         include_unresolved: input.include_unresolved.unwrap_or(true),
+        look_up_facet: input.look_up_facet.map(|facet| facet.into_domain()),
     }
 }
 

@@ -95,6 +95,12 @@ const RATE_INTERVAL: StdDuration = StdDuration::from_secs(2);
 const COPY_PROGRESS_EVERY: StdDuration = StdDuration::from_secs(10);
 /// How long the dispatcher waits before trying again after a pass failed.
 const RETRY_AFTER_ERROR: StdDuration = StdDuration::from_secs(30);
+/// How long a job's next run waits for the report of the run that was
+/// stopped before it: longer than a worker gives a pass to stop.
+const LATE_REPORT_WAIT: StdDuration = StdDuration::from_secs(60);
+/// How often in a row a worker that does not say it is paused may refuse a
+/// job as one that takes nothing now; after that the job fails.
+const MOST_UNEXPLAINED_REFUSALS: u32 = 5;
 /// Bound on one read of the scratch volume's free space.
 const SCRATCH_SPACE_READ_TIMEOUT: StdDuration = StdDuration::from_secs(10);
 
@@ -272,6 +278,9 @@ pub struct TranscodeQueue {
     /// dispatcher gives them no job until the trial lets go. Taken with the
     /// queue lock held, so a trial and a start never both take one executor.
     trials: std::sync::Mutex<HashSet<String>>,
+    /// The workers that would take nothing new, by a refusal the status that
+    /// says so had not come before.
+    refusals: std::sync::Mutex<WorkerRefusals>,
     /// Workers with a disc read that waits for its disc, as the last
     /// dispatch pass that decided found them. A drive report from one of
     /// them is decided at once; reports from others ring nothing.
@@ -464,6 +473,63 @@ impl TranscodeQueue {
     /// Note that a disc read on `worker_id` waits for its disc.
     pub(super) fn note_disc_wait(&self, worker_id: &str) {
         self.disc_waits().insert(worker_id.to_string());
+    }
+
+    fn refusals(&self) -> std::sync::MutexGuard<'_, WorkerRefusals> {
+        self.refusals
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+    }
+
+    /// Whether `worker_id` refused work as one that takes none, and no status
+    /// of it was taken since.
+    pub(crate) fn refuses_work(&self, worker_id: &str) -> bool {
+        self.refusals().waiting.contains(worker_id)
+    }
+
+    /// `worker_id` refused `job_id` as one that takes nothing now. Until its
+    /// next status it is given nothing. Whether it did so more than
+    /// [`MOST_UNEXPLAINED_REFUSALS`] times in a row with no status that says
+    /// it is `paused`: then waiting for it changes nothing.
+    fn note_work_refused(&self, worker_id: &str, job_id: &str, paused: bool) -> bool {
+        let mut refusals = self.refusals();
+        refusals.waiting.insert(worker_id.to_string());
+        if paused {
+            refusals.unexplained.remove(job_id);
+            return false;
+        }
+        let count = refusals
+            .unexplained
+            .entry(job_id.to_string())
+            .or_insert_with(|| (worker_id.to_string(), 0));
+        if count.0 != worker_id {
+            *count = (worker_id.to_string(), 0);
+        }
+        count.1 = count.1.saturating_add(1);
+        count.1 > MOST_UNEXPLAINED_REFUSALS
+    }
+
+    /// A status of `worker_id` was taken: from here on it says itself whether
+    /// it takes work. One that is `paused` explains what it refused.
+    pub(crate) fn worker_status_taken(&self, worker_id: &str, paused: bool) {
+        let mut refusals = self.refusals();
+        refusals.waiting.remove(worker_id);
+        if paused {
+            refusals
+                .unexplained
+                .retain(|_, (worker, _)| worker != worker_id);
+        }
+    }
+
+    /// Forget refusals of jobs no longer open and of workers no longer known.
+    fn prune_refusals(&self, open: &HashMap<String, TranscodeJob>, views: &[TranscodeWorkerView]) {
+        let mut refusals = self.refusals();
+        refusals
+            .unexplained
+            .retain(|job_id, _| open.contains_key(job_id));
+        refusals
+            .waiting
+            .retain(|worker| views.iter().any(|view| view.worker.id == *worker));
     }
 
     fn trials(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
@@ -829,6 +895,29 @@ fn job_resource(job: &TranscodeJob) -> &str {
 /// Worker, then resource, then the optional id supplied by the worker.
 type ResourceHolds = HashMap<String, HashMap<String, Option<String>>>;
 
+/// What is known of workers from work they refused as ones that take none:
+/// a worker says it is paused or ending in a status, which may come after
+/// the refusal.
+#[derive(Default)]
+struct WorkerRefusals {
+    /// Workers with such a refusal and no status since; at most one entry
+    /// per known worker.
+    waiting: HashSet<String>,
+    /// The worker that last refused each open job so and how often in a row
+    /// without a status that explains it, by job id.
+    unexplained: HashMap<String, (String, u32)>,
+}
+
+/// The report still to come of a stopped run: whether the run gave its film
+/// the film's rate is in it, and the pieces it left are joined only when that
+/// is known.
+struct LateReport {
+    worker_id: String,
+    run: u32,
+    /// The job starts without it from here on.
+    until: DateTime<Utc>,
+}
+
 #[derive(Default)]
 struct QueueState {
     /// Whether the open jobs were read from the store.
@@ -896,6 +985,8 @@ struct QueueState {
     /// pass's report: the notice that refuses the same run may still come,
     /// and names no run.
     refusal_notices_due: HashMap<String, String>,
+    /// The late reports open jobs wait for before their next run, by job id.
+    late_reports: HashMap<String, LateReport>,
 }
 
 impl QueueState {
@@ -1092,6 +1183,7 @@ impl QueueState {
         self.cannot_on.remove(id);
         self.title_room_at.remove(id);
         self.refusal_notices_due.remove(id);
+        self.late_reports.remove(id);
         self.active.remove(id);
         self.version += 1;
         self.jobs.remove(id)
@@ -1304,9 +1396,6 @@ pub struct TranscodePassEnd {
     /// What the pass's samples of the source's pictures found and the
     /// treatment it gave them, when it sampled them.
     pub fields_found: Option<super::plan::FoundFields>,
-    /// With [`TranscodePassOutcome::Done`] of a menu text pass: what was
-    /// read of each picture of its source, in order.
-    pub menu_text: Option<Vec<scryer_transcode_command::menu_text::PictureText>>,
     /// With [`TranscodePassOutcome::Done`] of the pass that made a title's
     /// file on its worker: what the worker measured of it.
     pub title: Option<Box<scryer_transcode_link::kept_title::TitleFacts>>,
@@ -1321,6 +1410,12 @@ pub enum TranscodeWorkerRefusal {
     /// The optional job holding the refused resource.
     HoldsAnother(Option<String>),
     SourceSizeOutOfRange,
+    /// The work needs Scryer's own ffmpeg at the level disc and menu work
+    /// needs, and the worker runs another, or none.
+    FfmpegUnsupported,
+    /// The worker takes nothing now: it is paused on its machine or ending,
+    /// which its next status says, or it lacks what the work names.
+    Unavailable,
     Other,
 }
 
@@ -1381,7 +1476,9 @@ pub(crate) fn panic_text(panic: &(dyn std::any::Any + Send)) -> String {
         .unwrap_or_else(|| "a panic with no message".to_string())
 }
 
-fn bounded_detail(detail: &str) -> Option<String> {
+/// A worker's or tool's own words, cut to what a row may hold; `None` for
+/// none.
+pub(crate) fn bounded_detail(detail: &str) -> Option<String> {
     let detail = detail.trim();
     if detail.is_empty() {
         return None;
@@ -1463,6 +1560,16 @@ pub(crate) fn executor_ref(executor: &str) -> ExecutorRef {
         None if local_ffmpeg::is_local(executor) => ExecutorRef::LocalFfmpeg,
         None => ExecutorRef::Worker(executor.to_string()),
     }
+}
+
+/// Keep in the job's plan what a pass's samples of its pictures found. Whether
+/// the plan changed.
+fn keep_fields_found(job: &mut TranscodeJob, found: plan::FoundFields) -> bool {
+    job.plan
+        .video
+        .as_mut()
+        .and_then(|video| video.fields.as_mut())
+        .is_some_and(|fields| fields.keep_found(found))
 }
 
 fn worker_eligible(view: &TranscodeWorkerView) -> bool {
@@ -1850,7 +1957,7 @@ fn capable_workers(
             let lacks_field_filters = !depths.treats_fields()
                 && video
                     .and_then(|video| video.fields)
-                    .is_some_and(|fields| fields.treats());
+                    .is_some_and(|fields| fields.needs_treating());
             let encoder = if lacks_tone_map || lacks_field_filters {
                 let mut listing = depths.clone();
                 if lacks_tone_map {
@@ -4144,6 +4251,20 @@ impl AppUseCase {
         let worker = job.worker_id.take();
         if let Some(worker) = &worker {
             self.stop_transcode_job_on(worker, &job.id);
+            let fields = job.plan.video.as_ref().and_then(|video| video.fields);
+            if fields.is_some_and(|fields| fields.film_rate_open())
+                && !in_remux_stage(&job)
+                && !job.ledger.pieces.is_empty()
+            {
+                state.late_reports.insert(
+                    job.id.clone(),
+                    LateReport {
+                        worker_id: worker.clone(),
+                        run: job.run,
+                        until: self.transcode_queue().now() + LATE_REPORT_WAIT,
+                    },
+                );
+            }
         }
         job.state = TranscodeJobState::Paused;
         job.reason = Some(reason.into());
@@ -4417,6 +4538,7 @@ impl AppUseCase {
         }
         let schedules = self.transcode_worker_schedules().await?;
         let views = self.transcode_worker_views_for_dispatch().await?;
+        queue.prune_refusals(&state.jobs, &views);
         let gone = |view: &TranscodeWorkerView| {
             view.worker.revoked_at.is_some() || view.status == WorkerStatus::Revoked
         };
@@ -4456,7 +4578,7 @@ impl AppUseCase {
                 .iter()
                 .map(|view| WorkerInputs {
                     id: view.worker.id.clone(),
-                    eligible: worker_eligible(view),
+                    eligible: worker_eligible(view) && !queue.refuses_work(&view.worker.id),
                     connected: view.connected,
                     gone: gone(view),
                     open: is_open(&view.worker.id),
@@ -4487,7 +4609,9 @@ impl AppUseCase {
 
         let eligible: Vec<&TranscodeWorkerView> = views
             .iter()
-            .filter(|view| worker_eligible(view) && !inputs.trialing.contains(&view.worker.id))
+            .zip(&inputs.workers)
+            .filter(|(view, worker)| worker.eligible && !inputs.trialing.contains(&view.worker.id))
+            .map(|(view, _)| view)
             .collect();
         let depths_by_id: HashMap<String, Arc<plan::EncoderDepths>> = inputs
             .workers
@@ -4672,6 +4796,27 @@ impl AppUseCase {
                 )
                 .await;
                 self.recheck_dispatch_later(&job_id);
+                continue;
+            }
+            // The worker of a run that was stopped has still to say what the
+            // run made of its film: started before that, the next run could
+            // not go on from its pieces. The jobs behind it go on.
+            if let Some(at) = state
+                .late_reports
+                .get(&job_id)
+                .filter(|late| {
+                    views_by_id
+                        .get(late.worker_id.as_str())
+                        .is_some_and(|view| view.connected)
+                })
+                .map(|late| late.until)
+                .filter(|at| *at > queue.now())
+            {
+                waits_for_time = true;
+                changes_at = Some(changes_at.map_or(at, |next| next.min(at)));
+                let waiting_for = refusal::JobReason::WaitingForFreeWorker;
+                self.note_transcode_waiting(&mut state, &job_id, waiting_for)
+                    .await;
                 continue;
             }
             let pinned = pinned_worker(job);
@@ -5129,6 +5274,7 @@ impl AppUseCase {
                 }
             }
         }
+        state.late_reports.remove(&job_id);
         // The store said the waiting jobs changed as the job left them.
         state.idle_since.remove(&view.worker.id);
         state.marks.remove(&job_id);
@@ -5354,7 +5500,7 @@ impl AppUseCase {
         state
             .refusal_notices_due
             .retain(|_, worker| worker != worker_id);
-        let assignment = state
+        let mut assignment: Vec<TranscodeAssignment> = state
             .jobs_of_worker(worker_id)
             .map(|job| TranscodeAssignment {
                 job_id: job.id.clone(),
@@ -5373,6 +5519,15 @@ impl AppUseCase {
             .collect();
         drop(state);
         queue.ring();
+        if assignment.iter().any(|given| given.drive.is_some()) {
+            let language = self.optical_menu_language().await;
+            for start in assignment
+                .iter_mut()
+                .filter_map(|given| given.drive.as_mut())
+            {
+                start.menu_language = language;
+            }
+        }
         Ok(assignment)
     }
 
@@ -5719,6 +5874,15 @@ impl AppUseCase {
         report: &scryer_domain::OpticalReadReport,
         kept: Option<super::OpticalReadKept>,
     ) -> AppResult<TranscodeRunAnswer> {
+        let import = match &report.evidence {
+            Some(_) => self.optical_import_of_job(job_id).await?,
+            None => None,
+        };
+        let named = match import {
+            Some(import) => self.optical_report_of_every_title(&import, report).await,
+            None => None,
+        };
+        let report = named.as_ref().unwrap_or(report);
         self.transcode_pass_ended_as(
             worker_id,
             job_id,
@@ -5731,6 +5895,73 @@ impl AppUseCase {
             }),
         )
         .await
+    }
+
+    /// The pass of run `run` of a job that was stopped, as a pause does,
+    /// ended on its worker after the job left it; `found` is what its samples
+    /// of the pictures showed, when they showed anything. It is kept as for a
+    /// pass that failed, so the pieces the run left can be joined by the next
+    /// one, which waits for this report for a bounded time. Changes nothing
+    /// once a later run started or the job ended.
+    pub async fn transcode_stopped_pass_ended(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        found: Option<plan::FoundFields>,
+    ) -> AppResult<()> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        let Some(job) = state.jobs.get(job_id).cloned() else {
+            return Ok(());
+        };
+        self.late_pass_reported(&mut state, worker_id, job, run, found)
+            .await
+    }
+
+    /// Take the report of a run whose job left its worker: its finding is
+    /// kept, and a next run that waits for this very report may start.
+    async fn late_pass_reported(
+        &self,
+        state: &mut QueueState,
+        worker_id: &str,
+        job: TranscodeJob,
+        run: u32,
+        found: Option<plan::FoundFields>,
+    ) -> AppResult<()> {
+        let job_id = job.id.clone();
+        if let Some(found) = found {
+            self.keep_late_fields_found(state, job, run, found).await?;
+        }
+        let awaited = state
+            .late_reports
+            .get(&job_id)
+            .is_some_and(|late| late.worker_id == worker_id && late.run == run);
+        if awaited {
+            state.late_reports.remove(&job_id);
+            state.version += 1;
+            self.transcode_queue().ring();
+        }
+        Ok(())
+    }
+
+    async fn keep_late_fields_found(
+        &self,
+        state: &mut QueueState,
+        mut job: TranscodeJob,
+        run: u32,
+        found: plan::FoundFields,
+    ) -> AppResult<()> {
+        let waits = matches!(
+            job.state,
+            TranscodeJobState::Paused | TranscodeJobState::Queued
+        ) && job.run == run
+            && job.optical.is_none();
+        if waits && keep_fields_found(&mut job, found) {
+            self.store_transcode_job(state, job).await?;
+        }
+        Ok(())
     }
 
     async fn transcode_pass_ended_as(
@@ -5777,6 +6008,8 @@ impl AppUseCase {
             });
         };
         if job.state != TranscodeJobState::Running || job.worker_id.as_deref() != Some(worker_id) {
+            self.late_pass_reported(&mut state, worker_id, job, run, end.fields_found)
+                .await?;
             return Ok(TranscodeRunAnswer::Drop {
                 job_id: job_id.to_string(),
             });
@@ -5817,13 +6050,9 @@ impl AppUseCase {
         // pass ended: every later pass takes that treatment instead of
         // sampling again, so the job's segments are all treated alike.
         let mut job = job;
-        let fields_kept = end.fields_found.is_some_and(|found| {
-            job.plan
-                .video
-                .as_mut()
-                .and_then(|video| video.fields.as_mut())
-                .is_some_and(|fields| fields.keep_found(found))
-        });
+        let fields_kept = end
+            .fields_found
+            .is_some_and(|found| keep_fields_found(&mut job, found));
         let job = match &end.source {
             None if fields_kept => {
                 self.store_transcode_job(&mut state, job.clone()).await?;
@@ -6189,6 +6418,7 @@ impl AppUseCase {
             return DiscCopyOffer::Never;
         }
         let offers = view.connected
+            && !self.transcode_worker_paused(worker_id)
             && self
                 .services
                 .config
@@ -6252,6 +6482,7 @@ impl AppUseCase {
             .filter(|view| {
                 let id = view.worker.id.as_str();
                 worker_eligible(view)
+                    && !queue.refuses_work(id)
                     && pin_allows(pinned, id)
                     && (!free_now || !state.held_elsewhere(id, resource))
                     && (!free_now || !busy.contains(id))
@@ -6273,8 +6504,8 @@ impl AppUseCase {
     }
 
     /// Whether a connected worker that takes jobs has an encoder for
-    /// `needs`, whatever else keeps it from a job now; `None` while no worker
-    /// is connected.
+    /// `needs`, whatever else keeps it from a job now, a pause on its machine
+    /// included; `None` while no worker is connected.
     pub(crate) async fn connected_worker_encodes(
         &self,
         needs: &plan::EncoderNeeds,
@@ -6289,7 +6520,7 @@ impl AppUseCase {
                 .iter()
                 .filter(|view| {
                     view.connected
-                        && view.takes_jobs
+                        && view.takes_jobs_unpaused()
                         && view.worker.revoked_at.is_none()
                         && view.dispatch_refusal_reason().is_none()
                 })
@@ -6322,15 +6553,24 @@ impl AppUseCase {
         job_id: &str,
         refused: TranscodeWorkerRefusal,
     ) -> AppResult<()> {
+        // Whether the worker says it is paused is read before its refusal is
+        // noted, which stands for that until its next status.
+        let unavailable = refused == TranscodeWorkerRefusal::Unavailable;
+        let gives_up = unavailable
+            && self.transcode_queue().note_work_refused(
+                worker_id,
+                job_id,
+                self.transcode_worker_says_paused(worker_id),
+            );
         if crate::transcoding::compare::is_compare_job(job_id) {
             use crate::transcode_profiles::arguments_test::refusal as test_refusal;
             let reason = match refused {
-                TranscodeWorkerRefusal::HoldsAnother(_) => {
+                TranscodeWorkerRefusal::HoldsAnother(_) | TranscodeWorkerRefusal::Unavailable => {
                     test_refusal::ArgumentsTestReason::MachineBusy
                 }
-                TranscodeWorkerRefusal::SourceSizeOutOfRange | TranscodeWorkerRefusal::Other => {
-                    test_refusal::ArgumentsTestReason::MachineUnable
-                }
+                TranscodeWorkerRefusal::SourceSizeOutOfRange
+                | TranscodeWorkerRefusal::FfmpegUnsupported
+                | TranscodeWorkerRefusal::Other => test_refusal::ArgumentsTestReason::MachineUnable,
             };
             self.comparison_ended_early(worker_id, job_id, reason);
             return Ok(());
@@ -6339,6 +6579,18 @@ impl AppUseCase {
             match refused {
                 TranscodeWorkerRefusal::HoldsAnother(held) => {
                     self.optical_preview_refused(worker_id, job_id, held).await;
+                }
+                // Paused as it was given: the preview waits again.
+                TranscodeWorkerRefusal::Unavailable => {
+                    self.optical_preview_refused(worker_id, job_id, None).await;
+                }
+                TranscodeWorkerRefusal::FfmpegUnsupported => {
+                    self.optical_preview_ended_early(
+                        worker_id,
+                        job_id,
+                        crate::optical::refusal::OpticalReason::WorkerFfmpegUnsupported,
+                    )
+                    .await;
                 }
                 TranscodeWorkerRefusal::SourceSizeOutOfRange | TranscodeWorkerRefusal::Other => {
                     self.optical_preview_ended_early(
@@ -6379,7 +6631,17 @@ impl AppUseCase {
             }
             return Ok(());
         }
-        if !given {
+        if counted && unavailable {
+            return Ok(());
+        }
+        // A file's job whose refused run its worker reported first is queued
+        // again already.
+        let queued_again = gives_up
+            && state
+                .jobs
+                .get(job_id)
+                .is_some_and(|job| job.state == TranscodeJobState::Queued && job.optical.is_none());
+        if !given && !queued_again {
             return Ok(());
         }
         match refused {
@@ -6407,7 +6669,28 @@ impl AppUseCase {
                 )
                 .await
             }
-            TranscodeWorkerRefusal::Other => {
+            TranscodeWorkerRefusal::FfmpegUnsupported if state.jobs[job_id].optical.is_some() => {
+                self.end_optical_read(
+                    &mut state,
+                    job_id,
+                    crate::optical::refusal::OpticalReason::WorkerFfmpegUnsupported,
+                )
+                .await
+            }
+            // The worker was paused on its machine or began to end as the job
+            // was given: the job goes to another worker, or waits for this
+            // one to take work again.
+            TranscodeWorkerRefusal::Unavailable if state.jobs[job_id].optical.is_some() => {
+                self.optical_read_refused(&mut state, job_id).await
+            }
+            TranscodeWorkerRefusal::Unavailable if !gives_up => {
+                self.requeue_transcode_job(&mut state, job_id, false).await
+            }
+            // Only disc and menu work is refused for the build, so a title
+            // its worker was to make is the one other job this can be.
+            TranscodeWorkerRefusal::FfmpegUnsupported
+            | TranscodeWorkerRefusal::Unavailable
+            | TranscodeWorkerRefusal::Other => {
                 self.end_transcode_job(
                     &mut state,
                     job_id,

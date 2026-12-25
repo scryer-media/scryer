@@ -202,6 +202,16 @@ const ja: LocaleDictionary = {
     "追加ファイルのキュー登録は、タイトルと単一エピソードの範囲のみに対応しています。",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "タイトル単位の追加ファイルのキュー登録は、映画タイトルのみに対応しています。",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "この AniDB ID は AniDB に存在しません。",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "このシリーズの利用可能な情報が AniDB にありません。",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "メタデータサービスは現在、AniDB または MyAnimeList の ID からのシリーズ追加を行っていません。",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "この MyAnimeList ID に対応するシリーズが見つかりませんでした。",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "このアニメのメタデータはまだ収集中です。後でもう一度お試しください。",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "最適なリリースの検索は、コレクション範囲には対応していません。",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -3117,6 +3127,8 @@ const ja: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "バージョンが有効なセマンティックバージョンではありません。",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "投票数は負の値にできません。",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "詳細リンクは AnimeBytes または Nyaa のトレントページである必要があります。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "infohash は 16 進数 40 桁または base32 で 32 文字である必要があります。",
   "error.reason.SCRIPTS_FACET_INVALID":
@@ -3886,6 +3898,8 @@ const ja: LocaleDictionary = {
   "error.fallback.failedToSave": "保存できませんでした",
   "error.fallback.failedToUpdateFacetVisibility":
     "表示するメディアタイプを更新できませんでした。",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "成人向けタイトルの表示設定を更新できませんでした。",
   "error.fallback.failedToUpdateSponsorPreference":
     "スポンサー設定を更新できませんでした。",
   "error.fallback.importFailed": "インポートに失敗しました",
@@ -6509,6 +6523,9 @@ const ja: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "機能",
   "settings.hiddenSubsystemsHelp":
     "ここで誰も使わない機能をオフにすると、全員のメニューと検索から消えます。変わるのは表示だけです。設定済みのものは動き続け、何も削除されません。",
+  "settings.adultContentAllowedLabel": "成人向けコンテンツを許可",
+  "settings.adultContentAllowedHelp":
+    "各ユーザーが、ディスカバリーと検索に成人向けタイトルを表示するかどうかを選べるようにします。本人が自分のプロフィールでもオンにするまで、誰にも表示されません。すでにあるタイトルには影響しません。",
   "settings.disabledFacetsLabel": "メディアタイプ",
   "settings.disabledFacetsHelp":
     "メディアタイプを全員に対してオフにします。ナビゲーション、ディスカバリー、検索、選択肢から外れ、その検索、スキャン、更新は停止します。すでにあるタイトルには引き続きアクセスできます。",
@@ -7305,6 +7322,8 @@ const ja: LocaleDictionary = {
     "少なくとも 1 つのメディアタイプを表示したままにする必要があります。",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "少なくとも 1 つのメディアタイプをオンのままにする必要があります。",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "このインスタンスでは成人向けコンテンツが許可されていません。",
   "error.reason.SETTINGS_FACET_DISABLED":
     "このメディアタイプはこのインスタンスでオフになっています。",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -7786,6 +7805,18 @@ const ja: LocaleDictionary = {
     "タイトルはすでに別のフォルダーを所有しています",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "メタデータの検索でこのフォルダーの外部 ID を解決できませんでした。次回のスキャンで再試行します",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "このアニメのメタデータはまだ収集中です。次回のスキャンでこのフォルダーを再確認します",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "メタデータサービスは現在このフォルダーの ID を検索できませんでした。次回のスキャンで再試行します",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "このフォルダーの AniDB ID に対応する利用可能な情報が AniDB にありません",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "このフォルダーの AniDB ID は AniDB に存在しません",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "このフォルダーの MyAnimeList ID に対応するシリーズが見つかりませんでした",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "メタデータサービスは現在、AniDB または MyAnimeList の ID からのシリーズ追加を行っていません",
   "tvdb.searchResults": "TVDB検索結果",
   "tvdb.searchPrompt": "上にタイトルを入力してTVDBを検索してください。",
   "tvdb.searchByTvdb": "TVDB検索",
@@ -8982,6 +9013,10 @@ const ja: LocaleDictionary = {
     "インデクサーの低評価の票数。リリースの取得時に固定されるインデクサーの掲載情報のファクトです。インデクサーが票数を報告しなかった場合、および掲載情報のスナップショットを保持する前にスキャン、取り込み、インポートされたファイルでは null",
   "settings.refReleaseInfoHash":
     "掲載されたトレントの BitTorrent v1 infohash（小文字の 16 進数 40 桁）。Usenet、v2 専用トレント、インデクサーが報告しなかった場合は null",
+  "settings.refReleaseTracker":
+    "掲載情報のリンク先トレントページがあるトラッカー: animebytes または nyaa。その他の掲載情報では null",
+  "settings.refReleaseTrackerTorrentId":
+    "そのトラッカーでのトレント番号（文字列）。tracker が null の場合は常に null",
   "settings.refReleaseExtra":
     "インデクサー固有の掲載属性（単一の値と値のリスト）で、input.release.extra.<key> として読み取れます。リリースの取得時に固定されるインデクサーの掲載情報のファクトです。掲載情報のスナップショットを保持する前にスキャン、取り込み、インポートされたファイルでは空のオブジェクトになるため、input.release.extra.<key> の参照はすべて undefined（null ではない）となり、== null のような比較には一致しません",
   "settings.refReleaseProtocol":
@@ -9011,6 +9046,8 @@ const ja: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "高評価",
   "settings.ruleTestListingThumbsDown": "低評価",
   "settings.ruleTestListingInfoHash": "infohash",
+  "settings.ruleTestListingDetailsUrl": "詳細リンク（AnimeBytes または Nyaa）",
+  "settings.ruleTestListingTrackerTorrent": "トラッカー上のトレント",
   "settings.ruleTestListingPasswordProtected": "パスワード保護",
   "settings.ruleTestListingUnknown": "不明",
   "settings.ruleTestListingYes": "はい",
@@ -10184,6 +10221,12 @@ const ja: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "管理者がこのメディアタイプを全員に対してオフにしています。",
   "profile.facetVisibilitySaved": "メディアタイプの設定を保存しました。",
+  "profile.discoveryShowAdult": "ディスカバリーと検索に成人向けタイトルを表示",
+  "profile.discoveryShowAdultDescription":
+    "オンにするまで、成人向けタイトルはディスカバリー、おすすめ、タイトル検索に表示されません。すでにあるタイトルには影響しません。",
+  "profile.discoveryShowAdultNotAllowed":
+    "管理者がこのインスタンスで成人向けコンテンツを許可していません。",
+  "profile.discoveryShowAdultSaved": "成人向けタイトルの設定を保存しました。",
   "profile.appearanceDescription":
     "アカウントでの Scryer の見た目をカスタマイズします。",
   "profile.highlightColor": "強調色",
@@ -16005,6 +16048,12 @@ const ja: LocaleDictionary = {
     "停止しました: 作業フォルダーを使用できませんでした。",
   "transcoding.localWorker.exit.scratchLocked":
     "停止しました: 別のワーカープロセスが作業フォルダーを使用しています。",
+  "transcoding.localWorker.exit.notEnrolled":
+    "停止しました: Scryer に登録されていません。",
+  "transcoding.localWorker.exit.refused":
+    "停止しました: Scryer に拒否されました。",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "停止しました: 応答した Scryer は、登録先の Scryer ではありません。",
   "transcoding.localWorker.exit.failed":
     "エラーの後に停止しました。詳細は Scryer のログにあります。",
   "transcoding.localWorker.exit.killed":
@@ -16027,6 +16076,8 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "アップデートを確認",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} をインストール",
   "transcoding.managedFfmpeg.update": "{{version}} にアップグレード",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryer の ffmpeg {{installed}} は古すぎるため、ディスクの読み取り、メニューの表示、プレビューの作成ができません。ほかのトランスコードは引き続き実行します。ディスクを扱うには {{required}} にアップグレードしてください。",
   "transcoding.managedFfmpeg.installStarted":
     "Scryer の ffmpeg をバックグラウンドでインストールしています。",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16360,6 +16411,27 @@ const ja: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "混在または不明、フィールドレートでインターレース解除",
   "transcoding.record.fields.UNKNOWN": "このバージョンでは不明",
+  "transcoding.record.filmRate.APPLIED":
+    "プルダウンフラグ付きのフィルム、フィルムのフレームレートに設定",
+  "transcoding.record.filmRate.UNKNOWN":
+    "プルダウンフラグ付きのフィルム、結果はこのバージョンでは不明",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 最初のフレームにタイムスタンプがありません",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: タイムスタンプのないフレームがあります",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 2 または 3 フィールド分表示されないフレームがあります",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: フィルムのフレームレートに合わないフレームがあります",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: フレームのタイムスタンプを読み取れませんでした",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 全フレームの読み取りに時間がかかりすぎました",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 比較ではソースのタイミングを維持します",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 理由はこのバージョンでは不明です",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (フレーム {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "ソースと同じ",
   "transcoding.record.sourceBitDepth": "ソースのビット深度",
   "transcoding.record.bits": "{{count}} ビット",
@@ -16641,6 +16713,8 @@ const ja: LocaleDictionary = {
     "ワーカーは ffmpeg によるソースファイルの読み取りを保護できなかったため、ジョブを受け付けません。",
   "transcoding.health.probing":
     "ワーカーは起動中で、作業フォルダーと ffmpeg をテストしています。テストが終わるとジョブが割り当てられます。",
+  "transcoding.health.paused":
+    "ワーカーはそのマシン上で一時停止されています。そこで再開されるまで新しいジョブは割り当てられません。",
   "transcoding.health.ffmpegTooOld":
     "ワーカーの ffmpeg {{release}} は、Scryer が使う最も古いバージョン {{minimum}} より古いため、ジョブは割り当てられません。",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16705,6 +16779,11 @@ const ja: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "システムパスで検出",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin ビルド",
   "transcoding.workers.ffmpegSource.UNKNOWN": "入手元不明",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryer のビルド",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryer のビルド（ディスクとメニューには古すぎます）",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "外部のビルド（ディスクとメニューは不可）",
   "transcoding.workers.encoders": "エンコーダー",
   "transcoding.workers.hardwareEncoders": "ハードウェアエンコーダー",
   "transcoding.workers.standing.behind": "アップデートあり: {{version}}",
@@ -16871,7 +16950,7 @@ const ja: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "このホストを有効にする前に、プロキシを有効にしてください。",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "ffmpeg のようなプログラム名、または {{max}} 文字以内の完全なパスを入力してください。",
+    "{{max}} 文字以内の完全なパスを入力するか、ワーカーに付属の ffmpeg を使う場合は空のままにしてください。",
   "transcoding.refusal.sshHostScratchDirRequired":
     "エンコード出力用のホスト上のフォルダーを入力してください。",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16904,6 +16983,11 @@ const ja: LocaleDictionary = {
     "ワーカーは作業フォルダーを使えませんでした。",
   "transcoding.refusal.sshWorkerScratchLocked":
     "別のワーカーが作業フォルダーを使っています。",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "ワーカーは Scryer に登録されていません。",
+  "transcoding.refusal.sshWorkerRefused": "Scryer がワーカーを拒否しました。",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "応答した Scryer は、ワーカーの登録先の Scryer ではありません。",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "ワーカーの起動前にホスト上の何かがテキストを出力しました。通常はシェルの起動ファイルです。端末がないときは何も出力しないようにしてください。",
   "transcoding.refusal.sshWorkerFailed": "ワーカーは失敗して終了しました。",
@@ -16993,10 +17077,10 @@ const ja: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "SSH トンネルプロキシだけが表示されます。",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg のパス",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "ホストの PATH にあるプログラム名、または完全なパス。ffmpeg を使う場合は空のままにします。",
+    "ワーカーに付属の ffmpeg を使う場合は空のままにします。それ以外の ffmpeg は完全なパスが必要で、サポート対象外であり、ディスクやメニューを処理できません。",
   "transcoding.sshHosts.workerPath": "ワーカーのパス",
   "transcoding.sshHosts.workerPathHelp":
-    "ホスト上の実行ファイル scryer-transcode-worker の完全なパス。例: /usr/local/bin/scryer-transcode-worker",
+    "ホスト上の実行ファイル scryer-transcode-worker の完全なパス。例: /opt/scryer-transcode/scryer-transcode-worker。リリースのアーカイブの残りも、ffmpeg フォルダーを含めて同じ場所に置いてください。",
   "transcoding.sshHosts.scratchDir": "作業フォルダー",
   "transcoding.sshHosts.scratchDirHelp":
     "エンコードが出力を書き込むホスト上のフォルダー。",
@@ -17463,6 +17547,8 @@ const ja: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "ドライブに別のディスクが入っています。このインポートが読み取っていたディスクを戻してください。",
   "optical.refusal.discUnreadable": "ディスクを読み取れません。",
+  "optical.refusal.discCopyProtected":
+    "コピー保護のため、ドライブがこのディスクの情報ファイルの読み取りを拒否しました。",
   "optical.refusal.discFormatUnsupported":
     "このディスク形式には対応していません。",
   "optical.refusal.navigationTooLarge":
@@ -17500,7 +17586,7 @@ const ja: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "選択したタイトルが多すぎます。",
   "optical.refusal.copyExpired": "このディスクのコピーは期限切れです。",
   "optical.refusal.previewUnavailable":
-    "現在プレビューを作成できるワーカーがありません。しばらくしてからもう一度お試しください。",
+    "接続中のワーカーに、プレビューを作成できるものがありません。Scryer の ffmpeg を使うワーカーを接続してください。",
   "optical.refusal.previewLimit":
     "実行中のプレビューが多すぎます。しばらくしてからもう一度お試しください。",
   "optical.refusal.settingInvalid":
@@ -17520,6 +17606,10 @@ const ja: LocaleDictionary = {
   "optical.refusal.ejectFailed": "ドライブのトレイを開けませんでした。",
   "optical.refusal.workerDisabled":
     "このワーカーではディスクの読み取りがオフになっています。",
+  "optical.refusal.workerFfmpegUnsupported":
+    "このワーカーは、Scryer の十分に新しい ffmpeg ビルドを使っていないため、ディスクの読み取り、メニューの表示、プレビューの作成ができません。ワーカーとその ffmpeg を更新し、別の ffmpeg を設定しないでください。",
+  "optical.refusal.workerPaused":
+    "このドライブのワーカーは、そのマシン上で一時停止されています。そこで再開してから、もう一度お試しください。",
   "optical.refusal.keyFileNameInvalid":
     "キーファイルには通常のファイル名を付けてください。",
   "optical.refusal.makemkvKeyInvalid":
@@ -17544,7 +17634,6 @@ const ja: LocaleDictionary = {
     "このクリップは開けなくなりました。もう一度開いてください。",
   "optical.refusal.previewTicketExpired":
     "このクリップへのアクセスの有効期限が切れました。もう一度開いてください。",
-  "optical.refusal.menuTimedOut": "メニューを時間内に描画できませんでした。",
   "optical.drive.import": "インポート",
   "optical.drive.viewImport": "インポートを表示",
   "optical.drive.viewTitleImport": "このタイトルのインポートを表示",
@@ -17564,17 +17653,36 @@ const ja: LocaleDictionary = {
     "このディスクのインポート先となるライブラリのタイトルを選んでください。",
   "optical.discImport.titlePlaceholder": "ライブラリを検索",
   "optical.menu.pending":
-    "メニューのファイルがディスクからコピーされるとすぐにメニューが表示されます。",
-  "optical.menu.fetchingAhead": "ディスクからメニューを取得しています…",
+    "ディスクのメニューは、ディスクのコピーが終わると表示されます。",
+  "optical.menu.fetchingAhead":
+    "ディスクのメニューを取得して描画しています… 何分もかかることがあります。その間もタイトルを選択できます。",
+  "optical.menu.fetchingProtected":
+    "ディスクから保護されたメニューを読み取り中: {{total}} 中 {{read}}",
   "optical.menu.aheadNoRegistration":
-    "メニューはコピー中に表示されます。ワーカーの MakeMKV が登録済みであれば、コピーの前に表示できます。",
+    "メニューはコピー後に表示されます。ワーカーの MakeMKV が登録済みであれば、コピーの前に表示できます。",
   "optical.menu.aheadLibraryMissing":
-    "メニューはコピー中に表示されます。ワーカーに MakeMKV のライブラリがインストールされていません。",
-  "optical.menu.drawing": "ディスクメニューを描画しています…",
-  "optical.menu.restNotDrawn": "メニューの残りは時間内に描画できませんでした。",
+    "メニューはコピー後に表示されます。ワーカーに MakeMKV のライブラリがインストールされていません。",
+  "optical.menu.aheadNoRoom":
+    "メニューはコピー後に表示されます。ワーカーにメニューのファイルを置くための空き容量が足りません。",
+  "optical.menu.aheadCopyProtected":
+    "メニューはコピー後に表示されます。ディスクのコピー保護のため、ワーカーは事前にメニューを読み取れませんでした。",
+  "optical.menu.aheadStalled":
+    "メニューはコピー後に表示されます。ワーカーがメニューを読み取っている間に、ディスクからデータが届かなくなりました。",
   "optical.menu.language": "メニューの言語: {{language}}",
   "optical.menu.java":
-    "このディスクのメニューは Java メニューのため読み取れません。再生順、チャプターのフレーム、クリップは引き続き利用できます。",
+    "このディスクのメニューは Java メニューで、各項目が何を再生するかは不明です。再生順、チャプターのフレーム、クリップは引き続き利用できます。",
+  "optical.menu.partial":
+    "このディスクのメニューをすべては表示できなかったため、足りないページや項目、画像があるかもしれません。",
+  "optical.menu.nothing":
+    "このディスクのメニューには、選択できるもののあるページがありません。",
+  "optical.menu.cutShort":
+    "このディスクのメニューの描画は、ページができる前に打ち切られました。",
+  "optical.menu.damaged":
+    "このディスクのメニューを表示できませんでした。必要なファイルがないか、壊れています。",
+  "optical.menu.scrambled":
+    "このディスクのメニューを表示できませんでした。ファイルがまだ暗号化されています。",
+  "optical.menu.limit":
+    "このディスクのメニューを表示できませんでした。割り当てを超えるメモリまたは時間が必要です。",
   "optical.menu.none": "このディスクにはメニューがありません。",
   "optical.menu.unreadable":
     "ディスクのメニューを読み取れませんでした。再生順、チャプターのフレーム、クリップは引き続き利用できます。",
@@ -17592,6 +17700,23 @@ const ja: LocaleDictionary = {
   "optical.menu.playAllAs": "{{title}} としてすべてを再生し、何も選択しません",
   "optical.menu.titleNotOffered": "インポート対象ではないタイトルを再生します",
   "optical.menu.selectsNothing": "このディスクでは何も選択しません",
+  "optical.menu.dependsOn.resume":
+    "メニューを開いたときに再生していたタイトルの続きを再生します",
+  "optical.menu.dependsOn.before":
+    "再生する内容は、前に選択または再生したものによって変わります",
+  "optical.menu.dependsOn.random": "ランダムに何かを再生します",
+  "optical.menu.dependsOn.timer": "再生する内容はタイマーによって変わります",
+  "optical.menu.dependsOn.selection":
+    "再生する内容は、別のページで選択されていたボタンによって変わります",
+  "optical.menu.dependsOn.position":
+    "再生する内容は、タイトルをどこまで再生したかによって変わります",
+  "optical.menu.dependsOn.unread":
+    "再生する内容は不明です。メニューの一部を読み取れませんでした",
+  "optical.menu.dependsOn.nowhere": "このディスクではどこにもつながりません",
+  "optical.menu.dependsOn.limit":
+    "再生する内容は不明です。コマンドが長すぎて追跡できません",
+  "optical.menu.dependsOn.unknown":
+    "再生する内容は、ディスクの再生中に初めて決まります",
   "optical.preview.showFrames": "チャプターのフレームを表示",
   "optical.preview.show": "プレビュー",
   "optical.preview.hide": "プレビューを隠す",
@@ -17634,6 +17759,8 @@ const ja: LocaleDictionary = {
   "optical.progress.starting": "ワーカーでディスクの読み取りを開始しています",
   "optical.progress.workerReadOf":
     "ワーカーでディスクを読み取り中: {{total}} 中 {{read}}",
+  "optical.progress.checkingOf":
+    "ワーカーで読み取った内容を確認中: {{total}} 中 {{checked}}",
   "optical.progress.copyOf": "Scryer へコピー中: {{total}} 中 {{received}}",
   "optical.progress.copySoFar": "Scryer へコピー中: これまでに {{received}}",
   "optical.progress.resuming":
@@ -17679,6 +17806,9 @@ const ja: LocaleDictionary = {
     "これらをインポートするにはディスク全体をコピーしてください。MakeMKV が 1 つの長いタイトルとしてしか提供しないエピソードなどが該当します。",
   "optical.copy.noneOffered":
     "このディスクには単独で読み取れるタイトルがありません。インポートするにはディスク全体を選択してください。",
+  "optical.withheld.title": "Scryer がインポートできないタイトル",
+  "optical.withheld.help":
+    "これらのタイトルはエピソードになり得る長さなので、このディスクのエピソードが含まれている可能性があります。",
   "optical.reader.ready": "{{reader}} 準備完了",
   "optical.reader.missingExecutable": "{{reader}}: 未インストール",
   "optical.reader.missingKeys": "{{reader}}: キーファイルがありません",
@@ -17755,6 +17885,8 @@ const ja: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV の登録: ワーカー本体でのみ設定可能（Scryer からのキーは受け取りません）",
   "optical.registration.unknown": "MakeMKV の登録: 出所不明",
+  "optical.registration.keyUnused":
+    "MakeMKV はワーカーのホストにすでにある登録を使っています。ワーカーが持つキーは使われていません。",
   "optical.registration.enter": "キーを入力",
   "optical.keyFiles.title": "自分のキーファイル",
   "optical.keyFiles.help":
@@ -17793,6 +17925,11 @@ const ja: LocaleDictionary = {
     "このタイトルは、選択した別のタイトルと同じ内容を再生します。どちらか一方を選んでください。",
   "optical.refusal.titleUnsupported":
     "Scryer はこのタイトルをコピーできません。ディスクリーダーがその内容を判別できませんでした。このタイトルを外してください。",
+  "optical.refusal.titleNavigationUnsupported":
+    "ディスクがこのタイトルをどう再生するかを Scryer がたどれなかったため、内容は不明です。",
+  "optical.refusal.titleStill": "このタイトルは静止画です。",
+  "optical.refusal.titleRepeatsClip":
+    "このタイトルは、メニューの背景のループのように、ディスクの同じ部分を複数回再生します。",
   "optical.refusal.titleDeleted":
     "このタイトルが配置される前に、ライブラリのタイトルが削除されました。",
   "optical.refusal.importCancelled":
@@ -17898,6 +18035,8 @@ const ja: LocaleDictionary = {
     "読み取りを始める前にドライブを確認できませんでした。",
   "optical.cause.navigation":
     "ディスクのナビゲーションファイルを読み取れませんでした。",
+  "optical.cause.menuClips":
+    "ワーカーは、ディスクのメニューの描画に使うファイルを取得できませんでした。",
   "optical.cause.scratchRoom":
     "ワーカーにディスクをコピーするための空き容量が足りませんでした。",
   "optical.cause.rereadRoom":
@@ -17942,6 +18081,8 @@ const ja: LocaleDictionary = {
     "ワーカーが、この読み取りの以前の試行から残していたファイルをまだ使用していました。",
   "optical.cause.damaged":
     "一部のファイルに、リーダーが読み取れなかった部分があります。",
+  "optical.cause.unvouched":
+    "すべてのファイルがコピーされましたが、リーダーは内容が正しいことを確認できません。",
   "optical.cause.readsDisagree":
     "ディスクを 2 回読み取った結果、一部のファイルのデータが異なりました。",
   "optical.cause.notHeld":
@@ -18024,6 +18165,25 @@ const ja: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "このタイトルは失敗しましたが、Scryer は原因を記録していません。もう一度お試しください。",
   "optical.status.titleHeld": "対応が必要なタイトルがあります",
+  "optical.refusal.readNotDescrambled":
+    "このディスクから読み取った内容の一部は暗号化されたままで、再生できません。ディスクをきれいにして、もう一度読み取ってください。",
+  "optical.refusal.readIncompleteTitle":
+    "このディスクから読み取った内容は、このタイトルの終わりより前で途切れています。ディスクをきれいにして、もう一度読み取ってください。",
+  "optical.import.notDescrambledHeld":
+    "このタイトルの一部は暗号化されたままで、再生できません: {{files}}。ディスクをきれいにしてもう一度読み取るか、この読み取りをそのまま使ってください。",
+  "optical.import.incompleteHeld":
+    "この読み取りは、このタイトルの終わりより前で途切れています: {{files}}。ディスクをきれいにしてもう一度読み取るか、この読み取りをそのまま使ってください。",
+  "optical.evidence.vouched":
+    "確認済み: このタイトルは最後まで読み取られています。",
+  "optical.evidence.damaged": "確認済み: このタイトルの一部が破損しています。",
+  "optical.evidence.notDescrambled":
+    "確認済み: このタイトルの一部は暗号化されたままです。",
+  "optical.evidence.incomplete":
+    "確認済み: このタイトルの終わりの部分がありません。",
+  "optical.evidence.inconclusive":
+    "確認しましたが、このタイトルがすべて読み取られたかどうかは確かではありません。",
+  "optical.evidence.badAt":
+    "{{size}} が不良です。最初の箇所は {{file}} のセクター {{sector}} です。",
   "optical.import.unvouchedHeld":
     "読み取りツールは問題を報告していませんが、このタイトル全体を読み取れたことを確認できません: {{files}}。この読み取りをそのまま使うか、ディスクを再度読み取ってください。",
   "optical.film.inspectingNoTitle":
@@ -18121,15 +18281,16 @@ const ja: LocaleDictionary = {
     "TheDiscDB はこのディスクを知っていますが、どのエピソードもこのシリーズのエピソードと一致しません。",
   "optical.suggestions.sourceTheDiscDb": "TheDiscDB から",
   "optical.suggestions.sourceMenuText": "ディスクメニューから",
+  "optical.suggestions.sourceMenuPageLink": "ディスクメニューのページから",
   "optical.suggestions.sourceBoth": "TheDiscDB とディスクメニューから",
-  "optical.suggestions.menuReading":
-    "ディスクメニューのボタンの文字を読み取っています…",
   "optical.suggestions.menuAvailable":
     "ディスクメニューのボタンの文字から、タイトルに対応するエピソードの候補を示しています。候補を採用するまで何もリンクされません。",
   "optical.suggestions.menuNoMatch":
     "ディスクメニューのボタンの文字は、このシリーズのエピソードタイトルとはっきり一致しません。",
+  "optical.suggestions.menuNoTitles":
+    "ディスクメニューは読み取れましたが、ボタンがどのタイトルを再生するか分からないため、その文字からは何も提案されません。",
   "optical.suggestions.menuUnavailable":
-    "ディスクメニューのボタンの文字を読み取れるワーカーが接続されていません。",
+    "ディスクメニューを描画したワーカーは、ボタンの文字を読み取れません。",
   "optical.suggestions.menuFailed":
     "ディスクメニューのボタンの文字を読み取れませんでした。",
   "optical.suggestions.useAll": "候補を使う",

@@ -64,6 +64,7 @@ import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
 import { buildOverviewDetailPath } from "@/lib/utils/routing";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { useFacets } from "@/lib/facets/use-facets";
+import { parseNotificationFacetScope } from "@/lib/utils/notification-facet-scope";
 
 type SettingsNotificationsSectionProps = {
   channels: NotificationChannel[];
@@ -150,24 +151,6 @@ function notificationScopeLabel(scope: string, t: Translate) {
   return translated === key ? humanizeSnakeCase(scope) : translated;
 }
 
-function isFacetScopeValue(value: string): value is Facet {
-  return FACET_SCOPE_OPTIONS.includes(value as Facet);
-}
-
-function parseFacetScopeIds(scopeId: string | null | undefined): Facet[] {
-  if (!scopeId) return [];
-
-  const selected = new Set<Facet>();
-  for (const token of scopeId.split(",")) {
-    const normalized = token.trim().toLowerCase();
-    if (isFacetScopeValue(normalized)) {
-      selected.add(normalized);
-    }
-  }
-
-  return FACET_SCOPE_OPTIONS.filter((facet) => selected.has(facet));
-}
-
 function formatResolvedTitleLabel(title: TitleRecord): string {
   return title.year ? `${title.name} (${title.year})` : title.name;
 }
@@ -204,7 +187,7 @@ function notificationScopeIdLabel(
     return scopeId;
   }
 
-  const facets = parseFacetScopeIds(scopeId);
+  const facets = parseNotificationFacetScope(scopeId);
   if (facets.length === 0) {
     return scopeId;
   }

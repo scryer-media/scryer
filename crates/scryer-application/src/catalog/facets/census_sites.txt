@@ -63,7 +63,6 @@ scryer-application/src/lists/resolve.rs: match hinted { Some ( MediaFacet :: Ser
 scryer-application/src/lists/resolve.rs: subscription . kinds . contains ( & MediaFacet :: Anime )
 scryer-application/src/lists/resolve.rs: subscription . kinds . contains ( & MediaFacet :: Anime )
 scryer-application/src/lists/resolve.rs: subscription . kinds . contains ( & MediaFacet :: Series )
-scryer-application/src/lists/runtime.rs: [ ExternalId { source : "smg" . into ( ) , kind : Some ( "series" . into ( ) ) , value : target . parent_smg_id . to_string ( ) , } , ExternalId { source : "tvdb" . into ( ) , kind : Some ( "series" . into ( ) ) , value : target . parent_tvdb_id . to_string ( ) , } , ]
 scryer-application/src/media/audio_requirements.rs: tag . eq_ignore_ascii_case ( "anime" )
 scryer-application/src/media/audio_requirements.rs: value . eq_ignore_ascii_case ( "anime" )
 scryer-application/src/media_server_signals/watched_identities.rs: match value { "movie" }

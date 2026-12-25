@@ -8,7 +8,7 @@ async fn graphql_search_metadata_movie_accepts_year_hint() {
         .and(path("/graphql"))
         .and(query_param(
             "variables",
-            r#"{"query":"Test Movie","kind":"movie","limit":25,"language":"eng","year":2024}"#,
+            r#"{"query":"Test Movie","kind":"movie","limit":25,"language":"eng","year":2024,"includeAdult":false}"#,
         ))
         .respond_with(ResponseTemplate::new(200).set_body_string(fixture.clone()))
         .mount(&ctx.smg_server)

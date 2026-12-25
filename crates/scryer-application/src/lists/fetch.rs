@@ -21,6 +21,7 @@ use scryer_plugin_sdk::{
 
 use super::gateway::{ListChartItem, chart_items_to_plugin_items};
 use super::plugin::ListPluginProvider;
+use super::refusal::ListReason;
 use crate::{AppError, plugin_codes};
 
 /// A provider paging past this many pages is treated as a runaway cursor.
@@ -142,14 +143,14 @@ impl ListFailure {
     /// Preserve the typed failure while presenting it through an interactive refusal.
     pub(crate) fn into_app_error(self) -> AppError {
         let reason = match self.class {
-            ListFailureClass::Unauthorized => super::refusal::ACCOUNT_RECONNECT_REQUIRED,
+            ListFailureClass::Unauthorized => ListReason::AccountReconnectRequired.code(),
             ListFailureClass::RateLimited { .. } => {
                 crate::error_reasons::lists::SOURCE_RATE_LIMITED
             }
-            ListFailureClass::NotFound => super::refusal::SOURCE_NOT_OFFERED,
+            ListFailureClass::NotFound => ListReason::SourceNotOffered.code(),
             ListFailureClass::Unavailable => crate::error_reasons::lists::SOURCE_UNAVAILABLE,
-            ListFailureClass::NotInstalled => super::refusal::PROVIDER_NOT_INSTALLED,
-            ListFailureClass::AccountRequired => super::refusal::ACCOUNT_REQUIRED,
+            ListFailureClass::NotInstalled => ListReason::ProviderNotInstalled.code(),
+            ListFailureClass::AccountRequired => ListReason::AccountRequired.code(),
             ListFailureClass::Failed => crate::error_reasons::lists::SOURCE_FAILED,
         };
         AppError::validation_refused(reason, self.message)

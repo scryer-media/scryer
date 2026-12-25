@@ -5,8 +5,9 @@
 use std::collections::HashMap;
 
 use scryer_domain::{
-    DiscImportTitle, DiscImportTitleCount, DiscImportTitleState, OpticalImport, OpticalImportState,
-    OpticalReadPhase, OpticalSelectionPhase, OpticalTitleScan,
+    DiscImportTitle, DiscImportTitleCount, DiscImportTitleState, OpticalCopyMode, OpticalImport,
+    OpticalImportState, OpticalReadPhase, OpticalReread, OpticalSelectionPhase,
+    OpticalTitleEvidence, OpticalTitleScan,
 };
 
 use crate::transcoding::jobs::TranscodeJobStage;
@@ -182,48 +183,83 @@ pub struct OpticalTitleProgress {
     pub copy: Option<JobRunProgress>,
 }
 
+/// What to read beside an import's chosen titles.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OpticalImportTitleParts {
+    pub progress: bool,
+    pub evidence: bool,
+}
+
+/// One title chosen from a read disc, with what was asked for beside it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OpticalImportTitleView {
+    pub title: DiscImportTitle,
+    /// Where it stands; `None` when not asked for.
+    pub progress: Option<OpticalTitleProgress>,
+    /// What was found of its bytes; `None` when not asked for, and when the
+    /// read's bytes were not looked at.
+    pub evidence: Option<OpticalTitleEvidence>,
+    /// What came of reading the disc again after a check failed, with
+    /// `evidence`.
+    pub reread: Option<OpticalReread>,
+}
+
 impl AppUseCase {
-    /// The titles chosen from the read disc `id`, with the state of each and,
-    /// when `with_progress`, where each stands: its job's own stage and
-    /// progress, read from memory in one go.
+    /// The titles chosen from the read disc `id`, with the state of each and
+    /// the asked-for `parts`: where each stands, which is its job's own stage
+    /// and progress, read from memory in one go, and what the worker found of
+    /// its bytes, one read for all of them.
     pub async fn optical_import_titles(
         &self,
         actor: &User,
         id: &str,
-        with_progress: bool,
-    ) -> AppResult<Vec<(DiscImportTitle, Option<OpticalTitleProgress>)>> {
+        parts: OpticalImportTitleParts,
+    ) -> AppResult<Vec<OpticalImportTitleView>> {
         let row = self.optical_import(actor, id).await?;
         let Some(import_id) = row.import_id.as_deref() else {
             return Ok(Vec::new());
         };
-        let titles = self
-            .services
-            .workflow
-            .imports
-            .disc_import_titles(import_id)
-            .await?;
-        if !with_progress {
-            return Ok(titles.into_iter().map(|title| (title, None)).collect());
-        }
-        let mut jobs = {
+        let imports = &self.services.workflow.imports;
+        let titles = imports.disc_import_titles(import_id).await?;
+        // No title is judged before the whole of its read is here.
+        let read = row.copy_mode == OpticalCopyMode::WholeDisc
+            && row.read_phase == OpticalReadPhase::Ready;
+        let evidence = if parts.evidence && read && !titles.is_empty() {
+            imports.optical_read_evidence(&row.id).await?
+        } else {
+            None
+        };
+        let mut jobs = if parts.progress {
             let running: Vec<&str> = titles
                 .iter()
                 .filter(|title| title.state == DiscImportTitleState::Running)
                 .filter_map(|title| title.job_id.as_deref())
                 .collect();
             self.transcode_job_standings(&running).await
+        } else {
+            Default::default()
         };
         Ok(titles
             .into_iter()
             .map(|title| {
-                let job = title.job_id.as_deref().and_then(|job| jobs.remove(job));
-                let stage = OpticalTitleStage::of(
-                    title.state,
-                    job.as_ref().map(|job| job.stage),
-                    row.read_phase,
-                );
-                let copy = job.and_then(|job| job.progress);
-                (title, Some(OpticalTitleProgress { stage, copy }))
+                let progress = parts.progress.then(|| {
+                    let job = title.job_id.as_deref().and_then(|job| jobs.remove(job));
+                    let stage = OpticalTitleStage::of(
+                        title.state,
+                        job.as_ref().map(|job| job.stage),
+                        row.read_phase,
+                    );
+                    let copy = job.and_then(|job| job.progress);
+                    OpticalTitleProgress { stage, copy }
+                });
+                OpticalImportTitleView {
+                    progress,
+                    evidence: evidence
+                        .as_ref()
+                        .map(|evidence| evidence.of(&title.disc_title_id)),
+                    reread: evidence.as_ref().and_then(|evidence| evidence.reread),
+                    title,
+                }
             })
             .collect())
     }

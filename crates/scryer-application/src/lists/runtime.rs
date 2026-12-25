@@ -31,21 +31,28 @@ use crate::{
     TitleOptionsPatch,
 };
 
-/// The name a list item is created or requested under: its own title when the
-/// provider sent one, otherwise its first id. Metadata hydration replaces it.
+/// The ids a linked movie's parent series is created or requested with. A
+/// series TVDB does not list has only the gateway's.
 fn series_movie_parent_ids(target: &scryer_domain::ListSeriesMovieTarget) -> Vec<ExternalId> {
-    vec![
-        ExternalId {
-            source: "smg".into(),
-            kind: Some("series".into()),
-            value: target.parent_smg_id.to_string(),
-        },
-        ExternalId {
-            source: "tvdb".into(),
-            kind: Some("series".into()),
-            value: target.parent_tvdb_id.to_string(),
-        },
-    ]
+    let series_id = |source: &str, id: i64| ExternalId::with_kind(source, "series", id.to_string());
+    std::iter::once(series_id("smg", target.parent_smg_id))
+        .chain(target.parent_tvdb_id.map(|id| series_id("tvdb", id)))
+        .collect()
+}
+
+/// The one id a linked movie's parent series is looked up in the library by.
+fn series_movie_parent_lookup(
+    lookup_index: usize,
+    target: &scryer_domain::ListSeriesMovieTarget,
+) -> crate::TitleExternalIdLookup {
+    let (source, id) = target
+        .parent_tvdb_id
+        .map_or(("smg", target.parent_smg_id), |id| ("tvdb", id));
+    crate::TitleExternalIdLookup {
+        lookup_index,
+        source: source.into(),
+        external_id: id.to_string(),
+    }
 }
 
 fn series_movie_selection(item: &ResolvedItem) -> scryer_domain::MonitorSelection {
@@ -135,6 +142,22 @@ impl ListActions for AppListActions<'_> {
             .get_by_id(&subscription.owner_user_id)
             .await?
             .is_some_and(|owner| owner.authorization.login_status.is_enabled()))
+    }
+    async fn owner_adult_titles(
+        &self,
+        subscription: &ListSubscription,
+    ) -> AppResult<crate::AdultTitles> {
+        let owner = self
+            .app
+            .services
+            .identity
+            .users
+            .get_by_id(&subscription.owner_user_id)
+            .await?;
+        match owner {
+            Some(owner) => self.app.adult_titles_for(&owner).await,
+            None => Ok(crate::AdultTitles::LeaveOut),
+        }
     }
     async fn lock_account(
         &self,
@@ -765,11 +788,7 @@ impl ListLibraryLookup for AppListLibraryLookup<'_> {
             let lookups = targets
                 .iter()
                 .enumerate()
-                .map(|(index, (target, _))| crate::TitleExternalIdLookup {
-                    lookup_index: index,
-                    source: "tvdb".into(),
-                    external_id: target.parent_tvdb_id.to_string(),
-                })
+                .map(|(index, (target, _))| series_movie_parent_lookup(index, target))
                 .collect::<Vec<_>>();
             let parents = self
                 .app

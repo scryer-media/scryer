@@ -19,6 +19,7 @@
           "runtime_minutes": 142,
           "sort_title": "Test Movie Title",
           "imdb_id": "tt1234567",
+          "is_adult": false,
           "canonical_tags": [],
           "studio": "Test Studios",
           "tmdb_release_date": "2024-06-15",

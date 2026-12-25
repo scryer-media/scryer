@@ -938,10 +938,12 @@ pub struct EpisodePayload {
     pub air_date: Option<Date>,
     /// Duration in seconds, or null when media or metadata has not supplied it.
     pub duration_seconds: Option<i64>,
-    /// Whether more than one audio stream is present in the available media.
-    pub has_multi_audio: bool,
-    /// Whether at least one subtitle stream is present in the available media.
-    pub has_subtitle: bool,
+    /// The episode record's own answer, for an episode whose files say nothing.
+    #[graphql(skip)]
+    pub recorded_multi_audio: bool,
+    /// The episode record's own answer, for an episode whose files say nothing.
+    #[graphql(skip)]
+    pub recorded_subtitle: bool,
     /// Whether the episode is classified as filler.
     pub is_filler: bool,
     /// Whether the episode is classified as recap.

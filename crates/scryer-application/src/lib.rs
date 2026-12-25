@@ -30,10 +30,10 @@ pub use discovery::{
     DISCOVERY_DISMISSALS_PER_USER, DISCOVERY_MIN_CREDIBLE_RATING_SOURCE_COUNT,
     DISCOVERY_NEIGHBORS_DEFAULT_LIMIT, DiscoveryCollectionMembersQuery, DiscoveryDismissalOutcome,
     DiscoveryDismissalPage, DiscoveryDismissalRecord, DiscoveryDismissalRefusal,
-    DiscoveryDismissalRepository, DiscoveryNeighborsQuery, DiscoveryNeighborsView,
-    DiscoverySectionKind, LibraryGraphCluster, LibraryGraphEdge, LibraryGraphNode,
-    LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
-    catalog_ownership_decisions,
+    DiscoveryDismissalRepository, DiscoveryItemRunKind, DiscoveryNeighborsQuery,
+    DiscoveryNeighborsView, DiscoverySectionKind, LibraryGraphCluster, LibraryGraphEdge,
+    LibraryGraphNode, LibraryGraphQuery, LibraryGraphView, StoredDiscoveryItemRunKind,
+    catalog_owned_probe_for_targets, catalog_ownership_decisions,
 };
 #[cfg(test)]
 pub(crate) use discovery::{
@@ -143,6 +143,10 @@ mod library_scan_progress;
 mod library_scan_titles;
 #[path = "library/scan/unmatched.rs"]
 mod library_scan_unmatched;
+pub use library::linked_adoption::LinkedFolderReason;
+pub use library_scan_unmatched::{
+    AnimeIdLookupReason, LibraryScanReason, PendingImportReason, StoredPendingImportReason,
+};
 pub mod lifecycle_claims;
 pub mod lists;
 pub mod media_file_profile_move_refusal;
@@ -608,11 +612,10 @@ pub use integration::workflow::{
 pub use jobs::jobs::start_background_custom_job_scheduler;
 pub use jobs::jobs::start_background_library_refresh_loop;
 pub use library::rename::{
-    LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer,
-    RENAME_COLLISION_WITH_OTHER_EPISODE, RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
-    RenameApplyItemResult, RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy,
-    RenameMissingMetadataPolicy, RenamePlan, RenamePlanItem, RenamePlanTitleFolder,
-    RenameSkipReason, RenameWriteAction, build_rename_plan_fingerprint, render_rename_template,
+    LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer, RenameApplyItemResult,
+    RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy, RenameMissingMetadataPolicy,
+    RenamePlan, RenamePlanItem, RenamePlanTitleFolder, RenameReason, RenameWriteAction,
+    StoredRenameReason, build_rename_plan_fingerprint, render_rename_template,
     sanitize_filesystem_component,
 };
 pub(crate) use library::rename::{
@@ -770,10 +773,10 @@ pub use library::user_delete::{
     MediaFileDisposal, PolicyDeleteAuthorization,
 };
 pub use library_scan::{
-    AnimeEpisodeMapping, AnimeMapping, AnimeMovie, BulkArtworkUrlResult, BulkMetadataResult,
-    DiscoveryChartSignal, DiscoveryContentCertification, DiscoveryContentRating,
-    DiscoveryContextChangeType, DiscoveryContextChangedSubjectInput, DiscoveryContextChangesInput,
-    DiscoveryContextChangesResult, DiscoveryContextMediumMixInput,
+    AdultTitles, AnimeEpisodeMapping, AnimeMapping, AnimeMovie, BulkArtworkUrlResult,
+    BulkMetadataResult, DiscoveryChartSignal, DiscoveryContentCertification,
+    DiscoveryContentRating, DiscoveryContextChangeType, DiscoveryContextChangedSubjectInput,
+    DiscoveryContextChangesInput, DiscoveryContextChangesResult, DiscoveryContextMediumMixInput,
     DiscoveryContextSnapshotAckResult, DiscoveryContextSnapshotPageResult,
     DiscoveryContextSnapshotStatusResult, DiscoveryContextSnapshotSubmitInput,
     DiscoveryContextSnapshotSubmitResult, DiscoveryDashboardResult, DiscoveryDashboardSection,
@@ -788,7 +791,7 @@ pub use library_scan::{
     MovieMetadata, MovieTitleBulkResult, MovieTitleRef, MultiMetadataSearchResult,
     RichMetadataSearchItem, SeasonMetadata, SeriesArtworkUrls, SeriesMetadata,
     SeriesTitleBulkResult, SeriesTitleRef, TitleArtworkUrls, TitleExternalRef,
-    TitleRecommendationRelation, TitleRecommendationsInput, TitleResolution,
+    TitleRecommendationRelation, TitleRecommendationsInput, TitleResolution, TitleResolutionReason,
 };
 pub use library_scan_progress::{LibraryScanPhaseProgress, LibraryScanSession, LibraryScanTracker};
 pub use location::model::VerificationDepth;
@@ -954,10 +957,11 @@ pub use services::{
     ExternalImportMonitorWarmupPhaseProgress, ExternalImportMonitorWarmupProgressSnapshot,
     ExternalImportMonitorWarmupStatus, ExternalImportProwlarrWarmupResult, ProviderCatalogFamily,
 };
+pub use settings::adult::{AdultContentRefusal, AdultOptIn};
 pub use settings::keys::{
-    AFTER_FILE_DELETE_KEY, ANIME_FILLER_POLICY_KEY, ANIME_INTER_SEASON_MOVIES_KEY,
-    ANIME_MONITOR_FILLER_MOVIES_KEY, ANIME_MONITOR_SPECIALS_KEY, ANIME_PATH_KEY,
-    ANIME_RECAP_POLICY_KEY, ANIME_ROOT_FOLDERS_KEY, API_EXPLORER_ENABLED_KEY,
+    ADULT_CONTENT_ALLOWED_KEY, AFTER_FILE_DELETE_KEY, ANIME_FILLER_POLICY_KEY,
+    ANIME_INTER_SEASON_MOVIES_KEY, ANIME_MONITOR_FILLER_MOVIES_KEY, ANIME_MONITOR_SPECIALS_KEY,
+    ANIME_PATH_KEY, ANIME_RECAP_POLICY_KEY, ANIME_ROOT_FOLDERS_KEY, API_EXPLORER_ENABLED_KEY,
     API_KEYS_RESTRICT_TO_SYSTEM_SETTINGS_USERS_KEY, AUDIO_PERSONA_MIGRATION_SENTINEL_KEY,
     AUTO_BACKUP_DAILY_TIME_LOCAL_KEY, AUTO_BACKUP_DISABLED_MISSING_KEY_NOTICE_KEY,
     AUTO_BACKUP_ENABLED_KEY, AUTO_BACKUP_KEY_KEY, AUTO_BACKUP_POST_UPGRADE_PENDING_VERSION_KEY,
@@ -1021,30 +1025,30 @@ pub(crate) use types::ReleaseCandidateTokenClaims;
 pub use types::{
     AcquisitionScopeCompleteTransition, AcquisitionScopeGrabTransition,
     AcquisitionScopePauseTransition, AcquisitionScopeState, AcquisitionScopeStatus,
-    AddTitleAndQueueDownloadOutcome, AddTitleHydrationState, AddTitleOutcome, ApiKeyAccess,
-    ApiKeyProvisioningSource, ApiKeyRecord, AuthenticatedTokenClaims, BackupDownloadTicket,
-    BackupInfo, BackupStatus, BackupTrigger, CalendarEntryKind, CalendarFilter,
-    CalendarTextCondition, CancelLibraryScanResult, CollectionEpisodeProgressSummary,
-    CollectionMediaSizeSummary, ContentCertification, ContentRating, CreateTitleOutcome,
-    CutoffUnmetItem, CutoffUnmetPage, CutoffUnmetQualitySummary, DecisionCodeCount, DiskSpaceInfo,
-    DownloadActivityFilter, DownloadDisplayState, DownloadGrabResult, DownloadHistoryFilter,
-    DownloadHistoryPage, DownloadHistorySort, DownloadHistorySortKey, DownloadImportFilter,
-    DownloadImportPage, DownloadQueueCommandRecord, DownloadQueuePage, DownloadRemovalOptions,
-    DownloadSourceKind, EpisodeMediaAvailability, EpisodeMediaAvailabilityState,
-    EpisodeMediaSizeSummary, EpisodeScopedMediaFile, EpisodeScopedMediaFileSummary,
-    FixTitleMatchResult, HealthCheckResult, HealthCheckStatus, HousekeepingReport,
-    IgnorePendingImportResult, IgnorePendingImportsResult, IndexerQueryStats, JwtAuthConfig,
-    JwtSessionScope, LibraryManagedBytes, LibraryRootDraft, LibraryRootManagedBytes,
-    LibraryScanUnmatchedItem, LibraryScanUnmatchedSearchAttempt, LoginFailureTimingClass,
-    LoginVerificationChallengeRecord, LoginVerificationMethod, LoginVerificationRequirement,
-    LoginVerificationSatisfied, ManualImportSelection, ManualImportSelectionCandidate,
-    MdblistSummary, MediaFileAssociations, MediaFileCutoffSummary, MediaFileSubtitleFacts,
-    MediaFileSummary, MediaRequestCounts, MissingEpisodeCandidate, MissingScopeCandidates,
-    MissingSeriesMovieLinkCandidate, MissingTitleCandidate, MoveMediaFileProfileResult,
-    MovieAvailabilityDecision, MovieAvailabilityProjection, MovieAvailabilityStatus,
-    OAuthAuthorizationCodeRecord, OAuthAuthorizationSource, OAuthClientRegistrationRecord,
-    OAuthConnectedAppRecord, OAuthRefreshGrantRecord, OAuthRefreshRotation,
-    OAuthRefreshRotationOutcome, OAuthRefreshTokenRecord, PasskeySummary,
+    AddTitleAndQueueDownloadOutcome, AddTitleHydrationState, AddTitleOutcome, AdultSearchResults,
+    ApiKeyAccess, ApiKeyProvisioningSource, ApiKeyRecord, AuthenticatedTokenClaims,
+    BackupDownloadTicket, BackupInfo, BackupStatus, BackupTrigger, CalendarEntryKind,
+    CalendarFilter, CalendarTextCondition, CancelLibraryScanResult,
+    CollectionEpisodeProgressSummary, CollectionMediaSizeSummary, ContentCertification,
+    ContentRating, CreateTitleOutcome, CutoffUnmetItem, CutoffUnmetPage, CutoffUnmetQualitySummary,
+    DecisionCodeCount, DiskSpaceInfo, DownloadActivityFilter, DownloadDisplayState,
+    DownloadGrabResult, DownloadHistoryFilter, DownloadHistoryPage, DownloadHistorySort,
+    DownloadHistorySortKey, DownloadImportFilter, DownloadImportPage, DownloadQueueCommandRecord,
+    DownloadQueuePage, DownloadRemovalOptions, DownloadSourceKind, EpisodeMediaAvailability,
+    EpisodeMediaAvailabilityState, EpisodeMediaSizeSummary, EpisodeScopedMediaFile,
+    EpisodeScopedMediaFileSummary, EpisodeStreamFacts, FixTitleMatchResult, HealthCheckResult,
+    HealthCheckStatus, HousekeepingReport, IgnorePendingImportResult, IgnorePendingImportsResult,
+    IndexerQueryStats, JwtAuthConfig, JwtSessionScope, LibraryManagedBytes, LibraryRootDraft,
+    LibraryRootManagedBytes, LibraryScanUnmatchedItem, LibraryScanUnmatchedSearchAttempt,
+    LoginFailureTimingClass, LoginVerificationChallengeRecord, LoginVerificationMethod,
+    LoginVerificationRequirement, LoginVerificationSatisfied, ManualImportSelection,
+    ManualImportSelectionCandidate, MdblistSummary, MediaFileAssociations, MediaFileCutoffSummary,
+    MediaFileSubtitleFacts, MediaFileSummary, MediaRequestCounts, MissingEpisodeCandidate,
+    MissingScopeCandidates, MissingSeriesMovieLinkCandidate, MissingTitleCandidate,
+    MoveMediaFileProfileResult, MovieAvailabilityDecision, MovieAvailabilityProjection,
+    MovieAvailabilityStatus, OAuthAuthorizationCodeRecord, OAuthAuthorizationSource,
+    OAuthClientRegistrationRecord, OAuthConnectedAppRecord, OAuthRefreshGrantRecord,
+    OAuthRefreshRotation, OAuthRefreshRotationOutcome, OAuthRefreshTokenRecord, PasskeySummary,
     PendingImportBindingFilePreview, PendingImportBindingPreview, PendingImportConnection,
     PendingImportCounts, PendingImportItem, PendingImportReasonClass, PendingImportSearchAttempt,
     PendingImportStatus, PendingImportTitleSearchItem, PendingRelease, PendingReleaseObservation,
@@ -1100,7 +1104,7 @@ pub use types::{
 };
 pub use types::{
     EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_ID, EXTERNAL_IMPORT_MONITOR_APPLY_SESSION_PREFIX,
-    ExternalIdHint, ExternalIdProvider, ExternalImportMonitorEpisodeEntry,
+    ExternalIdHint, ExternalIdLookup, ExternalIdProvider, ExternalImportMonitorEpisodeEntry,
     ExternalImportMonitorMovieEntry, ExternalImportMonitorSeasonEntry,
     ExternalImportMonitorSeriesEntry, ExternalImportMonitorSnapshotChunk,
     ExternalImportMonitorSnapshotEntryKind, LibraryScanHint, LibraryScanHintFacet,
@@ -1157,11 +1161,11 @@ impl RefusalFact {
     }
 }
 
-pub use scryer_rules::ReleaseProtocol;
 pub use scryer_rules::reads_configured_tags;
 pub use scryer_rules::request::CERTIFICATION_LADDER;
 /// Rule source facts retained by both validation and save refusals.
 pub use scryer_rules::validation::ValidationDiagnostic as RuleValidationDiagnostic;
+pub use scryer_rules::{ReleaseProtocol, TorrentTracker, TrackerTorrent};
 
 /// Driver-independent classification retained at the repository boundary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1199,9 +1203,9 @@ pub enum AppError {
     /// language instead of reading prose.
     ///
     /// One variant serves every feature. A feature adopts it by naming its
-    /// reasons in SCREAMING_SNAKE (lists keep theirs in `lists::refusal`), not
-    /// by adding a variant. A reason names the condition, never the wording,
-    /// and is part of the API once released.
+    /// reasons in SCREAMING_SNAKE (lists keep theirs in
+    /// `lists::refusal::ListReason`), not by adding a variant. A reason names
+    /// the condition, never the wording, and is part of the API once released.
     ///
     /// `facts` are values a client needs to act on the refusal (the id of the
     /// record in the way, say). Each travels as its own extension beside
@@ -1447,14 +1451,22 @@ pub enum AppError {
 }
 
 impl AppError {
-    pub fn not_found_reason(reason: &'static str, message: impl Into<String>) -> Self {
+    pub fn not_found_reason(
+        reason: impl crate::reason_codes::IntoReasonCode,
+        message: impl Into<String>,
+    ) -> Self {
+        let reason = reason.into_reason_code();
         Self::NotFoundReason {
             message: message.into(),
             reason,
         }
     }
 
-    pub fn unauthorized_reason(reason: &'static str, message: impl Into<String>) -> Self {
+    pub fn unauthorized_reason(
+        reason: impl crate::reason_codes::IntoReasonCode,
+        message: impl Into<String>,
+    ) -> Self {
+        let reason = reason.into_reason_code();
         Self::UnauthorizedReason {
             message: message.into(),
             reason,
@@ -1476,10 +1488,11 @@ impl AppError {
     }
 
     pub fn validation_refused_with_count(
-        reason: &'static str,
+        reason: impl crate::reason_codes::IntoReasonCode,
         message: impl Into<String>,
         current_count: i64,
     ) -> Self {
+        let reason = reason.into_reason_code();
         Self::ValidationRefusedWithCount {
             message: message.into(),
             reason,
@@ -1493,7 +1506,11 @@ impl AppError {
 
     /// A validation failure that names its condition. See
     /// [`AppError::ValidationRefused`].
-    pub fn validation_refused(reason: &'static str, message: impl Into<String>) -> Self {
+    pub fn validation_refused(
+        reason: impl crate::reason_codes::IntoReasonCode,
+        message: impl Into<String>,
+    ) -> Self {
+        let reason = reason.into_reason_code();
         Self::ValidationRefused {
             message: message.into(),
             reason,
@@ -1505,10 +1522,11 @@ impl AppError {
     /// A named validation failure that also hands the client the values it
     /// needs to act on it. See [`AppError::ValidationRefused`].
     pub fn validation_refused_with_facts(
-        reason: &'static str,
+        reason: impl crate::reason_codes::IntoReasonCode,
         message: impl Into<String>,
         facts: Vec<RefusalFact>,
     ) -> Self {
+        let reason = reason.into_reason_code();
         Self::ValidationRefused {
             message: message.into(),
             reason,
@@ -1519,10 +1537,11 @@ impl AppError {
 
     /// A source validation refusal retains diagnostics at the save boundary.
     pub fn validation_refused_with_diagnostics(
-        reason: &'static str,
+        reason: impl crate::reason_codes::IntoReasonCode,
         message: impl Into<String>,
         diagnostics: Vec<RuleValidationDiagnostic>,
     ) -> Self {
+        let reason = reason.into_reason_code();
         Self::ValidationRefused {
             message: message.into(),
             reason,
@@ -1674,10 +1693,11 @@ impl AppError {
 
     /// Retryable failure with a stable condition beside its retry policy.
     pub fn temporary_unavailable_reason(
-        reason: &'static str,
+        reason: impl crate::reason_codes::IntoReasonCode,
         message: impl Into<String>,
         retry_after: Option<std::time::Duration>,
     ) -> Self {
+        let reason = reason.into_reason_code();
         Self::TemporaryUnavailable {
             message: message.into(),
             reason: Some(reason),

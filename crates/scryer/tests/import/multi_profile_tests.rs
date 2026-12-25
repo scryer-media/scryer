@@ -2648,7 +2648,7 @@ async fn an_unreadable_quality_profile_read_holds_only_titles_with_added_files()
         let item = item_for(path.as_deref().unwrap(), &held_files);
         assert_eq!(
             item.reason_code,
-            scryer_application::RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
+            scryer_application::RenameReason::QualityProfileNamesUnavailable.into(),
             "{item:#?}"
         );
         assert!(item.proposed_path.is_none(), "{item:#?}");
@@ -2657,7 +2657,7 @@ async fn an_unreadable_quality_profile_read_holds_only_titles_with_added_files()
     let item = item_for(other.dest_path.as_deref().unwrap(), &other_files);
     assert_ne!(
         item.reason_code,
-        scryer_application::RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
+        scryer_application::RenameReason::QualityProfileNamesUnavailable.into(),
         "{item:#?}"
     );
     assert!(item.proposed_path.is_some(), "{item:#?}");

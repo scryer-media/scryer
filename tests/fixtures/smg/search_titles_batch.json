@@ -10,6 +10,7 @@
         "results": [
           {
             "title_id": 101,
+            "is_adult": false,
             "kind": "movie",
             "primary_source": "tvdb",
             "tvdb_id": 123456,
