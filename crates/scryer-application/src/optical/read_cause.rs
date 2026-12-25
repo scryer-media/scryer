@@ -1,10 +1,12 @@
 //! A worker's cause for a disc read that did not end well, in Scryer's own
 //! types.
 use scryer_domain::{
+    OpticalIoFault, OpticalIoFaultKind, OpticalNavigationFault, OpticalNavigationFaultKind,
     OpticalReadCause, OpticalReadCauseKind, OpticalUploadFault, OpticalUploadFaultKind,
     OpticalUploadRefusal, OpticalUploadStage,
 };
 use scryer_transcode_link::ErrorKind;
+use scryer_transcode_link::navigation_fault::{IoFaultKind, NavigationFault, NavigationFaultKind};
 use scryer_transcode_link::read_cause::{ReadCause, ReadCauseKind, UploadFaultKind, UploadStage};
 
 /// `cause` with its file named by `path`, which gives the path of the file
@@ -32,6 +34,100 @@ pub fn read_cause(
             status: fault.status,
             refusal: fault.reason.and_then(upload_refusal),
         }),
+        navigation: None,
+    }
+}
+
+/// `cause` with what failed in the look at the disc's navigation, and the
+/// file that names, when the cause names none. A fault a worker gave no cause
+/// for is one of reading the navigation.
+pub fn with_navigation_fault(
+    cause: Option<OpticalReadCause>,
+    fault: Option<&NavigationFault>,
+) -> Option<OpticalReadCause> {
+    let Some(fault) = fault else { return cause };
+    let mut cause = cause.unwrap_or(OpticalReadCause::new(
+        OpticalReadCauseKind::NavigationFailed,
+    ));
+    if cause.file.is_none() {
+        cause.file = fault.file.clone();
+    }
+    cause.navigation = Some(OpticalNavigationFault {
+        kind: navigation_fault(fault.kind),
+        length: fault.length,
+        offset: fault.offset,
+        io: fault.io.map(|io| OpticalIoFault {
+            kind: io_fault(io.kind),
+            code: io.code,
+        }),
+    });
+    Some(cause)
+}
+
+fn navigation_fault(kind: NavigationFaultKind) -> OpticalNavigationFaultKind {
+    match kind {
+        NavigationFaultKind::DriveGone => OpticalNavigationFaultKind::DriveGone,
+        NavigationFaultKind::DriveHeld => OpticalNavigationFaultKind::DriveHeld,
+        NavigationFaultKind::NoDisc => OpticalNavigationFaultKind::NoDisc,
+        NavigationFaultKind::OtherDisc => OpticalNavigationFaultKind::OtherDisc,
+        NavigationFaultKind::DriveNotReady => OpticalNavigationFaultKind::DriveNotReady,
+        NavigationFaultKind::VolumeNotMounted => OpticalNavigationFaultKind::VolumeNotMounted,
+        NavigationFaultKind::MediaNotRead => OpticalNavigationFaultKind::MediaNotRead,
+        NavigationFaultKind::DeviceNotOpened => OpticalNavigationFaultKind::DeviceNotOpened,
+        NavigationFaultKind::NotABlockDevice => OpticalNavigationFaultKind::NotABlockDevice,
+        NavigationFaultKind::FileSystemNotRead => OpticalNavigationFaultKind::FileSystemNotRead,
+        NavigationFaultKind::FolderNotListed => OpticalNavigationFaultKind::FolderNotListed,
+        NavigationFaultKind::ListingCutShort => OpticalNavigationFaultKind::ListingCutShort,
+        NavigationFaultKind::NameNotUnicode => OpticalNavigationFaultKind::NameNotUnicode,
+        NavigationFaultKind::NameRefused => OpticalNavigationFaultKind::NameRefused,
+        NavigationFaultKind::LinkRefused => OpticalNavigationFaultKind::LinkRefused,
+        NavigationFaultKind::EntryNotRead => OpticalNavigationFaultKind::EntryNotRead,
+        NavigationFaultKind::NotARegularFile => OpticalNavigationFaultKind::NotARegularFile,
+        NavigationFaultKind::LengthNotRead => OpticalNavigationFaultKind::LengthNotRead,
+        NavigationFaultKind::TooManyFolders => OpticalNavigationFaultKind::TooManyFolders,
+        NavigationFaultKind::TooManyFiles => OpticalNavigationFaultKind::TooManyFiles,
+        NavigationFaultKind::NoFiles => OpticalNavigationFaultKind::NoFiles,
+        NavigationFaultKind::NameRepeated => OpticalNavigationFaultKind::NameRepeated,
+        NavigationFaultKind::FileTooLong => OpticalNavigationFaultKind::FileTooLong,
+        NavigationFaultKind::NavigationTooLarge => OpticalNavigationFaultKind::NavigationTooLarge,
+        NavigationFaultKind::FileNotNavigation => OpticalNavigationFaultKind::FileNotNavigation,
+        NavigationFaultKind::FileNotOpened => OpticalNavigationFaultKind::FileNotOpened,
+        NavigationFaultKind::FileNotRead => OpticalNavigationFaultKind::FileNotRead,
+        NavigationFaultKind::FileCutShort => OpticalNavigationFaultKind::FileCutShort,
+        NavigationFaultKind::FileLongerThanListed => {
+            OpticalNavigationFaultKind::FileLongerThanListed
+        }
+        NavigationFaultKind::FileMalformed => OpticalNavigationFaultKind::FileMalformed,
+        NavigationFaultKind::ListingNotEncoded => OpticalNavigationFaultKind::ListingNotEncoded,
+        NavigationFaultKind::FingerprintDiffers => OpticalNavigationFaultKind::FingerprintDiffers,
+        NavigationFaultKind::StreamsDiffer => OpticalNavigationFaultKind::StreamsDiffer,
+        NavigationFaultKind::FrameNotDecoded => OpticalNavigationFaultKind::FrameNotDecoded,
+        NavigationFaultKind::MenuFileTooLarge => OpticalNavigationFaultKind::MenuFileTooLarge,
+        NavigationFaultKind::Unknown => OpticalNavigationFaultKind::Unknown,
+    }
+}
+
+fn io_fault(kind: IoFaultKind) -> OpticalIoFaultKind {
+    match kind {
+        IoFaultKind::NotFound => OpticalIoFaultKind::NotFound,
+        IoFaultKind::PermissionDenied => OpticalIoFaultKind::PermissionDenied,
+        IoFaultKind::Busy => OpticalIoFaultKind::Busy,
+        IoFaultKind::DeviceError => OpticalIoFaultKind::DeviceError,
+        IoFaultKind::CopyProtected => OpticalIoFaultKind::CopyProtected,
+        IoFaultKind::DeviceNotReady => OpticalIoFaultKind::DeviceNotReady,
+        IoFaultKind::DeviceGone => OpticalIoFaultKind::DeviceGone,
+        IoFaultKind::NoMedia => OpticalIoFaultKind::NoMedia,
+        IoFaultKind::MediaChanged => OpticalIoFaultKind::MediaChanged,
+        IoFaultKind::InvalidData => OpticalIoFaultKind::InvalidData,
+        IoFaultKind::InvalidInput => OpticalIoFaultKind::InvalidInput,
+        IoFaultKind::EndOfFile => OpticalIoFaultKind::EndOfFile,
+        IoFaultKind::TooLarge => OpticalIoFaultKind::TooLarge,
+        IoFaultKind::Unsupported => OpticalIoFaultKind::Unsupported,
+        IoFaultKind::TimedOut => OpticalIoFaultKind::TimedOut,
+        IoFaultKind::Interrupted => OpticalIoFaultKind::Interrupted,
+        IoFaultKind::OutOfMemory => OpticalIoFaultKind::OutOfMemory,
+        IoFaultKind::Other => OpticalIoFaultKind::Other,
+        IoFaultKind::Unknown => OpticalIoFaultKind::Unknown,
     }
 }
 
@@ -39,6 +135,7 @@ fn kind(kind: ReadCauseKind) -> OpticalReadCauseKind {
     match kind {
         ReadCauseKind::DriveCheckFailed => OpticalReadCauseKind::DriveCheckFailed,
         ReadCauseKind::NavigationFailed => OpticalReadCauseKind::NavigationFailed,
+        ReadCauseKind::MenuClipsFailed => OpticalReadCauseKind::MenuClipsFailed,
         ReadCauseKind::ScratchRoom => OpticalReadCauseKind::ScratchRoom,
         ReadCauseKind::RereadRoom => OpticalReadCauseKind::RereadRoom,
         ReadCauseKind::ScratchFolder => OpticalReadCauseKind::ScratchFolder,
@@ -129,6 +226,16 @@ mod tests {
     fn a_workers_cause_keeps_its_code_and_facts() {
         for known in ReadCauseKind::ALL {
             assert_eq!(kind(*known).code(), known.code());
+        }
+        for known in NavigationFaultKind::ALL {
+            let ours = navigation_fault(*known);
+            assert_eq!(ours.code(), known.code());
+            assert_eq!(OpticalNavigationFaultKind::parse(ours.code()), ours);
+        }
+        for known in IoFaultKind::ALL {
+            let ours = io_fault(*known);
+            assert_eq!(ours.code(), known.code());
+            assert_eq!(OpticalIoFaultKind::parse(ours.code()), ours);
         }
         let cause = ReadCause {
             file: Some(1),

@@ -53,6 +53,7 @@ pub use plan::{TranscodePass, TranscodePlan};
 #[cfg(test)]
 pub(crate) use queue::ProofGate;
 pub(crate) use queue::TranscodeJobOrigin;
+pub(crate) use queue::bounded_detail;
 pub(crate) use queue::executor_ref;
 pub(crate) use queue::scratch_free_bytes;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(unused_imports))]
@@ -628,6 +629,9 @@ pub struct OpticalReadStart {
     /// The import whose scratch folder keeps what the read sends across its
     /// runs; `None` keeps nothing past the run.
     pub keep: Option<OpticalReadKeep>,
+    /// The menu language, a two-letter code, its worker is asked to draw the
+    /// disc's menu in. No part of what the read is.
+    pub menu_language: Option<&'static str>,
 }
 
 /// Whose and until when what a disc read sent is kept.
@@ -660,8 +664,8 @@ pub struct OpticalReadHeld {
 }
 
 impl OpticalReadStart {
-    /// The most bytes the run uploads: every stream file once, or every
-    /// title at its largest.
+    /// The most bytes of the disc the run uploads: every stream file once, or
+    /// every title at its largest. The menu's pages come beside them.
     pub fn total_bytes(&self) -> u64 {
         self.files.iter().map(|file| file.length).sum()
     }
@@ -704,6 +708,7 @@ impl OpticalRead {
                 import_id: import_id.to_owned(),
                 expires_at: scryer_domain::optical_copy_expires_at(now),
             }),
+            menu_language: None,
         })
     }
 

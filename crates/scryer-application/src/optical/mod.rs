@@ -21,9 +21,9 @@ pub mod makemkv_key;
 pub mod menu;
 #[cfg(all(test, feature = "runtime-media-analysis"))]
 mod menu_fixture;
-pub mod menu_java;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 mod menu_match;
+pub mod menu_pages;
 mod menu_painted;
 pub mod menu_targets;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
@@ -50,23 +50,26 @@ pub mod titles;
 
 use std::time::Duration;
 
+use scryer_transcode_link::menu_clips::MAX_MENU_FILES_BYTES;
+
 pub use access::{
     OpticalDiscTitlePage, OpticalImportPage, OpticalImportViewer, OpticalImportsFilter,
     OpticalWorkerReading, OpticalWorkerView, disc_title_reason_facts, optical_attention_facts,
     optical_readers_tried,
 };
-pub use chosen_titles::{OpticalCopyChoices, unmapped_reason};
+pub use chosen_titles::{
+    OpticalCopyChoices, OpticalTitleNotOffered, OpticalTitleNotOfferedReason,
+    OpticalTitlesNotOfferedPage, unmapped_reason,
+};
 pub use keys::{OpticalKeyFileView, UnrecordedKeyFile, valid_key_file_name};
 pub use menu::{
-    OpticalDiscMenu, OpticalMenuBackground, OpticalMenuButton, OpticalMenuButtonRef,
-    OpticalMenuButtonState, OpticalMenuOrigin, OpticalMenuPage, OpticalMenuPicture,
+    OpticalDiscMenu, OpticalMenuAspect, OpticalMenuBackground, OpticalMenuButton,
+    OpticalMenuButtonRef, OpticalMenuButtonState, OpticalMenuDependsOn, OpticalMenuEdge,
+    OpticalMenuOrigin, OpticalMenuPage, OpticalMenuPicture, OpticalMenuPictureFile,
     OpticalMenuRect, OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind,
-    OpticalMenuTextRead, OpticalMenuTitleButtons,
+    OpticalMenuTextRead, OpticalMenuTitleButtons, OpticalMenuWideFit,
 };
-pub use menu_java::{
-    OpticalJavaMenu, OpticalJavaMenuFault, OpticalJavaMenuItem, OpticalJavaMenuState,
-    OpticalJavaMenuStop, OpticalJavaPicture, OpticalRemoteKey,
-};
+pub use menu_pages::{OpticalMenuPagesFault, OpticalMenuPagesPartial, OpticalMenuPagesState};
 pub use menu_painted::{OpticalMenuWordsPlace, OpticalPaintedWords};
 pub use menu_targets::ResolvedMenuTarget;
 pub use menu_text::OpticalMenuTextStatus;
@@ -83,16 +86,16 @@ pub use progress::{
     OpticalImportOverall, OpticalImportProgress, OpticalTitleProgress, OpticalTitleStage,
 };
 pub use read::{OpticalAnswersInput, OpticalReadChoice};
-pub use read_cause::read_cause;
+pub use read_cause::{read_cause, with_navigation_fault};
 pub use records::OpticalImportChangeFilter;
 pub use refusal::OpticalReason;
 pub use scryer_domain::{
     OpticalAnswerGiven, OpticalAnswers, OpticalAnswersGiven, OpticalCopyMode, OpticalDiscPlace,
     OpticalEjectCode, OpticalExistingFiles, OpticalFileDoubt, OpticalHeldCopy, OpticalHeldFile,
-    OpticalMenuFetch, OpticalPlace, OpticalReadCause, OpticalReadCauseKind, OpticalReadReport,
-    OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress, OpticalReaderTried,
-    OpticalTitleRead, OpticalTitleReason, OpticalTitleScan, OpticalUnreadableFile,
-    OpticalUploadReason,
+    OpticalIoFaultKind, OpticalMenuFetch, OpticalNavigationFaultKind, OpticalPlace,
+    OpticalReadCause, OpticalReadCauseKind, OpticalReadReport, OpticalReaderKind,
+    OpticalReaderPhase, OpticalReaderProgress, OpticalReaderTried, OpticalTitleRead,
+    OpticalTitleReason, OpticalTitleScan, OpticalUnreadableFile, OpticalUploadReason,
 };
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionSource,
@@ -110,6 +113,28 @@ pub const NAVIGATION_JOB_PREFIX: &str = "optical-nav-";
 /// How long a navigation pass may run, from the grant to its last upload.
 /// The only bound on it: the link waits for the worker without one.
 pub const NAVIGATION_DEADLINE: Duration = Duration::from_secs(600);
+
+/// The longest a worker takes to bring a menu's files: three steps of 180 s
+/// each, and [`MAX_MENU_FILES_BYTES`] at a DVD's single speed of
+/// 1,375,000 bytes a second. 540 s + 6,247 s = 6,787 s, or 1 h 53 min.
+const MENU_FILES_BOUND: Duration = Duration::from_secs(3 * 180 + MAX_MENU_FILES_BYTES / 1_375_000);
+
+/// The longest a worker works on a menu once it has its files: following it,
+/// running it where it is a Java program, drawing its pages and reading what
+/// is on their buttons.
+const MENU_WORK_BOUND: Duration = Duration::from_secs(30 * 60);
+
+/// What a menu fetch has beside both: the check of the drive, up to 5 minutes
+/// in which the worker lets a stopped fetch end, and the upload of the pages.
+const MENU_FETCH_MARGIN: Duration = Duration::from_secs(15 * 60);
+
+/// How long a menu fetch may run, from the grant to its last upload: longer
+/// than its worker takes at most, so the worker's own bounds end it first and
+/// say why. 6,787 s + 1,800 s + 900 s = 9,487 s, or 2 h 38 min. The only bound
+/// on it here; whatever else needs the drive ends it sooner.
+pub const MENU_FETCH_DEADLINE: Duration = Duration::from_secs(
+    MENU_FILES_BOUND.as_secs() + MENU_WORK_BOUND.as_secs() + MENU_FETCH_MARGIN.as_secs(),
+);
 
 /// An optical import whose state changed, with what decides who may see
 /// it: the library it imports into, or before that its owner.

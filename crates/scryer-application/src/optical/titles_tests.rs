@@ -25,6 +25,7 @@ pub(crate) fn frame(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
             path: path.to_string(),
             length: data.len() as u64,
             blake3: digest,
+            unread: None,
         });
     }
     let manifest = serde_json::to_vec(&entries).unwrap();
@@ -96,6 +97,26 @@ pub(crate) fn disc_of_two_clips() -> Vec<(&'static str, Vec<u8>)> {
         ("BDMV/STREAM/00002.m2ts", clip.to_vec()),
         ("BDMV/index.bdmv", b"INDX0300".to_vec()),
     ]
+}
+
+/// The navigation files of a disc whose `count` titles, from 00001, each play
+/// its one clip of 32 packets from its start for a second and more, and no
+/// two for as long.
+pub(crate) fn titles_of_one_clip(count: u32) -> Vec<(String, Vec<u8>)> {
+    let mut files = vec![
+        (
+            "BDMV/CLIPINF/00001.clpi".into(),
+            authored::clpi(32, 65_536, &[(0, 0)]),
+        ),
+        ("BDMV/index.bdmv".into(), b"INDX0300".to_vec()),
+    ];
+    files.extend((0..count).map(|title| {
+        (
+            format!("BDMV/PLAYLIST/{:05}.mpls", title + 1),
+            playlist(&[("00001", 0, 65_536 - 1_000 * title)]),
+        )
+    }));
+    files
 }
 
 /// The import's folder with its navigation stored, and `tree/` holding
@@ -629,95 +650,6 @@ fn a_dvd_title_waits_for_the_damaged_files_it_plays_and_no_others() {
     // MakeMKV vouches for no file, so each is named once.
     let every = UnreadableFiles::new(Vec::new(), dvd_files()).played_by(&disc, "1", true);
     assert_eq!(every.unvouched, [first, second]);
-}
-
-#[test]
-fn a_menu_pages_background_is_a_clip_or_a_run_of_a_menu_files_sectors() {
-    let mut files = dvd_files();
-    files.push(("BDMV/STREAM/00009.m2ts", 6144));
-    let files = DiscFiles::new(files);
-    let menu = "VIDEO_TS/VTS_01_0.VOB";
-    for (clip, path, offset, length) in [
-        ("BDMV/STREAM/00009.M2TS", "BDMV/STREAM/00009.m2ts", 0, 6144),
-        ("VIDEO_TS/VTS_01_0.VOB#10-19", menu, 10 * 2048, 10 * 2048),
-        ("VIDEO_TS/VTS_01_0.VOB#49-49", menu, 49 * 2048, 2048),
-    ] {
-        let range = FileRange {
-            path,
-            offset,
-            length,
-        };
-        assert_eq!(files.of_background(clip), Some(range), "{clip}");
-    }
-    for clip in [
-        "VIDEO_TS/VTS_01_0.VOB#49-50",
-        "VIDEO_TS/VTS_01_0.VOB#3-2",
-        "VIDEO_TS/VTS_01_0.VOB#",
-        "VIDEO_TS/VTS_01_0.VOB#a-b",
-        "VIDEO_TS/VTS_03_0.VOB#0-1",
-        "BDMV/STREAM/00001.m2ts",
-    ] {
-        assert_eq!(files.of_background(clip), None, "{clip}");
-    }
-}
-
-#[test]
-fn an_arriving_disc_is_read_from_the_files_that_are_here() {
-    use crate::optical::test_harness::{IMPORT_ID, piece, read_job};
-    use std::time::{Duration, Instant};
-
-    const STREAM: &str = "BDMV/STREAM/00001.m2ts";
-    let scratch = tempfile::tempdir().unwrap();
-    let (files, _) = disc();
-    stored(scratch.path(), &files, &[]);
-    let stream = &files.iter().find(|(path, _)| *path == STREAM).unwrap().1;
-    let accepted = scratch.path().join("accepted");
-    std::fs::write(&accepted, stream).unwrap();
-    let mut job = read_job(&[(STREAM, stream.len() as u64)]);
-    let later = || Instant::now() + Duration::from_secs(3600);
-    let read = |job: &crate::transcoding::jobs::TranscodeJob, deadline| {
-        let arrived = ArrivedFiles::of(job, IMPORT_ID, scratch.path());
-        with_arriving_disc_blocking(
-            scratch.path(),
-            ID,
-            StreamsHere::Read(&arrived),
-            deadline,
-            |disc| {
-                let mut index = [0_u8; 4];
-                let index = disc
-                    .read_at("BDMV/index.bdmv", 0, &mut index)
-                    .map(|_| index);
-                let mut bytes = [0_u8; 192];
-                let read = disc.read_at(STREAM, 192, &mut bytes).map(|_| bytes);
-                // Nothing is read past the first file that is not here.
-                (
-                    index.is_ok(),
-                    read.is_ok(),
-                    disc.list("BDMV").is_ok(),
-                    bytes,
-                )
-            },
-        )
-        .unwrap()
-    };
-    match read(&job, later()) {
-        ArrivingRead::Needs(path) => assert_eq!(path, STREAM),
-        ArrivingRead::Whole(_) | ArrivingRead::Lapsed => panic!("the stream is not here"),
-    }
-    job.ledger
-        .pieces
-        .push(piece(0, &accepted, stream.len() as u64));
-    match read(&job, later()) {
-        ArrivingRead::Whole((index, read, list, bytes)) => {
-            assert!(index && read && list);
-            assert_eq!(bytes[..], stream[192..384]);
-        }
-        ArrivingRead::Needs(_) | ArrivingRead::Lapsed => panic!("every file is here"),
-    }
-    assert!(matches!(read(&job, Instant::now()), ArrivingRead::Lapsed));
-    // One that moved away since is not here.
-    std::fs::remove_file(&accepted).unwrap();
-    assert!(matches!(read(&job, later()), ArrivingRead::Needs(_)));
 }
 
 /// The disc whose six episodes are one title, its navigation stored and its

@@ -26,6 +26,10 @@
 //!   page's buttons is taken; when as many, the button names none. So too
 //!   when another button of the page names the same episode from a place
 //!   that does for more: the words are that one's.
+//! - A button that only leads to another page speaks for the one disc title
+//!   that page's buttons play, and only for a suggestion. It says nothing
+//!   when they play none or several, when what one of them plays is not
+//!   known, or when the title holds several episodes.
 //! - A disc title whose buttons name different episodes gets none, and so
 //!   do two disc titles that name the same one.
 
@@ -35,9 +39,10 @@ use scryer_domain::Episode;
 use scryer_domain::title_spelling::normalize_title_spelling;
 
 use super::episode_names::{EpisodeName, names_of};
-use super::menu::{OpticalDiscMenu, OpticalMenuButton};
+use super::menu::{OpticalDiscMenu, OpticalMenuButton, OpticalMenuPage, OpticalMenuTargetKind};
 use super::menu_painted::OpticalMenuWordsPlace;
-use super::suggestions::whole_number;
+use super::menu_targets::ResolvedMenuTarget;
+use super::suggestions::{OpticalEpisodeSuggestionSource, whole_number};
 use crate::library::title_matching::bounded_levenshtein_distance;
 
 /// Letters of a title for each one that may be read wrong.
@@ -317,7 +322,8 @@ pub(super) type ButtonEpisodes = HashMap<(u32, u32), String>;
 
 /// Everything read of a button, with where: its picture's text is on it.
 fn texts_of(button: &OpticalMenuButton) -> impl Iterator<Item = (OpticalMenuWordsPlace, &str)> {
-    let picture = button.text.as_deref();
+    // What a Java menu's program wrote itself is no guess at a picture.
+    let picture = button.written.as_deref().or(button.text.as_deref());
     picture
         .map(|text| (OpticalMenuWordsPlace::OnButton, text))
         .into_iter()
@@ -366,9 +372,33 @@ fn settle<'a>(
         })
 }
 
-/// The episode the text of each button that leads to a disc title names;
-/// one whose text names none is left out. `names` are the episodes' names in
-/// the menu's language, empty when the stored titles are all there is.
+/// The page a button leads to when it does nothing else: every target of it
+/// is that page, and it is not the button's own.
+pub(super) fn page_linked(page: u32, button: &OpticalMenuButton) -> Option<u32> {
+    let mut pages = button.targets.iter().map(|target| match target.resolved {
+        ResolvedMenuTarget::Page { page } => Some(page),
+        ResolvedMenuTarget::Titles { .. }
+        | ResolvedMenuTarget::Menu
+        | ResolvedMenuTarget::Unresolved => None,
+    });
+    let linked = pages.next()??;
+    (linked != page && pages.all(|other| other == Some(linked))).then_some(linked)
+}
+
+/// The episodes a menu's buttons name.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct NamedButtons {
+    /// By the buttons that lead to a disc title.
+    pub(super) titles: ButtonEpisodes,
+    /// By those that only lead to another page ([`page_linked`]). They play
+    /// nothing, so they decide neither a split nor a button's target.
+    pub(super) links: ButtonEpisodes,
+}
+
+/// The episode the text of each button that leads to a disc title names, and
+/// of each that leads to another page when `links` asks for them; one whose
+/// text names none is left out. `names` are the episodes' names in the
+/// menu's language, empty when the stored titles are all there is.
 ///
 /// A menu has at most `MAX_MENU_PICTURES` buttons with text, which bounds
 /// how often the series' titles are gone through.
@@ -376,7 +406,8 @@ pub(super) fn button_episodes(
     menu: &OpticalDiscMenu,
     episodes: &[Episode],
     names: &[EpisodeName],
-) -> ButtonEpisodes {
+    links: bool,
+) -> NamedButtons {
     let stored = Titles::stored(episodes);
     let translated = Titles::in_menu_language(episodes, names);
     let named_by = |text: &str| {
@@ -390,57 +421,146 @@ pub(super) fn button_episodes(
         .map(|at| (at.page, at.button))
         .collect();
     let mut read: HashMap<&str, Option<&Episode>> = HashMap::new();
-    let mut found = ButtonEpisodes::new();
+    let mut found = NamedButtons::default();
     for page in &menu.pages {
         let mut claims = Vec::new();
+        let mut by_links = Vec::new();
+        let mut linking: HashSet<u32> = HashSet::new();
         for button in &page.buttons {
-            if !leading.contains(&(page.number, button.number)) {
-                continue;
+            let leads = leading.contains(&(page.number, button.number));
+            if !leads {
+                if !links || page_linked(page.number, button).is_none() {
+                    continue;
+                }
+                linking.insert(button.number);
             }
             for (place, text) in texts_of(button) {
                 if let Some(episode) = *read.entry(text).or_insert_with(|| named_by(text)) {
+                    let claims = if leads { &mut claims } else { &mut by_links };
                     claims.push((button.number, place, episode));
                 }
             }
         }
-        found.extend(
-            settle(&claims).map(|(button, episode)| ((page.number, button), episode.id.clone())),
-        );
-    }
-    found
-}
-
-/// The episode each disc title's buttons name, by title id, going by what
-/// each button names; a title whose buttons name none, or different ones, is
-/// left out, and so are titles that name the same episode.
-pub(super) fn episodes_by_title(
-    menu: &OpticalDiscMenu,
-    named: &ButtonEpisodes,
-) -> HashMap<String, String> {
-    let mut found: HashMap<String, String> = HashMap::new();
-    for title in &menu.titles {
-        let named: HashSet<&str> = title
-            .buttons
-            .iter()
-            .filter_map(|at| named.get(&(at.page, at.button)))
-            .map(String::as_str)
-            .collect();
-        let mut named = named.into_iter();
-        if let (Some(one), None) = (named.next(), named.next()) {
-            found.insert(title.title_id.clone(), one.to_owned());
+        let id = |(button, episode): (u32, &Episode)| ((page.number, button), episode.id.clone());
+        found.titles.extend(settle(&claims).map(id));
+        if !by_links.is_empty() {
+            // The page's words are told apart with all of its buttons.
+            claims.append(&mut by_links);
+            found.links.extend(
+                settle(&claims)
+                    .filter(|(button, _)| linking.contains(button))
+                    .map(id),
+            );
         }
     }
-    keep_single_claims(&mut found);
     found
 }
 
-/// Leave out every title whose episode another title has too.
-fn keep_single_claims(found: &mut HashMap<String, String>) {
-    let mut claims: HashMap<String, usize> = HashMap::new();
-    for episode in found.values() {
-        *claims.entry(episode.clone()).or_default() += 1;
+/// The one title the buttons of a page play, whatever chapter they start it
+/// at; `None` when they play none or several, or when one of them may play
+/// something the disc does not tell.
+fn only_title_played(page: &OpticalMenuPage) -> Option<&str> {
+    let mut only: Option<&str> = None;
+    for target in page.buttons.iter().flat_map(|button| &button.targets) {
+        match &target.resolved {
+            ResolvedMenuTarget::Page { .. } | ResolvedMenuTarget::Menu => {}
+            ResolvedMenuTarget::Unresolved => match target.kind {
+                OpticalMenuTargetKind::Page | OpticalMenuTargetKind::Menu => {}
+                OpticalMenuTargetKind::Playlist
+                | OpticalMenuTargetKind::Title
+                | OpticalMenuTargetKind::Object
+                | OpticalMenuTargetKind::Chapter => return None,
+            },
+            ResolvedMenuTarget::Titles {
+                title_ids,
+                play_all,
+                ..
+            } => {
+                let [title] = title_ids.as_slice() else {
+                    return None;
+                };
+                if *play_all || only.is_some_and(|only| only != title) {
+                    return None;
+                }
+                only = Some(title);
+            }
+        }
     }
-    found.retain(|_, episode| claims.get(episode) == Some(&1));
+    only
+}
+
+/// The episode a menu names for a disc title, and which of its buttons do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct MenuEpisode {
+    pub(super) episode_id: String,
+    /// At least one, each once.
+    pub(super) sources: Vec<OpticalEpisodeSuggestionSource>,
+}
+
+/// The episode a menu names for each disc title, by title id: by the buttons
+/// that lead to the title, and by those that lead to a page whose buttons
+/// play that title and no other, unless it is one of `several`, the titles
+/// that hold more than one episode. A title they name none for, or different
+/// ones, is left out, and so are titles named for the same episode.
+pub(super) fn episodes_by_title(
+    menu: &OpticalDiscMenu,
+    named: &NamedButtons,
+    several: &HashSet<String>,
+) -> HashMap<String, MenuEpisode> {
+    use OpticalEpisodeSuggestionSource::{MenuPageLink, MenuText};
+    // Each title's episode with where it is named; `None` when two are.
+    let mut found: HashMap<&str, Option<MenuEpisode>> = HashMap::new();
+    let mut name = |title, episode: &str, source| {
+        let one = found.entry(title).or_insert_with(|| {
+            Some(MenuEpisode {
+                episode_id: episode.to_owned(),
+                sources: Vec::new(),
+            })
+        });
+        match one {
+            Some(one) if one.episode_id == episode => {
+                if !one.sources.contains(&source) {
+                    one.sources.push(source);
+                }
+            }
+            _ => *one = None,
+        }
+    };
+    for title in &menu.titles {
+        for at in &title.buttons {
+            if let Some(episode) = named.titles.get(&(at.page, at.button)) {
+                name(title.title_id.as_str(), episode, MenuText);
+            }
+        }
+    }
+    if !named.links.is_empty() {
+        let only: HashMap<u32, &str> = menu
+            .pages
+            .iter()
+            .filter_map(|page| Some((page.number, only_title_played(page)?)))
+            .filter(|(_, title)| !several.contains(*title))
+            .collect();
+        for page in &menu.pages {
+            for button in &page.buttons {
+                if let Some(episode) = named.links.get(&(page.number, button.number))
+                    && let Some(title) =
+                        page_linked(page.number, button).and_then(|linked| only.get(&linked))
+                {
+                    name(title, episode, MenuPageLink);
+                }
+            }
+        }
+    }
+    // Leave out every title whose episode another title has too.
+    let mut claims: HashMap<String, usize> = HashMap::new();
+    for one in found.values().flatten() {
+        *claims.entry(one.episode_id.clone()).or_default() += 1;
+    }
+    found
+        .into_iter()
+        .filter_map(|(title, one)| Some((title.to_owned(), one?)))
+        .filter(|(_, one)| claims.get(&one.episode_id) == Some(&1))
+        .collect()
 }
 
 #[cfg(test)]

@@ -3,7 +3,9 @@
 //! [`OpticalReason`] is every reason of the area and holds the one conversion
 //! to a code and back. The other types here are the parts of it that some
 //! workflow decides on, each converted to it by `reason`.
-use scryer_domain::{OpticalPieceReason, OpticalReadFailure, OpticalTitleReason};
+use scryer_domain::{
+    OpticalPieceReason, OpticalReadFailure, OpticalReadReport, OpticalTitleReason,
+};
 use scryer_transcode_link::messages::PassEnd;
 
 use crate::reason_codes::{ReasonCode, StoredReason};
@@ -26,6 +28,9 @@ crate::reason_codes! {
         DiscRemoved => "OPTICAL_DISC_REMOVED",
         /// The worker could not read the navigation files.
         DiscUnreadable => "OPTICAL_DISC_UNREADABLE",
+        /// The drive refused to read the disc's information files because of
+        /// its copy protection.
+        DiscCopyProtected => "OPTICAL_DISC_COPY_PROTECTED",
         /// The disc is not a supported format.
         DiscFormatUnsupported => "OPTICAL_DISC_FORMAT_UNSUPPORTED",
         /// The navigation frame exceeds a size or count limit.
@@ -90,8 +95,11 @@ crate::reason_codes! {
         ImportNotReady => "OPTICAL_IMPORT_NOT_READY",
         /// Scryer reads no disc on this worker: an administrator turned it off.
         WorkerDisabled => "OPTICAL_WORKER_DISABLED",
+        /// The worker does not run Scryer's own ffmpeg at the level disc and
+        /// menu work needs, so it reads no disc and makes no menu or preview.
+        WorkerFfmpegUnsupported => "OPTICAL_WORKER_FFMPEG_UNSUPPORTED",
         /// The import completed, expired or was cancelled; it cannot be cancelled
-        /// or changed, and nothing more is drawn or previewed in its folder.
+        /// or changed, and nothing more is kept or previewed in its folder.
         ImportEnded => "OPTICAL_IMPORT_ENDED",
         /// A page cursor that no listing gave.
         CursorInvalid => "OPTICAL_CURSOR_INVALID",
@@ -146,8 +154,6 @@ crate::reason_codes! {
         PreviewNotFound => "OPTICAL_PREVIEW_NOT_FOUND",
         /// The preview was not done by its deadline.
         PreviewTimedOut => "OPTICAL_PREVIEW_TIMED_OUT",
-        /// The menu was not drawn by its deadline.
-        MenuTimedOut => "OPTICAL_MENU_TIMED_OUT",
         /// A preview file ticket Scryer does not hold, or one for another file.
         PreviewTicketInvalid => "OPTICAL_PREVIEW_TICKET_INVALID",
         /// A preview file ticket that lapsed: ask for a new one.
@@ -326,6 +332,9 @@ pub enum PassReason {
     /// The worker refused the pass for a reason of its own:
     /// `OPTICAL_WORKER_REFUSED`.
     WorkerRefused,
+    /// The worker does not run Scryer's own ffmpeg at the level the pass
+    /// needs: `OPTICAL_WORKER_FFMPEG_UNSUPPORTED`.
+    WorkerFfmpegUnsupported,
     /// The pass ended before it was done with nothing more to say of it: it
     /// was cancelled, ended as only a transcode does, or ended in a way this
     /// build does not know. `OPTICAL_READ_INCOMPLETE`.
@@ -333,7 +342,7 @@ pub enum PassReason {
 }
 
 impl PassReason {
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::DiscRemoved,
         Self::DiscChanged,
         Self::DiscUnreadable,
@@ -356,6 +365,7 @@ impl PassReason {
         Self::ReaderStalled,
         Self::WorkerFailed,
         Self::WorkerRefused,
+        Self::WorkerFfmpegUnsupported,
         Self::ReadIncomplete,
     ];
 
@@ -384,6 +394,7 @@ impl PassReason {
             Self::ReaderStalled => OpticalReason::ReaderStalled,
             Self::WorkerFailed => OpticalReason::WorkerFailed,
             Self::WorkerRefused => OpticalReason::WorkerRefused,
+            Self::WorkerFfmpegUnsupported => OpticalReason::WorkerFfmpegUnsupported,
             Self::ReadIncomplete => OpticalReason::ReadIncomplete,
         }
     }
@@ -436,7 +447,7 @@ impl PassReason {
             }
             PassEnd::PassRefused => Self::WorkerRefused,
             // A pass stopped on request, and ends only a transcode, a title
-            // made of a kept read, or a menu text pass has.
+            // made of a kept read, or a pass Scryer never asks for has.
             PassEnd::PassCancelled
             | PassEnd::PassFfmpegFailed
             | PassEnd::PassSourceFailed
@@ -450,6 +461,17 @@ impl PassReason {
             | PassEnd::PassAudioPhase
             | PassEnd::Unknown => Self::ReadIncomplete,
         })
+    }
+
+    /// [`Self::of`] for a pass of disc or menu work whose report names the
+    /// guard `guard`: one its worker refused because of its ffmpeg build
+    /// says so. A plain encode breaks the same guard for reasons of its own
+    /// and is not read here.
+    pub fn of_report(end: PassEnd, guard: Option<&str>) -> Option<Self> {
+        if end == PassEnd::PassRefused && guard.is_some_and(is_ffmpeg_build_guard) {
+            return Some(Self::WorkerFfmpegUnsupported);
+        }
+        Self::of(end)
     }
 
     /// The failure of an attempt that ended this way before every file was
@@ -481,6 +503,7 @@ impl PassReason {
             | Self::UploadFailed
             | Self::WorkerFailed
             | Self::WorkerRefused
+            | Self::WorkerFfmpegUnsupported
             | Self::ReadIncomplete => None,
         }
     }
@@ -515,8 +538,25 @@ impl PassReason {
             | Self::ReaderStalled
             | Self::WorkerFailed
             | Self::WorkerRefused
+            | Self::WorkerFfmpegUnsupported
             | Self::ReadIncomplete => false,
         }
+    }
+}
+
+/// Whether a pass's guard code says its worker's ffmpeg is not the build the
+/// pass needs.
+fn is_ffmpeg_build_guard(guard: &str) -> bool {
+    guard == scryer_transcode_command::codes::FFMPEG_BUILD
+}
+
+/// Why a preview whose pass broke the guard `guard` failed. A preview is
+/// menu and disc work, so a wrong ffmpeg build has the area's own reason.
+pub fn preview_guard_reason(guard: &str) -> StoredPreviewReason {
+    if is_ffmpeg_build_guard(guard) {
+        OpticalReason::WorkerFfmpegUnsupported.into()
+    } else {
+        StoredPreviewReason::parse(guard)
     }
 }
 
@@ -572,18 +612,22 @@ pub enum DriveRequestError {
     TitlesModeUnavailable,
     /// The uploaded data failed its check: `OPTICAL_UPLOAD_VERIFICATION_FAILED`.
     UploadVerificationFailed,
+    /// The drive refused to read the navigation files because of the disc's
+    /// copy protection: `OPTICAL_DISC_COPY_PROTECTED`.
+    DiscCopyProtected,
     /// How the request's pass ended, or would have on this disc.
     Pass(PassReason),
 }
 
 impl DriveRequestError {
     /// The reasons that are not a pass's.
-    const OWN: [Self; 5] = [
+    const OWN: [Self; 6] = [
         Self::DriveNotFound,
         Self::DriveBusy,
         Self::DrivePermissionDenied,
         Self::TitlesModeUnavailable,
         Self::UploadVerificationFailed,
+        Self::DiscCopyProtected,
     ];
 
     /// The area's reason.
@@ -594,6 +638,7 @@ impl DriveRequestError {
             Self::DrivePermissionDenied => OpticalReason::DrivePermissionDenied,
             Self::TitlesModeUnavailable => OpticalReason::TitlesModeUnavailable,
             Self::UploadVerificationFailed => OpticalReason::UploadVerificationFailed,
+            Self::DiscCopyProtected => OpticalReason::DiscCopyProtected,
             Self::Pass(reason) => reason.reason(),
         }
     }
@@ -626,7 +671,8 @@ impl DriveRequestError {
             Self::DriveNotFound
             | Self::DrivePermissionDenied
             | Self::TitlesModeUnavailable
-            | Self::UploadVerificationFailed => false,
+            | Self::UploadVerificationFailed
+            | Self::DiscCopyProtected => false,
             Self::Pass(reason) => match reason {
                 PassReason::WorkerBusy | PassReason::WorkerDisconnected => true,
                 PassReason::DiscRemoved
@@ -649,6 +695,7 @@ impl DriveRequestError {
                 | PassReason::ReaderStalled
                 | PassReason::WorkerFailed
                 | PassReason::WorkerRefused
+                | PassReason::WorkerFfmpegUnsupported
                 | PassReason::ReadIncomplete => false,
             },
         }
@@ -658,6 +705,29 @@ impl DriveRequestError {
 impl From<PassReason> for DriveRequestError {
     fn from(reason: PassReason) -> Self {
         Self::Pass(reason)
+    }
+}
+
+/// Why a request for a disc's navigation data gave none, with what the worker
+/// said of the pass when it ran one and reported.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FailedNavigation {
+    pub error: DriveRequestError,
+    pub report: Option<Box<OpticalReadReport>>,
+}
+
+impl From<DriveRequestError> for FailedNavigation {
+    fn from(error: DriveRequestError) -> Self {
+        Self {
+            error,
+            report: None,
+        }
+    }
+}
+
+impl From<PassReason> for FailedNavigation {
+    fn from(reason: PassReason) -> Self {
+        DriveRequestError::from(reason).into()
     }
 }
 
@@ -882,6 +952,42 @@ mod tests {
         assert_eq!(
             PassReason::parse(OpticalReason::SelectionLocked.code()),
             None
+        );
+    }
+
+    /// A disc or menu pass its worker refused because of its ffmpeg says so;
+    /// any other guard, and that guard with any other end, does not.
+    #[test]
+    fn a_pass_refused_for_the_ffmpeg_build_says_so() {
+        let build = Some(scryer_transcode_command::codes::FFMPEG_BUILD);
+        for (end, guard, reason) in [
+            (
+                PassEnd::PassRefused,
+                build,
+                Some(PassReason::WorkerFfmpegUnsupported),
+            ),
+            (PassEnd::PassRefused, None, Some(PassReason::WorkerRefused)),
+            (
+                PassEnd::PassRefused,
+                Some("GUARD_OF_A_NEWER_WORKER"),
+                Some(PassReason::WorkerRefused),
+            ),
+            (
+                PassEnd::PassDiscRemoved,
+                build,
+                Some(PassReason::DiscRemoved),
+            ),
+            (PassEnd::PassDone, build, None),
+        ] {
+            assert_eq!(PassReason::of_report(end, guard), reason, "{end:?}");
+        }
+        assert_eq!(
+            preview_guard_reason(scryer_transcode_command::codes::FFMPEG_BUILD),
+            OpticalReason::WorkerFfmpegUnsupported.into()
+        );
+        assert_eq!(
+            preview_guard_reason("GUARD_OF_A_NEWER_WORKER").code(),
+            "GUARD_OF_A_NEWER_WORKER"
         );
     }
 

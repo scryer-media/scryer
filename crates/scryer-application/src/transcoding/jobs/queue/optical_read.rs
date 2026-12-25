@@ -520,6 +520,17 @@ impl AppUseCase {
                 .await;
             return Ok(());
         };
+        // The worker came back with an ffmpeg that reads no disc: it would
+        // refuse every run.
+        if self.optical_worker_lacks_ffmpeg(&read.worker_id) {
+            return self
+                .end_optical_read(
+                    state,
+                    job_id,
+                    optical_refusal::OpticalReason::WorkerFfmpegUnsupported,
+                )
+                .await;
+        }
         // The worker frees the drive some time after its last job ended
         // here, and refuses a job until then. Any other state is for the
         // run to find: its end names what is wrong with the disc or drive.
@@ -820,7 +831,7 @@ impl AppUseCase {
         job.executor = TranscodeExecutorKind::of(&view.worker.id);
         job.started_at.get_or_insert_with(Utc::now);
         let job_id = job.id.clone();
-        let Some(start) = self.next_optical_run(&mut job, generation) else {
+        let Some(mut start) = self.next_optical_run(&mut job, generation) else {
             self.store_transcode_job(state, job).await?;
             return self
                 .end_optical_read(
@@ -873,6 +884,7 @@ impl AppUseCase {
         self.note_optical_read(&job, OpticalReadPhase::Reading, received)
             .await;
         info!(job_id = %job_id, worker_id = %view.worker.id, run = start.run, held_bytes = received, "gave an optical read to its drive's worker");
+        start.menu_language = self.optical_menu_language().await;
         if !self
             .services
             .config
@@ -924,7 +936,7 @@ impl AppUseCase {
             .optical
             .as_ref()
             .and_then(|read| self.optical_drive_generation(worker_id, &read.drive_id));
-        let Some(start) =
+        let Some(mut start) =
             generation.and_then(|generation| self.next_optical_run(&mut job, generation))
         else {
             self.requeue_optical_read(state, job_id, false).await?;
@@ -936,6 +948,7 @@ impl AppUseCase {
         self.note_optical_read(&job, OpticalReadPhase::Reading, run_received(&job))
             .await;
         self.count_optical_held(&job);
+        start.menu_language = self.optical_menu_language().await;
         Ok(TranscodeRunAnswer::StartRead(start))
     }
 
@@ -964,7 +977,6 @@ impl AppUseCase {
         if !due && changed >= ANNOUNCED_PIECE {
             self.announce_optical_import(import_id).await;
         }
-        self.draw_optical_menu_as_it_arrives(job, import_id);
     }
 
     /// The worker's reader said how far it has read the disc of a running
@@ -1513,7 +1525,7 @@ impl AppUseCase {
         .await;
         let frame = match navigation {
             Ok(Ok(frame)) => frame,
-            Ok(Err(reason)) if reason.is_busy() => return ReturnedDisc::Busy,
+            Ok(Err(failed)) if failed.error.is_busy() => return ReturnedDisc::Busy,
             // A disc that left meanwhile is checked when it is back.
             Ok(Err(_)) | Err(_) => {
                 let still = self.optical_drive_now(&read.worker_id, &read.drive_id);
@@ -1977,19 +1989,12 @@ impl AppUseCase {
             });
         }
         // This runs under the queue's lock; the titles' copies queue
-        // through it, so they are queued from their own task. The menu is
-        // drawn on another, off every request.
+        // through it, so they are queued from their own task.
         if phase == OpticalReadPhase::Ready
             && let Some(id) = job.subject.optical_import_id()
         {
             let (app, id) = (self.clone(), id.to_string());
-            let (menu_app, menu_id) = (app.clone(), id.clone());
             let read = job.optical.clone();
-            if !reads_titles(job) && !stays_on_worker(job) {
-                self.transcode_queue().spawn_optical(async move {
-                    menu_app.draw_optical_menu_after_read(&menu_id).await;
-                });
-            }
             self.transcode_queue()
                 .spawn_optical_until(|stop| async move {
                     // The titles are checked against what the read could not

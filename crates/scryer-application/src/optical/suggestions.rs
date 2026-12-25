@@ -53,6 +53,9 @@ pub enum OpticalEpisodeSuggestionSource {
     TheDiscDb,
     /// The text of the menu buttons that lead to the title.
     MenuText,
+    /// The text of the menu buttons that lead to a page whose buttons play
+    /// the title and no other. Such a button plays nothing itself.
+    MenuPageLink,
 }
 
 /// The series episode suggested for a disc title.
@@ -206,7 +209,7 @@ impl AppUseCase {
             }
             None => FromDiscDb::none(Status::Off),
         };
-        let (menu_text, menu) = self.optical_menu_text(&row.id).await;
+        let (menu_text, menu) = self.optical_menu_text(row).await;
         let FromDiscDb {
             status,
             suggestions,
@@ -225,9 +228,20 @@ impl AppUseCase {
                     .await?;
                 split.splits.add_to(&mut split.disc);
                 let mut menu = OpticalDiscMenu::clone(&split.menu);
-                lead_to_pieces(&mut menu, &split.splits, &split.named);
-                disc = Some(split.disc);
-                super::menu_match::episodes_by_title(&menu, &split.named)
+                lead_to_pieces(&mut menu, &split.splits, &split.named.titles);
+                let floor_seconds = self.optical_episode_floor_seconds(&title.id).await?;
+                let (probed, found) = tokio::task::spawn_blocking(move || {
+                    let several =
+                        crate::media::disc_selection::titles_of_several(&split.disc, floor_seconds);
+                    let found = super::menu_match::episodes_by_title(&menu, &split.named, &several);
+                    (split.disc, found)
+                })
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!("matching a menu's titles: {error}"))
+                })?;
+                disc = Some(probed);
+                found
             }
             _ => HashMap::new(),
         };
@@ -374,7 +388,7 @@ impl AppUseCase {
 fn merge<'a>(
     titles: impl Iterator<Item = &'a str>,
     from_disc_db: Vec<OpticalEpisodeSuggestion>,
-    mut from_menu: std::collections::HashMap<String, String>,
+    mut from_menu: std::collections::HashMap<String, super::menu_match::MenuEpisode>,
 ) -> Vec<OpticalEpisodeSuggestion> {
     use std::collections::{HashMap, HashSet};
     // Episode id -> the disc titles any source places on it.
@@ -382,7 +396,11 @@ fn merge<'a>(
     let placed = from_disc_db
         .iter()
         .map(|each| (&each.title_id, &each.episode_id))
-        .chain(&from_menu);
+        .chain(
+            from_menu
+                .iter()
+                .map(|(title_id, named)| (title_id, &named.episode_id)),
+        );
     for (title_id, episode_id) in placed {
         claims
             .entry(episode_id.clone())
@@ -392,19 +410,19 @@ fn merge<'a>(
     let mut merged: HashMap<String, OpticalEpisodeSuggestion> = HashMap::new();
     for mut each in from_disc_db {
         match from_menu.remove(&each.title_id) {
-            Some(episode_id) if episode_id != each.episode_id => continue,
-            Some(_) => each.sources.push(OpticalEpisodeSuggestionSource::MenuText),
+            Some(named) if named.episode_id != each.episode_id => continue,
+            Some(named) => each.sources.extend(named.sources),
             None => {}
         }
         merged.insert(each.title_id.clone(), each);
     }
-    for (title_id, episode_id) in from_menu {
+    for (title_id, named) in from_menu {
         merged.insert(
             title_id.clone(),
             OpticalEpisodeSuggestion {
                 title_id,
-                episode_id,
-                sources: vec![OpticalEpisodeSuggestionSource::MenuText],
+                episode_id: named.episode_id,
+                sources: named.sources,
             },
         );
     }

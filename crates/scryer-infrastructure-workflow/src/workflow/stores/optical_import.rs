@@ -31,7 +31,8 @@ const CREATE: &str = "INSERT INTO optical_imports
 
 const FINISH: &str = "UPDATE optical_imports
     SET disc_fingerprint = {}, disc_label = {}, disc_type = {}, state = {}, read_phase = {},
-        attention_code = {}, total_bytes = {}, selection_json = {}, expires_at = {}, updated_at = {}
+        attention_code = {}, total_bytes = {}, selection_json = {}, read_detail = {},
+        read_cause_json = {}, expires_at = {}, updated_at = {}
     WHERE id = {} AND worker_id = {} AND drive_id = {} AND created_by = {}
       AND state = 'open' AND read_phase = 'navigating' AND import_id IS NULL";
 
@@ -923,12 +924,7 @@ pub(super) async fn note_read_report(
 ) -> AppResult<bool> {
     let tried = scryer_codec::json::to_string(&report.tried)
         .map_err(|error| AppError::Repository(format!("encoding readers tried: {error}")))?;
-    let cause = report
-        .cause
-        .as_ref()
-        .map(scryer_codec::json::to_string)
-        .transpose()
-        .map_err(|error| AppError::Repository(format!("encoding a read's cause: {error}")))?;
+    let cause = cause_json(report.cause.as_ref())?;
     let over_earlier = vec![
         SqlArg::Text(tried.clone()),
         SqlArg::OptText(report.detail.clone()),
@@ -1290,6 +1286,14 @@ pub(super) async fn create(db: &StoreDatastore, row: &OpticalImport) -> AppResul
     Ok(inserted == 1)
 }
 
+/// A read's or an inspection's cause as `read_cause_json` keeps it.
+fn cause_json(cause: Option<&scryer_domain::OpticalReadCause>) -> AppResult<Option<String>> {
+    cause
+        .map(scryer_codec::json::to_string)
+        .transpose()
+        .map_err(|error| AppError::Repository(format!("encoding a read's cause: {error}")))
+}
+
 pub(super) async fn finish(db: &StoreDatastore, row: &OpticalImport) -> AppResult<bool> {
     if !matches!(
         (row.state, row.read_phase),
@@ -1326,6 +1330,8 @@ pub(super) async fn finish(db: &StoreDatastore, row: &OpticalImport) -> AppResul
             SqlArg::OptText(row.attention_code.clone()),
             SqlArg::I64(i64::try_from(row.total_bytes).map_err(|_| invalid("size"))?),
             SqlArg::OptText(row.selection_json.clone()),
+            SqlArg::OptText(row.read_detail.clone()),
+            SqlArg::OptText(cause_json(row.read_cause.as_ref())?),
             SqlArg::Timestamp(row.expires_at),
             SqlArg::Timestamp(row.updated_at),
             SqlArg::Text(row.id.clone()),
@@ -1938,6 +1944,19 @@ mod tests {
             row.disc_type = Some(OpticalDiscType::Uhd);
             row.disc_fingerprint = Some("ab".repeat(32));
             row.total_bytes = 85_000_000_000;
+            row.read_detail = Some("the drive refused VIDEO_TS/VIDEO_TS.IFO".into());
+            row.read_cause = Some(scryer_domain::OpticalReadCause {
+                navigation: Some(scryer_domain::OpticalNavigationFault {
+                    kind: scryer_domain::OpticalNavigationFaultKind::FileNotRead,
+                    length: Some(6144),
+                    offset: Some(0),
+                    io: Some(scryer_domain::OpticalIoFault {
+                        kind: scryer_domain::OpticalIoFaultKind::CopyProtected,
+                        code: Some(-5),
+                    }),
+                }),
+                ..scryer_domain::OpticalReadCause::new(scryer_domain::OpticalReadCauseKind::NavigationFailed)
+            });
             row.selection_json = Some(format!("\"{}\"", "é".repeat(MAX_OPTICAL_SELECTION_BYTES / 2)));
             let error = store.finish_optical_navigation(&row).await.unwrap_err();
             assert_eq!(error.validation_reason(), Some(scryer_application::optical::refusal::OpticalReason::SelectionTooLarge.code()));

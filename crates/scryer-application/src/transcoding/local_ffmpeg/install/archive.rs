@@ -781,15 +781,17 @@ mod tests {
         );
     }
 
-    /// The manifest published with the default release, as downloaded.
+    /// The manifest published with release `9.1-scryer.6`, as downloaded.
     const PUBLISHED_MANIFEST: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/test-fixtures/sigstore/scryer-ffmpeg-n9.1-scryer.6.json"
     ));
 
     #[test]
-    fn the_published_default_manifest_names_every_target_the_installer_asks_for() {
-        let version = super::super::super::release::Product::Ffmpeg.default_version();
+    fn a_published_manifest_names_every_target_the_installer_asks_for() {
+        let version = super::super::super::release::Product::Ffmpeg
+            .parse("9.1-scryer.6")
+            .expect("a version");
         let manifest: ReleaseManifest = scryer_codec::json::from_slice(PUBLISHED_MANIFEST)
             .expect("the published manifest parses");
         assert_eq!(manifest.schema, "scryer.ffmpeg.release.v1");

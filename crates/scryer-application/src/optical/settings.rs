@@ -98,6 +98,18 @@ pub fn worker_disabled(worker_id: &str) -> AppError {
     )
 }
 
+/// The refusal for a worker whose ffmpeg does no disc and menu work.
+pub fn worker_ffmpeg_unsupported(worker_id: &str) -> AppError {
+    AppError::validation_refused_with_facts(
+        refusal::OpticalReason::WorkerFfmpegUnsupported.code(),
+        "The worker does not run the version of Scryer's own ffmpeg that disc and menu work needs.",
+        vec![crate::RefusalFact::new(
+            refusal::OpticalFactKey::WorkerId.code(),
+            worker_id,
+        )],
+    )
+}
+
 impl AppUseCase {
     pub(crate) async fn optical_enabled(&self) -> AppResult<bool> {
         Ok(self
@@ -132,13 +144,31 @@ impl AppUseCase {
     }
 
     /// Refuses with `OPTICAL_WORKER_DISABLED` when Scryer reads no disc on
-    /// the worker.
-    pub(crate) async fn ensure_optical_worker_enabled(&self, worker_id: &str) -> AppResult<()> {
-        if self.optical_worker_enabled(worker_id).await? {
-            Ok(())
-        } else {
-            Err(worker_disabled(worker_id))
+    /// the worker, and with `OPTICAL_WORKER_FFMPEG_UNSUPPORTED` when its
+    /// ffmpeg does no disc and menu work.
+    pub(crate) async fn ensure_optical_worker_reads(&self, worker_id: &str) -> AppResult<()> {
+        if !self.optical_worker_enabled(worker_id).await? {
+            return Err(worker_disabled(worker_id));
         }
+        if self.optical_worker_lacks_ffmpeg(worker_id) {
+            return Err(worker_ffmpeg_unsupported(worker_id));
+        }
+        Ok(())
+    }
+
+    /// Whether the worker is connected with an ffmpeg that does no disc and
+    /// menu work. One that is not connected says nothing of its ffmpeg:
+    /// whoever asks finds it gone.
+    pub(crate) fn optical_worker_lacks_ffmpeg(&self, worker_id: &str) -> bool {
+        let connections = &self.services.config.transcode_worker_connections;
+        connections
+            .optical_workers()
+            .iter()
+            .any(|worker| worker.worker_id == worker_id)
+            && !connections
+                .disc_and_menu_workers()
+                .iter()
+                .any(|able| able == worker_id)
     }
 
     /// Turn disc reading on or off for one worker, Scryer's own included.

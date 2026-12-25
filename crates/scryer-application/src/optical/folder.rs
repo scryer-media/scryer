@@ -229,7 +229,8 @@ pub fn store_navigation_blocking(
             .enumerate()
             .map(|(index, entry)| ListedFile {
                 path: entry.path.clone(),
-                length: entry.length,
+                // A file its twin was read for is kept with the twin's bytes.
+                length: navigation.length(index).unwrap_or(entry.length),
                 navigation: navigation.contents(index).is_some(),
             })
             .collect(),

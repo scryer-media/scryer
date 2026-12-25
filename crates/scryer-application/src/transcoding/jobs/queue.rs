@@ -1304,9 +1304,6 @@ pub struct TranscodePassEnd {
     /// What the pass's samples of the source's pictures found and the
     /// treatment it gave them, when it sampled them.
     pub fields_found: Option<super::plan::FoundFields>,
-    /// With [`TranscodePassOutcome::Done`] of a menu text pass: what was
-    /// read of each picture of its source, in order.
-    pub menu_text: Option<Vec<scryer_transcode_command::menu_text::PictureText>>,
     /// With [`TranscodePassOutcome::Done`] of the pass that made a title's
     /// file on its worker: what the worker measured of it.
     pub title: Option<Box<scryer_transcode_link::kept_title::TitleFacts>>,
@@ -1321,6 +1318,9 @@ pub enum TranscodeWorkerRefusal {
     /// The optional job holding the refused resource.
     HoldsAnother(Option<String>),
     SourceSizeOutOfRange,
+    /// The work needs Scryer's own ffmpeg at the level disc and menu work
+    /// needs, and the worker runs another, or none.
+    FfmpegUnsupported,
     Other,
 }
 
@@ -1381,7 +1381,9 @@ pub(crate) fn panic_text(panic: &(dyn std::any::Any + Send)) -> String {
         .unwrap_or_else(|| "a panic with no message".to_string())
 }
 
-fn bounded_detail(detail: &str) -> Option<String> {
+/// A worker's or tool's own words, cut to what a row may hold; `None` for
+/// none.
+pub(crate) fn bounded_detail(detail: &str) -> Option<String> {
     let detail = detail.trim();
     if detail.is_empty() {
         return None;
@@ -5354,7 +5356,7 @@ impl AppUseCase {
         state
             .refusal_notices_due
             .retain(|_, worker| worker != worker_id);
-        let assignment = state
+        let mut assignment: Vec<TranscodeAssignment> = state
             .jobs_of_worker(worker_id)
             .map(|job| TranscodeAssignment {
                 job_id: job.id.clone(),
@@ -5373,6 +5375,15 @@ impl AppUseCase {
             .collect();
         drop(state);
         queue.ring();
+        if assignment.iter().any(|given| given.drive.is_some()) {
+            let language = self.optical_menu_language().await;
+            for start in assignment
+                .iter_mut()
+                .filter_map(|given| given.drive.as_mut())
+            {
+                start.menu_language = language;
+            }
+        }
         Ok(assignment)
     }
 
@@ -6328,9 +6339,9 @@ impl AppUseCase {
                 TranscodeWorkerRefusal::HoldsAnother(_) => {
                     test_refusal::ArgumentsTestReason::MachineBusy
                 }
-                TranscodeWorkerRefusal::SourceSizeOutOfRange | TranscodeWorkerRefusal::Other => {
-                    test_refusal::ArgumentsTestReason::MachineUnable
-                }
+                TranscodeWorkerRefusal::SourceSizeOutOfRange
+                | TranscodeWorkerRefusal::FfmpegUnsupported
+                | TranscodeWorkerRefusal::Other => test_refusal::ArgumentsTestReason::MachineUnable,
             };
             self.comparison_ended_early(worker_id, job_id, reason);
             return Ok(());
@@ -6339,6 +6350,14 @@ impl AppUseCase {
             match refused {
                 TranscodeWorkerRefusal::HoldsAnother(held) => {
                     self.optical_preview_refused(worker_id, job_id, held).await;
+                }
+                TranscodeWorkerRefusal::FfmpegUnsupported => {
+                    self.optical_preview_ended_early(
+                        worker_id,
+                        job_id,
+                        crate::optical::refusal::OpticalReason::WorkerFfmpegUnsupported,
+                    )
+                    .await;
                 }
                 TranscodeWorkerRefusal::SourceSizeOutOfRange | TranscodeWorkerRefusal::Other => {
                     self.optical_preview_ended_early(
@@ -6407,7 +6426,17 @@ impl AppUseCase {
                 )
                 .await
             }
-            TranscodeWorkerRefusal::Other => {
+            TranscodeWorkerRefusal::FfmpegUnsupported if state.jobs[job_id].optical.is_some() => {
+                self.end_optical_read(
+                    &mut state,
+                    job_id,
+                    crate::optical::refusal::OpticalReason::WorkerFfmpegUnsupported,
+                )
+                .await
+            }
+            // Only disc and menu work is refused for the build, so a title
+            // its worker was to make is the one other job this can be.
+            TranscodeWorkerRefusal::FfmpegUnsupported | TranscodeWorkerRefusal::Other => {
                 self.end_transcode_job(
                     &mut state,
                     job_id,

@@ -15,6 +15,7 @@ pub(crate) fn frame(files: &[(&str, &[u8])]) -> Vec<u8> {
             path: path.to_string(),
             length: data.len() as u64,
             blake3: digest,
+            unread: None,
         });
     }
     let manifest = serde_json::to_vec(&entries).unwrap();

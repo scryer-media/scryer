@@ -225,10 +225,6 @@ impl crate::ImportRepository for OneImport {
 #[derive(Default)]
 pub(crate) struct PreviewLink {
     pub(crate) workers: Mutex<Vec<String>>,
-    /// The workers it reports as reading menu text.
-    pub(crate) menu_text_workers: Mutex<Vec<String>>,
-    /// Those of them that it reports as reading pictures alone.
-    pub(crate) picture_only_workers: Mutex<Vec<String>>,
     pub(crate) started: Mutex<Vec<(String, crate::optical::OpticalPreviewStart)>>,
     /// The jobs it was told to stop, with their workers.
     pub(crate) stopped: Mutex<Vec<(String, String)>>,
@@ -247,19 +243,8 @@ pub(crate) enum PreviewCall {
 impl TranscodeWorkerConnections for PreviewLink {
     async fn end_connections(&self, _: &str) {}
 
-    fn preview_workers(&self) -> Vec<String> {
+    fn disc_and_menu_workers(&self) -> Vec<String> {
         self.workers.lock().unwrap().clone()
-    }
-
-    fn menu_text_workers(&self) -> Vec<String> {
-        self.menu_text_workers.lock().unwrap().clone()
-    }
-
-    fn menu_frame_workers(&self) -> Vec<String> {
-        let pictures_alone = self.picture_only_workers.lock().unwrap();
-        let mut workers = self.menu_text_workers();
-        workers.retain(|worker| !pictures_alone.contains(worker));
-        workers
     }
 
     fn start_optical_preview(

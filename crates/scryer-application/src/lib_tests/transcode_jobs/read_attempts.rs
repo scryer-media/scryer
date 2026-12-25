@@ -192,6 +192,7 @@ async fn only_a_readers_failure_spends_an_attempt() {
         PassReason::UploadFailed,
         PassReason::WorkerFailed,
         PassReason::WorkerRefused,
+        PassReason::WorkerFfmpegUnsupported,
         PassReason::ReadIncomplete,
     ] {
         assert_eq!(reason.failed_attempt(), None, "{reason:?}");

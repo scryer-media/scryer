@@ -17,9 +17,6 @@ pub(crate) struct DiscFolderOnDisk {
     root: PathBuf,
     open: Option<(String, std::fs::File)>,
     probes: usize,
-    /// Past this, every listing and read fails, so a reader that has gone
-    /// on too long stops at its next one.
-    deadline: Option<std::time::Instant>,
 }
 
 impl DiscFolderOnDisk {
@@ -29,30 +26,7 @@ impl DiscFolderOnDisk {
             root,
             open: None,
             probes: 0,
-            deadline: None,
         }
-    }
-
-    /// Fail every listing and read from `deadline` on.
-    pub(crate) fn until(mut self, deadline: std::time::Instant) -> Self {
-        self.deadline = Some(deadline);
-        self
-    }
-
-    /// Whether the deadline has passed.
-    pub(crate) fn lapsed(&self) -> bool {
-        self.deadline
-            .is_some_and(|deadline| std::time::Instant::now() >= deadline)
-    }
-
-    fn check_deadline(&self) -> io::Result<()> {
-        if self.lapsed() {
-            return Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                "the disc folder's read is past its deadline",
-            ));
-        }
-        Ok(())
     }
 
     /// Paths probed for a length their listing did not carry.
@@ -92,7 +66,6 @@ fn unreadable(reading: &PathReading) -> io::Error {
 
 impl mediaprobe::DiscFolder for DiscFolderOnDisk {
     fn list(&mut self, dir: &str) -> io::Result<Vec<mediaprobe::DiscFolderEntry>> {
-        self.check_deadline()?;
         let path = self.resolve(dir)?;
         let mut entries = Vec::new();
         for listed in self.disk.list_blocking(&path)? {
@@ -139,7 +112,6 @@ impl mediaprobe::DiscFolder for DiscFolderOnDisk {
     }
 
     fn read_at(&mut self, file: &str, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
-        self.check_deadline()?;
         if self.open.as_ref().is_none_or(|(open, _)| open != file) {
             let path = self.resolve(file)?;
             let handle = self.disk.open_blocking(&path, Open::read())?;

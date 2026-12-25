@@ -242,7 +242,7 @@ impl AppUseCase {
             _ if may_read(&row, title_id) => {}
             _ => return Err(not_ready()),
         }
-        self.ensure_optical_worker_enabled(&row.worker_id).await?;
+        self.ensure_optical_worker_reads(&row.worker_id).await?;
         let title = self
             .services
             .catalog

@@ -24,6 +24,10 @@ crate::reason_codes! {
         /// The managed ffmpeg is older than the oldest release passes run with, or
         /// its release cannot be read from its version line.
         FfmpegTooOld => "TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD",
+        /// The managed ffmpeg is below the level reading discs, drawing their
+        /// menus and making previews need. An installed one still encodes; the
+        /// default release replaces it. A new one is not made active.
+        Outdated => "TRANSCODE_LOCAL_FFMPEG_OUTDATED",
         /// No build of the managed ffmpeg is made for Scryer's platform, or the
         /// release has no artifact for it.
         PlatformUnsupported => "TRANSCODE_LOCAL_FFMPEG_PLATFORM_UNSUPPORTED",
@@ -62,11 +66,11 @@ crate::reason_codes! {
         /// An install or update failed for a reason with no code of its own.
         InstallFailed => "TRANSCODE_LOCAL_FFMPEG_INSTALL_FAILED",
         /// The new release's binary was verified and unpacked, but did not pass
-        /// its own check (its version line and listings), so it was not made
+        /// its own check (its version line), so it was not made
         /// active: the installed one, if any, stays in use. The release travels as
         /// [`VERSION_FACT`], the one kept as [`KEPT_VERSION_FACT`], and why the
-        /// check failed ([`LocalFfmpegReason::ProbeFailed`] or [`LocalFfmpegReason::FfmpegTooOld`]) as
-        /// [`CHECK_REASON_FACT`].
+        /// check failed ([`LocalFfmpegReason::ProbeFailed`], [`LocalFfmpegReason::FfmpegTooOld`] or
+        /// [`LocalFfmpegReason::Outdated`]) as [`CHECK_REASON_FACT`].
         NewBinaryCheckFailed => "TRANSCODE_LOCAL_FFMPEG_NEW_BINARY_CHECK_FAILED",
     }
 }

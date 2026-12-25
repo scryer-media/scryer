@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use scryer_domain::{OpticalCopyMode, OpticalTitleReason};
+use scryer_media_types::DvdNavigationWarning;
 use scryer_transcode_link::titles::{TitleScan, TitleUnmapped};
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +36,45 @@ pub struct ArrivedTitle {
     pub size: u64,
     /// The BLAKE3 the worker sent and Scryer checked, in hex.
     pub blake3: String,
+}
+
+/// Why a title of a disc is not offered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpticalTitleNotOfferedReason {
+    /// Scryer could not follow the title's navigation, so it cannot tell
+    /// what the title plays.
+    NavigationUnsupported,
+    /// Scryer cannot read what the title plays.
+    Unsupported,
+    /// The title is a still picture.
+    Still,
+    /// The title plays one of its clips more than once, as a loop behind a
+    /// menu does.
+    RepeatsClip,
+    /// MakeMKV cannot deliver the title alone.
+    Reader(OpticalTitleReason),
+}
+
+/// A title of a disc that is not offered, and why.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OpticalTitleNotOffered {
+    pub disc_title_id: String,
+    pub reason: OpticalTitleNotOfferedReason,
+    /// What of its navigation Scryer could not follow, each once; empty for
+    /// any reason but [`OpticalTitleNotOfferedReason::NavigationUnsupported`].
+    pub navigation: Vec<DvdNavigationWarning>,
+    /// Known for a title the inspection withholds.
+    pub duration_seconds: Option<f64>,
+}
+
+/// A page of the titles of an import's disc that are not offered.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OpticalTitlesNotOfferedPage {
+    /// Whether MakeMKV's scan of the disc is among what they rest on.
+    pub scanned: bool,
+    pub titles: Vec<OpticalTitleNotOffered>,
+    pub end_cursor: Option<String>,
+    pub has_next_page: bool,
 }
 
 /// Why a title has no match among MakeMKV's, in the import's terms.
@@ -328,6 +368,8 @@ mod mapping {
 
 #[cfg(feature = "runtime-media-analysis")]
 mod scan {
+    use std::collections::HashSet;
+
     use chrono::Utc;
     use scryer_domain::{
         OpticalImport, OpticalImportState, OpticalTitleScan, OpticalTitleScanStart, User,
@@ -336,8 +378,10 @@ mod scan {
     use tokio_util::sync::CancellationToken;
     use tracing::{info, warn};
 
+    use super::super::access::{DEFAULT_OPTICAL_DISC_TITLES_PAGE, MAX_OPTICAL_DISC_TITLES_PAGE};
     use super::super::records::lock;
     use super::*;
+    use crate::media::disc_selection::{TitleWithheld, withheld_titles};
     use crate::{AppError, AppResult, AppUseCase};
 
     impl AppUseCase {
@@ -346,9 +390,11 @@ mod scan {
         /// the request and holds the drive; its outcome is recorded on the
         /// import (`title_scan`, `title_scan_code`) and announced. A scan
         /// already running is left to run. Refuses with
-        /// `OPTICAL_IMPORT_NOT_READY` unless a read could be started,
-        /// with the worker's reason from [`Self::optical_titles_mode`], and
-        /// with the drive's when it holds no ready disc.
+        /// `OPTICAL_IMPORT_NOT_READY` unless a read could be started, with
+        /// `OPTICAL_WORKER_FFMPEG_UNSUPPORTED` where the worker's ffmpeg does
+        /// no disc work, with the worker's reason from
+        /// [`Self::optical_titles_mode`], and with the drive's when it holds
+        /// no ready disc.
         pub async fn scan_optical_titles(
             &self,
             actor: &User,
@@ -371,7 +417,7 @@ mod scan {
             if row.title_scan == OpticalTitleScan::Scanning {
                 return Ok(row);
             }
-            self.ensure_optical_worker_enabled(&row.worker_id).await?;
+            self.ensure_optical_worker_reads(&row.worker_id).await?;
             self.optical_titles_mode(&row)?;
             let fingerprint = row
                 .disc_fingerprint
@@ -505,31 +551,136 @@ mod scan {
             Ok(titles)
         }
 
-        /// The titles of the import's disc MakeMKV cannot deliver alone,
-        /// each with why, as its scan says, and the parts the disc's menu
-        /// splits a title into; `None` before a scan.
+        /// The titles of the import's disc that are not offered, each with
+        /// why: `first` (default 50, at most 200) after the title id
+        /// `after`.
+        ///
+        /// First, for a series, those as long as an episode that Scryer
+        /// itself leaves out of the disc's titles, in the disc's order. Then,
+        /// once MakeMKV scanned the disc, those it cannot deliver alone, as
+        /// its scan says, and the parts the disc's menu splits a title into.
+        /// A title is listed once. Until the import has a library title of
+        /// its own they are for `title_id`'s, as the disc's titles are.
+        /// Refuses with `OPTICAL_IMPORT_NOT_READY` for a series before the
+        /// disc is inspected.
         pub async fn optical_titles_not_offered(
             &self,
             actor: &User,
             id: &str,
-        ) -> AppResult<Option<Vec<(String, OpticalTitleReason)>>> {
-            let row = self.optical_import(actor, id).await?;
-            if row.title_scan != OpticalTitleScan::Ready {
-                return Ok(None);
+            first: Option<usize>,
+            after: Option<&str>,
+            title_id: Option<&str>,
+        ) -> AppResult<OpticalTitlesNotOfferedPage> {
+            let mut row = self.optical_import(actor, id).await?;
+            if row.title_id.is_none()
+                && let Some(title_id) = title_id
+            {
+                self.require_library_of(actor, title_id).await?;
+                row.title_id = Some(title_id.to_owned());
             }
-            let asked = self.optical_title_requests(&row, None).await?;
-            let pieces = self.optical_menu_piece_ids(&row).await?;
-            Ok(Some(
-                asked
-                    .into_iter()
-                    .filter_map(|(id, asked)| Some((id, asked.err()?)))
-                    .chain(
-                        pieces
-                            .into_iter()
-                            .map(|id| (id, OpticalTitleReason::PartOfClip)),
-                    )
-                    .collect(),
-            ))
+            let mut found = self.optical_titles_withheld(&row).await?;
+            let scanned = row.title_scan == OpticalTitleScan::Ready;
+            if scanned {
+                let mut listed: HashSet<String> = found
+                    .iter()
+                    .map(|title| title.disc_title_id.clone())
+                    .collect();
+                let asked = self.optical_title_requests(&row, None).await?;
+                let pieces = self.optical_menu_piece_ids(&row).await?;
+                found.extend(
+                    asked
+                        .into_iter()
+                        .filter_map(|(id, asked)| Some((id, asked.err()?)))
+                        .chain(
+                            pieces
+                                .into_iter()
+                                .map(|id| (id, OpticalTitleReason::PartOfClip)),
+                        )
+                        .filter(|(id, _)| listed.insert(id.clone()))
+                        .map(|(disc_title_id, reason)| OpticalTitleNotOffered {
+                            disc_title_id,
+                            reason: OpticalTitleNotOfferedReason::Reader(reason),
+                            navigation: Vec::new(),
+                            duration_seconds: None,
+                        }),
+                );
+            }
+            let start = match after {
+                None => 0,
+                Some(after) => {
+                    found
+                        .iter()
+                        .position(|title| title.disc_title_id == after)
+                        .ok_or_else(|| {
+                            AppError::validation_refused(
+                                refusal::OpticalReason::CursorInvalid.code(),
+                                "The page cursor is not valid.",
+                            )
+                        })?
+                        + 1
+                }
+            };
+            let limit = first
+                .unwrap_or(DEFAULT_OPTICAL_DISC_TITLES_PAGE)
+                .clamp(1, MAX_OPTICAL_DISC_TITLES_PAGE);
+            let mut titles: Vec<_> = found.into_iter().skip(start).take(limit + 1).collect();
+            let has_next_page = titles.len() > limit;
+            titles.truncate(limit);
+            Ok(OpticalTitlesNotOfferedPage {
+                scanned,
+                end_cursor: titles.last().map(|title| title.disc_title_id.clone()),
+                titles,
+                has_next_page,
+            })
+        }
+
+        /// The titles of a series import's disc as long as an episode that
+        /// are left out of its titles; none for an import that is not of a
+        /// series.
+        async fn optical_titles_withheld(
+            &self,
+            row: &OpticalImport,
+        ) -> AppResult<Vec<OpticalTitleNotOffered>> {
+            let Some(title_id) = row.title_id.as_deref() else {
+                return Ok(Vec::new());
+            };
+            let title = self.services.catalog.titles.get_by_id(title_id).await?;
+            let Some(series) =
+                title.filter(|title| crate::facet_definition(&title.facet).has_episodes)
+            else {
+                return Ok(Vec::new());
+            };
+            let floor_seconds = self.optical_episode_floor_seconds(&series.id).await?;
+            let disc = self.optical_probed_disc(row).await?;
+            let mut listed = HashSet::new();
+            Ok(withheld_titles(&disc, floor_seconds)
+                .filter(|(title, _)| listed.insert(title.id.as_str()))
+                .map(|(title, why)| {
+                    let mut navigation = Vec::new();
+                    let reason = match why {
+                        TitleWithheld::Unsupported => {
+                            for warning in DvdNavigationWarning::of(title) {
+                                if !navigation.contains(&warning) {
+                                    navigation.push(warning);
+                                }
+                            }
+                            if navigation.is_empty() {
+                                OpticalTitleNotOfferedReason::Unsupported
+                            } else {
+                                OpticalTitleNotOfferedReason::NavigationUnsupported
+                            }
+                        }
+                        TitleWithheld::Still => OpticalTitleNotOfferedReason::Still,
+                        TitleWithheld::RepeatsClip => OpticalTitleNotOfferedReason::RepeatsClip,
+                    };
+                    OpticalTitleNotOffered {
+                        disc_title_id: title.id.clone(),
+                        reason,
+                        navigation,
+                        duration_seconds: title.duration_seconds,
+                    }
+                })
+                .collect())
         }
 
         /// What MakeMKV is asked for each title of `ids`, or of the whole
@@ -685,8 +836,11 @@ mod no_scan {
             &self,
             _actor: &User,
             _id: &str,
-        ) -> AppResult<Option<Vec<(String, OpticalTitleReason)>>> {
-            Ok(None)
+            _first: Option<usize>,
+            _after: Option<&str>,
+            _title_id: Option<&str>,
+        ) -> AppResult<OpticalTitlesNotOfferedPage> {
+            Ok(OpticalTitlesNotOfferedPage::default())
         }
 
         pub(in super::super) async fn optical_title_requests(

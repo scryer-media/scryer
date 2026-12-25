@@ -80,7 +80,7 @@ mod derived {
     use crate::optical::menu::{
         OpticalDiscMenu, OpticalMenuStatus, OpticalMenuTextRead, title_buttons,
     };
-    use crate::optical::menu_match::{self, ButtonEpisodes};
+    use crate::optical::menu_match::{self, ButtonEpisodes, NamedButtons};
     use crate::optical::menu_targets::ResolvedMenuTarget;
     use crate::optical::menu_text;
     use crate::{AppError, AppResult, AppUseCase};
@@ -614,8 +614,9 @@ mod derived {
         pub(crate) menu: Arc<OpticalDiscMenu>,
         pub(crate) splits: DiscSplits,
         /// The episode each of the menu's buttons names, when it was asked
-        /// for or decides a split.
-        pub(crate) named: ButtonEpisodes,
+        /// for or decides a split; those that lead to another page only when
+        /// it was asked for.
+        pub(crate) named: NamedButtons,
     }
 
     impl AppUseCase {
@@ -637,17 +638,17 @@ mod derived {
             let floor_seconds = self.optical_episode_floor_seconds(&series.id).await?;
             let split = move |disc: DiscMetadata,
                               menu: Arc<OpticalDiscMenu>,
-                              named: ButtonEpisodes,
+                              named: NamedButtons,
                               asked: Vec<OpticalTitlePieces>| {
                 tokio::task::spawn_blocking(move || {
-                    let splits = split_titles(&disc, &menu, &named, floor_seconds, &asked);
+                    let splits = split_titles(&disc, &menu, &named.titles, floor_seconds, &asked);
                     (disc, menu, named, asked, splits)
                 })
             };
             let failed =
                 |error| AppError::Repository(format!("splitting a disc's titles: {error}"));
             let (mut disc, mut menu, mut named, asked, mut splits) =
-                split(disc, menu, ButtonEpisodes::new(), asked)
+                split(disc, menu, NamedButtons::default(), asked)
                     .await
                     .map_err(failed)?;
             let read = menu.text == Some(OpticalMenuTextRead::Read)
@@ -660,7 +661,7 @@ mod derived {
                 let titles = self.episode_names_in(series, language).await;
                 let text = menu.clone();
                 let read = tokio::task::spawn_blocking(move || {
-                    menu_match::button_episodes(&text, &episodes, &titles)
+                    menu_match::button_episodes(&text, &episodes, &titles, names)
                 })
                 .await
                 .map_err(|error| {
@@ -743,7 +744,7 @@ mod derived {
             let split = self.optical_menu_splits(row, menu.clone()).await;
             let mut menu = OpticalDiscMenu::clone(&menu);
             match split {
-                Ok(Some(split)) => lead_to_pieces(&mut menu, &split.splits, &split.named),
+                Ok(Some(split)) => lead_to_pieces(&mut menu, &split.splits, &split.named.titles),
                 Ok(None) => {}
                 Err(error) => tracing::debug!(
                     optical_import_id = %row.id,

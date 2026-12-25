@@ -58,6 +58,8 @@ struct RecordingLink {
     /// The optical report of each worker with a drive, as connected ones
     /// give it.
     optical: StdMutex<Vec<crate::optical::inventory::OpticalWorker>>,
+    /// The connected workers whose ffmpeg does no disc and menu work.
+    outside_ffmpeg: StdMutex<HashSet<String>>,
     /// Every optical read run given to a worker.
     optical_started: StdMutex<Vec<(String, crate::transcoding::jobs::OpticalReadStart)>>,
     /// The navigation frame of the disc in the drive, by its generation.
@@ -104,6 +106,17 @@ impl TranscodeWorkerConnections for RecordingLink {
             .unwrap()
             .push((worker_id.to_string(), start.clone()));
         true
+    }
+
+    fn disc_and_menu_workers(&self) -> Vec<String> {
+        let outside = self.outside_ffmpeg.lock().unwrap();
+        self.live
+            .lock()
+            .unwrap()
+            .keys()
+            .filter(|worker| !outside.contains(*worker))
+            .cloned()
+            .collect()
     }
 
     fn optical_workers(&self) -> Vec<crate::optical::inventory::OpticalWorker> {
@@ -179,15 +192,15 @@ impl TranscodeWorkerConnections for RecordingLink {
         _job_id: &str,
         drive_id: &str,
         generation: u64,
-    ) -> Result<Vec<u8>, crate::optical::refusal::DriveRequestError> {
+    ) -> Result<Vec<u8>, crate::optical::refusal::FailedNavigation> {
         self.navigations.lock().unwrap().push(generation);
         if !self.navigating.lock().unwrap().insert(drive_id.to_owned()) {
-            return Err(crate::optical::refusal::DriveRequestError::DriveBusy);
+            return Err(crate::optical::refusal::DriveRequestError::DriveBusy.into());
         }
         tokio::task::yield_now().await;
         self.navigating.lock().unwrap().remove(drive_id);
         if let Some(error) = self.navigation_errors.lock().unwrap().pop_front() {
-            return Err(error);
+            return Err(error.into());
         }
         self.navigation
             .lock()
@@ -789,7 +802,6 @@ fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
         phases: Vec::new(),
         ran: None,
         fields_found: None,
-        menu_text: None,
         outcome,
         // An end no build names reads as one a newer worker sent.
         code: refusal::PassEndCode::parse(code).unwrap_or(refusal::PassEndCode::Pass(
@@ -8626,7 +8638,7 @@ async fn queue_disc_read_as(
             off: false,
             optical: Some(Optical {
                 menu_clips: false,
-                java_menu: false,
+                menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -9367,7 +9379,7 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
             off: false,
             optical: Some(Optical {
                 menu_clips: false,
-                java_menu: false,
+                menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -12108,6 +12120,103 @@ async fn a_read_refused_as_busy_starts_again_without_using_a_run() {
         ended.reason.as_ref().map(|reason| reason.code()),
         Some(crate::optical::refusal::OpticalReason::WorkerBusy.code())
     );
+}
+
+/// A read whose worker's ffmpeg does no disc work ends with the reason that
+/// says so, whether the worker refuses the job or Scryer sees it before the
+/// next run, and is not tried again.
+#[tokio::test]
+async fn a_read_ends_when_its_workers_ffmpeg_does_no_disc_work() {
+    use crate::transcoding::jobs::TranscodeWorkerRefusal;
+    for refused_by_worker in [true, false] {
+        let f = fixture();
+        let worker = queue_disc_read(&f).await;
+        if refused_by_worker {
+            f.pass().await;
+            f.app
+                .transcode_job_refused_by_worker(
+                    &worker,
+                    "read-job",
+                    TranscodeWorkerRefusal::FfmpegUnsupported,
+                )
+                .await
+                .expect("handled");
+        } else {
+            f.link.outside_ffmpeg.lock().unwrap().insert(worker.clone());
+        }
+        f.pass().await;
+        assert_eq!(
+            disc_read_runs(&f, &worker).len(),
+            usize::from(refused_by_worker)
+        );
+        let ended = f.job("read-job").await;
+        assert_eq!(ended.state, TranscodeJobState::Failed);
+        assert_eq!(
+            ended.reason.as_ref().map(|reason| reason.code()),
+            Some(crate::optical::refusal::OpticalReason::WorkerFfmpegUnsupported.code())
+        );
+    }
+}
+
+/// No inspection, scan or read is started for a worker whose ffmpeg does no
+/// disc work: each refuses before an import is made or anything of one
+/// changes.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_worker_with_an_outside_ffmpeg_is_given_no_disc_work() {
+    use crate::optical::{OpticalReadChoice, refusal::OpticalReason};
+    let mut read = running_titles_read().await;
+    read.encodes_titles().await;
+    let row = {
+        let mut rows = read.imports.optical_rows.lock().await;
+        let row = &mut rows[0];
+        row.worker_id = read.worker.clone();
+        row.read_phase = scryer_domain::OpticalReadPhase::None;
+        row.read_job_id = None;
+        row.library_id = None;
+        row.created_by = read.f.admin.id.clone();
+        row.clone()
+    };
+    read.f
+        .link
+        .outside_ffmpeg
+        .lock()
+        .unwrap()
+        .insert(read.worker.clone());
+    let (app, admin) = (&read.f.app, &read.f.admin);
+    let scan = app.scan_optical_titles(admin, &row.id).await;
+    let start = app
+        .start_optical_import(
+            admin,
+            &row.id,
+            "title-synthetic",
+            None,
+            OpticalReadChoice::default(),
+        )
+        .await;
+    let drive = format!("{}:drive-1", read.worker);
+    let inspected = app.inspect_optical_disc(admin, &drive).await;
+    for refused in [
+        inspected.expect_err("no inspection"),
+        scan.expect_err("no scan"),
+        start.expect_err("no read"),
+    ] {
+        assert_eq!(
+            refused.reason(),
+            Some(OpticalReason::WorkerFfmpegUnsupported.code()),
+            "{refused:?}"
+        );
+    }
+    let kept = read.imports.optical_rows.lock().await[0].clone();
+    assert_eq!(
+        (kept.title_scan, kept.read_phase, kept.read_job_id),
+        (row.title_scan, row.read_phase, row.read_job_id)
+    );
+    // With Scryer's ffmpeg the same request goes on to make the import,
+    // which this store does not do.
+    read.f.link.outside_ffmpeg.lock().unwrap().clear();
+    let made = app.inspect_optical_disc(admin, &drive).await;
+    assert!(matches!(made, Err(AppError::Repository(_))), "{made:?}");
 }
 
 /// A worker refuses one run twice over, of the job and of its pass, and

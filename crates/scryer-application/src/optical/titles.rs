@@ -4,7 +4,7 @@
 //! it plays; the stream files answer the rest.
 
 use std::collections::{BTreeMap, HashMap};
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io;
 use std::path::Path;
 
 use mediaprobe::{DiscFolder, DiscFolderEntry, ProbeOptions};
@@ -12,10 +12,7 @@ use scryer_disk::Disk;
 use scryer_domain::{OpticalFileDoubt, OpticalUnreadableFile};
 use scryer_media_types::{DiscMetadata, DiscTitle};
 
-use scryer_transcode_link::menu_clips::{MenuClips, is_dvd_menu};
-
 use super::folder::{self, Listing};
-use super::preview_availability::ArrivedFiles;
 use super::refusal;
 use crate::media::disc_files::{DVD_SECTOR, DiscFiles, cell_sectors};
 use crate::media::disc_pieces::add_named_pieces;
@@ -59,60 +56,6 @@ pub(super) fn with_stored_navigation_blocking<T>(
         read: HashMap::new(),
     };
     Ok(read(&mut stored))
-}
-
-/// What a read over a disc that is still arriving came to.
-pub(super) enum ArrivingRead<T> {
-    /// It needed only files that are here.
-    Whole(T),
-    /// It needed this stream file, by its disc path, which is not here.
-    Needs(String),
-    /// `deadline` passed first.
-    Lapsed,
-}
-
-/// The stream files of a disc that is still arriving.
-#[derive(Clone, Copy)]
-pub(super) enum StreamsHere<'a> {
-    /// Those its read delivered so far.
-    Read(&'a ArrivedFiles),
-    /// The menu's clips, fetched ahead of the read.
-    Ahead(&'a MenuClips<'a>),
-}
-
-/// Run `read` over the stored navigation files and the stream files that
-/// are here so far. From the first stream file that is not here, or from
-/// `deadline`, every read fails, so `read` stops at its next one and what
-/// it made is dropped.
-pub(super) fn with_arriving_disc_blocking<T>(
-    scratch: &Path,
-    id: &str,
-    streams: StreamsHere<'_>,
-    deadline: std::time::Instant,
-    read: impl FnOnce(&mut dyn DiscFolder) -> T,
-) -> Result<ArrivingRead<T>, refusal::OpticalReason> {
-    let listing = folder::read_listing_blocking(scratch, id)?;
-    let nav = folder::import_folder(scratch, id)
-        .ok_or(refusal::OpticalReason::ReadIncomplete)?
-        .join(folder::NAV_FOLDER);
-    let mut disc = ArrivingDisc {
-        stored: StoredNavigation {
-            nav: &nav,
-            listing: &listing,
-            read: HashMap::new(),
-        },
-        streams,
-        open: None,
-        needs: None,
-        deadline,
-        lapsed: false,
-    };
-    let made = read(&mut disc);
-    Ok(match disc.needs {
-        Some(path) => ArrivingRead::Needs(path),
-        None if disc.lapsed => ArrivingRead::Lapsed,
-        None => ArrivingRead::Whole(made),
-    })
 }
 
 /// What [`probe_stored_navigation_blocking`] reads, with a title for each
@@ -354,94 +297,6 @@ impl DiscFolder for StoredNavigation<'_> {
         let count = buf.len().min(rest.len());
         buf[..count].copy_from_slice(&rest[..count]);
         Ok(count)
-    }
-}
-
-/// A disc whose stream files are still arriving: its navigation files as
-/// [`StoredNavigation`] has them, and the stream files that are here.
-struct ArrivingDisc<'a> {
-    stored: StoredNavigation<'a>,
-    streams: StreamsHere<'a>,
-    /// The stream file last read, so reading one in pieces opens it once.
-    open: Option<(String, std::fs::File)>,
-    /// The first stream file asked for that is not here.
-    needs: Option<String>,
-    deadline: std::time::Instant,
-    lapsed: bool,
-}
-
-impl ArrivingDisc<'_> {
-    fn check(&mut self) -> io::Result<()> {
-        self.lapsed |= std::time::Instant::now() >= self.deadline;
-        if self.lapsed {
-            return Err(io::ErrorKind::TimedOut.into());
-        }
-        if self.needs.is_some() {
-            return Err(io::ErrorKind::NotFound.into());
-        }
-        Ok(())
-    }
-}
-
-impl DiscFolder for ArrivingDisc<'_> {
-    fn list(&mut self, dir: &str) -> io::Result<Vec<DiscFolderEntry>> {
-        self.check()?;
-        let mut children = self.stored.list(dir)?;
-        // A DVD's menu files with nothing to choose from are not fetched. The
-        // disc is read as one without them, so the menus that are here are.
-        if let StreamsHere::Ahead(clips) = self.streams {
-            children.retain(|child| {
-                let path = format!("{dir}/{}", child.name);
-                !is_dvd_menu(&path) || clips.iter().any(|(clip, _)| clip.path == path)
-            });
-        }
-        Ok(children)
-    }
-
-    fn read_at(&mut self, file: &str, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
-        self.check()?;
-        let is_stream = self
-            .stored
-            .listing
-            .files
-            .iter()
-            .any(|listed| listed.path == file && !listed.navigation);
-        if !is_stream {
-            return self.stored.read_at(file, offset, buf);
-        }
-        let arrived = match self.streams {
-            StreamsHere::Read(arrived) => arrived,
-            StreamsHere::Ahead(clips) => {
-                let Some((_, bytes)) = clips.iter().find(|(clip, _)| clip.path == file) else {
-                    self.needs = Some(file.to_owned());
-                    return Err(io::ErrorKind::NotFound.into());
-                };
-                let rest = usize::try_from(offset)
-                    .ok()
-                    .and_then(|at| bytes.get(at..))
-                    .unwrap_or_default();
-                let count = buf.len().min(rest.len());
-                buf[..count].copy_from_slice(&rest[..count]);
-                return Ok(count);
-            }
-        };
-        if self.open.as_ref().is_none_or(|(open, _)| open != file) {
-            // One that moved since it was looked up is not here either.
-            let Some(handle) = arrived.get(file).and_then(|path| {
-                Disk::process()
-                    .open_blocking(path, scryer_disk::Open::read())
-                    .ok()
-            }) else {
-                self.needs = Some(file.to_owned());
-                return Err(io::ErrorKind::NotFound.into());
-            };
-            self.open = Some((file.to_owned(), handle));
-        }
-        let Some((_, handle)) = self.open.as_mut() else {
-            return Err(io::ErrorKind::NotFound.into());
-        };
-        handle.seek(SeekFrom::Start(offset))?;
-        handle.read(buf)
     }
 }
 

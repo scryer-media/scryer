@@ -1,18 +1,13 @@
-//! An optical import's disc menu, read once from its assembled folder and
-//! kept in its `previews/menu/` folder: the pages with their buttons and
-//! targets as one index file, and each picture as a PNG.
+//! An optical import's disc menu, as a worker drew it and kept in the
+//! import's `previews/menu/` folder: the pages with their buttons and targets
+//! as one index file, and each picture as a file of its own.
 //!
-//! Every name in `previews/menu/` is one Scryer builds from a page number,
-//! a button number and a state. The cache goes with the import's folder.
-//! The menu is drawn on a task of its own as the read ends, and again when
-//! the metadata language changes; a request that finds it not drawn waits
-//! for that task, never drawing on its own. While the disc arrives it is
-//! drawn as soon as every file it shows is here, or before its read from
-//! clips a worker fetched ahead of it. The kept menu says which it was; one
-//! not drawn from the whole read is read again as the read ends, and drawn
-//! again only when it differs. Before any of these, whether
-//! the disc runs a Java menu or has none is answered from the stored
-//! navigation files alone, read once.
+//! Every name in `previews/menu/` is one Scryer builds: the index's, and for
+//! each picture that of its content ([`picture_file_name`]). They go with the
+//! import's folder. Nothing is drawn here: how pages come and which are kept
+//! is [`super::menu_pages`]'s. Before any come, whether the disc runs a Java
+//! menu or has none is answered from the stored navigation files alone, read
+//! once.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -20,14 +15,11 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use super::menu_java::{OpticalJavaMenu, java_picture_file_name};
+use super::menu_pages::OpticalMenuPagesState;
 use super::menu_painted::OpticalPaintedWords;
 use super::menu_targets::ResolvedMenuTarget;
 use super::previews::OpticalPreviews;
 use super::{folder, refusal};
-#[cfg(feature = "runtime-media-analysis")]
-use crate::transcoding::jobs::OpticalRead;
-use crate::transcoding::jobs::TranscodeJob;
 use crate::{AppError, AppResult, AppUseCase, User};
 
 /// The previews of an import, in its folder.
@@ -36,24 +28,26 @@ pub const PREVIEWS_FOLDER: &str = "previews";
 pub const MENU_FOLDER: &str = "menu";
 /// The menu's index, in `previews/menu/`, written after every picture.
 pub const MENU_INDEX_FILE: &str = "menu.json";
-/// The most the pictures of one menu may hold on disk together. A menu
-/// past it is unreadable.
+/// The most the pictures of one menu may hold on disk together.
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 pub const MENU_CACHE_BYTES: u64 = 256 << 20;
 
 /// What Scryer knows of an import's menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OpticalMenuStatus {
-    /// The menu was read; its pages are listed.
+    /// A worker drew the menu; its pages are listed.
     Available,
-    /// The disc runs a Java menu: it has no pages here, and what running it
-    /// found is in [`OpticalDiscMenu::java`].
+    /// The disc runs a Java menu, and no page of it is known: none came yet,
+    /// or its worker found none, as [`OpticalDiscMenu::pages_state`] says.
+    /// One whose pages came is [`Self::Available`].
     Java,
     /// The disc has no menu.
     None,
-    /// The menu could not be read or drawn within its bounds.
+    /// The read ended and no page of the menu came, as
+    /// [`OpticalDiscMenu::pages_state`] says where a worker told why.
     Unreadable,
-    /// The disc's files have not all arrived yet.
+    /// No page of the menu came yet, and the read has not ended.
     NotReady,
 }
 
@@ -61,7 +55,7 @@ pub enum OpticalMenuStatus {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OpticalMenuOrigin {
-    /// The menu's clips, fetched ahead of the disc's read.
+    /// The menu's files, fetched ahead of the disc's read.
     LibraryFetch,
     /// The read's own files, before it ended.
     PartialRead,
@@ -75,17 +69,15 @@ pub enum OpticalMenuOrigin {
 pub enum OpticalMenuButtonState {
     Normal,
     Selected,
-    Activated,
 }
 
 impl OpticalMenuButtonState {
-    pub const ALL: [Self; 3] = [Self::Normal, Self::Selected, Self::Activated];
+    pub const ALL: [Self; 2] = [Self::Normal, Self::Selected];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Normal => "normal",
             Self::Selected => "selected",
-            Self::Activated => "activated",
         }
     }
 }
@@ -99,25 +91,106 @@ pub struct OpticalMenuRect {
     pub height: u16,
 }
 
+/// How a picture is kept: what its file is called and what is in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum OpticalMenuPictureFile {
+    /// A WebP a worker sent, named by the BLAKE3 of its bytes: one may be
+    /// shown in many places.
+    Webp { blake3: [u8; 32] },
+}
+
+impl OpticalMenuPictureFile {
+    /// The type the picture is served as.
+    pub fn content_type(self) -> &'static str {
+        match self {
+            Self::Webp { .. } => "image/webp",
+        }
+    }
+}
+
 /// One picture of the menu and where it is drawn on its page. `page`,
 /// `button` and `state` name it to [`AppUseCase::optical_menu_picture`];
-/// `button` is `None` for the page's composite.
+/// `button` is `None` for the page's still.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpticalMenuPicture {
     pub page: u32,
     pub button: Option<u32>,
     pub state: OpticalMenuButtonState,
     pub at: OpticalMenuRect,
+    pub file: OpticalMenuPictureFile,
 }
 
-/// The frame a page is drawn over: a clip of the disc at a time in it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct OpticalMenuBackground {
-    /// The clip's path in the disc folder.
-    pub clip: String,
-    /// Seconds into the clip of the frame shown: one where the menu's
-    /// artwork has settled, not the fade it opens with.
-    pub time_seconds: f64,
+/// The edge of a page an arrow points over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpticalMenuEdge {
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+
+/// Whether a page's still has the video frame the page is drawn over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpticalMenuBackground {
+    /// It has: the still is the finished, opaque page.
+    Included,
+    /// The page has a frame, and the worker could not take it from the disc:
+    /// the still is the graphics alone.
+    Missing,
+    /// The page has no frame of its own, as one shown over a playing title:
+    /// the still is the graphics alone.
+    None,
+}
+
+/// The shape a DVD's page is shown in; its pixels are not square.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpticalMenuAspect {
+    /// 4:3.
+    Standard,
+    /// 16:9.
+    Wide,
+}
+
+/// How the disc lets a 16:9 page be shown on a 4:3 screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpticalMenuWideFit {
+    PanScanOrLetterbox,
+    PanScan,
+    Letterbox,
+    /// It allows neither.
+    Neither,
+}
+
+/// Why what a DVD's button leads to could not be settled: what the outcome
+/// of its commands hangs on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpticalMenuDependsOn {
+    /// The title that was playing when the menu was called: it goes on there.
+    Resume,
+    /// What was chosen or played before its page came up.
+    Before,
+    /// A random number.
+    Random,
+    /// A running timer.
+    Timer,
+    /// Which button was selected on a page that was left without choosing.
+    Selection,
+    /// How far a title had been played.
+    Position,
+    /// Menu video on the way that could not be read.
+    Unread,
+    /// Nothing: its commands lead nowhere the disc has.
+    Nowhere,
+    /// More than the worker follows.
+    Limit,
+    /// Something of a newer worker that this build does not know.
+    Unknown,
 }
 
 /// What the disc's menu calls a target, as it reads it.
@@ -142,6 +215,10 @@ pub struct OpticalMenuTarget {
     pub audio: Option<u16>,
     pub subtitle: Option<u16>,
     pub computed: bool,
+    /// DVD: found by running the button's commands, which came to it every
+    /// time.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_running: bool,
     /// Blu-ray: the playlists of the run this target starts, in the order
     /// the disc plays them; empty when it plays one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -158,9 +235,10 @@ pub struct OpticalMenuButton {
     pub id: u16,
     /// Whether the button acts as soon as it is selected (Blu-ray).
     pub auto_action: bool,
-    /// Its hot zone.
+    /// Its hot zone; empty when the disc gives it none, and it is not shown.
     pub rect: OpticalMenuRect,
-    /// Its pictures, one per state it has one in.
+    /// Its pictures, one per state it has one in: opaque, and laid over the
+    /// page's still at its hot zone.
     pub pictures: Vec<OpticalMenuPicture>,
     pub targets: Vec<OpticalMenuTarget>,
     /// What a worker read of its picture; `None` when nothing was read, or
@@ -168,6 +246,19 @@ pub struct OpticalMenuButton {
     /// untrusted disc and bounded: only ever compared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// What the disc's own menu program wrote on it, for a Java menu; it is
+    /// not a guess at a picture as `text` is. Bounded, and only ever compared
+    /// and shown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written: Option<String>,
+    /// For a button that stands for an arrow of a Java menu's page, the edge
+    /// it points over. The disc has no picture for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edge: Option<OpticalMenuEdge>,
+    /// DVD: why what it leads to could not be settled. Every target of it is
+    /// then unresolved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depends_on: Option<OpticalMenuDependsOn>,
     /// For a button whose picture shows no words, on a page drawn over a
     /// frame: where in that frame they may be, and what a worker read
     /// there, as `text` is.
@@ -191,11 +282,17 @@ pub struct OpticalMenuPage {
     pub passes_on: bool,
     pub width: u16,
     pub height: u16,
-    /// `None` when the disc names no clip.
-    pub background: Option<OpticalMenuBackground>,
-    /// Every button drawn at page size over a transparent page, one per
-    /// state.
-    pub composites: Vec<OpticalMenuPicture>,
+    /// DVD: the shape to show the page in, its still and its buttons' areas
+    /// stretched to it; `None` when its size gives its shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aspect: Option<OpticalMenuAspect>,
+    /// DVD: of a wide page, how it may be shown on a 4:3 screen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wide_fit: Option<OpticalMenuWideFit>,
+    pub background: OpticalMenuBackground,
+    /// The picture of the whole page with no button chosen; `None` when none
+    /// could be made.
+    pub still: Option<OpticalMenuPicture>,
     pub buttons: Vec<OpticalMenuButton>,
     /// The language the disc gives the page, a two-letter code; `None` when
     /// it gives none.
@@ -210,16 +307,17 @@ pub struct OpticalMenuButtonRef {
     pub button: u32,
 }
 
-/// How the reading of a menu's button pictures ended. What was read is with
-/// each button, in the same index as the pictures it was read from: it goes
-/// with them, when the menu is drawn again or the import's folder goes.
+/// How the worker's reading of a menu's buttons ended. What it read is with
+/// each button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OpticalMenuTextRead {
     /// They were read; a button without text had none that could be read.
     Read,
-    /// The worker's pass failed; it is not asked for again.
+    /// The worker tried and could not read them.
     Failed,
+    /// The worker that drew the menu read nothing of it.
+    NotAttempted,
 }
 
 /// The buttons that lead to one disc title.
@@ -275,24 +373,32 @@ pub struct OpticalDiscMenu {
     pub pages: Vec<OpticalMenuPage>,
     /// For each disc title a button leads to, those buttons, by title id.
     pub titles: Vec<OpticalMenuTitleButtons>,
-    /// The menu language, a two-letter code, it was read and drawn in; the
-    /// menu is drawn again when the metadata language changes.
+    /// The language it is drawn in, of those the disc has, a two-letter code;
+    /// `None` when the disc names none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
-    /// How reading its buttons' text ended; `None` while it has not.
+    /// The menu language it was asked for in, a two-letter code: the metadata
+    /// language of then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_language: Option<String>,
+    /// How reading its buttons' text ended; `None` without pages.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<OpticalMenuTextRead>,
-    /// What it was drawn from; `None` when nothing was drawn.
+    /// What it was drawn from; `None` without pages.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<OpticalMenuOrigin>,
-    /// The BLAKE3 of the menu as the disc reader read it, in hex: a menu read
-    /// again is drawn again only when it differs.
+    /// Which menu it is, as its worker tells one from another, in hex.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub read_hash: Option<String>,
-    /// What running the disc's Java menu found; `None` while it has not been
-    /// run, and on every other disc.
+    pub menu_hash: Option<String>,
+    /// How the worker's work on the menu ended, kept as the code it travels
+    /// as; one this build does not know stays that code. `None` while no
+    /// worker told.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub java: Option<OpticalJavaMenu>,
+    pub pages_state: Option<OpticalMenuPagesState>,
+    /// When that work failed, what failed and at which file, where the worker
+    /// told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pages_cause: Option<scryer_domain::OpticalReadCause>,
 }
 
 impl OpticalDiscMenu {
@@ -303,38 +409,23 @@ impl OpticalDiscMenu {
             pages: Vec::new(),
             titles: Vec::new(),
             language: None,
+            asked_language: None,
             text: None,
             origin: None,
-            read_hash: None,
-            java: None,
+            menu_hash: None,
+            pages_state: None,
+            pages_cause: None,
         }
     }
 
-    /// Whether nothing is left to draw once the read ended: it was drawn in
-    /// `language` from the whole read.
-    fn is_final(&self, language: Option<&str>) -> bool {
-        self.language.as_deref() == language && self.origin == Some(OpticalMenuOrigin::FullRead)
-    }
-
-    /// Every picture's file name in `previews/menu/`.
+    /// Every picture, each as often as it is shown.
     #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
-    fn picture_names(&self) -> Vec<String> {
-        self.pages
-            .iter()
-            .flat_map(|page| {
-                page.composites
-                    .iter()
-                    .chain(page.buttons.iter().flat_map(|button| &button.pictures))
-            })
-            .map(|picture| picture_file_name(picture.page, picture.button, picture.state))
-            .chain(
-                self.java
-                    .iter()
-                    .flat_map(|java| &java.items)
-                    .filter(|item| item.picture.is_some())
-                    .map(|item| java_picture_file_name(item.playlist)),
-            )
-            .collect()
+    pub(super) fn pictures(&self) -> impl Iterator<Item = &OpticalMenuPicture> {
+        self.pages.iter().flat_map(|page| {
+            page.still
+                .iter()
+                .chain(page.buttons.iter().flat_map(|button| &button.pictures))
+        })
     }
 
     /// The picture `page`, `button` and `state` name, when the menu has it.
@@ -345,19 +436,25 @@ impl OpticalDiscMenu {
         state: OpticalMenuButtonState,
     ) -> Option<&OpticalMenuPicture> {
         let page = self.pages.get(page as usize)?;
-        let pictures = match button {
-            None => &page.composites,
-            Some(button) => &page.buttons.get(button as usize)?.pictures,
-        };
-        pictures.iter().find(|picture| picture.state == state)
+        match button {
+            None => page.still.as_ref().filter(|still| still.state == state),
+            Some(button) => page
+                .buttons
+                .get(button as usize)?
+                .pictures
+                .iter()
+                .find(|picture| picture.state == state),
+        }
     }
 }
 
-/// The name of a picture's PNG in `previews/menu/`, built from its numbers.
-pub fn picture_file_name(page: u32, button: Option<u32>, state: OpticalMenuButtonState) -> String {
-    match button {
-        None => format!("p{page}-{}.png", state.as_str()),
-        Some(button) => format!("p{page}-b{button}-{}.png", state.as_str()),
+/// The name of a picture's file in `previews/menu/`, built from the hash of
+/// its bytes.
+pub fn picture_file_name(picture: &OpticalMenuPicture) -> String {
+    match picture.file {
+        OpticalMenuPictureFile::Webp { blake3 } => {
+            format!("{}.webp", blake3::Hash::from_bytes(blake3).to_hex())
+        }
     }
 }
 
@@ -434,7 +531,7 @@ pub(super) fn write_index_blocking(
     Ok(menu)
 }
 
-/// The PNG of one picture of the kept menu.
+/// The file of one picture of the kept menu, and what kind it is.
 pub fn menu_picture_blocking(
     previews: &OpticalPreviews,
     scratch: &Path,
@@ -442,40 +539,30 @@ pub fn menu_picture_blocking(
     page: u32,
     button: Option<u32>,
     state: OpticalMenuButtonState,
-) -> Result<Vec<u8>, refusal::OpticalReason> {
+) -> Result<(OpticalMenuPictureFile, Vec<u8>), refusal::OpticalReason> {
     let menu = cached_menu_blocking(previews, scratch, id)?
         .ok_or(refusal::OpticalReason::MenuPictureNotFound)?;
-    menu.picture(page, button, state)
+    let picture = menu
+        .picture(page, button, state)
         .ok_or(refusal::OpticalReason::MenuPictureNotFound)?;
     let path = menu_folder(scratch, id)
         .ok_or(refusal::OpticalReason::ImportNotFound)?
-        .join(picture_file_name(page, button, state));
+        .join(picture_file_name(picture));
     scryer_disk::Disk::process()
         .read_blocking(&path)
+        .map(|bytes| (picture.file, bytes))
         .map_err(|_| refusal::OpticalReason::MenuPictureNotFound)
 }
 
-/// Whether the tree's menu is kept, or what the navigation files alone say.
+/// What a menu's targets resolve against, and what the navigation files alone
+/// say of it.
 #[cfg(feature = "runtime-media-analysis")]
 pub(super) mod reading {
     use super::*;
-    use scryer_disk::{Access, Disk, Replace};
-    use scryer_media_types::{
-        DiscMenu, DiscMenuStatus, DiscMetadata, MenuPage, MenuTarget, MenuTargetKind,
-    };
-    use scryer_transcode_menu::{ButtonState, RenderedPage};
+    use scryer_media_types::{DiscMenuStatus, DiscMetadata, MenuTarget, MenuTargetKind};
+    use scryer_transcode_link::menu_pages::DrawnPage;
 
-    use super::super::menu_painted::shows_no_words;
-    use super::super::menu_targets::{MenuDisc, resolve_button_targets};
     use super::super::titles;
-
-    fn state_of(state: ButtonState) -> OpticalMenuButtonState {
-        match state {
-            ButtonState::Normal => OpticalMenuButtonState::Normal,
-            ButtonState::Selected => OpticalMenuButtonState::Selected,
-            ButtonState::Activated => OpticalMenuButtonState::Activated,
-        }
-    }
 
     fn kind_of(kind: MenuTargetKind) -> OpticalMenuTargetKind {
         match kind {
@@ -488,7 +575,8 @@ pub(super) mod reading {
         }
     }
 
-    fn target_of(
+    /// `target` as the menu keeps it.
+    pub(in crate::optical) fn target_of(
         target: &MenuTarget,
         run: Vec<u32>,
         resolved: ResolvedMenuTarget,
@@ -501,6 +589,7 @@ pub(super) mod reading {
             audio: target.audio,
             subtitle: target.subtitle,
             computed: target.computed,
+            by_running: false,
             run,
             resolved,
         }
@@ -513,7 +602,7 @@ pub(super) mod reading {
     /// page's buttons all lead, when they agree on one place: an auto page
     /// is never shown for a choice. Followed to [`PASS_ON_DEPTH`] pages; a
     /// page whose buttons disagree, or lead nowhere known, stays the target.
-    fn pass_on(pages: &mut [OpticalMenuPage]) {
+    pub(in crate::optical) fn pass_on(pages: &mut [OpticalMenuPage]) {
         let leads: Vec<Option<ResolvedMenuTarget>> = pages
             .iter()
             .map(|page| {
@@ -548,41 +637,20 @@ pub(super) mod reading {
         }
     }
 
-    fn passes_on(page: &MenuPage) -> bool {
-        !page.buttons.is_empty() && page.buttons.iter().all(|button| button.auto_action)
-    }
-
-    /// The language the disc gives a page, as a two-letter code: a DVD's
-    /// language unit, or a Blu-ray's own word for the graphics of the
-    /// playlist that carries it.
-    fn page_language(page: &MenuPage, disc: &DiscMetadata) -> Option<String> {
-        if let Some(chain) = &page.program_chain {
-            return chain.language.clone();
-        }
-        let playlist = format!("{:05}", page.playlist?);
-        let title = disc.titles.iter().find(|title| title.id == playlist)?;
-        let code = title
-            .stream_tables
-            .iter()
-            .flat_map(|table| &table.menus)
-            .find_map(|menu| menu.language.as_deref())?;
-        crate::media::language::two_letter_language_code(code).map(str::to_owned)
-    }
-
     /// For each index title that plays pages of the menu, the page it
     /// shows: the first of its pages that offers a choice, or its first
     /// page when every one passes on. A pop-up page is a title's own menu,
     /// shown over the title as it plays: its title is not a menu, and a
     /// button that leads to it plays the title.
-    fn title_pages(pages: &[MenuPage]) -> Vec<(u32, u32)> {
+    pub(in crate::optical) fn title_pages(pages: &[DrawnPage]) -> Vec<(u32, u32)> {
         let mut shown: Vec<(u32, u32, bool)> = Vec::new();
-        for (number, page) in pages.iter().enumerate().filter(|(_, page)| !page.pop_up) {
-            let choice = !passes_on(page);
+        for (number, page) in (0_u32..).zip(pages).filter(|(_, page)| !page.pop_up) {
+            let choice = !page.passes_on();
             for title in &page.titles {
                 match shown.iter_mut().find(|(known, ..)| known == title) {
-                    Some(entry) if !entry.2 && choice => *entry = (*title, number as u32, true),
+                    Some(entry) if !entry.2 && choice => *entry = (*title, number, true),
                     Some(_) => {}
-                    None => shown.push((*title, number as u32, choice)),
+                    None => shown.push((*title, number, choice)),
                 }
             }
         }
@@ -607,50 +675,6 @@ pub(super) mod reading {
         })
     }
 
-    /// The menu of the import's `tree/`, as the disc reader reads it: a
-    /// DVD's pages in the menu language `language`, a two-letter code,
-    /// where the disc has it, and from its first language otherwise.
-    /// The menu read from the import's `tree/` in `language`, failing with
-    /// `OPTICAL_MENU_TIMED_OUT` when `deadline` passes during the read:
-    /// from then on each listing and read of the tree fails, so the reader
-    /// stops at its next one.
-    pub(crate) fn read_tree_menu_until_blocking(
-        scratch: &Path,
-        id: &str,
-        language: Option<&str>,
-        deadline: Option<std::time::Instant>,
-    ) -> Result<DiscMenu, refusal::OpticalReason> {
-        let tree =
-            folder::tree_folder(scratch, id).ok_or(refusal::OpticalReason::ImportNotFound)?;
-        let mut disc = crate::media::disc_folder::DiscFolderOnDisk::new(Disk::process(), tree);
-        if let Some(deadline) = deadline {
-            disc = disc.until(deadline);
-        }
-        let menu = match language {
-            Some(language) => mediaprobe::read_disc_menu_in(&mut disc, language),
-            None => mediaprobe::read_disc_menu(&mut disc),
-        };
-        if disc.lapsed() {
-            return Err(refusal::OpticalReason::MenuTimedOut);
-        }
-        Ok(menu)
-    }
-
-    /// The menu in `language` from the stream files of the import that are
-    /// here so far, as [`read_tree_menu_until_blocking`] reads the whole disc's.
-    pub(crate) fn read_arriving_menu_blocking(
-        scratch: &Path,
-        id: &str,
-        streams: titles::StreamsHere<'_>,
-        language: Option<&str>,
-        deadline: std::time::Instant,
-    ) -> Result<titles::ArrivingRead<DiscMenu>, refusal::OpticalReason> {
-        titles::with_arriving_disc_blocking(scratch, id, streams, deadline, |disc| match language {
-            Some(language) => mediaprobe::read_disc_menu_in(disc, language),
-            None => mediaprobe::read_disc_menu(disc),
-        })
-    }
-
     /// The disc as its stored navigation files describe it, for resolving
     /// targets; an empty disc when they cannot be read, so every target
     /// stays unresolved.
@@ -659,306 +683,22 @@ pub(super) mod reading {
             .map(|(_, disc)| disc)
             .unwrap_or_default()
     }
-
-    /// Draw `menu`, read in `language`, and keep it in the import's
-    /// `previews/menu/`: each picture, then the index, which is held in
-    /// memory as it is written. Pictures an earlier attempt left are
-    /// replaced; those of the menu kept before, and those this attempt
-    /// wrote, that the new index does not list are removed by their names.
-    /// A page that cannot be drawn, or pictures past [`MENU_CACHE_BYTES`],
-    /// keep the menu as unreadable.
-    pub fn cache_menu_blocking(
-        previews: &OpticalPreviews,
-        scratch: &Path,
-        id: &str,
-        menu: &DiscMenu,
-        disc: &DiscMetadata,
-        language: Option<&str>,
-    ) -> Result<Arc<OpticalDiscMenu>, refusal::OpticalReason> {
-        let origin = OpticalMenuOrigin::FullRead;
-        cache_menu_until_blocking(previews, scratch, id, menu, disc, language, origin, None)
-            .map(|cached| cached.menu)
-    }
-
-    /// [`cache_menu_blocking`], stopping with `OPTICAL_MENU_TIMED_OUT` at
-    /// the first page that starts past `deadline`. The menu kept before
-    /// stays as it was then. When that one was read the same, in the same
-    /// language, only `origin` is noted and nothing is drawn. When it
-    /// differs, the page backgrounds made for it go with it.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "one caller path; each names a distinct input of the draw"
-    )]
-    pub(crate) fn cache_menu_until_blocking(
-        previews: &OpticalPreviews,
-        scratch: &Path,
-        id: &str,
-        menu: &DiscMenu,
-        disc: &DiscMetadata,
-        language: Option<&str>,
-        origin: OpticalMenuOrigin,
-        deadline: Option<std::time::Instant>,
-    ) -> Result<CachedMenu, refusal::OpticalReason> {
-        let folder =
-            folder::import_folder(scratch, id).ok_or(refusal::OpticalReason::ImportNotFound)?;
-        let menus = menu_folder(scratch, id).ok_or(refusal::OpticalReason::ImportNotFound)?;
-        let disk = Disk::process();
-        ensure_folder_blocking(&folder.join(PREVIEWS_FOLDER))?;
-        ensure_folder_blocking(&menus)?;
-        let before = cached_menu_blocking(previews, scratch, id).ok().flatten();
-        let read_hash = read_hash(menu).ok_or(refusal::OpticalReason::ReadIncomplete)?;
-        let same = before
-            .as_ref()
-            .filter(|before| {
-                before.language.as_deref() == language
-                    && before.read_hash.as_deref() == Some(read_hash.as_str())
-            })
-            .map(|before| OpticalDiscMenu::clone(before));
-        let drawn = same.is_none();
-        let mut stale: Vec<String> = before
-            .as_ref()
-            .filter(|_| drawn)
-            .map(|before| before.picture_names())
-            .unwrap_or_default();
-        let mut kept = match same {
-            Some(same) => same,
-            None => match menu.status {
-                DiscMenuStatus::Available => {
-                    draw_pages(&menus, &menu.pages, disc, &mut stale, deadline)?
-                        .unwrap_or_else(|| OpticalDiscMenu::of(OpticalMenuStatus::Unreadable))
-                }
-                // What running it found stays: that does not depend on how
-                // much of the disc was here, nor on the language.
-                DiscMenuStatus::Java => OpticalDiscMenu {
-                    java: before.as_ref().and_then(|before| before.java.clone()),
-                    ..OpticalDiscMenu::of(OpticalMenuStatus::Java)
-                },
-                DiscMenuStatus::None => OpticalDiscMenu::of(OpticalMenuStatus::None),
-                _ => OpticalDiscMenu::of(OpticalMenuStatus::Unreadable),
-            },
-        };
-        kept.language = language.map(str::to_owned);
-        kept.origin = Some(origin);
-        kept.read_hash = Some(read_hash);
-        let kept = write_index_blocking(previews, scratch, id, kept)?;
-        let listed: std::collections::HashSet<String> = kept.picture_names().into_iter().collect();
-        stale.sort_unstable();
-        stale.dedup();
-        for name in stale.iter().filter(|name| !listed.contains(*name)) {
-            match disk.remove_blocking(&menus.join(name), scryer_disk::Remove::File) {
-                Ok(_) => {}
-                Err(error) if error.reason() == scryer_disk::reason::DISK_PATH_MISSING => {}
-                Err(error) => {
-                    tracing::warn!(optical_import_id = id, file = %name, reason = error.reason(), "could not remove a menu picture no longer listed");
-                }
-            }
-        }
-        let replaced = drawn && before.is_some();
-        if replaced {
-            super::super::previews::drop_backgrounds_blocking(previews, scratch, id);
-        }
-        Ok(CachedMenu {
-            menu: kept,
-            drawn,
-            replaced,
-        })
-    }
-
-    /// The BLAKE3 of a menu as it was read, hashed as it is encoded.
-    fn read_hash(menu: &DiscMenu) -> Option<String> {
-        let mut hasher = std::io::BufWriter::new(blake3::Hasher::new());
-        scryer_codec::json::to_writer(&mut hasher, menu).ok()?;
-        let hasher = hasher.into_inner().ok()?;
-        Some(hasher.finalize().to_hex().to_string())
-    }
-
-    /// Each page drawn and written, one page held at a time, adding each
-    /// picture's name to `written`. `None` when a page cannot be drawn or
-    /// the pictures pass their bound.
-    fn draw_pages(
-        menus: &Path,
-        pages: &[MenuPage],
-        disc: &DiscMetadata,
-        written_names: &mut Vec<String>,
-        deadline: Option<std::time::Instant>,
-    ) -> Result<Option<OpticalDiscMenu>, refusal::OpticalReason> {
-        let page_ids: Vec<u8> = pages.iter().map(|page| page.id).collect();
-        let title_pages = title_pages(pages);
-        // A playlist with only a pop-up menu is a title, and counts in a run.
-        let menu_playlists: Vec<u32> = pages
-            .iter()
-            .filter(|page| !page.pop_up)
-            .filter_map(|page| page.playlist)
-            .collect();
-        let metadata = disc;
-        let disc = MenuDisc::new(metadata);
-        let disk = Disk::process();
-        let mut written = 0_u64;
-        let mut kept = Vec::with_capacity(pages.len());
-        for (number, page) in pages.iter().enumerate() {
-            let number = number as u32;
-            if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
-                return Err(refusal::OpticalReason::MenuTimedOut);
-            }
-            let Ok(rendered) = scryer_transcode_menu::render_page(page) else {
-                return Ok(None);
-            };
-            let RenderedPage {
-                buttons: drawn,
-                composites,
-                ..
-            } = rendered;
-            let mut write = |button: Option<u32>, state: ButtonState, png: &[u8]| {
-                written = written.saturating_add(png.len() as u64);
-                if written > MENU_CACHE_BYTES {
-                    return Ok(false);
-                }
-                let name = picture_file_name(number, button, state_of(state));
-                written_names.push(name.clone());
-                disk.write_durable_blocking(
-                    &menus.join(name),
-                    png,
-                    Replace::Allowed,
-                    Access::OwnerOnly,
-                )
-                .map(|_| true)
-                .map_err(|_| refusal::OpticalReason::ReadIncomplete)
-            };
-            let mut page_composites = Vec::with_capacity(composites.len());
-            for composite in &composites {
-                if !write(None, composite.state, &composite.png)? {
-                    return Ok(None);
-                }
-                page_composites.push(OpticalMenuPicture {
-                    page: number,
-                    button: None,
-                    state: state_of(composite.state),
-                    at: OpticalMenuRect {
-                        x: 0,
-                        y: 0,
-                        width: composite.picture.width,
-                        height: composite.picture.height,
-                    },
-                });
-            }
-            let mut buttons = Vec::with_capacity(page.buttons.len());
-            let mut wordless = Vec::with_capacity(page.buttons.len());
-            for (index, button) in page.buttons.iter().enumerate() {
-                let index = index as u32;
-                let mut pictures = Vec::new();
-                // A page's buttons have distinct ids; a picture is the first
-                // drawn for its button and state.
-                for picture in drawn.iter().filter(|picture| picture.id == button.id) {
-                    let state = state_of(picture.state);
-                    if pictures
-                        .iter()
-                        .any(|kept: &OpticalMenuPicture| kept.state == state)
-                    {
-                        continue;
-                    }
-                    if !write(Some(index), picture.state, &picture.png)? {
-                        return Ok(None);
-                    }
-                    pictures.push(OpticalMenuPicture {
-                        page: number,
-                        button: Some(index),
-                        state,
-                        at: OpticalMenuRect {
-                            x: picture.x,
-                            y: picture.y,
-                            width: picture.picture.width,
-                            height: picture.picture.height,
-                        },
-                    });
-                }
-                // Going by the picture its text would be read from.
-                let read = OpticalMenuButtonState::ALL.into_iter().find_map(|state| {
-                    drawn
-                        .iter()
-                        .find(|picture| picture.id == button.id && state_of(picture.state) == state)
-                });
-                wordless.push(
-                    read.is_none_or(|drawn| {
-                        shows_no_words(drawn.picture.width, &drawn.picture.rgba)
-                    }),
-                );
-                let targets: Vec<OpticalMenuTarget> = resolve_button_targets(
-                    &button.targets,
-                    &disc,
-                    &page_ids,
-                    &title_pages,
-                    &menu_playlists,
-                )
-                .into_iter()
-                .map(|(at, run, resolved)| target_of(&button.targets[at], run, resolved))
-                .collect();
-                buttons.push(OpticalMenuButton {
-                    number: index,
-                    id: button.id,
-                    auto_action: button.auto_action,
-                    rect: OpticalMenuRect {
-                        x: button.rect.x,
-                        y: button.rect.y,
-                        width: button.rect.width,
-                        height: button.rect.height,
-                    },
-                    pictures,
-                    targets,
-                    text: None,
-                    painted: Vec::new(),
-                });
-            }
-            let mut page = OpticalMenuPage {
-                number,
-                id: page.id,
-                playlist: page.playlist,
-                menu_titles: page.titles.clone(),
-                passes_on: passes_on(page),
-                width: page.width,
-                height: page.height,
-                background: (!page.background.clip.is_empty()).then(|| OpticalMenuBackground {
-                    clip: page.background.clip.clone(),
-                    time_seconds: page.background.frame,
-                }),
-                composites: page_composites,
-                buttons,
-                language: page_language(page, metadata),
-            };
-            page.look_behind(&wordless);
-            kept.push(page);
-        }
-        pass_on(&mut kept);
-        Ok(Some(OpticalDiscMenu {
-            status: OpticalMenuStatus::Available,
-            titles: title_buttons(&kept),
-            pages: kept,
-            language: None,
-            text: None,
-            origin: None,
-            read_hash: None,
-            java: None,
-        }))
-    }
 }
-
-#[cfg(feature = "runtime-media-analysis")]
-pub use reading::cache_menu_blocking;
 
 impl AppUseCase {
     /// The import's disc menu, for a caller who may see the import: its
     /// pages, buttons and targets, with the pictures named for
-    /// [`Self::optical_menu_picture`]. Drawn once, as the read ends, into
-    /// the import's `previews/menu/`, and again when the metadata language
-    /// changes. For a series, a button at a chapter of a title that holds
-    /// several episodes leads to the part of the title that holds the
-    /// chapter, as `optical_disc_titles` lists it. A call that finds it not drawn in the current language
-    /// waits for the draw on its own task. While the disc arrives it is drawn
-    /// as soon as every file it shows is here. Before that a Java menu or
-    /// none is known from the navigation files, read once; anything else
-    /// is [`OpticalMenuStatus::NotReady`]. Refused with
-    /// `OPTICAL_IMPORT_ENDED` once the import completed, expired or was
-    /// cancelled; its folder is read under the folder's lock, after reading
-    /// there that the import has not ended.
+    /// [`Self::optical_menu_picture`], as a worker sent them last. For a
+    /// series, a button at a chapter of a title that holds several episodes
+    /// leads to the part of the title that holds the chapter, as
+    /// `optical_disc_titles` lists it. Before any page came a Java menu or
+    /// none is known from the navigation files, read once; anything else is
+    /// [`OpticalMenuStatus::NotReady`] until the read ends. Pages asked for in
+    /// another language than the metadata language of now are asked for again
+    /// behind this, where the disc is still in its drive, and stay until then.
+    /// Refused with `OPTICAL_IMPORT_ENDED` once the import completed, expired
+    /// or was cancelled; its folder is read under the folder's lock, after
+    /// reading there that the import has not ended.
     pub async fn optical_disc_menu(
         &self,
         actor: &User,
@@ -967,7 +707,11 @@ impl AppUseCase {
         let row = self.optical_import(actor, import_id).await?;
         let menu = self.optical_menu_as_kept(&row).await?;
         #[cfg(feature = "runtime-media-analysis")]
-        let menu = self.optical_menu_on_pieces(&row, menu).await;
+        {
+            self.ask_for_menu_in_language(&row, &menu).await;
+            Ok(self.optical_menu_on_pieces(&row, menu).await)
+        }
+        #[cfg(not(feature = "runtime-media-analysis"))]
         Ok(menu)
     }
 
@@ -980,123 +724,116 @@ impl AppUseCase {
         ensure_not_ended(first)?;
         let scratch = self.optical_menu_scratch()?;
         let previews = self.runtime.imports.optical_previews.clone();
-        let failed = |_| {
-            AppError::validation_refused(
-                refusal::OpticalReason::ReadIncomplete.code(),
-                "The menu could not be read.",
-            )
-        };
-        let language = self.optical_menu_language().await;
         let folder_lock = previews.folders.lock(&first.id).await;
         let row = self.optical_import_under_lock(&first.id).await?;
         ensure_not_ended(&row)?;
         let id = row.id.clone();
-        if !row.disc_is_here() {
-            return tokio::task::spawn_blocking(move || {
-                let menu = menu_before_read_blocking(&previews, &scratch, &id);
-                drop(folder_lock);
-                menu
-            })
-            .await
-            .map_err(failed)?
-            .map_err(menu_refusal);
+        let mut menu = tokio::task::spawn_blocking(move || {
+            let menu = menu_before_read_blocking(&previews, &scratch, &id);
+            drop(folder_lock);
+            menu
+        })
+        .await
+        .map_err(|_| menu_refusal(refusal::OpticalReason::ReadIncomplete))?
+        .map_err(menu_refusal)?;
+        if menu.status == OpticalMenuStatus::NotReady && self.optical_menu_is_settled(&row) {
+            menu.status = OpticalMenuStatus::Unreadable;
         }
+        Ok(menu)
+    }
+
+    /// Whether nothing more comes of the menu of the import `row` by itself:
+    /// its read ended, and no menu fetch runs.
+    pub(super) fn optical_menu_is_settled(&self, row: &scryer_domain::OpticalImport) -> bool {
+        row.read_phase == scryer_domain::OpticalReadPhase::Ready
+            && !self.runtime.imports.optical_menu_fetches.runs(&row.id)
+    }
+
+    /// Keep what the worker of the disc read `job_id` brought of the disc's
+    /// menu, asked for in the menu language `language`, behind the caller:
+    /// the pages, or why there are none. Under the import's folder lock, and
+    /// only while the import is open. It never touches the read.
+    #[cfg(feature = "runtime-media-analysis")]
+    pub fn keep_optical_menu_of_read(
+        &self,
+        job_id: &str,
+        language: Option<&'static str>,
+        menu: super::early_menu::FetchedMenu,
+    ) {
+        let (app, job_id) = (self.clone(), job_id.to_owned());
+        self.transcode_queue().spawn_optical(async move {
+            let job = app.services.config.transcode_jobs.get(&job_id).await;
+            let import = match &job {
+                Ok(Some(job)) => job.subject.optical_import_id(),
+                Ok(None) => None,
+                Err(error) => {
+                    tracing::warn!(%job_id, %error, "a menu a disc's read brought was not kept: its job could not be read");
+                    None
+                }
+            };
+            if let Some(import) = import {
+                app.keep_optical_menu_brought(import, language, menu).await;
+            }
+        });
+    }
+
+    #[cfg(feature = "runtime-media-analysis")]
+    pub(super) async fn keep_optical_menu_brought(
+        &self,
+        id: &str,
+        language: Option<&'static str>,
+        menu: super::early_menu::FetchedMenu,
+    ) {
+        use super::menu_pages::receiving::{Kept, keep_blocking};
+        let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
+            return;
+        };
+        let previews = self.runtime.imports.optical_previews.clone();
+        let folder_lock = previews.folders.lock(id).await;
+        match self.optical_import_under_lock(id).await {
+            Ok(row) if !is_ended(row.state) => {}
+            Ok(_) | Err(_) => return,
+        }
+        let import = id.to_owned();
         let kept = tokio::task::spawn_blocking(move || {
-            let kept = cached_menu_blocking(&previews, &scratch, &id);
+            let kept = keep_blocking(&previews, &scratch, &import, language, menu);
             drop(folder_lock);
             kept
         })
         .await
-        .map_err(failed)?
-        .map_err(menu_refusal)?;
-        if let Some(kept) = kept.filter(|kept| kept.is_final(language)) {
-            return Ok(OpticalDiscMenu::clone(&kept));
+        .unwrap_or(Err(refusal::OpticalReason::ReadIncomplete));
+        match kept {
+            Ok(Kept::Taken) => self.announce_optical_import(id).await,
+            Ok(Kept::AsBefore) => {}
+            Err(reason) => tracing::warn!(
+                optical_import_id = id,
+                reason = reason.code(),
+                "a menu a disc's read brought was not kept"
+            ),
         }
-        // On a task of its own, so a caller that goes away does not end a
-        // draw another caller then waits for.
-        let (app, id) = (self.clone(), row.id.clone());
-        tokio::spawn(async move { app.draw_optical_menu(&id, language).await })
-            .await
-            .map_err(failed)?
-            .map(|menu| OpticalDiscMenu::clone(&menu))
-            .map_err(menu_refusal)
     }
 
-    /// The menu language, a two-letter code: a DVD's menu is shown in the
+    /// Without the disc reader no menu is kept.
+    #[cfg(not(feature = "runtime-media-analysis"))]
+    pub fn keep_optical_menu_of_read(
+        &self,
+        _: &str,
+        _: Option<&'static str>,
+        _: super::early_menu::FetchedMenu,
+    ) {
+    }
+
+    /// The menu language workers are asked for, a two-letter code: the
     /// instance's metadata language.
-    pub(super) async fn optical_menu_language(&self) -> Option<&'static str> {
+    pub(crate) async fn optical_menu_language(&self) -> Option<&'static str> {
         crate::media::language::two_letter_language_code(&self.metadata_language().await)
     }
 
-    /// Draw the menu of the import `id`, whose read just ended, so a
-    /// request finds it drawn, and have the text of its buttons read.
-    pub(crate) async fn draw_optical_menu_after_read(&self, id: &str) {
-        let language = self.optical_menu_language().await;
-        if let Err(reason) = self.draw_optical_menu(id, language).await {
-            tracing::debug!(
-                optical_import_id = id,
-                reason = reason.code(),
-                "an optical import's menu was not drawn"
-            );
-            return;
-        }
-        self.optical_menu_text(id).await;
-    }
-
-    /// The menu of the import `id` drawn in `language`: the kept one when
-    /// it was, else read and drawn now, under the import's folder lock and
-    /// only while the import is open with its read ended. One menu is drawn
-    /// at a time in the process, so the memory a page takes is held once;
-    /// two callers never draw the same one, and a removal of another
-    /// import's folder never waits on a draw. The read of the menu from the
-    /// tree and its drawing share one [`MENU_DRAW_DEADLINE`]: past it the
-    /// read stops at its next listing or read of the tree, and the drawing
-    /// at its next page, with `OPTICAL_MENU_TIMED_OUT`.
-    async fn draw_optical_menu(
-        &self,
-        id: &str,
-        language: Option<&'static str>,
-    ) -> Result<Arc<OpticalDiscMenu>, refusal::OpticalReason> {
-        let scratch = self
-            .transcode_scratch()
-            .map(Path::to_path_buf)
-            .ok_or(refusal::OpticalReason::Disabled)?;
-        let previews = self.runtime.imports.optical_previews.clone();
-        let folder_lock = previews.folders.lock(id).await;
-        let row = self.optical_import_under_lock(id).await.map_err(|error| {
-            refusal::OpticalReason::of(&error)
-                .filter(|reason| *reason == refusal::OpticalReason::ImportNotFound)
-                .unwrap_or(refusal::OpticalReason::ReadIncomplete)
-        })?;
-        if is_ended(row.state) {
-            return Err(refusal::OpticalReason::ImportEnded);
-        }
-        if !row.disc_is_here() {
-            return Err(refusal::OpticalReason::ImportNotReady);
-        }
-        let drawing = previews.drawing.clone().lock_owned().await;
-        let deadline = std::time::Instant::now() + MENU_DRAW_DEADLINE;
-        let held = previews.clone();
-        let import = id.to_owned();
-        let drawn = tokio::task::spawn_blocking(move || {
-            let drawn = draw_menu_blocking(&held, &scratch, &import, language, deadline);
-            drop(drawing);
-            drop(folder_lock);
-            drawn
-        })
-        .await
-        .unwrap_or(Err(refusal::OpticalReason::ReadIncomplete))?;
-        if drawn.replaced {
-            self.end_open_menu_backgrounds(id).await;
-        }
-        Ok(drawn.menu)
-    }
-
-    /// The PNG of one picture of the import's menu, for a caller who may
-    /// see the import: page `page`'s composite in `state` when `button` is
-    /// `None`, else that button's picture in `state`. Refused with
-    /// `OPTICAL_MENU_PICTURE_NOT_FOUND` for numbers the kept menu does not
-    /// have, and before the menu is kept.
+    /// The file of one picture of the import's menu, with what kind it is,
+    /// for a caller who may see the import: page `page`'s still when `button`
+    /// is `None` and `state` normal, else that button's picture in `state`.
+    /// Refused with `OPTICAL_MENU_PICTURE_NOT_FOUND` for numbers the kept menu
+    /// does not have, and before the menu is kept.
     pub async fn optical_menu_picture(
         &self,
         actor: &User,
@@ -1104,32 +841,12 @@ impl AppUseCase {
         page: u32,
         button: Option<u32>,
         state: OpticalMenuButtonState,
-    ) -> AppResult<Vec<u8>> {
+    ) -> AppResult<(OpticalMenuPictureFile, Vec<u8>)> {
         let row = self.optical_import(actor, import_id).await?;
         let scratch = self.optical_menu_scratch()?;
         let (id, previews) = (row.id, self.runtime.imports.optical_previews.clone());
         tokio::task::spawn_blocking(move || {
             menu_picture_blocking(&previews, &scratch, &id, page, button, state)
-        })
-        .await
-        .map_err(|_| picture_not_found())?
-        .map_err(menu_refusal)
-    }
-
-    /// The PNG of the item of the import's Java menu that plays the playlist
-    /// `playlist`, for a caller who may see the import. Refused with
-    /// `OPTICAL_MENU_PICTURE_NOT_FOUND` for a playlist without one.
-    pub async fn optical_java_menu_picture(
-        &self,
-        actor: &User,
-        import_id: &str,
-        playlist: u32,
-    ) -> AppResult<Vec<u8>> {
-        let row = self.optical_import(actor, import_id).await?;
-        let scratch = self.optical_menu_scratch()?;
-        let (id, previews) = (row.id, self.runtime.imports.optical_previews.clone());
-        tokio::task::spawn_blocking(move || {
-            super::menu_java::java_picture_blocking(&previews, &scratch, &id, playlist)
         })
         .await
         .map_err(|_| picture_not_found())?
@@ -1167,9 +884,8 @@ impl AppUseCase {
     }
 }
 
-/// The menu of import `id` before its read ends: one kept by an earlier
-/// read, else what the stored navigation files say, read once and then
-/// held.
+/// The menu of import `id` as it is kept, else what the stored navigation
+/// files say, read once and then held.
 pub(super) fn menu_before_read_blocking(
     previews: &OpticalPreviews,
     scratch: &Path,
@@ -1196,274 +912,8 @@ pub(super) fn menu_before_read_blocking(
     }
 }
 
-/// A menu as it is kept now.
-#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
-#[derive(Debug)]
-pub(crate) struct CachedMenu {
-    pub(crate) menu: Arc<OpticalDiscMenu>,
-    /// Whether it was drawn now, not found the same as the one before.
-    pub(crate) drawn: bool,
-    /// Whether it took the place of another.
-    pub(crate) replaced: bool,
-}
-
-impl CachedMenu {
-    fn kept(menu: Arc<OpticalDiscMenu>) -> Self {
-        Self {
-            menu,
-            drawn: false,
-            replaced: false,
-        }
-    }
-}
-
-/// The menu of import `id` drawn in `language` from the whole read: the
-/// kept one when it was, else read from `tree/` and drawn now. With the
-/// tree gone, as it goes with a placed import, the kept one in any
-/// language, or not ready. What was fetched ahead of the read is not
-/// needed from then on.
-fn draw_menu_blocking(
-    previews: &OpticalPreviews,
-    scratch: &Path,
-    id: &str,
-    language: Option<&'static str>,
-    deadline: std::time::Instant,
-) -> Result<CachedMenu, refusal::OpticalReason> {
-    let kept = cached_menu_blocking(previews, scratch, id)?;
-    if let Some(kept) = &kept
-        && kept.is_final(language)
-    {
-        return Ok(CachedMenu::kept(kept.clone()));
-    }
-    #[cfg(feature = "runtime-media-analysis")]
-    {
-        if !super::folder::tree_holds_streams_blocking(scratch, id).unwrap_or(false) {
-            return Ok(CachedMenu::kept(kept.unwrap_or_else(|| {
-                Arc::new(OpticalDiscMenu::of(OpticalMenuStatus::NotReady))
-            })));
-        }
-        let read = reading::read_tree_menu_until_blocking(scratch, id, language, Some(deadline));
-        let menu = match (read, kept) {
-            (Ok(menu), _) => menu,
-            // One drawn whole before stays when the tree cannot be read.
-            (Err(_), Some(kept)) if kept.language.as_deref() == language => {
-                return Ok(CachedMenu::kept(kept));
-            }
-            (Err(reason), _) => return Err(reason),
-        };
-        let disc = reading::navigation_disc_blocking(scratch, id);
-        let cached = reading::cache_menu_until_blocking(
-            previews,
-            scratch,
-            id,
-            &menu,
-            &disc,
-            language,
-            OpticalMenuOrigin::FullRead,
-            Some(deadline),
-        )?;
-        if cached.drawn {
-            previews.note_menu_drawn();
-        }
-        if !previews.reads_menu_clips(id) {
-            super::early_menu::remove_clips_blocking(scratch, id);
-        }
-        Ok(cached)
-    }
-    #[cfg(not(feature = "runtime-media-analysis"))]
-    {
-        let _ = (kept, language, deadline);
-        Err(refusal::OpticalReason::Disabled)
-    }
-}
-
-/// What an import's menu waits for while its disc arrives.
-#[cfg(feature = "runtime-media-analysis")]
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum MenuWait {
-    /// It is being read now.
-    Reading,
-    /// This stream file, by its disc path.
-    File(String),
-    /// Any file: its read was between two attempts when it was looked at.
-    NextFile,
-    /// Nothing before the read's end: it is drawn, or cannot be earlier.
-    ReadEnd,
-}
-
-#[cfg(feature = "runtime-media-analysis")]
-impl AppUseCase {
-    /// A file of the read `job` arrived. The menu of its import `id` is
-    /// drawn once every file it shows is here: which those are is known only
-    /// by reading it, so a read that needs one not yet here names it, and
-    /// the next read of the menu waits for that file.
-    pub(crate) fn draw_optical_menu_as_it_arrives(&self, job: &TranscodeJob, id: &str) {
-        let waits = &self.runtime.imports.optical_previews.menu_waits;
-        match waits.get(id) {
-            Some(MenuWait::Reading | MenuWait::ReadEnd) => return,
-            Some(MenuWait::File(path)) if !has_arrived(job, &path) => return,
-            Some(MenuWait::File(_) | MenuWait::NextFile) | None => {}
-        }
-        if job.optical.as_ref().is_none_or(OpticalRead::reads_titles) {
-            return;
-        }
-        waits.put(id, MenuWait::Reading);
-        let (app, id) = (self.clone(), id.to_owned());
-        self.transcode_queue().spawn_optical(async move {
-            app.draw_arriving_optical_menu(&id).await;
-        });
-    }
-
-    /// Read the menu of the import `id` from what arrived, and again while
-    /// the file it needed came meanwhile.
-    pub(super) async fn draw_arriving_optical_menu(&self, id: &str) {
-        let previews = self.runtime.imports.optical_previews.clone();
-        loop {
-            let wait = self
-                .read_arriving_optical_menu(id)
-                .await
-                .unwrap_or(MenuWait::ReadEnd);
-            previews.menu_waits.put(id, wait.clone());
-            let MenuWait::File(path) = wait else {
-                return;
-            };
-            // One that came during the read rang for nothing.
-            let came = match self.optical_import_under_lock(id).await {
-                Ok(row) => match self.optical_read_on_its_way(&row).await {
-                    Ok(Some(job)) => has_arrived(&job, &path),
-                    Ok(None) | Err(_) => false,
-                },
-                Err(_) => false,
-            };
-            if !came {
-                return;
-            }
-        }
-    }
-
-    /// One read of the arriving menu, drawn and kept when all it shows is
-    /// here; `None` when it is left to the read's end.
-    async fn read_arriving_optical_menu(&self, id: &str) -> Option<MenuWait> {
-        let scratch = self.transcode_scratch().map(Path::to_path_buf)?;
-        let language = self.optical_menu_language().await;
-        let previews = self.runtime.imports.optical_previews.clone();
-        let folder_lock = previews.folders.lock(id).await;
-        let row = self.optical_import_under_lock(id).await.ok()?;
-        if is_ended(row.state) {
-            return None;
-        }
-        let arrived = self.optical_files_arrived(&row, &scratch).await.ok()?;
-        if arrived.is_empty() {
-            // Its attempt failed meanwhile: what the next one brings, or
-            // finds held, asks for the menu again.
-            return Some(MenuWait::NextFile);
-        }
-        let drawing = previews.drawing.clone().lock_owned().await;
-        let deadline = std::time::Instant::now() + MENU_DRAW_DEADLINE;
-        let import = id.to_owned();
-        let read = tokio::task::spawn_blocking(move || {
-            let read = (|| {
-                // One drawn from the read's own files stays until its end.
-                if cached_menu_blocking(&previews, &scratch, &import)?
-                    .is_some_and(|kept| kept.origin != Some(OpticalMenuOrigin::LibraryFetch))
-                {
-                    return Ok((None, false));
-                }
-                let menu = match reading::read_arriving_menu_blocking(
-                    &scratch,
-                    &import,
-                    super::titles::StreamsHere::Read(&arrived),
-                    language,
-                    deadline,
-                )? {
-                    super::titles::ArrivingRead::Needs(path) => {
-                        return Ok((Some(MenuWait::File(path)), false));
-                    }
-                    super::titles::ArrivingRead::Lapsed => {
-                        return Err(refusal::OpticalReason::MenuTimedOut);
-                    }
-                    super::titles::ArrivingRead::Whole(menu) => menu,
-                };
-                // What is no menu now is told apart from the whole disc.
-                if menu.status != scryer_media_types::DiscMenuStatus::Available {
-                    return Ok((None, false));
-                }
-                let disc = reading::navigation_disc_blocking(&scratch, &import);
-                let cached = reading::cache_menu_until_blocking(
-                    &previews,
-                    &scratch,
-                    &import,
-                    &menu,
-                    &disc,
-                    language,
-                    OpticalMenuOrigin::PartialRead,
-                    Some(deadline),
-                )?;
-                if cached.drawn {
-                    previews.note_menu_drawn();
-                }
-                if !previews.reads_menu_clips(&import) {
-                    super::early_menu::remove_clips_blocking(&scratch, &import);
-                }
-                Ok::<_, refusal::OpticalReason>((Some(MenuWait::ReadEnd), cached.replaced))
-            })();
-            drop(drawing);
-            drop(folder_lock);
-            read
-        })
-        .await
-        .unwrap_or(Err(refusal::OpticalReason::ReadIncomplete));
-        if matches!(read, Ok((_, true))) {
-            self.end_open_menu_backgrounds(id).await;
-        }
-        match read.map(|(wait, _)| wait) {
-            Ok(Some(MenuWait::ReadEnd)) => {
-                self.announce_optical_import(id).await;
-                Some(MenuWait::ReadEnd)
-            }
-            Ok(wait) => wait,
-            Err(reason) => {
-                tracing::debug!(
-                    optical_import_id = id,
-                    reason = reason.code(),
-                    "an arriving disc's menu was not drawn"
-                );
-                None
-            }
-        }
-    }
-}
-
-/// Whether the current run of the read `job` delivered the disc file `path`.
-#[cfg(feature = "runtime-media-analysis")]
-fn has_arrived(job: &TranscodeJob, path: &str) -> bool {
-    job.optical
-        .as_ref()
-        .and_then(|read| {
-            read.files
-                .iter()
-                .position(|file| file.path.eq_ignore_ascii_case(path))
-        })
-        .and_then(|index| u32::try_from(index).ok())
-        .is_some_and(|index| {
-            job.ledger
-                .pieces
-                .iter()
-                .any(|piece| piece.run == job.run && piece.item == Some(index))
-        })
-}
-
-/// Without the disc reader no menu is drawn.
-#[cfg(not(feature = "runtime-media-analysis"))]
-impl AppUseCase {
-    pub(crate) fn draw_optical_menu_as_it_arrives(&self, _: &TranscodeJob, _: &str) {}
-}
-
-/// How long one menu may take to be read and drawn.
-pub(crate) const MENU_DRAW_DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
-
 /// Whether the import completed, expired or was cancelled: its folder goes
-/// then, and nothing more is drawn or previewed there.
+/// then, and nothing more is kept or previewed there.
 pub(crate) fn is_ended(state: scryer_domain::OpticalImportState) -> bool {
     !matches!(
         state,

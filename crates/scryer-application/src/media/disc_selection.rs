@@ -430,9 +430,73 @@ pub(crate) fn episode_titles(
     disc: &DiscMetadata,
     floor_seconds: f64,
 ) -> impl Iterator<Item = &DiscTitle> {
-    disc.titles.iter().filter(move |title| {
-        (seconds(title) >= floor_seconds || is_chapter_piece(title)) && could_be_offered(title)
-    })
+    disc.titles
+        .iter()
+        .filter(move |title| long_enough(title, floor_seconds) && could_be_offered(title))
+}
+
+/// Whether a title is as long as an episode, or was made as one.
+fn long_enough(title: &DiscTitle, floor_seconds: f64) -> bool {
+    seconds(title) >= floor_seconds || is_chapter_piece(title)
+}
+
+/// The titles of a series disc that hold, or may hold, several episodes: the
+/// play-alls among all titles as long as an episode, those that cannot be
+/// offered included, and the titles listed with parts.
+pub(crate) fn titles_of_several(disc: &DiscMetadata, floor_seconds: f64) -> HashSet<String> {
+    let long: Vec<&DiscTitle> = disc
+        .titles
+        .iter()
+        .filter(|title| long_enough(title, floor_seconds))
+        .collect();
+    let play_alls = series_play_alls(&long);
+    let split = long
+        .iter()
+        .filter(|title| is_chapter_piece(title))
+        .filter_map(|title| Some(title.part_of.as_ref()?.title_id.as_str()));
+    play_alls
+        .sure
+        .into_iter()
+        .chain(play_alls.possible)
+        .chain(split)
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Why a title is not offered for import, whatever its length.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TitleWithheld {
+    /// The disc reader could not tell what it plays.
+    Unsupported,
+    /// It is a still.
+    Still,
+    /// It plays one of its clips more than once: a loop.
+    RepeatsClip,
+}
+
+fn withheld(title: &DiscTitle) -> Option<TitleWithheld> {
+    if title.report.status == ProbeStatus::Unsupported {
+        Some(TitleWithheld::Unsupported)
+    } else if is_still(title) {
+        Some(TitleWithheld::Still)
+    } else if repeats_a_clip(title) {
+        Some(TitleWithheld::RepeatsClip)
+    } else {
+        None
+    }
+}
+
+/// The titles of a series disc as long as an episode that
+/// [`episode_titles`] leaves out, each with why, in the disc's own order.
+/// One whose length is not known is not among them.
+pub(crate) fn withheld_titles(
+    disc: &DiscMetadata,
+    floor_seconds: f64,
+) -> impl Iterator<Item = (&DiscTitle, TitleWithheld)> {
+    disc.titles
+        .iter()
+        .filter(move |title| seconds(title) >= floor_seconds)
+        .filter_map(|title| Some((title, withheld(title)?)))
 }
 
 /// The titles `ids` name, by id or alias, that could be offered at all:
@@ -454,7 +518,7 @@ pub(crate) fn named_candidates<'a>(
 
 /// Whether a title could be offered for import at all, whatever its length.
 fn could_be_offered(title: &DiscTitle) -> bool {
-    title.report.status != ProbeStatus::Unsupported && !is_still(title) && !repeats_a_clip(title)
+    withheld(title).is_none()
 }
 
 /// `titles` in the disc's order, each title the disc reader made of a
@@ -2912,6 +2976,32 @@ mod tests {
                 assert_eq!(decide(&disc, &evidence).unwrap().title_id, "1", "{found:?}");
                 assert!(!could_hold_film(&dvd(vec![held_for(found)])), "{found:?}");
             }
+        }
+
+        /// A title whose first commands may call a menu before it plays has
+        /// its cells and its length, and is chosen by them as any other.
+        #[test]
+        fn a_title_guarded_at_its_start_is_chosen_like_any_other() {
+            let guarded = DiscTitle {
+                dvd_entry_guards: vec![
+                    serde_json::from_value(json!({
+                        "kind": "call",
+                        "target": { "kind": "manager_chain", "chain": 2 },
+                        "comparison": {
+                            "left": { "general": 0 },
+                            "operator": "equal",
+                            "right": { "value": 0 },
+                        },
+                        "resume_cell": 1,
+                    }))
+                    .expect("a guard"),
+                ],
+                ..film()
+            };
+            let disc = dvd(vec![guarded, extra()]);
+            let choice = decide(&disc, &DiscEvidence::default()).expect("the film");
+            assert_eq!(choice.title_id, "1");
+            assert!(!offered_titles_exclude(&disc, "1"));
         }
 
         #[test]

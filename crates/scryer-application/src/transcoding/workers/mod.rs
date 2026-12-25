@@ -405,7 +405,7 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         job_id: &str,
         drive_id: &str,
         generation: u64,
-    ) -> Result<Vec<u8>, crate::optical::refusal::DriveRequestError> {
+    ) -> Result<Vec<u8>, crate::optical::refusal::FailedNavigation> {
         let _ = (worker_id, job_id, drive_id, generation);
         Err(crate::optical::refusal::PassReason::WorkerDisconnected.into())
     }
@@ -426,10 +426,10 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         Err(crate::optical::refusal::PassReason::WorkerDisconnected.into())
     }
 
-    /// Ask for the files the menu of the disc of `fingerprint` is drawn or run
-    /// from, ahead of a read, on this connection only: one frame of
-    /// [`scryer_transcode_link::menu_clips`], or why there is none. Dropping
-    /// the future has the worker stop and free the drive.
+    /// Ask for the menu of the disc of `fingerprint` ahead of a read, on this
+    /// connection only: its finished pages in the menu language `language`, a
+    /// two-letter code, or how its worker's work on it ended without any.
+    /// Dropping the future has the worker stop and free the drive.
     async fn optical_menu_clips(
         &self,
         worker_id: &str,
@@ -437,9 +437,18 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         drive_id: &str,
         generation: u64,
         fingerprint: [u8; 32],
-    ) -> Result<crate::optical::early_menu::FetchedMenu, scryer_domain::OpticalMenuFetch> {
-        let _ = (worker_id, job_id, drive_id, generation, fingerprint);
-        Err(scryer_domain::OpticalMenuFetch::Failed)
+        language: Option<&str>,
+    ) -> Result<crate::optical::early_menu::FetchedMenu, crate::optical::early_menu::MenuFetchEnd>
+    {
+        let _ = (
+            worker_id,
+            job_id,
+            drive_id,
+            generation,
+            fingerprint,
+            language,
+        );
+        Err(scryer_domain::OpticalMenuFetch::Failed.into())
     }
 
     /// Ask the worker to eject the disc of `generation` from its drive
@@ -530,21 +539,10 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         false
     }
 
-    /// Workers with an open connection whose check-in says they make
-    /// previews, by worker id.
-    fn preview_workers(&self) -> Vec<String> {
-        Vec::new()
-    }
-
-    /// Workers with an open connection whose check-in says they read the
-    /// text of a menu's pictures, by worker id.
-    fn menu_text_workers(&self) -> Vec<String> {
-        Vec::new()
-    }
-
-    /// Those of [`Self::menu_text_workers`] that also read the words painted
-    /// into the frames a menu's pages are drawn over.
-    fn menu_frame_workers(&self) -> Vec<String> {
+    /// Workers with an open connection whose latest check-in says their
+    /// ffmpeg does disc and menu work, by worker id: the one list every
+    /// disc read, menu and preview is given by.
+    fn disc_and_menu_workers(&self) -> Vec<String> {
         Vec::new()
     }
 
