@@ -4826,6 +4826,8 @@ const nl: LocaleDictionary = {
   "nav.group.overview": "Overzicht",
   "nav.group.catalogs": "Catalogi",
   "nav.group.discover": "Ontdekken",
+  "discovery.requesterEmpty":
+    "Er valt hier nog niets te ontdekken. Zoek iets om te kijken en vraag het aan.",
   "nav.group.requests": "Aanvragen",
   "nav.group.automation": "Automatisering",
   "nav.group.integrations": "Integraties",
@@ -6708,6 +6710,11 @@ const nl: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Films: {{movies}}",
   "search.adding": "Toevoegen…",
   "search.request": "Aanvragen",
+  "search.requesterPrompt": "Zoek iets om te kijken…",
+  "search.requesterHint":
+    "Typ minstens 2 tekens van een titel en vraag daarna aan wat je wilt kijken.",
+  "search.requesterNoMatches":
+    "Kun je het niet vinden? Controleer de spelling of probeer een andere titel.",
   "search.requesting": "Aanvragen…",
   "search.facetMovie": "Film",
   "search.facetSeries": "Serie",
@@ -7987,6 +7994,29 @@ const nl: LocaleDictionary = {
     "De transcodeerwachtrij is vol: er passen hoogstens {{max}} onvoltooide taken in.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Het bestand is nog niet geanalyseerd, dus de sporen zijn onbekend. Analyseer het eerst.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "De analyse van dit bestand komt uit een oudere versie en opnieuw analyseren is mislukt: het bestand is beschadigd, eindigt te vroeg of bevat geen video.",
+  "transcoding.job.reason.waitingForSource":
+    "Wacht op het lezen van het bronbestand. De taak start zodra het bestand kan worden gelezen.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer kon deze taak niet voorbereiden. De taak blijft in de wachtrij.",
+  "transcoding.job.sourceFolderAway":
+    "De inhoud van de bibliotheekmap kan niet worden weergegeven. De share is mogelijk niet aangekoppeld.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Als het bestand om {{time}} nog steeds niet kan worden gelezen, eindigt de taak.",
+  "transcoding.job.reason.queueFromTitle":
+    "Zet het bestand opnieuw in de wachtrij vanaf de titel.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Er worden nog andere bestanden gelezen, dus dit bestand is niet geprobeerd.",
+  "transcoding.job.sourceCause.missing": "Het bestand staat niet op zijn pad.",
+  "transcoding.job.sourceCause.unreachable":
+    "De schijf of share reageert niet.",
+  "transcoding.job.sourceCause.timedOut":
+    "Het lezen van het bestand duurde te lang.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer heeft geen toestemming om het bestand te lezen.",
+  "transcoding.job.sourceCause.io":
+    "De schijf of share viel uit tijdens het lezen van het bestand.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Een transcode kan de container van dit bestand niet lezen.",
   "transcoding.job.reason.nothingToChange":
@@ -10342,6 +10372,9 @@ const nl: LocaleDictionary = {
   "nav.requests": "Aanvragen",
   "requests.empty": "Geen openstaande aanvragen voor dit filter.",
   "requests.emptyMine": "Geen aanvragen voor dit filter.",
+  "requests.requesterPreflightDeny": "Deze aanvraag zou worden afgewezen.",
+  "requests.requesterEmpty":
+    "Je hebt nog niets aangevraagd. Zoek iets dat je wilt kijken en vraag het aan.",
   "requests.mode.admin": "Wachtrij",
   "requests.mode.mine": "Mijn",
   "requests.approve": "Goedkeuren",
@@ -15182,15 +15215,21 @@ const nl: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Welkom bij Scryer",
   "tours.onboarding.welcome.body":
     "Scryer zoekt, downloadt en ordent je films, series en anime. Hier volgt een korte rondleiding; je kunt die altijd overslaan.",
+  "tours.onboarding.welcome.requesterBody":
+    "Zoek iets om te kijken en vraag het aan. Hier is een korte rondleiding; je kunt die altijd overslaan.",
   "tours.onboarding.search.title": "Alles doorzoeken",
   "tours.onboarding.search.body":
     "Vind een titel, instelling of actie vanaf elke plek. Druk op ⌘K of Ctrl+K om zoeken met het toetsenbord te openen.",
+  "tours.onboarding.search.requesterBody":
+    "Vind overal vandaan een titel en vraag die aan. Druk op ⌘K of Ctrl+K om zoeken met het toetsenbord te openen.",
   "tours.onboarding.libraries.title": "Je bibliotheken",
   "tours.onboarding.libraries.body":
     "Films, series en anime hebben elk een bibliotheek: wat je hebt, wat ontbreekt en wat onderweg is.",
   "tours.onboarding.discover.title": "Ontdekken en aanvragen",
   "tours.onboarding.discover.body":
     "Blader door suggesties op basis van je bibliotheken, vraag een titel aan en volg elke aanvraag in Aanvragen.",
+  "tours.onboarding.discover.requesterBody":
+    "Blader door suggesties, vraag een titel aan en volg elke aanvraag in Mijn aanvragen.",
   "tours.onboarding.lists.title": "Lijsten",
   "tours.onboarding.lists.body":
     "Volg lijsten van aanbieders zoals Trakt of je Plex-watchlist. Scryer houdt ze gesynchroniseerd en voegt hun titels voor je toe of vraagt ze aan.",

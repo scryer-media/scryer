@@ -294,7 +294,7 @@ async fn block_import_at_retry_limit(
         crate::tracked_downloads::IMPORT_STALLED_PASS_LIMIT,
     );
     let mut blocked = result.clone();
-    blocked.reason_code = Some(crate::error_reasons::import::RETRY_LIMIT_REACHED.to_string());
+    blocked.reason_code = Some(crate::ImportReason::RetryLimitReached.code().to_string());
     blocked.error_message = Some(message.clone());
     let status = match result.decision {
         ImportDecision::Failed => ImportStatus::Failed,
@@ -324,7 +324,7 @@ async fn block_import_at_retry_limit(
     );
     td.client_item.attention_reason = Some(message.clone());
     td.client_item.attention_reason_code =
-        Some(crate::error_reasons::import::RETRY_LIMIT_REACHED.to_string());
+        Some(crate::ImportReason::RetryLimitReached.code().to_string());
     td.block_import_after_retry_limit(message);
 }
 
@@ -369,7 +369,7 @@ pub(crate) async fn settle_released_import_hold(
 ) -> AppResult<ReleasedHoldVerdict> {
     let Some(completed) = td.completed_source.clone() else {
         return Err(crate::AppError::validation_refused(
-            crate::error_reasons::import::COMPLETED_DOWNLOAD_NOT_OBSERVED_YET,
+            crate::ImportReason::CompletedDownloadNotObservedYet,
             "the completed download has not been observed yet; release again once it has",
         ));
     };
@@ -388,7 +388,7 @@ pub(crate) async fn settle_released_import_hold(
         ResolvedCompletedDownloadOriginForImport::NoScryerOrigin => {
             if td.client_item.is_scryer_origin {
                 return Err(crate::AppError::validation_refused(
-                    crate::error_reasons::import::GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED,
+                    crate::ImportReason::GrabDownloadCameCouldNotResolved,
                     "the grab this download came from could not be resolved; release again \
                          once it can",
                 ));

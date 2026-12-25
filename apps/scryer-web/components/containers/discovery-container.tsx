@@ -30,6 +30,7 @@ import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { CATALOG_TITLES_REFRESH_EVENT } from "@/lib/events/catalog-titles";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useDiscoveryDismissals } from "@/lib/hooks/use-discovery-dismissals";
+import { useRequester } from "@/lib/context/requester-context";
 import { useSearchContext } from "@/lib/context/search-context";
 import { useDiscoveryItemFacet, useFacets } from "@/lib/facets/use-facets";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -164,6 +165,15 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   const clientRef = useRef(client);
   const setGlobalStatusRef = useRef(setGlobalStatus);
   const tRef = useRef(t);
+  const { requestOnly } = useRequester();
+  // A requester is told what happened in their own words, never the server's.
+  const errorText = (caught: unknown, fallback: string) =>
+    requestOnly
+      ? userFacingGraphQlErrorMessage(caught, fallback, t)
+      : caught instanceof Error
+        ? caught.message
+        : fallback;
+  const errorTextRef = useRef(errorText);
   const {
     addMetadataSearchResultToCatalog,
     catalogConfigFailed,
@@ -291,7 +301,8 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     clientRef.current = client;
     setGlobalStatusRef.current = setGlobalStatus;
     tRef.current = t;
-  }, [client, setGlobalStatus, t]);
+    errorTextRef.current = errorText;
+  });
 
   useEffect(() => {
     mountedRef.current = true;
@@ -394,10 +405,10 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
       if (!current()) {
         return;
       }
-      const message =
-        caught instanceof Error
-          ? caught.message
-          : tRef.current("discovery.failedToLoad");
+      const message = errorTextRef.current(
+        caught,
+        tRef.current("discovery.failedToLoad"),
+      );
       setError(message);
       setGlobalStatusRef.current(message, { level: "ERROR" });
     } finally {
@@ -870,10 +881,9 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
           setRequestDialogTarget(target);
         }
       } catch (caught) {
-        setGlobalStatus(
-          caught instanceof Error ? caught.message : t("status.apiError"),
-          { level: "ERROR" },
-        );
+        setGlobalStatus(errorTextRef.current(caught, t("status.apiError")), {
+          level: "ERROR",
+        });
       }
     },
     [

@@ -4908,6 +4908,9 @@ const fr: LocaleDictionary = {
   "nav.requests": "Demandes",
   "requests.empty": "Aucune demande en attente pour ce filtre.",
   "requests.emptyMine": "Aucune demande pour ce filtre.",
+  "requests.requesterPreflightDeny": "Cette demande serait refusée.",
+  "requests.requesterEmpty":
+    "Vous n'avez encore rien demandé. Trouvez quelque chose à regarder et demandez-le.",
   "requests.mode.admin": "File d'attente",
   "requests.mode.mine": "Les miennes",
   "requests.approve": "Approuver",
@@ -4936,6 +4939,8 @@ const fr: LocaleDictionary = {
   "nav.group.overview": "Vue d’ensemble",
   "nav.group.catalogs": "Catalogues",
   "nav.group.discover": "Découvrir",
+  "discovery.requesterEmpty":
+    "Il n'y a encore rien à parcourir ici. Recherchez quelque chose à regarder et demandez-le.",
   "nav.group.requests": "Demandes",
   "nav.group.automation": "Automatisation",
   "nav.group.integrations": "Intégrations",
@@ -6937,6 +6942,11 @@ const fr: LocaleDictionary = {
   "search.unavailable": "Indisponible",
   "search.configureAdd": "Configurer les options d'ajout",
   "search.request": "Demander",
+  "search.requesterPrompt": "Rechercher quelque chose à regarder…",
+  "search.requesterHint":
+    "Saisissez au moins 2 caractères d'un titre, puis demandez ce que vous voulez regarder.",
+  "search.requesterNoMatches":
+    "Introuvable ? Vérifiez l'orthographe ou essayez un autre titre.",
   "search.requesting": "Demande en cours…",
   "search.addConfigLibrary": "Bibliothèque",
   "search.addConfigQualityProfile": "Profil de qualité",
@@ -8175,6 +8185,30 @@ const fr: LocaleDictionary = {
     "La file de transcodage est pleine : elle contient au plus {{max}} tâches non terminées.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Le fichier n'a pas encore été analysé, ses pistes ne sont donc pas connues. Analysez-le d'abord.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "L'analyse de ce fichier date d'une version antérieure, et la nouvelle analyse a échoué : le fichier est endommagé, se termine trop tôt ou ne contient pas de vidéo.",
+  "transcoding.job.reason.waitingForSource":
+    "En attente de lecture du fichier source. La tâche démarre dès que le fichier peut être lu.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer n'a pas pu préparer cette tâche. Elle reste en file d'attente.",
+  "transcoding.job.sourceFolderAway":
+    "Le contenu de son dossier de bibliothèque ne peut pas être listé. Son partage n'est peut-être pas monté.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Si le fichier ne peut toujours pas être lu à {{time}}, la tâche prend fin.",
+  "transcoding.job.reason.queueFromTitle":
+    "Remettez le fichier en file d'attente depuis son titre.",
+  "transcoding.job.sourceCause.readersBusy":
+    "D'autres fichiers sont encore en cours de lecture ; celui-ci n'a donc pas été essayé.",
+  "transcoding.job.sourceCause.missing":
+    "Le fichier n'est pas à son emplacement.",
+  "transcoding.job.sourceCause.unreachable":
+    "Le disque ou le partage ne répond pas.",
+  "transcoding.job.sourceCause.timedOut":
+    "La lecture du fichier a pris trop de temps.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer n'a pas l'autorisation de lire le fichier.",
+  "transcoding.job.sourceCause.io":
+    "Le disque ou le partage a eu une défaillance pendant la lecture du fichier.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Un transcodage ne peut pas lire le conteneur de ce fichier.",
   "transcoding.job.reason.nothingToChange":
@@ -15519,15 +15553,21 @@ const fr: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Bienvenue dans Scryer",
   "tours.onboarding.welcome.body":
     "Scryer trouve, télécharge et range vos films, séries et anime. Voici un petit tour d'horizon ; vous pouvez le passer à tout moment.",
+  "tours.onboarding.welcome.requesterBody":
+    "Trouvez quelque chose à regarder et demandez-le. Voici une visite rapide ; vous pouvez la passer à tout moment.",
   "tours.onboarding.search.title": "Rechercher partout",
   "tours.onboarding.search.body":
     "Trouvez un titre, un réglage ou une action depuis n'importe où. Appuyez sur ⌘K ou Ctrl+K pour ouvrir la recherche au clavier.",
+  "tours.onboarding.search.requesterBody":
+    "Trouvez un titre depuis n'importe où et demandez-le. Appuyez sur ⌘K ou Ctrl+K pour ouvrir la recherche au clavier.",
   "tours.onboarding.libraries.title": "Vos bibliothèques",
   "tours.onboarding.libraries.body":
     "Films, séries et anime ont chacun leur bibliothèque : ce que vous avez, ce qui manque et ce qui arrive.",
   "tours.onboarding.discover.title": "Découvrir et demander",
   "tours.onboarding.discover.body":
     "Parcourez des suggestions tirées de vos bibliothèques, demandez un titre et suivez chaque demande dans Demandes.",
+  "tours.onboarding.discover.requesterBody":
+    "Parcourez les suggestions, demandez un titre et suivez chaque demande dans Mes demandes.",
   "tours.onboarding.lists.title": "Listes",
   "tours.onboarding.lists.body":
     "Suivez des listes de fournisseurs comme Trakt ou votre watchlist Plex. Scryer les garde synchronisées et ajoute ou demande leurs titres pour vous.",

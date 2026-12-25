@@ -128,8 +128,8 @@ async fn a_caller_without_import_permission_is_refused() {
         .await
         .unwrap_err();
     assert_eq!(
-        error.reason(),
-        Some(crate::error_reasons::integration::LIBRARY_ACCESS_DENIED)
+        crate::IntegrationReason::of(&error),
+        Some(crate::IntegrationReason::LibraryAccessDenied)
     );
     assert!(
         cached_menu_blocking(&harness.previews(), harness.scratch(), IMPORT_ID)
@@ -148,8 +148,8 @@ async fn a_caller_without_import_permission_is_refused() {
         .await
         .unwrap_err();
     assert_eq!(
-        error.reason(),
-        Some(crate::error_reasons::integration::LIBRARY_ACCESS_DENIED)
+        crate::IntegrationReason::of(&error),
+        Some(crate::IntegrationReason::LibraryAccessDenied)
     );
 }
 

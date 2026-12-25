@@ -5093,6 +5093,8 @@ const tr: LocaleDictionary = {
   "nav.group.overview": "Genel bakış",
   "nav.group.catalogs": "Kataloglar",
   "nav.group.discover": "Keşfet",
+  "discovery.requesterEmpty":
+    "Burada henüz göz atılacak bir şey yok. İzleyecek bir şey arayın ve isteyin.",
   "nav.group.requests": "İstekler",
   "nav.group.automation": "Otomasyon",
   "nav.group.integrations": "Entegrasyonlar",
@@ -6959,6 +6961,11 @@ const tr: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Filmler: {{movies}}",
   "search.adding": "Ekleniyor…",
   "search.request": "İste",
+  "search.requesterPrompt": "İzleyecek bir şey arayın…",
+  "search.requesterHint":
+    "Bir başlığın en az 2 karakterini yazın, ardından izlemek istediğinizi isteyin.",
+  "search.requesterNoMatches":
+    "Bulamadınız mı? Yazımı kontrol edin veya başka bir başlık deneyin.",
   "search.requesting": "İsteniyor…",
   "search.facetMovie": "Film",
   "search.facetSeries": "Dizi",
@@ -7633,6 +7640,28 @@ const tr: LocaleDictionary = {
     "Dönüştürme kuyruğu dolu: en fazla {{max}} bitmemiş iş alır.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Dosya henüz analiz edilmedi, bu yüzden akışları bilinmiyor. Önce analiz edin.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Bu dosyanın analizi eski bir sürümden ve yeniden analiz başarısız oldu: dosya bozuk, erken bitiyor veya video içermiyor.",
+  "transcoding.job.reason.waitingForSource":
+    "Kaynak dosyanın okunması bekleniyor. İş, dosya okunabildiğinde başlar.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer bu işi hazırlayamadı. İş kuyrukta kalıyor.",
+  "transcoding.job.sourceFolderAway":
+    "Kitaplık klasörünün içeriği listelenemiyor. Paylaşımı bağlanmamış olabilir.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Dosya {{time}} itibarıyla hâlâ okunamıyorsa iş sona erer.",
+  "transcoding.job.reason.queueFromTitle":
+    "Dosyayı kendi başlığından yeniden kuyruğa ekleyin.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Başka dosyalar hâlâ okunuyor, bu yüzden bu dosya denenmedi.",
+  "transcoding.job.sourceCause.missing": "Dosya kendi yolunda değil.",
+  "transcoding.job.sourceCause.unreachable":
+    "Disk veya paylaşım yanıt vermiyor.",
+  "transcoding.job.sourceCause.timedOut": "Dosyanın okunması çok uzun sürdü.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer'ın dosyayı okuma izni yok.",
+  "transcoding.job.sourceCause.io":
+    "Dosya okunurken disk veya paylaşım hata verdi.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Dönüştürme bu dosyanın kapsayıcısını okuyamaz.",
   "transcoding.job.reason.nothingToChange":
@@ -10238,6 +10267,9 @@ const tr: LocaleDictionary = {
   "nav.requests": "İstekler",
   "requests.empty": "Bu filtre için bekleyen istek yok.",
   "requests.emptyMine": "Bu filtre için istek yok.",
+  "requests.requesterPreflightDeny": "Bu istek reddedilirdi.",
+  "requests.requesterEmpty":
+    "Henüz bir şey istemediniz. İzlemek istediğiniz bir şey bulun ve isteyin.",
   "requests.mode.admin": "Kuyruk",
   "requests.mode.mine": "Benimkiler",
   "requests.approve": "Onayla",
@@ -15250,15 +15282,21 @@ const tr: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Scryer'a hoş geldiniz",
   "tours.onboarding.welcome.body":
     "Scryer filmlerinizi, dizilerinizi ve animelerinizi bulur, indirir ve düzenler. İşte kısa bir tur; istediğiniz zaman atlayabilirsiniz.",
+  "tours.onboarding.welcome.requesterBody":
+    "İzleyecek bir şey bulun ve isteyin. İşte kısa bir tur; istediğiniz zaman atlayabilirsiniz.",
   "tours.onboarding.search.title": "Her şeyde arayın",
   "tours.onboarding.search.body":
     "Her yerden bir yapım, ayar veya eylem bulun. Aramayı klavyeden açmak için ⌘K veya Ctrl+K tuşlarına basın.",
+  "tours.onboarding.search.requesterBody":
+    "Her yerden bir başlık bulun ve isteyin. Aramayı klavyeden açmak için ⌘K veya Ctrl+K tuşlarına basın.",
   "tours.onboarding.libraries.title": "Kitaplıklarınız",
   "tours.onboarding.libraries.body":
     "Filmlerin, dizilerin ve animelerin her birinin bir kitaplığı var: neyiniz olduğu, neyin eksik olduğu ve neyin yolda olduğu.",
   "tours.onboarding.discover.title": "Keşfedin ve isteyin",
   "tours.onboarding.discover.body":
     "Kitaplıklarınızdan çıkarılan önerilere göz atın, bir yapım isteyin ve her isteği İstekler'den takip edin.",
+  "tours.onboarding.discover.requesterBody":
+    "Önerilere göz atın, bir başlık isteyin ve her isteği İsteklerim bölümünden takip edin.",
   "tours.onboarding.lists.title": "Listeler",
   "tours.onboarding.lists.body":
     "Trakt gibi sağlayıcılardan veya Plex izleme listenizden listeleri takip edin. Scryer onları eşitli tutar ve yapımlarını sizin için ekler veya ister.",

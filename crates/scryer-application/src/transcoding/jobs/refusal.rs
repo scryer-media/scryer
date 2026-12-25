@@ -20,6 +20,15 @@ crate::reason_codes! {
         QueueFull => "TRANSCODE_JOB_QUEUE_FULL",
         /// The media file has not been analyzed, so its streams are not known.
         SourceNotAnalyzed => "TRANSCODE_JOB_SOURCE_NOT_ANALYZED",
+        /// The media file's analysis was from an older revision, and analyzing
+        /// it again gave no complete analysis: it is damaged, ends early or has
+        /// no video.
+        SourceAnalysisFailed => "TRANSCODE_JOB_SOURCE_ANALYSIS_FAILED",
+        /// Waiting: its source cannot be read; `sourceCause` says why when the
+        /// job was tried, and it is tried again by `retryAt`.
+        WaitingForSource => "TRANSCODE_JOB_WAITING_FOR_SOURCE",
+        /// Waiting: Scryer failed to make its plan; it tries again by `retryAt`.
+        WaitingToPlan => "TRANSCODE_JOB_WAITING_TO_PLAN",
         /// The media file's container is not one a transcode reads.
         SourceFormatUnsupported => "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED",
         /// The profile is a Remux profile, which applies to Blu-ray and DVD discs only, so
@@ -49,7 +58,8 @@ crate::reason_codes! {
         WorkerRefused => "TRANSCODE_JOB_WORKER_REFUSED",
         /// The source is larger or smaller than a worker takes.
         SourceSizeOutOfRange => "TRANSCODE_JOB_SOURCE_SIZE_OUT_OF_RANGE",
-        /// The source file could not be read.
+        /// The source file could not be read; `sourceCause` says why when it is
+        /// known.
         SourceUnreadable => "TRANSCODE_JOB_SOURCE_UNREADABLE",
         /// Every piece is in, but this build cannot join them into one file yet.
         AssemblyUnavailable => "TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE",
@@ -423,6 +433,16 @@ pub const PLACEMENT_CAUSE_FACT: &str = "placementCause";
 pub const RETRY_AT_FACT: &str = "retryAt";
 /// How many times a waiting placement has been tried.
 pub const PLACEMENT_ATTEMPTS_FACT: &str = "placementAttempts";
+/// The code of what kept a source from being read.
+pub const SOURCE_CAUSE_FACT: &str = "sourceCause";
+/// How many times a queued job's plan could not be made.
+pub const SOURCE_ATTEMPTS_FACT: &str = "sourceAttempts";
+/// Whether the library folder of a source that could not be read is there:
+/// a [`SourceFolder`] code.
+pub const SOURCE_FOLDER_FACT: &str = "sourceFolder";
+/// When a job whose source stays unreadable in a folder that is there ends
+/// at the earliest, RFC 3339 in UTC.
+pub const SOURCE_GIVE_UP_AT_FACT: &str = "sourceGiveUpAt";
 
 /// The import check's code for a rejected output.
 /// With [`JobReason::DestinationTaken`]: the library path another file holds.
@@ -534,6 +554,10 @@ pub const ALL_FACTS: &[&str] = &[
     PLACEMENT_CAUSE_FACT,
     RETRY_AT_FACT,
     PLACEMENT_ATTEMPTS_FACT,
+    SOURCE_CAUSE_FACT,
+    SOURCE_ATTEMPTS_FACT,
+    SOURCE_FOLDER_FACT,
+    SOURCE_GIVE_UP_AT_FACT,
     IMPORT_REASON_FACT,
     DESTINATION_FACT,
     PLACED_MEDIA_FILE_FACT,
@@ -586,6 +610,45 @@ crate::reason_union! {
         Facet(FacetReason),
         /// Of whether transcoding may run here at all.
         Availability(crate::transcoding::availability::refusal::AvailabilityReason),
+    }
+}
+
+/// What a queued job waits for before its plan is made from its source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlanWait {
+    /// Its source cannot be read.
+    ForSource,
+    /// Scryer failed to make its plan.
+    ToPlan,
+}
+
+impl PlanWait {
+    pub const ALL: [Self; 2] = [Self::ForSource, Self::ToPlan];
+
+    /// The wait as the job's reason.
+    pub const fn reason(self) -> JobReason {
+        match self {
+            Self::ForSource => JobReason::WaitingForSource,
+            Self::ToPlan => JobReason::WaitingToPlan,
+        }
+    }
+
+    /// The wait `reason` names; `None` for any other reason.
+    pub fn of(reason: TranscodeReason) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|wait| TranscodeReason::Job(wait.reason()) == reason)
+    }
+}
+
+crate::reason_codes! {
+    /// Whether the library folder of a source that could not be read is
+    /// there: the value of [`SOURCE_FOLDER_FACT`].
+    pub enum SourceFolder {
+        /// It is gone, empty as an unmounted folder is, or does not answer.
+        Away => "AWAY",
+        /// It lists its entries.
+        Present => "PRESENT",
     }
 }
 
@@ -796,6 +859,33 @@ mod tests {
         let fault = PassEndCode::Fault(JobReason::FfmpegCrashed);
         assert_eq!(PassEndCode::parse(fault.code()), Some(fault));
         assert_eq!(PassEndCode::parse("PASS_OF_A_NEWER_BUILD"), None);
+    }
+
+    #[test]
+    fn plan_waits_come_back_from_their_reasons() {
+        for wait in PlanWait::ALL {
+            assert_eq!(PlanWait::of(wait.reason().into()), Some(wait));
+        }
+        for reason in [JobReason::SourceAnalysisFailed, JobReason::SourceUnreadable] {
+            assert_eq!(PlanWait::of(reason.into()), None);
+        }
+        for folder in SourceFolder::ALL {
+            assert_eq!(SourceFolder::parse(folder.code()), Some(*folder));
+        }
+        assert_eq!(SourceFolder::parse("SOMETHING_NEWER"), None);
+        // Released names.
+        assert_eq!(
+            PlanWait::ForSource.reason().code(),
+            "TRANSCODE_JOB_WAITING_FOR_SOURCE"
+        );
+        assert_eq!(
+            PlanWait::ToPlan.reason().code(),
+            "TRANSCODE_JOB_WAITING_TO_PLAN"
+        );
+        assert_eq!(
+            JobReason::SourceAnalysisFailed.code(),
+            "TRANSCODE_JOB_SOURCE_ANALYSIS_FAILED"
+        );
     }
 
     #[test]

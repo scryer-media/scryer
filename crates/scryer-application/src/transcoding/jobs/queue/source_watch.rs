@@ -286,8 +286,9 @@ impl AppUseCase {
     /// old path: it is stopped and the job queued again in that write, so
     /// its next run reads the new path; the pieces it confirmed are kept and
     /// the stop is not counted against it. A job joining its pieces keeps
-    /// joining, and places from the new path. The dispatcher is rung once
-    /// when a job was queued again.
+    /// joining, and places from the new path. A queued job that waited for
+    /// its source is tried now, from the new path. The dispatcher is rung
+    /// once when a job was queued again or no longer waits.
     async fn follow_transcode_sources(
         &self,
         state: &mut super::QueueState,
@@ -296,12 +297,30 @@ impl AppUseCase {
         let mut jobs = Vec::with_capacity(followed.len());
         // The jobs queued again, with the worker each was on.
         let mut requeued = Vec::new();
+        // The jobs that waited for their source, as they were and as they are.
+        let mut waited = Vec::new();
+        let queue = self.transcode_queue();
+        let holds = queue.source_holds();
         for (job_id, path) in followed {
             let Some(mut job) = state.jobs.get(&job_id).cloned() else {
                 continue;
             };
             info!(job_id, from = %job.source_path, to = %path, "a transcode follows its source to the path Scryer moved it to");
+            let waits = job.state == TranscodeJobState::Queued && holds.reason_for(&job).is_some();
+            if waits {
+                waited.push(job.clone());
+                job.ledger.plan_delay = None;
+                if super::source_wait::is_source_wait(job.reason.as_ref()) {
+                    job.reason = None;
+                    job.reason_facts.clear();
+                    job.detail = None;
+                }
+            }
             job.source_path = path;
+            if waits {
+                // The folder it is in now is there as well.
+                waited.push(job.clone());
+            }
             if job.state == TranscodeJobState::Running {
                 requeued.push((job_id, super::prepare_transcode_requeue(&mut job, None)));
             }
@@ -315,8 +334,12 @@ impl AppUseCase {
             self.finish_transcode_requeue(state, job_id, worker.as_deref(), true)
                 .await;
         }
-        if !requeued.is_empty() {
-            self.transcode_queue().ring();
+        // Scryer moved these files, so the folders they were and are in were there.
+        for job in &waited {
+            queue.end_source_wait(job);
+        }
+        if !requeued.is_empty() || !waited.is_empty() {
+            queue.ring();
         }
         Ok(())
     }

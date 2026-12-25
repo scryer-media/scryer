@@ -577,6 +577,9 @@ impl MediaProbe for NativeMediaProbe {
                 container: None,
             },
             Ok(MediaAnalysisOutcome::Invalid(reason)) => MediaProbeOutcome::Unverifiable(reason),
+            Ok(MediaAnalysisOutcome::Unreadable(unreadable)) => {
+                MediaProbeOutcome::Unverifiable(unreadable.message)
+            }
             Err(error) => MediaProbeOutcome::Unverifiable(error.to_string()),
         }
     }

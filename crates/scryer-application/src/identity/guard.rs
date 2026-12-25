@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use scryer_domain::{AppPermission, AppPermissionMask, UserAuthorization};
 
+use crate::reason_codes::IntoReasonCode;
 use crate::{AppError, AppResult};
 
 /// One user who holds at least one app permission, with what decides
@@ -88,15 +89,16 @@ impl AdminCensus {
 /// Checks the administrators before and after a change, inside the write.
 pub type AccessGuard = Arc<dyn Fn(&AdminCensus, &AdminCensus) -> AppResult<()> + Send + Sync>;
 
-/// The refusal each guard rule raises for one kind of change.
+/// The refusal each guard rule raises for one kind of change: a reason of
+/// the area that owns the change, and the sentence.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct GuardRefusals {
-    pub last_admin: (&'static str, &'static str),
-    pub last_usable_admin: (&'static str, &'static str),
-    pub own_access: (&'static str, &'static str),
+pub(crate) struct GuardRefusals<R> {
+    pub last_admin: (R, &'static str),
+    pub last_usable_admin: (R, &'static str),
+    pub own_access: (R, &'static str),
 }
 
-impl GuardRefusals {
+impl GuardRefusals<&'static str> {
     /// A sign-in whose groups from the provider would leave no
     /// administrator is refused as a whole.
     pub(crate) fn single_sign_on() -> Self {
@@ -137,10 +139,10 @@ impl GuardRefusals {
 /// - With form login on, if an administrator holding every app permission
 ///   could sign in before (enabled, local credentials, a usable password),
 ///   one still can.
-pub(crate) fn admin_guard(
+pub(crate) fn admin_guard<R: IntoReasonCode + Copy + Send + Sync + 'static>(
     actor_id: Option<String>,
     form_login_enabled: bool,
-    refusals: GuardRefusals,
+    refusals: GuardRefusals<R>,
 ) -> AccessGuard {
     Arc::new(move |before: &AdminCensus, after: &AdminCensus| {
         if let Some(actor_id) = actor_id.as_deref() {

@@ -166,8 +166,8 @@ async fn a_caller_without_import_permission_is_refused() {
             .unwrap_err(),
     ] {
         assert_eq!(
-            error.reason(),
-            Some(crate::error_reasons::integration::LIBRARY_ACCESS_DENIED)
+            crate::IntegrationReason::of(&error),
+            Some(crate::IntegrationReason::LibraryAccessDenied)
         );
     }
     assert!(harness.link.started.lock().unwrap().is_empty());

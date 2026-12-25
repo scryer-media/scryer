@@ -420,8 +420,8 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
         return ImportRecordResultOverlay::default();
     };
     let reason_code = known_import_reason_code(result.reason_code.as_deref());
-    let already_imported_note = reason_code.as_deref()
-        == Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD)
+    let already_imported_note = reason_code.as_deref().and_then(crate::ImportReason::parse)
+        == Some(crate::ImportReason::IncumbentPlacedByThisDownload)
         && scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json)
             .is_ok_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true);
     ImportRecordResultOverlay {
@@ -1651,7 +1651,7 @@ impl AppUseCase {
         let target_download_client_item_id = download_client_item_id.trim();
         if target_download_client_item_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::DOWNLOAD_CLIENT_ITEM_ID_REQUIRED,
+                crate::IntegrationReason::DownloadClientItemIdRequired,
                 "download client item id is required".to_string(),
             ));
         }
@@ -1755,7 +1755,7 @@ impl AppUseCase {
         }
 
         Err(AppError::validation_refused(
-            crate::error_reasons::integration::DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW,
+            crate::IntegrationReason::DownloadNotStateImportedHandRightNow,
             "this download is not in a state that can be imported by hand right now".to_string(),
         ))
     }
@@ -1819,7 +1819,7 @@ impl AppUseCase {
         }
 
         Err(AppError::validation_refused(
-            crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_IGNORABLE,
+            crate::IntegrationReason::TrackedDownloadNotIgnorable,
             "only a download whose import is blocked or failed can be ignored".to_string(),
         ))
     }
@@ -1841,7 +1841,7 @@ impl AppUseCase {
         }
 
         Err(AppError::validation_refused(
-            crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY,
+            crate::IntegrationReason::TrackedDownloadNotWaitingForImportRetry,
             "this download's import is not waiting to be retried".to_string(),
         ))
     }

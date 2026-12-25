@@ -3,7 +3,7 @@ use std::time::Instant;
 use async_graphql::{Context, Error, ErrorExtensions, ID, Object, Result as GqlResult};
 use chrono::Utc;
 use scryer_application::{
-    LoginFailureTimingClass, LoginVerificationMethod, LoginVerificationRequirement,
+    LoginFailureTimingClass, LoginVerificationMethod, LoginVerificationRequirement, SecurityReason,
 };
 use scryer_domain::AppPermission;
 
@@ -32,16 +32,16 @@ fn emby_connection_mode(value: EmbyConnectionModeValue) -> scryer_application::E
 
 fn to_oauth_jellyfin_link_gql_error(error: scryer_application::AppError) -> Error {
     if matches!(
-        error.validation_reason(),
+        error.validation_reason().and_then(SecurityReason::parse),
         Some(
-            "EXTERNAL_ACCOUNT_LINKED_ELSEWHERE"
-                | "EXTERNAL_ACCOUNT_IDENTITY_MISMATCH"
-                | "EXTERNAL_ACCOUNT_LINK_FAILED"
+            SecurityReason::ExternalAccountLinkedElsewhere
+                | SecurityReason::ExternalAccountIdentityMismatch
+                | SecurityReason::ExternalAccountLinkFailed
         )
     ) {
         return Error::new("Jellyfin account could not be linked").extend_with(|_, extensions| {
             extensions.set("code", "REQUEST_CONFLICT");
-            extensions.set("reason", "EXTERNAL_ACCOUNT_LINK_FAILED");
+            extensions.set("reason", SecurityReason::ExternalAccountLinkFailed.code());
         });
     }
     to_gql_error(error)
@@ -55,9 +55,9 @@ mod tests {
     #[test]
     fn oauth_jellyfin_link_conflict_masks_both_sentence_and_reason() {
         for reason in [
-            "EXTERNAL_ACCOUNT_LINKED_ELSEWHERE",
-            "EXTERNAL_ACCOUNT_IDENTITY_MISMATCH",
-            "EXTERNAL_ACCOUNT_LINK_FAILED",
+            SecurityReason::ExternalAccountLinkedElsewhere,
+            SecurityReason::ExternalAccountIdentityMismatch,
+            SecurityReason::ExternalAccountLinkFailed,
         ] {
             let error =
                 to_oauth_jellyfin_link_gql_error(scryer_application::AppError::validation_refused(
@@ -477,7 +477,7 @@ impl UserMutations {
             .map_err(to_gql_error)?
             .ok_or_else(|| {
                 to_gql_error(scryer_application::AppError::not_found_reason(
-                    scryer_application::error_reasons::security::USER_NOT_FOUND,
+                    scryer_application::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 ))
             })?;
