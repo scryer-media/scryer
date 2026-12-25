@@ -7,6 +7,7 @@ use scryer_application::transcoding::local_ffmpeg::install::{
 use scryer_application::transcoding::ssh_hosts::{TranscodeSshHostInput, TranscodeSshHostView};
 use scryer_application::transcoding::storage_mappings::StorageMapping;
 use scryer_application::transcoding::threads::{ExecutorThreads, ExecutorThreadsInput};
+use scryer_interface_media::types::Long;
 
 pub(crate) fn executor(kind: TranscodeExecutorKindValue, id: ID) -> ExecutorRef {
     match kind {
@@ -97,8 +98,8 @@ impl From<InstallProgress> for TranscodeManagedFfmpegProgressPayload {
         Self {
             version: progress.version,
             phase: progress.phase.into(),
-            downloaded_bytes: i64::try_from(progress.downloaded_bytes).unwrap_or(i64::MAX),
-            total_bytes: i64::try_from(progress.total_bytes).unwrap_or(i64::MAX),
+            downloaded_bytes: Long::from_u64_saturating(progress.downloaded_bytes),
+            total_bytes: Long::from_u64_saturating(progress.total_bytes),
         }
     }
 }

@@ -104,7 +104,7 @@ pub fn from_delete_titles_preview(
                 title_name: other.title_name,
                 other_visible: other.visible,
                 file_count: other.file_count,
-                size_bytes: other.size_bytes,
+                size_bytes: other.size_bytes.map(Long),
                 preview_fingerprint: other.preview_fingerprint,
                 file_id: other.file_id.map(Into::into),
             })

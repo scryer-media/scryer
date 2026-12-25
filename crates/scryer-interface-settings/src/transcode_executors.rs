@@ -3,6 +3,7 @@ use async_graphql::{
     ComplexObject, Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject,
 };
 use chrono::{DateTime, Utc};
+use scryer_interface_media::types::Long;
 
 use crate::transcode_worker_schedules::TranscodeWorkerSchedulePayload;
 use crate::transcode_workers::TranscodeWorkerPayload;
@@ -203,9 +204,9 @@ pub struct TranscodeManagedFfmpegProgressPayload {
     /// What the install is doing.
     pub(crate) phase: TranscodeManagedFfmpegPhaseValue,
     /// Bytes of the archive downloaded so far.
-    pub(crate) downloaded_bytes: i64,
+    pub(crate) downloaded_bytes: Long,
     /// The archive's size; 0 until the manifest is read.
-    pub(crate) total_bytes: i64,
+    pub(crate) total_bytes: Long,
 }
 
 /// The last install, update or check of the managed ffmpeg that failed.

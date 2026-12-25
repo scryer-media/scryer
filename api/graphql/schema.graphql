@@ -12146,7 +12146,7 @@ type IntConfigValuePayload {
 	"""
 	Signed integer value.
 	"""
-	value: Int!
+	value: Long!
 }
 
 """
@@ -14904,7 +14904,7 @@ type LifecycleCandidate {
 	"""
 	Current subject file size in bytes, or null if the subject is unavailable.
 	"""
-	totalSizeBytes: Int
+	totalSizeBytes: Long
 	"""
 	Exact subject display label, falling back to its ID if unavailable.
 	"""
@@ -15420,7 +15420,7 @@ type LifecyclePreviewTitle {
 	"""
 	Combined size in bytes of this subject's current files.
 	"""
-	totalSizeBytes: Int!
+	totalSizeBytes: Long!
 	"""
 	Subject scope: title, season, or episode.
 	"""
@@ -15928,7 +15928,7 @@ type LinkedFilmOtherTitlePreviewPayload {
 	"""
 	Bytes of the other title's film file, or null when hidden or when it holds more than one film file.
 	"""
-	sizeBytes: Int
+	sizeBytes: Long
 	"""
 	Film file preview fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other film file cannot be removed.
 	"""
@@ -34125,7 +34125,7 @@ input ProviderConfigValueInput {
 	"""
 	Signed integer value slot; null means this slot is not selected.
 	"""
-	intValue: Int
+	intValue: Long
 	"""
 	Floating-point value slot; null means this slot is not selected.
 	"""
@@ -43854,7 +43854,7 @@ input SubmitExternalReleaseInput {
 	"""
 	Advertised nonnegative release size in bytes, when available.
 	"""
-	sizeBytes: Int
+	sizeBytes: Long
 	"""
 	Original publication time used by normal acquisition delay rules.
 	"""
@@ -49327,11 +49327,11 @@ type TranscodeManagedFfmpegProgress {
 	"""
 	Bytes of the archive downloaded so far.
 	"""
-	downloadedBytes: Int!
+	downloadedBytes: Long!
 	"""
 	The archive's size; 0 until the manifest is read.
 	"""
-	totalBytes: Int!
+	totalBytes: Long!
 }
 
 """

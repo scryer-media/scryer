@@ -1,4 +1,5 @@
 use async_graphql::{Enum, InputObject, SimpleObject};
+use scryer_interface_media::types::Long;
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 /// Download protocol advertised by an external release source.
@@ -21,7 +22,7 @@ pub struct SubmitExternalReleaseInput {
     /// Source name retained for attribution without creating an indexer configuration.
     pub source: String,
     /// Advertised nonnegative release size in bytes, when available.
-    pub size_bytes: Option<i64>,
+    pub size_bytes: Option<Long>,
     /// Original publication time used by normal acquisition delay rules.
     pub published_at: Option<chrono::DateTime<chrono::Utc>>,
     /// Optional TVDB title identity supplied by the source.

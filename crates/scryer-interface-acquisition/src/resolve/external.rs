@@ -14,7 +14,7 @@ impl SubmitExternalReleaseInput {
                 ExternalReleaseProtocolValue::Torrent => ExternalReleaseProtocol::Torrent,
             },
             source: self.source,
-            size_bytes: self.size_bytes,
+            size_bytes: self.size_bytes.map(i64::from),
             published_at: self.published_at,
             external_ids: IndexerResponseAttributes {
                 tvdb_id: self.tvdb_id,

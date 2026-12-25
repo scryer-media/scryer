@@ -77,9 +77,9 @@ mod tests {
     };
     use crate::types::{
         BoolConfigValuePayload, DiscoveryHomeFiltersInput, DiscoveryHomeInput,
-        DiscoverySurfaceValue, FloatConfigValuePayload, IntConfigValuePayload, MediaFacetValue,
-        PluginConfigFieldTypeValue, ProviderConfigFieldValue, ProviderConfigValueInput,
-        SecretConfigValuePayload,
+        DiscoverySurfaceValue, FloatConfigValuePayload, IntConfigValuePayload, Long,
+        MediaFacetValue, PluginConfigFieldTypeValue, ProviderConfigFieldValue,
+        ProviderConfigValueInput, SecretConfigValuePayload,
     };
     use crate::types::{
         DiscoveryNumberConditionInput, DiscoveryNumberFieldValue, DiscoveryTextConditionInput,
@@ -285,7 +285,7 @@ mod tests {
         assert!(matches!(
             field("retries").value,
             Some(ProviderConfigFieldValue::Int(IntConfigValuePayload {
-                value: 3
+                value: Long(3)
             }))
         ));
         assert!(
@@ -391,7 +391,7 @@ mod tests {
         let mut enabled = config_input("enabled");
         enabled.bool_value = Some(true);
         let mut limit = config_input("limit");
-        limit.int_value = Some(50);
+        limit.int_value = Some(Long(50));
         let mut cleared = config_input("cookie");
         cleared.clear_secret = Some(true);
 

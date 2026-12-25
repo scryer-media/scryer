@@ -401,7 +401,7 @@ pub struct BoolConfigValuePayload {
 /// Stored integer provider configuration value.
 pub struct IntConfigValuePayload {
     /// Signed integer value.
-    pub value: i64,
+    pub value: Long,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -428,7 +428,7 @@ pub struct ProviderConfigValueInput {
     /// Boolean value slot; null means this slot is not selected.
     pub bool_value: Option<bool>,
     /// Signed integer value slot; null means this slot is not selected.
-    pub int_value: Option<i64>,
+    pub int_value: Option<Long>,
     /// Floating-point value slot; null means this slot is not selected.
     pub float_value: Option<f64>,
     /// New secret value; it is accepted for writing but never returned in payloads.
