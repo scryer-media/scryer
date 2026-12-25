@@ -224,6 +224,7 @@ pub use rules::preview::{
     RuleSetTestError, RuleSetTestListingFacts, RuleSetTestListingInput, RuleSetTestParsed,
     RuleSetTestRequest, RuleSetTestResult, RuleSetTestRuleSetResult,
 };
+pub use rules::reasons::RuleReason;
 pub use rules::tracked_packs::{RulePackPreviewChange, TrackedRulePackPreview};
 pub use rules::workflow::{ClaimedNewRuleSet, ClaimedRuleSetOutcome, NewRuleSet};
 mod scheduler;
@@ -520,6 +521,7 @@ pub use catalog::interactive_release_search::{
     RAW_SEARCH_PAGE_SIZE, RawSearchOutputLease, RawSearchPage, RawSearchRow,
     RawSearchSourceProgress, SearchPrincipal,
 };
+pub use catalog::reasons::CatalogReason;
 pub use catalog::release_search::{all_releases_blocklisted, release_candidate_fingerprint};
 pub use catalog::title_artwork::{
     TitleArtworkGoneReporter, TitleArtworkOptionView, TitleArtworkView, is_image_source_gone,
@@ -799,7 +801,9 @@ pub use library_scan::{
 };
 pub use library_scan_progress::{LibraryScanPhaseProgress, LibraryScanSession, LibraryScanTracker};
 pub use location::model::VerificationDepth;
+pub use location::reasons::LocationReason;
 pub use media::analyzer::NativeMediaAnalyzer;
+pub use media::reasons::MediaReason;
 pub use media::unreadable::{MediaSourceUnreadable, MediaSourceUnreadableCause};
 pub use notifications::dispatcher::start_notification_dispatcher;
 pub use null_repositories::NullIndexerErrorRepository;

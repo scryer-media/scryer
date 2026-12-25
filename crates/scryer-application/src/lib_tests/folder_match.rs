@@ -1717,7 +1717,12 @@ impl StaleRecordedTitle {
             .await
     }
 
-    async fn assert_refused_and_unchanged(&self, folder: &Path, reason: &str) {
+    async fn assert_refused_and_unchanged(
+        &self,
+        folder: &Path,
+        reason: impl crate::reason_codes::IntoReasonCode,
+    ) {
+        let reason = crate::reason_codes::IntoReasonCode::into_reason_code(reason);
         let before = snapshot_tree(self.fixture.root.path());
         let error = self
             .assign(folder)
@@ -1872,7 +1877,7 @@ async fn a_title_recorded_outside_its_library_cannot_take_a_folder_outside_it() 
     seeded
         .assert_refused_and_unchanged(
             elsewhere.path(),
-            crate::error_reasons::location::FOLDER_NOT_INSIDE_ROOT_LIBRARY,
+            crate::LocationReason::FolderNotInsideRootLibrary,
         )
         .await;
 }

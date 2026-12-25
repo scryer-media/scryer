@@ -1783,7 +1783,9 @@ async fn hold_replacement_for_manual_resolution(
         // A truncated file's hold names its code, so the queue shows the
         // hold with its facts rather than only the sentence.
         reason_code: detail
-            .or((code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED).then_some(code))
+            .or((crate::MediaReason::parse(code)
+                == Some(crate::MediaReason::ProbeContainerTruncated))
+            .then_some(code))
             .map(str::to_owned),
         needs_reconciliation: false,
         disc_copy_end: None,

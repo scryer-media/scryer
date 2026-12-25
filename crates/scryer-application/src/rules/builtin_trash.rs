@@ -37,19 +37,19 @@ pub(crate) fn verified_pack() -> AppResult<VerifiedRulePack> {
     let manifest: BuiltinPackManifest =
         scryer_codec::json::from_str(include_str!("builtin_trash.json")).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::rules::BUNDLED_TRASH_PACK_INVALID,
+                crate::RuleReason::BundledTrashPackInvalid,
                 format!("invalid bundled TRaSH pack: {error}"),
             )
         })?;
     if manifest.schema_version != 1 || manifest.id != BUILTIN_TRASH_PACK_ID {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::BUNDLED_TRASH_PACK_UNSUPPORTED_IDENTITY_SCHEMA,
+            crate::RuleReason::BundledTrashPackUnsupportedIdentitySchema,
             "bundled TRaSH pack has an unsupported identity or schema".to_string(),
         ));
     }
     if manifest.rules.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::BUNDLED_TRASH_PACK_CONTAINS_NO_TEMPLATES,
+            crate::RuleReason::BundledTrashPackContainsNoTemplates,
             "bundled TRaSH pack contains no templates".to_string(),
         ));
     }

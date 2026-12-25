@@ -3091,7 +3091,9 @@ fn with_container_truncation(
     reason_code: Option<&str>,
     declared_extent: Option<scryer_media_types::DeclaredExtent>,
 ) -> ManualImportFileResult {
-    if reason_code == Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED) {
+    if reason_code.and_then(crate::MediaReason::parse)
+        == Some(crate::MediaReason::ProbeContainerTruncated)
+    {
         result.reason_code = reason_code.map(str::to_string);
         result.declared_extent = declared_extent;
     }
@@ -4312,7 +4314,7 @@ async fn execute_manual_import_with_release_evidence_inner(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title not found: {}", title_id),
             )
         })?;

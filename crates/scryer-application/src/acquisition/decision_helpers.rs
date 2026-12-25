@@ -565,7 +565,7 @@ fn quality_profile_in_catalog(
         .cloned()
         .ok_or_else(|| {
             crate::AppError::validation_refused(
-                crate::error_reasons::catalog::CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG,
+                crate::CatalogReason::ConfiguredQualityProfileMissingCatalog,
                 format!(
                     "quality profile '{profile_id}' of an added quality profile is missing from the catalog"
                 ),

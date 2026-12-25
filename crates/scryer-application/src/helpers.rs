@@ -616,7 +616,7 @@ pub fn require_title_tag_count(next: usize, stored: usize) -> AppResult<()> {
         return Ok(());
     }
     Err(AppError::validation_refused(
-        crate::error_reasons::catalog::TITLE_CARRY_MOST_TAGS,
+        crate::CatalogReason::TitleCarryMostTags,
         format!(
             "a title can carry at most {MAX_USER_TAGS_PER_TITLE} tags; this change would leave it with {next}"
         ),

@@ -411,7 +411,7 @@ enum MediaUnplaced {
 impl MediaUnplaced {
     fn into_error(self) -> AppError {
         match self {
-            Self::NotTransferred => AppError::validation_refused(crate::error_reasons::location::RELATED_MEDIA_FILE_COULD_NOT_TRANSFERRED, "The related media file could not be transferred. Its companion files were preserved."
+            Self::NotTransferred => AppError::validation_refused(crate::LocationReason::RelatedMediaFileCouldNotTransferred, "The related media file could not be transferred. Its companion files were preserved."
                     ),
             Self::Canceled => AppError::Canceled(
                 "The related media file's transfer was canceled. Its companion files were preserved."
@@ -577,7 +577,7 @@ impl ConflictResolver {
                     }
                     updates.changed().await.map_err(|_| {
                         AppError::validation_refused(
-                            crate::error_reasons::location::RELATED_MEDIA_TRANSFER_INTERRUPTED,
+                            crate::LocationReason::RelatedMediaTransferInterrupted,
                             "The related media transfer was interrupted. The source was preserved.",
                         )
                     })?;
@@ -599,7 +599,7 @@ impl ConflictResolver {
         let original = &request.file.destination_path;
         if source == original {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH,
+                crate::LocationReason::SourceDestinationSamePath,
                 "The source and destination are the same path.",
             ));
         }
@@ -757,7 +757,7 @@ impl ConflictResolver {
                     .may_hold(Some(file_version(&destination).await?.as_str()), expected)
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::location::DESTINATION_CHANGED_DURING_COMPARISON,
+                    crate::LocationReason::DestinationChangedDuringComparison,
                     "The destination changed during comparison. The source was preserved; try again when the files are no longer changing.",
                 ));
             }
@@ -813,7 +813,7 @@ impl ConflictResolver {
                     VersionCheck::SourcePutBack.may_hold(Some(source_version.as_str()), expected)
                 }) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::location::SOURCE_CHANGED_DURING_TRANSFER,
+                        crate::LocationReason::SourceChangedDuringTransfer,
                         "The source changed during transfer. It was preserved; try again when the file is no longer changing.",
                     ));
                 }
@@ -915,7 +915,7 @@ async fn clear_own_abandoned_partial(row: &FileResolution, destination: &Path) -
         .await;
     if !reading.is(EntryKind::File) || reading.size() > Some(source.size().unwrap_or_default()) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::location::DESTINATION_OCCUPIED,
+            crate::LocationReason::DestinationOccupied,
             format!(
                 "The destination staging path {} is occupied by a file this move did not write. Both files were preserved; move or remove that file and try again.",
                 partial.display()
@@ -962,7 +962,7 @@ fn unread(path: &Path, reading: PathReading) -> AppError {
 fn file_error(path: &Path, error: impl std::fmt::Display) -> AppError {
     tracing::warn!(path = %path.display(), error = %error, "file comparison failed");
     AppError::validation_refused(
-        crate::error_reasons::location::COULD_NOT_COMPARE,
+        crate::LocationReason::CouldNotCompare,
         format!(
             "Could not compare {}. Check that it is readable and try again; the source was preserved.",
             path.display()
@@ -1129,14 +1129,14 @@ pub(crate) async fn compare_existing_in(
         || destination_read.kind() != Some(EntryKind::File)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::location::EXISTING_PATH_NOT_REGULAR_FILE,
+            crate::LocationReason::ExistingPathNotRegularFile,
             "An existing path is not a regular file. Resolve the conflicting path and try again; the source was preserved.",
         ));
     }
     let source_len = source_read.len().unwrap_or_default();
     let same_path = || {
         AppError::validation_refused(
-            crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH,
+            crate::LocationReason::SourceDestinationSamePath,
             "The source and destination are the same path.",
         )
     };
@@ -1168,7 +1168,7 @@ pub(crate) async fn compare_existing_in(
     }
     let changed = || {
         AppError::validation_refused(
-            crate::error_reasons::location::FILE_CHANGED_WHILE_BEING_COMPARED,
+            crate::LocationReason::FileChangedWhileBeingCompared,
             "A file changed while it was being compared. The source was preserved; try again when the files are no longer changing.",
         )
     };
@@ -1295,7 +1295,7 @@ async fn compared_full_hash(
         | FullHashAnswer::Stored(known)
         | FullHashAnswer::Cached(known) => Ok(known),
         FullHashAnswer::Changed => Err(AppError::validation_refused(
-            crate::error_reasons::location::FILE_CHANGED_WHILE_BEING_COMPARED,
+            crate::LocationReason::FileChangedWhileBeingCompared,
             "A file changed while it was being compared. The source was preserved; try again when the files are no longer changing.",
         )),
         FullHashAnswer::Unreadable(refusal) => Err(file_error(path, refusal)),

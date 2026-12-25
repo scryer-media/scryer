@@ -653,216 +653,242 @@ pub mod external_import {
 
 pub mod catalog {
     /// The title was not found.
-    pub const TITLE_NOT_FOUND: &str = "TITLE_NOT_FOUND";
+    pub const TITLE_NOT_FOUND: &str = crate::CatalogReason::TitleNotFound.code();
     /// The artwork is not one of the title's stored artworks of that kind.
-    pub const TITLE_ARTWORK_NOT_FOUND: &str = "TITLE_ARTWORK_NOT_FOUND";
+    pub const TITLE_ARTWORK_NOT_FOUND: &str = crate::CatalogReason::TitleArtworkNotFound.code();
     /// The image host no longer serves the artwork, so it cannot be used.
-    pub const TITLE_ARTWORK_UNAVAILABLE: &str = "TITLE_ARTWORK_UNAVAILABLE";
+    pub const TITLE_ARTWORK_UNAVAILABLE: &str =
+        crate::CatalogReason::TitleArtworkUnavailable.code();
     /// The artwork could not be fetched right now; nothing changed.
-    pub const TITLE_ARTWORK_FETCH_FAILED: &str = "TITLE_ARTWORK_FETCH_FAILED";
+    pub const TITLE_ARTWORK_FETCH_FAILED: &str =
+        crate::CatalogReason::TitleArtworkFetchFailed.code();
     /// Search query is required.
-    pub const SEARCH_QUERY_REQUIRED: &str = "CATALOG_SEARCH_QUERY_REQUIRED";
+    pub const SEARCH_QUERY_REQUIRED: &str = crate::CatalogReason::SearchQueryRequired.code();
     /// A raw page read must explicitly select exactly one source.
     pub const RAW_SEARCH_PAGE_REQUIRES_SINGLE_INDEXER: &str =
-        "CATALOG_RAW_SEARCH_PAGE_REQUIRES_SINGLE_INDEXER";
+        crate::CatalogReason::RawSearchPageRequiresSingleIndexer.code();
     /// The adapter does not implement raw page continuation.
-    pub const RAW_SEARCH_PAGING_UNSUPPORTED: &str = "CATALOG_RAW_SEARCH_PAGING_UNSUPPORTED";
+    pub const RAW_SEARCH_PAGING_UNSUPPORTED: &str =
+        crate::CatalogReason::RawSearchPagingUnsupported.code();
     /// Provide exactly one of title id or query.
     pub const PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY: &str =
-        "CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY";
+        crate::CatalogReason::ProvideExactlyOneTitleIdQuery.code();
     /// One of the selected indexers is unknown.
-    pub const INDEXER_UNKNOWN: &str = "CATALOG_INDEXER_UNKNOWN";
+    pub const INDEXER_UNKNOWN: &str = crate::CatalogReason::IndexerUnknown.code();
     /// Too many concurrent interactive searches.
     pub const TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES: &str =
-        "CATALOG_TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES";
+        crate::CatalogReason::TooManyConcurrentInteractiveSearches.code();
     /// Release has no usable download source.
-    pub const RELEASE_NO_USABLE_DOWNLOAD_SOURCE: &str = "CATALOG_RELEASE_NO_USABLE_DOWNLOAD_SOURCE";
+    pub const RELEASE_NO_USABLE_DOWNLOAD_SOURCE: &str =
+        crate::CatalogReason::ReleaseNoUsableDownloadSource.code();
     /// The selected download client does not exist.
-    pub const DOWNLOAD_CLIENT_DOES_NOT_EXIST: &str = "CATALOG_DOWNLOAD_CLIENT_DOES_NOT_EXIST";
+    pub const DOWNLOAD_CLIENT_DOES_NOT_EXIST: &str =
+        crate::CatalogReason::DownloadClientDoesNotExist.code();
     /// The selected download client is disabled.
-    pub const DOWNLOAD_CLIENT_DISABLED: &str = "CATALOG_DOWNLOAD_CLIENT_DISABLED";
+    pub const DOWNLOAD_CLIENT_DISABLED: &str = crate::CatalogReason::DownloadClientDisabled.code();
     /// Select at least one release to download.
-    pub const RELEASE_DOWNLOAD_REQUIRED: &str = "CATALOG_RELEASE_DOWNLOAD_REQUIRED";
+    pub const RELEASE_DOWNLOAD_REQUIRED: &str =
+        crate::CatalogReason::ReleaseDownloadRequired.code();
     /// At most 50 releases can be downloaded at once.
-    pub const MOST_RELEASES_DOWNLOADED_ONCE: &str = "CATALOG_MOST_RELEASES_DOWNLOADED_ONCE";
+    pub const MOST_RELEASES_DOWNLOADED_ONCE: &str =
+        crate::CatalogReason::MostReleasesDownloadedOnce.code();
     /// This release has no usable download source.
-    pub const NO_USABLE_DOWNLOAD_SOURCE: &str = "CATALOG_NO_USABLE_DOWNLOAD_SOURCE";
+    pub const NO_USABLE_DOWNLOAD_SOURCE: &str = crate::CatalogReason::NoUsableDownloadSource.code();
     /// This release is a magnet link and has no file to download.
-    pub const MAGNET_LINK_NO_FILE_DOWNLOAD: &str = "CATALOG_MAGNET_LINK_NO_FILE_DOWNLOAD";
+    pub const MAGNET_LINK_NO_FILE_DOWNLOAD: &str =
+        crate::CatalogReason::MagnetLinkNoFileDownload.code();
     /// Selected release files exceed the 64 MiB download bundle limit.
     pub const SELECTED_RELEASE_FILES_EXCEED_64_MIB_DOWNLOAD_BUNDLE_LIMIT: &str =
-        "CATALOG_SELECTED_RELEASE_FILES_EXCEED_64_MIB_DOWNLOAD_BUNDLE_LIMIT";
+        crate::CatalogReason::SelectedReleaseFilesExceed64MibDownloadBundleLimit.code();
     /// Interactive release search was not found.
     pub const INTERACTIVE_RELEASE_SEARCH_NOT_FOUND: &str =
-        "CATALOG_INTERACTIVE_RELEASE_SEARCH_NOT_FOUND";
+        crate::CatalogReason::InteractiveReleaseSearchNotFound.code();
     /// Release is no longer in this search was not found.
     pub const RELEASE_NO_LONGER_SEARCH_NOT_FOUND: &str =
-        "CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND";
+        crate::CatalogReason::ReleaseNoLongerSearchNotFound.code();
     /// Movie searches cannot include season or episode.
     pub const MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE: &str =
-        "CATALOG_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE";
+        crate::CatalogReason::MovieSearchesCannotIncludeSeasonEpisode.code();
     /// Series movie was not found.
-    pub const SERIES_MOVIE_NOT_FOUND: &str = "CATALOG_SERIES_MOVIE_NOT_FOUND";
+    pub const SERIES_MOVIE_NOT_FOUND: &str = crate::CatalogReason::SeriesMovieNotFound.code();
     /// Series movie does not belong to title.
     pub const SERIES_MOVIE_DOES_NOT_BELONG_TITLE: &str =
-        "CATALOG_SERIES_MOVIE_DOES_NOT_BELONG_TITLE";
+        crate::CatalogReason::SeriesMovieDoesNotBelongTitle.code();
     /// Episode searches require a season.
-    pub const EPISODE_SEARCHES_REQUIRE_SEASON: &str = "CATALOG_EPISODE_SEARCHES_REQUIRE_SEASON";
+    pub const EPISODE_SEARCHES_REQUIRE_SEASON: &str =
+        crate::CatalogReason::EpisodeSearchesRequireSeason.code();
     /// Series movie searches cannot include season or episode.
     pub const SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE: &str =
-        "CATALOG_SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE";
+        crate::CatalogReason::SeriesMovieSearchesCannotIncludeSeasonEpisode.code();
     /// Titles of this type have no series metadata.
-    pub const TITLES_NO_SERIES_METADATA: &str = "CATALOG_TITLES_NO_SERIES_METADATA";
+    pub const TITLES_NO_SERIES_METADATA: &str = crate::CatalogReason::TitlesNoSeriesMetadata.code();
     /// Media file was not found.
-    pub const MEDIA_FILE_NOT_FOUND: &str = "CATALOG_MEDIA_FILE_NOT_FOUND";
+    pub const MEDIA_FILE_NOT_FOUND: &str = crate::CatalogReason::MediaFileNotFound.code();
     /// The media file does not hold the episode it was chosen for.
-    pub const MEDIA_FILE_NOT_LINKED_TO_EPISODE: &str = "CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE";
+    pub const MEDIA_FILE_NOT_LINKED_TO_EPISODE: &str =
+        crate::CatalogReason::MediaFileNotLinkedToEpisode.code();
     /// Additional-file title queueing supports only movie titles.
     pub const ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES: &str =
-        "CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES";
+        crate::CatalogReason::AdditionalFileTitleQueueingSupportsOnlyMovieTitles.code();
     /// Additional-file queueing supports only title and single-episode scopes.
     pub const ADDITIONAL_FILE_QUEUEING_SUPPORTS_ONLY_TITLE_SINGLE_EPISODE_SCOPES: &str =
-        "CATALOG_ADDITIONAL_FILE_QUEUEING_SUPPORTS_ONLY_TITLE_SINGLE_EPISODE_SCOPES";
+        crate::CatalogReason::AdditionalFileQueueingSupportsOnlyTitleSingleEpisodeScopes.code();
     /// Additional-file queueing does not support collection scopes yet.
     pub const ADDITIONAL_FILE_QUEUEING_DOES_NOT_SUPPORT_COLLECTION_SCOPES_YET: &str =
-        "CATALOG_ADDITIONAL_FILE_QUEUEING_DOES_NOT_SUPPORT_COLLECTION_SCOPES_YET";
+        crate::CatalogReason::AdditionalFileQueueingDoesNotSupportCollectionScopesYet.code();
     /// Additional-file queueing requires a title or episode scope.
     pub const ADDITIONAL_FILE_QUEUEING_REQUIRES_TITLE_EPISODE_SCOPE: &str =
-        "CATALOG_ADDITIONAL_FILE_QUEUEING_REQUIRES_TITLE_EPISODE_SCOPE";
+        crate::CatalogReason::AdditionalFileQueueingRequiresTitleEpisodeScope.code();
     /// Blocklist entry was not found.
-    pub const BLOCKLIST_ENTRY_NOT_FOUND: &str = "CATALOG_BLOCKLIST_ENTRY_NOT_FOUND";
+    pub const BLOCKLIST_ENTRY_NOT_FOUND: &str = crate::CatalogReason::BlocklistEntryNotFound.code();
     /// Additional-file queueing cannot replace existing media.
     pub const ADDITIONAL_FILE_QUEUEING_CANNOT_REPLACE_EXISTING_MEDIA: &str =
-        "CATALOG_ADDITIONAL_FILE_QUEUEING_CANNOT_REPLACE_EXISTING_MEDIA";
+        crate::CatalogReason::AdditionalFileQueueingCannotReplaceExistingMedia.code();
     /// Release size does not match the signed candidate.
     pub const RELEASE_SIZE_DOES_NOT_MATCH_SIGNED_CANDIDATE: &str =
-        "CATALOG_RELEASE_SIZE_DOES_NOT_MATCH_SIGNED_CANDIDATE";
+        crate::CatalogReason::ReleaseSizeDoesNotMatchSignedCandidate.code();
     /// Release has no protocol.
-    pub const RELEASE_NO_PROTOCOL: &str = "CATALOG_RELEASE_NO_PROTOCOL";
+    pub const RELEASE_NO_PROTOCOL: &str = crate::CatalogReason::ReleaseNoProtocol.code();
     /// Selected download client is not eligible.
-    pub const DOWNLOAD_CLIENT_UNAVAILABLE: &str = "CATALOG_DOWNLOAD_CLIENT_UNAVAILABLE";
+    pub const DOWNLOAD_CLIENT_UNAVAILABLE: &str =
+        crate::CatalogReason::DownloadClientUnavailable.code();
     /// A download is already queued for this title.
-    pub const DOWNLOAD_ALREADY_QUEUED_TITLE: &str = "CATALOG_DOWNLOAD_ALREADY_QUEUED_TITLE";
+    pub const DOWNLOAD_ALREADY_QUEUED_TITLE: &str =
+        crate::CatalogReason::DownloadAlreadyQueuedTitle.code();
     /// Episode was not found.
-    pub const EPISODE_NOT_FOUND: &str = "CATALOG_EPISODE_NOT_FOUND";
+    pub const EPISODE_NOT_FOUND: &str = crate::CatalogReason::EpisodeNotFound.code();
     /// Episode is missing season number.
-    pub const EPISODE_MISSING_SEASON_NUMBER: &str = "CATALOG_EPISODE_MISSING_SEASON_NUMBER";
+    pub const EPISODE_MISSING_SEASON_NUMBER: &str =
+        crate::CatalogReason::EpisodeMissingSeasonNumber.code();
     /// Episode is missing episode number.
-    pub const EPISODE_MISSING_EPISODE_NUMBER: &str = "CATALOG_EPISODE_MISSING_EPISODE_NUMBER";
+    pub const EPISODE_MISSING_EPISODE_NUMBER: &str =
+        crate::CatalogReason::EpisodeMissingEpisodeNumber.code();
     /// Best-release search is not supported for collection scopes.
-    pub const BEST_RELEASE_SEARCH_UNSUPPORTED: &str = "CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED";
+    pub const BEST_RELEASE_SEARCH_UNSUPPORTED: &str =
+        crate::CatalogReason::BestReleaseSearchUnsupported.code();
     /// Series movie link was not found.
-    pub const SERIES_MOVIE_LINK_NOT_FOUND: &str = "CATALOG_SERIES_MOVIE_LINK_NOT_FOUND";
+    pub const SERIES_MOVIE_LINK_NOT_FOUND: &str =
+        crate::CatalogReason::SeriesMovieLinkNotFound.code();
     /// Invalid snapshot JSON.
-    pub const SNAPSHOT_JSON_COLUMN_INVALID: &str = "CATALOG_SNAPSHOT_JSON_COLUMN_INVALID";
+    pub const SNAPSHOT_JSON_COLUMN_INVALID: &str =
+        crate::CatalogReason::SnapshotJsonColumnInvalid.code();
     /// The metadata language is not one Scryer offers.
-    pub const METADATA_LANGUAGE_INVALID: &str = "CATALOG_METADATA_LANGUAGE_INVALID";
+    pub const METADATA_LANGUAGE_INVALID: &str =
+        crate::CatalogReason::MetadataLanguageInvalid.code();
     /// At least one title field must be provided.
-    pub const TITLE_FIELD_REQUIRED: &str = "CATALOG_TITLE_FIELD_REQUIRED";
+    pub const TITLE_FIELD_REQUIRED: &str = crate::CatalogReason::TitleFieldRequired.code();
     /// Changing a title facet is not supported because titles cannot move between libraries.
-    pub const CHANGING_TITLE_FACET_UNSUPPORTED: &str = "CATALOG_CHANGING_TITLE_FACET_UNSUPPORTED";
+    pub const CHANGING_TITLE_FACET_UNSUPPORTED: &str =
+        crate::CatalogReason::ChangingTitleFacetUnsupported.code();
     /// Minimum availability is only valid for movie titles.
     pub const MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES: &str =
-        "CATALOG_MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES";
+        crate::CatalogReason::MinimumAvailabilityOnlyValidMovieTitles.code();
     /// Minimum availability must be announced, in_cinemas, or released.
-    pub const MINIMUM_AVAILABILITY_INVALID: &str = "CATALOG_MINIMUM_AVAILABILITY_INVALID";
+    pub const MINIMUM_AVAILABILITY_INVALID: &str =
+        crate::CatalogReason::MinimumAvailabilityInvalid.code();
     /// Primary movie file can only be set for movie titles, series movie files, or episode files.
     pub const PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES: &str =
-        "CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES";
+        crate::CatalogReason::PrimaryMovieFileOnlySetMovieTitlesSeriesMovieFilesEpisodeFiles.code();
     /// Movie title does not have a canonical folder path.
     pub const MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH: &str =
-        "CATALOG_MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH";
+        crate::CatalogReason::MovieTitleDoesNotCanonicalFolderPath.code();
     /// Selected file is outside the title's canonical movie folder.
     pub const SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER: &str =
-        "CATALOG_SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER";
+        crate::CatalogReason::SelectedFileOutsideTitleSCanonicalMovieFolder.code();
     /// Tvdb id must be numeric.
-    pub const TVDB_ID_INVALID: &str = "CATALOG_TVDB_ID_INVALID";
+    pub const TVDB_ID_INVALID: &str = crate::CatalogReason::TvdbIdInvalid.code();
     /// Smg id must be positive.
-    pub const SMG_ID_OUT_OF_RANGE: &str = "CATALOG_SMG_ID_OUT_OF_RANGE";
+    pub const SMG_ID_OUT_OF_RANGE: &str = crate::CatalogReason::SmgIdOutOfRange.code();
     /// A title identity is required.
-    pub const TITLE_IDENTITY_REQUIRED: &str = "CATALOG_TITLE_IDENTITY_REQUIRED";
+    pub const TITLE_IDENTITY_REQUIRED: &str = crate::CatalogReason::TitleIdentityRequired.code();
     /// Movie metadata response missing title was not found.
     pub const MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND: &str =
-        "CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND";
+        crate::CatalogReason::MovieMetadataResponseMissingTitleNotFound.code();
     /// This external id is already assigned to another title.
-    pub const ID_ALREADY_ASSIGNED_TITLE: &str = "CATALOG_ID_ALREADY_ASSIGNED_TITLE";
+    pub const ID_ALREADY_ASSIGNED_TITLE: &str = crate::CatalogReason::IdAlreadyAssignedTitle.code();
     /// Unsupported title facet.
-    pub const TITLE_FACET_UNSUPPORTED: &str = "CATALOG_TITLE_FACET_UNSUPPORTED";
+    pub const TITLE_FACET_UNSUPPORTED: &str = crate::CatalogReason::TitleFacetUnsupported.code();
     /// A deletion is already running for this media file.
     pub const MEDIA_FILE_DELETION_ALREADY_RUNNING: &str =
-        "CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING";
+        crate::CatalogReason::MediaFileDeletionAlreadyRunning.code();
     /// Delete preview confirmation is required before deleting files on disk.
     pub const DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK: &str =
-        "CATALOG_DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK";
+        crate::CatalogReason::DeletePreviewConfirmationRequiredBeforeDeletingFilesDisk.code();
     /// Library was not found.
-    pub const LIBRARY_NOT_FOUND: &str = "CATALOG_LIBRARY_NOT_FOUND";
+    pub const LIBRARY_NOT_FOUND: &str = crate::CatalogReason::LibraryNotFound.code();
     /// RootFolderId must reference a root on the title library.
     pub const ROOTFOLDERID_MUST_REFERENCE_ROOT_TITLE_LIBRARY: &str =
-        "CATALOG_ROOTFOLDERID_MUST_REFERENCE_ROOT_TITLE_LIBRARY";
+        crate::CatalogReason::RootfolderidMustReferenceRootTitleLibrary.code();
     /// Title library must have at least one root folder.
-    pub const ROOT_REQUIRED: &str = "CATALOG_ROOT_REQUIRED";
+    pub const ROOT_REQUIRED: &str = crate::CatalogReason::RootRequired.code();
     /// A pending rename refers to a title tag that no longer exists.
     pub const PENDING_RENAME_REFERS_MISSING_TITLE_TAG: &str =
-        "CATALOG_PENDING_RENAME_REFERS_MISSING_TITLE_TAG";
+        crate::CatalogReason::PendingRenameRefersMissingTitleTag.code();
     /// A title tag changed while its rename was pending.
     pub const TITLE_TAG_CHANGED_WHILE_RENAME_PENDING: &str =
-        "CATALOG_TITLE_TAG_CHANGED_WHILE_RENAME_PENDING";
+        crate::CatalogReason::TitleTagChangedWhileRenamePending.code();
     /// At least one tag to add or remove must be provided.
-    pub const TAG_ADD_REMOVE_REQUIRED: &str = "CATALOG_TAG_ADD_REMOVE_REQUIRED";
+    pub const TAG_ADD_REMOVE_REQUIRED: &str = crate::CatalogReason::TagAddRemoveRequired.code();
     /// At least one title must be provided.
-    pub const TITLE_REQUIRED: &str = "CATALOG_TITLE_REQUIRED";
+    pub const TITLE_REQUIRED: &str = crate::CatalogReason::TitleRequired.code();
     /// At least one series movie must be provided.
-    pub const SERIES_MOVIE_REQUIRED: &str = "CATALOG_SERIES_MOVIE_REQUIRED";
+    pub const SERIES_MOVIE_REQUIRED: &str = crate::CatalogReason::SeriesMovieRequired.code();
     /// This is not a defined tag; an administrator has to add it in Settings before it can be applied.
-    pub const NOT_DEFINED_TAG: &str = "CATALOG_NOT_DEFINED_TAG";
+    pub const NOT_DEFINED_TAG: &str = crate::CatalogReason::NotDefinedTag.code();
     /// A tag is listed both to add and to remove; choose one.
-    pub const LISTED_BOTH_ADD_REMOVE: &str = "CATALOG_LISTED_BOTH_ADD_REMOVE";
+    pub const LISTED_BOTH_ADD_REMOVE: &str = crate::CatalogReason::ListedBothAddRemove.code();
     /// A title can carry at most 50 tags; this change would leave it with more.
-    pub const TITLE_CARRY_MOST_TAGS: &str = "CATALOG_TITLE_CARRY_MOST_TAGS";
+    pub const TITLE_CARRY_MOST_TAGS: &str = crate::CatalogReason::TitleCarryMostTags.code();
     /// Collection was not found.
-    pub const COLLECTION_NOT_FOUND: &str = "CATALOG_COLLECTION_NOT_FOUND";
+    pub const COLLECTION_NOT_FOUND: &str = crate::CatalogReason::CollectionNotFound.code();
     /// A configured quality profile is missing from the catalog.
     pub const CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG: &str =
-        "CATALOG_CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG";
+        crate::CatalogReason::ConfiguredQualityProfileMissingCatalog.code();
     /// No quality profile is configured; choose a global, category, library, or title profile.
-    pub const NO_QUALITY_PROFILE_NOT_CONFIGURED: &str = "CATALOG_NO_QUALITY_PROFILE_NOT_CONFIGURED";
+    pub const NO_QUALITY_PROFILE_NOT_CONFIGURED: &str =
+        crate::CatalogReason::NoQualityProfileNotConfigured.code();
     /// The existing download is no longer safe to replace.
     pub const EXISTING_DOWNLOAD_NO_LONGER_SAFE_REPLACE: &str =
-        "CATALOG_EXISTING_DOWNLOAD_NO_LONGER_SAFE_REPLACE";
+        crate::CatalogReason::ExistingDownloadNoLongerSafeReplace.code();
     /// Snapshot title is missing or ambiguous.
-    pub const SNAPSHOT_TITLE_MISSING_AMBIGUOUS: &str = "CATALOG_SNAPSHOT_TITLE_MISSING_AMBIGUOUS";
+    pub const SNAPSHOT_TITLE_MISSING_AMBIGUOUS: &str =
+        crate::CatalogReason::SnapshotTitleMissingAmbiguous.code();
     /// Snapshot title no longer exists.
-    pub const SNAPSHOT_TITLE_NO_LONGER_EXISTS: &str = "CATALOG_SNAPSHOT_TITLE_NO_LONGER_EXISTS";
+    pub const SNAPSHOT_TITLE_NO_LONGER_EXISTS: &str =
+        crate::CatalogReason::SnapshotTitleNoLongerExists.code();
     /// Collection type is required.
-    pub const COLLECTION_TYPE_REQUIRED: &str = "CATALOG_COLLECTION_TYPE_REQUIRED";
+    pub const COLLECTION_TYPE_REQUIRED: &str = crate::CatalogReason::CollectionTypeRequired.code();
     /// Unknown collection type.
-    pub const COLLECTION_TYPE_UNKNOWN: &str = "CATALOG_COLLECTION_TYPE_UNKNOWN";
+    pub const COLLECTION_TYPE_UNKNOWN: &str = crate::CatalogReason::CollectionTypeUnknown.code();
     /// Collection index is required.
-    pub const COLLECTION_INDEX_REQUIRED: &str = "CATALOG_COLLECTION_INDEX_REQUIRED";
+    pub const COLLECTION_INDEX_REQUIRED: &str =
+        crate::CatalogReason::CollectionIndexRequired.code();
     /// At least one collection field must be provided.
-    pub const COLLECTION_FIELD_REQUIRED: &str = "CATALOG_COLLECTION_FIELD_REQUIRED";
+    pub const COLLECTION_FIELD_REQUIRED: &str =
+        crate::CatalogReason::CollectionFieldRequired.code();
     /// Episode type is required.
-    pub const EPISODE_TYPE_REQUIRED: &str = "CATALOG_EPISODE_TYPE_REQUIRED";
+    pub const EPISODE_TYPE_REQUIRED: &str = crate::CatalogReason::EpisodeTypeRequired.code();
     /// Unknown episode type.
-    pub const EPISODE_TYPE_UNKNOWN: &str = "CATALOG_EPISODE_TYPE_UNKNOWN";
+    pub const EPISODE_TYPE_UNKNOWN: &str = crate::CatalogReason::EpisodeTypeUnknown.code();
     /// At least one episode field must be provided.
-    pub const EPISODE_FIELD_REQUIRED: &str = "CATALOG_EPISODE_FIELD_REQUIRED";
+    pub const EPISODE_FIELD_REQUIRED: &str = crate::CatalogReason::EpisodeFieldRequired.code();
     /// Title name is required.
-    pub const TITLE_NAME_REQUIRED: &str = "CATALOG_TITLE_NAME_REQUIRED";
+    pub const TITLE_NAME_REQUIRED: &str = crate::CatalogReason::TitleNameRequired.code();
     /// SMG has no series for this title.
-    pub const SMG_NO_SERIES_NOT_FOUND: &str = "CATALOG_SMG_NO_SERIES_NOT_FOUND";
+    pub const SMG_NO_SERIES_NOT_FOUND: &str = crate::CatalogReason::SmgNoSeriesNotFound.code();
     /// Movie entity was not found.
-    pub const MOVIE_ENTITY_NOT_FOUND: &str = "CATALOG_MOVIE_ENTITY_NOT_FOUND";
+    pub const MOVIE_ENTITY_NOT_FOUND: &str = crate::CatalogReason::MovieEntityNotFound.code();
     /// The title tag is invalid.
-    pub const TAG_INVALID: &str = "CATALOG_TAG_INVALID";
+    pub const TAG_INVALID: &str = crate::CatalogReason::TagInvalid.code();
     /// One episode monitoring change named more distinct episodes than it
     /// accepts. Carries [`EPISODE_MONITOR_BATCH_MAX_IDS_FACT`] and
     /// [`EPISODE_MONITOR_BATCH_REQUESTED_IDS_FACT`].
-    pub const EPISODE_MONITOR_BATCH_TOO_LARGE: &str = "CATALOG_EPISODE_MONITOR_BATCH_TOO_LARGE";
+    pub const EPISODE_MONITOR_BATCH_TOO_LARGE: &str =
+        crate::CatalogReason::EpisodeMonitorBatchTooLarge.code();
     /// One episode monitoring change named episodes that do not exist.
     /// Carries [`EPISODE_MONITOR_BATCH_UNKNOWN_IDS_FACT`].
     pub const EPISODE_MONITOR_BATCH_UNKNOWN_EPISODES: &str =
-        "CATALOG_EPISODE_MONITOR_BATCH_UNKNOWN_EPISODES";
+        crate::CatalogReason::EpisodeMonitorBatchUnknownEpisodes.code();
     crate::reason_codes! {
         /// Why SMG has no metadata yet for a series that only the anime
         /// catalogues know.
@@ -1874,155 +1900,161 @@ pub mod security {
 
 pub mod rules {
     /// The rule pack is already up to date.
-    pub const PACK_UP_TO_DATE: &str = "RULE_PACK_UP_TO_DATE";
+    pub const PACK_UP_TO_DATE: &str = crate::RuleReason::PackUpToDate.code();
     /// The rule uses a retired input field.
-    pub const INPUT_RETIRED: &str = "RULE_INPUT_RETIRED";
+    pub const INPUT_RETIRED: &str = crate::RuleReason::InputRetired.code();
     /// Request rules cannot target a person.
-    pub const TARGETS_PERSON: &str = "RULE_TARGETS_PERSON";
+    pub const TARGETS_PERSON: &str = crate::RuleReason::TargetsPerson.code();
     /// Rule validation failed.
-    pub const VALIDATION_FAILED: &str = "RULE_VALIDATION_FAILED";
+    pub const VALIDATION_FAILED: &str = crate::RuleReason::ValidationFailed.code();
     /// At least one rule set field must be provided.
-    pub const SET_FIELD_REQUIRED: &str = "RULE_SET_FIELD_REQUIRED";
+    pub const SET_FIELD_REQUIRED: &str = crate::RuleReason::SetFieldRequired.code();
     /// Rule set was not found.
-    pub const SET_NOT_FOUND: &str = "RULE_SET_NOT_FOUND";
+    pub const SET_NOT_FOUND: &str = crate::RuleReason::SetNotFound.code();
     /// This rule is tracked by a community pack. Change its settings through the tracked pack so membership revisions remain atomic, or copy it to customize its content.
-    pub const TRACKED_COMMUNITY_PACK: &str = "RULE_TRACKED_COMMUNITY_PACK";
+    pub const TRACKED_COMMUNITY_PACK: &str = crate::RuleReason::TrackedCommunityPack.code();
     /// This rule is managed by a convenience setting. Change the setting instead of editing the rule directly.
-    pub const MANAGED_CONVENIENCE_SETTING: &str = "RULE_MANAGED_CONVENIENCE_SETTING";
+    pub const MANAGED_CONVENIENCE_SETTING: &str =
+        crate::RuleReason::ManagedConvenienceSetting.code();
     /// Managed TRaSH Guides locale packs use their predefined locale policy and cannot be filtered.
-    pub const MANAGED_LOCALE_FILTER_FORBIDDEN: &str = "RULE_MANAGED_LOCALE_FILTER_FORBIDDEN";
+    pub const MANAGED_LOCALE_FILTER_FORBIDDEN: &str =
+        crate::RuleReason::ManagedLocaleFilterForbidden.code();
     /// A tag filter only applies to managed rule sets.
     pub const TAG_FILTER_ONLY_APPLIES_MANAGED_RULE_SETS: &str =
-        "RULE_TAG_FILTER_ONLY_APPLIES_MANAGED_RULE_SETS";
+        crate::RuleReason::TagFilterOnlyAppliesManagedRuleSets.code();
     /// Rule validation error.
-    pub const VALIDATION_ERROR: &str = "RULE_VALIDATION_ERROR";
+    pub const VALIDATION_ERROR: &str = crate::RuleReason::ValidationError.code();
     /// Only one enabled rule may use an exclusive group.
     pub const ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP: &str =
-        "RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP";
+        crate::RuleReason::OnlyOneEnabledRuleMayUseExclusiveGroup.code();
     /// Failed to build rules engine.
-    pub const FAILED_BUILD_RULES_ENGINE: &str = "RULE_FAILED_BUILD_RULES_ENGINE";
+    pub const FAILED_BUILD_RULES_ENGINE: &str = crate::RuleReason::FailedBuildRulesEngine.code();
     /// Media file  of title was not found.
-    pub const MEDIA_FILE_NOT_FOUND: &str = "RULE_MEDIA_FILE_NOT_FOUND";
+    pub const MEDIA_FILE_NOT_FOUND: &str = crate::RuleReason::MediaFileNotFound.code();
     /// The media file does not cover this episode.
-    pub const MEDIA_FILE_DOES_NOT_COVER_EPISODE: &str = "RULE_MEDIA_FILE_DOES_NOT_COVER_EPISODE";
+    pub const MEDIA_FILE_DOES_NOT_COVER_EPISODE: &str =
+        crate::RuleReason::MediaFileDoesNotCoverEpisode.code();
     /// Episode was not found.
-    pub const EPISODE_NOT_FOUND: &str = "RULE_EPISODE_NOT_FOUND";
+    pub const EPISODE_NOT_FOUND: &str = crate::RuleReason::EpisodeNotFound.code();
     /// The episode does not belong to this title.
-    pub const EPISODE_DOES_NOT_BELONG_TITLE: &str = "RULE_EPISODE_DOES_NOT_BELONG_TITLE";
+    pub const EPISODE_DOES_NOT_BELONG_TITLE: &str =
+        crate::RuleReason::EpisodeDoesNotBelongTitle.code();
     /// An episode cannot be selected when testing a movie rule.
     pub const EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE: &str =
-        "RULE_EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE";
+        crate::RuleReason::EpisodeCannotSelectedWhenTestingMovieRule.code();
     /// An episode is required when testing a series or anime rule.
     pub const EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE: &str =
-        "RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE";
+        crate::RuleReason::EpisodeRequiredWhenTestingSeriesAnimeRule.code();
     /// Testing a saved rule cannot include a draft, edit, or copy context.
     pub const TESTING_SAVED_RULE_CANNOT_INCLUDE_DRAFT_EDIT_COPY_CONTEXT: &str =
-        "RULE_TESTING_SAVED_RULE_CANNOT_INCLUDE_DRAFT_EDIT_COPY_CONTEXT";
+        crate::RuleReason::TestingSavedRuleCannotIncludeDraftEditCopyContext.code();
     /// A preview requires either a draft or a saved rule set.
     pub const PREVIEW_REQUIRES_EITHER_DRAFT_SAVED_RULE_SET: &str =
-        "RULE_PREVIEW_REQUIRES_EITHER_DRAFT_SAVED_RULE_SET";
+        crate::RuleReason::PreviewRequiresEitherDraftSavedRuleSet.code();
     /// A preview cannot edit and copy a rule at the same time.
     pub const PREVIEW_CANNOT_EDIT_COPY_RULE_SAME_TIME: &str =
-        "RULE_PREVIEW_CANNOT_EDIT_COPY_RULE_SAME_TIME";
+        crate::RuleReason::PreviewCannotEditCopyRuleSameTime.code();
     /// Copy_disables_source requires a copy source rule set.
     pub const COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET: &str =
-        "RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET";
+        crate::RuleReason::CopyDisablesSourceRequiresCopySourceRuleSet.code();
     /// Managed or tracked rules must be copied before editing.
-    pub const MANAGED_TRACKED_RULES_INVALID: &str = "RULE_MANAGED_TRACKED_RULES_INVALID";
+    pub const MANAGED_TRACKED_RULES_INVALID: &str =
+        crate::RuleReason::ManagedTrackedRulesInvalid.code();
     /// Rules from this pack cannot be copied.
-    pub const RULES_PACK_CANNOT_COPIED: &str = "RULE_RULES_PACK_CANNOT_COPIED";
+    pub const RULES_PACK_CANNOT_COPIED: &str = crate::RuleReason::RulesPackCannotCopied.code();
     /// Copying a tracked rule requires disabling its source.
     pub const COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE: &str =
-        "RULE_COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE";
+        crate::RuleReason::CopyingTrackedRuleRequiresDisablingSource.code();
     /// Rule source uses retired fields.
-    pub const SOURCE_USES_RETIRED_FIELDS: &str = "RULE_SOURCE_USES_RETIRED_FIELDS";
+    pub const SOURCE_USES_RETIRED_FIELDS: &str = crate::RuleReason::SourceUsesRetiredFields.code();
     /// A title is required.
-    pub const TITLE_REQUIRED: &str = "RULE_TITLE_REQUIRED";
+    pub const TITLE_REQUIRED: &str = crate::RuleReason::TitleRequired.code();
     /// Test either a release name or a stored media file, not both.
     pub const TEST_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_NOT_BOTH: &str =
-        "RULE_TEST_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_NOT_BOTH";
+        crate::RuleReason::TestEitherReleaseNameStoredMediaFileNotBoth.code();
     /// Title and either a release name or a stored media file are required.
     pub const TITLE_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_REQUIRED: &str =
-        "RULE_TITLE_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_REQUIRED";
+        crate::RuleReason::TitleEitherReleaseNameStoredMediaFileRequired.code();
     /// Release name is too large for a scoring preview.
     pub const RELEASE_NAME_TOO_LARGE_SCORING_PREVIEW: &str =
-        "RULE_RELEASE_NAME_TOO_LARGE_SCORING_PREVIEW";
+        crate::RuleReason::ReleaseNameTooLargeScoringPreview.code();
     /// A stored media file is scored from its own size and listing facts; size and listing inputs apply only to a release name.
     pub const STORED_MEDIA_FILE_SCORED_OWN_SIZE_LISTING_FACTS: &str =
-        "RULE_STORED_MEDIA_FILE_SCORED_OWN_SIZE_LISTING_FACTS";
+        crate::RuleReason::StoredMediaFileScoredOwnSizeListingFacts.code();
     /// Size bytes cannot be negative.
-    pub const SIZE_BYTES_CANNOT_NEGATIVE: &str = "RULE_SIZE_BYTES_CANNOT_NEGATIVE";
+    pub const SIZE_BYTES_CANNOT_NEGATIVE: &str = crate::RuleReason::SizeBytesCannotNegative.code();
     /// Published at must be an RFC 2822 or RFC 3339 timestamp.
-    pub const PUBLISHED_INVALID: &str = "RULE_PUBLISHED_INVALID";
+    pub const PUBLISHED_INVALID: &str = crate::RuleReason::PublishedInvalid.code();
     /// Votes cannot be negative.
-    pub const VOTES_CANNOT_NEGATIVE: &str = "RULE_VOTES_CANNOT_NEGATIVE";
+    pub const VOTES_CANNOT_NEGATIVE: &str = crate::RuleReason::VotesCannotNegative.code();
     /// Indexer languages are too large for a scoring preview.
     pub const INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW: &str =
-        "RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW";
+        crate::RuleReason::IndexerLanguagesTooLargeScoringPreview.code();
     /// Bundled rule pack installation conflicted with another change.
     pub const BUNDLED_RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE: &str =
-        "RULE_BUNDLED_RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE";
+        crate::RuleReason::BundledRulePackInstallationConflictedAnotherChange.code();
     /// Enabled templates must be unique members of the selected pack.
-    pub const ENABLED_TEMPLATES_INVALID: &str = "RULE_ENABLED_TEMPLATES_INVALID";
+    pub const ENABLED_TEMPLATES_INVALID: &str = crate::RuleReason::EnabledTemplatesInvalid.code();
     /// This rule pack is already installed.
-    pub const PACK_ALREADY_INSTALLED: &str = "RULE_PACK_ALREADY_INSTALLED";
+    pub const PACK_ALREADY_INSTALLED: &str = crate::RuleReason::PackAlreadyInstalled.code();
     /// Rule pack installation conflicted with another change.
     pub const PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE: &str =
-        "RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE";
+        crate::RuleReason::PackInstallationConflictedAnotherChange.code();
     /// Rule pack version or digest did not match the verified catalog release.
     pub const PACK_VERSION_DIGEST_DID_NOT_MATCH_VERIFIED_CATALOG_RELEASE: &str =
-        "RULE_PACK_VERSION_DIGEST_DID_NOT_MATCH_VERIFIED_CATALOG_RELEASE";
+        crate::RuleReason::PackVersionDigestDidNotMatchVerifiedCatalogRelease.code();
     /// Tracked rule pack was not found.
-    pub const TRACKED_RULE_PACK_NOT_FOUND: &str = "RULE_TRACKED_RULE_PACK_NOT_FOUND";
+    pub const TRACKED_RULE_PACK_NOT_FOUND: &str = crate::RuleReason::TrackedRulePackNotFound.code();
     /// Duplicate rule pack template ID.
-    pub const PACK_TEMPLATE_ID_DUPLICATED: &str = "RULE_PACK_TEMPLATE_ID_DUPLICATED";
+    pub const PACK_TEMPLATE_ID_DUPLICATED: &str =
+        crate::RuleReason::PackTemplateIdDuplicated.code();
     /// Duplicate rule pack priority template ID.
     pub const PACK_PRIORITY_TEMPLATE_ID_DUPLICATED: &str =
-        "RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED";
+        crate::RuleReason::PackPriorityTemplateIdDuplicated.code();
     /// Duplicate rule pack tag filter template ID.
     pub const PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED: &str =
-        "RULE_PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED";
+        crate::RuleReason::PackTagFilterTemplateIdDuplicated.code();
     /// Rule pack settings reference an unknown or removed template.
     pub const PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE: &str =
-        "RULE_PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE";
+        crate::RuleReason::PackSettingsReferenceUnknownRemovedTemplate.code();
     /// A tracked rule is missing.
-    pub const TRACKED_RULE_REQUIRED: &str = "RULE_TRACKED_RULE_REQUIRED";
+    pub const TRACKED_RULE_REQUIRED: &str = crate::RuleReason::TrackedRuleRequired.code();
     /// Rule set is not tracked by a rule pack.
-    pub const SET_NOT_TRACKED_RULE_PACK: &str = "RULE_SET_NOT_TRACKED_RULE_PACK";
+    pub const SET_NOT_TRACKED_RULE_PACK: &str = crate::RuleReason::SetNotTrackedRulePack.code();
     /// Tracked rule pack automatic updates are disabled.
     pub const TRACKED_RULE_PACK_AUTOMATIC_UPDATES_DISABLED: &str =
-        "RULE_TRACKED_RULE_PACK_AUTOMATIC_UPDATES_DISABLED";
+        crate::RuleReason::TrackedRulePackAutomaticUpdatesDisabled.code();
     /// Rule pack update must be a newer version.
-    pub const PACK_UPDATE_INVALID: &str = "RULE_PACK_UPDATE_INVALID";
+    pub const PACK_UPDATE_INVALID: &str = crate::RuleReason::PackUpdateInvalid.code();
     /// Automatic rule pack updates require a stable patch on the installed major/minor.
     pub const AUTOMATIC_RULE_PACK_UPDATES_REQUIRE_STABLE_PATCH_INSTALLED_MAJOR_MINOR: &str =
-        "RULE_AUTOMATIC_RULE_PACK_UPDATES_REQUIRE_STABLE_PATCH_INSTALLED_MAJOR_MINOR";
+        crate::RuleReason::AutomaticRulePackUpdatesRequireStablePatchInstalledMajorMinor.code();
     /// The version is not a valid semantic version.
-    pub const VERSION_INVALID: &str = "RULE_VERSION_INVALID";
+    pub const VERSION_INVALID: &str = crate::RuleReason::VersionInvalid.code();
     /// Cannot adopt duplicate legacy locale rules for this template.
     pub const CANNOT_ADOPT_DUPLICATE_LEGACY_LOCALE_RULES: &str =
-        "RULE_CANNOT_ADOPT_DUPLICATE_LEGACY_LOCALE_RULES";
+        crate::RuleReason::CannotAdoptDuplicateLegacyLocaleRules.code();
     /// The rule pack facet is invalid.
-    pub const PACK_FACET_INVALID: &str = "RULE_PACK_FACET_INVALID";
+    pub const PACK_FACET_INVALID: &str = crate::RuleReason::PackFacetInvalid.code();
     /// Tracked rule pack changed; reload and retry.
-    pub const TRACKED_RULE_PACK_CHANGED: &str = "RULE_TRACKED_RULE_PACK_CHANGED";
+    pub const TRACKED_RULE_PACK_CHANGED: &str = crate::RuleReason::TrackedRulePackChanged.code();
     /// Invalid bundled TRaSH pack.
-    pub const BUNDLED_TRASH_PACK_INVALID: &str = "RULE_BUNDLED_TRASH_PACK_INVALID";
+    pub const BUNDLED_TRASH_PACK_INVALID: &str = crate::RuleReason::BundledTrashPackInvalid.code();
     /// Bundled TRaSH pack has an unsupported identity or schema.
     pub const BUNDLED_TRASH_PACK_UNSUPPORTED_IDENTITY_SCHEMA: &str =
-        "RULE_BUNDLED_TRASH_PACK_UNSUPPORTED_IDENTITY_SCHEMA";
+        crate::RuleReason::BundledTrashPackUnsupportedIdentitySchema.code();
     /// Bundled TRaSH pack contains no templates.
     pub const BUNDLED_TRASH_PACK_CONTAINS_NO_TEMPLATES: &str =
-        "RULE_BUNDLED_TRASH_PACK_CONTAINS_NO_TEMPLATES";
+        crate::RuleReason::BundledTrashPackContainsNoTemplates.code();
     /// The rule source is invalid.
-    pub const SOURCE_INVALID: &str = "RULE_SOURCE_INVALID";
+    pub const SOURCE_INVALID: &str = crate::RuleReason::SourceInvalid.code();
     /// A builder document is not an object naming this rule's family and a
     /// document version.
-    pub const BUILDER_MODEL_INVALID: &str = "RULE_BUILDER_MODEL_INVALID";
+    pub const BUILDER_MODEL_INVALID: &str = crate::RuleReason::BuilderModelInvalid.code();
     /// A builder document is larger than a rule may store.
-    pub const BUILDER_MODEL_TOO_LARGE: &str = "RULE_BUILDER_MODEL_TOO_LARGE";
+    pub const BUILDER_MODEL_TOO_LARGE: &str = crate::RuleReason::BuilderModelTooLarge.code();
     /// The rule builder has no schema for the asked family.
-    pub const BUILDER_FAMILY_UNKNOWN: &str = "RULE_BUILDER_FAMILY_UNKNOWN";
+    pub const BUILDER_FAMILY_UNKNOWN: &str = crate::RuleReason::BuilderFamilyUnknown.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BUILDER_MODEL_INVALID,
@@ -2560,317 +2592,350 @@ pub mod standby {
 
 pub mod location {
     /// The plan changed. Preview it again.
-    pub const STALE_PLAN: &str = "LOCATION_STALE_PLAN";
+    pub const STALE_PLAN: &str = crate::LocationReason::StalePlan.code();
     /// The merge has no valid identity mapping.
-    pub const MERGE_UNAVAILABLE: &str = "LOCATION_MERGE_UNAVAILABLE";
+    pub const MERGE_UNAVAILABLE: &str = crate::LocationReason::MergeUnavailable.code();
     /// The destination did not pass verification.
-    pub const VERIFICATION_MISMATCH: &str = "LOCATION_VERIFICATION_MISMATCH";
+    pub const VERIFICATION_MISMATCH: &str = crate::LocationReason::VerificationMismatch.code();
     /// Library was not found.
-    pub const LIBRARY_NOT_FOUND: &str = "LOCATION_LIBRARY_NOT_FOUND";
+    pub const LIBRARY_NOT_FOUND: &str = crate::LocationReason::LibraryNotFound.code();
     /// Root  in library was not found.
-    pub const ROOT_NOT_FOUND: &str = "LOCATION_ROOT_NOT_FOUND";
+    pub const ROOT_NOT_FOUND: &str = crate::LocationReason::RootNotFound.code();
     /// Choose a new path for this root.
-    pub const ROOT_NEW_PATH_REQUIRED: &str = "LOCATION_ROOT_NEW_PATH_REQUIRED";
+    pub const ROOT_NEW_PATH_REQUIRED: &str = crate::LocationReason::RootNewPathRequired.code();
     /// Library root was not found.
-    pub const LIBRARY_ROOT_NOT_FOUND: &str = "LOCATION_LIBRARY_ROOT_NOT_FOUND";
+    pub const LIBRARY_ROOT_NOT_FOUND: &str = crate::LocationReason::LibraryRootNotFound.code();
     /// Location operation was not found.
-    pub const OPERATION_NOT_FOUND: &str = "LOCATION_OPERATION_NOT_FOUND";
+    pub const OPERATION_NOT_FOUND: &str = crate::LocationReason::OperationNotFound.code();
     /// Verification of the transferred file failed.
-    pub const VERIFICATION_FAILED: &str = "LOCATION_VERIFICATION_FAILED";
+    pub const VERIFICATION_FAILED: &str = crate::LocationReason::VerificationFailed.code();
     /// The transferred file needs to be verified again before its catalog entry can be updated.
     pub const TRANSFERRED_FILE_NEEDS_VERIFIED_AGAIN_BEFORE_CATALOG_ENTRY_UPDATED: &str =
-        "LOCATION_TRANSFERRED_FILE_NEEDS_VERIFIED_AGAIN_BEFORE_CATALOG_ENTRY_UPDATED";
+        crate::LocationReason::TransferredFileNeedsVerifiedAgainBeforeCatalogEntryUpdated.code();
     /// The transferred file has not finished verification. Its catalog entry was left unchanged.
     pub const TRANSFERRED_FILE_NOT_FINISHED_VERIFICATION: &str =
-        "LOCATION_TRANSFERRED_FILE_NOT_FINISHED_VERIFICATION";
+        crate::LocationReason::TransferredFileNotFinishedVerification.code();
     /// The destination staging path is occupied by a file this move did not write. Both files were preserved; move or remove that file and try again.
-    pub const DESTINATION_OCCUPIED: &str = "LOCATION_DESTINATION_OCCUPIED";
+    pub const DESTINATION_OCCUPIED: &str = crate::LocationReason::DestinationOccupied.code();
     /// Path was not found.
-    pub const PATH_NOT_FOUND: &str = "LOCATION_PATH_NOT_FOUND";
+    pub const PATH_NOT_FOUND: &str = crate::LocationReason::PathNotFound.code();
     /// This selection has nothing to move.
-    pub const SELECTION_NOTHING_MOVE: &str = "LOCATION_SELECTION_NOTHING_MOVE";
+    pub const SELECTION_NOTHING_MOVE: &str = crate::LocationReason::SelectionNothingMove.code();
     /// This location operation is still running; cancel it or wait for it to stop first.
-    pub const OPERATION_STILL_RUNNING: &str = "LOCATION_OPERATION_STILL_RUNNING";
+    pub const OPERATION_STILL_RUNNING: &str = crate::LocationReason::OperationStillRunning.code();
     /// Location operation source libraries are unavailable.
     pub const OPERATION_SOURCE_LIBRARIES_UNAVAILABLE: &str =
-        "LOCATION_OPERATION_SOURCE_LIBRARIES_UNAVAILABLE";
+        crate::LocationReason::OperationSourceLibrariesUnavailable.code();
     /// Select at least one title to move.
-    pub const TITLE_SELECTION_REQUIRED: &str = "LOCATION_TITLE_SELECTION_REQUIRED";
+    pub const TITLE_SELECTION_REQUIRED: &str = crate::LocationReason::TitleSelectionRequired.code();
     /// Choose a destination library or root.
-    pub const DESTINATION_REQUIRED: &str = "LOCATION_DESTINATION_REQUIRED";
+    pub const DESTINATION_REQUIRED: &str = crate::LocationReason::DestinationRequired.code();
     /// A root move spans one library; choose a destination library for a selection that spans several.
-    pub const ROOT_MOVE_SPANS_ONE_LIBRARY: &str = "LOCATION_ROOT_MOVE_SPANS_ONE_LIBRARY";
+    pub const ROOT_MOVE_SPANS_ONE_LIBRARY: &str =
+        crate::LocationReason::RootMoveSpansOneLibrary.code();
     /// The catalog cannot map a file outside the title's recorded folder. Correct its folder mapping first.
     pub const CATALOG_CANNOT_MAP_FILE_OUTSIDE_RECORDED_FOLDER: &str =
-        "LOCATION_CATALOG_CANNOT_MAP_FILE_OUTSIDE_RECORDED_FOLDER";
+        crate::LocationReason::CatalogCannotMapFileOutsideRecordedFolder.code();
     /// The catalog path for this title is ambiguous. Correct its folder mapping before moving it.
-    pub const CATALOG_PATH_AMBIGUOUS: &str = "LOCATION_CATALOG_PATH_AMBIGUOUS";
+    pub const CATALOG_PATH_AMBIGUOUS: &str = crate::LocationReason::CatalogPathAmbiguous.code();
     /// More than one catalog record would point at the same path. Resolve that catalog conflict before confirming the manual move.
     pub const MORE_ONE_CATALOG_RECORD_WOULD_POINT: &str =
-        "LOCATION_MORE_ONE_CATALOG_RECORD_WOULD_POINT";
+        crate::LocationReason::MoreOneCatalogRecordWouldPoint.code();
     /// Destination title was not found.
-    pub const DESTINATION_TITLE_NOT_FOUND: &str = "LOCATION_DESTINATION_TITLE_NOT_FOUND";
+    pub const DESTINATION_TITLE_NOT_FOUND: &str =
+        crate::LocationReason::DestinationTitleNotFound.code();
     /// Folder path is required.
-    pub const FOLDER_PATH_REQUIRED: &str = "LOCATION_FOLDER_PATH_REQUIRED";
+    pub const FOLDER_PATH_REQUIRED: &str = crate::LocationReason::FolderPathRequired.code();
     /// The folder must not contain . or .. components.
-    pub const PATH_COMPONENT_INVALID: &str = "LOCATION_PATH_COMPONENT_INVALID";
+    pub const PATH_COMPONENT_INVALID: &str = crate::LocationReason::PathComponentInvalid.code();
     /// The folder is not inside a root of this library.
-    pub const FOLDER_NOT_INSIDE_ROOT_LIBRARY: &str = "LOCATION_FOLDER_NOT_INSIDE_ROOT_LIBRARY";
+    pub const FOLDER_NOT_INSIDE_ROOT_LIBRARY: &str =
+        crate::LocationReason::FolderNotInsideRootLibrary.code();
     /// The folder is a library root, not a title folder.
-    pub const FOLDER_NOT_TITLE_BOUNDARY: &str = "LOCATION_FOLDER_NOT_TITLE_BOUNDARY";
+    pub const FOLDER_NOT_TITLE_BOUNDARY: &str =
+        crate::LocationReason::FolderNotTitleBoundary.code();
     /// Selected folder resolves outside its library root.
-    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str = "LOCATION_PATH_OUTSIDE_LIBRARY_ROOT";
+    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str =
+        crate::LocationReason::PathOutsideLibraryRoot.code();
     /// Selected folder overlaps another title's folder; no ownership was changed.
     pub const SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER: &str =
-        "LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER";
+        crate::LocationReason::SelectedFolderOverlapsAnotherTitleSFolder.code();
     /// The folder is not owned by another title, so this resolution does not apply.
-    pub const FOLDER_NOT_OWNED_ANOTHER_TITLE: &str = "LOCATION_FOLDER_NOT_OWNED_ANOTHER_TITLE";
+    pub const FOLDER_NOT_OWNED_ANOTHER_TITLE: &str =
+        crate::LocationReason::FolderNotOwnedAnotherTitle.code();
     /// The folder is already owned by another title; choose swap or take over.
-    pub const FOLDER_ALREADY_OWNED_TITLE: &str = "LOCATION_FOLDER_ALREADY_OWNED_TITLE";
+    pub const FOLDER_ALREADY_OWNED_TITLE: &str =
+        crate::LocationReason::FolderAlreadyOwnedTitle.code();
     /// This title owns no folder to swap; take over the folder instead.
-    pub const TITLE_OWNS_NO_FOLDER_SWAP: &str = "LOCATION_TITLE_OWNS_NO_FOLDER_SWAP";
+    pub const TITLE_OWNS_NO_FOLDER_SWAP: &str = crate::LocationReason::TitleOwnsNoFolderSwap.code();
     /// The title's recorded folder is a library root, not a folder to swap; take over the folder instead.
     pub const RECORDED_FOLDER_LIBRARY_ROOT_NOT_FOLDER_SWAP: &str =
-        "LOCATION_RECORDED_FOLDER_LIBRARY_ROOT_NOT_FOLDER_SWAP";
+        crate::LocationReason::RecordedFolderLibraryRootNotFolderSwap.code();
     /// Merging these titles is blocked.
-    pub const MERGE_TITLE_INTO_BLOCKED: &str = "LOCATION_MERGE_TITLE_INTO_BLOCKED";
+    pub const MERGE_TITLE_INTO_BLOCKED: &str = crate::LocationReason::MergeTitleIntoBlocked.code();
     /// Source and destination are the same path.
-    pub const SOURCE_DESTINATION_SAME_PATH: &str = "LOCATION_SOURCE_DESTINATION_SAME_PATH";
+    pub const SOURCE_DESTINATION_SAME_PATH: &str =
+        crate::LocationReason::SourceDestinationSamePath.code();
     /// Source changed during file placement.
     pub const SOURCE_CHANGED_DURING_FILE_PLACEMENT: &str =
-        "LOCATION_SOURCE_CHANGED_DURING_FILE_PLACEMENT";
+        crate::LocationReason::SourceChangedDuringFilePlacement.code();
     /// A hard link made at the destination could not be proven to be the source and could not be removed. It is left at the path named by [`LEFT_BEHIND_PATH_FACT`]; the source was kept.
-    pub const UNPROVEN_LINK_NOT_REMOVED: &str = "LOCATION_UNPROVEN_LINK_NOT_REMOVED";
+    pub const UNPROVEN_LINK_NOT_REMOVED: &str =
+        crate::LocationReason::UnprovenLinkNotRemoved.code();
     /// A cleanup set the move's source aside to tell it from its copy, and it could not be put back at its own name. It is kept at the path named by [`LEFT_BEHIND_PATH_FACT`]; nothing was removed.
-    pub const SET_ASIDE_SOURCE_NOT_PUT_BACK: &str = "LOCATION_SET_ASIDE_SOURCE_NOT_PUT_BACK";
+    pub const SET_ASIDE_SOURCE_NOT_PUT_BACK: &str =
+        crate::LocationReason::SetAsideSourceNotPutBack.code();
     /// The destination has no room for the file. The source was kept.
-    pub const DESTINATION_NO_SPACE: &str = "LOCATION_DESTINATION_NO_SPACE";
+    pub const DESTINATION_NO_SPACE: &str = crate::LocationReason::DestinationNoSpace.code();
     /// Scryer is not allowed to write the file there. The source was kept.
-    pub const DESTINATION_PERMISSION_DENIED: &str = "LOCATION_DESTINATION_PERMISSION_DENIED";
+    pub const DESTINATION_PERMISSION_DENIED: &str =
+        crate::LocationReason::DestinationPermissionDenied.code();
     /// The confirmed plan has no instructions for this title.
     pub const CONFIRMED_PLAN_NO_INSTRUCTIONS_TITLE: &str =
-        "LOCATION_CONFIRMED_PLAN_NO_INSTRUCTIONS_TITLE";
+        crate::LocationReason::ConfirmedPlanNoInstructionsTitle.code();
     /// A file changed before source cleanup. The source was preserved; retry to compare it again.
     pub const FILE_CHANGED_BEFORE_SOURCE_CLEANUP: &str =
-        "LOCATION_FILE_CHANGED_BEFORE_SOURCE_CLEANUP";
+        crate::LocationReason::FileChangedBeforeSourceCleanup.code();
     /// The destination copy no longer holds the content this move proved identical to the source. The source was preserved; retry to compare the files again.
     pub const DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE: &str =
-        "LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE";
+        crate::LocationReason::DestinationCopyNoLongerHoldsContentMoveProvedIdenticalSource.code();
     /// Source or destination changed before cleanup.
     pub const SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP: &str =
-        "LOCATION_SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP";
+        crate::LocationReason::SourceDestinationChangedBeforeCleanup.code();
     /// Source changed before cleanup; preserved it.
-    pub const SOURCE_CHANGED_BEFORE_CLEANUP: &str = "LOCATION_SOURCE_CHANGED_BEFORE_CLEANUP";
+    pub const SOURCE_CHANGED_BEFORE_CLEANUP: &str =
+        crate::LocationReason::SourceChangedBeforeCleanup.code();
     /// The related media file could not be transferred. Its companion files were preserved.
     pub const RELATED_MEDIA_FILE_COULD_NOT_TRANSFERRED: &str =
-        "LOCATION_RELATED_MEDIA_FILE_COULD_NOT_TRANSFERRED";
+        crate::LocationReason::RelatedMediaFileCouldNotTransferred.code();
     /// The related media transfer was interrupted. The source was preserved.
     pub const RELATED_MEDIA_TRANSFER_INTERRUPTED: &str =
-        "LOCATION_RELATED_MEDIA_TRANSFER_INTERRUPTED";
+        crate::LocationReason::RelatedMediaTransferInterrupted.code();
     /// The destination changed during comparison. The source was preserved; try again when the files are no longer changing.
     pub const DESTINATION_CHANGED_DURING_COMPARISON: &str =
-        "LOCATION_DESTINATION_CHANGED_DURING_COMPARISON";
+        crate::LocationReason::DestinationChangedDuringComparison.code();
     /// The source changed during transfer. It was preserved; try again when the file is no longer changing.
-    pub const SOURCE_CHANGED_DURING_TRANSFER: &str = "LOCATION_SOURCE_CHANGED_DURING_TRANSFER";
+    pub const SOURCE_CHANGED_DURING_TRANSFER: &str =
+        crate::LocationReason::SourceChangedDuringTransfer.code();
     /// Could not compare the files. Check that they are readable and try again; the source was preserved.
-    pub const COULD_NOT_COMPARE: &str = "LOCATION_COULD_NOT_COMPARE";
+    pub const COULD_NOT_COMPARE: &str = crate::LocationReason::CouldNotCompare.code();
     /// An existing path is not a regular file. Resolve the conflicting path and try again; the source was preserved.
-    pub const EXISTING_PATH_NOT_REGULAR_FILE: &str = "LOCATION_EXISTING_PATH_NOT_REGULAR_FILE";
+    pub const EXISTING_PATH_NOT_REGULAR_FILE: &str =
+        crate::LocationReason::ExistingPathNotRegularFile.code();
     /// A file changed while it was being compared. The source was preserved; try again when the files are no longer changing.
     pub const FILE_CHANGED_WHILE_BEING_COMPARED: &str =
-        "LOCATION_FILE_CHANGED_WHILE_BEING_COMPARED";
+        crate::LocationReason::FileChangedWhileBeingCompared.code();
     /// Full-hash backfill is already running.
     pub const FULL_HASH_BACKFILL_ALREADY_RUNNING: &str =
-        "LOCATION_FULL_HASH_BACKFILL_ALREADY_RUNNING";
+        crate::LocationReason::FullHashBackfillAlreadyRunning.code();
     /// Full-hash backfill cancelled.
-    pub const FULL_HASH_BACKFILL_CANCELLED: &str = "LOCATION_FULL_HASH_BACKFILL_CANCELLED";
+    pub const FULL_HASH_BACKFILL_CANCELLED: &str =
+        crate::LocationReason::FullHashBackfillCancelled.code();
     /// File changed while hashing.
-    pub const FILE_CHANGED_WHILE_HASHING: &str = "LOCATION_FILE_CHANGED_WHILE_HASHING";
+    pub const FILE_CHANGED_WHILE_HASHING: &str =
+        crate::LocationReason::FileChangedWhileHashing.code();
     /// The file on disk is not the size the catalog recorded, so the full-hash
     /// backfill refused it without reading it.
-    pub const BACKFILL_SIZE_MISMATCH: &str = "LOCATION_BACKFILL_SIZE_MISMATCH";
+    pub const BACKFILL_SIZE_MISMATCH: &str = crate::LocationReason::BackfillSizeMismatch.code();
     /// A location operation currently owns these items.
-    pub const OWNERSHIP_BUSY: &str = "LOCATION_OWNERSHIP_BUSY";
+    pub const OWNERSHIP_BUSY: &str = crate::LocationReason::OwnershipBusy.code();
     /// Library roots changed; recovery needs a new plan.
-    pub const RECOVERY_ROOTS_CHANGED: &str = "LOCATION_RECOVERY_ROOTS_CHANGED";
+    pub const RECOVERY_ROOTS_CHANGED: &str = crate::LocationReason::RecoveryRootsChanged.code();
     /// Title was not found.
-    pub const RECOVERY_TITLE_NOT_FOUND: &str = "LOCATION_RECOVERY_TITLE_NOT_FOUND";
+    pub const RECOVERY_TITLE_NOT_FOUND: &str = crate::LocationReason::RecoveryTitleNotFound.code();
     /// Title ownership changed; originals are preserved.
-    pub const RECOVERY_OWNERSHIP_CHANGED: &str = "LOCATION_RECOVERY_OWNERSHIP_CHANGED";
+    pub const RECOVERY_OWNERSHIP_CHANGED: &str =
+        crate::LocationReason::RecoveryOwnershipChanged.code();
     /// Tracked media changed; originals are preserved.
-    pub const RECOVERY_TRACKED_MEDIA_CHANGED: &str = "LOCATION_RECOVERY_TRACKED_MEDIA_CHANGED";
+    pub const RECOVERY_TRACKED_MEDIA_CHANGED: &str =
+        crate::LocationReason::RecoveryTrackedMediaChanged.code();
     /// No proven destination.
-    pub const RECOVERY_DESTINATION_UNPROVEN: &str = "LOCATION_RECOVERY_DESTINATION_UNPROVEN";
+    pub const RECOVERY_DESTINATION_UNPROVEN: &str =
+        crate::LocationReason::RecoveryDestinationUnproven.code();
     /// No proven destination root.
     pub const RECOVERY_DESTINATION_ROOT_UNPROVEN: &str =
-        "LOCATION_RECOVERY_DESTINATION_ROOT_UNPROVEN";
+        crate::LocationReason::RecoveryDestinationRootUnproven.code();
     /// Recovery destination is not a valid title folder.
     pub const RECOVERY_DESTINATION_BOUNDARY_INVALID: &str =
-        "LOCATION_RECOVERY_DESTINATION_BOUNDARY_INVALID";
+        crate::LocationReason::RecoveryDestinationBoundaryInvalid.code();
     /// Another title owns an overlapping destination folder.
     pub const RECOVERY_DESTINATION_OWNERSHIP_CONFLICT: &str =
-        "LOCATION_RECOVERY_DESTINATION_OWNERSHIP_CONFLICT";
+        crate::LocationReason::RecoveryDestinationOwnershipConflict.code();
     /// Another title tracks a source or destination file.
-    pub const RECOVERY_FILE_OWNERSHIP_CONFLICT: &str = "LOCATION_RECOVERY_FILE_OWNERSHIP_CONFLICT";
+    pub const RECOVERY_FILE_OWNERSHIP_CONFLICT: &str =
+        crate::LocationReason::RecoveryFileOwnershipConflict.code();
     /// A destination is already associated with another media record.
     pub const RECOVERY_DESTINATION_RECORD_CONFLICT: &str =
-        "LOCATION_RECOVERY_DESTINATION_RECORD_CONFLICT";
+        crate::LocationReason::RecoveryDestinationRecordConflict.code();
     /// Recovery file destinations collide or escape the title folder.
     pub const RECOVERY_DESTINATION_PATH_INVALID: &str =
-        "LOCATION_RECOVERY_DESTINATION_PATH_INVALID";
+        crate::LocationReason::RecoveryDestinationPathInvalid.code();
     /// Recovery requires an absolute native filesystem path.
     pub const RECOVERY_NATIVE_ABSOLUTE_PATH_REQUIRED: &str =
-        "LOCATION_RECOVERY_NATIVE_ABSOLUTE_PATH_REQUIRED";
+        crate::LocationReason::RecoveryNativeAbsolutePathRequired.code();
     /// Recovery does not follow dot-segment paths.
     pub const RECOVERY_DOT_SEGMENT_PATH_FORBIDDEN: &str =
-        "LOCATION_RECOVERY_DOT_SEGMENT_PATH_FORBIDDEN";
+        crate::LocationReason::RecoveryDotSegmentPathForbidden.code();
     /// Recovery does not follow reparse points.
-    pub const RECOVERY_REPARSE_POINT_FORBIDDEN: &str = "LOCATION_RECOVERY_REPARSE_POINT_FORBIDDEN";
+    pub const RECOVERY_REPARSE_POINT_FORBIDDEN: &str =
+        crate::LocationReason::RecoveryReparsePointForbidden.code();
     /// Recovery does not follow symbolic links.
-    pub const RECOVERY_SYMLINK_FORBIDDEN: &str = "LOCATION_RECOVERY_SYMLINK_FORBIDDEN";
+    pub const RECOVERY_SYMLINK_FORBIDDEN: &str =
+        crate::LocationReason::RecoverySymlinkForbidden.code();
     /// Recovery path is unavailable.
-    pub const RECOVERY_PATH_UNAVAILABLE: &str = "LOCATION_RECOVERY_PATH_UNAVAILABLE";
+    pub const RECOVERY_PATH_UNAVAILABLE: &str =
+        crate::LocationReason::RecoveryPathUnavailable.code();
     /// Recovery requires a regular file.
-    pub const RECOVERY_REGULAR_FILE_REQUIRED: &str = "LOCATION_RECOVERY_REGULAR_FILE_REQUIRED";
+    pub const RECOVERY_REGULAR_FILE_REQUIRED: &str =
+        crate::LocationReason::RecoveryRegularFileRequired.code();
     /// Filesystem identity is unavailable.
     pub const RECOVERY_FILE_IDENTITY_UNAVAILABLE: &str =
-        "LOCATION_RECOVERY_FILE_IDENTITY_UNAVAILABLE";
+        crate::LocationReason::RecoveryFileIdentityUnavailable.code();
     /// Filesystem identity is unsupported.
     pub const RECOVERY_FILE_IDENTITY_UNSUPPORTED: &str =
-        "LOCATION_RECOVERY_FILE_IDENTITY_UNSUPPORTED";
+        crate::LocationReason::RecoveryFileIdentityUnsupported.code();
     /// Identity sidecar is unsupported or too large.
     pub const RECOVERY_IDENTITY_SIDECAR_INVALID: &str =
-        "LOCATION_RECOVERY_IDENTITY_SIDECAR_INVALID";
+        crate::LocationReason::RecoveryIdentitySidecarInvalid.code();
     /// Folder identity evidence conflicts.
     pub const RECOVERY_IDENTITY_EVIDENCE_CONFLICT: &str =
-        "LOCATION_RECOVERY_IDENTITY_EVIDENCE_CONFLICT";
+        crate::LocationReason::RecoveryIdentityEvidenceConflict.code();
     /// Tracked folder identity contradicts the title.
     pub const RECOVERY_FOLDER_TITLE_IDENTITY_MISMATCH: &str =
-        "LOCATION_RECOVERY_FOLDER_TITLE_IDENTITY_MISMATCH";
+        crate::LocationReason::RecoveryFolderTitleIdentityMismatch.code();
     /// Content discovery limit reached.
     pub const RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED: &str =
-        "LOCATION_RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED";
+        crate::LocationReason::RecoveryContentDiscoveryLimitReached.code();
     /// Destination changed during content discovery.
-    pub const RECOVERY_DESTINATION_CHANGED: &str = "LOCATION_RECOVERY_DESTINATION_CHANGED";
+    pub const RECOVERY_DESTINATION_CHANGED: &str =
+        crate::LocationReason::RecoveryDestinationChanged.code();
     /// Multiple destination files match the missing source hash.
     pub const RECOVERY_DESTINATION_HASH_AMBIGUOUS: &str =
-        "LOCATION_RECOVERY_DESTINATION_HASH_AMBIGUOUS";
+        crate::LocationReason::RecoveryDestinationHashAmbiguous.code();
     /// No destination matches the missing source's full-content hash was not found.
     pub const RECOVERY_DESTINATION_HASH_NOT_FOUND: &str =
-        "LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND";
+        crate::LocationReason::RecoveryDestinationHashNotFound.code();
     /// Title ownership is not a root corruption case.
     pub const RECOVERY_ROOT_CORRUPTION_REQUIRED: &str =
-        "LOCATION_RECOVERY_ROOT_CORRUPTION_REQUIRED";
+        crate::LocationReason::RecoveryRootCorruptionRequired.code();
     /// Title library has no configured roots.
-    pub const RECOVERY_ROOTS_REQUIRED: &str = "LOCATION_RECOVERY_ROOTS_REQUIRED";
+    pub const RECOVERY_ROOTS_REQUIRED: &str = crate::LocationReason::RecoveryRootsRequired.code();
     /// Folder discovery limit reached; no automatic repair.
     pub const RECOVERY_FOLDER_DISCOVERY_LIMIT_REACHED: &str =
-        "LOCATION_RECOVERY_FOLDER_DISCOVERY_LIMIT_REACHED";
+        crate::LocationReason::RecoveryFolderDiscoveryLimitReached.code();
     /// Multiple folders identify this title.
     pub const RECOVERY_FOLDER_IDENTITY_AMBIGUOUS: &str =
-        "LOCATION_RECOVERY_FOLDER_IDENTITY_AMBIGUOUS";
+        crate::LocationReason::RecoveryFolderIdentityAmbiguous.code();
     /// No media or exact-ID folder establishes ownership.
     pub const RECOVERY_FOLDER_OWNERSHIP_UNPROVEN: &str =
-        "LOCATION_RECOVERY_FOLDER_OWNERSHIP_UNPROVEN";
+        crate::LocationReason::RecoveryFolderOwnershipUnproven.code();
     /// Selected root was not found.
-    pub const RECOVERY_SELECTED_ROOT_NOT_FOUND: &str = "LOCATION_RECOVERY_SELECTED_ROOT_NOT_FOUND";
+    pub const RECOVERY_SELECTED_ROOT_NOT_FOUND: &str =
+        crate::LocationReason::RecoverySelectedRootNotFound.code();
     /// Selected root is not below the corrupt ancestor.
     pub const RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR: &str =
-        "LOCATION_RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR";
+        crate::LocationReason::RecoverySelectedRootOutsideAncestor.code();
     /// Media has no parent folder.
-    pub const RECOVERY_MEDIA_PARENT_REQUIRED: &str = "LOCATION_RECOVERY_MEDIA_PARENT_REQUIRED";
+    pub const RECOVERY_MEDIA_PARENT_REQUIRED: &str =
+        crate::LocationReason::RecoveryMediaParentRequired.code();
     /// Media is not loose at the corrupt ancestor.
     pub const RECOVERY_MEDIA_NOT_LOOSE_AT_ANCESTOR: &str =
-        "LOCATION_RECOVERY_MEDIA_NOT_LOOSE_AT_ANCESTOR";
+        crate::LocationReason::RecoveryMediaNotLooseAtAncestor.code();
     /// Recovery destination overlaps configured recycle storage.
-    pub const RECOVERY_RECYCLE_STORAGE_OVERLAP: &str = "LOCATION_RECOVERY_RECYCLE_STORAGE_OVERLAP";
+    pub const RECOVERY_RECYCLE_STORAGE_OVERLAP: &str =
+        crate::LocationReason::RecoveryRecycleStorageOverlap.code();
     /// Destination is outside the title library.
     pub const RECOVERY_DESTINATION_OUTSIDE_LIBRARY: &str =
-        "LOCATION_RECOVERY_DESTINATION_OUTSIDE_LIBRARY";
+        crate::LocationReason::RecoveryDestinationOutsideLibrary.code();
     /// Source parent is unavailable.
     pub const RECOVERY_SOURCE_PARENT_UNAVAILABLE: &str =
-        "LOCATION_RECOVERY_SOURCE_PARENT_UNAVAILABLE";
+        crate::LocationReason::RecoverySourceParentUnavailable.code();
     /// Tracked source is neither in the proven folder nor loose at the corrupt ancestor.
     pub const RECOVERY_SOURCE_LOCATION_UNPROVEN: &str =
-        "LOCATION_RECOVERY_SOURCE_LOCATION_UNPROVEN";
+        crate::LocationReason::RecoverySourceLocationUnproven.code();
     /// Source filename is unavailable.
     pub const RECOVERY_SOURCE_FILENAME_REQUIRED: &str =
-        "LOCATION_RECOVERY_SOURCE_FILENAME_REQUIRED";
+        crate::LocationReason::RecoverySourceFilenameRequired.code();
     /// Source changed while verifying.
-    pub const RECOVERY_SOURCE_CHANGED: &str = "LOCATION_RECOVERY_SOURCE_CHANGED";
+    pub const RECOVERY_SOURCE_CHANGED: &str = crate::LocationReason::RecoverySourceChanged.code();
     /// Missing source has no attested full hash.
     pub const RECOVERY_SOURCE_FULL_HASH_REQUIRED: &str =
-        "LOCATION_RECOVERY_SOURCE_FULL_HASH_REQUIRED";
+        crate::LocationReason::RecoverySourceFullHashRequired.code();
     /// Missing full hash.
-    pub const RECOVERY_FULL_HASH_REQUIRED: &str = "LOCATION_RECOVERY_FULL_HASH_REQUIRED";
+    pub const RECOVERY_FULL_HASH_REQUIRED: &str =
+        crate::LocationReason::RecoveryFullHashRequired.code();
     /// A missing source in a library with the full-hash job off has no file
     /// of its name and catalog length in the destination.
     pub const RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND: &str =
-        "LOCATION_RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND";
+        crate::LocationReason::RecoveryDestinationNameSizeNotFound.code();
     /// A missing source in a library with the full-hash job off has more than
     /// one file of its name and catalog length in the destination.
     pub const RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS: &str =
-        "LOCATION_RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS";
+        crate::LocationReason::RecoveryDestinationNameSizeAmbiguous.code();
     /// Recovery destination missing was not found.
-    pub const RECOVERY_DESTINATION_NOT_FOUND: &str = "LOCATION_RECOVERY_DESTINATION_NOT_FOUND";
+    pub const RECOVERY_DESTINATION_NOT_FOUND: &str =
+        crate::LocationReason::RecoveryDestinationNotFound.code();
     /// Generated destination is not a directory.
     pub const RECOVERY_GENERATED_DESTINATION_NOT_DIRECTORY: &str =
-        "LOCATION_RECOVERY_GENERATED_DESTINATION_NOT_DIRECTORY";
+        crate::LocationReason::RecoveryGeneratedDestinationNotDirectory.code();
     /// Generated destination already exists without ownership evidence.
     pub const RECOVERY_GENERATED_DESTINATION_UNCLAIMED: &str =
-        "LOCATION_RECOVERY_GENERATED_DESTINATION_UNCLAIMED";
+        crate::LocationReason::RecoveryGeneratedDestinationUnclaimed.code();
     /// Generated destination is not this recovery's recorded folder.
     pub const RECOVERY_GENERATED_DESTINATION_IDENTITY_MISMATCH: &str =
-        "LOCATION_RECOVERY_GENERATED_DESTINATION_IDENTITY_MISMATCH";
+        crate::LocationReason::RecoveryGeneratedDestinationIdentityMismatch.code();
     /// Generated destination inventory limit exceeded.
     pub const RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED: &str =
-        "LOCATION_RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED";
+        crate::LocationReason::RecoveryDestinationInventoryLimitReached.code();
     /// Generated destination contains unrelated content; ownership remains unresolved.
     pub const RECOVERY_DESTINATION_UNRELATED_CONTENT: &str =
-        "LOCATION_RECOVERY_DESTINATION_UNRELATED_CONTENT";
+        crate::LocationReason::RecoveryDestinationUnrelatedContent.code();
     /// Recovery is already running.
-    pub const RECOVERY_ALREADY_RUNNING: &str = "LOCATION_RECOVERY_ALREADY_RUNNING";
+    pub const RECOVERY_ALREADY_RUNNING: &str = crate::LocationReason::RecoveryAlreadyRunning.code();
     /// Recovery plan was not found.
-    pub const RECOVERY_PLAN_NOT_FOUND: &str = "LOCATION_RECOVERY_PLAN_NOT_FOUND";
+    pub const RECOVERY_PLAN_NOT_FOUND: &str = crate::LocationReason::RecoveryPlanNotFound.code();
     /// Unsupported recovery plan.
-    pub const RECOVERY_PLAN_UNSUPPORTED: &str = "LOCATION_RECOVERY_PLAN_UNSUPPORTED";
+    pub const RECOVERY_PLAN_UNSUPPORTED: &str =
+        crate::LocationReason::RecoveryPlanUnsupported.code();
     /// Recovery root missing was not found.
-    pub const RECOVERY_ROOT_NOT_FOUND: &str = "LOCATION_RECOVERY_ROOT_NOT_FOUND";
+    pub const RECOVERY_ROOT_NOT_FOUND: &str = crate::LocationReason::RecoveryRootNotFound.code();
     /// Exact folder identity changed; ownership remains unresolved.
-    pub const RECOVERY_FOLDER_IDENTITY_CHANGED: &str = "LOCATION_RECOVERY_FOLDER_IDENTITY_CHANGED";
+    pub const RECOVERY_FOLDER_IDENTITY_CHANGED: &str =
+        crate::LocationReason::RecoveryFolderIdentityChanged.code();
     /// Recovery already committed; a missing receipt cannot authorize another copy.
-    pub const RECOVERY_COMMIT_RECEIPT_REQUIRED: &str = "LOCATION_RECOVERY_COMMIT_RECEIPT_REQUIRED";
+    pub const RECOVERY_COMMIT_RECEIPT_REQUIRED: &str =
+        crate::LocationReason::RecoveryCommitReceiptRequired.code();
     /// Recovery file is not in the persisted plan.
-    pub const RECOVERY_FILE_NOT_IN_PLAN: &str = "LOCATION_RECOVERY_FILE_NOT_IN_PLAN";
+    pub const RECOVERY_FILE_NOT_IN_PLAN: &str = crate::LocationReason::RecoveryFileNotInPlan.code();
     /// Both source and destination are missing was not found.
     pub const RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND: &str =
-        "LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND";
+        crate::LocationReason::RecoverySourceAndDestinationNotFound.code();
     /// Destination has no parent.
     pub const RECOVERY_DESTINATION_PARENT_REQUIRED: &str =
-        "LOCATION_RECOVERY_DESTINATION_PARENT_REQUIRED";
+        crate::LocationReason::RecoveryDestinationParentRequired.code();
     /// Destination could not be claimed; original and staged files preserved.
     pub const RECOVERY_DESTINATION_CLAIM_FAILED: &str =
-        "LOCATION_RECOVERY_DESTINATION_CLAIM_FAILED";
+        crate::LocationReason::RecoveryDestinationClaimFailed.code();
     /// Recovery destination parent is not a directory.
     pub const RECOVERY_DESTINATION_PARENT_NOT_DIRECTORY: &str =
-        "LOCATION_RECOVERY_DESTINATION_PARENT_NOT_DIRECTORY";
+        crate::LocationReason::RecoveryDestinationParentNotDirectory.code();
     /// Recovery destination has no existing ancestor was not found.
     pub const RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND: &str =
-        "LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND";
+        crate::LocationReason::RecoveryDestinationAncestorNotFound.code();
     /// Recovery requires an independent destination copy, not a hardlink.
     pub const RECOVERY_INDEPENDENT_COPY_REQUIRED: &str =
-        "LOCATION_RECOVERY_INDEPENDENT_COPY_REQUIRED";
+        crate::LocationReason::RecoveryIndependentCopyRequired.code();
     /// Missing source has no full-content proof.
     pub const RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED: &str =
-        "LOCATION_RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED";
+        crate::LocationReason::RecoverySourceContentProofRequired.code();
     /// Destination content does not match; both files preserved.
     pub const RECOVERY_DESTINATION_CONTENT_MISMATCH: &str =
-        "LOCATION_RECOVERY_DESTINATION_CONTENT_MISMATCH";
+        crate::LocationReason::RecoveryDestinationContentMismatch.code();
     /// Title changed during recovery; original mappings preserved.
-    pub const RECOVERY_TITLE_CHANGED: &str = "LOCATION_RECOVERY_TITLE_CHANGED";
+    pub const RECOVERY_TITLE_CHANGED: &str = crate::LocationReason::RecoveryTitleChanged.code();
     /// The merge would move files kept for a quality profile the destination title's library does not add.
     pub const MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION: &str =
-        "LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION";
+        crate::LocationReason::MergeQualityProfileNotOnDestination.code();
     /// What the destination of a title move holds that keeps the move from
     /// being planned.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -7442,122 +7507,131 @@ pub mod services {
 
 pub mod media {
     /// The file's content matches one of the title's bad-file blocklist entries.
-    pub const IMPORT_MATCHES_BAD_FILE: &str = "MEDIA_IMPORT_MATCHES_BAD_FILE";
+    pub const IMPORT_MATCHES_BAD_FILE: &str = crate::MediaReason::ImportMatchesBadFile.code();
     /// The title's bad-file entries could not be read, so the import waits for review.
-    pub const BAD_FILE_LOOKUP_FAILED: &str = "MEDIA_BAD_FILE_LOOKUP_FAILED";
+    pub const BAD_FILE_LOOKUP_FAILED: &str = crate::MediaReason::BadFileLookupFailed.code();
     /// An upgrade would replace a file marked bad, so it waits for review.
-    pub const UPGRADE_REPLACES_BAD_FILE: &str = "MEDIA_UPGRADE_REPLACES_BAD_FILE";
+    pub const UPGRADE_REPLACES_BAD_FILE: &str = crate::MediaReason::UpgradeReplacesBadFile.code();
     /// The report is not, or is no longer, an authorized delete.
-    pub const REMEDIATION_NOT_AVAILABLE: &str = "MEDIA_REMEDIATION_NOT_AVAILABLE";
+    pub const REMEDIATION_NOT_AVAILABLE: &str = crate::MediaReason::RemediationNotAvailable.code();
     /// A confirmed delete stopped before it finished.
-    pub const RECYCLE_FAILED: &str = "MEDIA_RECYCLE_FAILED";
+    pub const RECYCLE_FAILED: &str = crate::MediaReason::RecycleFailed.code();
     /// A report's details are longer than the limit.
-    pub const DETAILS_TOO_LONG: &str = "MEDIA_DETAILS_TOO_LONG";
+    pub const DETAILS_TOO_LONG: &str = crate::MediaReason::DetailsTooLong.code();
     /// A report with the reason `other` needs details.
-    pub const REASON_REQUIRES_DETAILS: &str = "MEDIA_REASON_REQUIRES_DETAILS";
+    pub const REASON_REQUIRES_DETAILS: &str = crate::MediaReason::ReasonRequiresDetails.code();
     /// A report reason is not one of the known reasons.
-    pub const REASON_UNKNOWN: &str = "MEDIA_REASON_UNKNOWN";
+    pub const REASON_UNKNOWN: &str = crate::MediaReason::ReasonUnknown.code();
     /// The reported file has other hard links, so deleting it would not free it.
-    pub const RECYCLE_HARDLINKED_FILE: &str = "MEDIA_RECYCLE_HARDLINKED_FILE";
+    pub const RECYCLE_HARDLINKED_FILE: &str = crate::MediaReason::RecycleHardlinkedFile.code();
     /// The reported file's only other name is its copy in the download folder;
     /// the delete takes both names only when the operator chooses that.
-    pub const RECYCLE_HARDLINKED_DOWNLOAD_COPY: &str = "MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY";
+    pub const RECYCLE_HARDLINKED_DOWNLOAD_COPY: &str =
+        crate::MediaReason::RecycleHardlinkedDownloadCopy.code();
     /// A title manager's delete of a file they mark bad needs its confirmed
     /// recycle preview.
-    pub const RECYCLE_CONFIRMATION_REQUIRED: &str = "MEDIA_RECYCLE_CONFIRMATION_REQUIRED";
+    pub const RECYCLE_CONFIRMATION_REQUIRED: &str =
+        crate::MediaReason::RecycleConfirmationRequired.code();
     /// Deleting a reported file is not supported on this platform.
-    pub const RECYCLE_UNSUPPORTED_PLATFORM: &str = "MEDIA_RECYCLE_UNSUPPORTED_PLATFORM";
+    pub const RECYCLE_UNSUPPORTED_PLATFORM: &str =
+        crate::MediaReason::RecycleUnsupportedPlatform.code();
     /// The recycled item is a file marked bad; confirm to restore it and clear the mark.
-    pub const RESTORE_MATCHES_BAD_FILE: &str = "MEDIA_RESTORE_MATCHES_BAD_FILE";
+    pub const RESTORE_MATCHES_BAD_FILE: &str = crate::MediaReason::RestoreMatchesBadFile.code();
     /// Unavailable media analysis cannot authorize replacement of an existing file.
-    pub const UNVERIFIED_REPLACEMENT: &str = "MEDIA_UNVERIFIED_REPLACEMENT";
+    pub const UNVERIFIED_REPLACEMENT: &str = crate::MediaReason::UnverifiedReplacement.code();
     /// References or companion files cannot safely survive relocation.
-    pub const REFERENCES_REQUIRE_REVIEW: &str = "MEDIA_REFERENCES_REQUIRE_REVIEW";
+    pub const REFERENCES_REQUIRE_REVIEW: &str = crate::MediaReason::ReferencesRequireReview.code();
     /// The source could not be read during media analysis.
-    pub const PROBE_IO_FAILED: &str = "MEDIA_PROBE_IO_FAILED";
+    pub const PROBE_IO_FAILED: &str = crate::MediaReason::ProbeIoFailed.code();
     /// The source has malformed media structure.
-    pub const PROBE_MALFORMED: &str = "MEDIA_PROBE_MALFORMED";
+    pub const PROBE_MALFORMED: &str = crate::MediaReason::ProbeMalformed.code();
     /// Encrypted media requires manual review.
-    pub const PROBE_ENCRYPTED: &str = "MEDIA_PROBE_ENCRYPTED";
+    pub const PROBE_ENCRYPTED: &str = crate::MediaReason::ProbeEncrypted.code();
     /// The file is shorter than its container declares, so part of it is
     /// missing; it is held for review instead of imported.
-    pub const PROBE_CONTAINER_TRUNCATED: &str = "MEDIA_PROBE_CONTAINER_TRUNCATED";
+    pub const PROBE_CONTAINER_TRUNCATED: &str = crate::MediaReason::ProbeContainerTruncated.code();
     /// Media file was not found.
-    pub const FILE_NOT_FOUND: &str = "MEDIA_FILE_NOT_FOUND";
+    pub const FILE_NOT_FOUND: &str = crate::MediaReason::FileNotFound.code();
     /// Registered media path changed before inspection.
     pub const REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION: &str =
-        "MEDIA_REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION";
+        crate::MediaReason::RegisteredMediaPathChangedBeforeInspection.code();
     /// Media source changed during inspection.
-    pub const SOURCE_CHANGED_DURING_INSPECTION: &str = "MEDIA_SOURCE_CHANGED_DURING_INSPECTION";
+    pub const SOURCE_CHANGED_DURING_INSPECTION: &str =
+        crate::MediaReason::SourceChangedDuringInspection.code();
     /// Disc episode mapping limit exceeded.
     pub const DISC_EPISODE_MAPPING_LIMIT_EXCEEDED: &str =
-        "MEDIA_DISC_EPISODE_MAPPING_LIMIT_EXCEEDED";
+        crate::MediaReason::DiscEpisodeMappingLimitExceeded.code();
     /// Map each complete disc title to one episode; combined episodes require separate authored playback titles.
     pub const MAP_EACH_COMPLETE_DISC_TITLE_ONE_EPISODE: &str =
-        "MEDIA_MAP_EACH_COMPLETE_DISC_TITLE_ONE_EPISODE";
+        crate::MediaReason::MapEachCompleteDiscTitleOneEpisode.code();
     /// A mapped disc title no longer exists; review the mapping.
-    pub const MAPPED_DISC_TITLE_NO_LONGER_EXISTS: &str = "MEDIA_MAPPED_DISC_TITLE_NO_LONGER_EXISTS";
+    pub const MAPPED_DISC_TITLE_NO_LONGER_EXISTS: &str =
+        crate::MediaReason::MappedDiscTitleNoLongerExists.code();
     /// A mapped disc title has incomplete or unsupported analysis.
     pub const MAPPED_DISC_TITLE_INCOMPLETE_UNSUPPORTED_ANALYSIS: &str =
-        "MEDIA_MAPPED_DISC_TITLE_INCOMPLETE_UNSUPPORTED_ANALYSIS";
+        crate::MediaReason::MappedDiscTitleIncompleteUnsupportedAnalysis.code();
     /// Each episode and distinct playback title can occur in only one mapping.
     pub const EACH_EPISODE_DISTINCT_PLAYBACK_TITLE_OCCUR_ONLY_ONE_MAPPING: &str =
-        "MEDIA_EACH_EPISODE_DISTINCT_PLAYBACK_TITLE_OCCUR_ONLY_ONE_MAPPING";
+        crate::MediaReason::EachEpisodeDistinctPlaybackTitleOccurOnlyOneMapping.code();
     /// Mapped episode does not belong to this title.
     pub const MAPPED_EPISODE_DOES_NOT_BELONG_TITLE: &str =
-        "MEDIA_MAPPED_EPISODE_DOES_NOT_BELONG_TITLE";
+        crate::MediaReason::MappedEpisodeDoesNotBelongTitle.code();
     /// A mapped disc title has no established runtime.
     pub const MAPPED_DISC_TITLE_NO_ESTABLISHED_RUNTIME: &str =
-        "MEDIA_MAPPED_DISC_TITLE_NO_ESTABLISHED_RUNTIME";
+        crate::MediaReason::MappedDiscTitleNoEstablishedRuntime.code();
     /// A disc title's runtime is implausible for the episode it is mapped to.
     pub const DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE: &str =
-        "MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE";
+        crate::MediaReason::DiscTitleRuntimeSecondsImplausibleEpisode.code();
     /// Image has no recognized disc titles.
-    pub const IMAGE_NO_RECOGNIZED_DISC_TITLES: &str = "MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES";
+    pub const IMAGE_NO_RECOGNIZED_DISC_TITLES: &str =
+        crate::MediaReason::ImageNoRecognizedDiscTitles.code();
     /// Episode mappings require a series title.
     pub const EPISODE_MAPPINGS_REQUIRE_SERIES_TITLE: &str =
-        "MEDIA_EPISODE_MAPPINGS_REQUIRE_SERIES_TITLE";
+        crate::MediaReason::EpisodeMappingsRequireSeriesTitle.code();
     /// Disc episode mappings require an ISO image.
     pub const DISC_EPISODE_MAPPINGS_REQUIRE_ISO_IMAGE: &str =
-        "MEDIA_DISC_EPISODE_MAPPINGS_REQUIRE_ISO_IMAGE";
+        crate::MediaReason::DiscEpisodeMappingsRequireIsoImage.code();
     /// Disc analysis requires review before episodes can be made available.
     pub const DISC_ANALYSIS_REQUIRES_REVIEW_BEFORE_EPISODES_MADE_AVAILABLE: &str =
-        "MEDIA_DISC_ANALYSIS_REQUIRES_REVIEW_BEFORE_EPISODES_MADE_AVAILABLE";
+        crate::MediaReason::DiscAnalysisRequiresReviewBeforeEpisodesMadeAvailable.code();
     /// Media source or selection changed during mapping; refresh and retry.
     pub const SOURCE_SELECTION_CHANGED_DURING_MAPPING: &str =
-        "MEDIA_SOURCE_SELECTION_CHANGED_DURING_MAPPING";
+        crate::MediaReason::SourceSelectionChangedDuringMapping.code();
     /// Disc selection requires an ISO image.
-    pub const DISC_SELECTION_REQUIRES_ISO_IMAGE: &str = "MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE";
+    pub const DISC_SELECTION_REQUIRES_ISO_IMAGE: &str =
+        crate::MediaReason::DiscSelectionRequiresIsoImage.code();
     /// A disc title was chosen for a source that is not a disc: neither an
     /// ISO image nor a clip of a Blu-ray folder.
-    pub const DISC_SELECTION_REQUIRES_DISC: &str = "MEDIA_DISC_SELECTION_REQUIRES_DISC";
+    pub const DISC_SELECTION_REQUIRES_DISC: &str =
+        crate::MediaReason::DiscSelectionRequiresDisc.code();
     /// Invalid numeric disc title identity.
     pub const NUMERIC_DISC_TITLE_IDENTITY_INVALID: &str =
-        "MEDIA_NUMERIC_DISC_TITLE_IDENTITY_INVALID";
+        crate::MediaReason::NumericDiscTitleIdentityInvalid.code();
     /// The requested disc title could not be established; review its inspection status.
     pub const REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED: &str =
-        "MEDIA_REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED";
+        crate::MediaReason::RequestedDiscTitleCouldNotEstablished.code();
     /// The requested disc title does not exist.
     pub const REQUESTED_DISC_TITLE_DOES_NOT_EXIST: &str =
         super::disc::DiscImportReason::RequestedTitleMissing.code();
     /// Media source or selection changed during inspection; refresh and retry.
     pub const SOURCE_SELECTION_CHANGED_DURING_INSPECTION: &str =
-        "MEDIA_SOURCE_SELECTION_CHANGED_DURING_INSPECTION";
+        crate::MediaReason::SourceSelectionChangedDuringInspection.code();
     /// A search language is unknown; choose a language offered by the search language picker.
     pub const SEARCH_LANGUAGE_CHOOSE_LANGUAGE_OFFERED_SEARCH_LANGUAGE_PICKER_UNKNOWN: &str =
-        "MEDIA_SEARCH_LANGUAGE_CHOOSE_LANGUAGE_OFFERED_SEARCH_LANGUAGE_PICKER_UNKNOWN";
+        crate::MediaReason::SearchLanguageChooseLanguageOfferedSearchLanguagePickerUnknown.code();
     /// At most 16 search languages are allowed.
-    pub const MOST_SEARCH_LANGUAGES_ALLOWED: &str = "MEDIA_MOST_SEARCH_LANGUAGES_ALLOWED";
+    pub const MOST_SEARCH_LANGUAGES_ALLOWED: &str =
+        crate::MediaReason::MostSearchLanguagesAllowed.code();
     /// Native diagnostics are not compiled into this target.
     pub const NATIVE_DIAGNOSTICS_NOT_COMPILED_INTO_TARGET: &str =
-        "MEDIA_NATIVE_DIAGNOSTICS_NOT_COMPILED_INTO_TARGET";
+        crate::MediaReason::NativeDiagnosticsNotCompiledIntoTarget.code();
     /// No video stream was found in the selected media.
-    pub const VIDEO_NOT_FOUND: &str = "MEDIA_VIDEO_NOT_FOUND";
+    pub const VIDEO_NOT_FOUND: &str = crate::MediaReason::VideoNotFound.code();
     /// The media analysis result is invalid.
-    pub const ANALYSIS_INVALID: &str = "MEDIA_ANALYSIS_INVALID";
+    pub const ANALYSIS_INVALID: &str = crate::MediaReason::AnalysisInvalid.code();
     /// An image host answered that the address no longer serves an image
     /// (HTTP 403, 404 or 410).
-    pub const IMAGE_SOURCE_GONE: &str = "MEDIA_IMAGE_SOURCE_GONE";
+    pub const IMAGE_SOURCE_GONE: &str = crate::MediaReason::ImageSourceGone.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         IMAGE_SOURCE_GONE,

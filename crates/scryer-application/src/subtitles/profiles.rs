@@ -499,7 +499,7 @@ impl AppUseCase {
             .is_none()
         {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::catalog::LIBRARY_NOT_FOUND,
+                crate::CatalogReason::LibraryNotFound,
                 format!("library {library_id}"),
             ));
         }

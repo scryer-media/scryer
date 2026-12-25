@@ -312,7 +312,7 @@ impl AppUseCase {
                     .titles
                     .get_by_id(&wanted.title_id)
                     .await?
-                    .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", wanted.title_id)))?
+                    .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", wanted.title_id)))?
                     .library_id
             };
             self.require_privileged_library_access(actor, &library_id)
@@ -346,7 +346,7 @@ impl AppUseCase {
                 .titles
                 .get_by_id(tid)
                 .await?
-                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {tid}")))?;
+                .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {tid}")))?;
             self.require_privileged_library_access(actor, &title.library_id)
                 .await?;
             let items = self

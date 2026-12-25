@@ -636,8 +636,10 @@ fn from_merge_summary(summary: &MergePreviewSummary) -> LocationMergePreviewPayl
                 file_id: ID::from(block.file_id.clone()),
                 file_name: block.file_name.clone(),
                 quality_profile_key: block.profile_slot.as_str().to_string(),
-                reason_code: scryer_application::error_reasons::location::MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION
-                    .to_string(),
+                reason_code:
+                    scryer_application::LocationReason::MergeQualityProfileNotOnDestination
+                        .code()
+                        .to_string(),
             })
             .collect(),
     }

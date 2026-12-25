@@ -51,7 +51,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {file_id}"),
                 )
             })?;
@@ -63,7 +63,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", media_file.title_id),
                 )
             })?;
@@ -138,7 +138,7 @@ impl AppUseCase {
             EpisodeFileReassignOutcome::Reassigned(reassignment) => reassignment,
             EpisodeFileReassignOutcome::FileNotFound => {
                 return Err(AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {file_id}"),
                 ));
             }
@@ -199,7 +199,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {file_id}"),
                 )
             })?;

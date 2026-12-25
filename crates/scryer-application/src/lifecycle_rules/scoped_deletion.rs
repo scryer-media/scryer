@@ -450,7 +450,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title.id),
                 )
             })?;
@@ -711,7 +711,7 @@ impl AppUseCase {
 
         let Some(fresh_title) = self.services.catalog.titles.get_by_id(&title.id).await? else {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {}", title.id),
             ));
         };

@@ -23,14 +23,14 @@ fn validated_new_rule_source(rego_source: &str, id: &str) -> AppResult<String> {
     if !retired_release_input_fields(&rewritten_source)
         .map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::rules::VALIDATION_FAILED,
+                crate::RuleReason::ValidationFailed,
                 format!("rule validation failed: {error}"),
             )
         })?
         .is_empty()
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::INPUT_RETIRED,
+            crate::RuleReason::InputRetired,
             RETIRED_GUIDE_FACTS_REASON.to_string(),
         ));
     }
@@ -38,13 +38,13 @@ fn validated_new_rule_source(rego_source: &str, id: &str) -> AppResult<String> {
     // Validate the rewritten Rego source
     let validation = validate_user_rule(&rewritten_source, id).map_err(|e| {
         AppError::validation_refused(
-            crate::error_reasons::rules::VALIDATION_FAILED,
+            crate::RuleReason::ValidationFailed,
             format!("rule validation failed: {e}"),
         )
     })?;
     if !validation.valid {
         return Err(AppError::validation_refused_with_diagnostics(
-            crate::error_reasons::rules::SOURCE_INVALID,
+            crate::RuleReason::SourceInvalid,
             format_rule_validation_errors(&validation),
             validation.diagnostics,
         ));
@@ -460,7 +460,7 @@ impl AppUseCase {
             || edits_builder_model;
         if !edits_authored_fields && managed_tag_filter.is_none() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::SET_FIELD_REQUIRED,
+                crate::RuleReason::SetFieldRequired,
                 "at least one rule set field must be provided",
             ));
         }
@@ -476,7 +476,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::rules::SET_NOT_FOUND,
+                    crate::RuleReason::SetNotFound,
                     format!("rule set {id} not found"),
                 )
             })?;
@@ -490,7 +490,7 @@ impl AppUseCase {
 
         if tracked_pack.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::TRACKED_COMMUNITY_PACK,
+                crate::RuleReason::TrackedCommunityPack,
                 "This rule is tracked by a community pack. Change its settings through the tracked pack so membership revisions remain atomic, or copy it to customize its content.",
             ));
         }
@@ -498,19 +498,19 @@ impl AppUseCase {
         if rule_set.is_managed {
             if edits_authored_fields {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::rules::MANAGED_CONVENIENCE_SETTING,
+                    crate::RuleReason::ManagedConvenienceSetting,
                     "This rule is managed by a convenience setting. Change the setting instead of editing the rule directly.",
                 ));
             }
             if managed_tag_filter.is_some() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::rules::MANAGED_LOCALE_FILTER_FORBIDDEN,
+                    crate::RuleReason::ManagedLocaleFilterForbidden,
                     "Managed TRaSH Guides locale packs use their predefined locale policy and cannot be filtered.",
                 ));
             }
         } else if managed_tag_filter.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::TAG_FILTER_ONLY_APPLIES_MANAGED_RULE_SETS,
+                crate::RuleReason::TagFilterOnlyAppliesManagedRuleSets,
                 "A tag filter only applies to managed rule sets.",
             ));
         }
@@ -526,7 +526,7 @@ impl AppUseCase {
             let rewritten = scryer_rules::rewrite_package_declaration(new_source, &rule_set.id);
             let retired = retired_release_input_fields(&rewritten).map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::rules::VALIDATION_FAILED,
+                    crate::RuleReason::ValidationFailed,
                     format!("rule validation failed: {error}"),
                 )
             })?;
@@ -539,13 +539,13 @@ impl AppUseCase {
             } else {
                 let validation = validate_user_rule(&rewritten, &rule_set.id).map_err(|e| {
                     AppError::validation_refused(
-                        crate::error_reasons::rules::VALIDATION_FAILED,
+                        crate::RuleReason::ValidationFailed,
                         format!("rule validation failed: {e}"),
                     )
                 })?;
                 if !validation.valid {
                     return Err(AppError::validation_refused_with_diagnostics(
-                        crate::error_reasons::rules::SOURCE_INVALID,
+                        crate::RuleReason::SourceInvalid,
                         format_rule_validation_errors(&validation),
                         validation.diagnostics,
                     ));
@@ -639,7 +639,7 @@ impl AppUseCase {
             .is_some()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::TRACKED_COMMUNITY_PACK,
+                crate::RuleReason::TrackedCommunityPack,
                 "This rule is tracked by a community pack. Uninstall the pack or copy the rule to customize it.",
             ));
         }
@@ -653,7 +653,7 @@ impl AppUseCase {
             && rule_set.is_managed
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::MANAGED_CONVENIENCE_SETTING,
+                crate::RuleReason::ManagedConvenienceSetting,
                 "This rule is managed by a convenience setting. Remove the setting instead of deleting the rule directly.",
             ));
         }
@@ -691,7 +691,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::rules::SET_NOT_FOUND,
+                    crate::RuleReason::SetNotFound,
                     format!("rule set {id} not found"),
                 )
             })?;
@@ -705,7 +705,7 @@ impl AppUseCase {
             .is_some()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::TRACKED_COMMUNITY_PACK,
+                crate::RuleReason::TrackedCommunityPack,
                 "This rule is tracked by a community pack. Change its settings through the tracked pack so membership revisions remain atomic.",
             ));
         }
@@ -719,14 +719,14 @@ impl AppUseCase {
             && !retired_release_input_fields(&rule_set.rego_source)
                 .map_err(|error| {
                     AppError::validation_refused(
-                        crate::error_reasons::rules::VALIDATION_FAILED,
+                        crate::RuleReason::ValidationFailed,
                         format!("rule validation failed: {error}"),
                     )
                 })?
                 .is_empty()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::INPUT_RETIRED,
+                crate::RuleReason::InputRetired,
                 RETIRED_GUIDE_FACTS_REASON.to_string(),
             ));
         }
@@ -798,7 +798,7 @@ impl AppUseCase {
         let rewritten = scryer_rules::rewrite_package_declaration(rego_source, rule_set_id);
         let validation = validate_user_rule(&rewritten, rule_set_id).map_err(|e| {
             AppError::validation_refused(
-                crate::error_reasons::rules::VALIDATION_ERROR,
+                crate::RuleReason::ValidationError,
                 format!("rule validation error: {e}"),
             )
         })?;
@@ -807,7 +807,7 @@ impl AppUseCase {
         }
         let retired = retired_release_input_fields(&rewritten).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::rules::VALIDATION_ERROR,
+                crate::RuleReason::ValidationError,
                 format!("rule validation error: {error}"),
             )
         })?;
@@ -1105,7 +1105,7 @@ impl AppUseCase {
             .find(|(_, members)| members.len() > 1)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP,
+                crate::RuleReason::OnlyOneEnabledRuleMayUseExclusiveGroup,
                 format!(
                     "only one enabled rule may use exclusive group {group}: {}",
                     members.join(", ")
@@ -1186,7 +1186,7 @@ impl AppUseCase {
         )
         .map_err(|e| {
             AppError::validation_refused(
-                crate::error_reasons::rules::FAILED_BUILD_RULES_ENGINE,
+                crate::RuleReason::FailedBuildRulesEngine,
                 format!("failed to build rules engine: {e}"),
             )
         })?;
@@ -1363,8 +1363,8 @@ pub(crate) mod tests {
             panic!("two enabled rules in one exclusive group cannot build");
         };
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::rules::ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP)
+            error.validation_reason().and_then(crate::RuleReason::parse),
+            Some(crate::RuleReason::OnlyOneEnabledRuleMayUseExclusiveGroup)
         );
         assert_eq!(
             app.services

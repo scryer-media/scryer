@@ -169,7 +169,7 @@ mod tests {
         assert!(!kept.is_recognized());
         assert_eq!(
             RuleDisabledReason::InputRetired.code(),
-            crate::error_reasons::rules::INPUT_RETIRED
+            crate::RuleReason::InputRetired.code()
         );
     }
 

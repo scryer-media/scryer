@@ -560,7 +560,7 @@ async fn conflict_file_import_refuses_symlink_and_symlink_parent() {
         assert_eq!(
             reason,
             if link_parent {
-                scryer_application::error_reasons::location::RECOVERY_SYMLINK_FORBIDDEN
+                scryer_application::LocationReason::RecoverySymlinkForbidden.code()
             } else {
                 refusal::FOLDER_UNSAFE
             }

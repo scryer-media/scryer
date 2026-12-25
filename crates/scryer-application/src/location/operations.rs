@@ -382,7 +382,7 @@ impl AppUseCase {
 
         if planned.planned.execution.titles.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::SELECTION_NOTHING_MOVE,
+                crate::LocationReason::SelectionNothingMove,
                 "this selection has nothing to move".to_string(),
             ));
         }
@@ -575,7 +575,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::OPERATION_NOT_FOUND,
+                    crate::LocationReason::OperationNotFound,
                     format!("location operation {operation_id}"),
                 )
             })?;
@@ -653,7 +653,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::OPERATION_NOT_FOUND,
+                    crate::LocationReason::OperationNotFound,
                     format!("location operation {operation_id}"),
                 )
             })?;
@@ -671,7 +671,7 @@ impl AppUseCase {
         // way a second resume is.
         let Some(_reservation) = self.runtime.library.location_runners.begin(operation_id) else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::OPERATION_STILL_RUNNING,
+                crate::LocationReason::OperationStillRunning,
                 format!(
                     "location operation {operation_id} is still running; cancel it instead of abandoning it"
                 ),
@@ -957,7 +957,7 @@ impl AppUseCase {
         // down would stop a second runner from walking the same plan.
         if self.runtime.library.location_runners.is_live(operation_id) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::OPERATION_STILL_RUNNING,
+                crate::LocationReason::OperationStillRunning,
                 format!(
                     "location operation {operation_id} is still running; wait for it to stop before resuming it"
                 ),
@@ -1336,7 +1336,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::OPERATION_NOT_FOUND,
+                    crate::LocationReason::OperationNotFound,
                     format!("location operation {operation_id} not found"),
                 )
             })?;
@@ -1875,7 +1875,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::location::OPERATION_SOURCE_LIBRARIES_UNAVAILABLE,
+                        crate::LocationReason::OperationSourceLibrariesUnavailable,
                         "location operation source libraries are unavailable",
                     )
                 })?;
@@ -1885,7 +1885,7 @@ impl AppUseCase {
                 })?;
             if plan.titles.is_empty() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::location::OPERATION_SOURCE_LIBRARIES_UNAVAILABLE,
+                    crate::LocationReason::OperationSourceLibrariesUnavailable,
                     "location operation source libraries are unavailable",
                 ));
             }
@@ -2239,13 +2239,13 @@ impl AppUseCase {
         let planning_started = std::time::Instant::now();
         if request.title_ids.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::TITLE_SELECTION_REQUIRED,
+                crate::LocationReason::TitleSelectionRequired,
                 "select at least one title to move".to_string(),
             ));
         }
         if request.destination.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::DESTINATION_REQUIRED,
+                crate::LocationReason::DestinationRequired,
                 "choose a destination library or root".to_string(),
             ));
         }
@@ -2275,7 +2275,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::location::LIBRARY_NOT_FOUND,
+                            crate::LocationReason::LibraryNotFound,
                             format!("library {}", title.library_id),
                         )
                     })?;
@@ -2294,7 +2294,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::location::LIBRARY_NOT_FOUND,
+                        crate::LocationReason::LibraryNotFound,
                         format!("library {library_id}"),
                     )
                 })?,
@@ -2308,12 +2308,12 @@ impl AppUseCase {
                 match ids.as_slice() {
                     [only] => libraries.get(*only).cloned().ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::location::LIBRARY_NOT_FOUND,
+                            crate::LocationReason::LibraryNotFound,
                             format!("library {only}"),
                         )
                     })?,
                     _ => {
-                        return Err(AppError::validation_refused(crate::error_reasons::location::ROOT_MOVE_SPANS_ONE_LIBRARY, "a root move spans one library; choose a destination library for a selection that spans several"
+                        return Err(AppError::validation_refused(crate::LocationReason::RootMoveSpansOneLibrary, "a root move spans one library; choose a destination library for a selection that spans several"
                                 .to_string()));
                     }
                 }
@@ -2978,10 +2978,13 @@ impl AppUseCase {
                     .as_ref()
                     .and_then(|folder| path.strip_prefix(folder).ok());
                 let Some(relative) = relative else {
-                    return Err(AppError::validation_refused(crate::error_reasons::location::CATALOG_CANNOT_MAP_FILE_OUTSIDE_RECORDED_FOLDER, format!(
-                        "The catalog cannot map a file outside the recorded folder for {}. Correct its folder mapping first.",
-                        title.name
-                    )));
+                    return Err(AppError::validation_refused(
+                        crate::LocationReason::CatalogCannotMapFileOutsideRecordedFolder,
+                        format!(
+                            "The catalog cannot map a file outside the recorded folder for {}. Correct its folder mapping first.",
+                            title.name
+                        ),
+                    ));
                 };
                 if relative.is_empty()
                     || relative
@@ -2989,7 +2992,7 @@ impl AppUseCase {
                         .any(|component| !matches!(component, std::path::Component::Normal(_)))
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::location::CATALOG_PATH_AMBIGUOUS,
+                        crate::LocationReason::CatalogPathAmbiguous,
                         format!(
                             "The catalog path for {} is ambiguous. Correct its folder mapping before moving it.",
                             title.name
@@ -3000,7 +3003,7 @@ impl AppUseCase {
                 if !mapped_paths.insert(PathCaseRule::platform_default().fold(&mapped).into_owned())
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::location::MORE_ONE_CATALOG_RECORD_WOULD_POINT,
+                        crate::LocationReason::MoreOneCatalogRecordWouldPoint,
                         format!(
                             "More than one catalog record would point at {mapped}. Resolve that catalog conflict before confirming the manual move."
                         ),
@@ -3210,7 +3213,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::location::DESTINATION_TITLE_NOT_FOUND,
+                        crate::LocationReason::DestinationTitleNotFound,
                         format!("destination title {destination_title_id}"),
                     )
                 })?;
@@ -3366,7 +3369,7 @@ impl AppUseCase {
             .map(|title_id| {
                 by_id.remove(title_id).ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {title_id}"),
                     )
                 })

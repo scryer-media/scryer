@@ -274,8 +274,10 @@ impl AppUseCase {
         {
             Ok(resolution) => Ok(Some(resolution.profile_id)),
             Err(error)
-                if error.validation_reason()
-                    == Some(crate::error_reasons::catalog::NO_QUALITY_PROFILE_NOT_CONFIGURED) =>
+                if error
+                    .validation_reason()
+                    .and_then(crate::CatalogReason::parse)
+                    == Some(crate::CatalogReason::NoQualityProfileNotConfigured) =>
             {
                 Ok(None)
             }

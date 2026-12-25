@@ -10355,7 +10355,7 @@ async fn manual_import_of_a_truncated_episode_proceeds_with_the_truncation_named
     assert!(result.dest_path.is_some(), "{result:?}");
     assert_eq!(
         result.reason_code.as_deref(),
-        Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+        Some(crate::MediaReason::ProbeContainerTruncated.code())
     );
     assert_eq!(result.declared_extent, Some(expected));
     // The copy importer leaves the operator's source where it was.
@@ -10428,7 +10428,7 @@ async fn a_pack_with_a_truncated_member_keeps_the_hold_beside_the_imported_one()
     );
     assert_eq!(
         result.reason_code.as_deref(),
-        Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED),
+        Some(crate::MediaReason::ProbeContainerTruncated.code()),
         "{result:?}"
     );
     assert_eq!(result.declared_extent, Some(expected), "{result:?}");
@@ -10462,7 +10462,7 @@ async fn a_pack_with_a_truncated_member_keeps_the_hold_beside_the_imported_one()
     let overlay = crate::integration::workflow::import_record_result_overlay(&record);
     assert_eq!(
         overlay.reason_code.as_deref(),
-        Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+        Some(crate::MediaReason::ProbeContainerTruncated.code())
     );
     assert_eq!(overlay.declared_extent, Some(expected));
     assert!(overlay.error_message.is_some(), "{overlay:?}");

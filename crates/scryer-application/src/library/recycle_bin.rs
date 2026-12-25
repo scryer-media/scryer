@@ -1005,7 +1005,7 @@ pub(crate) async fn execute_new_conflict_recycle(
         .await
         .map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::media::RECYCLE_FAILED,
+                crate::MediaReason::RecycleFailed,
                 format!("could not verify the reviewed source before recycling: {error}"),
             )
         })?;
@@ -1017,13 +1017,13 @@ pub(crate) async fn execute_new_conflict_recycle(
         Ok(FreeNameMove::Moved) => {}
         Err(error) if error.reason() == crate::disk::reason::DISK_MOVE_NEEDS_COPY => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::RECYCLE_FAILED,
+                crate::MediaReason::RecycleFailed,
                 "cross-device recycling is unavailable; the reviewed source was preserved",
             ));
         }
         Err(error) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::RECYCLE_FAILED,
+                crate::MediaReason::RecycleFailed,
                 format!(
                     "the reviewed file could not be moved without overwriting: {}",
                     error.words()
@@ -1032,7 +1032,7 @@ pub(crate) async fn execute_new_conflict_recycle(
         }
         Ok(FreeNameMove::NotOffered) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::RECYCLE_FAILED,
+                crate::MediaReason::RecycleFailed,
                 "this filesystem does not support exclusive recycling",
             ));
         }
