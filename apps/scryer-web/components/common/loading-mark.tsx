@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { publicAssetUrl } from "@/lib/runtime-config";
 import { cn } from "@/lib/utils";
 
 const loadingMarks = [
-  new URL("../../assets/loaders/blink-white-160.webp", import.meta.url).href,
-  new URL("../../assets/loaders/echo-white-160.webp", import.meta.url).href,
-  new URL("../../assets/loaders/radar-white-160.webp", import.meta.url).href,
-  new URL("../../assets/loaders/trace-white-160.webp", import.meta.url).href,
+  new URL("../../assets/loaders/blink-160.webp", import.meta.url).href,
+  new URL("../../assets/loaders/echo-160.webp", import.meta.url).href,
+  new URL("../../assets/loaders/radar-160.webp", import.meta.url).href,
+  new URL("../../assets/loaders/trace-160.webp", import.meta.url).href,
 ];
-const LOADING_MARK_STILL_SRC = publicAssetUrl("scryer-loading-still.webp");
+const LOADING_MARK_STILL_SRC = new URL(
+  "../../assets/loaders/still-160.webp",
+  import.meta.url,
+).href;
 
 function pickLoadingMark() {
   const [value] = crypto.getRandomValues(new Uint8Array(1));
@@ -29,9 +31,7 @@ const restartMark =
  * Scryer's loading indicator picks one animation per mount.
  *
  * It stands wherever a spinner would. Size it like the icon it replaces
- * (`h-4 w-4`, `size-3.5`); the artwork is square and scales to fit. The
- * artwork is white, so outside the dark theme it is darkened to read against a
- * light background. The mark is decoration: callers say "loading" in text, a
+ * (`h-4 w-4`, `size-3.5`). Callers indicate loading with text, a
  * disabled control or a `role="status"` region, so it is hidden from assistive
  * technology unless `label` names it. Under reduced motion it shows a
  * static mark.
@@ -71,7 +71,7 @@ export function LoadingMark({
         aria-hidden={label ? undefined : true}
         draggable={false}
         className={cn(
-          "inline-block size-4 flex-none select-none object-contain brightness-[0.3] dark:brightness-100",
+          "inline-block size-4 flex-none select-none object-contain",
           reveal && "animate-loading-reveal",
           className,
         )}
