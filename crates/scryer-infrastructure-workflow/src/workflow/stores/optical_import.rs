@@ -1795,15 +1795,15 @@ mod tests {
         include_str!("../../../../scryer/src/db/postgres/migrations/0442_optical_disc_place.sql");
 
     const SQLITE_READER_RUNNING: &str =
-        include_str!("../../../../scryer/src/db/migrations/0444_optical_reader_running.sql");
+        include_str!("../../../../scryer/src/db/migrations/0446_optical_reader_running.sql");
     const POSTGRES_READER_RUNNING: &str = include_str!(
-        "../../../../scryer/src/db/postgres/migrations/0444_optical_reader_running.sql"
+        "../../../../scryer/src/db/postgres/migrations/0446_optical_reader_running.sql"
     );
 
     const SQLITE_EVIDENCE: &str =
-        include_str!("../../../../scryer/src/db/migrations/0443_optical_read_evidence.sql");
+        include_str!("../../../../scryer/src/db/migrations/0445_optical_read_evidence.sql");
     const POSTGRES_EVIDENCE: &str = include_str!(
-        "../../../../scryer/src/db/postgres/migrations/0443_optical_read_evidence.sql"
+        "../../../../scryer/src/db/postgres/migrations/0445_optical_read_evidence.sql"
     );
 
     const SQLITE_EARLIER_READ: &str =

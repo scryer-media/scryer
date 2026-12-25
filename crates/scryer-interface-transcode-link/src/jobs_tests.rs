@@ -37,6 +37,10 @@ impl Drop for Folder {
     }
 }
 
+/// A stopped pass that ended: worker, job, run and what it found of its
+/// source.
+type StoppedEnd = (String, String, u32, Option<FoundFields>);
+
 #[derive(Default)]
 struct Sink {
     pieces: Mutex<Vec<TranscodePiece>>,
@@ -61,7 +65,7 @@ struct Sink {
     /// Menus that came with disc reads: job, language asked and what came.
     menus: Mutex<Vec<BroughtMenu>>,
     /// What passes that were stopped found of their source: job and run.
-    stopped_ended: Mutex<Vec<(String, String, u32, Option<FoundFields>)>>,
+    stopped_ended: Mutex<Vec<StoppedEnd>>,
     /// Recording a piece panics.
     broken: AtomicBool,
 }

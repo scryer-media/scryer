@@ -384,10 +384,8 @@ pub(in crate::optical) mod with_the_reader {
         f.start();
         assert_eq!(f.told().await, (true, None));
         f.asked().await;
-        assert_eq!(
-            *lock(&f.link.languages),
-            [f.harness.menu_language().await.map(str::to_owned)]
-        );
+        let language = f.harness.menu_language().await.map(str::to_owned);
+        assert_eq!(*lock(&f.link.languages), [language]);
         f.link.gate.add_permits(1);
         f.ended().await;
         assert_eq!(f.told().await, (false, Some(OpticalMenuFetch::Fetched)));

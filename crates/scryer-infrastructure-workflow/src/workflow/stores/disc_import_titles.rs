@@ -557,7 +557,7 @@ mod tests {
     const ANSWERS: &str =
         include_str!("../../../../scryer/src/db/migrations/0440_optical_answers.sql");
     const EVIDENCE: &str =
-        include_str!("../../../../scryer/src/db/migrations/0443_optical_read_evidence.sql");
+        include_str!("../../../../scryer/src/db/migrations/0445_optical_read_evidence.sql");
     const ACCEPTED_BY_POSTGRES: &str = include_str!(
         "../../../../scryer/src/db/postgres/migrations/0433_disc_read_accepted_by.sql"
     );

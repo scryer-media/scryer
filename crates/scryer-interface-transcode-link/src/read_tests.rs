@@ -626,7 +626,7 @@ fn a_read_that_is_only_unvouched_is_not_told_as_damaged() {
     let ended = |cause: ReadCause| {
         let mut ended = report(PassEnd::PassDiscUnreadable);
         ended.reader = Some(ReaderKind::MakeMkv);
-        ended.read_cause = Some(cause.clone());
+        ended.read_cause = Some(cause);
         ended.tried = vec![ReaderAttempt {
             cause: Some(cause),
             ..ReaderAttempt::new(ReaderKind::MakeMkv, PassEnd::PassDiscUnreadable)
