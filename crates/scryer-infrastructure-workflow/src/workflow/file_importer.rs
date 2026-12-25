@@ -2649,9 +2649,7 @@ fn copy_regular_source_to_destination(
                 .then(|| named.to_stored());
             let landed = match promoted {
                 Some(mark)
-                    if (mark.same_file(&mark) == Sameness::CannotTell
-                        || (mark.modified().is_none()
-                            && mark.same_file(&named) == Sameness::Same))
+                    if mark.yields_to_name_read(&named)
                         && named.kind() == Some(EntryKind::File)
                         && named.is_len(size) =>
                 {

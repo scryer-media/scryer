@@ -166,6 +166,39 @@ fn a_later_mark_says_what_moved_and_never_which_file() {
 }
 
 #[test]
+fn a_handles_mark_yields_to_the_name_only_where_it_cannot_mark_the_file() {
+    let untimed = |device, inode| mark(numbered(device, inode));
+    let timed = |device, inode| {
+        mark(RawStat {
+            modified: Some(std::time::UNIX_EPOCH),
+            ..numbered(device, inode)
+        })
+    };
+    let named = timed(Some(7), Some(9));
+    let another = timed(Some(7), Some(10));
+
+    // Numbers and a time: it marks the file itself, whatever has the name.
+    assert!(!named.yields_to_name_read(&named));
+    assert!(!named.yields_to_name_read(&another));
+    // Numbers that tell no file apart: it yields, with a time or without.
+    for (device, inode) in [
+        (Some(7), Some(0)),
+        (Some(7), None),
+        (None, Some(9)),
+        (None, None),
+    ] {
+        assert!(timed(device, inode).yields_to_name_read(&named));
+        assert!(untimed(device, inode).yields_to_name_read(&named));
+    }
+    // No time: it yields only to a read its numbers say is that file.
+    let written = untimed(Some(7), Some(9));
+    assert!(written.yields_to_name_read(&named));
+    assert!(!written.yields_to_name_read(&another));
+    assert!(!written.yields_to_name_read(&timed(Some(8), Some(9))));
+    assert!(!written.yields_to_name_read(&timed(None, None)));
+}
+
+#[test]
 fn a_mark_answers_about_its_length_without_handing_it_out() {
     let taken = mark(file(5));
     assert!(taken.is_len(5) && !taken.is_len(6));

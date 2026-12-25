@@ -607,6 +607,17 @@ impl Mark {
         self.kind() == Some(EntryKind::File) && self.numbered_unwritten(other)
     }
 
+    /// Whether this mark, read through the handle that wrote a file, should
+    /// give way to `named`, a read of the file's name made right after: this
+    /// mark's own numbers tell it apart from no other file, or it carries no
+    /// modification time, as a share's write handle reads none, while its
+    /// numbers say `named` is that file. The kind and length of `named` are
+    /// the caller's to check, and where this mark has no numbers nothing here
+    /// says `named` is the file. No probe.
+    pub fn yields_to_name_read(&self, named: &Self) -> bool {
+        !self.still_marks(self) || (self.modified().is_none() && self.still_marks(named))
+    }
+
     /// The modification time read; `None` where the platform gave none or
     /// for a mark that names a volume only.
     pub fn modified(&self) -> Option<SystemTime> {

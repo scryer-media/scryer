@@ -724,17 +724,13 @@ const HAND_COMPARISONS: [&str; 7] = [
 /// An entry may shrink or go; none is added and none grows. A length
 /// compared with `==` is not seen here: text cannot tell a file's length from
 /// any other number.
-const COMPARED_BY_HAND: [(&str, usize); 7] = [
+const COMPARED_BY_HAND: [(&str, usize); 6] = [
     ("scryer-application/src/import/workflow/mod.rs", 1),
     ("scryer-application/src/library/recycle_bin.rs", 1),
     ("scryer-application/src/location/backfill.rs", 2),
     ("scryer-application/src/location/conflicts.rs", 31),
     ("scryer-application/src/location/execution.rs", 6),
     ("scryer-application/src/location/resolution.rs", 9),
-    (
-        "scryer-infrastructure-workflow/src/workflow/file_importer.rs",
-        1,
-    ),
 ];
 
 /// How many of [`HAND_COMPARISONS`] `line` calls, as a method or a function;
